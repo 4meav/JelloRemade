@@ -14,8 +14,9 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Port of upstream {@code phase/NoClipPhase}: blocks at or above the feet have no collision; on the ground, jump
  * moves one block up and sneak one block down (every other tick).
  * <p>Checked in game: the client walks into the wall, but a 26.x server rejects any move that collides with a block
- * the player was not already in ({@code ServerGamePacketListenerImpl.isPlayerCollidingWithAnythingNew}) and keeps the
- * player at the wall face. 1.16 servers accepted small moves into blocks. Stays {@code @InDevelopment}.
+ * the player was not already in ({@code ServerGamePacketListenerImpl.isEntityCollidingWithAnythingNew}) and keeps the
+ * player at the wall face (rechecked: the client got 0.17 into a 3-thick wall, the server stayed at the face). Stays
+ * {@code @InDevelopment}; the M2 harness checks that Phase and this mode stay locked.
  */
 @InDevelopment
 public class NoClipPhase extends Module {
