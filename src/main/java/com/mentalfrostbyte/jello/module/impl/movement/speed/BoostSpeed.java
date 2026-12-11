@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
@@ -69,6 +68,6 @@ public class BoostSpeed extends Module {
             this.ticksSinceBoost++;
         }
 
-        MoveEvents.setMotion(event, speed);
+        MovementUtil.setMotion(event, speed);
     }
 }
