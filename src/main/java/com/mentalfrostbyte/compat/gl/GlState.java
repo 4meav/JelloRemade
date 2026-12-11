@@ -1026,6 +1026,12 @@ public final class GlState {
     private static final float[] POINT_ZERO = {0.94F, 0.82F, 0.65F, 0.59F, 0.52F, 0.30F, 0.26F, 0.19F, 0.12F, 0.13F, 0.08F, 0.02F, 0.05F, -0.01F, 0.03F};
     private static final float[] POINT_FULL = {-0.92F, -0.62F, -0.72F, -0.85F, -0.93F, -0.88F, -0.90F, -0.97F, -0.96F, -0.96F, -0.99F, -1.0F, -1.0F, -0.99F, -1.0F};
 
+    /**
+     * The reference's smooth points are centred this far (framebuffer px) left of and below the vertex: the coverage
+     * centroid of every circle on the tests/visual circles page, D 2..60 at offsets 0, .25 and .5.
+     */
+    private static final float POINT_CENTRE_BIAS = 1.0F / 32.0F;
+
     /** {@code table} at point radius {@code r}, linear between the measured radii. */
     private static float pointRamp(float[] table, float r) {
         if (r <= POINT_R[0]) {
@@ -1062,6 +1068,8 @@ public final class GlState {
                 continue;
             }
 
+            cx -= POINT_CENTRE_BIAS;
+            cy += POINT_CENTRE_BIAS;
             float outer = radius + pointRamp(POINT_ZERO, radius);
             float inner = blend ? radius + pointRamp(POINT_FULL, radius) : outer;
             int segments = Math.max(12, Math.min(128, (int) Math.ceil(outer * 4.0F)));
