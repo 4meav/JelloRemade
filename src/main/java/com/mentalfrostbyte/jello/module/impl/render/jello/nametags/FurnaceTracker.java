@@ -3,7 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.render.jello.nametags;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * What Nametags knows about one furnace the player opened: slots and the four furnace data values the server syncs
+ * What NameTags knows about one furnace the player opened: slots and the four furnace data values the server syncs
  * while the menu is open, then a client-side estimate once it is closed.
  * <p>
  * 26.x clients have no recipes (1.21.2+), so the 1.16 smelt-result prediction ({@code RecipeReloadListener}, a

@@ -10,7 +10,7 @@ import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.TextureImpl;
 
 /**
- * The Jello tag of this lane, styled after Nametags: soft shadow, the Nametags background, light text, a thin accent
+ * The Jello tag of this lane, styled after NameTags: soft shadow, the NameTags background, light text, a thin accent
  * strip at the bottom. A title line and an optional smaller caption line.
  */
 final class JelloTag {
@@ -55,7 +55,7 @@ final class JelloTag {
 
     /**
      * Draws the tag as a camera-facing billboard with its bottom at the camera-relative point (x, y, z), in the compat
-     * world mode (Nametags' transform). {@code scale} 1 is Nametags' size.
+     * world mode (NameTags' transform). {@code scale} 1 is NameTags' size.
      */
     static void drawBillboard(double x, double y, double z, float scale, String title, @Nullable String caption, int accent) {
         GL11.glDisable(GL11.GL_DEPTH_TEST);
