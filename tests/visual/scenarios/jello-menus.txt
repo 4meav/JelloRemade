@@ -1,6 +1,7 @@
 # Jello menus without a world: switch screen, main menu (intro + hovers), changelog,
 # alt manager (fixture alts), loading overlay. "at" = pinned clock since "open";
 # "run" = clock runs 16 ms/frame (chained animations), then pins again.
+# "seed 1" before each main menu: its floating bubbles come from the capture random stream.
 mode jello
 mouse 0 0
 open switch
@@ -15,6 +16,7 @@ frames 2
 capture menus/switch
 # the switch screen resets the client mode; choose Jello again
 mode jello
+seed 1
 open mainmenu
 at 0
 frames 2
@@ -79,6 +81,7 @@ run 1000
 frames 2
 capture menus/mainmenu_hover_changelog_link
 mouse 0 0
+seed 1
 open changelog
 at 0
 frames 2
@@ -110,6 +113,7 @@ run 1000
 frames 2
 capture menus/altmanager_sort_dropdown
 mouse 0 0
+seed 1
 open mainmenu
 run 5000
 loading 0.0

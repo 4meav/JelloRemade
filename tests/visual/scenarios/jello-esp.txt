@@ -10,10 +10,14 @@
 #   - 1.16 gives Steve for an even UUID hash.
 #   - 26.3 picks the skin by floorMod(hash, 18); wide Steve is index 15, which needs an odd hash.
 #   So no single UUID matches. The 26.3 side has to override getSkin() and return the wide/steve skin.
-# "ticks <n>" waits for n client ticks: game ticks run on real time in both clients, so frame counts don't measure them.
+# "tick-clock true": game ticks follow the capture clock, so entity idle animation is identical in every run and
+# frozen while the clock is pinned ("frames"); "ticks n" then runs the clock for n * 50 ms. Each module gets one tick
+# after it is enabled or its type changes (tick-driven submodules); one tick of idle arm sway is far below a pixel.
+# Capture mode hides vanilla toasts (the /give recipe toast slides on real time).
 mode jello
 mouse 0 0
 world capture
+tick-clock true
 cmd /difficulty easy
 cmd /gamemode creative
 cmd /setblock 0 79 0 minecraft:barrier
@@ -34,16 +38,21 @@ capture esp/scene
 setting ESP|Show Mobs|true
 setting ESP|Show Passives|true
 setting ESP|Type|Vanilla
+ticks 1
 enable ESP
+ticks 1
 frames 3
 capture esp/vanilla
 setting ESP|Type|Shadow
+ticks 1
 frames 3
 capture esp/shadow
 setting ESP|Type|Sims
+ticks 1
 frames 3
 capture esp/sims
 setting ESP|Type|Box Outline
+ticks 1
 frames 3
 capture esp/box_outline
 disable ESP
@@ -52,29 +61,33 @@ capture esp/scene_after_esp
 
 # ChestESP (Outline is the default type, then Box). Baseline: esp/scene
 enable ChestESP
+ticks 1
 frames 3
 capture esp/chestesp_outline
 setting ChestESP|Type|Box
+ticks 1
 frames 3
 capture esp/chestesp_box
 disable ChestESP
 
 # Tracers and NameTags. Baseline: esp/scene
 enable Tracers
+ticks 1
 frames 3
 capture esp/tracers
 disable Tracers
 enable NameTags
+ticks 1
 frames 3
 capture esp/nametags
 disable NameTags
 
-# Search with Holes: a 1x1 obsidian hole to the left. Search refreshes every 50 ticks.
-cmd /setblock 6 79 4 minecraft:obsidian
-cmd /setblock 5 80 4 minecraft:obsidian
-cmd /setblock 7 80 4 minecraft:obsidian
-cmd /setblock 6 80 3 minecraft:obsidian
-cmd /setblock 6 80 5 minecraft:obsidian
+# Search with Holes: a 1x1 obsidian hole left of centre, behind the sheep (in frame). Search refreshes every 50 ticks.
+cmd /setblock 4 79 9 minecraft:obsidian
+cmd /setblock 3 80 9 minecraft:obsidian
+cmd /setblock 5 80 9 minecraft:obsidian
+cmd /setblock 4 80 8 minecraft:obsidian
+cmd /setblock 4 80 10 minecraft:obsidian
 frames 10
 capture esp/search_off
 setting Search|Holes|true
@@ -89,6 +102,7 @@ cmd /give @s minecraft:snowball 1
 frames 10
 capture esp/projectiles_off
 enable Projectiles
+ticks 1
 frames 3
 capture esp/projectiles
 disable Projectiles

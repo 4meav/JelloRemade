@@ -30,6 +30,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.device.DeviceInfo;
+import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -69,6 +70,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Random;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -91,7 +93,7 @@ import java.util.regex.Pattern;
  * <p>Supported so far: {@code mode}, {@code world}, {@code cmd}, {@code clear-chat}, {@code hide-gui}, {@code backdrop},
  * {@code open none|clickgui|keyboard|maps|snake|bird|spotlight|options|credits|mainmenu|changelog|switch|altmanager|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
  * {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]}, {@code key},
- * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code setting}, {@code ticks}, {@code fakeplayer}, {@code log},
+ * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code setting}, {@code seed}, {@code ticks}, {@code tick-clock}, {@code fakeplayer}, {@code log},
  * {@code quit}. Any other command stops the run with exit status 3, so missing coverage is never silent; with
  * {@code SIGMA_CAPTURE_LENIENT=1} it is logged as {@code [capture] SKIPPED} and the run goes on (the shots it affects
  * then fail the diff).
@@ -131,6 +133,11 @@ public final class CaptureRunner {
     /** 26.x picks the default skin by {@code floorMod(uuid.hashCode(), 18)}: 15 is the wide Steve. */
     private static final UUID WIDE_STEVE = new UUID(0L, 15L);
     private static int fakePlayers;
+    /** {@code tick-clock true}: game ticks follow the capture clock (frozen while it is pinned), not real time. */
+    private static boolean tickClock;
+    private static long tickClockOffset;
+    /** The old fork's {@code CaptureClock} random stream: same seed, reseeded by {@code seed n}. */
+    private static Random randomStream = new Random(0x51634AL);
     /** {@code mouse}/{@code point} moved the pointer in this command run; no frame has seen it there yet. */
     private static boolean moved;
     private static String pendingChars = "";
@@ -163,6 +170,8 @@ public final class CaptureRunner {
             ((MouseHandlerAccessor) mc.mouseHandler).sigma$setXpos(mouse[0]);
             ((MouseHandlerAccessor) mc.mouseHandler).sigma$setYpos(mouse[1]);
         }
+        // vanilla toasts (recipes, advancements) slide on real time and are not Sigma UI: never in a capture
+        mc.gui.toastManager().clear();
         if (executing) {
             return; // a nested frame (world loading): the clock runs, as in the old fork, but no commands
         }
@@ -401,10 +410,27 @@ public final class CaptureRunner {
                 setting(module(p[0]), p[1], p[2]);
                 return false;
             }
+            case "seed" -> {
+                // seed <n>: reseed the capture random stream (the old fork's CaptureClock.reseed)
+                randomStream = new Random(Long.parseLong(arg));
+                return false;
+            }
             case "ticks" -> {
-                // ticks <n>: wait for n client ticks (game ticks run on real time in both clients)
-                waitTicksUntil = ticks + Integer.parseInt(arg);
+                // ticks <n>: wait for n client ticks. Under tick-clock they follow the capture clock: run n * 50 ms.
+                if (tickClock) {
+                    pinned = false;
+                    waitFrames = (int) ((Long.parseLong(arg) * 50L + 15) / 16);
+                    repin = true;
+                } else {
+                    waitTicksUntil = ticks + Integer.parseInt(arg);
+                }
                 return true;
+            }
+            case "tick-clock" -> {
+                // tick-clock true|false: game ticks (entity animation, partial ticks) follow the capture clock
+                tickClock = Boolean.parseBoolean(arg);
+                tickClockOffset = Util.getMillis() - now;
+                return false;
             }
             case "fakeplayer" -> {
                 // fakeplayer <name> <x> <y> <z> <yaw>: a client-side remote player with the wide Steve skin
@@ -621,6 +647,16 @@ public final class CaptureRunner {
             }
         }
         throw new IllegalArgumentException("no setting " + name + " in " + module.getName());
+    }
+
+    /** The old fork's {@code CaptureClock.newRandom()}: a generator seeded from the capture stream in capture mode. */
+    public static Random newRandom() {
+        return ENABLED ? new Random(randomStream.nextLong()) : new Random();
+    }
+
+    /** The time {@code Minecraft.renderFrame} advances game ticks by: the capture clock under {@code tick-clock true}. */
+    public static long gameTimeMillis(long realMillis) {
+        return ENABLED && tickClock ? now + tickClockOffset : realMillis;
     }
 
     /** {@code Minecraft.tick} HEAD. */

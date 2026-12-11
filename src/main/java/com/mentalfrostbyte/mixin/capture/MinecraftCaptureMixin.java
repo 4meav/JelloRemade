@@ -1,10 +1,12 @@
 package com.mentalfrostbyte.mixin.capture;
 
 import com.mentalfrostbyte.jello.debug.capture.CaptureRunner;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -22,6 +24,12 @@ abstract class MinecraftCaptureMixin {
         if (CaptureRunner.ENABLED) {
             cir.setReturnValue(62);
         }
+    }
+
+    /** {@code tick-clock true}: game ticks advance by the capture clock instead of real time. */
+    @Redirect(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/DeltaTracker$Timer;advanceGameTime(J)I"))
+    private int sigma$captureGameTime(DeltaTracker.Timer timer, long realMillis) {
+        return timer.advanceGameTime(CaptureRunner.gameTimeMillis(realMillis));
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
