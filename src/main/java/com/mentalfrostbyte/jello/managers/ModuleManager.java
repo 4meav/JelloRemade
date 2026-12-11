@@ -16,9 +16,11 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -35,6 +37,8 @@ public class ModuleManager {
 
     private final Map<Class<? extends Module>, Module> moduleMap = new LinkedHashMap<>();
     private final Map<String, Module> modulesByName = new LinkedHashMap<>();
+    /** Old names of renamed modules ({@link Module#getLegacyNames()}); a current name always wins. */
+    private final Map<String, Module> modulesByLegacyName = new LinkedHashMap<>();
     private final List<Module> modules = new ArrayList<>();
     private KeyManager keyManager = new KeyManager(false);
     private final Supplier<ProfileManager> profileFactory;
@@ -61,6 +65,7 @@ public class ModuleManager {
         this.modules.clear();
         this.moduleMap.clear();
         this.modulesByName.clear();
+        this.modulesByLegacyName.clear();
     }
 
     /**
@@ -95,6 +100,17 @@ public class ModuleManager {
             this.moduleMap.put(module.getClass(), module);
             this.modules.add(module);
         }
+
+        for (Module module : this.modules) {
+            for (String legacyName : module.getLegacyNames()) {
+                if (this.modulesByName.containsKey(legacyName)) {
+                    Client.logger.warn("Ignoring legacy name {} of {}: a current module has that name", legacyName, module.getName());
+                } else if (this.modulesByLegacyName.putIfAbsent(legacyName, module) != null) {
+                    Client.logger.warn("Ignoring legacy name {} of {}: {} already claims it",
+                            legacyName, module.getName(), this.modulesByLegacyName.get(legacyName).getName());
+                }
+            }
+        }
     }
 
     public Map<Class<? extends Module>, Module> getModuleMap() {
@@ -115,9 +131,10 @@ public class ModuleManager {
         return (T) this.moduleMap.get(module);
     }
 
-    /** The module with this exact display name, or null. */
+    /** The module with this exact display name, else the one that had it as a legacy name, else null. */
     public Module getModuleByName(String name) {
-        return this.modulesByName.get(name);
+        Module module = this.modulesByName.get(name);
+        return module != null ? module : this.modulesByLegacyName.get(name);
     }
 
     public List<Module> getModulesByCategory(ModuleCategory category) {
@@ -144,17 +161,23 @@ public class ModuleManager {
 
         JsonElement mods = json == null ? null : json.get("mods");
         if (mods != null && mods.isJsonArray()) {
+            Set<String> currentNames = new HashSet<>();
             for (JsonElement element : mods.getAsJsonArray()) {
-                if (element == null || !element.isJsonObject()) {
+                String name = entryName(element);
+                if (name != null && this.modulesByName.containsKey(name)) {
+                    currentNames.add(name);
+                }
+            }
+
+            for (JsonElement element : mods.getAsJsonArray()) {
+                String name = entryName(element);
+                Module module = name != null ? this.getModuleByName(name) : null;
+                // An entry under an old name is skipped when the same array also has one under the current name.
+                if (module == null || !name.equals(module.getName()) && currentNames.contains(module.getName())) {
                     continue;
                 }
 
                 JsonObject moduleObject = element.getAsJsonObject();
-                JsonElement name = moduleObject.get("name");
-                Module module = name != null && name.isJsonPrimitive() ? this.modulesByName.get(name.getAsString()) : null;
-                if (module == null) {
-                    continue;
-                }
 
                 try {
                     module.initialize(moduleObject);
@@ -249,6 +272,14 @@ public class ModuleManager {
     /** The profile manager; null until {@link #loadProfileFromJSON(JsonObject, boolean)}. */
     public ProfileManager getConfigurationManager() {
         return this.profile;
+    }
+
+    private static String entryName(JsonElement element) {
+        if (element == null || !element.isJsonObject()) {
+            return null;
+        }
+        JsonElement name = element.getAsJsonObject().get("name");
+        return name != null && name.isJsonPrimitive() ? name.getAsString() : null;
     }
 
     private static String readProfileName(JsonObject json) {

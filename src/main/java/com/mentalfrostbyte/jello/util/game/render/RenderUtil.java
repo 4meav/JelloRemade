@@ -4,6 +4,9 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.RenderSystem116;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.compat.gl.Tessellator116;
+import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.buttons.keybind.Keys;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
@@ -28,8 +31,7 @@ import static com.mentalfrostbyte.compat.gl.GL11.GL_SCISSOR_TEST;
  * Sigma's 2D drawing helpers, ported verbatim on top of the compat GL layer ({@code compat.gl}).
  * <p>
  * Members of the 1.16 class that need classes owned by other lanes return once those classes are in main:
- * {@code renderWireframeBox}/{@code render3DColoredBox} (BoundingBox), {@code method11477} (Class2329),
- * {@code method11415}/{@code method11414} (CustomGuiScreen) and {@code getKeyName} (Keys, input mapping).
+ * {@code renderWireframeBox}/{@code render3DColoredBox} (BoundingBox) and {@code method11477} (Class2329).
  * The dead {@code drawCircle(boolean, ...)} (KillAuraOG has its own copy) is not ported.
  */
 public class RenderUtil {
@@ -485,6 +487,10 @@ public class RenderUtil {
         GL11.glPopMatrix();
     }
 
+    public static void method11415(CustomGuiScreen var0) {
+        startScissor(var0.getXA(), var0.getYA(), var0.getWidthA() + var0.getXA(), var0.getHeightA() + var0.getYA(), true);
+    }
+
     public static void drawRoundedButton(float var0, float var1, float var2, float var3, float var4, int color) {
         drawRoundedRect(var0, var1 + var4, var0 + var2, var1 + var3 - var4, color);
         drawRoundedRect(var0 + var4, var1, var0 + var2 - var4, var1 + var3, color);
@@ -611,6 +617,10 @@ public class RenderUtil {
         int var13 = Math.round(var5 + var11 / 4.0F);
         int var14 = Math.round(var6 + var12 / 6.0F);
         return new Rectangle(var13, var14, var9, var10);
+    }
+
+    public static Rectangle method11414(CustomGuiScreen var0) {
+        return new Rectangle(var0.getXA(), var0.getYA(), var0.getWidthA(), var0.getHeightA());
     }
 
     public static void method11457(float var0, float var1, float var2, float var3, int var4, float var5, float var6, float var7, float var8) {
@@ -800,6 +810,38 @@ public class RenderUtil {
         GL11.glEnd();
         RenderSystem116.enableTexture();
         RenderSystem116.disableBlend();
+    }
+
+    public static String getKeyName(int var0) {
+        for (Keys var6 : Keys.values()) {
+            if (var6.row == var0) {
+                return var6.name;
+            }
+        }
+
+        // 1.16: InputMappings.getInputByCode(var0, 0).getTranslationKey(). 26.3 input is SDL, so the old GLFW code is
+        // named through KeyManager's table; codes without a name keep 1.16's "key.keyboard.<code>" form.
+        String translationKey = var0 == -1 ? "scancode.0" : var0 > 7 ? KeyManager.migrateGlfwKey(var0) : null;
+        if (translationKey == null) {
+            translationKey = "key.keyboard." + var0;
+        }
+
+        String[] var8 = translationKey.split("\\.");
+        if (var8.length != 0) {
+            String var9 = var8[var8.length - 1];
+            if (!var9.isEmpty()) {
+                String var10 = "";
+                if (var0 <= 4) {
+                    var10 = "Mouse ";
+                }
+
+                return var10 + var9.substring(0, 1).toUpperCase() + var9.substring(1);
+            } else {
+                return "Unknown";
+            }
+        } else {
+            return "Unknown";
+        }
     }
 
     public static void method11429(float var0, float var1, float var2, float var3, int var4, int var5) {

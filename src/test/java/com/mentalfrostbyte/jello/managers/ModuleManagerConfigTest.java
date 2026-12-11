@@ -343,6 +343,51 @@ class ModuleManagerConfigTest {
         assertEquals(ModuleManager.DEFAULT_PROFILE, manager.getConfigurationManager().getCurrentConfig().profileName);
     }
 
+    static class Sprint extends Module {
+        Sprint() {
+            super(ModuleCategory.MOVEMENT, "Sprint", "Sprints for you");
+            this.addLegacyName("AutoSprint");
+            this.addLegacyName("Sprint");
+            this.registerSetting(new BooleanSetting("Keep Sprint", "Keep sprinting after a hit", false));
+        }
+    }
+
+    @Test
+    void anOldNameLoadsIntoTheRenamedModule() {
+        Sprint sprint = new Sprint();
+        assertEquals(List.of("AutoSprint"), sprint.getLegacyNames(), "own name and duplicates are ignored");
+        ModuleManager manager = new ModuleManager(() -> new ProfileManager(this.profileDir));
+        manager.registerModules(List.of(this.killAura, sprint));
+        try {
+            assertSame(sprint, manager.getModuleByName("AutoSprint"));
+            assertSame(sprint, manager.getModuleByName("Sprint"));
+
+            manager.loadProfileFromJSON(json("""
+                    {"mods": [{"name": "AutoSprint", "enabled": true, "options": [{"name": "Keep Sprint", "value": true}]}],
+                     "keybinds": [{"type": "mod", "target": "AutoSprint", "keyName": "key.keyboard.v"}]}
+                    """), false);
+            assertTrue(sprint.isEnabled());
+            assertTrue(sprint.getBooleanValueFromSettingName("Keep Sprint"));
+            assertEquals("key.keyboard.v", manager.getKeyManager().getKeybindFor(sprint));
+
+            // Saved under the new name only.
+            JsonObject saved = manager.writeModules(new JsonObject());
+            assertTrue(saved.toString().contains("\"name\":\"Sprint\""));
+            assertFalse(saved.toString().contains("AutoSprint"));
+
+            // When both names are present, the entry under the current name wins, in either order.
+            manager.loadProfileFromJSON(json("""
+                    {"mods": [{"name": "Sprint", "enabled": false}, {"name": "AutoSprint", "enabled": true}],
+                     "keybinds": [{"type": "mod", "target": "Sprint", "keyName": "key.keyboard.b"},
+                                  {"type": "mod", "target": "AutoSprint", "keyName": "key.keyboard.v"}]}
+                    """), false);
+            assertFalse(sprint.isEnabled());
+            assertEquals("key.keyboard.b", manager.getKeyManager().getKeybindFor(sprint));
+        } finally {
+            EventBus.unregister(sprint);
+        }
+    }
+
     @Test
     void configWritesAreAtomicAndCorruptFilesAreKept(@TempDir Path dir) throws IOException {
         Path file = dir.resolve("sigma5").resolve("config.json");
