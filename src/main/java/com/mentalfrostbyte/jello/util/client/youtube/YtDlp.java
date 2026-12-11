@@ -331,14 +331,14 @@ public final class YtDlp {
         Collector stderr = new Collector(process.getErrorStream(), 1 << 20, "stderr");
         try {
             if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                kill(process);
+                kill(process, stdout, stderr);
                 throw new YtDlpException("yt-dlp timed out after " + timeout.toSeconds() + " s", stderr.text());
             }
 
             stdout.thread.join(5000L);
             stderr.thread.join(5000L);
         } catch (InterruptedException exception) {
-            kill(process);
+            kill(process, stdout, stderr);
             throw exception;
         }
 
@@ -356,10 +356,22 @@ public final class YtDlp {
         return stdout.text();
     }
 
-    /** Kills yt-dlp and its children (a cmd.exe shim starts Python, which must die too). */
-    private static void kill(Process process) {
+    /**
+     * Kills yt-dlp and its children (a cmd.exe shim starts Python, which must die too), then waits briefly for them
+     * and for the output readers, so no thread outlives the call. Clears the interrupt flag of the calling thread.
+     */
+    private static void kill(Process process, Collector... collectors) {
         process.descendants().forEach(ProcessHandle::destroyForcibly);
         process.destroyForcibly();
+        Thread.interrupted();
+        try {
+            process.waitFor(2L, TimeUnit.SECONDS);
+            for (Collector collector : collectors) {
+                collector.thread.join(1000L);
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** Drains one output stream of the process on a daemon thread, keeping at most {@code limit} bytes. */

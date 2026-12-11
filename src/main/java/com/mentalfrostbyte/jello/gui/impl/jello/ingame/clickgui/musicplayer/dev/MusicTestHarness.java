@@ -306,7 +306,7 @@ public final class MusicTestHarness {
         List<String> left = Thread.getAllStackTraces().keySet().stream()
                 .filter(Thread::isAlive)
                 .map(Thread::getName)
-                .filter(name -> name.equals("Sigma Music") || name.startsWith("Sigma Music download") || name.startsWith("Sigma yt-dlp"))
+                .filter(name -> name.equals("Sigma Music") || name.equals("Sigma Music download") || name.equals("Sigma Music prefetch") || name.startsWith("Sigma yt-dlp"))
                 .toList();
         this.check(left.isEmpty(), "no playback threads left after stop " + left);
         LOGGER.info("[MU-TEST] Total failures: {}", this.failures);

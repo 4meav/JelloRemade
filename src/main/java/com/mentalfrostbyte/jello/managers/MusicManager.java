@@ -58,8 +58,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -119,6 +122,9 @@ public class MusicManager extends Manager implements MinecraftUtil {
     /** Upstream {@code field32170}. */
     private volatile double bufferedTime = 0.0;
     private final Map<String, CachedUrl> streamUrls = new ConcurrentHashMap<>();
+    /** yt-dlp lookups in progress, so a song's URL is looked up once even when playback waits on its prefetch. */
+    private final Map<String, CompletableFuture<URL>> resolving = new ConcurrentHashMap<>();
+    private final Set<Thread> prefetchThreads = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean installing = new AtomicBoolean();
     private final AtomicLong decodedFrames = new AtomicLong();
 
@@ -623,9 +629,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
         }
 
         try {
-            URL url = YtDlp.audioStreamUrl(videoId);
-            this.streamUrls.put(videoId, new CachedUrl(url, YtDlp.expiryMillis(url, now)));
-            return url;
+            return this.lookUpStreamUrl(videoId);
         } catch (YtDlp.YtDlpException exception) {
             String reason = exception.reason();
             if (reason.contains("blocked it in your country") || reason.contains("not available in your country")) {
@@ -639,6 +643,62 @@ public class MusicManager extends Manager implements MinecraftUtil {
         }
 
         return null;
+    }
+
+    /** Runs yt-dlp for the URL and caches it; waits instead if a lookup for the same song is already running. */
+    private URL lookUpStreamUrl(String videoId) throws IOException, InterruptedException {
+        CompletableFuture<URL> running = this.resolving.get(videoId);
+        if (running != null) {
+            try {
+                return running.get();
+            } catch (ExecutionException exception) {
+                if (exception.getCause() instanceof YtDlp.YtDlpException failed) {
+                    throw failed;
+                }
+                // Otherwise that lookup was stopped: try again here.
+            }
+        }
+
+        CompletableFuture<URL> lookup = new CompletableFuture<>();
+        this.resolving.put(videoId, lookup);
+        try {
+            URL url = YtDlp.audioStreamUrl(videoId);
+            this.streamUrls.put(videoId, new CachedUrl(url, YtDlp.expiryMillis(url, System.currentTimeMillis())));
+            lookup.complete(url);
+            return url;
+        } catch (IOException | InterruptedException | RuntimeException exception) {
+            lookup.completeExceptionally(exception);
+            throw exception;
+        } finally {
+            this.resolving.remove(videoId, lookup);
+        }
+    }
+
+    /**
+     * Looks up the URL of the song that plays next while this one plays, so that "next" and the move to the next
+     * song do not wait for yt-dlp (10 to 40 s per song). Failures are only logged: playback looks it up again.
+     */
+    private void prefetchStreamUrl(String videoId) {
+        CachedUrl cached = this.streamUrls.get(videoId);
+        if (cached != null && cached.expiresAt - URL_EXPIRY_MARGIN_MS > System.currentTimeMillis()
+                || this.resolving.containsKey(videoId) || !YtDlp.isAvailable()) {
+            return;
+        }
+
+        Thread thread = new Thread(() -> {
+            try {
+                this.lookUpStreamUrl(videoId);
+            } catch (InterruptedException exception) {
+                // Client stopping.
+            } catch (IOException | RuntimeException exception) {
+                LOGGER.info("Could not prefetch the stream of {}: {}", videoId, exception.toString());
+            } finally {
+                this.prefetchThreads.remove(Thread.currentThread());
+            }
+        }, "Sigma Music prefetch");
+        thread.setDaemon(true);
+        this.prefetchThreads.add(thread);
+        thread.start();
     }
 
     // ---- playback ----
@@ -662,6 +722,10 @@ public class MusicManager extends Manager implements MinecraftUtil {
         Session current = this.session;
         this.session = null;
         this.playing = false;
+        for (Thread prefetch : this.prefetchThreads) {
+            prefetch.interrupt(); // Kills its yt-dlp.
+        }
+
         if (current != null) {
             current.stop();
             try {
@@ -672,6 +736,15 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
             if (current.thread.isAlive()) {
                 LOGGER.warn("Music playback thread did not stop in time");
+            }
+        }
+
+        for (Thread prefetch : this.prefetchThreads) {
+            try {
+                prefetch.join(3000L);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                break;
             }
         }
     }
@@ -801,7 +874,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
                 URL url = MusicManager.this.resolveAudioStream(video.videoId);
                 if (url != null && this.isCurrent()) {
                     try {
-                        this.playTrack(video, url, size);
+                        this.playTrack(video, url, size, size > 1 ? this.videos.get((index + 1) % size) : null);
                     } catch (InterruptedIOException exception) {
                         throw exception;
                     } catch (IOException | LineUnavailableException | RuntimeException exception) {
@@ -836,7 +909,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
             }
         }
 
-        private void playTrack(YoutubeVideoData video, URL url, int listSize) throws IOException, LineUnavailableException, InterruptedException {
+        private void playTrack(YoutubeVideoData video, URL url, int listSize, YoutubeVideoData upcoming) throws IOException, LineUnavailableException, InterruptedException {
             String videoId = video.videoId;
             MusicStream musicStream = new MusicStream(new AudioStreamer.UrlSource() {
                 private URL current = url;
@@ -884,6 +957,10 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
                 LOGGER.info("Playing \"{}\" ({}): {} s, {} Hz, {} channel(s), {} MP4", video.title, videoId, trackDuration,
                         demuxer.getSampleRate(), demuxer.getChannelCount(), demuxer.isFragmented() ? "fragmented" : "progressive");
+                if (upcoming != null) {
+                    MusicManager.this.prefetchStreamUrl(upcoming.videoId);
+                }
+
                 Decoder decoder = new Decoder(demuxer.getDecoderSpecificInfo());
                 SampleBuffer sampleBuffer = new SampleBuffer();
                 AudioFormat format = null;
