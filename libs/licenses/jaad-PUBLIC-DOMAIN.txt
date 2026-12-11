@@ -1,0 +1,21 @@
+JAAD (Java Advanced Audio Decoder) - license notice
+=====================================================
+
+Sigma includes the AAC decoder of JAAD, package net.sourceforge.jaad.aac, as source code
+(src/main/java/net/sourceforge/jaad/aac). Only that package is included; JAAD's MP4 demultiplexer,
+ADTS reader, javax.sound SPI and command-line tools are not.
+
+Author:   in-somnia
+Project:  https://sourceforge.net/projects/jaadec/  (last release jaad-0.8.4, 2014-08-19)
+License:  Public Domain
+
+Provenance of the license (checked 2026-12-11):
+- The SourceForge project page lists the license as "Public Domain".
+- The project's Subversion history: revision r156 (2014-08-16, src and test) has the commit message
+  "removed license, changed to public domain". The source files at HEAD (for example
+  aac/Decoder.java), which match the ones included here, carry no license header.
+
+The author has dedicated JAAD to the public domain. No conditions apply to its use, modification or
+redistribution. This notice is kept for attribution and provenance only.
+
+Changes made in Sigma: none to the decoder sources (package-info.java files are from the original javadoc).
