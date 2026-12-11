@@ -2,7 +2,21 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.visuals",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"CameraMixin",
+		"ClientClockInstanceMixin",
+		"FirstPersonHandsAndItemsRendererMixin",
+		"GameRendererMixin",
+		"HudMixin",
+		"ItemStackMixin",
+		"KeyboardInputMixin",
+		"LevelExtractorMixin",
+		"LevelMixin",
+		"LightmapRenderStateExtractorMixin",
+		"MobEffectFogEnvironmentMixin",
+		"MouseHandlerMixin",
+		"ScreenEffectRendererMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
