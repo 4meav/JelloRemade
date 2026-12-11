@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Distance-field glyphs for Sigma's Slick fonts ({@code org.newdawn.slick.TrueTypeFont}), which draw them for the chars
  * outside their 1.16 bitmap atlas (anything past U+00FF: "…", arrows, non-Latin text) and for all chars when text is
- * drawn scaled ({@link #scaledText()}), so it stays sharp at any size.
+ * drawn magnified ({@link #magnifiedText()}), so it stays sharp at any size.
  * <p>
  * One field per face and code point, built at {@link #EM} px from the AWT outline (exact distance to the flattened
  * outline, {@link #SPREAD} texels each side) into shared atlas pages flagged {@link CompatTexture#distanceField}; the
@@ -59,17 +59,18 @@ public final class DistanceFieldFont {
     }
 
     /**
-     * True in a 2D Sigma frame whose current modelview does not map one unit to one framebuffer pixel: text drawn
-     * there is magnified or shrunk, which blurs the bitmap atlas.
+     * True in a 2D Sigma frame whose current modelview maps one unit to more than one framebuffer pixel: text drawn
+     * there is magnified, which blurs the bitmap atlas. Shrunk text keeps the atlas, sampled LINEAR as in 1.16 (the
+     * ClickGUI's 0.9 panels behind a settings group).
      */
-    public static boolean scaledText() {
+    public static boolean magnifiedText() {
         if (GlWorld.active || !GlState.inFrame()) {
             return false;
         }
 
         float det = Math.abs(GlState.modelview.m00() * GlState.modelview.m11() - GlState.modelview.m01() * GlState.modelview.m10());
         float scale = (float) Math.sqrt(det) * GlState.guiScale;
-        return Math.abs(scale - 1.0F) > 0.02F;
+        return scale > 1.02F;
     }
 
     /** The advance of {@code codePoint} at {@code size} px, rounded to whole px like the Slick fonts' advances. */

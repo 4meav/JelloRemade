@@ -58,10 +58,10 @@ Sigma pipelines are compiled into the startup pipeline cache at the end of `Game
 - `DefaultClientFont` draws the 1.16 `ascii.png` bitmap font (1.16 width rule, NEAREST); only `ascii.png` glyphs exist (accented/non-Latin chars advance 6 and draw nothing).
 
 ## Fonts (Slick `TrueTypeFont`: `ResourceRegistry.Jello*Font*`, `RegularFont*`)
-- Chars 0-255 are drawn from the 1.16 bitmap atlas when one unit is one framebuffer pixel, as in 1.16.
+- Chars 0-255 are drawn from the 1.16 bitmap atlas when one unit is one framebuffer pixel or less (shrunk text samples it LINEAR), as in 1.16.
 - Distance-field glyphs (`compat.gl.DistanceFieldFont`, sharp at any size) are drawn for:
   - chars outside the atlas (U+0100 and up: "…", arrows, ✓, Cyrillic, Greek, CJK, Hangul …); the face's own glyph when it has one, otherwise the JDK's composite Dialog font, which falls back across the system fonts;
-  - every char of text drawn scaled (the modelview scale is off 1 by more than 2%: zoom animations, `glScalef` around text, HiDPI sizes without a 2x font).
+  - every char of text drawn magnified (the modelview scale is above 1 by more than 2%: zoom-in animations, `glScalef` around text, HiDPI sizes without a 2x font). Shrunk text keeps the atlas for 1.16 parity (the ClickGUI's 0.9 panels behind a settings group).
   `getWidth` includes the fallback glyphs' advances. Shadow fonts (`*_1`, blurred) advance over chars outside the atlas without drawing them.
 - **Tabular digits:** `font.tabular()` (e.g. `ResourceRegistry.JelloLightFont20.tabular()`) is the same font with every digit 0-9 advancing as far as the widest one, centred. Use it for drawing and `getWidth` alike for numbers that change (coordinates, ping, ETA, timers). Helvetica Neue (Jello) digits already share one advance; the SF UI faces' digits do not.
 
