@@ -2,7 +2,9 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.movement",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"LivingEntityAccessor"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
