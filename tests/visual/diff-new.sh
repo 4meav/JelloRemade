@@ -8,6 +8,8 @@ V="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 S="$1"; CONFIGS="${2:-1280x720-s2 1280x720-s4 1920x1080-s2 1920x1080-s4}"; GPU="${3:-nvidia-rtx4060ti-610.88}"
 # shot-name prefixes this scenario captures, e.g. "gallery/" or "world/,clickgui/,screens/"
 ONLY="$(grep -E '^capture ' "$V/scenarios/$S.txt" | awk '{split($2,p,"/"); print p[1]"/"}' | sort -u | paste -sd, -)"
+# skip what the new client cannot do yet (logged as [capture] SKIPPED; the shots it affects then fail the diff)
+export SIGMA_CAPTURE_LENIENT="${SIGMA_CAPTURE_LENIENT:-1}"
 status=0
 for c in $CONFIGS; do
   res="${c%-s*}"; gs="${c##*-s}"

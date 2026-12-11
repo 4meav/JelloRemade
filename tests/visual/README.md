@@ -47,8 +47,10 @@ holds the numbers. The exit status is 1 if any shot fails or is missing.
     under the HUD and the screen. The Sigma blur must blur it, as it blurs the world under a Sigma screen.
     `gallery-blur/r00` (radius 0) is pixel-exact against the old client.
 
-  It supports the commands needed for `gallery`, `gallery-blur` and `jello-clickgui` so far. Any other command fails
-  the run (exit 3). Run it with `bash tests/visual/new-client-run.sh <scenario> <w> <h> <guiScale> <out>`, or capture and
+  It supports the commands needed for `gallery`, `gallery-blur` and `jello-clickgui` so far, plus `enable`, `disable`
+  and `notify`. Any other command fails the run (exit 3). With `SIGMA_CAPTURE_LENIENT=1`, which `diff-new.sh` sets,
+  the command is logged as `[capture] SKIPPED` and the run goes on. An unsupported `open` leaves no screen, so the
+  shots it affects fail the diff instead of silently showing the previous screen. Run it with `bash tests/visual/new-client-run.sh <scenario> <w> <h> <guiScale> <out>`, or capture and
   diff in one go with `bash tests/visual/diff-new.sh <scenario> [configs]`.
 
 In the old client's capture mode:
@@ -56,7 +58,13 @@ In the old client's capture mode:
 - **Clock.** Every Sigma `System.currentTimeMillis/nanoTime`, `new Date()`, `Math.random()` and
   `new Random()` goes through `CaptureClock`. The clock is virtual: it starts at epoch
   1 600 000 000 000 and advances 16 ms per rendered frame, or stays pinned while a scenario
-  holds it. Randomness is seeded.
+  holds it. Randomness is one seeded stream (`seed <n>` reseeds it). The new client's capture mode
+  has the same clock (`SigmaClock`) and stream (`CaptureRunner.newRandom()`); there only the main
+  menu's floating bubbles draw from it, so scenarios reseed right before `open mainmenu`.
+- **FPS, ticks, toasts.** `Minecraft.getFps()` reports a fixed 62 (one 16 ms frame): TabGUI's slide
+  speed depends on it. Game ticks run on real time unless a scenario says `tick-clock true` (entity
+  idle animation then repeats exactly). Vanilla toasts are cleared every frame (real-time animation,
+  not Sigma UI).
 - **Input.** Real mouse and keyboard input is ignored. The scenario sets the mouse position and
   injects clicks, keys and typed characters.
 - **Network.** The network is off: dead proxies, no Discord RPC, and the bundled head texture
@@ -71,6 +79,10 @@ In the old client's capture mode:
   to the window and swapped. The image is written as an RGB PNG, and `manifest.jsonl` gets its
   name, sha256, size, GUI scale, frame number and clock. `env.json` records GL vendor/renderer/version,
   Java and OS.
+- **Music player.** The 8 station tabs are built by racing threads, so their order was random per open.
+  The capture fork runs the loaders inline in declaration order (Trap Nation, Chill Nation, VEVO, Rap Nation,
+  MrSuicideSheep, Trap City, CloudKid, NCS), with the network off (no songs or thumbnails). The new client
+  must do the same under `CaptureRunner.ENABLED` (lane MU).
 - **World.** In-world shots use a void, peaceful spectator world (`world capture`, seed
   20201216, no daylight/weather cycle). The player is teleported to 0.5 80 0.5 facing south at
   noon. `backdrop true` draws the fixed photo (`Resources.backgroundPNG`, 1:1 from the top-left)
@@ -92,9 +104,14 @@ One command per line; `#` starts a comment.
 | `capture <name>` | Capture the next frame as `<name>.png` |
 | `mouse <x> <y>` | Pin the mouse. Values are window pixels (= Sigma coordinates) or `w`/`h`/`cx`/`cy` with an optional ±offset |
 | `point <text or name> [\| fx fy]` | Mouse to the visible Sigma element whose text (first) or name matches, at fraction fx, fy of its box (default centre) |
-| `click [right]` | Press now, release next frame |
+| `click [right]` | Press now, release next frame. The new client first lets one frame pass if the pointer just moved (Sigma hit-tests with the last frame's hover state; 1.16 got that frame from its tick-time input drain) |
 | `key <glfw code\|escape\|enter>`, `type <text>`, `scroll <dy>` | Injected input |
-| `enable/disable <Module>`, `setting <Module>\|<Setting>\|<value>` | Module state, no sounds |
+| `enable/disable <Module>`, `setting <Module>\|<Setting>\|<value>` | Module state, no sounds; the value is parsed as the setting's type. The new client also accepts 1.16 module names (legacy names) |
+| `ticks <n>` | Wait for n client ticks (real time; under `tick-clock true`: run the clock n × 50 ms) |
+| `tick-clock true\|false` | Game ticks (entity animation, partial ticks) follow the capture clock, frozen while it is pinned; `true` restarts the tick timer at partial tick 0 |
+| `sleep-real <ms>` | Keep rendering for ms of real time with the capture clock unchanged (wait for server commands' packets) |
+| `seed <n>` | Reseed the capture random stream |
+| `fakeplayer <name> <x> <y> <z> <yaw>` | Client-side remote player, fixed UUID, Steve skin in both clients (26.3: the wide Steve) |
 | `notify <title>\|<text>` | Sigma notification |
 | `loading <0..1>\|off` | Sigma loading overlay at a fixed progress |
 | `world <name>` | Create or load the void spectator world and wait until it is ready |
