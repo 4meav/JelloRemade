@@ -176,3 +176,11 @@ client). Classic mode is out of scope (Jello client only).
    byte-identical and copies them into `reference/<gpu-id>/`.
 5. `bash capture/atlas-dump.sh <JAVA_HOME> <dir>` dumps the atlases headlessly. Then run
    `python -I tests/visual/atlas_diff.py <dirA> <dirB>`.
+
+## ESP: on minus off
+
+`jello-esp` shots differ from the 1.16 references in vanilla rendering (sky, fog, the hand skin), so the whole-frame gate does not apply to them. Compare each module shot with its "off" partner instead:
+
+    python -I tests/visual/esp_onoff.py <old dir with esp/> <new dir with esp/>
+
+For every pair it prints the overlay pixels (|on - off| > 16) in each client, their IoU, and the share of the overlap drawn in the same colour (within 16).
