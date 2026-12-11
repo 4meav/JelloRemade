@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import java.util.Optional;
 
 /**
- * BetterTooltips: items without a vanilla tooltip image (shulker boxes, ender chests, maps, food) get a preview.
+ * ShulkerInfo: items without a vanilla tooltip image (shulker boxes, ender chests, maps, food) get a preview.
  */
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin {
