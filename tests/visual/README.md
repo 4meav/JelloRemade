@@ -58,7 +58,13 @@ In the old client's capture mode:
 - **Clock.** Every Sigma `System.currentTimeMillis/nanoTime`, `new Date()`, `Math.random()` and
   `new Random()` goes through `CaptureClock`. The clock is virtual: it starts at epoch
   1 600 000 000 000 and advances 16 ms per rendered frame, or stays pinned while a scenario
-  holds it. Randomness is seeded.
+  holds it. Randomness is one seeded stream (`seed <n>` reseeds it). The new client's capture mode
+  has the same clock (`SigmaClock`) and stream (`CaptureRunner.newRandom()`); there only the main
+  menu's floating bubbles draw from it, so scenarios reseed right before `open mainmenu`.
+- **FPS, ticks, toasts.** `Minecraft.getFps()` reports a fixed 62 (one 16 ms frame): TabGUI's slide
+  speed depends on it. Game ticks run on real time unless a scenario says `tick-clock true` (entity
+  idle animation then repeats exactly). Vanilla toasts are cleared every frame (real-time animation,
+  not Sigma UI).
 - **Input.** Real mouse and keyboard input is ignored. The scenario sets the mouse position and
   injects clicks, keys and typed characters.
 - **Network.** The network is off: dead proxies, no Discord RPC, and the bundled head texture
@@ -98,10 +104,12 @@ One command per line; `#` starts a comment.
 | `capture <name>` | Capture the next frame as `<name>.png` |
 | `mouse <x> <y>` | Pin the mouse. Values are window pixels (= Sigma coordinates) or `w`/`h`/`cx`/`cy` with an optional ±offset |
 | `point <text or name> [\| fx fy]` | Mouse to the visible Sigma element whose text (first) or name matches, at fraction fx, fy of its box (default centre) |
-| `click [right]` | Press now, release next frame |
+| `click [right]` | Press now, release next frame. The new client first lets one frame pass if the pointer just moved (Sigma hit-tests with the last frame's hover state; 1.16 got that frame from its tick-time input drain) |
 | `key <glfw code\|escape\|enter>`, `type <text>`, `scroll <dy>` | Injected input |
 | `enable/disable <Module>`, `setting <Module>\|<Setting>\|<value>` | Module state, no sounds; the value is parsed as the setting's type. The new client also accepts 1.16 module names (legacy names) |
-| `ticks <n>` | Wait for n client ticks (game ticks run on real time in both clients; use it for tick-driven module refreshes) |
+| `ticks <n>` | Wait for n client ticks (real time; under `tick-clock true`: run the clock n × 50 ms) |
+| `tick-clock true\|false` | Game ticks (entity animation, partial ticks) follow the capture clock, frozen while it is pinned |
+| `seed <n>` | Reseed the capture random stream |
 | `fakeplayer <name> <x> <y> <z> <yaw>` | Client-side remote player, fixed UUID, Steve skin in both clients (26.3: the wide Steve) |
 | `notify <title>\|<text>` | Sigma notification |
 | `loading <0..1>\|off` | Sigma loading overlay at a fixed progress |
