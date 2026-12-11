@@ -1,0 +1,49 @@
+# Event dispatch sites (lane A)
+
+The hooks live in `com.mentalfrostbyte.mixin.core`, registered in `sigma.core.mixins.json`. Every injection is required
+(`defaultRequire 1`). Start the client with `-Dsigma.mixin.audit=true` (for example through `JAVA_TOOL_OPTIONS`) to load
+every target once the client has started, so a stale injection fails at startup.
+
+Unless the row says otherwise, events fire on the **render (main) thread**.
+
+| Event | Site (26.3) | Cancel | Notes |
+|---|---|---|---|
+| `EventUpdate` | `LocalPlayer.tick` HEAD | skips the tick and that tick's `sendChanges` | |
+| `EventMotion` | `LocalPlayer.sendPosition`: pre at HEAD, post at RETURN (same object, `postUpdate()`) | pre: no sprint/move packet, no post | x/y/z/yaw/pitch/onGround/horizontalCollision replace every read in the method, so they go into the packet and into `xLast`.. `lastHorizontalCollision`. `getRunnableList()` runs before post. |
+| `EventMove` | `LocalPlayer.move(MoverType, Vec3)` wrap | skips the move | A changed vector replaces the argument. If the argument was the player's own delta movement, `setDeltaMovement` is set to it too. |
+| `EventJump` | `LivingEntity.jumpFromGround`, local player only | ignored | x/z replace the motion the jump starts from, y takes part in `max(jumpPower, y)`, and yaw sets the sprint-boost direction. |
+| `EventStep` | `Entity.collide`, local player only, when vanilla is about to take a step-up result | returns the non-step collided move (with any `setX/Y/Z` applied) | `getHeight()` is the actual rise. It fires only for steps that happen; the old hook also fired for steps it computed but did not take. |
+| `EventSafeWalk` | `Player.maybeBackOffFromEdge`, local player only: pre (`onEdge=true`) on entry, post (`onEdge=false`) on every exit | n/a | Post runs before `collide`, so a step height set there applies to this move. `SAFE` forces the back-off, bypassing the flying, upward-motion, mover-type, sneak and on-ground checks. |
+| `EventBlockCollision` | `BlockCollisions.computeNext`, each block shape looked up for the local player | n/a | **Main thread** (the player's own collision queries; other entities and the server never fire it). Covers every axis and edge or pose checks. `getBlockPos()` is vanilla's mutable cursor: copy it to keep it. |
+| `EventMoveButton`, `EventMoveInput` | `LocalPlayer.aiStep`, after `input.tick()`, before `EventSlowDown` | n/a | Impulses use the old units (-1..1 per axis). Changes are written back into `input.keyPresses` (jump, sneak, directions) and `moveVector` (normalized only when longer than 1) (CR-M2-3). A changed `sneakFactor` replaces the sneaking-speed attribute in `modifyInput`. |
+| `EventPushBlock` | `LocalPlayer.moveTowardsClosestSpace` HEAD | skips the push | |
+| `EventUpdatePlayerActionState` | `LocalPlayer.applyInput` HEAD | n/a | |
+| `EventSlowDown` | `LocalPlayer.aiStep`, after `input.tick()`, only while using an item and not riding | input multiplier 1.0 and no item-use sprint block (CR-M2-4) | `slowDown` replaces `itemUseSpeedMultiplier()` in `modifyInput`. |
+| `EventSprint` | `LocalPlayer.aiStep`, after `input.tick()` | cannot start sprinting, and a running sprint stops | |
+| `EventReceivePacket` | `Connection.channelRead0`, client side (the read path only) | drops the packet | **Netty thread**. `setPacket` replaces the packet. A bundle fires as a whole, then once per sub-packet; dropped or replaced sub-packets rebuild the bundle. Packets replayed later through `Packet#handle` (DelayAntiKB) do not fire again. |
+| `EventSendPacket` | `Connection.send(Packet, listener, flush)` HEAD, client side | drops the packet | Whichever thread sends (main thread for gameplay packets). `PacketSender.sendNoEventPacket` bypasses it (CR-M2-2). |
+| `EventRunLoop` | `Minecraft.runTick` HEAD | n/a | every frame |
+| `EventLoadWorld` | `Minecraft.setLevel` TAIL | n/a | join and dimension change |
+| `EventUseItem` / `EventPlace` | `Minecraft.handleKeybinds`, before the first `isUsingItem()` | n/a | `useItem` replaces "use key held" for the rest of `handleKeybinds`. `EventPlace` fires only while no item is in use. |
+| `EventStopUseItem` | `MultiPlayerGameMode.releaseUsingItem` call in `handleKeybinds` | keeps using the item | |
+| `EventClick` | HEAD of `startAttack` (LEFT), `startUseItem` (RIGHT), `pickBlockOrEntity` (MID) | aborts the click | |
+| `EventRayTraceResult` | around `MultiPlayerGameMode.attack` in `startAttack` | pre: no attack, swing or packet | Post is the same object after `unhover()`. |
+| `EventRender2D` | `GameRenderer.extract`, before `extractCamera` (world frames only) | n/a | Before camera/entity interpolation, as before. |
+| `EventRender3D` | Fabric `LevelRenderEvents.END_MAIN` (end of the main level pass, before the hand) in `jello.hooks.CoreHooks` | n/a | Skipped when `Client.dontRenderHand` is set or there is no player. `CoreHooks.levelContext()` gives the pass's context during the call. Lane B adds the GL 1.x world-mode frame around it; until then the compat layer drops the draws. |
+| `EventRender2DCustom` | Fabric HUD element before `VanillaHudElements.CROSSHAIR`, inside a Sigma HUD frame | n/a | Only when it has listeners. Draws above all camera overlays (vanilla merged vignette and pumpkin into one element). |
+| `EventRenderNameTag` | `EntityRenderer.extractNameTags`, on the `shouldShowName` result, for any entity vanilla would label | hides the tag | Render thread, during render-state extraction. |
+| `EventRenderBlocks` | `ModelBlockRenderer.shouldRenderFace` HEAD | hides the face | `setShouldRenderSide(true)` forces the face. **Chunk-build worker threads**: listeners must be thread-safe. Not covered yet: Sodium. |
+| `EventRenderGUI` | around `Hud.displayScoreboardSidebar`, only with an objective shown (CR-M6-2) | pre: skips the sidebar | `getGraphics()` is the HUD extractor. |
+| `EventKeyPress` | `KeyboardHandler.keyPress` HEAD (no screen; TAB in chat) and `MouseHandler.onButton` HEAD (no screen) | swallows the input | Old GLFW key and button codes (`KeyManager.toGlfwKey`). Keybinds toggle on press only. |
+| `EventMouseHover` | key or mouse release, no screen | mouse: swallows the release | Old key-release event, misnamed. |
+| `EventMouse` | `MouseHandler.onScroll` HEAD, unless a Sigma screen is open | swallows the scroll | |
+
+Texture cleanup: `Client.releaseTextures()` runs at `GameRenderer.render` TAIL.
+
+Crosshair pick: while `RotationService.isPickOverride()` is set, `LocalPlayer.pick` aims the block and entity pick along `RotationService.getYaw()/getPitch()` (KillAura "Raytrace"). After the pick in `Minecraft.tick`, `RotationService.resetToPlayer` clears the override. `RotationService.onRotationSent` runs after each `EventMotion` send.
+
+Key binds: `KeyManager.press` toggles modules and opens screen binds through `GuiManager.openScreenByName`. A fresh config binds Right Shift to "Click GUI" and B to "Baritone Hub" (W2-3).
+
+`GameTimer`: `Minecraft.getTickTargetMillis` (the tick length `DeltaTracker.Timer` divides by) is divided by `GameTimer.getSpeed()`. The vanilla value already follows the server's `TickRateManager`.
+
+Not yet hooked: the Sodium path for `EventRenderBlocks`, NoSlow's remaining hooks, the FakeForge brand, lifecycle hooks, `SessionAccess.swap`, and the other dispatch sites from research 01 §5.

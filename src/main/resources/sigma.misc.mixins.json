@@ -2,7 +2,13 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.misc",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"ClientHandshakePacketListenerImplMixin",
+		"ConnectScreenMixin",
+		"DisconnectedScreenAccessor",
+		"MinecraftMixin",
+		"MultiPlayerGameModeAccessor"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
