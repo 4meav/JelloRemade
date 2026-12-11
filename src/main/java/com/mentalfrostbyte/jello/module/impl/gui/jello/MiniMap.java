@@ -8,7 +8,6 @@ import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.minimap.MinimapChunkHandler;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -42,7 +41,6 @@ import java.util.List;
  *   <li>The colours come from W1's {@code WaypointsManager.getWaypointHeight}.</li>
  * </ul>
  */
-@InDevelopment
 public class MiniMap extends Module {
     private static float field23708 = 64.0F;
     public ByteBuffer field23704 = null;

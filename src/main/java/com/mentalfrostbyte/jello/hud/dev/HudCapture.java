@@ -64,8 +64,7 @@ public final class HudCapture {
     private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
     private static final String WORLD = "m6-hud-capture";
     private static final String[] JELLO_MODULES = {
-            "TabGUI", "ActiveMods", "KeyStrokes", "Compass", "Coords", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
-    // MiniMap joins once W1's WaypointsManager.getWaypointHeight is on main (it throws TODO(W1) until then).
+            "TabGUI", "ActiveMods", "MiniMap", "KeyStrokes", "Compass", "Coords", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
     private static final String[] CLASSIC_MODULES = {"TabGUI", "ActiveMods", "ChatCleaner", "AutoRespawn"};
 
     private record Step(long atMs, Runnable action) {
@@ -105,7 +104,7 @@ public final class HudCapture {
     private static final long STARTED = System.currentTimeMillis();
 
     private static void run(Minecraft mc) {
-        if (stage < 3 && System.currentTimeMillis() - STARTED > 180_000L) {
+        if (stage < 3 && System.currentTimeMillis() - STARTED > 240_000L) {
             Client.logger.error("HUD capture: timed out at stage {}", stage);
             stage = 3;
             mc.stop();
@@ -374,10 +373,10 @@ public final class HudCapture {
             }
         }));
         STEPS.add(new Step(7600, () -> capture(mc, "editor")));
-        // Drag KeyStrokes (press, move, release in one tick, so the real mouse cannot interfere).
+        // Drag KeyStrokes, under the MiniMap (press, move, release in one tick, so the real mouse cannot interfere).
         STEPS.add(new Step(7700, () -> {
             if (SigmaScreenHost.current() != null && SigmaScreenHost.current().getRoot() instanceof HudEditorScreen editor) {
-                editor.onClick(85, 300, 0);
+                editor.onClick(85, 460, 0);
                 editor.updatePanelDimensions(885, 500);
                 editor.onClick2(885, 500, 0);
             }
@@ -387,6 +386,7 @@ public final class HudCapture {
         STEPS.add(new Step(8900, () -> capture(mc, "hud_moved")));
         STEPS.add(new Step(9000, () -> {
             HudLayoutStore.reset("sigma.keystrokes");
+            HudLayoutStore.reset("sigma.minimap");
             HudLayoutStore.save();
         }));
         STEPS.add(new Step(9500, () -> capture(mc, "hud_reset")));
@@ -569,8 +569,86 @@ public final class HudCapture {
             activeModsSuffixTest(false);
             suffixText = null;
         }));
+        // MiniMap over terrain (the void world only shows the empty-map colour): a patch of grass with a pond, a sand
+        // shore and a stone road at x/z 2000, built before MiniMap samples it (1.16 samples a chunk once, when its
+        // neighbours are loaded), so the map is turned off for the build and on again after. Render distance 8: at
+        // lane V's 4 the server never sends the window's -5,-5 corner chunk (circular tracking), the client returns its
+        // empty chunk at 0,0 for it, and away from spawn that stalls the map's chunk list (1.16 did the same at 4).
         STEPS.add(new Step(24600, () -> {
+            mc.options.renderDistance().set(8);
+            mc.options.broadcastOptions(); // the server sends chunks to the client's requested view distance
+            setModule("MiniMap", false);
+            command(mc, "forceload add 1936 1936 2063 2063");
+            command(mc, "tp @s 2000.5 80 2000.5 0 0");
         }));
+        STEPS.add(new Step(26600, () -> {
+            command(mc, "fill 1936 60 1936 2063 60 2063 minecraft:grass_block");
+            command(mc, "fill 1990 60 2010 2030 60 2045 minecraft:sand");
+            command(mc, "fill 1994 60 2014 2026 60 2041 minecraft:water");
+            command(mc, "fill 1998 60 1936 2003 60 2063 minecraft:stone");
+            command(mc, "fill 1950 60 1950 1975 64 1975 minecraft:oak_leaves");
+        }));
+        STEPS.add(new Step(27600, () -> setModule("MiniMap", true)));
+        STEPS.add(new Step(34500, HudCapture::logMiniMapBuffer));
+        STEPS.add(new Step(34600, () -> capture(mc, "minimap_terrain")));
+        STEPS.add(new Step(34700, () -> {
+            command(mc, "tp @s 0.5 80 0.5 0 0");
+            command(mc, "forceload remove all");
+            mc.options.renderDistance().set(4);
+            mc.options.broadcastOptions();
+        }));
+        STEPS.add(new Step(35000, () -> {
+        }));
+    }
+
+    /** How many distinct colours MiniMap's map image holds (1: nothing sampled but the empty-map colour). */
+    private static void logMiniMapBuffer() {
+        if (!(Client.getInstance().moduleManager.getModuleByName("MiniMap") instanceof com.mentalfrostbyte.jello.module.impl.gui.jello.MiniMap map)) {
+            return;
+        }
+        java.nio.ByteBuffer image = map.field23704;
+        java.util.Set<Integer> colours = new java.util.HashSet<>();
+        if (image != null) {
+            for (int i = 0; i + 2 < image.limit(); i += 3) {
+                colours.add((image.get(i) & 0xFF) << 16 | (image.get(i + 1) & 0xFF) << 8 | image.get(i + 2) & 0xFF);
+            }
+        }
+        Minecraft mc = mc();
+        if (mc.player != null && mc.level != null) {
+            net.minecraft.world.level.ChunkPos centre = mc.player.chunkPosition();
+            int empty = 0;
+            java.util.Set<String> emptyPos = new java.util.LinkedHashSet<>();
+            for (int dx = -5; dx < 5; dx++) {
+                for (int dz = -5; dz < 5; dz++) {
+                    net.minecraft.world.level.chunk.LevelChunk chunk = mc.level.getChunk(centre.x() + dx, centre.z() + dz);
+                    if (chunk == null || chunk instanceof net.minecraft.world.level.chunk.EmptyLevelChunk) {
+                        empty++;
+                        emptyPos.add((centre.x() + dx) + "," + (centre.z() + dz) + "->" + (chunk == null ? "null" : chunk.getPos().toString())
+                                + " hasChunk=" + mc.level.getChunkSource().hasChunk(centre.x() + dx, centre.z() + dz));
+                    }
+                }
+            }
+            Client.logger.info("HUD capture: MiniMap window: {} of 100 chunks empty, empty positions {}, render distance {}, server view {}",
+                    empty, emptyPos, mc.options.renderDistance().get(),
+                    mc.getSingleplayerServer() == null ? -1 : mc.getSingleplayerServer().getPlayerList().getViewDistance());
+        }
+        Client.logger.info("HUD capture: MiniMap on={} player chunk {} image {} bytes, {} chunk handlers, {} distinct colours {}",
+                map.isEnabled(), mc().player == null ? null : mc().player.chunkPosition(),
+                image == null ? -1 : image.limit(), map.field23716.size(), colours.size(),
+                colours.stream().limit(8).map(Integer::toHexString).toList());
+    }
+
+    private static Minecraft mc() {
+        return Minecraft.getInstance();
+    }
+
+    private static void setModule(String name, boolean on) {
+        Module module = Client.getInstance().moduleManager.getModuleByName(name);
+        if (module == null) {
+            Client.logger.warn("HUD capture: no module {}", name);
+        } else {
+            module.setEnabled(on);
+        }
     }
 
     private static final List<Module> paused = new ArrayList<>();
