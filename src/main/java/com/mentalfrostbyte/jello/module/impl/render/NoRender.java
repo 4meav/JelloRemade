@@ -11,6 +11,8 @@ import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
 import team.sdhq.eventBus.annotations.EventTarget;
 
+import java.util.Set;
+
 /**
  * New P0 parity module that merges upstream AntiBlind, NoHurtCam, LowFire and NoServerInfo. Every option only
  * flips a flag in {@link VisualsHooks}; the mixins in {@code mixin.visuals} read them:
@@ -25,6 +27,8 @@ import team.sdhq.eventBus.annotations.EventTarget;
 public class NoRender extends Module {
     /** Upstream LowFire's fire height, used here as the overlay's alpha (26.3 draws the fire overlay at full height). */
     private static final float LOW_FIRE_ALPHA = 0.14F;
+    /** Upstream modules merged into this one. */
+    private static final Set<String> MERGED = Set.of("AntiBlind", "NoHurtCam", "LowFire", "NoServerInfo");
 
     public NoRender() {
         super(ModuleCategory.RENDER, "NoRender", "Hides overlays and effects that get in the way");
@@ -50,11 +54,9 @@ public class NoRender extends Module {
             });
         }
 
-        // Old configs and keybinds of the four merged modules land here (F1 CR-1); initialize(JsonObject) maps them.
-        this.addLegacyName("AntiBlind");
-        this.addLegacyName("NoHurtCam");
-        this.addLegacyName("LowFire");
-        this.addLegacyName("NoServerInfo");
+        // CR-M5-1: once lane D unregisters the four merged stubs, each of MERGED becomes a legacy name here
+        // (for (String name : MERGED) this.addLegacyName(name);) and initialize(JsonObject) maps their old entries.
+        // ModuleRegistryTest rejects a legacy name that is still a registered module, so not before.
     }
 
     @Override
@@ -127,7 +129,7 @@ public class NoRender extends Module {
     public JsonObject initialize(JsonObject config) {
         JsonElement name = config.get("name");
         String legacyName = name != null && name.isJsonPrimitive() ? name.getAsString() : this.getName();
-        if (!this.getLegacyNames().contains(legacyName)) {
+        if (!MERGED.contains(legacyName)) {
             return super.initialize(config);
         }
 
