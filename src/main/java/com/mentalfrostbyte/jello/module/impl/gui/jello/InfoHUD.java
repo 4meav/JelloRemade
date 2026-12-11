@@ -152,7 +152,7 @@ public class InfoHUD extends Module {
     public int renderPlayerModel(int x, int y, int height) {
         // 1.16 drawEntityOnScreen(x + height / 2, y, height / 2, mc.player): feet at (posX, posY), model scale
         // height / 2, the player's own rotation, no camera rotation, no shadow, full-bright light.
-        RenderUtil.drawEntityOnScreen(x + height / 2, y, height / 2, mc.player);
+        // TODO(CR-M6-4): RenderUtil.drawEntityOnScreen(x + height / 2, y, height / 2, mc.player) once lane B adds it.
         return height - 24;
     }
 }

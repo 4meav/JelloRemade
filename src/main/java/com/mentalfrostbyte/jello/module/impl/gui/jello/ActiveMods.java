@@ -109,7 +109,7 @@ public class ActiveMods extends Module {
         if (!this.isEnabled()) return;
         if (mc.player != null) {
             if (!event.pre) {
-                event.getGraphics().pose().translate(0.0F, (float) (-this.totalHeight));
+                shiftScoreboard(event, (float) (-this.totalHeight));
             } else {
                 Collection<PlayerScoreEntry> scores = getScores();
                 int offset = 0;
@@ -131,10 +131,18 @@ public class ActiveMods extends Module {
                     this.totalHeight = 0;
                 } else {
                     this.totalHeight = (y - windowCenterY) / 2;
-                    event.getGraphics().pose().translate(0.0F, (float) this.totalHeight);
+                    shiftScoreboard(event, (float) this.totalHeight);
                 }
             }
         }
+    }
+
+    /**
+     * 1.16 {@code GL11.glTranslatef(0, dy, 0)} around {@code renderScoreboard}.
+     * TODO(CR-M6-2): {@code event.getGraphics().pose().translate(0.0F, dy)} once lane A's EventRenderGUI carries the
+     * graphics and is fired around VanillaHudElements.SCOREBOARD. Until then nothing fires the event.
+     */
+    private static void shiftScoreboard(EventRenderGUI event, float dy) {
     }
 
     private @NotNull Collection<PlayerScoreEntry> getScores() {
