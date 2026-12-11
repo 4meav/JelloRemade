@@ -39,7 +39,10 @@ void main() {
     }
 
     float dist = len - 1.0;
-    float coverage = radiiPerPx > 0.0 ? clamp(0.5 - dist / radiiPerPx, 0.0, 1.0) : (dist <= 0.0 ? 1.0 : 0.0);
+    // floating_corner.png's quarter disc has radius 10.3 texels against the border texture's straight edge at 10,
+    // so 1.16 corners bulge 0.3 px: the corner cells (both coordinates off the panel) use that radius.
+    float edge = len - (texCoord0.x > 0.0 && texCoord0.y > 0.0 ? 1.03 : 1.0);
+    float coverage = radiiPerPx > 0.0 ? clamp(0.5 - edge / radiiPerPx, 0.0, 1.0) : (edge <= 0.0 ? 1.0 : 0.0);
     float shadow = shadowAlpha(max(dist, 0.0) * 10.0);
     float alpha = coverage + (1.0 - coverage) * shadow;
     vec3 rgb = alpha > 0.0 ? vertexColor.rgb * (coverage / alpha) : vec3(0.0);
