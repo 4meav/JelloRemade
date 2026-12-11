@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.managers.util.account.microsoft;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mentalfrostbyte.jello.debug.capture.CaptureRunner;
 import net.minecraft.client.User;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import net.minecraft.core.UUIDUtil;
@@ -205,9 +206,13 @@ public class Account {
 	/**
 	 * The alt's face for the list (upstream: {@code ImageUtil.loadTextureFromURL("https://crafatar.com/avatars/" + uuid)}
 	 * on the render thread, which froze the list while it downloaded). PORT: the download runs on a worker thread; the
-	 * default head shows until it arrives, and the texture is made on the render thread.
+	 * default head shows until it arrives, and the texture is made on the render thread. In capture mode the bundled
+	 * head, as in the old capture fork (whose network is off).
 	 */
 	public Texture setHeadTexture() {
+		if (CaptureRunner.ENABLED) {
+			return Resources.head;
+		}
 		if (this.head == null && this.headImage != null) {
 			try {
 				this.head = BufferedImageUtil.getTexture("head", this.headImage);
