@@ -1,0 +1,182 @@
+package com.mentalfrostbyte.jello.gui.impl.jello.mainmenu;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
+import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
+import com.mentalfrostbyte.jello.gui.combined.impl.SwitchScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.altmanager.AltManagerScreen;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.Text;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
+import com.mentalfrostbyte.jello.managers.GuiManager;
+import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
+import com.mentalfrostbyte.jello.util.client.render.Resources;
+import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
+import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.gui.impl.others.VersionText;
+import com.mojang.realmsclient.RealmsMainScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import org.newdawn.slick.TrueTypeFont;
+import org.newdawn.slick.opengl.Texture;
+
+public class JelloMainMenu extends CustomGuiScreen {
+    private final Button singleplayerButton;
+    private final Button multiplayerButton;
+    private final Button realmsButton;
+    private final Button optionsButton;
+    private final Button altManagerButton;
+    private final Text version;
+    private final Text copyright;
+    private final TextButton switchButton;
+    private final TextButton changelogButton;
+    private final TextButton quitButton;
+    public int field21134 = 0;
+
+    public JelloMainMenu(CustomGuiScreen var1, String var2, int var3, int var4, int var5, int var6) {
+        super(var1, var2, var3, var4, var5, var6);
+        this.setListening(false);
+        TrueTypeFont font = ResourceRegistry.JelloLightFont20;
+        int var17 = 0;
+        String prod = "© Sigma Prod";
+        StringBuilder clientInfo = new StringBuilder().append("Jello for Sigma ");
+        this.addToList(
+                this.singleplayerButton = new MainMenuButton(
+                        this,
+                        "Singleplayer",
+                        this.method13447(var17++),
+                        this.method13448(),
+                        128,
+                        128,
+                        Resources.singleplayerPNG,
+                        new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())
+                )
+        );
+        // PORT: ViaMCP is dropped (plan D11), so the "<oldest> to <newest>" protocol range is just this game version.
+        String version = clientInfo.append(Client.FULL_VERSION).append("  -  ").append(VersionText.range()).toString();
+        this.addToList(
+                this.multiplayerButton = new MainMenuButton(
+                        this,
+                        "Multiplayer",
+                        this.method13447(var17++),
+                        this.method13448(),
+                        128,
+                        128,
+                        Resources.multiplayerPNG,
+                        new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())
+                )
+        );
+        this.addToList(
+                this.realmsButton = new MainMenuButton(
+                        this,
+                        "Realms",
+                        this.method13447(var17++),
+                        this.method13448(),
+                        128,
+                        128,
+                        Resources.shopPNG,
+                        new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())
+                )
+        );
+        this.addToList(
+                this.optionsButton = new MainMenuButton(
+                        this,
+                        "Options",
+                        this.method13447(var17++),
+                        this.method13448(),
+                        128,
+                        128,
+                        Resources.optionsPNG,
+                        new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())
+                )
+        );
+        this.addToList(this.altManagerButton = new MainMenuButton(this, "Alt Manager", this.method13447(var17++), this.method13448(), 128, 128, Resources.altPNG, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())));
+        this.addToList(this.copyright = new Text(this, "Copyright", 10, this.getHeightA() - 31, font.getWidth(prod), 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), prod, font));
+        this.addToList(this.version = new Text(this, "Version", this.getWidthA() - font.getWidth(version) - 9, this.getHeightA() - 31, 128, 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), version, font));
+        this.copyright.shadow = true;
+        this.version.shadow = true;
+        this.addToList(this.switchButton = new TextButton(this, "switch", 220, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Switch", ResourceRegistry.JelloLightFont20));
+        this.addToList(this.changelogButton = new TextButton(this, "changelog", 432, 24, 110, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Changelog", ResourceRegistry.JelloLightFont20));
+        this.addToList(this.quitButton = new TextButton(this, "quit", 30, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F)), "Exit", ResourceRegistry.JelloLightFont20));
+        this.quitButton.onClick((var1x, var2x) -> {
+            ((MainMenuScreen) this.getParent()).method13341();
+            new Thread(() -> {
+                try {
+                    Thread.sleep(2000L);
+                    Minecraft.getInstance().stop();
+                } catch (InterruptedException e) {
+                    Minecraft.getInstance().stop();
+                }
+            }).start();
+        });
+        this.changelogButton.onClick((var1x, var2x) -> ((MainMenuScreen) this.getParent()).animateIn());
+        this.switchButton.onClick((var1x, var2x) -> this.displayScreen(new SwitchScreen()));
+        this.singleplayerButton.onClick((var1x, var2x) -> this.displayGUI(new SelectWorldScreen(Minecraft.getInstance().gui.screen())));
+        // PORT: vanilla server list (JelloPortalScreen and its version slider are dropped); mixin.menus adds the Sigma buttons.
+        this.multiplayerButton.onClick((var1x, var2x) -> this.displayGUI(new JoinMultiplayerScreen(Minecraft.getInstance().gui.screen())));
+        this.optionsButton.onClick((var1x, var2x) -> this.displayGUI(new OptionsScreen(Minecraft.getInstance().gui.screen(), Minecraft.getInstance().options)));
+        this.altManagerButton.onClick((var1x, var2x) -> this.displayScreen(new AltManagerScreen()));
+        this.realmsButton.onClick((var1x, var2x) -> this.method13443());
+    }
+
+    public void method13443() {
+        // PORT: upstream only played the click sound; open the Realms screen the button is labelled for.
+        this.displayGUI(new RealmsMainScreen(Minecraft.getInstance().gui.screen()));
+    }
+
+    @Override
+    public void draw(float partialTicks) {
+        this.method13224();
+        Texture largeLogo = Resources.logoLargePNG;
+        int imageWidth = largeLogo.getImageWidth();
+        int imageHeight = largeLogo.getImageHeight();
+        if (GuiManager.scaleFactor > 1.0F) {
+            largeLogo = Resources.logoLarge2xPNG;
+        }
+
+        RenderUtil.drawImage(
+                (float) (this.getWidthA() / 2 - imageWidth / 2),
+                (float) (this.getHeightA() / 2 - imageHeight),
+                (float) imageWidth,
+                (float) imageHeight,
+                largeLogo,
+                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
+        );
+        super.draw(partialTicks);
+    }
+
+    @Override
+    public void updatePanelDimensions(int newHeight, int newWidth) {
+        int var5 = 30;
+        int var6 = 90;
+        this.changelogButton.setXA(var6 + 0);
+        this.quitButton.setXA(var5 + 0);
+        super.updatePanelDimensions(newHeight, newWidth);
+    }
+
+    public void playClickSound() {
+        Client.getInstance().soundManager.play("clicksound"); // TODO(merge): Client.soundManager (F3/D SoundManager facade)
+    }
+
+    public void displayGUI(net.minecraft.client.gui.screens.Screen var1) {
+        Minecraft.getInstance().gui.setScreen(var1);
+        this.playClickSound();
+    }
+
+    public void displayScreen(Screen var1) {
+        Client.getInstance().guiManager.handleScreen(var1);
+        this.playClickSound();
+    }
+
+    private int method13447(int var1) {
+        return this.getWidthA() / 2 - 305 + var1 * 128 + var1 * -6;
+    }
+
+    private int method13448() {
+        return this.getHeightA() / 2 + 14;
+    }
+}
