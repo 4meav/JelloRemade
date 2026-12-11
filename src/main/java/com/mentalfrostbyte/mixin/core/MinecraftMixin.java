@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.mixin.core;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -12,6 +13,7 @@ import com.mentalfrostbyte.jello.event.impl.player.EventRunLoop;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventPlace;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventStopUseItem;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventUseItem;
+import com.mentalfrostbyte.jello.util.game.GameTimer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -37,6 +39,16 @@ public abstract class MinecraftMixin {
     @Inject(method = "runTick", at = @At("HEAD"))
     private void sigma$runLoop(boolean advanceGameTime, CallbackInfo ci) {
         EventBus.call(new EventRunLoop());
+    }
+
+    // ---- GameTimer: the tick length DeltaTracker.Timer divides by. Vanilla's value already follows the server's
+    // TickRateManager (a slowed tick rate makes it longer; a frozen one stops game time elsewhere), and the timer speed
+    // applies on top, as the old timerSpeed multiplied the elapsed partial ticks. ----
+
+    @ModifyReturnValue(method = "getTickTargetMillis", at = @At("RETURN"))
+    private float sigma$gameTimer(float tickMillis) {
+        float speed = GameTimer.getSpeed();
+        return speed == GameTimer.DEFAULT_SPEED ? tickMillis : tickMillis / speed;
     }
 
     // ---- E07 EventLoadWorld: after joining a world or changing dimension (not on disconnect). ----
