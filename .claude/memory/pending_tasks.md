@@ -9,6 +9,8 @@
 - [ ] Integrator adds Baritone API jar, MinecraftAuth, discord-ipc to build.gradle when lanes request them
 
 ## Phase 2
+- [ ] Phase 2 freeze: remove dev-only harnesses (W2 `mixin/w2dev/**` and its fabric.mod.json line; F2 CompatTestScreen if not gated) — all marked TODO(release-remove)
+
 - [ ] Merge freeze, compatibility matrix, visual report, config migration test, release jar
 
 ## Backlog (day 2+)
