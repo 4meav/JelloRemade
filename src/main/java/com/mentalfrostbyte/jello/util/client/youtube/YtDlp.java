@@ -9,10 +9,11 @@ import com.mentalfrostbyte.Client;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.io.ByteArrayOutputStream;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
@@ -24,41 +25,59 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The music player's YouTube backend: runs the yt-dlp executable.
+ * The music player's YouTube backend: runs yt-dlp.
  * <ul>
  *   <li>Lists: {@code yt-dlp --flat-playlist -J} on a playlist id, a channel's videos page or {@code ytsearchN:}.</li>
- *   <li>Stream URLs: {@code yt-dlp -f "bestaudio[ext=m4a]" -g}.</li>
+ *   <li>Stream URLs: {@code -f "bestaudio[ext=m4a]" --print id --print urls} on one or many video ids; each URL is
+ *   reported as soon as yt-dlp prints it.</li>
  * </ul>
  * Replaces upstream's HTML scraping of YouTube/Google ({@code ThumbnailUtil}) and the youtube-dl wrapper library.
- * The executable is looked up on {@code PATH} first, then at {@code sigma5/music/yt-dlp(.exe)} (where
- * {@link YtDlpInstaller} puts it). Every call blocks, so callers run it off the render thread; each has a timeout and
- * kills the process tree when it expires or the calling thread is interrupted.
+ * <p>
+ * <b>Which yt-dlp runs</b> ({@link #launcher()}): the one {@link YtDlpInstaller} downloaded ({@code sigma5/music},
+ * the onedir build first), else the first on {@code PATH}. A {@code .bat}/{@code .cmd} shim (pyenv-win's, for
+ * instance) is never run when it can be avoided: it costs 2 to 16 s per call in cmd.exe and pyenv before yt-dlp
+ * starts. pyenv-win shims are resolved to the selected version's {@code python.exe -m yt_dlp}.
+ * <p>
+ * Every call blocks, so callers run it off the render thread; each has a timeout and kills the process tree when it
+ * expires or the calling thread is interrupted.
  */
 public final class YtDlp {
     private static final Logger LOGGER = LogManager.getLogger("Jello Music");
     /** Videos listed per playlist or channel (upstream scraped the first page, about 100). */
     public static final int LIST_LIMIT = 100;
-    /** Search results (upstream asked Google for 21). */
-    public static final int SEARCH_RESULTS = 21;
+    /**
+     * Search results: 18, six rows. Upstream asked Google for 21, but YouTube sends about 20 per page, so a 21st
+     * result costs yt-dlp a second request (about 10 s instead of 6 here).
+     */
+    public static final int SEARCH_RESULTS = 18;
     public static final Duration LIST_TIMEOUT = Duration.ofSeconds(120);
     public static final Duration URL_TIMEOUT = Duration.ofSeconds(90);
     private static final int MAX_OUTPUT = 32 << 20;
     private static final Pattern LIST_ID = Pattern.compile("[A-Za-z0-9_-]{2,64}");
     private static final Pattern HANDLE = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
     private static final Pattern EXPIRE = Pattern.compile("[?&]expire=(\\d{9,11})(?:&|$)");
+    private static final Pattern ERROR_LINE = Pattern.compile("^ERROR: \\[[^]]+] ([A-Za-z0-9_-]{11}): (.*)$");
     private static final List<String> BASE_ARGS = List.of("--ignore-config", "--no-warnings", "--socket-timeout", "15");
+    /** List refreshes that may run at once (the player refreshes 8 lists on opening; prefetch has its own limit). */
+    private static final Semaphore LIST_SLOTS = new Semaphore(4);
 
     /**
      * Dev harness only (TODO(release-remove) with {@code MusicTestHarness}): treat yt-dlp as missing, to show the
      * dependency alert without uninstalling it.
      */
     public static volatile boolean pretendMissing;
+
+    private static volatile Launcher launcher;
 
     private YtDlp() {
     }
@@ -85,33 +104,72 @@ public final class YtDlp {
         }
     }
 
+    /** How yt-dlp is started: the command before yt-dlp's own arguments. */
+    public record Launcher(Path found, List<String> command, String kind) {
+        /** Whether this runs a cmd.exe script (slow, and cmd.exe parses the arguments). */
+        public boolean isShim() {
+            return isBatchName(this.command.get(0));
+        }
+    }
+
     // ---- locating ----
 
-    /** Whether a yt-dlp executable was found. */
+    /** Whether a yt-dlp executable was found. Cheap: file checks only. */
     public static boolean isAvailable() {
         return locate() != null;
     }
 
-    /** The yt-dlp to run: the first one on {@code PATH}, else {@link #managedExecutable()}, else null. */
+    /**
+     * The yt-dlp found: the downloaded onedir build, the downloaded single file, else the first on {@code PATH}
+     * (which may be a shim; see {@link #launcher()}).
+     */
     public static Path locate() {
         if (pretendMissing) {
             return null;
         }
 
-        boolean windows = isWindows();
-        Path onPath = findOnPath(System.getenv("PATH"), System.getenv("PATHEXT"), windows);
-        if (onPath != null) {
-            return onPath;
+        Path onedir = managedOnedirExecutable();
+        if (onedir != null) {
+            return onedir;
         }
 
         Path managed = managedExecutable();
-        return Files.isRegularFile(managed) ? managed : null;
+        if (Files.isRegularFile(managed)) {
+            return managed;
+        }
+
+        return findOnPath(System.getenv("PATH"), System.getenv("PATHEXT"), isWindows());
     }
 
-    /** Where the in-game download puts yt-dlp: {@code sigma5/music/yt-dlp} ({@code yt-dlp.exe} on Windows). */
+    /** Where the in-game download puts the single-file yt-dlp: {@code sigma5/music/yt-dlp} ({@code .exe} on Windows). */
     public static Path managedExecutable() {
+        return musicDir().resolve(isWindows() ? "yt-dlp.exe" : "yt-dlp").toAbsolutePath();
+    }
+
+    /** Where the in-game download unpacks the onedir build (which starts faster than the self-extracting file). */
+    public static Path managedOnedir() {
+        return musicDir().resolve("yt-dlp-onedir").toAbsolutePath();
+    }
+
+    /** The onedir build's executable, named by {@code .sigma-exe} in its directory, or null. */
+    static Path managedOnedirExecutable() {
+        Path dir = managedOnedir();
+        try {
+            Path marker = dir.resolve(YtDlpInstaller.ONEDIR_MARKER);
+            if (!Files.isRegularFile(marker)) {
+                return null;
+            }
+
+            Path exe = dir.resolve(Files.readString(marker, StandardCharsets.UTF_8).trim()).normalize();
+            return exe.startsWith(dir) && Files.isRegularFile(exe) ? exe : null;
+        } catch (IOException | RuntimeException exception) {
+            return null;
+        }
+    }
+
+    static Path musicDir() {
         File dir = Client.getInstance().file;
-        return dir.toPath().resolve("music").resolve(isWindows() ? "yt-dlp.exe" : "yt-dlp").toAbsolutePath();
+        return dir.toPath().resolve("music");
     }
 
     /**
@@ -160,6 +218,95 @@ public final class YtDlp {
         return null;
     }
 
+    /** How to start the yt-dlp of {@link #locate()}; resolved once per executable found. Null if none. */
+    public static Launcher launcher() {
+        Path found = locate();
+        if (found == null) {
+            return null;
+        }
+
+        Launcher current = launcher;
+        if (current != null && current.found.equals(found)) {
+            return current;
+        }
+
+        Launcher resolved = resolveLauncher(found, System.getenv("PYENV_VERSION"), Path.of("").toAbsolutePath());
+        LOGGER.info("yt-dlp: {} ({})", String.join(" ", resolved.command), resolved.kind);
+        launcher = resolved;
+        return resolved;
+    }
+
+    /**
+     * The command for {@code found}: itself, unless it is a pyenv-win shim ({@code <root>/shims/yt-dlp.bat}), which
+     * becomes {@code <root>/versions/<version>/python.exe -I -X utf8 -m yt_dlp} (isolated, so the
+     * game directory and {@code PYTHON*} variables do not matter; UTF-8 output) (or that version's {@code Scripts/yt-dlp.exe}
+     * when yt-dlp is installed elsewhere). The version is pyenv-win's: {@code PYENV_VERSION}, a
+     * {@code .python-version} file in {@code workDir} or above, else {@code <root>/version}; the first listed version
+     * that has yt-dlp wins.
+     */
+    static Launcher resolveLauncher(Path found, String pyenvVersion, Path workDir) {
+        if (!isBatchName(found.getFileName().toString())) {
+            return new Launcher(found, List.of(found.toString()), found.startsWith(managedDirOrNull()) ? "downloaded" : "PATH");
+        }
+
+        Path shims = found.getParent();
+        Path root = shims == null ? null : shims.getParent();
+        if (root != null && shims.getFileName().toString().equalsIgnoreCase("shims") && Files.isDirectory(root.resolve("versions"))) {
+            for (String version : pyenvVersions(root, pyenvVersion, workDir)) {
+                Path home = root.resolve("versions").resolve(version);
+                Path python = home.resolve("python.exe");
+                if (Files.isRegularFile(python) && Files.isRegularFile(home.resolve("Lib").resolve("site-packages").resolve("yt_dlp").resolve("__init__.py"))) {
+                    return new Launcher(found, List.of(python.toString(), "-I", "-X", "utf8", "-m", "yt_dlp"), "pyenv " + version + " python");
+                }
+
+                Path script = home.resolve("Scripts").resolve("yt-dlp.exe");
+                if (Files.isRegularFile(script)) {
+                    return new Launcher(found, List.of(script.toString()), "pyenv " + version + " script");
+                }
+            }
+        }
+
+        return new Launcher(found, List.of(found.toString()), "shim (slow)");
+    }
+
+    private static Path managedDirOrNull() {
+        try {
+            return musicDir().toAbsolutePath();
+        } catch (RuntimeException exception) {
+            return Path.of("\u0000-none").toAbsolutePath(); // Client not started (tests).
+        }
+    }
+
+    private static List<String> pyenvVersions(Path root, String pyenvVersion, Path workDir) {
+        String spec = pyenvVersion == null || pyenvVersion.isBlank() ? null : pyenvVersion;
+        for (Path dir = workDir; dir != null && spec == null; dir = dir.getParent()) {
+            spec = readFirstLines(dir.resolve(".python-version"));
+        }
+
+        if (spec == null || spec.isBlank()) {
+            spec = readFirstLines(root.resolve("version"));
+        }
+
+        List<String> versions = new ArrayList<>();
+        if (spec != null) {
+            for (String token : spec.split("\\s+")) {
+                if (token.matches("[A-Za-z0-9._-]{1,40}")) {
+                    versions.add(token);
+                }
+            }
+        }
+
+        return versions;
+    }
+
+    private static String readFirstLines(Path file) {
+        try {
+            return Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+        } catch (IOException | RuntimeException exception) {
+            return null;
+        }
+    }
+
     static boolean isWindows() {
         return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
     }
@@ -178,7 +325,7 @@ public final class YtDlp {
         }
 
         // A bare playlist id: yt-dlp recognises it, and it needs no '?' or '&' (cmd.exe shims mangle those).
-        return parseFlatPlaylist(run(List.of("--flat-playlist", "-J", "--playlist-end", Integer.toString(LIST_LIMIT), "--", playlistId), LIST_TIMEOUT));
+        return listSlot(List.of("--flat-playlist", "-J", "--playlist-end", Integer.toString(LIST_LIMIT), "--", playlistId));
     }
 
     /** The newest {@link #LIST_LIMIT} videos of a channel ({@code @handle}, without the {@code @}). */
@@ -188,17 +335,27 @@ public final class YtDlp {
         }
 
         String url = "https://www.youtube.com/@" + handle + "/videos";
-        return parseFlatPlaylist(run(List.of("--flat-playlist", "-J", "--playlist-end", Integer.toString(LIST_LIMIT), "--", url), LIST_TIMEOUT));
+        return listSlot(List.of("--flat-playlist", "-J", "--playlist-end", Integer.toString(LIST_LIMIT), "--", url));
+    }
+
+    private static List<YoutubeJPGThumbnail> listSlot(List<String> args) throws IOException, InterruptedException {
+        LIST_SLOTS.acquire();
+        try {
+            return parseFlatPlaylist(checked(run(args, LIST_TIMEOUT, null)));
+        } finally {
+            LIST_SLOTS.release();
+        }
     }
 
     /** The first {@link #SEARCH_RESULTS} videos YouTube's search finds. */
     public static List<YoutubeJPGThumbnail> search(String query) throws IOException, InterruptedException {
-        String clean = cleanQuery(query, isBatch(locate()));
+        Launcher current = launcher();
+        String clean = cleanQuery(query, current != null && current.isShim());
         if (clean.isEmpty()) {
             return List.of();
         }
 
-        return parseFlatPlaylist(run(List.of("--flat-playlist", "-J", "--", "ytsearch" + SEARCH_RESULTS + ":" + clean), LIST_TIMEOUT));
+        return parseFlatPlaylist(checked(run(List.of("--flat-playlist", "-J", "--", "ytsearch" + SEARCH_RESULTS + ":" + clean), LIST_TIMEOUT, null)));
     }
 
     /**
@@ -273,25 +430,71 @@ public final class YtDlp {
 
     // ---- stream URLs ----
 
-    /** A direct URL of the video's best m4a (AAC) audio. Valid for a few hours ({@link #expiryMillis}). */
-    public static URL audioStreamUrl(String videoId) throws IOException, InterruptedException {
-        if (!YoutubeUtil.isVideoId(videoId)) {
-            throw new IllegalArgumentException("Invalid video id: " + videoId);
+    /**
+     * Looks up direct URLs of the best m4a (AAC) audio of several videos in one yt-dlp process (one start instead of
+     * one per video). The URLs are valid for a few hours ({@link #expiryMillis}).
+     * {@code onUrl} is called on a reader thread as soon as each URL is printed; videos yt-dlp fails on are left out,
+     * with yt-dlp's reason in {@code errors}. Throws only when the process itself fails (timeout, interrupted,
+     * nothing printed and a non-zero exit).
+     */
+    public static void audioStreamUrls(List<String> videoIds, BiConsumer<String, URL> onUrl, Map<String, String> errors)
+            throws IOException, InterruptedException {
+        Set<String> wanted = new LinkedHashSet<>();
+        for (String id : videoIds) {
+            if (!YoutubeUtil.isVideoId(id)) {
+                throw new IllegalArgumentException("Invalid video id: " + id);
+            }
+
+            wanted.add(id);
         }
 
-        String output = run(List.of("-f", "bestaudio[ext=m4a]", "-g", "--no-playlist", "--", videoId), URL_TIMEOUT);
-        for (String line : output.split("\\R")) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith("https://")) {
-                try {
-                    return URI.create(trimmed).toURL();
-                } catch (IllegalArgumentException | MalformedURLException exception) {
-                    throw new YtDlpException("yt-dlp printed an invalid URL", "");
-                }
+        List<String> args = new ArrayList<>(List.of("-f", "bestaudio[ext=m4a]", "--no-playlist", "--print", "id", "--print", "urls", "--"));
+        args.addAll(wanted);
+        UrlLineParser parser = new UrlLineParser(wanted, onUrl);
+        Result result = run(args, URL_TIMEOUT, parser);
+        for (String line : result.stderr.split("\\R")) {
+            Matcher matcher = ERROR_LINE.matcher(line.trim());
+            if (matcher.matches() && wanted.contains(matcher.group(1))) {
+                errors.put(matcher.group(1), matcher.group(2));
             }
         }
 
-        throw new YtDlpException("yt-dlp printed no URL", "");
+        if (result.exitCode != 0 && parser.found == 0 && errors.isEmpty()) {
+            YtDlpException exception = new YtDlpException("yt-dlp exited with code " + result.exitCode, result.stderr);
+            LOGGER.warn("yt-dlp failed: {}", exception.reason());
+            throw exception;
+        }
+    }
+
+    /** Pairs {@code --print id} and {@code --print urls} lines: an id line, then its URL line. */
+    static final class UrlLineParser implements Consumer<String> {
+        private final Set<String> wanted;
+        private final BiConsumer<String, URL> onUrl;
+        private String pendingId;
+        int found;
+
+        UrlLineParser(Set<String> wanted, BiConsumer<String, URL> onUrl) {
+            this.wanted = wanted;
+            this.onUrl = onUrl;
+        }
+
+        @Override
+        public void accept(String raw) {
+            String line = raw.trim();
+            if (this.wanted.contains(line)) {
+                this.pendingId = line;
+            } else if (line.startsWith("https://") && this.pendingId != null) {
+                try {
+                    URL url = URI.create(line.split("\\s+")[0]).toURL();
+                    this.found++;
+                    this.onUrl.accept(this.pendingId, url);
+                } catch (IllegalArgumentException | MalformedURLException exception) {
+                    LOGGER.warn("yt-dlp printed an invalid URL for {}", this.pendingId);
+                }
+
+                this.pendingId = null;
+            }
+        }
     }
 
     /** When a googlevideo URL stops working ({@code expire=} parameter), or one hour from now if it does not say. */
@@ -306,29 +509,38 @@ public final class YtDlp {
 
     // ---- running ----
 
-    private static boolean isBatch(Path executable) {
-        return executable != null && isBatchName(executable.getFileName().toString());
+    record Result(int exitCode, String stdout, String stderr) {
     }
 
-    /** Runs yt-dlp with {@code args} and returns its standard output. */
-    static String run(List<String> args, Duration timeout) throws IOException, InterruptedException {
-        Path executable = locate();
-        if (executable == null) {
+    private static String checked(Result result) throws YtDlpException {
+        if (result.exitCode != 0) {
+            YtDlpException exception = new YtDlpException("yt-dlp exited with code " + result.exitCode, result.stderr);
+            LOGGER.warn("yt-dlp failed: {}", exception.reason());
+            throw exception;
+        }
+
+        return result.stdout;
+    }
+
+    /** Runs yt-dlp with {@code args}; {@code onLine} (if any) sees each standard output line as it is printed. */
+    static Result run(List<String> args, Duration timeout, Consumer<String> onLine) throws IOException, InterruptedException {
+        Launcher current = launcher();
+        if (current == null) {
             throw new YtDlpException("yt-dlp is not installed", "");
         }
 
-        List<String> command = new ArrayList<>();
-        command.add(executable.toString());
+        List<String> command = new ArrayList<>(current.command);
         command.addAll(BASE_ARGS);
         command.addAll(args);
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.environment().put("PYTHONUTF8", "1");
         builder.environment().put("PYTHONIOENCODING", "utf-8");
+        builder.directory(musicDirForProcess());
         long started = System.nanoTime();
         Process process = builder.start();
         process.getOutputStream().close();
-        Collector stdout = new Collector(process.getInputStream(), MAX_OUTPUT, "stdout");
-        Collector stderr = new Collector(process.getErrorStream(), 1 << 20, "stderr");
+        Collector stdout = new Collector(process.getInputStream(), MAX_OUTPUT, "stdout", onLine);
+        Collector stderr = new Collector(process.getErrorStream(), 1 << 20, "stderr", null);
         try {
             if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
                 kill(process, stdout, stderr);
@@ -343,17 +555,22 @@ public final class YtDlp {
         }
 
         LOGGER.debug("yt-dlp {} finished in {} ms", args, (System.nanoTime() - started) / 1_000_000L);
-        if (process.exitValue() != 0) {
-            YtDlpException exception = new YtDlpException("yt-dlp exited with code " + process.exitValue(), stderr.text());
-            LOGGER.warn("yt-dlp failed: {}", exception.reason());
-            throw exception;
-        }
-
         if (stdout.overflow) {
             throw new YtDlpException("yt-dlp output is too large", "");
         }
 
-        return stdout.text();
+        return new Result(process.exitValue(), stdout.text(), stderr.text());
+    }
+
+    /** yt-dlp runs in {@code sigma5/music}, so {@code python -m} never picks up modules from the game directory. */
+    private static File musicDirForProcess() {
+        try {
+            Path dir = musicDir();
+            Files.createDirectories(dir);
+            return dir.toFile();
+        } catch (IOException | RuntimeException exception) {
+            return null;
+        }
     }
 
     /**
@@ -374,17 +591,19 @@ public final class YtDlp {
         }
     }
 
-    /** Drains one output stream of the process on a daemon thread, keeping at most {@code limit} bytes. */
+    /** Drains one output stream of the process on a daemon thread, keeping at most {@code limit} characters. */
     private static final class Collector implements Runnable {
         private final InputStream in;
         private final int limit;
-        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        private final StringBuilder text = new StringBuilder();
+        private final Consumer<String> onLine;
         private final Thread thread;
         private volatile boolean overflow;
 
-        Collector(InputStream in, int limit, String name) {
+        Collector(InputStream in, int limit, String name, Consumer<String> onLine) {
             this.in = in;
             this.limit = limit;
+            this.onLine = onLine;
             this.thread = new Thread(this, "Sigma yt-dlp " + name);
             this.thread.setDaemon(true);
             this.thread.start();
@@ -392,17 +611,23 @@ public final class YtDlp {
 
         @Override
         public void run() {
-            byte[] buffer = new byte[8192];
-            try (InputStream stream = this.in) {
-                int read;
-                while ((read = stream.read(buffer)) != -1) {
-                    synchronized (this.bytes) {
-                        int room = this.limit - this.bytes.size();
-                        if (read > room) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(this.in, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    synchronized (this.text) {
+                        if (this.text.length() + line.length() + 1 > this.limit) {
                             this.overflow = true;
+                        } else {
+                            this.text.append(line).append('\n');
                         }
+                    }
 
-                        this.bytes.write(buffer, 0, Math.max(0, Math.min(read, room)));
+                    if (this.onLine != null) {
+                        try {
+                            this.onLine.accept(line);
+                        } catch (RuntimeException exception) {
+                            LOGGER.warn("yt-dlp output handler failed", exception);
+                        }
                     }
                 }
             } catch (IOException ignored) {
@@ -411,8 +636,8 @@ public final class YtDlp {
         }
 
         String text() {
-            synchronized (this.bytes) {
-                return this.bytes.toString(StandardCharsets.UTF_8);
+            synchronized (this.text) {
+                return this.text.toString();
             }
         }
     }

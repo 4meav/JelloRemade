@@ -7,6 +7,8 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.SpectrumBut
 import com.mentalfrostbyte.jello.gui.base.elements.impl.image.types.SmallImage;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
+import com.mentalfrostbyte.jello.debug.capture.CaptureRunner;
+import com.mentalfrostbyte.jello.gui.impl.jello.buttons.LoadingIndicator;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.ScrollableContentPanel;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.musicplayer.buttons.ChangingButton;
@@ -33,6 +35,7 @@ import org.newdawn.slick.util.BufferedImageUtil;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,8 +45,16 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * The Jello ClickGUI's music player panel: the playlist tabs, the song grid or search, the controls and the
- * now-playing artwork. Ported verbatim from upstream; only the list loading changed (yt-dlp, through
- * {@link MusicVideoManager#refreshVideoList()} on daemon threads with timeouts).
+ * now-playing artwork. Ported verbatim from upstream, except:
+ * <ul>
+ *   <li>List loading: yt-dlp, through {@link MusicVideoManager#refreshVideoList()} on daemon threads with timeouts.
+ *   The tabs are added at once in their declaration order (upstream added each when its list loaded, so their order
+ *   changed every time), showing the list saved by the last run, and filled again when the refresh brings a
+ *   different one. Screenshot captures ({@link CaptureRunner#ENABLED}) load nothing: the tabs stay empty, as in the
+ *   offline old client.</li>
+ *   <li>The stream URLs of the songs in view are looked up in the background ({@link #prefetchVisibleSongs()}), so a
+ *   click plays at once; until a song's audio starts, a loading ring replaces the play button.</li>
+ * </ul>
  */
 public class MusicPlayer extends AnimatedIconPanel {
     private final int width = 250;
@@ -80,6 +91,10 @@ public class MusicPlayer extends AnimatedIconPanel {
      * frame was dropped (a missing playlist tab).
      */
     private final Queue<Runnable> loaded = new ConcurrentLinkedQueue<>();
+    /** Shown instead of play/pause while a song loads. */
+    private final LoadingIndicator loadingRing;
+    /** The songs last handed to {@link MusicManager#prefetchStreams}, so it is called only when the view changes. */
+    private List<String> prefetched = List.of();
 
     public MusicPlayer(ClickGuiScreen parent, String var2) {
         super(parent, var2, 875, 55, 800, 600, false);
@@ -124,15 +139,22 @@ public class MusicPlayer extends AnimatedIconPanel {
         MusicPlayer player = this;
 
         for (MusicVideoManager video : videos) {
-            // PORT: daemon threads; yt-dlp lists each playlist once per session (videoMap), with a timeout.
+            // PORT: every tab at once, in declaration order: the list from this session or the last run (disk), if any.
+            if (!CaptureRunner.ENABLED && !video.isUpdated && video.videoList.isEmpty()) {
+                video.loadCachedList();
+            }
+
+            new Songs(this, video, color, player).run();
+            if (CaptureRunner.ENABLED || videoMap.containsKey(video.videoId) || video.isUpdated) {
+                continue; // Captures stay off the network; the others are listed once per session.
+            }
+
+            // PORT: daemon threads; yt-dlp lists each playlist once per session (videoMap), with a timeout. The tab is
+            // filled again if the list changed.
+            video.isUpdated = true;
             Thread thread = new Thread(() -> {
-                if (!videoMap.containsKey(video.videoId) && !video.isUpdated) {
-                    video.isUpdated = true;
-                    video.refreshVideoList();
-
-                    videoMap.put(video.videoId, video);
-                }
-
+                video.refreshVideoList();
+                videoMap.put(video.videoId, video);
                 this.loaded.add(new Songs(this, video, color, player));
             }, "Sigma Music list " + video.name);
             thread.setDaemon(true);
@@ -164,6 +186,9 @@ public class MusicPlayer extends AnimatedIconPanel {
                                 this.musicControls, "backwards", var15 - 114, 23, 46, 46, Resources.backwardsPNG, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), null
                         )
                 );
+        this.musicControls.addToList(this.loadingRing = new LoadingIndicator(this.musicControls, "loading", var15, 27, 38, 38));
+        this.loadingRing.setHovered(false);
+        this.loadingRing.setListening(false);
         this.musicControls.addToList(this.volumeSlider = new VolumeSlider(this.musicControls, "volume", this.getWidthA() - this.width - 19, 14, 4, 40));
         ChangingButton repeat;
         this.musicControls.addToList(repeat = new ChangingButton(this.musicControls, "repeat", 14, 34, 27, 20, this.musicManager.getRepeat()));
@@ -302,13 +327,20 @@ public class MusicPlayer extends AnimatedIconPanel {
         this.field20873
                 .changeDirection(this.getXA() + this.getWidthA() > this.parent.getWidthA() && !this.field20874 ? Animation.Direction.FORWARDS : Animation.Direction.BACKWARDS);
         partialTicks *= 0.5F + (1.0F - this.field20873.calcPercent()) * 0.5F;
-        if (this.musicManager.isPlayingSong()) {
+        boolean loading = this.musicManager.isLoading();
+        this.loadingRing.setHovered(loading);
+        if (loading) {
+            this.play.setSelfVisible(false);
+            this.pause.setSelfVisible(false);
+        } else if (this.musicManager.isPlayingSong()) {
             this.play.setSelfVisible(false);
             this.pause.setSelfVisible(true);
         } else {
             this.play.setSelfVisible(true);
             this.pause.setSelfVisible(false);
         }
+
+        this.prefetchVisibleSongs();
 
         RenderUtil.drawRoundedRect(
                 (float) (this.getXA() + this.width),
@@ -556,6 +588,42 @@ public class MusicPlayer extends AnimatedIconPanel {
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var4 * var1 * 0.5F)
         );
         this.field20863 = this.field20852.method13513();
+    }
+
+    /**
+     * Hands the songs in view (the open tab's grid, or the search results) to {@link MusicManager#prefetchStreams},
+     * nearest to the song under the mouse first (else from the top left), whenever they change.
+     */
+    private void prefetchVisibleSongs() {
+        ScrollableContentPanel grid = this.searchBox.isSelfVisible() ? this.searchBox.field20840 : this.field20852;
+        if (grid == null || !grid.isSelfVisible()) {
+            return;
+        }
+
+        CustomGuiScreen content = grid.getButton();
+        List<CustomGuiScreen> songs = new ArrayList<>(content.getChildren());
+        List<String> visible = new ArrayList<>();
+        int anchor = 0;
+        for (CustomGuiScreen song : songs) {
+            int top = song.getYA() + content.getYA();
+            if (top < grid.getHeightA() && top + song.getHeightA() > 0 && YoutubeUtil.isVideoId(song.getName())) {
+                if (song.method13298()) {
+                    anchor = visible.size();
+                }
+
+                visible.add(song.getName());
+            }
+        }
+
+        int from = anchor;
+        List<String> ordered = new ArrayList<>(visible);
+        ordered.sort(Comparator.comparingInt(id -> Math.abs(visible.indexOf(id) - from)));
+        if (!ordered.equals(this.prefetched)) {
+            this.prefetched = ordered;
+            if (!ordered.isEmpty()) {
+                this.musicManager.prefetchStreams(ordered);
+            }
+        }
     }
 
     public static ScrollableContentPanel getTabs(MusicPlayer player) {
