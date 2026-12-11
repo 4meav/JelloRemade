@@ -221,6 +221,8 @@ public final class UxRender {
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(false);
+        // per-vertex alpha fades the line; the resting flat shading would colour each segment with its last vertex
+        GL11.glShadeModel(GL11.GL_SMOOTH);
         GL11.glBegin(GL11.GL_LINE_STRIP);
         for (int i = 0; i < xyz.length / 3; i++) {
             float a = alphas == null ? 1.0F : alphas[i];
@@ -228,6 +230,7 @@ public final class UxRender {
             GL11.glVertex3d(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]);
         }
         GL11.glEnd();
+        GL11.glShadeModel(GL11.GL_FLAT);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDisable(GL11.GL_LINE_SMOOTH);
