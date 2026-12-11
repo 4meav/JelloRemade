@@ -4,7 +4,9 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"ConnectScreenMixin",
-		"DisconnectedScreenMixin"
+		"DisconnectedScreenMixin",
+		"MinecraftDevShotMixin",
+		"MouseHandlerAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
