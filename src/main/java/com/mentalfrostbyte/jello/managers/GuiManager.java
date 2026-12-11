@@ -21,6 +21,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SnakeHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SpotlightHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.buttons.JelloOptionsButton;
+import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.mixin.gui.LoadingOverlayAccessor;
 import com.mojang.blaze3d.platform.Window;
@@ -146,6 +147,8 @@ public class GuiManager {
         screenToScreenName.put(SnakeHolder.class, "Snake");
         screenToScreenName.put(BirdHolder.class, "Bird");
         screenToScreenName.put(SpotlightHolder.class, "Spotlight");
+        replacementScreens.put(SchematicsHolder.class, JELLO + "schematic.SchematicsScreen");
+        screenToScreenName.put(SchematicsHolder.class, "Schematics");
     }
 
     public void useClassic() {

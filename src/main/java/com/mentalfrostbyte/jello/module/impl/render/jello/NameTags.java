@@ -31,6 +31,7 @@ import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
@@ -64,6 +65,7 @@ import java.util.UUID;
  *     {@link FurnaceTracker}; blast furnaces and smokers are tracked too;</li>
  *     <li>friends / enemies use D's fixed names: old {@code isFriendPure} → {@code isFriend}, old {@code isFriend} →
  *     {@code isEnemy}.</li>
+ *     <li>new "Items" setting (07 Meteor parity, default off): held items and armour in a row above the tag.</li>
  * </ul>
  */
 public class NameTags extends Module {
@@ -90,6 +92,8 @@ public class NameTags extends Module {
         this.registerSetting(new BooleanSetting("Magnify", "Scales nametags to keep them readable", true));
         this.registerSetting(new BooleanSetting("Furnaces", "Shows furnaces info once open", true));
         this.registerSetting(new BooleanSetting("Mob Owners", "Shows mob owners", true));
+        // New in the port (07 Meteor parity): off by default, so the default look is the old one.
+        this.registerSetting(new BooleanSetting("Items", "Shows held items and armour above the tag", false));
         this.setAvailableOnClassic(false);
     }
 
@@ -372,6 +376,10 @@ public class NameTags extends Module {
                 Math.min((float) (halfWidth * 2 + 20) * (healthFraction - 0.5F), (float) (halfWidth + 10)),
                 (float) (font.getHeight() + 2), strip);
 
+        if (this.getBooleanValueFromSettingName("Items")) {
+            drawItemRow(living);
+        }
+
         GL11.glTranslated(-font.getWidth(name) / 2, 0.0, 0.0);
         String healthLabel = "Health: ";
         if (ResourceRegistry.JelloLightFont14.getWidth("Health: 20.0") > font.getWidth(name)) {
@@ -387,6 +395,28 @@ public class NameTags extends Module {
         GL11.glDisable(GL11.GL_LINE_SMOOTH);
         GL11.glDepthMask(true);
         GL11.glDisable(GL11.GL_BLEND);
+    }
+
+    /** Main hand, armour from the helmet down, then off hand: the order Meteor's item row uses. */
+    private static final EquipmentSlot[] ITEM_ROW = {EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+            EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND};
+    private static final int ITEM_SIZE = 28;
+    private static final int ITEM_GAP = 4;
+
+    /** New in the port: the entity's non-empty {@link #ITEM_ROW} items, centred in a row just above the tag's box. */
+    private static void drawItemRow(LivingEntity living) {
+        List<ItemStack> items = new ArrayList<>();
+        for (EquipmentSlot slot : ITEM_ROW) {
+            ItemStack stack = living.getItemBySlot(slot);
+            if (!stack.isEmpty()) {
+                items.add(stack);
+            }
+        }
+        int x = -(items.size() * (ITEM_SIZE + ITEM_GAP) - ITEM_GAP) / 2;
+        for (ItemStack stack : items) {
+            RenderUtil.drawItem(stack, x, -25 - ITEM_GAP - ITEM_SIZE, ITEM_SIZE, ITEM_SIZE);
+            x += ITEM_SIZE + ITEM_GAP;
+        }
     }
 
     /** Hide the vanilla tag of every entity we draw our own for. */

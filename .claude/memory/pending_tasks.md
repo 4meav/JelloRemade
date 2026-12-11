@@ -43,3 +43,9 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - CRAFT agent launched ~04:30. Queue emptied into lanes ~04:35: SEED (.seed, OreSim, SlimeChunks, .locate) -> M3; BASEHUNT (TrailFinder, TunnelESP) + ESPB (HoleESP, VoidESP, BreakIndicators, BlockSelection) -> M4 after XRay.
 - Tell M5 to drop Weather's custom-time settings when VISX's TimeChanger lands.
 - Route CMD's CommandManager lines to D (F3), UX patches to owners (W2 MapFrame, M6 HUD registry, A KeyManager).
+
+## ~05:05 notes
+- CMD agent's run was flagged by a safety check (no reason given): review its full diff (esp. .server/.spectate/macros running commands) before merging; don't merge blindly.
+- .gitignore build-output rules anchored to root (a235b03) after `build/` silently dropped jello/schematic/build from SCHEM's commit. Check other agent branches for ignored src dirs before merging.
+- SCHEM merged: route CR-SCHEM-1 (PathingService.buildSchematic/isBuilding/BuildSpec) to W1 after W1's commit; `.schematic` command spec in CONTRACT_CHANGES to D.
+- HWY could switch to lane A's BreakHold (on main @9686c7d) instead of sequence-0 dig packets: P2 follow-up.

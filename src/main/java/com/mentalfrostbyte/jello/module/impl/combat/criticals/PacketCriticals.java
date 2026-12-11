@@ -71,11 +71,16 @@ public class PacketCriticals extends Module {
         this.lastCritMs = 0L;
     }
 
+    /**
+     * Lands with a status packet only: once disabled, this module no longer guards vanilla's next position packet, so a
+     * position sent here could be the tick's second one. Vanilla's next position packet (at least every 20 ticks)
+     * brings the server back to the real height.
+     */
     @Override
     public void onDisable() {
         LocalPlayer player = mc.player;
-        if (this.armed && player != null) {
-            this.land(player);
+        if ((this.armed || this.critPending) && player != null) {
+            this.sendOwn(new ServerboundMovePlayerPacket.StatusOnly(player.onGround(), player.horizontalCollision));
         }
         this.armed = false;
         this.critPending = false;
