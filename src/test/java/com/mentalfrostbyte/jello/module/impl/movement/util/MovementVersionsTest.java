@@ -55,6 +55,25 @@ class MovementVersionsTest {
     }
 
     @Test
+    void omniStartsSprintOnlyWhereViaFabricPlusBlocksIt() {
+        // Strafing left with the sprint key, on 1.21.4 and older: Sigma starts it.
+        assertTrue(MovementVersions.omniStartsSprint(TargetVersion.V1_21_4, true, false, true, 1.0F, 0.0F, true));
+        assertTrue(MovementVersions.omniStartsSprint(TargetVersion.V1_8, true, false, true, 0.0F, -1.0F, true));
+        assertTrue(MovementVersions.omniStartsSprint(TargetVersion.V1_12_2, true, false, true, 0.7F, 0.7F, true));
+        // Newer servers and native: ViaFabricPlus reads hasForwardImpulse (ClientInputMixin's hook) or is not involved.
+        assertFalse(MovementVersions.omniStartsSprint(TargetVersion.V1_21_5, true, false, true, 1.0F, 0.0F, true));
+        assertFalse(MovementVersions.omniStartsSprint(TargetVersion.NATIVE, true, false, true, 1.0F, 0.0F, true));
+        // Forward enough: ViaFabricPlus starts it itself.
+        assertFalse(MovementVersions.omniStartsSprint(TargetVersion.V1_8, true, false, true, 0.0F, 1.0F, true));
+        // Omni off, already sprinting, no sprint key, standing still, or another start condition fails.
+        assertFalse(MovementVersions.omniStartsSprint(TargetVersion.V1_8, false, false, true, 1.0F, 0.0F, true));
+        assertFalse(MovementVersions.omniStartsSprint(TargetVersion.V1_8, true, true, true, 1.0F, 0.0F, true));
+        assertFalse(MovementVersions.omniStartsSprint(TargetVersion.V1_8, true, false, false, 1.0F, 0.0F, true));
+        assertFalse(MovementVersions.omniStartsSprint(TargetVersion.V1_8, true, false, true, 0.0F, 0.0F, true));
+        assertFalse(MovementVersions.omniStartsSprint(TargetVersion.V1_8, true, false, true, 1.0F, 0.0F, false));
+    }
+
+    @Test
     void swingPacketUpToTwentySixTwo() {
         assertTrue(MovementVersions.placementNeedsSwingPacket(TargetVersion.V1_8));
         assertTrue(MovementVersions.placementNeedsSwingPacket(TargetVersion.V1_21_4));

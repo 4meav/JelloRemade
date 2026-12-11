@@ -65,6 +65,22 @@ public final class MovementVersions {
     }
 
     /**
+     * Sprint "Omni" on 1.21.4 and older: ViaFabricPlus replaces {@code canStartSprinting} there (cancellable HEAD, and a
+     * redirect of its call in {@code aiStep}) with the old rule, which wants a forward input of at least 0.8 through its
+     * own {@code isWalking1_21_4} and never reads {@code hasForwardImpulse} alone, so {@code ClientInputMixin}'s omni hook
+     * cannot start a sideways or backwards sprint. Whether the omni hook in {@code LocalPlayerOmniSprintMixin} starts it:
+     * omni on, not sprinting, sprint key held, moving but not forward enough for ViaFabricPlus' own start, and the
+     * other start conditions met ({@code canSprintOtherwise}). Keeping the sprint needs nothing: from 1.14.2
+     * ViaFabricPlus' stop check reads {@code hasForwardImpulse}; up to 1.14.1 it stops each tick and this restarts it
+     * before the movement.
+     */
+    public static boolean omniStartsSprint(TargetVersion target, boolean omni, boolean sprinting, boolean sprintKey,
+                                           float strafe, float forward, boolean canSprintOtherwise) {
+        return omni && !sprinting && sprintKey && canSprintOtherwise && target.olderThanOrEqualTo(TargetVersion.V1_21_4)
+                && strafe * strafe + forward * forward > 1.0E-5F && forward < 0.8F;
+    }
+
+    /**
      * Servers up to 26.2 expect a swing packet with a placement; 26.3 swings from the use packet. For "NoSwing" on those
      * servers, a punch packet goes out instead of the animation: Via turns it into the swing (VIA_ADAPTATIONS, A3).
      */
