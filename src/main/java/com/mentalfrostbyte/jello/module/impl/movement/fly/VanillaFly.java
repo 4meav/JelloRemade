@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.fly;
 
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
@@ -87,7 +86,7 @@ public class VanillaFly extends Module {
             vertical = -speed / 2.0;
         }
 
-        MoveEvents.setMotion(event, speed);
+        MovementUtil.setMotion(event, speed);
         event.setY(vertical);
         Vec3 motion = mc.player.getDeltaMovement();
         mc.player.setDeltaMovement(motion.x, vertical, motion.z);

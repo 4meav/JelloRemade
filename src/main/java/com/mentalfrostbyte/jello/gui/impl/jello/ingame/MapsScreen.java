@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ingame;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.MapFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.EasingFunctions;
@@ -52,12 +53,13 @@ public class MapsScreen extends Screen {
    private void openEditor(com.mentalfrostbyte.jello.waypoint.Waypoint waypoint) {
       this.field21036.waypointList.setSelected(waypoint.id());
       this.field21036.field20614.selected = waypoint.id();
-      if (waypoint.dim().equals(W2Services.playerDimension())) {
-         this.field21036.field20614.method13077(waypoint.pos().getX(), waypoint.pos().getZ());
-      }
-
-      int anchorX = this.field21036.getXA() + this.field21036.field20614.getXA() + this.field21036.field20614.getWidthA() / 2;
-      int anchorY = this.field21036.getYA() + this.field21036.field20614.getYA() + this.field21036.field20614.getHeightA() / 2;
+      MapFrame frame = this.field21036.field20614;
+      // The pin goes near the top of the map so the 340 px editor fits under it inside the card.
+      int[] tip = waypoint.dim().equals(W2Services.playerDimension())
+              ? frame.focus(waypoint.pos().getX(), waypoint.pos().getZ(), 70)
+              : new int[]{frame.getWidthA() / 2, 70};
+      int anchorX = this.field21036.getXA() + frame.getXA() + tip[0];
+      int anchorY = this.field21036.getYA() + frame.getYA() + tip[1];
       this.runThisOnDimensionUpdate(() -> {
          this.closePopover();
          WaypointPanel editor = new WaypointPanel(this, "popover", anchorX, anchorY, waypoint);

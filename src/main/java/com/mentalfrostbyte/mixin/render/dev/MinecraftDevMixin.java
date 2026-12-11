@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.mixin.render.dev;
 
 import com.mentalfrostbyte.compat.dev.CompatTestScreen;
+import com.mentalfrostbyte.compat.dev.WorldTest;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,5 +14,6 @@ abstract class MinecraftDevMixin {
     @Inject(method = "tick", at = @At("TAIL"))
     private void sigma$compatTestTick(CallbackInfo ci) {
         CompatTestScreen.tick((Minecraft) (Object) this);
+        WorldTest.tick((Minecraft) (Object) this);
     }
 }

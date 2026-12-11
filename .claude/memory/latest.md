@@ -23,7 +23,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - MC 26.3
 
 ## State of `main`
-- **Tip:** `f43a49e` (~03:10). Since `a39c048`: W1 pathing `b0f3a03`, M1 batch 2 `6e29fb7`, A batch 2 `a65f357`, M6 `28540dd`, M2 `9874072`, M7 `d4353b2`, C2 `36fa226`, M3 enabled `def6f78`, D facades and profiles `01933ad`, A batch 3 render hooks `f43a49e`. Build green, 35 tests, runClient boots with a clean mixin audit. CONTRACT_CHANGES.md merges by union (`.gitattributes`).
+- **Tip:** `b53d8e4` (~03:25). Since `f43a49e`: B world mode R1-R4 `0bd414e`'s ancestor plus integrator glue (CoreHooks → SigmaFrame.addWorldPassListener), M2 `0656857`, M3 `45cd030`, D util bodies `6abbe60`, C2 `0bd414e`, M6 Jello HUD `e1ecfa5`, B drawEntityOnScreen `0e81e8b`, W2 day-one `6b7eb27` (includes the w2dev fabric.mod.json line), A C11 `812bd9c`, C1 pickers `b14cc15`, D commands `b53d8e4`. Build green, 37 tests, game boots clean.
 - **Screens:** new-client SwitchScreen and LoadingScreen verified (`SigmaRemade-progress/f4/`); old-client targets in `SigmaRemade-progress/v/`.
 - **Verified:** build green, 22/22 tests pass, and `runClient` boots ("Sigma 5.1.0b16 loaded", no mixin errors).
 - **Merged:**
@@ -78,6 +78,11 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - The user asked for many new features and for agents to build them. Over Remote Control, sessions can't be started mid-turn, so they run as background Agent-tool agents in worktrees (`.claude/worktrees/agent-*`, branches `worktree-agent-*`). Each final report gives the branch, sha, and the ModuleRegistry / `fabric.mod.json` lines the integrator applies at merge.
 - **RAM limit:** 31 GB total, about 5 GB free with 16 sessions and 7 agents running. Launch queued agents one at a time as running ones finish; see the queue in pending_tasks.md.
 - **Goto works end to end:** W1's 2000-block run in a fresh instance ARRIVED. W1's follow-up fixes are uncommitted, waiting for the user's approval in W1's session.
+
+## Open user approvals (asked ~03:25)
+- Downloads: Sodium `sodium-fabric-0.9.4+mc26.3.jar` (Modrinth, 1.83 MB, for lane A's XRay Sodium path), ViaFabricPlus `ViaFabricPlus-5.1.4.jar` (Modrinth, 9.94 MB, VIA agent runtime test), MinecraftAuth 5.0.2 (Maven Central, 172 KB plus small deps, C2's alt manager).
+- W1's uncommitted fixes (shutdown, arrival, map tiles, HUD) are waiting on the user's commit approval in W1's own session.
+- Urgent fix routed to A: right shift opens the ClickGUI, then it closes within 100 ms (KeyboardInputMixin).
 
 ## Phase 1 blockers (as of ~03:00)
 - W1 pathing merged (`b0f3a03`). W2 is verifying Goto end to end with a dev harness (`mixin/w2dev`, env `SIGMA_W2_TEST`; remove in Phase 2). Map tiles are still pending from W1.

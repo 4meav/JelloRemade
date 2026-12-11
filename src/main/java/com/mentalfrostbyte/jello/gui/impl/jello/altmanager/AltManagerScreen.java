@@ -17,8 +17,10 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.ScrollableContentPanel;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.gui.impl.others.AccountSorter;
+import com.mentalfrostbyte.jello.gui.impl.others.MicrosoftLoginFlow;
 import com.mentalfrostbyte.jello.managers.AccountManager;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.Account;
+import com.mentalfrostbyte.jello.managers.util.account.microsoft.MicrosoftLogin;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.sorting.AccountCompareType;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
@@ -43,6 +45,10 @@ public class AltManagerScreen extends Screen {
     private final ScrollableContentPanel altView;
     private Alert loginDialog;
     private Alert deleteAlert;
+    private Alert microsoftAlert;
+    private MicrosoftLoginFlow microsoftLogin;
+    private static final String DEVICE_CODE = "Device code";
+    private static final String WEB_LOGIN = "Web login";
     private final float field21014 = 0.65F;
     private final float field21015 = 1.0F - this.field21014;
     private final int titleOffset = 30;
@@ -179,11 +185,14 @@ public class AltManagerScreen extends Screen {
         TextButton addButton;
         this.addToList(addButton = new TextButton(this, "btnt", this.getWidthA() - 90, 43, 70, 30, ColorHelper.field27961, "Add +", ResourceRegistry.JelloLightFont25));
         this.alts.method13242();
-        addButton.onClick((var1, var2) -> {
-            if (this.method13369()) {
-                this.loginDialog.method13603(!this.loginDialog.isHovered());
-            }
-        });
+        addButton.onClick((var1, var2) -> this.toggleLoginDialog());
+    }
+
+    /** What the "Add +" button does; also used by the development screenshot hook ({@code DevShot}). */
+    public void toggleLoginDialog() {
+        if (this.method13369()) {
+            this.loginDialog.method13603(!this.loginDialog.isHovered());
+        }
     }
 
     private void method13360(Account acc, boolean var2) {
@@ -265,41 +274,120 @@ public class AltManagerScreen extends Screen {
         }).start();
     }
 
+    /**
+     * PORT: upstream asked for Email + Password ("Add alt", "Cookie login", "Web login"). Microsoft dropped password
+     * logins, so the dialog takes offline usernames ("Add alt"; one per line for a list, like upstream's email:pass
+     * lists) and adds Microsoft alts with the device code: "Device code" shows the code, "Web login" also opens the
+     * Microsoft page with the code filled in. Both run through {@link Alert#SPECIAL_BUTTON_HANDLERS}.
+     */
     private void getLoginDialog() {
         AlertComponent header = new AlertComponent(ComponentType.HEADER, "Add Alt", 50);
-        AlertComponent firstline1 = new AlertComponent(ComponentType.FIRST_LINE, "Login with your minecraft", 15);
-        AlertComponent firstline2 = new AlertComponent(ComponentType.FIRST_LINE, "account here!", 25);
-        AlertComponent emailInput = new AlertComponent(ComponentType.SECOND_LINE, "Email", 50);
-        AlertComponent passwordInput = new AlertComponent(ComponentType.SECOND_LINE, "Password", 50);
+        AlertComponent firstline1 = new AlertComponent(ComponentType.FIRST_LINE, "Login with your microsoft", 15);
+        AlertComponent firstline2 = new AlertComponent(ComponentType.FIRST_LINE, "account, or add a name!", 25);
+        AlertComponent usernameInput = new AlertComponent(ComponentType.SECOND_LINE, "Username", 50);
         AlertComponent button = new AlertComponent(ComponentType.BUTTON, "Add alt", 50);
-        AlertComponent button2 = new AlertComponent(ComponentType.BUTTON, "Cookie login", 50);
-        AlertComponent button3 = new AlertComponent(ComponentType.BUTTON, "Web login", 50);
-        this.addToList(this.loginDialog = new Alert(this, "Add alt dialog", true, "Add Alt", header, firstline1, firstline2, emailInput, passwordInput, button, button2, button3));
+        AlertComponent button2 = new AlertComponent(ComponentType.BUTTON, DEVICE_CODE, 50);
+        AlertComponent button3 = new AlertComponent(ComponentType.BUTTON, WEB_LOGIN, 50);
+        Alert.SPECIAL_BUTTON_HANDLERS.put(DEVICE_CODE, alert -> this.startMicrosoftLogin(alert, false));
+        Alert.SPECIAL_BUTTON_HANDLERS.put(WEB_LOGIN, alert -> this.startMicrosoftLogin(alert, true));
+        this.addToList(this.loginDialog = new Alert(this, "Add alt dialog", true, "Add Alt", header, firstline1, firstline2, usernameInput, button, button2, button3));
 
         this.loginDialog.onPress(element -> {
-            if (!this.loginDialog.getInputMap().get("Email").contains(":")) {
-                Account account = new Account(this.loginDialog.getInputMap().get("Email"), this.loginDialog.getInputMap().get("Password"));
-                if (!this.accountManager.containsAccount(account)) {
-                    this.accountManager.updateAccount(account);
-                }
-
-                this.updateAccountList(false);
-            } else {
-                String[] emails = this.loginDialog.getInputMap().get("Email").replace("\r", "\n").replace("\n\n", "\n").split("\n");
-
-                for (String email : emails) {
-                    String[] splitted = email.split(":");
-                    if (splitted.length == 2) {
-                        Account account = new Account(splitted[0], splitted[1]);
-                        if (!this.accountManager.containsAccount(account)) {
-                            this.accountManager.updateAccount(account);
-                        }
+            String[] names = this.loginDialog.getInputMap().get("Username").replace("\r", "\n").split("\n");
+            for (String name : names) {
+                name = name.trim();
+                if (Account.isValidOfflineName(name)) {
+                    Account account = Account.offline(name);
+                    if (!this.accountManager.containsAccount(account)) {
+                        this.accountManager.updateAccount(account);
                     }
                 }
+            }
 
-                this.updateAccountList(false);
+            this.updateAccountList(false);
+        });
+    }
+
+    private void startMicrosoftLogin(Alert dialog, boolean openBrowser) {
+        dialog.method13603(false);
+        if (this.microsoftLogin != null) {
+            this.microsoftLogin.cancel();
+        }
+
+        this.microsoftLogin = MicrosoftLoginFlow.start(openBrowser, new MicrosoftLoginFlow.Listener() {
+            @Override
+            public void onCode(MicrosoftLogin.DeviceCode code) {
+                AltManagerScreen.this.showMicrosoftAlert(List.of("Go to " + code.verificationUri(), "and enter " + code.userCode()), "Cancel");
+            }
+
+            @Override
+            public void onSuccess(Account account) {
+                AltManagerScreen.this.hideMicrosoftAlert();
+                AltManagerScreen.this.updateAccountList(false);
+                Client.getInstance().soundManager.play("connect");
+            }
+
+            @Override
+            public void onFailure(String message) {
+                AltManagerScreen.this.showMicrosoftAlert(List.of("Login failed:", message), "Ok");
+                Client.getInstance().soundManager.play("error");
             }
         });
+    }
+
+    /**
+     * The device code (or the error), in an alert like the others; its button cancels a running login. Each paragraph
+     * is wrapped to the alert's 240 px text width, with the line spacing of upstream's two-line dialogs.
+     */
+    private void showMicrosoftAlert(List<String> paragraphs, String buttonText) {
+        this.runThisOnDimensionUpdate(() -> {
+            this.hideMicrosoftAlert();
+            List<String> lines = new ArrayList<>();
+            for (String paragraph : paragraphs) {
+                lines.addAll(wrap(paragraph, 240));
+            }
+
+            List<AlertComponent> components = new ArrayList<>();
+            components.add(new AlertComponent(ComponentType.HEADER, "Microsoft", 50));
+            for (int i = 0; i < lines.size(); i++) {
+                components.add(new AlertComponent(ComponentType.FIRST_LINE, lines.get(i), i == lines.size() - 1 ? 40 : 15));
+            }
+
+            components.add(new AlertComponent(ComponentType.BUTTON, buttonText, 50));
+            this.addToList(this.microsoftAlert = new Alert(this, "microsoft", true, "Microsoft", components.toArray(new AlertComponent[0])));
+            this.microsoftAlert.onPress(element -> {
+                if (this.microsoftLogin != null) {
+                    this.microsoftLogin.cancel();
+                    this.microsoftLogin = null;
+                }
+            });
+            this.microsoftAlert.method13603(true);
+        });
+    }
+
+    private static List<String> wrap(String text, int width) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String candidate = line.isEmpty() ? word : line + " " + word;
+            if (!line.isEmpty() && ResourceRegistry.JelloLightFont20.getWidth(candidate) > width) {
+                lines.add(line.toString());
+                line = new StringBuilder(word);
+            } else {
+                line = new StringBuilder(candidate);
+            }
+        }
+
+        lines.add(line.toString());
+        return lines;
+    }
+
+    private void hideMicrosoftAlert() {
+        if (this.microsoftAlert != null) {
+            this.microsoftAlert.method13603(false);
+            this.removeChildren(this.microsoftAlert);
+            this.microsoftAlert = null;
+        }
     }
 
     private void deleteAltAlert() {
@@ -425,6 +513,10 @@ public class AltManagerScreen extends Screen {
     public void keyPressed(int keyCode) {
         super.keyPressed(keyCode);
         if (keyCode == 256) {
+            if (this.microsoftLogin != null) {
+                this.microsoftLogin.cancel();
+            }
+
             Minecraft.getInstance().gui.setScreen(new TitleScreen());
         }
     }

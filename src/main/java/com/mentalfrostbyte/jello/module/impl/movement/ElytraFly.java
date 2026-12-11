@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -35,6 +34,12 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *       straight up every 65 ticks.</li>
  *   <li><b>Control</b>: hover in place, fly along the input at "Speed", jump/sneak for "Vertical speed".</li>
  *   <li><b>Pitch40</b>: hands-free climbing glide: dive at +40 degrees until fast, climb at -40 until slow.</li>
+ *   <li><b>Packet</b>: Control's movement, but the wings open only on the server: START_FALL_FLYING goes out while
+ *       the synced glide flag is down (never while it is up: a 26.x server treats a repeat as "stop"), retried every
+ *       {@value #PACKET_RETRY} ticks until the server echoes it. Works straight from a jump, no fall needed.</li>
+ *   <li><b>Bounce</b>: hold forward to bounce along the ground: jump at once on landing, sprint, open the wings
+ *       right after each jump and hold "Bounce pitch", so each landing keeps the glide's speed and the next sprint
+ *       jump adds to it.</li>
  * </ul>
  * 26.x changes: take-off is {@code ServerboundPlayerCommandPacket.START_FALL_FLYING} + {@code startFallFlying()};
  * upstream accumulated firework boost from {@code SEntityVelocityPacket}s that 26.x no longer sends for attached
@@ -44,21 +49,27 @@ import team.sdhq.eventBus.annotations.EventTarget;
 @InDevelopment
 public class ElytraFly extends Module {
     private static final int ROCKET_INTERVAL = 65;
+    private static final int PACKET_RETRY = 10;
 
     private final ModeSetting mode;
     private int glideTicks;
     private int rocketCounter;
     private boolean descending;
     private boolean climbing;
+    private boolean packetGliding;
+    private int packetCooldown;
+    private boolean bouncing;
 
     public ElytraFly() {
         super(ModuleCategory.MOVEMENT, "ElytraFly", "Better elytra flying");
         this.registerSetting(new BooleanSetting("NCP", "Bypass NCP", true));
-        this.registerSetting(this.mode = new ModeSetting("Mode", "How to fly", 0, "Sigma", "Control", "Pitch40"));
+        this.registerSetting(this.mode = new ModeSetting("Mode", "How to fly", 0, "Sigma", "Control", "Pitch40", "Packet", "Bounce"));
         this.registerSetting(new NumberSetting<>("Speed", "Control: horizontal speed", 1.8F, 0.1F, 5.0F, 0.1F)
-                .setHidden(() -> !"Control".equals(this.mode.getCurrentValue())));
+                .setHidden(() -> !this.isControlled()));
         this.registerSetting(new NumberSetting<>("Vertical speed", "Control: climb and descend speed", 1.0F, 0.1F, 3.0F, 0.1F)
-                .setHidden(() -> !"Control".equals(this.mode.getCurrentValue())));
+                .setHidden(() -> !this.isControlled()));
+        this.registerSetting(new NumberSetting<>("Bounce pitch", "Bounce: pitch held while bouncing", 80.0F, 0.0F, 90.0F, 1.0F)
+                .setHidden(() -> !"Bounce".equals(this.mode.getCurrentValue())));
         this.registerSetting(new BooleanSetting("Auto take off", "Open the elytra automatically when falling", true));
         this.registerSetting(new NumberSetting<>("Min durability", "Stop flying below this elytra durability (%)", 5.0F, 0.0F, 50.0F, 1.0F));
     }
@@ -68,6 +79,9 @@ public class ElytraFly extends Module {
         this.glideTicks = 0;
         this.rocketCounter = 0;
         this.climbing = false;
+        this.packetGliding = false;
+        this.packetCooldown = 0;
+        this.bouncing = false;
         if (mc.player != null && mc.player.onGround() && "Sigma".equals(this.mode.getCurrentValue())) {
             Vec3 motion = mc.player.getDeltaMovement();
             mc.player.setDeltaMovement(motion.x, 0.3994F, motion.z);
@@ -78,8 +92,18 @@ public class ElytraFly extends Module {
     @EventTarget
     public void onMoveInput(EventMoveInput event) {
         this.descending = event.sneaking;
-        if (mc.player != null && mc.player.isFallFlying()) {
+        if (mc.player == null) {
+            return;
+        }
+
+        if (mc.player.isFallFlying()) {
             event.sneaking = false;
+        }
+
+        this.bouncing = "Bounce".equals(this.mode.getCurrentValue()) && event.forward > 0.0F && !mc.player.isInLiquid()
+                && this.isUsable(mc.player.getItemBySlot(EquipmentSlot.CHEST));
+        if (this.bouncing) {
+            event.jumping = true;
         }
     }
 
@@ -90,8 +114,12 @@ public class ElytraFly extends Module {
         }
 
         ItemStack chest = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+        if (!"Packet".equals(this.mode.getCurrentValue())) {
+            this.packetGliding = false;
+        }
+
         // Durability guard: hand control back to vanilla gliding (never close the wings mid-air) and say why.
-        if (mc.player.isFallFlying() && this.isWornOut(chest)) {
+        if ((mc.player.isFallFlying() || this.packetGliding) && this.isWornOut(chest)) {
             if (Client.getInstance().notificationManager != null) {
                 Client.getInstance().notificationManager.send("ElytraFly", "Elytra durability low, disabled");
             }
@@ -99,12 +127,24 @@ public class ElytraFly extends Module {
             return;
         }
 
-        if (!"Sigma".equals(this.mode.getCurrentValue())) {
-            this.tryTakeOff(chest);
-            if ("Pitch40".equals(this.mode.getCurrentValue()) && mc.player.isFallFlying()) {
-                this.pitch40();
+        switch (this.mode.getCurrentValue()) {
+            case "Sigma" -> {
             }
-            return;
+            case "Packet" -> {
+                this.packetTick(chest);
+                return;
+            }
+            case "Bounce" -> {
+                this.bounceTick();
+                return;
+            }
+            default -> {
+                this.tryTakeOff(chest);
+                if ("Pitch40".equals(this.mode.getCurrentValue()) && mc.player.isFallFlying()) {
+                    this.pitch40();
+                }
+                return;
+            }
         }
 
         // Upstream Sigma loop: close the wings while rising or grounded (sneak then turns the module off), reopen
@@ -128,7 +168,16 @@ public class ElytraFly extends Module {
         }
 
         switch (this.mode.getCurrentValue()) {
-            case "Control" -> this.moveControl(event);
+            case "Control" -> {
+                if (mc.player.isFallFlying()) {
+                    this.moveControl(event);
+                }
+            }
+            case "Packet" -> {
+                if (this.packetGliding) {
+                    this.moveControl(event);
+                }
+            }
             case "Sigma" -> this.moveSigma(event);
             default -> {
             }
@@ -167,13 +216,13 @@ public class ElytraFly extends Module {
             speed *= 2.5;
         }
 
-        MoveEvents.setMotion(event, 0.0);
+        MovementUtil.setMotion(event, 0.0);
         if (!mc.player.isFallFlying()) {
             this.glideTicks = 0;
         } else {
             if (this.glideTicks > 0) {
                 if (this.glideTicks > 7) {
-                    MoveEvents.setMotion(event, speed * 6.3F);
+                    MovementUtil.setMotion(event, speed * 6.3F);
                 }
 
                 Vec3 motion = mc.player.getDeltaMovement();
@@ -197,13 +246,9 @@ public class ElytraFly extends Module {
     }
 
     private void moveControl(EventMove event) {
-        if (!mc.player.isFallFlying()) {
-            return;
-        }
-
         double vertical = this.getNumberValueBySettingName("Vertical speed");
         boolean jumping = ((LivingEntityAccessor) mc.player).sigma$isJumping();
-        MoveEvents.setMotion(event, MovementUtil.isMoving() ? this.getNumberValueBySettingName("Speed") : 0.0);
+        MovementUtil.setMotion(event, MovementUtil.isMoving() ? this.getNumberValueBySettingName("Speed") : 0.0);
         double y = jumping && !this.descending ? vertical : this.descending && !jumping ? -vertical : 0.0;
         event.setY(y);
         Vec3 motion = mc.player.getDeltaMovement();
@@ -223,15 +268,60 @@ public class ElytraFly extends Module {
         mc.player.setXRot(this.climbing ? -40.0F : 40.0F);
     }
 
-    private void tryTakeOff(ItemStack chest) {
-        if (!this.getBooleanValueFromSettingName("Auto take off") || mc.player.isFallFlying() || mc.player.onGround()
-                || mc.player.isInLiquid() || !chest.has(DataComponents.GLIDER) || this.isWornOut(chest)
-                || mc.player.getDeltaMovement().y >= 0.08) {
+    /** Keeps the server's glide flag up while airborne; the client's flag only follows the server's echo. */
+    private void packetTick(ItemStack chest) {
+        this.packetGliding = !mc.player.onGround() && !mc.player.isInLiquid() && !mc.player.getAbilities().flying
+                && this.isUsable(chest);
+        if (!this.packetGliding || mc.player.isFallFlying()) {
+            this.packetCooldown = 0;
             return;
         }
 
-        mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
+        if (this.packetCooldown-- <= 0) {
+            this.sendStartFallFlying();
+            this.packetCooldown = PACKET_RETRY;
+        }
+    }
+
+    private void bounceTick() {
+        if (!this.bouncing) {
+            return;
+        }
+
+        mc.player.setSprinting(true);
+        mc.player.setXRot(this.getNumberValueBySettingName("Bounce pitch"));
+        if (mc.player.onGround()) {
+            ((LivingEntityAccessor) mc.player).sigma$setNoJumpDelay(0);
+        } else if (!mc.player.isFallFlying()) {
+            this.startGlide();
+        }
+    }
+
+    private void tryTakeOff(ItemStack chest) {
+        if (!this.getBooleanValueFromSettingName("Auto take off") || mc.player.isFallFlying() || mc.player.onGround()
+                || mc.player.isInLiquid() || !this.isUsable(chest) || mc.player.getDeltaMovement().y >= 0.08) {
+            return;
+        }
+
+        this.startGlide();
+    }
+
+    private void startGlide() {
+        this.sendStartFallFlying();
         mc.player.startFallFlying();
+    }
+
+    private void sendStartFallFlying() {
+        mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
+    }
+
+    private boolean isControlled() {
+        String mode = this.mode.getCurrentValue();
+        return "Control".equals(mode) || "Packet".equals(mode);
+    }
+
+    private boolean isUsable(ItemStack chest) {
+        return chest.has(DataComponents.GLIDER) && !this.isWornOut(chest);
     }
 
     private boolean isWornOut(ItemStack chest) {

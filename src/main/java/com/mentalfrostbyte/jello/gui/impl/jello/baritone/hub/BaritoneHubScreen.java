@@ -70,7 +70,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
         });
         String force = "Force stop";
         this.card.addToList(this.forceStopButton = new TextButton(this.card, "forceStop",
-                SPLIT - 30 - ResourceRegistry.JelloLightFont14.getWidth(force), h - 100, ResourceRegistry.JelloLightFont14.getWidth(force), 20,
+                170, h - 26, ResourceRegistry.JelloLightFont14.getWidth(force), 20,
                 new ColorHelper(ClientColors.PALE_YELLOW.getColor()), force, ResourceRegistry.JelloLightFont14));
         this.forceStopButton.onClick((screen, button) -> W2Services.pathing().forceStop());
         this.forceStopButton.setSelfVisible(false);
@@ -82,14 +82,14 @@ public class BaritoneHubScreen extends JelloCardScreen {
         int tileH = 96;
         int top = 62;
         this.card.addToList(new Tile(this.card, "gotoTile", left, top, tileW, tileH, new ItemStack(Items.COMPASS),
-                W2Services.gotoLabel(), service.isAvailable() ? "Coords, waypoint, player…" : "Arrow guide, no autowalk",
+                W2Services.gotoLabel(), service.isAvailable() ? "Any target" : "Arrow guide",
                 () -> this.navigate(new GotoScreen())));
         this.card.addToList(this.mineTile = new Tile(this.card, "mineTile", left + tileW + gap, top, tileW, tileH, new ItemStack(Items.DIAMOND_PICKAXE),
-                "Mine", "Find and mine blocks", () -> this.navigate(new MineScreen())));
+                "Mine", "Ores and blocks", () -> this.navigate(new MineScreen())));
         this.card.addToList(new Tile(this.card, "mapsTile", left, top + tileH + gap, tileW, tileH, new ItemStack(Items.FILLED_MAP),
-                "Maps", "Waypoints and map", () -> this.navigate(new MapsScreen())));
+                "Maps", "Waypoints", () -> this.navigate(new MapsScreen())));
         this.card.addToList(this.settingsTile = new Tile(this.card, "settingsTile", left + tileW + gap, top + tileH + gap, tileW, tileH,
-                new ItemStack(Items.COMPARATOR), "Settings", "Every Baritone setting", () -> this.navigate(new BaritoneSettingsScreen())));
+                new ItemStack(Items.COMPARATOR), "Settings", "All options", () -> this.navigate(new BaritoneSettingsScreen())));
         if (!service.isAvailable()) {
             this.mineTile.setEnabled(false, "Needs Baritone");
             this.settingsTile.setEnabled(false, "Needs Baritone");
@@ -104,7 +104,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
         super.updatePanelDimensions(newHeight, newWidth);
-        PathStatus status = W2Services.pathing().status();
+        PathStatus status = W2Services.displayStatus();
         boolean baritoneRun = status.state() == PathStatus.State.PLANNING || status.state() == PathStatus.State.PATHING
                 || status.state() == PathStatus.State.PAUSED || status.state() == PathStatus.State.PORTAL_TRANSIT;
         if (status.state() == PathStatus.State.PAUSED) {
@@ -130,7 +130,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
 
         @Override
         public void draw(float partialTicks) {
-            PathStatus status = W2Services.pathing().status();
+            PathStatus status = W2Services.displayStatus();
             int x = this.xA + 30;
             int y = this.yA + 25;
             int pillWidth = JelloDraw.pill(x, y, JelloDraw.stateLabel(status.state()), JelloDraw.stateColor(status.state()), partialTicks);
@@ -156,16 +156,16 @@ public class BaritoneHubScreen extends JelloCardScreen {
             float cx = (float) (this.xA + this.widthA / 2);
             float cy = (float) (this.yA + 186);
             JelloDraw.ring(cx, cy, 62.0F, 7.0F, progress, JelloDraw.stateColor(status.state()), partialTicks);
-            String centre = progress >= 0.0F && status.state() != PathStatus.State.IDLE ? Math.round(progress * 100.0F) + "%" : "–";
+            String centre = progress >= 0.0F && status.state() != PathStatus.State.IDLE ? Math.round(progress * 100.0F) + "%" : "-";
             RenderUtil.drawString(ResourceRegistry.JelloLightFont25, cx, cy - 4.0F, centre,
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, status.process().isEmpty() ? "progress" : status.process().toLowerCase(),
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, JelloDraw.processLabel(status.process()),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
 
             int statsY = this.yA + 266;
             int column = (this.widthA - 60) / 3;
             JelloDraw.stat(x, statsY, "ETA", W2Services.formatEta(status.etaTicks()), partialTicks);
-            JelloDraw.stat(x + column, statsY, "Distance", status.distance() >= 0 ? W2Services.formatDistance(status.distance()) : "–", partialTicks);
+            JelloDraw.stat(x + column, statsY, "Distance", status.distance() >= 0 ? W2Services.formatDistance(status.distance()) : "-", partialTicks);
             JelloDraw.stat(x + column * 2, statsY, "Segment", W2Services.formatEta(status.segmentTicks()), partialTicks);
 
             String line;
@@ -176,6 +176,10 @@ public class BaritoneHubScreen extends JelloCardScreen {
             } else if (status.state() == PathStatus.State.FAILED) {
                 line = status.message() != null ? status.message() : "No path to the goal";
                 color = JelloDraw.RED;
+            } else if (status.state() == PathStatus.State.ARRIVED) {
+                line = status.goal() != null ? "Arrived at " + status.goal() : "Arrived";
+            } else if (status.state() == PathStatus.State.CANCELLED) {
+                line = status.message() != null ? status.message() : "Stopped";
             } else {
                 line = status.message();
             }
