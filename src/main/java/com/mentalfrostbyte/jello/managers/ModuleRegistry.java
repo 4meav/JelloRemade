@@ -170,6 +170,12 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BetterTab());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.LightOverlay());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.LogoutSpots());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.HoleESP());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.VoidESP());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BreakIndicators());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BlockSelection());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.TunnelESP());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.TrailFinder());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.ItemESP());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.Chams());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.SkeletonESP());

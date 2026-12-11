@@ -4,7 +4,12 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderBlocks;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.impl.render.BlockSelection;
+import com.mentalfrostbyte.jello.module.impl.render.BreakIndicators;
 import com.mentalfrostbyte.jello.module.impl.render.Breadcrumbs;
+import com.mentalfrostbyte.jello.module.impl.render.TunnelESP;
+import com.mentalfrostbyte.jello.module.impl.render.HoleESP;
+import com.mentalfrostbyte.jello.module.impl.render.VoidESP;
 import com.mentalfrostbyte.jello.module.impl.render.ChestESP;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.BlockEntityTracker;
 import com.mentalfrostbyte.jello.module.impl.render.LightOverlay;
@@ -32,6 +37,21 @@ import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.tags.BlockTags;
+import com.mentalfrostbyte.jello.module.impl.render.TrailFinder;
+import com.mentalfrostbyte.jello.pathing.GotoHandle;
+import com.mentalfrostbyte.jello.pathing.PathingService;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import com.mentalfrostbyte.jello.module.impl.render.jello.nametags.FurnaceTracker;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -48,12 +68,12 @@ import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import team.sdhq.eventBus.EventBus;
 import team.sdhq.eventBus.annotations.EventTarget;
+import team.sdhq.eventBus.annotations.priority.LowestPriority;
 
 import java.io.File;
 import java.io.IOException;
@@ -61,6 +81,9 @@ import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeMap;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -88,6 +111,9 @@ public final class WorldRenderSelfTest {
     private static boolean backupSkipped;
     private static @Nullable RemotePlayer fake;
     private static @Nullable BlockPos furnace;
+    private static @Nullable BlockPos voidGap;
+    private static @Nullable BlockPos breakPos;
+    private static BlockPos trailStart = BlockPos.ZERO;
     private static final BlockEventProbe PROBE = new BlockEventProbe();
 
     /** Counts EventRenderBlocks (chunk-build threads) and how many of them XRay cancelled. */
@@ -96,6 +122,7 @@ public final class WorldRenderSelfTest {
         final AtomicInteger hidden = new AtomicInteger();
 
         @EventTarget
+        @LowestPriority
         public void onRenderBlocks(EventRenderBlocks event) {
             this.seen.incrementAndGet();
             if (event.isCancelled()) {
@@ -257,7 +284,7 @@ public final class WorldRenderSelfTest {
             fake.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
             fake.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
             fake.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-            command(mc, "execute as @p at @p run setblock ^2 ^ ^3 furnace[facing=north]{Items:[{Slot:2b,id:\"minecraft:iron_ingot\",count:5}]}");
+            command(mc, "execute as @p at @p rotated ~ 0 run setblock ^2 ^ ^3 furnace[facing=north]{Items:[{Slot:2b,id:\"minecraft:iron_ingot\",count:5}]}");
         });
         then(10, mc -> {
             furnace = nearest(mc, pos -> mc.level.getBlockState(pos).getBlock() instanceof AbstractFurnaceBlock);
@@ -304,12 +331,12 @@ public final class WorldRenderSelfTest {
 
         // XRay: first the chunk-build hook it needs (lane A), then the module itself unless still @InDevelopment.
         then(5, mc -> {
-            EventBus.register(PROBE);
             if (XRay.class.isAnnotationPresent(InDevelopment.class)) {
                 skip("xray: @InDevelopment, checking only the EventRenderBlocks hook");
             } else {
                 module(XRay.class).setState(true);
             }
+            EventBus.register(PROBE);
             BlockPos p = mc.player.blockPosition();
             mc.levelExtractor.setBlocksDirty(p.getX() - 32, p.getY() - 32, p.getZ() - 32, p.getX() + 32, p.getY() + 32, p.getZ() + 32);
         });
@@ -362,6 +389,102 @@ public final class WorldRenderSelfTest {
         });
         then(1, mc -> module(LogoutSpots.class).setState(false));
 
+        // HoleESP: a bedrock hole on the right, an obsidian hole on the left, in the floor four blocks ahead.
+        then(1, mc -> {
+            command(mc, "execute as @p at @p rotated ~ 0 run fill ^-4 ^-2 ^3 ^-2 ^-1 ^5 bedrock");
+            command(mc, "execute as @p at @p rotated ~ 0 run setblock ^-3 ^-1 ^4 air");
+            command(mc, "execute as @p at @p rotated ~ 0 run fill ^2 ^-2 ^3 ^4 ^-1 ^5 obsidian");
+            command(mc, "execute as @p at @p rotated ~ 0 run setblock ^3 ^-1 ^4 air");
+            module(HoleESP.class).setState(true);
+            mc.player.setXRot(35.0F);
+        });
+        then(25, mc -> {
+            HoleESP holes = (HoleESP) module(HoleESP.class);
+            long bedrock = holes.holes().stream().filter(HoleESP.Hole::bedrock).count();
+            long obsidian = holes.holes().size() - bedrock;
+            check(bedrock >= 1 && obsidian >= 1, "holeesp: " + bedrock + " bedrock and " + obsidian + " obsidian holes");
+            shot("17-holeesp");
+        });
+        then(1, mc -> {
+            module(HoleESP.class).setState(false);
+            command(mc, "execute as @p at @p rotated ~ 0 run fill ^-4 ^-2 ^3 ^4 ^-2 ^5 dirt");
+            command(mc, "execute as @p at @p rotated ~ 0 run fill ^-4 ^-1 ^3 ^4 ^-1 ^5 grass_block");
+        });
+
+        // VoidESP: break the bedrock floor 6 blocks ahead, look straight down.
+        then(1, mc -> {
+            voidGap = new BlockPos(mc.player.getBlockX(), mc.level.getMinY(), mc.player.getBlockZ() + 6);
+            command(mc, "setblock " + voidGap.getX() + " " + voidGap.getY() + " " + voidGap.getZ() + " air");
+            module(VoidESP.class).setState(true);
+            mc.player.setXRot(80.0F);
+        });
+        then(30, mc -> {
+            check(((VoidESP) module(VoidESP.class)).gaps().contains(voidGap), "voidesp: gap in the bedrock floor at " + voidGap.toShortString());
+            shot("18-voidesp");
+        });
+        then(1, mc -> {
+            module(VoidESP.class).setState(false);
+            command(mc, "setblock " + voidGap.getX() + " " + voidGap.getY() + " " + voidGap.getZ() + " bedrock");
+            mc.player.setXRot(12.0F);
+        });
+
+        // BreakIndicators: another player (id 4242) at stage 6 on the wall's diamond ore, then stopping.
+        then(1, mc -> {
+            breakPos = nearest(mc, pos -> mc.level.getBlockState(pos).is(Blocks.DIAMOND_ORE));
+            module(BreakIndicators.class).setState(true);
+            if (breakPos != null) {
+                EventBus.call(new EventReceivePacket(new ClientboundBlockDestructionPacket(4242, breakPos, 6)));
+            }
+        });
+        then(10, mc -> {
+            BreakIndicators indicators = (BreakIndicators) module(BreakIndicators.class);
+            BreakIndicators.Break shown = indicators.breaks().get(4242);
+            check(shown != null && shown.stage() == 6, "breakindicators: stage 6 shown on " + breakPos);
+            shot("19-breakindicators");
+            if (breakPos != null) {
+                EventBus.call(new EventReceivePacket(new ClientboundBlockDestructionPacket(4242, breakPos, -1)));
+            }
+            check(indicators.breaks().isEmpty(), "breakindicators: cleared when the break stops");
+        });
+        then(1, mc -> module(BreakIndicators.class).setState(false));
+
+        // BlockSelection: look down at the floor.
+        then(1, mc -> {
+            module(BlockSelection.class).setState(true);
+            mc.player.setXRot(60.0F);
+        });
+        then(10, mc -> {
+            check(BlockSelection.targetBounds() != null && BlockSelection.hidesVanillaOutline(),
+                    "blockselection: target outlined, vanilla outline hidden");
+            shot("20-blockselection");
+        });
+        then(1, mc -> {
+            module(BlockSelection.class).setState(false);
+            mc.player.setXRot(12.0F);
+        });
+
+        // TunnelESP: a stone mass behind the wall with a 1x2 and a 2x1 tunnel, 8 long.
+        then(1, mc -> {
+            command(mc, "execute as @p at @p rotated ~ 0 run fill ^-4 ^-1 ^14 ^4 ^3 ^22 stone");
+            command(mc, "execute as @p at @p rotated ~ 0 run fill ^-2 ^ ^14 ^-2 ^1 ^21 air");
+            command(mc, "execute as @p at @p rotated ~ 0 run fill ^1 ^1 ^14 ^2 ^1 ^21 air");
+            module(TunnelESP.class).setState(true);
+        });
+        then(60, mc -> {
+            List<AABB> runs = ((TunnelESP) module(TunnelESP.class)).allTunnels();
+            long walking = runs.stream().filter(box -> box.getYsize() == 2 && Math.min(box.getXsize(), box.getZsize()) == 1
+                    && Math.max(box.getXsize(), box.getZsize()) >= 8).count();
+            long wide = runs.stream().filter(box -> box.getYsize() == 1 && Math.min(box.getXsize(), box.getZsize()) == 2
+                    && Math.max(box.getXsize(), box.getZsize()) >= 8).count();
+            check(walking >= 1 && wide >= 1, "tunnelesp: " + walking + " 1x2 and " + wide + " 2x1 tunnels (" + runs.size() + " runs in range)");
+            shot("21-tunnelesp");
+        });
+        then(1, mc -> {
+            module(TunnelESP.class).setState(false);
+            command(mc, "execute as @p at @p rotated ~ 0 run fill ^-4 ^ ^14 ^4 ^3 ^22 air");
+            command(mc, "execute as @p at @p rotated ~ 0 run fill ^-4 ^-1 ^14 ^4 ^-1 ^22 sand");
+        });
+
         // Breadcrumbs: walk backwards so the trail is in view.
         then(5, mc -> {
             module(Breadcrumbs.class).setState(true);
@@ -370,6 +493,102 @@ public final class WorldRenderSelfTest {
         then(25, mc -> mc.options.keyDown.setDown(false));
         then(10, mc -> shot("16-breadcrumbs"));
         then(1, mc -> module(Breadcrumbs.class).setState(false));
+
+        // TrailFinder: 8 torches in each of the 5 chunks north of you (traces; Min Traces 8), then the 2 chunks after
+        // them as old chunks between new ones (synthetic chunk and flowing-water packets). North: this world has
+        // desert villages east and west of the test spot.
+        then(1, mc -> {
+            trailStart = mc.player.blockPosition();
+            ChunkPos here = mc.player.chunkPosition();
+            int y = trailStart.getY();
+            int x = here.getMiddleBlockX();
+            command(mc, "fill " + x + " " + y + " " + (here.z() - 5) * 16 + " " + x + " " + y + " " + (here.z() * 16 - 1) + " air");
+            for (int cz = 1; cz <= 5; cz++) {
+                for (int i = 0; i < 8; i++) {
+                    command(mc, "setblock " + x + " " + y + " " + ((here.z() - cz) * 16 + 1 + 2 * i) + " torch");
+                }
+            }
+            // What the natural "trace" chunks next to the test spot hold (they made earlier runs fail).
+            for (int[] d : new int[][]{{2, -5}, {3, -3}, {3, -2}, {-7, 3}, {7, 6}}) {
+                LevelChunk chunk = mc.level.getChunkSource().getChunk(here.x() + d[0], here.z() + d[1], ChunkStatus.FULL, false);
+                if (chunk == null) {
+                    continue;
+                }
+                Map<String, Integer> kinds = new TreeMap<>();
+                for (LevelChunkSection section : chunk.getSections()) {
+                    for (int i = 0; i < 4096 && !section.hasOnlyAir(); i++) {
+                        BlockState state = section.getBlockState(i & 15, i >> 8, i >> 4 & 15);
+                        if (state.is(BlockTags.RAILS) || state.is(BlockTags.BEDS) || state.is(BlockTags.ALL_SIGNS)
+                                || state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH) || state.is(Blocks.CRAFTING_TABLE)
+                                || state.is(Blocks.FURNACE) || state.is(Blocks.BELL)) {
+                            kinds.merge(state.getBlock().getName().getString(), 1, Integer::sum);
+                        }
+                    }
+                }
+                LOGGER.info("[M4 self-test] trailfinder: chunk {}/{} holds {}", d[0], d[1], kinds);
+            }
+            setValue(TrailFinder.class, "Min Traces", 8.0F);
+            module(TrailFinder.class).setState(true);
+            BlockState flowing = Blocks.WATER.defaultBlockState().setValue(LiquidBlock.LEVEL, 2);
+            for (int cz = 6; cz <= 7; cz++) {
+                for (int cx = -1; cx <= 1; cx++) {
+                    LevelChunk chunk = mc.level.getChunkSource().getChunk(here.x() + cx, here.z() - cz, ChunkStatus.FULL, false);
+                    if (chunk == null) {
+                        continue;
+                    }
+                    EventBus.call(new EventReceivePacket(new ClientboundLevelChunkWithLightPacket(chunk, mc.level.getLightEngine(), null, null)));
+                    if (cx != 0) {
+                        BlockPos water = new BlockPos(chunk.getPos().getMiddleBlockX(), y, chunk.getPos().getMiddleBlockZ());
+                        EventBus.call(new EventReceivePacket(new ClientboundBlockUpdatePacket(water, flowing)));
+                    }
+                }
+            }
+        });
+        // NewChunks' 10 s window has to pass before the middle chunks count as old.
+        then(230, mc -> {
+            TrailFinder finder = (TrailFinder) module(TrailFinder.class);
+            ChunkPos here = new ChunkPos(trailStart.getX() >> 4, trailStart.getZ() >> 4);
+            List<ChunkPos> trail = finder.trail();
+            long traced = trail.stream().filter(c -> c.x() == here.x() && here.z() - c.z() >= 1 && here.z() - c.z() <= 5).count();
+            check(traced == 5, "trailfinder: " + traced + " of 5 torch chunks on the trail");
+            check(trail.contains(new ChunkPos(here.x(), here.z() - 6)) && trail.contains(new ChunkPos(here.x(), here.z() - 7)),
+                    "trailfinder: old chunks between new chunks on the trail");
+            Double bearing = finder.bearing();
+            String others = trail.stream().filter(c -> c.x() != here.x())
+                    .map(c -> (c.x() - here.x()) + "/" + (c.z() - here.z()) + (finder.line().contains(c) ? " in trail" : "")
+                            + " traces " + finder.traceCount(c)).collect(Collectors.joining(", "));
+            check(finder.line().size() == 7 && bearing != null && Math.min(bearing, 360.0 - bearing) < 10.0,
+                    "trailfinder: trail of " + finder.line().size() + " chunks, bearing " + bearing + ", suffix \""
+                            + finder.getSuffix() + "\", " + finder.villageChunks() + " village chunks skipped"
+                            + (others.isEmpty() ? "" : " (off the row, dx/dz: " + others + ")"));
+            mc.player.setYRot(180.0F);
+            mc.player.setXRot(25.0F);
+        });
+        then(5, mc -> shot("22-trailfinder"));
+        then(1, mc -> {
+            if (PathingService.get().isAvailable()) {
+                setValue(TrailFinder.class, "Auto Follow", true);
+            } else {
+                skip("trailfinder: Baritone not available, Auto Follow not checked");
+            }
+        });
+        then(110, mc -> {
+            if (PathingService.get().isAvailable()) {
+                GotoHandle handle = ((TrailFinder) module(TrailFinder.class)).followHandle();
+                check(handle != null && handle.accepted(), "trailfinder: Auto Follow sent Baritone along the trail");
+            }
+            setValue(TrailFinder.class, "Auto Follow", false);
+        });
+        then(5, mc -> {
+            PathingService.get().forceStop();
+            module(TrailFinder.class).setState(false);
+            setValue(TrailFinder.class, "Min Traces", 3.0F);
+            ChunkPos here = new ChunkPos(trailStart.getX() >> 4, trailStart.getZ() >> 4);
+            int x = here.getMiddleBlockX();
+            int y = trailStart.getY();
+            command(mc, "fill " + x + " " + y + " " + (here.z() - 5) * 16 + " " + x + " " + y + " " + (here.z() * 16 - 1) + " air");
+            command(mc, "tp @p " + (trailStart.getX() + 0.5) + " " + y + " " + (trailStart.getZ() + 0.5) + " 0 12");
+        });
 
         then(20, mc -> {
             long failed = RESULTS.stream().filter(line -> line.startsWith("FAIL")).count();
@@ -421,11 +640,11 @@ public final class WorldRenderSelfTest {
         }
     }
 
-    /** The nearest block within 6 of the player that matches, or null. */
+    /** The nearest block within 10 (3 vertically) of the player that matches, or null. */
     private static @Nullable BlockPos nearest(Minecraft mc, Predicate<BlockPos> test) {
         BlockPos center = mc.player.blockPosition();
         BlockPos best = null;
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-6, -3, -6), center.offset(6, 3, 6))) {
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-10, -3, -10), center.offset(10, 3, 10))) {
             if (test.test(pos) && (best == null || pos.distSqr(center) < best.distSqr(center))) {
                 best = pos.immutable();
             }
