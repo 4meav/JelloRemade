@@ -23,7 +23,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - MC 26.3
 
 ## State of `main`
-- **Tip:** `b7abff9` = tag **contracts-v1** (about 50 min ahead of plan). F3 stubs `4d5706d`: ModuleRegistry has 136 modules, all `@InDevelopment` stubs with settings and legacy names. 549 Java files; build green; ModuleRegistryTest 5/5 plus 25 tests; runClient boots.
+- **Tip:** `f43a49e` (~03:10). Since `a39c048`: W1 pathing `b0f3a03`, M1 batch 2 `6e29fb7`, A batch 2 `a65f357`, M6 `28540dd`, M2 `9874072`, M7 `d4353b2`, C2 `36fa226`, M3 enabled `def6f78`, D facades and profiles `01933ad`, A batch 3 render hooks `f43a49e`. Build green, 35 tests, runClient boots with a clean mixin audit. CONTRACT_CHANGES.md merges by union (`.gitattributes`).
 - **Screens:** new-client SwitchScreen and LoadingScreen verified (`SigmaRemade-progress/f4/`); old-client targets in `SigmaRemade-progress/v/`.
 - **Verified:** build green, 22/22 tests pass, and `runClient` boots ("Sigma 5.1.0b16 loaded", no mixin errors).
 - **Merged:**
@@ -72,6 +72,18 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - **Frozen** (changes only via `docs/CONTRACT_CHANGES.md`): build files, fabric.mod.json, Client, ModuleManager, ModuleRegistry (D applies additions), events, the Module/settings API, and the pathing/waypoint/hud/notification/command interfaces.
 - **Lanes report** `hand-in @sha: <what>`; the integrator merges continuously.
 - **Checkpoint reports:** 05:00, 06:30, 08:00, 09:30 PST.
+
+## User decisions (2026-12-11 ~03:05)
+- **Jello client only.** Classic/Sigma mode is not a priority; it only needs to not crash. All lanes and agents are told.
+- The user asked for many new features and for agents to build them. Over Remote Control, sessions can't be started mid-turn, so they run as background Agent-tool agents in worktrees (`.claude/worktrees/agent-*`, branches `worktree-agent-*`). Each final report gives the branch, sha, and the ModuleRegistry / `fabric.mod.json` lines the integrator applies at merge.
+- **RAM limit:** 31 GB total, about 5 GB free with 16 sessions and 7 agents running. Launch queued agents one at a time as running ones finish; see the queue in pending_tasks.md.
+- **Goto works end to end:** W1's 2000-block run in a fresh instance ARRIVED. W1's follow-up fixes are uncommitted, waiting for the user's approval in W1's session.
+
+## Phase 1 blockers (as of ~03:00)
+- W1 pathing merged (`b0f3a03`). W2 is verifying Goto end to end with a dev harness (`mixin/w2dev`, env `SIGMA_W2_TEST`; remove in Phase 2). Map tiles are still pending from W1.
+- The 12 M4 modules are blocked on A's EventRender3D plus B's world mode (R1/R2).
+- M1 is blocked on D's RotationService, CombatUtil and EntityUtil bodies.
+- SCREEN-bind dispatch is with A. Profile restores are with D.
 
 ## Integrator procedure
 - **Merging:** merge on hand-in with `--no-ff`, check paths against ownership, run `gradlew build`, and message the dependent lanes.

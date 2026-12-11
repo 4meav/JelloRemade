@@ -14,9 +14,22 @@ import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventUpdatePlayerActionState;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
+import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveButton;
+import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventSlowDown;
+import com.mentalfrostbyte.jello.util.game.player.rotation.RotationService;
+import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.Vec2;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -43,6 +56,9 @@ public abstract class LocalPlayerMixin {
     private boolean sigma$noSlow;
     @Unique
     private float sigma$slowDown;
+    /** {@link EventMoveInput#sneakFactor} of this tick when a listener changed it, else NaN (vanilla attribute). */
+    @Unique
+    private float sigma$sneakFactor = Float.NaN;
     /** {@link EventSprint} of this tick was cancelled. */
     @Unique
     private boolean sigma$sprintBlocked;
@@ -158,6 +174,7 @@ public abstract class LocalPlayerMixin {
             }
         }
         event.postUpdate();
+        RotationService.onRotationSent(event.getYaw(), event.getPitch());
         EventBus.call(event);
     }
 
@@ -206,11 +223,14 @@ public abstract class LocalPlayerMixin {
         EventBus.call(new EventUpdatePlayerActionState());
     }
 
-    // ---- E38 EventSlowDown and E30 EventSprint: once per aiStep, right after the input tick. ----
+    // ---- E45 EventMoveButton, E35 EventMoveInput, E38 EventSlowDown and E30 EventSprint: once per aiStep, in that
+    // order, right after the input tick. ----
 
     @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;tick()V", shift = At.Shift.AFTER))
     private void sigma$slowDownAndSprint(CallbackInfo ci) {
         LocalPlayer self = this.sigma$self();
+        this.sigma$moveInput(self);
+
         this.sigma$slowDownFired = false;
         this.sigma$noSlow = false;
         if (self.isUsingItem() && !self.isPassenger()) {
@@ -224,6 +244,62 @@ public abstract class LocalPlayerMixin {
         EventSprint sprint = new EventSprint();
         EventBus.call(sprint);
         this.sigma$sprintBlocked = sprint.isCancelled();
+    }
+
+    /**
+     * Fires {@link EventMoveButton} (raw keys) and {@link EventMoveInput} (impulses in the old units, -1..1 per axis,
+     * not normalized) and writes changes back into the player's input (CR-M2-3):
+     * <ul>
+     *   <li>{@code keyPresses}: jump and sneak, and the direction keys (from the signs when forward/strafe changed).
+     *   Sneak cleared here keeps the crouch pose and the server's sneak state off.</li>
+     *   <li>{@code moveVector}: {@code (strafe, forward)}, normalized only when longer than 1 (vanilla normalizes the
+     *   diagonal; smaller values are kept).</li>
+     *   <li>{@code sneakFactor}: starts at the sneaking-speed attribute and replaces it in {@code modifyInput}. 26.3
+     *   applies it while crouching or crawling, not while the sneak key is held.</li>
+     * </ul>
+     * Nothing is written when no listener changed anything.
+     */
+    @Unique
+    private void sigma$moveInput(LocalPlayer self) {
+        ClientInput input = self.input;
+        Input keys = input.keyPresses;
+        EventMoveButton buttons = new EventMoveButton(keys.forward(), keys.backward(), keys.left(), keys.right(), keys.jump(), keys.shift());
+        EventBus.call(buttons);
+
+        float forward = sigma$impulse(buttons.forward, buttons.back);
+        float strafe = sigma$impulse(buttons.left, buttons.right);
+        float sneakFactor = (float) self.getAttributeValue(Attributes.SNEAKING_SPEED);
+        EventMoveInput move = new EventMoveInput(forward, strafe, buttons.jump, buttons.sneak, sneakFactor);
+        EventBus.call(move);
+        this.sigma$sneakFactor = move.sneakFactor != sneakFactor ? move.sneakFactor : Float.NaN;
+
+        boolean impulseChanged = move.forward != forward || move.strafe != strafe;
+        Input pressed = impulseChanged
+                ? new Input(move.forward > 0.0F, move.forward < 0.0F, move.strafe > 0.0F, move.strafe < 0.0F, move.jumping, move.sneaking, keys.sprint())
+                : new Input(buttons.forward, buttons.back, buttons.left, buttons.right, move.jumping, move.sneaking, keys.sprint());
+        if (!pressed.equals(keys)) {
+            input.keyPresses = pressed;
+        }
+
+        boolean directionsChanged = buttons.forward != keys.forward() || buttons.back != keys.backward()
+                || buttons.left != keys.left() || buttons.right != keys.right();
+        if (impulseChanged || directionsChanged) {
+            Vec2 moveVector = new Vec2(move.strafe, move.forward);
+            if (moveVector.lengthSquared() > 1.0F) {
+                moveVector = moveVector.normalized();
+            }
+            ((ClientInputAccessor) input).sigma$setMoveVector(moveVector);
+        }
+    }
+
+    @Unique
+    private static float sigma$impulse(boolean positive, boolean negative) {
+        return positive == negative ? 0.0F : positive ? 1.0F : -1.0F;
+    }
+
+    @WrapOperation(method = "modifyInput", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getAttributeValue(Lnet/minecraft/core/Holder;)D"))
+    private double sigma$sneakFactor(LocalPlayer self, Holder<Attribute> attribute, Operation<Double> original) {
+        return Float.isNaN(this.sigma$sneakFactor) ? original.call(self, attribute) : this.sigma$sneakFactor;
     }
 
     /** The item-use input multiplier: the event's value, or none when it was cancelled. */
@@ -251,5 +327,35 @@ public abstract class LocalPlayerMixin {
     @ModifyReturnValue(method = "shouldStopRunSprinting", at = @At("RETURN"))
     private boolean sigma$sprintStop(boolean original) {
         return original || this.sigma$sprintBlocked;
+    }
+
+    // ---- KillAura "Raytrace" (old GameRenderer#getMouseOver override): while RotationService.isPickOverride() is set,
+    // the crosshair pick of the local player aims along the server rotation instead of the camera. MinecraftMixin clears
+    // the override after the tick's pick. The item attack-range pick (spears) is not overridden. ----
+
+    @WrapOperation(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;"))
+    private static HitResult sigma$pickBlock(Entity camera, double range, float partialTicks, boolean withLiquids, Operation<HitResult> original) {
+        if (!sigma$overridesPick(camera)) {
+            return original.call(camera, range, partialTicks, withLiquids);
+        }
+
+        Vec3 from = camera.getEyePosition(partialTicks);
+        Vec3 to = from.add(sigma$serverViewVector().scale(range));
+        return camera.level().clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, withLiquids ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE, camera));
+    }
+
+    @WrapOperation(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewVector(F)Lnet/minecraft/world/phys/Vec3;"))
+    private static Vec3 sigma$pickDirection(Entity camera, float partialTicks, Operation<Vec3> original) {
+        return sigma$overridesPick(camera) ? sigma$serverViewVector() : original.call(camera, partialTicks);
+    }
+
+    @Unique
+    private static boolean sigma$overridesPick(Entity camera) {
+        return RotationService.isPickOverride() && camera == Minecraft.getInstance().player;
+    }
+
+    @Unique
+    private static Vec3 sigma$serverViewVector() {
+        return Entity.calculateViewVector(RotationService.getPitch(), RotationService.getYaw());
     }
 }

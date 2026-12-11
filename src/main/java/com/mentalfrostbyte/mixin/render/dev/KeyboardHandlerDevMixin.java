@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.mixin.render.dev;
 
 import com.mentalfrostbyte.compat.dev.CompatTestScreen;
+import com.mentalfrostbyte.compat.dev.WorldTest;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.input.KeyEvent;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,5 +15,6 @@ abstract class KeyboardHandlerDevMixin {
     @Inject(method = "keyPress", at = @At("HEAD"))
     private void sigma$openCompatTest(long handle, int action, KeyEvent event, CallbackInfo ci) {
         CompatTestScreen.onKey(action, event.key());
+        WorldTest.onKey(action, event.key());
     }
 }

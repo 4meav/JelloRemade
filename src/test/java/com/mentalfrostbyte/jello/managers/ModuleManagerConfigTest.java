@@ -285,10 +285,11 @@ class ModuleManagerConfigTest {
     }
 
     @Test
-    void freshConfigBindsRightShiftToClickGui() {
+    void freshConfigBindsRightShiftToClickGuiAndBToTheBaritoneHub() {
         ModuleManager manager = this.manager();
         manager.loadProfileFromJSON(new JsonObject(), true);
         assertEquals(KeyManager.DEFAULT_CLICK_GUI_KEY, manager.getKeyManager().getKeybindFor(KeyManager.CLICK_GUI_SCREEN));
+        assertEquals(KeyManager.DEFAULT_BARITONE_HUB_KEY, manager.getKeyManager().getKeybindFor(KeyManager.BARITONE_HUB_SCREEN));
     }
 
     @Test
