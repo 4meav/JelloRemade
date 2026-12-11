@@ -362,10 +362,17 @@ public final class HudCapture {
         STEPS.add(new Step(22700, () -> setMusicPlaying(false)));
         // CR-A-1 suffix in Jello ActiveMods: a dev-only module with a suffix, put straight into ActiveMods' list
         // (not the module registry) and taken out again.
+        // No suffix first, then a long one: the row re-sorts to the top and glides there.
         STEPS.add(new Step(22800, () -> activeModsSuffixTest(true)));
-        STEPS.add(new Step(23600, () -> capture(mc, "activemods_suffix")));
-        STEPS.add(new Step(23700, () -> activeModsSuffixTest(false)));
-        STEPS.add(new Step(23900, () -> {
+        STEPS.add(new Step(23400, () -> capture(mc, "activemods_suffix_before")));
+        STEPS.add(new Step(23500, () -> suffixText = "1,234 / 5,000 blocks"));
+        STEPS.add(new Step(23580, () -> capture(mc, "activemods_suffix_glide")));
+        STEPS.add(new Step(24300, () -> capture(mc, "activemods_suffix")));
+        STEPS.add(new Step(24400, () -> {
+            activeModsSuffixTest(false);
+            suffixText = null;
+        }));
+        STEPS.add(new Step(24600, () -> {
         }));
     }
 
@@ -384,11 +391,12 @@ public final class HudCapture {
         }
     }
 
+    private static volatile String suffixText;
     private static final Module SUFFIX_TEST = new Module(com.mentalfrostbyte.jello.module.data.ModuleCategory.WORLD,
             "Suffix Test", "HUD capture only") {
         @Override
         public String getSuffix() {
-            return "38/64";
+            return suffixText;
         }
     };
 
