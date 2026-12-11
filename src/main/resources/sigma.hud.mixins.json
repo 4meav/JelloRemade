@@ -2,7 +2,9 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.hud",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"KeyMappingAccessor"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
