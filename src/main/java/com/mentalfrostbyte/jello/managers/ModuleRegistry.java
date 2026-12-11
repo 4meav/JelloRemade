@@ -163,6 +163,8 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AutoMend());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.NoInteract());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.FakePlayer());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.seed.OreSim());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.seed.SlimeChunks());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.FreeLook());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.Zoom());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.NoRender());
