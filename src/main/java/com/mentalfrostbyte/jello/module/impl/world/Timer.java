@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.world;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
@@ -15,7 +14,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Old configs saved every setting, so an untouched upstream Timer loads as exactly 0.1; that value is treated as the
  * old default and migrated to the new one. (A deliberate 0.1 is indistinguishable; it can be set again.)
  */
-@InDevelopment
 public class Timer extends Module {
 	private static final float OLD_DEFAULT = 0.1F;
 	private static final float DEFAULT = 2.0F;

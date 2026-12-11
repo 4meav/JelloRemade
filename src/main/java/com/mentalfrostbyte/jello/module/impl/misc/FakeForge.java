@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.misc;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.InputSetting;
 
@@ -14,7 +13,6 @@ import com.mentalfrostbyte.jello.module.settings.impl.InputSetting;
  * join.
  * <p>P2 extensions (Meteor parity): refuse server resource packs, hide Fabric channel registration.
  */
-@InDevelopment
 public class FakeForge extends Module {
 	public FakeForge() {
 		super(ModuleCategory.MISC, "ServerSpoof", "Fakes client mod type on connection");

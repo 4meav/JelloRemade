@@ -6,13 +6,14 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
@@ -23,14 +24,15 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * (C5 CR-W1-3, Baritone's builder process; refused without Baritone).
  * <p>While selecting, a left click on a block sets the first corner, a right click the second, and a middle click
  * starts over; those clicks are cancelled so nothing is broken or placed. Clearing starts once both corners are set.
- * Progress is polled once a second; nothing here touches Baritone directly (plan D10).
+ * Progress is read from the world once a second: done when nothing breakable is left in the box, stalled when no
+ * block changed for {@link #STALL_TICKS} while pathing is idle. (The pathing status alone is not enough: it can read
+ * idle for a moment before Baritone's builder takes control.) Nothing here touches Baritone directly (plan D10).
  * <p>TODO(B): draw the selection box once EventRender3D fires and B's box helper lands (same as Nuker).
  */
-@InDevelopment
 public class Excavator extends Module {
 	private static final int CHECK_INTERVAL = 20;
-	/** Ticks to wait for the backend to report the process before treating "not active" as finished. */
-	private static final int START_GRACE = 100;
+	/** No block in the box changed for this long while pathing is idle: give up. */
+	private static final int STALL_TICKS = 200;
 
 	private enum Phase { SELECTING, CLEARING }
 
@@ -41,7 +43,8 @@ public class Excavator extends Module {
 	private @Nullable BlockPos corner1;
 	private @Nullable BlockPos corner2;
 	private int ticks;
-	private boolean sawActive;
+	private int lastRemaining;
+	private int lastProgressTick;
 
 	public Excavator() {
 		super(ModuleCategory.WORLD, "Excavator", "Digs out a selected area");
@@ -109,24 +112,45 @@ public class Excavator extends Module {
 
 	@EventTarget
 	public void onTick(EventUpdate event) {
-		if (this.phase != Phase.CLEARING || ++this.ticks % CHECK_INTERVAL != 0) {
+		if (this.phase != Phase.CLEARING || this.corner1 == null || this.corner2 == null || ++this.ticks % CHECK_INTERVAL != 0) {
 			return;
 		}
-		PathStatus status = PathingService.get().status();
-		if (status.isActive()) {
-			this.sawActive = true;
-			return;
-		}
-		if (status.state() == PathStatus.State.FAILED || status.state() == PathStatus.State.CANCELLED) {
-			this.stopWith(status.message() != null ? status.message() : "Excavation stopped");
-		} else if (this.sawActive || this.ticks >= START_GRACE) {
+		int remaining = this.remainingBlocks(this.corner1, this.corner2);
+		if (remaining == 0) {
+			PathingService.get().stop();
+			this.phase = null;
 			if (this.disableWhenDone.getCurrentValue()) {
 				this.stopWith("Area cleared");
 			} else {
 				this.notify("Area cleared");
 				this.startSelecting();
 			}
+			return;
 		}
+		PathStatus status = PathingService.get().status();
+		if (status.state() == PathStatus.State.FAILED || status.state() == PathStatus.State.CANCELLED) {
+			this.stopWith(status.message() != null ? status.message() : "Excavation stopped");
+		} else if (remaining != this.lastRemaining) {
+			this.lastRemaining = remaining;
+			this.lastProgressTick = this.ticks;
+		} else if (!status.isActive() && this.ticks - this.lastProgressTick >= STALL_TICKS) {
+			this.stopWith("Stalled with " + remaining + " blocks left");
+		}
+	}
+
+	/** Blocks in the box that clearing still has to remove (not air, not fluid, not unbreakable). */
+	private int remainingBlocks(BlockPos a, BlockPos b) {
+		if (mc.level == null) {
+			return 0;
+		}
+		int remaining = 0;
+		for (BlockPos pos : BlockPos.betweenClosed(a, b)) {
+			BlockState state = mc.level.getBlockState(pos);
+			if (!state.isAir() && !(state.getBlock() instanceof LiquidBlock) && state.getDestroySpeed(mc.level, pos) >= 0.0F) {
+				remaining++;
+			}
+		}
+		return remaining;
 	}
 
 	private void startSelecting() {
@@ -152,7 +176,8 @@ public class Excavator extends Module {
 		}
 		this.phase = Phase.CLEARING;
 		this.ticks = 0;
-		this.sawActive = false;
+		this.lastRemaining = -1;
+		this.lastProgressTick = 0;
 		this.notify("Clearing " + dx + "x" + dy + "x" + dz + " (" + volume + " blocks)");
 	}
 
