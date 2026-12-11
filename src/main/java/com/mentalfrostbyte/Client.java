@@ -3,16 +3,20 @@ package com.mentalfrostbyte;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.config.ConfigIO;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
+import com.mentalfrostbyte.jello.managers.NotificationManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.fabricmc.loader.api.FabricLoader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.newdawn.slick.opengl.Texture;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * The client singleton: managers, the client mode and {@code sigma5/config.json}.
@@ -32,6 +36,12 @@ public class Client {
 
     private static Client instance;
 
+    /**
+     * Slick textures waiting to be freed on the render thread. Widgets hand them over from {@code finalize()} (the
+     * GC thread), so this is a concurrent queue; the old {@code ArrayList} could throw a CME and leak.
+     */
+    private static final Queue<Texture> textureList = new ConcurrentLinkedQueue<>();
+
     /** The {@code sigma5} directory in the game directory. */
     public File file = new File("sigma5");
     public ClientMode clientMode = ClientMode.INDETERMINATE;
@@ -40,13 +50,14 @@ public class Client {
     public boolean freshConfig;
 
     public ModuleManager moduleManager;
+    /** Created in {@link #start()}; never null afterwards (a placeholder until F3/M6's manager lands). */
+    public NotificationManager notificationManager;
     // TODO(merge): manager fields from lanes F3 and F4, enabled once they are on main:
     // public GuiManager guiManager;            (F4)
     // public BotManager botManager;            (F3)
     // public CommandManager commandManager;    (F3)
     // public FriendManager friendManager;      (F3)
     // public SoundManager soundManager;        (F3)
-    // public NotificationManager notificationManager; (F3)
     // public AccountManager accountManager;    (F3)
     // public PlayerStateTracker playerTracker; (F3)
     // public SlotChangeTracker slotChangeTracker; (F3; the old client never created it)
@@ -95,7 +106,8 @@ public class Client {
         // commandManager = new CommandManager(); commandManager.init();
         // friendManager = new FriendManager(); friendManager.init();
         // soundManager = new SoundManager(); soundManager.init();
-        // notificationManager = new NotificationManager(); notificationManager.init();
+        notificationManager = new NotificationManager();
+        notificationManager.init();
         // accountManager = new AccountManager(); accountManager.init();
         // playerTracker = new PlayerStateTracker(); playerTracker.init();
         // slotChangeTracker = new SlotChangeTracker(); slotChangeTracker.init();
@@ -145,6 +157,36 @@ public class Client {
         } catch (IOException | RuntimeException exception) {
             logger.error("Unable to save {}", CONFIG_FILE, exception);
         }
+    }
+
+    /**
+     * Queues a Slick texture to be freed on the render thread (old signature). Safe to call from any thread,
+     * including {@code finalize()}.
+     */
+    public void addTexture(Texture texture) {
+        if (texture != null) {
+            textureList.add(texture);
+        }
+    }
+
+    /**
+     * Frees the textures queued by {@link #addTexture(Texture)}. Render thread only: called once per frame by the
+     * core frame hook. A failing release is logged and does not stop the others.
+     */
+    public static void releaseTextures() {
+        Texture texture;
+        while ((texture = textureList.poll()) != null) {
+            try {
+                texture.release();
+            } catch (RuntimeException exception) {
+                logger.error("Could not release texture {}", texture.getTextureRef(), exception);
+            }
+        }
+    }
+
+    /** The notification manager; null only before {@link #start()}. */
+    public NotificationManager getNotificationManager() {
+        return this.notificationManager;
     }
 
     /**
