@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render.jello;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.render.classic.esp.BoxOutlineESP;
@@ -13,7 +12,6 @@ import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
  * Jello ESP (JELLO mode only). Ported verbatim: modes and settings keep their old names and order, so old configs
  * load ("Type" = Shadow / Sims / Box Outline / Vanilla).
  */
-@InDevelopment
 public class ESP extends ModuleWithModuleSettings {
     public ESP() {
         super(ModuleCategory.RENDER,

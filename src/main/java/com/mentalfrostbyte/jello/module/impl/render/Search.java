@@ -6,10 +6,8 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.search.ChunkRegion;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.PendingRender;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.BlockListSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -54,7 +52,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ul>
  * "Blocks" is a {@link BlockListSetting}; it reads the old string list of block ids.
  */
-@InDevelopment
 public class Search extends Module {
     private static final int CHUNKS_PER_TICK = 4;
 
@@ -217,7 +214,7 @@ public class Search extends Module {
                 double x = (double) pos.getX() - cam.x;
                 double y = (double) pos.getY() - cam.y;
                 double z = (double) pos.getZ() - cam.z;
-                PendingRender.renderWireframeBox(new BoundingBox(x, y, z, x + 1.0, y + 1.0, z + 1.0), color);
+                RenderUtil.renderWireframeBox(new BoundingBox(x, y, z, x + 1.0, y + 1.0, z + 1.0), color);
             }
         }
         GL11.glEnable(GL11.GL_DEPTH_TEST);

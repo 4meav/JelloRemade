@@ -2,6 +2,8 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui;
 
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.base.alerts.AlertComponent;
+import com.mentalfrostbyte.jello.gui.base.alerts.ComponentType;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Alert;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -11,6 +13,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.configs.ConfigSc
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.PanelGroup;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.SettingGroup;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.musicplayer.MusicPlayer;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.BrainFreeze;
@@ -21,7 +24,9 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import net.minecraft.client.Minecraft;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ClickGuiScreen extends Screen {
@@ -35,7 +40,7 @@ public class ClickGuiScreen extends Screen {
     private static boolean animationStarted;
     private static boolean animationCompleted;
     private final Map<ModuleCategory, PanelGroup> categoryPanels = new HashMap<>();
-    // TODO(P2): public MusicPlayer musicPlayer; (the music player UI is P2)
+    public MusicPlayer musicPlayer;
     public BrainFreezeOverlay brainFreeze;
     public ConfigScreen configButton;
     public SettingGroup settingGroup;
@@ -68,15 +73,15 @@ public class ClickGuiScreen extends Screen {
             }
         }
 
-        // TODO(P2): this.addToList(this.musicPlayer = new MusicPlayer(this, "musicPlayer"));
-        // TODO(P2): this.musicPlayer.method13215(true);
+        this.addToList(this.musicPlayer = new MusicPlayer(this, "musicPlayer"));
+        this.musicPlayer.method13215(true);
         SmallImage moreButton;
         this.addToList(moreButton = new SmallImage(this, "more", this.getWidthA() - 69, this.getHeightA() - 55, 55, 41, Resources.optionsPNG1));
 
         moreButton.getTextColor().setPrimaryColor(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.3F));
         moreButton.setListening(false);
 
-        // TODO(P2): this.musicPlayer.setSelfVisible(true);
+        this.musicPlayer.setSelfVisible(true);
         moreButton.onClick((var1, var2) -> this.runThisOnDimensionUpdate(() -> {
             if (this.configButton != null && this.hasChild(this.configButton)) {
                 this.method13234(this.configButton);
@@ -92,8 +97,36 @@ public class ClickGuiScreen extends Screen {
         RenderUtil2.setShaderParamsRounded(0.0F);
     }
 
-    // TODO(P2): hasJelloMusicRequirements() (the "Dependencies." alert for Python and VC++) returns with the music
-    // player; it needs MusicManager.hasPython() / hasVCRedist().
+    /**
+     * Whether the music player can play: yt-dlp was found. If not, shows the "Dependencies." alert, whose "Download"
+     * button fetches yt-dlp from its official GitHub release. Upstream checked for Python and the Visual C++ runtime
+     * and opened their download pages (and returned true either way).
+     */
+    public boolean hasJelloMusicRequirements() {
+        if (Client.getInstance().musicManager.hasYtDlp()) {
+            return true;
+        } else if (this.dependenciesAlert == null) {
+            this.runThisOnDimensionUpdate(() -> {
+                List<AlertComponent> alerts = new ArrayList<>();
+                alerts.add(new AlertComponent(ComponentType.HEADER, "Music", 40));
+                alerts.add(new AlertComponent(ComponentType.FIRST_LINE, "Jello Music requires:", 20));
+                alerts.add(new AlertComponent(ComponentType.FIRST_LINE, "- yt-dlp (github.com/yt-dlp)", 30));
+                alerts.add(new AlertComponent(ComponentType.BUTTON, "Download", 55));
+                this.showAlert(this.dependenciesAlert = new Alert(this, "music", true, "Dependencies.", alerts.toArray(new AlertComponent[0])));
+
+                this.dependenciesAlert.onPress(thread -> Client.getInstance().musicManager.installYtDlp());
+
+                this.dependenciesAlert.method13604(thread -> this.runThisOnDimensionUpdate(() -> {
+                    this.removeChildren(this.dependenciesAlert);
+                    this.dependenciesAlert = null;
+                }));
+
+                this.dependenciesAlert.method13603(true);
+            });
+        }
+
+        return false;
+    }
 
     public void method13315() {
         for (PanelGroup panel : this.categoryPanels.values()) {
@@ -103,7 +136,7 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
-        // TODO(P2): this.musicPlayer.setSelfVisible(this.musicPlayer.getWidthA() < this.getWidthA() && this.musicPlayer.getHeightA() < this.getHeightA());
+        this.musicPlayer.setSelfVisible(this.musicPlayer.getWidthA() < this.getWidthA() && this.musicPlayer.getHeightA() < this.getHeightA());
         super.updatePanelDimensions(newHeight, newWidth);
         // The blur ramps in over the first half of the open (the old code reached full blur at 25% of the curve).
         RenderUtil2.setShaderParamsRounded(Math.max(0.0F, Math.min(1.0F, (presence.get() - 0.5F) * 4.0F)));

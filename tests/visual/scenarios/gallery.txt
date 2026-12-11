@@ -1,0 +1,30 @@
+# Primitive gallery, 9 pages, no world. Same file drives both clients.
+mode jello
+open gallery fills
+frames 3
+capture gallery/fills
+open gallery circles
+frames 3
+capture gallery/circles
+open gallery alpha
+frames 3
+capture gallery/alpha
+open gallery transforms
+frames 3
+capture gallery/transforms
+open gallery fonts-registry
+frames 3
+capture gallery/fonts-registry
+open gallery fonts-registry-shadow
+frames 3
+capture gallery/fonts-registry-shadow
+open gallery fonts-resources
+frames 3
+capture gallery/fonts-resources
+open gallery images
+frames 3
+capture gallery/images
+open gallery gradients
+frames 3
+capture gallery/gradients
+quit

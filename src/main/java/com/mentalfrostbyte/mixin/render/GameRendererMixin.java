@@ -17,8 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 abstract class GameRendererMixin {
-    /** Registers the Sigma GUI renderers with Fabric before the first GUI frame. */
-    @Inject(method = "<init>", at = @At("RETURN"))
+    /**
+     * Registers the Sigma GUI renderers with Fabric before the GuiRenderer exists (Fabric closes its registry at the end
+     * of this constructor).
+     */
+    @Inject(method = "<init>", at = @At(value = "NEW", target = "net/minecraft/client/gui/render/GuiRenderer"))
     private void sigma$registerGuiRenderers(CallbackInfo ci) {
         GuiItemPip.register();
     }
@@ -36,6 +39,12 @@ abstract class GameRendererMixin {
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render3dHud(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/OptionsRenderState;Z)V"))
     private void sigma$worldPass(CallbackInfo ci, @Local Matrix4f projectionMatrix, @Local CameraRenderState cameraState) {
         SigmaFrame.runWorldPass(projectionMatrix, cameraState.viewRotationMatrix, cameraState.depthFar);
+    }
+
+    /** The finished frame (world and GUI) is copied back for {@code glReadPixels} when one is due. */
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V", shift = At.Shift.AFTER))
+    private void sigma$readbackAfterGui(CallbackInfo ci) {
+        SigmaFrame.afterGuiRendered();
     }
 
     /**

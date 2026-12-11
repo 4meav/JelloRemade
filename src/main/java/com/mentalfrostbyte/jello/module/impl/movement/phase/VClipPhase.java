@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -35,6 +36,8 @@ public class VClipPhase extends Module {
         mc.player.setPos(mc.player.getX(), y, mc.player.getZ());
         mc.getConnection().send(new ServerboundMovePlayerPacket.PosRot(mc.player.getX(), y, mc.player.getZ(), mc.player.getYRot(),
                 mc.player.getXRot(), false, false));
+        // 26.x servers take one position per tick and kick on a second: each extra position ends its own tick.
+        mc.getConnection().send(ServerboundClientTickEndPacket.INSTANCE);
         event.setY(y);
     }
 }
