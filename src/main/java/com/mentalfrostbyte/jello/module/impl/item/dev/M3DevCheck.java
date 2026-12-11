@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.item.AutoArmor;
 import com.mentalfrostbyte.jello.module.impl.item.AutoEat;
+import com.mentalfrostbyte.jello.module.impl.item.AutoGapple;
 import com.mentalfrostbyte.jello.module.impl.item.AutoReplenish;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTools;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTotem;
@@ -322,6 +323,20 @@ public final class M3DevCheck {
             cmd("clear @s", "kill @e[type=item]");
         }, null, 10, false);
 
+        // AutoGapple (Basic): at low health a golden apple from the main inventory goes to the hotbar and is eaten.
+        add("AutoGapple enable", () -> {
+            cmd("clear @s", "effect clear @s", "item replace entity @s inventory.3 with golden_apple");
+            mc.player.getInventory().setSelectedSlot(0);
+            enable(AutoGapple.class);
+        }, () -> isEnabled(AutoGapple.class), 5, false);
+        add("AutoGapple eats at low health", () -> setHealth(6.0F),
+                () -> count(Items.GOLDEN_APPLE) == 0 && mc.player.getAbsorptionAmount() > 0.0F && !mc.player.isUsingItem()
+                        && mc.player.getInventory().getSelectedSlot() == 0, 200, true);
+        add("AutoGapple off", () -> {
+            disable(AutoGapple.class);
+            cmd("clear @s", "effect clear @s");
+        }, null, 10, false);
+
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
         }, null, 40, false);
@@ -395,6 +410,19 @@ public final class M3DevCheck {
         mc.player.setYRot(rotation[0]);
         mc.player.setXRot(rotation[1]);
         mc.options.keyAttack.setDown(true);
+    }
+
+    /** Sets the health on the integrated server. */
+    private static void setHealth(float health) {
+        Minecraft mc = Minecraft.getInstance();
+        IntegratedServer server = mc.getSingleplayerServer();
+        UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null) {
+                player.setHealth(health);
+            }
+        });
     }
 
     /** Sets the food level on the integrated server; the client learns it from the next health packet. */
