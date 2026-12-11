@@ -26,6 +26,7 @@ import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -206,9 +207,30 @@ public class CommandManager extends Manager {
 		return true;
 	}
 
-	/** Brigadier suggestions for {@code input} without the leading {@code .}; for a chat-screen completion mixin. */
-	public CompletableFuture<Suggestions> getSuggestions(String input, int cursor) {
-		ParseResults<SigmaCommandSource> parse = this.dispatcher.parse(input, this.newSource());
+	/**
+	 * True for a chat line {@link #handleChatMessage} runs as a command: starts with {@code .} but not {@code ..}, and
+	 * the client is not in NOADDONS mode. The chat box completes these lines from this manager (lane D's
+	 * {@code CommandSuggestionsMixin}) instead of the server's command tree.
+	 */
+	public static boolean isCommandLine(String line) {
+		return line.startsWith(CHAT_COMMAND_CHAR) && !line.startsWith(CHAT_COMMAND_CHAR + CHAT_COMMAND_CHAR)
+				&& Client.getInstance().clientMode != ClientMode.NOADDONS;
+	}
+
+	/**
+	 * Parses a whole chat line, the leading {@code .} included, for the chat box. Positions in the result (and in
+	 * {@link #getSuggestions} ranges) are positions in {@code line}, as the chat box expects.
+	 */
+	public ParseResults<SigmaCommandSource> parse(String line) {
+		StringReader reader = new StringReader(line);
+		if (line.startsWith(CHAT_COMMAND_CHAR)) {
+			reader.setCursor(CHAT_COMMAND_CHAR.length());
+		}
+		return this.dispatcher.parse(reader, this.newSource());
+	}
+
+	/** Brigadier completions at {@code cursor} (a position in the parsed line) for a {@link #parse} result. */
+	public CompletableFuture<Suggestions> getSuggestions(ParseResults<SigmaCommandSource> parse, int cursor) {
 		return this.dispatcher.getCompletionSuggestions(parse, cursor);
 	}
 

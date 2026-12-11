@@ -1,39 +1,41 @@
 package com.mentalfrostbyte.jello.module.impl.render.worldrender;
 
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientBlockEntityEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Replaces 1.16 {@code World.loadedTileEntityList}, which 26.x no longer has. Tracks client block entities through
- * Fabric's load/unload callbacks. Fabric events cannot be unregistered, so this registers once, on first use, and
- * stays cheap while no module reads it.
+ * Replaces 1.16 {@code World.loadedTileEntityList}, which 26.x no longer has. Reads the block entities of the client's
+ * loaded chunks around the player on each call, so nothing depends on when a block entity was loaded.
  */
 public final class BlockEntityTracker {
-    private static final Set<BlockEntity> LOADED = ConcurrentHashMap.newKeySet();
-    private static volatile boolean registered;
-
     private BlockEntityTracker() {
     }
 
-    /** Call from a module's {@code onEnable}. Block entities loaded before the first call are missed until reload. */
-    public static synchronized void ensureRegistered() {
-        if (registered) {
-            return;
+    /** Block entities of the loaded chunks within render distance (+1). Call on the render or client thread. */
+    public static List<BlockEntity> loaded() {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null || mc.player == null) {
+            return List.of();
         }
-        registered = true;
-        ClientBlockEntityEvents.BLOCK_ENTITY_LOAD.register((blockEntity, level) -> LOADED.add(blockEntity));
-        ClientBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((blockEntity, level) -> LOADED.remove(blockEntity));
-        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> LOADED.clear());
-    }
-
-    /** Live view; iterate on the render or client thread. Entries whose level was unloaded are dropped by Fabric. */
-    public static Collection<BlockEntity> loaded() {
-        return Collections.unmodifiableSet(LOADED);
+        List<BlockEntity> result = new ArrayList<>();
+        ChunkPos center = mc.player.chunkPosition();
+        int radius = mc.options.getEffectiveRenderDistance() + 1;
+        for (int x = center.x() - radius; x <= center.x() + radius; x++) {
+            for (int z = center.z() - radius; z <= center.z() + radius; z++) {
+                LevelChunk chunk = level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
+                if (chunk != null) {
+                    result.addAll(chunk.getBlockEntities().values());
+                }
+            }
+        }
+        return result;
     }
 }

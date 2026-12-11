@@ -146,3 +146,6 @@ Lane F2. Every file is a byte-identical copy of the 1.16 client's file (`D:\Proj
 | `assets/minecraft/textures/entity/capes/Monkey.png` | `assets/sigma/textures/entity/capes/monkey.png` | 29237 |
 | `assets/minecraft/textures/entity/capes/Spade.png` | `assets/sigma/textures/entity/capes/spade.png` | 619 |
 | `assets/minecraft/textures/font/ascii.png (vanilla 1.16.4)` | `assets/sigma/textures/font/ascii.png` | 1494 |
+
+## Sounds (lane B)
+`assets/sigma/sounds.json` registers `sigma:ui.<name>` for every 1.16 UI sound (`SoundManager.VALID_SOUNDS`: activate, deactivate, click, error, pop, connect, switch, clicksound). The files are `assets/sigma/sounds/ui/<name>.ogg`, converted from `assets/sigma/gui/audio/<name>.mp3` (the 1.16 files) with `ffmpeg -i <name>.mp3 -map_metadata -1 -c:a libvorbis -q:a 6 <name>.ogg`. The MP3 encoder padding is dropped (the OGGs start up to ~30 ms earlier than JLayer played them).

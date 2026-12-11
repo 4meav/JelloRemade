@@ -45,6 +45,11 @@ public abstract class MouseInputMixin {
         } else {
             if (button > 1) {
                 KeyManager.dispatchPress(keyName);
+                if (minecraft.gui.screen() != null) {
+                    // A screen bind opened a screen: don't click into it with the same press.
+                    ci.cancel();
+                    return;
+                }
             }
 
             EventKeyPress event = new EventKeyPress(button, action == 2, null);

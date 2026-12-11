@@ -9,8 +9,12 @@ import java.util.Date;
 
 /** A ban an account received on a server, stored in {@code alts.json} as {@code {"server": ip, "until": millis}}. */
 public class Ban {
-	/** {@code until == 1} in {@code alts.json} means permanent. */
-	public static final long PERMANENT = Long.MAX_VALUE - 1;
+	/**
+	 * {@code until == 1} in {@code alts.json} (old files) loads as this value, which the alt manager shows as
+	 * "Compromised ban (unbannable)!" ({@code BanListener}'s compromised-account kick); {@code Long.MAX_VALUE} is
+	 * "Permanently banned!". Same as upstream.
+	 */
+	public static final long COMPROMISED = Long.MAX_VALUE - 1;
 
 	private final String serverIP;
 	private final Date date;
@@ -23,7 +27,7 @@ public class Ban {
 	public Ban(JsonObject json) {
 		long bannedUntil = json.get("until").getAsLong();
 		if (bannedUntil == 1L) {
-			bannedUntil = PERMANENT;
+			bannedUntil = COMPROMISED;
 		}
 		this.serverIP = json.get("server").getAsString();
 		this.date = new Date(bannedUntil);

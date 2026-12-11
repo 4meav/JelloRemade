@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mentalfrostbyte.jello.hooks.SessionAccess;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.Account;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.AccountLoginException;
@@ -95,9 +96,9 @@ public class AccountManager extends Manager {
 	public boolean login(Account account) {
 		try {
 			User user = account.login();
-			if (!swapSession(user)) {
-				throw new AccountLoginException("Switching accounts is not available yet (session swap pending).");
-			}
+			swapSession(user);
+			// A Microsoft refresh may have rotated the saved session: write it now, on the render thread.
+			Minecraft.getInstance().execute(this::saveAlts);
 			this.email = account.getEmail();
 			this.lastError = null;
 			return true;
@@ -109,13 +110,21 @@ public class AccountManager extends Manager {
 	}
 
 	/**
-	 * Installs {@code user} as the game's session. {@code SessionAccess.swap} (contract C11, lane A) rebuilds profile
-	 * keys and the user API, social and reporting services, on the render thread.
-	 * <p>TODO(merge): {@code Minecraft.getInstance().executeBlocking(() -> SessionAccess.swap(user)); return true;} once
-	 * C11 is on main.
+	 * Installs {@code user} as the game's session. {@link SessionAccess#swap} (contract C11, lane A) rebuilds profile
+	 * keys and the user API, social and reporting services; it runs on the render thread and only while disconnected.
 	 */
-	private static boolean swapSession(User user) {
-		return false;
+	private static void swapSession(User user) throws AccountLoginException {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.getConnection() != null) {
+			throw new AccountLoginException("Disconnect before switching accounts.");
+		}
+
+		try {
+			mc.executeBlocking(() -> SessionAccess.swap(user));
+		} catch (RuntimeException exception) {
+			LOGGER.error("Session swap failed", exception);
+			throw new AccountLoginException("Could not switch the session: " + exception.getMessage());
+		}
 	}
 
 	/** Why the last {@link #login} or {@link #updateSelectedEmail} failed, for the screens' status line; null after a success. */

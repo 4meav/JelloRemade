@@ -3,9 +3,14 @@ package com.mentalfrostbyte.mixin.core;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.mentalfrostbyte.jello.event.impl.player.EventKeepSprint;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventSafeWalk;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -74,5 +79,24 @@ public abstract class PlayerMixin {
     @ModifyExpressionValue(method = "maybeBackOffFromEdge", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;isAboveGround(F)Z"))
     private boolean sigma$safeInAir(boolean aboveGround) {
         return aboveGround || this.sigma$forceSafeWalk;
+    }
+
+    /**
+     * E25 {@link EventKeepSprint}: after a hit lands in {@code attack}, for the local player. {@code greater} starts as
+     * "this hit knocks back"; cancel or {@code greater = false} skips the knockback block (target knockback, own x0.6
+     * slowdown, sprint stop).
+     */
+    @WrapOperation(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;causeExtraKnockback(Lnet/minecraft/world/entity/Entity;FLnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/damagesource/DamageSource;FZ)V"))
+    private void sigma$keepSprint(Player self, Entity target, float knockback, Vec3 oldMovement, DamageSource source, float damage,
+                                  boolean fromEffect, Operation<Void> original) {
+        if (self == Minecraft.getInstance().player && EventBus.hasListeners(EventKeepSprint.class)) {
+            EventKeepSprint event = new EventKeepSprint(knockback > 0.0F);
+            EventBus.call(event);
+            if (event.isCancelled() || !event.greater) {
+                return;
+            }
+        }
+
+        original.call(self, target, knockback, oldMovement, source, damage, fromEffect);
     }
 }

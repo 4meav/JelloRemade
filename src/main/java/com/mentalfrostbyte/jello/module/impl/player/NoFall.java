@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.player.nofall.CancelNoFall;
@@ -21,7 +20,6 @@ import com.mentalfrostbyte.jello.module.impl.player.nofall.WaterBucketNoFall;
  * {@code @InDevelopment} stubs until ported. "Water Bucket" (last, so old mode indexes keep their meaning) is AutoMLG
  * merged in per the ownership note.
  */
-@InDevelopment
 public class NoFall extends ModuleWithModuleSettings {
     public NoFall() {
         super(

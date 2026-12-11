@@ -56,6 +56,11 @@ public interface SigmaHudElement {
 		return 10;
 	}
 
+	/** False starts the element hidden until the user shows it in the HUD editor. CR-M6-5. */
+	default boolean defaultShown() {
+		return true;
+	}
+
 	/** Draw order until the user changes it; higher draws later (on top). CR-M6-1. */
 	default int defaultLayer() {
 		return 0;

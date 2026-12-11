@@ -793,7 +793,7 @@ public final class GlState {
 
     static float packedAlphaTest() {
         if (!alphaTest) {
-            return 7 * 4.0F;
+            return ALPHA_TEST_OFF;
         }
 
         int func = switch (alphaFunc) {
@@ -859,8 +859,34 @@ public final class GlState {
         }
     }
 
-    /** Untextured triangle given directly in GUI units (lines and points). */
-    private static void emitSolidTriangle(float x0, float y0, float x1, float y1, float x2, float y2, int color, int[] sc, float alpha) {
+    /**
+     * A textured quad given directly in GUI units with an external texture (render targets), clipped by the current
+     * scissor. Returns false when it was clipped away.
+     */
+    static void emitExternalQuad(RenderPipeline pipeline, GpuTextureView view, GpuSampler sampler,
+                                 float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, float alpha) {
+        int[] sc = scissorRect();
+        if (!acceptBounds(new float[]{x0, x1, x1}, new float[]{y0, y0, y1}, sc)
+                && !acceptBounds(new float[]{x0, x1, x0}, new float[]{y0, y1, y1}, sc)) {
+            return;
+        }
+
+        prepareBatch(pipeline, view, sampler);
+        int white = 0xFFFFFFFF;
+        pushVertex(x0, y0, u0, v0, white, sc, alpha);
+        pushVertex(x1, y0, u1, v0, white, sc, alpha);
+        pushVertex(x1, y1, u1, v1, white, sc, alpha);
+        pushVertex(x0, y0, u0, v0, white, sc, alpha);
+        pushVertex(x1, y1, u1, v1, white, sc, alpha);
+        pushVertex(x0, y1, u0, v1, white, sc, alpha);
+    }
+
+    /** Packed "alpha test off" for {@link #emitExternalQuad}. */
+    static final float ALPHA_TEST_OFF = 7 * 4.0F;
+
+    /** Untextured triangle given directly in GUI units (lines and points), one color per vertex. */
+    private static void emitSolidTriangle(float x0, float y0, int c0, float x1, float y1, int c1, float x2, float y2, int c2,
+                                          int[] sc, float alpha) {
         float[] xs = {x0, x1, x2};
         float[] ys = {y0, y1, y2};
         if (!acceptBounds(xs, ys, sc)) {
@@ -868,14 +894,25 @@ public final class GlState {
         }
 
         prepareBatch(SigmaPipelines.gui(false, blend), null, null);
-        pushVertex(x0, y0, 0.0F, 0.0F, color, sc, alpha);
-        pushVertex(x1, y1, 0.0F, 0.0F, color, sc, alpha);
-        pushVertex(x2, y2, 0.0F, 0.0F, color, sc, alpha);
+        pushVertex(x0, y0, 0.0F, 0.0F, c0, sc, alpha);
+        pushVertex(x1, y1, 0.0F, 0.0F, c1, sc, alpha);
+        pushVertex(x2, y2, 0.0F, 0.0F, c2, sc, alpha);
+    }
+
+    private static void emitSolidTriangle(float x0, float y0, float x1, float y1, float x2, float y2, int color, int[] sc, float alpha) {
+        emitSolidTriangle(x0, y0, color, x1, y1, color, x2, y2, color, sc, alpha);
+    }
+
+    /** The color with alpha 0 (the outer edge of a smooth point or line). */
+    private static int clear(int color) {
+        return color & 0x00FFFFFF;
     }
 
     /**
-     * Wide line as a quad of {@code lineWidth} framebuffer px (GL wide lines ignore the matrix scale).
-     * TODO(B): smooth-line AA fringe and calibration against the reference GPU.
+     * Wide line as a quad of {@code lineWidth} framebuffer px (GL wide lines ignore the matrix scale), colors
+     * interpolated along it unless flat. GL_LINE_SMOOTH with blending adds the coverage ramp: alpha falls from full at
+     * {@code width / 2 - 0.5} px to 0 at {@code width / 2 + 0.5} px from the centre line. Without blending, smooth lines
+     * write every touched pixel: a solid line 1 px wider.
      */
     private static void emitLine(float[] gui, int[] colors, int a, int b, boolean flat) {
         float gs = guiScale;
@@ -887,19 +924,47 @@ public final class GlState {
             return;
         }
 
-        float half = Math.max(1.0F, lineWidth) / 2.0F;
-        float nx = -dy / len * half, ny = dx / len * half;
-        int color = colors[b];
+        float width = Math.max(1.0F, lineWidth);
+        float nx = -dy / len, ny = dx / len;
+        int colorA = flat ? colors[b] : colors[a];
+        int colorB = colors[b];
         int[] sc = scissorRect();
         float alpha = packedAlphaTest();
-        emitSolidTriangle((ax + nx) / gs, (ay + ny) / gs, (ax - nx) / gs, (ay - ny) / gs, (bx - nx) / gs, (by - ny) / gs, color, sc, alpha);
-        emitSolidTriangle((ax + nx) / gs, (ay + ny) / gs, (bx - nx) / gs, (by - ny) / gs, (bx + nx) / gs, (by + ny) / gs, color, sc, alpha);
+        if (!lineSmooth) {
+            emitBand(ax, ay, bx, by, nx, ny, -width / 2.0F, width / 2.0F, colorA, colorB, colorA, colorB, sc, alpha);
+        } else if (!blend) {
+            emitBand(ax, ay, bx, by, nx, ny, -width / 2.0F - 0.5F, width / 2.0F + 0.5F, colorA, colorB, colorA, colorB, sc, alpha);
+        } else {
+            float inner = width / 2.0F - 0.5F;
+            float outer = width / 2.0F + 0.5F;
+            if (inner > 0.0F) {
+                emitBand(ax, ay, bx, by, nx, ny, -inner, inner, colorA, colorB, colorA, colorB, sc, alpha);
+            }
+
+            emitBand(ax, ay, bx, by, nx, ny, inner, outer, colorA, colorB, clear(colorA), clear(colorB), sc, alpha);
+            emitBand(ax, ay, bx, by, nx, ny, -outer, -inner, clear(colorA), clear(colorB), colorA, colorB, sc, alpha);
+        }
     }
 
     /**
-     * Points: a disc of diameter {@code pointSize} framebuffer px around the transformed centre (the diameter ignores
-     * modelview scale and rotation, as GL_POINT_SMOOTH did). Square points when smoothing is off.
-     * TODO(B): replace with the sigma:gui_point pipeline (analytic coverage, calibrated on the reference GPU).
+     * The part of the line (framebuffer px) between offsets {@code d0} and {@code d1} along the normal, colors at
+     * (A, d0), (B, d0), (A, d1), (B, d1).
+     */
+    private static void emitBand(float ax, float ay, float bx, float by, float nx, float ny, float d0, float d1,
+                                 int a0, int b0, int a1, int b1, int[] sc, float alpha) {
+        float gs = guiScale;
+        float a0x = (ax + nx * d0) / gs, a0y = (ay + ny * d0) / gs;
+        float b0x = (bx + nx * d0) / gs, b0y = (by + ny * d0) / gs;
+        float a1x = (ax + nx * d1) / gs, a1y = (ay + ny * d1) / gs;
+        float b1x = (bx + nx * d1) / gs, b1y = (by + ny * d1) / gs;
+        emitSolidTriangle(a0x, a0y, a0, b0x, b0y, b0, b1x, b1y, b1, sc, alpha);
+        emitSolidTriangle(a0x, a0y, a0, b1x, b1y, b1, a1x, a1y, a1, sc, alpha);
+    }
+
+    /**
+     * Points: {@code pointSize} framebuffer px around the transformed centre (the size ignores the modelview scale and
+     * rotation, as in GL). Squares without GL_POINT_SMOOTH; with it a disc whose alpha falls from full at
+     * {@code size / 2 - 0.5} px to 0 at {@code size / 2 + 0.5} px (coverage), or a solid disc 1 px wider without blending.
      */
     private static void emitPoints(float[] gui, int[] colors, int count) {
         float gs = guiScale;
@@ -916,14 +981,28 @@ public final class GlState {
                 continue;
             }
 
-            int segments = Math.max(12, Math.min(96, (int) Math.ceil(radius * 4.0F)));
-            float px = cx + radius, py = cy;
+            float outer = radius + 0.5F;
+            float inner = blend ? radius - 0.5F : outer;
+            int segments = Math.max(12, Math.min(128, (int) Math.ceil(outer * 4.0F)));
+            float pcos = 1.0F, psin = 0.0F;
             for (int s = 1; s <= segments; s++) {
                 double ang = Math.PI * 2.0 * s / segments;
-                float qx = cx + (float) Math.cos(ang) * radius, qy = cy + (float) Math.sin(ang) * radius;
-                emitSolidTriangle(cx / gs, cy / gs, px / gs, py / gs, qx / gs, qy / gs, color, sc, alpha);
-                px = qx;
-                py = qy;
+                float qcos = (float) Math.cos(ang), qsin = (float) Math.sin(ang);
+                float pix = (cx + pcos * inner) / gs, piy = (cy + psin * inner) / gs;
+                float qix = (cx + qcos * inner) / gs, qiy = (cy + qsin * inner) / gs;
+                if (inner > 0.0F) {
+                    emitSolidTriangle(cx / gs, cy / gs, pix, piy, qix, qiy, color, sc, alpha);
+                }
+
+                if (outer > inner) {
+                    float pox = (cx + pcos * outer) / gs, poy = (cy + psin * outer) / gs;
+                    float qox = (cx + qcos * outer) / gs, qoy = (cy + qsin * outer) / gs;
+                    emitSolidTriangle(pix, piy, color, pox, poy, clear(color), qox, qoy, clear(color), sc, alpha);
+                    emitSolidTriangle(pix, piy, color, qox, qoy, clear(color), qix, qiy, color, sc, alpha);
+                }
+
+                pcos = qcos;
+                psin = qsin;
             }
         }
     }

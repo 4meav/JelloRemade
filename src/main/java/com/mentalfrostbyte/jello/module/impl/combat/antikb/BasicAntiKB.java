@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.combat.antikb;
 
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
@@ -15,8 +14,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Same settings and behavior as upstream; the packets are rebuilt instead of mutated. The description is upstream's
  * (copy-pasted there, kept so the UI reads the same).
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
-@InDevelopment
 public class BasicAntiKB extends Module {
     public BasicAntiKB() {
         super(ModuleCategory.COMBAT, "Basic", "Places block underneath");

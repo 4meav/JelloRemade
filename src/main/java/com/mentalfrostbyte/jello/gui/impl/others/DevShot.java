@@ -36,7 +36,8 @@ import java.nio.file.Path;
  *   <li>{@code -Dsigma.c2.shotMouse=x,y}: pins the cursor in window pixels (lane V's scenarios use 0,0).</li>
  *   <li>{@code -Dsigma.c2.shotScreen=altmanager|altmanager-add|altmanager-devicecode|directlogin|clickgui}: opens the mode's alt manager, its add-alt
  *   dialog or screen, or Classic's direct login.</li>
- *   <li>{@code -Dsigma.c2.shotClick=true}: left-clicks at {@code shotMouse} halfway through the delay.</li>
+ *   <li>{@code -Dsigma.c2.shotClick=true}: left-clicks at {@code shotMouse} halfway through the delay;
+ *   {@code -Dsigma.c2.shotClicks=2} double-clicks.</li>
  *   <li>{@code -Dsigma.c2.shotConnect=host:port}: connects there first (a refused port shows the disconnected screen).</li>
  * </ul>
  * Called every client tick from {@code mixin.menus.MinecraftDevShotMixin}. Remove once lane V's capture runner is on main.
@@ -54,6 +55,7 @@ public final class DevShot {
     private static boolean dialogOpened;
     private static final boolean CLICK = Boolean.getBoolean("sigma.c2.shotClick");
     private static int clickState;
+    private static final int CLICKS = Integer.getInteger("sigma.c2.shotClicks", 1);
     private static boolean done;
 
     private DevShot() {
@@ -113,11 +115,11 @@ public final class DevShot {
                 LOGGER.error("No login dialog", e);
             }
         }
-        if (CLICK && clickState < 2 && Util.getMillis() > readyAt - DELAY / 2 && mc.gui.screen() != null) {
+        if (CLICK && clickState < 2 * CLICKS && Util.getMillis() > readyAt - DELAY / 2 && mc.gui.screen() != null) {
             double scale = mc.getWindow().getGuiScale();
             MouseButtonEvent event = new MouseButtonEvent(mc.mouseHandler.xpos() / scale, mc.mouseHandler.ypos() / scale,
                     new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
-            if (clickState++ == 0) {
+            if (clickState++ % 2 == 0) {
                 mc.gui.screen().mouseClicked(event, false);
             } else {
                 mc.gui.screen().mouseReleased(event);
@@ -128,6 +130,7 @@ public final class DevShot {
         }
 
         done = true;
+        LOGGER.info("Session user: {} ({})", mc.getUser().getName(), mc.getUser().getProfileId());
         Path out = Path.of(OUT);
         Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
             try (image) {

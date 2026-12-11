@@ -50,6 +50,11 @@ public abstract class KeyboardInputMixin {
         if (action == 1 || action == 2) {
             if (action == 1) {
                 KeyManager.dispatchPress(keyName);
+                if (minecraft.gui.screen() != null) {
+                    // A screen bind opened a screen: vanilla would hand this same press to it (and the ClickGUI closes).
+                    ci.cancel();
+                    return;
+                }
             }
             if (sigma$fireKeyPress(keyName, action)) {
                 ci.cancel();

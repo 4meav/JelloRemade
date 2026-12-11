@@ -74,11 +74,16 @@ public final class W2Services {
     }
 
     /**
-     * The map tile around {@code centre}, {@code size} chunks wide, or null while it is still rendering.
-     * TODO(W1): upstream {@code WaypointsManager.method30003}; W1's manager has no chunk cache yet.
+     * The map image around {@code centre}, {@code size} (even) chunks wide: a snapshot, null when no world is loaded.
+     * TODO(W1): {@code WaypointsManager.getMapImage(centre, size)} (upstream method30003), landing with W1's drop.
      */
     public static @Nullable Chunk mapTile(ChunkPos centre, int size) {
         return null;
+    }
+
+    /** Changes whenever a chunk image is added or replaced, or the world changes. TODO(W1): {@code WaypointsManager.getMapRevision()}. */
+    public static int mapRevision() {
+        return 0;
     }
 
     /** Drops the cached map tiles so the map re-renders. TODO(W1): upstream {@code waypointsManager.field36375.clear()}. */

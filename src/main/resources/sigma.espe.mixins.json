@@ -1,0 +1,23 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.espe",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"EntityRenderDispatcherEspeMixin",
+		"EntityRendererEspeMixin",
+		"LevelExtractorEspeMixin",
+		"LevelRendererEspeMixin",
+		"ProjectileAccessor",
+		"RenderSetupAccessor",
+		"RenderTypeAccessor",
+		"SubmitNodeCollectionEspeMixin",
+		"TextureBindingAccessor",
+		"dev.MinecraftEspeDevMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

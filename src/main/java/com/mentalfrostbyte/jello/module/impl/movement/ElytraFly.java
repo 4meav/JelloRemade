@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -12,7 +11,6 @@ import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
-import com.mentalfrostbyte.jello.util.game.player.InvManagerUtil;
 import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.mixin.movement.LivingEntityAccessor;
 import net.minecraft.core.component.DataComponents;
@@ -46,7 +44,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * rockets (the client simulates the boost), so Sigma/Control simply yield to vanilla while a rocket is attached.
  * Upstream non-NCP sneak climbed (an inverted branch); it descends here.
  */
-@InDevelopment
 public class ElytraFly extends Module {
     private static final int ROCKET_INTERVAL = 65;
     private static final int PACKET_RETRY = 10;
@@ -333,6 +330,21 @@ public class ElytraFly extends Module {
         return chest.nextDamageWillBreak() || left < this.getNumberValueBySettingName("Min durability");
     }
 
+    /** The hotbar slot holding the most rockets, or -1. */
+    private int findRocketSlot() {
+        int best = -1;
+        int bestCount = 0;
+        for (int i = 0; i < Inventory.getSelectionSize(); i++) {
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (stack.is(Items.FIREWORK_ROCKET) && stack.getCount() > bestCount) {
+                best = i;
+                bestCount = stack.getCount();
+            }
+        }
+
+        return best;
+    }
+
     private boolean rocketAttached() {
         return mc.player.isFallFlying()
                 && !mc.level.getEntitiesOfClass(FireworkRocketEntity.class, mc.player.getBoundingBox().inflate(1.0)).isEmpty();
@@ -345,8 +357,8 @@ public class ElytraFly extends Module {
      * the call to keep upstream's straight-up boost.
      */
     private void useRocket() {
-        int slot = InvManagerUtil.getSlotWithMaxItemCount(Items.FIREWORK_ROCKET);
-        if (slot < 0 || slot >= Inventory.getSelectionSize() || mc.gameMode == null || !mc.player.isFallFlying()) {
+        int slot = this.findRocketSlot();
+        if (slot < 0 || mc.gameMode == null || !mc.player.isFallFlying()) {
             return;
         }
 
