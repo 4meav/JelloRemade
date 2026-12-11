@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
@@ -69,7 +70,7 @@ public class KeyStrokes extends Module {
                     this.yBase = event.getYOffset();
                     boolean moved = this.hudElement.track(this.xBase, this.yBase, 2 * 51 + 48, 2 * 51 + 48);
                     this.hudElement.pushPlacement();
-                    if (Client.getInstance().guiManager.getGuiBlur()) {
+                    if (GuiManager.get().getGuiBlur()) {
                         for (Keystroke keystroke : Keystroke.values()) {
                             KeyPosition topLeftKey = keystroke.getTopLeftPosition();
                             KeyPosition bottomRightKey = keystroke.getBottomRightPosition();
@@ -91,7 +92,7 @@ public class KeyStrokes extends Module {
                         KeyPosition bottomRightKey = keystroke.getBottomRightPosition();
                         float topLeftOpacityMul = 1.0F;
                         float bottomRightOpacityMul = 1.0F;
-                        if (Client.getInstance().guiManager.getGuiBlur()) {
+                        if (GuiManager.get().getGuiBlur()) {
                             bottomRightOpacityMul = 0.5F;
                             topLeftOpacityMul = 0.5F;
                         }
@@ -169,7 +170,7 @@ public class KeyStrokes extends Module {
                         float animPercent = animationData.animation.calcPercent();
                         float alpha = (1.0F - animPercent * (0.5F + animPercent * 0.5F)) * 0.8F;
                         int color = RenderUtil2.applyAlpha(-5658199, alpha);
-                        if (Client.getInstance().guiManager.getGuiBlur()) {
+                        if (GuiManager.get().getGuiBlur()) {
                             color = RenderUtil2.applyAlpha(-1, alpha);
                         }
 

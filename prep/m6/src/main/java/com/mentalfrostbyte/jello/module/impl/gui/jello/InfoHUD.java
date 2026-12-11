@@ -57,7 +57,7 @@ public class InfoHUD extends Module {
     public void onRender2D(EventRender2DOffset event) {
         if (this.isEnabled() && mc.player != null) {
             if (!HudState.isHudHidden() && this.hudElement.isShown()) {
-                if (!(mc.screen instanceof PauseScreen)) {
+                if (!(mc.gui.screen() instanceof PauseScreen)) {
                     int xOffset = 14;
                     boolean musicPlaying = Client.getInstance().musicManager != null && Client.getInstance().musicManager.isPlayingSong();
                     int bottom = HudState.height() - (musicPlaying ? 105 : 0);

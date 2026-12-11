@@ -60,7 +60,7 @@ public final class HudLayoutStore {
                 JsonObject entry = root.getAsJsonObject(id);
                 try {
                     LAYOUTS.put(id, new HudLayout(
-                            HudAnchor.valueOf(entry.get("anchor").getAsString()),
+                            SigmaHudElement.Anchor.valueOf(entry.get("anchor").getAsString()),
                             entry.get("x").getAsInt(),
                             entry.get("y").getAsInt(),
                             entry.has("layer") ? entry.get("layer").getAsInt() : 0,

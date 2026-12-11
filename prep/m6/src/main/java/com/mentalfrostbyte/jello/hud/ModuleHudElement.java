@@ -103,42 +103,27 @@ public final class ModuleHudElement implements SigmaHudElement {
         return this.id;
     }
 
-    @Override
     public String displayName() {
         return this.displayName;
     }
 
     @Override
-    public HudAnchor defaultAnchor() {
+    public Anchor defaultAnchor() {
         return this.defaultLayout().anchor();
     }
 
-    @Override
-    public int defaultOffsetX() {
-        return this.defaultLayout().offsetX();
-    }
-
-    @Override
-    public int defaultOffsetY() {
-        return this.defaultLayout().offsetY();
-    }
-
-    private HudLayout defaultLayout() {
+    /** Where the 1.16 code draws this frame, as a layout (the editor starts a drag from it). */
+    public HudLayout defaultLayout() {
         return HudLayout.placedAt(this.defaultX, this.defaultY, this.width, this.height, HudState.width(), HudState.height(), 0, true);
     }
 
     @Override
-    public int width() {
-        return this.width;
+    public Size size() {
+        return new Size(this.width, this.height);
     }
 
     @Override
-    public int height() {
-        return this.height;
-    }
-
-    @Override
-    public boolean isActive() {
+    public boolean isVisible() {
         return this.module.isEnabled();
     }
 
@@ -147,7 +132,4 @@ public final class ModuleHudElement implements SigmaHudElement {
     public void render(float partialTicks) {
     }
 
-    @Override
-    public void renderPreview(float partialTicks) {
-    }
 }

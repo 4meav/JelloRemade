@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
 
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2D;
@@ -88,7 +89,7 @@ public class TabGUI extends Module {
     @HighestPriority
     public void onRender2D(EventRender2D event) {
         if (this.isEnabled() && mc.player != null) {
-            if (Client.getInstance().guiManager.getHqIngameBlur()) {
+            if (GuiManager.get().getHqIngameBlur()) {
                 if (!HudState.isDebugOpen()) {
                     if (!HudState.isHudHidden() && this.hudElement.isShown()) {
                         int dx = this.hudElement.shiftX();
@@ -106,7 +107,7 @@ public class TabGUI extends Module {
     @EventTarget
     @HighestPriority
     public void onRender2DOffset(EventRender2DOffset event) {
-        if (this.isEnabled() && mc.player != null && mc.world != null) {
+        if (this.isEnabled() && mc.player != null && mc.level != null) {
             if (!HudState.isDebugOpen()) {
                 if (!HudState.isHudHidden() && this.hudElement.isShown()) {
                     this.field23771 = 5 * this.field23778 + this.field23779;
@@ -319,7 +320,7 @@ public class TabGUI extends Module {
             if (var12.field35322 == var6) {
                 float var13 = var12.field35323.calcPercent();
                 int var14 = RenderUtil.applyAlpha(-5658199, (1.0F - var13 * (0.5F + var13 * 0.5F)) * 0.8F);
-                if (Client.getInstance().guiManager.getHqIngameBlur()) {
+                if (GuiManager.get().getHqIngameBlur()) {
                     var14 = RenderUtil.applyAlpha(-1, (1.0F - var13) * 0.14F);
                 }
 
@@ -413,7 +414,7 @@ public class TabGUI extends Module {
 
     public void method16600(int var1, int var2, int var3, int var4, Color[] var5, Color[] var6, Color[] var7,
             float var8) {
-        boolean var11 = Client.getInstance().guiManager.getHqIngameBlur();
+        boolean var11 = GuiManager.get().getHqIngameBlur();
         int var14 = RenderUtil.method17682(var5).getRGB();
         int var15 = RenderUtil.method17682(var7).getRGB();
         if (var6 != null) {
@@ -436,7 +437,7 @@ public class TabGUI extends Module {
     }
 
     public void method16601() {
-        if (!Client.getInstance().guiManager.getHqIngameBlur()) {
+        if (!GuiManager.get().getHqIngameBlur()) {
             if (!HudState.isDebugOpen()) {
                 if (!HudState.isHudHidden()) {
                     for (int var4 = 0; var4 < 3; var4++) {

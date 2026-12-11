@@ -67,11 +67,8 @@ public final class SigmaHudPass {
         }
 
         List<SigmaHudElement> elements = new ArrayList<>();
-        for (SigmaHudElement element : HudRegistry.getElements()) {
-            if (element instanceof ModuleHudElement || !element.isActive()) {
-                continue;
-            }
-            if (element.hideInDebug() && HudState.isDebugOpen()) {
+        for (SigmaHudElement element : HudRegistry.all()) {
+            if (element instanceof ModuleHudElement || !element.isVisible()) {
                 continue;
             }
             if (HudLayoutStore.get(element).shown()) {
@@ -85,8 +82,9 @@ public final class SigmaHudPass {
         int screenHeight = HudState.height();
         for (SigmaHudElement element : elements) {
             HudLayout layout = HudLayoutStore.get(element);
-            int width = element.width();
-            int height = element.height();
+            SigmaHudElement.Size size = element.size();
+            int width = size.width();
+            int height = size.height();
             int x = layout.resolveX(screenWidth, width);
             int y = layout.resolveY(screenHeight, height);
             GL11.glPushMatrix();
