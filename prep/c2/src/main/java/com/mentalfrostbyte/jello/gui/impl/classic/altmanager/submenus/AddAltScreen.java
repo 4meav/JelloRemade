@@ -6,24 +6,24 @@ import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.ClassicAltScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.AltManagerButton;
 import com.mentalfrostbyte.jello.gui.impl.classic.clickgui.buttons.Input;
 import com.mentalfrostbyte.jello.managers.AccountManager;
+import com.mentalfrostbyte.jello.gui.impl.others.MicrosoftLoginFlow;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.Account;
+import com.mentalfrostbyte.jello.managers.util.account.microsoft.MicrosoftLogin;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
-import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
 
 public class AddAltScreen extends Screen {
    public Input field21116;
-   public Input field21117;
    public AltManagerButton field21118;
    public AltManagerButton field21119;
    public AltManagerButton field21120;
    public AccountManager field21121 = Client.getInstance().accountManager;
    private String field21122 = "§7Idle...";
+   private MicrosoftLoginFlow microsoftLogin;
 
    public AddAltScreen() {
       super("Alt Manager");
@@ -31,48 +31,61 @@ public class AddAltScreen extends Screen {
       int var3 = 400;
       int var4 = 114;
       int var5 = (this.getWidthA() - var3) / 2;
+      // PORT: Microsoft dropped password logins. The field takes an offline name; Microsoft alts come from the
+      // "Microsoft login" button (was "Import user:pass"), which runs the device code in the browser.
       this.addToList(
-         this.field21116 = new Input(this, "username", var5, var4, var3, 45, Input.field20741, "", "Username / E-Mail", ResourceRegistry.DefaultClientFont)
+         this.field21116 = new Input(this, "username", var5, var4, var3, 45, Input.field20741, "", "Username", ResourceRegistry.DefaultClientFont)
       );
       var4 += 80;
-      this.addToList(this.field21117 = new Input(this, "password", var5, var4, var3, 45, Input.field20741, "", "Password", ResourceRegistry.DefaultClientFont));
       var4 += 190;
       this.addToList(this.field21118 = new AltManagerButton(this, "login", var5, var4, var3, 40, "Login", ClientColors.MID_GREY.getColor()));
       var4 += 50;
       this.addToList(this.field21119 = new AltManagerButton(this, "back", var5, var4, var3, 40, "Back", ClientColors.MID_GREY.getColor()));
       var4 += 50;
-      this.addToList(this.field21120 = new AltManagerButton(this, "import", var5, var4, var3, 40, "Import user:pass", ClientColors.MID_GREY.getColor()));
-      this.field21117.setCensorText(true);
-      this.field21117.method13147("*");
+      this.addToList(this.field21120 = new AltManagerButton(this, "import", var5, var4, var3, 40, "Microsoft login", ClientColors.MID_GREY.getColor()));
       this.field21118.onClick((var1, var2) -> {
-         this.field21122 = "§bLogging in...";
-         new Thread(() -> {
-            Account var3x = new Account(this.field21116.getText(), this.field21117.getText());
-            if (!this.field21121.updateSelectedEmail(var3x)) {
-               this.field21122 = "§cAlt failed!";
-            } else {
-               this.field21121.updateAccount(var3x);
-               this.field21122 = "Alt added. (" + var3x.getEmail() + (!var3x.isEmailAValidEmailFormat() ? "" : " - offline name") + ")";
-            }
-         }).start();
+         String name = this.field21116.getText();
+         if (!Account.isValidOfflineName(name)) {
+            this.field21122 = "§cAlt failed!";
+            return;
+         }
+
+         Account var3x = Account.offline(name);
+         this.field21121.updateAccount(var3x);
+         this.field21122 = "Alt added. (" + var3x.getEmail() + " - offline name)";
       });
-      this.field21119.onClick((var0, var1) -> Client.getInstance().guiManager.handleScreen(new ClassicAltScreen()));
+      this.field21119.onClick((var0, var1) -> this.close());
       this.field21120.onClick((var1, var2) -> {
-         String var5x = "";
-
-         try {
-            var5x = GLFW.glfwGetClipboardString(Minecraft.getInstance().getMainWindow().getHandle());
-         } catch (Exception var7x) {
+         if (this.microsoftLogin != null) {
+            this.microsoftLogin.cancel();
          }
 
-         if (var5x != "" && var5x.contains(":")) {
-            String[] var6x = var5x.split(":");
-            if (var6x.length == 2) {
-               this.field21116.setText(var6x[0].replace("\n", ""));
-               this.field21117.setText(var6x[1].replace("\n", ""));
+         this.field21122 = "§bOpening Microsoft login...";
+         this.microsoftLogin = MicrosoftLoginFlow.start(true, new MicrosoftLoginFlow.Listener() {
+            @Override
+            public void onCode(MicrosoftLogin.DeviceCode code) {
+               AddAltScreen.this.field21122 = "§bEnter " + code.userCode() + " at " + code.verificationUri();
             }
-         }
+
+            @Override
+            public void onSuccess(Account account) {
+               AddAltScreen.this.field21122 = "Alt added. (" + account.getKnownName() + ")";
+            }
+
+            @Override
+            public void onFailure(String message) {
+               AddAltScreen.this.field21122 = "§c" + message;
+            }
+         });
       });
+   }
+
+   private void close() {
+      if (this.microsoftLogin != null) {
+         this.microsoftLogin.cancel();
+      }
+
+      Client.getInstance().guiManager.handleScreen(new ClassicAltScreen());
    }
 
    @Override
@@ -100,7 +113,7 @@ public class AddAltScreen extends Screen {
    public void keyPressed(int keyCode) {
       super.keyPressed(keyCode);
       if (keyCode == 256) {
-         Client.getInstance().guiManager.handleScreen(new ClassicAltScreen());
+         this.close();
       }
    }
 }

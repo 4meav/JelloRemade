@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -14,9 +15,8 @@ import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
 import com.mentalfrostbyte.jello.util.system.network.ImageUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.util.ResourceLocation;
-import org.apache.commons.codec.binary.Base64;
-import org.lwjgl.opengl.GL11;
+import net.minecraft.resources.Identifier;
+import com.mentalfrostbyte.compat.gl.GL11;
 import org.newdawn.slick.opengl.Texture;
 import org.newdawn.slick.util.BufferedImageUtil;
 
@@ -26,6 +26,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Date;
 
 public class Ban extends AnimatedIconPanel {
@@ -43,19 +44,20 @@ public class Ban extends AnimatedIconPanel {
         this.field21248 = new Animation(200, 200, Animation.Direction.BACKWARDS);
     }
 
-    @Override
-	protected void finalize() throws Throwable {
-        try {
-            if (this.field21246 != null) {
-                Client.getInstance().addTexture(this.field21246);
-            }
+    // TODO(merge): upstream's finalize() queued both textures for Client.addTexture (F1's texture release queue,
+    // TODO(merge) in F4's Alert too). finalize() is deprecated for removal; release them when the screen closes instead.
+    private static Texture unknownServer;
 
-            if (this.field21245 != null) {
-                Client.getInstance().addTexture(this.field21245);
+    /** Upstream bound the vanilla texture and drew it with method11457; 26.3 has no bindable vanilla texture id. */
+    private static Texture unknownServerIcon() {
+        if (unknownServer == null) {
+            try (InputStream in = Minecraft.getInstance().getResourceManager().open(Identifier.withDefaultNamespace("textures/misc/unknown_server.png"))) {
+                unknownServer = BufferedImageUtil.getTexture("unknown_server", ImageIO.read(in));
+            } catch (IOException e) {
+                return null;
             }
-        } finally {
-            super.finalize();
         }
+        return unknownServer;
     }
 
     @Override
@@ -69,10 +71,10 @@ public class Ban extends AnimatedIconPanel {
             this.field21248.changeDirection(Animation.Direction.BACKWARDS);
         }
 
-        if (this.method13272() + this.method13282() < Minecraft.getInstance().getMainWindow().getHeight() - 36 && this.method13272() + this.method13282() > 52) {
+        if (this.method13272() + this.method13282() < Minecraft.getInstance().getWindow().getScreenHeight() - 36 && this.method13272() + this.method13282() > 52) {
             if (this.field21244 != null && this.field21246 == null) {
                 try {
-                    BufferedImage var6 = method13578(this.field21244.getBase64EncodedIconData());
+                    BufferedImage var6 = method13578(this.field21244.getIconBytes());
                     if (var6 != null) {
                         this.field21245 = BufferedImageUtil.getTexture("servericon", var6);
                         this.field21246 = BufferedImageUtil.getTexture(
@@ -84,7 +86,8 @@ public class Ban extends AnimatedIconPanel {
                 }
             }
 
-            RenderUtil.method11415(this);
+            // TODO(merge): RenderUtil.method11415(this); (F2 re-adds it). Same scissor, inlined:
+            RenderUtil.startScissor(this.getXA(), this.getYA(), this.getWidthA() + this.getXA(), this.getHeightA() + this.getYA(), true);
             RenderUtil.drawRoundedRect(
                     (float) this.xA,
                     (float) this.yA,
@@ -147,10 +150,12 @@ public class Ban extends AnimatedIconPanel {
         GL11.glScaled(1.0 + 0.1 * (double) var5, 1.0 + 0.1 * (double) var5, 0.0);
         GL11.glTranslatef((float) (-this.getXA() - 44), (float) (-this.getYA() - 44), 0.0F);
         if (this.field21245 == null) {
-            Minecraft.getInstance().getTextureManager().bindTexture(new ResourceLocation("textures/misc/unknown_server.png"));
-            RenderUtil.method11457(
-                    (float) (this.xA + 12), (float) (this.yA + 12), 64.0F, 64.0F, ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.0F, 0.0F, 64.0F, 64.0F
-            );
+            Texture icon = unknownServerIcon();
+            if (icon != null) {
+                RenderUtil.drawImage(
+                        (float) (this.xA + 12), (float) (this.yA + 12), 64.0F, 64.0F, icon, ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.0F, 0.0F, 64.0F, 64.0F
+                );
+            }
         } else {
             RenderUtil.drawImage(
                     (float) (this.xA + 12), (float) (this.yA + 12), 64.0F, 64.0F, this.field21245, ClientColors.LIGHT_GREYISH_BLUE.getColor(), true
@@ -163,7 +168,7 @@ public class Ban extends AnimatedIconPanel {
     }
 
     public void method13577() {
-        long var3 = this.field21243.getDate().getTime() - new Date().getTime();
+        long var3 = this.field21243.getDate().getTime() - SigmaClock.millis();
         int var5 = (int) (var3 / 1000L) % 60;
         int var6 = (int) (var3 / 60000L % 60L);
         int var7 = (int) (var3 / 3600000L % 24L);
@@ -187,9 +192,9 @@ public class Ban extends AnimatedIconPanel {
                 ResourceRegistry.JelloMediumFont25,
                 (float) (this.xA + 94),
                 (float) (this.yA + 16),
-                !this.field21244.serverName.equals("Minecraft Server")
-                        ? this.field21244.serverName
-                        : this.field21244.serverIP.substring(0, 1).toUpperCase() + this.field21244.serverIP.substring(1),
+                !this.field21244.name.equals("Minecraft Server")
+                        ? this.field21244.name
+                        : this.field21244.ip.substring(0, 1).toUpperCase() + this.field21244.ip.substring(1),
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.9F)
         );
         int var12 = 94;
@@ -234,14 +239,13 @@ public class Ban extends AnimatedIconPanel {
         RenderUtil.restoreScissor();
     }
 
-    public static BufferedImage method13578(String var0) {
+    /** PORT: 26.3 keeps the server icon as PNG bytes ({@code getIconBytes}), not Base64. */
+    public static BufferedImage method13578(byte[] var0) {
         if (var0 == null) {
-            return null;
-        } else if (!Base64.isBase64(var0)) {
             return null;
         } else {
             try {
-                return ImageIO.read(new ByteArrayInputStream(Base64.decodeBase64(var0)));
+                return ImageIO.read(new ByteArrayInputStream(var0));
             } catch (IOException var4) {
                 return null;
             }

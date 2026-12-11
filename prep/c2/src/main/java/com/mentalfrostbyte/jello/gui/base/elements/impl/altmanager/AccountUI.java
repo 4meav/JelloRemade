@@ -107,7 +107,9 @@ public class AccountUI extends AnimatedIconPanel {
     }
 
     public void drawAccountUsername() {
-        if (this.selectedAccount.getPassword().isEmpty()) {
+        // PORT: upstream branched on an empty password. Passwords are gone (Microsoft sessions instead), so offline is
+        // isEmailAValidEmailFormat(), and the premium lines show the account kind where they showed the masked password.
+        if (this.selectedAccount.isEmailAValidEmailFormat()) {
             RenderUtil.drawString(
                     ResourceRegistry.JelloLightFont25, (float) (this.xA + 110), (float) (this.yA + 18), this.selectedAccount.getEmail(), ClientColors.DEEP_TEAL.getColor()
             );
@@ -125,7 +127,7 @@ public class AccountUI extends AnimatedIconPanel {
             RenderUtil.drawString(
                     ResourceRegistry.JelloLightFont25, (float) (this.xA + 110), (float) (this.yA + 18), this.selectedAccount.getKnownName(), ClientColors.DEEP_TEAL.getColor()
             );
-            boolean isEmail = this.selectedAccount.getEmail().contains("@");
+            boolean isEmail = this.selectedAccount.needsMicrosoftLogin() && this.selectedAccount.getEmail().contains("@");
             if (isEmail) {
                 RenderUtil.drawString(
                         ResourceRegistry.JelloLightFont14,
@@ -148,7 +150,7 @@ public class AccountUI extends AnimatedIconPanel {
                     ResourceRegistry.JelloLightFont14,
                     (float) (this.xA + 110),
                     (float) (this.yA + 65),
-                    "Password: " + this.selectedAccount.getPassword().replaceAll(".", Character.toString('·')),
+                    this.selectedAccount.needsMicrosoftLogin() ? "Needs Microsoft login" : "Microsoft account",
                     ClientColors.MID_GREY.getColor()
             );
         }

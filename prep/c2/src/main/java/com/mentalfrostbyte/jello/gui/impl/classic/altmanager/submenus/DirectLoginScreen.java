@@ -6,24 +6,24 @@ import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.ClassicAltScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.AltManagerButton;
 import com.mentalfrostbyte.jello.gui.impl.classic.clickgui.buttons.Input;
 import com.mentalfrostbyte.jello.managers.AccountManager;
+import com.mentalfrostbyte.jello.gui.impl.others.MicrosoftLoginFlow;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.Account;
+import com.mentalfrostbyte.jello.managers.util.account.microsoft.MicrosoftLogin;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
-import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
 
 public class DirectLoginScreen extends Screen {
    public Input emailOrUsername;
-   public Input password;
    public AltManagerButton loginButton;
    public AltManagerButton backButton;
    public AltManagerButton importButton;
    public AccountManager accountManager = Client.getInstance().accountManager;
    private String status = "§7Idle...";
+   private MicrosoftLoginFlow microsoftLogin;
 
    public DirectLoginScreen() {
       super("Alt Manager");
@@ -31,46 +31,64 @@ public class DirectLoginScreen extends Screen {
       int var3 = 400;
       int var4 = 114;
       int var5 = (this.getWidthA() - var3) / 2;
+      // PORT: as AddAltScreen: an offline name, or "Microsoft login" (was "Import user:pass") with the device code.
       this.addToList(
-         this.emailOrUsername = new Input(this, "username", var5, var4, var3, 45, Input.field20741, "", "Username / E-Mail", ResourceRegistry.DefaultClientFont)
+         this.emailOrUsername = new Input(this, "username", var5, var4, var3, 45, Input.field20741, "", "Username", ResourceRegistry.DefaultClientFont)
       );
       var4 += 80;
-      this.addToList(this.password = new Input(this, "password", var5, var4, var3, 45, Input.field20741, "", "Password", ResourceRegistry.DefaultClientFont));
       var4 += 190;
       this.addToList(this.loginButton = new AltManagerButton(this, "login", var5, var4, var3, 40, "Login", ClientColors.MID_GREY.getColor()));
       var4 += 50;
       this.addToList(this.backButton = new AltManagerButton(this, "back", var5, var4, var3, 40, "Back", ClientColors.MID_GREY.getColor()));
       var4 += 50;
-      this.addToList(this.importButton = new AltManagerButton(this, "import", var5, var4, var3, 40, "Import user:pass", ClientColors.MID_GREY.getColor()));
-      this.password.setCensorText(true);
-      this.password.method13147("*");
+      this.addToList(this.importButton = new AltManagerButton(this, "import", var5, var4, var3, 40, "Microsoft login", ClientColors.MID_GREY.getColor()));
       this.loginButton.onClick((var1, var2) -> {
          this.status = "§bLogging in...";
+         Account account = Account.offline(this.emailOrUsername.getText());
          new Thread(() -> {
-            Account account = new Account(this.emailOrUsername.getText(), this.password.getText());
             if (!this.accountManager.login(account)) {
                this.status = "§cLogin failed!";
             } else {
-               this.status = "Logged in. (" + account.getEmail() + (!account.isEmailAValidEmailFormat() ? "" : " - offline name") + ")";
+               this.status = "Logged in. (" + account.getEmail() + " - offline name)";
             }
          }).start();
       });
-      this.backButton.onClick((var0, var1) -> Client.getInstance().guiManager.handleScreen(new ClassicAltScreen()));
+      this.backButton.onClick((var0, var1) -> this.close());
       this.importButton.onClick((var1, var2) -> {
-         String var5x = "";
-
-         var5x = GLFW.glfwGetClipboardString(Minecraft.getInstance().getMainWindow().getHandle()) == null ? "" : GLFW.glfwGetClipboardString(Minecraft.getInstance().getMainWindow().getHandle());
-
-         if (var5x.equalsIgnoreCase("")) {
-            return;
+         if (this.microsoftLogin != null) {
+            this.microsoftLogin.cancel();
          }
 
-         if (var5x.contains(":")) {
-            String[] var6x = var5x.split(":");
-            this.emailOrUsername.setText(var6x[0]);
-            this.password.setText(var6x[1]);
-         } else this.status = "§cPlease copy a valid username:password format to clipboard";
+         this.status = "§bOpening Microsoft login...";
+         // PORT: a Microsoft login is also saved as an alt (its session is the only way to log in again).
+         this.microsoftLogin = MicrosoftLoginFlow.start(true, new MicrosoftLoginFlow.Listener() {
+            @Override
+            public void onCode(MicrosoftLogin.DeviceCode code) {
+               DirectLoginScreen.this.status = "§bEnter " + code.userCode() + " at " + code.verificationUri();
+            }
+
+            @Override
+            public void onSuccess(Account account) {
+               DirectLoginScreen.this.status = "§bLogging in...";
+               new Thread(() -> DirectLoginScreen.this.status = DirectLoginScreen.this.accountManager.login(account)
+                  ? "Logged in. (" + account.getKnownName() + ")"
+                  : "§cLogin failed!").start();
+            }
+
+            @Override
+            public void onFailure(String message) {
+               DirectLoginScreen.this.status = "§c" + message;
+            }
+         });
       });
+   }
+
+   private void close() {
+      if (this.microsoftLogin != null) {
+         this.microsoftLogin.cancel();
+      }
+
+      Client.getInstance().guiManager.handleScreen(new ClassicAltScreen());
    }
 
    @Override
@@ -98,7 +116,7 @@ public class DirectLoginScreen extends Screen {
    public void keyPressed(int keyCode) {
       super.keyPressed(keyCode);
       if (keyCode == 256) {
-         Client.getInstance().guiManager.handleScreen(new ClassicAltScreen());
+         this.close();
       }
    }
 }

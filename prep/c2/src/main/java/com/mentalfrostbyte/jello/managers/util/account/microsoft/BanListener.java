@@ -21,7 +21,7 @@ public class BanListener {
 
     @EventTarget
     public void onPacketReceive(EventReceivePacket event) {
-        if (this.mc.getCurrentServerData() != null) {
+        if (this.mc.getCurrentServer() != null) {
             if (event.packet instanceof SChatPacket packet) {
                 ArrayList<String> banMessages = new ArrayList<>(
                         Arrays.asList(
@@ -35,7 +35,7 @@ public class BanListener {
                         && packet.getChatComponent().getSiblings().get(0).getStyle().getColor().toString().equalsIgnoreCase("red")) {
                     Account account = Client.getInstance().accountManager.containsAccount();
                     if (account != null) {
-                        Ban ban = new Ban(this.mc.getCurrentServerData().serverIP, new Date(Long.MAX_VALUE));
+                        Ban ban = new Ban(this.mc.getCurrentServer().ip, new Date(Long.MAX_VALUE));
                         account.registerBan(ban);
                         Client.getInstance().accountManager.updateAccount(account);
                         Client.getInstance().accountManager.saveAlts();
@@ -47,11 +47,11 @@ public class BanListener {
                 if (!(event.packet instanceof SDisconnectPacket packet)) {
                     if (event.packet instanceof SLoginSuccessPacket) {
                         long currentTimeMillis = System.currentTimeMillis();
-                        if (this.mc.getCurrentServerData() == null) {
+                        if (this.mc.getCurrentServer() == null) {
                             return;
                         }
 
-                        Ban ban = new Ban(this.mc.getCurrentServerData().serverIP, new Date(currentTimeMillis));
+                        Ban ban = new Ban(this.mc.getCurrentServer().ip, new Date(currentTimeMillis));
                         Account account = Client.getInstance().accountManager.containsAccount();
                         if (account != null) {
                             account.registerBan(ban);
@@ -65,7 +65,7 @@ public class BanListener {
                         return;
                     }
 
-                    Ban ban = new Ban(this.mc.getCurrentServerData().serverIP, new Date(banDur));
+                    Ban ban = new Ban(this.mc.getCurrentServer().ip, new Date(banDur));
                     Account account = Client.getInstance().accountManager.containsAccount();
                     if (account != null) {
                         account.registerBan(ban);
@@ -79,7 +79,7 @@ public class BanListener {
                     return;
                 }
 
-                Ban ban = new Ban(this.mc.getCurrentServerData().serverIP, new Date(banDur));
+                Ban ban = new Ban(this.mc.getCurrentServer().ip, new Date(banDur));
                 Account account = Client.getInstance().accountManager.containsAccount();
                 if (account != null) {
                     account.registerBan(ban);

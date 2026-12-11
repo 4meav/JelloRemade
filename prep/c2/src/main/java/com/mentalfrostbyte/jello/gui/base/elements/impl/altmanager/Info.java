@@ -43,7 +43,7 @@ public class Info extends AnimatedIconPanel {
             int var7 = 14;
 
             for (com.mentalfrostbyte.jello.managers.util.account.microsoft.Ban var9 : var11) {
-                if (var9.getServer() != null && var9.getServer().getBase64EncodedIconData() != null) {
+                if (var9.getServer() != null && var9.getServer().getIconBytes() != null) {
                     Ban var10 = new Ban(
                             this, var11.get(var13).getServerIP(), 40, 100 + var13 * (var14 + var7), this.widthA - 90, var14, var9
                     );
@@ -67,7 +67,7 @@ public class Info extends AnimatedIconPanel {
             int var5 = this.xA + 5;
             RenderUtil.drawImage(
                     (float) var5,
-                    (float) ((Minecraft.getInstance().getMainWindow().getHeight() - var4 * 342 / 460) / 2 - 60),
+                    (float) ((Minecraft.getInstance().getWindow().getScreenHeight() - var4 * 342 / 460) / 2 - 60),
                     (float) var4,
                     (float) (var4 * 342 / 460),
                     Resources.imgPNG

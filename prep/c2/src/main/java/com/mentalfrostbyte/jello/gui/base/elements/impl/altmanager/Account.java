@@ -153,7 +153,8 @@ public class Account extends AnimatedIconPanel {
                     ResourceRegistry.DefaultClientFont,
                     (float) (this.xA + this.widthA / 2),
                     (float) (this.yA + 32),
-                    this.field21249.getPassword().replaceAll(".", "*"),
+                    // PORT: upstream drew the password as asterisks; there is no password any more.
+                    this.field21249.needsMicrosoftLogin() ? "Needs Microsoft login" : "Microsoft",
                     -8355712,
                     FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2,
                     FontSizeAdjust.field14489,

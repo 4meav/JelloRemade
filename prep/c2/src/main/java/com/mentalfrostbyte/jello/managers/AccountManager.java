@@ -1,156 +1,175 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
-import com.mentalfrostbyte.Client;
+import com.google.gson.JsonParser;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.Account;
-import com.mentalfrostbyte.jello.managers.util.account.microsoft.BanListener;
+import com.mentalfrostbyte.jello.managers.util.account.microsoft.AccountLoginException;
+import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.util.system.FileUtil;
-import fr.litarvan.openauth.microsoft.MicrosoftAuthenticationException;
+import net.fabricmc.loader.api.FabricLoader;
+import com.mentalfrostbyte.compat.session.SessionAccess; // TODO(merge): C11 (lane A); FQCN proposed in CONTRACT_CHANGES
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Session;
-import team.sdhq.eventBus.EventBus;
+import net.minecraft.client.User;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 
+/**
+ * The alt list ({@code sigma5/alts.json}).
+ * <p>Login: {@link Account#login()} builds a 26.3 {@link User} (offline name or a refreshed Microsoft session) and
+ * {@code SessionAccess.swap} (contract C11, lane A) installs it on the render thread. 26.3's {@code Minecraft.user} is
+ * final and {@code User} is immutable, so upstream's field writes into {@code Session} are gone.
+ * <p>Network work (Microsoft refresh) happens on the caller's thread: the screens call these from a worker thread, as
+ * upstream did.
+ */
 public class AccountManager extends Manager {
-    public ArrayList<Account> accounts = new ArrayList<Account>();
-    public File altsFile = new File(Client.getInstance().file + "/alts.json");
-    private String email;
-    private final BanListener banListener = new BanListener();
+	private static final Logger LOGGER = LoggerFactory.getLogger("Sigma/Accounts");
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    public AccountManager() {
-        this.loadAltsFromFile();
-    }
+	public ArrayList<Account> accounts = new ArrayList<>();
+	public final Path altsFile;
+	private String email;
+	private volatile String lastError;
 
-    @Override
-    public void init() {
-        super.init();
-        EventBus.register(this.banListener);
-    }
+	public AccountManager() {
+		this(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("alts.json"));
+	}
 
-    public void updateAccount(Account account) {
-        for (int i = 0; i < this.accounts.size(); i++) {
-            if (this.accounts.get(i).getEmail().equals(account.getEmail())) {
-                this.accounts.set(i, account);
-                return;
-            }
-        }
+	public AccountManager(Path altsFile) {
+		this.altsFile = altsFile;
+		this.loadAltsFromFile();
+	}
 
-        this.accounts.add(account);
-    }
+	public void updateAccount(Account account) {
+		for (int i = 0; i < this.accounts.size(); i++) {
+			if (this.accounts.get(i).getEmail().equals(account.getEmail())) {
+				this.accounts.set(i, account);
+				return;
+			}
+		}
+		this.accounts.add(account);
+	}
 
-    public void removeAccount(Account account) {
-        for (int i = 0; i < this.accounts.size(); i++) {
-            if (this.accounts.get(i).getEmail().equals(account.getEmail())) {
-                this.accounts.remove(i);
-                return;
-            }
-        }
-    }
+	public void removeAccount(Account account) {
+		this.accounts.removeIf(existing -> existing.getEmail().equals(account.getEmail()));
+	}
 
-    public boolean containsAccount(Account account) {
-        for (Account acc : this.accounts) {
-            if (acc.getEmail().equals(account.getEmail())) {
-                return true;
-            }
-        }
+	public boolean containsAccount(Account account) {
+		for (Account existing : this.accounts) {
+			if (existing.getEmail().equals(account.getEmail())) {
+				return true;
+			}
+		}
+		return false;
+	}
 
-        return false;
-    }
+	/** Upstream overload name kept: the account logged in last, or null. */
+	public Account containsAccount() {
+		for (Account account : this.accounts) {
+			if (account.getEmail().equals(this.email)) {
+				return account;
+			}
+		}
+		return null;
+	}
 
-    public Account containsAccount() {
-        for (Account var4 : this.accounts) {
-            if (var4.getEmail().equals(this.email)) {
-                return var4;
-            }
-        }
+	/** Logs into {@code account} and makes it the game's session. Returns false if the login failed. */
+	public boolean login(Account account) {
+		try {
+			User user = account.login();
+			// SessionAccess rebuilds profile keys and the user API, social and reporting services: render thread only.
+			Minecraft.getInstance().executeBlocking(() -> SessionAccess.swap(user));
+			this.email = account.getEmail();
+			this.lastError = null;
+			return true;
+		} catch (AccountLoginException exception) {
+			LOGGER.warn("Login failed for {}: {}", account.getKnownName(), exception.getMessage());
+			this.lastError = exception.getMessage();
+			return false;
+		}
+	}
 
-        return null;
-    }
+	/** Why the last {@link #login} or {@link #updateSelectedEmail} failed, for the screens' status line; null after a success. */
+	public String getLastError() {
+		return this.lastError;
+	}
 
-    /**
-     * Logs into the account
-     *
-     * @param account specified account
-     * @return if the login was successful
-     */
-    public boolean login(Account account) {
-        try {
-            Session session = Minecraft.getInstance().getSession();
-            Session newSession = account.login();
-            session.username = newSession.getUsername();
-            session.playerID = newSession.getPlayerID();
-            session.token = newSession.getToken();
-            this.email = account.getEmail();
-            return true;
-        } catch (MicrosoftAuthenticationException e) {
-            return false;
-        }
-    }
+	/** Upstream: logs in without switching the session, to refresh the account's name, UUID and skin. */
+	public boolean updateSelectedEmail(Account account) {
+		try {
+			account.login();
+			this.email = account.getEmail();
+			this.lastError = null;
+			return true;
+		} catch (AccountLoginException exception) {
+			this.lastError = exception.getMessage();
+			return false;
+		}
+	}
 
-    // What
-    public boolean updateSelectedEmail(Account account) {
-        try {
-            account.login();
-            this.email = account.getEmail();
-            return true;
-        } catch (MicrosoftAuthenticationException var5) {
-            return false;
-        }
-    }
+	public void removeAccountDirectly(Account account) {
+		this.accounts.remove(account);
+	}
 
-    public void removeAccountDirectly(Account var1) {
-        this.accounts.remove(var1);
-    }
+	public ArrayList<Account> getAccounts() {
+		return this.accounts;
+	}
 
-    public ArrayList<Account> getAccounts() {
-        return this.accounts;
-    }
+	/** Writes {@code alts.json} atomically. */
+	public void saveAlts() {
+		JsonArray array = new JsonArray();
+		for (Account account : this.accounts) {
+			array.add(account.toJSON());
+		}
+		JsonObject json = new JsonObject();
+		json.add("alts", array);
+		try {
+			Files.createDirectories(this.altsFile.getParent());
+			FileUtil.writeAtomically(this.altsFile, GSON.toJson(json));
+		} catch (IOException exception) {
+			LOGGER.error("Could not save {}", this.altsFile, exception);
+		}
+	}
 
-    public void saveAlts() {
-        JsonArray jsonArray = new JsonArray();
+	/** A missing file is an empty list; a bad entry is skipped and logged instead of dropping the rest. */
+	private void loadAltsFromFile() {
+		if (!Files.isRegularFile(this.altsFile)) {
+			return;
+		}
+		JsonArray alts;
+		try {
+			JsonObject json = JsonParser.parseString(Files.readString(this.altsFile, StandardCharsets.UTF_8)).getAsJsonObject();
+			alts = json.has("alts") ? json.getAsJsonArray("alts") : new JsonArray();
+		} catch (IOException | RuntimeException exception) {
+			LOGGER.error("Could not read {}", this.altsFile, exception);
+			return;
+		}
+		for (JsonElement element : alts) {
+			try {
+				this.accounts.add(new Account(element.getAsJsonObject()));
+			} catch (IOException | RuntimeException exception) {
+				LOGGER.warn("Skipping a broken entry in {}", this.altsFile, exception);
+			}
+		}
+	}
 
-        for (Account account : this.accounts) {
-            jsonArray.add(account.toJSON());
-        }
+	public String getEmail() {
+		return this.email;
+	}
 
-        JsonObject jsonObject = new JsonObject();
-        jsonObject.add("alts", jsonArray);
-
-        try {
-            FileUtil.save(jsonObject, new File(Client.getInstance().file + "/alts.json"));
-        } catch (IOException | JsonParseException var6) {
-            Client.logger.error(var6.getMessage());
-        }
-    }
-
-    private void loadAltsFromFile() {
-        try {
-            JsonObject jsonObject = FileUtil.readFile(this.altsFile);
-            if (!jsonObject.has("alts")) {
-                jsonObject.add("alts", new JsonArray());
-            }
-
-            for (Object obj : jsonObject.getAsJsonArray("alts")) {
-                this.accounts.add(new Account((JsonObject) obj));
-            }
-        } catch (IOException e) {
-            Client.logger.error(e.getMessage());
-        }
-    }
-
-    public String getEmail() {
-        return this.email;
-    }
-
-    public boolean isCurrentAccount(Account account) {
-        return this.getEmail() != null
-                ? account.getEmail().equals(this.getEmail())
-                : account.getKnownName().equals(Minecraft.getInstance().getUser().getName());
-    }
+	public boolean isCurrentAccount(Account account) {
+		return this.email != null
+				? account.getEmail().equals(this.email)
+				: account.getKnownName().equals(MinecraftUtil.mc.getUser().getName());
+	}
 }

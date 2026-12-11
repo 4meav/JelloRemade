@@ -23,7 +23,7 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.DimensionType;
 import net.minecraft.world.GameType;
 import net.minecraft.world.World;
-import org.lwjgl.opengl.GL11;
+import com.mentalfrostbyte.compat.gl.GL11;
 
 import java.util.UUID;
 import java.util.function.IntSupplier;
@@ -66,10 +66,10 @@ public class Head extends AnimatedIconPanel {
             GL11.glColor3f(1.0F, 1.0F, 1.0F);
             RenderSystem.rotatef(180.0F, 1.0F, 0.0F, 0.0F);
             RenderSystem.rotatef(180.0F, 0.0F, 0.0F, 1.0F);
-            float var4 = (float) (this.mc.getMainWindow().getHeight() - this.getWidthO() - this.mc.getMainWindow().getHeight() / 2);
-            float var5 = (float) (this.mc.getMainWindow().getWidth() - this.getHeightO() - this.mc.getMainWindow().getWidth() / 2);
-            float var6 = (float) Math.atan(var4 / (float) (this.mc.getMainWindow().getHeight() / 2)) * 20.0F;
-            float var7 = (float) Math.atan(var5 / (float) (this.mc.getMainWindow().getWidth() / 2)) * 20.0F;
+            float var4 = (float) (this.mc.getWindow().getScreenHeight() - this.getWidthO() - this.mc.getWindow().getScreenHeight() / 2);
+            float var5 = (float) (this.mc.getWindow().getScreenWidth() - this.getHeightO() - this.mc.getWindow().getScreenWidth() / 2);
+            float var6 = (float) Math.atan(var4 / (float) (this.mc.getWindow().getScreenHeight() / 2)) * 20.0F;
+            float var7 = (float) Math.atan(var5 / (float) (this.mc.getWindow().getScreenWidth() / 2)) * 20.0F;
             RenderSystem.rotatef(-var6, 1.0F, 0.0F, 0.0F);
             RenderSystem.rotatef(-var7, 0.0F, 1.0F, 0.0F);
             UUID uid = UUID.fromString(this.account.getUUID());
