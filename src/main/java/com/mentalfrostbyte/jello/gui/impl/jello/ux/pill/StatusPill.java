@@ -128,8 +128,25 @@ public final class StatusPill implements SigmaHudElement {
         if (current.state() == PathStatus.State.ARRIVED || current.state() == PathStatus.State.FAILED) {
             result = current;
             resultAt = System.currentTimeMillis();
+        } else if (previous.isActive() && current.state() == PathStatus.State.IDLE && arrivedAt(previous)
+                && (result == null || System.currentTimeMillis() - resultAt > 1000)) {
+            // the service can go straight from PATHING to IDLE on arrival: infer it from where the player stands
+            result = new PathStatus(PathStatus.State.ARRIVED, previous.process(), previous.goal(), previous.goalPos(), previous.goalDimension(),
+                    -1, -1, 0, 1, previous.pathLength(), previous.pathIndex(), previous.leg(), previous.legs(), null, previous.startedAtMs());
+            resultAt = System.currentTimeMillis();
         }
     };
+
+    /** True when the player stands within 4 blocks (horizontally) of the status's goal, in its dimension. */
+    private static boolean arrivedAt(PathStatus status) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || status.goalPos() == null
+                || (status.goalDimension() != null && !status.goalDimension().equals(mc.level.dimension()))) {
+            return false;
+        }
+        double dx = mc.player.getX() - (status.goalPos().getX() + 0.5), dz = mc.player.getZ() - (status.goalPos().getZ() + 0.5);
+        return dx * dx + dz * dz <= 16;
+    }
     private static final Map<Module, Boolean> MODULE_STATES = new IdentityHashMap<>();
     private static Object moduleBaseline;
 

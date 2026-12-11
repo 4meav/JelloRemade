@@ -4,6 +4,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.tour.WelcomeTour;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
@@ -61,6 +63,86 @@ final class UxScenarios {
         if (scenarios.contains("music")) {
             music(steps);
         }
+        if (scenarios.contains("maps")) {
+            maps(steps);
+        }
+    }
+
+    private static UxMapFrame mapFrame() {
+        return UxDevHarness.root() instanceof MapsScreen screen && screen.field21036.field20614 instanceof UxMapFrame frame ? frame : null;
+    }
+
+    private static Waypoint named(String name) {
+        return WaypointStore.current().all().stream().filter(w -> w.name().equals(name)).findFirst().orElse(null);
+    }
+
+    private static void maps(List<UxDevHarness.Step> steps) {
+        step(steps, 5, "map waypoints", mc -> {
+            UxDevHarness.waypoint(mc, "Lake", 60, -40);
+            UxDevHarness.waypoint(mc, "Tower", -70, 30);
+            UxDevHarness.waypoint(mc, "Farm", 34, 52);
+        });
+        step(steps, 5, "maps open", mc -> UxScreens.openByName(UxScreens.MAPS));
+        step(steps, 30, "shot open", mc -> {
+            LOGGER.info("[UX harness] maps frame is UxMapFrame: {}", mapFrame() != null);
+            shot(mc, "maps-1-open");
+        });
+        step(steps, 0, "zoom at farm", mc -> {
+            UxMapFrame f = mapFrame();
+            Waypoint farm = named("Farm");
+            if (f != null && farm != null) {
+                f.view().zoomAt(2.5F, f.view().screenX(farm.pos().getX() + 0.5), f.view().screenY(farm.pos().getZ() + 0.5));
+            }
+        });
+        step(steps, 8, "shot zooming", mc -> shot(mc, "maps-2-zooming-at-cursor"));
+        step(steps, 25, "shot zoomed", mc -> shot(mc, "maps-3-zoomed"));
+        step(steps, 0, "card", mc -> {
+            UxMapFrame f = mapFrame();
+            if (f != null && named("Farm") != null) {
+                f.openCard(named("Farm"));
+            }
+        });
+        step(steps, 20, "shot card", mc -> shot(mc, "maps-4-callout"));
+        step(steps, 0, "go", mc -> {
+            UxMapFrame f = mapFrame();
+            if (f != null) {
+                f.go(named("Farm"));
+            }
+        });
+        step(steps, 40, "shot route", mc -> shot(mc, "maps-5-route"));
+        step(steps, 0, "grab", mc -> {
+            if (mapFrame() != null) {
+                mapFrame().closeCard();
+                mapFrame().view().grab();
+            }
+        });
+        for (int i = 0; i < 4; i++) {
+            step(steps, 0, "drag", mc -> {
+                if (mapFrame() != null) {
+                    mapFrame().view().drag(-22, -8);
+                }
+            });
+        }
+        step(steps, 0, "release", mc -> {
+            if (mapFrame() != null) {
+                mapFrame().view().release();
+            }
+        });
+        step(steps, 3, "shot glide", mc -> shot(mc, "maps-6-fling-glide"));
+        step(steps, 30, "zoom out", mc -> {
+            if (mapFrame() != null) {
+                mapFrame().recenter();
+                mapFrame().view().zoomTo(24, 0, 0);
+            }
+        });
+        step(steps, 35, "shot zoomed out", mc -> shot(mc, "maps-7-zoomed-out-recentered"));
+        step(steps, 0, "stop", mc -> PathingService.get().stop());
+        step(steps, 0, "close", mc -> UxScreens.close());
+        step(steps, 20, "world route", mc -> PaletteIndex.gotoWaypoint(named("Lake")));
+        step(steps, 30, "shot world route", mc -> shot(mc, "maps-8-route-in-world"));
+        step(steps, 0, "stop", mc -> PathingService.get().stop());
+        step(steps, 10, "settle", mc -> {
+        });
     }
 
     private static void tour(List<UxDevHarness.Step> steps) {

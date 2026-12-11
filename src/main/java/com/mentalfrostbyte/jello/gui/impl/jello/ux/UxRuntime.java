@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ux;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.UxDevHarness;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.PillEvents;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.CommandPalette;
@@ -39,6 +40,7 @@ public final class UxRuntime {
                     registered = true;
                     StatusPill.register();
                     PillEvents.register();
+                    RouteOverlay.registerWorld();
                     LOGGER.info("UX: status pill, Command Palette and tour registered");
                 }
                 // GuiManager rebuilds its screen table on a mode switch; keep our entry in it.

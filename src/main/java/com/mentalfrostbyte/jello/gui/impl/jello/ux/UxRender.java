@@ -194,6 +194,48 @@ public final class UxRender {
         }
     }
 
+    // ---- world ----
+
+    /** Runs {@code draw} in every world pass (lane B's {@link SigmaFrame} hook), inside the GL 1.x world frame. */
+    public static void onWorldPass(Runnable draw) {
+        SigmaFrame.addWorldPassListener(draw);
+    }
+
+    /** The camera position, for world-pass vertices (they are camera-relative). */
+    public static net.minecraft.world.phys.Vec3 camera() {
+        return com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender.cameraPos();
+    }
+
+    /**
+     * A smooth line strip through world points (camera-relative), seen through walls; {@code alphas} fades each
+     * vertex (null for opaque). Call from a world pass only.
+     */
+    public static void worldStrip(double[] xyz, float[] alphas, float width, int color) {
+        if (xyz.length < 6) {
+            return;
+        }
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glLineWidth(width);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(false);
+        GL11.glBegin(GL11.GL_LINE_STRIP);
+        for (int i = 0; i < xyz.length / 3; i++) {
+            float a = alphas == null ? 1.0F : alphas[i];
+            GL11.glColor4fv(RenderUtil.method17709(alpha(color, a)));
+            GL11.glVertex3d(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]);
+        }
+        GL11.glEnd();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        GL11.glDepthMask(true);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glColor4d(1.0, 1.0, 1.0, 1.0);
+    }
+
     public static void unblur() {
         try {
             RenderUtil2.resetShaders();

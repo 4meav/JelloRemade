@@ -8,10 +8,10 @@ import org.newdawn.slick.opengl.Texture;
 import java.util.List;
 
 /**
- * {@link NowPlayingSource} over the Jello {@link MusicManager}, using only the API that both main's MusicManager and
- * the music lane's player have (title, play state, position, length, seek, volume, repeat, previous/next and the
- * spectrum frames). Calls the stub on main does not implement yet are caught. Artwork and Up Next need the music
- * lane's player: see {@code docs/ux-patches/*-music-nowplaying-adapter.patch}.
+ * {@link NowPlayingSource} over lane MU's Jello {@link MusicManager}: title, play state, position, length, seek, volume,
+ * repeat, previous/next, the video thumbnail as artwork and the spectrum frames. Up Next needs read access to the
+ * queue, which MusicManager keeps private: see {@code docs/ux-patches/04-MU-musicmanager-queue-getters.patch}. The
+ * player has no shuffle mode, so the button is hidden.
  */
 public class MusicManagerSource implements NowPlayingSource {
     /** Spectrum normaliser: follows the loudest band down slowly so bars use their full height. */
@@ -49,12 +49,13 @@ public class MusicManagerSource implements NowPlayingSource {
     @Override
     public double duration() {
         MusicManager m = music();
-        return m == null ? -1 : m.getDurationInt();
+        return m == null || !this.hasTrack() ? -1 : m.getDurationInt();
     }
 
     @Override
     public Texture artwork() {
-        return null;
+        MusicManager m = music();
+        return m == null || !this.hasTrack() ? null : m.getSongThumbnail();
     }
 
     @Override
@@ -187,6 +188,7 @@ public class MusicManagerSource implements NowPlayingSource {
 
     @Override
     public List<Track> upNext(int max) {
+        // needs MusicManager.getQueue()/getQueueIndex(): docs/ux-patches/04-MU-musicmanager-queue-getters.patch
         return List.of();
     }
 }
