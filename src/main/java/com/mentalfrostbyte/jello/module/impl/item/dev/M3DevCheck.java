@@ -72,6 +72,9 @@ import com.mentalfrostbyte.jello.module.impl.player.XCarry;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.level.block.Blocks;
+import com.mentalfrostbyte.jello.module.impl.player.Derp;
+import com.mentalfrostbyte.jello.module.impl.player.FlagDetector;
+import net.minecraft.util.Mth;
 
 /**
  * Development-only in-game check of lane M3's modules (temporary, like F2's compat test screen).
@@ -102,6 +105,9 @@ public final class M3DevCheck {
     private static boolean sawTimer;
     private static int waitTicks;
     private static double startPos;
+    private static boolean sawShift;
+    private static boolean sawNoShift;
+    private static boolean sawServerYaw;
     private static final List<String> results = new ArrayList<>();
     private static @Nullable LocalPlayer deathWitness;
 
@@ -561,6 +567,38 @@ public final class M3DevCheck {
         add("XCarry off: grid back in inventory", () -> mc.player.closeContainer(),
                 () -> serverPlayer().inventoryMenu.getSlot(1).getItem().isEmpty() && count(Items.DIAMOND) == 5, 30, true);
         add("XCarry cleanup", () -> cmd("clear @s"), null, 5, false);
+
+        // Derp: the server sees a spinning yaw and sneaking toggled every tick while the client's view stays still;
+        // turning it off sends the real (unsneaking) input again.
+        add("Derp spins and sneaks for the server", () -> {
+            mc.player.setYRot(0.0F);
+            mc.player.setXRot(0.0F);
+            setting(Derp.class, "Rotation Mode", "Spin");
+            setting(Derp.class, "Hit", false);
+            enable(Derp.class);
+            sawShift = false;
+            sawNoShift = false;
+            sawServerYaw = false;
+            waitTicks = 0;
+        }, () -> {
+            ServerPlayer server = serverPlayer();
+            sawShift |= server.isShiftKeyDown();
+            sawNoShift |= !server.isShiftKeyDown();
+            sawServerYaw |= Math.abs(Mth.wrapDegrees(server.getYRot() - mc.player.getYRot())) > 10.0F;
+            return ++waitTicks >= 10 && sawShift && sawNoShift && sawServerYaw && Math.abs(mc.player.getYRot()) < 0.01F;
+        }, 40, true);
+        add("Derp off restores input", () -> {
+            disable(Derp.class);
+            setting(Derp.class, "Rotation Mode", "Random");
+            setting(Derp.class, "Hit", true);
+        }, () -> !serverPlayer().isShiftKeyDown() && !mc.player.isShiftKeyDown(), 20, true);
+
+        // FlagDetector: a server teleport counts as a flag.
+        add("FlagDetector counts a teleport", () -> {
+            enable(FlagDetector.class);
+            cmd("tp @s ~ ~ ~");
+        }, () -> ((FlagDetector) Client.getInstance().getModule(FlagDetector.class)).getFlagCount() >= 1, 40, true);
+        add("FlagDetector off", () -> disable(FlagDetector.class), null, 5, false);
 
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
