@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.module.impl.item.craft.AutoBrew;
 import com.mentalfrostbyte.jello.module.impl.item.craft.AutoCraft;
 import com.mentalfrostbyte.jello.module.impl.item.craft.AutoSmelt;
 import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -50,16 +51,19 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 /**
  * TODO(release-remove): development-only in-game check of agent CRAFT's modules (pattern: lane M3's {@code M3DevCheck},
  * lane FARM's {@code FarmDevCheck}).
  * <p>With the environment variable {@code SIGMA_CRAFT_TEST} set in a development launch, {@link AutoCraft}'s
- * constructor calls {@link #register()}, which hooks Fabric's client tick (no mixin). Modules are built when a client
- * mode is picked, so launch with {@code -Dsigma.c2.shot=<tmp.png> -Dsigma.c2.shotMode=jello} (lane C2's DevShot picks
- * Jello). The check creates a superflat survival world with cheats, places a crafting table, furnaces and a brewing
+ * constructor calls {@link #register()}, which hooks Fabric's client tick (no mixin). Before the modules are in
+ * {@code ModuleRegistry}, {@link CraftDevBoot} arms it instead: launch with {@code -Dfabric.addMods=<jar>} where the jar
+ * holds only a {@code fabric.mod.json} naming {@code CraftDevBoot} as a client entrypoint; the harness then picks
+ * Jello and uses its own module instances. The check creates a superflat survival world with cheats, places a crafting table, furnaces and a brewing
  * stand with commands, opens them programmatically, enables each module and asserts the resulting inventory; it logs
  * {@code [CRAFTTEST] PASS/FAIL <step>}. With {@code SIGMA_CRAFT_TEST_OUT} set to a directory it saves a screenshot per
  * reported step ({@code HHMM-<step>.png}) and writes {@code craft-test-results.txt}. The game closes when all steps
@@ -84,6 +88,7 @@ public final class CraftDevCheck {
     private static int stepTicks;
     private static final List<String> results = new ArrayList<>();
     private static BlockPos origin = BlockPos.ZERO;
+    private static final Map<Class<? extends Module>, Module> OWNED = new HashMap<>();
 
     private CraftDevCheck() {
     }
@@ -127,7 +132,13 @@ public final class CraftDevCheck {
     }
 
     private static void start(Minecraft mc) throws IOException {
-        if (mc.gui.overlay() != null || mc.gui.screen() == null || Client.getInstance().moduleManager == null) {
+        if (mc.gui.overlay() != null || mc.gui.screen() == null) {
+            return;
+        }
+        if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+            Client.getInstance().setupClient(ClientMode.JELLO);
+        }
+        if (Client.getInstance().moduleManager == null) {
             return;
         }
         mc.options.pauseOnLostFocus = false;
@@ -185,7 +196,8 @@ public final class CraftDevCheck {
             current = null;
         } else if (stepTicks >= step.ticks()) {
             record(mc, false, step.name() + " (timed out after " + stepTicks + " ticks; "
-                    + "craft=" + status(AutoCraft.class) + ", smelt=" + status(AutoSmelt.class) + ", brew=" + status(AutoBrew.class) + ")");
+                    + "craft=" + status(AutoCraft.class) + ", smelt=" + status(AutoSmelt.class) + ", brew=" + status(AutoBrew.class)
+                    + ", inventory=" + inventory() + ")");
             current = null;
         }
     }
@@ -216,17 +228,26 @@ public final class CraftDevCheck {
             setting(AutoCraft.class, "Amounts", new ArrayList<String>());
             enable(AutoCraft.class);
             mc.gui.setScreen(new InventoryScreen(mc.player));
-        }, () -> mc.gui.screen() instanceof InventoryScreen && count(Items.OAK_LOG) == 8, 40, false);
+        }, () -> mc.gui.screen() instanceof InventoryScreen && count(Items.OAK_LOG) == 8, 200, false);
         add("AutoCraft 2x2 grid crafts 16 planks from 4 of 8 logs", () -> {
         }, () -> count(Items.OAK_PLANKS) == 16 && count(Items.OAK_LOG) == 4 && status(AutoCraft.class).startsWith("Done"), 200, true);
         add("AutoCraft 2x2 close", () -> mc.player.closeContainer(), () -> mc.gui.screen() == null, 10, false);
+
+        // 64 crafts or more use the "max" placement: 70 logs, keep 256 planks -> one full grid of 64 logs.
+        add("AutoCraft max setup", () -> {
+            cmd("clear @s", "give @s oak_log 70");
+            setting(AutoCraft.class, "Amount", 256.0F);
+        }, () -> count(Items.OAK_LOG) == 70, 200, false);
+        add("AutoCraft max placement crafts 256 planks from 64 of 70 logs", () -> mc.gui.setScreen(new InventoryScreen(mc.player)),
+                () -> count(Items.OAK_PLANKS) == 256 && count(Items.OAK_LOG) == 6 && status(AutoCraft.class).startsWith("Done"), 200, true);
+        add("AutoCraft max close", () -> mc.player.closeContainer(), () -> mc.gui.screen() == null, 10, false);
 
         // Crafting table: a 3x3 recipe (chest) and per-item amounts (stick=8 -> two crafts).
         add("AutoCraft table setup", () -> {
             cmd("clear @s", "give @s oak_planks 12", "setblock " + pos(at(2, 0, 0)) + " crafting_table");
             setting(AutoCraft.class, "Items", new ArrayList<>(List.of(Items.CHEST, Items.STICK)));
             setting(AutoCraft.class, "Amounts", new ArrayList<>(List.of("chest=1", "minecraft:stick=8")));
-        }, () -> count(Items.OAK_PLANKS) == 12, 40, false);
+        }, () -> count(Items.OAK_PLANKS) == 12, 200, false);
         add("AutoCraft table crafts 1 chest and 8 sticks", () -> use(at(2, 0, 0)),
                 () -> mc.player.containerMenu instanceof CraftingMenu && count(Items.CHEST) == 1 && count(Items.STICK) == 8
                         && count(Items.OAK_PLANKS) == 0, 200, true);
@@ -247,7 +268,7 @@ public final class CraftDevCheck {
             setting(AutoSmelt.class, "Smelt", "All smeltables");
             setting(AutoSmelt.class, "Close", true);
             enable(AutoSmelt.class);
-        }, () -> count(Items.RAW_IRON) == 6 && count(Items.COAL) == 2, 40, false);
+        }, () -> count(Items.RAW_IRON) == 6 && count(Items.COAL) == 2, 200, false);
         add("AutoSmelt furnace smelts iron and sand, keeps sword, closes", () -> use(at(-2, 0, 0)),
                 () -> count(Items.IRON_INGOT) == 6 && count(Items.GLASS) == 2 && count(Items.IRON_SWORD) == 1
                         && count(Items.RAW_IRON) == 0 && count(Items.SAND) == 0 && mc.gui.screen() == null, 6000, true);
@@ -259,21 +280,24 @@ public final class CraftDevCheck {
             setting(AutoSmelt.class, "Smelt", "List");
             setting(AutoSmelt.class, "Items", new ArrayList<>(List.of(Items.RAW_GOLD)));
             setting(AutoSmelt.class, "Close", false);
-        }, () -> count(Items.RAW_GOLD) == 2, 40, false);
+        }, () -> count(Items.RAW_GOLD) == 2, 200, false);
         add("AutoSmelt List mode smelts only the listed raw gold", () -> use(at(-2, 0, 2)),
                 () -> mc.player.containerMenu instanceof AbstractFurnaceMenu && count(Items.GOLD_INGOT) == 2 && count(Items.RAW_IRON) == 2
                         && status(AutoSmelt.class).equals("Done"), 4000, true);
+        // Commands sent in the tick a screen closes (at tick rate 100) arrive late, so the close is its own step.
+        add("AutoSmelt close blast furnace", () -> mc.player.closeContainer(), null, 20, false);
         add("AutoSmelt no-fuel setup", () -> {
-            mc.player.closeContainer();
-            cmd("clear @s", "give @s raw_gold 1", "setblock " + pos(at(-2, 0, 2)) + " air", "setblock " + pos(at(-2, 0, 2)) + " blast_furnace");
-        }, () -> count(Items.RAW_GOLD) == 1, 40, false);
-        add("AutoSmelt reports no fuel", () -> use(at(-2, 0, 2)), () -> status(AutoSmelt.class).equals("No fuel"), 100, true);
+            // A fresh block: replacing the used blast furnace would drop its leftovers into the inventory.
+            cmd("clear @s", "give @s raw_gold 1", "setblock " + pos(at(-2, 0, -2)) + " blast_furnace");
+        }, () -> count(Items.RAW_GOLD) == 1 && count(Items.COAL) == 0, 200, false);
+        add("AutoSmelt reports no fuel", () -> use(at(-2, 0, -2)), () -> status(AutoSmelt.class).equals("No fuel"), 100, true);
         add("AutoSmelt off", () -> {
             mc.player.closeContainer();
             disable(AutoSmelt.class);
             setting(AutoSmelt.class, "Smelt", "All smeltables");
             setting(AutoSmelt.class, "Items", new ArrayList<Item>());
-            cmd("clear @s", "tick rate 20", "setblock " + pos(at(-2, 0, 0)) + " air", "setblock " + pos(at(-2, 0, 2)) + " air");
+            cmd("clear @s", "tick rate 20", "setblock " + pos(at(-2, 0, 0)) + " air",
+                    "setblock " + pos(at(-2, 0, 2)) + " air", "setblock " + pos(at(-2, 0, -2)) + " air", "kill @e[type=item]");
         }, null, 10, false);
     }
 
@@ -287,7 +311,7 @@ public final class CraftDevCheck {
             setting(AutoBrew.class, "Type", "Splash");
             setting(AutoBrew.class, "Close", false);
             enable(AutoBrew.class);
-        }, () -> count(Items.POTION) == 3 && count(Items.GUNPOWDER) == 1, 40, false);
+        }, () -> count(Items.POTION) == 3 && count(Items.GUNPOWDER) == 1, 200, false);
         add("AutoBrew fills bottles, fuel and wart and starts brewing", () -> use(at(0, 0, 2)),
                 () -> mc.player.containerMenu instanceof BrewingStandMenu menu && menu.getBrewingTicks() > 0
                         && menu.getSlot(0).hasItem() && menu.getSlot(1).hasItem() && menu.getSlot(2).hasItem(), 200, true);
@@ -297,18 +321,24 @@ public final class CraftDevCheck {
                 () -> countPotion(Items.SPLASH_POTION, Potions.STRONG_STRENGTH) == 3 && count(Items.NETHER_WART) == 0
                         && count(Items.GLOWSTONE_DUST) == 0 && count(Items.GUNPOWDER) == 0
                         && status(AutoBrew.class).startsWith("Done"), 8000, true);
+        add("AutoBrew normal tick rate", () -> {
+            mc.player.closeContainer();
+            cmd("tick rate 20");
+        }, null, 40, false);
         add("AutoBrew missing-reagent setup", () -> {
             mc.player.closeContainer();
-            cmd("clear @s", "give @s potion[potion_contents={potion:\"minecraft:water\"}] 1", "give @s blaze_powder 1");
+            cmd("clear @s", "give @s potion[potion_contents={potion:\"minecraft:water\"}] 1", "give @s blaze_powder 1",
+                    "setblock " + pos(at(2, 0, 2)) + " brewing_stand");
             setting(AutoBrew.class, "Potion", "Fire Resistance");
             setting(AutoBrew.class, "Type", "Drinkable");
-        }, () -> count(Items.POTION) == 1, 40, false);
-        add("AutoBrew reports missing nether wart", () -> use(at(0, 0, 2)),
+        }, () -> count(Items.POTION) == 1, 600, false);
+        add("AutoBrew reports missing nether wart", () -> use(at(2, 0, 2)),
                 () -> status(AutoBrew.class).startsWith("Missing"), 200, true);
         add("AutoBrew off", () -> {
             mc.player.closeContainer();
             disable(AutoBrew.class);
-            cmd("clear @s", "tick rate 20", "setblock " + pos(at(0, 0, 2)) + " air");
+            cmd("clear @s", "tick rate 20", "setblock " + pos(at(0, 0, 2)) + " air", "setblock " + pos(at(2, 0, 2)) + " air",
+                    "kill @e[type=item]");
         }, null, 10, false);
     }
 
@@ -341,8 +371,26 @@ public final class CraftDevCheck {
         mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
     }
 
+    /**
+     * The registered module, or a harness-owned instance while the integrator has not added the module to
+     * {@code ModuleRegistry} yet (enabling it registers it on the event bus all the same).
+     */
+    private static Module module(Class<? extends Module> type) {
+        Module registered = Client.getInstance().getModule(type);
+        if (registered != null) {
+            return registered;
+        }
+        return OWNED.computeIfAbsent(type, key -> {
+            LOGGER.info("[CRAFTTEST] {} is not registered; using a harness-owned instance", key.getSimpleName());
+            if (key == AutoCraft.class) {
+                return new AutoCraft();
+            }
+            return key == AutoSmelt.class ? new AutoSmelt() : new AutoBrew();
+        });
+    }
+
     private static void enable(Class<? extends Module> type) {
-        Module module = Client.getInstance().getModule(type);
+        Module module = module(type);
         module.setEnabled(true);
         if (!module.isEnabled()) {
             LOGGER.warn("[CRAFTTEST] {} could not be enabled", module.getName());
@@ -350,17 +398,17 @@ public final class CraftDevCheck {
     }
 
     private static void disable(Class<? extends Module> type) {
-        Client.getInstance().getModule(type).setEnabled(false);
+        module(type).setEnabled(false);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void setting(Class<? extends Module> type, String name, Object value) {
-        Setting setting = Client.getInstance().getModule(type).getSettingMap().get(name);
+        Setting setting = module(type).getSettingMap().get(name);
         setting.setCurrentValue(value);
     }
 
     private static String status(Class<? extends Module> type) {
-        Module module = Client.getInstance().getModule(type);
+        Module module = module(type);
         if (module instanceof AutoCraft craft) {
             return craft.getStatus();
         } else if (module instanceof AutoSmelt smelt) {
@@ -379,6 +427,18 @@ public final class CraftDevCheck {
             }
         }
         return total;
+    }
+
+    private static String inventory() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        List<String> stacks = new ArrayList<>();
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (!stack.isEmpty()) {
+                stacks.add(i + ":" + stack.getCount() + "x" + stack.getItem());
+            }
+        }
+        return stacks + " carried=" + player.containerMenu.getCarried() + " menu=" + player.containerMenu.getClass().getSimpleName();
     }
 
     private static int countPotion(Item item, Holder<Potion> potion) {

@@ -15,6 +15,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.context.ContextMap;
 import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.AbstractCraftingMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.display.RecipeDisplay;
@@ -26,8 +27,10 @@ import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import org.jetbrains.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -53,12 +56,14 @@ public class AutoCraft extends Module {
     private int ticksSinceAction;
     private @Nullable Item waitingFor;
     private @Nullable RecipeDisplayId lastRecipe;
+    private boolean settling;
+    /** Inventory counts of the listed items when the menu was opened, for the "crafted" total. */
+    private final Map<Item, Integer> startCounts = new HashMap<>();
     private int waitTicks;
     /** Recipes the server refused (nothing appeared in the result slot), skipped until the menu is reopened. */
     private final Set<RecipeDisplayId> refused = new HashSet<>();
     private String status = "Idle";
     private @Nullable String lastNotified;
-    private int crafted;
 
     public AutoCraft() {
         super(ModuleCategory.ITEM, "AutoCraft", "Crafts items with the recipe book when a crafting grid is open");
@@ -92,7 +97,8 @@ public class AutoCraft extends Module {
         this.containerId = -1;
         this.waitingFor = null;
         this.refused.clear();
-        this.crafted = 0;
+        this.settling = false;
+        this.startCounts.clear();
     }
 
     @EventTarget
@@ -118,6 +124,9 @@ public class AutoCraft extends Module {
             this.lastNotified = null;
             this.status = "Working";
             this.ticksSinceAction = MIN_GAP;
+            for (Item item : this.items.getCurrentValue()) {
+                this.startCounts.put(item, CraftUtil.countInInventory(item));
+            }
         }
 
         this.ticksSinceAction++;
@@ -126,6 +135,17 @@ public class AutoCraft extends Module {
         }
 
         ItemStack result = menu.getResultSlot().getItem();
+        if (this.settling) {
+            // The client predicts only one craft of a shift-click; the server crafts the whole grid. Decide again
+            // once its update emptied the grid, so the inventory count is real and the amount is not overshot.
+            if (!result.isEmpty() || menu.getInputGridSlots().stream().anyMatch(Slot::hasItem)) {
+                if (++this.waitTicks < PLACE_TIMEOUT) {
+                    return;
+                }
+            }
+            this.settling = false;
+        }
+
         if (this.waitingFor != null) {
             if (result.is(this.waitingFor)) {
                 if (!ItemModuleUtil.canFit(result)) {
@@ -133,10 +153,10 @@ public class AutoCraft extends Module {
                     this.waitingFor = null;
                     return;
                 }
-                int before = CraftUtil.countInInventory(this.waitingFor);
                 CraftUtil.quickMove(menu, menu.getResultSlot().index);
-                this.crafted += Math.max(0, CraftUtil.countInInventory(this.waitingFor) - before);
                 this.waitingFor = null;
+                this.settling = true;
+                this.waitTicks = 0;
                 this.ticksSinceAction = 0;
                 return;
             }
@@ -199,8 +219,12 @@ public class AutoCraft extends Module {
         } else if (anyWanted) {
             this.report("No recipe for the listed items", true);
         } else if (!this.items.getCurrentValue().isEmpty()) {
-            this.report(this.crafted > 0 ? "Done, crafted " + this.crafted + " items" : "Done", true);
-            if (this.crafted > 0 && this.getBooleanValueFromSettingName("Close")) {
+            int crafted = 0;
+            for (Item item : this.items.getCurrentValue()) {
+                crafted += Math.max(0, CraftUtil.countInInventory(item) - this.startCounts.getOrDefault(item, 0));
+            }
+            this.report(crafted > 0 ? "Done, crafted " + crafted + " items" : "Done", true);
+            if (crafted > 0 && this.getBooleanValueFromSettingName("Close")) {
                 mc.player.closeContainer();
             }
         } else {
