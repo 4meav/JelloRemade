@@ -810,7 +810,7 @@ public final class GlState {
     }
 
     /** Scissor rect in framebuffer px, top-left origin: x0, y0, x1, y1. */
-    private static int[] scissorRect() {
+    static int[] scissorRect() {
         if (!scissorTest) {
             return new int[]{-32768, -32768, 32767, 32767};
         }

@@ -11,9 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 
 /**
- * Counts the right-column debug lines for Jello ActiveMods (see {@code DebugOverlayLines}).
- * DRAFT: needs {@code jello/hud/DebugOverlayLines} (M6 after the freeze). Verify in genSources that the boolean of
- * {@code extractLines} is true for the left column.
+ * Counts the right-column debug lines for Jello ActiveMods (see {@code DebugOverlayLines}). In 26.3
+ * {@code extractLines(graphics, lines, left, screenWidth)} draws the left column at x = 2 when {@code left} is true.
  */
 @Mixin(DebugScreenOverlay.class)
 public class DebugScreenOverlayMixin {
