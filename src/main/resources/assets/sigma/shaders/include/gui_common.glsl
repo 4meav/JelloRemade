@@ -27,4 +27,23 @@ bool sigma_alpha_test(float alpha, float packedAlphaTest) {
     return true;
 }
 
+// GUI stencil emulation (SIGMA_GUI_MASK_TEST pipelines): the mask texture is Sampler1, and the alpha-test value
+// carries the test times 32 on top: 1 pass where the mask is set, 2 pass where it is clear.
+#ifdef SIGMA_GUI_MASK_TEST
+uniform sampler2D Sampler1;
+#endif
+
+bool sigma_gui_test(float alpha, float packedState) {
+    int maskMode = int(floor(packedState / 32.0 + 0.001));
+    if (!sigma_alpha_test(alpha, packedState - float(maskMode) * 32.0)) {
+        return false;
+    }
+#ifdef SIGMA_GUI_MASK_TEST
+    bool maskSet = texelFetch(Sampler1, ivec2(gl_FragCoord.xy), 0).a > 0.5;
+    if (maskMode == 1 && !maskSet) return false;
+    if (maskMode == 2 && maskSet) return false;
+#endif
+    return true;
+}
+
 #endif

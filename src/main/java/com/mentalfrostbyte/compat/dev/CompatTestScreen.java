@@ -146,6 +146,9 @@ public final class CompatTestScreen extends Screen {
         RenderUtil.drawRoundedButton(640.0F, 40.0F, 160.0F, 50.0F, 10.0F, 0xFF2A9D8F);
         RenderUtil.drawRoundedRect(640.0F, 110.0F, 160.0F, 50.0F, 12.0F, 0xFFE9C46A);
 
+        // Jello floating panel (Alert): radius 10 corners and the floating_corner shadow, drawn per framebuffer pixel.
+        RenderUtil.method11465(270, 405, 110, 55, 0xFFFFFFFF);
+
         // Frosted glass as a Jello Alert builds it: a readback of the picture and lines (scale 5, blur 10), drawn below.
         if (this.frosted == null && this.frames >= 20) {
             try {

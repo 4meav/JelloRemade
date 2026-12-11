@@ -40,6 +40,10 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.TabGUI());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.jello.NameTags());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.jello.Waypoints());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.protect.NoResourcePack());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.protect.SoundBlocker());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.protect.PacketCanceller());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.protect.AntiCrash());
 		}
 
 		if (mode == ClientMode.CLASSIC) {

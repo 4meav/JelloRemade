@@ -324,6 +324,9 @@ public class TextField extends AnimatedIconPanel {
 
          this.maxLen++;
          this.startSelect = this.maxLen;
+         // Collapse the selection now, not at the next updatePanelDimensions: a second char in the same frame
+         // otherwise sees startSelect != endSelect and replaces the first (W2: one char lost per fast pair).
+         this.endSelect = this.maxLen;
          this.callChangeListeners();
       }
    }

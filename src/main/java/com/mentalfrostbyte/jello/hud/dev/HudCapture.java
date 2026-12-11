@@ -360,7 +360,12 @@ public final class HudCapture {
         }));
         STEPS.add(new Step(22600, () -> capture(mc, "music_particles")));
         STEPS.add(new Step(22700, () -> setMusicPlaying(false)));
-        STEPS.add(new Step(22900, () -> {
+        // CR-A-1 suffix in Jello ActiveMods: a dev-only module with a suffix, put straight into ActiveMods' list
+        // (not the module registry) and taken out again.
+        STEPS.add(new Step(22800, () -> activeModsSuffixTest(true)));
+        STEPS.add(new Step(23600, () -> capture(mc, "activemods_suffix")));
+        STEPS.add(new Step(23700, () -> activeModsSuffixTest(false)));
+        STEPS.add(new Step(23900, () -> {
         }));
     }
 
@@ -376,6 +381,51 @@ public final class HudCapture {
             module.enabled = true;
             EventBus.register(module);
             module.onEnable();
+        }
+    }
+
+    private static final Module SUFFIX_TEST = new Module(com.mentalfrostbyte.jello.module.data.ModuleCategory.WORLD,
+            "Suffix Test", "HUD capture only") {
+        @Override
+        public String getSuffix() {
+            return "38/64";
+        }
+    };
+
+    @SuppressWarnings("unchecked")
+    private static void activeModsSuffixTest(boolean add) {
+        Module activeMods = Client.getInstance().moduleManager.getModuleByName("ActiveMods");
+        if (activeMods == null) {
+            Client.logger.error("HUD capture: no ActiveMods");
+            return;
+        }
+        try {
+            java.lang.reflect.Field listField = activeMods.getClass().getDeclaredField("activeModules");
+            listField.setAccessible(true);
+            List<Module> list = (List<Module>) listField.get(activeMods);
+            java.util.Map<Module, com.mentalfrostbyte.jello.gui.base.animations.Animation> animations =
+                    ((com.mentalfrostbyte.jello.module.impl.gui.jello.ActiveMods) activeMods).animations;
+            if (add) {
+                SUFFIX_TEST.enabled = true;
+                com.mentalfrostbyte.jello.gui.base.animations.Animation animation =
+                        new com.mentalfrostbyte.jello.gui.base.animations.Animation(150, 150,
+                                com.mentalfrostbyte.jello.gui.base.animations.Animation.Direction.FORWARDS);
+                animations.put(SUFFIX_TEST, animation);
+                // Where ActiveMods' name-width sort puts it.
+                int width = com.mentalfrostbyte.jello.util.client.render.ResourceRegistry.JelloLightFont20.getWidth(SUFFIX_TEST.getName());
+                int index = 0;
+                while (index < list.size() && com.mentalfrostbyte.jello.util.client.render.ResourceRegistry.JelloLightFont20
+                        .getWidth(list.get(index).getName()) >= width) {
+                    index++;
+                }
+                list.add(index, SUFFIX_TEST);
+            } else {
+                SUFFIX_TEST.enabled = false;
+                list.remove(SUFFIX_TEST);
+                animations.remove(SUFFIX_TEST);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Client.logger.error("HUD capture: suffix test failed", e);
         }
     }
 
