@@ -29,11 +29,11 @@ import team.sdhq.eventBus.annotations.priority.HigherPriority;
  *       Equip = keep a usable elytra on;
  *       On Use = equip one when jump is pressed in mid-air, put the best chestplate back on landing.</li>
  *   <li>FakeInv: the 1.11 "open inventory" packet is gone; after the last click a close packet is sent, as upstream.</li>
- *   <li>{@code field23798} → {@link #busy} (InventoryTweaks waits while it is true).</li>
+ *   <li>{@code field23798} → {@link #busy} (InvManager waits while it is true).</li>
  * </ul>
  */
 public class AutoArmor extends Module {
-    /** True on ticks AutoArmor clicked; InventoryTweaks skips those ticks. Upstream {@code field23798}. */
+    /** True on ticks AutoArmor clicked; InvManager skips those ticks. Upstream {@code field23798}. */
     public static boolean busy;
 
     private final TimerUtil timer = new TimerUtil();

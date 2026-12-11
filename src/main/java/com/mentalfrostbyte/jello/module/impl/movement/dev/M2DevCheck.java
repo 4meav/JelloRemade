@@ -60,6 +60,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -80,6 +81,10 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 import java.util.Deque;
 import java.util.Arrays;
 import java.util.List;
@@ -112,7 +117,7 @@ public final class M2DevCheck {
     private static final @Nullable List<String> ONLY = System.getenv("SIGMA_M2_TEST_ONLY") == null ? null
             : Arrays.asList(System.getenv("SIGMA_M2_TEST_ONLY").split(","));
 
-    private enum Phase2 { START, LOADING, SETTLE, RUN, DONE }
+    private enum Phase2 { START, NO_WORLD, LOADING, SETTLE, RUN, DONE }
 
     /**
      * One step: {@code action} once, then wait until {@code until} holds (PASS) or {@code ticks} ran out (FAIL).
@@ -187,6 +192,18 @@ public final class M2DevCheck {
         try {
             switch (phase) {
                 case START -> start(mc);
+                case NO_WORLD -> {
+                    if (++phaseTicks >= NO_WORLD_HOLD_TICKS) {
+                        setAllNoWorld(false, "off");
+                        if (++noWorldVariant < noWorldVariants) {
+                            holdNoWorld(noWorldVariant);
+                            phaseTicks = 0;
+                        } else {
+                            finishNoWorld(mc);
+                            createWorld(mc);
+                        }
+                    }
+                }
                 case LOADING -> {
                     if (mc.player != null && mc.level != null && mc.gui.screen() == null) {
                         phase = Phase2.SETTLE;
@@ -221,9 +238,33 @@ public final class M2DevCheck {
         }
 
         if (ONLY == null || ONLY.stream().anyMatch("No world"::startsWith)) {
+            watchListenerErrors(true);
+            // Positive control: the watch must see a listener exception that the event bus logs and swallows.
+            WatchControl control = new WatchControl();
+            EventBus.register(control);
+            EventBus.call(new WatchControlEvent());
+            EventBus.unregister(control);
+
             noWorldCheck(mc);
+
+            noWorldVariants = 1;
+            for (Module module : noWorldModules()) {
+                if (module instanceof ModuleWithModuleSettings container) {
+                    noWorldOriginalModes.put(container, container.modeSetting.getModeIndex());
+                    noWorldVariants = Math.max(noWorldVariants, container.modeSetting.getAvailableModes().size());
+                }
+            }
+            noWorldVariant = 0;
+            holdNoWorld(0);
+            phase = Phase2.NO_WORLD;
+            phaseTicks = 0;
+            return;
         }
 
+        createWorld(mc);
+    }
+
+    private static void createWorld(Minecraft mc) throws IOException {
         LevelSettings settings = new LevelSettings("M2 test", GameType.SURVIVAL,
                 new LevelSettings.DifficultySettings(Difficulty.EASY, false, false), true, WorldDataConfiguration.DEFAULT);
         String folder = FileUtil.findAvailableName(mc.getLevelSource().getBaseDir(), "M2 test", "");
@@ -510,25 +551,20 @@ public final class M2DevCheck {
             return Math.hypot(player.getX() - mc.player.getX(), player.getZ() - mc.player.getZ()) < 0.5;
         }, 40, M2DevCheck::serverGap);
 
-        // Phase (NoClip): walks through a 3-block-thick wall.
+        // Phase stays @InDevelopment: a 26.x server sends back every move into a block the player was not already in
+        // (ServerGamePacketListenerImpl.isEntityCollidingWithAnythingNew); with the mark lifted, NoClip got the client
+        // 0.17 into a 3-thick wall and the server kept it at the face. So: the ClickGUI cannot turn it on.
         reset("Phase");
-        add("Phase wall", () -> {
-            cmd(fill(2, 0, -2, 4, 2, 2, "stone"));
-            mark();
+        add("Phase NoClip try", () -> {
             setting(Phase.class, "Type", "NoClip");
-            enable(Phase.class);
-            keys(mc.options.keyUp);
+            Client.getInstance().getModule(Phase.class).setEnabled(true);
         }, null, 1, false);
-        Supplier<String> phaseDetail = () -> position() + ", furthest " + round(maxX - bx) + ", server x "
-                + round(serverPlayer().getX() - bx) + ", snapbacks " + snapbacks + ", mode "
-                + ((ModuleWithModuleSettings) Client.getInstance().getModule(Phase.class)).getModWithTypeSetToName().getName();
-        check("Phase NoClip lets the client into a wall", () -> maxX > bx + 1.9, 60, phaseDetail);
-        check("Phase NoClip walks through a wall", () -> mc.player.getX() > bx + 5.5, 100, phaseDetail);
-        add("Phase clear", () -> {
-            disable(Phase.class);
-            keys();
-            cmd(fill(2, 0, -2, 4, 2, 2, "air"));
-        }, null, 5, false);
+        Supplier<String> phaseDetail = () -> "Phase on " + Client.getInstance().getModule(Phase.class).isEnabled() + ", mode "
+                + modeOf(Phase.class).getName() + " on " + modeOf(Phase.class).isEnabled();
+        check("Phase stays locked (@InDevelopment: 26.x servers reject moves into blocks)",
+                () -> !Client.getInstance().getModule(Phase.class).isEnabled(), 2, phaseDetail);
+        check("Phase NoClip mode stays locked (@InDevelopment)", () -> !modeOf(Phase.class).isEnabled(), 2, phaseDetail);
+        add("Phase clear", () -> disable(Phase.class), null, 1, false);
 
         // Fly (Vanilla, speed 4): rises with jump, hovers with no keys, flies forward fast.
         reset("Fly Vanilla");
@@ -620,16 +656,21 @@ public final class M2DevCheck {
         }, null, 1, false);
         check("BlockFly NCP bridges over a pit", () -> mc.player.getX() > bx + 8.0 && mc.player.getY() > by - 0.2, 200,
                 () -> position() + ", stone left " + count(Items.STONE));
+        // Tower from its own still start (straight off the bridge, momentum could carry the player off the column).
+        reset("BlockFly tower");
         add("BlockFly tower", () -> {
+            mc.player.getInventory().setSelectedSlot(0);
+            setting(BlockFly.class, "Type", "NCP");
+            enable(BlockFly.class);
             mark();
             keys(mc.options.keyJump);
         }, null, 1, false);
         check("BlockFly NCP towers up", () -> mc.player.getY() - startY > 3.0, 100,
-                () -> "rise " + round(mc.player.getY() - startY) + ", stone left " + count(Items.STONE));
+                () -> "rise " + round(mc.player.getY() - startY) + ", stone left " + count(Items.STONE) + ", " + position());
         add("BlockFly clear", () -> {
             disable(BlockFly.class);
             keys();
-            cmd("clear @s", fill(3, 0, -3, 12, 12, 3, "air"), fill(3, -3, -3, 12, -1, 3, "stone"));
+            cmd("clear @s", fill(3, 0, -3, 12, 12, 3, "air"), fill(0, 0, 0, 0, 12, 0, "air"), fill(3, -3, -3, 12, -1, 3, "stone"));
         }, null, 5, false);
 
         // Parkour: walking toward a pit, it jumps at the edge (not before).
@@ -837,7 +878,7 @@ public final class M2DevCheck {
                 setting(NoFall.class, "Mode", "Vanilla");
                 modeSetting(NoFall.class, "Method", method);
                 enable(NoFall.class);
-                cmd(tp(0, 20, 0));
+                place(0, 20, 0);
             }, null, 10, false);
             add("NoFall " + method + " land", () -> {
             }, () -> mc.player.onGround(), 80, false, null);
@@ -858,7 +899,7 @@ public final class M2DevCheck {
                     setting(NoFall.class, "Mode", "Water Bucket");
                     enable(NoFall.class);
                 }
-                cmd(tp(0, 25, 0));
+                place(0, 25, 0);
             }, null, 10, false);
             add(mlg + " land", () -> {
             }, () -> mc.player.onGround() || mc.player.isInWater(), 100, false, null);
@@ -962,21 +1003,34 @@ public final class M2DevCheck {
             cmd("fill " + hole + " stone");
         }, null, 10, false);
 
-        // NoFall VanillaLegit and Cancel, after AntiVoid: a 20-block fall does no damage (a death respawns at the next reset).
-        for (String mode : new String[]{"VanillaLegit", "Cancel"}) {
+        // NoFall VanillaLegit, after AntiVoid: a 20-block fall does no damage (a death respawns at the next reset).
+        for (String mode : new String[]{"VanillaLegit"}) {
             reset("NoFall " + mode);
             add("NoFall " + mode + " heal", () -> cmd("effect clear @s", "effect give @s instant_health 1 5 true"), null, 20, false);
             add("NoFall " + mode + " drop", () -> {
                 mark();
                 setting(NoFall.class, "Mode", mode);
                 enable(NoFall.class);
-                cmd(tp(0, 20, 0));
+                place(0, 20, 0);
             }, null, 10, false);
             add("NoFall " + mode + " land", () -> {
             }, () -> mc.player.onGround() || !mc.player.isAlive(), 80, false, null);
             check("NoFall " + mode + " takes no fall damage", () -> stepTicks >= 20 && minHealth >= 19.5F, 21,
                     () -> "min health " + minHealth);
         }
+
+        // NoFall "Cancel" stays @InDevelopment: 26.x Entity.checkFallDamage adds the move's own drop before its on-ground
+        // check (1.16 checked on-ground first), so the one grounded packet Cancel sends on landing still takes the whole
+        // fall; with the mark lifted, a 20-block fall did 17 damage. So: NoFall on, but its Cancel mode stays off.
+        reset("NoFall Cancel");
+        add("NoFall Cancel try", () -> {
+            setting(NoFall.class, "Mode", "Cancel");
+            Client.getInstance().getModule(NoFall.class).setEnabled(true);
+        }, null, 1, false);
+        check("NoFall Cancel mode stays locked (@InDevelopment: 26.x counts the landing packet's drop)",
+                () -> modeOf(NoFall.class).getName().equals("Cancel") && !modeOf(NoFall.class).isEnabled(), 2,
+                () -> "mode " + modeOf(NoFall.class).getName() + " on " + modeOf(NoFall.class).isEnabled());
+        add("NoFall Cancel clear", () -> disable(NoFall.class), null, 1, false);
 
         if (ViaCompat.isPresent()) {
             planVia(bx, by, bz);
@@ -1066,13 +1120,9 @@ public final class M2DevCheck {
      * the ClickGUI can on the main menu. Nothing may throw (AntiVoid's onEnable did, as in upstream 5.1).
      */
     private static void noWorldCheck(Minecraft mc) {
-        List<Class<? extends Module>> modules = new ArrayList<>(TESTED);
-        modules.remove(KillAura.class); // lane M1's, only here for TargetStrafe
-        modules.add(InvMove.class);
         List<String> failures = new ArrayList<>();
         int toggles = 0;
-        for (Class<? extends Module> type : modules) {
-            Module module = Client.getInstance().getModule(type);
+        for (Module module : noWorldModules()) {
             if (module instanceof ModuleWithModuleSettings container) {
                 int original = container.modeSetting.getModeIndex();
                 for (int i = 0; i < container.modeSetting.getAvailableModes().size(); i++) {
@@ -1088,6 +1138,135 @@ public final class M2DevCheck {
         }
         record(mc, failures.isEmpty(), "No world: every M2 module and mode toggles on the title screen (" + toggles + " toggles"
                 + (failures.isEmpty() ? ")" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    /** Every M2 module: the scenario modules without lane M1's KillAura (only there for TargetStrafe), plus InvMove. */
+    private static List<Module> noWorldModules() {
+        List<Module> modules = new ArrayList<>();
+        for (Class<? extends Module> type : TESTED) {
+            if (type != KillAura.class) {
+                modules.add(Client.getInstance().getModule(type));
+            }
+        }
+        modules.add(Client.getInstance().getModule(InvMove.class));
+        return modules;
+    }
+
+    private static final int NO_WORLD_HOLD_TICKS = 20;
+    private static int noWorldVariant;
+    private static int noWorldVariants;
+    private static final Map<ModuleWithModuleSettings, Integer> noWorldOriginalModes = new LinkedHashMap<>();
+    private static final List<String> noWorldFailures = new ArrayList<>();
+    /** "Owner#method Exception" of each listener exception the event bus logged while the watch was on, and its count. */
+    private static final Map<String, Integer> listenerErrors = Collections.synchronizedMap(new LinkedHashMap<>());
+    private static org.apache.logging.log4j.core.appender.AbstractAppender listenerWatch;
+
+    /** Containers to mode {@code variant} (or their last), then every M2 module on, kept on while the title screen ticks. */
+    private static void holdNoWorld(int variant) {
+        for (Module module : noWorldModules()) {
+            if (module instanceof ModuleWithModuleSettings container) {
+                container.modeSetting.setModeByIndex(Math.min(variant, container.modeSetting.getAvailableModes().size() - 1));
+            }
+        }
+        setAllNoWorld(true, "on");
+    }
+
+    private static void setAllNoWorld(boolean enabled, String what) {
+        for (Module module : noWorldModules()) {
+            try {
+                module.setEnabled(enabled);
+            } catch (Throwable throwable) {
+                noWorldFailures.add(module.getName() + " " + what + " " + throwable.getClass().getSimpleName());
+                LOGGER.error("[M2TEST] {} {} threw with no world", module.getName(), what, throwable);
+            }
+        }
+    }
+
+    private static void finishNoWorld(Minecraft mc) {
+        watchListenerErrors(false);
+        noWorldOriginalModes.forEach((container, index) -> container.modeSetting.setModeByIndex(index));
+        List<String> ours = new ArrayList<>();
+        List<String> others = new ArrayList<>();
+        boolean controlSeen = false;
+        synchronized (listenerErrors) {
+            for (Map.Entry<String, Integer> entry : listenerErrors.entrySet()) {
+                if (entry.getKey().startsWith(WatchControl.class.getName() + "#")) {
+                    controlSeen = true;
+                } else {
+                    (isM2Listener(entry.getKey()) ? ours : others).add(entry.getKey() + " x" + entry.getValue());
+                }
+            }
+        }
+        if (!controlSeen) {
+            ours.add("listener watch control not seen (the check is blind)");
+        }
+        if (!others.isEmpty()) {
+            LOGGER.info("[M2TEST] INFO No world: other lanes' listeners threw on the title screen: {}", String.join("; ", others));
+        }
+        List<String> failures = new ArrayList<>(noWorldFailures);
+        failures.addAll(ours);
+        record(mc, failures.isEmpty(), "No world: every M2 module and mode stays on " + NO_WORLD_HOLD_TICKS
+                + " title-screen ticks (" + noWorldVariants + " mode passes, " + noWorldModules().size() + " modules"
+                + (failures.isEmpty() ? ", 0 listener errors; watch control seen)" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    /** A listener of an M2 module or of one of its mode modules, by its owner class name. */
+    private static boolean isM2Listener(String what) {
+        String owner = what.substring(0, Math.max(0, what.indexOf('#')));
+        for (Module module : noWorldModules()) {
+            List<Module> owners = new ArrayList<>(List.of(module));
+            if (module instanceof ModuleWithModuleSettings container) {
+                owners.addAll(Arrays.asList(container.moduleArray));
+            }
+            for (Module candidate : owners) {
+                String name = candidate.getClass().getName();
+                if (owner.equals(name) || owner.startsWith(name + "$")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Fired only by the no-world check's control. */
+    public static final class WatchControlEvent extends team.sdhq.eventBus.Event {
+    }
+
+    /** Throws from a listener once, so the no-world check proves it sees what the event bus logs and swallows. */
+    public static final class WatchControl {
+        @EventTarget
+        public void onControl(WatchControlEvent event) {
+            throw new IllegalStateException("M2 no-world check: listener-watch control (expected)");
+        }
+    }
+
+    /** Counts the event bus's "Exception from listener" errors (it logs and swallows them) while on. */
+    private static void watchListenerErrors(boolean on) {
+        org.apache.logging.log4j.core.LoggerContext context =
+                (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        org.apache.logging.log4j.core.config.LoggerConfig root = context.getConfiguration().getRootLogger();
+        if (on) {
+            listenerWatch = new org.apache.logging.log4j.core.appender.AbstractAppender("M2NoWorldWatch", null, null, true,
+                    org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+                @Override
+                public void append(org.apache.logging.log4j.core.LogEvent event) {
+                    String message = event.getMessage().getFormattedMessage();
+                    if (message.startsWith("Exception from listener: ")) {
+                        Throwable thrown = event.getThrown();
+                        String what = message.substring("Exception from listener: ".length())
+                                + (thrown == null ? "" : " " + thrown.getClass().getSimpleName());
+                        listenerErrors.merge(what, 1, Integer::sum);
+                    }
+                }
+            };
+            listenerWatch.start();
+            root.addAppender(listenerWatch, org.apache.logging.log4j.Level.ERROR, null);
+        } else if (listenerWatch != null) {
+            root.removeAppender(listenerWatch.getName());
+            listenerWatch.stop();
+            listenerWatch = null;
+        }
+        context.updateLoggers();
     }
 
     private static void toggleWithoutWorld(Module module, String name, List<String> failures) {
@@ -1138,9 +1317,45 @@ public final class M2DevCheck {
             }
 
             releaseAll();
-            Minecraft.getInstance().player.setXRot(0.0F);
-            cmd(tp(0, 0, 0));
-        }, null, 15, false);
+            place(0, 0, 0);
+        }, M2DevCheck::settled, 60, false, M2DevCheck::position);
+    }
+
+    /**
+     * Teleports to the block centre at {@code base + (dx, dy, dz)}, facing -90/0, with no velocity and no fall distance.
+     * Runs on the integrated server with absolute (non-relative) values, so the client takes a zero velocity too.
+     */
+    private static void place(int dx, int dy, int dz) {
+        Minecraft mc = Minecraft.getInstance();
+        double x = base.getX() + dx + 0.5;
+        double y = base.getY() + dy;
+        double z = base.getZ() + dz + 0.5;
+        mc.player.setDeltaMovement(Vec3.ZERO);
+        mc.player.resetFallDistance();
+        mc.player.setYRot(-90.0F);
+        mc.player.setXRot(0.0F);
+        IntegratedServer server = mc.getSingleplayerServer();
+        java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null) {
+                player.resetFallDistance();
+                player.teleportTo(player.level(), x, y, z, Set.of(), -90.0F, 0.0F, true);
+            }
+        });
+    }
+
+    /** At the reset spot, on the ground, still, for at least 5 ticks. */
+    private static boolean settled() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        Vec3 motion = player.getDeltaMovement();
+        return stepTicks >= 5 && player.onGround() && Math.abs(player.getX() - (base.getX() + 0.5)) < 1.0E-3
+                && Math.abs(player.getZ() - (base.getZ() + 0.5)) < 1.0E-3 && Math.abs(player.getY() - base.getY()) < 1.0E-3
+                && Math.abs(motion.x) < 1.0E-3 && Math.abs(motion.z) < 1.0E-3 && player.fallDistance == 0.0;
+    }
+
+    private static Module modeOf(Class<? extends ModuleWithModuleSettings> type) {
+        return ((ModuleWithModuleSettings) Client.getInstance().getModule(type)).getModWithTypeSetToName();
     }
 
     private static void releaseAll() {

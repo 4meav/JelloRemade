@@ -33,7 +33,7 @@ index 00000000..49d59e59
 +test -f "$OUT/Start.class" && echo "BUILD OK" || { echo "BUILD FAILED"; exit 1; }
 diff --git a/capture/capture-set.sh b/capture/capture-set.sh
 new file mode 100644
-index 00000000..27a25389
+index 00000000..e8aaab92
 --- /dev/null
 +++ b/capture/capture-set.sh
 @@ -0,0 +1,21 @@
@@ -49,7 +49,7 @@ index 00000000..27a25389
 +  res="${c%-s*}"; gs="${c##*-s}"; w="${res%x*}"; h="${res#*x}"
 +  for r in $(seq 1 "$REPEATS"); do
 +    out="$HERE/../out/ref/$NAME/$c-r$r"
-+    rm -rf "$out"
++    for _ in $(seq 1 30); do rm -rf "$out" 2>/dev/null && break; sleep 1; done
 +    echo "== $NAME $c r$r"
 +    bash "$HERE/run.sh" "$SC" "$w" "$h" "$gs" "$out" > /dev/null 2>&1
 +    n=$(grep -ac "\[capture\] captured" "$out/client.log" || true)
@@ -7031,10 +7031,10 @@ index 00000000..50f7a500
 \ No newline at end of file
 diff --git a/capture/run.sh b/capture/run.sh
 new file mode 100644
-index 00000000..0e48374d
+index 00000000..b2a77bad
 --- /dev/null
 +++ b/capture/run.sh
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,26 @@
 +#!/usr/bin/env bash
 +# run.sh <scenario.txt> <width> <height> <guiScale> <out-dir>
 +# Launches the capture fork in capture mode in a fresh run dir built from capture/fixtures/run.
@@ -7046,6 +7046,8 @@ index 00000000..0e48374d
 +JH="${JAVA_HOME_RUN:-$JAVA_HOME_17}"
 +ASSETS="${ASSETS:-$(cygpath -u "$APPDATA")/.minecraft/assets}"
 +RUN="$CAPTURE_ROOT/out/run-$(basename "$OUT")"
++# the previous run's JVM can hold files for a few seconds after it exits (Windows): retry the delete
++for _ in $(seq 1 30); do rm -rf "$RUN" 2>/dev/null && break; sleep 1; done
 +rm -rf "$RUN"; mkdir -p "$RUN"
 +cp -r "$CAPTURE_ROOT/capture/fixtures/run/." "$RUN/"
 +sed -i "s/@GUISCALE@/$GS/" "$RUN/options.txt"
@@ -7696,10 +7698,10 @@ index 00000000..cb35ed0c
 +}
 diff --git a/src/main/java/com/mentalfrostbyte/capture/CaptureMode.java b/src/main/java/com/mentalfrostbyte/capture/CaptureMode.java
 new file mode 100644
-index 00000000..af0c63d8
+index 00000000..3c04ab8d
 --- /dev/null
 +++ b/src/main/java/com/mentalfrostbyte/capture/CaptureMode.java
-@@ -0,0 +1,219 @@
+@@ -0,0 +1,233 @@
 +package com.mentalfrostbyte.capture;
 +
 +import com.google.gson.GsonBuilder;
@@ -7750,6 +7752,18 @@ index 00000000..af0c63d8
 +    private static boolean blurSourceOn;
 +    /** Scenario "clear-frames true": clear the main framebuffer every frame while there is no world (1.16 does not). */
 +    static boolean clearFrames;
++    /** Client ticks so far (Minecraft.runTick); the scenario command "ticks N" waits for N of them. */
++    public static int ticks;
++    /** "module-rows FILE": the ClickGUI / TabGUI rows to show (module names); null shows every module. */
++    public static java.util.Set<String> moduleRows;
++    /** "tick-clock true": game ticks follow the capture clock (frozen while it is pinned), not real time. */
++    static boolean tickClock;
++    static long tickClockOffset;
++
++    /** The time Minecraft.runGameLoop advances game ticks by: the capture clock under "tick-clock true". */
++    public static long gameTimeMillis(long realMillis) {
++        return ENABLED && tickClock ? CaptureClock.currentTimeMillis() + tickClockOffset : realMillis;
++    }
 +
 +    private CaptureMode() {
 +    }
@@ -7795,6 +7809,8 @@ index 00000000..af0c63d8
 +            RenderSystem.clearColor(0.0F, 0.0F, 0.0F, 1.0F);
 +            RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT, Minecraft.IS_RUNNING_ON_MAC);
 +        }
++        // vanilla toasts (recipes, advancements) slide on real time and are not Sigma UI: never in a capture
++        mc.getToastGui().clear();
 +        runner.step(Minecraft.getInstance());
 +    }
 +
@@ -7921,10 +7937,10 @@ index 00000000..af0c63d8
 +}
 diff --git a/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
 new file mode 100644
-index 00000000..b1a14786
+index 00000000..115ee916
 --- /dev/null
 +++ b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
-@@ -0,0 +1,480 @@
+@@ -0,0 +1,579 @@
 +package com.mentalfrostbyte.capture;
 +
 +import com.mentalfrostbyte.Client;
@@ -7944,8 +7960,11 @@ index 00000000..b1a14786
 +import com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen;
 +import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 +import com.mentalfrostbyte.jello.module.Module;
++import com.mentalfrostbyte.jello.module.settings.Setting;
++import com.mojang.authlib.GameProfile;
 +import com.mentalfrostbyte.jello.util.client.ClientMode;
 +import net.minecraft.client.Minecraft;
++import net.minecraft.client.entity.player.RemoteClientPlayerEntity;
 +import net.minecraft.client.gui.screen.FlatPresetsScreen;
 +import net.minecraft.client.gui.screen.MainMenuHolder;
 +import net.minecraft.util.datafix.codec.DatapackCodec;
@@ -7972,6 +7991,7 @@ index 00000000..b1a14786
 +import java.nio.file.Files;
 +import java.util.ArrayList;
 +import java.util.List;
++import java.util.UUID;
 +
 +/**
 + * CAPTURE FORK: runs a scenario script, one command per line ('#' starts a comment).
@@ -7988,10 +8008,14 @@ index 00000000..b1a14786
 +    private boolean repin = false;
 +    private String pendingChars = "";
 +    private int pendingRelease = -1;
++    private int waitTicksUntil = -1;
++    private int fakePlayers = 0;
 +    private long t0 = CaptureClock.EPOCH;
 +    private GalleryScreen gallery;
 +    private boolean done = false;
 +    private boolean started = false;
++
++    private File scriptDir;
 +
 +    CaptureRunner(File script) {
 +        if (script == null) {
@@ -8009,6 +8033,7 @@ index 00000000..b1a14786
 +        } catch (IOException e) {
 +            throw new IllegalStateException("cannot read scenario " + script, e);
 +        }
++        scriptDir = script.getAbsoluteFile().getParentFile();
 +        CaptureClock.pin(CaptureClock.EPOCH);
 +        CaptureMode.log("scenario " + script + ": " + commands.size() + " commands");
 +    }
@@ -8041,6 +8066,12 @@ index 00000000..b1a14786
 +        if (waitFrames > 0) {
 +            waitFrames--;
 +            return;
++        }
++        if (waitTicksUntil >= 0) {
++            if (CaptureMode.ticks < waitTicksUntil) {
++                return;
++            }
++            waitTicksUntil = -1;
 +        }
 +        if (repin) {
 +            CaptureClock.pin(CaptureClock.currentTimeMillis());
@@ -8112,6 +8143,11 @@ index 00000000..b1a14786
 +                CaptureClock.reseed(Long.parseLong(arg));
 +                return false;
 +            }
++            case "clock" -> {
++                // clock <ms>: pin the capture clock at EPOCH + ms (absolute-time animations, independent of load frames)
++                CaptureClock.pin(CaptureClock.EPOCH + Long.parseLong(arg));
++                return false;
++            }
 +            case "open" -> {
 +                CaptureClock.pin(CaptureClock.currentTimeMillis());
 +                t0 = CaptureClock.currentTimeMillis();
@@ -8140,6 +8176,34 @@ index 00000000..b1a14786
 +            case "frames" -> {
 +                waitFrames = Integer.parseInt(arg) - 1;
 +                return true;
++            }
++            case "module-rows" -> {
++                // module-rows FILE|all: show only the modules named in FILE (category<TAB>name per line, relative
++                // to the scenario) in the ClickGUI and TabGUI, so both clients have the same rows
++                if (arg.equals("all")) {
++                    CaptureMode.moduleRows = null;
++                    return false;
++                }
++                java.util.Set<String> names = new java.util.LinkedHashSet<>();
++                try {
++                    for (String row : Files.readAllLines(new File(scriptDir, arg).toPath(), StandardCharsets.UTF_8)) {
++                        if (!row.isBlank() && !row.startsWith("#")) {
++                            String[] cols = row.split("\t");
++                            names.add(cols[cols.length - 1].trim());
++                        }
++                    }
++                } catch (IOException e) {
++                    throw new IllegalArgumentException("module-rows: cannot read " + arg, e);
++                }
++                CaptureMode.moduleRows = names;
++                CaptureMode.log("module-rows: " + names.size() + " rows");
++                return false;
++            }
++            case "rerender" -> {
++                // F3+A: rebuild every chunk section. 1.16 does not re-mesh a section changed by a server setblock
++                // while the capture clock is pinned; the rebuild then compiles during the following frames.
++                mc.worldRenderer.loadRenderers();
++                return false;
 +            }
 +            case "sleep-real" -> {
 +                waitRealUntil = System.currentTimeMillis() + Long.parseLong(arg);
@@ -8199,8 +8263,43 @@ index 00000000..b1a14786
 +                return false;
 +            }
 +            case "setting" -> {
++                // setting <module>|<setting>|<value>, the value parsed as the setting's type
 +                String[] p = arg.split("\\s*\\|\\s*");
-+                module(p[0]).setSetting(p[1], p[2]);
++                setting(module(p[0]), p[1], p[2]);
++                return false;
++            }
++            case "ticks" -> {
++                // ticks <n>: wait for n client ticks. Under tick-clock they follow the capture clock: run n * 50 ms.
++                if (CaptureMode.tickClock) {
++                    CaptureClock.unpin();
++                    waitFrames = (int) ((Long.parseLong(arg) * 50L + 15) / 16);
++                    repin = true;
++                } else {
++                    waitTicksUntil = CaptureMode.ticks + Integer.parseInt(arg);
++                }
++                return true;
++            }
++            case "tick-clock" -> {
++                // tick-clock true|false: game ticks (entity animation, partial ticks) follow the capture clock
++                CaptureMode.tickClock = Boolean.parseBoolean(arg);
++                CaptureMode.tickClockOffset = net.minecraft.util.Util.milliTime() - CaptureClock.currentTimeMillis();
++                if (CaptureMode.tickClock) {
++                    // restart the timer at partial tick 0, so every run has the same tick phase
++                    mc.timer.captureReset(CaptureClock.currentTimeMillis() + CaptureMode.tickClockOffset);
++                }
++                return false;
++            }
++            case "fakeplayer" -> {
++                // fakeplayer <name> <x> <y> <z> <yaw>: a client-side remote player. UUID hash 2 (even): Steve in 1.16.
++                String[] f = arg.split("\\s+");
++                float yaw = Float.parseFloat(f[4]);
++                RemoteClientPlayerEntity player = new RemoteClientPlayerEntity(mc.world, new GameProfile(new UUID(0L, 2L), f[0]));
++                player.setPositionAndRotation(Double.parseDouble(f[1]), Double.parseDouble(f[2]), Double.parseDouble(f[3]), yaw, 0.0F);
++                player.rotationYawHead = yaw;
++                player.prevRotationYawHead = yaw;
++                player.renderYawOffset = yaw;
++                player.prevRenderYawOffset = yaw;
++                mc.world.addEntity(-4242 - fakePlayers++, player);
 +                return false;
 +            }
 +            case "notify" -> {
@@ -8302,6 +8401,22 @@ index 00000000..b1a14786
 +            mc.displayGuiScreen(new CaptureHolder());
 +        }
 +        Client.getInstance().guiManager.handleScreen(screen);
++    }
++
++    @SuppressWarnings({"unchecked", "rawtypes"})
++    private static void setting(Module module, String name, String value) {
++        for (Setting setting : module.getSettingMap().values()) {
++            if (setting.getName().equalsIgnoreCase(name)) {
++                Object current = setting.getCurrentValue();
++                setting.setCurrentValue(current instanceof Boolean ? Boolean.valueOf(value)
++                        : current instanceof Float ? Float.valueOf(value)
++                        : current instanceof Double ? Double.valueOf(value)
++                        : current instanceof Integer ? Integer.valueOf(value)
++                        : value);
++                return;
++            }
++        }
++        throw new IllegalArgumentException("no setting " + name + " in " + module.getName());
 +    }
 +
 +    private static Module module(String name) {
@@ -9487,6 +9602,21 @@ index a42ea1f1..849da286 100644
                  RenderUtil.drawString(Resources.bold14, 73.0F, 2.0F, "5.1.0", RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
                  RenderUtil.drawString(Resources.bold14, 72.0F, 1.0F, "5.1.0", RenderUtil2.applyAlpha(var8, Math.min(1.0F, var7 * 1.4F)));
              } else {
+diff --git a/src/main/java/com/mentalfrostbyte/jello/managers/ModuleManager.java b/src/main/java/com/mentalfrostbyte/jello/managers/ModuleManager.java
+index 0428b410..51ccd6f8 100644
+--- a/src/main/java/com/mentalfrostbyte/jello/managers/ModuleManager.java
++++ b/src/main/java/com/mentalfrostbyte/jello/managers/ModuleManager.java
+@@ -331,7 +331,9 @@ public class ModuleManager {
+         ArrayList<Module> moduleList = new ArrayList<>();
+ 
+         for (Module moduleFromMap : this.moduleMap.values()) {
+-            if (moduleFromMap.getCategoryBasedOnMode().equals(category)) {
++            if (moduleFromMap.getCategoryBasedOnMode().equals(category)
++                    && (com.mentalfrostbyte.capture.CaptureMode.moduleRows == null // CAPTURE FORK: module-rows
++                    || com.mentalfrostbyte.capture.CaptureMode.moduleRows.contains(moduleFromMap.getName()))) {
+                 moduleList.add(moduleFromMap);
+             }
+         }
 diff --git a/src/main/java/com/mentalfrostbyte/jello/managers/util/account/microsoft/Account.java b/src/main/java/com/mentalfrostbyte/jello/managers/util/account/microsoft/Account.java
 index 1b2a4630..023f65d5 100644
 --- a/src/main/java/com/mentalfrostbyte/jello/managers/util/account/microsoft/Account.java
@@ -10965,7 +11095,7 @@ index 0a80bac3..4608e873 100644
          {
              if (Client.getInstance().guiManager.getCurrentScreen() != null) {
 diff --git a/src/main/java/net/minecraft/client/Minecraft.java b/src/main/java/net/minecraft/client/Minecraft.java
-index ce36d1a8..b4f3acee 100644
+index ce36d1a8..7395328d 100644
 --- a/src/main/java/net/minecraft/client/Minecraft.java
 +++ b/src/main/java/net/minecraft/client/Minecraft.java
 @@ -498,6 +498,7 @@ public class Minecraft extends RecursiveEventLoop<Runnable> implements ISnooperI
@@ -10976,7 +11106,18 @@ index ce36d1a8..b4f3acee 100644
          this.ingameGUI = new IngameGui(this);
          this.debugRenderer = new DebugRenderer(this);
          RenderSystem.setErrorCallback(this::disableVSyncAfterGlError);
-@@ -958,6 +959,7 @@ public class Minecraft extends RecursiveEventLoop<Runnable> implements ISnooperI
+@@ -532,6 +533,10 @@ public class Minecraft extends RecursiveEventLoop<Runnable> implements ISnooperI
+     }
+ 
+     public static int getFps() {
++        // CAPTURE FORK: a fixed rate (one 16 ms capture frame), since TabGUI's slide speed depends on it
++        if (com.mentalfrostbyte.capture.CaptureMode.ENABLED) {
++            return 62;
++        }
+         return debugFPS;
+     }
+ 
+@@ -958,6 +963,7 @@ public class Minecraft extends RecursiveEventLoop<Runnable> implements ISnooperI
      private void runGameLoop(boolean renderWorldIn) {
          this.mainWindow.setRenderPhase("Pre render");
          long i = Util.nanoTime();
@@ -10984,7 +11125,16 @@ index ce36d1a8..b4f3acee 100644
  
          if (this.mainWindow.shouldClose()) {
              this.shutdown();
-@@ -1023,6 +1025,7 @@ public class Minecraft extends RecursiveEventLoop<Runnable> implements ISnooperI
+@@ -979,7 +985,7 @@ public class Minecraft extends RecursiveEventLoop<Runnable> implements ISnooperI
+         }
+ 
+         if (renderWorldIn) {
+-            int j = this.timer.getPartialTicks(Util.milliTime());
++            int j = this.timer.getPartialTicks(com.mentalfrostbyte.capture.CaptureMode.gameTimeMillis(Util.milliTime())); // CAPTURE FORK
+             this.profiler.startSection("scheduledExecutables");
+             this.drainTasks();
+             this.profiler.endSection();
+@@ -1023,6 +1029,7 @@ public class Minecraft extends RecursiveEventLoop<Runnable> implements ISnooperI
          }
  
          this.profiler.startSection("blit");
@@ -10992,6 +11142,14 @@ index ce36d1a8..b4f3acee 100644
          this.framebuffer.unbindFramebuffer();
          RenderSystem.popMatrix();
          RenderSystem.pushMatrix();
+@@ -1496,6 +1503,7 @@ public class Minecraft extends RecursiveEventLoop<Runnable> implements ISnooperI
+      * Runs the current tick.
+      */
+     public void runTick() {
++        com.mentalfrostbyte.capture.CaptureMode.ticks++; // CAPTURE FORK
+         if (this.rightClickDelayTimer > 0) {
+             --this.rightClickDelayTimer;
+         }
 diff --git a/src/main/java/net/minecraft/client/MouseHelper.java b/src/main/java/net/minecraft/client/MouseHelper.java
 index d0571af9..57338395 100644
 --- a/src/main/java/net/minecraft/client/MouseHelper.java
@@ -11049,6 +11207,23 @@ index 282eae86..b53b7ef0 100644
                  if (this.shaderGroup != null && this.useShader) {
                      RenderSystem.disableBlend();
                      RenderSystem.disableDepthTest();
+diff --git a/src/main/java/net/minecraft/util/Timer.java b/src/main/java/net/minecraft/util/Timer.java
+index a71fd7db..b02ad6b3 100644
+--- a/src/main/java/net/minecraft/util/Timer.java
++++ b/src/main/java/net/minecraft/util/Timer.java
+@@ -23,4 +23,12 @@ public class Timer
+         this.renderPartialTicks -= (float)i;
+         return i;
+     }
++
++    /** CAPTURE FORK: "tick-clock true" restarts the timer at partial tick 0, so every run has the same tick phase. */
++    public void captureReset(long gameTime)
++    {
++        this.lastSyncSysClock = gameTime;
++        this.renderPartialTicks = 0.0F;
++        this.elapsedPartialTicks = 0.0F;
++    }
+ }
 diff --git a/src/main/java/org/newdawn/slick/TrueTypeFont.java b/src/main/java/org/newdawn/slick/TrueTypeFont.java
 index e3f992ee..6c18dc94 100644
 --- a/src/main/java/org/newdawn/slick/TrueTypeFont.java

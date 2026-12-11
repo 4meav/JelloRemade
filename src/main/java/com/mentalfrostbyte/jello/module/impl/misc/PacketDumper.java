@@ -23,8 +23,8 @@ import java.time.LocalTime;
 import java.util.List;
 
 /**
- * PacketLogger (upstream PacketDumper; class name kept, legacy config name "Packet dumper" via CR-1). Dev tool:
- * writes every packet
+ * Packet dumper, under its 1.16 name (parity; configs saved as "PacketLogger" load through that legacy name, CR-1).
+ * Dev tool: writes every packet
  * with its fields to {@code sigma5/latest_packets.txt}.
  * <p>Fixes vs upstream: the file was truncated and kept open from the constructor on every launch, even when the
  * module was never used, and never closed; now it is opened on enable (truncated, as before) and closed on disable.
@@ -36,8 +36,8 @@ public class PacketDumper extends Module {
 	private BufferedWriter writer;
 
 	public PacketDumper() {
-		super(ModuleCategory.MISC, "PacketLogger", "Dumps packets sent to and fro from the client and server");
-		this.addLegacyName("Packet dumper");
+		super(ModuleCategory.MISC, "Packet dumper", "Dumps packets sent to and fro from the client and server");
+		this.addLegacyName("PacketLogger");
 		this.registerSetting(new BooleanSetting("Outgoing", "Log packets sent to the server", true));
 		this.registerSetting(new BooleanSetting("Incoming", "Log packets received from the server", true));
 		this.registerSetting(new StringListSetting("Filter", "Only log packets whose class name contains one of these (empty: all)"));

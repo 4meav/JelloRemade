@@ -1,6 +1,12 @@
 package com.mentalfrostbyte.jello.visuals.dev;
 
 import com.google.gson.JsonParser;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.module.Module;
@@ -56,6 +62,7 @@ import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
@@ -84,6 +91,13 @@ public final class VisualsSelfTest {
             NoRender.class, NoHurtCam.class, AntiBlind.class, LowFire.class, NoServerInfo.class, OldHitting.class,
             ShulkerInfo.class, NameProtect.class, Streaming.class, ItemPhysics.class);
 
+    /** {@code SIGMA_M5_TEST_MODE=classic}: only the title-screen checks, in the Classic mode, then quit. */
+    private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    /** How long the title-screen check keeps every M5 module on (per-frame hooks run with no world meanwhile). */
+    private static final int TITLE_HOLD_TICKS = 60;
+    private static final List<Module> titleHeld = new ArrayList<>();
+    private static boolean finished;
+
     private static boolean worldRequested;
     private static boolean backupSkipped;
 
@@ -110,6 +124,10 @@ public final class VisualsSelfTest {
 
     /** End of every client tick. */
     public static void tick(Minecraft mc) {
+        if (finished) {
+            return;
+        }
+
         if (mc.player == null || mc.level == null) {
             menuTick(mc);
             return;
@@ -180,11 +198,21 @@ public final class VisualsSelfTest {
         if (menuTicks == 40) {
             shot("00-menu");
         } else if (menuTicks == 50) {
-            if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
-                Client.getInstance().setupClient(ClientMode.JELLO);
+            ClientMode mode = CLASSIC ? ClientMode.CLASSIC : ClientMode.JELLO;
+            if (Client.getInstance().clientMode != mode) {
+                Client.getInstance().setupClient(mode);
             }
+            watchListenerErrors();
             noWorldCheck();
-        } else if (menuTicks == 60) {
+            holdOnTitleScreen();
+        } else if (menuTicks == 50 + TITLE_HOLD_TICKS / 2) {
+            shot(CLASSIC ? "00c-classic-title-hold" : "00a-title-hold");
+        } else if (menuTicks == 50 + TITLE_HOLD_TICKS) {
+            releaseTitleHold();
+            if (CLASSIC) {
+                finish(mc);
+            }
+        } else if (menuTicks == 60 + TITLE_HOLD_TICKS) {
             worldRequested = true;
             if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
                 Client.getInstance().setupClient(ClientMode.JELLO);
@@ -469,17 +497,21 @@ public final class VisualsSelfTest {
             module(ShulkerInfo.class).setState(false);
         });
 
-        then(20, mc -> {
-            long failed = RESULTS.stream().filter(line -> line.startsWith("FAIL")).count();
-            RESULTS.add((failed == 0 ? "ALL PASSED" : failed + " FAILED") + " (" + RESULTS.size() + " checks)");
-            try {
-                Files.write(new File(OUT, "results.txt").toPath(), RESULTS);
-            } catch (IOException exception) {
-                LOGGER.error("[M5 self-test] could not write results", exception);
-            }
-            LOGGER.info("[M5 self-test] done: {}", RESULTS.getLast());
-            mc.stop();
-        });
+        then(20, VisualsSelfTest::finish);
+    }
+
+    private static void finish(Minecraft mc) {
+        finished = true;
+        check(errorWatchWorks && listenerErrors.isEmpty(), "0 M5 listener errors during the whole run" + listenerErrorText());
+        long failed = RESULTS.stream().filter(line -> line.startsWith("FAIL")).count();
+        RESULTS.add((failed == 0 ? "ALL PASSED" : failed + " FAILED") + " (" + RESULTS.size() + " checks)");
+        try {
+            Files.write(new File(OUT, "results.txt").toPath(), RESULTS);
+        } catch (IOException exception) {
+            LOGGER.error("[M5 self-test] could not write results", exception);
+        }
+        LOGGER.info("[M5 self-test] done: {}", RESULTS.getLast());
+        mc.stop();
     }
 
     private static void then(int delay, Consumer<Minecraft> action) {
@@ -502,8 +534,13 @@ public final class VisualsSelfTest {
     private static void noWorldCheck() {
         List<String> failures = new ArrayList<>();
         int steps = 0;
+        List<String> unregistered = new ArrayList<>();
         for (Class<? extends Module> type : ALL_M5) {
-            Module module = module(type);
+            Module module = Client.getInstance().getModule(type);
+            if (module == null) {
+                unregistered.add(type.getSimpleName());
+                continue;
+            }
             try {
                 module.setEnabled(true);
                 for (Setting<?> setting : module.getSettingMap().values()) {
@@ -544,8 +581,78 @@ public final class VisualsSelfTest {
                 }
             }
         }
-        check(failures.isEmpty(), "No world: every M5 module, mode and option toggles on the title screen (" + steps + " steps"
+        check(failures.isEmpty(), "No world: every M5 module, mode and option toggles on the title screen ("
+                + Client.getInstance().clientMode + ", " + steps + " steps"
+                + (unregistered.isEmpty() ? "" : ", not in this mode: " + String.join(", ", unregistered))
                 + (failures.isEmpty() ? ")" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    /** Exceptions the event bus logged (and swallowed) from M5 listeners: lane M1's watch, filtered to M5's modules. */
+    private static final List<String> listenerErrors = new CopyOnWriteArrayList<>();
+    private static boolean errorWatchWorks;
+
+    private static void watchListenerErrors() {
+        if (errorWatchWorks) {
+            return;
+        }
+
+        List<String> listeners = ALL_M5.stream().map(type -> type.getName() + "#").toList();
+        LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        AbstractAppender appender = new AbstractAppender("M5ListenerErrors", null, null, true, Property.EMPTY_ARRAY) {
+            @Override
+            public void append(LogEvent event) {
+                String message = event.getMessage().getFormattedMessage();
+                if ("Sigma/EventBus".equals(event.getLoggerName()) && listeners.stream().anyMatch(message::contains)) {
+                    listenerErrors.add(message.substring(message.lastIndexOf('.') + 1) + " "
+                            + (event.getThrown() == null ? "" : event.getThrown().getClass().getSimpleName()));
+                }
+            }
+        };
+        appender.start();
+        context.getConfiguration().getRootLogger().addAppender(appender, Level.ERROR, null);
+        context.updateLoggers();
+
+        // Probe, so a check that sees no errors means something.
+        org.slf4j.LoggerFactory.getLogger("Sigma/EventBus").error("Exception from listener: "
+                + Zoom.class.getName() + "#appenderProbe (M5 self-test probe, not an error)");
+        errorWatchWorks = listenerErrors.size() == 1;
+        listenerErrors.clear();
+    }
+
+    private static String listenerErrorText() {
+        return listenerErrors.isEmpty() ? "" : " (listeners threw: " + String.join("; ", listenerErrors) + ")";
+    }
+
+    /** Turns every M5 module that can be on (in this mode) on, and leaves it on for {@link #TITLE_HOLD_TICKS}. */
+    private static void holdOnTitleScreen() {
+        for (Class<? extends Module> type : ALL_M5) {
+            Module module = Client.getInstance().getModule(type);
+            if (module != null && !module.isEnabled()) {
+                module.setEnabled(true);
+                if (module.isEnabled()) {
+                    titleHeld.add(module);
+                }
+            }
+        }
+        LOGGER.info("[M5 self-test] title screen: {} modules on for {} ticks", titleHeld.size(), TITLE_HOLD_TICKS);
+    }
+
+    private static void releaseTitleHold() {
+        List<String> failures = new ArrayList<>();
+        for (Module module : titleHeld) {
+            try {
+                module.setEnabled(false);
+            } catch (Throwable throwable) {
+                failures.add(module.getName() + " " + throwable.getClass().getSimpleName());
+                LOGGER.error("[M5 self-test] {} threw turning off after the title-screen hold", module.getName(), throwable);
+            }
+        }
+        check(failures.isEmpty() && !titleHeld.isEmpty(), "No world: " + titleHeld.size() + " M5 modules stayed on " + TITLE_HOLD_TICKS
+                + " ticks on the title screen (" + Client.getInstance().clientMode + ")"
+                + (failures.isEmpty() ? "" : ", threw: " + String.join("; ", failures)));
+        check(errorWatchWorks && listenerErrors.isEmpty(), "No world: 0 M5 listener errors on the title screen"
+                + (errorWatchWorks ? "" : " (the error watch did not see its probe)") + listenerErrorText());
+        titleHeld.clear();
     }
 
     /** Old Weather entries (built-in "Old Hypixel" profile, and one that only changed the time) load into Weather + TimeChanger. */

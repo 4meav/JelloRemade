@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.image.types.SmallImage;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.debug.capture.CaptureRunner;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.LoadingIndicator;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.ScrollableContentPanel;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
@@ -112,7 +113,7 @@ public class MusicPlayer extends AnimatedIconPanel {
             videos.add(new MusicVideoManager("NCS", "PLRBp0Fe2Gpgm_u2w2a2isHw29SugZ34cD", YoutubeContentType.PLAYLIST));
         }
 
-        time = System.nanoTime();
+        time = nanoTime();
         this.setWidthA(800);
         this.setHeightA(600);
         this.setXA(Math.abs(this.getXA()));
@@ -235,11 +236,19 @@ public class MusicPlayer extends AnimatedIconPanel {
         this.musicManager.playSong(manager, video);
     }
 
+    /**
+     * The slide-in step clock: SigmaClock when a stepped source is installed (capture mode, as the old fork's
+     * CaptureClock.nanoTime()), so the panel comes to rest on the same pixel every run; System.nanoTime() otherwise.
+     */
+    private static long nanoTime() {
+        return SigmaClock.isWallClock() ? System.nanoTime() : SigmaClock.millis() * 1_000_000L;
+    }
+
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
-        long var5 = System.nanoTime() - time;
+        long var5 = nanoTime() - time;
         float var7 = Math.min(10.0F, Math.max(0.0F, (float) var5 / 1.810361E7F));
-        time = System.nanoTime();
+        time = nanoTime();
         Runnable task;
         while ((task = this.loaded.poll()) != null) {
             task.run();
@@ -488,7 +497,7 @@ public class MusicPlayer extends AnimatedIconPanel {
     }
 
     private void drawString(float var1, String text, int var3, int var4, int var5) {
-        Date var8 = new Date();
+        Date var8 = SigmaClock.date();
         float var9 = (float) ((var8.getTime() + (long) var5) % 8500L) / 8500.0F;
         if (!(var9 < 0.4F)) {
             var9 -= 0.4F;

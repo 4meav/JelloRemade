@@ -3,6 +3,8 @@
 # in-game Jello screens. HQ blur is on (fixture config). "backdrop true" draws the fixed
 # photo over the world before the blur pass and HUD, so no vanilla world pixels remain.
 mode jello
+# ClickGUI / TabGUI rows: only the modules both clients have (the new client's extra rows are listed in module-rows.txt)
+module-rows ../fixtures/modules-jello-shared.txt
 mouse 0 0
 world capture
 cmd /tp @s 0.5 80 0.5 0 0
@@ -183,12 +185,16 @@ frames 2
 capture screens/maps
 open none
 frames 2
+seed 2
+clock 600000
 open snake
 run 3000
 frames 2
 capture screens/snake
 open none
 frames 2
+seed 3
+clock 700000
 open bird
 run 3000
 frames 2

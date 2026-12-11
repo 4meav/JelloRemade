@@ -290,6 +290,8 @@ public final class GlState {
         // 1.16 WorldRenderer.updateCameraAndRender ends with shadeModel(GL_FLAT) and disableBlend().
         shadeModel = GL11.GL_FLAT;
         blend = false;
+        // EventRender3D ran with vanilla's resting cull state: back faces culled, front CCW.
+        cullFace = true;
         beginMode = -1;
         imCount = 0;
         RenderSystem116.syncCacheWithState();
@@ -857,7 +859,7 @@ public final class GlState {
         }
 
         boolean textured = texture2D && boundTexture != 0;
-        boolean distanceField = false;
+        float textureFlags = 0.0F;
         GpuTextureView view = null;
         GpuSampler sampler = null;
         if (textured) {
@@ -867,7 +869,7 @@ public final class GlState {
                 textured = false;
             } else {
                 sampler = tex.sampler();
-                distanceField = tex.distanceField;
+                textureFlags = tex.stateFlags();
             }
         }
 
@@ -876,10 +878,10 @@ public final class GlState {
         int[] cs = provoking >= 0
                 ? new int[]{colors[provoking], colors[provoking], colors[provoking]}
                 : new int[]{colors[a], colors[b], colors[c]};
-        routeTriangle(textured, view, sampler, xs, ys, us, vs, cs, scissorRect(), packedAlphaTest(), distanceField);
+        routeTriangle(textured, view, sampler, xs, ys, us, vs, cs, scissorRect(), packedAlphaTest(), textureFlags);
     }
 
-    /** Added to the packed alpha-test value of a distance-field texture's vertices (see gui_common.glsl). */
+    /** Added to the packed alpha-test value of a distance-field texture's vertices (CompatTexture#stateFlags). */
     static final float DISTANCE_FIELD_FLAG = 128.0F;
 
     private static final float[] ZERO3 = new float[3];
@@ -898,7 +900,7 @@ public final class GlState {
      */
     private static void routeTriangle(boolean textured, @Nullable GpuTextureView view, @Nullable GpuSampler sampler,
                                       float[] xs, float[] ys, float[] us, float[] vs, int[] cs, int[] sc, float alpha,
-                                      boolean distanceField) {
+                                      float textureFlags) {
         int mask = GlWorld.maskState();
         if (mask == GlWorld.SKIP) {
             return;
@@ -915,7 +917,7 @@ public final class GlState {
 
         boolean masked = mask == GlWorld.TEST_SET || mask == GlWorld.TEST_CLEAR;
         prepareBatch(SigmaPipelines.gui(textured, blend, masked), view, sampler, masked ? GuiMasks.testView() : null);
-        float packed = (masked ? alpha + 32.0F * mask : alpha) + (distanceField ? DISTANCE_FIELD_FLAG : 0.0F);
+        float packed = (masked ? alpha + 32.0F * mask : alpha) + textureFlags;
         for (int k = 0; k < 3; k++) {
             pushVertex(xs[k], ys[k], us[k], vs[k], cs[k], sc, packed);
         }
@@ -950,7 +952,7 @@ public final class GlState {
     private static void emitSolidTriangle(float x0, float y0, int c0, float x1, float y1, int c1, float x2, float y2, int c2,
                                           int[] sc, float alpha) {
         routeTriangle(false, null, null, new float[]{x0, x1, x2}, new float[]{y0, y1, y2}, ZERO3, ZERO3,
-                new int[]{c0, c1, c2}, sc, alpha, false);
+                new int[]{c0, c1, c2}, sc, alpha, 0.0F);
     }
 
     private static void emitSolidTriangle(float x0, float y0, float x1, float y1, float x2, float y2, int color, int[] sc, float alpha) {

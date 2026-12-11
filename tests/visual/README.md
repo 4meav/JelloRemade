@@ -109,6 +109,9 @@ One command per line; `#` starts a comment.
 | `enable/disable <Module>`, `setting <Module>\|<Setting>\|<value>` | Module state, no sounds; the value is parsed as the setting's type. The new client also accepts 1.16 module names (legacy names) |
 | `ticks <n>` | Wait for n client ticks (real time; under `tick-clock true`: run the clock n × 50 ms) |
 | `tick-clock true\|false` | Game ticks (entity animation, partial ticks) follow the capture clock, frozen while it is pinned; `true` restarts the tick timer at partial tick 0 |
+| `module-rows <file>\|all` | ClickGUI and TabGUI rows: only the modules named in the file (category, tab, name per line, relative to the scenario), in both clients (the new one matches legacy names too), so screenshots compare the rows both have (`fixtures/modules-jello-shared.txt`). The new client writes its extra and missing rows to `module-rows.txt`. `jello-clickgui-raw` keeps every row (report only) |
+| `clock <ms>` | Pin the capture clock at EPOCH + ms: animations on absolute time (Bird's ground stripe) then match whatever the world load took. Not under `tick-clock` |
+| `rerender` | Old fork: rebuild every chunk section (F3+A), since 1.16 does not re-mesh a section a setblock changed while the clock is pinned. Follow it with frames. A no-op in the new client |
 | `sleep-real <ms>` | Keep rendering for ms of real time with the capture clock unchanged (wait for server commands' packets) |
 | `seed <n>` | Reseed the capture random stream |
 | `fakeplayer <name> <x> <y> <z> <yaw>` | Client-side remote player, fixed UUID, Steve skin in both clients (26.3: the wide Steve) |
@@ -174,3 +177,11 @@ client). Classic mode is out of scope (Jello client only).
    byte-identical and copies them into `reference/<gpu-id>/`.
 5. `bash capture/atlas-dump.sh <JAVA_HOME> <dir>` dumps the atlases headlessly. Then run
    `python -I tests/visual/atlas_diff.py <dirA> <dirB>`.
+
+## ESP: on minus off
+
+`jello-esp` shots differ from the 1.16 references in vanilla rendering (sky, fog, the hand skin), so the whole-frame gate does not apply to them. Compare each module shot with its "off" partner instead:
+
+    python -I tests/visual/esp_onoff.py <old dir with esp/> <new dir with esp/>
+
+For every pair it prints the overlay pixels (|on - off| > 16) in each client, their IoU, and the share of the overlap with the same on-minus-off delta (within 16). It compares deltas, not absolute colours, because under a translucent fill the absolute colour mostly measures the sky behind it.

@@ -13,8 +13,9 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * NoRotate (upstream NoViewReset, renamed; legacy name "NoViewReset"): a server teleport keeps your current yaw and
- * pitch. The teleport packet is replaced with one that carries your rotation as absolute values, so the client also
+ * NoViewReset: a server teleport keeps your current yaw and pitch. It keeps its 1.16 name and ClickGUI row (parity
+ * decision); "NoRotate", its name in earlier builds of this client, is a config alias.
+ * <p>The teleport packet is replaced with one that carries your rotation as absolute values, so the client also
  * confirms the teleport with your rotation, as upstream (which rewrote the packet's yaw/pitch). Skipped for the first
  * 10 ticks of a player, so joining and respawning still take the server's rotation.
  * <p>Not ported: upstream also set {@code prevRotationYaw/Pitch} to the server's values, which only made the view
@@ -24,8 +25,8 @@ public class NoViewReset extends Module {
     private static final int GRACE_TICKS = 10;
 
     public NoViewReset() {
-        super(ModuleCategory.PLAYER, "NoRotate", "Prevents the server from resetting your client yaw/pitch");
-        this.addLegacyName("NoViewReset");
+        super(ModuleCategory.PLAYER, "NoViewReset", "Prevents the server from resetting your client yaw/pitch");
+        this.addLegacyName("NoRotate");
     }
 
     @EventTarget

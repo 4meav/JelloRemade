@@ -26,8 +26,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * InventoryTweaks (renamed from InvManager): keeps the best weapon in hotbar slot 1, optionally sorts the best
- * pickaxe/axe/hoe into slots 2-4, equips a shield, and throws out junk, one click per "Delay".
+ * InvManager: keeps the best weapon in hotbar slot 1, optionally sorts the best pickaxe/axe/hoe into slots 2-4, equips
+ * a shield, and throws out junk, one click per "Delay". It keeps its 1.16 name and ClickGUI row (parity decision);
+ * "InventoryTweaks", its name in earlier builds of this client, is a config alias.
  * <p>Port notes (upstream {@code module.impl.item.InvManager}):
  * <ul>
  *   <li>Item kinds come from tags and data components ({@code ItemTags.SWORDS/PICKAXES/...}, EQUIPPABLE, FOOD) instead of
@@ -59,8 +60,8 @@ public class InvManager extends Module {
     private boolean fakeInventoryUsed;
 
     public InvManager() {
-        super(ModuleCategory.ITEM, "InventoryTweaks", "Drops all useless items from your inventory");
-        this.addLegacyName("InvManager");
+        super(ModuleCategory.ITEM, "InvManager", "Drops all useless items from your inventory");
+        this.addLegacyName("InventoryTweaks");
         this.registerSetting(new ModeSetting("Mode", "The way it will move items in your inventory", 0, "Basic", "OpenInv", "FakeInv"));
         this.registerSetting(new NumberSetting<Float>("Delay", "Inventory clicks delay", 0.3F, 0.01F, 1.0F, 0.01F));
         this.registerSetting(new NumberSetting<Float>("Block Cap", "Maximum blocks.", 150.0F, 0.0F, 256.0F, 10.0F));
