@@ -16,11 +16,9 @@ import com.mentalfrostbyte.jello.hud.SigmaHudElement.Anchor;
  * @param shown   false when the user hid the element in the editor
  */
 public record HudLayout(Anchor anchor, int offsetX, int offsetY, int layer, boolean shown) {
-    /** Inward margin for elements placed at their default anchor (until C8 has defaultOffsetX/Y, CR-M6-1). */
-    public static final int DEFAULT_MARGIN = 10;
-
+    /** Where an element sits until the user moves it: its default anchor, inset and layer (C8). */
     public static HudLayout defaultsOf(SigmaHudElement element) {
-        return new HudLayout(element.defaultAnchor(), DEFAULT_MARGIN, DEFAULT_MARGIN, 0, true);
+        return new HudLayout(element.defaultAnchor(), element.defaultOffsetX(), element.defaultOffsetY(), element.defaultLayer(), true);
     }
 
     /** 0 = left, 1 = centre, 2 = right ({@code Anchor} is declared row by row). */

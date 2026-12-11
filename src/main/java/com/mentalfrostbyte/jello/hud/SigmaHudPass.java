@@ -34,8 +34,17 @@ public final class SigmaHudPass {
     private SigmaHudPass() {
     }
 
-    /** Called once from client init (Client.start, after managers exist). */
+    private static boolean initialized;
+
+    /**
+     * Loads {@code hud.json} and registers the pass. Idempotent: {@code NotificationManager.init()} calls it, and
+     * Client.start may call it too.
+     */
     public static void init() {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
         HudLayoutStore.load();
         HudElementRegistry.addLast(ID, SigmaHudPass::extract);
     }
@@ -69,6 +78,9 @@ public final class SigmaHudPass {
         List<SigmaHudElement> elements = new ArrayList<>();
         for (SigmaHudElement element : HudRegistry.all()) {
             if (element instanceof ModuleHudElement || !element.isVisible()) {
+                continue;
+            }
+            if (element.hideInDebug() && HudState.isDebugOpen()) {
                 continue;
             }
             if (HudLayoutStore.get(element).shown()) {

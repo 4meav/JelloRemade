@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.hud.editor;
 
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.hud.HudLayout;
@@ -314,13 +316,23 @@ public class HudEditorScreen extends Screen {
                     : box.element == this.selected ? FRAME_SELECTED
                     : box == hover ? FRAME_HOVER
                     : FRAME;
-            // TODO(CR-M6-1): draw renderPreview() inside hidden non-module elements once C8 has it.
+            if (!box.shown && !(box.element instanceof ModuleHudElement)) {
+                GL11.glPushMatrix();
+                GL11.glTranslatef((float) box.x, (float) box.y, 0.0F);
+                try {
+                    box.element.renderPreview(partialTicks);
+                } catch (RuntimeException e) {
+                    Client.logger.error("HUD element {} failed to draw its preview", box.element.id(), e);
+                } finally {
+                    GL11.glPopMatrix();
+                }
+            }
             outline(box.x, box.y, box.width, box.height, color);
         }
 
         Box label = this.selected != null ? this.boxOf(boxes, this.selected) : hover;
         if (label != null) {
-            String text = nameOf(label.element) + (label.shown ? "" : " (hidden)");
+            String text = label.element.displayName() + (label.shown ? "" : " (hidden)");
             int textWidth = ResourceRegistry.JelloLightFont14.getWidth(text);
             int textY = label.y >= 18 ? label.y - 17 : label.y + label.height + 3;
             RenderUtil.drawRect((float) label.x, (float) textY, (float) (label.x + textWidth + 8), (float) (textY + 15), 0xA0000000);
@@ -332,11 +344,6 @@ public class HudEditorScreen extends Screen {
         RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) ((screenWidth - helpWidth) / 2), (float) (screenHeight - 24), help, 0xC0FFFFFF);
 
         super.draw(partialTicks);
-    }
-
-    /** TODO(CR-M6-1): SigmaHudElement.displayName() once C8 has it. */
-    private static String nameOf(SigmaHudElement element) {
-        return element instanceof ModuleHudElement module ? module.displayName() : element.id();
     }
 
     private static void outline(int x, int y, int width, int height, int color) {

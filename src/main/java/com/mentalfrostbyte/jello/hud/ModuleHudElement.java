@@ -103,6 +103,7 @@ public final class ModuleHudElement implements SigmaHudElement {
         return this.id;
     }
 
+    @Override
     public String displayName() {
         return this.displayName;
     }
