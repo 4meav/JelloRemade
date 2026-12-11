@@ -4,6 +4,7 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"BlockCollisionsMixin",
+		"ChatComponentMixin",
 		"ClientInputAccessor",
 		"ConnectionMixin",
 		"EntityMixin",
@@ -18,7 +19,8 @@
 		"ModelBlockRendererMixin",
 		"MouseInputMixin",
 		"PlayerMixin",
-		"RealmsClientAccessor"
+		"RealmsClientAccessor",
+		"ScreenEffectRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
