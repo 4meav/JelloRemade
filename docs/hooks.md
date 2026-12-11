@@ -16,6 +16,9 @@ Unless the row says otherwise, events fire on the **render (main) thread**.
 | `EventSafeWalk` | `Player.maybeBackOffFromEdge`, local player only: pre (`onEdge=true`) on entry, post (`onEdge=false`) on every exit | n/a | Post runs before `collide`, so a step height set there applies to this move. `SAFE` forces the back-off, bypassing the flying, upward-motion, mover-type, sneak and on-ground checks. |
 | `EventBlockCollision` | `BlockCollisions.computeNext`, each block shape looked up for the local player | n/a | **Main thread** (the player's own collision queries; other entities and the server never fire it). Covers every axis and edge or pose checks. `getBlockPos()` is vanilla's mutable cursor: copy it to keep it. |
 | `EventMoveButton`, `EventMoveInput` | `LocalPlayer.aiStep`, after `input.tick()`, before `EventSlowDown` | n/a | Impulses use the old units (-1..1 per axis). Changes are written back into `input.keyPresses` (jump, sneak, directions) and `moveVector` (normalized only when longer than 1) (CR-M2-3). A changed `sneakFactor` replaces the sneaking-speed attribute in `modifyInput`. |
+| `EventMoveFlying` | `Entity.moveRelative`, local player only | skips the acceleration | strafe/forward are the input's x/z, friction the speed, yaw the direction the input turns with. |
+| `EventMoveRideable` | `Entity.move` of the entity the local player rides, client copy only | skips the move | x/y/z replace the movement. The integrated server's copy of the vehicle never fires (the old id check did). |
+| `EventKeepSprint` | the `causeExtraKnockback` call in `Player.attack`, local player, after a hit lands | skips the knockback block | `greater` starts as "this hit knocks back"; `greater = false` also skips it (target knockback, own x0.6 slowdown, sprint stop). Only hits the client registers fire it: other players, vehicles, item frames, crystals (mobs never did, in 1.16 either). Spear and other piercing attacks don't fire it. |
 | `EventPushBlock` | `LocalPlayer.moveTowardsClosestSpace` HEAD | skips the push | |
 | `EventUpdatePlayerActionState` | `LocalPlayer.applyInput` HEAD | n/a | |
 | `EventSlowDown` | `LocalPlayer.aiStep`, after `input.tick()`, only while using an item and not riding | input multiplier 1.0 and no item-use sprint block (CR-M2-4) | `slowDown` replaces `itemUseSpeedMultiplier()` in `modifyInput`. |
@@ -33,6 +36,8 @@ Unless the row says otherwise, events fire on the **render (main) thread**.
 | `EventRender2DCustom` | Fabric HUD element before `VanillaHudElements.CROSSHAIR`, inside a Sigma HUD frame | n/a | Only when it has listeners. Draws above all camera overlays (vanilla merged vignette and pumpkin into one element). |
 | `EventRenderNameTag` | `EntityRenderer.extractNameTags`, on the `shouldShowName` result, for any entity vanilla would label | hides the tag | Render thread, during render-state extraction. |
 | `EventRenderBlocks` | `ModelBlockRenderer.shouldRenderFace` HEAD | hides the face | `setShouldRenderSide(true)` forces the face. **Chunk-build worker threads**: listeners must be thread-safe. Not covered yet: Sodium. |
+| `EventRenderChat` | `ChatComponent` layout (drawing and click/hover detection) | n/a | `yOffset` in GUI pixels, negative is up. Fires once per layout pass, not per line; clicks follow the moved chat. |
+| `EventRenderFire` | `ScreenEffectRenderer.submit` HEAD (per frame), and `submitFire` with `fireHeight` 0.9 | first: hides the in-wall, water and fire overlays (the totem animation stays) | Second: `fireHeight` becomes the fire quads' alpha. |
 | `EventRenderGUI` | around `Hud.displayScoreboardSidebar`, only with an objective shown (CR-M6-2) | pre: skips the sidebar | `getGraphics()` is the HUD extractor. |
 | `EventKeyPress` | `KeyboardHandler.keyPress` HEAD (no screen; TAB in chat) and `MouseHandler.onButton` HEAD (no screen) | swallows the input | Old GLFW key and button codes (`KeyManager.toGlfwKey`). Keybinds toggle on press only. |
 | `EventMouseHover` | key or mouse release, no screen | mouse: swallows the release | Old key-release event, misnamed. |
@@ -42,7 +47,7 @@ Texture cleanup: `Client.releaseTextures()` runs at `GameRenderer.render` TAIL.
 
 Crosshair pick: while `RotationService.isPickOverride()` is set, `LocalPlayer.pick` aims the block and entity pick along `RotationService.getYaw()/getPitch()` (KillAura "Raytrace"). After the pick in `Minecraft.tick`, `RotationService.resetToPlayer` clears the override. `RotationService.onRotationSent` runs after each `EventMotion` send.
 
-Key binds: `KeyManager.press` toggles modules and opens screen binds through `GuiManager.openScreenByName`. A fresh config binds Right Shift to "Click GUI" and B to "Baritone Hub" (W2-3).
+Key binds: `KeyManager.press` toggles modules and opens screen binds through `GuiManager.openScreenByName`. A press that opens a screen is consumed, so the new screen never sees it (keyboard and mouse). A fresh config binds Right Shift to "Click GUI" and B to "Baritone Hub" (W2-3).
 
 `GameTimer`: `Minecraft.getTickTargetMillis` (the tick length `DeltaTracker.Timer` divides by) is divided by `GameTimer.getSpeed()`. The vanilla value already follows the server's `TickRateManager`.
 
