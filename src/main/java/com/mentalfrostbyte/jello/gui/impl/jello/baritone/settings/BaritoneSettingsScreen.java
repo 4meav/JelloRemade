@@ -45,6 +45,8 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
     private ScrollableContentPanel rows;
     private List<String> shown = List.of();
     private long resetArmedAt;
+    /** Last edit time, 0 when saved. Saves 1 s after the last change, so a close by any path keeps edits. */
+    private static long dirtyAt;
 
     public BaritoneSettingsScreen() {
         super("BaritoneSettings", "Baritone settings", WIDTH, HEIGHT, SIDEBAR);
@@ -82,7 +84,12 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
     protected void onClose() {
         if (this.settings != null) {
             this.settings.save();
+            dirtyAt = 0L;
         }
+    }
+
+    static void changed() {
+        dirtyAt = System.currentTimeMillis();
     }
 
     private void onResetAll() {
@@ -121,6 +128,10 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
         this.resetAll.setText(System.currentTimeMillis() - this.resetArmedAt < CONFIRM_MS ? "Click again to reset all" : "Reset to Sigma defaults");
         if (this.settings == null) {
             return;
+        }
+        if (dirtyAt > 0L && System.currentTimeMillis() - dirtyAt > 1000L) {
+            this.settings.save();
+            dirtyAt = 0L;
         }
 
         int[] changed = new int[PathingSettings.Group.values().length];
@@ -212,18 +223,27 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
                 controlW = 24;
                 this.addToList(this.box = new Checkbox(this, "value", width - 30 - 24, (height - 24) / 2, 24, 24));
                 this.box.method13705(Boolean.TRUE.equals(entry.value()), false);
-                this.box.onPress(element -> entry.set(this.box.method13703()));
+                this.box.onPress(element -> {
+                    entry.set(this.box.method13703());
+                    changed();
+                });
             } else {
                 controlW = FIELD_W;
                 this.addToList(this.field = new TextField(this, "value", width - 30 - FIELD_W, (height - 30) / 2, FIELD_W, 30, TextField.field20741,
                         entry.valueAsString(), "", ResourceRegistry.JelloLightFont14));
                 this.field.setRoundedThingy(false);
-                this.field.addChangeListener(field -> this.invalid = !entry.setFromString(field.getText().trim()));
+                this.field.addChangeListener(field -> {
+                    this.invalid = !entry.setFromString(field.getText().trim());
+                    if (!this.invalid) {
+                        changed();
+                    }
+                });
             }
             this.addToList(this.reset = new TextButton(this, "reset", width - 30 - controlW - 34, (height - 24) / 2, 22, 24,
                     ColorHelper.field27961, "↺", ResourceRegistry.JelloLightFont18));
             this.reset.onClick((screen, button) -> {
                 entry.reset();
+                changed();
                 this.invalid = false;
                 if (this.box != null) {
                     this.box.method13705(Boolean.TRUE.equals(entry.value()), false);

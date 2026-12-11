@@ -70,7 +70,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
         });
         String force = "Force stop";
         this.card.addToList(this.forceStopButton = new TextButton(this.card, "forceStop",
-                SPLIT - 30 - ResourceRegistry.JelloLightFont14.getWidth(force), h - 100, ResourceRegistry.JelloLightFont14.getWidth(force), 20,
+                170, h - 26, ResourceRegistry.JelloLightFont14.getWidth(force), 20,
                 new ColorHelper(ClientColors.PALE_YELLOW.getColor()), force, ResourceRegistry.JelloLightFont14));
         this.forceStopButton.onClick((screen, button) -> W2Services.pathing().forceStop());
         this.forceStopButton.setSelfVisible(false);
