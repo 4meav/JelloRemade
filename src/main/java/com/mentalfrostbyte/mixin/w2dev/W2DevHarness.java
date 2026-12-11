@@ -6,6 +6,9 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -29,17 +32,21 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -380,6 +387,82 @@ public final class W2DevHarness {
             }
             case 43 -> {
                 shot(mc, "s-settings-reset");
+                mc.gui.setScreen(new MapsHolder(Component.literal("Jello Maps")));
+                step = 59;
+                next(40);
+            }
+            // ---- Maps with lane UX's UxMapFrame: pin card, More to the editor, list selection, right-click, zoom, route ----
+            case 60 -> {
+                shot(mc, "s-maps-ux-open");
+                clickPin(mc, village());
+                next(30);
+            }
+            case 61 -> {
+                shot(mc, "s-maps-card");
+                clickUxButton(mc, "more");
+                next(40);
+            }
+            case 62 -> {
+                shot(mc, "s-maps-editor-from-card");
+                clickMapEmpty(mc);
+                next(20);
+            }
+            case 63 -> {
+                clickChild(mc, "waypoint " + village().id());
+                next(40);
+            }
+            case 64 -> {
+                shot(mc, "s-maps-list-select");
+                clickMapEmpty(mc);
+                next(20);
+            }
+            case 65 -> {
+                MapFrame frame = mapFrame();
+                click(mc, frame.method13271() + frame.getWidthA() / 2.0 + 150, frame.method13272() + frame.getHeightA() / 2.0 - 60, InputConstants.MOUSE_BUTTON_RIGHT);
+                next(20);
+            }
+            case 66 -> {
+                shot(mc, "s-maps-right-click");
+                clickMapEmpty(mc);
+                next(10);
+            }
+            case 67 -> {
+                // zoom in around the player, where the Village pin stays in view
+                clickUxButton(mc, "recenter");
+                next(40);
+            }
+            case 68 -> {
+                clickUxButton(mc, "in");
+                next(10);
+            }
+            case 69 -> {
+                clickUxButton(mc, "in");
+                next(40);
+            }
+            case 70 -> {
+                shot(mc, "s-maps-zoomed-in");
+                clickPin(mc, village());
+                next(30);
+            }
+            case 71 -> {
+                clickUxButton(mc, "go");
+                next(40);
+            }
+            case 72 -> {
+                shot(mc, "s-maps-route");
+                LOGGER.info("[W2 harness] status on the map: {}", PathingService.get().status());
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                next(15);
+            }
+            case 73 -> {
+                shot(mc, "s-world-route");
+                LOGGER.info("[W2 harness] status in the world: {}; route {}", PathingService.get().status(), RouteOverlay.current());
+                addRouteProbes(mc);
+                next(5);
+            }
+            case 74 -> {
+                shot(mc, "s-world-route-probes");
+                PathingService.get().stop();
                 next(10);
             }
             default -> {
@@ -452,6 +535,94 @@ public final class W2DevHarness {
         mc.mouseHandler.onButton(handle, info, 1);
         pendingRelease = info;
         LOGGER.info("[W2 harness] click {} at {},{}", button, (int) x, (int) y);
+    }
+
+    // ---- lane UX's map (private members read by reflection: dev harness only) ----
+
+    private static Waypoint village() {
+        return WaypointStore.current().all().stream().filter(w -> w.name().equals("Village")).findFirst()
+                .orElseThrow(() -> new IllegalStateException("No Village waypoint"));
+    }
+
+    private static MapFrame mapFrame() {
+        return ((MapsScreen) root()).field21036.field20614;
+    }
+
+    private static UxMapFrame uxFrame() {
+        if (mapFrame() instanceof UxMapFrame ux) {
+            return ux;
+        }
+        throw new IllegalStateException("The map is not lane UX's UxMapFrame");
+    }
+
+    /** Left-clicks the frame's left edge, clear of pins, popovers and controls (closes the card and popovers). */
+    private static void clickMapEmpty(Minecraft mc) {
+        MapFrame frame = mapFrame();
+        click(mc, frame.method13271() + 40, frame.method13272() + frame.getHeightA() / 2.0, InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    private static void clickUxButton(Minecraft mc, String name) {
+        UxMapFrame ux = uxFrame();
+        try {
+            Method buttons = UxMapFrame.class.getDeclaredMethod("buttons");
+            buttons.setAccessible(true);
+            float[] r = ((Map<?, ?>) buttons.invoke(ux)).get(name) instanceof float[] f ? f : null;
+            if (r == null) {
+                throw new IllegalStateException("No map button '" + name + "'");
+            }
+            click(mc, ux.method13271() + r[0] + r[2] / 2.0, ux.method13272() + r[1] + r[3] / 2.0, InputConstants.MOUSE_BUTTON_LEFT);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot read the map buttons", e);
+        }
+    }
+
+    private static void clickPin(Minecraft mc, Waypoint waypoint) {
+        UxMapFrame ux = uxFrame();
+        try {
+            Field hits = UxMapFrame.class.getDeclaredField("pinHits");
+            hits.setAccessible(true);
+            for (Object hit : (List<?>) hits.get(ux)) {
+                Method w = hit.getClass().getDeclaredMethod("waypoint");
+                Method x = hit.getClass().getDeclaredMethod("x");
+                Method y = hit.getClass().getDeclaredMethod("y");
+                w.setAccessible(true);
+                x.setAccessible(true);
+                y.setAccessible(true);
+                if (((Waypoint) w.invoke(hit)).id().equals(waypoint.id())) {
+                    click(mc, ux.method13271() + (float) x.invoke(hit), ux.method13272() + (float) y.invoke(hit), InputConstants.MOUSE_BUTTON_LEFT);
+                    return;
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot read the map pins", e);
+        }
+        throw new IllegalStateException("No pin drawn for " + waypoint.name());
+    }
+
+    /**
+     * Two test lines through UxRender.worldStrip, as RouteOverlay draws its route (1.02 below the eye, 4 px):
+     * magenta starts 2 blocks ahead of the player, yellow starts at the player's feet (in the camera plane, like the
+     * route's first point), 2 blocks to the side. Both end 20 blocks ahead.
+     */
+    private static void addRouteProbes(Minecraft mc) {
+        Vec3 feet = mc.player.position().add(0, 0.6, 0);
+        Vec3 look = new Vec3(mc.player.getLookAngle().x, 0, mc.player.getLookAngle().z).normalize();
+        Vec3 side = new Vec3(-look.z, 0, look.x).scale(2);
+        Vec3[] ahead = {feet.add(look.scale(2)), feet.add(look.scale(20))};
+        Vec3[] fromFeet = {feet.add(side), feet.add(side).add(look.scale(20))};
+        UxRender.onWorldPass(() -> {
+            Vec3 cam = UxRender.camera();
+            for (Vec3[] probe : new Vec3[][]{ahead, fromFeet}) {
+                double[] xyz = new double[6];
+                for (int i = 0; i < 2; i++) {
+                    xyz[i * 3] = probe[i].x - cam.x;
+                    xyz[i * 3 + 1] = probe[i].y - cam.y;
+                    xyz[i * 3 + 2] = probe[i].z - cam.z;
+                }
+                UxRender.worldStrip(xyz, null, 4.0F, probe == ahead ? 0xFFFF00FF : 0xFFFFFF00);
+            }
+        });
+        LOGGER.info("[W2 harness] route probes from {} looking {}", feet, look);
     }
 
     private static void setCursor(Minecraft mc, double x, double y) {
