@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
+import com.mentalfrostbyte.jello.hud.dev.HudCapture;
 import com.mentalfrostbyte.jello.managers.NotificationManager;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -47,6 +48,7 @@ public final class SigmaHudPass {
         initialized = true;
         HudLayoutStore.load();
         HudElementRegistry.addLast(ID, SigmaHudPass::extract);
+        HudCapture.init();
     }
 
     private static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {

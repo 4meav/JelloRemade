@@ -27,6 +27,8 @@ Append requests here (lane, contract, what, why, proposed signature). The contra
   ```
 - **`HudRegistry.register`:** a duplicate id replaces the old element (keeping its slot) instead of throwing.
 
+- **Status:** approved by the integrator and implemented by M6 (C8 owner after contracts-v1) at d9692ba: `SigmaHudElement` defaults as above, `HudRegistry.register` replaces in place (`LinkedHashMap.put` keeps the slot).
+
 ### CR-M6-2: C1 `EventRenderGUI` carries the graphics
 - **Why:** Jello ActiveMods pushes the scoreboard sidebar down by its list height (1.16 `GL11.glTranslatef` around `renderScoreboard`). In 26.3 that is a pose translate on the extractor.
 - **Proposed:**

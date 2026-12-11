@@ -1,0 +1,250 @@
+package com.mentalfrostbyte.jello.hud.dev;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPreset;
+import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets;
+import net.minecraft.world.level.levelgen.presets.WorldPreset;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * DEV ONLY, remove before release (like F2's CompatTestScreen). With {@code SIGMA_HUD_CAPTURE=<dir>} in a dev launch it
+ * runs lane V's jello-world HUD scenario on the new client and saves PNGs to {@code <dir>}, then quits:
+ * void spectator world at noon facing south, then the HUD modules, a notification, and the HUD editor.
+ *
+ * <p>The modules are still {@code @InDevelopment}, so the harness forces them on ({@code enabled} plus bus
+ * registration), which the normal toggle refuses.
+ */
+public final class HudCapture {
+    private static final String OUT = System.getenv("SIGMA_HUD_CAPTURE");
+    /** {@code classic} runs lane V's classic.txt HUD part instead of jello-world.txt. */
+    private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
+    private static final String WORLD = "m6-hud-capture";
+    private static final String[] JELLO_MODULES = {
+            "TabGUI", "ActiveMods", "KeyStrokes", "Compass", "Coords", "MiniMap", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
+    private static final String[] CLASSIC_MODULES = {"TabGUI", "ActiveMods", "ChatCleaner", "AutoRespawn"};
+
+    private record Step(long atMs, Runnable action) {
+    }
+
+    private static final List<Step> STEPS = new ArrayList<>();
+    private static int stage;
+    private static int worldTicks;
+    private static long mark;
+    private static int next;
+    private static int pendingSaves;
+
+    private HudCapture() {
+    }
+
+    public static boolean isActive() {
+        return OUT != null && FabricLoader.getInstance().isDevelopmentEnvironment();
+    }
+
+    public static void init() {
+        if (!isActive()) {
+            return;
+        }
+        Client.logger.info("HUD capture: saving to {}", OUT);
+        ClientTickEvents.END_CLIENT_TICK.register(HudCapture::tick);
+    }
+
+    private static void tick(Minecraft mc) {
+        try {
+            run(mc);
+        } catch (RuntimeException e) {
+            Client.logger.error("HUD capture failed at stage {}", stage, e);
+            mc.stop();
+        }
+    }
+
+    private static final long STARTED = System.currentTimeMillis();
+
+    private static void run(Minecraft mc) {
+        if (stage < 3 && System.currentTimeMillis() - STARTED > 180_000L) {
+            Client.logger.error("HUD capture: timed out at stage {}", stage);
+            stage = 3;
+            mc.stop();
+            return;
+        }
+        // An unfocused window opens the pause menu; the capture must not wait on it.
+        if (stage >= 1 && mc.gui.screen() instanceof PauseScreen) {
+            mc.gui.setScreen(null);
+        }
+        switch (stage) {
+            case 0 -> {
+                // Wait for the title (or mode switch) screen, after the startup overlay.
+                if (mc.gui.overlay() != null || mc.gui.screen() == null) {
+                    return;
+                }
+                // Lane V's fixture options: no clouds, no tutorial toast, render distance 4.
+                mc.options.cloudStatus().set(CloudStatus.OFF);
+                mc.options.renderDistance().set(4);
+                mc.options.tutorialStep = TutorialSteps.NONE;
+                mc.options.pauseOnLostFocus = false;
+                mc.getTutorial().setStep(TutorialSteps.NONE);
+                ClientMode mode = CLASSIC ? ClientMode.CLASSIC : ClientMode.JELLO;
+                if (Client.getInstance().clientMode != mode) {
+                    Client.getInstance().setupClient(mode);
+                }
+                if (mc.getLevelSource().levelExists(WORLD)) {
+                    mc.createWorldOpenFlows().openWorld(WORLD, mc::stop);
+                } else {
+                    createVoidWorld(mc);
+                }
+                stage = 1;
+            }
+            case 1 -> {
+                if (mc.player == null || mc.level == null || mc.gui.screen() != null) {
+                    return;
+                }
+                if (++worldTicks == 40) {
+                    command(mc, "gamemode spectator");
+                    command(mc, "time set 6000");
+                    command(mc, "tp @s 0.5 80 0.5 0 0");
+                } else if (worldTicks == 80) {
+                    buildScenario(mc);
+                    mark = System.currentTimeMillis();
+                    stage = 2;
+                }
+            }
+            case 2 -> {
+                long elapsed = System.currentTimeMillis() - mark;
+                while (next < STEPS.size() && elapsed >= STEPS.get(next).atMs) {
+                    STEPS.get(next++).action.run();
+                }
+                if (next >= STEPS.size() && pendingSaves == 0) {
+                    stage = 3;
+                    mc.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void buildScenario(Minecraft mc) {
+        STEPS.add(new Step(0, () -> capture(mc, "world_plain")));
+        STEPS.add(new Step(200, () -> {
+            for (String name : CLASSIC ? CLASSIC_MODULES : JELLO_MODULES) {
+                forceEnable(name);
+            }
+        }));
+        if (CLASSIC) {
+            STEPS.add(new Step(3200, () -> capture(mc, "classic_hud")));
+            STEPS.add(new Step(3400, () -> {
+            }));
+            return;
+        }
+        STEPS.add(new Step(500, () -> capture(mc, "hud_t300")));
+        STEPS.add(new Step(5200, () -> capture(mc, "hud")));
+        STEPS.add(new Step(5300, () -> Client.getInstance().notificationManager.send(new Notification("Capture", "Notification body text"))));
+        STEPS.add(new Step(5700, () -> capture(mc, "notify_t400")));
+        STEPS.add(new Step(6800, () -> capture(mc, "notify")));
+        STEPS.add(new Step(7000, HudEditorScreen::open));
+        STEPS.add(new Step(7600, () -> capture(mc, "editor")));
+        // Drag KeyStrokes (press, move, release in one tick, so the real mouse cannot interfere).
+        STEPS.add(new Step(7700, () -> {
+            if (SigmaScreenHost.current() != null && SigmaScreenHost.current().getRoot() instanceof HudEditorScreen editor) {
+                editor.onClick(85, 300, 0);
+                editor.updatePanelDimensions(885, 500);
+                editor.onClick2(885, 500, 0);
+            }
+        }));
+        STEPS.add(new Step(8100, () -> capture(mc, "editor_dragged")));
+        STEPS.add(new Step(8300, () -> mc.gui.setScreen(null)));
+        STEPS.add(new Step(8900, () -> capture(mc, "hud_moved")));
+        STEPS.add(new Step(9000, () -> {
+            HudLayoutStore.reset("sigma.keystrokes");
+            HudLayoutStore.save();
+        }));
+        STEPS.add(new Step(9500, () -> capture(mc, "hud_reset")));
+        STEPS.add(new Step(9700, () -> {
+        }));
+    }
+
+    private static void forceEnable(String name) {
+        Module module = Client.getInstance().moduleManager.getModuleByName(name);
+        if (module == null) {
+            Client.logger.warn("HUD capture: no module {}", name);
+            return;
+        }
+        if (!module.enabled) {
+            module.enabled = true;
+            team.sdhq.eventBus.EventBus.register(module);
+            module.onEnable();
+        }
+    }
+
+    /** Runs as the player on the integrated server, without chat feedback (V's captures have no chat). */
+    private static void command(Minecraft mc, String command) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null) {
+                server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withSuppressedOutput(), command);
+            }
+        });
+    }
+
+    private static void capture(Minecraft mc, String name) {
+        pendingSaves++;
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> save(image, name));
+    }
+
+    private static void save(NativeImage image, String name) {
+        try (image) {
+            File file = new File(OUT, name + ".png");
+            Files.createDirectories(file.getAbsoluteFile().getParentFile().toPath());
+            image.writeToFile(file);
+            Client.logger.info("HUD capture: saved {}", file.getAbsolutePath());
+        } catch (IOException e) {
+            Client.logger.error("HUD capture: could not save {}", name, e);
+        } finally {
+            pendingSaves--;
+        }
+    }
+
+    private static void createVoidWorld(Minecraft mc) {
+        LevelSettings settings = new LevelSettings(WORLD, GameType.SPECTATOR,
+                new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
+        mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(0L, false, false), provider -> {
+            HolderGetter<WorldPreset> presets = provider.lookupOrThrow(Registries.WORLD_PRESET);
+            WorldDimensions flat = presets.getOrThrow(WorldPresets.FLAT).value().createWorldDimensions();
+            HolderGetter<FlatLevelGeneratorPreset> flats = provider.lookupOrThrow(Registries.FLAT_LEVEL_GENERATOR_PRESET);
+            return flat.replaceOverworldGenerator(provider,
+                    new FlatLevelSource(flats.getOrThrow(FlatLevelGeneratorPresets.THE_VOID).value().settings()));
+        }, mc.gui.screen());
+    }
+}

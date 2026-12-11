@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
+import com.mentalfrostbyte.jello.gui.host.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.Client;
@@ -53,15 +55,21 @@ public class KeyStrokes extends Module {
         Keystroke[] keystrokes = Keystroke.values();
         for (Keystroke keystroke : keystrokes) {
             assert keystroke.getKeyBinding() != null;
-            if (key == keyCode(keystroke.getKeyBinding())) {
+            // EventKeyPress carries 26.3 key values (SDL scancodes), the same space as the mapping's key.
+            if (key == ((KeyMappingAccessor) keystroke.getKeyBinding()).sigma$getKey().getValue()) {
                 return keystroke;
             }
         }
         return null;
     }
 
+    /**
+     * The bound key as a 1.16 (GLFW) key code, for {@code RenderUtil.getKeyName}. 26.3 keyboard keys are SDL scancodes
+     * (W = 26) and are translated; mouse buttons keep their index, as 1.16's {@code getKeyCode()} did.
+     */
     private static int keyCode(KeyMapping mapping) {
-        return ((KeyMappingAccessor) mapping).sigma$getKey().getValue();
+        InputConstants.Key key = ((KeyMappingAccessor) mapping).sigma$getKey();
+        return key.getType() == InputConstants.Type.KEYBOARD ? GLFW.fromSdlKey(key.getValue()) : key.getValue();
     }
 
     @EventTarget
