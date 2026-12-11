@@ -231,7 +231,79 @@ public final class GlState {
     }
 
     static boolean inFrame() {
-        return target != null;
+        return target != null || GlWorld.active;
+    }
+
+    /**
+     * Starts a world frame (see {@link SigmaFrame#beginWorld}): the state 1.16 set up around {@code EventRender3D}.
+     * Modelview = camera rotation only (modules subtract the camera position themselves), projection = the level
+     * projection in GL conventions, depth test off and no depth write, lighting off.
+     */
+    static void beginWorldFrame(Matrix4f levelProjection, Matrix4f viewRotation, float depthFar) {
+        Runnable task;
+        while ((task = renderThreadTasks.poll()) != null) {
+            task.run();
+        }
+
+        flushDeletes();
+        Minecraft mc = Minecraft.getInstance();
+        guiScale = Math.max(1, mc.getWindow().getGuiScale());
+        framebufferWidth = Math.max(1, mc.getWindow().getWidth());
+        framebufferHeight = Math.max(1, mc.getWindow().getHeight());
+        droppedOutsideFrame = 0;
+
+        projectionStack.clear();
+        projection = GlWorld.begin(levelProjection, depthFar, framebufferWidth, framebufferHeight);
+        projectionStack.push(projection);
+        modelviewStack.clear();
+        modelview = new Matrix4f(viewRotation);
+        modelviewStack.push(modelview);
+        baseModelviewDepth = modelviewStack.size();
+        textureStack.clear();
+        textureMatrix = new Matrix4f();
+        textureStack.push(textureMatrix);
+        matrixMode = GL11.GL_MODELVIEW;
+
+        viewportX = 0;
+        viewportY = 0;
+        viewportW = framebufferWidth;
+        viewportH = framebufferHeight;
+        scissorTest = false;
+        colorR = colorG = colorB = colorA = 1.0F;
+        depthTest = false;
+        depthMask = false;
+        depthFunc = GL11.GL_LEQUAL;
+        lighting = false;
+        texture2D = true;
+        boundTexture = 0;
+        alphaTest = false;
+        // 1.16 WorldRenderer.updateCameraAndRender ends with shadeModel(GL_FLAT) and disableBlend().
+        shadeModel = GL11.GL_FLAT;
+        blend = false;
+        beginMode = -1;
+        imCount = 0;
+        RenderSystem116.syncCacheWithState();
+    }
+
+    static void endWorldFrame() {
+        if (beginMode != -1) {
+            warnOnce("unbalanced-begin-world", "glBegin without glEnd at the end of a Sigma world frame");
+            beginMode = -1;
+            imCount = 0;
+        }
+
+        if (modelviewStack.size() != baseModelviewDepth) {
+            warnOnce("unbalanced-matrix-world", "unbalanced glPushMatrix/glPopMatrix in a Sigma world frame (depth "
+                    + modelviewStack.size() + " != " + baseModelviewDepth + ")");
+        }
+
+        try {
+            GlWorld.end();
+        } finally {
+            // As 1.16 after EventRender3D.
+            depthTest = true;
+            depthMask = true;
+        }
     }
 
     // ================================================================ matrices
@@ -330,7 +402,12 @@ public final class GlState {
             case GL11.GL_POINT_SMOOTH -> pointSmooth = enabled;
             case GL11.GL_LINE_SMOOTH -> lineSmooth = enabled;
             case GL11.GL_POLYGON_SMOOTH -> polygonSmooth = enabled;
-            case GL11.GL_STENCIL_TEST -> stencilTest = enabled;
+            case GL11.GL_STENCIL_TEST -> {
+                stencilTest = enabled;
+                if (!enabled) {
+                    GlWorld.entityMaskSource = false;
+                }
+            }
             case GL11.GL_POLYGON_OFFSET_FILL -> polygonOffsetFill = enabled;
             case GL11.GL_COLOR_MATERIAL -> colorMaterial = enabled;
             case GL11.GL_FOG -> fog = enabled;
@@ -627,9 +704,14 @@ public final class GlState {
             return;
         }
 
+        if (GlWorld.active) {
+            GlWorld.submit(mode, pos, uv, colors, count);
+            return;
+        }
+
         if (target == null) {
             droppedOutsideFrame++;
-            warnOnce("outside-frame", "draw call outside a SigmaFrame dropped (3D world mode is TODO lane B)");
+            warnOnce("outside-frame", "draw call outside a Sigma frame (2D or world) dropped");
             return;
         }
 
@@ -709,7 +791,7 @@ public final class GlState {
 
     // ---------------------------------------------------------------- primitive emitters
 
-    private static float packedAlphaTest() {
+    static float packedAlphaTest() {
         if (!alphaTest) {
             return 7 * 4.0F;
         }
@@ -728,7 +810,7 @@ public final class GlState {
     }
 
     /** Scissor rect in framebuffer px, top-left origin: x0, y0, x1, y1. */
-    private static int[] scissorRect() {
+    static int[] scissorRect() {
         if (!scissorTest) {
             return new int[]{-32768, -32768, 32767, 32767};
         }
@@ -759,7 +841,7 @@ public final class GlState {
             }
         }
 
-        pipeline = textured ? SigmaPipelines.GUI_TEX : SigmaPipelines.GUI_COLOR;
+        pipeline = SigmaPipelines.gui(textured, blend);
         int[] sc = scissorRect();
         float[] xs = {gui[a * 2], gui[b * 2], gui[c * 2]};
         float[] ys = {gui[a * 2 + 1], gui[b * 2 + 1], gui[c * 2 + 1]};
@@ -785,7 +867,7 @@ public final class GlState {
             return;
         }
 
-        prepareBatch(SigmaPipelines.GUI_COLOR, null, null);
+        prepareBatch(SigmaPipelines.gui(false, blend), null, null);
         pushVertex(x0, y0, 0.0F, 0.0F, color, sc, alpha);
         pushVertex(x1, y1, 0.0F, 0.0F, color, sc, alpha);
         pushVertex(x2, y2, 0.0F, 0.0F, color, sc, alpha);

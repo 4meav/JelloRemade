@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.baritone.common;
 
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
+import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -21,17 +22,24 @@ import java.util.function.IntConsumer;
  */
 public class NavList extends Element {
     public static final int ROW = 44;
+    private final int row;
     private final List<Row> rows = new ArrayList<>();
     private final IntConsumer onSelect;
     private int selected;
     private float barY = -1.0F;
 
     public NavList(CustomGuiScreen parent, String name, int x, int y, int width, List<String> labels, int selected, IntConsumer onSelect) {
-        super(parent, name, x, y, width, labels.size() * ROW, false);
+        this(parent, name, x, y, width, ROW, labels, selected, onSelect);
+    }
+
+    /** With a row height other than {@link #ROW}, for sidebars that must fit a short card. */
+    public NavList(CustomGuiScreen parent, String name, int x, int y, int width, int rowHeight, List<String> labels, int selected, IntConsumer onSelect) {
+        super(parent, name, x, y, width, labels.size() * rowHeight, false);
+        this.row = rowHeight;
         this.onSelect = onSelect;
         this.selected = selected;
         for (int i = 0; i < labels.size(); i++) {
-            Row row = new Row(this, "tab" + i, 0, i * ROW, width, ROW, labels.get(i), i);
+            Row row = new Row(this, "tab" + i, 0, i * rowHeight, width, rowHeight, labels.get(i), i);
             this.rows.add(row);
             this.addToList(row);
         }
@@ -64,10 +72,14 @@ public class NavList extends Element {
 
     @Override
     public void draw(float partialTicks) {
-        float target = (float) (this.yA + this.selected * ROW);
+        float target = (float) (this.yA + this.selected * this.row);
         this.barY = this.barY < 0.0F ? target : this.barY + (target - this.barY) * 0.3F;
+        // drawChildren leaves the frame translated to this list, so the bar goes on after a pop.
+        GL11.glPushMatrix();
         super.draw(partialTicks);
-        RenderUtil.drawRoundedRect2((float) this.xA, this.barY + 10.0F, 3.0F, (float) (ROW - 20), RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks));
+        GL11.glPopMatrix();
+        float bar = Math.max(12.0F, this.row * 0.55F);
+        RenderUtil.drawRoundedRect2((float) this.xA, this.barY + (this.row - bar) / 2.0F, 3.0F, bar, RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks));
     }
 
     private class Row extends Element {
@@ -105,11 +117,12 @@ public class NavList extends Element {
                     RenderUtil2.applyAlpha(RenderUtil2.shiftTowardsBlack(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.03F), tint * partialTicks)
             );
             float alpha = !this.enabled ? 0.25F : (active ? 0.8F : 0.55F);
+            int badgeW = this.badge != null ? ResourceRegistry.JelloLightFont14.getWidth(this.badge) + 12 : 0;
             RenderUtil.drawString(
                     this.getFont(),
                     (float) (this.xA + 30),
                     (float) (this.yA + this.heightA / 2),
-                    this.getText(),
+                    JelloDraw.fit(this.getFont(), this.getText(), this.widthA - 30 - 16 - badgeW),
                     RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), alpha * partialTicks),
                     FontSizeAdjust.field14488,
                     FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2

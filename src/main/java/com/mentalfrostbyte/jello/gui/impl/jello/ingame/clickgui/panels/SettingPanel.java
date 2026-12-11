@@ -19,6 +19,7 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.compat.gl.GL11;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map.Entry;
 
@@ -243,6 +244,33 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 panel.addToList(var11);
                 panel.addToList(var12);
                 var4 += 150 + var5 - 10;
+                break;
+            case BLOCK_LIST:
+            case ITEM_LIST:
+            case ENTITY_TYPE_LIST: {
+                // New in the port: block/item/entity-type lists, laid out like the BOOLEAN2 picker.
+                @SuppressWarnings("unchecked")
+                RegistryListSetting<Object> listSetting = (RegistryListSetting<Object>) setting;
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                RegistryPicker<Object> picker = new RegistryPicker<>(
+                        panel,
+                        setting.getName() + "picker",
+                        panel.getWidthA() - var5,
+                        var4 + 5,
+                        175,
+                        250,
+                        RegistryPicker.entries(listSetting.getRegistry()),
+                        listSetting.getCurrentValue()
+                );
+                this.field21223.put(label, setting);
+                setting.addObserver(changed -> picker.setSelected(listSetting.getCurrentValue()));
+                picker.onPress(element -> listSetting.setCurrentValue(new ArrayList<>(picker.getSelected())));
+                picker.setSize((element, parent) -> element.setXA(panel.getWidthA() - 175 - var5));
+                panel.addToList(label);
+                panel.addToList(picker);
+                var4 += 250 + var5;
+                break;
+            }
         }
 
         return var4 - (var5 - 10);

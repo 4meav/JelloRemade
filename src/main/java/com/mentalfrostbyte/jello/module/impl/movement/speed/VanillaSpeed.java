@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -30,7 +29,7 @@ public class VanillaSpeed extends Module {
 
     @EventTarget
     public void onMove(EventMove event) {
-        MoveEvents.setMotion(event, MovementUtil.getSmartSpeed() * this.getNumberValueBySettingName("Speed"));
+        MovementUtil.setMotion(event, MovementUtil.getSmartSpeed() * this.getNumberValueBySettingName("Speed"));
         if (this.getBooleanValueFromSettingName("AutoJump")) {
             MovementKeys.setDown(mc.options.keyJump, true);
         }

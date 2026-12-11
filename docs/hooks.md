@@ -46,4 +46,6 @@ Key binds: `KeyManager.press` toggles modules and opens screen binds through `Gu
 
 `GameTimer`: `Minecraft.getTickTargetMillis` (the tick length `DeltaTracker.Timer` divides by) is divided by `GameTimer.getSpeed()`. The vanilla value already follows the server's `TickRateManager`.
 
-Not yet hooked: the Sodium path for `EventRenderBlocks`, NoSlow's remaining hooks, the FakeForge brand, lifecycle hooks, `SessionAccess.swap`, and the other dispatch sites from research 01 §5.
+Session swap (C11): `com.mentalfrostbyte.jello.hooks.SessionAccess.swap(User)` switches the game to another account. Call it on the render thread (`Minecraft.getInstance().executeBlocking(() -> SessionAccess.swap(user))`), while disconnected. It replaces `Minecraft.user` and rebuilds what the game built from the old session at startup: the profile and user-properties fetches, the user API service, chat-signing profile keys, telemetry, the chat-report context, the friends service and social manager, and the Realms client and data fetcher. A user with a blank access token gets the offline services.
+
+Not yet hooked: the Sodium path for `EventRenderBlocks`, NoSlow's remaining hooks, the FakeForge brand, lifecycle hooks, and the other dispatch sites from research 01 §5.

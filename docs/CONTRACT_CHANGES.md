@@ -38,6 +38,12 @@ Append requests here (lane, contract, what, why, proposed signature). The contra
 - **What:** on a fresh config, also bind `key.keyboard.b` → screen "Baritone Hub" (next to Right Shift → Click GUI). Needs W2-2.
 - **Why:** the Phase 1 card is mouse-only after one key. B is not a default vanilla binding as far as W2 knows (narrator is Ctrl+B); please check it against 26.3 Options before taking it.
 
+## W2-4: dev-only W2 harness (W2, approved by the integrator 2026-12-11) — TODO(release-remove) at the Phase 2 freeze
+- **What:** one line in `fabric.mod.json` → `{ "config": "sigma.w2dev.mixins.json", "environment": "client" }`, plus W2-owned `mixin/w2dev/**` (a `Minecraft.tick` TAIL hook and `W2DevHarness`).
+- **Why:** desktop clicks are unsafe with several lanes' clients open, so the harness plays the Phase 1 card with real `MouseHandler` events and saves PNGs to `progress\w2\`.
+- **Inert unless** the env var `SIGMA_W2_TEST` is set. Its worlds are `run/saves/w2dev-*` and the next run deletes them.
+- **Remove:** the `fabric.mod.json` line, `sigma.w2dev.mixins.json` and `src/main/java/com/mentalfrostbyte/mixin/w2dev/`.
+
 ## M4 (world render), 2026-12-11
 Full detail of R1-R5 is in the shared note `M4-render-needs.md`. Until B's members land, M4 calls a temporary
 no-op `module/impl/render/worldrender/PendingRender` with the same signatures and swaps to `RenderUtil` after.
@@ -196,6 +202,8 @@ default boolean clearArea(BlockPos corner1, BlockPos corner2) { return false; }
   default boolean hideInDebug() { return false; }
   ```
 - **`HudRegistry.register`:** a duplicate id replaces the old element (keeping its slot) instead of throwing.
+
+- **Status:** approved by the integrator and implemented by M6 (C8 owner after contracts-v1) at d9692ba: `SigmaHudElement` defaults as above, `HudRegistry.register` replaces in place (`LinkedHashMap.put` keeps the slot).
 
 ### CR-M6-2: C1 `EventRenderGUI` carries the graphics
 - **Why:** Jello ActiveMods pushes the scoreboard sidebar down by its list height (1.16 `GL11.glTranslatef` around `renderScoreboard`). In 26.3 that is a pose translate on the extractor.

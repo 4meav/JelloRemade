@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventStopUseItem;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.item.autogapple.BasicAutoGapple;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ItemListSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
@@ -113,7 +114,7 @@ public class AutoEat extends Module {
             return;
         }
 
-        if (this.cooldown > 0 || mc.gui.screen() != null || player.isUsingItem() || !this.shouldEat(player)) {
+        if (this.cooldown > 0 || mc.gui.screen() != null || player.isUsingItem() || BasicAutoGapple.isEating() || !this.shouldEat(player)) {
             return;
         }
 
