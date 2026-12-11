@@ -18,7 +18,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
  * Port of upstream {@code player/InvMove}, renamed GUIMove for Meteor parity. Old configs store it as "InvMove": needs
- * the legacy-name alias (NEEDS.md, CR-M2-1).
+ * the legacy-name alias (Module.addLegacyName, main @a4d2ab1).
  * <ul>
  *   <li>Upstream re-pressed every keyboard binding from raw GLFW state. Here only the movement keys are re-pressed
  *       (jump, sprint, and sneak when "Sneak" is on), polled through SDL ({@link MovementKeys}).</li>
@@ -34,6 +34,7 @@ public class GUIMove extends Module {
 
     public GUIMove() {
         super(ModuleCategory.PLAYER, "GUIMove", "Move freely in the inventory");
+        this.addLegacyName("InvMove");
         this.registerSetting(new BooleanSetting("AACP", "Bypass for AACP", true));
         this.registerSetting(new BooleanSetting("Hypixel", "Bypass for Hypixel", false));
         this.registerSetting(new BooleanSetting("Sigma GUIs", "Also move in the ClickGUI and other Sigma screens", true));

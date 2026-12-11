@@ -12,7 +12,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
  * Port of upstream {@code player/AutoSprint}, renamed Sprint for Meteor parity. Old configs store it as "AutoSprint":
- * needs the legacy-name alias (NEEDS.md, CR-M2-1).
+ * needs the legacy-name alias (Module.addLegacyName, main @a4d2ab1).
  * <ul>
  *   <li>Upstream bug not ported: it read an unregistered "Sprint" setting while BlockFly was on (always false), which
  *       forced sprint off. Here BlockFly's own "No Sprint" setting decides.</li>
@@ -23,6 +23,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
 public class Sprint extends Module {
     public Sprint() {
         super(ModuleCategory.PLAYER, "Sprint", "Sprints for you");
+        this.addLegacyName("AutoSprint");
         this.registerSetting(new BooleanSetting("NoJumpDelay", "Removes delay onJump.", false));
         this.registerSetting(new BooleanSetting("Omni", "Sprint in every direction", false));
         this.registerSetting(new BooleanSetting("Keep Sprint", "Keep sprinting and your speed after hitting", false));

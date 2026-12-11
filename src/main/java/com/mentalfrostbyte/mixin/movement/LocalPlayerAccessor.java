@@ -12,4 +12,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface LocalPlayerAccessor {
     @Accessor("yLast")
     void sigma$setYLast(double yLast);
+
+    /** Horse jump charge, 0..1 (EntitySpeed charges it fully). */
+    @Accessor("jumpRidingScale")
+    void sigma$setJumpRidingScale(float jumpRidingScale);
 }

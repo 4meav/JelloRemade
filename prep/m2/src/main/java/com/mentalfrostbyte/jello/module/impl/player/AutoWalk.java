@@ -25,6 +25,8 @@ import team.sdhq.eventBus.annotations.EventTarget;
 public class AutoWalk extends Module {
     /** How far ahead the Smart goal is placed; clamped to the world border. */
     private static final int SMART_DISTANCE = 100_000;
+    /** Goto label; {@link PathStatus#goal()} carries it, which tells AutoWalk's goto from the user's. */
+    private static final String LABEL = "AutoWalk";
 
     private final ModeSetting mode;
     private GotoHandle handle;
@@ -65,9 +67,18 @@ public class AutoWalk extends Module {
             return;
         }
 
-        if (this.handle == null || this.handle.state().isTerminal()) {
+        PathStatus status = PathingService.get().status();
+        boolean ours = LABEL.equals(status.goal());
+        if (this.handle != null && ours && status.state() == PathStatus.State.FAILED) {
+            this.fallBack(status.message());
+        } else if (this.handle != null && ours && status.state() == PathStatus.State.GUIDING) {
+            // Guide mode only points the way; it does not walk.
+            this.fallBack("Pathing is not available, walking straight");
+        } else if (!status.isActive()) {
+            // Arrived, cancelled from the Hub, or never started: plan the next stretch.
             this.startSmart();
         }
+        // Another goto (the user's Goto screen) owns the pathing: wait for it to end.
     }
 
     /** A dimension change or rejoin invalidates the goal; the next tick plans a new one. */
@@ -95,13 +106,11 @@ public class AutoWalk extends Module {
         z = Mth.clamp(z, border.getMinZ() + 1, border.getMaxZ() - 1);
 
         boolean walkOnly = !this.getBooleanValueFromSettingName("Break blocks");
-        GotoOptions options = new GotoOptions(GotoOptions.Precision.XZ, 0, walkOnly, false);
+        GotoOptions options = new GotoOptions(GotoOptions.Precision.XZ_ONLY, 0, walkOnly, false, LABEL);
         this.handle = pathing.goTo(BlockPos.containing(x, mc.player.getY(), z), mc.level.dimension(), options);
-        this.handle.completion().thenAccept(state -> {
-            if (state == PathStatus.State.FAILED) {
-                mc.execute(() -> this.fallBack(this.handle != null ? this.handle.failureReason() : null));
-            }
-        });
+        if (!this.handle.accepted()) {
+            this.fallBack(this.handle.failureReason());
+        }
     }
 
     private void stopSmart() {
