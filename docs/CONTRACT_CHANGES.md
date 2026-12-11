@@ -60,6 +60,17 @@ directly and the temporary `PendingRender` is deleted. R5 (`drawItem`) is still 
   - XRay itself flips `Minecraft.smartCull` and calls `levelExtractor.allChanged()`; no hook is needed for that.
 - **Settings:** BlockESP's "Blocks" is now a `BlockListSetting` (upstream: `BooleanListSetting`). The saved JSON is the same list of block ids, so old configs load. The ClickGUI needs a `BLOCK_LIST` editor (F4/C1); XRay uses one too.
 - **CR-M4-1 (hooks, lane A): move the `EventRenderBlocks` hook to `Block.shouldRenderFace(BlockState, BlockState, Direction)`.** With Fabric API, Indigo's `AltModelBlockRendererImpl` builds chunk sections. It calls that static method directly and never reaches the current HEAD hook on `ModelBlockRenderer.shouldRenderFace`, so the event fired 0 times across chunk rebuilds in the M4 self-test. Vanilla's `ModelBlockRenderer.shouldRenderFace` also ends in `Block.shouldRenderFace` (after its `!cull` early return), so one HEAD hook there covers both renderers. Drop the old hook; keeping both would fire twice per face. Verified locally with a temporary mixin (not committed): about 33.4M faces hidden, ores and block entities kept. Code is in the shared note `M4-xray-hook.md`. XRay stays `@InDevelopment` until this lands. The Sodium equivalent is still open.
+- **CR-M4-2 (render-compat, lane B): honour `GL_CULL_FACE` in world mode, on at the start of every world frame.**
+  - **Problem.** During `EventRender3D`, 1.16 had back-face culling on: vanilla's resting state is cull back, front CCW, and nothing on that path turns it off when it isn't raining. World mode ignores `GL_CULL_FACE`; only the GUI path culls (`GlState.emitTriangle` → `backFacing`). `RenderUtil.render3DColoredBox` lists every face twice, once per winding (48 vertices). So a 1.16 box shows four layers where 1.16 showed two.
+  - **Measured** against Lane V's old-client references (jello-esp, 1280x720 s2), ChestESP "Box" fill at α 0.14 on the chest front:
+    - 1.16: effective α 0.256. Two layers would give 0.260.
+    - Port: 0.446. Four layers would give 0.453.
+  - **Ask:**
+    - In `GlState.beginWorldFrame`, set `cullFace = true`.
+    - In world mode, drop back-facing filled primitives (triangles, quads, strips, fans, polygons) while it is on. Use GL's window-space test: front = CCW with y up, i.e. after projection and the viewport.
+    - Never cull lines or points, including the quads `GlWorld.line` makes for wide lines.
+    - `glDisable(GL_CULL_FACE)` turns culling off as in 1.16, and `RenderSystem116` already tracks it.
+  - **Also affected,** since they use the same boxes: Search, Projectiles' hit box, StorageESP and Box Outline, and the new M4 boxes (HoleESP, VoidESP, LightOverlay, TunnelESP, ItemESP, LogoutSpots, BlockSelection, BreakIndicators). Their fills get lighter, matching the 1.16 ChestESP fill they were styled after. M4 re-verifies after it lands; no M4 code change is needed.
 
 ## Lane M3 (player & inventory modules), 2026-12-11
 Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.
