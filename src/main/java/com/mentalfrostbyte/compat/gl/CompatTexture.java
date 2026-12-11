@@ -2,6 +2,7 @@ package com.mentalfrostbyte.compat.gl;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -30,6 +31,11 @@ public final class CompatTexture {
     int wrapT = GL11.GL_REPEAT;
     /** The alpha channel is a distance field ({@link DistanceFieldFont}): the shaders turn it into coverage. */
     boolean distanceField;
+    /**
+     * Minified through mipmaps ({@link org.newdawn.slick.opengl.TextureImpl#mipmapped()}): the levels are box-filtered
+     * from the image when it is uploaded. Sub-image writes after the upload change level 0 only.
+     */
+    private boolean mipmapped;
 
     /** RGBA8 pixels waiting for upload (null once uploaded). Owned by this object, freed with MemoryUtil. */
     private @Nullable ByteBuffer pending;
@@ -112,6 +118,10 @@ public final class CompatTexture {
         this.dirty = true;
     }
 
+    synchronized void setMipmapped() {
+        this.mipmapped = true;
+    }
+
     /** A texture write is refused while a render pass is open; then the write waits for the next Sigma frame. */
     private static boolean inRenderPass() {
         return RenderSystem.getDevice().createCommandEncoder() instanceof FrontendCommandEncoder encoder && encoder.isInRenderPass();
@@ -123,21 +133,24 @@ public final class CompatTexture {
             return null;
         }
 
+        int levels = this.mipmapped ? 32 - Integer.numberOfLeadingZeros(Math.max(this.width, this.height)) : 1;
         if (this.gpuTexture == null || this.gpuTexture.isClosed()
-                || this.gpuTexture.getWidth(0) != this.width || this.gpuTexture.getHeight(0) != this.height) {
+                || this.gpuTexture.getWidth(0) != this.width || this.gpuTexture.getHeight(0) != this.height
+                || this.pending != null && this.gpuTexture.getMipLevels() != levels) {
             this.closeGpu();
             this.gpuTexture = RenderSystem.getDevice().createTexture(
                     () -> "Sigma compat texture #" + this.id,
                     GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC,
-                    GpuFormat.RGBA8_UNORM, this.width, this.height, 1, 1);
+                    GpuFormat.RGBA8_UNORM, this.width, this.height, 1, levels);
             this.gpuView = RenderSystem.getDevice().createTextureView(this.gpuTexture);
             this.dirty = true;
         }
 
         if (this.dirty && this.pending != null) {
             this.pending.clear();
-            RenderSystem.getDevice().createCommandEncoder()
-                    .writeToTexture(this.gpuTexture, this.pending, 0, 0, 0, 0, this.width, this.height);
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            encoder.writeToTexture(this.gpuTexture, this.pending, 0, 0, 0, 0, this.width, this.height);
+            this.writeMipmaps(encoder, this.gpuTexture.getMipLevels());
             MemoryUtil.memFree(this.pending);
             this.pending = null;
             this.dirty = false;
@@ -146,10 +159,48 @@ public final class CompatTexture {
         return this.gpuView;
     }
 
-    /** The sampler matching the current GL sampler state (no mipmaps: mipmap MIN filters degrade to their base). */
+    /** Levels 1.. of the uploaded image, each the 2 x 2 box average of the level above, as glGenerateMipmap. */
+    private void writeMipmaps(CommandEncoder encoder, int levels) {
+        ByteBuffer src = this.pending;
+        int sw = this.width, sh = this.height;
+        for (int level = 1; level < levels; level++) {
+            int w = Math.max(1, sw >> 1), h = Math.max(1, sh >> 1);
+            ByteBuffer dst = MemoryUtil.memAlloc(w * h * 4);
+            for (int y = 0; y < h; y++) {
+                int r0 = Math.min(2 * y, sh - 1) * sw, r1 = Math.min(2 * y + 1, sh - 1) * sw;
+                for (int x = 0; x < w; x++) {
+                    int c0 = Math.min(2 * x, sw - 1), c1 = Math.min(2 * x + 1, sw - 1);
+                    for (int c = 0; c < 4; c++) {
+                        int sum = (src.get((r0 + c0) * 4 + c) & 255) + (src.get((r0 + c1) * 4 + c) & 255)
+                                + (src.get((r1 + c0) * 4 + c) & 255) + (src.get((r1 + c1) * 4 + c) & 255);
+                        dst.put((y * w + x) * 4 + c, (byte) ((sum + 2) >> 2));
+                    }
+                }
+            }
+
+            encoder.writeToTexture(this.gpuTexture, dst, level, 0, 0, 0, w, h);
+            if (src != this.pending) {
+                MemoryUtil.memFree(src);
+            }
+
+            src = dst;
+            sw = w;
+            sh = h;
+        }
+
+        if (src != this.pending) {
+            MemoryUtil.memFree(src);
+        }
+    }
+
+    /**
+     * The sampler matching the current GL sampler state. Mipmap MIN filters degrade to their base unless the texture
+     * was uploaded with mipmaps ({@link #mipmapped}), which then minifies trilinearly.
+     */
     GpuSampler sampler() {
+        boolean mipmaps = this.gpuTexture != null && this.gpuTexture.getMipLevels() > 1;
         return RenderSystem.getSamplerCache().getSampler(
-                toAddressMode(this.wrapS), toAddressMode(this.wrapT), toFilter(this.minFilter), toFilter(this.magFilter), false);
+                toAddressMode(this.wrapS), toAddressMode(this.wrapT), toFilter(this.minFilter), toFilter(this.magFilter), mipmaps);
     }
 
     private static AddressMode toAddressMode(int glWrap) {

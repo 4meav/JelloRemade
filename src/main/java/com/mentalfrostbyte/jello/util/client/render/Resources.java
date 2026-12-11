@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.mentalfrostbyte.jello.util.system.network.ImageUtil;
 import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
+import org.newdawn.slick.opengl.TextureImpl;
 import org.newdawn.slick.opengl.TextureLoader;
 import org.newdawn.slick.util.BufferedImageUtil;
 import org.slf4j.Logger;
@@ -64,7 +65,8 @@ public class Resources {
     public static Texture activePNG = loadTexture("com/mentalfrostbyte/gui/resources/alt/active.png");
     public static Texture errorsPNG = loadTexture("com/mentalfrostbyte/gui/resources/alt/errors.png");
     public static Texture shadowPNG = loadTexture("com/mentalfrostbyte/gui/resources/alt/shadow.png");
-    public static Texture imgPNG = loadTexture("com/mentalfrostbyte/gui/resources/alt/img.png");
+    // The alt manager's 920x684 info image with baked-in hint text, drawn near 0.42x at 720p: mipmapped keeps the text.
+    public static Texture imgPNG = ((TextureImpl) loadTexture("com/mentalfrostbyte/gui/resources/alt/img.png")).mipmapped();
     public static Texture head = loadTexture("com/mentalfrostbyte/gui/resources/alt/skin.png");
     public static Texture loadingIndicatorPNG = loadTexture("com/mentalfrostbyte/gui/resources/jello/loading_indicator.png");
     public static Texture mentalfrostbytePNG = loadTexture("com/mentalfrostbyte/gui/resources/mentalfrostbyte/mentalfrostbyte.png");
