@@ -5,7 +5,9 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.util.profile.Profile;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.system.FileUtil;
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
@@ -27,13 +29,8 @@ import java.util.Set;
  * <p>Differences from upstream: every write is atomic, and {@link #saveAndReplaceConfigs()} no longer deletes every
  * profile file before rewriting them (a crash in between lost all profiles); it rewrites each profile and then deletes
  * only the files of removed profiles. Profile names that are not valid file names are rejected.
- * <p>TODO(merge), with F1's {@code Client}/{@code ModuleManager}/{@code ClientMode} on main:
- * <ul>
- *   <li>{@link #loadProfile(String)} ends with {@code moduleManager.load(currentConfigs.moduleConfig)}.</li>
- *   <li>{@link #saveAndReplaceConfigs()} first stores {@code moduleManager.loadCurrentConfig(..)} into the current
- *   profile.</li>
- *   <li>{@link #loadConfig(Profile)} and {@link #checkConfig(Profile)} (Classic mode guard).</li>
- * </ul>
+ * <p>{@link #loadProfile(String)} no longer loads the modules: {@link ModuleManager#loadProfileFromJSON} does that
+ * after it.
  */
 public class ProfileManager {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Sigma/Profiles");
@@ -81,7 +78,9 @@ public class ProfileManager {
 	 * the first remaining profile is loaded. Returns whether it was removed.
 	 */
 	public boolean checkConfig(Profile config) {
-		// TODO(merge): if (Client.getInstance().clientMode == ClientMode.CLASSIC && config.profileName.equals("Classic")) return false;
+		if (Client.getInstance().clientMode == ClientMode.CLASSIC && ModuleManager.CLASSIC_PROFILE.equals(config.profileName)) {
+			return false;
+		}
 		if (this.savedConfigs.size() <= 1) {
 			return false;
 		}
@@ -144,12 +143,17 @@ public class ProfileManager {
 			this.currentConfigs = new Profile(fallback, new JsonObject());
 			this.savedConfigs.add(this.currentConfigs);
 		}
-		// TODO(merge): Client.getInstance().moduleManager.load(this.currentConfigs.moduleConfig);
 	}
 
-	/** Writes every listed profile, then deletes the files of profiles no longer listed. */
+	/**
+	 * Stores the current module state in the current profile, writes every listed profile, then deletes the files of
+	 * profiles no longer listed.
+	 */
 	public void saveAndReplaceConfigs() throws IOException {
-		// TODO(merge): this.currentConfigs.moduleConfig = Client.getInstance().moduleManager.loadCurrentConfig(new JsonObject());
+		ModuleManager modules = Client.getInstance().moduleManager;
+		if (modules != null && this.currentConfigs != null) {
+			this.currentConfigs.moduleConfig = modules.writeModules(new JsonObject());
+		}
 		Files.createDirectories(this.directory);
 		Set<String> kept = new HashSet<>();
 		for (Profile profile : this.savedConfigs) {
@@ -170,13 +174,28 @@ public class ProfileManager {
 		return this.currentConfigs;
 	}
 
-	/** Saves the current module state into the current profile, switches to {@code config} and loads it. */
+	/**
+	 * Saves the current module state into the current profile, switches to {@code config} and loads its modules. In
+	 * Classic mode the current profile stays "Classic": {@code config}'s modules are loaded into it.
+	 * <p>Upstream set the Classic profile's modules to {@code getDefaultConfig()}, which is always null, before
+	 * loading; dropped. TODO(F4): reset the Click GUI's per-module offsets here (upstream
+	 * {@code ModuleSettingInitializr.modOffsetMap}).
+	 */
 	public void loadConfig(Profile config) {
-		// TODO(merge): upstream order: Client.saveClientData(); reset ModuleSettingInitializr.modOffsetMap; outside Classic
-		//  store moduleManager.loadCurrentConfig(..) into the current profile, switch, config.addProperty("profile", name);
-		//  in Classic store config.getDefaultConfig() and "profile" = "Classic"; moduleManager.load(config.moduleConfig);
-		//  Client.saveClientData().
-		throw new UnsupportedOperationException("TODO(D)");
+		Client client = Client.getInstance();
+		client.saveClientData();
+
+		if (client.clientMode != ClientMode.CLASSIC) {
+			this.currentConfigs = config;
+			client.config.addProperty("profile", config.profileName);
+		} else {
+			client.config.addProperty("profile", ModuleManager.CLASSIC_PROFILE);
+		}
+
+		if (client.moduleManager != null) {
+			client.moduleManager.load(config.moduleConfig);
+		}
+		client.saveClientData();
 	}
 
 	public List<Profile> getAllConfigs() {
