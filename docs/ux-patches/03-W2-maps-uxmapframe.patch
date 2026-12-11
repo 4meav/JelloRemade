@@ -1,0 +1,29 @@
+diff --git a/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/MapsScreen.java b/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/MapsScreen.java
+index 7e24e8e..a719c3b 100644
+--- a/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/MapsScreen.java
++++ b/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/MapsScreen.java
+@@ -46,6 +46,10 @@ public class MapsScreen extends Screen {
+       this.field21036.waypointList.onGoto = this::gotoOrStop;
+       this.field21036.onAddHere = this::addHere;
+       this.field21036.onOpenHub = this::openHub;
++      // Lane UX: "More" on a pin's callout card opens this editor popover.
++      if (this.field21036.field20614 instanceof com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame ux) {
++         ux.onMore = this::openEditor;
++      }
+       RenderUtil2.blur();
+    }
+ 
+diff --git a/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/panels/MapPanel.java b/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/panels/MapPanel.java
+index eb22f35..f43aaba 100644
+--- a/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/panels/MapPanel.java
++++ b/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/panels/MapPanel.java
+@@ -71,7 +71,8 @@ public class MapPanel extends Element {
+          this.waypointList.addWaypoint(var10);
+       }
+ 
+-      this.addToList(this.field20614 = new MapFrame(this, "mapFrame", this.field20616, 0, this.widthA - this.field20616, this.heightA));
++      // Lane UX: inertial pan, smooth zoom at the cursor, vector pins with a callout card, zoom/recenter buttons, route.
++      this.addToList(this.field20614 = new com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame(this, "mapFrame", this.field20616, 0, this.widthA - this.field20616, this.heightA));
+ 
+       this.addToList(this.addButton = new AddButton(this, "addHere", 30 + ResourceRegistry.JelloLightFont25.getWidth("Waypoints") + 12, 22));
+       this.addButton.onClick((screen, button) -> this.onAddHere.run());

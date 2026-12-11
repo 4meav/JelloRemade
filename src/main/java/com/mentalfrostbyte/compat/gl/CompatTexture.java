@@ -27,6 +27,8 @@ public final class CompatTexture {
     int magFilter = GL11.GL_LINEAR;
     int wrapS = GL11.GL_REPEAT;
     int wrapT = GL11.GL_REPEAT;
+    /** The alpha channel is a distance field ({@link DistanceFieldFont}): the shaders turn it into coverage. */
+    boolean distanceField;
 
     /** RGBA8 pixels waiting for upload (null once uploaded). Owned by this object, freed with MemoryUtil. */
     private @Nullable ByteBuffer pending;
@@ -72,12 +74,13 @@ public final class CompatTexture {
     /** Writes a sub-rectangle (glTexSubImage2D) of RGBA8 pixels, tightly packed. */
     synchronized void defineSub(int x, int y, int w, int h, ByteBuffer rgba) {
         if (this.pending == null) {
-            // Already uploaded: keep a CPU copy only for the region by re-uploading the region directly when possible.
+            // Already uploaded: write the region to the GPU texture, at once on the render thread (draws recorded
+            // later this frame see it), otherwise at the next Sigma frame.
             ByteBuffer region = MemoryUtil.memAlloc(w * h * 4);
             ByteBuffer src = rgba.duplicate();
             src.limit(Math.min(src.limit(), src.position() + w * h * 4));
             region.put(src).flip();
-            GlState.runOnRenderThread(() -> {
+            Runnable write = () -> {
                 try {
                     if (this.gpuTexture != null && !this.gpuTexture.isClosed()) {
                         RenderSystem.getDevice().createCommandEncoder().writeToTexture(this.gpuTexture, region, 0, 0, x, y, w, h);
@@ -85,7 +88,13 @@ public final class CompatTexture {
                 } finally {
                     MemoryUtil.memFree(region);
                 }
-            });
+            };
+            if (RenderSystem.isOnRenderThread()) {
+                write.run();
+            } else {
+                GlState.runOnRenderThread(write);
+            }
+
             return;
         }
 

@@ -49,11 +49,20 @@ Sigma pipelines are compiled into the startup pipeline cache at the end of `Game
 ## Stubs (Phase 1 lane B)
 - GUI stencil (`initStencilBuffer` -> mask shapes -> `configureStencilTest` -> draws -> `restorePreviousStencilBuffer`; `method11476/8` outside world mode) is emulated as in world mode, with one framebuffer-sized mask texture per stencil state the frame's draws test against (`compat.gl.GuiMasks`), drawn when the Sigma frame ends. Mask writes honour scissor and alpha test, not textures. Items and entities (picture-in-picture) are not masked.
 - GUI back-face culling: 1.16 drew the GUI with `GL_CULL_FACE` on, so triangles and quads that are clockwise on screen are not drawn (as in 1.16; `RenderUtil.method11434` with its vertex order is one). `glDisable(GL_CULL_FACE)` turns it off; it is on again at every 2D frame. Points and lines are never culled.
+- Winding for new (non-1.16) shapes: list each triangle or quad counter-clockwise as seen on screen (GUI y points down, so a quad goes top-left, bottom-left, bottom-right, top-right, as Slick and `RenderUtil` quads do), or wrap the draw in `glDisable(GL_CULL_FACE)` / `glEnable(GL_CULL_FACE)`; clockwise triangles are culled and vanish.
 - `recreateDepthBuffer(RenderTarget)`/`resetDepthBuffer()`: no-op.
 - `glReadPixels` (GL_RGBA/RGB/BGRA bytes) reads a CPU copy of the last finished frame (world + GUI), refreshed every 4 frames while a Sigma screen is open and for 2 s after any read; it can be a few frames old, and reads before the first copy are zero (`compat.gl.FramebufferReadback`). Alert backdrops (`ImageUtil.method35036`) and `getColorFromScreen` work.
 - `GL_POINT_SMOOTH` (GUI): the 1.16 reference's ramp (NVIDIA, measured on the tests/visual circles page): alpha 1 at about r - 1 px, 0 at r for large points, a wider outward ramp for small ones (`GlState.POINT_R`); without blending, solid out to where the ramp ends. `GL_LINE_SMOOTH` (GUI and world) and world-mode smooth points: alpha full at size/2 - 0.5 px, 0 at size/2 + 0.5 px; without blending, solid and 1 px wider. Line ends are not feathered.
 - Floating panels (`RenderUtil.method11466/7`: Alerts, alt manager) are drawn by `GuiBridge.drawFloatingPanel` (`core/gui_rounded`, per framebuffer pixel: radius 10 corners and the 1.16 textures' shadow profile) instead of the 36 px `floating_corner`/`floating_border` textures, which were blocky at GUI scale 2+. World mode draws the textures. `GL_CLAMP` border color not emulated.
 - `DefaultClientFont` draws the 1.16 `ascii.png` bitmap font (1.16 width rule, NEAREST); only `ascii.png` glyphs exist (accented/non-Latin chars advance 6 and draw nothing).
+
+## Fonts (Slick `TrueTypeFont`: `ResourceRegistry.Jello*Font*`, `RegularFont*`)
+- Chars 0-255 are drawn from the 1.16 bitmap atlas when one unit is one framebuffer pixel, as in 1.16.
+- Distance-field glyphs (`compat.gl.DistanceFieldFont`, sharp at any size) are drawn for:
+  - chars outside the atlas (U+0100 and up: "…", arrows, ✓, Cyrillic, Greek, CJK, Hangul …); the face's own glyph when it has one, otherwise the JDK's composite Dialog font, which falls back across the system fonts;
+  - every char of text drawn scaled (the modelview scale is off 1 by more than 2%: zoom animations, `glScalef` around text, HiDPI sizes without a 2x font).
+  `getWidth` includes the fallback glyphs' advances. Shadow fonts (`*_1`, blurred) advance over chars outside the atlas without drawing them.
+- **Tabular digits:** `font.tabular()` (e.g. `ResourceRegistry.JelloLightFont20.tabular()`) is the same font with every digit 0-9 advancing as far as the widest one, centred. Use it for drawing and `getWidth` alike for numbers that change (coordinates, ping, ETA, timers). Helvetica Neue (Jello) digits already share one advance; the SF UI faces' digits do not.
 
 ## Assets
 Code keeps the 1.16 path strings (`com/mentalfrostbyte/gui/resources/...`). `Resources.readInputStream` maps them to

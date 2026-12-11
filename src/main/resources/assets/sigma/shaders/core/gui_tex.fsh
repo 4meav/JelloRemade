@@ -19,8 +19,9 @@ void main() {
         discard;
     }
     // GL_MODULATE: texel * primary color.
-    vec4 color = texture(Sampler0, texCoord0) * vertexColor * ColorModulator;
-    if (!sigma_gui_test(color.a, alphaTest)) {
+    float state = alphaTest;
+    vec4 color = sigma_texel(Sampler0, texCoord0, state) * vertexColor * ColorModulator;
+    if (!sigma_gui_test(color.a, state)) {
         discard;
     }
     fragColor = color;
