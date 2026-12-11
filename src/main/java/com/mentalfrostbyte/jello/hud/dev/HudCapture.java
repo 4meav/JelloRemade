@@ -178,7 +178,12 @@ public final class HudCapture {
         STEPS.add(new Step(5300, () -> Client.getInstance().notificationManager.send(new Notification("Capture", "Notification body text"))));
         STEPS.add(new Step(5700, () -> capture(mc, "notify_t400")));
         STEPS.add(new Step(6800, () -> capture(mc, "notify")));
-        STEPS.add(new Step(7000, HudEditorScreen::open));
+        // Through the KeyManager screen-bind path ("HUD Editor"), not HudEditorScreen.open().
+        STEPS.add(new Step(7000, () -> {
+            if (!Client.getInstance().guiManager.openScreenByName(HudEditorScreen.SCREEN_NAME)) {
+                Client.logger.error("HUD capture: \"{}\" is not a bindable screen", HudEditorScreen.SCREEN_NAME);
+            }
+        }));
         STEPS.add(new Step(7600, () -> capture(mc, "editor")));
         // Drag KeyStrokes (press, move, release in one tick, so the real mouse cannot interfere).
         STEPS.add(new Step(7700, () -> {

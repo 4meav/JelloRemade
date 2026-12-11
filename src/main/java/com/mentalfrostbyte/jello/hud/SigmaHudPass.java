@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud;
 
+import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
@@ -48,6 +49,7 @@ public final class SigmaHudPass {
         initialized = true;
         HudLayoutStore.load();
         HudElementRegistry.addLast(ID, SigmaHudPass::extract);
+        HudEditorScreen.registerScreen();
         HudCapture.init();
     }
 
