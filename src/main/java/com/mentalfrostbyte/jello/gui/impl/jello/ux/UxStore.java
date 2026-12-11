@@ -1,0 +1,111 @@
+package com.mentalfrostbyte.jello.gui.impl.jello.ux;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.logging.LogUtils;
+import net.fabricmc.loader.api.FabricLoader;
+import org.slf4j.Logger;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Lane UX's own small state file, {@code sigma5/ux.json} in Sigma's config dir: whether the welcome tour was seen and
+ * the Spotlight pins. Separate from config.json so UX never races the client's config writer.
+ */
+public final class UxStore {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static boolean loaded;
+    private static boolean tourSeen;
+    private static final Set<String> PINS = new LinkedHashSet<>();
+
+    private UxStore() {
+    }
+
+    public static Path file() {
+        return FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("ux.json");
+    }
+
+    private static void load() {
+        if (loaded) {
+            return;
+        }
+        loaded = true;
+        Path file = file();
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        try {
+            JsonElement root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+            if (root.isJsonObject()) {
+                JsonObject json = root.getAsJsonObject();
+                tourSeen = json.has("tourSeen") && json.get("tourSeen").getAsBoolean();
+                if (json.has("pins") && json.get("pins").isJsonArray()) {
+                    for (JsonElement pin : json.getAsJsonArray("pins")) {
+                        PINS.add(pin.getAsString());
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("UX: could not read {}", file, e);
+        }
+    }
+
+    private static void save() {
+        JsonObject json = new JsonObject();
+        json.addProperty("tourSeen", tourSeen);
+        JsonArray pins = new JsonArray();
+        PINS.forEach(pins::add);
+        json.add("pins", pins);
+        Path file = file();
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, GSON.toJson(json), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            LOGGER.warn("UX: could not write {}", file, e);
+        }
+    }
+
+    public static boolean tourSeen() {
+        load();
+        return tourSeen;
+    }
+
+    public static void setTourSeen(boolean seen) {
+        load();
+        tourSeen = seen;
+        save();
+    }
+
+    public static boolean isPinned(String key) {
+        load();
+        return PINS.contains(key);
+    }
+
+    /** Pins or unpins; returns the new state. */
+    public static boolean togglePin(String key) {
+        load();
+        boolean pinned = !PINS.remove(key);
+        if (pinned) {
+            PINS.add(key);
+        }
+        save();
+        return pinned;
+    }
+
+    public static List<String> pins() {
+        load();
+        return new ArrayList<>(PINS);
+    }
+}

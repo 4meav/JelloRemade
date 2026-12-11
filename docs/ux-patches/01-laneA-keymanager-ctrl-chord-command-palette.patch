@@ -1,0 +1,87 @@
+diff --git a/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/KeyManager.java b/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/KeyManager.java
+index e98b767..74afb89 100644
+--- a/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/KeyManager.java
++++ b/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/KeyManager.java
+@@ -40,6 +40,15 @@ public class KeyManager {
+     public static final String BARITONE_HUB_SCREEN = "Baritone Hub";
+     public static final String DEFAULT_BARITONE_HUB_KEY = "key.keyboard.b";
+     public static final String UNBOUND = "key.keyboard.unknown";
++    /**
++     * Lane UX: the Spotlight command palette, Ctrl+Space by default. A bind key may be a chord written
++     * {@code "ctrl+<key name>"}; {@link #dispatchPress(String, boolean)} tries the chord first while Ctrl is held.
++     */
++    public static final String COMMAND_PALETTE_SCREEN = "Command Palette";
++    public static final String CTRL_CHORD = "ctrl+";
++    public static final String DEFAULT_COMMAND_PALETTE_KEY = CTRL_CHORD + "key.keyboard.space";
++    /** Version of the "keybinds" array; 2 added the Command Palette default to existing configs once. */
++    private static final int KEYBINDS_VERSION = 2;
+ 
+     private static final Map<Integer, String> GLFW_TO_NAME = new HashMap<>();
+     private static final Map<String, Integer> NAME_TO_GLFW = new HashMap<>();
+@@ -54,6 +63,7 @@ public class KeyManager {
+         if (freshConfig) {
+             this.boundables.add(new Bound(DEFAULT_CLICK_GUI_KEY, null, CLICK_GUI_SCREEN));
+             this.boundables.add(new Bound(DEFAULT_BARITONE_HUB_KEY, null, BARITONE_HUB_SCREEN));
++            this.boundables.add(new Bound(DEFAULT_COMMAND_PALETTE_KEY, null, COMMAND_PALETTE_SCREEN));
+         }
+     }
+ 
+@@ -119,9 +129,22 @@ public class KeyManager {
+      * mode and before a mode is picked.
+      */
+     public static void dispatchPress(String keyName) {
++        dispatchPress(keyName, false);
++    }
++
++    /**
++     * As {@link #dispatchPress(String)}; with {@code ctrl} held, binds on the chord {@code "ctrl+" + keyName} run
++     * instead of the key's own binds when there are any (Ctrl+Space opens the Command Palette, Space still jumps).
++     */
++    public static void dispatchPress(String keyName, boolean ctrl) {
+         Client client = Client.getInstance();
+         if (client.clientMode != ClientMode.NOADDONS && client.moduleManager != null) {
+-            client.moduleManager.getKeyManager().press(keyName);
++            KeyManager keys = client.moduleManager.getKeyManager();
++            if (ctrl && !keys.getBindedObjects(CTRL_CHORD + keyName).isEmpty()) {
++                keys.press(CTRL_CHORD + keyName);
++                return;
++            }
++            keys.press(keyName);
+         }
+     }
+ 
+@@ -162,6 +185,7 @@ public class KeyManager {
+             keybinds.add(obj);
+         }
+         config.add("keybinds", keybinds);
++        config.addProperty("keybindsVersion", KEYBINDS_VERSION);
+     }
+ 
+     /**
+@@ -212,6 +236,13 @@ public class KeyManager {
+                 }
+             }
+         }
++
++        // Configs written before the Command Palette get its default once (an explicit unbind later sticks).
++        JsonElement version = config.get("keybindsVersion");
++        boolean old = version == null || !version.isJsonPrimitive() || version.getAsInt() < KEYBINDS_VERSION;
++        if (old && this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null && this.getBindedObjects(DEFAULT_COMMAND_PALETTE_KEY).isEmpty()) {
++            this.bindScreen(DEFAULT_COMMAND_PALETTE_KEY, COMMAND_PALETTE_SCREEN);
++        }
+     }
+ 
+     private static String readKeyName(JsonObject json) {
+diff --git a/src/main/java/com/mentalfrostbyte/mixin/core/KeyboardInputMixin.java b/src/main/java/com/mentalfrostbyte/mixin/core/KeyboardInputMixin.java
+index d15e9b3..842d57e 100644
+--- a/src/main/java/com/mentalfrostbyte/mixin/core/KeyboardInputMixin.java
++++ b/src/main/java/com/mentalfrostbyte/mixin/core/KeyboardInputMixin.java
+@@ -49,7 +49,7 @@ public abstract class KeyboardInputMixin {
+ 
+         if (action == 1 || action == 2) {
+             if (action == 1) {
+-                KeyManager.dispatchPress(keyName);
++                KeyManager.dispatchPress(keyName, event.hasControlDown());
+                 if (minecraft.gui.screen() != null) {
+                     // A screen bind opened a screen: vanilla would hand this same press to it (and the ClickGUI closes).
+                     ci.cancel();
