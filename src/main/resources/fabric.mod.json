@@ -1,0 +1,48 @@
+{
+	"schemaVersion": 1,
+	"id": "sigma",
+	"version": "${version}",
+	"name": "Sigma",
+	"description": "Sigma Jello utility client, ported to Fabric.",
+	"authors": [
+		"SigmaRemade contributors"
+	],
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.mentalfrostbyte.SigmaMod"
+		]
+	},
+	"mixins": [
+		{ "config": "sigma.core.mixins.json", "environment": "client" },
+		{ "config": "sigma.compat.mixins.json", "environment": "client" },
+		{ "config": "sigma.render.mixins.json", "environment": "client" },
+		{ "config": "sigma.gui.mixins.json", "environment": "client" },
+		{ "config": "sigma.menus.mixins.json", "environment": "client" },
+		{ "config": "sigma.commands.mixins.json", "environment": "client" },
+		{ "config": "sigma.pathing.mixins.json", "environment": "client" },
+		{ "config": "sigma.capture.mixins.json", "environment": "client" },
+		{ "config": "sigma.combat.mixins.json", "environment": "client" },
+		{ "config": "sigma.movement.mixins.json", "environment": "client" },
+		{ "config": "sigma.player.mixins.json", "environment": "client" },
+		{ "config": "sigma.worldrender.mixins.json", "environment": "client" },
+		{ "config": "sigma.visuals.mixins.json", "environment": "client" },
+		{ "config": "sigma.hud.mixins.json", "environment": "client" },
+		{ "config": "sigma.misc.mixins.json", "environment": "client" }
+	],
+	"accessWidener": "sigma.classtweaker",
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"baritone": "*",
+		"viafabricplus": "*",
+		"modmenu": "*"
+	},
+	"conflicts": {
+		"baritone-meteor": "*"
+	}
+}

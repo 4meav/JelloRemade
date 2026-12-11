@@ -1,0 +1,59 @@
+classTweaker v1 official
+# Sigma class tweaker. Prefer accessor/invoker mixins in your lane's own mixin config.
+# If you must add an entry, add it ONLY inside your lane's section (keep the blank padding lines so merges stay clean).
+
+
+# ===== core: A (hooks & events) =====
+# (end core)
+
+
+# ===== render: B (render backend) =====
+# (end render)
+
+
+# ===== gui: C1 (GUI framework, screen host, Jello ClickGUI) =====
+# (end gui)
+
+
+# ===== menus: C2 (menus, accounts, Classic UI) =====
+# (end menus)
+
+
+# ===== commands: D (managers, utils, commands) =====
+# (end commands)
+
+
+# ===== pathing: W1 (pathing & waypoints) =====
+# (end pathing)
+
+
+# ===== capture: V (visual capture mode) =====
+# (end capture)
+
+
+# ===== combat: M1 (combat modules) =====
+# (end combat)
+
+
+# ===== movement: M2 (movement modules) =====
+# (end movement)
+
+
+# ===== player: M3 (player & inventory modules) =====
+# (end player)
+
+
+# ===== worldrender: M4 (world-render modules) =====
+# (end worldrender)
+
+
+# ===== visuals: M5 (camera & visuals modules) =====
+# (end visuals)
+
+
+# ===== hud: M6 (HUD & notifications) =====
+# (end hud)
+
+
+# ===== misc: M7 (world & misc automation) =====
+# (end misc)
