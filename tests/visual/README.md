@@ -111,6 +111,7 @@ One command per line; `#` starts a comment.
 | `tick-clock true\|false` | Game ticks (entity animation, partial ticks) follow the capture clock, frozen while it is pinned; `true` restarts the tick timer at partial tick 0 |
 | `module-rows <file>\|all` | ClickGUI and TabGUI rows: only the modules named in the file (category, tab, name per line, relative to the scenario), in both clients (the new one matches legacy names too), so screenshots compare the rows both have (`fixtures/modules-jello-shared.txt`). The new client writes its extra and missing rows to `module-rows.txt`. `jello-clickgui-raw` keeps every row (report only) |
 | `clock <ms>` | Pin the capture clock at EPOCH + ms: animations on absolute time (Bird's ground stripe) then match whatever the world load took. Not under `tick-clock` |
+| `rerender` | Old fork: rebuild every chunk section (F3+A), since 1.16 does not re-mesh a section a setblock changed while the clock is pinned. Follow it with frames. A no-op in the new client |
 | `sleep-real <ms>` | Keep rendering for ms of real time with the capture clock unchanged (wait for server commands' packets) |
 | `seed <n>` | Reseed the capture random stream |
 | `fakeplayer <name> <x> <y> <z> <yaw>` | Client-side remote player, fixed UUID, Steve skin in both clients (26.3: the wide Steve) |

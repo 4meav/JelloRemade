@@ -459,6 +459,12 @@ public final class CaptureRunner {
                 randomStream = new Random(Long.parseLong(arg));
                 return false;
             }
+            case "rerender" -> {
+                // the old fork's F3+A rebuild (1.16 doesn't re-mesh a section changed by a setblock while the clock
+                // is pinned). 26.3 re-meshes changed sections itself, and allChanged() would restart the chunk
+                // fade-in, so this is a no-op here.
+                return false;
+            }
             case "clock" -> {
                 // clock <ms>: pin the capture clock at EPOCH + ms, so animations on absolute time (Bird's ground
                 // stripe) don't depend on how many frames the world took to load. Not under tick-clock (ticks jump).

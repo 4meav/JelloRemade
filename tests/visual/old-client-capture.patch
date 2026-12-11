@@ -7937,10 +7937,10 @@ index 00000000..3c04ab8d
 +}
 diff --git a/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
 new file mode 100644
-index 00000000..9584a982
+index 00000000..115ee916
 --- /dev/null
 +++ b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
-@@ -0,0 +1,573 @@
+@@ -0,0 +1,579 @@
 +package com.mentalfrostbyte.capture;
 +
 +import com.mentalfrostbyte.Client;
@@ -8197,6 +8197,12 @@ index 00000000..9584a982
 +                }
 +                CaptureMode.moduleRows = names;
 +                CaptureMode.log("module-rows: " + names.size() + " rows");
++                return false;
++            }
++            case "rerender" -> {
++                // F3+A: rebuild every chunk section. 1.16 does not re-mesh a section changed by a server setblock
++                // while the capture clock is pinned; the rebuild then compiles during the following frames.
++                mc.worldRenderer.loadRenderers();
 +                return false;
 +            }
 +            case "sleep-real" -> {
