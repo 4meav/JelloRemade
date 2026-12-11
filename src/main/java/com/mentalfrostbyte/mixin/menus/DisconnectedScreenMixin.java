@@ -1,6 +1,6 @@
 package com.mentalfrostbyte.mixin.menus;
 
-import com.mentalfrostbyte.jello.gui.impl.others.Reconnect;
+import com.mentalfrostbyte.jello.module.impl.misc.AutoReconnect;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
@@ -24,10 +24,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class DisconnectedScreenMixin extends Screen {
     @Shadow
     @Final
-    private Screen parent;
-
-    @Shadow
-    @Final
     private LinearLayout layout;
 
     @Unique
@@ -40,12 +36,12 @@ public abstract class DisconnectedScreenMixin extends Screen {
     @Inject(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/layouts/LinearLayout;arrangeElements()V"))
     private void sigma$addReconnectButton(CallbackInfo ci) {
         this.sigma$reconnectButton = null;
-        if (Reconnect.showButton()) {
+        if (AutoReconnect.showReconnectButton()) {
             DisconnectedScreen self = (DisconnectedScreen) (Object) this;
-            this.sigma$reconnectButton = Button.builder(Component.literal(Reconnect.label()), button -> Reconnect.reconnect(self, this.parent))
+            this.sigma$reconnectButton = Button.builder(Component.literal(AutoReconnect.getReconnectButtonLabel()), button -> AutoReconnect.reconnect(self))
                     .width(200)
                     .build();
-            this.sigma$reconnectButton.active = Reconnect.canReconnect();
+            this.sigma$reconnectButton.active = AutoReconnect.canReconnect();
             this.layout.addChild(this.sigma$reconnectButton);
         }
     }
@@ -54,8 +50,8 @@ public abstract class DisconnectedScreenMixin extends Screen {
     public void tick() {
         super.tick();
         if (this.sigma$reconnectButton != null) {
-            this.sigma$reconnectButton.setMessage(Component.literal(Reconnect.label()));
-            this.sigma$reconnectButton.active = Reconnect.canReconnect();
+            this.sigma$reconnectButton.setMessage(Component.literal(AutoReconnect.getReconnectButtonLabel()));
+            this.sigma$reconnectButton.active = AutoReconnect.canReconnect();
         }
     }
 }

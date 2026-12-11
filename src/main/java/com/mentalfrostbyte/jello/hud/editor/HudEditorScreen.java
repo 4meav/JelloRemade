@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud.editor;
 
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -34,6 +35,9 @@ import java.util.List;
  * 0-based mouse buttons.
  */
 public class HudEditorScreen extends Screen {
+    /** The {@code KeyManager} screen target ("screen" keybinds) and the Keybind Manager's label. */
+    public static final String SCREEN_NAME = "HUD Editor";
+
     /** Snap distance, Sigma units. */
     private static final int SNAP = 6;
     /** Size drawn for an element that has never reported one (a hidden module that has not drawn yet). */
@@ -70,8 +74,17 @@ public class HudEditorScreen extends Screen {
         super("HudEditor");
     }
 
+    /**
+     * Opens the editor now. From a chat command, call it on the next tick ({@code CommandManager.runRunnable}), after
+     * the chat screen has closed.
+     */
     public static void open() {
         SigmaScreenHost.open(new HudEditorScreen());
+    }
+
+    /** Makes the editor a bindable screen ({@link #SCREEN_NAME}). Jello screen set only; Classic has no editor. */
+    public static void registerScreen() {
+        GuiManager.registerReplacement(HudEditorHolder.class, HudEditorScreen.class, SCREEN_NAME);
     }
 
     // ---- element rectangles ----
