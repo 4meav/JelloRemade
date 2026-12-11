@@ -8,12 +8,14 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.buttons.keybind.Keys;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
+import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import org.lwjgl.BufferUtils;
 import org.newdawn.slick.Color;
 import org.newdawn.slick.TrueTypeFont;
@@ -30,8 +32,8 @@ import static com.mentalfrostbyte.compat.gl.GL11.GL_SCISSOR_TEST;
 /**
  * Sigma's 2D drawing helpers, ported verbatim on top of the compat GL layer ({@code compat.gl}).
  * <p>
- * Members of the 1.16 class that need classes owned by other lanes return once those classes are in main:
- * {@code renderWireframeBox}/{@code render3DColoredBox} (BoundingBox) and {@code method11477} (Class2329).
+ * {@code method11477(Class2329)} takes the stencil function as an int instead ({@link #method11477(int)}): the enum
+ * lives in M4's module package.
  * The dead {@code drawCircle(boolean, ...)} (KillAuraOG has its own copy) is not ported.
  */
 public class RenderUtil {
@@ -93,6 +95,17 @@ public class RenderUtil {
         GL11.glStencilMask(1);
         GL11.glClear(1024);
         field18461 = true;
+    }
+
+    /**
+     * 1.16 {@code method11477(Class2329)} (switch a mask to testing) with the stencil function passed directly:
+     * {@code 514} (GL_EQUAL, draw inside the mask) or {@code 517} (GL_NOTEQUAL, draw outside it).
+     */
+    public static void method11477(int stencilFunc) {
+        GL11.glColorMask(true, true, true, true);
+        GL11.glDepthMask(true);
+        GL11.glStencilMask(0);
+        GL11.glStencilFunc(stencilFunc, 1, 1);
     }
 
     public static void method11478() {
@@ -485,6 +498,161 @@ public class RenderUtil {
 
         RenderSystem116.disableBlend();
         GL11.glPopMatrix();
+    }
+
+
+    public static void renderWireframeBox(BoundingBox boxIn, int color) {
+        renderWireframeBox(boxIn, 2.8F, color);
+    }
+
+    public static void renderWireframeBox(BoundingBox boxIn, float width, int color) {
+        if (boxIn != null) {
+            float var5 = (float) (color >> 24 & 0xFF) / 255.0F;
+            float var6 = (float) (color >> 16 & 0xFF) / 255.0F;
+            float var7 = (float) (color >> 8 & 0xFF) / 255.0F;
+            float var8 = (float) (color & 0xFF) / 255.0F;
+            GL11.glColor4f(var6, var7, var8, var5);
+            GL11.glDisable(3553);
+            GL11.glDisable(2896);
+            GL11.glLineWidth(width);
+            GL11.glEnable(2848);
+            GL11.glEnable(3042);
+            GL11.glBegin(3);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(3);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(1);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glEnable(3553);
+            GL11.glEnable(2896);
+            GL11.glDisable(2848);
+            GL11.glDisable(3042);
+        }
+    }
+
+    public static void render3DColoredBox(BoundingBox boxIn, int color) {
+        if (boxIn != null) {
+            float var4 = (float) (color >> 24 & 0xFF) / 255.0F;
+            float var5 = (float) (color >> 16 & 0xFF) / 255.0F;
+            float var6 = (float) (color >> 8 & 0xFF) / 255.0F;
+            float var7 = (float) (color & 0xFF) / 255.0F;
+            GL11.glColor4f(var5, var6, var7, var4);
+            GL11.glEnable(3042);
+            GL11.glDisable(3553);
+            GL11.glDisable(2896);
+            GL11.glLineWidth(1.8F * SigmaFrame.scaleFactor);
+            GL11.glBlendFunc(770, 771);
+            GL11.glEnable(2848);
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glEnable(3553);
+            GL11.glEnable(2896);
+            GL11.glDisable(2848);
+            GL11.glDisable(3042);
+        }
+    }
+
+    /** {@link #renderWireframeBox(BoundingBox, int)} for a camera-relative {@link AABB}. */
+    public static void renderWireframeBox(AABB cameraRelative, int color) {
+        renderWireframeBox(new BoundingBox(cameraRelative), color);
+    }
+
+    /** {@link #renderWireframeBox(BoundingBox, float, int)} for a camera-relative {@link AABB}. */
+    public static void renderWireframeBox(AABB cameraRelative, float width, int color) {
+        renderWireframeBox(new BoundingBox(cameraRelative), width, color);
+    }
+
+    /** {@link #render3DColoredBox(BoundingBox, int)} for a camera-relative {@link AABB}. */
+    public static void render3DColoredBox(AABB cameraRelative, int color) {
+        render3DColoredBox(new BoundingBox(cameraRelative), color);
     }
 
     public static void method11415(CustomGuiScreen var0) {
