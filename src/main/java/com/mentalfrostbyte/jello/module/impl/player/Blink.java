@@ -33,6 +33,9 @@ import java.util.UUID;
  *       when two position packets arrive without a tick end between them, so a release without them is a kick.</li>
  *   <li>The copy gets its own UUID (sharing the player's clashed in the client level).</li>
  *   <li>Upstream's {@code handleEatingBlink} served NoSlow "Hypixel", which is not ported.</li>
+ *   <li>On older servers ViaFabricPlus sends some packets itself, past {@code Connection.send}, so Blink cannot hold
+ *       them: swings (up to 26.2), sneaking (up to 1.21.5), opening the inventory (up to 1.11.1), the 1.21.2 teleport
+ *       confirm and pre-1.6 movement (docs/VIA_ADAPTATIONS.md, A4).</li>
  * </ul>
  */
 public class Blink extends Module {
