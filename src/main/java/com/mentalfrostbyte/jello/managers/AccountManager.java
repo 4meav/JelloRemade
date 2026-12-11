@@ -9,9 +9,12 @@ import com.google.gson.JsonParser;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.Account;
 import com.mentalfrostbyte.jello.managers.util.account.microsoft.AccountLoginException;
+import com.mentalfrostbyte.jello.managers.util.account.microsoft.BanListener;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.util.system.FileUtil;
 import net.fabricmc.loader.api.FabricLoader;
+import team.sdhq.eventBus.EventBus;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,22 +26,22 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 
 /**
- * The alt list ({@code sigma5/alts.json}). Lane C2 owns login in Phase 1.
- * <p>TODO(C2):
- * <ul>
- *   <li>{@link #login(Account)}: replace the game's {@code User} (26.3 {@code Minecraft.user} is a final field and
- *   {@code User} is immutable; upstream mutated {@code Session} fields).</li>
- *   <li>{@code BanListener} (upstream registered in {@code init()}): records bans from disconnect packets; needs
- *   F1's {@code EventReceivePacket}.</li>
- * </ul>
+ * The alt list ({@code sigma5/alts.json}).
+ * <p>Login: {@link Account#login()} builds a 26.3 {@link User} (offline name or a refreshed Microsoft session) and
+ * {@code SessionAccess.swap} (contract C11, lane A) installs it on the render thread. 26.3's {@code Minecraft.user} is
+ * final and {@code User} is immutable, so upstream's field writes into {@code Session} are gone.
+ * <p>Network work (Microsoft refresh) happens on the caller's thread: the screens call these from a worker thread, as
+ * upstream did.
  */
 public class AccountManager extends Manager {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Sigma/Accounts");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
 	public ArrayList<Account> accounts = new ArrayList<>();
+	private final BanListener banListener = new BanListener();
 	public final Path altsFile;
 	private String email;
+	private volatile String lastError;
 
 	public AccountManager() {
 		this(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("alts.json"));
@@ -47,6 +50,12 @@ public class AccountManager extends Manager {
 	public AccountManager(Path altsFile) {
 		this.altsFile = altsFile;
 		this.loadAltsFromFile();
+	}
+
+	@Override
+	public void init() {
+		super.init();
+		EventBus.register(this.banListener);
 	}
 
 	public void updateAccount(Account account) {
@@ -86,13 +95,32 @@ public class AccountManager extends Manager {
 	public boolean login(Account account) {
 		try {
 			User user = account.login();
-			// TODO(C2): install user as Minecraft's session.
+			if (!swapSession(user)) {
+				throw new AccountLoginException("Switching accounts is not available yet (session swap pending).");
+			}
 			this.email = account.getEmail();
+			this.lastError = null;
 			return true;
 		} catch (AccountLoginException exception) {
 			LOGGER.warn("Login failed for {}: {}", account.getKnownName(), exception.getMessage());
+			this.lastError = exception.getMessage();
 			return false;
 		}
+	}
+
+	/**
+	 * Installs {@code user} as the game's session. {@code SessionAccess.swap} (contract C11, lane A) rebuilds profile
+	 * keys and the user API, social and reporting services, on the render thread.
+	 * <p>TODO(merge): {@code Minecraft.getInstance().executeBlocking(() -> SessionAccess.swap(user)); return true;} once
+	 * C11 is on main.
+	 */
+	private static boolean swapSession(User user) {
+		return false;
+	}
+
+	/** Why the last {@link #login} or {@link #updateSelectedEmail} failed, for the screens' status line; null after a success. */
+	public String getLastError() {
+		return this.lastError;
 	}
 
 	/** Upstream: logs in without switching the session, to refresh the account's name, UUID and skin. */
@@ -100,8 +128,10 @@ public class AccountManager extends Manager {
 		try {
 			account.login();
 			this.email = account.getEmail();
+			this.lastError = null;
 			return true;
 		} catch (AccountLoginException exception) {
+			this.lastError = exception.getMessage();
 			return false;
 		}
 	}

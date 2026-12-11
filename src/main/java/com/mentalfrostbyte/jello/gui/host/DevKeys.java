@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.host;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.loader.api.FabricLoader;
@@ -32,6 +33,11 @@ public final class DevKeys {
         Minecraft mc = Minecraft.getInstance();
         Screen screen = mc.gui.screen();
         if (handle != mc.getWindow().handle() || mc.gui.overlay() != null || screen != null && !isTitleScreen(screen)) {
+            return false;
+        }
+
+        // Before a mode is picked there are no modules for the ClickGUI to list.
+        if (Client.getInstance().moduleManager == null) {
             return false;
         }
 

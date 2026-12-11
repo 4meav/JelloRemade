@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.item;
 
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -33,7 +32,6 @@ import team.sdhq.eventBus.annotations.priority.HigherPriority;
  *   <li>{@code field23798} → {@link #busy} (InventoryTweaks waits while it is true).</li>
  * </ul>
  */
-@InDevelopment // clicks need lane D's InvManagerUtil.clickSlot body (still TODO(D))
 public class AutoArmor extends Module {
     /** True on ticks AutoArmor clicked; InventoryTweaks skips those ticks. Upstream {@code field23798}. */
     public static boolean busy;
