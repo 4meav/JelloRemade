@@ -27,6 +27,32 @@ bool sigma_alpha_test(float alpha, float packedAlphaTest) {
     return true;
 }
 
+// Distance-field glyphs (compat.gl.DistanceFieldFont): the packed alpha-test value carries 128 on top, and the
+// texel alpha is a distance to the glyph outline: 0.5 on it, +-0.5 at SIGMA_FIELD_SPREAD texels inside / outside.
+// Coverage is the mean of 2 x 2 sub-pixel samples, each with a half-pixel ramp, so strokes thinner than a pixel
+// (small or shrunk text) keep their weight. Takes the flag off packedState.
+#define SIGMA_FIELD_SPREAD 6.0
+
+vec4 sigma_texel(sampler2D tex, vec2 uv, inout float packedState) {
+    vec4 texel = texture(tex, uv);
+    vec2 dx = dFdx(uv);
+    vec2 dy = dFdy(uv);
+    if (packedState > 127.5) {
+        packedState -= 128.0;
+        vec2 texels = vec2(textureSize(tex, 0));
+        float texelsPerPixel = 0.5 * (length(dx * texels) + length(dy * texels));
+        float halfPixel = max(0.5 * texelsPerPixel / (2.0 * SIGMA_FIELD_SPREAD), 1.0 / 255.0);
+        float coverage = 0.0;
+        for (int i = 0; i < 4; i++) {
+            vec2 offset = vec2(i % 2 == 0 ? -0.25 : 0.25, i < 2 ? -0.25 : 0.25);
+            float field = textureLod(tex, uv + offset.x * dx + offset.y * dy, 0.0).a;
+            coverage += clamp((field - 0.5) / halfPixel + 0.5, 0.0, 1.0);
+        }
+        texel.a = 0.25 * coverage;
+    }
+    return texel;
+}
+
 // GUI stencil emulation (SIGMA_GUI_MASK_TEST pipelines): the mask texture is Sampler1, and the alpha-test value
 // carries the test times 32 on top: 1 pass where the mask is set, 2 pass where it is clear.
 #ifdef SIGMA_GUI_MASK_TEST

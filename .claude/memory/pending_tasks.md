@@ -49,3 +49,4 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - .gitignore build-output rules anchored to root (a235b03) after `build/` silently dropped jello/schematic/build from SCHEM's commit. Check other agent branches for ignored src dirs before merging.
 - SCHEM merged: route CR-SCHEM-1 (PathingService.buildSchematic/isBuilding/BuildSpec) to W1 after W1's commit; `.schematic` command spec in CONTRACT_CHANGES to D.
 - HWY could switch to lane A's BreakHold (on main @9686c7d) instead of sequence-0 dig packets: P2 follow-up.
+- VIA follow-ups (P2): ViaCompat.sendOpenInventory() for M2 FakeInv on <=1.11.1; with an old VFP target in singleplayer the first key change NPEs in VFP's sendInputPacket (no Via connection) - harmless in real use, note for testers. M2: omni-sprint bypassed by VFP easierUnderwaterSprinting on <=1.21.4 (needs M2's own wrap).
