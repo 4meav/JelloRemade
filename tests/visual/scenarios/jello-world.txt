@@ -186,6 +186,7 @@ capture screens/maps
 open none
 frames 2
 seed 2
+clock 600000
 open snake
 run 3000
 frames 2
@@ -193,6 +194,7 @@ capture screens/snake
 open none
 frames 2
 seed 3
+clock 700000
 open bird
 run 3000
 frames 2

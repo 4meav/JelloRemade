@@ -459,6 +459,13 @@ public final class CaptureRunner {
                 randomStream = new Random(Long.parseLong(arg));
                 return false;
             }
+            case "clock" -> {
+                // clock <ms>: pin the capture clock at EPOCH + ms, so animations on absolute time (Bird's ground
+                // stripe) don't depend on how many frames the world took to load. Not under tick-clock (ticks jump).
+                now = EPOCH + Long.parseLong(arg);
+                pinned = true;
+                return false;
+            }
             case "ticks" -> {
                 // ticks <n>: wait for n client ticks. Under tick-clock they follow the capture clock: run n * 50 ms.
                 if (tickClock) {
