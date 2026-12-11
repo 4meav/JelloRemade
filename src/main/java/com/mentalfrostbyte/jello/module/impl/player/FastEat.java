@@ -18,8 +18,9 @@ import net.minecraft.world.phys.HitResult;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * FastUse (upstream FastEat, renamed; legacy name "FastEat"): faster eating and, with "Fast Place", faster block
- * placing (upstream FastPlace's "Reduce Delay", folded in by CR-M3-3).
+ * FastEat: faster eating and, with "Fast Place", faster block placing (upstream FastPlace's "Reduce Delay", folded in
+ * by CR-M3-3). It keeps its 1.16 name and ClickGUI row (parity decision); "FastUse", its name in earlier builds of this
+ * client, is a config alias. 1.16's settings come first, then the new ones.
  * <p>Fast Place: while holding a block and aiming at a block, the right-click delay counts down twice as fast with
  * "Reduce Delay" on (a block every 2 ticks instead of 4), or is cleared with it off (a block every tick).
  * <p>Eating, once the item has less than "Speed" × 32 ticks left (as upstream):
@@ -40,8 +41,8 @@ public class FastEat extends Module {
     private boolean timerSet;
 
     public FastEat() {
-        super(ModuleCategory.PLAYER, "FastUse", "Allows you to eat faster");
-        this.addLegacyName("FastEat");
+        super(ModuleCategory.PLAYER, "FastEat", "Allows you to eat faster");
+        this.addLegacyName("FastUse");
         this.registerSetting(new ModeSetting("Mode", "Mode", 0, "Basic", "Hypixel", "Timer"));
         this.registerSetting(new NumberSetting<Float>("Speed", "Eating speed.", 0.55F, 0.0F, 1.0F, 0.01F));
         this.registerSetting(new BooleanSetting("Fast Place", "Places blocks faster (was FastPlace)", false));

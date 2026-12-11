@@ -21,8 +21,8 @@ import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
  * Selects the best tool while mining, and the previous slot again when the attack key is released.
- * <p>Display name renamed AutoTools → AutoTool (Meteor parity); the class keeps its upstream name so the registry
- * and stub path are unchanged. Configs and binds saved as "AutoTools" need the legacy-name alias (prep/m3/NEEDS.md).
+ * <p>It keeps its 1.16 name and ClickGUI row (parity decision); "AutoTool", its name in earlier builds of this client,
+ * is a config alias. 1.16's setting comes first, then the new ones.
  * <p>Port notes:
  * <ul>
  *   <li>Upstream restored the slot on the LMB-release event; now on the first tick the attack key is up, so the mouse
@@ -39,8 +39,8 @@ public class AutoTools extends Module {
     private int previousSlot = -1;
 
     public AutoTools() {
-        super(ModuleCategory.ITEM, "AutoTool", "Picks the best tool when breaking blocks");
-        this.addLegacyName("AutoTools");
+        super(ModuleCategory.ITEM, "AutoTools", "Picks the best tool when breaking blocks");
+        this.addLegacyName("AutoTool");
         this.registerSetting(new ModeSetting("Inv Mode", "The way it will move tools in your inventory", 0, "Basic", "OpenInv", "FakeInv"));
         this.registerSetting(new ModeSetting("Prefer", "Enchantment preferred among tools that harvest the block", 0, "None", "Fortune", "Silk Touch"));
         this.registerSetting(new BooleanSetting("Anti Break", "Skips tools that are about to break", true));

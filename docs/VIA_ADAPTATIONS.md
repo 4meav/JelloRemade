@@ -80,7 +80,7 @@ ViaCompat.addListener((previous, current) -> ...); // runs on the game thread
 
 - **"FakeInv" and inventory without a screen, on ≤1.11.1.**
   - Servers from before 1.12 expect a client "open inventory" command before inventory clicks. NCP flagged clicks without it. 26.3 has no such packet; VFP sends it only when the vanilla inventory key opens the screen.
-  - Affected: AutoArmor, InventoryTweaks, AutoTools, AutoSoup, NoFall's bucket mode and BlockFly. Upstream checked `olderThanOrEqualTo(v1_11_1)` in AutoMLG, AutoSoup, AutoTools and BlockFly.
+  - Affected: AutoArmor, InvManager, AutoTools, AutoSoup, NoFall's bucket mode and BlockFly. Upstream checked `olderThanOrEqualTo(v1_11_1)` in AutoMLG, AutoSoup, AutoTools and BlockFly.
   - Options: open `InventoryScreen` for the clicks on ≤1.11.1, or warn that FakeInv can flag there.
   - A `ViaCompat.sendOpenInventory()` (through VFP's Via connection) is possible if a lane needs it; ask lane VIA.
 - **Click pacing (A4).** On ≤1.21.4, VFP sends container clicks itself, so `PlayerStateTracker` never sees them. ChestStealer, AutoArmor, AutoTools and AutoReplenish then click with no delay. Lane D or the module should reset the tracker in `InvManagerUtil.clickSlot`.
