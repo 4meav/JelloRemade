@@ -6,7 +6,7 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
@@ -32,7 +32,6 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
-import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -387,6 +386,17 @@ public final class W2DevHarness {
             }
             case 43 -> {
                 shot(mc, "s-settings-reset");
+                markVillage(mc);
+                step = 56;
+                next(10);
+            }
+            case 57 -> {
+                // the marks went in after the chunks were sampled
+                W2Services.refreshMap();
+                LOGGER.info("[W2 harness] before Maps opens: in-world route registered {}", routeRegistered());
+                next(20);
+            }
+            case 58 -> {
                 mc.gui.setScreen(new MapsHolder(Component.literal("Jello Maps")));
                 step = 59;
                 next(40);
@@ -456,14 +466,28 @@ public final class W2DevHarness {
             }
             case 73 -> {
                 shot(mc, "s-world-route");
-                LOGGER.info("[W2 harness] status in the world: {}; route {}", PathingService.get().status(), RouteOverlay.current());
-                addRouteProbes(mc);
-                next(5);
+                RouteOverlay.Route route = RouteOverlay.current();
+                LOGGER.info("[W2 harness] status in the world: {}; route planned={} points={}", PathingService.get().status(),
+                        route == null ? null : route.planned(), route == null ? 0 : route.points().size());
+                next(0);
             }
             case 74 -> {
-                shot(mc, "s-world-route-probes");
-                PathingService.get().stop();
+                // W1's end-state events: the goto ends ARRIVED (then IDLE) and the route must go with it
+                PathStatus status = PathingService.get().status();
+                if (status.isActive() && stepTicks < 20 * 60) {
+                    return;
+                }
+                LOGGER.info("[W2 harness] goto ended: {} (W2Services shows {}); route {}", status, W2Services.displayStatus().state(), RouteOverlay.current());
                 next(10);
+            }
+            case 75 -> {
+                shot(mc, "s-world-arrived");
+                pressKey(mc, InputConstants.KEY_B);
+                next(30);
+            }
+            case 76 -> {
+                shot(mc, "s-hub-arrived");
+                next(0);
             }
             default -> {
                 LOGGER.info("[W2 harness] done, quitting");
@@ -600,29 +624,34 @@ public final class W2DevHarness {
     }
 
     /**
-     * Two test lines through UxRender.worldStrip, as RouteOverlay draws its route (1.02 below the eye, 4 px):
-     * magenta starts 2 blocks ahead of the player, yellow starts at the player's feet (in the camera plane, like the
-     * route's first point), 2 blocks to the side. Both end 20 blocks ahead.
+     * Marks the Village waypoint in the terrain so the map shows whether the tiles and the pins line up: a cobblestone
+     * cross centred on it, and a water pool 12 blocks east, 8 blocks north. The world is a throwaway superflat one.
      */
-    private static void addRouteProbes(Minecraft mc) {
-        Vec3 feet = mc.player.position().add(0, 0.6, 0);
-        Vec3 look = new Vec3(mc.player.getLookAngle().x, 0, mc.player.getLookAngle().z).normalize();
-        Vec3 side = new Vec3(-look.z, 0, look.x).scale(2);
-        Vec3[] ahead = {feet.add(look.scale(2)), feet.add(look.scale(20))};
-        Vec3[] fromFeet = {feet.add(side), feet.add(side).add(look.scale(20))};
-        UxRender.onWorldPass(() -> {
-            Vec3 cam = UxRender.camera();
-            for (Vec3[] probe : new Vec3[][]{ahead, fromFeet}) {
-                double[] xyz = new double[6];
-                for (int i = 0; i < 2; i++) {
-                    xyz[i * 3] = probe[i].x - cam.x;
-                    xyz[i * 3 + 1] = probe[i].y - cam.y;
-                    xyz[i * 3 + 2] = probe[i].z - cam.z;
-                }
-                UxRender.worldStrip(xyz, null, 4.0F, probe == ahead ? 0xFFFF00FF : 0xFFFFFF00);
-            }
-        });
-        LOGGER.info("[W2 harness] route probes from {} looking {}", feet, look);
+    private static void markVillage(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null) {
+            throw new IllegalStateException("No integrated server");
+        }
+        var pos = village().pos();
+        int x = pos.getX(), y = pos.getY() - 1, z = pos.getZ();
+        for (String command : List.of(
+                "fill " + (x - 7) + " " + y + " " + z + " " + (x + 7) + " " + y + " " + z + " cobblestone",
+                "fill " + x + " " + y + " " + (z - 7) + " " + x + " " + y + " " + (z + 7) + " cobblestone",
+                "fill " + (x + 12) + " " + y + " " + (z - 14) + " " + (x + 20) + " " + y + " " + (z - 8) + " water")) {
+            server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command));
+        }
+        LOGGER.info("[W2 harness] marked the Village at {} {} {}", x, y, z);
+    }
+
+    /** RouteOverlay's private registration flag (dev harness only). */
+    private static boolean routeRegistered() {
+        try {
+            Field registered = RouteOverlay.class.getDeclaredField("worldRegistered");
+            registered.setAccessible(true);
+            return registered.getBoolean(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot read RouteOverlay's registration", e);
+        }
     }
 
     private static void setCursor(Minecraft mc, double x, double y) {
