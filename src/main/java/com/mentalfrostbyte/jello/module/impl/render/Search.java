@@ -39,8 +39,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * BlockESP (display name was "Search"; Meteor parity rename, the legacy name keeps old configs). Same settings, same look: a wire
- * box at α .14 around every matching block, through walls.
+ * Search, its 1.16 name ("BlockESP", the Meteor name it had for a while, is a legacy name, so configs saved under it
+ * still load). Same settings, same look: a wire box at α .14 around every matching block, through walls.
  * <p>
  * Rewritten scan (research 03 §9: "changed chunks are never rescanned; world reads happen off-thread"):
  * <ul>
@@ -65,8 +65,8 @@ public class Search extends Module {
     private int tickCounter = 0;
 
     public Search() {
-        super(ModuleCategory.RENDER, "BlockESP", "Searches blocks through the world");
-        this.addLegacyName("Search");
+        super(ModuleCategory.RENDER, "Search", "Searches blocks through the world");
+        this.addLegacyName("BlockESP");
         this.registerSetting(this.chunkRangeSetting = new NumberSetting<>("Chunk Range", "Range at which search scans blocks", 5.0F, 1.0F, 12.0F, 1.0F));
         this.registerSetting(this.tickDelay = new NumberSetting<>("Tick Delay", "Delay between each refresh (greatly increases performance)", 50, 0, 500, 50));
         this.registerSetting(this.showHolesSetting = new BooleanSetting("Holes", "Shows 1x1 explosion protection holes", false));

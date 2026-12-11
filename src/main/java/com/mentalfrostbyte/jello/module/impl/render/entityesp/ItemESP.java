@@ -25,8 +25,8 @@ import java.util.List;
 /**
  * Item ESP: a box and a name/count tag on dropped items, through walls. Stacks of the same item (same components)
  * lying within "Merge Distance" of each other share one box and one tag with the summed count. Colour is the item's
- * rarity colour (common items use "Color"), or "Color" for all. Boxes as StorageESP "Box" (filled α .14, 2 px wire),
- * tags in the Nametags style.
+ * rarity colour (common items use "Color"), or "Color" for all. Boxes as ChestESP "Box" (filled α .14, 2 px wire),
+ * tags in the NameTags style.
  */
 public class ItemESP extends Module {
     /** The item model floats (bobs) above its 0.25 bounding box; the box grows up by this much to cover it. */

@@ -21,7 +21,8 @@ import team.sdhq.eventBus.annotations.EventTarget;
 import java.util.List;
 
 /**
- * Trajectories (display name was "Projectiles"; Meteor parity rename; the legacy name keeps old configs). Jello-only, as before.
+ * Projectiles, its 1.16 name ("Trajectories", the Meteor name it had for a while, is a legacy name, so configs saved
+ * under it still load). Jello-only, as before.
  * <p>
  * The look is ported verbatim on lane B's world mode (R1): a 10 px black α .05 line under a 2 px white α .75 line,
  * both fading in from the hand, then a box on a hit entity or a flat square on the hit block face. The simulation
@@ -32,8 +33,8 @@ public class Projectiles extends Module {
     public FloatVector4 rotationY = new FloatVector4(0.0F, 0.0F, 0.0F);
 
     public Projectiles() {
-        super(ModuleCategory.RENDER, "Trajectories", "Predict the path of a projectile");
-        this.addLegacyName("Projectiles");
+        super(ModuleCategory.RENDER, "Projectiles", "Predict the path of a projectile");
+        this.addLegacyName("Trajectories");
         this.setAvailableOnClassic(false);
     }
 

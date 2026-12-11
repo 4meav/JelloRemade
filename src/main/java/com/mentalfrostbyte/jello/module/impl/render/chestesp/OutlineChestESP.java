@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * StorageESP "Outline" (old OutlineChestESP, the default mode): only the outer half of a 3 px wire at α .7, cut by
+ * ChestESP "Outline" (old OutlineChestESP, the default mode): only the outer half of a 3 px wire at α .7, cut by
  * the box's own silhouette. 1.16 used the stencil; lane B's world-mode mask emulation (R3) replaces it: the filled
  * boxes write the mask, the wires draw where mask != 1.
  */

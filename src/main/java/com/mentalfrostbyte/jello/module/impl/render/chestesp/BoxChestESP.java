@@ -16,7 +16,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * StorageESP "Box" (old BoxChestESP): a filled box at α .14 plus a 2 px wire in the same colour, through walls.
+ * ChestESP "Box" (old BoxChestESP): a filled box at α .14 plus a 2 px wire in the same colour, through walls.
  * Ported verbatim on lane B's world mode (R1, R2).
  */
 public class BoxChestESP extends Module {
