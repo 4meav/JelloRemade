@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.item;
 
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
@@ -19,6 +20,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * {@code handleContainerInput}; whatever was in the offhand lands where the totem was. Local prediction makes the
  * offhand read as a totem right after the click, so there is no double click. No delay, as upstream: this saves lives.
  */
+@InDevelopment // clicks need lane D's InvManagerUtil.clickSlot body (still TODO(D))
 public class AutoTotem extends Module {
 
     public AutoTotem() {
