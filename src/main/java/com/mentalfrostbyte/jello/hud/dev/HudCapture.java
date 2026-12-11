@@ -58,7 +58,8 @@ public final class HudCapture {
     private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
     private static final String WORLD = "m6-hud-capture";
     private static final String[] JELLO_MODULES = {
-            "TabGUI", "ActiveMods", "KeyStrokes", "Compass", "Coords", "MiniMap", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
+            "TabGUI", "ActiveMods", "KeyStrokes", "Compass", "Coords", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
+    // MiniMap joins once W1's WaypointsManager.getWaypointHeight is on main (it throws TODO(W1) until then).
     private static final String[] CLASSIC_MODULES = {"TabGUI", "ActiveMods", "ChatCleaner", "AutoRespawn"};
 
     private record Step(long atMs, Runnable action) {
