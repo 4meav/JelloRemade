@@ -1,0 +1,39 @@
+# Jello music player (the panel docked at the ClickGUI's right edge), no world. Both clients draw it over the cleared frame.
+# Clicking the docked strip ("reShowView") slides the player in; that animation steps by the virtual clock.
+# Network is off in the old client: the station list is the 8 built-in playlists, with no thumbnails or songs.
+clear-frames true
+mode jello
+frames 5
+mouse 0 0
+open clickgui
+run 3000
+capture music/docked
+point reShowView
+capture music/docked_hover
+click
+mark
+run 48
+capture music/reveal_t048
+run 48
+capture music/reveal_t096
+run 48
+capture music/reveal_t144
+run 96
+capture music/reveal_t240
+run 160
+capture music/reveal_t400
+run 2000
+capture music/open
+point Trap Nation
+run 500
+capture music/hover_station
+point play
+run 500
+capture music/hover_play
+point spectrumButton
+run 500
+capture music/hover_spectrum
+mouse 0 0
+run 500
+capture music/open_idle
+quit

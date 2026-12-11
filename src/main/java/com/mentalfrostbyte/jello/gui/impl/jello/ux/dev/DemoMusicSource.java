@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.dev;
 
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
 import org.newdawn.slick.opengl.Texture;
 
@@ -20,13 +21,13 @@ public final class DemoMusicSource implements NowPlayingSource {
     private int index;
     private boolean playing = true;
     private double position = 74;
-    private long last = System.currentTimeMillis();
+    private long last = SigmaClock.millis();
     private int volume = 64;
     private Repeat repeat = Repeat.ALL;
     private boolean shuffle;
 
     private void advance() {
-        long now = System.currentTimeMillis();
+        long now = SigmaClock.millis();
         if (this.playing) {
             this.position += (now - this.last) / 1000.0;
             if (this.position > this.duration()) {
@@ -72,7 +73,7 @@ public final class DemoMusicSource implements NowPlayingSource {
         if (!this.playing) {
             return false;
         }
-        double t = System.currentTimeMillis() / 1000.0;
+        double t = SigmaClock.millis() / 1000.0;
         for (int i = 0; i < bands.length; i++) {
             double beat = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 2.1)), 6);
             double v = 0.35 + 0.25 * Math.sin(t * (3.1 + i * 1.7) + i) + beat * (1.0 - (double) i / bands.length) * 0.5;

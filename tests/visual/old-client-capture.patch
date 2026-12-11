@@ -9345,7 +9345,7 @@ index a67c9287..a5dc89e3 100644
      }
  
 diff --git a/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/clickgui/musicplayer/MusicPlayer.java b/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/clickgui/musicplayer/MusicPlayer.java
-index 0427580d..a4c62399 100644
+index 0427580d..737046a2 100644
 --- a/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/clickgui/musicplayer/MusicPlayer.java
 +++ b/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/ingame/clickgui/musicplayer/MusicPlayer.java
 @@ -77,7 +77,7 @@ public class MusicPlayer extends AnimatedIconPanel {
@@ -9357,7 +9357,20 @@ index 0427580d..a4c62399 100644
          this.setWidthA(800);
          this.setHeightA(600);
          this.setXA(Math.abs(this.getXA()));
-@@ -191,9 +191,9 @@ public class MusicPlayer extends AnimatedIconPanel {
+@@ -115,7 +115,11 @@ public class MusicPlayer extends AnimatedIconPanel {
+ 
+                 this.runThisOnDimensionUpdate(new MusicInitializer(this, video, color, player));
+             }));
+-            threads.get(threads.size() - 1).start();
++            if (com.mentalfrostbyte.capture.CaptureMode.ENABLED) {
++                threads.get(threads.size() - 1).run(); // CAPTURE FORK: stations in declaration order (the threads race)
++            } else {
++                threads.get(threads.size() - 1).start();
++            }
+         }
+ 
+         int var15 = (this.getWidthA() - this.width - 38) / 2;
+@@ -191,9 +195,9 @@ public class MusicPlayer extends AnimatedIconPanel {
  
      @Override
      public void updatePanelDimensions(int newHeight, int newWidth) {
@@ -9369,7 +9382,7 @@ index 0427580d..a4c62399 100644
          super.updatePanelDimensions(newHeight, newWidth);
          if (this.parent != null) {
              if (!this.method13216()) {
-@@ -430,7 +430,7 @@ public class MusicPlayer extends AnimatedIconPanel {
+@@ -430,7 +434,7 @@ public class MusicPlayer extends AnimatedIconPanel {
      }
  
      private void drawString(float var1, String text, int var3, int var4, int var5) {

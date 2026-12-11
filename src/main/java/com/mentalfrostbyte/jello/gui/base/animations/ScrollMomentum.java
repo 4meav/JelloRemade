@@ -56,6 +56,11 @@ public final class ScrollMomentum {
         return this.velocity != 0.0F;
     }
 
+    /** Where the current glide comes to rest, ignoring the range: the position plus the distance friction still allows. */
+    public float restingPosition() {
+        return this.position + this.velocity * FRICTION_SECONDS;
+    }
+
     /** The position last computed by {@link #update}. */
     public float getPosition() {
         return this.position;

@@ -526,6 +526,18 @@ public final class GlState {
         }
     }
 
+    /** {@link TextureImpl#mipmapped()}: texture {@code id} minifies through mipmaps built when it is uploaded. */
+    public static void mipmap(int id) {
+        CompatTexture tex;
+        synchronized (GlState.class) {
+            tex = textures.get(id);
+        }
+
+        if (tex != null) {
+            tex.setMipmapped();
+        }
+    }
+
     static void texParameter(int pname, int value) {
         CompatTexture tex = bound();
         if (tex == null) {

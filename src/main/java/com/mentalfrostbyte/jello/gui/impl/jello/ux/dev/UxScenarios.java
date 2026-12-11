@@ -76,6 +76,19 @@ final class UxScenarios {
         return WaypointStore.current().all().stream().filter(w -> w.name().equals(name)).findFirst().orElse(null);
     }
 
+    /** Turns the player toward {@code w}, looking a little down, for in-world shots. */
+    private static void faceToward(Minecraft mc, Waypoint w) {
+        if (mc.player == null || w == null) {
+            return;
+        }
+        double dx = w.pos().getX() + 0.5 - mc.player.getX(), dz = w.pos().getZ() + 0.5 - mc.player.getZ();
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        mc.player.setYRot(yaw);
+        mc.player.yRotO = yaw;
+        mc.player.setXRot(30.0F);
+        mc.player.xRotO = 30.0F;
+    }
+
     private static void maps(List<UxDevHarness.Step> steps) {
         step(steps, 5, "map waypoints", mc -> {
             UxDevHarness.waypoint(mc, "Lake", 60, -40);
@@ -137,9 +150,12 @@ final class UxScenarios {
         });
         step(steps, 35, "shot zoomed out", mc -> shot(mc, "maps-7-zoomed-out-recentered"));
         step(steps, 0, "stop", mc -> PathingService.get().stop());
-        step(steps, 0, "close", mc -> UxScreens.close());
+        // Escape, as a player closes Maps: MapsScreen's own close drops its blur, which would wash out the thin route
+        step(steps, 0, "close", mc -> UxDevHarness.press(mc, InputConstants.KEY_ESCAPE));
         step(steps, 20, "world route", mc -> PaletteIndex.gotoWaypoint(named("Lake")));
-        step(steps, 30, "shot world route", mc -> shot(mc, "maps-8-route-in-world"));
+        // the route is the first 48 blocks toward the goal at waist height: look along it
+        step(steps, 28, "face route", mc -> faceToward(mc, named("Lake")));
+        step(steps, 2, "shot world route", mc -> shot(mc, "maps-8-route-in-world"));
         step(steps, 0, "stop", mc -> PathingService.get().stop());
         step(steps, 10, "settle", mc -> {
         });
@@ -220,6 +236,12 @@ final class UxScenarios {
         step(steps, 0, "esc more", mc -> UxDevHarness.press(mc, InputConstants.KEY_ESCAPE));
         step(steps, 5, "commands", mc -> palette().setQuery("."));
         step(steps, 15, "shot commands", mc -> shot(mc, "spotlight-5-commands"));
+        // momentum: a wheel flick glides; flicking far past the end rubber-bands and settles back
+        step(steps, 0, "wheel", mc -> palette().voidEvent3(-3.0F));
+        step(steps, 2, "shot wheel glide", mc -> shot(mc, "spotlight-5b-wheel-glide"));
+        step(steps, 20, "wheel past end", mc -> palette().voidEvent3(-40.0F));
+        step(steps, 4, "shot rubber band", mc -> shot(mc, "spotlight-5c-rubber-band"));
+        step(steps, 25, "shot settled end", mc -> shot(mc, "spotlight-5d-settled-at-end"));
         step(steps, 0, "sprint", mc -> palette().setQuery("sprint"));
         step(steps, 5, "select module", mc -> palette().selectKey("module:"));
         step(steps, 5, "tab", mc -> UxDevHarness.press(mc, InputConstants.KEY_TAB));
@@ -243,6 +265,7 @@ final class UxScenarios {
                 UxDevHarness.press(mc, InputConstants.KEY_ESCAPE);
             }
         });
+        step(steps, 2, "shot closing", mc -> shot(mc, "spotlight-9-closing"));
         step(steps, 10, "settle", mc -> {
         });
     }
