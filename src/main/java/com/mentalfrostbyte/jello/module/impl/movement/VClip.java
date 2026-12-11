@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventClick;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
@@ -10,6 +9,7 @@ import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -19,7 +19,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * (looking up), within 10 blocks. "/hclip N" moves N blocks forward; on 26.x a slash command leaves as
  * {@link ServerboundChatCommandPacket} (text without the slash), so that is the packet intercepted.
  */
-@InDevelopment
 public class VClip extends Module {
     private static final String HCLIP = "hclip";
 
@@ -90,6 +89,8 @@ public class VClip extends Module {
 
         double y = mc.player.getY() + blocks;
         mc.getConnection().send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), y, mc.player.getZ(), false, mc.player.horizontalCollision));
+        // 26.x servers take one position per tick and kick on a second: each extra position ends its own tick.
+        mc.getConnection().send(ServerboundClientTickEndPacket.INSTANCE);
         mc.player.setPos(mc.player.getX(), y, mc.player.getZ());
         Client.getInstance().notificationManager.send("Successfuly VCliped", blocks + " Blocks", Resources.directionIconPNG, 2000);
     }

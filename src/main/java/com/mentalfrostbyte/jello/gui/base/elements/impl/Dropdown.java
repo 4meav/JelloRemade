@@ -1,6 +1,6 @@
 package com.mentalfrostbyte.jello.gui.base.elements.impl;
 
-import com.mentalfrostbyte.jello.gui.base.animations.Animation;
+import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -11,8 +11,6 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.system.math.MathHelper;
-import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
 import com.mentalfrostbyte.compat.gl.GL11;
 
 import java.util.HashMap;
@@ -25,7 +23,8 @@ public class Dropdown extends Element {
     public List<String> values;
     public int selectedIdx;
     public boolean field21328;
-    private final Animation animation = new Animation(220, 220);
+    /** How far the list is open: springs open with overshoot, settles closed (replaces a 220 ms curve). */
+    private final Spring expand = new Spring(Spring.BOUNCY);
     private final Map<Integer, Sub> field21331 = new HashMap<Integer, Sub>();
 
     public Dropdown(CustomGuiScreen var1, String typeThingIdk, int x, int y, int width, int height, List<String> values, int selectedIdx) {
@@ -103,7 +102,7 @@ public class Dropdown extends Element {
             });
         }
 
-        this.animation.changeDirection(Animation.Direction.BACKWARDS);
+        this.expand.snapTo(0.0F);
         this.method13246(new Class7262(1));
     }
 
@@ -123,11 +122,7 @@ public class Dropdown extends Element {
     }
 
     private int method13648() {
-        float var3 = MathHelper.calculateTransition(this.animation.calcPercent(), 0.0F, 1.0F, 1.0F);
-        if (this.animation.getDirection() != Animation.Direction.FORWARDS) {
-            var3 = QuadraticEasing.easeInQuad(this.animation.calcPercent(), 0.0F, 1.0F, 1.0F);
-        }
-
+        float var3 = Math.max(0.0F, this.expand.get());
         return (int) ((float) (this.getHeightA() * this.values.size() + 1) * var3);
     }
 
@@ -138,20 +133,19 @@ public class Dropdown extends Element {
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
         super.updatePanelDimensions(newHeight, newWidth);
-        if (!this.method13114(newHeight, newWidth) && this.animation.getDirection() == Animation.Direction.FORWARDS) {
+        if (!this.method13114(newHeight, newWidth) && this.isOpening()) {
             this.method13658(false);
         }
 
         int var5 = (newWidth - this.method13272()) / this.getHeightA() - 1;
         if (var5 >= 0
                 && var5 < this.values.size()
-                && this.animation.getDirection() == Animation.Direction.FORWARDS
-                && this.animation.calcPercent() == 1.0F
+                && this.expand.isAt(1.0F)
                 && newHeight - this.method13271() < this.getWidthA()) {
             for (Entry var9 : this.field21331.entrySet()) {
                 ((Sub) var9.getValue()).setSelfVisible((Integer) var9.getKey() == var5);
             }
-        } else if (!this.method13114(newHeight, newWidth) || this.animation.getDirection() == Animation.Direction.BACKWARDS) {
+        } else if (!this.method13114(newHeight, newWidth) || !this.isOpening()) {
             for (Entry var7 : this.field21331.entrySet()) {
                 ((Sub) var7.getValue()).setSelfVisible(false);
             }
@@ -165,7 +159,7 @@ public class Dropdown extends Element {
                 (float) this.getYA(),
                 (float) (this.getXA() + this.getWidthA()),
                 (float) (this.getYA() + this.getHeightA()),
-                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * this.animation.calcPercent())
+                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * this.expand.get01())
         );
         RenderUtil.drawRoundedRect(
                 (float) this.getXA(),
@@ -173,7 +167,7 @@ public class Dropdown extends Element {
                 (float) this.getWidthA(),
                 (float) (this.getHeightA() + this.method13648() - 1),
                 6.0F,
-                partialTicks * 0.1F * this.animation.calcPercent()
+                partialTicks * 0.1F * this.expand.get01()
         );
         RenderUtil.drawRoundedRect(
                 (float) this.getXA(),
@@ -181,7 +175,7 @@ public class Dropdown extends Element {
                 (float) this.getWidthA(),
                 (float) (this.getHeightA() + this.method13648() - 1),
                 20.0F,
-                partialTicks * 0.2F * this.animation.calcPercent()
+                partialTicks * 0.2F * this.expand.get01()
         );
         if (this.getText() != null) {
             RenderUtil.method11415(this);
@@ -203,7 +197,7 @@ public class Dropdown extends Element {
             RenderUtil.restoreScissor();
         }
 
-        boolean var8 = this.animation.calcPercent() < 1.0F;
+        boolean var8 = !this.expand.isAt(1.0F);
         if (var8) {
             RenderUtil.drawBlurredBackground(
                     this.method13271(), this.method13272(), this.method13271() + this.getWidthA() + 140, this.method13272() + this.getHeightA() + this.method13647()
@@ -211,7 +205,7 @@ public class Dropdown extends Element {
         }
 
         GL11.glPushMatrix();
-        if (this.animation.calcPercent() > 0.0F) {
+        if (this.expand.get() > 0.0F) {
             super.draw(partialTicks);
         }
 
@@ -224,7 +218,7 @@ public class Dropdown extends Element {
         int var10 = (int) ((float) this.getHeightA() / 2.0F + 0.5F) + 1;
         int var7 = (int) ((float) this.getHeightA() / 6.0F + 0.5F);
         GL11.glTranslatef((float) (this.getXA() + var9), (float) (this.getYA() + var10), 0.0F);
-        GL11.glRotatef(90.0F * this.animation.calcPercent(), 0.0F, 0.0F, 1.0F);
+        GL11.glRotatef(90.0F * this.expand.get(), 0.0F, 0.0F, 1.0F);
         GL11.glTranslatef((float) (-this.getXA() - var9), (float) (-this.getYA() - var10), 0.0F);
         RenderUtil.drawString(
                 this.font,
@@ -258,7 +252,11 @@ public class Dropdown extends Element {
 
     public void method13658(boolean var1) {
         this.field21328 = var1;
-        this.animation.changeDirection(!this.method13657() ? Animation.Direction.BACKWARDS : Animation.Direction.FORWARDS);
+        this.expand.setTarget(var1 ? 1.0F : 0.0F, var1 ? Spring.BOUNCY : Spring.SNAPPY);
+    }
+
+    private boolean isOpening() {
+        return this.expand.getTarget() == 1.0F;
     }
 
     @Override

@@ -312,7 +312,22 @@ public final class W2DevHarness {
             case 32 -> {
                 shot(mc, "s-hub-after-stop");
                 clickChild(mc, "mineTile");
+                step = 49;
                 next(30);
+            }
+            case 50 -> {
+                shot(mc, "s-mine-picker-all");
+                clickChild(mc, "blocks/textbox");
+                next(10);
+            }
+            case 51 -> {
+                typeText(mc, "diamond");
+                next(20);
+            }
+            case 52 -> {
+                shot(mc, "s-mine-picker-diamond");
+                step = 32;
+                next(5);
             }
             case 33 -> {
                 clickChild(mc, "quickDiamonds");

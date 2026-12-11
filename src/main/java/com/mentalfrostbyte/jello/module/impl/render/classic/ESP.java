@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render.classic;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.render.classic.esp.BoxOutlineESP;
@@ -11,7 +10,6 @@ import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 /**
  * Classic ESP (CLASSIC mode only). Ported verbatim ("Type" = 2D Esp / Box Outline / Vanilla).
  */
-@InDevelopment
 public class ESP extends ModuleWithModuleSettings {
     public ESP() {
         super(ModuleCategory.RENDER,

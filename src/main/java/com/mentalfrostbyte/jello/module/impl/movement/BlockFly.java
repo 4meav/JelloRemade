@@ -7,7 +7,6 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.movement.blockfly.BlockFlyAACMode;
@@ -45,7 +44,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * each mode's {@code EventMove} handler through {@link #onMove}) and the block counter. Container slot numbers are the
  * player inventory menu's: 9-35 main inventory, 36-44 hotbar.
  */
-@InDevelopment
 public class BlockFly extends ModuleWithModuleSettings {
 	/** Timer speed the Vanilla tower sets for one tick; {@link #onMove} resets it when it sees this exact value. */
 	private static final float VANILLA_TOWER_TIMER = 0.8038576F;

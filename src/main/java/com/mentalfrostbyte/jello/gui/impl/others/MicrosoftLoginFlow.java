@@ -63,14 +63,21 @@ public final class MicrosoftLoginFlow {
             if (this.cancelled) {
                 return;
             }
-            Account account = Account.microsoft(result);
             // The alt list is the screens' data: change it on the render thread.
             mc.execute(() -> {
                 if (this.cancelled) {
                     return;
                 }
                 AccountManager accounts = Client.getInstance().accountManager;
-                accounts.updateAccount(account);
+                // Logging in again, or an upstream email alt's first Microsoft login, updates that alt (keeping its
+                // bans and use count) instead of adding a second one.
+                Account account = accounts.getAccounts().stream().filter(existing -> existing.matchesMicrosoft(result)).findFirst().orElse(null);
+                if (account != null) {
+                    account.applyMicrosoft(result);
+                } else {
+                    account = Account.microsoft(result);
+                    accounts.updateAccount(account);
+                }
                 accounts.saveAlts();
                 listener.onSuccess(account);
             });

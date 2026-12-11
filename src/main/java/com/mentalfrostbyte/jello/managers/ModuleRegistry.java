@@ -35,6 +35,8 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.jello.ESP());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.InfoHUD());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.ShulkerInfo());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.InventoryPreview());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.ItemHighlight());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.TabGUI());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.jello.NameTags());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.jello.Waypoints());
@@ -156,6 +158,11 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AntiAFK());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AutoFish());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.MiddleClickExtra());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.GhostHand());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AntiHunger());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AutoMend());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.NoInteract());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.FakePlayer());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.FreeLook());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.Zoom());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.NoRender());
@@ -163,9 +170,18 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BetterTab());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.LightOverlay());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.LogoutSpots());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.ItemESP());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.Chams());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.SkeletonESP());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.EntityOwner());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Excavator());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.InfinityMiner());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.StashFinder());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.AutoFarm());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.AutoBreed());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.AutoShear());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.HighwayBuilder());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Tunneler());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.DiscordPresence());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.Notifier());
 

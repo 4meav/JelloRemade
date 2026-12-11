@@ -70,7 +70,7 @@ public class IconSelect extends Element {
             RenderUtil.drawCircle(cx, cy, 25.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.025F * partialTicks * this.anim.calcPercent()));
             RenderUtil.drawCircle(cx, cy, 23.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.05F * partialTicks * this.anim.calcPercent()));
             RenderUtil.drawCircle(cx, cy, (float) (18 + pop), RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * this.anim.calcPercent()));
-            JelloDraw.item(WaypointIconItems.stack(this.icon), (int) cx - 8, (int) cy - 8, 16);
+            JelloDraw.item(WaypointIconItems.stack(this.icon), (int) cx - 9, (int) cy - 9, 18);
         }
     }
 }

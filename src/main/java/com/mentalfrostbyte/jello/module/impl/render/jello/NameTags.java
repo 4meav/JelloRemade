@@ -9,7 +9,6 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderNameTag;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.FriendManager;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.jello.esp.util.Class8781;
 import com.mentalfrostbyte.jello.module.impl.render.jello.nametags.FurnaceTracker;
@@ -67,7 +66,6 @@ import java.util.UUID;
  *     {@code isEnemy}.</li>
  * </ul>
  */
-@InDevelopment
 public class NameTags extends Module {
     public static final HashMap<String, Texture> field24003 = new HashMap<>();
 

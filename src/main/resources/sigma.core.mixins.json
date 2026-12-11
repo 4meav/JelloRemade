@@ -3,6 +3,8 @@
 	"package": "com.mentalfrostbyte.mixin.core",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractClientPlayerMixin",
+		"AvatarRendererMixin",
 		"BlockCollisionsMixin",
 		"ChatComponentMixin",
 		"ClientInputAccessor",
@@ -10,9 +12,12 @@
 		"EntityMixin",
 		"EntityRendererNameTagMixin",
 		"GameRendererMixin",
+		"GuiScreenMixin",
 		"HudMixin",
 		"KeyboardInputMixin",
 		"LivingEntityMixin",
+		"LivingEntityRenderStateMixin",
+		"LivingEntityRendererMixin",
 		"LocalPlayerMixin",
 		"MinecraftMixin",
 		"MinecraftSessionAccessor",
@@ -20,7 +25,8 @@
 		"MouseInputMixin",
 		"PlayerMixin",
 		"RealmsClientAccessor",
-		"ScreenEffectRendererMixin"
+		"ScreenEffectRendererMixin",
+		"StringDecomposerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
