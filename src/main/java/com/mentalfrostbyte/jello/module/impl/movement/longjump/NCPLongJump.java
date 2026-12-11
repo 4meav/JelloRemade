@@ -7,7 +7,6 @@ import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.LongJump;
 import com.mentalfrostbyte.jello.module.impl.movement.Step;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
@@ -63,7 +62,7 @@ public class NCPLongJump extends Module {
             this.groundTicks++;
             if (this.jumped && event.getY() != 0.599 && parent.getBooleanValueFromSettingName("Auto Disable")) {
                 parent.toggle();
-                MoveEvents.setMotion(event, MovementUtil.getDumberSpeed() * 0.8);
+                MovementUtil.setMotion(event, MovementUtil.getDumberSpeed() * 0.8);
                 return;
             }
 
@@ -110,7 +109,7 @@ public class NCPLongJump extends Module {
             this.strafeSpeed = floor;
         }
 
-        MoveEvents.setMotion(event, this.strafeSpeed);
+        MovementUtil.setMotion(event, this.strafeSpeed);
         if (MovementUtil.getJumpBoost() == 0) {
             switch (this.getStringSettingValueByName("Glide Mode")) {
                 case "Basic" -> event.setY(parent.getNCPBasicY(this.airTicks));

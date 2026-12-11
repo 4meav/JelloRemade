@@ -1,6 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
+import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
@@ -28,7 +28,7 @@ import java.util.Iterator;
  * Port of upstream {@code module/impl/gui/jello/KeyStrokes} (f07acc6b). Verbatim except:
  * <ul>
  *   <li>{@code KeyBinding.keyCode.getKeyCode()} → {@link KeyMappingAccessor} ({@code KeyMapping.key} is protected);
- *       the value is the 26.3 (SDL) key code that {@code EventKeyPress} also carries.</li>
+ *       its name goes through {@code KeyManager.toGlfwKey}, giving the GLFW code {@code EventKeyPress} carries.</li>
  *   <li>The enum read {@code mc.gameSettings} in its constructor arguments at class-init time; 26.3 options do not
  *       exist that early in every path, so the bind is resolved lazily in {@link Keystroke#getKeyBinding()} (the
  *       upstream method already did this).</li>
@@ -36,7 +36,6 @@ import java.util.Iterator;
  * </ul>
  * The blur path uses {@code GuiManager.getGuiBlur()} (not the HQ flag), as upstream did.
  */
-@InDevelopment
 public class KeyStrokes extends Module {
     public int xBase = 10;
     public int yBase = 260;
@@ -60,8 +59,12 @@ public class KeyStrokes extends Module {
         return null;
     }
 
+    /**
+     * The bound key as a 1.16 (GLFW) key code, the space of {@code EventKeyPress} and {@code RenderUtil.getKeyName}.
+     * Translated by name, as lane A's input mixins do, so keyboard keys and mouse buttons both match.
+     */
     private static int keyCode(KeyMapping mapping) {
-        return ((KeyMappingAccessor) mapping).sigma$getKey().getValue();
+        return KeyManager.toGlfwKey(((KeyMappingAccessor) mapping).sigma$getKey().getName());
     }
 
     @EventTarget
