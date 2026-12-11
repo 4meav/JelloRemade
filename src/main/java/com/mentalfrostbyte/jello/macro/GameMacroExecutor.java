@@ -1,0 +1,43 @@
+package com.mentalfrostbyte.jello.macro;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.managers.CommandManager;
+import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+
+/**
+ * Runs macro steps in game: {@code .} lines through Sigma's {@link CommandManager} (exactly as if typed), {@code /}
+ * lines with {@link ClientPacketListener#sendCommand} and chat with {@link ClientPacketListener#sendChat} (both signed
+ * as vanilla does; chat still passes Sigma's own chat hook).
+ */
+final class GameMacroExecutor implements MacroExecutor {
+    @Override
+    public void execute(MacroStep step) throws MacroException {
+        switch (step) {
+            case MacroStep.SigmaCommand command -> {
+                CommandManager commands = Client.getInstance().commandManager;
+                if (commands == null || !commands.handleChatMessage(command.text())) {
+                    throw new MacroException("Sigma commands are not available");
+                }
+            }
+            case MacroStep.ServerCommand command -> connection().sendCommand(command.command());
+            case MacroStep.Chat chat -> connection().sendChat(chat.text());
+            case MacroStep.Wait ignored -> {
+            }
+        }
+    }
+
+    @Override
+    public void report(String message) {
+        MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " " + message);
+    }
+
+    private static ClientPacketListener connection() throws MacroException {
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        if (connection == null || Minecraft.getInstance().player == null) {
+            throw new MacroException("not in a world");
+        }
+        return connection;
+    }
+}
