@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.item.dev;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.item.AutoArmor;
 import com.mentalfrostbyte.jello.module.impl.item.AutoEXP;
 import com.mentalfrostbyte.jello.module.impl.item.AutoEat;
@@ -59,6 +60,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import com.mentalfrostbyte.jello.module.impl.player.FastEat;
@@ -117,7 +119,7 @@ public final class M3DevCheck {
     private static final @Nullable String OUT_DIR = System.getenv("SIGMA_M3_TEST_OUT");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
 
-    private enum Phase { START, LOADING, SETTLE, RUN, DONE }
+    private enum Phase { START, NO_WORLD, LOADING, SETTLE, RUN, DONE }
 
     /** One step: {@code action} once, then wait until {@code until} holds (PASS) or {@code ticks} ran out (FAIL). */
     private record Step(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report) {
@@ -125,6 +127,26 @@ public final class M3DevCheck {
 
     private static Phase phase = Phase.START;
     private static int phaseTicks;
+
+    /** Lane M3's modules (docs/MODULE_OWNERSHIP.md), for the title-screen check. */
+    private static final List<Class<? extends Module>> M3_MODULES = List.of(
+            AutoArmor.class, AutoEXP.class, AutoEat.class, AutoGapple.class, AutoPotion.class, AutoReplenish.class,
+            AutoSoup.class, AutoTools.class, AutoTotem.class, ChestStealer.class, ChestSwap.class, InvManager.class,
+            Offhand.class, AntiLevitation.class, PortalGui.class, AntiHunger.class, AntiAFK.class, AutoFish.class,
+            AutoMend.class, AutoRespawn.class, Derp.class, FakePlayer.class, FastEat.class, FlagDetector.class,
+            GhostHand.class, MiddleClickExtra.class, NoInteract.class, NoViewReset.class, XCarry.class,
+            com.mentalfrostbyte.jello.module.impl.world.FastPlace.class,
+            com.mentalfrostbyte.jello.module.impl.world.seed.OreSim.class,
+            com.mentalfrostbyte.jello.module.impl.world.seed.SlimeChunks.class);
+    /** Title-screen ticks every M3 module stays on, per container mode. */
+    private static final int NO_WORLD_HOLD_TICKS = 20;
+    private static final List<String> noWorldFailures = new ArrayList<>();
+    /** "owner#method Exception" from the event bus while the modules were held on, with counts. */
+    private static final Map<String, Integer> listenerErrors = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+    private static int noWorldToggles;
+    private static int noWorldVariant;
+    private static int noWorldVariants;
+    private static org.apache.logging.log4j.core.@Nullable Appender listenerWatch;
     private static final Deque<Step> steps = new ArrayDeque<>();
     private static @Nullable Step current;
     private static int stepTicks;
@@ -157,6 +179,18 @@ public final class M3DevCheck {
         try {
             switch (phase) {
                 case START -> start(mc);
+                case NO_WORLD -> {
+                    if (++phaseTicks >= NO_WORLD_HOLD_TICKS) {
+                        setAllNoWorld(false, "off");
+                        if (++noWorldVariant < noWorldVariants) {
+                            holdNoWorld(noWorldVariant);
+                            phaseTicks = 0;
+                        } else {
+                            finishNoWorld(mc);
+                            createWorld(mc);
+                        }
+                    }
+                }
                 case LOADING -> {
                     if (mc.player != null && mc.level != null && mc.gui.screen() == null) {
                         phase = Phase.SETTLE;
@@ -189,6 +223,26 @@ public final class M3DevCheck {
             Client.getInstance().setupClient(ClientMode.JELLO);
         }
 
+        noWorldToggles(mc);
+        watchListenerErrors(true);
+        // positive control: the watch must see a listener exception the event bus swallows
+        WatchControl control = new WatchControl();
+        team.sdhq.eventBus.EventBus.register(control);
+        team.sdhq.eventBus.EventBus.call(new WatchControlEvent());
+        team.sdhq.eventBus.EventBus.unregister(control);
+        noWorldVariants = 1;
+        for (Class<? extends Module> type : M3_MODULES) {
+            if (Client.getInstance().getModule(type) instanceof ModuleWithModuleSettings container) {
+                noWorldVariants = Math.max(noWorldVariants, container.modeSetting.getAvailableModes().size());
+            }
+        }
+        noWorldVariant = 0;
+        holdNoWorld(0);
+        phase = Phase.NO_WORLD;
+        phaseTicks = 0;
+    }
+
+    private static void createWorld(Minecraft mc) throws IOException {
         LevelSettings settings = new LevelSettings("M3 test", GameType.SURVIVAL,
                 new LevelSettings.DifficultySettings(Difficulty.EASY, false, false), true, WorldDataConfiguration.DEFAULT);
         String folder = FileUtil.findAvailableName(mc.getLevelSource().getBaseDir(), "M3 test", "");
@@ -1076,6 +1130,162 @@ public final class M3DevCheck {
                 player.getFoodData().setSaturation(0.0F);
             }
         });
+    }
+
+    // -------------------------------------------------------------------------------------------------------------
+    // No world: the ClickGUI can toggle modules on the main menu, before any world exists
+
+    /** Every M3 module, and each mode of a container, on and off on the title screen. Nothing may throw. */
+    private static void noWorldToggles(Minecraft mc) {
+        List<String> failures = new ArrayList<>();
+        int toggles = 0;
+        for (Class<? extends Module> type : M3_MODULES) {
+            Module module = Client.getInstance().getModule(type);
+            if (module == null) {
+                failures.add(type.getSimpleName() + " not registered");
+            } else if (module instanceof ModuleWithModuleSettings container) {
+                int original = container.modeSetting.getModeIndex();
+                for (int i = 0; i < container.modeSetting.getAvailableModes().size(); i++) {
+                    container.modeSetting.setModeByIndex(i);
+                    toggleNoWorld(module, module.getName() + " " + container.modeSetting.getCurrentValue(), failures);
+                    toggles++;
+                }
+                container.modeSetting.setModeByIndex(original);
+            } else {
+                toggleNoWorld(module, module.getName(), failures);
+                toggles++;
+            }
+        }
+        noWorldToggles = toggles;
+        record(mc, failures.isEmpty(), "No world: every M3 module and mode toggles on the title screen (" + toggles + " toggles"
+                + (failures.isEmpty() ? ")" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    private static void toggleNoWorld(Module module, String name, List<String> failures) {
+        try {
+            module.setEnabled(true);
+            module.setEnabled(false);
+        } catch (Throwable throwable) {
+            failures.add(name + " " + throwable.getClass().getSimpleName());
+            LOGGER.error("[M3TEST] {} threw with no world", name, throwable);
+            try {
+                module.setEnabled(false);
+            } catch (Throwable ignored) {
+                // Already reported.
+            }
+        }
+    }
+
+    /** Containers to mode {@code variant} (or their last), then every M3 module on, kept on while the title screen ticks. */
+    private static void holdNoWorld(int variant) {
+        for (Class<? extends Module> type : M3_MODULES) {
+            if (Client.getInstance().getModule(type) instanceof ModuleWithModuleSettings container) {
+                container.modeSetting.setModeByIndex(Math.min(variant, container.modeSetting.getAvailableModes().size() - 1));
+            }
+        }
+        setAllNoWorld(true, "on");
+    }
+
+    private static void setAllNoWorld(boolean enabled, String what) {
+        for (Class<? extends Module> type : M3_MODULES) {
+            Module module = Client.getInstance().getModule(type);
+            if (module == null) {
+                continue;
+            }
+            try {
+                module.setEnabled(enabled);
+            } catch (Throwable throwable) {
+                noWorldFailures.add(module.getName() + " " + what + " " + throwable.getClass().getSimpleName());
+                LOGGER.error("[M3TEST] {} {} threw with no world", module.getName(), what, throwable);
+            }
+        }
+    }
+
+    private static void finishNoWorld(Minecraft mc) {
+        watchListenerErrors(false);
+        for (Class<? extends Module> type : M3_MODULES) {
+            if (Client.getInstance().getModule(type) instanceof ModuleWithModuleSettings container) {
+                container.modeSetting.setModeByIndex(0);
+            }
+        }
+        List<String> ours = new ArrayList<>();
+        List<String> others = new ArrayList<>();
+        boolean controlSeen = false;
+        synchronized (listenerErrors) {
+            for (Map.Entry<String, Integer> entry : listenerErrors.entrySet()) {
+                if (entry.getKey().startsWith(WatchControl.class.getName() + "#")) {
+                    controlSeen = true;
+                } else {
+                    (isM3Listener(entry.getKey()) ? ours : others).add(entry.getKey() + " x" + entry.getValue());
+                }
+            }
+        }
+        if (!controlSeen) {
+            ours.add("listener watch control not seen (the check is blind)");
+        }
+        if (!others.isEmpty()) {
+            LOGGER.info("[M3TEST] INFO No world: other lanes' listeners threw on the title screen: {}", String.join("; ", others));
+        }
+        List<String> failures = new ArrayList<>(noWorldFailures);
+        failures.addAll(ours);
+        record(mc, failures.isEmpty(), "No world: every M3 module and mode stays on " + NO_WORLD_HOLD_TICKS
+                + " title-screen ticks (" + noWorldVariants + " mode passes, " + M3_MODULES.size() + " modules"
+                + (failures.isEmpty() ? ", no listener errors; watch control seen)" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    /** Fired only by the no-world check's control. */
+    public static final class WatchControlEvent extends team.sdhq.eventBus.Event {
+    }
+
+    /** Throws from a listener once, so the no-world check proves it sees what the event bus logs and swallows. */
+    public static final class WatchControl {
+        @team.sdhq.eventBus.annotations.EventTarget
+        public void onControl(WatchControlEvent event) {
+            throw new IllegalStateException("M3 no-world check: listener-watch control (expected)");
+        }
+    }
+
+    /** A listener of an M3 module (or of one of its mode modules) by its owner class name. */
+    private static boolean isM3Listener(String what) {
+        String owner = what.substring(0, Math.max(0, what.indexOf('#')));
+        if (owner.startsWith("com.mentalfrostbyte.jello.module.impl.item.autogapple.")) {
+            return true;
+        }
+        for (Class<? extends Module> type : M3_MODULES) {
+            if (owner.equals(type.getName()) || owner.startsWith(type.getName() + "$")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Counts the event bus's "Exception from listener" errors (it logs and swallows them) while on. */
+    private static void watchListenerErrors(boolean on) {
+        org.apache.logging.log4j.core.LoggerContext context =
+                (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        org.apache.logging.log4j.core.config.LoggerConfig root = context.getConfiguration().getRootLogger();
+        if (on) {
+            listenerWatch = new org.apache.logging.log4j.core.appender.AbstractAppender("M3NoWorldWatch", null, null, true,
+                    org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+                @Override
+                public void append(org.apache.logging.log4j.core.LogEvent event) {
+                    String message = event.getMessage().getFormattedMessage();
+                    if (message.startsWith("Exception from listener: ")) {
+                        Throwable thrown = event.getThrown();
+                        String what = message.substring("Exception from listener: ".length())
+                                + (thrown == null ? "" : " " + thrown.getClass().getSimpleName());
+                        listenerErrors.merge(what, 1, Integer::sum);
+                    }
+                }
+            };
+            listenerWatch.start();
+            root.addAppender(listenerWatch, org.apache.logging.log4j.Level.ERROR, null);
+        } else if (listenerWatch != null) {
+            root.removeAppender(listenerWatch.getName());
+            listenerWatch.stop();
+            listenerWatch = null;
+        }
+        context.updateLoggers();
     }
 
     private static void record(Minecraft mc, boolean pass, String what) {
