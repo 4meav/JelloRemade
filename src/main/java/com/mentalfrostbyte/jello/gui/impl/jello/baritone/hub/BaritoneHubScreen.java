@@ -133,7 +133,10 @@ public class BaritoneHubScreen extends JelloCardScreen {
             PathStatus status = W2Services.displayStatus();
             int x = this.xA + 30;
             int y = this.yA + 25;
-            int pillWidth = JelloDraw.pill(x, y, JelloDraw.stateLabel(status.state()), JelloDraw.stateColor(status.state()), partialTicks);
+            // Baritone mining reports PATHING; say what it is doing.
+            String pill = status.state() == PathStatus.State.PATHING && "mining".equals(JelloDraw.processLabel(status.process()))
+                    ? "Mining" : JelloDraw.stateLabel(status.state());
+            int pillWidth = JelloDraw.pill(x, y, pill, JelloDraw.stateColor(status.state()), partialTicks);
             if (status.legs() > 1) {
                 JelloDraw.note(x + pillWidth + 10, y + 4, "Leg " + status.leg() + " of " + status.legs(), partialTicks);
             }
@@ -157,9 +160,9 @@ public class BaritoneHubScreen extends JelloCardScreen {
             float cy = (float) (this.yA + 186);
             JelloDraw.ring(cx, cy, 62.0F, 7.0F, progress, JelloDraw.stateColor(status.state()), partialTicks);
             String centre = progress >= 0.0F && status.state() != PathStatus.State.IDLE ? Math.round(progress * 100.0F) + "%" : "-";
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont25, cx, cy - 4.0F, centre,
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont25, cx, status.state() == PathStatus.State.IDLE ? cy : cy - 4.0F, centre,
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, JelloDraw.processLabel(status.process()),
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, status.state() == PathStatus.State.IDLE ? "" : JelloDraw.processLabel(status.process()),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
 
             int statsY = this.yA + 266;
