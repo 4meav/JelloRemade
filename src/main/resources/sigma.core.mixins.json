@@ -16,6 +16,8 @@
 		"HudMixin",
 		"KeyboardInputMixin",
 		"LivingEntityMixin",
+		"LivingEntityRenderStateMixin",
+		"LivingEntityRendererMixin",
 		"LocalPlayerMixin",
 		"MinecraftMixin",
 		"MinecraftSessionAccessor",
