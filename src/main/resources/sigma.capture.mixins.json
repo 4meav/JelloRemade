@@ -4,8 +4,10 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"DeltaTrackerTimerAccessor",
+		"GameRendererCaptureMixin",
 		"MainMenuScreenCaptureMixin",
-		"MinecraftCaptureMixin"
+		"MinecraftCaptureMixin",
+		"ModuleManagerCaptureMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -1,0 +1,134 @@
+# RAW variant of jello-clickgui.txt (same steps, every module row, prefix clickgui-raw/): the old client's full
+# ClickGUI against the new client's full ClickGUI. Report only; the gate is jello-clickgui (shared rows).
+# Keep in step with jello-clickgui.txt.
+# ClickGUI with no world, Jello. Both clients draw it over the cleared (black) frame: no world, no blur, no HUD.
+# Runs in the old capture fork and in the new client, for ClickGUI-versus-old comparisons.
+# 1.16 never clears its framebuffer without a world (translucent screens would pile up over earlier frames):
+clear-frames true
+mode jello
+# every module row in both clients (report only: rows the port added, renamed or removed shift the panels)
+module-rows all
+frames 5
+mouse 0 0
+open clickgui
+at 0
+frames 2
+capture clickgui-raw/open_t000
+at 25
+frames 2
+capture clickgui-raw/open_t025
+at 50
+frames 2
+capture clickgui-raw/open_t050
+at 75
+frames 2
+capture clickgui-raw/open_t075
+at 100
+frames 2
+capture clickgui-raw/open_t100
+at 125
+frames 2
+capture clickgui-raw/open_t125
+at 150
+frames 2
+capture clickgui-raw/open_t150
+at 175
+frames 2
+capture clickgui-raw/open_t175
+at 200
+frames 2
+capture clickgui-raw/open_t200
+at 225
+frames 2
+capture clickgui-raw/open_t225
+at 250
+frames 2
+capture clickgui-raw/open_t250
+at 275
+frames 2
+capture clickgui-raw/open_t275
+at 300
+frames 2
+capture clickgui-raw/open_t300
+at 325
+frames 2
+capture clickgui-raw/open_t325
+at 350
+frames 2
+capture clickgui-raw/open_t350
+at 375
+frames 2
+capture clickgui-raw/open_t375
+at 400
+frames 2
+capture clickgui-raw/open_t400
+at 425
+frames 2
+capture clickgui-raw/open_t425
+at 450
+frames 2
+capture clickgui-raw/open_t450
+run 3000
+frames 2
+capture clickgui-raw/open
+point AntiVoid
+mark
+at 150
+frames 2
+capture clickgui-raw/hover_antivoid_t150
+run 1000
+frames 2
+capture clickgui-raw/hover_antivoid
+click right
+mark
+at 0
+frames 2
+capture clickgui-raw/settings_t000
+at 50
+frames 2
+capture clickgui-raw/settings_t050
+at 100
+frames 2
+capture clickgui-raw/settings_t100
+at 150
+frames 2
+capture clickgui-raw/settings_t150
+at 200
+frames 2
+capture clickgui-raw/settings_t200
+at 300
+frames 2
+capture clickgui-raw/settings_t300
+run 3000
+frames 2
+capture clickgui-raw/settings_antivoid
+point Fall Distanceslider
+run 1000
+frames 2
+capture clickgui-raw/settings_slider_hover
+point Modebtn
+click
+run 1000
+frames 2
+capture clickgui-raw/settings_dropdown_open
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 3000
+point Breadcrumbs
+click right
+run 3000
+frames 2
+capture clickgui-raw/settings_breadcrumbs_color
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 3000
+point more
+click
+run 3000
+frames 2
+capture clickgui-raw/configs
+quit

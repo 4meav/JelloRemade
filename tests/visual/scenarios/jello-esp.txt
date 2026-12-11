@@ -92,7 +92,9 @@ cmd /setblock 5 80 9 minecraft:obsidian
 cmd /setblock 4 80 8 minecraft:obsidian
 cmd /setblock 4 80 10 minecraft:obsidian
 sleep-real 1000
-frames 2
+# 1.16 re-meshes a changed section only once client ticks run (both clients: light updates settle)
+ticks 20
+frames 3
 capture esp/search_off
 setting Search|Holes|true
 enable Search
@@ -116,7 +118,9 @@ disable Projectiles
 cmd /setblock -1 80 10 minecraft:stone
 cmd /setblock -2 80 10 minecraft:diamond_ore
 sleep-real 1000
-frames 2
+# 1.16 re-meshes a changed section only once client ticks run (both clients: light updates settle)
+ticks 20
+frames 3
 capture esp/xray_off
 enable XRay
 ticks 10
