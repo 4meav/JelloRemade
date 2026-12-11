@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups;
 
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
+import com.mentalfrostbyte.jello.debug.capture.CaptureRunner;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -40,11 +41,11 @@ public class BirdGroup extends AnimatedIconPanel {
         long var3 = 2200;
         long var4 = 2;
         if (this.field20834.isEmpty()) {
-            this.field20834.put(SigmaClock.millis() + (var3 * 2), 0.25 + Math.random() * 0.5);
+            this.field20834.put(SigmaClock.millis() + (var3 * 2), 0.25 + CaptureRunner.random() * 0.5);
         }
 
         for (long var5 = this.field20834.lastKey(); var5 < SigmaClock.millis() + (var3 * var4); var5 = this.field20834.lastKey()) {
-            this.field20834.put(var5 + var3, 0.25 + Math.random() * 0.5);
+            this.field20834.put(var5 + var3, 0.25 + CaptureRunner.random() * 0.5);
         }
 
         Iterator var7 = this.field20834.entrySet().iterator();

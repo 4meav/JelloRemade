@@ -97,7 +97,12 @@ public class SwitchScreen extends Screen {
     @Override
     public void draw(float partialTicks) {
         if (LoadingScreen.back != null) {
-            anim.changeDirection(Animation.Direction.FORWARDS);
+            // PORT: the fade from the loading screen starts with the first frame no loading overlay covers. 1.16 drew
+            // no screen under Sigma's overlay; 26.3 draws it under vanilla's fading startup overlay, which used up the
+            // whole fade before the screen was visible. Held BACKWARDS, the fade stays at its start (the loading look).
+            if (Minecraft.getInstance().gui.overlay() == null) {
+                anim.changeDirection(Animation.Direction.FORWARDS);
+            }
             int var4 = 40;
             float var5 = -field21070 / (float) Minecraft.getInstance().getWindow().getScreenWidth();
             float var6 = -field21071 / (float) Minecraft.getInstance().getWindow().getScreenHeight();

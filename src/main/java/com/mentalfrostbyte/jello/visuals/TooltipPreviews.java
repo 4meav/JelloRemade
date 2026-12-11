@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * BetterTooltips previews (old ShulkerInfo, extended): container contents (shulker boxes and anything with a
+ * ShulkerInfo previews (Meteor's ShulkerInfo): container contents (shulker boxes and anything with a
  * {@code container} component), the ender chest, filled maps and food values. Supplied through
  * {@code ItemStack.getTooltipImage()} (visuals mixin) and drawn by the vanilla tooltip as extra components.
  * <p>
@@ -47,7 +47,7 @@ public final class TooltipPreviews {
     private TooltipPreviews() {
     }
 
-    /** Which previews BetterTooltips shows. */
+    /** Which previews ShulkerInfo shows. */
     public static final class Settings {
         public volatile boolean containers = true;
         public volatile boolean enderChest = true;
@@ -67,7 +67,7 @@ public final class TooltipPreviews {
     public record FoodPreview(int nutrition, float saturation) implements TooltipComponent {
     }
 
-    /** The preview for {@code stack}, or empty when it has none or BetterTooltips is off. */
+    /** The preview for {@code stack}, or empty when it has none or ShulkerInfo is off. */
     public static Optional<TooltipComponent> preview(ItemStack stack) {
         Settings settings = VisualsHooks.tooltips;
         if (settings == null || stack.isEmpty()) {

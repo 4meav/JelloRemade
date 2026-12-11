@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -9,13 +8,13 @@ import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
+import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
 
-import java.util.Set;
-
 /**
- * New P0 parity module that merges upstream AntiBlind, NoHurtCam, LowFire and NoServerInfo. Every option only
- * flips a flag in {@link VisualsHooks}; the mixins in {@code mixin.visuals} read them:
+ * New P0 parity module (Meteor's NoRender). The 1.16 modules AntiBlind, NoHurtCam, LowFire and NoServerInfo stay as
+ * their own modules and drive the same flags; {@link #syncHooks} combines them. Every option only flips a flag in
+ * {@link VisualsHooks}; the mixins in {@code mixin.visuals} read them:
  * <ul>
  *   <li>Hurt camera: CameraMixin sets the camera render state's hurtTime to -1 (GameRenderer.bobHurt returns).</li>
  *   <li>Blindness/Darkness: MobEffectFogEnvironmentMixin, CameraMixin (sky), LightmapRenderStateExtractorMixin.</li>
@@ -27,8 +26,6 @@ import java.util.Set;
 public class NoRender extends Module {
     /** Upstream LowFire's fire height, used here as the overlay's alpha (26.3 draws the fire overlay at full height). */
     private static final float LOW_FIRE_ALPHA = 0.14F;
-    /** Upstream modules merged into this one. */
-    private static final Set<String> MERGED = Set.of("AntiBlind", "NoHurtCam", "LowFire", "NoServerInfo");
 
     public NoRender() {
         super(ModuleCategory.RENDER, "NoRender", "Hides overlays and effects that get in the way");
@@ -53,111 +50,72 @@ public class NoRender extends Module {
                 }
             });
         }
-
-        // CR-M5-1: once lane D unregisters the four merged stubs, each of MERGED becomes a legacy name here
-        // (for (String name : MERGED) this.addLegacyName(name);) and initialize(JsonObject) maps their old entries.
-        // ModuleRegistryTest rejects a legacy name that is still a registered module, so not before.
     }
 
     @Override
     public void onEnable() {
-        this.apply();
+        syncHooks(null);
     }
 
     @Override
     public void onDisable() {
-        VisualsHooks.noHurtCam = false;
-        VisualsHooks.noBlindness = false;
-        VisualsHooks.noDarkness = false;
-        VisualsHooks.noNausea = false;
-        VisualsHooks.noFireOverlay = false;
-        VisualsHooks.fireOverlayAlpha = -1.0F;
-        VisualsHooks.noPortalOverlay = false;
-        VisualsHooks.noPumpkinOverlay = false;
-        VisualsHooks.noPowderSnowOverlay = false;
-        VisualsHooks.noWaterOverlay = false;
-        VisualsHooks.noBlockOverlay = false;
-        VisualsHooks.noTotemAnimation = false;
-        VisualsHooks.noBossBar = false;
-        VisualsHooks.noScoreboard = false;
+        syncHooks(this);
     }
 
     /** After a config load, which sets the enabled flag and values without onEnable/onDisable or observers. */
     @Override
     public void initialize() {
         super.initialize();
-        if (this.isEnabled()) {
-            this.onEnable();
-        } else {
-            this.onDisable();
-        }
+        syncHooks(null);
     }
 
     @EventTarget
     public void onUpdate(EventUpdate event) {
         // A config load enables modules without onEnable and sets values without notifying observers.
-        this.apply();
+        syncHooks(null);
     }
 
     private void apply() {
-        VisualsHooks.noHurtCam = this.getBooleanValueFromSettingName("Hurt camera");
-        VisualsHooks.noBlindness = this.getBooleanValueFromSettingName("Blindness");
-        VisualsHooks.noDarkness = this.getBooleanValueFromSettingName("Darkness");
-        VisualsHooks.noNausea = this.getBooleanValueFromSettingName("Nausea");
-
-        String fire = this.getStringSettingValueByName("Fire overlay");
-        VisualsHooks.noFireOverlay = fire.equals("None");
-        VisualsHooks.fireOverlayAlpha = fire.equals("Low") ? LOW_FIRE_ALPHA : -1.0F;
-
-        VisualsHooks.noPortalOverlay = this.getBooleanValueFromSettingName("Portal overlay");
-        VisualsHooks.noPumpkinOverlay = this.getBooleanValueFromSettingName("Pumpkin overlay");
-        VisualsHooks.noPowderSnowOverlay = this.getBooleanValueFromSettingName("Powder snow overlay");
-        VisualsHooks.noWaterOverlay = this.getBooleanValueFromSettingName("Water overlay");
-        VisualsHooks.noBlockOverlay = this.getBooleanValueFromSettingName("In-wall overlay");
-        VisualsHooks.noTotemAnimation = this.getBooleanValueFromSettingName("Totem animation");
-        VisualsHooks.noBossBar = this.getBooleanValueFromSettingName("Boss bar");
-        VisualsHooks.noScoreboard = this.getBooleanValueFromSettingName("Scoreboard");
+        syncHooks(null);
     }
 
     /**
-     * Config entries saved under a legacy name (F1 CR-1 routes them here once lane D unregisters the four old stubs)
-     * are merged instead of loaded: the old module's enabled state turns NoRender on (never off: another merged module
-     * may have been on) and sets the options it stood for, so an old config hides exactly what it did. Entries under
-     * "NoRender" load normally; ModuleManager skips legacy entries when the same config has one.
+     * Sets every hide flag from NoRender's options and from the 1.16 modules that drive the same hooks (NoHurtCam,
+     * AntiBlind, LowFire, NoServerInfo): a flag is on while any module that is on asks for it. {@code disabling} is a
+     * module being turned off whose enabled flag may still be set ({@code resetModuleState} calls onDisable first).
      */
-    @Override
-    public JsonObject initialize(JsonObject config) {
-        JsonElement name = config.get("name");
-        String legacyName = name != null && name.isJsonPrimitive() ? name.getAsString() : this.getName();
-        if (!MERGED.contains(legacyName)) {
-            return super.initialize(config);
-        }
+    public static void syncHooks(@Nullable Module disabling) {
+        Client client = Client.getInstance();
+        NoRender noRender = on(client.getModule(NoRender.class), disabling);
+        boolean noHurtCam = on(client.getModule(NoHurtCam.class), disabling) != null;
+        boolean antiBlind = on(client.getModule(AntiBlind.class), disabling) != null;
+        boolean lowFire = on(client.getModule(LowFire.class), disabling) != null;
+        boolean noServerInfo = on(client.getModule(NoServerInfo.class), disabling) != null;
 
-        boolean wasEnabled = readBoolean(config, "enabled", false);
-        switch (legacyName) {
-            case "AntiBlind" -> {
-                this.setBoolean("Blindness", wasEnabled);
-                this.setBoolean("Nausea", wasEnabled);
-            }
-            case "NoHurtCam" -> this.setBoolean("Hurt camera", wasEnabled);
-            case "LowFire" -> ((ModeSetting) this.getSettingMap().get("Fire overlay")).setCurrentValue(wasEnabled ? "Low" : "Vanilla");
-            case "NoServerInfo" -> {
-                this.setBoolean("Boss bar", wasEnabled);
-                this.setBoolean("Scoreboard", wasEnabled);
-            }
-            default -> {
-            }
-        }
+        VisualsHooks.noHurtCam = noHurtCam || option(noRender, "Hurt camera");
+        VisualsHooks.noBlindness = antiBlind || option(noRender, "Blindness");
+        VisualsHooks.noDarkness = antiBlind || option(noRender, "Darkness");
+        VisualsHooks.noNausea = antiBlind || option(noRender, "Nausea");
 
-        if (wasEnabled) {
-            // Like Module.initialize: the flag only; ModuleManager.load registers enabled modules on the bus.
-            this.enabled = true;
-        }
-        return config;
+        String fire = noRender != null ? noRender.getStringSettingValueByName("Fire overlay") : "Vanilla";
+        VisualsHooks.noFireOverlay = fire.equals("None");
+        VisualsHooks.fireOverlayAlpha = !VisualsHooks.noFireOverlay && (lowFire || fire.equals("Low")) ? LOW_FIRE_ALPHA : -1.0F;
+
+        VisualsHooks.noPortalOverlay = option(noRender, "Portal overlay");
+        VisualsHooks.noPumpkinOverlay = option(noRender, "Pumpkin overlay");
+        VisualsHooks.noPowderSnowOverlay = option(noRender, "Powder snow overlay");
+        VisualsHooks.noWaterOverlay = option(noRender, "Water overlay");
+        VisualsHooks.noBlockOverlay = option(noRender, "In-wall overlay");
+        VisualsHooks.noTotemAnimation = option(noRender, "Totem animation");
+        VisualsHooks.noBossBar = noServerInfo || option(noRender, "Boss bar");
+        VisualsHooks.noScoreboard = noServerInfo || option(noRender, "Scoreboard");
     }
 
-    @SuppressWarnings("unchecked")
-    private void setBoolean(String name, boolean value) {
-        ((Setting<Boolean>) this.getSettingMap().get(name)).setCurrentValue(value);
+    private static <T extends Module> @Nullable T on(@Nullable T module, @Nullable Module disabling) {
+        return module != null && module != disabling && module.isEnabled() ? module : null;
+    }
+
+    private static boolean option(@Nullable NoRender noRender, String name) {
+        return noRender != null && noRender.getBooleanValueFromSettingName(name);
     }
 }
