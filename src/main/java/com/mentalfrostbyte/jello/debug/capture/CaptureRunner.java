@@ -654,7 +654,7 @@ public final class CaptureRunner {
         return ENABLED ? new Random(randomStream.nextLong()) : new Random();
     }
 
-    /** The time {@code Minecraft.renderFrame} advances game ticks by: the capture clock under {@code tick-clock true}. */
+    /** The time {@code Minecraft.runTick} advances game ticks by: the capture clock under {@code tick-clock true}. */
     public static long gameTimeMillis(long realMillis) {
         return ENABLED && tickClock ? now + tickClockOffset : realMillis;
     }

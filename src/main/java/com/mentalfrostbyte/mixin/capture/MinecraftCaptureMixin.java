@@ -27,7 +27,7 @@ abstract class MinecraftCaptureMixin {
     }
 
     /** {@code tick-clock true}: game ticks advance by the capture clock instead of real time. */
-    @Redirect(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/DeltaTracker$Timer;advanceGameTime(J)I"))
+    @Redirect(method = "runTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/DeltaTracker$Timer;advanceGameTime(J)I"))
     private int sigma$captureGameTime(DeltaTracker.Timer timer, long realMillis) {
         return timer.advanceGameTime(CaptureRunner.gameTimeMillis(realMillis));
     }
