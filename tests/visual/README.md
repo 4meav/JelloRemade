@@ -57,7 +57,9 @@ In the old client's capture mode:
 - **Run directory.** Each run starts from a fresh copy of the fixture run dir. It contains
   `options.txt` (guiScale from the run), `sigma5/` (default config with HQ blur on, 4 module
   keybinds + Click GUI on Right Shift, 3 offline alts, Default profile) and
-  `jello/maps/local/capture/waypoints.json`. No personal data.
+  `jello/maps/local/capture/waypoints.json`. No personal data. `optionsof.txt` turns OptiFine's
+  vignette off: the vanilla vignette eases 1% per rendered frame, so it depended on how many frames
+  the world took to load.
 - **Frame capture.** A capture reads Minecraft's main framebuffer right before it is blitted
   to the window and swapped. The image is written as an RGB PNG, and `manifest.jsonl` gets its
   name, sha256, size, GUI scale, frame number and clock. `env.json` records GL vendor/renderer/version,

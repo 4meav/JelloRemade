@@ -129,7 +129,10 @@ public final class CaptureRunner {
             return;
         }
         if (!pendingChars.isEmpty()) {
-            host(mc).enqueueChar(pendingChars.codePointAt(0));
+            SigmaScreenHost host = SigmaScreenHost.current();
+            if (host != null) {
+                host.enqueueChar(pendingChars.codePointAt(0));
+            }
             pendingChars = pendingChars.substring(Character.charCount(pendingChars.codePointAt(0)));
             return;
         }
