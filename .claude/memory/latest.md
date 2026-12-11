@@ -23,7 +23,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - MC 26.3
 
 ## State of `main`
-- **Tip:** `e144912`, 284 Java files.
+- **Tip:** `13e1107` (F2 backend + 129 assets merged; first pixels verified in `SigmaRemade-progress/f2/0206-compat-test-v2.png`).
 - **Verified:** build green, 22/22 tests pass, and `runClient` boots ("Sigma 5.1.0b16 loaded", no mixin errors).
 - **Merged:**
   - F1 core-api (`c4f908e`) and Client.addTexture/notificationManager (`ba23eca`)
@@ -66,7 +66,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 ## ETA (as of 02:15 PST, T0 ≈ 00:55)
 | Milestone | Expected |
 |---|---|
-| First Sigma pixels | about 02:45–03:15 |
+| First Sigma pixels | done 02:06 (F2 compat test screen) |
 | contracts-v1 | about 03:30 |
 | Checkpoints | 05:00 / 06:30 / 08:00 |
 | Phase 2 | from 09:30 |
