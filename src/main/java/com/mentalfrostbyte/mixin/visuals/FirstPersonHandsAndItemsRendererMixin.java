@@ -50,7 +50,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin {
         }
 
         poseStack.translate(settings.x, settings.y, settings.z);
-        if (settings.blocking && arm != HumanoidArm.LEFT && itemStack.is(ItemTags.SWORDS)) {
+        if (arm != HumanoidArm.LEFT && itemStack.is(ItemTags.SWORDS) && settings.blocking.getAsBoolean()) {
             HandAnimations.apply(settings.mode, attack, poseStack);
             skipSwing.set(true);
             return;

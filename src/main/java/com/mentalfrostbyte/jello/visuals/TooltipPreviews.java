@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallbac
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.MapRenderState;
@@ -33,7 +34,7 @@ import java.util.Optional;
  * {@code ItemStack.getTooltipImage()} (visuals mixin) and drawn by the vanilla tooltip as extra components.
  * <p>
  * This is the vanilla-styled path, usable in both client modes. The Jello ShulkerInfo panel (old look, drawn with the
- * compat RenderUtil) is ported separately on top of lane B's render layer.
+ * compat RenderUtil) lives in the module; while it is live, shulker boxes in container screens get no vanilla grid.
  */
 public final class TooltipPreviews {
     private static final int SLOT = 18;
@@ -52,6 +53,8 @@ public final class TooltipPreviews {
         public volatile boolean enderChest = true;
         public volatile boolean maps = true;
         public volatile boolean food = true;
+        /** The Jello ShulkerInfo panel draws shulker boxes in container screens: no vanilla grid for them. */
+        public volatile boolean jelloShulkerPanel;
     }
 
     /** A container grid: {@code items} in slot order (empties keep their place), 9 per row. */
@@ -76,6 +79,9 @@ public final class TooltipPreviews {
             ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
             if (contents != null && contents.nonEmptyItemCopyStream().findAny().isPresent()) {
                 boolean shulker = stack.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof ShulkerBoxBlock;
+                if (shulker && settings.jelloShulkerPanel && Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?>) {
+                    return Optional.empty();
+                }
                 int size = shulker ? 27 : Math.max(9, (contents.size() + 8) / 9 * 9);
                 NonNullList<ItemStack> items = NonNullList.withSize(size, ItemStack.EMPTY);
                 contents.copyInto(items);

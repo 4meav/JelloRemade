@@ -3,6 +3,7 @@
 	"package": "com.mentalfrostbyte.mixin.visuals",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractContainerScreenAccessor",
 		"CameraMixin",
 		"ClientClockInstanceMixin",
 		"FirstPersonHandsAndItemsRendererMixin",

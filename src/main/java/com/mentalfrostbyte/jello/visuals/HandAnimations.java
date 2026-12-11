@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * OldHitting's first-person sword animations, ported from the old module. The transforms are kept exactly, including
  * the non-unit rotation axes of Tap2 and Leaked: 1.16 built the rotation from an unnormalised quaternion, which skews
@@ -17,15 +19,16 @@ public final class HandAnimations {
     }
 
     /**
-     * What the hand hook needs each frame. {@code blocking} is the old {@code OldHitting.field23408}: use key held with a
-     * sword (not aiming at an interactable block), or KillAura active. The module recomputes it every tick.
+     * What the hand hook needs each frame. {@code blocking} is the old {@code OldHitting.field23408} (use key held with a
+     * sword, not aiming at an interactable block, or KillAura active); the hook evaluates it each frame, on the render
+     * thread, so the module needs no tick event.
      */
     public static final class Settings {
         public volatile String mode = "Vanilla";
         public volatile float x;
         public volatile float y;
         public volatile float z;
-        public volatile boolean blocking;
+        public volatile BooleanSupplier blocking = () -> false;
     }
 
     /** Applies {@code mode} for the given swing progress (0..1). Unknown modes do nothing, like the old switch. */
