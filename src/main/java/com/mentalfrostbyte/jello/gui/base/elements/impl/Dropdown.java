@@ -184,7 +184,8 @@ public class Dropdown extends Element {
                 partialTicks * 0.2F * this.animation.calcPercent()
         );
         if (this.getText() != null) {
-            RenderUtil.method11415(this);
+            // TODO(merge): RenderUtil.method11415(this); (F2 adds it once CustomGuiScreen is on main). Same scissor, inlined:
+            RenderUtil.startScissor(this.getXA(), this.getYA(), this.getWidthA() + this.getXA(), this.getHeightA() + this.getYA(), true);
             String var4 = "";
 
             for (Entry var6 : this.field21331.entrySet()) {

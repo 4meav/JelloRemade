@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.managers;
 
 import com.google.gson.JsonObject;
+import com.mentalfrostbyte.Client;
 import com.google.gson.JsonParseException;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -65,10 +66,8 @@ public class GuiManager {
     private static final String CLASSIC_MAIN_MENU = "com.mentalfrostbyte.jello.gui.impl.classic.mainmenu.ClassicMainScreen";
     private static final String JELLO = "com.mentalfrostbyte.jello.gui.impl.jello.ingame.";
 
-    // TODO(merge): lane F1's Client owns the mode (Client.getInstance().clientMode) and the config
-    // (Client.getInstance().config). Until it lands these two statics stand in for them.
-    private static ClientMode clientMode = ClientMode.INDETERMINATE;
-    private static JsonObject uiConfigStandIn = new JsonObject();
+    /** Which screen set {@link #replacementScreens} holds; follows {@code Client.clientMode} (see {@link #syncScreenSet}). */
+    private static boolean classicScreens;
 
     private static GuiManager instance;
 
@@ -98,32 +97,32 @@ public class GuiManager {
         return instance;
     }
 
-    // ---- client mode (TODO(merge): Client.getInstance().clientMode / setupClient) ----
+    // ---- client mode ----
 
     public static ClientMode getClientMode() {
-        return clientMode;
-    }
-
-    public static void setClientMode(ClientMode mode) {
-        clientMode = mode;
+        return Client.getInstance().clientMode;
     }
 
     /**
-     * What SwitchScreen's buttons do until lane F1's {@code Client.setupClient(mode)} lands: remember
-     * the mode and pick the screen set.
+     * Keeps the registry on the screen set of the current mode. The old {@code Client.setupClient} called
+     * {@link #useClassic}/{@link #useJello}; until F1 wires that call (TODO(merge) in {@code Client}) the
+     * lookup re-checks the mode itself. Calling {@code useX} explicitly stays harmless.
      */
-    public static void setupClient(ClientMode mode) {
-        clientMode = mode;
-        if (mode == ClientMode.CLASSIC) {
-            get().useClassic();
-        } else {
-            get().useJello();
+    private static void syncScreenSet() {
+        boolean classic = getClientMode() == ClientMode.CLASSIC;
+        if (classic != classicScreens) {
+            if (classic) {
+                get().useClassic();
+            } else {
+                get().useJello();
+            }
         }
     }
 
     // ---- registry ----
 
     private static void registerJello() {
+        classicScreens = false;
         replacementScreens.clear();
         replacementScreens.put(TitleScreen.class, JELLO_MAIN_MENU);
         replacementScreens.put(ClickGuiHolder.class, JELLO + "clickgui.ClickGuiScreen");
@@ -143,6 +142,7 @@ public class GuiManager {
     }
 
     public void useClassic() {
+        classicScreens = true;
         replacementScreens.clear();
         replacementScreens.put(TitleScreen.class, CLASSIC_MAIN_MENU);
         replacementScreens.put(ClickGuiHolder.class, "com.mentalfrostbyte.jello.gui.impl.classic.clickgui.ClassicClickGui");
@@ -188,6 +188,7 @@ public class GuiManager {
 
     /** A factory for the Sigma screen that replaces this vanilla screen, a placeholder if it is not ported yet, or null. */
     private static Supplier<? extends Screen> replacementFactory(net.minecraft.client.gui.screens.Screen screen) {
+        syncScreenSet();
         if (!replacementScreens.containsKey(screen.getClass())) {
             return null;
         }
@@ -208,7 +209,7 @@ public class GuiManager {
     public static Screen handleScreen(net.minecraft.client.gui.screens.Screen screen) {
         if (screen == null) {
             return null;
-        } else if (clientMode == ClientMode.INDETERMINATE) {
+        } else if (getClientMode() == ClientMode.INDETERMINATE) {
             return new SwitchScreen();
         } else {
             Supplier<? extends Screen> factory = replacementFactory(screen);
@@ -236,6 +237,7 @@ public class GuiManager {
         }
 
         boolean title = screen instanceof TitleScreen && !(screen instanceof NoAddonHolder);
+        ClientMode clientMode = getClientMode();
         if (title && clientMode == ClientMode.INDETERMINATE) {
             // The old code showed SwitchScreen for any screen until a mode was picked; the title
             // screen is the only one reachable before that in practice. Holder screens (opened by
@@ -328,9 +330,8 @@ public class GuiManager {
 
     // ---- UI config ----
 
-    /** TODO(merge): Client.getInstance().config. */
     public static JsonObject config() {
-        return uiConfigStandIn;
+        return Client.getInstance().config;
     }
 
     public void getUIConfig(JsonObject uiConfig) {

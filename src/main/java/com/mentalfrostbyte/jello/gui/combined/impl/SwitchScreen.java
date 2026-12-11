@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.combined.impl;
 
-import com.mentalfrostbyte.jello.managers.GuiManager;
+import com.mentalfrostbyte.Client;
+
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -26,7 +27,7 @@ public class SwitchScreen extends Screen {
     public SwitchScreen() {
         super("Switch");
         this.setListening(false);
-        GuiManager.setClientMode(ClientMode.INDETERMINATE); // TODO(merge): Client.getInstance().clientMode = ClientMode.INDETERMINATE;
+        Client.getInstance().clientMode = ClientMode.INDETERMINATE;
 
         int bigWidth = 537;
         int smallWidth = 264;
@@ -44,17 +45,17 @@ public class SwitchScreen extends Screen {
         this.addToList(jello = new FadedImage(this, "pb3", x + smallWidth + 9, bigHeight + y + 9, smallWidth, smallHeight, Resources.jelloPNG));
 
         none.onClick((var0, var1) -> {
-            GuiManager.setupClient(ClientMode.NOADDONS); // TODO(merge): Client.getInstance().setupClient(ClientMode.NOADDONS);
+            Client.getInstance().setupClient(ClientMode.NOADDONS);
             Minecraft.getInstance().gui.setScreen(new TitleScreen());
         });
 
         jello.onClick((var0, var1) -> {
-            GuiManager.setupClient(ClientMode.JELLO); // TODO(merge): Client.getInstance().setupClient(ClientMode.JELLO);
+            Client.getInstance().setupClient(ClientMode.JELLO);
             Minecraft.getInstance().gui.setScreen(new TitleScreen());
         });
 
         classic.onClick((var0, var1) -> {
-            GuiManager.setupClient(ClientMode.CLASSIC); // TODO(merge): Client.getInstance().setupClient(ClientMode.CLASSIC);
+            Client.getInstance().setupClient(ClientMode.CLASSIC);
             Minecraft.getInstance().gui.setScreen(new TitleScreen());
         });
 

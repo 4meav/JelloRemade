@@ -85,7 +85,8 @@ public class ScrollableContentPanel extends AnimatedIconPanel {
       this.method13224();
       if (!this.field21203 || this.isSelfVisible()) {
          if (this.field21206) {
-            RenderUtil.method11415(this);
+            // TODO(merge): RenderUtil.method11415(this); (F2 adds it once CustomGuiScreen is on main). Same scissor, inlined:
+            RenderUtil.startScissor(this.getXA(), this.getYA(), this.getWidthA() + this.getXA(), this.getHeightA() + this.getYA(), true);
          }
 
          super.draw(partialTicks);
