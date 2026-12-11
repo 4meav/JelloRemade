@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
+import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.jello.util.game.player.PlayerUtil;
 import com.mentalfrostbyte.jello.util.system.other.SimpleEntryPair;
 import net.minecraft.core.Direction;
@@ -46,7 +47,8 @@ public class VanillaPhase extends Module {
     @EventTarget
     public void onMove(EventMove event) {
         if (mc.player.horizontalCollision || PlayerUtil.isCollidingWithSurroundingBlocks()) {
-            MoveEvents.setMotion(event, 1.7);
+            MoveEvents.setMotion(event, 0.0);
+            MovementUtil.movePlayerInDirection(1.7);
         }
     }
 

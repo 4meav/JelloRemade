@@ -7,13 +7,14 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
+import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.jello.util.game.player.PlayerUtil;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
  * Port of upstream {@code phase/FullBlockPhase}: against a wall, a tiny step into it; once inside, pushes through at
- * 0.617 and reports the player as moving so a position packet goes out every tick. Upstream wrote the motion field,
- * which the old EventMove vector shared; on 26.x the speed goes through the event.
+ * 0.617 and reports the player as moving so a position packet goes out every tick. The pushes replace the motion,
+ * so they take effect from the next tick, as upstream (CR-M2-8).
  */
 @InDevelopment
 public class FullBlockPhase extends Module {
@@ -31,9 +32,10 @@ public class FullBlockPhase extends Module {
     @EventTarget
     public void onMove(EventMove event) {
         if (PlayerUtil.isCollidingWithSurroundingBlocks()) {
-            MoveEvents.setMotion(event, 0.617);
+            MovementUtil.movePlayerInDirection(0.617);
         } else if (mc.player.horizontalCollision) {
-            MoveEvents.setMotion(event, 1.1920931E-8);
+            MoveEvents.setMotion(event, 0.0);
+            MovementUtil.movePlayerInDirection(1.1920931E-8);
         }
     }
 
