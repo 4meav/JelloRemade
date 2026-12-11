@@ -12,5 +12,6 @@ public final class HudElements {
         HudRegistry.register(new PlayerRadarElement());
         HudRegistry.register(new ArmorElement());
         HudRegistry.register(new InventoryElement());
+        HudRegistry.register(new TextElement());
     }
 }

@@ -7,10 +7,13 @@ import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
 import com.mentalfrostbyte.jello.hud.elements.ArmorElement;
 import com.mentalfrostbyte.jello.hud.elements.InventoryElement;
 import com.mentalfrostbyte.jello.hud.elements.PotionTimersElement;
+import com.mentalfrostbyte.jello.hud.elements.TextElement;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -299,7 +302,65 @@ public final class HudCapture {
             }
             paused.clear();
         }));
-        STEPS.add(new Step(19300, () -> {
+        // P1 Text: shown, then edited through the editor (double-click, type, Enter).
+        STEPS.add(new Step(19200, () -> {
+            show(TextElement.ID);
+            HudEditorScreen.open();
+        }));
+        STEPS.add(new Step(19800, () -> {
+            HudEditorScreen editor = editor();
+            SigmaHudElement text = HudRegistry.get(TextElement.ID);
+            if (editor == null || text == null) {
+                Client.logger.error("HUD capture: no editor or Text element");
+                return;
+            }
+            SigmaHudElement.Size size = text.size();
+            HudLayout layout = HudLayoutStore.get(text);
+            int x = layout.resolveX(HudState.width(), size.width()) + size.width() / 2;
+            int y = layout.resolveY(HudState.height(), size.height()) + size.height() / 2;
+            for (int i = 0; i < 2; i++) {
+                editor.onClick(x, y, 0);
+                editor.onClick2(x, y, 0);
+            }
+            if (editor.textField() == null) {
+                Client.logger.error("HUD capture: double-click did not open the Text format field");
+            }
+        }));
+        STEPS.add(new Step(20000, () -> {
+            HudEditorScreen editor = editor();
+            if (editor != null) {
+                // One layout pass per character, as between real key presses.
+                for (char c : "{name}  {x} {y} {z}  {facing}  {fps} FPS".toCharArray()) {
+                    editor.charTyped(c);
+                    editor.updatePanelDimensions(0, 0);
+                }
+            }
+        }));
+        STEPS.add(new Step(20600, () -> capture(mc, "p1_text_editing")));
+        STEPS.add(new Step(20700, () -> {
+            HudEditorScreen editor = editor();
+            if (editor != null) {
+                editor.keyPressed(GLFW.GLFW_KEY_ENTER);
+            }
+        }));
+        STEPS.add(new Step(20800, () -> mc.gui.setScreen(null)));
+        STEPS.add(new Step(21400, () -> capture(mc, "p1_text")));
+        STEPS.add(new Step(21500, () -> {
+            HudLayoutStore.reset(TextElement.ID);
+            HudLayoutStore.setText(TextElement.ID, TextElement.DEFAULT_FORMAT);
+            HudLayoutStore.save();
+        }));
+        // MusicParticles with a faked song: the playing flag and one loud visualizer frame (no audio, no network).
+        STEPS.add(new Step(21600, () -> {
+            forceEnable("MusicParticles");
+            double[] frame = new double[128];
+            java.util.Arrays.fill(frame, 2.0E7);
+            Client.getInstance().musicManager.visualizerData.add(frame);
+            setMusicPlaying(true);
+        }));
+        STEPS.add(new Step(22600, () -> capture(mc, "music_particles")));
+        STEPS.add(new Step(22700, () -> setMusicPlaying(false)));
+        STEPS.add(new Step(22900, () -> {
         }));
     }
 
@@ -316,6 +377,20 @@ public final class HudCapture {
             EventBus.register(module);
             module.onEnable();
         }
+    }
+
+    private static void setMusicPlaying(boolean playing) {
+        try {
+            java.lang.reflect.Field field = com.mentalfrostbyte.jello.managers.MusicManager.class.getDeclaredField("playing");
+            field.setAccessible(true);
+            field.setBoolean(Client.getInstance().musicManager, playing);
+        } catch (ReflectiveOperationException e) {
+            Client.logger.error("HUD capture: could not fake the music player", e);
+        }
+    }
+
+    private static HudEditorScreen editor() {
+        return SigmaScreenHost.current() != null && SigmaScreenHost.current().getRoot() instanceof HudEditorScreen editor ? editor : null;
     }
 
     private static void show(String id) {
