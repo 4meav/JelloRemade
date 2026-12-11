@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.combat;
 
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import net.minecraft.client.player.LocalPlayer;
@@ -22,8 +21,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * the raytrace on each click. Never lowers a range (creative's +2 and server modifiers stay). Servers still check
  * range on their side.
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
-@InDevelopment
 public class InteractRange extends Module {
     private static final Identifier MODIFIER_ID = Identifier.fromNamespaceAndPath("sigma", "interact_range");
 

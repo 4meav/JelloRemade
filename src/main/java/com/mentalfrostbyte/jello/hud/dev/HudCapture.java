@@ -4,8 +4,11 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.elements.PotionTimersElement;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -215,7 +218,42 @@ public final class HudCapture {
         STEPS.add(new Step(11300, () -> capture(mc, "tabgui_open")));
         STEPS.add(new Step(11400, () -> key(GLFW.GLFW_KEY_LEFT)));
         STEPS.add(new Step(11500, () -> command(mc, "scoreboard objectives remove m6")));
-        STEPS.add(new Step(11700, () -> {
+        // P1 elements: Potion Timers shown with three effects; Player Radar stays hidden (its editor preview).
+        STEPS.add(new Step(11600, () -> {
+            HudLayout potions = HudLayoutStore.get(HudRegistry.get(PotionTimersElement.ID));
+            HudLayoutStore.set(PotionTimersElement.ID, new HudLayout(potions.anchor(), potions.offsetX(), potions.offsetY(), potions.layer(), true));
+            command(mc, "effect give @s minecraft:speed 83 1");
+            command(mc, "effect give @s minecraft:strength 31");
+            command(mc, "effect give @s minecraft:fire_resistance 290");
+        }));
+        STEPS.add(new Step(12300, () -> capture(mc, "p1_potions")));
+        STEPS.add(new Step(12400, HudEditorScreen::open));
+        STEPS.add(new Step(13000, () -> capture(mc, "p1_editor")));
+        STEPS.add(new Step(13100, () -> {
+            mc.gui.setScreen(null);
+            HudLayoutStore.reset(PotionTimersElement.ID);
+            HudLayoutStore.save();
+            command(mc, "effect clear @s");
+        }));
+        // InfoHUD with a full player model and armour: creative, flying (the world is void), damaged armour.
+        STEPS.add(new Step(13200, () -> {
+            command(mc, "gamemode creative");
+            command(mc, "item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=120]");
+            command(mc, "item replace entity @s armor.chest with minecraft:diamond_chestplate");
+            command(mc, "item replace entity @s armor.legs with minecraft:golden_leggings[minecraft:damage=90]");
+            command(mc, "item replace entity @s armor.feet with minecraft:leather_boots");
+        }));
+        STEPS.add(new Step(13400, () -> {
+            if (mc.player != null) {
+                mc.player.getAbilities().flying = true;
+            }
+        }));
+        STEPS.add(new Step(14200, () -> capture(mc, "infohud_creative")));
+        STEPS.add(new Step(14300, () -> {
+            command(mc, "clear @s");
+            command(mc, "gamemode spectator");
+        }));
+        STEPS.add(new Step(14500, () -> {
         }));
     }
 

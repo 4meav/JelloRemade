@@ -8,7 +8,6 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventSafeWalk;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.BlockFly;
 import com.mentalfrostbyte.jello.module.impl.movement.SafeWalk;
@@ -38,7 +37,6 @@ import team.sdhq.eventBus.annotations.priority.LowerPriority;
  * Upstream's Cubecraft speed branch, its Render2D bob handler and its off-ground tick counter are not ported: "Speed
  * Mode" here has no Cubecraft option, so they could never run.
  */
-@InDevelopment
 public class BlockFlyNCPMode extends Module {
 	private float pitch;
 	private float yaw;

@@ -9,6 +9,7 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.ClickTP;
 import com.mentalfrostbyte.jello.util.system.math.counter.TimerUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -64,7 +65,9 @@ public class BasicClickTP extends Module {
             current = current.subtract(step);
             AABB box = new AABB(current.x - 0.3, current.y, current.z - 0.3, current.x + 0.3, current.y + 1.9, current.z + 0.3);
             if (!mc.level.getBlockCollisions(mc.player, box).iterator().hasNext()) {
+                // 26.x servers take one position per tick and kick on a second: each extra position ends its own tick.
                 mc.getConnection().send(new ServerboundMovePlayerPacket.Pos(current.x, current.y, current.z, true, false));
+                mc.getConnection().send(ServerboundClientTickEndPacket.INSTANCE);
             }
 
             this.positions.add(current);

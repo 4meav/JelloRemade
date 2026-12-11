@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.util.game.render;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.GuiBridge;
 import com.mentalfrostbyte.compat.gl.RenderSystem116;
+import org.newdawn.slick.opengl.TextureImpl;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.compat.gl.Tessellator116;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -157,9 +158,32 @@ public class RenderUtil {
         }
     }
 
-    /** Item icons go through 26.x item rendering; the GUI item bridge is Phase 1 lane B work. */
+    /**
+     * The item's GUI model scaled into {@code width x height} at ({@code posX}, {@code posY}), without count or bar.
+     * 1.16's GUI-lighting and lightmap calls are part of the item bridge ({@link GuiBridge#renderItemIntoGui}).
+     */
     public static void drawItem(ItemStack itemStack, int posX, int posY, int width, int height) {
-        // TODO(B): draw through the 26.x GUI item render state at (posX, posY) scaled to width x height.
+        if (itemStack != null) {
+            GL11.glPushMatrix();
+            GL11.glTranslatef((float) posX, (float) posY, 0.0F);
+            GL11.glScalef((float) width / 16.0F, (float) height / 16.0F, 0.0F);
+            if (itemStack.getCount() == 0) {
+                itemStack = new ItemStack(itemStack.getItem());
+            }
+
+            RenderSystem116.enableColorMaterial();
+            RenderSystem116.disableLighting();
+            RenderSystem116.enableBlend();
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            GL11.glDepthFunc(519);
+            GuiBridge.renderItemIntoGui(itemStack, 0, 0);
+            GL11.glDepthFunc(515);
+            GL11.glPopMatrix();
+            GL11.glAlphaFunc(519, 0.0F);
+            RenderSystem116.disableDepthTest();
+            TextureImpl.unbind();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        }
     }
 
     /**
