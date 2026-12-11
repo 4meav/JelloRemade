@@ -49,6 +49,27 @@ class ModuleRegistryTest {
 		}
 	}
 
+	/** A legacy name must not be another module's name, or old configs would load into the wrong module. */
+	@Test
+	void legacyNamesAreUnambiguous() {
+		for (ClientMode mode : ClientMode.values()) {
+			List<Module> modules = ModuleRegistry.create(mode);
+			Set<String> names = new HashSet<>();
+			for (Module module : modules) {
+				names.add(module.getName());
+			}
+			Set<String> legacy = new HashSet<>();
+			for (Module module : modules) {
+				for (String old : module.getLegacyNames()) {
+					assertFalse(names.contains(old), mode + ": legacy name " + old + " of " + module.getName() + " is a module name");
+					assertTrue(legacy.add(old), mode + ": legacy name " + old + " used twice");
+				}
+			}
+		}
+		Module sprint = ModuleRegistry.create(ClientMode.JELLO).stream().filter(m -> m.getName().equals("Sprint")).findFirst().orElseThrow();
+		assertEquals(List.of("AutoSprint"), sprint.getLegacyNames());
+	}
+
 	/** Phase 0 stubs: every module and every mode is {@code @InDevelopment}, so nothing half-ported can be enabled. */
 	@Test
 	void everyStubIsInDevelopment() {
