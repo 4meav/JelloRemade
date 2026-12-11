@@ -8,6 +8,8 @@ import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.elements.ArmorElement;
+import com.mentalfrostbyte.jello.hud.elements.InventoryElement;
 import com.mentalfrostbyte.jello.hud.elements.PotionTimersElement;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
@@ -58,7 +60,8 @@ public final class HudCapture {
     private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
     private static final String WORLD = "m6-hud-capture";
     private static final String[] JELLO_MODULES = {
-            "TabGUI", "ActiveMods", "KeyStrokes", "Compass", "Coords", "MiniMap", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
+            "TabGUI", "ActiveMods", "KeyStrokes", "Compass", "Coords", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
+    // MiniMap joins once W1's WaypointsManager.getWaypointHeight is on main (it throws TODO(W1) until then).
     private static final String[] CLASSIC_MODULES = {"TabGUI", "ActiveMods", "ChatCleaner", "AutoRespawn"};
 
     private record Step(long atMs, Runnable action) {
@@ -249,13 +252,58 @@ public final class HudCapture {
             }
         }));
         STEPS.add(new Step(14200, () -> capture(mc, "infohud_creative")));
-        STEPS.add(new Step(14300, () -> {
+        // P1 Armor and Inventory, shown, with a few stacks in the main inventory.
+        STEPS.add(new Step(14250, () -> {
+            show(ArmorElement.ID);
+            show(InventoryElement.ID);
+            command(mc, "item replace entity @s inventory.0 with minecraft:cobblestone 64");
+            command(mc, "item replace entity @s inventory.4 with minecraft:diamond_sword[minecraft:damage=1400]");
+            command(mc, "item replace entity @s inventory.10 with minecraft:golden_apple 5");
+            command(mc, "item replace entity @s inventory.20 with minecraft:ender_pearl 16");
+            command(mc, "item replace entity @s inventory.26 with minecraft:oak_log 23");
+        }));
+        STEPS.add(new Step(14900, () -> capture(mc, "p1_armor_inventory")));
+        STEPS.add(new Step(14950, () -> {
+            HudLayoutStore.reset(ArmorElement.ID);
+            HudLayoutStore.reset(InventoryElement.ID);
+            HudLayoutStore.save();
+        }));
+        STEPS.add(new Step(15000, () -> {
             command(mc, "clear @s");
             command(mc, "gamemode spectator");
         }));
-        STEPS.add(new Step(14500, () -> {
+        STEPS.add(new Step(15100, () -> forceEnable("DVD Simulator")));
+        STEPS.add(new Step(16100, () -> capture(mc, "dvd")));
+        // BrainFreeze: snow over the Jello ClickGUI (lane C1's BrainFreezeOverlay reads the module).
+        STEPS.add(new Step(16200, () -> {
+            forceEnable("BrainFreeze");
+            Client.getInstance().guiManager.openScreenByName("Click GUI");
+        }));
+        STEPS.add(new Step(17700, () -> capture(mc, "brainfreeze")));
+        STEPS.add(new Step(17800, () -> mc.gui.setScreen(null)));
+        // The watermark with no Sigma HUD module after it (how the other lanes' harnesses run).
+        STEPS.add(new Step(17900, () -> {
+            for (Module module : Client.getInstance().moduleManager.getModules()) {
+                if (module.enabled) {
+                    paused.add(module);
+                    module.enabled = false;
+                    EventBus.unregister(module);
+                    module.onDisable();
+                }
+            }
+        }));
+        STEPS.add(new Step(19000, () -> capture(mc, "watermark_only")));
+        STEPS.add(new Step(19100, () -> {
+            for (Module module : paused) {
+                forceEnable(module.getName());
+            }
+            paused.clear();
+        }));
+        STEPS.add(new Step(19300, () -> {
         }));
     }
+
+    private static final List<Module> paused = new ArrayList<>();
 
     private static void forceEnable(String name) {
         Module module = Client.getInstance().moduleManager.getModuleByName(name);
@@ -268,6 +316,11 @@ public final class HudCapture {
             EventBus.register(module);
             module.onEnable();
         }
+    }
+
+    private static void show(String id) {
+        HudLayout layout = HudLayoutStore.get(HudRegistry.get(id));
+        HudLayoutStore.set(id, new HudLayout(layout.anchor(), layout.offsetX(), layout.offsetY(), layout.layer(), true));
     }
 
     private static void key(int glfwKey) {

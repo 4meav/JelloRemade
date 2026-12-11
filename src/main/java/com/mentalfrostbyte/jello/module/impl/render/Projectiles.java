@@ -4,11 +4,9 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.projectiles.FloatVector4;
 import com.mentalfrostbyte.jello.module.impl.render.projectiles.ProjectileItems;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.PendingRender;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
@@ -29,7 +27,6 @@ import java.util.List;
  * both fading in from the hand, then a box on a hit entity or a flat square on the hit block face. The simulation
  * itself is fixed and extended in {@link ProjectileItems} (per-type gravity, crossbow, wind charge).
  */
-@InDevelopment
 public class Projectiles extends Module {
     public FloatVector4 rotationX = new FloatVector4(0.0F, 0.0F, 0.0F);
     public FloatVector4 rotationY = new FloatVector4(0.0F, 0.0F, 0.0F);
@@ -80,8 +77,8 @@ public class Projectiles extends Module {
         if (projectile.rayTraceResult == null) {
             if (projectile.hit != null) {
                 BoundingBox box = hitBox(projectile.hit, cam);
-                PendingRender.render3DColoredBox(box, RenderUtil.applyAlpha(ClientColors.DARK_BLUE_GREY.getColor(), 0.1F));
-                PendingRender.renderWireframeBox(box, RenderUtil.applyAlpha(ClientColors.DARK_BLUE_GREY.getColor(), 0.1F));
+                RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(ClientColors.DARK_BLUE_GREY.getColor(), 0.1F));
+                RenderUtil.renderWireframeBox(box, RenderUtil.applyAlpha(ClientColors.DARK_BLUE_GREY.getColor(), 0.1F));
             }
         } else {
             GL11.glPushMatrix();
@@ -97,8 +94,8 @@ public class Projectiles extends Module {
                     this.rotationY.interpolateZ((float) (-face.getX())));
             GL11.glTranslatef(-0.5F, 0.0F, -0.5F);
             BoundingBox square = new BoundingBox(0.0, 0.0, 0.0, 1.0, 0.0, 1.0);
-            PendingRender.render3DColoredBox(square, RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F));
-            PendingRender.renderWireframeBox(square, RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F));
+            RenderUtil.render3DColoredBox(square, RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F));
+            RenderUtil.renderWireframeBox(square, RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F));
             GL11.glPopMatrix();
         }
 

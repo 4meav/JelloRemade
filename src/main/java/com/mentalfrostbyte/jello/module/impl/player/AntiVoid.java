@@ -5,7 +5,6 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.Fly;
 import com.mentalfrostbyte.jello.module.impl.movement.HighJump;
@@ -30,7 +29,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *   <li>The void test reaches down to the world's minimum Y instead of 0.</li>
  * </ul>
  */
-@InDevelopment
 public class AntiVoid extends Module {
     private double fallen;
     private int freezeTicks;

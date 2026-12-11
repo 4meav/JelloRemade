@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.render.jello.esp;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.EspTargets;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
@@ -20,7 +19,6 @@ import java.awt.Color;
  * Jello "Sims" ESP: a spinning, bobbing green plumbob over each player. Ported verbatim on lane B's GL11 world mode
  * (16 TRIANGLE_FAN triangles under glRotate).
  */
-@InDevelopment
 public class SimsESP extends Module {
     private static final Color[] COLORS = new Color[]{
             new Color(136, 217, 72),

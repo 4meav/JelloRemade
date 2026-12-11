@@ -1,6 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups;
 
-import com.mentalfrostbyte.jello.gui.base.animations.Animation;
+import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels.SettingPanel;
@@ -9,12 +9,12 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.system.math.smoothing.EasingFunctions;
-import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
 
 public class SettingGroup extends Element {
-   public Animation animation1;
-   public Animation animation;
+   /** The popup's alpha and scale (0.8 + 0.2 * value): springs open with overshoot, settles closed on field20671. */
+   public final Spring presence = new Spring(Spring.BOUNCY).setTarget(1.0F);
+   /** How far the ClickGUI panels behind recede (ClickGuiScreen.draw). */
+   public final Spring backdrop = new Spring(Spring.BOUNCY).setTarget(1.0F);
    public int y;
    public int x;
    public int width;
@@ -37,8 +37,6 @@ public class SettingGroup extends Element {
             this, "mods", this.x + var10, this.y + var11, this.width - var10 * 2, this.height - var11 - var10, var7
          )
       );
-      this.animation1 = new Animation(200, 120);
-      this.animation = new Animation(240, 200);
       this.setListening(false);
    }
 
@@ -49,9 +47,17 @@ public class SettingGroup extends Element {
          this.field20671 = true;
       }
 
-      this.animation1.changeDirection(this.field20671 ? Animation.Direction.BACKWARDS : Animation.Direction.FORWARDS);
-      this.animation.changeDirection(this.field20671 ? Animation.Direction.BACKWARDS : Animation.Direction.FORWARDS);
+      if (this.field20671) {
+         this.presence.setTarget(0.0F, Spring.SNAPPY);
+         this.backdrop.setTarget(0.0F, Spring.SNAPPY);
+      }
+
       super.updatePanelDimensions(newHeight, newWidth);
+   }
+
+   /** True once a closing popup has faded out and can be removed. */
+   public boolean isClosed() {
+      return this.field20671 && this.presence.get() <= 0.02F;
    }
 
    private boolean method13084(String var1, String var2) {
@@ -64,12 +70,8 @@ public class SettingGroup extends Element {
 
    @Override
    public void draw(float partialTicks) {
-      partialTicks = this.animation1.calcPercent();
-      float var4 = EasingFunctions.easeOutBack(partialTicks, 0.0F, 1.0F, 1.0F);
-      if (this.field20671) {
-         var4 = QuadraticEasing.easeOutQuad(partialTicks, 0.0F, 1.0F, 1.0F);
-      }
-
+      float var4 = this.presence.get();
+      partialTicks = Math.max(0.0F, Math.min(1.0F, var4));
       this.method13279(0.8F + var4 * 0.2F, 0.8F + var4 * 0.2F);
       RenderUtil.drawRoundedRect(
          (float)this.xA,

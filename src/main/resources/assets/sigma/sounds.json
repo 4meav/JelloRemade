@@ -1,0 +1,66 @@
+{
+  "ui.activate": {
+    "sounds": [
+      {
+        "name": "sigma:ui/activate",
+        "stream": false
+      }
+    ]
+  },
+  "ui.deactivate": {
+    "sounds": [
+      {
+        "name": "sigma:ui/deactivate",
+        "stream": false
+      }
+    ]
+  },
+  "ui.click": {
+    "sounds": [
+      {
+        "name": "sigma:ui/click",
+        "stream": false
+      }
+    ]
+  },
+  "ui.error": {
+    "sounds": [
+      {
+        "name": "sigma:ui/error",
+        "stream": false
+      }
+    ]
+  },
+  "ui.pop": {
+    "sounds": [
+      {
+        "name": "sigma:ui/pop",
+        "stream": false
+      }
+    ]
+  },
+  "ui.connect": {
+    "sounds": [
+      {
+        "name": "sigma:ui/connect",
+        "stream": false
+      }
+    ]
+  },
+  "ui.switch": {
+    "sounds": [
+      {
+        "name": "sigma:ui/switch",
+        "stream": false
+      }
+    ]
+  },
+  "ui.clicksound": {
+    "sounds": [
+      {
+        "name": "sigma:ui/clicksound",
+        "stream": false
+      }
+    ]
+  }
+}

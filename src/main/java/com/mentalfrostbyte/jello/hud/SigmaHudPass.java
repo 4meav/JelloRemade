@@ -13,6 +13,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
+import org.newdawn.slick.opengl.TextureImpl;
 import team.sdhq.eventBus.EventBus;
 
 import java.util.ArrayList;
@@ -63,6 +64,10 @@ public final class SigmaHudPass {
 
         float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(false);
         SigmaFrame.begin(graphics, true);
+        // The compat layer's world frame unbinds the GL texture every frame but not Slick's bind cache, so a Slick
+        // texture that was the last one bound the frame before (the watermark, when nothing else draws) would skip its
+        // bind and draw untextured, a white box. Clear the cache so the first bind of this pass is real.
+        TextureImpl.unbind();
         try {
             Watermark.draw();
             EventBus.call(new EventRender2DOffset());

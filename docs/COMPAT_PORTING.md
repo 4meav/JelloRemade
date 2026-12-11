@@ -33,7 +33,7 @@ Every compat draw call must run between `SigmaFrame.begin(graphicsExtractor, hud
 
 ## Items, entities and blur
 - `RenderUtil.drawItem/renderItem(ItemStack, x, y, w, h)`: the item's GUI model in the box under the current matrix and scissor (no count or bar), at its exact on-screen size (`compat.gl.GuiItemPip`, one picture-in-picture texture per item, redrawn only when the model or placement changes). Flat GUI lighting for every item, block models too, as 1.16's drawItem set it up. Leaves 1.16's state: blend on, alpha func ALWAYS, depth test off, `TextureImpl.unbind()`. In world mode (R5, NameTags billboards) the item's image is drawn on the box in the billboard plane, as 1.16's flattened item (resolution follows its size on screen).
-- `RenderUtil.drawEntityOnScreen(x, y, scale, entity)`: feet at (x, y), `scale` units per block, the entity with its own rotations (InfoHUD).
+- `RenderUtil.drawEntityOnScreen(x, y, scale, entity)`: feet at (x, y), `scale` units per block, the entity with its own rotations (InfoHUD). Without an entity (main menu, no level): `GuiBridge.drawEntityState(x, y, scale, renderState, boxHeight, extraRotation)`.
 - Both are vanilla GUI content: they layer above the Sigma drawing before them and below the Sigma drawing after them that overlaps them, and need a 2D frame.
 - Screen blur: `RenderUtil2.blur()` + `setShaderParams(radius)` blur the level (world, world-mode drawing and hand) before the HUD and screens until `resetShaders()`, as 1.16's post shader. Radius as 1.16 (box of 2r+1 texels, horizontal then vertical).
 - HQ in-game blur (`GuiManager.getHqIngameBlur()`): report areas with `BlurEngine.drawBlur(x, y, w, h)` (screen units) every frame; `BlurEngine.endBlur()` draws the level blurred at radius 35 (last world pass) under the element, clipped by the current scissor, opaque. Nothing is drawn until an area was reported in an earlier frame.
@@ -49,7 +49,7 @@ Sigma pipelines are compiled into the startup pipeline cache at the end of `Game
 ## Stubs (Phase 1 lane B)
 - GUI stencil (`initStencilBuffer`, `configureStencilTest`, `method11476/8` outside world mode): state recorded, no masking yet.
 - `recreateDepthBuffer(RenderTarget)`/`resetDepthBuffer()`: no-op.
-- `glReadPixels` returns zeros (warns once): ImageUtil region blur and `getColorFromScreen` look wrong until FramebufferReadback.
+- `glReadPixels` (GL_RGBA/RGB/BGRA bytes) reads a CPU copy of the last finished frame (world + GUI), refreshed every 4 frames while a Sigma screen is open and for 2 s after any read; it can be a few frames old, and reads before the first copy are zero (`compat.gl.FramebufferReadback`). Alert backdrops (`ImageUtil.method35036`) and `getColorFromScreen` work.
 - `GL_POINT_SMOOTH`/`GL_LINE_SMOOTH` (GUI and world): with blending, alpha falls from full at size/2 - 0.5 px to 0 at size/2 + 0.5 px (coverage); without blending, solid and 1 px wider. Line ends are not feathered. `GL_CLAMP` border color not emulated.
 - `DefaultClientFont` draws the 1.16 `ascii.png` bitmap font (1.16 width rule, NEAREST); only `ascii.png` glyphs exist (accented/non-Latin chars advance 6 and draw nothing).
 
