@@ -1,6 +1,7 @@
 """esp_onoff.py <old_dir> <new_dir>: on-minus-off comparison of jello-esp shots (vanilla 1.16 vs 26.3 cancels out).
 For every pair, the overlay mask in each client is max|on - off| > 16; prints old/new overlay px, IoU, and how many
-overlay pixels have the same 'on' colour (within 16) where both clients drew the overlay."""
+pixels of the overlap have the same on-minus-off delta (within 16) in both clients. Deltas, not absolute colours:
+under a translucent fill the absolute colour mostly measures the (different) sky behind it."""
 import sys
 import numpy as np
 from PIL import Image
@@ -21,7 +22,8 @@ for on, off in PAIRS:
     mn = np.abs(load(new_dir, on) - load(new_dir, off)).max(axis=2) > 16
     inter, union = (mo & mn).sum(), (mo | mn).sum()
     iou = inter / union if union else 1.0
-    same = (np.abs(load(old_dir, on) - load(new_dir, on)).max(axis=2) <= 16) & mo & mn
+    do, dn = load(old_dir, on) - load(old_dir, off), load(new_dir, on) - load(new_dir, off)
+    same = (np.abs(do - dn).max(axis=2) <= 16) & mo & mn
     col = same.sum() / inter if inter else 1.0
     print(f'{on:18s} vs {off:16s} overlay old {int(mo.sum()):7d}  new {int(mn.sum()):7d}  IoU {iou:6.1%}  '
-          f'same colour in overlap {col:6.1%}')
+          f'same delta in overlap {col:6.1%}')

@@ -184,4 +184,4 @@ client). Classic mode is out of scope (Jello client only).
 
     python -I tests/visual/esp_onoff.py <old dir with esp/> <new dir with esp/>
 
-For every pair it prints the overlay pixels (|on - off| > 16) in each client, their IoU, and the share of the overlap drawn in the same colour (within 16).
+For every pair it prints the overlay pixels (|on - off| > 16) in each client, their IoU, and the share of the overlap with the same on-minus-off delta (within 16). It compares deltas, not absolute colours, because under a translucent fill the absolute colour mostly measures the sky behind it.
