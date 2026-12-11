@@ -1,5 +1,7 @@
 {
- "_note": "Sigma-owned area for menus/* shots. Default: whole frame (no vanilla pixels: menus are Sigma screens, in-world shots draw the fixed photo backdrop over the world). Add per-shot overrides under shots.",
+ "_note": "Sigma-owned area for menus/* shots. Default: whole frame (no vanilla pixels: menus are Sigma screens, in-world shots draw the fixed photo backdrop over the world). Main menu: the version text at the bottom right ('Jello for Sigma 5.1.0b16 - 1.7.2 to 1.21.5' in 1.16, '... - 26.3' in the port) differs by design (decision D11), so its box (the old text's extent, 385 x 35 px from the bottom-right corner at every config) is excluded.",
  "default": {"include": "all", "exclude": []},
- "shots": {}
+ "shots": {
+  "menus/mainmenu*": {"include": "all", "exclude": [["w-390", "h-36", 390, 36]]}
+ }
 }
