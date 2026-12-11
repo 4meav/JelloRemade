@@ -1,6 +1,14 @@
 package com.mentalfrostbyte.jello.module.impl.movement.dev;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.module.impl.combat.KillAura;
+import com.mentalfrostbyte.jello.module.impl.movement.ClickTP;
+import com.mentalfrostbyte.jello.module.impl.movement.CorrectMovement;
+import com.mentalfrostbyte.jello.module.impl.movement.EntitySpeed;
+import com.mentalfrostbyte.jello.module.impl.movement.TargetStrafe;
+import com.mentalfrostbyte.jello.module.impl.movement.VClip;
+import com.mentalfrostbyte.jello.util.game.player.rotation.RotationService;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.item.AutoMLG;
@@ -43,7 +51,10 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.FileUtil;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -54,6 +65,8 @@ import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
+import team.sdhq.eventBus.EventBus;
+import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.io.File;
 import java.io.IOException;
@@ -88,7 +101,8 @@ public final class M2DevCheck {
     private static final List<Class<? extends Module>> TESTED = List.of(AutoSprint.class, AutoWalk.class, SafeWalk.class,
             Step.class, Spider.class, FastLadder.class, HighJump.class, Speed.class, NoSlow.class, Sneak.class, Blink.class,
             Phase.class, AntiCactus.class, NoFall.class, ElytraFly.class, Fly.class, Jesus.class, AntiVoid.class,
-            LongJump.class, BlockFly.class, AutoMLG.class, Parkour.class, Strafe.class, BoatFly.class, DebugSpeed.class);
+            LongJump.class, BlockFly.class, AutoMLG.class, Parkour.class, Strafe.class, BoatFly.class, DebugSpeed.class,
+            VClip.class, ClickTP.class, EntitySpeed.class, CorrectMovement.class, TargetStrafe.class, KillAura.class);
     /** {@code SIGMA_M2_TEST_ONLY}: comma-separated step-name prefixes; other scenarios are skipped. */
     private static final @Nullable List<String> ONLY = System.getenv("SIGMA_M2_TEST_ONLY") == null ? null
             : Arrays.asList(System.getenv("SIGMA_M2_TEST_ONLY").split(","));
@@ -129,6 +143,20 @@ public final class M2DevCheck {
     private static double takeoff;
     private static double landed;
     private static boolean sawPlacing;
+    private static double orbit;
+    private static double lastAngle;
+    /** Server yaw held every tick for the CorrectMovement check; NaN when off. */
+    private static float heldYaw = Float.NaN;
+
+    /** RotationService goes back to the camera after each tick's pick, so the held yaw is set again on EventUpdate. */
+    public static final class RotationHold {
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            if (!Float.isNaN(heldYaw)) {
+                RotationService.setRotation(heldYaw, 0.0F);
+            }
+        }
+    }
 
     private M2DevCheck() {
     }
@@ -267,6 +295,7 @@ public final class M2DevCheck {
         int bx = base.getX();
         int by = base.getY();
         int bz = base.getZ();
+        EventBus.register(new RotationHold());
         add("setup", () -> cmd("time set day", "weather clear", "kill @e[type=!player]", "clear @s",
                 "fill " + (bx - 4) + " " + by + " " + (bz - 4) + " " + (bx + 14) + " " + (by + 16) + " " + (bz + 4) + " air",
                 "fill " + (bx - 4) + " " + (by - 1) + " " + (bz - 4) + " " + (bx + 14) + " " + (by - 1) + " " + (bz + 4) + " stone",
@@ -636,6 +665,128 @@ public final class M2DevCheck {
             cmd("ride @s dismount", "kill @e[type=oak_boat]", "kill @e[type=item]");
         }, null, 10, false);
 
+        // VClip: "/hclip 3" moves three blocks forward, and the server keeps the new position.
+        reset("VClip");
+        add("VClip hclip", () -> {
+            mark();
+            enable(VClip.class);
+            cmd("hclip 3");
+        }, null, 1, false);
+        check("VClip hclip moves 3 blocks forward", () -> stepTicks >= 10 && mc.player.getX() - startX > 2.5
+                && Math.abs(serverPlayer().getX() - mc.player.getX()) < 0.2, 11,
+                () -> "moved " + round(mc.player.getX() - startX) + ", server x " + round(serverPlayer().getX() - bx));
+
+        // ClickTP (Basic): sneak + right-click on the floor 12 blocks ahead teleports there.
+        reset("ClickTP");
+        add("ClickTP aim", () -> {
+            setting(ClickTP.class, "Type", "Basic");
+            enable(ClickTP.class);
+            mc.player.setXRot(6.0F);
+            keys(mc.options.keyShift);
+        }, null, 5, false);
+        add("ClickTP click", () -> {
+            mark();
+            keys(mc.options.keyShift, mc.options.keyUse);
+        }, null, 1, false);
+        check("ClickTP teleports to the block looked at", () -> stepTicks >= 10 && mc.player.getX() - startX > 6.0
+                && Math.abs(serverPlayer().getX() - mc.player.getX()) < 0.5, 30,
+                () -> "moved " + round(mc.player.getX() - startX) + ", server x " + round(serverPlayer().getX() - bx));
+
+        // EntitySpeed: a ridden horse goes well above its normal top speed (about 0.34 blocks per tick).
+        reset("EntitySpeed");
+        add("EntitySpeed horse", () -> cmd("summon horse " + (bx + 1.5) + " " + by + " " + (bz + 0.5)
+                + " {Tame:1b,equipment:{saddle:{id:\"minecraft:saddle\",count:1}}}"), null, 10, false);
+        add("EntitySpeed ride", () -> cmd("ride @s mount @e[type=horse,limit=1,sort=nearest]"), null, 10, false);
+        add("EntitySpeed enable", () -> {
+            mark();
+            enable(EntitySpeed.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("EntitySpeed speeds up a ridden horse", () -> {
+            Entity vehicle = mc.player.getVehicle();
+            return vehicle != null && (good = Math.hypot(vehicle.getX() - vehicle.xo, vehicle.getZ() - vehicle.zo) > 1.0 ? good + 1 : 0) >= 3;
+        }, 40, () -> {
+            Entity vehicle = mc.player.getVehicle();
+            return vehicle == null ? "not riding" : "horse speed " + round(Math.hypot(vehicle.getX() - vehicle.xo, vehicle.getZ() - vehicle.zo));
+        });
+        add("EntitySpeed off", () -> {
+            keys();
+            disable(EntitySpeed.class);
+            cmd("ride @s dismount", "kill @e[type=horse]", "kill @e[type=item]");
+        }, null, 10, false);
+
+        // CorrectMovement: with the server yaw 90 degrees left of the camera, forward becomes a right strafe that still
+        // walks the camera's way.
+        reset("CorrectMovement");
+        add("CorrectMovement enable", () -> {
+            heldYaw = mc.player.getYRot() - 90.0F;
+            enable(CorrectMovement.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("CorrectMovement keeps walking the camera way", () -> {
+            Vec2 input = mc.player.input.getMoveVector();
+            return input.y == 0.0F && input.x != 0.0F && mc.player.getX() - mc.player.xo > 0.1
+                    && Math.abs(mc.player.getZ() - mc.player.zo) < 0.03;
+        }, 40, () -> "input " + mc.player.input.getMoveVector() + ", dx " + round(mc.player.getX() - mc.player.xo)
+                + ", dz " + round(mc.player.getZ() - mc.player.zo));
+        add("CorrectMovement off", () -> heldYaw = Float.NaN, null, 1, false);
+
+        // TargetStrafe (Basic): circles KillAura's target (a husk that cannot be hurt).
+        reset("TargetStrafe");
+        add("TargetStrafe husk", () -> cmd("summon husk " + (bx + 3.5) + " " + by + " " + (bz + 0.5) + " {NoAI:1b,PersistenceRequired:1b}",
+                "effect give @e[type=husk] resistance infinite 255 true"), null, 10, false);
+        add("TargetStrafe enable", () -> {
+            mark();
+            orbit = 0.0;
+            lastAngle = Double.NaN;
+            setting(KillAura.class, "Monsters", true);
+            setting(TargetStrafe.class, "Only speed", false);
+            setting(TargetStrafe.class, "Hold Spacebar", false);
+            enable(KillAura.class);
+            enable(TargetStrafe.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("TargetStrafe circles the target", () -> {
+            double angle = Math.toDegrees(Math.atan2(mc.player.getZ() - (bz + 0.5), mc.player.getX() - (bx + 3.5)));
+            if (!Double.isNaN(lastAngle)) {
+                orbit += Mth.wrapDegrees(angle - lastAngle);
+            }
+            lastAngle = angle;
+            double distance = Math.hypot(mc.player.getX() - (bx + 3.5), mc.player.getZ() - (bz + 0.5));
+            return Math.abs(orbit) > 180.0 && distance > 1.0 && distance < 3.5;
+        }, 120, () -> "orbit " + round(orbit) + " degrees, distance "
+                + round(Math.hypot(mc.player.getX() - (bx + 3.5), mc.player.getZ() - (bz + 0.5))) + ", KillAura target " + (KillAura.targetEntity != null || KillAura.targetData != null));
+        add("TargetStrafe off", () -> {
+            keys();
+            disable(TargetStrafe.class);
+            disable(KillAura.class);
+            setting(KillAura.class, "Monsters", false);
+            setting(TargetStrafe.class, "Only speed", true);
+            setting(TargetStrafe.class, "Hold Spacebar", true);
+            cmd("kill @e[type=husk]");
+        }, null, 5, false);
+
+        // BlockFly (Smooth): bridges across the pit too.
+        reset("BlockFly Smooth");
+        add("BlockFly Smooth pit", () -> {
+            cmd(fill(3, -3, -3, 12, -1, 3, "air"), "item replace entity @s hotbar.0 with stone 64");
+            mc.player.getInventory().setSelectedSlot(0);
+            setting(BlockFly.class, "Type", "Smooth");
+            enable(BlockFly.class);
+        }, null, 5, false);
+        add("BlockFly Smooth walk", () -> {
+            mark();
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("BlockFly Smooth bridges over a pit", () -> mc.player.getX() > bx + 8.0 && mc.player.getY() > by - 0.2, 200,
+                () -> position() + ", stone left " + count(Items.STONE));
+        add("BlockFly Smooth clear", () -> {
+            disable(BlockFly.class);
+            keys();
+            setting(BlockFly.class, "Type", "NCP");
+            cmd("clear @s", fill(3, 0, -3, 12, 12, 3, "air"), fill(3, -3, -3, 12, -1, 3, "stone"));
+        }, null, 5, false);
+
         // Damage checks run without resistance.
         // AntiCactus: walking into a cactus does no damage.
         reset("AntiCactus");
@@ -789,6 +940,22 @@ public final class M2DevCheck {
             disable(AntiVoid.class);
             cmd("fill " + hole + " stone");
         }, null, 10, false);
+
+        // NoFall VanillaLegit and Cancel, after AntiVoid: a 20-block fall does no damage (a death respawns at the next reset).
+        for (String mode : new String[]{"VanillaLegit", "Cancel"}) {
+            reset("NoFall " + mode);
+            add("NoFall " + mode + " heal", () -> cmd("effect clear @s", "effect give @s instant_health 1 5 true"), null, 20, false);
+            add("NoFall " + mode + " drop", () -> {
+                mark();
+                setting(NoFall.class, "Mode", mode);
+                enable(NoFall.class);
+                cmd(tp(0, 20, 0));
+            }, null, 10, false);
+            add("NoFall " + mode + " land", () -> {
+            }, () -> mc.player.onGround() || !mc.player.isAlive(), 80, false, null);
+            check("NoFall " + mode + " takes no fall damage", () -> stepTicks >= 20 && minHealth >= 19.5F, 21,
+                    () -> "min health " + minHealth);
+        }
 
         // Lets the last screenshot readback finish before the game stops.
         add("end", M2DevCheck::releaseAll, null, 40, false);

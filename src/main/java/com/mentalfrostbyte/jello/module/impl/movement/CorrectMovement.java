@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventJump;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveFlying;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
@@ -16,7 +15,6 @@ import team.sdhq.eventBus.annotations.priority.HighestPriority;
  * server yaw ({@link RotationService#getYaw()}, was {@code RotationCore.currentYaw}) so a server-side rotation does
  * not change where the player walks. Needs lane D's {@code MovementUtil.silentStrafe(EventMoveInput, float)}.
  */
-@InDevelopment
 public class CorrectMovement extends Module {
     public CorrectMovement() {
         super(ModuleCategory.MOVEMENT, "CorrectMovement", "Correct your movement.");

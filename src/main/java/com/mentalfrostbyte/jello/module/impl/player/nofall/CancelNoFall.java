@@ -4,7 +4,6 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -17,7 +16,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * server ignores moves until {@code ServerboundAcceptTeleportationPacket} (which now carries the position), so the
  * first move packet after the accept is spoofed grounded instead. Verify on a 26.3 server, then drop the WIP mark.
  */
-@InDevelopment
 public class CancelNoFall extends Module {
     private volatile boolean falling;
     private volatile boolean teleported;
