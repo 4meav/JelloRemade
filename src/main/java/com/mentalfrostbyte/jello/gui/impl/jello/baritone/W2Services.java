@@ -152,7 +152,7 @@ public final class W2Services {
     /** 20 ticks a second: "42s", "3:07", "1h 05m"; "–" when unknown. */
     public static String formatEta(double ticks) {
         if (ticks < 0 || Double.isNaN(ticks) || Double.isInfinite(ticks)) {
-            return "–";
+            return "-";
         }
 
         long seconds = Math.round(ticks / 20.0);
@@ -168,7 +168,7 @@ public final class W2Services {
     /** "312 m", "4.8 km"; "–" when unknown. */
     public static String formatDistance(double blocks) {
         if (blocks < 0 || Double.isNaN(blocks)) {
-            return "–";
+            return "-";
         } else if (blocks < 1000) {
             return Math.round(blocks) + " m";
         }

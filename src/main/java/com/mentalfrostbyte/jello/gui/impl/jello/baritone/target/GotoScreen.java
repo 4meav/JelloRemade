@@ -93,7 +93,7 @@ public class GotoScreen extends JelloCardScreen {
         this.tabs.setEnabled(BLOCK, baritone);
         this.showTab(initial);
 
-        String back = "‹ Hub";
+        String back = "« Hub";
         add(this.card, new TextButton(this.card, "back", 30, h - 44, ResourceRegistry.JelloLightFont18.getWidth(back), 24,
                 ColorHelper.field27961, back, ResourceRegistry.JelloLightFont18))
                 .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));

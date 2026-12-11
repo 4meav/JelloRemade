@@ -65,10 +65,13 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
         for (PathingSettings.Group group : PathingSettings.Group.values()) {
             titles.add(group.title);
         }
-        this.card.addToList(this.groups = new NavList(this.card, "groups", 0, 140, SIDEBAR, titles, 0, index -> this.search.setText("")));
+        // Nine groups share what is left of the sidebar: 40 px rows on a full card, down to 26 on a short window.
+        int rowHeight = Math.max(26, Math.min(40, (h - 136 - 12) / titles.size()));
+        this.card.addToList(this.groups = new NavList(this.card, "groups", 0, 136, SIDEBAR, rowHeight, titles, 0, index -> this.search.setText("")));
 
-        add(this.card, new TextButton(this.card, "back", 30, h - 44, ResourceRegistry.JelloLightFont18.getWidth("‹ Hub"), 24,
-                ColorHelper.field27961, "‹ Hub", ResourceRegistry.JelloLightFont18))
+        String back = "« Hub";
+        add(this.card, new TextButton(this.card, "back", SIDEBAR - 24 - ResourceRegistry.JelloLightFont14.getWidth(back), 30,
+                ResourceRegistry.JelloLightFont14.getWidth(back), 20, ColorHelper.field27961, back, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
         String reset = "Reset to Sigma defaults";
         this.card.addToList(this.resetAll = new TextButton(this.card, "resetAll", w - 30 - ResourceRegistry.JelloLightFont18.getWidth(reset) - 40, h - 44,
@@ -230,7 +233,7 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
             } else {
                 controlW = FIELD_W;
                 this.addToList(this.field = new TextField(this, "value", width - 30 - FIELD_W, (height - 30) / 2, FIELD_W, 30, TextField.field20741,
-                        entry.valueAsString(), "", ResourceRegistry.JelloLightFont14));
+                        entry.valueAsString(), "none", ResourceRegistry.JelloLightFont14));
                 this.field.setRoundedThingy(false);
                 this.field.addChangeListener(field -> {
                     this.invalid = !entry.setFromString(field.getText().trim());
@@ -239,8 +242,8 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
                     }
                 });
             }
-            this.addToList(this.reset = new TextButton(this, "reset", width - 30 - controlW - 34, (height - 24) / 2, 22, 24,
-                    ColorHelper.field27961, "↺", ResourceRegistry.JelloLightFont18));
+            this.addToList(this.reset = new TextButton(this, "reset", width - 30 - controlW - 14 - ResourceRegistry.JelloLightFont14.getWidth("Reset"), (height - 20) / 2,
+                    ResourceRegistry.JelloLightFont14.getWidth("Reset"), 20, ColorHelper.field27961, "Reset", ResourceRegistry.JelloLightFont14));
             this.reset.onClick((screen, button) -> {
                 entry.reset();
                 changed();
