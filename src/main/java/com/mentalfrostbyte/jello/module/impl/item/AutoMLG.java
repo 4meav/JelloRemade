@@ -7,7 +7,7 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.Fly;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
+import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.util.game.player.rotation.RotationService;
 import com.mentalfrostbyte.jello.util.game.world.blocks.BlockUtil;
@@ -92,7 +92,7 @@ public class AutoMLG extends Module {
     @EventTarget
     public void onMove(EventMove event) {
         if (aimTicks > 0 && this.isOwner() && !mc.player.onGround()) {
-            MoveEvents.setMotion(event, 0.0);
+            MovementUtil.setMotion(event, 0.0);
         }
     }
 

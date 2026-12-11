@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -217,13 +216,13 @@ public class ElytraFly extends Module {
             speed *= 2.5;
         }
 
-        MoveEvents.setMotion(event, 0.0);
+        MovementUtil.setMotion(event, 0.0);
         if (!mc.player.isFallFlying()) {
             this.glideTicks = 0;
         } else {
             if (this.glideTicks > 0) {
                 if (this.glideTicks > 7) {
-                    MoveEvents.setMotion(event, speed * 6.3F);
+                    MovementUtil.setMotion(event, speed * 6.3F);
                 }
 
                 Vec3 motion = mc.player.getDeltaMovement();
@@ -249,7 +248,7 @@ public class ElytraFly extends Module {
     private void moveControl(EventMove event) {
         double vertical = this.getNumberValueBySettingName("Vertical speed");
         boolean jumping = ((LivingEntityAccessor) mc.player).sigma$isJumping();
-        MoveEvents.setMotion(event, MovementUtil.isMoving() ? this.getNumberValueBySettingName("Speed") : 0.0);
+        MovementUtil.setMotion(event, MovementUtil.isMoving() ? this.getNumberValueBySettingName("Speed") : 0.0);
         double y = jumping && !this.descending ? vertical : this.descending && !jumping ? -vertical : 0.0;
         event.setY(y);
         Vec3 motion = mc.player.getDeltaMovement();
