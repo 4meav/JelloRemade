@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.mixin.core;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -12,10 +13,13 @@ import com.mentalfrostbyte.jello.event.impl.player.EventRunLoop;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventPlace;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventStopUseItem;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventUseItem;
+import com.mentalfrostbyte.jello.util.game.GameTimer;
+import com.mentalfrostbyte.jello.util.game.player.rotation.RotationService;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,6 +41,27 @@ public abstract class MinecraftMixin {
     @Inject(method = "runTick", at = @At("HEAD"))
     private void sigma$runLoop(boolean advanceGameTime, CallbackInfo ci) {
         EventBus.call(new EventRunLoop());
+    }
+
+    // ---- GameTimer: the tick length DeltaTracker.Timer divides by. Vanilla's value already follows the server's
+    // TickRateManager (a slowed tick rate makes it longer; a frozen one stops game time elsewhere), and the timer speed
+    // applies on top, as the old timerSpeed multiplied the elapsed partial ticks. ----
+
+    @ModifyReturnValue(method = "getTickTargetMillis", at = @At("RETURN"))
+    private float sigma$gameTimer(float tickMillis) {
+        float speed = GameTimer.getSpeed();
+        return speed == GameTimer.DEFAULT_SPEED ? tickMillis : tickMillis / speed;
+    }
+
+    // ---- RotationService: back to the player's own rotation after the tick's crosshair pick, which also clears
+    // KillAura's pick override (upstream reset RotationCore at the same point of the tick). ----
+
+    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;pick(F)V", shift = At.Shift.AFTER))
+    private void sigma$resetRotation(CallbackInfo ci) {
+        LocalPlayer player = ((Minecraft) (Object) this).player;
+        if (player != null) {
+            RotationService.resetToPlayer(player.getYRot(), player.getXRot());
+        }
     }
 
     // ---- E07 EventLoadWorld: after joining a world or changing dimension (not on disconnect). ----

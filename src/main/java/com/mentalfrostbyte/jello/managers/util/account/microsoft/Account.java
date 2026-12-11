@@ -4,28 +4,40 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.client.User;
+import com.mentalfrostbyte.jello.util.client.render.Resources;
+import net.minecraft.core.UUIDUtil;
+import org.newdawn.slick.opengl.Texture;
+import org.newdawn.slick.util.BufferedImageUtil;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * An entry of {@code sigma5/alts.json}. The JSON format is unchanged, so old files load: {@code password} and
- * {@code token} are Base64 (not encryption), {@code skin} is a Base64 PNG.
- * <p>Lane C2 owns authentication in Phase 1. TODO(C2):
+ * An entry of {@code sigma5/alts.json}. Old files load: {@code token} is Base64 (not encryption), {@code skin} is a
+ * Base64 PNG.
+ * <p>Three kinds of alt:
  * <ul>
- *   <li>{@link #login()}: Microsoft login (upstream: OpenAuth {@code loginWithCredentials}; Microsoft no longer
- *   accepts password logins, so use the device-code flow), token logins and offline names.</li>
- *   <li>{@code setHeadTexture()} (needs F2's {@code Texture}) and {@code updateSkin()} (async skin download).</li>
+ *   <li><b>Microsoft</b>: {@code msaSession} holds MinecraftAuth's refresh session (Base64 JSON), made by the device
+ *   code or browser login. {@link #login()} refreshes it and returns a premium {@link User}.</li>
+ *   <li><b>Offline</b>: the "email" is a 2-16 character player name; {@link #login()} returns an offline user.</li>
+ *   <li><b>Legacy</b>: an upstream alt saved with a password. Microsoft no longer accepts passwords (upstream logged
+ *   in with OpenAuth {@code loginWithCredentials}), so the password is dropped on load, never written back, and the alt
+ *   asks to be added again with Microsoft login ({@code legacyPremium}).</li>
  * </ul>
- * Dropped: {@code getAccountType()} ({@code Session.Type} no longer exists in 26.3) and the {@code finalize()} that
- * freed the head texture.
+ * Passwords are never stored (doc 05 section 6.6). The {@code password} key is still written, always empty, so the
+ * old client can read the file.
+ * <p>TODO(C2, P1): {@code updateSkin()} (async skin download for the 3D model). Dropped: {@code getAccountType()} ({@code Session.Type} no longer exists in 26.3) and the
+ * {@code finalize()} that freed the head texture.
  */
 public class Account {
 	public static final String DEFAULT_UUID = "8667ba71-b85a-4004-af54-457a9734eed7";
@@ -34,17 +46,24 @@ public class Account {
 	private String knownName = "Unknown name";
 	private String uuid = DEFAULT_UUID;
 	private String email;
-	private String password = "";
 	private ArrayList<Ban> bans = new ArrayList<>();
 	private long lastUsed;
 	private final long dateAdded;
 	private int useCount;
 	private BufferedImage skin;
 	private String token = "";
+	/** MinecraftAuth's session JSON; empty for offline and legacy alts. */
+	private String msaSession = "";
+	/** An upstream alt saved with a password: needs Microsoft login again. */
+	private boolean legacyPremium;
+	private Texture head;
+	private volatile BufferedImage headImage;
+	private boolean headRequested;
 
 	public Account(String email, String password, ArrayList<Ban> bans, String knownName) {
 		this.email = email;
-		this.password = password;
+		// PORT: never keep a password; one given here (old callers) marks a legacy alt.
+		this.legacyPremium = password != null && !password.isEmpty();
 		this.dateAdded = System.currentTimeMillis();
 		if (bans != null) {
 			this.bans = bans;
@@ -72,7 +91,14 @@ public class Account {
 			this.email = json.get("email").getAsString();
 		}
 		if (json.has("password")) {
-			this.password = decodeBase64(json.get("password").getAsString());
+			// PORT: read only to spot a legacy premium alt, then dropped.
+			this.legacyPremium = !decodeBase64(json.get("password").getAsString()).isEmpty();
+		}
+		if (json.has("legacyPremium")) {
+			this.legacyPremium = json.get("legacyPremium").getAsBoolean();
+		}
+		if (json.has("msaSession")) {
+			this.msaSession = decodeBase64(json.get("msaSession").getAsString());
 		}
 		if (json.has("token")) {
 			this.token = decodeBase64(json.get("token").getAsString());
@@ -146,13 +172,6 @@ public class Account {
 		return this.uuid.replace("-", "");
 	}
 
-	public String getPassword() {
-		return this.password;
-	}
-
-	public void setPassword(String password) {
-		this.password = password;
-	}
 
 	public void setEmail(String email) {
 		this.email = email;
@@ -183,13 +202,89 @@ public class Account {
 		return this.token;
 	}
 
+	/**
+	 * The alt's face for the list (upstream: {@code ImageUtil.loadTextureFromURL("https://crafatar.com/avatars/" + uuid)}
+	 * on the render thread, which froze the list while it downloaded). PORT: the download runs on a worker thread; the
+	 * default head shows until it arrives, and the texture is made on the render thread.
+	 */
+	public Texture setHeadTexture() {
+		if (this.head == null && this.headImage != null) {
+			try {
+				this.head = BufferedImageUtil.getTexture("head", this.headImage);
+			} catch (IOException ignored) {
+				// Keep the default head.
+			}
+			this.headImage = null;
+		}
+		if (!this.headRequested) {
+			this.headRequested = true;
+			String url = "https://crafatar.com/avatars/" + this.getFormattedUUID();
+			Thread download = new Thread(() -> {
+				try {
+					this.headImage = ImageIO.read(URI.create(url).toURL());
+				} catch (IOException | IllegalArgumentException ignored) {
+					// Offline or unknown: the default head stays.
+				}
+			}, "Sigma alt head");
+			download.setDaemon(true);
+			download.start();
+		}
+		return this.head != null ? this.head : Resources.head;
+	}
+
 	public void markUsed() {
 		this.lastUsed = System.currentTimeMillis();
 	}
 
-	/** Logs in and returns the new session. TODO(C2): see the class comment. */
+	/** A Microsoft alt from a fresh device code or browser login. */
+	public static Account microsoft(MicrosoftLogin.Result result) {
+		Account account = new Account(result.name(), "", null, result.name());
+		account.msaSession = result.sessionJson();
+		account.uuid = result.uuid().toString();
+		return account;
+	}
+
+	/** An offline alt. Callers check {@link #isValidOfflineName} first. */
+	public static Account offline(String name) {
+		Account account = new Account(name, "", null, name);
+		account.uuid = UUIDUtil.createOfflinePlayerUUID(name).toString();
+		return account;
+	}
+
+	public static boolean isValidOfflineName(String name) {
+		return name != null && OFFLINE_NAME.matcher(name).matches();
+	}
+
+	public boolean isMicrosoft() {
+		return !this.msaSession.isEmpty();
+	}
+
+	public boolean needsMicrosoftLogin() {
+		return this.legacyPremium && this.msaSession.isEmpty();
+	}
+
+	/**
+	 * Logs in and returns the new session; it does not install it ({@code AccountManager.login} does). A Microsoft alt
+	 * refreshes its tokens over the network, so call this off the render thread.
+	 */
 	public User login() throws AccountLoginException {
-		throw new UnsupportedOperationException("TODO(C2)");
+		if (this.isMicrosoft()) {
+			MicrosoftLogin.Result result = MicrosoftLogin.refresh(this.msaSession);
+			this.msaSession = result.sessionJson();
+			this.knownName = result.name();
+			this.uuid = result.uuid().toString();
+			return new User(result.name(), result.uuid(), result.accessToken(), Optional.empty(), Optional.empty());
+		}
+		if (this.legacyPremium) {
+			throw new AccountLoginException("Microsoft no longer accepts passwords. Add this alt again with Microsoft login.");
+		}
+		if (!isValidOfflineName(this.email)) {
+			throw new AccountLoginException("Not a valid offline name: " + this.email);
+		}
+		UUID id = UUIDUtil.createOfflinePlayerUUID(this.email);
+		this.knownName = this.email;
+		this.uuid = id.toString();
+		return new User(this.email, id, "", Optional.empty(), Optional.empty());
 	}
 
 	public boolean isPossibleRefreshToken(String token) {
@@ -200,7 +295,9 @@ public class Account {
 		JsonObject json = new JsonObject();
 		json.add("bans", this.makeBanJSONArray());
 		json.addProperty("email", this.email);
-		json.addProperty("password", encodeBase64(this.password == null ? "" : this.password));
+		json.addProperty("password", encodeBase64(""));
+		json.addProperty("legacyPremium", this.legacyPremium);
+		json.addProperty("msaSession", encodeBase64(this.msaSession));
 		json.addProperty("token", encodeBase64(this.token == null ? "" : this.token));
 		json.addProperty("knownName", this.knownName);
 		json.addProperty("knownUUID", this.uuid);
@@ -249,13 +346,9 @@ public class Account {
 	}
 
 	/**
-	 * Despite the upstream name, true means "offline account": no password, or the "email" is a plain 2-16 character
-	 * player name.
+	 * Despite the upstream name, true means "offline account": no Microsoft session and not a legacy password alt.
 	 */
 	public boolean isEmailAValidEmailFormat() {
-		if (this.password == null || this.password.isEmpty()) {
-			return true;
-		}
-		return this.email != null && OFFLINE_NAME.matcher(this.email).matches();
+		return !this.isMicrosoft() && !this.legacyPremium;
 	}
 }
