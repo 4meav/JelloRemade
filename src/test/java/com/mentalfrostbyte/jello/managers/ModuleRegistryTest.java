@@ -75,8 +75,8 @@ class ModuleRegistryTest {
 				}
 			}
 		}
-		Module sprint = ModuleRegistry.create(ClientMode.JELLO).stream().filter(m -> m.getName().equals("Sprint")).findFirst().orElseThrow();
-		assertEquals(List.of("AutoSprint"), sprint.getLegacyNames());
+		Module sprint = ModuleRegistry.create(ClientMode.JELLO).stream().filter(m -> m.getName().equals("AutoSprint")).findFirst().orElseThrow();
+		assertEquals(List.of("Sprint"), sprint.getLegacyNames());
 	}
 
 	/**
