@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.item.dev;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.item.AutoArmor;
+import com.mentalfrostbyte.jello.module.impl.item.AutoEXP;
 import com.mentalfrostbyte.jello.module.impl.item.AutoEat;
 import com.mentalfrostbyte.jello.module.impl.item.AutoGapple;
 import com.mentalfrostbyte.jello.module.impl.item.AutoReplenish;
@@ -10,6 +11,7 @@ import com.mentalfrostbyte.jello.module.impl.item.AutoTools;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTotem;
 import com.mentalfrostbyte.jello.module.impl.item.ChestStealer;
 import com.mentalfrostbyte.jello.module.impl.item.InvManager;
+import com.mentalfrostbyte.jello.module.impl.item.Offhand;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import com.mentalfrostbyte.jello.module.impl.player.AutoRespawn;
 import com.mentalfrostbyte.jello.module.settings.Setting;
@@ -335,6 +337,37 @@ public final class M3DevCheck {
         add("AutoGapple off", () -> {
             disable(AutoGapple.class);
             cmd("clear @s", "effect clear @s");
+        }, null, 10, false);
+
+        // Offhand: keeps end crystals in the offhand and refills it when it empties.
+        add("Offhand enable", () -> {
+            cmd("clear @s", "item replace entity @s inventory.2 with end_crystal 16", "item replace entity @s inventory.4 with end_crystal 16");
+            setting(Offhand.class, "Item", "Crystal");
+            enable(Offhand.class);
+        }, () -> isEnabled(Offhand.class), 5, false);
+        add("Offhand puts crystal in offhand", () -> {
+        }, () -> mc.player.getOffhandItem().is(Items.END_CRYSTAL), 60, true);
+        add("Offhand refills emptied offhand", () -> cmd("item replace entity @s weapon.offhand with air"),
+                () -> mc.player.getOffhandItem().is(Items.END_CRYSTAL) && count(Items.END_CRYSTAL) == 0, 60, true);
+        add("Offhand off", () -> {
+            disable(Offhand.class);
+            setting(Offhand.class, "Item", "Totem");
+            cmd("clear @s");
+        }, null, 10, false);
+
+        // AutoEXP: a worn Mending chestplate at 24% is mended to full with bottles from the main inventory.
+        add("AutoEXP enable", () -> {
+            cmd("clear @s", "item replace entity @s armor.chest with diamond_chestplate[damage=400,enchantments={\"minecraft:mending\":1}]",
+                    "item replace entity @s inventory.0 with experience_bottle 64");
+            mc.player.getInventory().setSelectedSlot(0);
+            enable(AutoEXP.class);
+        }, () -> isEnabled(AutoEXP.class), 5, false);
+        add("AutoEXP mends chestplate and swaps back", () -> {
+        }, () -> worn(EquipmentSlot.CHEST, Items.DIAMOND_CHESTPLATE) && !mc.player.getItemBySlot(EquipmentSlot.CHEST).isDamaged()
+                && mc.player.getInventory().getSelectedSlot() == 0, 600, true);
+        add("AutoEXP off", () -> {
+            disable(AutoEXP.class);
+            cmd("clear @s", "kill @e[type=!player]");
         }, null, 10, false);
 
         // Lets the last screenshot readback finish before the game stops.
