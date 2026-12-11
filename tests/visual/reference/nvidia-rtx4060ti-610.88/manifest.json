@@ -1069,7 +1069,7 @@
     "file": "1280x720-s2/music/docked.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "f046a15cb9c73127cfb08db1e06ab73bbf91b4ab996d14afcff09403e207312a",
+    "sha256": "88ae5d5ea81de37090b77d5516e8a22b2c2ac290110704ff43b5bf4c9983061f",
     "stable": true,
     "width": 1280
    },
@@ -1077,7 +1077,7 @@
     "file": "1280x720-s2/music/docked_hover.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "f046a15cb9c73127cfb08db1e06ab73bbf91b4ab996d14afcff09403e207312a",
+    "sha256": "88ae5d5ea81de37090b77d5516e8a22b2c2ac290110704ff43b5bf4c9983061f",
     "stable": true,
     "width": 1280
    },
@@ -1085,7 +1085,7 @@
     "file": "1280x720-s2/music/hover_play.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "81ecf22640c5fc1ac9db6d79c4491d4978a6d93f68526529d7fc377328b5b6fc",
+    "sha256": "8e7949e885d20052d27d9203d675123c9b57e92c4f4c80e0af9c0eb30898fb8b",
     "stable": true,
     "width": 1280
    },
@@ -1093,7 +1093,7 @@
     "file": "1280x720-s2/music/hover_spectrum.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "541578103e5202b9c5b20988a0b3bdd5473819fc8b190303d50ccd60debea3a0",
+    "sha256": "d2983df68a9a074fdf388135df0f3978006701917f6e783214462f12b2cea6ee",
     "stable": true,
     "width": 1280
    },
@@ -1101,7 +1101,7 @@
     "file": "1280x720-s2/music/hover_station.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "b628b2d63342edf3132ecc54b68d5d17fba1a312148de768ce7cea7afb6aef34",
+    "sha256": "bc5d90c6cbb89ae2efdc932c25a7028f5b483d8d83f8fbf638026ee247685419",
     "stable": true,
     "width": 1280
    },
@@ -1109,7 +1109,7 @@
     "file": "1280x720-s2/music/open.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "b628b2d63342edf3132ecc54b68d5d17fba1a312148de768ce7cea7afb6aef34",
+    "sha256": "bc5d90c6cbb89ae2efdc932c25a7028f5b483d8d83f8fbf638026ee247685419",
     "stable": true,
     "width": 1280
    },
@@ -1117,7 +1117,7 @@
     "file": "1280x720-s2/music/open_idle.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "b628b2d63342edf3132ecc54b68d5d17fba1a312148de768ce7cea7afb6aef34",
+    "sha256": "bc5d90c6cbb89ae2efdc932c25a7028f5b483d8d83f8fbf638026ee247685419",
     "stable": true,
     "width": 1280
    },
@@ -1125,7 +1125,7 @@
     "file": "1280x720-s2/music/reveal_t048.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "5739192b9e10e04258b30b421be8a9d166119baa95eef429d015f28722aa87d0",
+    "sha256": "811581419c3ef79a06d9cfb0128eb4d5b8e678cafff3e238b110400e358a5f98",
     "stable": true,
     "width": 1280
    },
@@ -1133,7 +1133,7 @@
     "file": "1280x720-s2/music/reveal_t096.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "d6e932ccd30e136e01fbeddbb66fb094701db7bb4223b1ffb80b9a4613444b52",
+    "sha256": "7102ca73fc85d10a5f2fa207a3613307d01abf2e77afd80506a08d3c3d7f2a42",
     "stable": true,
     "width": 1280
    },
@@ -1141,7 +1141,7 @@
     "file": "1280x720-s2/music/reveal_t144.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "f275779ffc8f698995655cb3298a36f365ac499d25b8b257caffaa4c292a003f",
+    "sha256": "730dcde1b91cae63c8cfb37330dacff9c928bd54b518256638271d7839aad69e",
     "stable": true,
     "width": 1280
    },
@@ -1149,7 +1149,7 @@
     "file": "1280x720-s2/music/reveal_t240.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "dabc8f629d6df8ecc3b0a6318818b532dca056f38efe19bc2f793e3a2d97ca4c",
+    "sha256": "9689f0df239f0522f0a518367def178f84debfd6a1ba313c0b6e39fcfd81593b",
     "stable": true,
     "width": 1280
    },
@@ -1157,7 +1157,7 @@
     "file": "1280x720-s2/music/reveal_t400.png",
     "height": 720,
     "repeats": 3,
-    "sha256": "b628b2d63342edf3132ecc54b68d5d17fba1a312148de768ce7cea7afb6aef34",
+    "sha256": "bc5d90c6cbb89ae2efdc932c25a7028f5b483d8d83f8fbf638026ee247685419",
     "stable": true,
     "width": 1280
    },
@@ -2372,7 +2372,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/docked.png",
-    "sha256": "f046a15cb9c73127cfb08db1e06ab73bbf91b4ab996d14afcff09403e207312a",
+    "sha256": "88ae5d5ea81de37090b77d5516e8a22b2c2ac290110704ff43b5bf4c9983061f",
     "stable": true,
     "width": 1280
    },
@@ -2380,7 +2380,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/docked_hover.png",
-    "sha256": "f046a15cb9c73127cfb08db1e06ab73bbf91b4ab996d14afcff09403e207312a",
+    "sha256": "88ae5d5ea81de37090b77d5516e8a22b2c2ac290110704ff43b5bf4c9983061f",
     "stable": true,
     "width": 1280
    },
@@ -2388,7 +2388,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/hover_play.png",
-    "sha256": "81ecf22640c5fc1ac9db6d79c4491d4978a6d93f68526529d7fc377328b5b6fc",
+    "sha256": "8e7949e885d20052d27d9203d675123c9b57e92c4f4c80e0af9c0eb30898fb8b",
     "stable": true,
     "width": 1280
    },
@@ -2396,7 +2396,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/hover_spectrum.png",
-    "sha256": "541578103e5202b9c5b20988a0b3bdd5473819fc8b190303d50ccd60debea3a0",
+    "sha256": "d2983df68a9a074fdf388135df0f3978006701917f6e783214462f12b2cea6ee",
     "stable": true,
     "width": 1280
    },
@@ -2404,7 +2404,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/hover_station.png",
-    "sha256": "b628b2d63342edf3132ecc54b68d5d17fba1a312148de768ce7cea7afb6aef34",
+    "sha256": "bc5d90c6cbb89ae2efdc932c25a7028f5b483d8d83f8fbf638026ee247685419",
     "stable": true,
     "width": 1280
    },
@@ -2412,7 +2412,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/open.png",
-    "sha256": "b628b2d63342edf3132ecc54b68d5d17fba1a312148de768ce7cea7afb6aef34",
+    "sha256": "bc5d90c6cbb89ae2efdc932c25a7028f5b483d8d83f8fbf638026ee247685419",
     "stable": true,
     "width": 1280
    },
@@ -2420,7 +2420,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/open_idle.png",
-    "sha256": "b628b2d63342edf3132ecc54b68d5d17fba1a312148de768ce7cea7afb6aef34",
+    "sha256": "bc5d90c6cbb89ae2efdc932c25a7028f5b483d8d83f8fbf638026ee247685419",
     "stable": true,
     "width": 1280
    },
@@ -2428,7 +2428,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/reveal_t048.png",
-    "sha256": "5739192b9e10e04258b30b421be8a9d166119baa95eef429d015f28722aa87d0",
+    "sha256": "811581419c3ef79a06d9cfb0128eb4d5b8e678cafff3e238b110400e358a5f98",
     "stable": true,
     "width": 1280
    },
@@ -2436,7 +2436,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/reveal_t096.png",
-    "sha256": "d6e932ccd30e136e01fbeddbb66fb094701db7bb4223b1ffb80b9a4613444b52",
+    "sha256": "7102ca73fc85d10a5f2fa207a3613307d01abf2e77afd80506a08d3c3d7f2a42",
     "stable": true,
     "width": 1280
    },
@@ -2444,7 +2444,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/reveal_t144.png",
-    "sha256": "f275779ffc8f698995655cb3298a36f365ac499d25b8b257caffaa4c292a003f",
+    "sha256": "730dcde1b91cae63c8cfb37330dacff9c928bd54b518256638271d7839aad69e",
     "stable": true,
     "width": 1280
    },
@@ -2452,7 +2452,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/reveal_t240.png",
-    "sha256": "dabc8f629d6df8ecc3b0a6318818b532dca056f38efe19bc2f793e3a2d97ca4c",
+    "sha256": "9689f0df239f0522f0a518367def178f84debfd6a1ba313c0b6e39fcfd81593b",
     "stable": true,
     "width": 1280
    },
@@ -2460,7 +2460,7 @@
     "height": 720,
     "repeats": 3,
     "same_as": "1280x720-s2/music/reveal_t400.png",
-    "sha256": "b628b2d63342edf3132ecc54b68d5d17fba1a312148de768ce7cea7afb6aef34",
+    "sha256": "bc5d90c6cbb89ae2efdc932c25a7028f5b483d8d83f8fbf638026ee247685419",
     "stable": true,
     "width": 1280
    },
@@ -3675,7 +3675,7 @@
     "file": "1920x1080-s2/music/docked.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -3683,7 +3683,7 @@
     "file": "1920x1080-s2/music/docked_hover.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -3691,7 +3691,7 @@
     "file": "1920x1080-s2/music/hover_play.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "73f18cf2dc841bf21ac7b0c3ea11d23021c5c1c08417696b2c49f010f74446d0",
+    "sha256": "ee07de5ba96677a8200eea449ac42eb10ab8d6b7ec2b465d3c7c038bd86a4472",
     "stable": true,
     "width": 1920
    },
@@ -3699,7 +3699,7 @@
     "file": "1920x1080-s2/music/hover_spectrum.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "adb234f7bd6ff16fb09dee4d36f70867c8c38538cf3a5f1c594b937fb508e146",
+    "sha256": "7d240e8402ff5f99f6e84a4176ace96aeeb91c54d2d83d8145255f6a41dcf919",
     "stable": true,
     "width": 1920
    },
@@ -3707,7 +3707,7 @@
     "file": "1920x1080-s2/music/hover_station.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -3715,7 +3715,7 @@
     "file": "1920x1080-s2/music/open.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -3723,7 +3723,7 @@
     "file": "1920x1080-s2/music/open_idle.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -3731,7 +3731,7 @@
     "file": "1920x1080-s2/music/reveal_t048.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -3739,7 +3739,7 @@
     "file": "1920x1080-s2/music/reveal_t096.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -3747,7 +3747,7 @@
     "file": "1920x1080-s2/music/reveal_t144.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -3755,7 +3755,7 @@
     "file": "1920x1080-s2/music/reveal_t240.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -3763,7 +3763,7 @@
     "file": "1920x1080-s2/music/reveal_t400.png",
     "height": 1080,
     "repeats": 3,
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -4973,7 +4973,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/docked.png",
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -4981,7 +4981,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/docked_hover.png",
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -4989,7 +4989,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/hover_play.png",
-    "sha256": "73f18cf2dc841bf21ac7b0c3ea11d23021c5c1c08417696b2c49f010f74446d0",
+    "sha256": "ee07de5ba96677a8200eea449ac42eb10ab8d6b7ec2b465d3c7c038bd86a4472",
     "stable": true,
     "width": 1920
    },
@@ -4997,7 +4997,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/hover_spectrum.png",
-    "sha256": "adb234f7bd6ff16fb09dee4d36f70867c8c38538cf3a5f1c594b937fb508e146",
+    "sha256": "7d240e8402ff5f99f6e84a4176ace96aeeb91c54d2d83d8145255f6a41dcf919",
     "stable": true,
     "width": 1920
    },
@@ -5005,7 +5005,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/hover_station.png",
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -5013,7 +5013,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/open.png",
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -5021,7 +5021,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/open_idle.png",
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -5029,7 +5029,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/reveal_t048.png",
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -5037,7 +5037,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/reveal_t096.png",
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -5045,7 +5045,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/reveal_t144.png",
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -5053,7 +5053,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/reveal_t240.png",
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
@@ -5061,7 +5061,7 @@
     "height": 1080,
     "repeats": 3,
     "same_as": "1920x1080-s2/music/reveal_t400.png",
-    "sha256": "6f11764336a2c19ef33137a1bd2ab749d3e0b3e139c33ca1bf02a3285a290737",
+    "sha256": "21a36da2347f93f62ee437f656d7127c0e36e8883e4c2487c0c308d2512521d2",
     "stable": true,
     "width": 1920
    },
