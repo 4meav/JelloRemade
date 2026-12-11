@@ -119,16 +119,48 @@ public final class JelloDraw {
         RenderUtil.drawRoundedRect(x, y, x + width, y + 1.0F, RenderUtil2.applyAlpha(TEXT, 0.05F * alpha));
     }
 
-    /** Cuts text to fit maxWidth, ending in "…". */
+    /** Joins the known parts with " · ", skipping empty ones and "-" (unknown). */
+    public static String join(String... parts) {
+        StringBuilder out = new StringBuilder();
+        for (String part : parts) {
+            if (part != null && !part.isEmpty() && !part.equals("-")) {
+                if (!out.isEmpty()) {
+                    out.append(" · ");
+                }
+                out.append(part);
+            }
+        }
+        return out.toString();
+    }
+
+    /** The backend's process name in words: "Custom Goal GoalXZ{x=1,z=2}" is "of the way", "Mine" is "mining". */
+    public static String processLabel(String process) {
+        String p = process.toLowerCase(java.util.Locale.ROOT);
+        if (p.isEmpty() || p.contains("goal") || p.contains("get to block") || p.contains("gettoblock")) {
+            return "of the way";
+        } else if (p.contains("mine")) {
+            return "mining";
+        } else if (p.contains("follow")) {
+            return "following";
+        } else if (p.contains("explore")) {
+            return "exploring";
+        } else if (p.contains("elytra")) {
+            return "flying";
+        }
+        int brace = p.indexOf('{');
+        return brace > 0 ? p.substring(0, brace).trim() : p;
+    }
+
+    /** Cuts text to fit maxWidth, ending in "...". */
     public static String fit(TrueTypeFont font, String text, int maxWidth) {
         if (font.getWidth(text) <= maxWidth) {
             return text;
         }
         String cut = text;
-        while (!cut.isEmpty() && font.getWidth(cut + "…") > maxWidth) {
+        while (!cut.isEmpty() && font.getWidth(cut + "...") > maxWidth) {
             cut = cut.substring(0, cut.length() - 1);
         }
-        return cut + "…";
+        return cut + "...";
     }
 
     /** "now", "4m ago", "2h ago", "3d ago". */

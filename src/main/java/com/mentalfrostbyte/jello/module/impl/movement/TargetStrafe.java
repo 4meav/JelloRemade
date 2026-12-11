@@ -1,9 +1,9 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.impl.combat.KillAura;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -73,12 +73,13 @@ public class TargetStrafe extends Module {
         }
     }
 
-    /**
-     * KillAura's current target. TODO(M1): {@code KillAura.targetData != null ? targetData.getEntity() : targetEntity}
-     * once M1's KillAura (with those statics) is on main; until then TargetStrafe stays {@code @InDevelopment}.
-     */
+    /** KillAura's current target, as upstream read it: the timed target first, else the plain one. */
     private static Entity killAuraTarget() {
-        return null;
+        if (KillAura.targetData != null) {
+            return KillAura.targetData.getEntity();
+        }
+
+        return KillAura.targetEntity;
     }
 
     /** Ninja/Random: one step straight to a point on the circle (behind the target, or anywhere). */
@@ -109,12 +110,12 @@ public class TargetStrafe extends Module {
 
         if (this.avoidingVoid && mc.player.distanceTo(target) > radius) {
             if ("Halt".equals(antiVoid)) {
-                MoveEvents.setMotion(event, 0.0);
+                MovementUtil.setMotion(event, 0.0);
             } else {
-                MoveEvents.setMotion(event, speed);
+                MovementUtil.setMotion(event, speed);
                 if ("Smart".equals(antiVoid) && this.isOverVoid(this.nextPosition(event))
                         && !Client.getInstance().isModuleEnabled(Fly.class)) {
-                    MoveEvents.setMotion(event, 0.0);
+                    MovementUtil.setMotion(event, 0.0);
                 }
             }
         }

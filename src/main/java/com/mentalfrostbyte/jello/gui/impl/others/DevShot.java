@@ -1,13 +1,22 @@
 package com.mentalfrostbyte.jello.gui.impl.others;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.ClassicAltScreen;
+import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.submenus.AddAltScreen;
+import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.submenus.DirectLoginScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.altmanager.AltManagerScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.mixin.menus.MouseHandlerAccessor;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.util.Util;
 import org.slf4j.Logger;
@@ -25,6 +34,10 @@ import java.nio.file.Path;
  *   <li>{@code -Dsigma.c2.shotDelay=<ms>}: wait after the loading overlay is gone (default 6000).</li>
  *   <li>{@code -Dsigma.c2.shotQuit=true}: close the game afterwards.</li>
  *   <li>{@code -Dsigma.c2.shotMouse=x,y}: pins the cursor in window pixels (lane V's scenarios use 0,0).</li>
+ *   <li>{@code -Dsigma.c2.shotScreen=altmanager|altmanager-add|altmanager-devicecode|directlogin|clickgui}: opens the mode's alt manager, its add-alt
+ *   dialog or screen, or Classic's direct login.</li>
+ *   <li>{@code -Dsigma.c2.shotClick=true}: left-clicks at {@code shotMouse} halfway through the delay;
+ *   {@code -Dsigma.c2.shotClicks=2} double-clicks.</li>
  *   <li>{@code -Dsigma.c2.shotConnect=host:port}: connects there first (a refused port shows the disconnected screen).</li>
  * </ul>
  * Called every client tick from {@code mixin.menus.MinecraftDevShotMixin}. Remove once lane V's capture runner is on main.
@@ -37,7 +50,12 @@ public final class DevShot {
     private static final String MOUSE = System.getProperty("sigma.c2.shotMouse");
     private static final String CONNECT = System.getProperty("sigma.c2.shotConnect");
     private static boolean connected;
+    private static final String SCREEN = System.getProperty("sigma.c2.shotScreen");
     private static long readyAt = -1L;
+    private static boolean dialogOpened;
+    private static final boolean CLICK = Boolean.getBoolean("sigma.c2.shotClick");
+    private static int clickState;
+    private static final int CLICKS = Integer.getInteger("sigma.c2.shotClicks", 1);
     private static boolean done;
 
     private DevShot() {
@@ -66,15 +84,53 @@ public final class DevShot {
             ConnectScreen.startConnecting(mc.gui.screen(), mc, ServerAddress.parseString(CONNECT), server, false, null);
             return;
         }
+        boolean classic = Client.getInstance().clientMode == ClientMode.CLASSIC;
         if (readyAt < 0L) {
+            if ("altmanager".equals(SCREEN) || SCREEN != null && SCREEN.startsWith("altmanager-") && !classic) {
+                Client.getInstance().guiManager.handleScreen(classic ? new ClassicAltScreen() : new AltManagerScreen());
+            } else if ("altmanager-add".equals(SCREEN)) {
+                Client.getInstance().guiManager.handleScreen(new AddAltScreen());
+            } else if ("clickgui".equals(SCREEN)) {
+                mc.gui.setScreen(new ClickGuiHolder(Component.literal("Click GUI")));
+            } else if ("directlogin".equals(SCREEN)) {
+                Client.getInstance().guiManager.handleScreen(new DirectLoginScreen());
+            }
             readyAt = Util.getMillis() + DELAY;
             return;
+        }
+        if ("altmanager-add".equals(SCREEN) && !classic && !dialogOpened && Util.getMillis() > readyAt - DELAY / 2
+                && AltManagerScreen.instance != null) {
+            dialogOpened = true;
+            AltManagerScreen.instance.toggleLoginDialog();
+        }
+        if ("altmanager-devicecode".equals(SCREEN) && !classic && !dialogOpened && Util.getMillis() > readyAt - DELAY / 2
+                && AltManagerScreen.instance != null) {
+            dialogOpened = true;
+            try {
+                java.lang.reflect.Field field = AltManagerScreen.class.getDeclaredField("loginDialog");
+                field.setAccessible(true);
+                com.mentalfrostbyte.jello.gui.base.elements.impl.Alert.SPECIAL_BUTTON_HANDLERS.get("Device code")
+                        .accept((com.mentalfrostbyte.jello.gui.base.elements.impl.Alert) field.get(AltManagerScreen.instance));
+            } catch (ReflectiveOperationException e) {
+                LOGGER.error("No login dialog", e);
+            }
+        }
+        if (CLICK && clickState < 2 * CLICKS && Util.getMillis() > readyAt - DELAY / 2 && mc.gui.screen() != null) {
+            double scale = mc.getWindow().getGuiScale();
+            MouseButtonEvent event = new MouseButtonEvent(mc.mouseHandler.xpos() / scale, mc.mouseHandler.ypos() / scale,
+                    new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+            if (clickState++ % 2 == 0) {
+                mc.gui.screen().mouseClicked(event, false);
+            } else {
+                mc.gui.screen().mouseReleased(event);
+            }
         }
         if (Util.getMillis() < readyAt) {
             return;
         }
 
         done = true;
+        LOGGER.info("Session user: {} ({})", mc.getUser().getName(), mc.getUser().getProfileId());
         Path out = Path.of(OUT);
         Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
             try (image) {

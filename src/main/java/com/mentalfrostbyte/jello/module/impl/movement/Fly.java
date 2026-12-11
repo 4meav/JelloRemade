@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.movement.fly.*;
@@ -10,7 +9,6 @@ import com.mentalfrostbyte.jello.module.impl.movement.fly.*;
  * (abilities flight, Meteor parity) is appended. Vanilla, Creative and Jetpack are P0; VClip and Bow are P1; the
  * server-specific modes are P2 and stay F3's {@code @InDevelopment} stubs until ported.
  */
-@InDevelopment
 public class Fly extends ModuleWithModuleSettings {
     public Fly() {
         super(

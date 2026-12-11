@@ -1,16 +1,42 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * Stub (module): name, category, description and settings from upstream; behaviour is lane M3's.
- * Upstream: module.impl.player.FlagDetector.
+ * Counts server position resets (teleport packets: anticheat setbacks, but also /tp and respawns) and shows a
+ * "Detected Flag xN" notification for each. The count starts again when the module is turned on.
  */
-@InDevelopment
 public class FlagDetector extends Module {
-	public FlagDetector() {
-		super(ModuleCategory.PLAYER, "FlagDetector", "Detects flags");
-	}
+    private volatile int flagCount;
+
+    public FlagDetector() {
+        super(ModuleCategory.PLAYER, "FlagDetector", "Detects flags");
+    }
+
+    @Override
+    public void onEnable() {
+        this.flagCount = 0;
+    }
+
+    public int getFlagCount() {
+        return this.flagCount;
+    }
+
+    /** Fires on the network thread; the notification is shown from the main thread. */
+    @EventTarget
+    public void onReceivePacket(EventReceivePacket event) {
+        if (this.isEnabled() && mc.player != null && event.getPacket() instanceof ClientboundPlayerPositionPacket) {
+            int count = ++this.flagCount;
+            mc.execute(() -> {
+                if (Client.getInstance().notificationManager != null) {
+                    Client.getInstance().notificationManager.send("FlagDetector", "Detected Flag x" + count);
+                }
+            });
+        }
+    }
 }

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# new-client-run.sh <scenario.txt> <width> <height> <guiScale> <out-dir>
+# Runs a scenario in the NEW client (Loom runClient from this checkout) in capture mode
+# (jello/debug/capture/CaptureRunner). Writes <out-dir>/<name>.png, manifest.jsonl, env.json and client.log.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SC="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; W="$2"; H="$3"; GS="$4"; OUT="$5"
+rm -rf "$OUT"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
+# the capture world is created fresh each run (same as the old fork, which copies a clean run dir)
+rm -rf "$ROOT/run/saves/capture"
+mkdir -p "$ROOT/run"
+# Fixed options: GUI scale, no first-launch onboarding, English, silent.
+printf '%s\n' "guiScale:$GS" "onboardAccessibility:false" "lang:en_us" "fullscreen:false" "tutorialStep:none" \
+  "joinedFirstServer:true" "skipMultiplayerWarning:true" "narrator:0" "soundCategory_master:0.0" > "$ROOT/run/options.txt"
+export SIGMA_CAPTURE_SCENARIO="$(cygpath -w "$SC")" SIGMA_CAPTURE_OUT="$(cygpath -w "$OUT")"
+cd "$ROOT"
+./gradlew runClient --console=plain --args="--width $W --height $H" > "$OUT/client.log" 2>&1 || true
+echo "captured=$(grep -ac '\[capture\] captured' "$OUT/client.log") finished=$(grep -ac '\[capture\] scenario finished' "$OUT/client.log")"

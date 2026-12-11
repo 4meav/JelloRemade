@@ -1,22 +1,23 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
-import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
+import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
+import com.mentalfrostbyte.jello.hud.HudBlur;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
-import com.mentalfrostbyte.mixin.hud.KeyMappingAccessor;
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.mixin.hud.KeyMappingAccessor;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -28,7 +29,7 @@ import java.util.Iterator;
  * Port of upstream {@code module/impl/gui/jello/KeyStrokes} (f07acc6b). Verbatim except:
  * <ul>
  *   <li>{@code KeyBinding.keyCode.getKeyCode()} → {@link KeyMappingAccessor} ({@code KeyMapping.key} is protected);
- *       the value is the 26.3 (SDL) key code that {@code EventKeyPress} also carries.</li>
+ *       its name goes through {@code KeyManager.toGlfwKey}, giving the GLFW code {@code EventKeyPress} carries.</li>
  *   <li>The enum read {@code mc.gameSettings} in its constructor arguments at class-init time; 26.3 options do not
  *       exist that early in every path, so the bind is resolved lazily in {@link Keystroke#getKeyBinding()} (the
  *       upstream method already did this).</li>
@@ -36,7 +37,6 @@ import java.util.Iterator;
  * </ul>
  * The blur path uses {@code GuiManager.getGuiBlur()} (not the HQ flag), as upstream did.
  */
-@InDevelopment
 public class KeyStrokes extends Module {
     public int xBase = 10;
     public int yBase = 260;
@@ -60,8 +60,12 @@ public class KeyStrokes extends Module {
         return null;
     }
 
+    /**
+     * The bound key as a 1.16 (GLFW) key code, the space of {@code EventKeyPress} and {@code RenderUtil.getKeyName}.
+     * Translated by name, as lane A's input mixins do, so keyboard keys and mouse buttons both match.
+     */
     private static int keyCode(KeyMapping mapping) {
-        return ((KeyMappingAccessor) mapping).sigma$getKey().getValue();
+        return KeyManager.toGlfwKey(((KeyMappingAccessor) mapping).sigma$getKey().getName());
     }
 
     @EventTarget
@@ -76,15 +80,17 @@ public class KeyStrokes extends Module {
                         for (Keystroke keystroke : Keystroke.values()) {
                             KeyPosition topLeftKey = keystroke.getTopLeftPosition();
                             KeyPosition bottomRightKey = keystroke.getBottomRightPosition();
+                            // This scissor and drawBlur take screen coordinates (outside the matrix): add the editor shift.
+                            int dx = this.hudElement.shiftX();
+                            int dy = this.hudElement.shiftY();
                             RenderUtil.drawBlurredBackground(
-                                    this.xBase + topLeftKey.x,
-                                    this.yBase + topLeftKey.y,
-                                    this.xBase + topLeftKey.x + bottomRightKey.x,
-                                    this.yBase + topLeftKey.y + bottomRightKey.y
+                                    this.xBase + topLeftKey.x + dx,
+                                    this.yBase + topLeftKey.y + dy,
+                                    this.xBase + topLeftKey.x + bottomRightKey.x + dx,
+                                    this.yBase + topLeftKey.y + bottomRightKey.y + dy
                             );
-                            // drawBlur takes screen coordinates (outside the matrix): add the editor shift.
-                            BlurEngine.drawBlur(this.xBase + topLeftKey.x + this.hudElement.shiftX(), this.yBase + topLeftKey.y + this.hudElement.shiftY(), bottomRightKey.x, bottomRightKey.y);
-                            BlurEngine.endBlur();
+                            BlurEngine.drawBlur(this.xBase + topLeftKey.x + dx, this.yBase + topLeftKey.y + dy, bottomRightKey.x, bottomRightKey.y);
+                            HudBlur.endBlur();
                             RenderUtil.restoreScissor();
                         }
                     }

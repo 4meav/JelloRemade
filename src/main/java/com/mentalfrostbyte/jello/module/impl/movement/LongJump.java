@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.movement.longjump.CubecraftLongJump;
@@ -12,7 +11,6 @@ import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
  * Port of upstream {@code movement/LongJump}: shared settings and the NCP glide curves (vertical motion per air tick).
  * NCP is ported; Cubecraft (P2) stays F3's stub.
  */
-@InDevelopment
 public class LongJump extends ModuleWithModuleSettings {
     private static final double[] BASIC_Y = {0.345, 0.2699, 0.183, 0.103, 0.024, -0.008, -0.04, -0.072, -0.104, -0.13, -0.019, -0.097};
     private static final double[] BASIC_Y_COLLIDED = {0.345, 0.2699, 0.183, 0.103, 0.024, -0.008, -0.04, -0.072, -0.14, -0.17, -0.019, -0.13};

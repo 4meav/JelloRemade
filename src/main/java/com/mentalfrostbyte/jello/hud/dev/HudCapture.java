@@ -1,0 +1,371 @@
+package com.mentalfrostbyte.jello.hud.dev;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
+import com.mentalfrostbyte.jello.gui.host.GLFW;
+import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.hud.HudLayout;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.elements.ArmorElement;
+import com.mentalfrostbyte.jello.hud.elements.InventoryElement;
+import com.mentalfrostbyte.jello.hud.elements.PotionTimersElement;
+import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.WorldDimensions;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPreset;
+import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets;
+import net.minecraft.world.level.levelgen.presets.WorldPreset;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import team.sdhq.eventBus.EventBus;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * DEV ONLY, remove before release (like F2's CompatTestScreen). With {@code SIGMA_HUD_CAPTURE=<dir>} in a dev launch it
+ * runs lane V's jello-world HUD scenario on the new client and saves PNGs to {@code <dir>}, then quits:
+ * void spectator world at noon facing south, then the HUD modules, a notification, and the HUD editor.
+ *
+ * <p>The modules are still {@code @InDevelopment}, so the harness forces them on ({@code enabled} plus bus
+ * registration), which the normal toggle refuses.
+ */
+public final class HudCapture {
+    private static final String OUT = System.getenv("SIGMA_HUD_CAPTURE");
+    /** {@code classic} runs lane V's classic.txt HUD part instead of jello-world.txt. */
+    private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
+    private static final String WORLD = "m6-hud-capture";
+    private static final String[] JELLO_MODULES = {
+            "TabGUI", "ActiveMods", "KeyStrokes", "Compass", "Coords", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
+    // MiniMap joins once W1's WaypointsManager.getWaypointHeight is on main (it throws TODO(W1) until then).
+    private static final String[] CLASSIC_MODULES = {"TabGUI", "ActiveMods", "ChatCleaner", "AutoRespawn"};
+
+    private record Step(long atMs, Runnable action) {
+    }
+
+    private static final List<Step> STEPS = new ArrayList<>();
+    private static int stage;
+    private static int worldTicks;
+    private static long mark;
+    private static int next;
+    private static int pendingSaves;
+
+    private HudCapture() {
+    }
+
+    public static boolean isActive() {
+        return OUT != null && FabricLoader.getInstance().isDevelopmentEnvironment();
+    }
+
+    public static void init() {
+        if (!isActive()) {
+            return;
+        }
+        Client.logger.info("HUD capture: saving to {}", OUT);
+        ClientTickEvents.END_CLIENT_TICK.register(HudCapture::tick);
+    }
+
+    private static void tick(Minecraft mc) {
+        try {
+            run(mc);
+        } catch (RuntimeException e) {
+            Client.logger.error("HUD capture failed at stage {}", stage, e);
+            mc.stop();
+        }
+    }
+
+    private static final long STARTED = System.currentTimeMillis();
+
+    private static void run(Minecraft mc) {
+        if (stage < 3 && System.currentTimeMillis() - STARTED > 180_000L) {
+            Client.logger.error("HUD capture: timed out at stage {}", stage);
+            stage = 3;
+            mc.stop();
+            return;
+        }
+        // An unfocused window opens the pause menu; the capture must not wait on it.
+        if (stage >= 1 && mc.gui.screen() instanceof PauseScreen) {
+            mc.gui.setScreen(null);
+        }
+        switch (stage) {
+            case 0 -> {
+                // Wait for the title (or mode switch) screen, after the startup overlay.
+                if (mc.gui.overlay() != null || mc.gui.screen() == null) {
+                    return;
+                }
+                // Lane V's fixture options: no clouds, no tutorial toast, render distance 4.
+                mc.options.cloudStatus().set(CloudStatus.OFF);
+                mc.options.renderDistance().set(4);
+                mc.options.tutorialStep = TutorialSteps.NONE;
+                mc.options.pauseOnLostFocus = false;
+                mc.getTutorial().setStep(TutorialSteps.NONE);
+                ClientMode mode = CLASSIC ? ClientMode.CLASSIC : ClientMode.JELLO;
+                if (Client.getInstance().clientMode != mode) {
+                    Client.getInstance().setupClient(mode);
+                }
+                if (mc.getLevelSource().levelExists(WORLD)) {
+                    mc.createWorldOpenFlows().openWorld(WORLD, mc::stop);
+                } else {
+                    createVoidWorld(mc);
+                }
+                stage = 1;
+            }
+            case 1 -> {
+                if (mc.player == null || mc.level == null || mc.gui.screen() != null) {
+                    return;
+                }
+                if (++worldTicks == 40) {
+                    command(mc, "gamemode spectator");
+                    command(mc, "time set 6000");
+                    command(mc, "tp @s 0.5 80 0.5 0 0");
+                } else if (worldTicks == 80) {
+                    buildScenario(mc);
+                    mark = System.currentTimeMillis();
+                    stage = 2;
+                }
+            }
+            case 2 -> {
+                long elapsed = System.currentTimeMillis() - mark;
+                while (next < STEPS.size() && elapsed >= STEPS.get(next).atMs) {
+                    STEPS.get(next++).action.run();
+                }
+                if (next >= STEPS.size() && pendingSaves == 0) {
+                    stage = 3;
+                    mc.stop();
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static void buildScenario(Minecraft mc) {
+        STEPS.add(new Step(0, () -> capture(mc, "world_plain")));
+        STEPS.add(new Step(200, () -> {
+            for (String name : CLASSIC ? CLASSIC_MODULES : JELLO_MODULES) {
+                forceEnable(name);
+            }
+        }));
+        if (CLASSIC) {
+            STEPS.add(new Step(3200, () -> capture(mc, "classic_hud")));
+            STEPS.add(new Step(3300, () -> key(GLFW.GLFW_KEY_DOWN)));
+            STEPS.add(new Step(3400, () -> key(GLFW.GLFW_KEY_RIGHT)));
+            STEPS.add(new Step(4600, () -> capture(mc, "classic_tabgui_open")));
+            STEPS.add(new Step(4800, () -> {
+            }));
+            return;
+        }
+        STEPS.add(new Step(500, () -> capture(mc, "hud_t300")));
+        STEPS.add(new Step(5200, () -> capture(mc, "hud")));
+        STEPS.add(new Step(5300, () -> Client.getInstance().notificationManager.send(new Notification("Capture", "Notification body text"))));
+        STEPS.add(new Step(5700, () -> capture(mc, "notify_t400")));
+        STEPS.add(new Step(6800, () -> capture(mc, "notify")));
+        // Through the KeyManager screen-bind path ("HUD Editor"), not HudEditorScreen.open().
+        STEPS.add(new Step(7000, () -> {
+            if (!Client.getInstance().guiManager.openScreenByName(HudEditorScreen.SCREEN_NAME)) {
+                Client.logger.error("HUD capture: \"{}\" is not a bindable screen", HudEditorScreen.SCREEN_NAME);
+            }
+        }));
+        STEPS.add(new Step(7600, () -> capture(mc, "editor")));
+        // Drag KeyStrokes (press, move, release in one tick, so the real mouse cannot interfere).
+        STEPS.add(new Step(7700, () -> {
+            if (SigmaScreenHost.current() != null && SigmaScreenHost.current().getRoot() instanceof HudEditorScreen editor) {
+                editor.onClick(85, 300, 0);
+                editor.updatePanelDimensions(885, 500);
+                editor.onClick2(885, 500, 0);
+            }
+        }));
+        STEPS.add(new Step(8100, () -> capture(mc, "editor_dragged")));
+        STEPS.add(new Step(8300, () -> mc.gui.setScreen(null)));
+        STEPS.add(new Step(8900, () -> capture(mc, "hud_moved")));
+        STEPS.add(new Step(9000, () -> {
+            HudLayoutStore.reset("sigma.keystrokes");
+            HudLayoutStore.save();
+        }));
+        STEPS.add(new Step(9500, () -> capture(mc, "hud_reset")));
+        // Scoreboard sidebar: Jello ActiveMods pushes it down when its list reaches it (EventRenderGUI).
+        STEPS.add(new Step(9600, () -> {
+            command(mc, "scoreboard objectives add m6 dummy");
+            command(mc, "scoreboard objectives setdisplay sidebar m6");
+            command(mc, "scoreboard players set Alpha m6 3");
+            command(mc, "scoreboard players set Beta m6 2");
+        }));
+        STEPS.add(new Step(10300, () -> capture(mc, "scoreboard")));
+        // TabGUI navigation through EventKeyPress (GLFW codes, as lane A fires them).
+        STEPS.add(new Step(10400, () -> key(GLFW.GLFW_KEY_DOWN)));
+        STEPS.add(new Step(10500, () -> key(GLFW.GLFW_KEY_RIGHT)));
+        STEPS.add(new Step(11300, () -> capture(mc, "tabgui_open")));
+        STEPS.add(new Step(11400, () -> key(GLFW.GLFW_KEY_LEFT)));
+        STEPS.add(new Step(11500, () -> command(mc, "scoreboard objectives remove m6")));
+        // P1 elements: Potion Timers shown with three effects; Player Radar stays hidden (its editor preview).
+        STEPS.add(new Step(11600, () -> {
+            HudLayout potions = HudLayoutStore.get(HudRegistry.get(PotionTimersElement.ID));
+            HudLayoutStore.set(PotionTimersElement.ID, new HudLayout(potions.anchor(), potions.offsetX(), potions.offsetY(), potions.layer(), true));
+            command(mc, "effect give @s minecraft:speed 83 1");
+            command(mc, "effect give @s minecraft:strength 31");
+            command(mc, "effect give @s minecraft:fire_resistance 290");
+        }));
+        STEPS.add(new Step(12300, () -> capture(mc, "p1_potions")));
+        STEPS.add(new Step(12400, HudEditorScreen::open));
+        STEPS.add(new Step(13000, () -> capture(mc, "p1_editor")));
+        STEPS.add(new Step(13100, () -> {
+            mc.gui.setScreen(null);
+            HudLayoutStore.reset(PotionTimersElement.ID);
+            HudLayoutStore.save();
+            command(mc, "effect clear @s");
+        }));
+        // InfoHUD with a full player model and armour: creative, flying (the world is void), damaged armour.
+        STEPS.add(new Step(13200, () -> {
+            command(mc, "gamemode creative");
+            command(mc, "item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=120]");
+            command(mc, "item replace entity @s armor.chest with minecraft:diamond_chestplate");
+            command(mc, "item replace entity @s armor.legs with minecraft:golden_leggings[minecraft:damage=90]");
+            command(mc, "item replace entity @s armor.feet with minecraft:leather_boots");
+        }));
+        STEPS.add(new Step(13400, () -> {
+            if (mc.player != null) {
+                mc.player.getAbilities().flying = true;
+            }
+        }));
+        STEPS.add(new Step(14200, () -> capture(mc, "infohud_creative")));
+        // P1 Armor and Inventory, shown, with a few stacks in the main inventory.
+        STEPS.add(new Step(14250, () -> {
+            show(ArmorElement.ID);
+            show(InventoryElement.ID);
+            command(mc, "item replace entity @s inventory.0 with minecraft:cobblestone 64");
+            command(mc, "item replace entity @s inventory.4 with minecraft:diamond_sword[minecraft:damage=1400]");
+            command(mc, "item replace entity @s inventory.10 with minecraft:golden_apple 5");
+            command(mc, "item replace entity @s inventory.20 with minecraft:ender_pearl 16");
+            command(mc, "item replace entity @s inventory.26 with minecraft:oak_log 23");
+        }));
+        STEPS.add(new Step(14900, () -> capture(mc, "p1_armor_inventory")));
+        STEPS.add(new Step(14950, () -> {
+            HudLayoutStore.reset(ArmorElement.ID);
+            HudLayoutStore.reset(InventoryElement.ID);
+            HudLayoutStore.save();
+        }));
+        STEPS.add(new Step(15000, () -> {
+            command(mc, "clear @s");
+            command(mc, "gamemode spectator");
+        }));
+        STEPS.add(new Step(15100, () -> forceEnable("DVD Simulator")));
+        STEPS.add(new Step(16100, () -> capture(mc, "dvd")));
+        // BrainFreeze: snow over the Jello ClickGUI (lane C1's BrainFreezeOverlay reads the module).
+        STEPS.add(new Step(16200, () -> {
+            forceEnable("BrainFreeze");
+            Client.getInstance().guiManager.openScreenByName("Click GUI");
+        }));
+        STEPS.add(new Step(17700, () -> capture(mc, "brainfreeze")));
+        STEPS.add(new Step(17800, () -> mc.gui.setScreen(null)));
+        // The watermark with no Sigma HUD module after it (how the other lanes' harnesses run).
+        STEPS.add(new Step(17900, () -> {
+            for (Module module : Client.getInstance().moduleManager.getModules()) {
+                if (module.enabled) {
+                    paused.add(module);
+                    module.enabled = false;
+                    EventBus.unregister(module);
+                    module.onDisable();
+                }
+            }
+        }));
+        STEPS.add(new Step(19000, () -> capture(mc, "watermark_only")));
+        STEPS.add(new Step(19100, () -> {
+            for (Module module : paused) {
+                forceEnable(module.getName());
+            }
+            paused.clear();
+        }));
+        STEPS.add(new Step(19300, () -> {
+        }));
+    }
+
+    private static final List<Module> paused = new ArrayList<>();
+
+    private static void forceEnable(String name) {
+        Module module = Client.getInstance().moduleManager.getModuleByName(name);
+        if (module == null) {
+            Client.logger.warn("HUD capture: no module {}", name);
+            return;
+        }
+        if (!module.enabled) {
+            module.enabled = true;
+            EventBus.register(module);
+            module.onEnable();
+        }
+    }
+
+    private static void show(String id) {
+        HudLayout layout = HudLayoutStore.get(HudRegistry.get(id));
+        HudLayoutStore.set(id, new HudLayout(layout.anchor(), layout.offsetX(), layout.offsetY(), layout.layer(), true));
+    }
+
+    private static void key(int glfwKey) {
+        EventBus.call(new EventKeyPress(glfwKey, false, null));
+    }
+
+    /** Runs as the player on the integrated server, without chat feedback (V's captures have no chat). */
+    private static void command(Minecraft mc, String command) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null) {
+                server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withSuppressedOutput(), command);
+            }
+        });
+    }
+
+    private static void capture(Minecraft mc, String name) {
+        pendingSaves++;
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> save(image, name));
+    }
+
+    private static void save(NativeImage image, String name) {
+        try (image) {
+            File file = new File(OUT, name + ".png");
+            Files.createDirectories(file.getAbsoluteFile().getParentFile().toPath());
+            image.writeToFile(file);
+            Client.logger.info("HUD capture: saved {}", file.getAbsolutePath());
+        } catch (IOException e) {
+            Client.logger.error("HUD capture: could not save {}", name, e);
+        } finally {
+            pendingSaves--;
+        }
+    }
+
+    private static void createVoidWorld(Minecraft mc) {
+        LevelSettings settings = new LevelSettings(WORLD, GameType.SPECTATOR,
+                new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
+        mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(0L, false, false), provider -> {
+            HolderGetter<WorldPreset> presets = provider.lookupOrThrow(Registries.WORLD_PRESET);
+            WorldDimensions flat = presets.getOrThrow(WorldPresets.FLAT).value().createWorldDimensions();
+            HolderGetter<FlatLevelGeneratorPreset> flats = provider.lookupOrThrow(Registries.FLAT_LEVEL_GENERATOR_PRESET);
+            return flat.replaceOverworldGenerator(provider,
+                    new FlatLevelSource(flats.getOrThrow(FlatLevelGeneratorPresets.THE_VOID).value().settings()));
+        }, mc.gui.screen());
+    }
+}

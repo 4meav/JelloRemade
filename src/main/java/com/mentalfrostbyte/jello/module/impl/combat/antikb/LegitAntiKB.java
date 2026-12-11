@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.combat.antikb;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.combat.util.PhysicalKeys;
 import net.minecraft.client.player.LocalPlayer;
@@ -18,8 +17,6 @@ import team.sdhq.eventBus.annotations.priority.HighestPriority;
  * Reimplemented: upstream's version never ran (its {@code working} flag was never set) and touched the player from
  * the Netty thread. P1: verify the reduction in game.
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
-@InDevelopment
 public class LegitAntiKB extends Module {
     /** Set on the Netty thread when knockback for the local player arrives. */
     private volatile boolean knockedBack;

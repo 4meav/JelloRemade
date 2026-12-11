@@ -3,17 +3,16 @@ package com.mentalfrostbyte.jello.module.impl.movement.longjump;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventJump;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.LongJump;
 import com.mentalfrostbyte.jello.module.impl.movement.Step;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
 import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.jello.util.game.world.blocks.BlockUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.phys.Vec3;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -27,7 +26,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *   <li>"High" still sends the three jump-step positions before the 0.599 jump, as upstream.</li>
  * </ul>
  */
-@InDevelopment
 public class NCPLongJump extends Module {
     private int groundTicks;
     private int airTicks;
@@ -63,7 +61,7 @@ public class NCPLongJump extends Module {
             this.groundTicks++;
             if (this.jumped && event.getY() != 0.599 && parent.getBooleanValueFromSettingName("Auto Disable")) {
                 parent.toggle();
-                MoveEvents.setMotion(event, MovementUtil.getDumberSpeed() * 0.8);
+                MovementUtil.setMotion(event, MovementUtil.getDumberSpeed() * 0.8);
                 return;
             }
 
@@ -110,7 +108,7 @@ public class NCPLongJump extends Module {
             this.strafeSpeed = floor;
         }
 
-        MoveEvents.setMotion(event, this.strafeSpeed);
+        MovementUtil.setMotion(event, this.strafeSpeed);
         if (MovementUtil.getJumpBoost() == 0) {
             switch (this.getStringSettingValueByName("Glide Mode")) {
                 case "Basic" -> event.setY(parent.getNCPBasicY(this.airTicks));
@@ -139,8 +137,10 @@ public class NCPLongJump extends Module {
         double y = mc.player.getY();
         double z = mc.player.getZ();
         boolean wall = mc.player.horizontalCollision;
-        mc.getConnection().send(new ServerboundMovePlayerPacket.Pos(x, y + 0.425, z, false, wall));
-        mc.getConnection().send(new ServerboundMovePlayerPacket.Pos(x, y + 0.425 + 0.396, z, false, wall));
-        mc.getConnection().send(new ServerboundMovePlayerPacket.Pos(x, y + 0.425 + 0.396 - 0.122, z, false, wall));
+        // 26.x servers take one position per tick and kick on a second: each extra position ends its own tick.
+        for (double offset : new double[]{0.425, 0.425 + 0.396, 0.425 + 0.396 - 0.122}) {
+            mc.getConnection().send(new ServerboundMovePlayerPacket.Pos(x, y + offset, z, false, wall));
+            mc.getConnection().send(ServerboundClientTickEndPacket.INSTANCE);
+        }
     }
 }

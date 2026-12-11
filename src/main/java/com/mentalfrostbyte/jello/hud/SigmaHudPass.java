@@ -4,12 +4,16 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
+import com.mentalfrostbyte.jello.hud.dev.HudCapture;
+import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.elements.HudElements;
 import com.mentalfrostbyte.jello.managers.NotificationManager;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
+import org.newdawn.slick.opengl.TextureImpl;
 import team.sdhq.eventBus.EventBus;
 
 import java.util.ArrayList;
@@ -47,6 +51,9 @@ public final class SigmaHudPass {
         initialized = true;
         HudLayoutStore.load();
         HudElementRegistry.addLast(ID, SigmaHudPass::extract);
+        HudElements.register();
+        HudEditorScreen.registerScreen();
+        HudCapture.init();
     }
 
     private static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
@@ -57,6 +64,10 @@ public final class SigmaHudPass {
 
         float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(false);
         SigmaFrame.begin(graphics, true);
+        // The compat layer's world frame unbinds the GL texture every frame but not Slick's bind cache, so a Slick
+        // texture that was the last one bound the frame before (the watermark, when nothing else draws) would skip its
+        // bind and draw untextured, a white box. Clear the cache so the first bind of this pass is real.
+        TextureImpl.unbind();
         try {
             Watermark.draw();
             EventBus.call(new EventRender2DOffset());

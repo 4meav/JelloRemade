@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.player.nofall;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -17,7 +16,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *   <li>The void guard {@code posY < 2.0} becomes {@code minY + 2} (26.x worlds go down to -64).</li>
  * </ul>
  */
-@InDevelopment
 public class VanillaNoFall extends Module {
     public final ModeSetting mode;
     private final BooleanSetting resetFallDistance;

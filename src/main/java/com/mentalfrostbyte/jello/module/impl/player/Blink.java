@@ -2,12 +2,13 @@ package com.mentalfrostbyte.jello.module.impl.player;
 
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.impl.movement.util.NoEventSend;
+import com.mentalfrostbyte.jello.event.impl.game.network.PacketSender;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
@@ -19,6 +20,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Port of upstream {@code player/Blink}: holds movement, action and use packets while enabled and sends them all on
@@ -27,10 +29,12 @@ import java.util.List;
  *   <li>26.x sends sneaking in {@link ServerboundPlayerInputPacket}, so that is held too. Attacks are {@link ServerboundAttackPacket}
  *       and {@link ServerboundPunchPacket} (attacking air); there is no swing packet to hold.</li>
  *   <li>The copy shares the player's items through {@code Inventory.replaceWith} (upstream assigned the inventory).</li>
+ *   <li>{@link ServerboundClientTickEndPacket}s are held in order with the rest: a 26.x server drops the connection
+ *       when two position packets arrive without a tick end between them, so a release without them is a kick.</li>
+ *   <li>The copy gets its own UUID (sharing the player's clashed in the client level).</li>
  *   <li>Upstream's {@code handleEatingBlink} served NoSlow "Hypixel", which is not ported.</li>
  * </ul>
  */
-@InDevelopment
 public class Blink extends Module {
     /** Entity id of the copy, as upstream. */
     private static final int COPY_ID = -1;
@@ -46,7 +50,8 @@ public class Blink extends Module {
 
     @Override
     public void onEnable() {
-        RemotePlayer copy = new RemotePlayer(mc.level, mc.player.getGameProfile());
+        GameProfile profile = mc.player.getGameProfile();
+        RemotePlayer copy = new RemotePlayer(mc.level, new GameProfile(UUID.randomUUID(), profile.name(), profile.properties()));
         copy.getInventory().replaceWith(mc.player.getInventory());
         copy.snapTo(mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYRot(), mc.player.getXRot());
         copy.setYHeadRot(mc.player.getYHeadRot());
@@ -61,7 +66,7 @@ public class Blink extends Module {
         this.packets.clear();
         this.flushing = true;
         try {
-            held.forEach(NoEventSend::send);
+            held.forEach(PacketSender::sendNoEventPacket);
         } finally {
             this.flushing = false;
         }
@@ -82,7 +87,8 @@ public class Blink extends Module {
         Packet<?> packet = event.packet;
         if (packet instanceof ServerboundPlayerCommandPacket || packet instanceof ServerboundMovePlayerPacket
                 || packet instanceof ServerboundInteractPacket || packet instanceof ServerboundAttackPacket || packet instanceof ServerboundPunchPacket
-                || packet instanceof ServerboundUseItemPacket || packet instanceof ServerboundPlayerInputPacket) {
+                || packet instanceof ServerboundUseItemPacket || packet instanceof ServerboundPlayerInputPacket
+                || packet instanceof ServerboundClientTickEndPacket) {
             this.packets.add(packet);
             event.cancelled = true;
         }

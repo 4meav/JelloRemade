@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
@@ -27,14 +26,13 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *       {@code isEmpty()}; {@code getDamage()} → {@code getDamageValue()}.</li>
  *   <li>The player model: 1.16 rendered {@code renderEntityStatic} inline with the player's own rotation and no
  *       camera rotation. 26.3 entities in the GUI are picture-in-picture elements, so this calls lane B's bridge
- *       {@code RenderUtil.drawEntityOnScreen} (NEEDS.md; vanilla-owned pixels, masked in visual diffs).</li>
+ *       {@code RenderUtil.drawEntityOnScreen} (CR-M6-4; vanilla-owned pixels, masked in visual diffs).</li>
  *   <li>Items: {@code RenderUtil.renderItem} (lane B's exact-size item bridge). {@code glDisable(GL_LIGHTING)} is a
  *       no-op on the compat layer and is kept for diff readability.</li>
  *   <li>{@code IngameMenuScreen} → {@code PauseScreen}; the bottom-left block is one HUD-editor element.</li>
  * </ul>
  * "Move chat up" has no {@code isEnabled} check because handlers only run while the module is enabled.
  */
-@InDevelopment
 public class InfoHUD extends Module {
     private final ModuleHudElement hudElement = new ModuleHudElement(this, "sigma.infohud");
 
@@ -150,9 +148,7 @@ public class InfoHUD extends Module {
     }
 
     public int renderPlayerModel(int x, int y, int height) {
-        // 1.16 drawEntityOnScreen(x + height / 2, y, height / 2, mc.player): feet at (posX, posY), model scale
-        // height / 2, the player's own rotation, no camera rotation, no shadow, full-bright light.
-        // TODO(CR-M6-4): RenderUtil.drawEntityOnScreen(x + height / 2, y, height / 2, mc.player) once lane B adds it.
+        RenderUtil.drawEntityOnScreen(x + height / 2, y, height / 2, mc.player);
         return height - 24;
     }
 }

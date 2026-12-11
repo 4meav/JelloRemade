@@ -3,12 +3,30 @@ package com.mentalfrostbyte.jello.managers;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.command.SigmaCommandSource;
+import com.mentalfrostbyte.jello.command.impl.Baritone;
+import com.mentalfrostbyte.jello.command.impl.Bind;
+import com.mentalfrostbyte.jello.command.impl.ClearChat;
+import com.mentalfrostbyte.jello.command.impl.Config;
+import com.mentalfrostbyte.jello.command.impl.Damage;
+import com.mentalfrostbyte.jello.command.impl.Enchant;
+import com.mentalfrostbyte.jello.command.impl.Enemy;
+import com.mentalfrostbyte.jello.command.impl.EntityDesync;
+import com.mentalfrostbyte.jello.command.impl.Friend;
+import com.mentalfrostbyte.jello.command.impl.HClip;
+import com.mentalfrostbyte.jello.command.impl.Help;
+import com.mentalfrostbyte.jello.command.impl.Hud;
+import com.mentalfrostbyte.jello.command.impl.Panic;
+import com.mentalfrostbyte.jello.command.impl.Peek;
+import com.mentalfrostbyte.jello.command.impl.Toggle;
+import com.mentalfrostbyte.jello.command.impl.VClip;
+import com.mentalfrostbyte.jello.command.impl.Waypoints;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -50,12 +68,38 @@ public class CommandManager extends Manager {
 	@Override
 	public void init() {
 		super.init();
-		// TODO(D): register the ported commands, as upstream: VClip, HClip, Damage, ClearChat, EntityDesync, Peek,
-		//  Insult, Bind, Help, Friend, Enemy, Toggle, Config, Panic, HighDPI, KillPotion, Enchant, TP.
+		if (this.commands.isEmpty()) {
+			this.registerCommands();
+		}
 		if (!chatHookInstalled) {
 			chatHookInstalled = true;
 			ClientSendMessageEvents.ALLOW_CHAT.register(message -> !this.handleChatMessage(message));
 		}
+	}
+
+	/**
+	 * Upstream's commands in upstream order, then the port's new ones. Dropped (research 03): Insult (abusive),
+	 * KillPotion (griefing), HighDPI (obsolete). TODO(D): TP needs upstream's Hypixel PlayerFinder teleport; not ported
+	 * yet.
+	 */
+	private void registerCommands() {
+		this.register(new VClip());
+		this.register(new HClip());
+		this.register(new Damage());
+		this.register(new ClearChat());
+		this.register(new EntityDesync());
+		this.register(new Peek());
+		this.register(new Bind());
+		this.register(new Help());
+		this.register(new Friend());
+		this.register(new Enemy());
+		this.register(new Toggle());
+		this.register(new Config());
+		this.register(new Panic());
+		this.register(new Enchant());
+		this.register(new Baritone());
+		this.register(new Waypoints());
+		this.register(new Hud());
 	}
 
 	/** Adds {@code command} and registers a Brigadier literal for its name and each alias. */
@@ -163,9 +207,30 @@ public class CommandManager extends Manager {
 		return true;
 	}
 
-	/** Brigadier suggestions for {@code input} without the leading {@code .}; for a chat-screen completion mixin. */
-	public CompletableFuture<Suggestions> getSuggestions(String input, int cursor) {
-		ParseResults<SigmaCommandSource> parse = this.dispatcher.parse(input, this.newSource());
+	/**
+	 * True for a chat line {@link #handleChatMessage} runs as a command: starts with {@code .} but not {@code ..}, and
+	 * the client is not in NOADDONS mode. The chat box completes these lines from this manager (lane D's
+	 * {@code CommandSuggestionsMixin}) instead of the server's command tree.
+	 */
+	public static boolean isCommandLine(String line) {
+		return line.startsWith(CHAT_COMMAND_CHAR) && !line.startsWith(CHAT_COMMAND_CHAR + CHAT_COMMAND_CHAR)
+				&& Client.getInstance().clientMode != ClientMode.NOADDONS;
+	}
+
+	/**
+	 * Parses a whole chat line, the leading {@code .} included, for the chat box. Positions in the result (and in
+	 * {@link #getSuggestions} ranges) are positions in {@code line}, as the chat box expects.
+	 */
+	public ParseResults<SigmaCommandSource> parse(String line) {
+		StringReader reader = new StringReader(line);
+		if (line.startsWith(CHAT_COMMAND_CHAR)) {
+			reader.setCursor(CHAT_COMMAND_CHAR.length());
+		}
+		return this.dispatcher.parse(reader, this.newSource());
+	}
+
+	/** Brigadier completions at {@code cursor} (a position in the parsed line) for a {@link #parse} result. */
+	public CompletableFuture<Suggestions> getSuggestions(ParseResults<SigmaCommandSource> parse, int cursor) {
 		return this.dispatcher.getCompletionSuggestions(parse, cursor);
 	}
 

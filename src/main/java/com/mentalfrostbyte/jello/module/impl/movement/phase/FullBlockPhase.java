@@ -6,7 +6,6 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.jello.util.game.player.PlayerUtil;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -34,7 +33,7 @@ public class FullBlockPhase extends Module {
         if (PlayerUtil.isCollidingWithSurroundingBlocks()) {
             MovementUtil.movePlayerInDirection(0.617);
         } else if (mc.player.horizontalCollision) {
-            MoveEvents.setMotion(event, 0.0);
+            MovementUtil.setMotion(event, 0.0);
             MovementUtil.movePlayerInDirection(1.1920931E-8);
         }
     }
