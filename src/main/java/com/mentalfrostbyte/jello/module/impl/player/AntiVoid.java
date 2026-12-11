@@ -53,6 +53,10 @@ public class AntiVoid extends Module {
 
     @EventTarget
     public void onMove(EventMove event) {
+        if (mc.player == null || mc.level == null) {
+            return;
+        }
+
         this.rememberSafePosition();
         if (this.freezeTicks <= 0) {
             if (mc.player.getDeltaMovement().y < -0.08 && !this.isFlying()) {
@@ -98,7 +102,11 @@ public class AntiVoid extends Module {
         }
     }
 
+    /** Also runs from {@link #onEnable()}, which the ClickGUI can call with no world loaded (upstream threw there). */
     private void rememberSafePosition() {
+        if (mc.player == null || mc.level == null) {
+            return;
+        }
         if (mc.player.onGround() || BlockUtil.isAboveBounds(mc.player, 0.001F)) {
             this.lastSafePosition = mc.player.position();
         }

@@ -82,6 +82,13 @@ public class BlockFlySmoothMode extends Module {
 	@Override
 	public void onDisable() {
 		BlockFly parent = this.parent();
+		if (mc.player == null || mc.getConnection() == null) {
+			// Toggled with no world loaded (ClickGUI on the main menu).
+			this.previousSlot = -1;
+			parent.lastSpoofedSlot = -1;
+			GameTimer.reset();
+			return;
+		}
 		if (this.previousSlot != -1 && parent.getStringSettingValueByName("ItemSpoof").equals("Switch")) {
 			mc.player.getInventory().setSelectedSlot(this.previousSlot);
 		}

@@ -53,6 +53,10 @@ public class Blink extends Module {
 
     @Override
     public void onEnable() {
+        if (mc.player == null || mc.level == null) {
+            return; // ClickGUI on the main menu: nothing to hold yet
+        }
+
         GameProfile profile = mc.player.getGameProfile();
         RemotePlayer copy = new RemotePlayer(mc.level, new GameProfile(UUID.randomUUID(), profile.name(), profile.properties()));
         copy.getInventory().replaceWith(mc.player.getInventory());
