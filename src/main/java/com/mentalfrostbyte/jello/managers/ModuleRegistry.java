@@ -176,6 +176,7 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.EntityOwner());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Excavator());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.InfinityMiner());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Printer());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.StashFinder());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.AutoFarm());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.AutoBreed());
