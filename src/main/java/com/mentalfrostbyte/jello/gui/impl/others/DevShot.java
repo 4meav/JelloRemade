@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.ClassicAltScreen;
 import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.submenus.AddAltScreen;
 import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.submenus.DirectLoginScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.altmanager.AltManagerScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.mixin.menus.MouseHandlerAccessor;
 import net.minecraft.client.Minecraft;
@@ -12,6 +13,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.util.Util;
 import org.slf4j.Logger;
@@ -29,7 +31,7 @@ import java.nio.file.Path;
  *   <li>{@code -Dsigma.c2.shotDelay=<ms>}: wait after the loading overlay is gone (default 6000).</li>
  *   <li>{@code -Dsigma.c2.shotQuit=true}: close the game afterwards.</li>
  *   <li>{@code -Dsigma.c2.shotMouse=x,y}: pins the cursor in window pixels (lane V's scenarios use 0,0).</li>
- *   <li>{@code -Dsigma.c2.shotScreen=altmanager|altmanager-add|altmanager-devicecode|directlogin}: opens the mode's alt manager, its add-alt
+ *   <li>{@code -Dsigma.c2.shotScreen=altmanager|altmanager-add|altmanager-devicecode|directlogin|clickgui}: opens the mode's alt manager, its add-alt
  *   dialog or screen, or Classic's direct login.</li>
  *   <li>{@code -Dsigma.c2.shotConnect=host:port}: connects there first (a refused port shows the disconnected screen).</li>
  * </ul>
@@ -80,6 +82,8 @@ public final class DevShot {
                 Client.getInstance().guiManager.handleScreen(classic ? new ClassicAltScreen() : new AltManagerScreen());
             } else if ("altmanager-add".equals(SCREEN)) {
                 Client.getInstance().guiManager.handleScreen(new AddAltScreen());
+            } else if ("clickgui".equals(SCREEN)) {
+                mc.gui.setScreen(new ClickGuiHolder(Component.literal("Click GUI")));
             } else if ("directlogin".equals(SCREEN)) {
                 Client.getInstance().guiManager.handleScreen(new DirectLoginScreen());
             }
