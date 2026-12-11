@@ -182,14 +182,24 @@ public class ModuleWithModuleSettings extends Module {
     }
 
     @Override
-    public void resetModuleState() {
+    public void resetModuleState(boolean notify) {
         for (Module mode : this.moduleArray) {
             mode.setState(false);
-            mode.resetModuleState();
+            mode.resetModuleState(false);
         }
 
-        super.resetModuleState();
+        // Notifies the modes too (notifySettingObservers below), once.
+        super.resetModuleState(notify);
         this.parentModule = null;
+    }
+
+    /** The modes' settings are loaded with this module's entry ("sub-options"), so they are notified with it. */
+    @Override
+    public void notifySettingObservers() {
+        for (Module mode : this.moduleArray) {
+            mode.notifySettingObservers();
+        }
+        super.notifySettingObservers();
     }
 
     public final void addModuleStateListener(ModuleStateListener listener) {
