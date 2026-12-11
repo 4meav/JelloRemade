@@ -1,11 +1,10 @@
 # Pending tasks
 
 ## Phase 0 (wave 1, running since 2026-12-11; F1/F2/F3/F4 first cuts merged)
-- [ ] F3 module stubs + ModuleRegistry + MODULE_OWNERSHIP (facades merged; last piece before contracts-v1)
 - [ ] V Old-client reference capture
-- [ ] Tag `contracts-v1`
 
-## Phase 1
+## Phase 1 (running since contracts-v1 @ b7abff9)
+- [ ] Checkpoints 05:00 / 06:30 / 08:00 / 09:30 PST: each lane reports; integrator merges and checks build + runClient
 - [ ] A, B, C1, C2, D, W1, W2, V, M1–M7 (see the plan §6 lane cards)
 - [ ] Integrator adds Baritone API jar, MinecraftAuth, discord-ipc to build.gradle when lanes request them
 
