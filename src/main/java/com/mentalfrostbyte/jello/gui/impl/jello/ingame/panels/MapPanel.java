@@ -31,7 +31,7 @@ import java.util.List;
 /**
  * The Maps card. Kept: 260 px list column, map on the right (background -7687425), 14 px radius, stencil
  * clip, divider, "Waypoints" at (30, 25), "Jello Maps" title, server/world subtitle.
- * W2 adds to the list column: a round "+" (add at my position) right of the label, a search field (y 58), the
+ * W2 adds to the list column: a round "+" (add at my position) right of the label (the old map-centre coordinates keep the right end), a search field (y 58), the
  * dimension chips (y 94), and while a goto runs a 64 px status strip at the bottom (state pill, goal, ETA,
  * progress bar, Stop, Hub). The list starts at y 122 instead of 65.
  */
@@ -73,18 +73,19 @@ public class MapPanel extends Element {
 
       this.addToList(this.field20614 = new MapFrame(this, "mapFrame", this.field20616, 0, this.widthA - this.field20616, this.heightA));
 
-      this.addToList(this.addButton = new AddButton(this, "addHere", this.field20616 - 30 - 26, 22));
+      this.addToList(this.addButton = new AddButton(this, "addHere", 30 + ResourceRegistry.JelloLightFont25.getWidth("Waypoints") + 12, 22));
       this.addButton.onClick((screen, button) -> this.onAddHere.run());
       this.addToList(this.search = new TextField(this, "search", 20, 58, this.field20616 - 40, 28, TextField.field20741, "", "Search", ResourceRegistry.JelloLightFont18));
       this.search.addChangeListener(field -> this.applyFilter());
       int here = Math.max(0, DIMENSIONS.indexOf(W2Services.playerDimension()));
       this.addToList(this.dimensionChips = FilterChips.small(this, "dimensions", 30, 94,
               java.util.Arrays.asList("All", "Overworld", "Nether", "End"), here, index -> this.applyFilter()));
-      this.addToList(this.stopButton = new TextButton(this, "stripStop", this.field20616 - 30 - ResourceRegistry.JelloLightFont14.getWidth("Stop"),
-              this.heightA - 30, ResourceRegistry.JelloLightFont14.getWidth("Stop"), 20, new ColorHelper(ClientColors.PALE_YELLOW.getColor()), "Stop", ResourceRegistry.JelloLightFont14));
+      // Hub and Stop sit on the strip's pill row (top + 10), right-aligned; the bar and the ETA line are below them.
+      this.addToList(this.stopButton = new TextButton(this, "stripStop", this.field20616 - 20 - ResourceRegistry.JelloLightFont14.getWidth("Stop"),
+              this.heightA - STRIP + 10, ResourceRegistry.JelloLightFont14.getWidth("Stop"), 20, new ColorHelper(ClientColors.PALE_YELLOW.getColor()), "Stop", ResourceRegistry.JelloLightFont14));
       this.stopButton.onClick((screen, button) -> W2Services.pathing().stop());
-      this.addToList(this.hubButton = new TextButton(this, "stripHub", this.field20616 - 70 - ResourceRegistry.JelloLightFont14.getWidth("Hub ›"),
-              this.heightA - 30, ResourceRegistry.JelloLightFont14.getWidth("Hub ›"), 20, ColorHelper.field27961, "Hub ›", ResourceRegistry.JelloLightFont14));
+      this.addToList(this.hubButton = new TextButton(this, "stripHub", this.field20616 - 20 - ResourceRegistry.JelloLightFont14.getWidth("Stop") - 14 - ResourceRegistry.JelloLightFont14.getWidth("Hub »"),
+              this.heightA - STRIP + 10, ResourceRegistry.JelloLightFont14.getWidth("Hub »"), 20, ColorHelper.field27961, "Hub »", ResourceRegistry.JelloLightFont14));
       this.hubButton.onClick((screen, button) -> this.onOpenHub.run());
       this.applyFilter();
       this.setListening(false);
@@ -114,6 +115,8 @@ public class MapPanel extends Element {
       this.waypointList.setHeightA(this.heightA - LIST_TOP - Math.round(STRIP * strip));
       this.stopButton.setSelfVisible(active);
       this.hubButton.setSelfVisible(active);
+      this.stopButton.setYA(this.heightA - Math.round(STRIP * strip) + 10);
+      this.hubButton.setYA(this.heightA - Math.round(STRIP * strip) + 10);
    }
 
    @Override
@@ -214,12 +217,11 @@ public class MapPanel extends Element {
       JelloDraw.rule((float) this.xA, top, (float) this.field20616, partialTicks);
       int pill = JelloDraw.pill((float) (this.xA + 20), top + 10.0F, JelloDraw.stateLabel(status.state()), JelloDraw.stateColor(status.state()), partialTicks * strip);
       String goal = status.goal() == null ? "" : status.goal();
-      RenderUtil.startScissor((float) (this.xA + 28 + pill), top + 8.0F, (float) (this.field20616 - 48 - pill), 26.0F);
-      RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) (this.xA + 28 + pill), top + 14.0F, goal,
+      RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) (this.xA + 28 + pill), top + 14.0F,
+              JelloDraw.fit(ResourceRegistry.JelloLightFont14, goal, this.hubButton.getXA() - 8 - 28 - pill),
               RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.7F * partialTicks));
-      RenderUtil.restoreScissor();
       JelloDraw.bar((float) (this.xA + 20), top + 40.0F, (float) (this.field20616 - 40), status.progress(), JelloDraw.stateColor(status.state()), partialTicks * strip);
-      JelloDraw.note((float) (this.xA + 20), top + 46.0F, W2Services.formatEta(status.etaTicks()) + " · " + W2Services.formatDistance(status.distance()), partialTicks * strip);
+      JelloDraw.note((float) (this.xA + 20), top + 46.0F, JelloDraw.join(W2Services.formatEta(status.etaTicks()), W2Services.formatDistance(status.distance())), partialTicks * strip);
    }
 
    public final void method13043(Class9514 var1) {

@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
@@ -109,12 +108,12 @@ public class TargetStrafe extends Module {
 
         if (this.avoidingVoid && mc.player.distanceTo(target) > radius) {
             if ("Halt".equals(antiVoid)) {
-                MoveEvents.setMotion(event, 0.0);
+                MovementUtil.setMotion(event, 0.0);
             } else {
-                MoveEvents.setMotion(event, speed);
+                MovementUtil.setMotion(event, speed);
                 if ("Smart".equals(antiVoid) && this.isOverVoid(this.nextPosition(event))
                         && !Client.getInstance().isModuleEnabled(Fly.class)) {
-                    MoveEvents.setMotion(event, 0.0);
+                    MovementUtil.setMotion(event, 0.0);
                 }
             }
         }

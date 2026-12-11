@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.util.game.render;
 
 import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.compat.gl.GuiBridge;
 import com.mentalfrostbyte.compat.gl.RenderSystem116;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.compat.gl.Tessellator116;
@@ -16,6 +17,7 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import org.lwjgl.BufferUtils;
 import org.newdawn.slick.Color;
@@ -126,6 +128,15 @@ public class RenderUtil {
         GL11.glEnable(2960);
         SigmaFrame.useEntityOutlineMask();
         method11477(mode);
+    }
+
+    /**
+     * New (CR-M6-4), the 1.16 InfoHUD {@code drawEntityOnScreen}: the entity as it is in the world (own body and head
+     * rotation, no camera rotation), feet at ({@code x}, {@code y}), {@code scale} units per block, drawn through
+     * vanilla's GUI entity renderer in the current Sigma frame.
+     */
+    public static void drawEntityOnScreen(int x, int y, int scale, LivingEntity entity) {
+        GuiBridge.drawEntity((float) x, (float) y, (float) scale, entity);
     }
 
     public static void method11478() {

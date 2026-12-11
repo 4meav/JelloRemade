@@ -77,10 +77,7 @@ public class ConfigGroup extends Element {
                      Client.getInstance();
                      ProfileManager var5xx = Client.getInstance().moduleManager.getConfigurationManager();
                      Profile var6x = var5xx.getCurrentConfig();
-                     // TODO(merge): Profile var7x = onlineProfilesManager.createProfileFromOnlineConfig(var6x, var7); once F3
-                     // restores it (it keeps the GUI modules of the current profile).
-                     com.google.gson.JsonObject var8x = onlineProfilesManager.fetchProfileConfig(var7);
-                     Profile var7x = var8x.has("modConfig") ? new Profile(var7, var8x.getAsJsonObject("modConfig")) : new Profile(var7, var6x);
+                     Profile var7x = onlineProfilesManager.createProfileFromOnlineConfig(var6x, var7);
                      screen.method13611(var7x);
                      this.method13118(false);
                   }).start();
