@@ -24,3 +24,24 @@ no-op `module/impl/render/worldrender/PendingRender` with the same signatures an
   - `EventRender2DCustom` (2D ESP).
   - XRay itself flips `Minecraft.smartCull` and calls `levelExtractor.allChanged()`; no hook is needed for that.
 - **Settings:** BlockESP's "Blocks" is now a `BlockListSetting` (upstream: `BooleanListSetting`). The saved JSON is the same list of block ids, so old configs load. The ClickGUI needs a `BLOCK_LIST` editor (F4/C1); XRay uses one too.
+
+## Lane M3 (player & inventory modules), 2026-12-11
+Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.
+- **CR-M3-2: `EventStopUseItem` semantics (C1; owner A). Confirmation only, no signature change.** It must fire from
+  `MultiPlayerGameMode.releaseUsingItem` (vanilla `Minecraft.handleKeybinds` calls that when use is not held), and
+  cancelling it must keep the item in use. AutoEat eats via `gameMode.useItem` without holding the use key (holding the key
+  would auto-click blocks) and cancels this event while it eats.
+- **CR-M3-3: FastPlace into FastUse (registry; decided by the integrator 2026-12-11; no registry change).** FastUse
+  (class `player/FastEat`, legacy name "FastEat") gains FastPlace's "Reduce Delay". Old FastPlace configs do not map 1:1:
+  its enabled state and keybind would also turn on fast eating. So FastUse does not take the legacy name "FastPlace", and
+  `world/FastPlace` stays registered as an `@InDevelopment` stub (now M3's).
+- **CR-M3-4: tests that build modules must bootstrap Minecraft (test harness; owner F3/A).** `ItemListSetting` (and the
+  block/entity variants) read `BuiltInRegistries` in a module's constructor, so `ModuleRegistryTest` throws
+  `ExceptionInInitializerError` ("Not bootstrapped") for the first module with registry-list defaults (M3: AutoEat's
+  "Blacklist"). Fix, verified locally (all 5 registry tests run, about 0.1 s):
+  `@BeforeAll static void bootstrap() { SharedConstants.tryDetectVersion(); Bootstrap.bootStrap(); }` in
+  `ModuleRegistryTest` (and `ModuleManagerConfigTest` if it builds real modules). Alternative: lazy
+  `Supplier<List<T>>` defaults in `RegistryListSetting`.
+  **Landed on main @7968ae1** (bootstrap in @BeforeAll; everyStubIsInDevelopment replaced by modeNamesAreUnique).
+  Also, `everyStubIsInDevelopment` fails as soon as a lane lands a real module. It needs a Phase 1 shape, e.g. assert
+  `@InDevelopment` only on classes still listed as stubs, or drop it.
