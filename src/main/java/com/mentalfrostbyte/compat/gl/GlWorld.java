@@ -16,6 +16,7 @@ import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.StagedVertexBuffer;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
@@ -503,11 +504,57 @@ final class GlWorld {
         };
     }
 
+    /** Texture for the next {@link #submit} instead of the bound GL texture (world-mode items). */
+    private static @Nullable GpuTextureView externalView;
+    private static @Nullable GpuSampler externalSampler;
+
+    /**
+     * R5: the item's GUI image on the quad {@code (x, y)..(x + w, y + h)} of the current modelview (z = 0), white, with the
+     * current blend, depth and mask state. The image resolution follows the quad's size on screen.
+     */
+    static void item(TrackingItemStackRenderState item, float x, float y, float w, float h) {
+        float[] pos = {x, y, 0.0F, x + w, y, 0.0F, x + w, y + h, 0.0F, x, y + h, 0.0F};
+        clipMatrix.set(toRenderClip).mul(GlState.projection).mul(GlState.modelview);
+        float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+        for (int i = 0; i < 4; i++) {
+            scratch.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], 1.0F);
+            clipMatrix.transform(scratch);
+            if (scratch.w < MIN_W) {
+                return;
+            }
+
+            float px = scratch.x / scratch.w * framebufferWidth / 2.0F;
+            float py = scratch.y / scratch.w * framebufferHeight / 2.0F;
+            minX = Math.min(minX, px);
+            maxX = Math.max(maxX, px);
+            minY = Math.min(minY, py);
+            maxY = Math.max(maxY, py);
+        }
+
+        float extent = Math.max(maxX - minX, maxY - minY);
+        if (!(extent >= 1.0F)) {
+            return;
+        }
+
+        int size = Math.min(512, Math.max(16, (int) Math.ceil(extent)));
+        externalView = WorldItems.draw(item, size, worldFrame);
+        externalSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        try {
+            // The item image is stored bottom row first: v = 1 at the top (y) edge.
+            float[] uv = {0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.0F, 0.0F, 0.0F};
+            int[] colors = {-1, -1, -1, -1};
+            submit(GL11.GL_QUADS, pos, uv, colors, 4);
+        } finally {
+            externalView = null;
+            externalSampler = null;
+        }
+    }
+
     private static void triangle(float[] clip, float[] uv, int[] colors, int a, int b, int c, int provoking) {
-        boolean textured = GlState.texture2D && GlState.boundTexture != 0;
-        GpuTextureView view = null;
-        GpuSampler sampler = null;
-        if (textured) {
+        boolean textured = externalView != null || GlState.texture2D && GlState.boundTexture != 0;
+        GpuTextureView view = externalView;
+        GpuSampler sampler = externalSampler;
+        if (textured && view == null) {
             CompatTexture tex = GlState.bound();
             view = tex == null ? null : tex.ensureUploaded();
             if (view == null) {
