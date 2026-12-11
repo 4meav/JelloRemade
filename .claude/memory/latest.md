@@ -23,7 +23,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - MC 26.3
 
 ## State of `main`
-- **Tip:** `605212b` (F1 CR-1 legacy names `a4d2ab1`, F4 done `605212b`; 25/25 tests). Earlier: `06abe83`. F2 backend and 129 assets (`13e1107`); Baritone 1.20.0 bundled (`6d59f43`, SHA-256 checked against the GitHub release digest); F1 done (`06abe83`). 24/24 tests.
+- **Tip:** `a870e0c` (F2 done: startup pipeline preload, RenderUtil restores). Before that: `605212b` (F1 CR-1 legacy names `a4d2ab1`, F4 done `605212b`; 25/25 tests). Earlier: `06abe83`. F2 backend and 129 assets (`13e1107`); Baritone 1.20.0 bundled (`6d59f43`, SHA-256 checked against the GitHub release digest); F1 done (`06abe83`). 24/24 tests.
 - **Screens:** new-client SwitchScreen and LoadingScreen verified (`SigmaRemade-progress/f4/`); old-client targets in `SigmaRemade-progress/v/`.
 - **Verified:** build green, 22/22 tests pass, and `runClient` boots ("Sigma 5.1.0b16 loaded", no mixin errors).
 - **Merged:**
@@ -63,7 +63,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 ## Open cross-lane items (02:25)
 - **F1:** CR-1 legacy names merged (`a4d2ab1`); now on lane-A mixin.core hooks.
 - **F3:** stubs, ModuleRegistry, MODULE_OWNERSHIP fixes (AntiCactus/DebugSpeed/Unstuck→M2, Weather→M5, AntiLevitation/PortalGui/FastPlace→M3, NewChunks→M4), BoundingBox facade, `clearArea` in C5 (from W1).
-- **F2:** preload pipelines, restore `method11415/11414`. Lane B priorities: M4 R1–R3 (world mode, boxes, stencil), V's blend/lastBind behaviours, `GalleryGL.textState` hook.
+- **F2:** done (`a870e0c`); now lane B. Priorities: M4 R1–R3 (world mode, boxes, stencil), V's blend/lastBind behaviours, `GalleryGL.textState` hook.
 - **Ownership:** Maps-only helpers → W2. C1 switches to `KeyManager.Bound/BindType` and deletes KeybindTypes/KeybindTypesWrapper.
 
 ## Integrator procedure
