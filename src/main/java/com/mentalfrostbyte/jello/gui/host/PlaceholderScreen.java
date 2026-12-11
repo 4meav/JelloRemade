@@ -29,6 +29,8 @@ public class PlaceholderScreen extends Screen {
 
     public PlaceholderScreen(String title) {
         super("placeholder");
+        // A fixed, centred layout: opt out of saved layouts, which would bring back positions from another window size.
+        this.setListening(false);
         this.title = title;
         boolean mainMenu = "Main Menu".equals(title);
         int buttonWidth = 220;
