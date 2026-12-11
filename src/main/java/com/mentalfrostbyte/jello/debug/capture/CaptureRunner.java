@@ -117,6 +117,8 @@ public final class CaptureRunner {
     private static boolean repin;
     private static long t0 = EPOCH;
     private static int pendingRelease = -1;
+    /** {@code mouse}/{@code point} moved the pointer in this command run; no frame has seen it there yet. */
+    private static boolean moved;
     private static String pendingChars = "";
     private static boolean waitWorld;
     /** A command is running; world loading renders nested frames, which must not run further commands. */
@@ -207,6 +209,7 @@ public final class CaptureRunner {
             repin = false;
         }
 
+        moved = false;
         while (pc < lines.size()) {
             String line = lines.get(pc++).trim();
             if (line.isEmpty() || line.startsWith("#")) {
@@ -412,6 +415,7 @@ public final class CaptureRunner {
             case "mouse" -> {
                 String[] xy = arg.split("\\s+");
                 mouse = new double[]{coord(mc, xy[0]), coord(mc, xy[1])};
+                moved = true;
                 return false;
             }
             case "point" -> {
@@ -429,6 +433,7 @@ public final class CaptureRunner {
                     fy = Float.parseFloat(f[1]);
                 }
                 mouse = new double[]{e.method13271() + (int) (e.getWidthA() * fx), e.method13272() + (int) (e.getHeightA() * fy)};
+                moved = true;
                 return false;
             }
             case "tree" -> {
@@ -436,6 +441,13 @@ public final class CaptureRunner {
                 return false;
             }
             case "click" -> {
+                if (moved) {
+                    // Sigma components hit-test a press with the hover state of the last updatePanelDimensions, so the
+                    // pointer is drawn over its target for one frame first, as a real pointer always is. (The old fork
+                    // gets that frame from 1.16's GuiManager, which drained input on the next game tick.)
+                    pc--;
+                    return true;
+                }
                 int button = arg.equals("right") ? 1 : 0;
                 host(mc).enqueueMouseButton(button, 1);
                 pendingRelease = button;
