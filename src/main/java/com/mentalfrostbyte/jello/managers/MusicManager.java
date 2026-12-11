@@ -535,6 +535,29 @@ public class MusicManager extends Manager implements MinecraftUtil {
         this.initializeAudioPlayback();
     }
 
+    /** Lane UX (Now Playing's Up Next): a copy of the playing list, empty before the first song. */
+    public List<YoutubeVideoData> getQueue() {
+        MusicVideoManager manager = this.videoManager;
+        return manager == null ? List.of() : new ArrayList<>(manager.videoList);
+    }
+
+    /** Lane UX: index of the playing song in {@link #getQueue()}, or -1. */
+    public int getQueueIndex() {
+        return this.videoManager == null ? -1 : this.currentVideoIndex2;
+    }
+
+    /** Lane UX: plays song {@code index} of {@link #getQueue()}. */
+    public void playQueueIndex(int index) {
+        MusicVideoManager manager = this.videoManager;
+        if (manager != null && index >= 0 && index < manager.videoList.size()) {
+            this.currentVideoIndex = index;
+            this.playing = true;
+            this.totalDuration = 0L;
+            this.bufferedTime = 0.0;
+            this.initializeAudioPlayback();
+        }
+    }
+
     public boolean isPlayingSong() {
         return this.playing;
     }

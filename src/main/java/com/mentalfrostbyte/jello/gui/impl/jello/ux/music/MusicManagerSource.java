@@ -2,9 +2,11 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ux.music;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.MusicManager;
+import com.mentalfrostbyte.jello.util.client.youtube.YoutubeVideoData;
 import com.mentalfrostbyte.jello.util.system.sound.AudioRepeatMode;
 import org.newdawn.slick.opengl.Texture;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -188,7 +190,36 @@ public class MusicManagerSource implements NowPlayingSource {
 
     @Override
     public List<Track> upNext(int max) {
-        // needs MusicManager.getQueue()/getQueueIndex(): docs/ux-patches/04-MU-musicmanager-queue-getters.patch
-        return List.of();
+        MusicManager m = music();
+        if (m == null || !this.hasTrack()) {
+            return List.of();
+        }
+        List<YoutubeVideoData> queue = m.getQueue();
+        int index = m.getQueueIndex();
+        List<Track> next = new ArrayList<>();
+        boolean wrap = m.getRepeat() == AudioRepeatMode.REPEAT;
+        for (int i = 1; i < queue.size() && next.size() < max; i++) {
+            int at = index + i;
+            if (at >= queue.size()) {
+                if (!wrap) {
+                    break;
+                }
+                at -= queue.size();
+            }
+            YoutubeVideoData video = queue.get(at);
+            next.add(new Track(video.title == null ? "" : video.title, "", -1));
+        }
+        return next;
+    }
+
+    @Override
+    public void playUpNext(int index) {
+        MusicManager m = music();
+        if (m != null) {
+            int size = m.getQueue().size();
+            if (size > 0) {
+                m.playQueueIndex((m.getQueueIndex() + 1 + index) % size);
+            }
+        }
     }
 }
