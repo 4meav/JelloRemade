@@ -591,13 +591,23 @@ public final class HudCapture {
         STEPS.add(new Step(27600, () -> setModule("MiniMap", true)));
         STEPS.add(new Step(34500, HudCapture::logMiniMapBuffer));
         STEPS.add(new Step(34600, () -> capture(mc, "minimap_terrain")));
-        STEPS.add(new Step(34700, () -> {
+        // Same place at render distance 4 (lane V's fixture): the window's corner chunks are never sent; the map must
+        // still fill, with those squares in the empty-map colour.
+        STEPS.add(new Step(34650, () -> {
+            mc.options.renderDistance().set(4);
+            mc.options.broadcastOptions();
+            setModule("MiniMap", false);
+        }));
+        STEPS.add(new Step(36650, () -> setModule("MiniMap", true)));
+        STEPS.add(new Step(43500, HudCapture::logMiniMapBuffer));
+        STEPS.add(new Step(43600, () -> capture(mc, "minimap_terrain_rd4")));
+        STEPS.add(new Step(43700, () -> {
             command(mc, "tp @s 0.5 80 0.5 0 0");
             command(mc, "forceload remove all");
             mc.options.renderDistance().set(4);
             mc.options.broadcastOptions();
         }));
-        STEPS.add(new Step(35000, () -> {
+        STEPS.add(new Step(44000, () -> {
         }));
     }
 
