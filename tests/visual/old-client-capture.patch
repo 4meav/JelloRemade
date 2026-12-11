@@ -7937,10 +7937,10 @@ index 00000000..3c04ab8d
 +}
 diff --git a/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
 new file mode 100644
-index 00000000..b2f791d9
+index 00000000..9584a982
 --- /dev/null
 +++ b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
-@@ -0,0 +1,568 @@
+@@ -0,0 +1,573 @@
 +package com.mentalfrostbyte.capture;
 +
 +import com.mentalfrostbyte.Client;
@@ -8141,6 +8141,11 @@ index 00000000..b2f791d9
 +            }
 +            case "seed" -> {
 +                CaptureClock.reseed(Long.parseLong(arg));
++                return false;
++            }
++            case "clock" -> {
++                // clock <ms>: pin the capture clock at EPOCH + ms (absolute-time animations, independent of load frames)
++                CaptureClock.pin(CaptureClock.EPOCH + Long.parseLong(arg));
 +                return false;
 +            }
 +            case "open" -> {
