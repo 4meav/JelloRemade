@@ -8,3 +8,13 @@ Append requests here (lane, contract, what, why, proposed signature). The contra
 - C5/C6 follow W2's proposal (F3 @399e6ba): `PathingService` adds `backendName`, `unavailableReason`, `goToBlock`, `forceStop`, `recentGoals`, `settings()`; `WaypointStore` is an interface, plus `WaypointIcons`.
 - Ownership: `jello/gui/impl/others/ChatUtil.java` moved from C2 to F4/C1 (widget TextField needs it).
 - `NotificationManager`: F3's facade (extends `managers.data.Manager`) won over F1's placeholder; M6 owns it after the freeze.
+
+## Lane M2 (movement)
+CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
+- **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.
+- **CR-M2-3 (A):** the `EventMoveInput` hook writes `forward/strafe/jumping/sneaking` back into `ClientInput` (`keyPresses` and `moveVector`), so Fly, ElytraFly and BoatFly can clear sneak without the crouch pose or a dismount.
+- **CR-M2-4 (A):** cancelling `EventSlowDown` also lifts the item-use sprint block (`LocalPlayer.isSlowDueToUsingItem` in the sprint checks); otherwise NoSlow still drops sprint.
+- **CR-M2-5 (A):** document the thread `EventBlockCollision` fires on. Jesus only reads state, so either thread works.
+- **CR-M2-6 (A, events):** `EventJump` fires for every living entity and carries none. Proposed: fire it for the local player only, as `EventStep` and `EventMoveFlying` do. SlowHop, HighJump and CorrectMovement change the jump of whoever jumps.
+- **CR-M2-7 (D, C4 MovementUtil):** add the overloads the facade's own Javadoc promises once F1's events landed: `setMotion(EventMove, double)`, `setMotion(EventMove, double, float, float, float)`, `silentStrafe(EventMoveInput, float)` (upstream bodies; `setMotion` also writes the player's horizontal delta movement). Until then M2 calls its own `module/impl/movement/util/MoveEvents` with the same behaviour and switches back afterwards.
+- **Runtime dependency, not a signature change (D):** every M2 module calls `MovementUtil` (`getSmartSpeed`, `isMoving`, `getYaw`, `getJumpBoost`, `lowHopSpeed`, `moveInDirection`) and some call `BlockUtil.isAboveBounds` and `InvManagerUtil.getSlotWithMaxItemCount`. These still throw `TODO(D)`, so no M2 module can be enabled before D fills those bodies.
