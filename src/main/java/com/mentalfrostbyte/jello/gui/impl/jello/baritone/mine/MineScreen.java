@@ -51,6 +51,10 @@ public class MineScreen extends JelloCardScreen {
     private final ActionButton mineButton;
     private final List<Checkbox> toggles = new ArrayList<>();
     private @Nullable String error;
+    /** Right column rows, laid out bottom-up from the Mine button so short windows only lose summary lines. */
+    private final int quickY;
+    private final int stepY;
+    private final int toggleY;
 
     public MineScreen() {
         super("BaritoneMine", "Mine", WIDTH, HEIGHT, 0);
@@ -60,23 +64,35 @@ public class MineScreen extends JelloCardScreen {
         int pickerW = Math.min(PICKER_WIDTH, w / 2);
         int right = 30 + pickerW + 40;
 
+        PathingSettings settings = W2Services.pathing().settings();
+        int toggleCount = 0;
+        for (String[] toggle : TOGGLES) {
+            PathingSettings.Entry entry = entry(settings, toggle[0]);
+            if (entry != null && entry.kind() == PathingSettings.Kind.BOOLEAN) {
+                toggleCount++;
+            }
+        }
+        this.toggleY = h - 110 - toggleCount * 34;
+        this.stepY = this.toggleY - 50;
+        this.quickY = this.stepY - 50;
+
         this.card.addToList(new Labels(this.card, right, pickerW));
-        this.card.addToList(this.picker = new Picker(this.card, "blocks", 30, 62, pickerW, h - 92, true));
+        this.card.addToList(this.picker = new Picker(this.card, "blocks", 30, 62, pickerW, h - 62 - 56, true));
 
         // Quick sets: the things people mine most.
-        int quickY = 196;
+        int quickY = this.quickY;
         int quickX = right;
         quickX = this.quick("Diamonds", quickX, quickY, block -> block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE);
         quickX = this.quick("Debris", quickX, quickY, block -> block == Blocks.ANCIENT_DEBRIS);
         quickX = this.quick("Iron", quickX, quickY, block -> block == Blocks.IRON_ORE || block == Blocks.DEEPSLATE_IRON_ORE);
         this.quick("Logs", quickX, quickY, block -> block.defaultBlockState().is(BlockTags.LOGS));
-        add(this.card, new TextButton(this.card, "clear", right, 62 + 98, ResourceRegistry.JelloLightFont14.getWidth("Clear"), 20,
+        add(this.card, new TextButton(this.card, "clear", w - 30 - ResourceRegistry.JelloLightFont14.getWidth("Clear"), 30, ResourceRegistry.JelloLightFont14.getWidth("Clear"), 20,
                 new ColorHelper(JelloDraw.RED), "Clear", ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> this.setSelection(List.of()));
 
         // Quantity stepper.
-        int stepY = 258;
-        add(this.card, new TextButton(this.card, "minus", right, stepY + 2, 24, 28, ColorHelper.field27961, "–", ResourceRegistry.JelloLightFont25))
+        int stepY = this.stepY;
+        add(this.card, new TextButton(this.card, "minus", right, stepY + 2, 24, 28, ColorHelper.field27961, "-", ResourceRegistry.JelloLightFont25))
                 .onClick((screen, button) -> this.step(-1));
         this.card.addToList(this.quantity = new TextField(this.card, "quantity", right + 30, stepY, 80, 32, TextField.field20741, "0", "0", ResourceRegistry.JelloLightFont18));
         this.quantity.setRoundedThingy(false);
@@ -84,8 +100,7 @@ public class MineScreen extends JelloCardScreen {
                 .onClick((screen, button) -> this.step(1));
 
         // Baritone options that matter for mining.
-        PathingSettings settings = W2Services.pathing().settings();
-        int toggleY = 322;
+        int toggleY = this.toggleY;
         for (String[] toggle : TOGGLES) {
             PathingSettings.Entry entry = entry(settings, toggle[0]);
             if (entry == null || entry.kind() != PathingSettings.Kind.BOOLEAN) {
@@ -104,8 +119,8 @@ public class MineScreen extends JelloCardScreen {
 
         this.card.addToList(this.mineButton = new ActionButton(this.card, "mine", w - 30 - 170, h - 74, 170, 44, ActionButton.BLUE, "Mine"));
         this.mineButton.onClick((screen, button) -> this.mineOrStop());
-        String back = "‹ Hub";
-        add(this.card, new TextButton(this.card, "back", right, h - 62, ResourceRegistry.JelloLightFont18.getWidth(back), 24,
+        String back = "« Hub";
+        add(this.card, new TextButton(this.card, "back", 30, h - 44, ResourceRegistry.JelloLightFont18.getWidth(back), 24,
                 ColorHelper.field27961, back, ResourceRegistry.JelloLightFont18))
                 .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
     }
@@ -234,15 +249,15 @@ public class MineScreen extends JelloCardScreen {
             }
             String summary = names.isEmpty() ? "Nothing yet. Click blocks on the left." : String.join(", ", names);
             int lineWidth = this.widthA - this.right - 30;
-            List<String> lines = wrap(summary, lineWidth, 4);
+            List<String> lines = wrap(summary, lineWidth, Math.max(1, Math.min(4, (MineScreen.this.quickY - 20 - 8 - 62) / 22)));
             for (int i = 0; i < lines.size(); i++) {
                 RenderUtil.drawString(ResourceRegistry.JelloLightFont18, x, this.yA + 62 + i * 22, lines.get(i),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, (names.isEmpty() ? 0.4F : 0.8F) * partialTicks));
             }
 
-            JelloDraw.note(x, this.yA + 176, "Quick add", partialTicks);
-            JelloDraw.note(x, this.yA + 238, "How many (0 = until stopped)", partialTicks);
-            int toggleY = this.yA + 322;
+            JelloDraw.note(x, this.yA + MineScreen.this.quickY - 20, "Quick add", partialTicks);
+            JelloDraw.note(x, this.yA + MineScreen.this.stepY - 20, "How many (0 = until stopped)", partialTicks);
+            int toggleY = this.yA + MineScreen.this.toggleY;
             for (Checkbox box : MineScreen.this.toggles) {
                 String label = box.getName();
                 for (String[] toggle : TOGGLES) {
@@ -282,7 +297,7 @@ public class MineScreen extends JelloCardScreen {
             }
             if (lines.size() > maxLines) {
                 List<String> cut = new ArrayList<>(lines.subList(0, maxLines));
-                cut.set(maxLines - 1, JelloDraw.fit(ResourceRegistry.JelloLightFont18, cut.get(maxLines - 1) + " …", width));
+                cut.set(maxLines - 1, JelloDraw.fit(ResourceRegistry.JelloLightFont18, cut.get(maxLines - 1) + " ...", width));
                 return cut;
             }
             return lines;

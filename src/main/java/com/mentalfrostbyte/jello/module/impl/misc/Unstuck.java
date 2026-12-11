@@ -8,7 +8,7 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
+import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.util.game.world.blocks.BlockUtil;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
@@ -42,7 +42,7 @@ public class Unstuck extends Module {
     @EventTarget
     public void onMove(EventMove event) {
         if (this.flags.get() >= this.maxFlags()) {
-            MoveEvents.setMotion(event, 0.0);
+            MovementUtil.setMotion(event, 0.0);
             event.setY(0.0);
             mc.player.setDeltaMovement(Vec3.ZERO);
         }

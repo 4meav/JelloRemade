@@ -1,14 +1,17 @@
 package com.mentalfrostbyte.jello.command;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
 import com.mentalfrostbyte.jello.managers.util.command.CommandException;
+import com.mentalfrostbyte.jello.module.Module;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.client.Minecraft;
 
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -59,6 +62,32 @@ public abstract class Command {
 
 	public void registerSubCommands(String... commands) {
 		Collections.addAll(this.subCommands, commands);
+	}
+
+	/**
+	 * A module by name ignoring case, spaces and colour codes ({@code killaura} finds "Kill Aura"); old names of
+	 * renamed modules also match. Null if there is none.
+	 */
+	protected static Module findModule(String name) {
+		String wanted = normalize(name);
+		Iterable<Module> modules = Client.getInstance().moduleManager.getModuleMap().values();
+		for (Module module : modules) {
+			if (normalize(module.getName()).equals(wanted)) {
+				return module;
+			}
+		}
+		for (Module module : modules) {
+			for (String legacy : module.getLegacyNames()) {
+				if (normalize(legacy).equals(wanted)) {
+					return module;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static String normalize(String name) {
+		return name.replaceAll("§.", "").replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
 	}
 
 	/**
