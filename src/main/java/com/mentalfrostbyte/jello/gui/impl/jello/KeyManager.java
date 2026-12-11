@@ -8,10 +8,12 @@ import com.mentalfrostbyte.jello.module.Module;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -122,13 +124,26 @@ public class KeyManager {
     }
 
     /**
-     * Reads the {@code "keybinds"} array of {@code config}, adding to the current binds. Module targets are matched by
-     * exact name through {@code moduleByName}; binds whose module is unknown or whose key is invalid are dropped.
+     * Reads the {@code "keybinds"} array of {@code config}, adding to the current binds. Module targets are resolved
+     * through {@code moduleByName} (exact name, then legacy names); binds whose module is unknown or whose key is
+     * invalid are dropped.
      */
     public void load(JsonObject config, Function<String, Module> moduleByName) {
         JsonElement keybindsElement = config == null ? null : config.get("keybinds");
         if (keybindsElement == null || !keybindsElement.isJsonArray()) {
             return;
+        }
+
+        // Module targets saved under their current name; an entry under an old name of the same module is skipped.
+        Set<Module> boundByCurrentName = new HashSet<>();
+        for (JsonElement element : keybindsElement.getAsJsonArray()) {
+            if (element != null && element.isJsonObject() && "mod".equals(string(element.getAsJsonObject(), "type"))) {
+                String target = string(element.getAsJsonObject(), "target");
+                Module module = target != null ? moduleByName.apply(target) : null;
+                if (module != null && target.equals(module.getName())) {
+                    boundByCurrentName.add(module);
+                }
+            }
         }
 
         for (JsonElement element : keybindsElement.getAsJsonArray()) {
@@ -147,7 +162,7 @@ public class KeyManager {
             switch (type) {
                 case "mod" -> {
                     Module module = moduleByName.apply(target);
-                    if (module != null) {
+                    if (module != null && (target.equals(module.getName()) || !boundByCurrentName.contains(module))) {
                         this.bindModule(keyName, module);
                     }
                 }
