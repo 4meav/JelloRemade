@@ -3,13 +3,16 @@ package com.mentalfrostbyte.jello.hud.editor;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
+import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.elements.TextElement;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
@@ -71,6 +74,11 @@ public class HudEditorScreen extends Screen {
     private int grabY;
     private int guideX = -1;
     private int guideY = -1;
+    private static final long DOUBLE_CLICK_MS = 400L;
+    private SigmaHudElement lastClicked;
+    private long lastClickTime;
+    /** The Text element's format field, open after a double-click on it. */
+    private TextField textField;
 
     public HudEditorScreen() {
         super("HudEditor");
@@ -159,6 +167,13 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public boolean onClick(int mouseX, int mouseY, int mouseButton) {
+        if (this.textField != null) {
+            if (this.textField.method13114(mouseX, mouseY)) {
+                return true;
+            }
+            this.closeTextField();
+        }
+
         List<Box> boxes = this.boxes();
         Box hit = this.boxAt(boxes, mouseX, mouseY);
         this.selected = hit != null ? hit.element : null;
@@ -168,6 +183,14 @@ public class HudEditorScreen extends Screen {
 
         switch (mouseButton) {
             case 0 -> {
+                long now = System.currentTimeMillis();
+                boolean doubleClick = hit.element == this.lastClicked && now - this.lastClickTime < DOUBLE_CLICK_MS;
+                this.lastClicked = hit.element;
+                this.lastClickTime = now;
+                if (doubleClick && hit.element instanceof TextElement text) {
+                    this.openTextField(hit, text);
+                    return true;
+                }
                 this.dragging = hit.element;
                 this.grabX = mouseX - hit.x;
                 this.grabY = mouseY - hit.y;
@@ -194,6 +217,12 @@ public class HudEditorScreen extends Screen {
     @Override
     public void keyPressed(int keyCode) {
         super.keyPressed(keyCode);
+        if (this.textField != null) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                this.closeTextField();
+            }
+            return;
+        }
         if (this.selected == null || this.dragging != null) {
             return;
         }
@@ -220,6 +249,38 @@ public class HudEditorScreen extends Screen {
     }
 
     // ---- editing ----
+
+    /** The format field above the Text element (below it at the top of the screen), editing the element live. */
+    private void openTextField(Box box, TextElement text) {
+        int width = Math.max(320, box.width + 40);
+        int height = 32;
+        int x = Math.max(0, Math.min(box.x, HudState.width() - width));
+        // Above the element's name label (items of the Armor element below it would draw over the field).
+        int above = box.y - 17 - height - 4;
+        int y = above >= 0 ? above : box.y + box.height + 6;
+        TextField field = new TextField(this, "hudTextFormat", x, y, width, height, TextField.field20741, text.format(),
+                TextElement.PLACEHOLDERS, ResourceRegistry.JelloLightFont14);
+        field.setFont(ResourceRegistry.JelloLightFont18);
+        field.addChangeListener(changed -> text.setFormat(changed.getText()));
+        // Focused with the whole format selected, so typing replaces it and the arrow keys keep it.
+        field.method13148();
+        this.textField = field;
+        // Added on the next layout pass: the host is still dispatching this click.
+        this.runThisOnDimensionUpdate(() -> this.addToList(field));
+    }
+
+    private void closeTextField() {
+        TextField field = this.textField;
+        this.textField = null;
+        field.setFocused(false);
+        this.runThisOnDimensionUpdate(() -> this.removeChildren(field));
+        HudLayoutStore.save();
+    }
+
+    /** The open format field, for the dev capture. */
+    public TextField textField() {
+        return this.textField;
+    }
 
     private void drag() {
         List<Box> boxes = this.boxes();
@@ -355,7 +416,9 @@ public class HudEditorScreen extends Screen {
             RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) (label.x + 4), (float) textY, text, 0xFFFFFFFF);
         }
 
-        String help = "Drag to move · Right-click hide · Middle-click / R reset · Arrows nudge · PgUp/PgDn layer";
+        String help = this.textField != null
+                ? "Placeholders: " + TextElement.PLACEHOLDERS + " · Enter to finish"
+                : "Drag to move · Right-click hide · Middle-click / R reset · Arrows nudge · PgUp/PgDn layer · Double-click Text to edit";
         int helpWidth = ResourceRegistry.JelloLightFont14.getWidth(help);
         RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) ((screenWidth - helpWidth) / 2), (float) (screenHeight - 24), help, 0xC0FFFFFF);
 

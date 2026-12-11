@@ -189,7 +189,7 @@ public class ActiveMods extends Module {
                     float shown = !this.getBooleanValueFromSettingName("Animations")
                             ? (module.isEnabled() ? 1.0F : 0.0F) : animation.calcPercent();
                     if (shown > 0.0F) {
-                        maxWidth = Math.max(maxWidth, this.font.getWidth(module.getFormattedName()));
+                        maxWidth = Math.max(maxWidth, this.font.getWidth(lineOf(module)));
                         listHeight += (this.font.getHeight() + scale) * QuadraticEasing.easeInOutQuad(shown, 0.0F, 1.0F, 1.0F);
                     }
                 }
@@ -216,7 +216,7 @@ public class ActiveMods extends Module {
                         animationScale = 0.86F + 0.14F * transparency;
                     }
 
-                    String moduleName = module.getFormattedName();
+                    String moduleName = lineOf(module);
                     GL11.glAlphaFunc(519, 0.0F);
                     GL11.glPushMatrix();
 
@@ -236,9 +236,18 @@ public class ActiveMods extends Module {
                             Resources.shadowPNG,
                             RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.36F * transparency * scaleFactor)
                     );
+                    String suffix = module.getSuffix();
+                    boolean hasSuffix = suffix != null && !suffix.isEmpty();
                     RenderUtil.drawString(
-                            this.font, (float) (screenWidth - margin - this.font.getWidth(moduleName)), (float) screenHeight, moduleName, transparency != 1.0F ? RenderUtil2.applyAlpha(-1, transparency * 0.95F) : color
+                            this.font, (float) (screenWidth - margin - this.font.getWidth(moduleName)), (float) screenHeight,
+                            hasSuffix ? module.getFormattedName() : moduleName, transparency != 1.0F ? RenderUtil2.applyAlpha(-1, transparency * 0.95F) : color
                     );
+                    if (hasSuffix) {
+                        // CR-A-1: the module's suffix, right-aligned after the name, dimmer.
+                        RenderUtil.drawString(
+                                this.font, (float) (screenWidth - margin - this.font.getWidth(suffix)), (float) screenHeight, suffix, RenderUtil2.applyAlpha(-1, transparency * 0.5F)
+                        );
+                    }
                     GL11.glPopMatrix();
                     screenHeight = (int) ((float) screenHeight + (this.font.getHeight() + scale) * QuadraticEasing.easeInOutQuad(transparency, 0.0F, 1.0F, 1.0F));
                 }
@@ -246,6 +255,12 @@ public class ActiveMods extends Module {
                 this.hudElement.popPlacement();
             }
         }
+    }
+
+    /** The name, then the module's suffix (CR-A-1) after a space. */
+    private static String lineOf(Module module) {
+        String suffix = module.getSuffix();
+        return suffix == null || suffix.isEmpty() ? module.getFormattedName() : module.getFormattedName() + " " + suffix;
     }
 
     private static class ModuleNameLengthComparator implements Comparator<Module> {

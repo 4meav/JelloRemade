@@ -12,6 +12,8 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventPushBlock;
 import com.mentalfrostbyte.jello.event.impl.player.EventSprint;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventUpdatePlayerActionState;
+import com.mentalfrostbyte.jello.compat.via.TargetVersion;
+import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveButton;
@@ -152,6 +154,20 @@ public abstract class LocalPlayerMixin {
         return event != null ? event.isOnGround() : original;
     }
 
+    /**
+     * VIA A5: on 1.8 and older, ViaFabricPlus redirects this read to {@code !onGround()} so the status packet (1.8's
+     * idle flying packet) goes out every tick. Its handler reads the real ground state, which turns the packet off
+     * while {@code EventMotion} spoofs it; compare against the event's value instead. Native: unchanged.
+     */
+    @ModifyExpressionValue(method = "sendPosition", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;lastOnGround:Z", opcode = Opcodes.GETFIELD, ordinal = 0))
+    private boolean sigma$idlePacketOnGround(boolean original, @Share("motion") LocalRef<EventMotion> motion) {
+        EventMotion event = motion.get();
+        if (event != null && ViaCompat.targetVersion().olderThanOrEqualTo(TargetVersion.V1_8)) {
+            return !event.isOnGround();
+        }
+        return original;
+    }
+
     @ModifyExpressionValue(method = "sendPosition", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;horizontalCollision:Z", opcode = Opcodes.GETFIELD))
     private boolean sigma$motionCollision(boolean original, @Share("motion") LocalRef<EventMotion> motion) {
         EventMotion event = motion.get();
@@ -253,7 +269,7 @@ public abstract class LocalPlayerMixin {
      *   <li>{@code keyPresses}: jump and sneak, and the direction keys (from the signs when forward/strafe changed).
      *   Sneak cleared here keeps the crouch pose and the server's sneak state off.</li>
      *   <li>{@code moveVector}: {@code (strafe, forward)}, normalized only when longer than 1 (vanilla normalizes the
-     *   diagonal; smaller values are kept).</li>
+     *   diagonal; smaller values are kept), and not on 1.21.4 and older servers through ViaFabricPlus.</li>
      *   <li>{@code sneakFactor}: starts at the sneaking-speed attribute and replaces it in {@code modifyInput}. 26.3
      *   applies it while crouching or crawling, not while the sneak key is held.</li>
      * </ul>
@@ -285,7 +301,8 @@ public abstract class LocalPlayerMixin {
                 || buttons.left != keys.left() || buttons.right != keys.right();
         if (impulseChanged || directionsChanged) {
             Vec2 moveVector = new Vec2(move.strafe, move.forward);
-            if (moveVector.lengthSquared() > 1.0F) {
+            // VIA A7: 1.21.4 and older keep the diagonal at sqrt(2) (ViaFabricPlus's input tick does too).
+            if (moveVector.lengthSquared() > 1.0F && ViaCompat.targetVersion().newerThan(TargetVersion.V1_21_4)) {
                 moveVector = moveVector.normalized();
             }
             ((ClientInputAccessor) input).sigma$setMoveVector(moveVector);
