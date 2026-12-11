@@ -12,6 +12,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import org.joml.Matrix4f;
+import org.newdawn.slick.opengl.TextureImpl;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -198,6 +199,8 @@ public final class GlState {
         viewportH = framebufferHeight;
         depthTest = false;
         texture2D = true;
+        // Slick skips glBindTexture when its cache says the texture is still bound; the binding is unknown here.
+        TextureImpl.unbind();
         blend = false;
         lighting = false;
         stencilTest = false;
@@ -276,6 +279,7 @@ public final class GlState {
         lighting = false;
         texture2D = true;
         boundTexture = 0;
+        TextureImpl.unbind();
         alphaTest = false;
         // 1.16 WorldRenderer.updateCameraAndRender ends with shadeModel(GL_FLAT) and disableBlend().
         shadeModel = GL11.GL_FLAT;
@@ -495,6 +499,7 @@ public final class GlState {
         CompatTexture tex = textures.remove(id);
         if (boundTexture == id) {
             boundTexture = 0;
+            TextureImpl.unbind();
         }
 
         if (tex != null) {
