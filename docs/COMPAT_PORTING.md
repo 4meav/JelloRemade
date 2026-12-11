@@ -21,10 +21,12 @@ Every compat draw call must run between `SigmaFrame.begin(graphicsExtractor, hud
 - Coordinates are Sigma units (1 unit = `scaleFactor` framebuffer px), independent of MC's GUI scale, exactly like 1.16.
 
 ## Deferred RenderUtil members (return when the owning lane's class is in main; lane B adds them)
-`renderWireframeBox`, `render3DColoredBox` (BoundingBox, F3), `method11477(Class2329)` (M4),
-`method11415(CustomGuiScreen)` = `startScissor(x, y, x+w, y+h, true)`, `method11414(CustomGuiScreen)` = `new Rectangle(x, y, w, h)` (F4: inline these or ask the integrator to let you add them),
-`getKeyName(int)` (Keys + key names). Dead `drawCircle(boolean,...)` not ported (KillAuraOG has its own copy).
-`util/client/render/classicgui/CategoryDrawPart(Background)` removed until Animation, MathHelper and TabGUI are in main (they only serve TabGUI).
+`renderWireframeBox`, `render3DColoredBox` (BoundingBox, F3), `method11477(Class2329)` (M4).
+Restored: `method11415`/`method11414(CustomGuiScreen)` (replace the inlined TODO(merge) scissors) and `getKeyName(int)` (codes not in `Keys` are named through `KeyManager.migrateGlfwKey`). Dead `drawCircle(boolean,...)` not ported (KillAuraOG has its own copy).
+`util/client/render/classicgui/CategoryDrawPart(Background)` removed until TabGUI is in main (they only serve TabGUI).
+
+## Startup reload
+Sigma pipelines are compiled into the startup pipeline cache at the end of `GameRenderer.preloadUiShader` (`mixin.render.GameRendererMixin` -> `SigmaPipelines.preloadForStartup`), so Sigma can draw during the first resource reload (the loading screen). A new Sigma pipeline must be added to the list in `preloadForStartup`.
 
 ## Stubs (Phase 1 lane B)
 - Blur: `RenderUtil2.blur()/setShaderParams/resetShaders` only record `blurActive`/`blurRadius`; `BlurEngine.drawBlur` keeps the region bookkeeping; `endBlur()` draws nothing.
