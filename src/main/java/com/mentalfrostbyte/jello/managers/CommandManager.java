@@ -1,0 +1,168 @@
+package com.mentalfrostbyte.jello.managers;
+
+import com.mentalfrostbyte.jello.command.Command;
+import com.mentalfrostbyte.jello.command.SigmaCommandSource;
+import com.mentalfrostbyte.jello.managers.data.Manager;
+import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestions;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/**
+ * Client-side {@code .command} dispatcher (C9).
+ * <p>Upstream cancelled the outgoing {@code CChatMessagePacket} in an {@code EventSendPacket} listener. 26.3 chat is
+ * signed, so the port intercepts earlier with Fabric's {@link ClientSendMessageEvents#ALLOW_CHAT}, before anything is
+ * signed or sent. Upstream's {@code CTabCompletePacket} cancel is gone: 26.3 only asks the server to complete lines
+ * starting with {@code /}.
+ * <p>Commands are Brigadier literals (name and every alias) built by {@link Command#build}.
+ */
+public class CommandManager extends Manager {
+	public static final String CHAT_COMMAND_CHAR = ".";
+	public static final String CHAT_PREFIX = "§f[§6Sigma§f]§7";
+
+	private static final ConcurrentLinkedQueue<Runnable> QUEUED = new ConcurrentLinkedQueue<>();
+	private static boolean chatHookInstalled;
+	/** Set while re-sending an escaped {@code ..message} so the hook lets it through. */
+	private static boolean bypass;
+
+	public final List<Command> commands = new ArrayList<>();
+	private final CommandDispatcher<SigmaCommandSource> dispatcher = new CommandDispatcher<>();
+	private boolean firstLine = true;
+
+	/** Runs {@code runnable} on the next client tick (upstream: next {@code EventUpdate}). */
+	public static void runRunnable(Runnable runnable) {
+		QUEUED.add(runnable);
+	}
+
+	@Override
+	public void init() {
+		super.init();
+		// TODO(D): register the ported commands, as upstream: VClip, HClip, Damage, ClearChat, EntityDesync, Peek,
+		//  Insult, Bind, Help, Friend, Enemy, Toggle, Config, Panic, HighDPI, KillPotion, Enchant, TP.
+		// TODO(D): call runQueuedRunnables() from the client tick (upstream: @EventTarget EventUpdate).
+		if (!chatHookInstalled) {
+			chatHookInstalled = true;
+			ClientSendMessageEvents.ALLOW_CHAT.register(message -> !this.handleChatMessage(message));
+		}
+	}
+
+	/** Adds {@code command} and registers a Brigadier literal for its name and each alias. */
+	public void register(Command command) {
+		this.commands.add(command);
+		this.dispatcher.register(command.build(LiteralArgumentBuilder.literal(command.getName())));
+		for (String alias : command.getAlias()) {
+			this.dispatcher.register(command.build(LiteralArgumentBuilder.literal(alias)));
+		}
+	}
+
+	/** Looks a command up by name, then by alias. */
+	public Command getCommandByName(String name) {
+		for (Command command : this.commands) {
+			if (command.getName().equals(name)) {
+				return command;
+			}
+		}
+		for (Command command : this.commands) {
+			for (String alias : command.getAlias()) {
+				if (alias.equals(name)) {
+					return command;
+				}
+			}
+		}
+		return null;
+	}
+
+	public List<Command> getCommands() {
+		return this.commands;
+	}
+
+	public CommandDispatcher<SigmaCommandSource> getDispatcher() {
+		return this.dispatcher;
+	}
+
+	public void invalidCommandMessage(String name) {
+		MinecraftUtil.addChatMessage(this.getPrefix() + " Invalid command \"" + CHAT_COMMAND_CHAR + name + "\"");
+		MinecraftUtil.addChatMessage(this.getPrefix() + " Use \"" + CHAT_COMMAND_CHAR + "help\" for a list of commands.");
+	}
+
+	/** The full {@link #CHAT_PREFIX} on the first line of a command's output, eight spaces on the following lines. */
+	public String getPrefix() {
+		if (this.firstLine) {
+			this.firstLine = false;
+			return CHAT_PREFIX;
+		}
+		return "        §7";
+	}
+
+	/** Upstream {@code method30236}: the next {@link #getPrefix()} returns the full prefix again. */
+	public void resetPrefix() {
+		this.firstLine = true;
+	}
+
+	/** Upstream {@code method30237}: runs and clears everything queued with {@link #runRunnable}. */
+	public void runQueuedRunnables() {
+		Runnable runnable;
+		while ((runnable = QUEUED.poll()) != null) {
+			runnable.run();
+		}
+	}
+
+	/**
+	 * Handles one outgoing chat line. Returns {@code true} if it was consumed (a {@code .command}, or a
+	 * {@code ..escaped} line that was re-sent as {@code .escaped}); {@code false} lets it go to the server.
+	 */
+	public boolean handleChatMessage(String message) {
+		// TODO(D): return false when Client.getInstance().clientMode == ClientMode.NOADDONS (needs F1's Client).
+		if (bypass || !message.startsWith(CHAT_COMMAND_CHAR)) {
+			return false;
+		}
+		if (message.startsWith(CHAT_COMMAND_CHAR + CHAT_COMMAND_CHAR)) {
+			ClientPacketListener connection = MinecraftUtil.mc.getConnection();
+			if (connection != null) {
+				bypass = true;
+				try {
+					connection.sendChat(message.substring(1));
+				} finally {
+					bypass = false;
+				}
+			}
+			return true;
+		}
+
+		this.resetPrefix();
+		String input = message.substring(CHAT_COMMAND_CHAR.length());
+		String name = input.split(" ", 2)[0];
+		if (this.getCommandByName(name) == null) {
+			this.invalidCommandMessage(name);
+			return true;
+		}
+
+		MinecraftUtil.addChatMessage(" ");
+		try {
+			this.dispatcher.execute(input, this.newSource());
+		} catch (CommandSyntaxException exception) {
+			MinecraftUtil.addChatMessage(this.getPrefix() + " Error: " + exception.getMessage());
+		}
+		MinecraftUtil.addChatMessage(" ");
+		return true;
+	}
+
+	/** Brigadier suggestions for {@code input} without the leading {@code .}; for a chat-screen completion mixin. */
+	public CompletableFuture<Suggestions> getSuggestions(String input, int cursor) {
+		ParseResults<SigmaCommandSource> parse = this.dispatcher.parse(input, this.newSource());
+		return this.dispatcher.getCompletionSuggestions(parse, cursor);
+	}
+
+	private SigmaCommandSource newSource() {
+		return text -> MinecraftUtil.addChatMessage(this.getPrefix() + " " + text);
+	}
+}
