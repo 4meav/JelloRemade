@@ -6,6 +6,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SC="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; W="$2"; H="$3"; GS="$4"; OUT="$5"
 rm -rf "$OUT"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
+# the capture world is created fresh each run (same as the old fork, which copies a clean run dir)
+rm -rf "$ROOT/run/saves/capture"
 mkdir -p "$ROOT/run"
 # Fixed options: GUI scale, no first-launch onboarding, English, silent.
 printf '%s\n' "guiScale:$GS" "onboardAccessibility:false" "lang:en_us" "fullscreen:false" "tutorialStep:none" \

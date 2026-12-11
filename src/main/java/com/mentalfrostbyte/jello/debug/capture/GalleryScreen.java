@@ -56,6 +56,8 @@ public class GalleryScreen extends Screen {
 
     private final PrimitiveGallery gallery = new PrimitiveGallery(NEW_GL);
     private int page = 0;
+    /** Blur page radius, or -1 for a primitive page. */
+    private int blurRadius = -1;
 
     public GalleryScreen() {
         super("Primitive Gallery");
@@ -66,12 +68,29 @@ public class GalleryScreen extends Screen {
         if (p < 0) {
             throw new IllegalArgumentException("unknown gallery page " + name);
         }
+        if (this.blurRadius >= 0) {
+            this.gallery.endBlur();
+            this.blurRadius = -1;
+        }
         this.page = p;
+    }
+
+    /** The blur page: the runner draws the backdrop photo under the screen; this screen only drives the Sigma blur. */
+    void showBlur(int radius) {
+        if (this.blurRadius < 0) {
+            this.gallery.beginBlur(radius);
+        }
+        this.blurRadius = radius;
+        this.gallery.setBlurRadius(radius);
     }
 
     @Override
     public void draw(float partialTicks) {
-        this.gallery.draw(this.page);
+        if (this.blurRadius >= 0) {
+            this.gallery.setBlurRadius(this.blurRadius);
+        } else {
+            this.gallery.draw(this.page);
+        }
         super.draw(partialTicks);
     }
 }

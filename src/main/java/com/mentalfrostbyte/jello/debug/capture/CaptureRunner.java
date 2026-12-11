@@ -14,8 +14,27 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.device.DeviceInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
+import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,6 +51,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -50,10 +70,11 @@ import java.util.regex.Pattern;
  * and advances 16 ms per rendered frame unless pinned ({@code open} pins t0, {@code at ms} pins t0 + ms, {@code run ms}
  * lets it run for about ms). Input is injected into the {@link SigmaScreenHost} queues, as the fork injects into
  * {@code GuiManager}.
- * <p>Supported so far: {@code mode}, {@code open none|clickgui|gallery <page>}, {@code mark}, {@code at}, {@code run},
- * {@code unpin}, {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]},
- * {@code key}, {@code type}, {@code scroll}, {@code clear-frames}, {@code log}, {@code quit}. Any other command stops the run with exit status 3,
- * so missing coverage is never silent.
+ * <p>Supported so far: {@code mode}, {@code world}, {@code cmd}, {@code clear-chat}, {@code hide-gui}, {@code backdrop},
+ * {@code open none|clickgui|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
+ * {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]}, {@code key},
+ * {@code type}, {@code scroll}, {@code clear-frames}, {@code log}, {@code quit}. Any other command stops the run with
+ * exit status 3, so missing coverage is never silent.
  * Development tool; remove before release with the rest of {@code jello/debug/capture}.
  */
 public final class CaptureRunner {
@@ -81,6 +102,18 @@ public final class CaptureRunner {
     private static long t0 = EPOCH;
     private static int pendingRelease = -1;
     private static String pendingChars = "";
+    private static boolean waitWorld;
+    /** A command is running; world loading renders nested frames, which must not run further commands. */
+    private static boolean executing;
+    /** {@code backdrop true}: the fixed photo under every GUI frame, as the old fork draws it before the blur pass. */
+    private static boolean backdrop;
+    private static final Identifier BACKDROP = Identifier.fromNamespaceAndPath("sigma", "gui/background/background.png");
+    private static final int BACKDROP_W = 3840;
+    private static final int BACKDROP_H = 1080;
+    /** The old fork's capture world: void superflat, seed 20201216, spectator, peaceful, cheats on. */
+    private static final long WORLD_SEED = 20201216L;
+    private static final String[] WORLD_RULES = {"advance_time false", "advance_weather false", "spawn_mobs false",
+            "send_command_feedback false", "spawn_phantoms false", "spawn_patrols false", "spawn_wandering_traders false"};
 
     private CaptureRunner() {
     }
@@ -98,6 +131,9 @@ public final class CaptureRunner {
         if (mouse != null) {
             ((MouseHandlerAccessor) mc.mouseHandler).sigma$setXpos(mouse[0]);
             ((MouseHandlerAccessor) mc.mouseHandler).sigma$setYpos(mouse[1]);
+        }
+        if (executing) {
+            return; // a nested frame (world loading): the clock runs, as in the old fork, but no commands
         }
 
         if (!started) {
@@ -140,6 +176,17 @@ public final class CaptureRunner {
             waitFrames--;
             return;
         }
+        if (waitWorld) {
+            if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null || mc.gui.screen() != null
+                    || mc.gui.overlay() != null) {
+                return;
+            }
+            waitWorld = false;
+            for (String rule : WORLD_RULES) {
+                serverCommand(mc, "gamerule " + rule);
+            }
+            LOGGER.info("[capture] world ready");
+        }
         if (repin) {
             pinned = true;
             repin = false;
@@ -150,6 +197,7 @@ public final class CaptureRunner {
             if (line.isEmpty() || line.startsWith("#")) {
                 continue;
             }
+            executing = true;
             try {
                 if (execute(mc, line)) {
                     return;
@@ -160,6 +208,8 @@ public final class CaptureRunner {
                 exitSoon(3);
                 mc.stop();
                 return;
+            } finally {
+                executing = false;
             }
         }
         ending = true;
@@ -219,6 +269,7 @@ public final class CaptureRunner {
                 switch (a[0]) {
                     case "none" -> {
                         gallery = null;
+                        backdrop = false;
                         mc.gui.setScreen(null);
                     }
                     case "gallery" -> {
@@ -228,12 +279,44 @@ public final class CaptureRunner {
                         }
                         gallery.showPage(a[1]);
                     }
+                    case "gallery-blur" -> {
+                        if (gallery == null || SigmaScreenHost.current() == null || SigmaScreenHost.current().getRoot() != gallery) {
+                            gallery = new GalleryScreen();
+                            SigmaScreenHost.open(gallery);
+                        }
+                        backdrop = true;
+                        gallery.showBlur(Integer.parseInt(a[1]));
+                    }
                     case "clickgui" -> {
                         gallery = null;
                         mc.gui.setScreen(new ClickGuiHolder(Component.literal("Click GUI")));
                     }
                     default -> throw new UnsupportedOperationException("open " + a[0] + " is not supported in the new client yet");
                 }
+                return false;
+            }
+            case "world" -> {
+                waitWorld = true;
+                enterWorld(mc, arg);
+                return true;
+            }
+            case "cmd" -> {
+                // as the player, without chat feedback (the old fork's world has send_command_feedback false)
+                serverCommand(mc, "execute as @p at @p run " + (arg.startsWith("/") ? arg.substring(1) : arg));
+                return false;
+            }
+            case "clear-chat" -> {
+                mc.gui.hud.getChat().clearMessages(false);
+                return false;
+            }
+            case "hide-gui" -> {
+                if (mc.gui.hud.isHidden() != Boolean.parseBoolean(arg)) {
+                    mc.gui.hud.toggle();
+                }
+                return false;
+            }
+            case "backdrop", "blur-source" -> {
+                backdrop = Boolean.parseBoolean(arg);
                 return false;
             }
             case "clear-frames" -> {
@@ -326,6 +409,51 @@ public final class CaptureRunner {
             }
             default -> throw new UnsupportedOperationException(cmd + " is not supported in the new client yet");
         }
+    }
+
+    /**
+     * {@code Gui.extractRenderState}, right after the GUI render state is reset: the backdrop photo at 1:1 from the
+     * top-left corner, under the HUD and the screen. The old fork draws it over the world right before the blur pass, so
+     * the Sigma blur must blur it, as it blurs the world under a Sigma screen.
+     */
+    public static void drawBackdrop(Minecraft mc, GuiRenderState state) {
+        if (!ENABLED || !backdrop) {
+            return;
+        }
+        int w = Math.min(mc.getWindow().getWidth(), BACKDROP_W);
+        int h = Math.min(mc.getWindow().getHeight(), BACKDROP_H);
+        float scale = (float) mc.getWindow().getGuiScale();
+        GuiGraphicsExtractor graphics = new GuiGraphicsExtractor(mc, state, 0, 0);
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(1.0F / scale, 1.0F / scale);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BACKDROP, 0, 0, 0.0F, 0.0F, w, h, w, h, BACKDROP_W, BACKDROP_H);
+        graphics.pose().popMatrix();
+    }
+
+    /** Opens saves/<name>, or creates the old fork's capture world there. */
+    private static void enterWorld(Minecraft mc, String name) {
+        if (Files.exists(mc.gameDirectory.toPath().resolve("saves").resolve(name).resolve("level.dat"))) {
+            mc.createWorldOpenFlows().openWorld(name, () -> mc.gui.setScreen(new TitleScreen()));
+            return;
+        }
+        LevelSettings settings = new LevelSettings(name, GameType.SPECTATOR,
+                new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
+        mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(WORLD_SEED, false, false), registries -> {
+            Holder<Biome> theVoid = registries.lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.THE_VOID);
+            // 1.16 "minecraft:air;minecraft:the_void": one air layer, no features, no structures
+            FlatLevelGeneratorSettings flat = new FlatLevelGeneratorSettings(Optional.empty(), theVoid, List.of())
+                    .withBiomeAndLayers(List.of(new FlatLayerInfo(1, Blocks.AIR)), Optional.empty(), theVoid);
+            return WorldPresets.createNormalWorldDimensions(registries).replaceOverworldGenerator(registries, new FlatLevelSource(flat));
+        }, new TitleScreen());
+    }
+
+    /** Runs a command on the integrated server's thread, with its output suppressed. */
+    private static void serverCommand(Minecraft mc, String command) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null) {
+            throw new IllegalStateException("no integrated server for " + command);
+        }
+        server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command));
     }
 
     private static SigmaScreenHost host(Minecraft mc) {

@@ -37,13 +37,19 @@ holds the numbers. The exit status is 1 if any shot fails or is missing.
 
 - **Old client (capture fork):** `-Dsigma.capture=true -Dsigma.capture.scenario=<file> -Dsigma.capture.out=<dir>`.
 - **New client:** `SIGMA_CAPTURE_SCENARIO=<file> SIGMA_CAPTURE_OUT=<dir>` (environment, like `CompatTestScreen`).
-  Code is in `jello/debug/capture/**` and `mixin/capture/MinecraftCaptureMixin`:
-  - scenario steps run at `Minecraft.renderFrame` HEAD;
+  Code is in `jello/debug/capture/**` and `mixin/capture/*`:
+  - scenario steps run at `Minecraft.renderFrame` HEAD (not in the nested frames a world load renders);
   - the frame is read back after `GameRenderer.render`, before the swapchain blit;
-  - the clock is `SigmaClock` with the same virtual source.
+  - the clock is `SigmaClock` with the same virtual source;
+  - `world capture` creates the same void world through `WorldOpenFlows.createFreshLevel` (the run script deletes
+    `run/saves/capture` first); the gamerules are set and `cmd` runs on the integrated server with output suppressed;
+  - `backdrop true` blits the same photo as the first element of each GUI frame (`mixin/capture/GuiCaptureMixin`),
+    under the HUD and the screen. The Sigma blur must blur it, as it blurs the world under a Sigma screen.
+    `gallery-blur/r00` (radius 0) is pixel-exact against the old client.
 
-  It supports the commands needed for `gallery` and `jello-clickgui` so far. Any other command fails the run (exit 3).
-  Run it with `bash tests/visual/new-client-run.sh <scenario> <w> <h> <guiScale> <out>`.
+  It supports the commands needed for `gallery`, `gallery-blur` and `jello-clickgui` so far. Any other command fails
+  the run (exit 3). Run it with `bash tests/visual/new-client-run.sh <scenario> <w> <h> <guiScale> <out>`, or capture and
+  diff in one go with `bash tests/visual/diff-new.sh <scenario> [configs]`.
 
 In the old client's capture mode:
 
