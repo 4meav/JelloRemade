@@ -1,0 +1,207 @@
+package com.mentalfrostbyte;
+
+import com.google.gson.JsonObject;
+import com.mentalfrostbyte.jello.config.ConfigIO;
+import com.mentalfrostbyte.jello.managers.ModuleManager;
+import com.mentalfrostbyte.jello.managers.NotificationManager;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import net.fabricmc.loader.api.FabricLoader;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.newdawn.slick.opengl.Texture;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/**
+ * The client singleton: managers, the client mode and {@code sigma5/config.json}.
+ * <p>
+ * Lifecycle: {@link #start()} runs from {@link SigmaMod#onInitializeClient()} (inside {@code Minecraft.<init>}, before
+ * the window exists), {@link #setupClient(ClientMode)} runs when the mode is picked on the mode-select screen, and
+ * {@link #shutdown()} runs on {@code CLIENT_STOPPING}. {@link #moduleManager} is null until a mode is picked: hooks
+ * should use the null-safe {@link #getModule(Class)} / {@link #isModuleEnabled(Class)}.
+ */
+public class Client {
+    public static final Logger logger = LogManager.getLogger("Jello");
+
+    public static final String RELEASE_TARGET = "5.1.0";
+    public static final int BETA_ITERATION = 16;
+    public static final String FULL_VERSION = RELEASE_TARGET + (BETA_ITERATION > 0 ? "b" + BETA_ITERATION : "");
+    public static final String CONFIG_FILE = "config.json";
+
+    private static Client instance;
+
+    /**
+     * Slick textures waiting to be freed on the render thread. Widgets hand them over from {@code finalize()} (the
+     * GC thread), so this is a concurrent queue; the old {@code ArrayList} could throw a CME and leak.
+     */
+    private static final Queue<Texture> textureList = new ConcurrentLinkedQueue<>();
+
+    /** The {@code sigma5} directory in the game directory. */
+    public File file = new File("sigma5");
+    public ClientMode clientMode = ClientMode.INDETERMINATE;
+    public JsonObject config = new JsonObject();
+    /** True when there was no readable {@code config.json} at startup. */
+    public boolean freshConfig;
+
+    public ModuleManager moduleManager;
+    /** Created in {@link #start()}; never null afterwards (a placeholder until F3/M6's manager lands). */
+    public NotificationManager notificationManager;
+    // TODO(merge): manager fields from lanes F3 and F4, enabled once they are on main:
+    // public GuiManager guiManager;            (F4)
+    // public BotManager botManager;            (F3)
+    // public CommandManager commandManager;    (F3)
+    // public FriendManager friendManager;      (F3)
+    // public SoundManager soundManager;        (F3)
+    // public AccountManager accountManager;    (F3)
+    // public PlayerStateTracker playerTracker; (F3)
+    // public SlotChangeTracker slotChangeTracker; (F3; the old client never created it)
+    // public WaypointsManager waypointsManager; (F3)
+    // public MinerTracker minerTracker;        (F3)
+
+    public static boolean dontRenderHand = false;
+    public boolean loading = true;
+
+    public static Client getInstance() {
+        Client client = instance;
+        if (client == null) {
+            synchronized (Client.class) {
+                client = instance;
+                if (client == null) {
+                    instance = client = new Client();
+                }
+            }
+        }
+        return client;
+    }
+
+    /**
+     * Reads {@code sigma5/config.json} and creates the managers, in the old client's order. Window-dependent work
+     * (cursors, title, blur) belongs to the managers' own post-window hooks.
+     */
+    public void start() {
+        logger.info("Initializing...");
+
+        Path dir = FabricLoader.getInstance().getGameDir().resolve("sigma5");
+        this.file = dir.toFile();
+        try {
+            Files.createDirectories(dir);
+            JsonObject loaded = ConfigIO.read(dir.resolve(CONFIG_FILE));
+            this.freshConfig = loaded == null;
+            this.config = loaded != null ? loaded : new JsonObject();
+        } catch (IOException exception) {
+            logger.error("Could not read {}", CONFIG_FILE, exception);
+            this.freshConfig = true;
+            this.config = new JsonObject();
+        }
+
+        // TODO(merge): create and init the managers in the old order once F3's facades and F4's GuiManager are on main:
+        // guiManager = new GuiManager();
+        // botManager = new BotManager(); botManager.init();
+        // commandManager = new CommandManager(); commandManager.init();
+        // friendManager = new FriendManager(); friendManager.init();
+        // soundManager = new SoundManager(); soundManager.init();
+        notificationManager = new NotificationManager();
+        notificationManager.init();
+        // accountManager = new AccountManager(); accountManager.init();
+        // playerTracker = new PlayerStateTracker(); playerTracker.init();
+        // slotChangeTracker = new SlotChangeTracker(); slotChangeTracker.init();
+        // waypointsManager = new WaypointsManager(); waypointsManager.init();
+        // minerTracker = new MinerTracker(); minerTracker.init();
+        logger.info("Initialized.");
+    }
+
+    /**
+     * Applies the picked mode: builds the module list for it and loads module state and keybinds from the config.
+     * Calling it again (a runtime mode switch) first takes the previous modules off the event bus.
+     */
+    public void setupClient(ClientMode mode) {
+        if (this.moduleManager != null) {
+            this.moduleManager.reset();
+        }
+
+        this.clientMode = mode;
+        this.moduleManager = new ModuleManager();
+
+        // TODO(merge): F4's GuiManager: guiManager.useClassic() in CLASSIC mode, guiManager.useJello() in JELLO mode.
+
+        this.moduleManager.register(mode);
+        this.moduleManager.loadProfileFromJSON(this.config, this.freshConfig);
+    }
+
+    /**
+     * Saves UI layout, module state and keybinds, then writes {@code config.json}.
+     */
+    public void shutdown() {
+        logger.info("Shutting down...");
+        this.saveClientData();
+        logger.info("Done.");
+    }
+
+    /**
+     * Collects the current state into {@link #config} and writes {@code config.json} atomically.
+     */
+    public void saveClientData() {
+        try {
+            // TODO(merge): if (guiManager != null) guiManager.getUIConfig(config);
+            if (this.moduleManager != null) {
+                this.moduleManager.saveAll(this.config);
+            }
+
+            ConfigIO.write(this.file.toPath().resolve(CONFIG_FILE), this.config);
+        } catch (IOException | RuntimeException exception) {
+            logger.error("Unable to save {}", CONFIG_FILE, exception);
+        }
+    }
+
+    /**
+     * Queues a Slick texture to be freed on the render thread (old signature). Safe to call from any thread,
+     * including {@code finalize()}.
+     */
+    public void addTexture(Texture texture) {
+        if (texture != null) {
+            textureList.add(texture);
+        }
+    }
+
+    /**
+     * Frees the textures queued by {@link #addTexture(Texture)}. Render thread only: called once per frame by the
+     * core frame hook. A failing release is logged and does not stop the others.
+     */
+    public static void releaseTextures() {
+        Texture texture;
+        while ((texture = textureList.poll()) != null) {
+            try {
+                texture.release();
+            } catch (RuntimeException exception) {
+                logger.error("Could not release texture {}", texture.getTextureRef(), exception);
+            }
+        }
+    }
+
+    /** The notification manager; null only before {@link #start()}. */
+    public NotificationManager getNotificationManager() {
+        return this.notificationManager;
+    }
+
+    /**
+     * Null-safe module lookup for hooks: null before a mode is picked or when the module is not registered.
+     */
+    public <T extends Module> T getModule(Class<T> type) {
+        ModuleManager manager = this.moduleManager;
+        return manager != null ? manager.getModuleByClass(type) : null;
+    }
+
+    /**
+     * Null-safe enabled check for hooks.
+     */
+    public boolean isModuleEnabled(Class<? extends Module> type) {
+        Module module = this.getModule(type);
+        return module != null && module.isEnabled();
+    }
+}
