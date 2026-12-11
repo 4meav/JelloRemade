@@ -7,6 +7,7 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.frontend.FrontendCommandEncoder;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
@@ -74,8 +75,8 @@ public final class CompatTexture {
     /** Writes a sub-rectangle (glTexSubImage2D) of RGBA8 pixels, tightly packed. */
     synchronized void defineSub(int x, int y, int w, int h, ByteBuffer rgba) {
         if (this.pending == null) {
-            // Already uploaded: write the region to the GPU texture, at once on the render thread (draws recorded
-            // later this frame see it), otherwise at the next Sigma frame.
+            // Already uploaded: write the region to the GPU texture, at once on the render thread outside a render
+            // pass (draws recorded later this frame see it), otherwise at the next Sigma frame.
             ByteBuffer region = MemoryUtil.memAlloc(w * h * 4);
             ByteBuffer src = rgba.duplicate();
             src.limit(Math.min(src.limit(), src.position() + w * h * 4));
@@ -89,7 +90,7 @@ public final class CompatTexture {
                     MemoryUtil.memFree(region);
                 }
             };
-            if (RenderSystem.isOnRenderThread()) {
+            if (RenderSystem.isOnRenderThread() && !inRenderPass()) {
                 write.run();
             } else {
                 GlState.runOnRenderThread(write);
@@ -109,6 +110,11 @@ public final class CompatTexture {
         }
 
         this.dirty = true;
+    }
+
+    /** A texture write is refused while a render pass is open; then the write waits for the next Sigma frame. */
+    private static boolean inRenderPass() {
+        return RenderSystem.getDevice().createCommandEncoder() instanceof FrontendCommandEncoder encoder && encoder.isInRenderPass();
     }
 
     /** Creates or refreshes the GPU texture. Render thread only. Returns null if the texture is unusable. */
