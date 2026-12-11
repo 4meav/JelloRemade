@@ -260,18 +260,23 @@ public class AltManagerScreen extends Screen {
 
     public void loginToAccount(AccountUI account) {
         account.setLoadingIndicator(true);
+        // PORT: the login (network) stays on its own thread; the widget and sound updates go back to the render
+        // thread, since 26.3's sound engine and the component tree are not thread-safe.
         new Thread(() -> {
-            if (!this.accountManager.login(account.selectedAccount)) {
-                account.setErrorState(114);
-                Client.getInstance().soundManager.play("error");
-            } else {
-                this.method13368();
-                account.setAccountListRefreshing(true);
-                Client.getInstance().soundManager.play("connect");
-                this.updateAccountList(false);
-            }
-            account.setLoadingIndicator(false);
-        }).start();
+            boolean success = this.accountManager.login(account.selectedAccount);
+            Minecraft.getInstance().execute(() -> {
+                if (!success) {
+                    account.setErrorState(114);
+                    Client.getInstance().soundManager.play("error");
+                } else {
+                    this.method13368();
+                    account.setAccountListRefreshing(true);
+                    Client.getInstance().soundManager.play("connect");
+                    this.updateAccountList(false);
+                }
+                account.setLoadingIndicator(false);
+            });
+        }, "Sigma alt login").start();
     }
 
     /**
