@@ -188,6 +188,14 @@ public class Module {
         return this.name;
     }
 
+    /**
+     * Text shown after the name in ActiveMods (both modes), such as a builder's progress, or null for none. Read every
+     * frame on the render thread, so keep it cheap; override in the module (CR-A-1).
+     */
+    public String getSuffix() {
+        return null;
+    }
+
     public String getDescription() {
         return this.descriptor;
     }
