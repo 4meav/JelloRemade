@@ -61,6 +61,10 @@ import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import com.mentalfrostbyte.jello.module.impl.player.FastEat;
+import com.mentalfrostbyte.jello.util.game.GameTimer;
+import com.mentalfrostbyte.mixin.player.MinecraftRightClickDelayAccessor;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * Development-only in-game check of lane M3's modules (temporary, like F2's compat test screen).
@@ -88,6 +92,7 @@ public final class M3DevCheck {
     private static final Deque<Step> steps = new ArrayDeque<>();
     private static @Nullable Step current;
     private static int stepTicks;
+    private static boolean sawTimer;
     private static final List<String> results = new ArrayList<>();
     private static @Nullable LocalPlayer deathWitness;
 
@@ -434,6 +439,46 @@ public final class M3DevCheck {
             disable(AutoSoup.class);
             setting(AutoSoup.class, "Soup mode", "Instant");
             setting(AutoSoup.class, "Bowls", "Drop");
+            cmd("clear @s");
+        }, null, 10, false);
+
+        // FastUse: Fast Place (looking down at the ground with stone in hand) takes one tick off the right-click delay
+        // per tick with "Reduce Delay" (4 -> 2 after one tick) and clears it without; Timer mode runs the client timer
+        // while the last ticks of eating remain, and resets it afterwards.
+        add("FastUse enable", () -> {
+            cmd("clear @s", "item replace entity @s hotbar.0 with stone 64", "item replace entity @s hotbar.1 with bread");
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.player.setXRot(90.0F);
+            setting(FastEat.class, "Fast Place", true);
+            setting(FastEat.class, "Reduce Delay", true);
+            enable(FastEat.class);
+        }, () -> isEnabled(FastEat.class) && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK, 10, false);
+        add("FastUse Reduce Delay halves place delay",
+                () -> ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$setRightClickDelay(4),
+                () -> ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$getRightClickDelay() == 2, 2, true);
+        add("FastUse clears place delay without Reduce Delay", () -> {
+            setting(FastEat.class, "Reduce Delay", false);
+            ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$setRightClickDelay(4);
+        }, () -> ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$getRightClickDelay() == 0, 2, true);
+        add("FastUse Timer mode while eating", () -> {
+            setting(FastEat.class, "Fast Place", false);
+            setting(FastEat.class, "Mode", "Timer");
+            mc.player.setXRot(0.0F);
+            mc.player.getInventory().setSelectedSlot(1);
+            setFood(10);
+            sawTimer = false;
+            mc.options.keyUse.setDown(true);
+        }, () -> {
+            sawTimer |= GameTimer.isModified();
+            return sawTimer && count(Items.BREAD) == 0 && !mc.player.isUsingItem() && !GameTimer.isModified();
+        }, 120, true);
+        add("FastUse off", () -> {
+            mc.options.keyUse.setDown(false);
+            disable(FastEat.class);
+            setting(FastEat.class, "Mode", "Basic");
+            setting(FastEat.class, "Fast Place", false);
+            setting(FastEat.class, "Reduce Delay", true);
+            mc.player.getInventory().setSelectedSlot(0);
             cmd("clear @s");
         }, null, 10, false);
 

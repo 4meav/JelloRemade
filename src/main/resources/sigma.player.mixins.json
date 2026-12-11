@@ -3,6 +3,7 @@
 	"package": "com.mentalfrostbyte.mixin.player",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"MinecraftRightClickDelayAccessor",
 		"dev.MinecraftM3DevMixin"
 	],
 	"injectors": {
