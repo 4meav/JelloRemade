@@ -21,6 +21,10 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * the old {@code instanceof OreBlock} test no longer exists and missed ancient debris). {@code loadRenderers()} is
  * {@code levelExtractor.allChanged()} on 26.3. Occlusion culling ({@code Minecraft.smartCull}) is switched off while
  * enabled, otherwise underground sections behind solid ones are never drawn. Fullbright is still forced on, as before.
+ * <p>
+ * In development: with Fabric API, Indigo builds chunk sections and never reaches lane A's
+ * {@code ModelBlockRenderer.shouldRenderFace} hook, so EventRenderBlocks does not fire. Verified working with the hook at
+ * {@code Block.shouldRenderFace}; see the shared note M4-xray-hook.md.
  */
 @InDevelopment
 public class XRay extends Module {

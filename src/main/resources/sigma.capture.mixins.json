@@ -2,7 +2,10 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.capture",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"GuiCaptureMixin",
+		"MinecraftCaptureMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},

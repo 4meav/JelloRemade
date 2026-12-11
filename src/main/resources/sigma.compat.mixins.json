@@ -1,8 +1,11 @@
 {
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.compat",
+	"plugin": "com.mentalfrostbyte.jello.hooks.CompatMixinPlugin",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"sodium.SodiumBlockRenderContextMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
