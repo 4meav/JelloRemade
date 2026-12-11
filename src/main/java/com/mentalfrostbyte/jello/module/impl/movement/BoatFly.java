@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.movement;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
@@ -15,7 +14,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Upstream swallowed the sneak key (GLFW codes) while airborne so sneaking descended instead of dismounting; here
  * {@link EventMoveInput} clears the sneak input instead (CR-M2-3), which is what dismounting reads on 26.x.
  */
-@InDevelopment
 public class BoatFly extends Module {
     private boolean descending;
 

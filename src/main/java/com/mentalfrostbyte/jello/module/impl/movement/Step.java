@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.module.impl.movement.step.VanillaStep;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import team.sdhq.eventBus.annotations.EventTarget;
+import team.sdhq.eventBus.EventBus;
 
 /**
  * Port of upstream {@code movement/Step}. Step height is the {@code STEP_HEIGHT} attribute on 26.x (upstream wrote
@@ -32,6 +33,7 @@ public class Step extends ModuleWithModuleSettings {
                 new AACStep(),
                 new SpiderStep()
         );
+        EventBus.register(new StepCounter());
     }
 
     @Override
@@ -40,17 +42,23 @@ public class Step extends ModuleWithModuleSettings {
         resetStepHeight();
     }
 
-    @EventTarget
-    public void onStep(EventStep event) {
-        if (event.getHeight() >= 0.1) {
-            updateTicksBeforeStep = 0;
+    /**
+     * Keeps {@link #updateTicksBeforeStep} counting while Step is off (upstream's always-on listener, an annotation the
+     * rebase commented out): LongJump NCP's auto jump and Criticals wait on it. Registered once, from the constructor.
+     */
+    public static final class StepCounter {
+        @EventTarget
+        public void onStep(EventStep event) {
+            if (event.getHeight() >= 0.1) {
+                updateTicksBeforeStep = 0;
+            }
         }
-    }
 
-    @EventTarget
-    public void onMotion(EventMotion event) {
-        if (event.isPre()) {
-            updateTicksBeforeStep++;
+        @EventTarget
+        public void onMotion(EventMotion event) {
+            if (event.isPre()) {
+                updateTicksBeforeStep++;
+            }
         }
     }
 
