@@ -11,6 +11,10 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.schematic.PlacementView;
+import com.mentalfrostbyte.jello.schematic.SchematicManager;
+import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
+import com.mentalfrostbyte.jello.schematic.dev.SchemDevHarness;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
@@ -65,6 +69,7 @@ public final class W2DevHarness {
     /** SIGMA_W2_TEST=screens plays the second scenario: Hub by its B key, then Goto's tabs, Mine and Settings edits. */
     private static final boolean SCREENS = "screens".equals(System.getenv("SIGMA_W2_TEST"));
     private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "D:/Projects/SigmaRemade-progress/w2"));
+    private static final String HUT = "w2dev/hut.schem";
     private static final int TIMEOUT_TICKS = 20 * 60 * 8;
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HHmm");
     /** Optional suffix for the PNG names, e.g. the window size of this run. */
@@ -487,7 +492,70 @@ public final class W2DevHarness {
             }
             case 76 -> {
                 shot(mc, "s-hub-arrived");
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                next(10);
+            }
+            // ---- a schematic build through lane SCHEM's builder: the pill and the Hub read it as a build ----
+            case 77 -> {
+                writeHut(SchematicManager.get().schematicsDir().resolve(HUT));
+                cmd(mc, "clear @s", "give @s minecraft:stone_bricks 32", "give @s minecraft:oak_log 8", "give @s minecraft:oak_planks 128",
+                        "give @s minecraft:glass 16", "give @s minecraft:dirt 64", "tp @s ~ ~ ~ 0 25");
+                next(10);
+            }
+            case 78 -> {
+                SchematicManager manager = SchematicManager.get();
+                manager.refresh();
+                manager.select(HUT, mc.player.blockPosition().offset(-2, 0, 6));
+                manager.changed();
                 next(0);
+            }
+            case 79 -> {
+                PlacementView view = SchematicManager.get().activeView();
+                if (view == null || view.schematic().blockCount() == 0) {
+                    if (stepTicks < 100) {
+                        return;
+                    }
+                    throw new IllegalStateException("The hut did not load");
+                }
+                if (!SchematicBuilder.get().start(view, false)) {
+                    throw new IllegalStateException("Baritone refused the build");
+                }
+                next(120);
+            }
+            case 80 -> {
+                shot(mc, "s-pill-building");
+                PathStatus status = PathingService.get().status();
+                LOGGER.info("[W2 harness] building: {}; job {}; progress {}; blur {}", status, W2Services.isJob(status),
+                        W2Services.buildProgress(), com.mentalfrostbyte.jello.util.game.render.RenderUtil2.blurActive);
+                pressKey(mc, InputConstants.KEY_B);
+                next(30);
+            }
+            case 81 -> {
+                shot(mc, "s-hub-building");
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                next(10);
+            }
+            case 82 -> {
+                SchematicBuilder.get().pause();
+                next(30);
+            }
+            case 83 -> {
+                shot(mc, "s-pill-build-paused");
+                LOGGER.info("[W2 harness] build paused: {}; paused {}; building {}; builder {}", PathingService.get().status(),
+                        PathingService.get().isPaused(), PathingService.get().isBuilding(), SchematicBuilder.get().state());
+                SchematicBuilder.get().stop();
+                next(20);
+            }
+            case 84 -> {
+                // leave nothing of the build behind in the shared run directory
+                SchematicManager.get().removeActive();
+                try {
+                    Files.deleteIfExists(SchematicManager.get().schematicsDir().resolve(HUT));
+                } catch (IOException e) {
+                    LOGGER.warn("[W2 harness] could not delete the test hut", e);
+                }
+                // SchematicManager saves placements 20 ticks after a change
+                next(40);
             }
             default -> {
                 LOGGER.info("[W2 harness] done, quitting");
@@ -628,19 +696,40 @@ public final class W2DevHarness {
      * cross centred on it, and a water pool 12 blocks east, 8 blocks north. The world is a throwaway superflat one.
      */
     private static void markVillage(Minecraft mc) {
-        var server = mc.getSingleplayerServer();
-        if (server == null) {
-            throw new IllegalStateException("No integrated server");
-        }
         var pos = village().pos();
         int x = pos.getX(), y = pos.getY() - 1, z = pos.getZ();
-        for (String command : List.of(
+        cmd(mc,
                 "fill " + (x - 7) + " " + y + " " + z + " " + (x + 7) + " " + y + " " + z + " cobblestone",
                 "fill " + x + " " + y + " " + (z - 7) + " " + x + " " + y + " " + (z + 7) + " cobblestone",
-                "fill " + (x + 12) + " " + y + " " + (z - 14) + " " + (x + 20) + " " + y + " " + (z - 8) + " water")) {
-            server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command));
-        }
+                "fill " + (x + 12) + " " + y + " " + (z - 14) + " " + (x + 20) + " " + y + " " + (z - 8) + " water");
         LOGGER.info("[W2 harness] marked the Village at {} {} {}", x, y, z);
+    }
+
+    /** Runs commands as the player, on the integrated server's thread. */
+    private static void cmd(Minecraft mc, String... commands) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) {
+            throw new IllegalStateException("No integrated server");
+        }
+        String player = mc.player.getGameProfile().name();
+        for (String command : commands) {
+            server.execute(() -> {
+                var target = server.getPlayerList().getPlayerByName(player);
+                var source = target != null ? target.createCommandSourceStack() : server.createCommandSourceStack();
+                server.getCommands().performPrefixedCommand(source.withSuppressedOutput(), command);
+            });
+        }
+    }
+
+    /** Lane SCHEM's 5 x 4 x 5 "Test hut" (Sponge v3), written by its dev harness's own writer (dev harness only). */
+    private static void writeHut(Path file) {
+        try {
+            Method write = SchemDevHarness.class.getDeclaredMethod("writeHut", Path.class);
+            write.setAccessible(true);
+            write.invoke(null, file);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot write the test hut", e);
+        }
     }
 
     /** RouteOverlay's private registration flag (dev harness only). */

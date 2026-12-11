@@ -14,6 +14,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.target.GotoScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
+import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -133,9 +134,11 @@ public class BaritoneHubScreen extends JelloCardScreen {
             PathStatus status = W2Services.displayStatus();
             int x = this.xA + 30;
             int y = this.yA + 25;
-            // Baritone mining reports PATHING; say what it is doing.
-            String pill = status.state() == PathStatus.State.PATHING && "mining".equals(JelloDraw.processLabel(status.process()))
-                    ? "Mining" : JelloDraw.stateLabel(status.state());
+            // Baritone mining and building report PATHING; say what it is doing.
+            BuildProgress build = W2Services.isJob(status) ? W2Services.buildProgress() : null;
+            String pill = status.state() != PathStatus.State.PATHING ? JelloDraw.stateLabel(status.state())
+                    : build != null ? "Building"
+                    : "mining".equals(JelloDraw.processLabel(status.process())) ? "Mining" : JelloDraw.stateLabel(status.state());
             int pillWidth = JelloDraw.pill(x, y, pill, JelloDraw.stateColor(status.state()), partialTicks);
             if (status.legs() > 1) {
                 JelloDraw.note(x + pillWidth + 10, y + 4, "Leg " + status.leg() + " of " + status.legs(), partialTicks);
@@ -154,7 +157,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
                 case PLANNING -> -1.0F;
                 case ARRIVED -> 1.0F;
                 case IDLE, CANCELLED -> 0.0F;
-                default -> status.progress() >= 0.0F ? status.progress() : -1.0F;
+                default -> build != null ? build.fraction() : status.progress() >= 0.0F ? status.progress() : -1.0F;
             };
             float cx = (float) (this.xA + this.widthA / 2);
             float cy = (float) (this.yA + 186);
@@ -162,14 +165,19 @@ public class BaritoneHubScreen extends JelloCardScreen {
             String centre = progress >= 0.0F && status.state() != PathStatus.State.IDLE ? Math.round(progress * 100.0F) + "%" : "-";
             RenderUtil.drawString(ResourceRegistry.JelloLightFont25, cx, status.state() == PathStatus.State.IDLE ? cy : cy - 4.0F, centre,
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, status.state() == PathStatus.State.IDLE ? "" : JelloDraw.processLabel(status.process()),
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, status.state() == PathStatus.State.IDLE ? "" : build != null ? "built" : JelloDraw.processLabel(status.process()),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
 
             int statsY = this.yA + 266;
             int column = (this.widthA - 60) / 3;
             JelloDraw.stat(x, statsY, "ETA", W2Services.formatEta(status.etaTicks()), partialTicks);
-            JelloDraw.stat(x + column, statsY, "Distance", status.distance() >= 0 ? W2Services.formatDistance(status.distance()) : "-", partialTicks);
-            JelloDraw.stat(x + column * 2, statsY, "Segment", W2Services.formatEta(status.segmentTicks()), partialTicks);
+            if (build != null) {
+                // a build has no distance or segment; its block count gets the room of both
+                JelloDraw.stat(x + column, statsY, "Blocks", build.correct() + " of " + build.total(), partialTicks);
+            } else {
+                JelloDraw.stat(x + column, statsY, "Distance", status.distance() >= 0 ? W2Services.formatDistance(status.distance()) : "-", partialTicks);
+                JelloDraw.stat(x + column * 2, statsY, "Segment", W2Services.formatEta(status.segmentTicks()), partialTicks);
+            }
 
             String line;
             int color = JelloDraw.TEXT;

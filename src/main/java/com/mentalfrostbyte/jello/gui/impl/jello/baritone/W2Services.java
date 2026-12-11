@@ -7,6 +7,9 @@ import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathListener;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.schematic.BuildProgress;
+import com.mentalfrostbyte.jello.schematic.SchematicManager;
+import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.client.Minecraft;
@@ -94,6 +97,24 @@ public final class W2Services {
         if (manager != null) {
             manager.refreshMap();
         }
+    }
+
+    /**
+     * A Baritone job rather than a goto: mining, following, exploring, farming, clearing, a schematic build or a
+     * {@code .b} command. Its goal is already a phrase ("Building Test hut", "Mining 1 block type"). C5 stamps only
+     * gotos with their start time and a goal position.
+     */
+    public static boolean isJob(PathStatus status) {
+        return status.isActive() && status.startedAtMs() == 0L && status.goalPos() == null;
+    }
+
+    /** Lane SCHEM's progress of the schematic Baritone is building, or null when no build runs or nothing is counted yet. */
+    public static @Nullable BuildProgress buildProgress() {
+        if (!pathing().isBuilding() || !SchematicBuilder.get().isRunning()) {
+            return null;
+        }
+        BuildProgress progress = SchematicManager.get().progress();
+        return progress.total() > 0 ? progress : null;
     }
 
     public static boolean hasBaritone() {
