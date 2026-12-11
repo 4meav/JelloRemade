@@ -104,7 +104,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
         super.updatePanelDimensions(newHeight, newWidth);
-        PathStatus status = W2Services.pathing().status();
+        PathStatus status = W2Services.displayStatus();
         boolean baritoneRun = status.state() == PathStatus.State.PLANNING || status.state() == PathStatus.State.PATHING
                 || status.state() == PathStatus.State.PAUSED || status.state() == PathStatus.State.PORTAL_TRANSIT;
         if (status.state() == PathStatus.State.PAUSED) {
@@ -130,7 +130,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
 
         @Override
         public void draw(float partialTicks) {
-            PathStatus status = W2Services.pathing().status();
+            PathStatus status = W2Services.displayStatus();
             int x = this.xA + 30;
             int y = this.yA + 25;
             int pillWidth = JelloDraw.pill(x, y, JelloDraw.stateLabel(status.state()), JelloDraw.stateColor(status.state()), partialTicks);
@@ -176,6 +176,10 @@ public class BaritoneHubScreen extends JelloCardScreen {
             } else if (status.state() == PathStatus.State.FAILED) {
                 line = status.message() != null ? status.message() : "No path to the goal";
                 color = JelloDraw.RED;
+            } else if (status.state() == PathStatus.State.ARRIVED) {
+                line = status.goal() != null ? "Arrived at " + status.goal() : "Arrived";
+            } else if (status.state() == PathStatus.State.CANCELLED) {
+                line = status.message() != null ? status.message() : "Stopped";
             } else {
                 line = status.message();
             }

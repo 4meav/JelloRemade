@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.Chunk;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
+import com.mentalfrostbyte.jello.pathing.PathListener;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -32,6 +33,39 @@ public final class W2Services {
     /** C5. Never null: {@code PathingService.UNAVAILABLE} until W1 installs the Baritone backend. */
     public static PathingService pathing() {
         return PathingService.get();
+    }
+
+    private static final long FINISHED_SHOWN_MS = 8000L;
+    private static @Nullable PathingService listened;
+    private static PathStatus lastFinished = PathStatus.IDLE;
+    private static long finishedAt;
+    /** The service is IDLE the moment a session ends; ARRIVED/FAILED/CANCELLED only reach listeners, so keep the last one. */
+    private static final PathListener FINISHED = (previous, current) -> {
+        PathStatus.State state = current.state();
+        if (state == PathStatus.State.ARRIVED || state == PathStatus.State.FAILED || state == PathStatus.State.CANCELLED) {
+            lastFinished = current;
+            finishedAt = System.currentTimeMillis();
+        } else if (current.isActive()) {
+            lastFinished = PathStatus.IDLE;
+        }
+    };
+
+    /** {@link PathingService#status()} for the Hub: while idle, the session that just ended stays shown for 8 s. */
+    public static PathStatus displayStatus() {
+        PathingService service = pathing();
+        if (service != listened) {
+            if (listened != null) {
+                listened.removeListener(FINISHED);
+            }
+            service.addListener(FINISHED);
+            listened = service;
+        }
+        PathStatus live = service.status();
+        if (live.state() == PathStatus.State.IDLE && lastFinished.state() != PathStatus.State.IDLE
+                && System.currentTimeMillis() - finishedAt < FINISHED_SHOWN_MS) {
+            return lastFinished;
+        }
+        return live;
     }
 
     /** C6. Never null: an in-memory store until W1 installs the per-world store. */

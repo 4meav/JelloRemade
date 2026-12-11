@@ -217,10 +217,9 @@ public class MapPanel extends Element {
       JelloDraw.rule((float) this.xA, top, (float) this.field20616, partialTicks);
       int pill = JelloDraw.pill((float) (this.xA + 20), top + 10.0F, JelloDraw.stateLabel(status.state()), JelloDraw.stateColor(status.state()), partialTicks * strip);
       String goal = status.goal() == null ? "" : status.goal();
-      RenderUtil.startScissor((float) (this.xA + 28 + pill), top + 8.0F, (float) (this.hubButton.getXA() - 8 - 28 - pill), 26.0F);
-      RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) (this.xA + 28 + pill), top + 14.0F, goal,
+      RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) (this.xA + 28 + pill), top + 14.0F,
+              JelloDraw.fit(ResourceRegistry.JelloLightFont14, goal, this.hubButton.getXA() - 8 - 28 - pill),
               RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.7F * partialTicks));
-      RenderUtil.restoreScissor();
       JelloDraw.bar((float) (this.xA + 20), top + 40.0F, (float) (this.field20616 - 40), status.progress(), JelloDraw.stateColor(status.state()), partialTicks * strip);
       JelloDraw.note((float) (this.xA + 20), top + 46.0F, JelloDraw.join(W2Services.formatEta(status.etaTicks()), W2Services.formatDistance(status.distance())), partialTicks * strip);
    }
