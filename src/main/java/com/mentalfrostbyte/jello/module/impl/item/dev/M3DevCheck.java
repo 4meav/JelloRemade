@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.module.impl.item.AutoReplenish;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTools;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTotem;
 import com.mentalfrostbyte.jello.module.impl.item.ChestStealer;
+import com.mentalfrostbyte.jello.module.impl.item.ChestSwap;
 import com.mentalfrostbyte.jello.module.impl.item.InvManager;
 import com.mentalfrostbyte.jello.module.impl.item.Offhand;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
@@ -393,6 +394,21 @@ public final class M3DevCheck {
             disable(AutoPotion.class);
             cmd("clear @s", "effect clear @s");
         }, null, 10, false);
+
+        // ChestSwap: one-shot swap between the worn chestplate and an elytra, from the hotbar (SWAP) and from the main
+        // inventory (three PICKUPs); it turns itself off each time.
+        add("ChestSwap equips elytra from hotbar", () -> {
+            cmd("clear @s", "item replace entity @s armor.chest with diamond_chestplate", "item replace entity @s hotbar.2 with elytra");
+            enable(ChestSwap.class);
+        }, () -> worn(EquipmentSlot.CHEST, Items.ELYTRA) && count(Items.DIAMOND_CHESTPLATE) == 1
+                && !isEnabled(ChestSwap.class), 40, true);
+        add("ChestSwap equips best chestplate from inventory", () -> {
+            cmd("item replace entity @s hotbar.2 with air", "item replace entity @s inventory.6 with netherite_chestplate",
+                    "item replace entity @s inventory.7 with iron_chestplate");
+            enable(ChestSwap.class);
+        }, () -> worn(EquipmentSlot.CHEST, Items.NETHERITE_CHESTPLATE) && count(Items.ELYTRA) == 1
+                && mc.player.inventoryMenu.getCarried().isEmpty() && !isEnabled(ChestSwap.class), 40, true);
+        add("ChestSwap off", () -> cmd("clear @s"), null, 10, false);
 
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
