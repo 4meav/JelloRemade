@@ -14,8 +14,9 @@ layout(location = 0) out vec4 fragColor;
 
 void main() {
     // GL_MODULATE: texel * primary color.
-    vec4 color = texture(Sampler0, texCoord0) * vertexColor * ColorModulator;
-    if (!sigma_world_test(color.a, alphaTest)) {
+    float state = alphaTest;
+    vec4 color = sigma_texel(Sampler0, texCoord0, state) * vertexColor * ColorModulator;
+    if (!sigma_world_test(color.a, state)) {
         discard;
     }
 #ifdef SIGMA_MASK_WRITE
