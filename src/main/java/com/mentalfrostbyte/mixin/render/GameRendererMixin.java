@@ -1,8 +1,10 @@
 package com.mentalfrostbyte.mixin.render;
 
 import com.llamalad7.mixinextras.sugar.Local;
+import com.mentalfrostbyte.compat.gl.Blur116;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.compat.pipeline.SigmaPipelines;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -27,5 +29,16 @@ abstract class GameRendererMixin {
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render3dHud(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/OptionsRenderState;Z)V"))
     private void sigma$worldPass(CallbackInfo ci, @Local Matrix4f projectionMatrix, @Local CameraRenderState cameraState) {
         SigmaFrame.runWorldPass(projectionMatrix, cameraState.viewRotationMatrix, cameraState.depthFar);
+    }
+
+    /**
+     * 1.16's GUI screen blur ({@code RenderUtil2.blur}) was the game renderer's post shader: applied to the level
+     * (hand included) after the other post effects, before the HUD and screens.
+     */
+    @Inject(method = "applyPostEffects", at = @At("TAIL"))
+    private void sigma$screenBlur(CallbackInfo ci) {
+        if (RenderUtil2.blurActive) {
+            Blur116.applyScreenBlur(((GameRenderer) (Object) this).mainRenderTarget(), RenderUtil2.blurRadius);
+        }
     }
 }

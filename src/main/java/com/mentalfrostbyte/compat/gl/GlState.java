@@ -793,7 +793,7 @@ public final class GlState {
 
     static float packedAlphaTest() {
         if (!alphaTest) {
-            return 7 * 4.0F;
+            return ALPHA_TEST_OFF;
         }
 
         int func = switch (alphaFunc) {
@@ -858,6 +858,31 @@ public final class GlState {
             pushVertex(gui[i * 2], gui[i * 2 + 1], textured ? uv[i * 2] : 0.0F, textured ? uv[i * 2 + 1] : 0.0F, color, sc, alpha);
         }
     }
+
+    /**
+     * A textured quad given directly in GUI units with an external texture (render targets), clipped by the current
+     * scissor. Returns false when it was clipped away.
+     */
+    static void emitExternalQuad(RenderPipeline pipeline, GpuTextureView view, GpuSampler sampler,
+                                 float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, float alpha) {
+        int[] sc = scissorRect();
+        if (!acceptBounds(new float[]{x0, x1, x1}, new float[]{y0, y0, y1}, sc)
+                && !acceptBounds(new float[]{x0, x1, x0}, new float[]{y0, y1, y1}, sc)) {
+            return;
+        }
+
+        prepareBatch(pipeline, view, sampler);
+        int white = 0xFFFFFFFF;
+        pushVertex(x0, y0, u0, v0, white, sc, alpha);
+        pushVertex(x1, y0, u1, v0, white, sc, alpha);
+        pushVertex(x1, y1, u1, v1, white, sc, alpha);
+        pushVertex(x0, y0, u0, v0, white, sc, alpha);
+        pushVertex(x1, y1, u1, v1, white, sc, alpha);
+        pushVertex(x0, y1, u0, v1, white, sc, alpha);
+    }
+
+    /** Packed "alpha test off" for {@link #emitExternalQuad}. */
+    static final float ALPHA_TEST_OFF = 7 * 4.0F;
 
     /** Untextured triangle given directly in GUI units (lines and points). */
     private static void emitSolidTriangle(float x0, float y0, float x1, float y1, float x2, float y2, int color, int[] sc, float alpha) {

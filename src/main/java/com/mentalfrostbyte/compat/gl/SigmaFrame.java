@@ -89,6 +89,7 @@ public final class SigmaFrame {
     // ---------------------------------------------------------------- world mode
 
     private static final List<Runnable> worldPassListeners = new CopyOnWriteArrayList<>();
+    private static final List<Runnable> afterWorldPass = new java.util.ArrayList<>();
     private static boolean worldActive;
 
     /**
@@ -148,7 +149,29 @@ public final class SigmaFrame {
         }
 
         worldActive = false;
-        GlState.endWorldFrame();
+        try {
+            GlState.endWorldFrame();
+        } finally {
+            for (Runnable task : afterWorldPass) {
+                try {
+                    task.run();
+                } catch (RuntimeException e) {
+                    LOGGER.error("Sigma after-world-pass task failed", e);
+                }
+            }
+
+            afterWorldPass.clear();
+        }
+    }
+
+    /**
+     * Runs {@code task} once, after this world frame's drawing has been submitted (1.16 {@code @LowestPriority}
+     * {@code EventRender3D} listeners saw the other listeners' drawing in the framebuffer). Only inside a world frame.
+     */
+    public static void afterWorldPass(Runnable task) {
+        if (worldActive) {
+            afterWorldPass.add(task);
+        }
     }
 
     public static boolean isWorldActive() {

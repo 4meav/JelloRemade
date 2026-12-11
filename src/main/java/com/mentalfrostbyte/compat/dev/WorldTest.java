@@ -4,7 +4,10 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.module.impl.render.jello.esp.util.Class2329;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
+import com.mentalfrostbyte.jello.managers.GuiManager;
+import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -50,6 +53,8 @@ public final class WorldTest {
     static final boolean AUTO = "world".equals(System.getenv("SIGMA_COMPAT_TEST"));
     private static final @Nullable String SCREENSHOT_PATH = System.getenv("SIGMA_COMPAT_TEST_OUT");
     private static final String WORLD_ID = "Sigma dev world";
+    /** With {@code SIGMA_COMPAT_TEST_BLUR=1} the automated run also turns on the GUI screen blur (radius 20). */
+    private static final boolean SCREEN_BLUR = "1".equals(System.getenv("SIGMA_COMPAT_TEST_BLUR"));
 
     private static boolean registered;
     private static boolean enabled = AUTO;
@@ -84,6 +89,11 @@ public final class WorldTest {
 
         // The automated run must not stop on the pause menu when its window is in the background.
         mc.options.pauseOnLostFocus = false;
+        GuiManager.get().setHqIngameBlur(true);
+        if (SCREEN_BLUR) {
+            RenderUtil2.blurActive = true;
+            RenderUtil2.blurRadius = 20;
+        }
         if (mc.level == null) {
             if (!worldRequested && mc.gui.screen() != null && mc.gui.overlay() == null) {
                 worldRequested = true;
@@ -229,6 +239,15 @@ public final class WorldTest {
 
         SigmaFrame.begin(graphics, true);
         try {
+            // HQ in-game blur under a panel, as TabGUI draws its background.
+            BlurEngine.drawBlur(150, 300, 160, 120);
+            RenderUtil.startScissor(150.0F, 300.0F, 160.0F, 120.0F);
+            BlurEngine.endBlur();
+            RenderUtil.restoreScissor();
+            RenderUtil.drawRect(150.0F, 300.0F, 310.0F, 420.0F, 0x30FFFFFF);
+            GL11.glEnable(GL11.GL_BLEND);
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, 156.0F, 304.0F, "HQ blur", 0xFFFFFFFF);
+
             RenderUtil.drawRect(10.0F, 300.0F, 130.0F, 470.0F, 0x80202028);
             RenderUtil.drawEntityOnScreen(70, 455, 75, mc.player);
             GL11.glEnable(GL11.GL_BLEND);

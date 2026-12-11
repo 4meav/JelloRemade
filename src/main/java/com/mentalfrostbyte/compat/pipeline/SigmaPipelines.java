@@ -114,6 +114,26 @@ public final class SigmaPipelines {
                     .withColorTargetState(ColorTargetState.DEFAULT)
                     .build());
 
+    /** Parameters of {@link #BLUR116}: {@code vec2 BlurDir; float Radius;} (std140). */
+    public static final BindGroupLayout SIGMA_BLUR = BindGroupLayout.builder()
+            .withUniform("SigmaBlur", UniformType.UNIFORM_BUFFER)
+            .build();
+
+    /**
+     * One pass of 1.16's {@code blur} post program (box of {@code 2 * Radius + 1} texels along {@code BlurDir}), as a
+     * full-screen triangle: {@code InSampler} in, the render pass's color target out, no blending.
+     */
+    public static final RenderPipeline BLUR116 = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                    .withLocation(id("pipeline/blur116"))
+                    .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+                    .withFragmentShader(id("core/blur116"))
+                    .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
+                    .withBindGroupLayout(SIGMA_BLUR)
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                    .build());
+
     /** The GUI pipeline for the GL texture and blend state. */
     public static RenderPipeline gui(boolean textured, boolean blend) {
         return textured ? (blend ? GUI_TEX : GUI_TEX_OPAQUE) : (blend ? GUI_COLOR : GUI_COLOR_OPAQUE);
@@ -277,7 +297,7 @@ public final class SigmaPipelines {
         };
 
         try (source) {
-            for (RenderPipeline pipeline : List.of(GUI_COLOR, GUI_TEX, GUI_COLOR_OPAQUE, GUI_TEX_OPAQUE)) {
+            for (RenderPipeline pipeline : List.of(GUI_COLOR, GUI_TEX, GUI_COLOR_OPAQUE, GUI_TEX_OPAQUE, BLUR116)) {
                 CompiledRenderPipeline compiled = RenderSystem.getDevice()
                         .compilePipeline(pipeline, source, Util.backgroundExecutor())
                         .join()

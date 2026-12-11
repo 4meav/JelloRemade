@@ -1,5 +1,10 @@
 package com.mentalfrostbyte.compat.gl;
 
+import com.mentalfrostbyte.compat.pipeline.SigmaPipelines;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -63,6 +68,45 @@ public final class GuiBridge {
         Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
         GlState.target.addPicturesInPictureState(
                 new GuiEntityRenderState(state, translation, rotation, null, x0, y0, x1, y1, size, scissor()));
+    }
+
+    /**
+     * 1.16 {@code Framebuffer.framebufferRender(width, height)}: the render target drawn over the whole window, opaque,
+     * clipped by the current scissor, with the GL state changes it made (blend, alpha test, lighting and depth test
+     * off, texture on, color white, nothing bound, framebuffer-sized ortho projection and a fresh modelview).
+     */
+    public static void drawRenderTarget(GpuTextureView view) {
+        if (GlState.target == null) {
+            GlState.warnOnce("render-target-outside-frame", "framebufferRender outside a Sigma 2D frame dropped");
+            return;
+        }
+
+        GlState.flushBatch();
+        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        float w = (float) GlState.framebufferWidth / GlState.guiScale;
+        float h = (float) GlState.framebufferHeight / GlState.guiScale;
+        // Render target rows start at the bottom: v = 1 at the top of the window.
+        GlState.emitExternalQuad(SigmaPipelines.gui(true, false), view, sampler, 0.0F, 0.0F, w, h, 0.0F, 1.0F, 1.0F, 0.0F,
+                GlState.ALPHA_TEST_OFF);
+        GlState.flushBatch();
+
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glLoadIdentity();
+        GL11.glOrtho(0.0, GlState.framebufferWidth, GlState.framebufferHeight, 0.0, 1000.0, 3000.0);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glLoadIdentity();
+        GL11.glTranslatef(0.0F, 0.0F, -2000.0F);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_ALPHA_TEST);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glEnable(GL11.GL_COLOR_MATERIAL);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        GL11.glDepthMask(true);
+        GL11.glColorMask(true, true, true, true);
+        RenderSystem116.syncCacheWithState();
     }
 
     /** The GL scissor in GUI units, or null when the scissor test is off. */
