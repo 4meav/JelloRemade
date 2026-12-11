@@ -53,7 +53,7 @@ Fabric API used directly (registered once, gated on `isEnabled()`):
 | `GameTimer.setSpeed/reset` + A's `DeltaTracker.Timer` mixin | D + A | facade present; **mixin needed for Timer to do anything** |
 | `RotationService.getRotationsToVector(Vec3) → Rotation` | D | `TODO(D)`: **Nuker throws until D fills it** |
 | `RenderUtil.applyAlpha(int, float)` | B | present |
-| `RenderUtil.render3DColoredBox(AABB cameraRelative, int argb)`, depth test off, inside `EventRender3D` | B | **missing.** Plan C3 lists "box"; please confirm this signature (upstream took Sigma's `BoundingBox`) |
+| `RenderUtil.render3DColoredBox(AABB cameraRelative, int argb)`, depth test off, inside `EventRender3D` | B | **missing.** On B's day-one list with the verbatim `BoundingBox` signature; AABB camera-relative overload requested from F2. If only `BoundingBox` arrives, Nuker adapts at move-in. |
 | `ClientColors.MID_GREY` | B | present |
 | `NotificationManager.send(title, msg[, ms])` | M6 | present (AntiVanish, StashFinder, Notifier, InfinityMiner) |
 | Discord RPC manager | D (P1) | not yet (DiscordPresence) |
@@ -86,12 +86,12 @@ Fabric API used directly (registered once, gated on `isEnabled()`):
     - So does `KeyManager.load`'s module lookup.
   - Why: the plan renames modules (FastBreak→SpeedMine, Packet dumper→PacketLogger, FakeForge→ServerSpoof, ChatCleaner→BetterChat; other lanes: AutoSprint→Sprint, InvMove→GUIMove, ChestESP→StorageESP, AutoTools→AutoTool...). With exact-name matching (D14), a rename drops the user's config and keybind.
   - M7 drafts already call `addLegacyName(...)`.
-- **CR-2 (C5, W1):** forwarded to W1 and F3.
+- **CR-2 (C5, W1):** accepted as CR-W1-3; F3 adds `clearArea` to C5.
   - What: `boolean clearArea(BlockPos corner1, BlockPos corner2)`, backed by Baritone `BuilderProcess.clearArea`. `Unavailable` returns false.
   - Why: Excavator (P1). `mine()` can't express "dig out this box".
 
 ## Coordination
-- **C2:** AutoReconnect button split proposed (2026-12-11, no reply yet).
+- **C2:** AutoReconnect button split confirmed by the integrator; C2 is to confirm the four methods with M7 directly.
   - C2 adds the button to `DisconnectedScreen`.
   - It calls `AutoReconnect.showReconnectButton()`, `canReconnect()`, `getReconnectButtonLabel()` and `reconnect(DisconnectedScreen)`.
   - M7 owns the capture, the countdown and the accessors.
@@ -105,7 +105,7 @@ Fabric API used directly (registered once, gated on `isEnabled()`):
   - NewChunks → M4
 
   M7 keeps AutoReconnect, FastBreak, Nuker, Timer, ChatCleaner, PacketDumper, FakeForge, AntiVanish, NickNameDetector, PacketEssentials, CakeEater, Murderer, GamePlay (+ modes), NoteblockPlayer, Disabler (+ P2 modes).
-- **New P1 stubs needed:** Notifier, DiscordPresence, StashFinder, Excavator, InfinityMiner. They aren't in F3's world/misc stubs yet: F3 creates them, or M7 creates them after the freeze.
+- **New P1 stubs:** F3 is adding StashFinder, Notifier, InfinityMiner, Excavator and DiscordPresence to its stub hand-in. Any still missing at contracts-v1 go to the integrator as a list, and D adds the registry lines. M7 never edits `ModuleRegistry`.
 
 ## Next (P1 order after day one)
 1. P1 drafts above: runClient check (StashFinder's CHUNK_LOAD timing)
