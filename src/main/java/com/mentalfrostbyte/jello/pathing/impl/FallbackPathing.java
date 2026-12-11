@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -186,8 +185,7 @@ public final class FallbackPathing implements PathingBackend {
     }
 
     private static boolean isDanger(BlockState state) {
-        return state.getBlock() instanceof BaseFireBlock || !state.getFluidState().isEmpty()
-                || state.getFluidState().is(FluidTags.LAVA);
+        return state.getBlock() instanceof BaseFireBlock || !state.getFluidState().isEmpty();
     }
 
     private void sampleSpeed(Vec3 position) {

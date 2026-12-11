@@ -92,6 +92,28 @@ public interface PathingService {
 		return List.of();
 	}
 
+	/**
+	 * Builds {@code spec} with Baritone's builder; air cells are dug out only when {@code clearAir}. Replaces any running
+	 * goto, process or build. Pause, resume and stop use {@link #pause(Object)}, {@link #resume(Object)} and
+	 * {@link #stop()}. False when unavailable. CR-SCHEM-1.
+	 */
+	default boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) {
+		return false;
+	}
+
+	/** True while a build runs, paused included. CR-SCHEM-1. */
+	default boolean isBuilding() {
+		return false;
+	}
+
+	/**
+	 * The remaining nodes of the planned path, in order from the player (the current segment, then the next one if
+	 * Baritone has planned it); empty when nothing is planned or in guide mode. CR-W1-4.
+	 */
+	default List<BlockPos> currentPath() {
+		return List.of();
+	}
+
 	/** Cancels the active goto or process (Baritone {@code cancelEverything}). */
 	void stop();
 

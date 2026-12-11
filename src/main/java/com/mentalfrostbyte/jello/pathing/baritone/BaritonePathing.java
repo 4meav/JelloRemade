@@ -15,20 +15,29 @@ import baritone.api.pathing.path.IPathExecutor;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.schematic.ISchematic;
 import baritone.api.utils.BetterBlockPos;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.pathing.BuildSpec;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
 import com.mentalfrostbyte.jello.pathing.impl.GoalSpec;
 import com.mentalfrostbyte.jello.pathing.impl.PathingBackend;
 import com.mentalfrostbyte.jello.pathing.impl.PathingConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 /**
@@ -196,13 +205,22 @@ public final class BaritonePathing implements PathingBackend {
     @Override
     public List<BlockPos> currentPath() {
         IPathExecutor current = this.baritone.getPathingBehavior().getCurrent();
-        IPath path = current != null ? current.getPath() : this.baritone.getPathingBehavior().getInProgress()
-                .flatMap(finder -> finder.bestPathSoFar()).orElse(null);
-        if (path == null) {
-            return List.of();
+        List<BlockPos> remaining = new ArrayList<>();
+        if (current != null) {
+            List<BetterBlockPos> positions = current.getPath().positions();
+            int from = Math.max(0, Math.min(current.getPosition(), positions.size()));
+            remaining.addAll(positions.subList(from, positions.size()));
+            IPathExecutor next = this.baritone.getPathingBehavior().getNext();
+            if (next != null) {
+                List<BetterBlockPos> more = next.getPath().positions();
+                // The next segment starts where the current one ends.
+                remaining.addAll(more.subList(Math.min(1, more.size()), more.size()));
+            }
+        } else {
+            this.baritone.getPathingBehavior().getInProgress().flatMap(finder -> finder.bestPathSoFar())
+                    .ifPresent(path -> remaining.addAll(path.positions()));
         }
-        List<BetterBlockPos> positions = path.positions();
-        return Collections.unmodifiableList(new ArrayList<BlockPos>(positions));
+        return Collections.unmodifiableList(remaining);
     }
 
     @Override
@@ -254,6 +272,17 @@ public final class BaritonePathing implements PathingBackend {
     }
 
     @Override
+    public boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) {
+        this.baritone.getBuilderProcess().build(name, new SpecSchematic(spec, clearAir), spec.min());
+        return true;
+    }
+
+    @Override
+    public boolean isBuilding() {
+        return this.baritone.getBuilderProcess().isActive();
+    }
+
+    @Override
     public boolean executeCommand(String command) {
         this.chatRouter.openCommandWindow();
         return this.baritone.getCommandManager().execute(command);
@@ -267,6 +296,37 @@ public final class BaritonePathing implements PathingBackend {
     @Override
     public PathingSettings settings() {
         return this.settingsView;
+    }
+
+    /**
+     * Baritone 1.20.0 runs each cached world's packer and save loops forever on a static pool of non-daemon threads,
+     * so after the game window closes the JVM stays up and 26.3's ClientShutdownWatchdog writes a "Client shutdown
+     * from post-main" crash report and exits with -8. Stop that pool when the client stops: let a running save finish
+     * for half a second, then interrupt the loops (both end on interrupt).
+     */
+    @Override
+    public void shutdown() {
+        for (Field field : this.baritone.getClass().getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers()) || !ExecutorService.class.isAssignableFrom(field.getType())) {
+                continue;
+            }
+            try {
+                field.setAccessible(true);
+                ExecutorService executor = (ExecutorService) field.get(null);
+                if (executor == null) {
+                    continue;
+                }
+                executor.shutdown();
+                if (!executor.awaitTermination(500, TimeUnit.MILLISECONDS)) {
+                    executor.shutdownNow();
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                Client.logger.warn("Could not stop Baritone's worker threads; the game may take a while to exit", e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     @Override
@@ -375,4 +435,65 @@ public final class BaritonePathing implements PathingBackend {
         public void onCancelledExternally() {
         }
     };
+
+    /**
+     * The spec as Baritone's schematic: a box from {@code spec.min()}. Cells the spec leaves alone (and air unless
+     * {@code clearAir}) are outside the schematic, so Baritone does not touch them. Read from Baritone's pathing thread.
+     */
+    private static final class SpecSchematic implements ISchematic {
+        private final BuildSpec spec;
+        private final boolean clearAir;
+        private final BlockPos min;
+        private final Vec3i size;
+
+        SpecSchematic(BuildSpec spec, boolean clearAir) {
+            this.spec = spec;
+            this.clearAir = clearAir;
+            this.min = spec.min().immutable();
+            this.size = spec.size();
+        }
+
+        private @Nullable BlockState desired(int x, int y, int z) {
+            return this.spec.desiredAt(this.min.getX() + x, this.min.getY() + y, this.min.getZ() + z);
+        }
+
+        @Override
+        public boolean inSchematic(int x, int y, int z, BlockState current) {
+            if (x < 0 || y < 0 || z < 0 || x >= this.size.getX() || y >= this.size.getY() || z >= this.size.getZ()) {
+                return false;
+            }
+            BlockState desired = this.desired(x, y, z);
+            return desired != null && (this.clearAir || !desired.isAir());
+        }
+
+        @Override
+        public BlockState desiredState(int x, int y, int z, BlockState current, List<BlockState> approxPlaceable) {
+            BlockState desired = this.desired(x, y, z);
+            return desired == null ? current : desired;
+        }
+
+        @Override
+        public int size(Direction.Axis axis) {
+            return switch (axis) {
+                case X -> this.size.getX();
+                case Y -> this.size.getY();
+                case Z -> this.size.getZ();
+            };
+        }
+
+        @Override
+        public int widthX() {
+            return this.size.getX();
+        }
+
+        @Override
+        public int heightY() {
+            return this.size.getY();
+        }
+
+        @Override
+        public int lengthZ() {
+            return this.size.getZ();
+        }
+    }
 }

@@ -205,9 +205,37 @@ final class BaritoneSettingsView implements PathingSettings {
             return null; // P1: generated from Baritone's javadoc at build time (LGPL text, attributed)
         }
 
+        /** Changed from Sigma's default (Baritone's, with Sigma's first-run table on top), not from Baritone's. */
         @Override
         public boolean isModified() {
-            return !Objects.equals(this.setting.value, this.setting.defaultValue);
+            Object current = BaritoneSettingsView.this.renderOverride.containsKey(this.setting.getName())
+                    ? BaritoneSettingsView.this.renderOverride.get(this.setting.getName()) : this.setting.value;
+            return !Objects.equals(current, this.sigmaDefault());
+        }
+
+        /** Sigma's default for this setting: the first-run table's value if it has one, else Baritone's default. */
+        private Object sigmaDefault() {
+            String text = BaritoneDefaults.SIGMA_DEFAULTS.get(this.setting.getName());
+            if (text == null) {
+                return this.setting.defaultValue;
+            }
+            Class<?> type = this.setting.getValueClass();
+            try {
+                if (type == Boolean.class) {
+                    return Boolean.parseBoolean(text);
+                } else if (type == Integer.class) {
+                    return Integer.parseInt(text);
+                } else if (type == Long.class) {
+                    return Long.parseLong(text);
+                } else if (type == Float.class) {
+                    return Float.parseFloat(text);
+                } else if (type == Double.class) {
+                    return Double.parseDouble(text);
+                }
+            } catch (NumberFormatException e) {
+                Client.logger.warn("Bad Sigma default {}={}", this.setting.getName(), text);
+            }
+            return this.setting.defaultValue;
         }
 
         @Override
@@ -217,7 +245,7 @@ final class BaritoneSettingsView implements PathingSettings {
 
         @Override
         public Object defaultValue() {
-            return this.export(this.setting.defaultValue);
+            return this.export(this.sigmaDefault());
         }
 
         private Object export(Object raw) {
@@ -277,8 +305,13 @@ final class BaritoneSettingsView implements PathingSettings {
         }
 
         @Override
+        @SuppressWarnings({"unchecked", "rawtypes"})
         public void reset() {
-            this.setting.reset();
+            if (BaritoneDefaults.SIGMA_DEFAULTS.containsKey(this.setting.getName())) {
+                ((Settings.Setting) this.setting).value = this.sigmaDefault();
+            } else {
+                this.setting.reset();
+            }
         }
 
         @Override

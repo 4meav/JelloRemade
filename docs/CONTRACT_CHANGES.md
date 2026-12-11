@@ -160,6 +160,23 @@ default boolean clearArea(BlockPos corner1, BlockPos corner2) { return false; }
 - **Not requested** (W1 works around them inside its own files):
   - `Waypoint.createdAt` and `linkedId` (portal pairs) live as extra JSON fields in W1's store file.
   - AutoWalk "Smart" can use `goTo(pos ahead, XZ_ONLY)`.
+## CR-W1-4: `PathingService.currentPath()` (W1 → UX route overlay), and CR-SCHEM-1 implemented — 2026-12-11
+- **What:** three more additive `default` methods on C5, plus the `jello.pathing.BuildSpec` interface. They need no change to `Unavailable` and break no caller.
+  - CR-W1-4, asked for in docs/ux-patches/README.md:
+```java
+/** Remaining planned path nodes, in order from the player (current segment, then the next one if planned); empty when none or in guide mode. */
+default List<BlockPos> currentPath() { return List.of(); }
+```
+  - CR-SCHEM-1, exactly as SCHEM proposed: `BuildSpec { BlockPos min(); Vec3i size(); @Nullable BlockState desiredAt(int x, int y, int z); }`, `default boolean buildSchematic(String name, BuildSpec spec, boolean clearAir)` and `default boolean isBuilding()`.
+- **W1's implementation:**
+  - `buildSchematic` replaces any running goto or process.
+  - `status()` reports PATHING "Building <name>" while it runs.
+  - Pause, resume and stop go through the existing per-owner pause and `stop()`.
+  - Mapping, as SCHEM's `ViewSchematic`: `inSchematic = desiredAt != null && (clearAir || !air)`; otherwise the current state is kept.
+- **Checked in game:** survival, 64 cobblestone, a 3×1×3 pad. Baritone placed the blocks, `isBuilding()` stayed true while it ran, and the status showed the build.
+- **For SCHEM:** delete `jello/schematic/baritone` and call `PathingService.get().buildSchematic(...)` once this is on main.
+- **For UX:** `RouteOverlay.install(() -> PathingService.get().currentPath())`. W1 adds that line once main's RouteOverlay is in W1's tree. An empty list means unknown, so RouteOverlay falls back to the straight line.
+
 ## Lane M1 (combat), 2026-12-11
 - **CR-M1-1 (lane A, pick hook).** In 26.3 the crosshair pick is `Minecraft.pick(float)` → `LocalPlayer.raycastHitResult(float, Entity)` → private static `LocalPlayer.pick(Entity, double, double, float)`. GameRenderer no longer does it. While `RotationService.isPickOverride()` is set, that pick should use `RotationService.getYaw()/getPitch()` for the view vector. That covers both the `Entity.pick` block ray and `Entity.getViewVector` for the entity ray and the `AttackRange` path. The override should be cleared, through `RotationService.resetToPlayer` or `setPickOverride(false)`, right after `Minecraft.tick`'s `pick(1.0F)` and before `handleKeybinds`, which is upstream's order. KillAura sets the override every tick it has a target and Raytrace is on, then re-picks through `MinecraftInvoker.sigmaCombat$pick(1.0F)` (in `mixin.combat`, owned by M1). Its tick-aligned attack in `EventPlace` reads `mc.hitResult` from that pick.
 - **CR-M1-2 (lane A, EventReceivePacket).** Please fire the event on the connection read path, before the packet reaches its listener, and not inside the `ClientPacketListener.handle*` methods. DelayAntiKB holds velocity and explosion packets and later replays them on the main thread with `packet.handle(connection)`. A hook inside the handlers would catch the replay and queue it again. `setPacket` has to be honored too: BasicAntiKB rebuilds the record packets with scaled motion.

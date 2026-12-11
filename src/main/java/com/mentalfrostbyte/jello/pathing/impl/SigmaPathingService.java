@@ -8,11 +8,13 @@ import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathListener;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
+import com.mentalfrostbyte.jello.pathing.BuildSpec;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -61,6 +63,9 @@ public final class SigmaPathingService implements PathingService {
     private @Nullable GotoSession session;
     /** Label of a non-goto process (mine, follow...) started through this service; null when none. */
     private @Nullable String processLabel;
+    /** Ticks the labelled process has looked idle; Baritone takes a tick or two to put a new process in control. */
+    private int processIdleTicks;
+    private static final int PROCESS_IDLE_GRACE = 20;
     private final Set<Object> pauseOwners = new LinkedHashSet<>();
     private final List<PathListener> listeners = new CopyOnWriteArrayList<>();
     private final Deque<PathStatus.RecentGoal> recent = new ArrayDeque<>();
@@ -78,6 +83,11 @@ public final class SigmaPathingService implements PathingService {
     public void init() {
         EventBus.register(this);
         PathingService.install(this);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            if (this.backend != null) {
+                this.backend.shutdown();
+            }
+        });
     }
 
     public PathingConfig config() {
@@ -177,7 +187,7 @@ public final class SigmaPathingService implements PathingService {
         if (!created.start()) {
             this.session = null;
             PathingNotifier.send("Goto", created.failureReason());
-            this.publish(false);
+            this.publishEnd(created.status());
             return created;
         }
         if (pos != null && dim != null) {
@@ -224,6 +234,17 @@ public final class SigmaPathingService implements PathingService {
         return this.startProcess("Clearing area", backend -> backend.clearArea(a, b));
     }
 
+    /** CR-SCHEM-1: lane SCHEM's "Build with Baritone". */
+    @Override
+    public boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) {
+        return this.startProcess("Building " + name, backend -> backend.buildSchematic(name, spec, clearAir));
+    }
+
+    @Override
+    public boolean isBuilding() {
+        return this.backend != null && this.backend.isBuilding();
+    }
+
     private boolean startProcess(String label, Predicate<PathingBackend> start) {
         if (Minecraft.getInstance().player == null || !this.isAvailable()) {
             return false;
@@ -235,6 +256,7 @@ public final class SigmaPathingService implements PathingService {
             return false;
         }
         this.processLabel = label;
+        this.processIdleTicks = 0;
         this.publish(false);
         return true;
     }
@@ -316,9 +338,15 @@ public final class SigmaPathingService implements PathingService {
         if (this.session != null) {
             return this.session.status();
         }
-        if (this.processLabel != null && this.backend != null) {
+        if (this.backend == null) {
+            return PathStatus.IDLE;
+        }
+        // A process we started (mine, follow, clearArea...) or one started some other way: .b commands, Baritone's chat.
+        boolean external = this.processLabel == null && this.backend.isAvailable() && this.backend.isBusy();
+        if (this.processLabel != null || external) {
+            String process = this.backend.processName();
             return new PathStatus(this.isPaused() ? PathStatus.State.PAUSED : PathStatus.State.PATHING,
-                    this.backend.processName(), this.processLabel, null, null, this.backend.etaTicks(),
+                    process, this.processLabel != null ? this.processLabel : process, null, null, this.backend.etaTicks(),
                     this.backend.segmentTicks(), -1, -1, this.backend.pathLength(), this.backend.pathIndex(), 0, 0, null, 0L);
         }
         return PathStatus.IDLE;
@@ -345,6 +373,7 @@ public final class SigmaPathingService implements PathingService {
     }
 
     /** Path nodes for the in-world renderer; empty when none. */
+    @Override
     public List<BlockPos> currentPath() {
         return this.backend == null ? List.of() : this.backend.currentPath();
     }
@@ -362,12 +391,13 @@ public final class SigmaPathingService implements PathingService {
             return;
         }
         target.markCancelled(reason);
+        PathStatus last = target.status();
         this.session = null;
         this.pauseOwners.clear();
         if (this.backend != null) {
             this.backend.setPaused(false);
         }
-        this.publish(false);
+        this.publishEnd(last);
     }
 
     void onSessionFinished(GotoSession finished) {
@@ -385,6 +415,11 @@ public final class SigmaPathingService implements PathingService {
         } else if (finished.state() == PathStatus.State.FAILED) {
             PathingNotifier.send("Goto failed", Objects.requireNonNullElse(finished.failureReason(), "Unknown reason"));
         }
+        this.publishEnd(last);
+    }
+
+    /** Listeners see the end state (ARRIVED, FAILED or CANCELLED with its message), then IDLE. */
+    private void publishEnd(PathStatus last) {
         this.fire(this.lastPublished, last);
         this.lastPublished = PathStatus.IDLE;
         this.fire(last, PathStatus.IDLE);
@@ -407,8 +442,13 @@ public final class SigmaPathingService implements PathingService {
         this.watchDamage(mc.player);
         if (this.session != null) {
             this.session.tick(this.isPaused());
-        } else if (this.processLabel != null && !backend.isBusy() && !this.isPaused()) {
-            this.processLabel = null;
+        } else if (this.processLabel != null) {
+            if (backend.isBusy() || this.isPaused()) {
+                this.processIdleTicks = 0;
+            } else if (++this.processIdleTicks > PROCESS_IDLE_GRACE) {
+                this.processLabel = null;
+                this.processIdleTicks = 0;
+            }
         }
         this.publish(false);
     }
