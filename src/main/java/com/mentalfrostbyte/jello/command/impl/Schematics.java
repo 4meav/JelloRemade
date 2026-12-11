@@ -17,6 +17,7 @@ import com.mentalfrostbyte.jello.schematic.Schematic;
 import com.mentalfrostbyte.jello.schematic.SchematicFormat;
 import com.mentalfrostbyte.jello.schematic.SchematicManager;
 import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
+import com.mentalfrostbyte.jello.schematic.dev.SchemDevHarness;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -53,6 +54,8 @@ public class Schematics extends Command {
 	public Schematics() {
 		super("schematic", "Load, place, build and print schematics", "schem");
 		this.registerSubCommands("list/load/origin/rotate/mirror/layers/build/pause/resume/stop/print/info/hide");
+		// TODO(release-remove): commands exist before a mode is picked, the Printer (its other caller) only after.
+		SchemDevHarness.installIfRequested();
 	}
 
 	@Override

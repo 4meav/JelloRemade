@@ -1,15 +1,18 @@
 package com.mentalfrostbyte.jello.schematic;
 
+import com.mentalfrostbyte.jello.pathing.BuildSpec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A schematic seen through one revision of its {@link Placement}: what should be at each world position. States are
  * already mirrored and rotated, and cells outside the visible layers, outside the volume or structure void answer
- * {@code null} ("don't care"). Immutable; build a new one when {@link #isCurrent()} turns false.
+ * {@code null} ("don't care"). Immutable; build a new one when {@link #isCurrent()} turns false. It is the
+ * {@link BuildSpec} that "Build with Baritone" hands to {@code PathingService.buildSchematic} (CR-SCHEM-1).
  */
-public final class PlacementView {
+public final class PlacementView implements BuildSpec {
     private final Schematic schematic;
     private final Placement placement;
     private final int revision;
@@ -68,6 +71,7 @@ public final class PlacementView {
     }
 
     /** Minimum world corner of the visible layers. */
+    @Override
     public BlockPos min() {
         return this.min;
     }
@@ -75,6 +79,12 @@ public final class PlacementView {
     /** Maximum world corner of the visible layers (inclusive). */
     public BlockPos max() {
         return this.max;
+    }
+
+    /** Size of the visible layers' world box. */
+    @Override
+    public Vec3i size() {
+        return new Vec3i(this.max.getX() - this.min.getX() + 1, this.max.getY() - this.min.getY() + 1, this.max.getZ() - this.min.getZ() + 1);
     }
 
     public boolean inBox(int x, int y, int z) {
@@ -98,6 +108,7 @@ public final class PlacementView {
     }
 
     /** The wanted state at a world position (transformed), or null for "not part of the schematic". */
+    @Override
     public @Nullable BlockState desiredAt(int x, int y, int z) {
         int index = this.paletteIndexAt(x, y, z);
         return index < 0 ? null : this.palette[index];
