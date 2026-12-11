@@ -18,6 +18,9 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 import org.newdawn.slick.Color;
 import org.newdawn.slick.opengl.Texture;
+import org.newdawn.slick.util.BufferedImageUtil;
+import com.mentalfrostbyte.jello.util.system.network.ImageUtil;
+import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import org.slf4j.Logger;
 
 import java.io.File;
@@ -41,6 +44,8 @@ public final class CompatTestScreen extends Screen {
     private final @Nullable Screen parent;
     private int frames;
     private boolean captured;
+    /** The Alert backdrop (glReadPixels + ImageUtil blur) of the picture area, taken once from the last frame. */
+    private @Nullable Texture frosted;
 
     private CompatTestScreen(@Nullable Screen parent) {
         super(Component.literal("Sigma compat test"));
@@ -140,6 +145,21 @@ public final class CompatTestScreen extends Screen {
         // Rounded corners (drawCircle points) and a rounded button.
         RenderUtil.drawRoundedButton(640.0F, 40.0F, 160.0F, 50.0F, 10.0F, 0xFF2A9D8F);
         RenderUtil.drawRoundedRect(640.0F, 110.0F, 160.0F, 50.0F, 12.0F, 0xFFE9C46A);
+
+        // Frosted glass as a Jello Alert builds it: a readback of the picture and lines (scale 5, blur 10), drawn below.
+        if (this.frosted == null && this.frames >= 20) {
+            try {
+                this.frosted = BufferedImageUtil.getTexture("blur",
+                        ImageUtil.method35036(640, 180, 200, 112, 5, 10, ClientColors.LIGHT_GREYISH_BLUE.getColor(), true));
+            } catch (IOException e) {
+                LOGGER.error("Frosted backdrop failed", e);
+            }
+        }
+
+        if (this.frosted != null) {
+            RenderUtil.drawImage(400.0F, 360.0F, 200.0F, 112.0F, this.frosted);
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, 406.0F, 364.0F, "glReadPixels + ImageUtil blur", 0xFFFFFFFF);
+        }
 
         // Smooth points (drawCircle) and smooth lines (GL_LINE_SMOOTH with blending), widths 1, 2 and 3.5.
         RenderUtil.drawCircle(660.0F, 200.0F, 8.0F, 0xFFFFFFFF);
