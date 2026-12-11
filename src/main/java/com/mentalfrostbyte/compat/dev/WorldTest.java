@@ -215,10 +215,11 @@ public final class WorldTest {
             }
         }
 
-        // Tracer: from a point in front of the eyes to the outlined box, smooth-shaded.
+        // Tracer: from a point in front of the eyes to the outlined box, smooth-shaded, GL_LINE_SMOOTH as Tracers.
         GL11.glShadeModel(GL11.GL_SMOOTH);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glEnable(GL11.GL_BLEND);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glLineWidth(2.0F);
         Vec3 look = mc.player.getViewVector(1.0F);
         GL11.glBegin(GL11.GL_LINES);
@@ -227,6 +228,7 @@ public final class WorldTest {
         GL11.glColor4f(0.0F, 1.0F, 0.4F, 1.0F);
         GL11.glVertex3d(bx - 2.5 - cam.x, by + 0.5 - cam.y, bz - cam.z);
         GL11.glEnd();
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
 
         // Billboard above the box, as Nametags does it (modules unbind Slick's cached texture after other GL drawing).
