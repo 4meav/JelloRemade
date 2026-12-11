@@ -115,7 +115,7 @@ public final class VisualsHooks {
     public static float rainOverride = -1.0F;
     /** Client-side thunder level (0..1), used only while {@link #rainOverride} is set. */
     public static float thunderOverride;
-    /** Client-side time of day in ticks (0..24000), or a negative value for the server's time. */
+    /** Client-side time of day in ticks (0..24000), or a negative value for the server's time. Set by TimeChanger only. */
     public static long customTime = -1L;
 
     // ---- Cape -----------------------------------------------------------------------------------------------------
