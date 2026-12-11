@@ -87,12 +87,13 @@ public class GotoScreen extends JelloCardScreen {
             this.card.addToList(panel);
         }
 
+        int initial = baritone || tab != BLOCK ? tab : COORDINATES;
         this.card.addToList(this.tabs = new NavList(this.card, "tabs", 0, 70, SIDEBAR,
-                Arrays.asList("Coordinates", "Waypoint", "Player", "Block", "Direction"), tab, this::showTab));
+                Arrays.asList("Coordinates", "Waypoint", "Player", "Block", "Direction"), initial, this::showTab));
         this.tabs.setEnabled(BLOCK, baritone);
-        this.showTab(baritone || tab != BLOCK ? tab : COORDINATES);
+        this.showTab(initial);
 
-        String back = "‹ Hub";
+        String back = "« Hub";
         add(this.card, new TextButton(this.card, "back", 30, h - 44, ResourceRegistry.JelloLightFont18.getWidth(back), 24,
                 ColorHelper.field27961, back, ResourceRegistry.JelloLightFont18))
                 .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
@@ -441,6 +442,7 @@ public class GotoScreen extends JelloCardScreen {
         private static final int LIMIT = 150;
         private final TextField search;
         private final PickList list;
+        private @Nullable String lastQuery;
 
         BlockTab(CustomGuiScreen parent, int width, int height) {
             super(parent, "block", width, height);
@@ -459,6 +461,10 @@ public class GotoScreen extends JelloCardScreen {
         public void updatePanelDimensions(int newHeight, int newWidth) {
             super.updatePanelDimensions(newHeight, newWidth);
             String query = this.search.getText().trim().toLowerCase(Locale.ROOT);
+            if (query.equals(this.lastQuery)) {
+                return;
+            }
+            this.lastQuery = query;
             List<PickList.Entry> starts = new ArrayList<>();
             List<PickList.Entry> contains = new ArrayList<>();
             for (Block block : BuiltInRegistries.BLOCK) {
