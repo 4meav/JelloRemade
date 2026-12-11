@@ -32,7 +32,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *     the player's tick).</li>
  * </ul>
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
+// Ported; acts in multiplayer only (as upstream). Remove once verified on a server.
 @InDevelopment
 public class AutoLog extends Module {
     private boolean logoutPending;

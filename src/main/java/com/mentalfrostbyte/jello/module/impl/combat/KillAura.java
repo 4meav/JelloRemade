@@ -13,7 +13,6 @@ import com.mentalfrostbyte.jello.event.impl.player.action.EventUseItem;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.combat.killaura.AttackRunnable;
 import com.mentalfrostbyte.jello.module.impl.combat.killaura.AuraESP;
@@ -69,8 +68,6 @@ import java.util.Map;
  *     attack-key {@code isPressed()} check, which consumed the player's clicks.</li>
  * </ul>
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
-@InDevelopment
 public class KillAura extends Module {
     /* Cross-module API, kept from upstream: read by AutoPotion, NoSlow, TargetStrafe, OldHitting and others. */
     public static boolean isActive = false;

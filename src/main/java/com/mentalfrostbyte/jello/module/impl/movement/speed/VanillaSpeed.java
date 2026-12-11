@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -14,7 +13,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Port of upstream {@code speed/VanillaSpeed}. Upstream pressed jump and never let go, so jump stayed held after
  * disabling; here AutoJump hands the key back to the keyboard on disable.
  */
-@InDevelopment
 public class VanillaSpeed extends Module {
     public VanillaSpeed() {
         super(ModuleCategory.MOVEMENT, "Vanilla", "Vanilla speed");
