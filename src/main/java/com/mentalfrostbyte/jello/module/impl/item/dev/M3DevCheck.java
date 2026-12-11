@@ -65,6 +65,13 @@ import com.mentalfrostbyte.jello.module.impl.player.FastEat;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
 import com.mentalfrostbyte.mixin.player.MinecraftRightClickDelayAccessor;
 import net.minecraft.world.phys.HitResult;
+import com.mentalfrostbyte.jello.module.impl.misc.AntiLevitation;
+import com.mentalfrostbyte.jello.module.impl.misc.PortalGui;
+import com.mentalfrostbyte.jello.module.impl.player.NoViewReset;
+import com.mentalfrostbyte.jello.module.impl.player.XCarry;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Development-only in-game check of lane M3's modules (temporary, like F2's compat test screen).
@@ -93,6 +100,8 @@ public final class M3DevCheck {
     private static @Nullable Step current;
     private static int stepTicks;
     private static boolean sawTimer;
+    private static int waitTicks;
+    private static double startPos;
     private static final List<String> results = new ArrayList<>();
     private static @Nullable LocalPlayer deathWitness;
 
@@ -482,6 +491,77 @@ public final class M3DevCheck {
             cmd("clear @s");
         }, null, 10, false);
 
+        // NoStatusEffects: levitation and blindness given by the server are removed on the client; the player does not rise.
+        add("NoStatusEffects removes levitation and blindness", () -> {
+            cmd("effect clear @s");
+            setting(AntiLevitation.class, "Blindness", true);
+            enable(AntiLevitation.class);
+            startPos = mc.player.getY();
+            waitTicks = 0;
+            cmd("effect give @s levitation 10 2", "effect give @s blindness 10");
+        }, () -> ++waitTicks >= 20 && serverPlayer().hasEffect(MobEffects.LEVITATION)
+                && !mc.player.hasEffect(MobEffects.LEVITATION) && !mc.player.hasEffect(MobEffects.BLINDNESS)
+                && Math.abs(mc.player.getY() - startPos) < 0.2, 60, true);
+        add("NoStatusEffects off", () -> {
+            disable(AntiLevitation.class);
+            setting(AntiLevitation.class, "Blindness", false);
+            cmd("effect clear @s");
+        }, null, 10, false);
+
+        // Portals: the inventory stays open for 30 ticks while standing in a nether portal; with Portals off (control)
+        // vanilla closes it. Kept under the 80 ticks that would take the player to the Nether.
+        add("Portals enable", () -> {
+            cmd("setblock ~ ~ ~ nether_portal");
+            enable(PortalGui.class);
+        }, () -> isEnabled(PortalGui.class) && mc.level.getBlockState(mc.player.blockPosition()).is(Blocks.NETHER_PORTAL), 10, false);
+        add("Portals keeps inventory open in a portal", () -> {
+            mc.gui.setScreen(new InventoryScreen(mc.player));
+            waitTicks = 0;
+        }, () -> mc.gui.screen() instanceof InventoryScreen && ++waitTicks >= 30, 40, true);
+        add("Portals off: vanilla closes the inventory (control)", () -> disable(PortalGui.class),
+                () -> mc.gui.screen() == null, 10, true);
+        add("Portals cleanup", () -> cmd("setblock ~ ~ ~ air"), null, 40, false);
+
+        // NoRotate: a teleport with a rotation moves the player but keeps the client's yaw/pitch; with NoRotate off
+        // (control) the teleport sets them.
+        add("NoRotate keeps rotation on teleport", () -> {
+            mc.player.setYRot(0.0F);
+            mc.player.setXRot(0.0F);
+            startPos = mc.player.getZ();
+            enable(NoViewReset.class);
+            cmd("tp @s ~ ~ ~2 90 45");
+        }, () -> Math.abs(mc.player.getZ() - startPos - 2.0) < 0.1 && Math.abs(mc.player.getYRot()) < 0.01F
+                && Math.abs(mc.player.getXRot()) < 0.01F, 40, true);
+        add("NoRotate off: teleport sets rotation (control)", () -> {
+            disable(NoViewReset.class);
+            cmd("tp @s ~ ~ ~-2 90 45");
+        }, () -> Math.abs(mc.player.getYRot() - 90.0F) < 0.01F && Math.abs(mc.player.getXRot() - 45.0F) < 0.01F, 40, true);
+        add("NoRotate cleanup", () -> {
+            mc.player.setYRot(0.0F);
+            mc.player.setXRot(0.0F);
+        }, null, 5, false);
+
+        // XCarry: diamonds put in the 2x2 crafting grid stay there on the server after closing the inventory; with
+        // XCarry off (control) closing moves them back into the inventory.
+        add("XCarry enable", () -> {
+            cmd("clear @s", "item replace entity @s inventory.0 with diamond 5");
+            enable(XCarry.class);
+            mc.gui.setScreen(new InventoryScreen(mc.player));
+        }, () -> mc.gui.screen() instanceof InventoryScreen && count(Items.DIAMOND) == 5, 20, false);
+        add("XCarry keeps crafting grid on close", () -> {
+            ItemModuleUtil.clickInventory(9, 0, ContainerInput.PICKUP);
+            ItemModuleUtil.clickInventory(1, 0, ContainerInput.PICKUP);
+            mc.player.closeContainer();
+            waitTicks = 0;
+        }, () -> ++waitTicks >= 10 && mc.gui.screen() == null && serverPlayer().inventoryMenu.getSlot(1).getItem().is(Items.DIAMOND), 30, true);
+        add("XCarry off: closing returns the grid (control)", () -> {
+            disable(XCarry.class);
+            mc.gui.setScreen(new InventoryScreen(mc.player));
+        }, () -> mc.gui.screen() instanceof InventoryScreen, 10, false);
+        add("XCarry off: grid back in inventory", () -> mc.player.closeContainer(),
+                () -> serverPlayer().inventoryMenu.getSlot(1).getItem().isEmpty() && count(Items.DIAMOND) == 5, 30, true);
+        add("XCarry cleanup", () -> cmd("clear @s"), null, 5, false);
+
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
         }, null, 40, false);
@@ -537,6 +617,12 @@ public final class M3DevCheck {
 
     private static ItemStack hotbar(int slot) {
         return Minecraft.getInstance().player.getInventory().getItem(slot);
+    }
+
+    /** The integrated server's copy of the player (read across threads; test only). */
+    private static ServerPlayer serverPlayer() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
     }
 
     private static int hotbarCount(Item item) {
