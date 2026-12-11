@@ -16,8 +16,12 @@ void main() {
         discard;
     }
     vec4 color = vertexColor * ColorModulator;
-    if (!sigma_alpha_test(color.a, alphaTest)) {
+    if (!sigma_gui_test(color.a, alphaTest)) {
         discard;
     }
+#ifdef SIGMA_GUI_MASK_WRITE
+    fragColor = vec4(1.0);
+#else
     fragColor = color;
+#endif
 }
