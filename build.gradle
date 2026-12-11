@@ -9,7 +9,24 @@ base {
 
 repositories {
 	// Mod/library mavens are added here by the integrator when a lane requests a dependency.
+	// W1: vendored jars in libs/ (Baritone). Resolved as module components so Loom can nest them.
+	flatDir { dirs 'libs' }
 }
+
+// W1: vendored Baritone, checked against libs/*.sha256 before compiling.
+def baritoneJar = file('libs/baritone-api-fabric-1.20.0.jar')
+def baritoneSha = file('libs/baritone-api-fabric-1.20.0.jar.sha256')
+def verifyVendoredLibs = tasks.register('verifyVendoredLibs') {
+	inputs.files(baritoneJar, baritoneSha)
+	doLast {
+		def expected = baritoneSha.text.trim().split(/\s+/)[0].toLowerCase()
+		def actual = java.security.MessageDigest.getInstance('SHA-256').digest(baritoneJar.bytes).encodeHex().toString()
+		if (actual != expected) {
+			throw new GradleException("SHA-256 mismatch for ${baritoneJar.name}: expected ${expected}, got ${actual}")
+		}
+	}
+}
+tasks.named('compileJava') { dependsOn verifyVendoredLibs }
 
 loom {
 	accessWidenerPath = file("src/main/resources/sigma.classtweaker")
@@ -20,6 +37,14 @@ dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// W1: vendored official Baritone (LGPL-3.0, unmodified). API compile-time only; nested as jar-in-jar.
+	// A user-installed `baritone` jar in mods/ wins over the nested one (Fabric Loader root-mod priority).
+	compileOnly ':baritone-api-fabric:1.20.0'
+	include ':baritone-api-fabric:1.20.0'
+	if (!project.hasProperty('noBaritone')) {
+		localRuntime ':baritone-api-fabric:1.20.0'   // dev runClient only; `-PnoBaritone` tests the fallback
+	}
 
 	testImplementation platform("org.junit:junit-bom:5.11.4")
 	testImplementation "org.junit.jupiter:junit-jupiter"
@@ -44,6 +69,11 @@ java {
 	withSourcesJar()
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
+}
+
+// W1: LGPL-3.0 notice for the nested Baritone jar (research 07 §C.5.1).
+jar {
+	from('libs/licenses') { into 'META-INF/licenses' }
 }
 
 test {
