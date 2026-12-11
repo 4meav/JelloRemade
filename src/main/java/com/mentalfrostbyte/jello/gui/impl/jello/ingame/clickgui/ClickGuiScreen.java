@@ -95,7 +95,10 @@ public class ClickGuiScreen extends Screen {
             }
         }));
 
-        presence = new Spring(Spring.BOUNCY, 0.5F);
+        // With no animation pending the GUI is already open: a resize rebuild, or a reopen after it was closed some
+        // other way than its key (setScreen, another screen, a disconnect), which leaves animationStarted set.
+        // 1.16 drew those fully open at once (alpha 1 whenever no animation ran); otherwise the open plays from 0.5.
+        presence = new Spring(Spring.BOUNCY, animationCompleted ? 0.5F : 1.0F);
         this.blurOverlay = new BlurOverlay(this, this, "overlay");
         RenderUtil2.blur();
         RenderUtil2.setShaderParamsRounded(0.0F);
