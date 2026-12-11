@@ -555,6 +555,10 @@ final class GlWorld {
     }
 
     private static void triangle(float[] clip, float[] uv, int[] colors, int a, int b, int c, int provoking) {
+        if (GlState.cullFace && externalView == null && backFacing(clip, a, b, c)) {
+            return;
+        }
+
         boolean textured = externalView != null || GlState.texture2D && GlState.boundTexture != 0;
         float textureFlags = 0.0F;
         GpuTextureView view = externalView;
@@ -582,6 +586,18 @@ final class GlWorld {
             push(draw, clip[i * 4], clip[i * 4 + 1], clip[i * 4 + 2], clip[i * 4 + 3],
                     textured ? uv[i * 2] : 0.0F, textured ? uv[i * 2 + 1] : 0.0F, color, alpha);
         }
+    }
+
+    /**
+     * GL back-face test with the 1.16 defaults (cull BACK, front CCW in window space, y up) on clip-space vertices: the
+     * sign of the homogeneous (x, y, w) determinant is the facing of the triangle's visible part, also when the triangle
+     * crosses the camera plane. {@link #toRenderClip} leaves x, y and w as GL's. Lines, points and items are never culled.
+     */
+    private static boolean backFacing(float[] clip, int a, int b, int c) {
+        double x0 = clip[a * 4], y0 = clip[a * 4 + 1], w0 = clip[a * 4 + 3];
+        double x1 = clip[b * 4], y1 = clip[b * 4 + 1], w1 = clip[b * 4 + 3];
+        double x2 = clip[c * 4], y2 = clip[c * 4 + 1], w2 = clip[c * 4 + 3];
+        return x0 * (y1 * w2 - w1 * y2) - y0 * (x1 * w2 - w1 * x2) + w0 * (x1 * y2 - y1 * x2) < 0.0;
     }
 
     /**

@@ -290,6 +290,8 @@ public final class GlState {
         // 1.16 WorldRenderer.updateCameraAndRender ends with shadeModel(GL_FLAT) and disableBlend().
         shadeModel = GL11.GL_FLAT;
         blend = false;
+        // EventRender3D ran with vanilla's resting cull state: back faces culled, front CCW.
+        cullFace = true;
         beginMode = -1;
         imCount = 0;
         RenderSystem116.syncCacheWithState();
