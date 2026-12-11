@@ -266,3 +266,50 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
 - ~~Still throwing TODO(D)~~: resolved on main @6abbe60, except `BlockUtil.rayTrace(yaw, pitch, range, EventMotion)`, which M2 does not call.
 - **26.x protocol note, all lanes (no contract change):** the server accepts one position packet per client tick and disconnects on a second one (`invalid_player_movement`, `ServerGamePacketListenerImpl.receivedPositionThisTick`; only `ServerboundClientTickEndPacket` clears it). A module that sends its own `ServerboundMovePlayerPacket.Pos`/`PosRot` next to the normal one must follow each with `ServerboundClientTickEndPacket.INSTANCE`, and anything that holds packets (Blink) must hold the tick ends too. M2 fixed Blink, NCPLongJump (High), VClip, VClipPhase, VanillaLegitNoFall and BasicClickTP. Outside M2: `combat/criticals/PacketCriticals` sends extra positions the same way.
 - **Event bus note, all lanes (no contract change):** `EventBus.register` reads `getDeclaredMethods()` only, so `@EventTarget` methods inherited from a superclass never fire. NoFall "Water Bucket" (extends AutoMLG) declares its listeners again; no other module inherits listeners today.
+## Lane SCHEM (schematic builder & printer), 2026-12-11
+### CR-SCHEM-1: C5 `PathingService` schematic build (SCHEM → W1), additive defaults like CR-W1-3
+- **Why:** "Build with Baritone" hands the active placement to Baritone's `IBuilderProcess`. Until C5 has a build call, SCHEM reaches Baritone the way W1 does: it calls `BaritoneProbe.check()`, then loads its own isolated `jello/schematic/baritone` package by name. That package holds `BaritoneBuilderFactory` and `BaritoneSchematicBuilder` (`build(name, ISchematic, origin)`, `pause`/`resume`/`isPaused`, `cancelEverything`). With this CR, W1 owns the only `baritone.*` builder code and SCHEM deletes that package.
+- **Proposed** (`jello.pathing`; the spec is an interface so pathing does not depend on `jello.schematic`; SCHEM's `PlacementView` adapts to it):
+```java
+/** A world-aligned box of wanted states (mirror/rotation already applied). Read from Baritone's thread: must be immutable. */
+public interface BuildSpec {
+    BlockPos min();                       // minimum world corner
+    Vec3i size();                         // box size
+    /** Wanted state at a world position, or null to leave the cell alone (outside the layers, structure void). */
+    @Nullable BlockState desiredAt(int x, int y, int z);
+}
+/** Builds the spec; air cells are dug out only when clearAir. Replaces any running build. False when unavailable. */
+default boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) { return false; }
+/** True while a build runs, paused included. Pause, resume and stop use the existing pause(owner)/resume(owner)/stop(). */
+default boolean isBuilding() { return false; }
+```
+- **No `buildProgress()` needed:** Baritone reports no progress. SCHEM scans the world itself (`schematic.ProgressTracker`, 40k cells/tick) for the progress strip and the material list.
+- **Mapping in W1's backend:** `IBuilderProcess.build(name, new ISchematic{...}, spec.min())`:
+  - `inSchematic` = `desiredAt != null && (clearAir || !air)`.
+  - `desiredState` = `desiredAt` or `current`.
+  - `isBuilding` = `getBuilderProcess().isActive()`.
+  - SCHEM's `BaritoneSchematicBuilder.ViewSchematic` is the reference.
+
+### SCHEM integrator lines (frozen files; applied only temporarily for the harness, reverted)
+- `ModuleRegistry` (shared list, after `InfinityMiner`): `modules.add(new com.mentalfrostbyte.jello.module.impl.world.Printer());`
+- `GuiManager.registerJello()` and its import:
+```java
+import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
+replacementScreens.put(SchematicsHolder.class, JELLO + "schematic.SchematicsScreen");
+screenToScreenName.put(SchematicsHolder.class, "Schematics");
+```
+- No `fabric.mod.json` change. The dev harness `jello/schematic/dev/SchemDevHarness` (TODO(release-remove)) is installed from the Printer constructor through Fabric `ClientTickEvents`, with no mixin, and only when `SIGMA_SCHEM_TEST` is set in a development launch.
+
+### SCHEM → D: `.schematic` command (alias `.schem`)
+Every call goes through `SchematicManager.get()` (`files()`, `refresh()`, `select(file, origin)`, `active()`, `activeView()`, `changed()`, `deselect()`, `progress()`), `SchematicBuilder.get()` and the Printer module.
+- `.schematic` → opens `new SchematicsScreen()` (or the holder).
+- `.schematic list [filter]` → `refresh()` and print `files()`.
+- `.schematic load <file>` → `select(relative, null)`. Suggestions come from `files()` relative paths.
+- `.schematic origin here|look|<x> <y> <z>` → `active().setOrigin(...)`, then `changed()`.
+- `.schematic rotate 0|90|180|270` → `setRotation`.
+- `.schematic mirror none|lr|fb` → `setMirror`.
+- `.schematic layers <from> [to] | all` → `setLayers(from-1, to-1 | Placement.ALL)`, 1-based for the user.
+- `.schematic build|pause|resume|stop` → `SchematicBuilder.get().start(activeView(), false)` / `pause()` / `resume()` / `stop()`.
+- `.schematic print` → toggles `Printer`.
+- `.schematic info` → name, size, `progress()`.
+- `.schematic hide` → `deselect()`.
