@@ -1,8 +1,8 @@
 diff --git a/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/KeyManager.java b/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/KeyManager.java
-index e98b767..74afb89 100644
+index 076aaff..8f31683 100644
 --- a/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/KeyManager.java
 +++ b/src/main/java/com/mentalfrostbyte/jello/gui/impl/jello/KeyManager.java
-@@ -40,6 +40,15 @@ public class KeyManager {
+@@ -40,6 +40,13 @@ public class KeyManager {
      public static final String BARITONE_HUB_SCREEN = "Baritone Hub";
      public static final String DEFAULT_BARITONE_HUB_KEY = "key.keyboard.b";
      public static final String UNBOUND = "key.keyboard.unknown";
@@ -13,12 +13,10 @@ index e98b767..74afb89 100644
 +    public static final String COMMAND_PALETTE_SCREEN = "Command Palette";
 +    public static final String CTRL_CHORD = "ctrl+";
 +    public static final String DEFAULT_COMMAND_PALETTE_KEY = CTRL_CHORD + "key.keyboard.space";
-+    /** Version of the "keybinds" array; 2 added the Command Palette default to existing configs once. */
-+    private static final int KEYBINDS_VERSION = 2;
  
      private static final Map<Integer, String> GLFW_TO_NAME = new HashMap<>();
      private static final Map<String, Integer> NAME_TO_GLFW = new HashMap<>();
-@@ -54,6 +63,7 @@ public class KeyManager {
+@@ -54,6 +61,7 @@ public class KeyManager {
          if (freshConfig) {
              this.boundables.add(new Bound(DEFAULT_CLICK_GUI_KEY, null, CLICK_GUI_SCREEN));
              this.boundables.add(new Bound(DEFAULT_BARITONE_HUB_KEY, null, BARITONE_HUB_SCREEN));
@@ -26,7 +24,7 @@ index e98b767..74afb89 100644
          }
      }
  
-@@ -119,9 +129,22 @@ public class KeyManager {
+@@ -119,9 +127,22 @@ public class KeyManager {
       * mode and before a mode is picked.
       */
      public static void dispatchPress(String keyName) {
@@ -50,28 +48,65 @@ index e98b767..74afb89 100644
          }
      }
  
-@@ -162,6 +185,7 @@ public class KeyManager {
+@@ -170,6 +191,15 @@ public class KeyManager {
+             obj.addProperty("key", -1);
              keybinds.add(obj);
          }
++        if (this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null) {
++            // Lane UX: same explicit "unbound" entry for the Command Palette.
++            JsonObject obj = new JsonObject();
++            obj.addProperty("type", "screen");
++            obj.addProperty("target", COMMAND_PALETTE_SCREEN);
++            obj.addProperty("keyName", UNBOUND);
++            obj.addProperty("key", -1);
++            keybinds.add(obj);
++        }
          config.add("keybinds", keybinds);
-+        config.addProperty("keybindsVersion", KEYBINDS_VERSION);
      }
  
-     /**
-@@ -212,6 +236,13 @@ public class KeyManager {
-                 }
-             }
+@@ -185,6 +215,7 @@ public class KeyManager {
+         JsonElement keybindsElement = config == null ? null : config.get("keybinds");
+         if (keybindsElement == null || !keybindsElement.isJsonArray()) {
+             this.addDefaultHubBind();
++            this.addDefaultPaletteBind();
+             return;
          }
+ 
+@@ -201,6 +232,7 @@ public class KeyManager {
+         }
+ 
+         boolean hubMentioned = false;
++        boolean paletteMentioned = false;
+         for (JsonElement element : keybindsElement.getAsJsonArray()) {
+             if (element == null || !element.isJsonObject()) {
+                 continue;
+@@ -213,6 +245,9 @@ public class KeyManager {
+             if ("screen".equals(type) && BARITONE_HUB_SCREEN.equals(target)) {
+                 hubMentioned = true;
+             }
++            if ("screen".equals(type) && COMMAND_PALETTE_SCREEN.equals(target)) {
++                paletteMentioned = true;
++            }
+             if (type == null || target == null || !isBound(keyName)) {
+                 continue;
+             }
+@@ -233,6 +268,16 @@ public class KeyManager {
+         if (!hubMentioned) {
+             this.addDefaultHubBind();
+         }
++        if (!paletteMentioned) {
++            this.addDefaultPaletteBind();
++        }
++    }
 +
-+        // Configs written before the Command Palette get its default once (an explicit unbind later sticks).
-+        JsonElement version = config.get("keybindsVersion");
-+        boolean old = version == null || !version.isJsonPrimitive() || version.getAsInt() < KEYBINDS_VERSION;
-+        if (old && this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null && this.getBindedObjects(DEFAULT_COMMAND_PALETTE_KEY).isEmpty()) {
-+            this.bindScreen(DEFAULT_COMMAND_PALETTE_KEY, COMMAND_PALETTE_SCREEN);
++    /** Lane UX: a config that predates the Command Palette gets Ctrl+Space, unless that chord already has a bind. */
++    private void addDefaultPaletteBind() {
++        if (this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null && this.getBindedObjects(DEFAULT_COMMAND_PALETTE_KEY).isEmpty()) {
++            this.boundables.add(new Bound(DEFAULT_COMMAND_PALETTE_KEY, null, COMMAND_PALETTE_SCREEN));
 +        }
      }
  
-     private static String readKeyName(JsonObject json) {
+     private void addDefaultHubBind() {
 diff --git a/src/main/java/com/mentalfrostbyte/mixin/core/KeyboardInputMixin.java b/src/main/java/com/mentalfrostbyte/mixin/core/KeyboardInputMixin.java
 index d15e9b3..842d57e 100644
 --- a/src/main/java/com/mentalfrostbyte/mixin/core/KeyboardInputMixin.java

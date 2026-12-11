@@ -40,7 +40,7 @@ public class EmptyState extends CustomGuiScreen {
         this.action = action;
         this.onClick((screen, mouseButton) -> {
             if (mouseButton == 0 && this.action != null && this.inButton(this.mouseX - this.method13271() + this.xA, this.mouseY - this.method13272() + this.yA)) {
-                UxRender.sound("select");
+                UxRender.sound("click");
                 this.action.run();
             }
         });

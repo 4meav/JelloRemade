@@ -98,7 +98,7 @@ public class CommandPalette extends Screen {
         this.refilter();
         this.highlight.snap(this.selectedRow() != null ? this.selectedRow().y() : 0.0F);
         this.panelH.snap(this.targetPanelH() * 0.92F);
-        UxRender.sound("open");
+        UxRender.sound("pop");
     }
 
     /** Opens the palette in a non-pausing host. */
@@ -284,7 +284,7 @@ public class CommandPalette extends Screen {
     public void closeQuietly() {
         if (!this.closed) {
             this.closed = true;
-            UxRender.sound("close");
+            UxRender.sound("click");
             UxScreens.close();
         }
     }
@@ -299,7 +299,7 @@ public class CommandPalette extends Screen {
     public void runSelected() {
         PaletteItem item = this.selectedItem();
         if (item != null && item.run != null) {
-            UxRender.sound("select");
+            UxRender.sound("click");
             item.run.accept(this);
         }
     }
@@ -308,7 +308,7 @@ public class CommandPalette extends Screen {
         PaletteItem item = this.selectedItem();
         if (item != null && item.tab != null) {
             item.tab.run();
-            UxRender.sound("toggle");
+            UxRender.sound("switch");
         }
     }
 
@@ -482,7 +482,7 @@ public class CommandPalette extends Screen {
         }
         this.mode = Mode.NORMAL;
         this.moreOpen.target(0.0F);
-        UxRender.sound("select");
+        UxRender.sound("click");
         item.more.get(index).run().accept(this);
     }
 

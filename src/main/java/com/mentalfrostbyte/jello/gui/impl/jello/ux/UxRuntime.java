@@ -30,6 +30,8 @@ public final class UxRuntime {
 
     public static void tick(Minecraft mc) {
         try {
+            // The harness picks the client mode itself, so it ticks before the client is set up.
+            UxDevHarness.tick(mc);
             if (Client.getInstance().moduleManager == null) {
                 return;
             }
@@ -48,7 +50,6 @@ public final class UxRuntime {
                 StatusPill.tick();
                 WelcomeTour.tick(mc);
             }
-            UxDevHarness.tick(mc);
         } catch (RuntimeException e) {
             LOGGER.error("UX tick failed", e);
         }

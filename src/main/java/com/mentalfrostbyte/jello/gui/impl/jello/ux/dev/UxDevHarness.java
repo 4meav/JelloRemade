@@ -71,6 +71,10 @@ public final class UxDevHarness {
     private UxDevHarness() {
     }
 
+    public static boolean active() {
+        return ENABLED;
+    }
+
     public static boolean enabled(String scenario) {
         return SCENARIOS.contains(scenario);
     }

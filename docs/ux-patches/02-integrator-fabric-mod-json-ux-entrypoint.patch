@@ -1,5 +1,5 @@
 diff --git a/src/main/resources/fabric.mod.json b/src/main/resources/fabric.mod.json
-index b02c7de..04beebd 100644
+index d5d90ce..8ef3354 100644
 --- a/src/main/resources/fabric.mod.json
 +++ b/src/main/resources/fabric.mod.json
 @@ -10,7 +10,8 @@

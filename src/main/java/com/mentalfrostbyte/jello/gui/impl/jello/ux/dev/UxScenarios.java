@@ -8,7 +8,11 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.CommandPalette;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.pathing.GotoHandle;
+import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
@@ -76,7 +80,13 @@ final class UxScenarios {
         step(steps, 5, "settings query", mc -> palette().setQuery("range"));
         step(steps, 15, "shot settings", mc -> shot(mc, "spotlight-7-settings"));
         step(steps, 0, "esc", mc -> UxDevHarness.press(mc, InputConstants.KEY_ESCAPE));
-        step(steps, 15, "ctrl+space", mc -> UxDevHarness.press(mc, InputConstants.KEY_SPACE, UxDevHarness.CTRL));
+        step(steps, 15, "ctrl+space", mc -> {
+            LOGGER.info("[UX harness] before Ctrl+Space: screen={} chordBinds={} ctrlFlag={}", mc.gui.screen(),
+                    com.mentalfrostbyte.Client.getInstance().moduleManager.getKeyManager().getBindedObjects("ctrl+key.keyboard.space").size(),
+                    new net.minecraft.client.input.KeyEvent(InputConstants.KEY_SPACE, 0, UxDevHarness.CTRL).hasControlDown());
+            UxDevHarness.press(mc, InputConstants.KEY_SPACE, UxDevHarness.CTRL);
+            LOGGER.info("[UX harness] after Ctrl+Space: screen={}", mc.gui.screen());
+        });
         step(steps, 15, "check keybind", mc -> {
             boolean open = palette() != null;
             LOGGER.info("[UX harness] Ctrl+Space through KeyManager opened the palette: {}", open);
@@ -109,9 +119,16 @@ final class UxScenarios {
         step(steps, 40, "shot path", mc -> shot(mc, "pill-5-path"));
         step(steps, 60, "shot path later", mc -> shot(mc, "pill-6-path-progress"));
         step(steps, 0, "stop", mc -> PathingService.get().stop());
-        step(steps, 30, "goto home", mc -> PaletteIndex.gotoWaypoint(UxDevHarness.waypoint(mc, "Home", 24, 18)));
-        until(steps, () -> !PathingService.get().status().isActive(), "wait arrive", mc -> {
+        step(steps, 30, "goto near", mc -> {
+            Waypoint near = Waypoint.create("Camp", mc.player.blockPosition().offset(10, 0, 6), mc.level.dimension(),
+                    0xFF3B9BFD, "pin", Waypoint.Type.MANUAL);
+            WaypointStore.current().add(near);
+            GotoHandle handle = PathingService.get().goTo(near, GotoOptions.defaults(near.name()));
+            LOGGER.info("[UX harness] goto near: accepted={} reason={} status={}", handle.accepted(), handle.failureReason(), PathingService.get().status());
         });
+        step(steps, 20, "path started", mc -> LOGGER.info("[UX harness] status {}", PathingService.get().status()));
+        until(steps, () -> !PathingService.get().status().isActive(), "wait arrive", mc ->
+                LOGGER.info("[UX harness] arrived? status {}", PathingService.get().status()));
         step(steps, 8, "shot arrived", mc -> shot(mc, "pill-7-arrived"));
         step(steps, 100, "music", mc -> NowPlayingSource.install(new DemoMusicSource()));
         step(steps, 30, "shot music", mc -> shot(mc, "pill-8-music"));
