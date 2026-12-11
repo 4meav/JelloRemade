@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.world;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BlockListSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -54,7 +53,6 @@ import java.util.List;
  * <p>TODO(B): the target box ({@code EventRender3D}, collision bounds, {@code Color} at alpha 0.4, no depth test) once
  * lane B's 3D box helper (C3 {@code render3DColoredBox}) and lane A's {@code EventRender3D} hook are on main.
  */
-@InDevelopment
 public class Nuker extends Module {
 	private static volatile boolean holdingBreak;
 

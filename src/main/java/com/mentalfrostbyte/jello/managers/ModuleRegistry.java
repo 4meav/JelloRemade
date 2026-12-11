@@ -159,6 +159,9 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.item.AutoEat());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.item.AutoReplenish());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.item.ChestSwap());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.item.craft.AutoCraft());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.item.craft.AutoSmelt());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.item.craft.AutoBrew());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AntiAFK());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AutoFish());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.MiddleClickExtra());
@@ -167,6 +170,8 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AutoMend());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.NoInteract());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.FakePlayer());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.seed.OreSim());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.seed.SlimeChunks());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.FreeLook());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.Zoom());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.NoRender());
@@ -174,6 +179,12 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BetterTab());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.LightOverlay());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.LogoutSpots());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.HoleESP());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.VoidESP());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BreakIndicators());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BlockSelection());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.TunnelESP());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.TrailFinder());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.ItemESP());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.Chams());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.SkeletonESP());

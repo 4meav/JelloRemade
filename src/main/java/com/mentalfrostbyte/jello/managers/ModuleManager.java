@@ -155,8 +155,9 @@ public class ModuleManager {
      * the event bus and calls {@link Module#initialize()}.
      */
     public JsonObject load(JsonObject json) {
+        // Quiet: each module's setting observers run once, after its entry is applied (CR-C2-2).
         for (Module module : this.moduleMap.values()) {
-            module.resetModuleState();
+            module.resetModuleState(false);
         }
 
         JsonElement mods = json == null ? null : json.get("mods");
@@ -191,6 +192,11 @@ public class ModuleManager {
         }
 
         for (Module module : this.moduleMap.values()) {
+            // Modules without an entry (or whose entry skipped Module.initialize) keep their defaults: notify them too.
+            if (!module.areSettingObserversNotified()) {
+                module.notifySettingObservers();
+            }
+
             if (module.isEnabled()) {
                 EventBus.register(module);
                 if (module instanceof ModuleWithModuleSettings withModes && withModes.parentModule != null) {

@@ -33,12 +33,14 @@ import java.nio.file.Files;
  * <p>
  * Opened with F7 in a development environment. With the environment variable {@code SIGMA_COMPAT_TEST} set, it opens
  * itself over the first screen after loading; with {@code SIGMA_COMPAT_TEST_OUT} set to a PNG path it also saves a screenshot there
- * after 30 frames and, in that automatic mode, stops the game. Remove before release (temporary, lane F2).
+ * after 30 frames and, in that automatic mode, stops the game. {@code SIGMA_COMPAT_TEST_PAGE=fonts} shows the font page
+ * instead. Remove before release (temporary, lane F2).
  */
 public final class CompatTestScreen extends Screen {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean AUTO_OPEN = System.getenv("SIGMA_COMPAT_TEST") != null && !WorldTest.AUTO;
     private static final @Nullable String SCREENSHOT_PATH = System.getenv("SIGMA_COMPAT_TEST_OUT");
+    private static final boolean FONT_PAGE = "fonts".equals(System.getenv("SIGMA_COMPAT_TEST_PAGE"));
     private static boolean autoOpened;
 
     private final @Nullable Screen parent;
@@ -110,7 +112,11 @@ public final class CompatTestScreen extends Screen {
         this.frames++;
         SigmaFrame.begin(graphics, false);
         try {
-            this.draw();
+            if (FONT_PAGE) {
+                this.drawFonts();
+            } else {
+                this.draw();
+            }
         } finally {
             SigmaFrame.end();
         }
@@ -201,6 +207,63 @@ public final class CompatTestScreen extends Screen {
         RenderUtil.startScissor(40.0F, 430.0F, 200.0F, 30.0F);
         RenderUtil.drawString(ResourceRegistry.JelloLightFont25, 30.0F, 432.0F, "Clipped by the scissor box on both sides", 0xFFFFD166);
         RenderUtil.restoreScissor();
+    }
+
+    /** Distance-field glyphs: chars outside the 1.16 atlas, scaled text, and tabular digits. */
+    private void drawFonts() {
+        RenderUtil.drawRect(0.0F, 0.0F, (float) SigmaFrame.getWindowWidth(), (float) SigmaFrame.getWindowHeight(), 0xFF202028);
+        RenderUtil.drawString(ResourceRegistry.JelloLightFont25, 20.0F, 14.0F, "Loading… ← ↑ → ↓ ✓ ★ — “quotes” €5 ™", 0xFFFFFFFF);
+        RenderUtil.drawString(ResourceRegistry.JelloLightFont20, 20.0F, 50.0F, "Привет · Ελληνικά · 日本語のテキスト · 한국어 · İstanbul Łódź", 0xFFB0D0FF);
+        RenderUtil.drawString(ResourceRegistry.JelloMediumFont20, 20.0F, 82.0F, "Medium 20 with shadow → 100% … ✓", 0xFFFFFFFF,
+                FontSizeAdjust.field14488, FontSizeAdjust.field14489, true);
+        RenderUtil.drawString(ResourceRegistry.JelloLightFont12, 20.0F, 114.0F, "Light 12: Café naïve … → ✓ 日本 Ж", 0xFFFFFFFF);
+
+        // Scaled text (glScalef): distance-field glyphs for all chars.
+        float[] scales = {2.5F, 1.5F, 0.75F};
+        float y = 140.0F;
+        for (float scale : scales) {
+            GL11.glPushMatrix();
+            GL11.glTranslatef(20.0F, y, 0.0F);
+            GL11.glScalef(scale, scale, 1.0F);
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont20, 0.0F, 0.0F, "Scaled x" + scale + " Jello → …", 0xFFFFFFFF);
+            GL11.glPopMatrix();
+            y += 28.0F * scale + 6.0F;
+        }
+
+        // Tabular digits: proportional (left) vs tabular() (right), the same numbers stacked.
+        String[] numbers = {"X 1111.1  Y 64.0", "X 8088.8  Y 71.5", "X -123.4  Y 100.9", "Ping 17ms  ETA 1:01"};
+        for (int i = 0; i < numbers.length; i++) {
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont20, 20.0F, 290.0F + i * 24.0F, numbers[i], 0xFFE9C46A);
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont20.tabular(), 300.0F, 290.0F + i * 24.0F, numbers[i], 0xFF2A9D8F);
+        }
+
+        RenderUtil.drawString(ResourceRegistry.JelloLightFont14, 20.0F, 392.0F, "proportional", 0xFF808080);
+        RenderUtil.drawString(ResourceRegistry.JelloLightFont14, 300.0F, 392.0F, "tabular()", 0xFF808080);
+        int width = ResourceRegistry.JelloLightFont20.tabular().getWidth("0123456789");
+        RenderUtil.drawRect(300.0F, 420.0F, 300.0F + width, 422.0F, 0xFF2A9D8F);
+
+        // Glyphs first drawn on later frames: their fields are written into an atlas page already on the GPU.
+        GL11.glPushMatrix();
+        GL11.glTranslatef(560.0F, 425.0F, 0.0F);
+        GL11.glScalef(1.5F, 1.5F, 1.0F);
+        RenderUtil.drawString(ResourceRegistry.JelloLightFont20.tabular(), 0.0F, 0.0F, "frame " + this.frames + " → " + (char) ('А' + this.frames % 32), 0xFFE9C46A);
+        GL11.glPopMatrix();
+
+        // Bitmap (1.00) next to distance field (1.03): the switch a zoom animation crosses.
+        float[] near = {1.0F, 1.03F};
+        for (int i = 0; i < near.length; i++) {
+            GL11.glPushMatrix();
+            GL11.glTranslatef(560.0F, 290.0F + i * 30.0F, 0.0F);
+            GL11.glScalef(near[i], near[i], 1.0F);
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont20, 0.0F, 0.0F, "Jello Light x" + near[i], 0xFFFFFFFF);
+            GL11.glPopMatrix();
+            GL11.glPushMatrix();
+            GL11.glTranslatef(560.0F, 350.0F + i * 30.0F, 0.0F);
+            GL11.glScalef(near[i], near[i], 1.0F);
+            RenderUtil.drawString(ResourceRegistry.JelloMediumFont20, 0.0F, 0.0F, "Medium x" + near[i], 0xFFFFFFFF);
+            GL11.glPopMatrix();
+        }
+        RenderUtil.drawString(ResourceRegistry.JelloLightFont20.tabular(), 300.0F, 424.0F, "0123456789", 0xFFFFFFFF);
     }
 
     @Override

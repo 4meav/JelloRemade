@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.hud.HudLayout;
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
@@ -220,7 +221,14 @@ public final class HudCapture {
         STEPS.add(new Step(10300, () -> capture(mc, "scoreboard")));
         // TabGUI navigation through EventKeyPress (GLFW codes, as lane A fires them).
         STEPS.add(new Step(10400, () -> key(GLFW.GLFW_KEY_DOWN)));
-        STEPS.add(new Step(10500, () -> key(GLFW.GLFW_KEY_RIGHT)));
+        // Without HQ blur TabGUI's backdrop is a vertical gradient of sampled screen colours (per-vertex colours:
+        // needs GL_SMOOTH). The samples ease in over several frames.
+        STEPS.add(new Step(10500, () -> {
+            key(GLFW.GLFW_KEY_RIGHT);
+            GuiManager.get().setHqIngameBlur(false);
+        }));
+        STEPS.add(new Step(10950, () -> capture(mc, "tabgui_open_no_hq_blur")));
+        STEPS.add(new Step(11050, () -> GuiManager.get().setHqIngameBlur(true)));
         STEPS.add(new Step(11300, () -> capture(mc, "tabgui_open")));
         STEPS.add(new Step(11400, () -> key(GLFW.GLFW_KEY_LEFT)));
         STEPS.add(new Step(11500, () -> command(mc, "scoreboard objectives remove m6")));
@@ -337,13 +345,23 @@ public final class HudCapture {
             }
         }));
         STEPS.add(new Step(20600, () -> capture(mc, "p1_text_editing")));
-        STEPS.add(new Step(20700, () -> {
+        // Escape through the screen host, as a real key press: first it leaves the format field, then it closes.
+        STEPS.add(new Step(20700, () -> hostEscape(mc)));
+        STEPS.add(new Step(20800, () -> {
             HudEditorScreen editor = editor();
-            if (editor != null) {
-                editor.keyPressed(GLFW.GLFW_KEY_ENTER);
+            if (editor == null || editor.textField() != null) {
+                Client.logger.error("HUD capture: Escape in the format field should leave the field and keep the editor");
+            }
+            hostEscape(mc);
+        }));
+        STEPS.add(new Step(21000, () -> {
+            if (editor() != null) {
+                Client.logger.error("HUD capture: Escape did not close the HUD editor");
+                mc.gui.setScreen(null);
+            } else {
+                Client.logger.info("HUD capture: Escape left the format field, then closed the editor");
             }
         }));
-        STEPS.add(new Step(20800, () -> mc.gui.setScreen(null)));
         STEPS.add(new Step(21400, () -> capture(mc, "p1_text")));
         STEPS.add(new Step(21500, () -> {
             HudLayoutStore.reset(TextElement.ID);
@@ -362,10 +380,17 @@ public final class HudCapture {
         STEPS.add(new Step(22700, () -> setMusicPlaying(false)));
         // CR-A-1 suffix in Jello ActiveMods: a dev-only module with a suffix, put straight into ActiveMods' list
         // (not the module registry) and taken out again.
+        // No suffix first, then a long one: the row re-sorts to the top and glides there.
         STEPS.add(new Step(22800, () -> activeModsSuffixTest(true)));
-        STEPS.add(new Step(23600, () -> capture(mc, "activemods_suffix")));
-        STEPS.add(new Step(23700, () -> activeModsSuffixTest(false)));
-        STEPS.add(new Step(23900, () -> {
+        STEPS.add(new Step(23400, () -> capture(mc, "activemods_suffix_before")));
+        STEPS.add(new Step(23500, () -> suffixText = "1,234 / 5,000 blocks"));
+        STEPS.add(new Step(23650, () -> capture(mc, "activemods_suffix_glide")));
+        STEPS.add(new Step(24300, () -> capture(mc, "activemods_suffix")));
+        STEPS.add(new Step(24400, () -> {
+            activeModsSuffixTest(false);
+            suffixText = null;
+        }));
+        STEPS.add(new Step(24600, () -> {
         }));
     }
 
@@ -384,11 +409,12 @@ public final class HudCapture {
         }
     }
 
+    private static volatile String suffixText;
     private static final Module SUFFIX_TEST = new Module(com.mentalfrostbyte.jello.module.data.ModuleCategory.WORLD,
             "Suffix Test", "HUD capture only") {
         @Override
         public String getSuffix() {
-            return "38/64";
+            return suffixText;
         }
     };
 
@@ -436,6 +462,12 @@ public final class HudCapture {
             field.setBoolean(Client.getInstance().musicManager, playing);
         } catch (ReflectiveOperationException e) {
             Client.logger.error("HUD capture: could not fake the music player", e);
+        }
+    }
+
+    private static void hostEscape(Minecraft mc) {
+        if (mc.gui.screen() instanceof SigmaScreenHost host) {
+            host.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
         }
     }
 

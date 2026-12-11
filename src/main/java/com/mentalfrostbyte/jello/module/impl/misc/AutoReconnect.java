@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.misc;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
@@ -32,7 +31,6 @@ import org.jetbrains.annotations.Nullable;
  *   <li>The "Reconnect" button on the disconnected screen is lane C2's UI; it calls the static hooks below.</li>
  * </ul>
  */
-@InDevelopment
 public class AutoReconnect extends Module {
 	private static boolean hooksRegistered;
 	private static @Nullable ServerData lastServer;

@@ -39,6 +39,10 @@ import java.nio.file.Path;
  *   <li>{@code -Dsigma.c2.shotClick=true}: left-clicks at {@code shotMouse} halfway through the delay;
  *   {@code -Dsigma.c2.shotClicks=2} double-clicks.</li>
  *   <li>{@code -Dsigma.c2.shotConnect=host:port}: connects there first (a refused port shows the disconnected screen).</li>
+ *   <li>{@code -Dsigma.c2.shotSeq=mainmenu,altmanager,...}: one screenshot per screen in one run; {@code shot} is then a
+ *   directory and the files are {@code <mode>-<W>x<H>-s<guiScale>-<screen>.png}. Screens: {@code mainmenu changelog
+ *   altmanager altmanager-add multiplayer options disconnected directlogin}. {@code -Dsigma.c2.shotStep=<ms>} per screen
+ *   (default 3000).</li>
  * </ul>
  * Called every client tick from {@code mixin.menus.MinecraftDevShotMixin}. Remove once lane V's capture runner is on main.
  */
@@ -57,6 +61,12 @@ public final class DevShot {
     private static int clickState;
     private static final int CLICKS = Integer.getInteger("sigma.c2.shotClicks", 1);
     private static boolean done;
+    private static final String SEQ = System.getProperty("sigma.c2.shotSeq");
+    private static final long STEP = Long.getLong("sigma.c2.shotStep", 3000L);
+    private static int seqIndex = -1;
+    private static long seqAt;
+    private static Runnable pending;
+    private static long pendingAt;
 
     private DevShot() {
     }
@@ -82,6 +92,10 @@ public final class DevShot {
             connected = true;
             ServerData server = new ServerData("DevShot", CONNECT, ServerData.Type.OTHER);
             ConnectScreen.startConnecting(mc.gui.screen(), mc, ServerAddress.parseString(CONNECT), server, false, null);
+            return;
+        }
+        if (SEQ != null) {
+            sequence(mc);
             return;
         }
         boolean classic = Client.getInstance().clientMode == ClientMode.CLASSIC;
@@ -144,5 +158,95 @@ public final class DevShot {
                 mc.execute(mc::stop);
             }
         });
+    }
+
+    private static void sequence(Minecraft mc) {
+        String[] names = SEQ.split(",");
+        long now = Util.getMillis();
+        if (seqIndex < 0) {
+            seqIndex = 0;
+            open(mc, names[0].trim());
+            seqAt = now + STEP;
+            return;
+        }
+        if (pending != null && now >= pendingAt) {
+            Runnable action = pending;
+            pending = null;
+            action.run();
+        }
+        if (now < seqAt) {
+            return;
+        }
+
+        String name = names[seqIndex].trim();
+        String mode = Client.getInstance().clientMode.name().toLowerCase();
+        Path out = Path.of(OUT, mode + "-" + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight()
+                + "-s" + mc.getWindow().getGuiScale() + "-" + name + ".png");
+        boolean last = ++seqIndex >= names.length;
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
+            try (image) {
+                Files.createDirectories(out.toAbsolutePath().getParent());
+                image.writeToFile(out);
+                LOGGER.info("Wrote {}", out.toAbsolutePath());
+            } catch (IOException e) {
+                LOGGER.error("Could not write {}", out, e);
+            }
+            if (last && Boolean.getBoolean("sigma.c2.shotQuit")) {
+                mc.execute(mc::stop);
+            }
+        });
+        if (last) {
+            done = true;
+            return;
+        }
+        open(mc, names[seqIndex].trim());
+        seqAt = now + STEP;
+    }
+
+    private static void open(Minecraft mc, String name) {
+        boolean classic = Client.getInstance().clientMode == ClientMode.CLASSIC;
+        LOGGER.info("Opening {}", name);
+        switch (name) {
+            case "mainmenu" -> mc.gui.setScreen(new TitleScreen());
+            case "changelog" -> {
+                mc.gui.setScreen(new TitleScreen());
+                later(() -> {
+                    if (Client.getInstance().guiManager.getScreen() instanceof com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen menu) {
+                        menu.animateIn();
+                    }
+                });
+            }
+            case "altmanager" -> {
+                mc.gui.setScreen(new TitleScreen());
+                Client.getInstance().guiManager.handleScreen(classic ? new ClassicAltScreen() : new AltManagerScreen());
+            }
+            case "altmanager-add" -> {
+                mc.gui.setScreen(new TitleScreen());
+                if (classic) {
+                    Client.getInstance().guiManager.handleScreen(new AddAltScreen());
+                } else {
+                    Client.getInstance().guiManager.handleScreen(new AltManagerScreen());
+                    later(() -> {
+                        if (AltManagerScreen.instance != null) {
+                            AltManagerScreen.instance.toggleLoginDialog();
+                        }
+                    });
+                }
+            }
+            case "directlogin" -> {
+                mc.gui.setScreen(new TitleScreen());
+                Client.getInstance().guiManager.handleScreen(new DirectLoginScreen());
+            }
+            case "multiplayer" -> mc.gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new TitleScreen()));
+            case "options" -> mc.gui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(new TitleScreen(), mc.options));
+            case "disconnected" -> mc.gui.setScreen(new net.minecraft.client.gui.screens.DisconnectedScreen(new TitleScreen(),
+                    Component.translatable("connect.failed"), Component.literal("Connection refused: no further information")));
+            default -> LOGGER.warn("Unknown screen {}", name);
+        }
+    }
+
+    private static void later(Runnable action) {
+        pending = action;
+        pendingAt = Util.getMillis() + STEP / 2;
     }
 }

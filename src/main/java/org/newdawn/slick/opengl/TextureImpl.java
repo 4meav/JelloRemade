@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 
+import com.mentalfrostbyte.compat.gl.GlState;
 import org.lwjgl.BufferUtils;
 import org.newdawn.slick.opengl.renderer.Renderer;
 import org.newdawn.slick.opengl.renderer.SGL;
@@ -170,6 +171,18 @@ public class TextureImpl implements Texture {
             GL.glEnable(SGL.GL_TEXTURE_2D);
             GL.glBindTexture(target, textureID);
         }
+    }
+
+    /**
+     * Opt-in, not in 1.16 (where Slick textures minify with plain LINEAR): mipmaps built on upload and trilinear
+     * minification, for a large image drawn well below its size whose fine detail, such as baked-in text, LINEAR
+     * sampling would drop. Call it before the first draw.
+     *
+     * @return this texture
+     */
+    public TextureImpl mipmapped() {
+        GlState.mipmap(this.textureID);
+        return this;
     }
 
     /**

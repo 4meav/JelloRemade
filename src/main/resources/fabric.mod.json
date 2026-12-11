@@ -10,7 +10,8 @@
 	"environment": "client",
 	"entrypoints": {
 		"client": [
-			"com.mentalfrostbyte.SigmaMod"
+			"com.mentalfrostbyte.SigmaMod",
+			"com.mentalfrostbyte.jello.gui.impl.jello.ux.UxClient"
 		]
 	},
 	"mixins": [

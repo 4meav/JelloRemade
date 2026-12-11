@@ -218,9 +218,17 @@ public class HudEditorScreen extends Screen {
     public void keyPressed(int keyCode) {
         super.keyPressed(keyCode);
         if (this.textField != null) {
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            // Escape only leaves the format field (the field unfocuses itself); its edits are already applied.
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER || keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 this.closeTextField();
             }
+            return;
+        }
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            // Like every Sigma screen (the host leaves Escape to them): save, then close.
+            this.dragging = null;
+            HudLayoutStore.save();
+            Minecraft.getInstance().gui.setScreen(null);
             return;
         }
         if (this.selected == null || this.dragging != null) {
@@ -417,8 +425,8 @@ public class HudEditorScreen extends Screen {
         }
 
         String help = this.textField != null
-                ? "Placeholders: " + TextElement.PLACEHOLDERS + " · Enter to finish"
-                : "Drag to move · Right-click hide · Middle-click / R reset · Arrows nudge · PgUp/PgDn layer · Double-click Text to edit";
+                ? "Placeholders: " + TextElement.PLACEHOLDERS + " · Enter or Esc to finish"
+                : "Drag to move · Right-click hide · Middle-click / R reset · Arrows nudge · PgUp/PgDn layer · Double-click Text to edit · Esc to close";
         int helpWidth = ResourceRegistry.JelloLightFont14.getWidth(help);
         RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) ((screenWidth - helpWidth) / 2), (float) (screenHeight - 24), help, 0xC0FFFFFF);
 

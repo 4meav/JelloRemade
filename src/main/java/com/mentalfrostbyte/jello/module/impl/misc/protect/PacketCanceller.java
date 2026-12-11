@@ -9,7 +9,6 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketType;
 import team.sdhq.eventBus.annotations.EventTarget;
 
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -22,26 +21,14 @@ import java.util.Set;
 public class PacketCanceller extends Module {
     private final PacketTypeListSetting packets;
     private final BooleanSetting notify;
+    /** Read on the Netty thread; rebuilt by the setting's observer (edits and config loads, CR-C2-2). */
     private volatile Set<PacketType<?>> cancelled = Set.of();
-    /** The list {@link #cancelled} was built from: a config load replaces it without notifying observers. */
-    private volatile List<PacketType<?>> builtFrom;
 
     public PacketCanceller() {
         super(ModuleCategory.MISC, "PacketCanceller", "Cancels chosen incoming and outgoing packets");
         this.registerSetting(this.packets = new PacketTypeListSetting("Packets", "in/ = received, out/ = sent"));
         this.registerSetting(this.notify = new BooleanSetting("Notify", "Show a notification when a packet is cancelled", false));
-        this.refresh();
-    }
-
-    @Override
-    public void onEnable() {
-        this.refresh();
-    }
-
-    private void refresh() {
-        List<PacketType<?>> list = this.packets.getCurrentValue();
-        this.cancelled = Set.copyOf(list);
-        this.builtFrom = list;
+        this.packets.addObserver(setting -> this.cancelled = Set.copyOf(this.packets.getCurrentValue()));
     }
 
     @EventTarget
@@ -59,9 +46,6 @@ public class PacketCanceller extends Module {
     }
 
     private boolean matches(Packet<?> packet) {
-        if (this.builtFrom != this.packets.getCurrentValue()) {
-            this.refresh();
-        }
         if (packet == null || !this.cancelled.contains(packet.type())) {
             return false;
         }

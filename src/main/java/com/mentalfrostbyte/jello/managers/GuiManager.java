@@ -35,7 +35,6 @@ import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
-import org.newdawn.slick.opengl.TextureImpl;
 import team.sdhq.eventBus.EventBus;
 import org.slf4j.Logger;
 
@@ -326,9 +325,6 @@ public class GuiManager {
 
         SigmaFrame.begin(graphics, true);
         try {
-            // The frame reset leaves Slick's last-bound texture cached; when the watermark is the frame's first
-            // Slick draw, a stale cache skips its bind and it draws white (M6's finding; the real fix is lane B's).
-            TextureImpl.unbind();
             Watermark.draw();
             EventBus.call(new EventRender2DOffset());
         } finally {

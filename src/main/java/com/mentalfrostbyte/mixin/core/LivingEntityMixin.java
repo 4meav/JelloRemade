@@ -2,8 +2,11 @@ package com.mentalfrostbyte.mixin.core;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalDoubleRef;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
+import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventJump;
+import com.mentalfrostbyte.jello.hooks.ViaGates;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -23,12 +26,24 @@ import team.sdhq.eventBus.EventBus;
 public abstract class LivingEntityMixin {
 
     @Inject(method = "jumpFromGround", at = @At("HEAD"))
-    private void sigma$jump(CallbackInfo ci, @Share("jump") LocalRef<EventJump> jump) {
+    private void sigma$jump(CallbackInfo ci, @Share("jump") LocalRef<EventJump> jump, @Share("jumpY") LocalDoubleRef initialY) {
         if ((Object) this instanceof LocalPlayer player) {
             EventJump event = new EventJump(player.getDeltaMovement(), player.getYRot());
+            initialY.set(event.getY());
             EventBus.call(event);
             jump.set(event);
         }
+    }
+
+    /**
+     * VIA A7: on 1.21 and older ViaFabricPlus redirects this {@code Math.max(jumpPower, y)} to {@code jumpPower},
+     * dropping the event's y; a y a listener changed takes part again ({@code ViaGates.jumpY}). Native: unchanged.
+     * Not behaviour-tested on an old server.
+     */
+    @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(DD)D"))
+    private double sigma$jumpYUnderVia(double value, @Share("jump") LocalRef<EventJump> jump, @Share("jumpY") LocalDoubleRef initialY) {
+        EventJump event = jump.get();
+        return event == null ? value : ViaGates.jumpY(ViaCompat.targetVersion(), value, event.getY(), initialY.get());
     }
 
     @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"))
