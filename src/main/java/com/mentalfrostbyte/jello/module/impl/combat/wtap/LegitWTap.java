@@ -4,7 +4,6 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.EventRayTraceResult;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.combat.util.PhysicalKeys;
 import com.mentalfrostbyte.jello.module.impl.movement.BlockFly;
@@ -20,8 +19,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * removed {@code swingProgressInt}); sprint and forward go back to the physical keys when the crosshair leaves the
  * entity or the mode is turned off (upstream left sprint held down).
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
-@InDevelopment
 public class LegitWTap extends Module {
     /** Ticks since the last hit, or -1. */
     private int ticksSinceHit = -1;
