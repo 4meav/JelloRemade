@@ -272,13 +272,14 @@ class ModuleManagerConfigTest {
         assertEquals("key.keyboard.f6", keys.getKeybindFor(manager.getModuleByName("GamePlay")));
         assertNull(keys.getKeybindFor(this.stub));
         assertEquals(KeyManager.DEFAULT_BARITONE_HUB_KEY, keys.getKeybindFor(KeyManager.BARITONE_HUB_SCREEN), "a config from before the Hub gets its key");
-        assertEquals(5, keys.getBinds().size());
+        assertEquals(KeyManager.DEFAULT_COMMAND_PALETTE_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "a config from before Spotlight gets Ctrl+Space");
+        assertEquals(6, keys.getBinds().size());
         assertEquals(1, keys.getBindedObjects("key.keyboard.r").size());
 
         JsonObject saved = new JsonObject();
         manager.saveAll(saved);
         JsonArray binds = saved.getAsJsonArray("keybinds");
-        assertEquals(5, binds.size());
+        assertEquals(6, binds.size());
         JsonObject first = binds.get(0).getAsJsonObject();
         assertEquals("key.keyboard.r", first.get("keyName").getAsString());
         assertEquals(82, first.get("key").getAsInt(), "the GLFW code is still written for older clients");

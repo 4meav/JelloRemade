@@ -7,6 +7,7 @@
 		"KeyMappingAccessor",
 		"LivingEntityAccessor",
 		"LocalPlayerAccessor",
+		"LocalPlayerOmniSprintMixin",
 		"PlayerKeepSprintMixin",
 		"dev.MinecraftM2DevMixin"
 	],

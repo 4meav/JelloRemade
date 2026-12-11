@@ -14,7 +14,7 @@ import java.util.List;
 public class ThumbnailUtil {
     private static final Logger LOGGER = LogManager.getLogger("Jello Music");
 
-    /** YouTube search ({@code ytsearch21:}). */
+    /** YouTube search ({@code ytsearch18:}). */
     public static YoutubeJPGThumbnail[] search(String searchTags) {
         return list("search \"" + searchTags + "\"", () -> YtDlp.search(searchTags));
     }

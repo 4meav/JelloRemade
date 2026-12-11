@@ -1,16 +1,18 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.module.impl.movement.util.MovementVersions;
 import com.mentalfrostbyte.mixin.movement.LivingEntityAccessor;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * Port of upstream {@code movement/FastLadder}. Upstream climbed on "jump held" only for 1.9+ servers (ViaVersion
- * check); without ViaVersion every server is modern, so holding jump always climbs.
+ * Port of upstream {@code movement/FastLadder}. Holding jump climbs, except on 1.8 servers through ViaFabricPlus
+ * (upstream's ViaVersion check): there only touching the wall climbs, since the 1.8 ladder box is thinner.
  */
 public class FastLadder extends Module {
     public FastLadder() {
@@ -26,7 +28,8 @@ public class FastLadder extends Module {
         }
 
         float motion = this.getNumberValueBySettingName("Motion");
-        if (mc.player.horizontalCollision || ((LivingEntityAccessor) mc.player).sigma$isJumping()) {
+        boolean jumpClimbs = MovementVersions.climbsLadderOnJump(ViaCompat.targetVersion());
+        if (mc.player.horizontalCollision || jumpClimbs && ((LivingEntityAccessor) mc.player).sigma$isJumping()) {
             event.setY(motion);
             return;
         }
