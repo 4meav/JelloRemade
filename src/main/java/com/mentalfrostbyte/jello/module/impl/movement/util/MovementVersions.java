@@ -1,0 +1,52 @@
+package com.mentalfrostbyte.jello.module.impl.movement.util;
+
+import com.mentalfrostbyte.jello.compat.via.TargetVersion;
+
+/**
+ * Lane M2's rules for older servers reached through ViaFabricPlus ({@code docs/VIA_ADAPTATIONS.md}, M2 section). Pure
+ * functions of the target version so they can be unit-tested; modules pass {@code ViaCompat.targetVersion()}, which is
+ * native without ViaFabricPlus and in singleplayer. Auto-detect compares like native.
+ */
+public final class MovementVersions {
+    private MovementVersions() {
+    }
+
+    /** Elytra exist from 1.9 (ElytraFly). */
+    public static boolean hasElytra(TargetVersion target) {
+        return target.newerThanOrEqualTo(TargetVersion.V1_9);
+    }
+
+    /**
+     * From 1.9 the client moves its vehicle and reports it ({@code ServerboundMoveVehiclePacket}). A 1.8 server moves
+     * boats itself (ViaFabricPlus emulates 1.8 boats), so BoatFly has nothing to drive there.
+     */
+    public static boolean clientDrivesBoats(TargetVersion target) {
+        return target.newerThanOrEqualTo(TargetVersion.V1_9);
+    }
+
+    /** Upstream FastLadder: on 1.8 (thinner ladder box) jumping climbs only while touching the wall. */
+    public static boolean climbsLadderOnJump(TargetVersion target) {
+        return target.newerThanOrEqualTo(TargetVersion.V1_9);
+    }
+
+    /** Upstream VanillaPhase: how far into the wall the reported position goes. */
+    public static double phaseInset(TargetVersion target) {
+        return target.olderThanOrEqualTo(TargetVersion.V1_8) ? 0.0625 : 1.0E-6;
+    }
+
+    /**
+     * Upstream VanillaFly's kick bypass. A 1.8 server resets its floating counter only near blocks, so the 1.8 branch
+     * touches the ground by packet. From 1.9 any tick that falls more than 0.03125 resets it.
+     */
+    public static boolean kickBypassTouchesGround(TargetVersion target) {
+        return target.olderThanOrEqualTo(TargetVersion.V1_8);
+    }
+
+    /**
+     * Servers up to 26.2 expect a swing packet with a placement; 26.3 swings from the use packet. For "NoSwing" on those
+     * servers, a punch packet goes out instead of the animation: Via turns it into the swing (VIA_ADAPTATIONS, A3).
+     */
+    public static boolean placementNeedsSwingPacket(TargetVersion target) {
+        return target.olderThanOrEqualTo(TargetVersion.V26_2);
+    }
+}
