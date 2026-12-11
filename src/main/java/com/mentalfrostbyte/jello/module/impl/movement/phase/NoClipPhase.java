@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement.phase;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventBlockCollision;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventPushBlock;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -14,7 +13,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Port of upstream {@code phase/NoClipPhase}: blocks at or above the feet have no collision; on the ground, jump
  * moves one block up and sneak one block down (every other tick).
  */
-@InDevelopment
 public class NoClipPhase extends Module {
     public NoClipPhase() {
         super(ModuleCategory.MOVEMENT, "NoClip", "NoClip phase");
