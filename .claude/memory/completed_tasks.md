@@ -18,3 +18,4 @@
 - 2026-12-11 01:50–02:15: merged F1 core-api, F2 compat-signatures, F3 facades, F1 Client additions, F4 GUI framework; main builds, 22/22 tests, runClient boots.
 - 2026-12-11 02:10: progress board image sent to the user (`SigmaRemade-progress/0210-progress-board.png`).
 - 2026-12-11 02:15–02:30: merged F1 done + CR-1 legacy names, F4 done, F2 done (startup preload), Baritone 1.20.0 bundled (CR-W1-1). F1, F2 and F4 foundation cards complete; screenshots sent to the user.
+- 2026-12-11 ~02:40: F3 stubs merged (136 modules), F4 startup fixes merged, tagged `contracts-v1` @ b7abff9; Phase 1 go-signal sent to all 15 lanes.
