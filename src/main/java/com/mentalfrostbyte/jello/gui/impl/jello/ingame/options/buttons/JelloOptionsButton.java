@@ -25,7 +25,10 @@ public class JelloOptionsButton extends PauseScreen {
             Client.logger.info("Saving profiles...");
 
             try {
-                Client.getInstance().moduleManager.getConfigurationManager().saveAndReplaceConfigs();
+                // No module manager before a mode is picked (quick play or a dev world that skips the title screen).
+                if (Client.getInstance().moduleManager != null) {
+                    Client.getInstance().moduleManager.getConfigurationManager().saveAndReplaceConfigs();
+                }
                 Client.getInstance().saveClientData();
             } catch (IOException var4) {
                 Client.logger.warn("Unable to save mod profiles...", var4);

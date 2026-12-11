@@ -185,6 +185,19 @@ default boolean clearArea(BlockPos corner1, BlockPos corner2) { return false; }
   - Please drop the `AntiBotBase` TODO that restores `EventBus.register(this)` in the constructor. M1's AntiBot now registers the active strategy and unregisters it on mode change and disable. Self-registration would bring back upstream's leak of one listener per mode switch.
 - **CR-M1-5 (lane D, registry).** NewAura is folded into KillAura. KillAura gets a new "Keep sprint" setting, and NewAura's "1.9" click mode is KillAura's "Cooldown". Please remove NewAura from `ModuleRegistry` and delete its stub. Until then the stub stays `@InDevelopment`.
 - **CR-M1-6 (lane B, render).** AuraESP is ported verbatim onto compat GL11 inside `EventRender3D`, so it needs the world mode M4 requested (`M4-render-needs.md` R1). It adds `GL_TRIANGLE_STRIP` with per-vertex colour (`glShadeModel` SMOOTH/FLAT through `RenderSystem116.shadeModel`). `GL_POLYGON_OFFSET_FILL` may be a no-op.
+
+## M5 (camera & visuals), 2026-12-11
+- **CR-M5-1, registry (lane D).** Remove `AntiBlind`, `NoHurtCam`, `LowFire` and `NoServerInfo` from `ModuleRegistry.create` and delete their stub files (`module/impl/render/{AntiBlind,NoHurtCam,LowFire,NoServerInfo}.java`; nothing else references them). In the same change, add to `NoRender`'s constructor `for (String name : MERGED) this.addLegacyName(name);`. The constant and the merge logic are already there. `ModuleRegistryTest.legacyNamesAreUnambiguous` rejects those legacy names while the old modules are registered, so they can't land separately. No Module/ModuleManager change is needed: `NoRender.initialize(JsonObject)` merges an old entry (AntiBlind → Blindness + Nausea, NoHurtCam → Hurt camera, LowFire → Fire overlay "Low", NoServerInfo → Boss bar + Scoreboard; any old one enabled turns NoRender on), and ModuleManager already skips legacy entries when a config has a "NoRender" entry.
+- **Hooks, lane A.** M5 needs these fired; the modules keep `@InDevelopment` (or the feature is inert) until they are:
+  - `EventReplaceText` from the font renderer (NameProtect, Streaming), `EventGetLocationSkin` from the skin lookup, where cancel means the default skin (Streaming), and `EventRenderCapeLayer` (Cape, P1).
+  - `EventMouse` on scroll, with cancel skipping vanilla's scroll handling (hotbar), even with no screen open (Zoom's scroll, BetterTooltips' panel selection).
+  - `EventRenderShulker` after a vanilla `AbstractContainerScreen` renders, inside `SigmaFrame.begin(graphics, false)` / `end()` (BetterTooltips' Jello panel draws with the compat RenderUtil).
+  - `EventUpdate` and `EventLoadWorld`. Freecam and FreeLook turn off on world change; EventUpdate re-installs the camera if a config load enabled them before a world existed.
+  - Not needed: `EventHandAnimation` (OldHitting hooks the hand renderer directly), `EventRenderFire` (NoRender sets the overlay alpha), `EventGetFovModifier` (Zoom hooks `Camera.calculateFov`).
+- **C3, lane B (P1).** BetterTooltips' 3D panel over dropped shulker boxes needs `render3DColoredBox`/`renderWireframeBox` (same as M4's R2) and a world-space billboard for `method16676`. Blur (P1) reuses the Jello blur pass once it draws.
+- **Ownership note.** `jello/visuals/**` (camera/zoom/tooltip/hand helpers, the dev self-test) and `mixin/visuals/**` are M5's. Weather (`module/impl/world`), OldHitting (`module/impl/player`) and ShulkerInfo/BetterTooltips (`module/impl/gui/jello`) are M5's per MODULE_OWNERSHIP.md, whatever their folder.
+- **CR-M1-7 (M2 and lane A, keep sprint).** Nothing fires `EventKeepSprint`, so KillAura's "Keep sprint" has no effect. `mixin.movement.PlayerKeepSprintMixin` (M2) skips the post-hit slowdown and sprint stop only when `AutoSprint.keepSprint()` is set. Proposed: once per `causeExtraKnockback` for the local player, the mixin posts `EventKeepSprint(true)`, and it skips both calls when `greater` comes back false or AutoSprint asks for it. That is upstream's single event, which both AutoSprint and KillAura listened to.
+- **CR-M1-8 (info for every lane that sends movement packets).** A 26.3 server accepts one position packet per client tick. `ServerGamePacketListenerImpl.handleMovePlayer` disconnects with "Invalid move player packet" on a second position packet, and only `handleClientTickEnd` (the client's `ServerboundClientTickEndPacket`, sent at the end of `Minecraft.tick`) clears the flag. Rotation-only and status-only packets don't count. Upstream's back-to-back crit offsets got the player kicked on the integrated server. M1's Packet criticals now spread them over ticks (see the `PacketCriticals` javadoc). Any module that sends extra `Pos`/`PosRot` packets in a tick, or replays several at once (NoFall, Blink, AntiVoid, VClip-style teleports), needs the same care.
 ## M6 (HUD & notifications), 2026-12-11
 
 ### CR-M6-1: C8 `SigmaHudElement` / `HudRegistry` (additive, non-breaking)
@@ -225,6 +238,10 @@ default boolean clearArea(BlockPos corner1, BlockPos corner2) { return false; }
   - The entity keeps its live yaw, pitch and head yaw: identity camera orientation, no mouse follow.
   - No shadow, full-bright light (15728880).
   - M6 keeps the call site; B owns the bridge into the render pipeline.
+
+### CR-M6-5: C8 `SigmaHudElement.defaultShown()` (M6 owns C8; additive)
+- **Why:** M6's new P1 elements (Potion Timers, Player Radar) must start hidden, so the default HUD stays the 1.16 one. Users show them in the HUD editor (right-click).
+- **Change:** `default boolean defaultShown() { return true; }`. `HudLayout.defaultsOf` uses it, so a reset also restores the hidden state. Existing elements need no change.
 ## Lane M2 (movement)
 CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
 - **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.

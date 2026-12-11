@@ -17,6 +17,8 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.registries.Registries;
@@ -54,6 +56,8 @@ import java.util.stream.Stream;
 public final class W2DevHarness {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = System.getenv("SIGMA_W2_TEST") != null;
+    /** SIGMA_W2_TEST=screens plays the second scenario: Hub by its B key, then Goto's tabs, Mine and Settings edits. */
+    private static final boolean SCREENS = "screens".equals(System.getenv("SIGMA_W2_TEST"));
     private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "D:/Projects/SigmaRemade-progress/w2"));
     private static final int TIMEOUT_TICKS = 20 * 60 * 8;
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HHmm");
@@ -65,6 +69,9 @@ public final class W2DevHarness {
     private static int ticks;
     private static int stepTicks;
     private static @Nullable MouseButtonInfo pendingRelease;
+    private static @Nullable KeyEvent pendingKeyRelease;
+    /** Typed one char per tick: the verbatim TextField only moves endSelect on the next frame, so two chars in one frame replace each other. */
+    private static final StringBuilder pendingText = new StringBuilder();
     private static @Nullable UUID created;
     private static String endState = "";
     private static final Set<UUID> before = new HashSet<>();
@@ -81,6 +88,16 @@ public final class W2DevHarness {
         if (pendingRelease != null) {
             mc.mouseHandler.onButton(mc.getWindow().handle(), pendingRelease, 0);
             pendingRelease = null;
+            return;
+        }
+        if (pendingKeyRelease != null) {
+            mc.keyboardHandler.keyPress(mc.getWindow().handle(), 0, pendingKeyRelease);
+            pendingKeyRelease = null;
+            return;
+        }
+        if (!pendingText.isEmpty()) {
+            mc.keyboardHandler.charTyped(mc.getWindow().handle(), new CharacterEvent(pendingText.charAt(0)));
+            pendingText.deleteCharAt(0);
             return;
         }
         if (ticks > TIMEOUT_TICKS) {
@@ -141,6 +158,17 @@ public final class W2DevHarness {
                 LOGGER.info("[W2 harness] pathing backend: {} (available {})", PathingService.get().backendName(), PathingService.get().isAvailable());
                 for (Waypoint waypoint : WaypointStore.current().all()) {
                     before.add(waypoint.id());
+                }
+                if (SCREENS) {
+                    // A waypoint for the Goto Waypoint tab; this scenario is about the other screens.
+                    WaypointStore.current().add(Waypoint.create("Village", mc.player.blockPosition().offset(40, 0, 25), mc.level.dimension(),
+                            -9240708, "pin", Waypoint.Type.MANUAL));
+                    // W2-3 binds B only on a fresh config; this run dir's config is older, so bind it like the keybind screen does.
+                    Client.getInstance().moduleManager.getKeyManager().bindScreen("key.keyboard.b", "Baritone Hub");
+                    pressKey(mc, InputConstants.KEY_B);
+                    step = 20;
+                    next(40);
+                    return;
                 }
                 // The Maps keybind's path: vanilla shows MapsHolder, Sigma swaps in a host that does not pause the game.
                 mc.gui.setScreen(new MapsHolder(Component.literal("Jello Maps")));
@@ -228,6 +256,117 @@ public final class W2DevHarness {
                 shot(mc, "settings-screen");
                 next(20);
             }
+            // ---- SIGMA_W2_TEST=screens ----
+            case 21 -> {
+                shot(mc, "s-hub-by-key-b");
+                clickChild(mc, "gotoTile");
+                next(30);
+            }
+            case 22 -> {
+                clickChild(mc, "coordinates/here");
+                next(10);
+            }
+            case 23 -> {
+                shot(mc, "s-goto-use-my-position");
+                clickChild(mc, "tabs/tab4");
+                next(20);
+            }
+            case 24 -> {
+                clickChild(mc, "direction/direction/chip2");
+                next(10);
+            }
+            case 25 -> {
+                shot(mc, "s-goto-direction-east");
+                clickChild(mc, "tabs/tab3");
+                next(20);
+            }
+            case 26 -> {
+                clickChild(mc, "block/search");
+                typeText(mc, "diamond");
+                next(20);
+            }
+            case 27 -> {
+                shot(mc, "s-goto-block-search");
+                clickChild(mc, "tabs/tab2");
+                next(20);
+            }
+            case 28 -> {
+                shot(mc, "s-goto-player-tab");
+                clickChild(mc, "tabs/tab1");
+                next(20);
+            }
+            case 29 -> {
+                clickChild(mc, "waypoint/list/row0");
+                next(10);
+            }
+            case 30 -> {
+                shot(mc, "s-goto-waypoint-picked");
+                clickChild(mc, "go");
+                next(60);
+            }
+            case 31 -> {
+                shot(mc, "s-hub-going-to-village");
+                clickChild(mc, "stop");
+                next(10);
+            }
+            case 32 -> {
+                shot(mc, "s-hub-after-stop");
+                clickChild(mc, "mineTile");
+                next(30);
+            }
+            case 33 -> {
+                clickChild(mc, "quickDiamonds");
+                next(5);
+            }
+            case 34 -> {
+                clickChild(mc, "plus");
+                next(5);
+            }
+            case 35 -> {
+                clickChild(mc, "plus");
+                next(10);
+            }
+            case 36 -> {
+                shot(mc, "s-mine-diamonds-x2");
+                clickChild(mc, "mine");
+                next(60);
+            }
+            case 37 -> {
+                shot(mc, "s-hub-mining");
+                LOGGER.info("[W2 harness] status while mining: {}", PathingService.get().status());
+                if (PathingService.get().status().isActive()) {
+                    clickChild(mc, "stop");
+                }
+                next(20);
+            }
+            case 38 -> {
+                clickChild(mc, "settingsTile");
+                next(30);
+            }
+            case 39 -> {
+                clickChild(mc, "search");
+                typeText(mc, "sprint");
+                next(20);
+            }
+            case 40 -> {
+                shot(mc, "s-settings-search-sprint");
+                clickChild(mc, "rows/row0/value");
+                next(10);
+            }
+            case 41 -> {
+                shot(mc, "s-settings-toggled");
+                clickChild(mc, "changedOnly");
+                next(30);
+            }
+            case 42 -> {
+                shot(mc, "s-settings-changed-only");
+                clickChild(mc, "rows/row0/reset");
+                next(30);
+            }
+            case 43 -> {
+                shot(mc, "s-settings-reset");
+                next(10);
+            }
             default -> {
                 LOGGER.info("[W2 harness] done, quitting");
                 mc.stop();
@@ -247,8 +386,12 @@ public final class W2DevHarness {
         return host.getRoot();
     }
 
+    /** Clicks the centre of the first visible element at {@code path} ("tabs/tab1": "tab1" inside "tabs"). */
     private static void clickChild(Minecraft mc, String name) {
-        CustomGuiScreen element = find(root(), name);
+        CustomGuiScreen element = root();
+        for (String part : name.split("/")) {
+            element = element == null ? null : find(element, part);
+        }
         if (element == null) {
             throw new IllegalStateException("No element named '" + name + "' on " + root().getClass().getSimpleName());
         }
@@ -257,7 +400,10 @@ public final class W2DevHarness {
 
     private static @Nullable CustomGuiScreen find(CustomGuiScreen parent, String name) {
         for (CustomGuiScreen child : parent.getChildren()) {
-            if (name.equals(child.getName()) && child.isSelfVisible()) {
+            if (!child.isSelfVisible()) {
+                continue;
+            }
+            if (name.equals(child.getName())) {
                 return child;
             }
             CustomGuiScreen found = find(child, name);
@@ -266,6 +412,18 @@ public final class W2DevHarness {
             }
         }
         return null;
+    }
+
+    /** A real key press through vanilla's handler (Sigma's key dispatch hooks it); released on the next tick. */
+    private static void pressKey(Minecraft mc, int key) {
+        KeyEvent event = new KeyEvent(key, 0, 0);
+        mc.keyboardHandler.keyPress(mc.getWindow().handle(), 1, event);
+        pendingKeyRelease = event;
+        LOGGER.info("[W2 harness] key {}", key);
+    }
+
+    private static void typeText(Minecraft mc, String text) {
+        pendingText.append(text);
     }
 
     /** Moves the real cursor state, presses now, releases on the next tick. */

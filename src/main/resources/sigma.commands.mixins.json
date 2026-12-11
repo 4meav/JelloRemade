@@ -3,6 +3,7 @@
 	"package": "com.mentalfrostbyte.mixin.commands",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"CommandSuggestionsMixin",
 		"EntityInvoker",
 		"LocalPlayerAccessor"
 	],
