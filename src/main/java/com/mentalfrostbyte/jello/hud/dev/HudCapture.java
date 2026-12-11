@@ -256,7 +256,14 @@ public final class HudCapture {
         }));
         STEPS.add(new Step(14400, () -> forceEnable("DVD Simulator")));
         STEPS.add(new Step(15400, () -> capture(mc, "dvd")));
+        // BrainFreeze: snow over the Jello ClickGUI (lane C1's BrainFreezeOverlay reads the module).
         STEPS.add(new Step(15500, () -> {
+            forceEnable("BrainFreeze");
+            Client.getInstance().guiManager.openScreenByName("Click GUI");
+        }));
+        STEPS.add(new Step(17000, () -> capture(mc, "brainfreeze")));
+        STEPS.add(new Step(17100, () -> mc.gui.setScreen(null)));
+        STEPS.add(new Step(17300, () -> {
         }));
     }
 
