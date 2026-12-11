@@ -4,6 +4,7 @@ import com.mentalfrostbyte.compat.pipeline.SigmaPipelines;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -112,6 +113,8 @@ public final class GlState {
     private static @Nullable RenderPipeline batchPipeline;
     private static @Nullable GpuTextureView batchView;
     private static @Nullable GpuSampler batchSampler;
+    /** The GUI stencil mask the batch is tested against, or null. */
+    private static @Nullable GpuTextureView batchMask;
     private static float[] batchData = new float[SigmaGuiElement.STRIDE * 96];
     private static int[] batchColors = new int[96];
     private static int batchCount;
@@ -201,6 +204,8 @@ public final class GlState {
         texture2D = true;
         // Slick skips glBindTexture when its cache says the texture is still bound; the binding is unknown here.
         TextureImpl.unbind();
+        // 1.16 drew the GUI with GL_CULL_FACE on (back faces, CCW front): wrongly wound shapes were invisible.
+        cullFace = true;
         blend = false;
         lighting = false;
         stencilTest = false;
@@ -225,6 +230,7 @@ public final class GlState {
         }
 
         flushBatch();
+        GuiMasks.render();
         if (modelviewStack.size() != baseModelviewDepth) {
             warnOnce("unbalanced-matrix", "unbalanced glPushMatrix/glPopMatrix in a Sigma frame (depth "
                     + modelviewStack.size() + " != " + baseModelviewDepth + ")");
@@ -832,8 +838,13 @@ public final class GlState {
     }
 
     private static void emitTriangle(float[] gui, float[] uv, int[] colors, int a, int b, int c, int provoking) {
+        float[] xs = {gui[a * 2], gui[b * 2], gui[c * 2]};
+        float[] ys = {gui[a * 2 + 1], gui[b * 2 + 1], gui[c * 2 + 1]};
+        if (cullFace && backFacing(xs, ys)) {
+            return;
+        }
+
         boolean textured = texture2D && boundTexture != 0;
-        RenderPipeline pipeline;
         GpuTextureView view = null;
         GpuSampler sampler = null;
         if (textured) {
@@ -846,21 +857,49 @@ public final class GlState {
             }
         }
 
-        pipeline = SigmaPipelines.gui(textured, blend);
-        int[] sc = scissorRect();
-        float[] xs = {gui[a * 2], gui[b * 2], gui[c * 2]};
-        float[] ys = {gui[a * 2 + 1], gui[b * 2 + 1], gui[c * 2 + 1]};
+        float[] us = textured ? new float[]{uv[a * 2], uv[b * 2], uv[c * 2]} : ZERO3;
+        float[] vs = textured ? new float[]{uv[a * 2 + 1], uv[b * 2 + 1], uv[c * 2 + 1]} : ZERO3;
+        int[] cs = provoking >= 0
+                ? new int[]{colors[provoking], colors[provoking], colors[provoking]}
+                : new int[]{colors[a], colors[b], colors[c]};
+        routeTriangle(textured, view, sampler, xs, ys, us, vs, cs, scissorRect(), packedAlphaTest());
+    }
+
+    private static final float[] ZERO3 = new float[3];
+
+    /**
+     * GL back-face test with the 1.16 defaults (cull BACK, front CCW) in GUI units, whose y axis points down: a triangle
+     * that is clockwise on screen is a back face.
+     */
+    private static boolean backFacing(float[] xs, float[] ys) {
+        return (xs[1] - xs[0]) * (ys[2] - ys[0]) - (xs[2] - xs[0]) * (ys[1] - ys[0]) > 0.0F;
+    }
+
+    /**
+     * The end of every GUI triangle (GUI units): the stencil emulation drops it, writes it into the mask or tests it
+     * against the mask ({@link GuiMasks}), then it joins the batch.
+     */
+    private static void routeTriangle(boolean textured, @Nullable GpuTextureView view, @Nullable GpuSampler sampler,
+                                      float[] xs, float[] ys, float[] us, float[] vs, int[] cs, int[] sc, float alpha) {
+        int mask = GlWorld.maskState();
+        if (mask == GlWorld.SKIP) {
+            return;
+        }
+
+        if (mask == GlWorld.WRITE) {
+            GuiMasks.write(xs, ys, cs, sc, alpha);
+            return;
+        }
+
         if (!acceptBounds(xs, ys, sc)) {
             return;
         }
 
-        prepareBatch(pipeline, view, sampler);
-        float alpha = packedAlphaTest();
-        int[] idx = {a, b, c};
+        boolean masked = mask == GlWorld.TEST_SET || mask == GlWorld.TEST_CLEAR;
+        prepareBatch(SigmaPipelines.gui(textured, blend, masked), view, sampler, masked ? GuiMasks.testView() : null);
+        float packed = masked ? alpha + 32.0F * mask : alpha;
         for (int k = 0; k < 3; k++) {
-            int i = idx[k];
-            int color = provoking >= 0 ? colors[provoking] : colors[i];
-            pushVertex(gui[i * 2], gui[i * 2 + 1], textured ? uv[i * 2] : 0.0F, textured ? uv[i * 2 + 1] : 0.0F, color, sc, alpha);
+            pushVertex(xs[k], ys[k], us[k], vs[k], cs[k], sc, packed);
         }
     }
 
@@ -876,7 +915,7 @@ public final class GlState {
             return;
         }
 
-        prepareBatch(pipeline, view, sampler);
+        prepareBatch(pipeline, view, sampler, null);
         int white = 0xFFFFFFFF;
         pushVertex(x0, y0, u0, v0, white, sc, alpha);
         pushVertex(x1, y0, u1, v0, white, sc, alpha);
@@ -892,16 +931,8 @@ public final class GlState {
     /** Untextured triangle given directly in GUI units (lines and points), one color per vertex. */
     private static void emitSolidTriangle(float x0, float y0, int c0, float x1, float y1, int c1, float x2, float y2, int c2,
                                           int[] sc, float alpha) {
-        float[] xs = {x0, x1, x2};
-        float[] ys = {y0, y1, y2};
-        if (!acceptBounds(xs, ys, sc)) {
-            return;
-        }
-
-        prepareBatch(SigmaPipelines.gui(false, blend), null, null);
-        pushVertex(x0, y0, 0.0F, 0.0F, c0, sc, alpha);
-        pushVertex(x1, y1, 0.0F, 0.0F, c1, sc, alpha);
-        pushVertex(x2, y2, 0.0F, 0.0F, c2, sc, alpha);
+        routeTriangle(false, null, null, new float[]{x0, x1, x2}, new float[]{y0, y1, y2}, ZERO3, ZERO3,
+                new int[]{c0, c1, c2}, sc, alpha);
     }
 
     private static void emitSolidTriangle(float x0, float y0, float x1, float y1, float x2, float y2, int color, int[] sc, float alpha) {
@@ -967,9 +998,34 @@ public final class GlState {
     }
 
     /**
+     * GL_POINT_SMOOTH as the 1.16 reference renders it (tests/visual circles page, NVIDIA): alpha falls linearly from 1
+     * at {@code r + POINT_FULL} to 0 at {@code r + POINT_ZERO} px from the centre, by point radius {@code POINT_R}
+     * (interpolated; the large-point values beyond). Small points have a wider, outward ramp.
+     */
+    private static final float[] POINT_R = {1.0F, 1.5F, 2.0F, 2.5F, 3.0F, 4.0F, 5.0F, 6.5F, 8.0F, 10.0F, 12.5F, 15.0F, 20.0F, 25.0F, 30.0F};
+    private static final float[] POINT_ZERO = {0.94F, 0.82F, 0.65F, 0.59F, 0.52F, 0.30F, 0.26F, 0.19F, 0.12F, 0.13F, 0.08F, 0.02F, 0.05F, -0.01F, 0.03F};
+    private static final float[] POINT_FULL = {-0.92F, -0.62F, -0.72F, -0.85F, -0.93F, -0.88F, -0.90F, -0.97F, -0.96F, -0.96F, -0.99F, -1.0F, -1.0F, -0.99F, -1.0F};
+
+    /** {@code table} at point radius {@code r}, linear between the measured radii. */
+    private static float pointRamp(float[] table, float r) {
+        if (r <= POINT_R[0]) {
+            return table[0];
+        }
+
+        for (int i = 1; i < POINT_R.length; i++) {
+            if (r <= POINT_R[i]) {
+                float t = (r - POINT_R[i - 1]) / (POINT_R[i] - POINT_R[i - 1]);
+                return table[i - 1] + (table[i] - table[i - 1]) * t;
+            }
+        }
+
+        return table[table.length - 1];
+    }
+
+    /**
      * Points: {@code pointSize} framebuffer px around the transformed centre (the size ignores the modelview scale and
-     * rotation, as in GL). Squares without GL_POINT_SMOOTH; with it a disc whose alpha falls from full at
-     * {@code size / 2 - 0.5} px to 0 at {@code size / 2 + 0.5} px (coverage), or a solid disc 1 px wider without blending.
+     * rotation, as in GL). Squares without GL_POINT_SMOOTH; with it a disc with the reference's coverage ramp
+     * ({@link #POINT_R}), or without blending a solid disc out to where the ramp ends.
      */
     private static void emitPoints(float[] gui, int[] colors, int count) {
         float gs = guiScale;
@@ -986,8 +1042,8 @@ public final class GlState {
                 continue;
             }
 
-            float outer = radius + 0.5F;
-            float inner = blend ? radius - 0.5F : outer;
+            float outer = radius + pointRamp(POINT_ZERO, radius);
+            float inner = blend ? radius + pointRamp(POINT_FULL, radius) : outer;
             int segments = Math.max(12, Math.min(128, (int) Math.ceil(outer * 4.0F)));
             float pcos = 1.0F, psin = 0.0F;
             for (int s = 1; s <= segments; s++) {
@@ -1008,6 +1064,61 @@ public final class GlState {
 
                 pcos = qcos;
                 psin = qsin;
+            }
+        }
+    }
+
+    /** Width of the floating panel's drop shadow in corner radii (1.16 textures: radius 10, shadow 26 texels). */
+    static final float PANEL_SHADOW_RADII = 2.6F;
+
+    /**
+     * Jello's floating panel: the rectangle (x0, y0)-(x1, y1) in current GL units with corners of {@code radius} in
+     * {@code color} and its drop shadow, as a 4x4 grid of vertices (corner, edge and centre cells) whose UV0 is the
+     * offset from the inner rectangle in radii, transformed by the modelview. {@code core/gui_rounded} computes the
+     * edge coverage and shadow per framebuffer pixel. Current scissor and alpha test apply.
+     */
+    static void emitRoundedPanel(float x0, float y0, float x1, float y1, float radius, int color) {
+        if (!(radius > 0.0F)) {
+            return;
+        }
+
+        float extent = radius * (1.0F + PANEL_SHADOW_RADII);
+        float ix0 = x0 + radius, iy0 = y0 + radius;
+        float ix1 = Math.max(ix0, x1 - radius), iy1 = Math.max(iy0, y1 - radius);
+        float[] xs = {ix0 - extent, ix0, ix1, ix1 + extent};
+        float[] ys = {iy0 - extent, iy0, iy1, iy1 + extent};
+        float[] offsets = {extent / radius, 0.0F, 0.0F, extent / radius};
+        float[] gx = new float[16], gy = new float[16];
+        Vector4f v = new Vector4f();
+        for (int j = 0; j < 4; j++) {
+            for (int i = 0; i < 4; i++) {
+                v.set(xs[i], ys[j], 0.0F, 1.0F);
+                modelview.transform(v);
+                float w = v.w == 0.0F ? 1.0F : v.w;
+                gx[j * 4 + i] = v.x / w;
+                gy[j * 4 + i] = v.y / w;
+            }
+        }
+
+        int[] sc = scissorRect();
+        float alpha = packedAlphaTest();
+        for (int j = 0; j < 3; j++) {
+            for (int i = 0; i < 3; i++) {
+                int a = j * 4 + i;
+                int[] tri1 = {a, a + 1, a + 5};
+                int[] tri2 = {a, a + 5, a + 4};
+                for (int[] tri : new int[][]{tri1, tri2}) {
+                    float[] txs = {gx[tri[0]], gx[tri[1]], gx[tri[2]]};
+                    float[] tys = {gy[tri[0]], gy[tri[1]], gy[tri[2]]};
+                    if (!acceptBounds(txs, tys, sc)) {
+                        continue;
+                    }
+
+                    prepareBatch(SigmaPipelines.GUI_ROUNDED, null, null, null);
+                    for (int k : tri) {
+                        pushVertex(gx[k], gy[k], offsets[k % 4], offsets[k / 4], color, sc, alpha);
+                    }
+                }
             }
         }
     }
@@ -1040,8 +1151,9 @@ public final class GlState {
 
     private static final int[] pendingBounds = new int[4];
 
-    private static void prepareBatch(RenderPipeline pipeline, @Nullable GpuTextureView view, @Nullable GpuSampler sampler) {
-        if (batchCount > 0 && (pipeline != batchPipeline || view != batchView || sampler != batchSampler)) {
+    private static void prepareBatch(RenderPipeline pipeline, @Nullable GpuTextureView view, @Nullable GpuSampler sampler,
+                                     @Nullable GpuTextureView mask) {
+        if (batchCount > 0 && (pipeline != batchPipeline || view != batchView || sampler != batchSampler || mask != batchMask)) {
             flushBatch();
         }
 
@@ -1049,6 +1161,7 @@ public final class GlState {
             batchPipeline = pipeline;
             batchView = view;
             batchSampler = sampler;
+            batchMask = mask;
             boundsX0 = pendingBounds[0];
             boundsY0 = pendingBounds[1];
             boundsX1 = pendingBounds[2];
@@ -1090,9 +1203,17 @@ public final class GlState {
             return;
         }
 
-        TextureSetup setup = batchView != null && batchSampler != null
-                ? TextureSetup.singleTexture(batchView, batchSampler)
-                : TextureSetup.noTexture();
+        TextureSetup setup;
+        if (batchMask != null) {
+            GpuSampler maskSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+            setup = batchView != null && batchSampler != null
+                    ? TextureSetup.doubleTexture(batchView, batchSampler, batchMask, maskSampler)
+                    : new TextureSetup(null, batchMask, null, null, maskSampler, null);
+        } else {
+            setup = batchView != null && batchSampler != null
+                    ? TextureSetup.singleTexture(batchView, batchSampler)
+                    : TextureSetup.noTexture();
+        }
         ScreenRectangle bounds = new ScreenRectangle(boundsX0, boundsY0, Math.max(1, boundsX1 - boundsX0), Math.max(1, boundsY1 - boundsY0));
         target.addGuiElement(new SigmaGuiElement(
                 batchPipeline,
@@ -1105,6 +1226,7 @@ public final class GlState {
         batchPipeline = null;
         batchView = null;
         batchSampler = null;
+        batchMask = null;
     }
 
     // ================================================================ queries

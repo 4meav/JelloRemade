@@ -92,11 +92,11 @@ final class GlWorld {
     // draws test their fragment against it. glClear(GL_STENCIL_BUFFER_BIT) clears it.
 
     /** Draw nothing: color writes off and no mask write. */
-    private static final int SKIP = -1;
+    static final int SKIP = -1;
     /** Packed into the alpha-test float, times 32: pass where the mask is set / clear. */
-    private static final int TEST_SET = 1, TEST_CLEAR = 2;
+    static final int TEST_SET = 1, TEST_CLEAR = 2;
     /** A draw into the mask. */
-    private static final int WRITE = 3;
+    static final int WRITE = 3;
 
     private static @Nullable GpuTexture maskTexture;
     private static @Nullable GpuTextureView maskView;
@@ -333,7 +333,7 @@ final class GlWorld {
      * The stencil emulation for the current GL state: {@link #WRITE}, {@link #TEST_SET},
      * {@link #TEST_CLEAR}, 0 for a plain draw, or {@link #SKIP}.
      */
-    private static int maskState() {
+    static int maskState() {
         boolean colorOff = !(GlState.colorMaskR || GlState.colorMaskG || GlState.colorMaskB || GlState.colorMaskA);
         if (!GlState.stencilTest) {
             return colorOff ? SKIP : 0;
@@ -403,6 +403,10 @@ final class GlWorld {
 
     static void setClearStencil(int value) {
         clearStencil = value;
+    }
+
+    static int clearStencilValue() {
+        return clearStencil;
     }
 
     private static GpuTextureView ensureMask() {
