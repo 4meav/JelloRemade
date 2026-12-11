@@ -5,15 +5,16 @@
 	"client": [
 		"BlockCollisionsMixin",
 		"ClientInputAccessor",
-		"ClientPacketListenerMixin",
 		"ConnectionMixin",
 		"EntityMixin",
+		"EntityRendererNameTagMixin",
 		"GameRendererMixin",
 		"HudMixin",
 		"KeyboardInputMixin",
 		"LivingEntityMixin",
 		"LocalPlayerMixin",
 		"MinecraftMixin",
+		"ModelBlockRendererMixin",
 		"MouseInputMixin",
 		"PlayerMixin"
 	],

@@ -4,7 +4,9 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.managers.util.combat.AntiBotBase;
+import com.mentalfrostbyte.jello.util.game.world.EntityUtil;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import team.sdhq.eventBus.annotations.EventTarget;
 import team.sdhq.eventBus.annotations.priority.HighestPriority;
 
@@ -44,6 +46,14 @@ public class BotManager extends Manager {
 		if (this.antiBot == null) {
 			return;
 		}
-		throw new UnsupportedOperationException("TODO(D)");
+		for (Player player : EntityUtil.getPlayerEntities()) {
+			if (this.antiBot.isBot(player)) {
+				if (!this.bots.contains(player)) {
+					this.bots.add(player);
+				}
+			} else if (this.antiBot.isNotBot(player)) {
+				this.bots.remove(player);
+			}
+		}
 	}
 }
