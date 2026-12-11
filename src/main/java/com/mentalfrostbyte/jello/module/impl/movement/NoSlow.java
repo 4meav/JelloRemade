@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventSlowDown;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -15,6 +16,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *   <li>Blink was dead code upstream (nested inside the NCP branch).</li>
  * </ul>
  */
+@InDevelopment
 public class NoSlow extends Module {
     public NoSlow() {
         super(ModuleCategory.MOVEMENT, "NoSlow", "Stops slowdown when using an item");

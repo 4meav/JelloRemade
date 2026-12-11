@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveRideable;
 import com.mentalfrostbyte.jello.module.Module;
@@ -26,6 +27,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *   <li>Upstream's empty receive-packet handler and dead jump check are not ported.</li>
  * </ul>
  */
+@InDevelopment
 public class EntitySpeed extends Module {
     private static final float SPEED = 2.75F;
 

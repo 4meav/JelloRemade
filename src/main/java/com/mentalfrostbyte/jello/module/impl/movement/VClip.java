@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventClick;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
@@ -18,6 +19,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * (looking up), within 10 blocks. "/hclip N" moves N blocks forward; on 26.x a slash command leaves as
  * {@link ServerboundChatCommandPacket} (text without the slash), so that is the packet intercepted.
  */
+@InDevelopment
 public class VClip extends Module {
     private static final String HCLIP = "hclip";
 

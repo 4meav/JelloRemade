@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
@@ -17,6 +18,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Port of upstream {@code speed/LowHopSpeed}: 0.2-high hops, a full 0.42 jump near an edge so the player clears it.
  * Upstream's EventStep handler only reset an unused counter and is not ported.
  */
+@InDevelopment
 public class LowHopSpeed extends Module {
     private double moveSpeed;
 

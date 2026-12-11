@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -29,6 +30,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *   <li>New: "Sigma GUIs" also allows moving in the ClickGUI and other Sigma screens.</li>
  * </ul>
  */
+@InDevelopment
 public class InvMove extends Module {
     private boolean sprintSuppressed;
 

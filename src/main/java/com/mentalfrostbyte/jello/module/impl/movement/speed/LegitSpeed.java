@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -12,6 +13,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Port of upstream {@code speed/LegitSpeed}: sprint-jumping by holding the keys. Upstream kept jump held after the
  * player stopped moving (hopping in place); here the keys go back to the keyboard when not moving.
  */
+@InDevelopment
 public class LegitSpeed extends Module {
     public LegitSpeed() {
         super(ModuleCategory.MOVEMENT, "Legit", "Legit Sprint jumping.");

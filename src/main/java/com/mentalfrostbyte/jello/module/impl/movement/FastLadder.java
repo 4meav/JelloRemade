@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -12,6 +13,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Port of upstream {@code movement/FastLadder}. Upstream climbed on "jump held" only for 1.9+ servers (ViaVersion
  * check); without ViaVersion every server is modern, so holding jump always climbs.
  */
+@InDevelopment
 public class FastLadder extends Module {
     public FastLadder() {
         super(ModuleCategory.MOVEMENT, "FastLadder", "Allows you to climp ladders faster");

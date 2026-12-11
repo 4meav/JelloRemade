@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -22,6 +23,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * forward key, it asks {@link PathingService} to walk far along the yaw the player faced when it started, so it
  * steers around obstacles and holes. Without a pathing backend Smart falls back to Simple with one notification.
  */
+@InDevelopment
 public class AutoWalk extends Module {
     /** How far ahead the Smart goal is placed; clamped to the world border. */
     private static final int SMART_DISTANCE = 100_000;

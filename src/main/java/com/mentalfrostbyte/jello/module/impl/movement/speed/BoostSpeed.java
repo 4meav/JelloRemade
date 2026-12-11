@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
@@ -12,6 +13,7 @@ import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /** Port of upstream {@code speed/BoostSpeed}: a speed burst every few grounded ticks. Same names and defaults. */
+@InDevelopment
 public class BoostSpeed extends Module {
     private final BooleanSetting autoJump;
     private final BooleanSetting assumeSprinting;

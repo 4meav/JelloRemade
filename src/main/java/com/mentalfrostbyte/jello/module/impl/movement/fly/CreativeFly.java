@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.fly;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.module.Module;
@@ -15,6 +16,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * controls, sprint-fly and the camera. The server still runs its floating check, so the same kick bypass as Vanilla
  * applies.
  */
+@InDevelopment
 public class CreativeFly extends Module {
     private static final float VANILLA_FLYING_SPEED = 0.05F;
     private int ticksInAir;

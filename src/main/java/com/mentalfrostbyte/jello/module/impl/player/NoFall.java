@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.player.nofall.CancelNoFall;
@@ -18,6 +19,7 @@ import com.mentalfrostbyte.jello.module.impl.player.nofall.VulcanPhaseNoFall;
  * back to Vanilla. P2 modes (Hypixel, Hypixel2, NCPSpigot, OldHypixel, Verus, VulcanPhase) stay F3's
  * {@code @InDevelopment} stubs until ported.
  */
+@InDevelopment
 public class NoFall extends ModuleWithModuleSettings {
     public NoFall() {
         super(

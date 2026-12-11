@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventStep;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -22,6 +23,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * </ul>
  * {@link #updateTicksBeforeStep} (ticks since the last real step-up) is read by Speed/LongJump/Criticals modes.
  */
+@InDevelopment
 public class Step extends ModuleWithModuleSettings {
     public static int updateTicksBeforeStep;
 

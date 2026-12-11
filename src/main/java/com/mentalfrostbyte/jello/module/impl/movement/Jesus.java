@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventBlockCollision;
@@ -39,6 +40,7 @@ import team.sdhq.eventBus.annotations.priority.LowerPriority;
  *   <li>Motion/Jump only act on servers, as upstream ({@code getCurrentServerData() != null}).</li>
  * </ul>
  */
+@InDevelopment
 public class Jesus extends Module {
     private static final double[] DOLPHIN_BOUNCE = {
             0.499, 0.484, 0.468, 0.436, 0.404, 0.372, 0.34, 0.308, 0.276, 0.244, 0.212, 0.18, 0.166, 0.166, 0.156, 0.123,

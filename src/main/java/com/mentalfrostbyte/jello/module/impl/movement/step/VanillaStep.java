@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.step;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventSafeWalk;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -12,6 +13,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * sneak edge check (pre), the maximum for the collision step-up that follows (post), so sneaking does not walk off
  * multi-block drops. Same here through the {@code STEP_HEIGHT} attribute. The setting name keeps upstream's typo.
  */
+@InDevelopment
 public class VanillaStep extends Module {
     public VanillaStep() {
         super(ModuleCategory.MOVEMENT, "Vanilla", "Step for Vanilla");

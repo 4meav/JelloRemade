@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventJump;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
@@ -13,6 +14,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Port of upstream {@code speed/SlowHopSpeed}. Upstream jumped on every grounded tick whatever "AutoJump" said, even
  * standing still; here the setting gates the jump (on by default) and it only hops while moving.
  */
+@InDevelopment
 public class SlowHopSpeed extends Module {
     private int airTicks;
     private double speed;

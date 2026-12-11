@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -40,6 +41,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * rockets (the client simulates the boost), so Sigma/Control simply yield to vanilla while a rocket is attached.
  * Upstream non-NCP sneak climbed (an inverted branch); it descends here.
  */
+@InDevelopment
 public class ElytraFly extends Module {
     private static final int ROCKET_INTERVAL = 65;
 
