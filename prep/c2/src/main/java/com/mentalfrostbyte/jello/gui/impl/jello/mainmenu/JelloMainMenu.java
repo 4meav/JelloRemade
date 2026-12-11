@@ -6,7 +6,6 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.impl.SwitchScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.altmanager.AltManagerScreen;
-import com.mentalfrostbyte.jello.gui.impl.jello.viamcp.JelloPortalScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Text;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
 import com.mentalfrostbyte.jello.managers.GuiManager;
@@ -16,16 +15,14 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
-import de.florianmichael.viamcp.protocolinfo.ProtocolInfo;
+import com.mentalfrostbyte.jello.gui.impl.others.VersionText;
+import com.mojang.realmsclient.RealmsMainScreen;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screen.OptionsScreen;
-import net.minecraft.client.gui.screen.WorldSelectionScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
-
-import java.util.Comparator;
-import java.util.List;
 
 public class JelloMainMenu extends CustomGuiScreen {
     private final Button singleplayerButton;
@@ -47,15 +44,6 @@ public class JelloMainMenu extends CustomGuiScreen {
         int var17 = 0;
         String prod = "© Sigma Prod";
         StringBuilder clientInfo = new StringBuilder().append("Jello for Sigma ");
-        List<ProtocolVersion> sorted = ProtocolInfo.
-                PROTOCOL_INFOS
-                .stream()
-                .sorted(Comparator.comparing(ProtocolInfo::getProtocolVersion))
-                .map(ProtocolInfo::getProtocolVersion)
-                .toList();
-        String oldestVersion = sorted.get(0).getIncludedVersions().stream().toList().get(0);
-        List<String> newestIncludedVersions = sorted.get(sorted.size() - 1).getIncludedVersions().stream().toList();
-        String newestVersion = newestIncludedVersions.get(newestIncludedVersions.size() - 1);
         this.addToList(
                 this.singleplayerButton = new MainMenuButton(
                         this,
@@ -68,7 +56,8 @@ public class JelloMainMenu extends CustomGuiScreen {
                         new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())
                 )
         );
-        String version = clientInfo.append(Client.FULL_VERSION).append("  -  ").append(oldestVersion).append(" to ").append(newestVersion).toString();
+        // PORT: ViaMCP is dropped (plan D11), so the "<oldest> to <newest>" protocol range is just this game version.
+        String version = clientInfo.append(Client.FULL_VERSION).append("  -  ").append(VersionText.range()).toString();
         this.addToList(
                 this.multiplayerButton = new MainMenuButton(
                         this,
@@ -126,15 +115,17 @@ public class JelloMainMenu extends CustomGuiScreen {
         });
         this.changelogButton.onClick((var1x, var2x) -> ((MainMenuScreen) this.getParent()).animateIn());
         this.switchButton.onClick((var1x, var2x) -> this.displayScreen(new SwitchScreen()));
-        this.singleplayerButton.onClick((var1x, var2x) -> this.displayGUI(new WorldSelectionScreen(Minecraft.getInstance().gui.screen())));
-        this.multiplayerButton.onClick((var1x, var2x) -> this.displayGUI(new JelloPortalScreen(Minecraft.getInstance().gui.screen())));
+        this.singleplayerButton.onClick((var1x, var2x) -> this.displayGUI(new SelectWorldScreen(Minecraft.getInstance().gui.screen())));
+        // PORT: vanilla server list (JelloPortalScreen and its version slider are dropped); mixin.menus adds the Sigma buttons.
+        this.multiplayerButton.onClick((var1x, var2x) -> this.displayGUI(new JoinMultiplayerScreen(Minecraft.getInstance().gui.screen())));
         this.optionsButton.onClick((var1x, var2x) -> this.displayGUI(new OptionsScreen(Minecraft.getInstance().gui.screen(), Minecraft.getInstance().options)));
         this.altManagerButton.onClick((var1x, var2x) -> this.displayScreen(new AltManagerScreen()));
         this.realmsButton.onClick((var1x, var2x) -> this.method13443());
     }
 
     public void method13443() {
-        this.playClickSound();
+        // PORT: upstream only played the click sound; open the Realms screen the button is labelled for.
+        this.displayGUI(new RealmsMainScreen(Minecraft.getInstance().gui.screen()));
     }
 
     @Override
@@ -168,10 +159,10 @@ public class JelloMainMenu extends CustomGuiScreen {
     }
 
     public void playClickSound() {
-        Client.getInstance().soundManager.play("clicksound");
+        Client.getInstance().soundManager.play("clicksound"); // TODO(merge): Client.soundManager (F3/D SoundManager facade)
     }
 
-    public void displayGUI(net.minecraft.client.gui.screen.Screen var1) {
+    public void displayGUI(net.minecraft.client.gui.screens.Screen var1) {
         Minecraft.getInstance().gui.setScreen(var1);
         this.playClickSound();
     }

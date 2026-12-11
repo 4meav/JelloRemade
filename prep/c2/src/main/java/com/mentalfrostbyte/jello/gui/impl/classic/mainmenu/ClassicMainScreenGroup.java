@@ -5,16 +5,16 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.impl.SwitchScreen;
 import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.ClassicAltScreen;
-import com.mentalfrostbyte.jello.gui.impl.jello.viamcp.JelloPortalScreen;
 import com.mentalfrostbyte.jello.gui.impl.classic.mainmenu.buttons.BoxedButton;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.audio.SimpleSound;
-import net.minecraft.client.gui.screen.LanguageScreen;
-import net.minecraft.client.gui.screen.OptionsScreen;
-import net.minecraft.client.gui.screen.WorldSelectionScreen;
-import net.minecraft.util.SoundEvents;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.options.LanguageSelectScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 
 public class ClassicMainScreenGroup extends CustomGuiScreen {
    public final BoxedButton singlePlayerButton;
@@ -37,16 +37,17 @@ public class ClassicMainScreenGroup extends CustomGuiScreen {
       );
       this.addToList(this.agoraButton = new BoxedButton(this, "Switch", this.method13497(clicks++), this.method13496() + 140 + 10, 114, 140, Resources.switchMode));
       this.addToList(this.exitButton = new BoxedButton(this, "Exit", this.method13497(clicks++), this.method13496() + 140 + 10, 114, 140, Resources.exit));
-      this.singlePlayerButton.onClick((var1x, var2x) -> this.displayMcScreen(new WorldSelectionScreen(Minecraft.getInstance().gui.screen())));
-      this.multiplayerButton.onClick((var1x, var2x) -> this.displayMcScreen(new JelloPortalScreen(Minecraft.getInstance().gui.screen())));
+      this.singlePlayerButton.onClick((var1x, var2x) -> this.displayMcScreen(new SelectWorldScreen(Minecraft.getInstance().gui.screen())));
+      // PORT: vanilla server list (JelloPortalScreen and its version slider are dropped); mixin.menus adds the Sigma buttons.
+      this.multiplayerButton.onClick((var1x, var2x) -> this.displayMcScreen(new JoinMultiplayerScreen(Minecraft.getInstance().gui.screen())));
       this.optionsButton.onClick((var1x, var2x) -> this.displayMcScreen(new OptionsScreen(Minecraft.getInstance().gui.screen(), Minecraft.getInstance().options)));
       this.accountsButton.onClick((var1x, var2x) -> this.handleScreenAndPlayClick(new ClassicAltScreen()));
-      this.languageButton.onClick((var1x, var2x) -> this.displayMcScreen(new LanguageScreen(Minecraft.getInstance().gui.screen(), Minecraft.getInstance().options, Minecraft.getInstance().getLanguageManager())));
+      this.languageButton.onClick((var1x, var2x) -> this.displayMcScreen(new LanguageSelectScreen(Minecraft.getInstance().gui.screen(), Minecraft.getInstance().options, Minecraft.getInstance().getLanguageManager())));
       this.agoraButton.onClick((a, b) -> displayScreen(new SwitchScreen()));
       this.exitButton.onClick((var0, var1x) -> Minecraft.getInstance().stop());
    }
 
-   public void displayMcScreen(net.minecraft.client.gui.screen.Screen screen) {
+   public void displayMcScreen(net.minecraft.client.gui.screens.Screen screen) {
       Minecraft.getInstance().gui.setScreen(screen);
       this.playClick();
    }
@@ -62,7 +63,7 @@ public class ClassicMainScreenGroup extends CustomGuiScreen {
    }
 
    public void playClick() {
-      Minecraft.getInstance().getSoundHandler().play(SimpleSound.master(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+      Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
    }
 
    private int method13496() {

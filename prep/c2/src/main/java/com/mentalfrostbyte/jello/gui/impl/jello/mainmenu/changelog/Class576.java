@@ -5,7 +5,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.ChangelogScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Change;
-import net.minecraft.util.Util;
 
 public class Class576 implements Runnable {
    public final JsonArray field2812;
@@ -24,9 +23,8 @@ public class Class576 implements Runnable {
          for (int var4 = 0; var4 < this.field2812.size(); var4++) {
             JsonObject var5 = this.field2812.get(var4).getAsJsonObject();
             Change var6;
-            if (var5.has("url")) {
-               Util.getOSType().openLink(var5.get("url").getAsString());
-            }
+            // PORT: upstream opened var5's "url" in the browser here, for every entry, while the screen loaded.
+            // No built-in entry has a url and nothing should open a browser unasked, so that call is dropped.
 
             this.field2813.scrollPanel.getButton().showAlert(var6 = new Change(this.field2813.scrollPanel, "changelog" + var4, var5));
             var6.setYA(var3);

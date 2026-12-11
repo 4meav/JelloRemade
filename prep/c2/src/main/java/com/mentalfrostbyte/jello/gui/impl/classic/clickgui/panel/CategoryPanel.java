@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.classic.clickgui.panel;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.classic.clickgui.ModuleSettingGroup;
 import com.mentalfrostbyte.jello.gui.impl.classic.clickgui.buttons.Setting;
@@ -48,7 +49,7 @@ public class CategoryPanel extends Element {
               Resources.regular15,
          (float)(this.xA + 15),
          (float)(this.yA + 52),
-              RenderUtil.getKeyName(this.module.parseSettingValueToIntBySettingName("Keybind")),
+              bindLabel(this.module),
               RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.7F)
       );
       if (this.module.getSettingMap().size() > 1) {
@@ -62,5 +63,22 @@ public class CategoryPanel extends Element {
       }
 
       super.draw(partialTicks);
+   }
+
+   // PORT: upstream drew RenderUtil.getKeyName(parseSettingValueToIntBySettingName("Keybind")); no module has a
+   // "Keybind" setting, so it always read -1 and printed "Unknown". Binds live in KeyManager now: show the real bind,
+   // formatted like getKeyName ("key.keyboard.r" -> "R", "key.mouse.left" -> "Mouse Left"), and "Unknown" when unbound.
+   private static String bindLabel(Module module) {
+      String key = Client.getInstance().moduleManager.getKeyManager().getKeybindFor(module);
+      if (key == null || key.equals("key.keyboard.unknown")) {
+         return "Unknown";
+      }
+      String[] parts = key.split("\\.");
+      String last = parts.length == 0 ? "" : parts[parts.length - 1];
+      if (last.isEmpty()) {
+         return "Unknown";
+      }
+      String prefix = key.startsWith("key.mouse.") ? "Mouse " : "";
+      return prefix + last.substring(0, 1).toUpperCase() + last.substring(1);
    }
 }

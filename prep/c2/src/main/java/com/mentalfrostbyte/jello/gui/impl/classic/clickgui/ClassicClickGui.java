@@ -52,7 +52,7 @@ public class ClassicClickGui extends Screen {
 
     @Override
     public int getFPS() {
-        return Minecraft.getFps();
+        return Minecraft.getInstance().getFps();
     }
 
     @Override

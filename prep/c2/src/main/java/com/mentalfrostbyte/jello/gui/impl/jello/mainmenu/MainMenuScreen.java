@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.FloatingBubble;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.impl.LoadingScreen;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Alert;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.system.math.MathHelper;
@@ -79,7 +80,7 @@ public class MainMenuScreen extends Screen {
     public MainMenuScreen() {
         super("Main Screen");
         this.setListening(false);
-        currentTime = System.nanoTime();
+        currentTime = SigmaClock.nanos(); // PORT: was System.nanoTime(); SigmaClock so capture mode is deterministic (CR: F4 adds nanos())
         if (background == null) {
             background = Resources.createScaledAndProcessedTexture2("com/mentalfrostbyte/gui/resources/background/panorama5.png", 0.075F, 8);
         }
@@ -138,9 +139,9 @@ public class MainMenuScreen extends Screen {
         float scaleOffset = 0.07F * transitionProgress;
         this.mainMenuScreen.method13279(1.0F - scaleOffset, 1.0F - scaleOffset);
         this.mainMenuScreen.setHovered(this.field20972.calcPercent() == 0.0F);
-        long elapsedTime = System.nanoTime() - currentTime;
+        long elapsedTime = SigmaClock.nanos() - currentTime;
         field20982 = Math.min(10.0F, Math.max(0.0F, (float) elapsedTime / 1.810361E7F / 2.0F));
-        currentTime = System.nanoTime();
+        currentTime = SigmaClock.nanos();
         int offsetY = -this.getHeightO();
         float offsetX = (float) this.getWidthO() / (float) this.getWidthA() * -114.0F;
         if (this.field20968) {

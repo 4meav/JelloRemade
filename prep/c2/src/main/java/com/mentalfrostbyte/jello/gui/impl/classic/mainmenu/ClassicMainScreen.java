@@ -12,16 +12,13 @@ import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
-import com.viaversion.viaversion.api.protocol.version.ProtocolVersion;
-import de.florianmichael.viamcp.protocolinfo.ProtocolInfo;
+import com.mentalfrostbyte.jello.gui.impl.others.VersionText;
 import net.minecraft.client.Minecraft;
 import com.mentalfrostbyte.compat.gl.GL11;
 import org.newdawn.slick.TrueTypeFont;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
 
 public class ClassicMainScreen extends Screen {
     public final AnimatedIconPanel field21094;
@@ -43,16 +40,8 @@ public class ClassicMainScreen extends Screen {
         String copyrightTag = "© Sigma Prod";
         StringBuilder versionBuilder = new StringBuilder().append("Sigma ");
         Client.getInstance();
-        List<ProtocolVersion> sorted = ProtocolInfo.
-                PROTOCOL_INFOS
-                .stream()
-                .sorted(Comparator.comparing(ProtocolInfo::getProtocolVersion))
-                .map(ProtocolInfo::getProtocolVersion)
-                .toList();
-        String oldestVersion = sorted.get(0).getIncludedVersions().stream().toList().get(0);
-        List<String> newestIncludedVersions = sorted.get(sorted.size() - 1).getIncludedVersions().stream().toList();
-        String newestVersion = newestIncludedVersions.get(newestIncludedVersions.size() - 1);
-        String versionTag = versionBuilder.append(Client.FULL_VERSION).append(" for Minecraft ").append(oldestVersion).append(" to ").append(newestVersion).toString();
+        // PORT: ViaMCP is dropped (plan D11), so the "<oldest> to <newest>" protocol range is just this game version.
+        String versionTag = versionBuilder.append(Client.FULL_VERSION).append(" for Minecraft ").append(VersionText.range()).toString();
         this.addToList(this.particleOverlay = new ParticleOverlay(this, "particles"));
         int var13 = 480;
         int var14 = 480;
@@ -112,7 +101,7 @@ public class ClassicMainScreen extends Screen {
         return this.getHeightA() / 2 - 100;
     }
 
-    public void method13434(net.minecraft.client.gui.screen.Screen var1) {
+    public void method13434(net.minecraft.client.gui.screens.Screen var1) {
         Minecraft.getInstance().gui.setScreen(var1);
         this.method13436();
     }
