@@ -17,6 +17,8 @@ import com.mentalfrostbyte.jello.module.impl.combat.Criticals;
 import com.mentalfrostbyte.jello.module.impl.combat.HitSounds;
 import com.mentalfrostbyte.jello.module.impl.combat.InteractRange;
 import com.mentalfrostbyte.jello.module.impl.combat.WTap;
+import com.mentalfrostbyte.jello.module.impl.combat.AutoLog;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.mixin.combat.MinecraftInvoker;
@@ -54,6 +56,12 @@ import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import team.sdhq.eventBus.EventBus;
@@ -135,6 +143,12 @@ public final class M1DevCheck {
                 }
                 case SETTLE -> {
                     if (++phaseTicks >= 60) {
+                        for (Class<? extends Module> type : M1_MODULES) {
+                            Client.getInstance().getModule(type).setEnabled(false);
+                        }
+                        record(mc, listenerErrors.isEmpty(), "No world: M1 modules turned on at the title screen stay on through the"
+                                + " world load and 60 ticks in it" + listenerErrorText());
+                        listenerErrors.clear();
                         EventBus.register(new PacketLog());
                         plan();
                         phase = Phase.RUN;
@@ -165,6 +179,14 @@ public final class M1DevCheck {
         mc.options.pauseOnLostFocus = false;
         if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
             Client.getInstance().setupClient(ClientMode.JELLO);
+        }
+
+        watchListenerErrors();
+        noWorldCheck(mc);
+        // Then leave every M1 module on (default modes) through the world load, as after turning them on in the
+        // main-menu ClickGUI: login packets arrive before there is a player.
+        for (Class<? extends Module> type : M1_MODULES) {
+            Client.getInstance().getModule(type).setEnabled(true);
         }
 
         LevelSettings settings = new LevelSettings("M1 test", GameType.SURVIVAL,
@@ -606,12 +628,132 @@ public final class M1DevCheck {
         // AutoLog acts in multiplayer only (as upstream), so it is not checked here.
 
         // Lets the last screenshot readback finish before the game stops.
-        add("end", () -> {
-        }, null, 40, false);
+        add("end", () -> record(mc, listenerErrors.isEmpty(), "No M1 event listener threw during the run" + listenerErrorText()),
+                null, 40, false);
     }
 
     // -------------------------------------------------------------------------------------------------------------
     // Helpers
+
+    /** Every M1 module (containers included; their modes are reached through them). */
+    private static final List<Class<? extends Module>> M1_MODULES = List.of(AntiKnockback.class, AutoClicker.class,
+            AutoWeapon.class, WTap.class, Criticals.class, InteractRange.class, HitSounds.class, KillAura.class, Aimbot.class,
+            BowAimbot.class, AntiBot.class, Teams.class, AutoLog.class);
+
+    /** Exceptions the event bus logged (and swallowed) from M1 listeners. */
+    private static final List<String> listenerErrors = new CopyOnWriteArrayList<>();
+
+    private static void watchListenerErrors() {
+        LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        AbstractAppender appender = new AbstractAppender("M1ListenerErrors", null, null, true, Property.EMPTY_ARRAY) {
+            @Override
+            public void append(LogEvent event) {
+                String message = event.getMessage().getFormattedMessage();
+                if ("Sigma/EventBus".equals(event.getLoggerName()) && message.contains(".module.impl.combat.")) {
+                    listenerErrors.add(message.substring(message.lastIndexOf('.') + 1) + " "
+                            + (event.getThrown() == null ? "" : event.getThrown().getClass().getSimpleName()));
+                }
+            }
+        };
+        appender.start();
+        context.getConfiguration().getRootLogger().addAppender(appender, Level.ERROR, null);
+        context.updateLoggers();
+
+        // Self-test, so a check that sees no errors means something.
+        org.slf4j.LoggerFactory.getLogger("Sigma/EventBus").error("Exception from listener: "
+                + "com.mentalfrostbyte.jello.module.impl.combat.dev.M1DevCheck#appenderProbe (M1 harness self-test, not an error)");
+        errorWatchWorks = listenerErrors.size() == 1;
+        listenerErrors.clear();
+    }
+
+    private static boolean errorWatchWorks;
+
+    private static String listenerErrorText() {
+        return listenerErrors.isEmpty() ? "" : " (listeners threw: " + String.join("; ", listenerErrors) + ")";
+    }
+
+    /**
+     * On the title screen, before any world, as the main-menu ClickGUI allows: turns each M1 module on and off, each
+     * mode of a container too, steps every mode setting of the module (or mode) while it is on, and switches a
+     * container's modes while it is on. Nothing may throw, directly or from a listener.
+     */
+    private static void noWorldCheck(Minecraft mc) {
+        List<String> failures = new ArrayList<>();
+        int toggles = 0;
+        int modeChanges = 0;
+        for (Class<? extends Module> type : M1_MODULES) {
+            Module module = Client.getInstance().getModule(type);
+            if (module instanceof ModuleWithModuleSettings container) {
+                int original = container.modeSetting.getModeIndex();
+                for (int i = 0; i < container.moduleArray.length; i++) {
+                    container.modeSetting.setModeByIndex(i);
+                    modeChanges += toggleWithoutWorld(module, container.moduleArray[i], module.getName() + " "
+                            + container.modeSetting.getCurrentValue(), failures);
+                    toggles++;
+                }
+                container.modeSetting.setModeByIndex(original);
+                int[] switched = {0};
+                guarded(module.getName() + " (switching modes while on)", failures, () -> {
+                    module.setEnabled(true);
+                    for (int i = 0; i < container.moduleArray.length; i++) {
+                        container.modeSetting.setModeByIndex(i);
+                        switched[0]++;
+                    }
+                    container.modeSetting.setModeByIndex(original);
+                    switched[0] += cycleModeSettings(module, container.modeSetting);
+                    module.setEnabled(false);
+                });
+                modeChanges += switched[0];
+                toggles++;
+            } else {
+                modeChanges += toggleWithoutWorld(module, module, module.getName(), failures);
+                toggles++;
+            }
+        }
+        failures.addAll(listenerErrors);
+        listenerErrors.clear();
+        if (!errorWatchWorks) {
+            failures.add("the listener-error watch did not see its probe");
+        }
+        record(mc, failures.isEmpty(), "No world: every M1 module and mode toggles on the title screen (" + toggles + " toggles, "
+                + modeChanges + " mode changes while on" + (failures.isEmpty() ? ")" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    /** Turns {@code module} on, steps the mode settings of {@code owner} (the module or its mode), turns it off. */
+    private static int toggleWithoutWorld(Module module, Module owner, String name, List<String> failures) {
+        int[] changes = {0};
+        guarded(name, failures, () -> {
+            module.setEnabled(true);
+            changes[0] += cycleModeSettings(owner, null);
+            module.setEnabled(false);
+        });
+        return changes[0];
+    }
+
+    /** Steps every mode setting of {@code owner} (except {@code skip}) through its modes, then back. */
+    private static int cycleModeSettings(Module owner, @Nullable ModeSetting skip) {
+        int changes = 0;
+        for (Setting<?> setting : owner.getSettingMap().values()) {
+            if (setting instanceof ModeSetting modes && modes != skip) {
+                int original = modes.getModeIndex();
+                for (int i = 0; i < modes.getAvailableModes().size(); i++) {
+                    modes.setModeByIndex(i);
+                    changes++;
+                }
+                modes.setModeByIndex(original);
+            }
+        }
+        return changes;
+    }
+
+    private static void guarded(String name, List<String> failures, Runnable action) {
+        try {
+            action.run();
+        } catch (Throwable throwable) {
+            failures.add(name + " " + throwable.getClass().getSimpleName());
+            LOGGER.error("[M1TEST] {} threw with no world", name, throwable);
+        }
+    }
 
     private static void add(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report) {
         steps.add(new Step(name, action, until, ticks, report));
