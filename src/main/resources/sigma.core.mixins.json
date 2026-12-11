@@ -2,7 +2,17 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.core",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"ClientPacketListenerMixin",
+		"ConnectionMixin",
+		"GameRendererMixin",
+		"HudMixin",
+		"KeyboardInputMixin",
+		"LivingEntityMixin",
+		"LocalPlayerMixin",
+		"MinecraftMixin",
+		"MouseInputMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
