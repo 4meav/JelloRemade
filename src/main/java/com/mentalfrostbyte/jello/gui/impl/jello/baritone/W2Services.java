@@ -75,19 +75,25 @@ public final class W2Services {
 
     /**
      * The map image around {@code centre}, {@code size} (even) chunks wide: a snapshot, null when no world is loaded.
-     * TODO(W1): {@code WaypointsManager.getMapImage(centre, size)} (upstream method30003), landing with W1's drop.
+     * W1's {@code WaypointsManager.getMapImage} (upstream method30003).
      */
     public static @Nullable Chunk mapTile(ChunkPos centre, int size) {
-        return null;
+        var manager = Client.getInstance().waypointsManager;
+        return manager == null ? null : manager.getMapImage(centre, size);
     }
 
-    /** Changes whenever a chunk image is added or replaced, or the world changes. TODO(W1): {@code WaypointsManager.getMapRevision()}. */
+    /** Changes whenever a chunk image is added or replaced, or the world changes: fetch {@link #mapTile} again. */
     public static int mapRevision() {
-        return 0;
+        var manager = Client.getInstance().waypointsManager;
+        return manager == null ? 0 : manager.getMapRevision();
     }
 
-    /** Drops the cached map tiles so the map re-renders. TODO(W1): upstream {@code waypointsManager.field36375.clear()}. */
+    /** Samples the loaded chunks again so the map re-renders (upstream {@code waypointsManager.field36375.clear()}). */
     public static void refreshMap() {
+        var manager = Client.getInstance().waypointsManager;
+        if (manager != null) {
+            manager.refreshMap();
+        }
     }
 
     public static boolean hasBaritone() {
