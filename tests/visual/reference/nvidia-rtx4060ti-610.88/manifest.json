@@ -424,6 +424,254 @@
     "sha256": "8a5764e12f713a9f9e12b5eb001d70425acacc7ea04ec82b3b893e91e99f2de9",
     "stable": true,
     "width": 1280
+   },
+   "menus/altmanager": {
+    "file": "1280x720-s2/menus/altmanager.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "60260398df8e03bd7d395a439363a99929dc8124c17d5d9e40f7637684513fb4",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/altmanager_selected": {
+    "file": "1280x720-s2/menus/altmanager_selected.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "b3a5f4fef2add79d610550e4be747fc14ee1173e2daaaf52c471a28beb7c0c9c",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/altmanager_sort_dropdown": {
+    "file": "1280x720-s2/menus/altmanager_sort_dropdown.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "be30bb571a6fd819c12cd03acbd04a0e3c1ace23d2a6eaf188769425c710b5af",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/altmanager_t0": {
+    "file": "1280x720-s2/menus/altmanager_t0.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "c33e3ddc6ca9aee3715179dff863f714f3bada3aa2260b38b67d54e7e3c2f863",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/altmanager_t300": {
+    "file": "1280x720-s2/menus/altmanager_t300.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "eb01663a1384803828b516244109ca8445ded8c8b2722e42d6c9afc639b84405",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/changelog": {
+    "file": "1280x720-s2/menus/changelog.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "f45292bee7741cc7de4919483c95066f8dd6ab1b04672912c925cc21003bca93",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/changelog_t0": {
+    "file": "1280x720-s2/menus/changelog_t0.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "e2839bba0e2b753c71d5c9b94c2f2d854c0643b2ffe3c4219e8b4e864d8eeb40",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/changelog_t300": {
+    "file": "1280x720-s2/menus/changelog_t300.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "65100df1ce27b4e293650be1c0ab98771725e62e70d6a324e70854a919f78b0a",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/loading_p000": {
+    "file": "1280x720-s2/menus/loading_p000.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "cc4f96a1bc59b209b4d913ab89cb5da208b0dab9fa9413f5501b667d9ccb9678",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/loading_p050": {
+    "file": "1280x720-s2/menus/loading_p050.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "7d71af30e98b45d355ad738369e51a53aaee3f0742820278f1b5bc7f27ab43a1",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/loading_p100": {
+    "file": "1280x720-s2/menus/loading_p100.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "ea84b2780e974e0ff33df9288c555f64534b31c805c5f9da552ee2d4f7fdcc15",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu": {
+    "file": "1280x720-s2/menus/mainmenu.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "544bb3dac5308accd7a6d974d4306b37f8d9a2241942cb2cebc9160206cee648",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_alt_manager": {
+    "file": "1280x720-s2/menus/mainmenu_hover_alt_manager.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "7449558b92a6ce81674dd2a966b7f0e78e557c1467213bc452afc15cfe746d7c",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_alt_manager_t150": {
+    "file": "1280x720-s2/menus/mainmenu_hover_alt_manager_t150.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "2697c22c4f0f1ab31763a75a38620349e21998b84eec8e89ebad56998ef9d77d",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_changelog_link": {
+    "file": "1280x720-s2/menus/mainmenu_hover_changelog_link.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "4c0c2c775fb6b85dbefdaa175b2515215255ead63b4202c539b0feef3a85dfc4",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_multiplayer": {
+    "file": "1280x720-s2/menus/mainmenu_hover_multiplayer.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "75b41d94c6b9379caa74ca5ac2309b46032f38ed20931ee42d72598b315d8fb1",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_multiplayer_t150": {
+    "file": "1280x720-s2/menus/mainmenu_hover_multiplayer_t150.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "5038564cfe7af77d4e4e8c2e54748e429d7333c5a57032d94425fac0a3222ba4",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_options": {
+    "file": "1280x720-s2/menus/mainmenu_hover_options.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "b1ffe2a3c12c8138dd89af7cfd67a620d3a833b43d1fe2417b1523506087fa8d",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_options_t150": {
+    "file": "1280x720-s2/menus/mainmenu_hover_options_t150.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "6d1207f789f90ed5f2007d9b1cde90553b92ba08976395a02490a87114e5032d",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_realms": {
+    "file": "1280x720-s2/menus/mainmenu_hover_realms.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "d99362676a4f82c23d1f646d4138e82d5bda44b90f5f118d2c8db5f24eeee030",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_realms_t150": {
+    "file": "1280x720-s2/menus/mainmenu_hover_realms_t150.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "9a5a05e720e6d917d3c197ae976aba173d7c2118f703e3f4689c9c8345132d67",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_singleplayer": {
+    "file": "1280x720-s2/menus/mainmenu_hover_singleplayer.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "f2b606581b053b8c21a86dd3414cbc412db11bcfd0b86b3ebced723b1d4eed8d",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_singleplayer_t150": {
+    "file": "1280x720-s2/menus/mainmenu_hover_singleplayer_t150.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "4a6664497550f8d36a5863985219329079a6bf826160961331d00cb61556daa2",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_t0000": {
+    "file": "1280x720-s2/menus/mainmenu_t0000.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "60e61ce454a58e7e3f8de088b23a1271d86a90a7be3f8ccf75d429ba7ce7fb96",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_t0100": {
+    "file": "1280x720-s2/menus/mainmenu_t0100.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "84310ab8699fc92d2b469b02cb0c66101f4e6e4cd6af25ce337423c3f74942d8",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_t0250": {
+    "file": "1280x720-s2/menus/mainmenu_t0250.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "662d9682922f111f830e8d60359d85a37ed679f10ea46a63ee8a953864b80e80",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_t0500": {
+    "file": "1280x720-s2/menus/mainmenu_t0500.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "b9cdd3d1f310ae300990134869ceaba249c4c90e94ce39a8cf441ded0979b8d7",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_t1000": {
+    "file": "1280x720-s2/menus/mainmenu_t1000.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "3a0eada96db565c91921508a1fa3e3e46ce6a6c922db93a0d528f2e2d7880547",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/switch": {
+    "file": "1280x720-s2/menus/switch.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "efae6005c89d64c4a4d7ead43441f5d038d22eaf4debf053eda98b923a38f699",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/switch_t0": {
+    "file": "1280x720-s2/menus/switch_t0.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "d36f93f98d43b69a561ca439b8d1401ab6abe59ffefeed5e475494e49b52bf7a",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/switch_t300": {
+    "file": "1280x720-s2/menus/switch_t300.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "a9a703de31b5c0914eec9b5d536c9a2921bef0a174c4faaf80bfe5a407f290fc",
+    "stable": true,
+    "width": 1280
    }
   },
   "1280x720-s4": {
@@ -848,6 +1096,254 @@
     "height": 720,
     "repeats": 3,
     "sha256": "a232d44c8dfe77bff343a184f4618438f151d5f6bc917ca485141b7176f13351",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/altmanager": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/altmanager.png",
+    "sha256": "60260398df8e03bd7d395a439363a99929dc8124c17d5d9e40f7637684513fb4",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/altmanager_selected": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/altmanager_selected.png",
+    "sha256": "b3a5f4fef2add79d610550e4be747fc14ee1173e2daaaf52c471a28beb7c0c9c",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/altmanager_sort_dropdown": {
+    "file": "1280x720-s4/menus/altmanager_sort_dropdown.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "435655cce078b82e33413c6ab0725b7a906aa79d1ee8d981bd33213c91424c4c",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/altmanager_t0": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/altmanager_t0.png",
+    "sha256": "c33e3ddc6ca9aee3715179dff863f714f3bada3aa2260b38b67d54e7e3c2f863",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/altmanager_t300": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/altmanager_t300.png",
+    "sha256": "eb01663a1384803828b516244109ca8445ded8c8b2722e42d6c9afc639b84405",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/changelog": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/changelog.png",
+    "sha256": "f45292bee7741cc7de4919483c95066f8dd6ab1b04672912c925cc21003bca93",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/changelog_t0": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/changelog_t0.png",
+    "sha256": "e2839bba0e2b753c71d5c9b94c2f2d854c0643b2ffe3c4219e8b4e864d8eeb40",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/changelog_t300": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/changelog_t300.png",
+    "sha256": "65100df1ce27b4e293650be1c0ab98771725e62e70d6a324e70854a919f78b0a",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/loading_p000": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/loading_p000.png",
+    "sha256": "cc4f96a1bc59b209b4d913ab89cb5da208b0dab9fa9413f5501b667d9ccb9678",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/loading_p050": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/loading_p050.png",
+    "sha256": "7d71af30e98b45d355ad738369e51a53aaee3f0742820278f1b5bc7f27ab43a1",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/loading_p100": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/loading_p100.png",
+    "sha256": "ea84b2780e974e0ff33df9288c555f64534b31c805c5f9da552ee2d4f7fdcc15",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu.png",
+    "sha256": "544bb3dac5308accd7a6d974d4306b37f8d9a2241942cb2cebc9160206cee648",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_alt_manager": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_alt_manager.png",
+    "sha256": "7449558b92a6ce81674dd2a966b7f0e78e557c1467213bc452afc15cfe746d7c",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_alt_manager_t150": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_alt_manager_t150.png",
+    "sha256": "2697c22c4f0f1ab31763a75a38620349e21998b84eec8e89ebad56998ef9d77d",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_changelog_link": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_changelog_link.png",
+    "sha256": "4c0c2c775fb6b85dbefdaa175b2515215255ead63b4202c539b0feef3a85dfc4",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_multiplayer": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_multiplayer.png",
+    "sha256": "75b41d94c6b9379caa74ca5ac2309b46032f38ed20931ee42d72598b315d8fb1",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_multiplayer_t150": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_multiplayer_t150.png",
+    "sha256": "5038564cfe7af77d4e4e8c2e54748e429d7333c5a57032d94425fac0a3222ba4",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_options": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_options.png",
+    "sha256": "b1ffe2a3c12c8138dd89af7cfd67a620d3a833b43d1fe2417b1523506087fa8d",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_options_t150": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_options_t150.png",
+    "sha256": "6d1207f789f90ed5f2007d9b1cde90553b92ba08976395a02490a87114e5032d",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_realms": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_realms.png",
+    "sha256": "d99362676a4f82c23d1f646d4138e82d5bda44b90f5f118d2c8db5f24eeee030",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_realms_t150": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_realms_t150.png",
+    "sha256": "9a5a05e720e6d917d3c197ae976aba173d7c2118f703e3f4689c9c8345132d67",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_singleplayer": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_singleplayer.png",
+    "sha256": "f2b606581b053b8c21a86dd3414cbc412db11bcfd0b86b3ebced723b1d4eed8d",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_hover_singleplayer_t150": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_hover_singleplayer_t150.png",
+    "sha256": "4a6664497550f8d36a5863985219329079a6bf826160961331d00cb61556daa2",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_t0000": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_t0000.png",
+    "sha256": "60e61ce454a58e7e3f8de088b23a1271d86a90a7be3f8ccf75d429ba7ce7fb96",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_t0100": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_t0100.png",
+    "sha256": "84310ab8699fc92d2b469b02cb0c66101f4e6e4cd6af25ce337423c3f74942d8",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_t0250": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_t0250.png",
+    "sha256": "662d9682922f111f830e8d60359d85a37ed679f10ea46a63ee8a953864b80e80",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_t0500": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_t0500.png",
+    "sha256": "b9cdd3d1f310ae300990134869ceaba249c4c90e94ce39a8cf441ded0979b8d7",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/mainmenu_t1000": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/mainmenu_t1000.png",
+    "sha256": "3a0eada96db565c91921508a1fa3e3e46ce6a6c922db93a0d528f2e2d7880547",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/switch": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/switch.png",
+    "sha256": "efae6005c89d64c4a4d7ead43441f5d038d22eaf4debf053eda98b923a38f699",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/switch_t0": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/switch_t0.png",
+    "sha256": "d36f93f98d43b69a561ca439b8d1401ab6abe59ffefeed5e475494e49b52bf7a",
+    "stable": true,
+    "width": 1280
+   },
+   "menus/switch_t300": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/menus/switch_t300.png",
+    "sha256": "a9a703de31b5c0914eec9b5d536c9a2921bef0a174c4faaf80bfe5a407f290fc",
     "stable": true,
     "width": 1280
    }
@@ -1276,6 +1772,254 @@
     "sha256": "14e5e3ceaca5b839d894e402ca1806ab1a2f8ac58f822470eb3fadfae24781d8",
     "stable": true,
     "width": 1920
+   },
+   "menus/altmanager": {
+    "file": "1920x1080-s2/menus/altmanager.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "fa5c644b4dae8ec31b15bde8fbf9daf0644d65e887059d8de4d41dc0c80dc8df",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/altmanager_selected": {
+    "file": "1920x1080-s2/menus/altmanager_selected.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "84f028b7212ae0db0cfad98e8c0a0de377372ad37db6f3000b23e5e251727089",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/altmanager_sort_dropdown": {
+    "file": "1920x1080-s2/menus/altmanager_sort_dropdown.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "221ae99a0368f16dbca2a4312b71afb0f30314064e94aaa3ac40c6c0805ff9f4",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/altmanager_t0": {
+    "file": "1920x1080-s2/menus/altmanager_t0.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "6f9764dc3686aeb81d98ae81665d4bb87aa20324d014627b379e056d7b5d63ce",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/altmanager_t300": {
+    "file": "1920x1080-s2/menus/altmanager_t300.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "c8090ed01234208da0a8bf9b86237613f39c271c6fc5fd4560f1e0a0e286a2fe",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/changelog": {
+    "file": "1920x1080-s2/menus/changelog.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "d543faaf60be45cede5f1283814b63cdf816cdbf79ec78dacd8ff75d817289f7",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/changelog_t0": {
+    "file": "1920x1080-s2/menus/changelog_t0.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "ce44ab28c131753d691ff742c008bec0fd513ad85299e9d4ef672bfde0bb9e48",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/changelog_t300": {
+    "file": "1920x1080-s2/menus/changelog_t300.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "3227f9c9bb62c8f59806dc83e88c285eb6aaf1c3c163122217fa9bfe82626fe4",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/loading_p000": {
+    "file": "1920x1080-s2/menus/loading_p000.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "549ef1fe8891a64428e7b1a1d32d6182d206b39bcab5f0409278303a4950d04c",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/loading_p050": {
+    "file": "1920x1080-s2/menus/loading_p050.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "f906ecf871bb16a79c3baca30fb1b193b01b738ed74d803e18709b1b604d8957",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/loading_p100": {
+    "file": "1920x1080-s2/menus/loading_p100.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "7684c4ecb93615ff738627c1574af708f722b49a9ca1acb39bf22b4217cc5eb7",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu": {
+    "file": "1920x1080-s2/menus/mainmenu.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "d2f00134a826058395140a190addc93b3f73a604bc65e2c52ff0e00713493e8d",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_alt_manager": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_alt_manager.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "502e21ce0474e42ab65622467258af426e6ee3160231a9582e530fb9b551a2d0",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_alt_manager_t150": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_alt_manager_t150.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "9e59f22551b418fe60f1dbbe40a054986aa7c29d27f4dea91ccaafef7b936d93",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_changelog_link": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_changelog_link.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "5adb75e942a18ce45116509516d60f29b7bfec98d0c1503628a948ffad43633b",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_multiplayer": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_multiplayer.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "8d193b207092588eaa8b0bc32ba20c03c4107f146b4d5682d02bf77bc1780d11",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_multiplayer_t150": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_multiplayer_t150.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "2f34c75c81f184ce3c3d82c15e2cc963187a2398162278032a1dc848b7285f59",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_options": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_options.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "5ec933ec19b57d9ed6ffd4dc96dd84cf37d4d22188386bd88cbd333980695e28",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_options_t150": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_options_t150.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "01be7b53f0cd8c15864244e1d0a6a27d92ff8424aece15c60cc4dcfbab7db42e",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_realms": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_realms.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "d11cc4109f366743034861448e47e62869d451f0c2fce0044c51b32d93e40ebe",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_realms_t150": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_realms_t150.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "dea72dc1a7145cf7595eab80f3689b440b3252b360249d1b4c94bed1b79baaf5",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_singleplayer": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_singleplayer.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "ecbc05ee26c1b75c197fdbc1847f88cf02985f1c93c349f73801bf0195edb981",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_singleplayer_t150": {
+    "file": "1920x1080-s2/menus/mainmenu_hover_singleplayer_t150.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "3584dc486736b151e903fce0ba00e8a333e668c0090ef4101490bfa3f1247b91",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_t0000": {
+    "file": "1920x1080-s2/menus/mainmenu_t0000.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "2feef9e8fac660c3eac28f5590d228a0545eabfcf0e72dcd0230269e668ca5ab",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_t0100": {
+    "file": "1920x1080-s2/menus/mainmenu_t0100.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "4880074fe71f1cc2c87bd5bdd18384497e3a8cd8de4248bd76af47cfeecf0e08",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_t0250": {
+    "file": "1920x1080-s2/menus/mainmenu_t0250.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "5b7a0fb953f9dd61a82275ce956a833899c836a397ea3802ee97a47260d2ff90",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_t0500": {
+    "file": "1920x1080-s2/menus/mainmenu_t0500.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "0150dde6c03eaaeddc6b32831c7495eecd5bed003a064bd9ecd6938b71d106d1",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_t1000": {
+    "file": "1920x1080-s2/menus/mainmenu_t1000.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "12a3779a729a008fb576408a37f4ebebf209784792f35f3d4c39294f6fea07c8",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/switch": {
+    "file": "1920x1080-s2/menus/switch.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "19ccfbfb49a941b9daab6e1310bfa406740b28f5ad4f5216c00b27987c1a42d1",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/switch_t0": {
+    "file": "1920x1080-s2/menus/switch_t0.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "f6a2255df96210a6e6a1cacbda513bd9e07ab8d991f3c639e101ea506de6895c",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/switch_t300": {
+    "file": "1920x1080-s2/menus/switch_t300.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "2e56f5273233e4ade1919bac7fe62a2ae71b9a61ab311ff817c63ceffc12d242",
+    "stable": true,
+    "width": 1920
    }
   },
   "1920x1080-s4": {
@@ -1700,6 +2444,254 @@
     "repeats": 3,
     "same_as": "1920x1080-s2/gallery/transforms.png",
     "sha256": "14e5e3ceaca5b839d894e402ca1806ab1a2f8ac58f822470eb3fadfae24781d8",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/altmanager": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/altmanager.png",
+    "sha256": "fa5c644b4dae8ec31b15bde8fbf9daf0644d65e887059d8de4d41dc0c80dc8df",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/altmanager_selected": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/altmanager_selected.png",
+    "sha256": "84f028b7212ae0db0cfad98e8c0a0de377372ad37db6f3000b23e5e251727089",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/altmanager_sort_dropdown": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/altmanager_sort_dropdown.png",
+    "sha256": "221ae99a0368f16dbca2a4312b71afb0f30314064e94aaa3ac40c6c0805ff9f4",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/altmanager_t0": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/altmanager_t0.png",
+    "sha256": "6f9764dc3686aeb81d98ae81665d4bb87aa20324d014627b379e056d7b5d63ce",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/altmanager_t300": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/altmanager_t300.png",
+    "sha256": "c8090ed01234208da0a8bf9b86237613f39c271c6fc5fd4560f1e0a0e286a2fe",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/changelog": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/changelog.png",
+    "sha256": "d543faaf60be45cede5f1283814b63cdf816cdbf79ec78dacd8ff75d817289f7",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/changelog_t0": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/changelog_t0.png",
+    "sha256": "ce44ab28c131753d691ff742c008bec0fd513ad85299e9d4ef672bfde0bb9e48",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/changelog_t300": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/changelog_t300.png",
+    "sha256": "3227f9c9bb62c8f59806dc83e88c285eb6aaf1c3c163122217fa9bfe82626fe4",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/loading_p000": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/loading_p000.png",
+    "sha256": "549ef1fe8891a64428e7b1a1d32d6182d206b39bcab5f0409278303a4950d04c",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/loading_p050": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/loading_p050.png",
+    "sha256": "f906ecf871bb16a79c3baca30fb1b193b01b738ed74d803e18709b1b604d8957",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/loading_p100": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/loading_p100.png",
+    "sha256": "7684c4ecb93615ff738627c1574af708f722b49a9ca1acb39bf22b4217cc5eb7",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu.png",
+    "sha256": "d2f00134a826058395140a190addc93b3f73a604bc65e2c52ff0e00713493e8d",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_alt_manager": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_alt_manager.png",
+    "sha256": "502e21ce0474e42ab65622467258af426e6ee3160231a9582e530fb9b551a2d0",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_alt_manager_t150": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_alt_manager_t150.png",
+    "sha256": "9e59f22551b418fe60f1dbbe40a054986aa7c29d27f4dea91ccaafef7b936d93",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_changelog_link": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_changelog_link.png",
+    "sha256": "5adb75e942a18ce45116509516d60f29b7bfec98d0c1503628a948ffad43633b",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_multiplayer": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_multiplayer.png",
+    "sha256": "8d193b207092588eaa8b0bc32ba20c03c4107f146b4d5682d02bf77bc1780d11",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_multiplayer_t150": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_multiplayer_t150.png",
+    "sha256": "2f34c75c81f184ce3c3d82c15e2cc963187a2398162278032a1dc848b7285f59",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_options": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_options.png",
+    "sha256": "5ec933ec19b57d9ed6ffd4dc96dd84cf37d4d22188386bd88cbd333980695e28",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_options_t150": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_options_t150.png",
+    "sha256": "01be7b53f0cd8c15864244e1d0a6a27d92ff8424aece15c60cc4dcfbab7db42e",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_realms": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_realms.png",
+    "sha256": "d11cc4109f366743034861448e47e62869d451f0c2fce0044c51b32d93e40ebe",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_realms_t150": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_realms_t150.png",
+    "sha256": "dea72dc1a7145cf7595eab80f3689b440b3252b360249d1b4c94bed1b79baaf5",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_singleplayer": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_singleplayer.png",
+    "sha256": "ecbc05ee26c1b75c197fdbc1847f88cf02985f1c93c349f73801bf0195edb981",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_hover_singleplayer_t150": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_hover_singleplayer_t150.png",
+    "sha256": "3584dc486736b151e903fce0ba00e8a333e668c0090ef4101490bfa3f1247b91",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_t0000": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_t0000.png",
+    "sha256": "2feef9e8fac660c3eac28f5590d228a0545eabfcf0e72dcd0230269e668ca5ab",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_t0100": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_t0100.png",
+    "sha256": "4880074fe71f1cc2c87bd5bdd18384497e3a8cd8de4248bd76af47cfeecf0e08",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_t0250": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_t0250.png",
+    "sha256": "5b7a0fb953f9dd61a82275ce956a833899c836a397ea3802ee97a47260d2ff90",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_t0500": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_t0500.png",
+    "sha256": "0150dde6c03eaaeddc6b32831c7495eecd5bed003a064bd9ecd6938b71d106d1",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/mainmenu_t1000": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/mainmenu_t1000.png",
+    "sha256": "12a3779a729a008fb576408a37f4ebebf209784792f35f3d4c39294f6fea07c8",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/switch": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/switch.png",
+    "sha256": "19ccfbfb49a941b9daab6e1310bfa406740b28f5ad4f5216c00b27987c1a42d1",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/switch_t0": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/switch_t0.png",
+    "sha256": "f6a2255df96210a6e6a1cacbda513bd9e07ab8d991f3c639e101ea506de6895c",
+    "stable": true,
+    "width": 1920
+   },
+   "menus/switch_t300": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/menus/switch_t300.png",
+    "sha256": "2e56f5273233e4ade1919bac7fe62a2ae71b9a61ab311ff817c63ceffc12d242",
     "stable": true,
     "width": 1920
    }

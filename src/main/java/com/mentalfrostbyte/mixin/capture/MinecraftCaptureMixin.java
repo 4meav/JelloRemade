@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Lane V capture mode (development only): scenario steps between frames, frame readback before the swapchain blit. */
 @Mixin(Minecraft.class)
@@ -13,6 +14,14 @@ abstract class MinecraftCaptureMixin {
     @Inject(method = "renderFrame", at = @At("HEAD"))
     private void sigma$captureStep(boolean advanceGameTime, CallbackInfo ci) {
         CaptureRunner.beforeFrame((Minecraft) (Object) this);
+    }
+
+    /** A fixed rate (one 16 ms capture frame), as in the old fork: TabGUI's slide speed depends on it. */
+    @Inject(method = "getFps", at = @At("HEAD"), cancellable = true)
+    private void sigma$captureFps(CallbackInfoReturnable<Integer> cir) {
+        if (CaptureRunner.ENABLED) {
+            cir.setReturnValue(62);
+        }
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
