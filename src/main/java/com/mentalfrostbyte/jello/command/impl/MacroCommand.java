@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.command.impl;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.command.impl.dev.CmdDevHarness;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.macro.Macro;
 import com.mentalfrostbyte.jello.macro.MacroManager;
@@ -38,6 +39,8 @@ public class MacroCommand extends SuggestingCommand {
 
 	public MacroCommand() {
 		this(MacroManager::get);
+		// TODO(release-remove): lane CMD's env-gated in-game check (inert unless SIGMA_CMD_TEST is set).
+		CmdDevHarness.install();
 	}
 
 	MacroCommand(Supplier<MacroManager> macros) {
