@@ -8,9 +8,11 @@ import com.mentalfrostbyte.jello.module.impl.item.AutoEat;
 import com.mentalfrostbyte.jello.module.impl.item.AutoGapple;
 import com.mentalfrostbyte.jello.module.impl.item.AutoPotion;
 import com.mentalfrostbyte.jello.module.impl.item.AutoReplenish;
+import com.mentalfrostbyte.jello.module.impl.item.AutoSoup;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTools;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTotem;
 import com.mentalfrostbyte.jello.module.impl.item.ChestStealer;
+import com.mentalfrostbyte.jello.module.impl.item.ChestSwap;
 import com.mentalfrostbyte.jello.module.impl.item.InvManager;
 import com.mentalfrostbyte.jello.module.impl.item.Offhand;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
@@ -59,6 +61,28 @@ import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import com.mentalfrostbyte.jello.module.impl.player.FastEat;
+import com.mentalfrostbyte.jello.util.game.GameTimer;
+import com.mentalfrostbyte.mixin.player.MinecraftRightClickDelayAccessor;
+import net.minecraft.world.phys.HitResult;
+import com.mentalfrostbyte.jello.module.impl.misc.AntiLevitation;
+import com.mentalfrostbyte.jello.module.impl.misc.PortalGui;
+import com.mentalfrostbyte.jello.module.impl.player.NoViewReset;
+import com.mentalfrostbyte.jello.module.impl.player.XCarry;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.level.block.Blocks;
+import com.mentalfrostbyte.jello.module.impl.player.Derp;
+import com.mentalfrostbyte.jello.module.impl.player.FlagDetector;
+import net.minecraft.util.Mth;
+import com.mentalfrostbyte.jello.module.impl.player.AntiAFK;
+import com.mentalfrostbyte.jello.module.impl.player.AutoFish;
+import com.mentalfrostbyte.jello.module.impl.player.MiddleClickExtra;
+import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import team.sdhq.eventBus.EventBus;
 
 /**
  * Development-only in-game check of lane M3's modules (temporary, like F2's compat test screen).
@@ -86,6 +110,13 @@ public final class M3DevCheck {
     private static final Deque<Step> steps = new ArrayDeque<>();
     private static @Nullable Step current;
     private static int stepTicks;
+    private static boolean sawTimer;
+    private static int waitTicks;
+    private static double startPos;
+    private static boolean sawShift;
+    private static boolean sawNoShift;
+    private static boolean sawServerYaw;
+    private static int waypointCount;
     private static final List<String> results = new ArrayList<>();
     private static @Nullable LocalPlayer deathWitness;
 
@@ -394,6 +425,263 @@ public final class M3DevCheck {
             cmd("clear @s", "effect clear @s");
         }, null, 10, false);
 
+        // ChestSwap: one-shot swap between the worn chestplate and an elytra, from the hotbar (SWAP) and from the main
+        // inventory (three PICKUPs); it turns itself off each time.
+        // ChestSwap gives up when there is nothing to swap, so the items must have arrived before it is turned on.
+        add("ChestSwap setup elytra", () -> cmd("clear @s", "item replace entity @s armor.chest with diamond_chestplate",
+                "item replace entity @s hotbar.2 with elytra"),
+                () -> worn(EquipmentSlot.CHEST, Items.DIAMOND_CHESTPLATE) && hotbarCount(Items.ELYTRA) == 1, 20, false);
+        add("ChestSwap equips elytra from hotbar", () -> enable(ChestSwap.class),
+                () -> worn(EquipmentSlot.CHEST, Items.ELYTRA) && count(Items.DIAMOND_CHESTPLATE) == 1
+                && !isEnabled(ChestSwap.class), 40, true);
+        add("ChestSwap setup chestplates", () -> cmd("item replace entity @s hotbar.2 with air",
+                "item replace entity @s inventory.6 with netherite_chestplate", "item replace entity @s inventory.7 with iron_chestplate"),
+                () -> count(Items.NETHERITE_CHESTPLATE) == 1 && count(Items.IRON_CHESTPLATE) == 1 && count(Items.DIAMOND_CHESTPLATE) == 0, 20, false);
+        add("ChestSwap equips best chestplate from inventory", () -> enable(ChestSwap.class), () -> worn(EquipmentSlot.CHEST, Items.NETHERITE_CHESTPLATE) && count(Items.ELYTRA) == 1
+                && mc.player.inventoryMenu.getCarried().isEmpty() && !isEnabled(ChestSwap.class), 40, true);
+        add("ChestSwap off", () -> cmd("clear @s"), null, 10, false);
+
+        // AutoSoup: Legit eats a hotbar stew (vanilla eats it over 32 ticks), drops the bowl and swaps back; then with
+        // "Bowls" on Stack a refill moves the hotbar bowl into the main inventory and shift-clicks stews into the hotbar.
+        add("AutoSoup enable", () -> {
+            cmd("clear @s", "effect clear @s", "kill @e[type=item]", "item replace entity @s hotbar.4 with mushroom_stew");
+            mc.player.getInventory().setSelectedSlot(0);
+            setting(AutoSoup.class, "Soup mode", "Legit");
+            setting(AutoSoup.class, "Bowls", "Drop");
+            setFood(10);
+            enable(AutoSoup.class);
+        }, () -> isEnabled(AutoSoup.class), 5, false);
+        add("AutoSoup Legit eats, drops bowl, swaps back", () -> setHealth(10.0F),
+                () -> count(Items.MUSHROOM_STEW) == 0 && count(Items.BOWL) == 0 && !mc.player.isUsingItem()
+                        && mc.player.getInventory().getSelectedSlot() == 0, 200, true);
+        add("AutoSoup refills hotbar, stacks bowls", () -> {
+            setting(AutoSoup.class, "Bowls", "Stack");
+            setHealth(20.0F);
+            cmd("item replace entity @s hotbar.1 with bowl", "item replace entity @s inventory.3 with mushroom_stew",
+                    "item replace entity @s inventory.4 with mushroom_stew");
+        }, () -> hotbarCount(Items.MUSHROOM_STEW) == 2 && hotbarCount(Items.BOWL) == 0 && count(Items.BOWL) == 1, 100, true);
+        add("AutoSoup off", () -> {
+            disable(AutoSoup.class);
+            setting(AutoSoup.class, "Soup mode", "Instant");
+            setting(AutoSoup.class, "Bowls", "Drop");
+            cmd("clear @s");
+        }, null, 10, false);
+
+        // FastUse: Fast Place (looking down at the ground with stone in hand) takes one tick off the right-click delay
+        // per tick with "Reduce Delay" (4 -> 2 after one tick) and clears it without; Timer mode runs the client timer
+        // while the last ticks of eating remain, and resets it afterwards.
+        add("FastUse enable", () -> {
+            cmd("clear @s", "item replace entity @s hotbar.0 with stone 64", "item replace entity @s hotbar.1 with bread");
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.player.setXRot(90.0F);
+            setting(FastEat.class, "Fast Place", true);
+            setting(FastEat.class, "Reduce Delay", true);
+            enable(FastEat.class);
+        }, () -> isEnabled(FastEat.class) && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK, 10, false);
+        add("FastUse Reduce Delay halves place delay",
+                () -> ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$setRightClickDelay(4),
+                () -> ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$getRightClickDelay() == 2, 2, true);
+        add("FastUse clears place delay without Reduce Delay", () -> {
+            setting(FastEat.class, "Reduce Delay", false);
+            ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$setRightClickDelay(4);
+        }, () -> ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$getRightClickDelay() == 0, 2, true);
+        add("FastUse Timer mode while eating", () -> {
+            setting(FastEat.class, "Fast Place", false);
+            setting(FastEat.class, "Mode", "Timer");
+            mc.player.setXRot(0.0F);
+            mc.player.getInventory().setSelectedSlot(1);
+            setFood(10);
+            sawTimer = false;
+            mc.options.keyUse.setDown(true);
+        }, () -> {
+            sawTimer |= GameTimer.isModified();
+            return sawTimer && count(Items.BREAD) == 0 && !mc.player.isUsingItem() && !GameTimer.isModified();
+        }, 120, true);
+        add("FastUse off", () -> {
+            mc.options.keyUse.setDown(false);
+            disable(FastEat.class);
+            setting(FastEat.class, "Mode", "Basic");
+            setting(FastEat.class, "Fast Place", false);
+            setting(FastEat.class, "Reduce Delay", true);
+            mc.player.getInventory().setSelectedSlot(0);
+            cmd("clear @s");
+        }, null, 10, false);
+
+        // NoStatusEffects: levitation and blindness given by the server are removed on the client; the player does not rise.
+        add("NoStatusEffects removes levitation and blindness", () -> {
+            cmd("effect clear @s");
+            setting(AntiLevitation.class, "Blindness", true);
+            enable(AntiLevitation.class);
+            startPos = mc.player.getY();
+            waitTicks = 0;
+            cmd("effect give @s levitation 10 2", "effect give @s blindness 10");
+        }, () -> ++waitTicks >= 20 && serverPlayer().hasEffect(MobEffects.LEVITATION)
+                && !mc.player.hasEffect(MobEffects.LEVITATION) && !mc.player.hasEffect(MobEffects.BLINDNESS)
+                && Math.abs(mc.player.getY() - startPos) < 0.2, 60, true);
+        add("NoStatusEffects off", () -> {
+            disable(AntiLevitation.class);
+            setting(AntiLevitation.class, "Blindness", false);
+            cmd("effect clear @s");
+        }, null, 10, false);
+
+        // Portals: the inventory stays open for 30 ticks while standing in a nether portal; with Portals off (control)
+        // vanilla closes it. Kept under the 80 ticks that would take the player to the Nether.
+        add("Portals enable", () -> {
+            cmd("setblock ~ ~ ~ nether_portal");
+            enable(PortalGui.class);
+        }, () -> isEnabled(PortalGui.class) && mc.level.getBlockState(mc.player.blockPosition()).is(Blocks.NETHER_PORTAL), 10, false);
+        add("Portals keeps inventory open in a portal", () -> {
+            mc.gui.setScreen(new InventoryScreen(mc.player));
+            waitTicks = 0;
+        }, () -> mc.gui.screen() instanceof InventoryScreen && ++waitTicks >= 30, 40, true);
+        add("Portals off: vanilla closes the inventory (control)", () -> disable(PortalGui.class),
+                () -> mc.gui.screen() == null, 10, true);
+        add("Portals cleanup", () -> cmd("setblock ~ ~ ~ air"), null, 40, false);
+
+        // NoRotate: a teleport with a rotation moves the player but keeps the client's yaw/pitch; with NoRotate off
+        // (control) the teleport sets them.
+        add("NoRotate keeps rotation on teleport", () -> {
+            mc.player.setYRot(0.0F);
+            mc.player.setXRot(0.0F);
+            startPos = mc.player.getZ();
+            enable(NoViewReset.class);
+            cmd("tp @s ~ ~ ~2 90 45");
+        }, () -> Math.abs(mc.player.getZ() - startPos - 2.0) < 0.1 && Math.abs(mc.player.getYRot()) < 0.01F
+                && Math.abs(mc.player.getXRot()) < 0.01F, 40, true);
+        add("NoRotate off: teleport sets rotation (control)", () -> {
+            disable(NoViewReset.class);
+            cmd("tp @s ~ ~ ~-2 90 45");
+        }, () -> Math.abs(mc.player.getYRot() - 90.0F) < 0.01F && Math.abs(mc.player.getXRot() - 45.0F) < 0.01F, 40, true);
+        add("NoRotate cleanup", () -> {
+            mc.player.setYRot(0.0F);
+            mc.player.setXRot(0.0F);
+        }, null, 5, false);
+
+        // XCarry: diamonds put in the 2x2 crafting grid stay there on the server after closing the inventory; with
+        // XCarry off (control) closing moves them back into the inventory.
+        add("XCarry enable", () -> {
+            cmd("clear @s", "item replace entity @s inventory.0 with diamond 5");
+            enable(XCarry.class);
+            mc.gui.setScreen(new InventoryScreen(mc.player));
+        }, () -> mc.gui.screen() instanceof InventoryScreen && count(Items.DIAMOND) == 5, 20, false);
+        add("XCarry keeps crafting grid on close", () -> {
+            ItemModuleUtil.clickInventory(9, 0, ContainerInput.PICKUP);
+            ItemModuleUtil.clickInventory(1, 0, ContainerInput.PICKUP);
+            mc.player.closeContainer();
+            waitTicks = 0;
+        }, () -> ++waitTicks >= 10 && mc.gui.screen() == null && serverPlayer().inventoryMenu.getSlot(1).getItem().is(Items.DIAMOND), 30, true);
+        add("XCarry off: closing returns the grid (control)", () -> {
+            disable(XCarry.class);
+            mc.gui.setScreen(new InventoryScreen(mc.player));
+        }, () -> mc.gui.screen() instanceof InventoryScreen, 10, false);
+        add("XCarry off: grid back in inventory", () -> mc.player.closeContainer(),
+                () -> serverPlayer().inventoryMenu.getSlot(1).getItem().isEmpty() && count(Items.DIAMOND) == 5, 30, true);
+        add("XCarry cleanup", () -> cmd("clear @s"), null, 5, false);
+
+        // Derp: the server sees a spinning yaw and sneaking toggled every tick while the client's view stays still;
+        // turning it off sends the real (unsneaking) input again.
+        add("Derp spins and sneaks for the server", () -> {
+            mc.player.setYRot(0.0F);
+            mc.player.setXRot(0.0F);
+            setting(Derp.class, "Rotation Mode", "Spin");
+            setting(Derp.class, "Hit", false);
+            enable(Derp.class);
+            sawShift = false;
+            sawNoShift = false;
+            sawServerYaw = false;
+            waitTicks = 0;
+        }, () -> {
+            ServerPlayer server = serverPlayer();
+            sawShift |= server.isShiftKeyDown();
+            sawNoShift |= !server.isShiftKeyDown();
+            sawServerYaw |= Math.abs(Mth.wrapDegrees(server.getYRot() - mc.player.getYRot())) > 10.0F;
+            return ++waitTicks >= 10 && sawShift && sawNoShift && sawServerYaw && Math.abs(mc.player.getYRot()) < 0.01F;
+        }, 40, true);
+        add("Derp off restores input", () -> {
+            disable(Derp.class);
+            setting(Derp.class, "Rotation Mode", "Random");
+            setting(Derp.class, "Hit", true);
+        }, () -> !serverPlayer().isShiftKeyDown() && !mc.player.isShiftKeyDown(), 20, true);
+
+        // FlagDetector: a server teleport counts as a flag.
+        add("FlagDetector counts a teleport", () -> {
+            enable(FlagDetector.class);
+            cmd("tp @s ~ ~ ~");
+        }, () -> ((FlagDetector) Client.getInstance().getModule(FlagDetector.class)).getFlagCount() >= 1, 40, true);
+        add("FlagDetector off", () -> disable(FlagDetector.class), null, 5, false);
+
+        // AntiAFK: with a 1 s delay and the player idle it turns (and jumps), which the server counts as activity.
+        // The setup step settles first so its own rotation change is not mistaken for AntiAFK's.
+        add("AntiAFK setup", () -> {
+            mc.player.setYRot(0.0F);
+            mc.player.setXRot(0.0F);
+            setting(AntiAFK.class, "Delay", 1.0F);
+        }, null, 10, false);
+        add("AntiAFK acts when idle", () -> {
+            startPos = serverPlayer().getLastActionTime();
+            waitTicks = 0;
+            enable(AntiAFK.class);
+        }, () -> ++waitTicks >= 25 && serverPlayer().getLastActionTime() > (long) startPos
+                && Math.abs(mc.player.getYRot()) > 1.0F, 80, true);
+        add("AntiAFK off", () -> {
+            disable(AntiAFK.class);
+            setting(AntiAFK.class, "Delay", 30.0F);
+            mc.player.setYRot(0.0F);
+        }, null, 10, false);
+
+        // AutoFish: cast a Lure III rod into a pool (rain for faster bites); AutoFish reels in on the bite and casts
+        // again. Passes once something was caught and a new hook is out.
+        add("AutoFish setup", () -> {
+            cmd("clear @s", "kill @e[type=!player]", "weather rain", "fill ~2 ~-3 ~-3 ~10 ~-1 ~3 water",
+                    "item replace entity @s hotbar.0 with fishing_rod[enchantments={\"minecraft:lure\":3}]");
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.player.setYRot(-90.0F);
+            mc.player.setXRot(10.0F);
+            enable(AutoFish.class);
+        }, null, 20, false);
+        add("AutoFish cast", () -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND),
+                () -> mc.player.fishing != null && mc.player.fishing.isInWater(), 60, false);
+        add("AutoFish reels in a catch and recasts", () -> {
+        }, () -> caughtItems() > 0 && mc.player.fishing != null, 1200, true);
+        add("AutoFish off", () -> {
+            disable(AutoFish.class);
+            cmd("clear @s", "kill @e[type=!player]", "weather clear", "fill ~2 ~-3 ~-3 ~10 ~-1 ~3 dirt");
+            mc.player.setYRot(0.0F);
+            mc.player.setXRot(0.0F);
+        }, null, 20, false);
+
+        // MiddleClickExtra: a synthetic middle-click press (mouse button 2, the default pick-block key) aimed at the sky
+        // throws a pearl from the main inventory and selects slot 1 again; aimed at the ground it adds a waypoint on
+        // top of that block. The pearl is killed before it lands.
+        add("MiddleClickExtra setup", () -> {
+            cmd("clear @s", "kill @e[type=!player]", "item replace entity @s inventory.4 with ender_pearl 2");
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.player.setXRot(-60.0F);
+            setting(MiddleClickExtra.class, "Action", "Pearl");
+            enable(MiddleClickExtra.class);
+        }, () -> count(Items.ENDER_PEARL) == 2 && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.MISS, 20, false);
+        add("MiddleClickExtra throws a pearl", () -> EventBus.call(new EventKeyPress(2, false, null)),
+                () -> count(Items.ENDER_PEARL) == 1 && mc.player.getInventory().getSelectedSlot() == 0
+                        && !mc.level.getEntitiesOfClass(ThrownEnderpearl.class, mc.player.getBoundingBox().inflate(64.0)).isEmpty(), 20, true);
+        add("MiddleClickExtra waypoint setup", () -> {
+            cmd("kill @e[type=ender_pearl]");
+            mc.player.setXRot(90.0F);
+            setting(MiddleClickExtra.class, "Action", "Waypoint");
+            waypointCount = WaypointStore.current().all().size();
+        }, () -> mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK, 20, false);
+        add("MiddleClickExtra adds a waypoint", () -> EventBus.call(new EventKeyPress(2, false, null)),
+                () -> WaypointStore.current().all().size() == waypointCount + 1 && WaypointStore.current().all().stream()
+                        .anyMatch(waypoint -> waypoint.pos().equals(((BlockHitResult) mc.hitResult).getBlockPos().above())), 20, true);
+        add("MiddleClickExtra off", () -> {
+            WaypointStore.current().all().stream().filter(waypoint -> waypoint.type() == Waypoint.Type.MANUAL)
+                    .filter(waypoint -> mc.hitResult instanceof BlockHitResult hit && waypoint.pos().equals(hit.getBlockPos().above()))
+                    .toList().forEach(waypoint -> WaypointStore.current().remove(waypoint.id()));
+            disable(MiddleClickExtra.class);
+            setting(MiddleClickExtra.class, "Action", "Pearl");
+            mc.player.setXRot(0.0F);
+            cmd("clear @s", "kill @e[type=ender_pearl]");
+        }, null, 10, false);
+
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
         }, null, 40, false);
@@ -449,6 +737,36 @@ public final class M3DevCheck {
 
     private static ItemStack hotbar(int slot) {
         return Minecraft.getInstance().player.getInventory().getItem(slot);
+    }
+
+    /** The integrated server's copy of the player (read across threads; test only). */
+    private static ServerPlayer serverPlayer() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+    }
+
+    /** Inventory stacks other than fishing rods. */
+    private static int caughtItems() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        int total = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (!stack.isEmpty() && !stack.is(Items.FISHING_ROD)) {
+                total++;
+            }
+        }
+        return total;
+    }
+
+    private static int hotbarCount(Item item) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        int total = 0;
+        for (int i = 0; i < 9; i++) {
+            if (player.getInventory().getItem(i).is(item)) {
+                total++;
+            }
+        }
+        return total;
     }
 
     private static boolean worn(EquipmentSlot slot, Item item) {
