@@ -16,7 +16,10 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import team.sdhq.eventBus.EventBus;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,6 +41,7 @@ public class Module {
     private Module someMod = null;
 
     public Map<String, Setting> settingMap = new LinkedHashMap<>();
+    private final List<String> legacyNames = new ArrayList<>();
     private int randomAssOffset = 0;
 
     public Module(ModuleCategory category, String name, String description) {
@@ -188,6 +192,22 @@ public class Module {
         return this.descriptor;
     }
 
+    /**
+     * Records a name this module had in an older client (for a renamed module: {@code addLegacyName("AutoSprint")}
+     * on Sprint). Config and profile entries and keybinds saved under that name then load into this module. Call it
+     * from the constructor, before the module is registered.
+     */
+    public void addLegacyName(String legacyName) {
+        if (legacyName != null && !legacyName.isBlank() && !legacyName.equals(this.name) && !this.legacyNames.contains(legacyName)) {
+            this.legacyNames.add(legacyName);
+        }
+    }
+
+    /** Older names of this module, oldest first; empty for a module that was never renamed. */
+    public List<String> getLegacyNames() {
+        return Collections.unmodifiableList(this.legacyNames);
+    }
+
     public void onEnable() {
     }
 
@@ -301,8 +321,9 @@ public class Module {
         }
 
         if (client.clientMode == ClientMode.JELLO) {
-            // TODO(merge): enable once F3's SoundManager facade is on main.
-            // if (client.soundManager != null) client.soundManager.play(enabled ? "activate" : "deactivate");
+            if (client.soundManager != null) {
+                client.soundManager.play(enabled ? "activate" : "deactivate");
+            }
         } else if (client.clientMode == ClientMode.CLASSIC && mc != null) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.STONE_BUTTON_CLICK_ON, enabled ? 0.7F : 0.6F));
         }
