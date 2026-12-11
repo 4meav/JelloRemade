@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
@@ -21,7 +20,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *       and speed after hitting ({@code PlayerKeepSprintMixin}). Both mixins read {@link #omni()}/{@link #keepSprint()}.</li>
  * </ul>
  */
-@InDevelopment
 public class AutoSprint extends Module {
     public AutoSprint() {
         super(ModuleCategory.PLAYER, "Sprint", "Sprints for you");

@@ -130,6 +130,7 @@ public final class DevShot {
         }
 
         done = true;
+        LOGGER.info("Session user: {} ({})", mc.getUser().getName(), mc.getUser().getProfileId());
         Path out = Path.of(OUT);
         Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
             try (image) {

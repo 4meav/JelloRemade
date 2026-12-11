@@ -1,0 +1,767 @@
+package com.mentalfrostbyte.jello.module.impl.movement.dev;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
+import com.mentalfrostbyte.jello.module.impl.movement.ElytraFly;
+import com.mentalfrostbyte.jello.module.impl.movement.FastLadder;
+import com.mentalfrostbyte.jello.module.impl.movement.HighJump;
+import com.mentalfrostbyte.jello.module.impl.movement.NoSlow;
+import com.mentalfrostbyte.jello.module.impl.movement.Phase;
+import com.mentalfrostbyte.jello.module.impl.movement.SafeWalk;
+import com.mentalfrostbyte.jello.module.impl.movement.Speed;
+import com.mentalfrostbyte.jello.module.impl.movement.Spider;
+import com.mentalfrostbyte.jello.module.impl.movement.Step;
+import com.mentalfrostbyte.jello.module.impl.player.AutoSprint;
+import com.mentalfrostbyte.jello.module.impl.player.AutoWalk;
+import com.mentalfrostbyte.jello.module.impl.player.Blink;
+import com.mentalfrostbyte.jello.module.impl.player.NoFall;
+import com.mentalfrostbyte.jello.module.impl.player.Sneak;
+import com.mentalfrostbyte.jello.module.impl.world.AntiCactus;
+import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.logging.LogUtils;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.FileUtil;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+/**
+ * Development-only in-game check of lane M2's movement modules (temporary, like M3's {@code M3DevCheck};
+ * TODO(release-remove)).
+ * <p>With the environment variable {@code SIGMA_M2_TEST} set in a development launch, it picks the Jello mode, creates
+ * a superflat survival world with cheats, builds a small stone arena and runs one scenario per module: movement keys are
+ * held through {@link KeyMapping#setDown}, and each check measures what the player actually did (speed, height, health,
+ * the server-side position). It logs {@code [M2TEST] PASS/FAIL <step>}; with {@code SIGMA_M2_TEST_OUT} set to a
+ * directory it saves a screenshot per reported step and writes {@code m2-test-results.txt}. The game closes when all
+ * steps ran. Inert in a normal launch.
+ * <p>Modules that read the physical keyboard (GUIMove) cannot be driven this way and are checked by hand.
+ */
+public final class M2DevCheck {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final boolean ENABLED = System.getenv("SIGMA_M2_TEST") != null;
+    private static final @Nullable String OUT_DIR = System.getenv("SIGMA_M2_TEST_OUT");
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
+    private static final List<Class<? extends Module>> TESTED = List.of(AutoSprint.class, AutoWalk.class, SafeWalk.class,
+            Step.class, Spider.class, FastLadder.class, HighJump.class, Speed.class, NoSlow.class, Sneak.class, Blink.class,
+            Phase.class, AntiCactus.class, NoFall.class, ElytraFly.class);
+
+    private enum Phase2 { START, LOADING, SETTLE, RUN, DONE }
+
+    /**
+     * One step: {@code action} once, then wait until {@code until} holds (PASS) or {@code ticks} ran out (FAIL).
+     * {@code detail} is appended to the reported line (measured values).
+     */
+    private record Stage(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report,
+                        @Nullable Supplier<String> detail) {
+    }
+
+    private static Phase2 phase = Phase2.START;
+    private static int phaseTicks;
+    private static final Deque<Stage> steps = new ArrayDeque<>();
+    private static @Nullable Stage current;
+    private static int stepTicks;
+    private static final List<String> results = new ArrayList<>();
+
+    private static BlockPos base = BlockPos.ZERO;
+    // Per-scenario measurements, reset by mark().
+    private static double startX;
+    private static double startY;
+    private static double startZ;
+    private static double maxY;
+    private static double maxSpeed;
+    private static double markY;
+    private static float minHealth;
+    private static int good;
+    private static int sinceTick;
+    private static double serverX;
+    private static double serverZ;
+
+    private M2DevCheck() {
+    }
+
+    /** From the client tick (mixin {@code movement.dev.MinecraftM2DevMixin}). */
+    public static void tick(Minecraft mc) {
+        if (!ENABLED || phase == Phase2.DONE || !FabricLoader.getInstance().isDevelopmentEnvironment()) {
+            return;
+        }
+
+        try {
+            switch (phase) {
+                case START -> start(mc);
+                case LOADING -> {
+                    if (mc.player != null && mc.level != null && mc.gui.screen() == null) {
+                        phase = Phase2.SETTLE;
+                        phaseTicks = 0;
+                    }
+                }
+                case SETTLE -> {
+                    if (++phaseTicks >= 60) {
+                        base = mc.player.blockPosition();
+                        plan();
+                        phase = Phase2.RUN;
+                    }
+                }
+                case RUN -> run(mc);
+                default -> {
+                }
+            }
+        } catch (Throwable throwable) {
+            LOGGER.error("[M2TEST] harness error", throwable);
+            finish(mc);
+        }
+    }
+
+    private static void start(Minecraft mc) throws IOException {
+        if (mc.gui.overlay() != null || mc.gui.screen() == null) {
+            return;
+        }
+
+        mc.options.pauseOnLostFocus = false;
+        if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+            Client.getInstance().setupClient(ClientMode.JELLO);
+        }
+
+        LevelSettings settings = new LevelSettings("M2 test", GameType.SURVIVAL,
+                new LevelSettings.DifficultySettings(Difficulty.EASY, false, false), true, WorldDataConfiguration.DEFAULT);
+        String folder = FileUtil.findAvailableName(mc.getLevelSource().getBaseDir(), "M2 test", "");
+        LOGGER.info("[M2TEST] creating world {}", folder);
+        mc.createWorldOpenFlows().createFreshLevel(folder, settings, new WorldOptions("m2".hashCode(), false, false),
+                WorldPresets::createTestWorldDimensions, new TitleScreen());
+        phase = Phase2.LOADING;
+    }
+
+    private static void run(Minecraft mc) {
+        if (mc.gui.screen() instanceof PauseScreen) {
+            mc.gui.setScreen(null);
+        }
+
+        if (mc.player == null || mc.getSingleplayerServer() == null) {
+            record(mc, false, "lost the world during " + (current == null ? "setup" : current.name()));
+            finish(mc);
+            return;
+        }
+
+        if (current == null) {
+            current = steps.poll();
+            if (current == null) {
+                finish(mc);
+                return;
+            }
+
+            stepTicks = 0;
+            try {
+                current.action().run();
+            } catch (Throwable throwable) {
+                record(mc, false, current.name() + " (action threw " + throwable + ")");
+                current = null;
+                return;
+            }
+        }
+
+        stepTicks++;
+        sample(mc);
+        Stage step = current;
+        if (step.until() == null) {
+            if (stepTicks >= step.ticks()) {
+                current = null;
+            }
+            return;
+        }
+
+        boolean done;
+        try {
+            done = stepTicks >= 2 && step.until().getAsBoolean();
+        } catch (Throwable throwable) {
+            LOGGER.warn("[M2TEST] check of {} threw", step.name(), throwable);
+            done = false;
+        }
+
+        String detail = step.detail() == null ? "" : ", " + step.detail().get();
+        if (done) {
+            if (step.report()) {
+                record(mc, true, step.name() + " (" + stepTicks + " ticks" + detail + ")");
+            }
+            current = null;
+        } else if (stepTicks >= step.ticks()) {
+            record(mc, false, step.name() + " (timed out after " + stepTicks + " ticks" + detail + ")");
+            current = null;
+        }
+    }
+
+    private static void sample(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player == null) {
+            return;
+        }
+
+        maxY = Math.max(maxY, player.getY());
+        maxSpeed = Math.max(maxSpeed, speed());
+        minHealth = Math.min(minHealth, player.getHealth());
+    }
+
+    // -------------------------------------------------------------------------------------------------------------
+    // Scenarios
+
+    private static void plan() {
+        Minecraft mc = Minecraft.getInstance();
+        int bx = base.getX();
+        int by = base.getY();
+        int bz = base.getZ();
+        add("setup", () -> cmd("time set day", "weather clear", "kill @e[type=!player]", "clear @s",
+                "fill " + (bx - 4) + " " + by + " " + (bz - 4) + " " + (bx + 14) + " " + (by + 16) + " " + (bz + 4) + " air",
+                "fill " + (bx - 4) + " " + (by - 1) + " " + (bz - 4) + " " + (bx + 14) + " " + (by - 1) + " " + (bz + 4) + " stone",
+                "effect give @s resistance infinite 255 true"), null, 20, false);
+
+        // Sprint: sprints while walking forward; Omni: also while strafing.
+        reset("Sprint");
+        add("Sprint enable", () -> {
+            keys(mc.options.keyUp);
+            enable(AutoSprint.class);
+        }, null, 2, false);
+        check("Sprint sprints walking forward", () -> mc.player.isSprinting(), 40, null);
+        add("Sprint Omni", () -> {
+            setting(AutoSprint.class, "Omni", true);
+            keys();
+        }, null, 10, false);
+        add("Sprint Omni keys", () -> keys(mc.options.keyLeft), null, 1, false);
+        check("Sprint Omni sprints strafing", () -> mc.player.isSprinting(), 40, null);
+        add("Sprint off", () -> setting(AutoSprint.class, "Omni", false), null, 1, false);
+
+        // AutoWalk: walks forward with no keys held, and lets go of forward when turned off.
+        reset("AutoWalk");
+        add("AutoWalk enable", () -> {
+            mark();
+            enable(AutoWalk.class);
+        }, null, 1, false);
+        check("AutoWalk walks forward", () -> mc.player.getX() - startX > 3.0, 80, M2DevCheck::moved);
+        add("AutoWalk off", () -> disable(AutoWalk.class), null, 1, false);
+        check("AutoWalk releases forward", () -> !mc.options.keyUp.isDown(), 10, null);
+        reset("AutoWalk Smart");
+        add("AutoWalk Smart enable", () -> {
+            mark();
+            setting(AutoWalk.class, "Mode", "Smart");
+            enable(AutoWalk.class);
+        }, null, 1, false);
+        check("AutoWalk Smart walks", () -> horizontalDistance() > 5.0, 300, M2DevCheck::moved);
+        add("AutoWalk Smart off", () -> {
+            disable(AutoWalk.class);
+            setting(AutoWalk.class, "Mode", "Simple");
+        }, null, 1, false);
+
+        // SafeWalk: stops at the edge of a pit instead of walking off.
+        reset("SafeWalk");
+        add("SafeWalk pit", () -> {
+            cmd(fill(3, -3, -3, 12, -1, 3, "air"));
+            enable(SafeWalk.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("SafeWalk stops at the edge", () -> stepTicks >= 60 && mc.player.getY() >= by - 0.01
+                && mc.player.getX() > bx + 2.3, 61, M2DevCheck::position);
+        add("SafeWalk refill", () -> {
+            disable(SafeWalk.class);
+            keys();
+            cmd(fill(3, -3, -3, 12, -1, 3, "stone"));
+        }, null, 5, false);
+
+        // Step (Vanilla): walks up a one-block wall without jumping.
+        reset("Step");
+        add("Step wall", () -> {
+            cmd(fill(3, 0, -3, 3, 0, 3, "stone"));
+            setting(Step.class, "Type", "Vanilla");
+            enable(Step.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("Step climbs a 1-block wall", () -> mc.player.getY() >= by + 0.99 && mc.player.onGround(), 60, M2DevCheck::position);
+        add("Step clear", () -> cmd(fill(3, 0, -3, 3, 0, 3, "air")), null, 1, false);
+
+        // Spider (Vanilla): climbs a wall it walks into.
+        reset("Spider");
+        add("Spider wall", () -> {
+            cmd(fill(2, 0, -3, 2, 6, 3, "stone"));
+            setting(Spider.class, "Type", "Vanilla");
+            enable(Spider.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("Spider climbs a wall", () -> mc.player.getY() > by + 3.0, 80, M2DevCheck::position);
+        add("Spider clear", () -> {
+            disable(Spider.class);
+            keys();
+            cmd(fill(2, 0, -3, 2, 6, 3, "air"));
+        }, null, 30, false);
+
+        // FastLadder: climbs a ladder faster than vanilla's 0.2 blocks per tick.
+        reset("FastLadder");
+        add("FastLadder ladder", () -> {
+            cmd(fill(3, 0, 0, 3, 15, 0, "stone"), fill(2, 0, 0, 2, 15, 0, "ladder[facing=west]"));
+            enable(FastLadder.class);
+            keys(mc.options.keyUp);
+            sinceTick = -1;
+        }, null, 1, false);
+        check("FastLadder climbs over 5.5 blocks in 20 ticks", () -> {
+            if (sinceTick < 0 && mc.player.onClimbable() && mc.player.horizontalCollision) {
+                sinceTick = stepTicks;
+                markY = mc.player.getY();
+            }
+            return sinceTick >= 0 && stepTicks - sinceTick >= 20 && mc.player.getY() - markY > 5.5;
+        }, 80, () -> "climbed " + round(mc.player.getY() - markY));
+        add("FastLadder clear", () -> {
+            disable(FastLadder.class);
+            keys();
+            cmd(fill(2, 0, 0, 3, 15, 0, "air"));
+        }, null, 40, false);
+
+        // HighJump (Vanilla, motion 0.75): a jump peaks well above vanilla's 1.25 blocks.
+        reset("HighJump");
+        add("HighJump jump", () -> {
+            mark();
+            setting(HighJump.class, "Type", "Vanilla");
+            enable(HighJump.class);
+            keys(mc.options.keyJump);
+        }, null, 3, false);
+        add("HighJump release", M2DevCheck::keys, null, 1, false);
+        check("HighJump jumps over 2 blocks", () -> stepTicks >= 25 && maxY - startY > 2.0, 26, () -> "peak " + round(maxY - startY));
+
+        // Speed (Vanilla x4 and Strafe).
+        reset("Speed Vanilla");
+        add("Speed Vanilla enable", () -> {
+            mark();
+            setting(Speed.class, "Type", "Vanilla");
+            enable(Speed.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("Speed Vanilla moves over 0.6 blocks per tick", () -> (good = speed() > 0.6 ? good + 1 : 0) >= 3, 40, M2DevCheck::speeds);
+        reset("Speed Strafe");
+        add("Speed Strafe enable", () -> {
+            mark();
+            setting(Speed.class, "Type", "Strafe");
+            enable(Speed.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("Speed Strafe auto-jumps at boosted speed", () -> maxY - startY > 0.5 && maxSpeed > 0.42, 60, M2DevCheck::speeds);
+
+        // NoSlow (Vanilla): walks at full speed while eating.
+        reset("NoSlow");
+        add("NoSlow food", () -> {
+            cmd("item replace entity @s hotbar.0 with bread 16");
+            mc.player.getInventory().setSelectedSlot(0);
+            setFood(6);
+            setting(NoSlow.class, "Mode", "Vanilla");
+            enable(NoSlow.class);
+        }, null, 10, false);
+        add("NoSlow eat", () -> {
+            mark();
+            keys(mc.options.keyUp, mc.options.keyUse);
+        }, null, 1, false);
+        check("NoSlow walks at full speed while eating", () -> {
+            if (mc.player.isUsingItem()) {
+                good = speed() > 0.15 ? good + 1 : 0;
+            }
+            return good >= 5;
+        }, 60, () -> "using " + mc.player.isUsingItem() + ", " + speeds());
+        add("NoSlow off", () -> {
+            keys();
+            cmd("clear @s");
+        }, null, 5, false);
+
+        // Sneak: the server sees the player sneaking.
+        reset("Sneak");
+        add("Sneak enable", () -> enable(Sneak.class), null, 1, false);
+        check("Sneak makes the server see sneaking", () -> {
+            ServerPlayer player = serverPlayer();
+            return player != null && player.isShiftKeyDown();
+        }, 30, null);
+        add("Sneak off", () -> disable(Sneak.class), null, 1, false);
+        check("Sneak off stops sneaking", () -> {
+            ServerPlayer player = serverPlayer();
+            return player != null && !player.isShiftKeyDown();
+        }, 30, null);
+
+        // Blink: the server position stays put while the client walks, then catches up on release.
+        reset("Blink");
+        add("Blink enable", () -> {
+            mark();
+            ServerPlayer player = serverPlayer();
+            serverX = player.getX();
+            serverZ = player.getZ();
+            enable(Blink.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("Blink holds the server position", () -> {
+            ServerPlayer player = serverPlayer();
+            return stepTicks >= 30 && horizontalDistance() > 2.0
+                    && Math.hypot(player.getX() - serverX, player.getZ() - serverZ) < 0.2;
+        }, 31, M2DevCheck::serverGap);
+        add("Blink release", () -> {
+            keys();
+            disable(Blink.class);
+        }, null, 1, false);
+        check("Blink flushes on release", () -> {
+            ServerPlayer player = serverPlayer();
+            return Math.hypot(player.getX() - mc.player.getX(), player.getZ() - mc.player.getZ()) < 0.5;
+        }, 40, M2DevCheck::serverGap);
+
+        // Phase (NoClip): walks through a 3-block-thick wall.
+        reset("Phase");
+        add("Phase wall", () -> {
+            cmd(fill(2, 0, -2, 4, 2, 2, "stone"));
+            setting(Phase.class, "Type", "NoClip");
+            enable(Phase.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("Phase NoClip walks through a wall", () -> mc.player.getX() > bx + 5.5, 100, M2DevCheck::position);
+        add("Phase clear", () -> {
+            disable(Phase.class);
+            keys();
+            cmd(fill(2, 0, -2, 4, 2, 2, "air"));
+        }, null, 5, false);
+
+        // Damage checks run without resistance.
+        // AntiCactus: walking into a cactus does no damage.
+        reset("AntiCactus");
+        add("AntiCactus cactus", () -> {
+            cmd("effect clear @s", "effect give @s instant_health 1 5 true",
+                    "setblock " + (bx + 2) + " " + (by - 1) + " " + bz + " sand",
+                    "setblock " + (bx + 2) + " " + by + " " + bz + " cactus");
+        }, null, 20, false);
+        add("AntiCactus walk", () -> {
+            mark();
+            enable(AntiCactus.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("AntiCactus takes no cactus damage", () -> stepTicks >= 40 && minHealth >= 19.9F && mc.player.getX() > bx + 1.4,
+                41, () -> "min health " + minHealth + ", " + position());
+        add("AntiCactus clear", () -> {
+            keys();
+            cmd("setblock " + (bx + 2) + " " + by + " " + bz + " air", "setblock " + (bx + 2) + " " + (by - 1) + " " + bz + " stone");
+        }, null, 5, false);
+
+        // NoFall (Vanilla, Modify then Packet): a 20-block fall does no damage.
+        for (String method : new String[]{"Modify", "Packet"}) {
+            reset("NoFall " + method);
+            add("NoFall " + method + " heal", () -> cmd("effect clear @s", "effect give @s instant_health 1 5 true"), null, 20, false);
+            add("NoFall " + method + " drop", () -> {
+                mark();
+                setting(NoFall.class, "Mode", "Vanilla");
+                modeSetting(NoFall.class, "Method", method);
+                enable(NoFall.class);
+                cmd(tp(0, 20, 0));
+            }, null, 10, false);
+            add("NoFall " + method + " land", () -> {
+            }, () -> mc.player.onGround(), 80, false, null);
+            check("NoFall " + method + " takes no fall damage", () -> stepTicks >= 20 && minHealth >= 19.5F, 21,
+                    () -> "min health " + minHealth);
+        }
+
+        // ElytraFly, with resistance and an elytra.
+        reset("ElytraFly");
+        add("ElytraFly gear", () -> cmd("effect give @s resistance infinite 255 true", "item replace entity @s armor.chest with elytra"),
+                null, 5, false);
+        // Control: takes off, hovers with no keys, flies at "Speed" with forward held.
+        add("ElytraFly Control up", () -> {
+            setting(ElytraFly.class, "Mode", "Control");
+            cmd(tp(0, 40, 0));
+        }, null, 10, false);
+        add("ElytraFly Control enable", () -> enable(ElytraFly.class), null, 1, false);
+        check("ElytraFly Control takes off", () -> mc.player.isFallFlying(), 60, null);
+        add("ElytraFly Control hover mark", () -> markY = mc.player.getY(), null, 10, false);
+        check("ElytraFly Control hovers", () -> stepTicks >= 15 && Math.abs(mc.player.getY() - markY) < 0.3, 16,
+                () -> "drift " + round(mc.player.getY() - markY));
+        add("ElytraFly Control forward", () -> {
+            mark();
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("ElytraFly Control flies forward", () -> (good = speed() > 1.2 ? good + 1 : 0) >= 3, 40, M2DevCheck::speeds);
+        elytraLand();
+        // Pitch40: holds +-40 degrees.
+        add("ElytraFly Pitch40 up", () -> {
+            setting(ElytraFly.class, "Mode", "Pitch40");
+            cmd(tp(0, 60, 0));
+        }, null, 10, false);
+        add("ElytraFly Pitch40 enable", () -> enable(ElytraFly.class), null, 1, false);
+        check("ElytraFly Pitch40 glides at 40 degrees", () -> mc.player.isFallFlying() && Math.abs(Math.abs(mc.player.getXRot()) - 40.0F) < 0.01F,
+                60, () -> "pitch " + mc.player.getXRot());
+        elytraLand();
+        // Packet: the server glides, the client hovers and flies like Control.
+        add("ElytraFly Packet up", () -> {
+            setting(ElytraFly.class, "Mode", "Packet");
+            cmd(tp(0, 40, 0));
+        }, null, 10, false);
+        add("ElytraFly Packet enable", () -> enable(ElytraFly.class), null, 1, false);
+        add("ElytraFly Packet mark", () -> markY = mc.player.getY(), null, 5, false);
+        check("ElytraFly Packet hovers with a server glide", () -> {
+            ServerPlayer player = serverPlayer();
+            return stepTicks >= 20 && Math.abs(mc.player.getY() - markY) < 0.5 && player != null && player.isFallFlying();
+        }, 40, () -> "drift " + round(mc.player.getY() - markY) + ", server gliding " + serverPlayer().isFallFlying());
+        add("ElytraFly Packet forward", () -> {
+            mark();
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("ElytraFly Packet flies forward", () -> (good = speed() > 1.2 ? good + 1 : 0) >= 3, 40, M2DevCheck::speeds);
+        elytraLand();
+        // Sigma (upstream): auto take-off, then a fast flat glide with forward held.
+        add("ElytraFly Sigma up", () -> {
+            setting(ElytraFly.class, "Mode", "Sigma");
+            cmd(tp(0, 40, 0));
+        }, null, 10, false);
+        add("ElytraFly Sigma enable", () -> {
+            mark();
+            enable(ElytraFly.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("ElytraFly Sigma glides fast", () -> mc.player.isFallFlying() && (good = speed() > 1.0 ? good + 1 : 0) >= 3, 80,
+                M2DevCheck::speeds);
+        elytraLand();
+        // Bounce: from the ground, holding forward, gains speed beyond a sprint jump.
+        add("ElytraFly Bounce enable", () -> {
+            mark();
+            setting(ElytraFly.class, "Mode", "Bounce");
+            enable(ElytraFly.class);
+            keys(mc.options.keyUp);
+        }, null, 1, false);
+        check("ElytraFly Bounce builds speed", () -> maxSpeed > 0.7 && Math.abs(mc.player.getXRot() - 80.0F) < 0.01F, 200,
+                () -> speeds() + ", pitch " + mc.player.getXRot());
+        elytraLand();
+        add("ElytraFly off", () -> {
+            setting(ElytraFly.class, "Mode", "Sigma");
+            cmd("clear @s");
+        }, null, 5, false);
+
+        // Lets the last screenshot readback finish before the game stops.
+        add("end", M2DevCheck::releaseAll, null, 40, false);
+    }
+
+    // -------------------------------------------------------------------------------------------------------------
+    // Helpers
+
+    private static void add(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report) {
+        add(name, action, until, ticks, report, null);
+    }
+
+    private static void add(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report,
+                            @Nullable Supplier<String> detail) {
+        steps.add(new Stage(name, action, until, ticks, report, detail));
+    }
+
+    /** A reported check with no action of its own. */
+    private static void check(String name, BooleanSupplier until, int ticks, @Nullable Supplier<String> detail) {
+        add(name, () -> {
+        }, until, ticks, true, detail);
+    }
+
+    /** Releases the keys, turns every tested module off, and puts the player back at the arena start facing east. */
+    private static void reset(String scenario) {
+        add(scenario + " reset", () -> {
+            releaseAll();
+            Minecraft.getInstance().player.setXRot(0.0F);
+            cmd(tp(0, 0, 0));
+        }, null, 15, false);
+    }
+
+    private static void releaseAll() {
+        keys();
+        for (Class<? extends Module> type : TESTED) {
+            disable(type);
+        }
+    }
+
+    /** After an ElytraFly scenario: turn it off and drop back onto the arena. */
+    private static void elytraLand() {
+        add("ElytraFly land", () -> {
+            keys();
+            disable(ElytraFly.class);
+            Minecraft.getInstance().player.setXRot(0.0F);
+            cmd(tp(0, 0, 0));
+        }, null, 20, false);
+    }
+
+    /** Holds exactly the given movement keys; every other movement key is released. */
+    private static void keys(KeyMapping... held) {
+        Minecraft mc = Minecraft.getInstance();
+        KeyMapping[] all = {mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight,
+                mc.options.keyJump, mc.options.keyShift, mc.options.keySprint, mc.options.keyUse};
+        for (KeyMapping key : all) {
+            boolean down = false;
+            for (KeyMapping wanted : held) {
+                down |= wanted == key;
+            }
+            key.setDown(down);
+        }
+    }
+
+    /** Starts a measurement at the current position. */
+    private static void mark() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        startX = player.getX();
+        startY = player.getY();
+        startZ = player.getZ();
+        maxY = startY;
+        maxSpeed = 0.0;
+        minHealth = player.getHealth();
+        good = 0;
+    }
+
+    private static double speed() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return Math.hypot(player.getX() - player.xo, player.getZ() - player.zo);
+    }
+
+    private static double horizontalDistance() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return Math.hypot(player.getX() - startX, player.getZ() - startZ);
+    }
+
+    private static String moved() {
+        return "moved " + round(horizontalDistance());
+    }
+
+    private static String speeds() {
+        return "speed " + round(speed()) + ", max " + round(maxSpeed) + ", rise " + round(maxY - startY);
+    }
+
+    private static String position() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return "at " + round(player.getX() - base.getX()) + " " + round(player.getY() - base.getY()) + " "
+                + round(player.getZ() - base.getZ());
+    }
+
+    private static String serverGap() {
+        ServerPlayer player = serverPlayer();
+        LocalPlayer local = Minecraft.getInstance().player;
+        return "client moved " + round(horizontalDistance()) + ", server behind by "
+                + round(Math.hypot(player.getX() - local.getX(), player.getZ() - local.getZ()));
+    }
+
+    private static String round(double value) {
+        return String.format("%.3f", value);
+    }
+
+    private static String tp(int dx, int dy, int dz) {
+        return "tp @s " + (base.getX() + dx + 0.5) + " " + (base.getY() + dy) + " " + (base.getZ() + dz + 0.5) + " -90 0";
+    }
+
+    private static String fill(int x1, int y1, int z1, int x2, int y2, int z2, String block) {
+        return "fill " + (base.getX() + x1) + " " + (base.getY() + y1) + " " + (base.getZ() + z1) + " "
+                + (base.getX() + x2) + " " + (base.getY() + y2) + " " + (base.getZ() + z2) + " " + block;
+    }
+
+    private static void cmd(String... commands) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        for (String command : commands) {
+            player.connection.sendCommand(command);
+        }
+    }
+
+    private static void enable(Class<? extends Module> type) {
+        Module module = Client.getInstance().getModule(type);
+        module.setEnabled(true);
+        if (!module.isEnabled()) {
+            LOGGER.warn("[M2TEST] {} could not be enabled (still @InDevelopment?)", module.getName());
+        }
+    }
+
+    private static void disable(Class<? extends Module> type) {
+        Client.getInstance().getModule(type).setEnabled(false);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void setting(Class<? extends Module> type, String name, Object value) {
+        Setting setting = Client.getInstance().getModule(type).getSettingMap().get(name);
+        setting.setCurrentValue(value);
+    }
+
+    /** A setting of the container's active mode. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void modeSetting(Class<? extends Module> type, String name, Object value) {
+        ModuleWithModuleSettings container = (ModuleWithModuleSettings) Client.getInstance().getModule(type);
+        Setting setting = container.getModWithTypeSetToName().getSettingMap().get(name);
+        setting.setCurrentValue(value);
+    }
+
+    private static @Nullable ServerPlayer serverPlayer() {
+        Minecraft mc = Minecraft.getInstance();
+        IntegratedServer server = mc.getSingleplayerServer();
+        return server == null || mc.player == null ? null : server.getPlayerList().getPlayer(mc.player.getUUID());
+    }
+
+    /** Sets the food level on the integrated server; the client learns it from the next health packet. */
+    private static void setFood(int food) {
+        Minecraft mc = Minecraft.getInstance();
+        IntegratedServer server = mc.getSingleplayerServer();
+        server.execute(() -> {
+            ServerPlayer player = serverPlayer();
+            if (player != null) {
+                player.getFoodData().setFoodLevel(food);
+                player.getFoodData().setSaturation(0.0F);
+            }
+        });
+    }
+
+    private static void record(Minecraft mc, boolean pass, String what) {
+        String line = (pass ? "PASS " : "FAIL ") + what;
+        results.add(line);
+        LOGGER.info("[M2TEST] {}", line);
+        if (OUT_DIR != null) {
+            String slug = what.replaceAll(" \\(.*", "").toLowerCase().replaceAll("[^a-z0-9]+", "-");
+            File file = new File(OUT_DIR, LocalTime.now().format(TIME) + "-" + slug + (pass ? "" : "-FAIL") + ".png");
+            Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> save(image, file));
+        }
+    }
+
+    private static void save(NativeImage image, File file) {
+        try (image) {
+            Files.createDirectories(file.getAbsoluteFile().getParentFile().toPath());
+            image.writeToFile(file);
+        } catch (IOException e) {
+            LOGGER.error("[M2TEST] could not save {}", file, e);
+        }
+    }
+
+    private static void finish(Minecraft mc) {
+        phase = Phase2.DONE;
+        keys();
+        long passed = results.stream().filter(line -> line.startsWith("PASS")).count();
+        String summary = "M2 in-game check: " + passed + "/" + results.size() + " passed";
+        LOGGER.info("[M2TEST] {}", summary);
+        if (OUT_DIR != null) {
+            try {
+                List<String> lines = new ArrayList<>(results);
+                lines.add(summary);
+                Files.createDirectories(new File(OUT_DIR).toPath());
+                Files.write(new File(OUT_DIR, "m2-test-results.txt").toPath(), lines);
+            } catch (IOException e) {
+                LOGGER.error("[M2TEST] could not write results", e);
+            }
+        }
+
+        mc.stop();
+    }
+}

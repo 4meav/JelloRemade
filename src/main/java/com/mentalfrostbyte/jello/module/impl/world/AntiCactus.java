@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.world;
 
 import com.mentalfrostbyte.jello.event.impl.game.world.EventBlockCollision;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import net.minecraft.world.level.block.BaseFireBlock;
@@ -18,7 +17,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * 26.x's inside-block check).
  * <p>Reads block state only (CR-M2-5: the collision hook's thread is not documented yet).
  */
-@InDevelopment
 public class AntiCactus extends Module {
     public AntiCactus() {
         super(ModuleCategory.WORLD, "AntiCactus", "Prevent you from taking damage from cactus");

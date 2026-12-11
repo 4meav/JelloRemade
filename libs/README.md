@@ -27,3 +27,12 @@
 2. Put a prominent notice that Sigma uses Baritone under LGPL-3.0, plus `licenses/baritone-LGPL-3.0.txt` and `licenses/GPL-3.0.txt`, into the release jar (`META-INF/licenses/`) and on the download page.
 3. If the credits screen shows copyright notices, include Baritone's.
 4. Publish the corresponding source next to each release: the v1.20.0 tag's source archive (`baritone-1.20.0-sources.zip`), not only a link. Rebuild instructions: the reproducible Docker build in Baritone's `SETUP.md`.
+
+## Downloads approved by the user, 2026-12-11 ~03:30
+Each jar was checked against its source's published SHA-512 at download time. `verifyVendoredLibs` re-checks the `.sha256` files on every build.
+
+| File | Source | Use | Shipped? |
+|---|---|---|---|
+| `sodium-fabric-0.9.4+mc26.3.jar` (1,918,734 B) | Modrinth, project `AANobbMI`, version `WpLMZKBh` | `compileOnly` for lane A's `@Pseudo` Sodium XRay hook; `-PwithSodium` adds it to `runClient` | No |
+| `dev/ViaFabricPlus-5.1.4.jar` (10,420,655 B) | Modrinth, project `rIC2XJV4`, version `SEqOLZ4C` | `-PwithVia` adds it to `runClient` to test the reflective Via integration | No |
+| `net.raphimc:MinecraftAuth:5.0.2` + `net.lenni0451.commons:{httpclient,gson}:1.9.2` | Maven Central (resolved by Gradle, not vendored) | Microsoft login in the alt manager (lane C2) | Yes, nested via `include` (LGPL-3.0 / MIT) |

@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.player;
 
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.event.impl.game.network.PacketSender;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
@@ -14,7 +13,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * walks at full speed. Upstream toggled the shift action around every position packet; 26.x sends the shift key in
  * {@link ServerboundPlayerInputPacket}, so every input packet leaves with shift held instead.
  */
-@InDevelopment
 public class Sneak extends Module {
     public Sneak() {
         super(ModuleCategory.PLAYER, "Sneak", "Always sneaks");
