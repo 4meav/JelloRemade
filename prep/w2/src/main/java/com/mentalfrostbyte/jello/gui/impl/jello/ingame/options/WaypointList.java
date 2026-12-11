@@ -77,9 +77,7 @@ public class WaypointList extends ScrollableContentPanel {
             var7.onPress(
                     var3x -> {
                         WaypointStore store = W2Services.waypoints();
-                        if (store != null) {
-                            store.remove(var7.waypoint.id());
-                        }
+                        store.remove(var7.waypoint.id());
 
                         this.buttonList.method13237(var7);
                         this.field21209.remove(var3x);
@@ -225,10 +223,6 @@ public class WaypointList extends ScrollableContentPanel {
      */
     private void persistOrder() {
         WaypointStore store = W2Services.waypoints();
-        if (store == null) {
-            return;
-        }
-
         List<UUID> full = new ArrayList<>();
         for (com.mentalfrostbyte.jello.waypoint.Waypoint wp : store.all()) {
             full.add(wp.id());

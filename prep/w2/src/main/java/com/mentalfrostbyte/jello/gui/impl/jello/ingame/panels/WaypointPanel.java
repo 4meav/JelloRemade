@@ -11,7 +11,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.IconSelect;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloDraw;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.panels.others.BadgeSelect;
-import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
@@ -217,9 +216,7 @@ public class WaypointPanel extends Element {
     private void apply(Waypoint updated) {
         this.editing = updated;
         WaypointStore store = W2Services.waypoints();
-        if (store != null) {
-            store.update(updated);
-        }
+        store.update(updated);
     }
 
     private void setSharing(boolean sharing) {
@@ -235,9 +232,7 @@ public class WaypointPanel extends Element {
         long now = System.currentTimeMillis();
         if (now - this.deleteArmedAt < 3000L) {
             WaypointStore store = W2Services.waypoints();
-            if (store != null) {
-                store.remove(this.editing.id());
-            }
+            store.remove(this.editing.id());
 
             this.onDeleted.run();
         } else {
@@ -246,18 +241,16 @@ public class WaypointPanel extends Element {
     }
 
     private boolean isGoal() {
-        PathStatus status = W2Services.pathing().status();
-        return this.editing != null && status.isActive() && this.editing.pos().equals(status.goalPos()) && status.goalDimension() == this.editing.dim();
+        return this.editing != null && W2Services.isActiveGoal(this.editing);
     }
 
     private void onGotoClicked() {
-        if (this.isGoal()) {
-            W2Services.pathing().stop();
-            return;
-        }
+        this.error = W2Services.gotoOrStop(this.editing);
+    }
 
-        GotoHandle handle = W2Services.gotoWaypoint(this.editing);
-        this.error = handle.accepted() ? null : handle.failureReason();
+    /** Shows a Goto failure that happened outside the panel (the list's Go button). */
+    public void showError(@Nullable String error) {
+        this.error = error;
     }
 
     /** Builds the C6 waypoint from the create fields; null when the coordinates do not parse. */

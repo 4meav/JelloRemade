@@ -7,7 +7,6 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloDraw;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.WaypointIconItems;
-import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -157,9 +156,7 @@ public class Waypoint extends Element {
       }
 
       boolean isActiveGoal() {
-         PathStatus status = W2Services.pathing().status();
-         return status.isActive() && status.goalPos() != null
-                 && status.goalPos().equals(Waypoint.this.waypoint.pos()) && status.goalDimension() == Waypoint.this.waypoint.dim();
+         return W2Services.isActiveGoal(Waypoint.this.waypoint);
       }
 
       @Override

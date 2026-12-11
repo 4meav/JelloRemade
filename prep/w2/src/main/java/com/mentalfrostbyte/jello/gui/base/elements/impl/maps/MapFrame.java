@@ -1,10 +1,11 @@
 package com.mentalfrostbyte.jello.gui.base.elements.impl.maps;
 
-import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
-import com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.Waypoint2;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.base.interfaces.Class9693;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -17,6 +18,7 @@ import com.mentalfrostbyte.compat.gl.GL11;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class MapFrame extends Element {
     public Zoom field20647;
@@ -31,6 +33,8 @@ public class MapFrame extends Element {
     public float field20656;
     public float field20657;
     public ChunkPos field20658;
+    /** W2: the waypoint selected in the list; its pin is drawn larger with a halo. */
+    public UUID selected;
     private final List<Class8041> field20659 = new ArrayList<>();
     private final List<Class9693> field20660 = new ArrayList<>();
 
@@ -117,7 +121,7 @@ public class MapFrame extends Element {
         }
 
         if (this.field20654 == null || this.field20649 != this.field20655 || !this.field20658.equals(var5)) {
-            this.field20654 = Client.getInstance().waypointsManager.method30003(var5, this.field20649 * 2);
+            this.field20654 = W2Services.mapTile(var5, this.field20649 * 2);
         }
 
         if (this.field20654 == null || this.field20649 != this.field20655 || this.field20651 != this.field20657 || this.field20650 != this.field20656) {
@@ -139,36 +143,40 @@ public class MapFrame extends Element {
         GL11.glRotatef(-90.0F, 0.0F, 0.0F, 1.0F);
         GL11.glTranslatef((float) (-this.xA - this.widthA / 2), (float) (-this.yA - this.heightA / 2), 0.0F);
         GL11.glTranslated(-var11, var13, 0.0);
-        RenderUtil.method11453(
-                (float) (this.xA + var7),
-                (float) (this.yA + var8),
-                (float) var6,
-                (float) var6,
-                this.field20654.field30546,
-                ClientColors.LIGHT_GREYISH_BLUE.getColor(),
-                0.0F,
-                0.0F,
-                (float) this.field20654.field30544,
-                (float) this.field20654.field30545,
-                true,
-                false
-        );
+        // PORT: W1's tile cache can return null while a tile renders; upstream built it synchronously.
+        if (this.field20654 != null) {
+            RenderUtil.method11453(
+                    (float) (this.xA + var7),
+                    (float) (this.yA + var8),
+                    (float) var6,
+                    (float) var6,
+                    this.field20654.field30546,
+                    ClientColors.LIGHT_GREYISH_BLUE.getColor(),
+                    0.0F,
+                    0.0F,
+                    (float) this.field20654.field30544,
+                    (float) this.field20654.field30545,
+                    true,
+                    false
+            );
+        }
         GL11.glPopMatrix();
 
-        for (Waypoint2 var16 : Client.getInstance().waypointsManager.getWaypoints()) {
-            float var17 = (float) (this.chunkPos.x() * 16) - this.field20651 * 16.0F;
-            float var18 = (float) (this.chunkPos.z() * 16) - this.field20650 * 16.0F;
-            float var19 = (float) var16.x - var17 + 1.0F;
-            float var20 = (float) var16.z - var18 + 1.0F;
-            float var21 = (float) var6 / ((float) (this.field20649 - 1) * 2.0F);
-            RenderUtil.drawImage(
-                    (float) (this.xA + Math.round(var19 * var21 / 16.0F) + this.widthA / 2 - 16),
-                    (float) (this.yA + Math.round(var20 * var21 / 16.0F) + this.heightA / 2 - 42),
-                    32.0F,
-                    46.0F,
-                    Resources.waypointPNG,
-                    var16.color
-            );
+        // W2: pins come from the C6 store, only those in the player's dimension; the selected one is drawn last.
+        WaypointStore store = W2Services.waypoints();
+        Waypoint selectedPin = null;
+        for (Waypoint var16 : store.inDimension(store.currentDimension())) {
+            if (!var16.visible()) {
+                continue;
+            }
+            if (var16.id().equals(this.selected)) {
+                selectedPin = var16;
+                continue;
+            }
+            this.drawPin(var16, var6, 1.0F);
+        }
+        if (selectedPin != null) {
+            this.drawPin(selectedPin, var6, 1.25F);
         }
 
         RenderUtil.restoreScissor();
@@ -187,6 +195,22 @@ public class MapFrame extends Element {
         this.field20655 = this.field20649;
         this.field20658 = var5;
         super.draw(partialTicks);
+    }
+
+    /** One map pin; the old loop body, scaled around the pin's tip. */
+    private void drawPin(Waypoint waypoint, int var6, float scale) {
+        float var17 = (float) (this.chunkPos.x() * 16) - this.field20651 * 16.0F;
+        float var18 = (float) (this.chunkPos.z() * 16) - this.field20650 * 16.0F;
+        float var19 = (float) waypoint.pos().getX() - var17 + 1.0F;
+        float var20 = (float) waypoint.pos().getZ() - var18 + 1.0F;
+        float var21 = (float) var6 / ((float) (this.field20649 - 1) * 2.0F);
+        float tipX = (float) (this.xA + Math.round(var19 * var21 / 16.0F) + this.widthA / 2);
+        float tipY = (float) (this.yA + Math.round(var20 * var21 / 16.0F) + this.heightA / 2 + 4);
+        if (scale > 1.0F) {
+            RenderUtil.drawCircle(tipX, tipY - 4.0F, 34.0F, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.8F));
+            RenderUtil.drawCircle(tipX, tipY - 4.0F, 26.0F, RenderUtil2.applyAlpha(waypoint.color(), 0.35F));
+        }
+        RenderUtil.drawImage(tipX - 16.0F * scale, tipY - 46.0F * scale, 32.0F * scale, 46.0F * scale, Resources.waypointPNG, waypoint.color());
     }
 
     public final void method13080(Class8041 var1) {

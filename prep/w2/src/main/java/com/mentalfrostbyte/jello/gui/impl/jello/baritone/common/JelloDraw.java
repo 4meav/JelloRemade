@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.world.item.ItemStack;
+import org.newdawn.slick.TrueTypeFont;
 
 /**
  * Drawing helpers for the new screens, built only from primitives the old Jello screens already use
@@ -116,6 +117,31 @@ public final class JelloDraw {
     /** Horizontal 1 px rule at 5 %, like WaypointPanel's separator. */
     public static void rule(float x, float y, float width, float alpha) {
         RenderUtil.drawRoundedRect(x, y, x + width, y + 1.0F, RenderUtil2.applyAlpha(TEXT, 0.05F * alpha));
+    }
+
+    /** Cuts text to fit maxWidth, ending in "…". */
+    public static String fit(TrueTypeFont font, String text, int maxWidth) {
+        if (font.getWidth(text) <= maxWidth) {
+            return text;
+        }
+        String cut = text;
+        while (!cut.isEmpty() && font.getWidth(cut + "…") > maxWidth) {
+            cut = cut.substring(0, cut.length() - 1);
+        }
+        return cut + "…";
+    }
+
+    /** "now", "4m ago", "2h ago", "3d ago". */
+    public static String ago(long atMs) {
+        long seconds = Math.max(0L, (System.currentTimeMillis() - atMs) / 1000L);
+        if (seconds < 60L) {
+            return "now";
+        } else if (seconds < 3600L) {
+            return seconds / 60L + "m ago";
+        } else if (seconds < 86400L) {
+            return seconds / 3600L + "h ago";
+        }
+        return seconds / 86400L + "d ago";
     }
 
     /** Vanilla item icon (accepted 26.x look, plan section 9) at the given size. */

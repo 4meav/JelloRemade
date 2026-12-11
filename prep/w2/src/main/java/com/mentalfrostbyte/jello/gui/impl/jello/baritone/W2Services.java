@@ -1,16 +1,19 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.Chunk;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
+import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 
@@ -26,19 +29,30 @@ public final class W2Services {
 
     // ---- contracts ----
 
-    /** TODO(contracts-v1): accessor name from F3 (proposed in docs/CONTRACT_CHANGES.md W2-1). */
+    /** C5. Never null: {@code PathingService.UNAVAILABLE} until W1 installs the Baritone backend. */
     public static PathingService pathing() {
-        return Client.getInstance().pathing;
+        return PathingService.get();
     }
 
-    /** TODO(contracts-v1): accessor name from F3. Null outside a world. */
-    public static @Nullable WaypointStore waypoints() {
-        return Client.getInstance().waypoints;
+    /** C6. Never null: an in-memory store until W1 installs the per-world store. */
+    public static WaypointStore waypoints() {
+        return WaypointStore.current();
+    }
+
+    /**
+     * The map tile around {@code centre}, {@code size} chunks wide, or null while it is still rendering.
+     * TODO(W1): upstream {@code WaypointsManager.method30003}; W1's manager has no chunk cache yet.
+     */
+    public static @Nullable Chunk mapTile(ChunkPos centre, int size) {
+        return null;
+    }
+
+    /** Drops the cached map tiles so the map re-renders. TODO(W1): upstream {@code waypointsManager.field36375.clear()}. */
+    public static void refreshMap() {
     }
 
     public static boolean hasBaritone() {
-        PathingService service = pathing();
-        return service != null && service.isAvailable();
+        return pathing().isAvailable();
     }
 
     /** "Goto" with Baritone, "Guide" without (plan section 8 (7)). */
@@ -50,6 +64,22 @@ public final class W2Services {
     public static GotoHandle gotoWaypoint(Waypoint waypoint) {
         GotoOptions.Precision precision = waypoint.yKnown() ? GotoOptions.Precision.NEAR : GotoOptions.Precision.XZ_ONLY;
         return pathing().goTo(waypoint, new GotoOptions(precision, 2, false, false, waypoint.name()));
+    }
+
+    /** True while the pathing goal is this waypoint (its Goto button turns into Stop). */
+    public static boolean isActiveGoal(Waypoint waypoint) {
+        PathStatus status = pathing().status();
+        return status.isActive() && waypoint.pos().equals(status.goalPos()) && waypoint.dim().equals(status.goalDimension());
+    }
+
+    /** Goto on a waypoint, or Stop when it is already the goal. Returns the failure reason, or null. */
+    public static @Nullable String gotoOrStop(Waypoint waypoint) {
+        if (isActiveGoal(waypoint)) {
+            pathing().stop();
+            return null;
+        }
+        GotoHandle handle = gotoWaypoint(waypoint);
+        return handle.accepted() ? null : handle.failureReason();
     }
 
     // ---- player and world ----

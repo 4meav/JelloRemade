@@ -15,13 +15,12 @@ import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.WaypointList;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
-import com.mentalfrostbyte.jello.util.system.math.vector.Vector3m;
+import net.minecraft.core.Vec3i;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import com.mentalfrostbyte.compat.gl.GL11;
@@ -55,6 +54,7 @@ public class MapPanel extends Element {
    public TextButton hubButton;
    private final Animation stripAnim = new Animation(250, 200);
    /** MapsScreen wires these. */
+   private List<com.mentalfrostbyte.jello.waypoint.Waypoint> synced;
    public Runnable onAddHere = () -> {
    };
    public Runnable onOpenHub = () -> {
@@ -66,11 +66,9 @@ public class MapPanel extends Element {
       this.stripAnim.changeDirection(Animation.Direction.BACKWARDS);
       this.addToList(this.waypointList = new WaypointList(this, "waypointList", 0, LIST_TOP, this.field20616, this.heightA - LIST_TOP));
 
-      WaypointStore store = W2Services.waypoints();
-      if (store != null) {
-         for (com.mentalfrostbyte.jello.waypoint.Waypoint var10 : store.all()) {
-            this.waypointList.addWaypoint(var10);
-         }
+      this.synced = List.copyOf(W2Services.waypoints().all());
+      for (com.mentalfrostbyte.jello.waypoint.Waypoint var10 : this.synced) {
+         this.waypointList.addWaypoint(var10);
       }
 
       this.addToList(this.field20614 = new MapFrame(this, "mapFrame", this.field20616, 0, this.widthA - this.field20616, this.heightA));
@@ -100,7 +98,14 @@ public class MapPanel extends Element {
    public void updatePanelDimensions(int newHeight, int newWidth) {
       super.updatePanelDimensions(newHeight, newWidth);
       if (this.field20909) {
-         Client.getInstance().waypointsManager.field36375.clear();
+         W2Services.refreshMap();
+      }
+
+      // W2: follow outside store changes (W1's death/portal waypoints, edits from the popover). Records compare by value.
+      List<com.mentalfrostbyte.jello.waypoint.Waypoint> all = W2Services.waypoints().all();
+      if (!all.equals(this.synced)) {
+         this.synced = List.copyOf(all);
+         this.waypointList.sync(this.synced);
       }
 
       boolean active = W2Services.pathing().status().isActive();
@@ -185,8 +190,7 @@ public class MapPanel extends Element {
          "Jello Maps",
          ClientColors.LIGHT_GREYISH_BLUE.getColor()
       );
-      WaypointStore store = W2Services.waypoints();
-      String var7 = store != null ? store.contextName() : "";
+      String var7 = W2Services.waypoints().contextName();
       RenderUtil.drawString(
          ResourceRegistry.JelloLightFont24,
          (float)(this.xA + this.widthA - ResourceRegistry.JelloLightFont24.getWidth(var7) - 10),
@@ -222,7 +226,7 @@ public class MapPanel extends Element {
       this.field20617.add(var1);
    }
 
-   public final void method13044(int var1, int var2, Vector3m var3) {
+   public final void method13044(int var1, int var2, Vec3i var3) {
       for (Class9514 var7 : this.field20617) {
          var7.method36764(this, var1, var2, var3);
       }

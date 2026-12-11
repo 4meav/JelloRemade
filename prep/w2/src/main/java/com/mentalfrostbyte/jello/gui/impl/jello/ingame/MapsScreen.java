@@ -2,7 +2,8 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ingame;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
-import com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.Waypoint2;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.EasingFunctions;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.panels.MapPanel;
@@ -14,6 +15,7 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import org.newdawn.slick.opengl.Texture;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 
 import java.util.Date;
 
@@ -38,13 +40,87 @@ public class MapsScreen extends Screen {
       this.addToList(this.field21036 = new MapPanel(this, "mapView", (this.widthA - var3) / 2, (this.heightA - var4) / 2, var3, var4));
       this.field21036.field20614.method13080((var2, var3x, var4x, var5) -> this.runThisOnDimensionUpdate(new Class774(this, this, var3x, var4x, var5)));
       this.field21036.field20614.method13082(var1 -> this.method13390());
+      // W2: list select opens the editor at the pin, Go runs Goto (or Stop), "+" adds at the player's position.
+      this.field21036.waypointList.onSelect = this::openEditor;
+      this.field21036.waypointList.onGoto = this::gotoOrStop;
+      this.field21036.onAddHere = this::addHere;
+      this.field21036.onOpenHub = this::openHub;
       RenderUtil2.blur();
    }
 
+   /** W2: selects a waypoint, centres the map on it (same dimension only) and opens its edit popover at the pin. */
+   private void openEditor(com.mentalfrostbyte.jello.waypoint.Waypoint waypoint) {
+      this.field21036.waypointList.setSelected(waypoint.id());
+      this.field21036.field20614.selected = waypoint.id();
+      if (waypoint.dim().equals(W2Services.playerDimension())) {
+         this.field21036.field20614.method13077(waypoint.pos().getX(), waypoint.pos().getZ());
+      }
+
+      int anchorX = this.field21036.getXA() + this.field21036.field20614.getXA() + this.field21036.field20614.getWidthA() / 2;
+      int anchorY = this.field21036.getYA() + this.field21036.field20614.getYA() + this.field21036.field20614.getHeightA() / 2;
+      this.runThisOnDimensionUpdate(() -> {
+         this.closePopover();
+         WaypointPanel editor = new WaypointPanel(this, "popover", anchorX, anchorY, waypoint);
+         editor.onOpenHub = this::openHub;
+         editor.onDeleted = () -> {
+            this.clearSelection();
+            this.method13390();
+         };
+         this.addToList(this.field21041 = editor);
+      });
+   }
+
+   private void gotoOrStop(com.mentalfrostbyte.jello.waypoint.Waypoint waypoint) {
+      String failure = W2Services.gotoOrStop(waypoint);
+      if (failure != null) {
+         // The reason shows in the waypoint's editor, where the user can fix it (coordinates, dimension).
+         this.openEditor(waypoint);
+         this.runThisOnDimensionUpdate(() -> {
+            if (this.field21041 != null) {
+               this.field21041.showError(failure);
+            }
+         });
+      }
+   }
+
+   private void addHere() {
+      if (!W2Services.inWorld()) {
+         return;
+      }
+
+      BlockPos pos = W2Services.playerPos();
+      int anchorX = this.field21036.getXA() + this.field21036.addButton.getXA() + this.field21036.addButton.getWidthA() / 2;
+      int anchorY = this.field21036.getYA() + this.field21036.addButton.getYA() + this.field21036.addButton.getHeightA();
+      this.runThisOnDimensionUpdate(() -> {
+         this.closePopover();
+         this.addToList(this.field21041 = new WaypointPanel(this, "popover", anchorX, anchorY, pos, true, W2Services.playerDimension()));
+         this.method13389(this.field21041);
+      });
+   }
+
+   private void openHub() {
+      RenderUtil2.resetShaders();
+      Client.getInstance().guiManager.handleScreen(new BaritoneHubScreen());
+   }
+
+   private void closePopover() {
+      if (this.field21041 != null) {
+         this.removeChildren(this.field21041);
+         this.field21041 = null;
+      }
+   }
+
+   private void clearSelection() {
+      this.field21036.waypointList.setSelected(null);
+      this.field21036.field20614.selected = null;
+   }
+
    private void method13389(WaypointPanel var1) {
-      var1.method13131((var1x, var2, var3, var4) -> {
-         this.field21036.waypointList.addWaypoint(var2, var3, var4);
-         Client.getInstance().waypointsManager.method29990(new Waypoint2(var2, var3.getX(), var3.getZ(), var4));
+      var1.method13131((var1x, created) -> {
+         W2Services.waypoints().add(created);
+         this.field21036.waypointList.sync(W2Services.waypoints().all());
+         this.field21036.waypointList.setSelected(created.id());
+         this.field21036.field20614.selected = created.id();
          this.method13390();
       });
    }
