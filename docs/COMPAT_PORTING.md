@@ -32,7 +32,7 @@ Every compat draw call must run between `SigmaFrame.begin(graphicsExtractor, hud
 - Boxes: `render3DColoredBox`/`renderWireframeBox` take a `BoundingBox` or a camera-relative `AABB`.
 
 ## Items, entities and blur
-- `RenderUtil.drawItem/renderItem(ItemStack, x, y, w, h)`: the item's GUI model in the box under the current matrix and scissor (no count or bar), at its exact on-screen size (`compat.gl.GuiItemPip`, one picture-in-picture texture per item, redrawn only when the model or placement changes). Flat GUI lighting for every item, block models too, as 1.16's drawItem set it up. Leaves 1.16's state: blend on, alpha func ALWAYS, depth test off, `TextureImpl.unbind()`. Inside world mode (NameTags billboards) it is not drawn yet (R5).
+- `RenderUtil.drawItem/renderItem(ItemStack, x, y, w, h)`: the item's GUI model in the box under the current matrix and scissor (no count or bar), at its exact on-screen size (`compat.gl.GuiItemPip`, one picture-in-picture texture per item, redrawn only when the model or placement changes). Flat GUI lighting for every item, block models too, as 1.16's drawItem set it up. Leaves 1.16's state: blend on, alpha func ALWAYS, depth test off, `TextureImpl.unbind()`. In world mode (R5, NameTags billboards) the item's image is drawn on the box in the billboard plane, as 1.16's flattened item (resolution follows its size on screen).
 - `RenderUtil.drawEntityOnScreen(x, y, scale, entity)`: feet at (x, y), `scale` units per block, the entity with its own rotations (InfoHUD).
 - Both are vanilla GUI content: they layer above the Sigma drawing before them and below the Sigma drawing after them that overlaps them, and need a 2D frame.
 - Screen blur: `RenderUtil2.blur()` + `setShaderParams(radius)` blur the level (world, world-mode drawing and hand) before the HUD and screens until `resetShaders()`, as 1.16's post shader. Radius as 1.16 (box of 2r+1 texels, horizontal then vertical).
@@ -48,7 +48,7 @@ Sigma pipelines are compiled into the startup pipeline cache at the end of `Game
 
 ## Stubs (Phase 1 lane B)
 - GUI stencil (`initStencilBuffer`, `configureStencilTest`, `method11476/8` outside world mode): state recorded, no masking yet.
-- `drawItem/renderItem` on a world-mode billboard (R5): not drawn. `recreateDepthBuffer(RenderTarget)`/`resetDepthBuffer()`: no-op.
+- `recreateDepthBuffer(RenderTarget)`/`resetDepthBuffer()`: no-op.
 - `glReadPixels` returns zeros (warns once): ImageUtil region blur and `getColorFromScreen` look wrong until FramebufferReadback.
 - Points (`drawCircle`) are a CPU disc without AA; lines have no AA; `GL_CLAMP` border color not emulated.
 - `DefaultClientFont` draws the 1.16 `ascii.png` bitmap font (1.16 width rule, NEAREST); only `ascii.png` glyphs exist (accented/non-Latin chars advance 6 and draw nothing).

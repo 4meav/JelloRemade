@@ -228,6 +228,9 @@ public final class WorldTest {
         // drawRect ends with blend off and Slick text inherits it: enable it as Nametags does.
         GL11.glEnable(GL11.GL_BLEND);
         RenderUtil.drawString(ResourceRegistry.JelloLightFont20, -52.0F, -10.0F, "Sigma world mode", 0xFFFFFFFF);
+        // R5: an item on the billboard, as Nametags' furnace tag draws its output item.
+        RenderUtil.drawRect(64.0F, -14.0F, 96.0F, 14.0F, 0xC0202028);
+        RenderUtil.drawItem(new ItemStack(Items.IRON_INGOT), 66, -12, 28, 24);
         GL11.glPopMatrix();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
