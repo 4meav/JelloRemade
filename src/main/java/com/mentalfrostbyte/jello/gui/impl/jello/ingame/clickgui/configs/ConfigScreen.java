@@ -28,7 +28,7 @@ import java.util.List;
 public class ConfigScreen extends Element {
     private final List<Button> field21297 = new ArrayList<Button>();
     /** Popover alpha and scale (0.8 + 0.2 * value): springs open with overshoot, settles closed (replaces 300/100 ms). */
-    public final Spring presence = new Spring(Spring.BOUNCY).setTarget(1.0F);
+    public final Spring presence = new Spring(Spring.BOUNCY);
     public ScrollableContentPanel profileScrollView;
     public ConfigGroup field21300;
     private final List<ProfileGroup> field21301 = new ArrayList<ProfileGroup>();
@@ -47,6 +47,8 @@ public class ConfigScreen extends Element {
         this.addToList(this.field21300 = new ConfigGroup(this, "profile", 0, 69, this.widthA, 200));
         this.field21300.setReAddChildren(true);
         this.method13615();
+        // Start the open after building the popover, so it plays from 0.
+        this.presence.setTarget(1.0F);
     }
 
     public void method13610() {
