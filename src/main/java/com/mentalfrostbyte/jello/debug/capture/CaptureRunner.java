@@ -304,6 +304,9 @@ public final class CaptureRunner {
             writeEnv();
             SigmaClock.setSource(() -> now);
             SigmaFrame.addWorldPassListener(CaptureRunner::drawBackdrop);
+            // no vignette (the old fork turns OptiFine's off); 26.3 re-applies the graphics preset (FANCY: vignette on)
+            // at startup, after options.txt is read, so it is switched off here; the preset's other values stay
+            mc.options.vignette().set(false);
         } catch (IOException e) {
             throw new IllegalStateException("capture: cannot read " + SCENARIO + " or write " + OUT, e);
         }

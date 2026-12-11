@@ -13,11 +13,11 @@ rm -rf "$ROOT/run/sigma5" "$ROOT/run/jello"
 mkdir -p "$ROOT/run"
 cp -r "$ROOT/tests/visual/fixtures/run/sigma5" "$ROOT/tests/visual/fixtures/run/jello" "$ROOT/run/"
 # Fixed options: GUI scale, no first-launch onboarding, English, silent, no "Saving world" indicator
-# (26.x draws it even with the HUD hidden when a pausing screen saves the world; 1.16 has none), and no vignette
-# (the old fork turns OptiFine's off: it eases 1% per frame, so it depended on how long the world took to load).
+# (26.x draws it even with the HUD hidden when a pausing screen saves the world; 1.16 has none). The vignette is
+# switched off by CaptureRunner (26.3 re-applies the graphics preset at startup, which would turn it back on).
 printf '%s\n' "guiScale:$GS" "onboardAccessibility:false" "lang:en_us" "fullscreen:false" "tutorialStep:none" \
   "joinedFirstServer:true" "skipMultiplayerWarning:true" "narrator:0" "soundCategory_master:0.0" \
-  "showAutosaveIndicator:false" "vignette:false" > "$ROOT/run/options.txt"
+  "showAutosaveIndicator:false" > "$ROOT/run/options.txt"
 export SIGMA_CAPTURE_SCENARIO="$(cygpath -w "$SC")" SIGMA_CAPTURE_OUT="$(cygpath -w "$OUT")"
 cd "$ROOT"
 ./gradlew runClient --console=plain --args="--width $W --height $H" > "$OUT/client.log" 2>&1 || true
