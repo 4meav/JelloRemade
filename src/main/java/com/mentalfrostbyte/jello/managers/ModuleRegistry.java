@@ -185,6 +185,12 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Tunneler());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.DiscordPresence());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.Notifier());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TotemPopNotify());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TotemPopGhosts());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.VisualRange());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.BossBarStack());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.CustomFOV());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger());
 
 		return modules;
 	}
