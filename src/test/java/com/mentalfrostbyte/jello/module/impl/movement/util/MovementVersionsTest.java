@@ -6,6 +6,8 @@ import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -43,6 +45,13 @@ class MovementVersionsTest {
         assertTrue(MovementVersions.kickBypassTouchesGround(TargetVersion.V1_8));
         assertFalse(MovementVersions.kickBypassTouchesGround(TargetVersion.V1_9));
         assertFalse(MovementVersions.kickBypassTouchesGround(TargetVersion.NATIVE));
+    }
+
+    @Test
+    void kickBypassGroundPathStepsNineBlocks() {
+        assertEquals(List.of(91.0, 82.0, 73.0, 64.0, 73.0, 82.0, 91.0, 100.0), MovementVersions.kickBypassGroundPath(100.0, 64.0));
+        assertEquals(List.of(64.0, 73.0), MovementVersions.kickBypassGroundPath(73.0, 64.0));
+        assertEquals(List.of(64.0, 70.5), MovementVersions.kickBypassGroundPath(70.5, 64.0));
     }
 
     @Test

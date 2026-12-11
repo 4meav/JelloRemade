@@ -2,6 +2,9 @@ package com.mentalfrostbyte.jello.module.impl.movement.util;
 
 import com.mentalfrostbyte.jello.compat.via.TargetVersion;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Lane M2's rules for older servers reached through ViaFabricPlus ({@code docs/VIA_ADAPTATIONS.md}, M2 section). Pure
  * functions of the target version so they can be unit-tested; modules pass {@code ViaCompat.targetVersion()}, which is
@@ -40,6 +43,25 @@ public final class MovementVersions {
      */
     public static boolean kickBypassTouchesGround(TargetVersion target) {
         return target.olderThanOrEqualTo(TargetVersion.V1_8);
+    }
+
+    /**
+     * The heights {@link #kickBypassTouchesGround} sends, from {@code y} with the ground at {@code ground}: down in
+     * steps of 9 (a 1.8 server refuses moves of 10 blocks or more), the ground, back up the same steps, then {@code y}.
+     */
+    public static List<Double> kickBypassGroundPath(double y, double ground) {
+        List<Double> down = new ArrayList<>();
+        for (double stepY = y; stepY > ground + 9.0; ) {
+            stepY -= 9.0;
+            down.add(stepY);
+        }
+        List<Double> path = new ArrayList<>(down);
+        path.add(ground);
+        for (int i = down.size() - 1; i >= 0; i--) {
+            path.add(down.get(i));
+        }
+        path.add(y);
+        return path;
     }
 
     /**

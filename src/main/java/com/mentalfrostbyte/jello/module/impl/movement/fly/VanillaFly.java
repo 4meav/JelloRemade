@@ -18,9 +18,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import team.sdhq.eventBus.annotations.EventTarget;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * Port of upstream {@code fly/VanillaFly}.
  * <ul>
@@ -89,19 +86,9 @@ public class VanillaFly extends Module {
             return false;
         }
 
-        List<Double> steps = new ArrayList<>();
-        for (double stepY = y; stepY > ground + 9.0; ) {
-            stepY -= 9.0;
-            steps.add(stepY);
-        }
-        for (double stepY : steps) {
+        for (double stepY : MovementVersions.kickBypassGroundPath(y, ground)) {
             sendGroundPosition(x, stepY, z);
         }
-        sendGroundPosition(x, ground, z);
-        for (int i = steps.size() - 1; i >= 0; i--) {
-            sendGroundPosition(x, steps.get(i), z);
-        }
-        sendGroundPosition(x, y, z);
         return true;
     }
 
