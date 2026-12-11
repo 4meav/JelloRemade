@@ -50,7 +50,9 @@ public class NCPLongJump extends Module {
     public void onDisable() {
         this.jumped = false;
         GameTimer.reset();
-        MovementUtil.moveInDirection(MovementUtil.getDumberSpeed() * 0.7);
+        if (mc.player != null) {
+            MovementUtil.moveInDirection(MovementUtil.getDumberSpeed() * 0.7);
+        }
     }
 
     @EventTarget
