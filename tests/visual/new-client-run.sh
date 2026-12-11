@@ -22,7 +22,10 @@ printf '%s\n' "guiScale:$GS" "onboardAccessibility:false" "lang:en_us" "fullscre
   "showAutosaveIndicator:false" "pauseOnLostFocus:false" > "$ROOT/run/options.txt"
 export SIGMA_CAPTURE_SCENARIO="$(cygpath -w "$SC")" SIGMA_CAPTURE_OUT="$(cygpath -w "$OUT")"
 cd "$ROOT"
-# Fixed user: the old fork's name, and a UUID whose hash picks the wide Steve default skin in 26.x
-# (floorMod(hash, 18) = 15; the 1.16 hand is Steve too). Without these, every run is a random "Player###" and skin.
-./gradlew runClient --console=plain   --args="--width $W --height $H --username Capture --uuid 00000000-0000-0000-0000-00000000000f"   > "$OUT/client.log" 2>&1 || true
+# Fixed user: the old fork's name, and a UUID that picks the same default skin as 1.16. The old fork's "Capture" has
+# an offline UUID with an odd hash, so 1.16 draws slim Alex; 26.x picks DEFAULT_SKINS[floorMod(hash, 18)], and index 0
+# is slim Alex (hash 18). Without these, every run is a random "Player###" with a random skin (the first-person hand).
+./gradlew runClient --console=plain \
+  --args="--width $W --height $H --username Capture --uuid 00000000-0000-0000-0000-000000000012" \
+  > "$OUT/client.log" 2>&1 || true
 echo "captured=$(grep -ac '\[capture\] captured' "$OUT/client.log") finished=$(grep -ac '\[capture\] scenario finished' "$OUT/client.log") skipped=$(grep -ac '\[capture\] SKIPPED' "$OUT/client.log")"
