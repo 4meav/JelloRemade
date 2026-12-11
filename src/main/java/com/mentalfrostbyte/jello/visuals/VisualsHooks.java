@@ -103,8 +103,10 @@ public final class VisualsHooks {
 
     // ---- Weather / TimeChanger ------------------------------------------------------------------------------------
 
-    /** Client-side rain and thunder are forced to zero. */
-    public static boolean noWeather;
+    /** Client-side rain level (0..1), or a negative value for the server's weather. */
+    public static float rainOverride = -1.0F;
+    /** Client-side thunder level (0..1), used only while {@link #rainOverride} is set. */
+    public static float thunderOverride;
     /** Client-side time of day in ticks (0..24000), or a negative value for the server's time. */
     public static long customTime = -1L;
 
@@ -133,7 +135,8 @@ public final class VisualsHooks {
         fullbright = false;
         handAnimation = null;
         tooltips = null;
-        noWeather = false;
+        rainOverride = -1.0F;
+        thunderOverride = 0.0F;
         customTime = -1L;
         capeTexture = null;
     }

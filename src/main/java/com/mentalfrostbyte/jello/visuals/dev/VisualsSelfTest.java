@@ -23,11 +23,14 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -37,6 +40,7 @@ import org.slf4j.Logger;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +62,7 @@ public final class VisualsSelfTest {
     private static final int WARMUP_TICKS = 100;
     private static int menuTicks;
     private static boolean worldRequested;
+    private static boolean backupSkipped;
 
     private static final List<Step> STEPS = new ArrayList<>();
     private static final List<String> RESULTS = new ArrayList<>();
@@ -111,7 +116,36 @@ public final class VisualsSelfTest {
 
     /** Before the world: once loading is done and a menu shows, pick the Jello mode and open the test world. */
     private static void menuTick(Minecraft mc) {
-        if (worldRequested || mc.gui.overlay() != null || mc.gui.screen() == null) {
+        if (worldRequested) {
+            // A test world saved by an older build asks for a backup first: join without one (dev runs, Mojang names).
+            if (mc.gui.screen() instanceof BackupConfirmScreen backup) {
+                if (backupSkipped) {
+                    return;
+                }
+                backupSkipped = true;
+                try {
+                    Field listener = BackupConfirmScreen.class.getDeclaredField("onProceed");
+                    listener.setAccessible(true);
+                    LOGGER.info("[M5 self-test] skipping the backup prompt");
+                    ((BackupConfirmScreen.Listener) listener.get(backup)).proceed(false, false);
+                } catch (ReflectiveOperationException exception) {
+                    LOGGER.error("[M5 self-test] could not skip the backup prompt", exception);
+                }
+                return;
+            }
+
+            // Report whatever stands between the request and the world (a confirmation screen, a loading screen).
+            if (++menuTicks % 100 == 0) {
+                Screen screen = mc.gui.screen();
+                LOGGER.info("[M5 self-test] waiting for the world, screen: {}", screen == null ? "none" : screen.getClass().getName());
+                if (menuTicks == 200) {
+                    shot("00b-waiting-for-world");
+                }
+            }
+            return;
+        }
+
+        if (mc.gui.overlay() != null || mc.gui.screen() == null) {
             return;
         }
 
@@ -137,6 +171,9 @@ public final class VisualsSelfTest {
                 Client.getInstance().setupClient(ClientMode.JELLO);
             }
             mc.options.pauseOnLostFocus = false;
+            mc.options.chatVisibility().set(ChatVisiblity.HIDDEN);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
+            mc.gui.toastManager().clear();
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             command(mc, "gamemode survival @a");
             command(mc, "effect clear @a");
@@ -166,7 +203,7 @@ public final class VisualsSelfTest {
             check(VisualsHooks.camera != null && VisualsHooks.camera.kind() == CameraController.Kind.FREECAM, "freecam installs a camera");
             mc.options.keyJump.setDown(true);
         });
-        then(30, mc -> {
+        then(6, mc -> {
             mc.options.keyJump.setDown(false);
             CameraController camera = VisualsHooks.camera;
             double rise = camera == null ? 0.0 : camera.position(1.0F).y - mc.player.getEyeY();
@@ -244,15 +281,38 @@ public final class VisualsSelfTest {
         then(40, mc -> shot("08-weather-noon-at-server-midnight"));
         then(1, mc -> command(mc, "weather rain"));
         then(100, mc -> {
-            check(mc.level.getRainLevel(1.0F) == 0.0F, "weather: rain level 0 while raining on the server");
-            shot("09-rain-disabled");
+            check(mc.level.getRainLevel(1.0F) == 0.0F, "weather Clear: no rain while it rains on the server");
+            shot("09-weather-clear-while-server-rains");
         });
-        then(1, mc -> module(Weather.class).setState(false));
+        then(1, mc -> {
+            command(mc, "weather clear");
+            setValue(Weather.class, "Weather", "Rain");
+            setValue(Weather.class, "Strength", 0.5F);
+        });
         then(60, mc -> {
-            check(mc.level.getRainLevel(1.0F) > 0.0F, "rain back after weather is disabled");
+            check(mc.level.getRainLevel(1.0F) == 0.5F && mc.level.getThunderLevel(1.0F) == 0.0F,
+                    "weather Rain 0.5 while the server is clear (rain " + mc.level.getRainLevel(1.0F) + ")");
+            shot("09b-weather-rain-half");
+        });
+        then(1, mc -> {
+            setValue(Weather.class, "Weather", "Thunder");
+            setValue(Weather.class, "Strength", 1.0F);
+        });
+        then(40, mc -> {
+            check(mc.level.getRainLevel(1.0F) == 1.0F && mc.level.getThunderLevel(1.0F) == 1.0F && mc.level.isThundering(),
+                    "weather Thunder 1.0: full rain and thunder on the client");
+            shot("09c-weather-thunder");
+        });
+        then(1, mc -> {
+            command(mc, "weather rain");
+            command(mc, "time set noon");
+            module(Weather.class).setState(false);
+        });
+        then(60, mc -> {
+            check(mc.level.getRainLevel(1.0F) > 0.0F && mc.level.getThunderLevel(1.0F) == 0.0F,
+                    "server weather (rain, no thunder) back after Weather is disabled");
             shot("10-rain");
             command(mc, "weather clear");
-            command(mc, "time set noon");
         });
 
         // NoRender: blindness and fire.
@@ -270,18 +330,21 @@ public final class VisualsSelfTest {
             module(NoRender.class).setState(false);
             check(!VisualsHooks.noBlindness && VisualsHooks.fireOverlayAlpha < 0.0F, "norender flags cleared");
             command(mc, "effect clear @a blindness");
-            server(mc, ServerPlayer::clearFire);
+            server(mc, player -> player.setRemainingFireTicks(0));
+            mc.player.clearFire();
         });
 
         // OldHitting: block with a sword.
-        then(20, mc -> command(mc, "item replace entity @a weapon.mainhand with diamond_sword"));
-        then(20, mc -> {
-            module(OldHitting.class).setState(true);
-            mc.options.keyUse.setDown(true);
+        then(40, mc -> {
+            check(!mc.player.isOnFire(), "fire is out before the sword shots");
+            command(mc, "item replace entity @a weapon.mainhand with diamond_sword");
         });
+        then(20, mc -> mc.options.keyUse.setDown(true));
+        then(10, mc -> shot("13a-sword-use-vanilla"));
+        then(1, mc -> module(OldHitting.class).setState(true));
         then(10, mc -> {
             check(VisualsHooks.handAnimation != null && VisualsHooks.handAnimation.blocking.getAsBoolean(), "oldhitting: blocking while use is held");
-            shot("13-oldhitting");
+            shot("13b-oldhitting-block");
         });
         then(1, mc -> {
             mc.options.keyUse.setDown(false);

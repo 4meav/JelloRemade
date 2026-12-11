@@ -8,8 +8,9 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Weather "Disable rain": the client level reports no rain (thunder is scaled by rain, so it goes too). Replaces the
- * old cancel of the weather game-event packet; the server's state is still tracked.
+ * Weather: the client level reports the module's rain and thunder levels instead of the server's. Everything that
+ * reads weather on the client goes through these two getters (precipitation, splashes and rain sound, sky and fog
+ * darkening, {@code isRaining}/{@code isThundering}), so the server's state is still tracked and comes back on disable.
  */
 @Mixin(Level.class)
 public abstract class LevelMixin {
@@ -17,7 +18,13 @@ public abstract class LevelMixin {
     public abstract boolean isClientSide();
 
     @ModifyReturnValue(method = "getRainLevel", at = @At("RETURN"))
-    private float sigma$noRain(float original) {
-        return VisualsHooks.noWeather && this.isClientSide() ? 0.0F : original;
+    private float sigma$rainLevel(float original) {
+        float rain = VisualsHooks.rainOverride;
+        return rain >= 0.0F && this.isClientSide() ? rain : original;
+    }
+
+    @ModifyReturnValue(method = "getThunderLevel", at = @At("RETURN"))
+    private float sigma$thunderLevel(float original) {
+        return VisualsHooks.rainOverride >= 0.0F && this.isClientSide() ? VisualsHooks.thunderOverride : original;
     }
 }
