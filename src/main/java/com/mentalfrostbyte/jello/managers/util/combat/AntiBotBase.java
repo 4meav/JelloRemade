@@ -13,8 +13,8 @@ import java.util.UUID;
  * {@code method22763}→{@link #setEnabled}, {@code method22764}→{@link #isEnabled},
  * {@code method22766}→{@link #getPlayers} (duplicate), {@code method22767}→{@link #getPlayerByName},
  * {@code method22768}→{@link #getPlayerByUUID}.
- * <p>Upstream registered every instance on the event bus in the constructor. TODO(D): restore
- * {@code EventBus.register(this)} once F1's bus is on main.
+ * <p>Upstream registered every instance on the event bus in the constructor, leaking one listener per mode switch.
+ * M1's AntiBot registers the active technique and unregisters it on mode change and disable instead (CR-M1-4).
  */
 public abstract class AntiBotBase implements IBotDetector {
 	public static final Minecraft mc = Minecraft.getInstance();

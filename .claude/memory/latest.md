@@ -23,7 +23,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - MC 26.3
 
 ## State of `main`
-- **Tip:** `b7abff9` = tag **contracts-v1** (about 50 min ahead of plan). F3 stubs `4d5706d`: ModuleRegistry has 136 modules, all `@InDevelopment` stubs with settings and legacy names. 549 Java files; build green; ModuleRegistryTest 5/5 plus 25 tests; runClient boots.
+- **Tip:** `a39c048` (Phase 1 merges: D clickSlot `7b766c7`, M4 `2d84386`, M1 `7277b03`, A batch 1 `3778d3a`, M3 `804f0c5`, W2 `719c592`, C1 batch 1 `a39c048`). Build green, 30/30 tests, runClient boots clean. contracts-v1 = `b7abff9`. Test fix CR-M3-4 = `7968ae1`.
 - **Screens:** new-client SwitchScreen and LoadingScreen verified (`SigmaRemade-progress/f4/`); old-client targets in `SigmaRemade-progress/v/`.
 - **Verified:** build green, 22/22 tests pass, and `runClient` boots ("Sigma 5.1.0b16 loaded", no mixin errors).
 - **Merged:**
@@ -72,6 +72,12 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - **Frozen** (changes only via `docs/CONTRACT_CHANGES.md`): build files, fabric.mod.json, Client, ModuleManager, ModuleRegistry (D applies additions), events, the Module/settings API, and the pathing/waypoint/hud/notification/command interfaces.
 - **Lanes report** `hand-in @sha: <what>`; the integrator merges continuously.
 - **Checkpoint reports:** 05:00, 06:30, 08:00, 09:30 PST.
+
+## Phase 1 blockers (as of ~03:00)
+- W1 pathing merged (`b0f3a03`). W2 is verifying Goto end to end with a dev harness (`mixin/w2dev`, env `SIGMA_W2_TEST`; remove in Phase 2). Map tiles are still pending from W1.
+- The 12 M4 modules are blocked on A's EventRender3D plus B's world mode (R1/R2).
+- M1 is blocked on D's RotationService, CombatUtil and EntityUtil bodies.
+- SCREEN-bind dispatch is with A. Profile restores are with D.
 
 ## Integrator procedure
 - **Merging:** merge on hand-in with `--no-ff`, check paths against ownership, run `gradlew build`, and message the dependent lanes.

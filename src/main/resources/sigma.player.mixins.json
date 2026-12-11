@@ -2,7 +2,9 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.player",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"dev.MinecraftM3DevMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
