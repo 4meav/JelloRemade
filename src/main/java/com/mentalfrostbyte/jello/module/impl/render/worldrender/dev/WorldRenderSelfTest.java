@@ -4,6 +4,12 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderBlocks;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
+import com.mentalfrostbyte.jello.module.impl.render.entityesp.Chams;
+import com.mentalfrostbyte.jello.module.impl.render.entityesp.EntityOwner;
+import com.mentalfrostbyte.jello.module.impl.render.entityesp.ItemESP;
+import com.mentalfrostbyte.jello.module.impl.render.entityesp.SkeletonESP;
+import com.mentalfrostbyte.jello.module.impl.world.NewChunks;
 import com.mentalfrostbyte.jello.module.impl.render.BlockSelection;
 import com.mentalfrostbyte.jello.module.impl.render.BreakIndicators;
 import com.mentalfrostbyte.jello.module.impl.render.Breadcrumbs;
@@ -106,6 +112,7 @@ public final class WorldRenderSelfTest {
     private static final List<Step> STEPS = new ArrayList<>();
     private static final List<String> RESULTS = new ArrayList<>();
     private static int inWorldTicks;
+    private static boolean noWorldDone;
     private static int stepIndex;
     private static int waited;
     private static boolean backupSkipped;
@@ -149,6 +156,11 @@ public final class WorldRenderSelfTest {
             skipBackup(backup);
             return;
         }
+        if (!noWorldDone && mc.level == null && mc.player == null && mc.gui.overlay() == null) {
+            noWorldDone = true;
+            noWorldCheck();
+            return;
+        }
         if (mc.player == null || mc.level == null || stepIndex >= STEPS.size() || ++inWorldTicks < WARMUP_TICKS) {
             return;
         }
@@ -163,6 +175,60 @@ public final class WorldRenderSelfTest {
         } catch (RuntimeException exception) {
             record(false, "step " + stepIndex + " threw " + exception);
             LOGGER.error("[M4 self-test] step {} failed", stepIndex, exception);
+        }
+    }
+
+    /**
+     * Before any world (resources loaded, the world not joined yet): turns every M4 module on and off, each mode of a
+     * mode container too, as the ClickGUI can on the title screen. Nothing may throw.
+     */
+    private static void noWorldCheck() {
+        if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+            Client.getInstance().setupClient(ClientMode.JELLO);
+        }
+        List<Class<? extends Module>> modules = List.of(Breadcrumbs.class, ChestESP.class, LightOverlay.class,
+                LogoutSpots.class, Projectiles.class, Search.class, Tracers.class, XRay.class, ESP.class, NameTags.class,
+                NewChunks.class, HoleESP.class, VoidESP.class, BreakIndicators.class, BlockSelection.class, TunnelESP.class,
+                TrailFinder.class, ItemESP.class, Chams.class, SkeletonESP.class, EntityOwner.class);
+        List<String> failures = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        int toggles = 0;
+        for (Class<? extends Module> type : modules) {
+            Module module = Client.getInstance().getModule(type);
+            if (module == null) {
+                missing.add(type.getSimpleName());
+                continue;
+            }
+            if (module instanceof ModuleWithModuleSettings container) {
+                int original = container.modeSetting.getModeIndex();
+                for (int i = 0; i < container.modeSetting.getAvailableModes().size(); i++) {
+                    container.modeSetting.setModeByIndex(i);
+                    toggleWithoutWorld(module, module.getName() + " " + container.modeSetting.getCurrentValue(), failures);
+                    toggles++;
+                }
+                container.modeSetting.setModeByIndex(original);
+            } else {
+                toggleWithoutWorld(module, module.getName(), failures);
+                toggles++;
+            }
+        }
+        record(failures.isEmpty() && missing.isEmpty(), "no world: every M4 module and mode toggles before a world loads ("
+                + toggles + " toggles" + (failures.isEmpty() ? "" : ", threw: " + String.join("; ", failures))
+                + (missing.isEmpty() ? "" : ", not registered: " + String.join(", ", missing)) + ")");
+    }
+
+    private static void toggleWithoutWorld(Module module, String name, List<String> failures) {
+        try {
+            module.setEnabled(true);
+            module.setEnabled(false);
+        } catch (Throwable throwable) {
+            failures.add(name + " " + throwable.getClass().getSimpleName());
+            LOGGER.error("[M4 self-test] {} threw with no world", name, throwable);
+            try {
+                module.setEnabled(false);
+            } catch (Throwable ignored) {
+                // Already reported.
+            }
         }
     }
 
