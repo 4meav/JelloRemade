@@ -39,6 +39,14 @@ tasks.named('compileJava') { dependsOn verifyVendoredLibs }
 
 loom {
 	accessWidenerPath = file("src/main/resources/sigma.classtweaker")
+	// V: `-PcaptureOffline` runs the client offline like the old capture fork (dead local proxy). Dev runs only, not shipped.
+	runs {
+		client {
+			if (project.hasProperty('captureOffline')) {
+				vmArgs '-Dhttp.proxyHost=127.0.0.1', '-Dhttp.proxyPort=9', '-Dhttps.proxyHost=127.0.0.1', '-Dhttps.proxyPort=9', '-DsocksProxyHost=127.0.0.1', '-DsocksProxyPort=9', '-Djava.net.useSystemProxies=false'
+			}
+		}
+	}
 }
 
 dependencies {
