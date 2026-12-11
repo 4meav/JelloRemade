@@ -126,12 +126,13 @@ class MusicStreamTest {
 
         assertArrayEquals(this.file, all);
         assertEquals(1, refreshes.get());
+        int first = AudioStreamer.FIRST_CHUNK_SIZE;
         int chunk = AudioStreamer.CHUNK_SIZE;
         assertEquals(List.of(
-                "expired bytes=0-" + (chunk - 1),
-                "song bytes=0-" + (chunk - 1),
-                "song bytes=" + chunk + "-" + (2 * chunk - 1),
-                "song bytes=" + 2 * chunk + "-" + (this.file.length - 1)
+                "expired bytes=0-" + (first - 1),
+                "song bytes=0-" + (first - 1),
+                "song bytes=" + first + "-" + (first + chunk - 1),
+                "song bytes=" + (first + chunk) + "-" + (this.file.length - 1)
         ), this.requests);
         stream.close();
     }

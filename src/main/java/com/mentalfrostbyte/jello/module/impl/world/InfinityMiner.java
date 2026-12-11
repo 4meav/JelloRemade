@@ -5,7 +5,6 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BlockListSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
@@ -29,7 +28,6 @@ import java.util.List;
  * keeps going.
  * <p>State is polled once a second from {@code EventUpdate}; nothing here touches Baritone directly (plan D10).
  */
-@InDevelopment
 public class InfinityMiner extends Module {
 	private static final int CHECK_INTERVAL = 20;
 	private static final int MAX_RESTARTS = 3;

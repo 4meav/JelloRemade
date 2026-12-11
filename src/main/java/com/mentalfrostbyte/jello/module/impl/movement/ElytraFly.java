@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
@@ -8,6 +9,7 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
+import com.mentalfrostbyte.jello.module.impl.movement.util.MovementVersions;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
@@ -43,6 +45,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * upstream accumulated firework boost from {@code SEntityVelocityPacket}s that 26.x no longer sends for attached
  * rockets (the client simulates the boost), so Sigma/Control simply yield to vanilla while a rocket is attached.
  * Upstream non-NCP sneak climbed (an inverted branch); it descends here.
+ * <p>Elytra exist from 1.9: enabling it in a world on an older server (ViaFabricPlus) says so and turns it off.
  */
 public class ElytraFly extends Module {
     private static final int ROCKET_INTERVAL = 65;
@@ -73,6 +76,13 @@ public class ElytraFly extends Module {
 
     @Override
     public void onEnable() {
+        if (mc.player != null && !MovementVersions.hasElytra(ViaCompat.targetVersion())) {
+            if (Client.getInstance().notificationManager != null) {
+                Client.getInstance().notificationManager.send("ElytraFly", "Elytras need a 1.9+ server");
+            }
+            this.setEnabled(false);
+            return;
+        }
         this.glideTicks = 0;
         this.rocketCounter = 0;
         this.climbing = false;

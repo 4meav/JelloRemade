@@ -83,6 +83,24 @@ import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import team.sdhq.eventBus.EventBus;
+import com.mentalfrostbyte.jello.module.impl.player.GhostHand;
+import com.mentalfrostbyte.jello.module.impl.player.NoInteract;
+import com.mentalfrostbyte.jello.module.impl.player.AntiHunger;
+import com.mentalfrostbyte.jello.module.impl.player.AutoMend;
+import com.mentalfrostbyte.jello.module.impl.player.FakePlayer;
+import com.mentalfrostbyte.jello.module.impl.player.FakePlayerEntity;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Options;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.food.FoodData;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.entity.ExperienceOrb;
+import java.lang.reflect.Field;
+import net.minecraft.world.item.component.SwingAnimation;
 
 /**
  * Development-only in-game check of lane M3's modules (temporary, like F2's compat test screen).
@@ -117,6 +135,9 @@ public final class M3DevCheck {
     private static boolean sawNoShift;
     private static boolean sawServerYaw;
     private static int waypointCount;
+    private static BlockPos base = BlockPos.ZERO;
+    private static int statBefore;
+    private static boolean sawFlag;
     private static final List<String> results = new ArrayList<>();
     private static @Nullable LocalPlayer deathWitness;
 
@@ -125,6 +146,10 @@ public final class M3DevCheck {
 
     /** From the client tick (mixin {@code player.dev.MinecraftM3DevMixin}). */
     public static void tick(Minecraft mc) {
+        if (M3SeedCheck.ACTIVE) {
+            M3SeedCheck.tick(mc);
+            return;
+        }
         if (!ENABLED || phase == Phase.DONE || !FabricLoader.getInstance().isDevelopmentEnvironment()) {
             return;
         }
@@ -682,6 +707,168 @@ public final class M3DevCheck {
             cmd("clear @s", "kill @e[type=ender_pearl]");
         }, null, 10, false);
 
+        // GhostHand: a chest two blocks behind a stone wall (and then behind an armor stand), at eye height to the east.
+        // A real use click (the use key) opens nothing without the module and the chest with it.
+        add("GhostHand setup", () -> {
+            base = mc.player.blockPosition();
+            cmd("clear @s", "kill @e[type=!player]", "tp @s " + (base.getX() + 0.5) + " " + base.getY() + " " + (base.getZ() + 0.5) + " -90 0",
+                    "fill " + (base.getX() + 1) + " " + (base.getY() + 1) + " " + base.getZ() + " " + (base.getX() + 2) + " " + (base.getY() + 1) + " " + base.getZ() + " stone",
+                    "setblock " + (base.getX() + 3) + " " + (base.getY() + 1) + " " + base.getZ() + " chest[facing=west]");
+        }, () -> mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && hit.getBlockPos().equals(base.offset(1, 1, 0)) && mc.level.getBlockState(base.offset(3, 1, 0)).is(Blocks.CHEST), 40, false);
+        add("GhostHand control: the wall blocks use", () -> {
+            waitTicks = 0;
+            clickUse();
+        }, () -> ++waitTicks >= 8 && mc.player.containerMenu == mc.player.inventoryMenu && mc.gui.screen() == null, 20, true);
+        add("GhostHand opens a chest through a wall", () -> {
+            enable(GhostHand.class);
+            clickUse();
+        }, () -> mc.player.containerMenu instanceof ChestMenu, 20, true);
+        add("GhostHand entity setup", () -> {
+            mc.player.closeContainer();
+            cmd("fill " + (base.getX() + 1) + " " + (base.getY() + 1) + " " + base.getZ() + " " + (base.getX() + 2) + " " + (base.getY() + 1) + " " + base.getZ() + " air",
+                    "summon armor_stand " + (base.getX() + 2.5) + " " + base.getY() + " " + (base.getZ() + 0.5) + " {NoGravity:1b}");
+        }, () -> mc.gui.screen() == null && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof ArmorStand, 40, false);
+        add("GhostHand opens a chest through an entity", () -> clickUse(), () -> mc.player.containerMenu instanceof ChestMenu, 20, true);
+        add("GhostHand off", () -> {
+            mc.player.closeContainer();
+            disable(GhostHand.class);
+            cmd("kill @e[type=armor_stand]");
+        }, null, 10, false);
+
+        // NoInteract: the same chest, now in plain view; a use click with cobblestone in hand opens it without the module
+        // and places the cobblestone against it with the module (a sneaking click, sent only around that click).
+        add("NoInteract setup", () -> {
+            cmd("item replace entity @s hotbar.0 with cobblestone 16");
+            mc.player.getInventory().setSelectedSlot(0);
+        }, () -> hotbar(0).is(Items.COBBLESTONE) && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && hit.getBlockPos().equals(base.offset(3, 1, 0)), 40, false);
+        add("NoInteract control: use opens the chest", () -> clickUse(), () -> mc.player.containerMenu instanceof ChestMenu, 20, true);
+        add("NoInteract places on a chest without opening it", () -> {
+            mc.player.closeContainer();
+            enable(NoInteract.class);
+            waitTicks = 0;
+            clickUse();
+        }, () -> ++waitTicks >= 4 && mc.player.containerMenu == mc.player.inventoryMenu && mc.gui.screen() == null
+                && serverPlayer().level().getBlockState(base.offset(2, 1, 0)).is(Blocks.COBBLESTONE)
+                && !serverPlayer().isShiftKeyDown(), 30, true);
+        add("NoInteract villager setup", () -> {
+            disable(NoInteract.class);
+            cmd("clear @s", "setblock " + (base.getX() + 2) + " " + (base.getY() + 1) + " " + base.getZ() + " air",
+                    "setblock " + (base.getX() + 3) + " " + (base.getY() + 1) + " " + base.getZ() + " air",
+                    "summon villager " + (base.getX() + 2.5) + " " + base.getY() + " " + (base.getZ() + 0.5) + " {NoAI:1b,Rotation:[90f,0f]}");
+        }, () -> mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Villager, 40, false);
+        add("NoInteract control: use talks to the villager", () -> {
+            statBefore = talkedToVillager();
+            clickUse();
+        }, () -> talkedToVillager() == statBefore + 1, 20, true);
+        add("NoInteract skips the villager", () -> {
+            enable(NoInteract.class);
+            statBefore = talkedToVillager();
+            waitTicks = 0;
+            clickUse();
+        }, () -> ++waitTicks >= 10 && talkedToVillager() == statBefore, 20, true);
+        add("NoInteract off", () -> {
+            disable(NoInteract.class);
+            cmd("kill @e[type=villager]");
+        }, null, 10, false);
+
+        // AntiHunger: 40 ticks of sprint-jumping east on a stone runway 30 blocks up, measured with the integrated
+        // server's food exhaustion: vanilla first (sprint 0.1/m on the ground, 0.2 per sprint jump), then the module.
+        add("AntiHunger setup", () -> {
+            cmd("fill " + (base.getX() - 2) + " " + (base.getY() + 30) + " " + (base.getZ() - 2) + " " + (base.getX() + 45) + " " + (base.getY() + 30) + " " + (base.getZ() + 2) + " stone",
+                    "effect clear @s");
+            runwayStart();
+            setHealth(20.0F);
+            setFood(20);
+        }, () -> mc.player.onGround() && mc.player.getY() > base.getY() + 30, 60, false);
+        add("AntiHunger control: sprint-jumping costs hunger", () -> {
+            setExhaustion(0.0F);
+            waitTicks = 0;
+            pressRunKeys(true);
+        }, () -> ++waitTicks >= 40 && exhaustion() > 0.3F, 80, true);
+        add("AntiHunger reset", () -> {
+            pressRunKeys(false);
+            runwayStart();
+        }, () -> mc.player.onGround() && Math.abs(mc.player.getX() - (base.getX() + 0.5)) < 0.01 && !mc.player.isSprinting(), 40, false);
+        add("AntiHunger: sprint-jumping costs nothing", () -> {
+            enable(AntiHunger.class);
+            setExhaustion(0.0F);
+            waitTicks = 0;
+            sawFlag = false;
+            pressRunKeys(true);
+        }, () -> {
+            sawFlag |= mc.player.isSprinting() && !mc.player.onGround();
+            return ++waitTicks >= 40 && sawFlag && mc.player.getX() > base.getX() + 8 && exhaustion() < 0.001F;
+        }, 50, true);
+        add("AntiHunger off", () -> {
+            pressRunKeys(false);
+            disable(AntiHunger.class);
+            cmd("tp @s " + (base.getX() + 0.5) + " " + base.getY() + " " + (base.getZ() + 0.5) + " -90 0",
+                    "fill " + (base.getX() - 2) + " " + (base.getY() + 30) + " " + (base.getZ() - 2) + " " + (base.getX() + 45) + " " + (base.getY() + 30) + " " + (base.getZ() + 2) + " air");
+        }, () -> mc.player.onGround() && mc.player.getY() < base.getY() + 1, 40, false);
+
+        // AutoMend: a totem in the offhand, an iron chestplate worn, and a damaged Mending pickaxe and diamond chestplate
+        // in the main inventory. Vanilla gives the orbs' XP to you; with the module both get mended, then the totem and
+        // the iron chestplate go back.
+        add("AutoMend setup", () -> cmd("clear @s", "xp set @s 0 levels", "xp set @s 0 points",
+                "item replace entity @s weapon.offhand with totem_of_undying", "item replace entity @s armor.chest with iron_chestplate",
+                "item replace entity @s inventory.5 with diamond_pickaxe[enchantments={mending:1},damage=200]",
+                "item replace entity @s inventory.6 with diamond_chestplate[enchantments={mending:1},damage=200]"),
+                () -> damageOf(Items.DIAMOND_PICKAXE) == 200 && damageOf(Items.DIAMOND_CHESTPLATE) == 200 && worn(EquipmentSlot.CHEST, Items.IRON_CHESTPLATE)
+                        && mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING), 40, false);
+        add("AutoMend control: orbs give XP, mend nothing", () -> {
+            summonOrbs(3, 20);
+            waitTicks = 0;
+        }, () -> ++waitTicks >= 5 && orbsNear() == 0 && mc.player.experienceLevel > 0
+                && damageOf(Items.DIAMOND_PICKAXE) == 200 && damageOf(Items.DIAMOND_CHESTPLATE) == 200, 200, true);
+        add("AutoMend mends offhand and armor, then puts things back", () -> {
+            cmd("xp set @s 0 levels", "xp set @s 0 points");
+            enable(AutoMend.class);
+            summonOrbs(5, 60);
+            sawFlag = false;
+        }, () -> {
+            sawFlag |= mc.player.getOffhandItem().is(Items.DIAMOND_PICKAXE) && worn(EquipmentSlot.CHEST, Items.DIAMOND_CHESTPLATE);
+            return sawFlag && orbsNear() == 0 && damageOf(Items.DIAMOND_PICKAXE) == 0 && damageOf(Items.DIAMOND_CHESTPLATE) == 0
+                    && mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING) && worn(EquipmentSlot.CHEST, Items.IRON_CHESTPLATE)
+                    && mc.player.inventoryMenu.getCarried().isEmpty();
+        }, 300, true);
+        add("AutoMend off", () -> {
+            disable(AutoMend.class);
+            cmd("clear @s", "xp set @s 0 levels", "xp set @s 0 points", "kill @e[type=experience_orb]");
+        }, null, 10, false);
+
+        // FakePlayer: spawned where you stand, wearing your iron chestplate; you step back three blocks and hit it with
+        // a diamond sword: 7 damage less 10% for 6 armor = 6.3. Then it dies, plays the death animation and is back
+        // at full health. Turning the module off removes it.
+        add("FakePlayer setup", () -> cmd("clear @s", "item replace entity @s armor.chest with iron_chestplate",
+                "item replace entity @s hotbar.0 with diamond_sword"), () -> worn(EquipmentSlot.CHEST, Items.IRON_CHESTPLATE)
+                && hotbar(0).is(Items.DIAMOND_SWORD), 20, false);
+        add("FakePlayer spawns a copy of you", () -> {
+            mc.player.getInventory().setSelectedSlot(0);
+            enable(FakePlayer.class);
+            cmd("tp @s " + (base.getX() - 2.5) + " " + base.getY() + " " + (base.getZ() + 0.5) + " -90 0");
+        }, () -> fake() != null && fake().getHealth() == 20.0F && fake().getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE)
+                && fake().getArmorValue() == 6 && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() == fake()
+                && mc.player.getAttackStrengthScale(0.5F) >= 1.0F, 60, true);
+        add("FakePlayer takes your hit's damage", () -> {
+            mc.gameMode.attack(mc.player, fake());
+            mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        }, () -> fake().hurtTime > 0 && Math.abs(fake().getHealth() - 13.7F) < 0.05F && mc.getConnection() != null, 10, true);
+        add("FakePlayer dies and comes back", () -> {
+            fake().setHealth(1.0F);
+            sawFlag = false;
+            waitTicks = 0;
+        }, () -> {
+            if (++waitTicks == 15) {
+                mc.gameMode.attack(mc.player, fake());
+            }
+            sawFlag |= fake().deathTime > 5;
+            return sawFlag && fake().deathTime == 0 && fake().getHealth() == 20.0F;
+        }, 80, true);
+        add("FakePlayer off removes it", () -> disable(FakePlayer.class), () -> fake() == null && mc.level.getEntity(FakePlayer.ENTITY_ID) == null, 10, true);
+        add("FakePlayer cleanup", () -> cmd("clear @s", "tp @s " + (base.getX() + 0.5) + " " + base.getY() + " " + (base.getZ() + 0.5) + " 0 0"), null, 10, false);
+
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
         }, null, 40, false);
@@ -767,6 +954,83 @@ public final class M3DevCheck {
             }
         }
         return total;
+    }
+
+    /** A real use click: what pressing the use key does (Minecraft#startUseItem on the next tick). */
+    private static void clickUse() {
+        KeyMapping.click(InputConstants.getKey(Minecraft.getInstance().options.keyUse.saveString()));
+    }
+
+    private static void pressRunKeys(boolean down) {
+        Options options = Minecraft.getInstance().options;
+        options.keyUp.setDown(down);
+        options.keySprint.setDown(down);
+        options.keyJump.setDown(down);
+    }
+
+    private static void runwayStart() {
+        cmd("tp @s " + (base.getX() + 0.5) + " " + (base.getY() + 31) + " " + (base.getZ() + 0.5) + " -90 0");
+    }
+
+    /** The integrated server's food exhaustion (FoodData has no getter; test only). */
+    private static float exhaustion() {
+        try {
+            Field field = FoodData.class.getDeclaredField("exhaustionLevel");
+            field.setAccessible(true);
+            return field.getFloat(serverPlayer().getFoodData());
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static void setExhaustion(float value) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.getSingleplayerServer().execute(() -> {
+            try {
+                Field field = FoodData.class.getDeclaredField("exhaustionLevel");
+                field.setAccessible(true);
+                field.setFloat(serverPlayer().getFoodData(), value);
+            } catch (ReflectiveOperationException exception) {
+                throw new IllegalStateException(exception);
+            }
+        });
+    }
+
+    private static int talkedToVillager() {
+        return serverPlayer().getStats().getValue(Stats.CUSTOM.get(Stats.TALKED_TO_VILLAGER));
+    }
+
+    /** Damage of the first {@code item} anywhere in the inventory (worn and offhand too); -1 if none. */
+    private static int damageOf(Item item) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+            if (player.getItemBySlot(slot).is(item)) {
+                return player.getItemBySlot(slot).getDamageValue();
+            }
+        }
+        for (int i = 0; i < 36; i++) {
+            if (player.getInventory().getItem(i).is(item)) {
+                return player.getInventory().getItem(i).getDamageValue();
+            }
+        }
+        return -1;
+    }
+
+    /** {@code count} orbs worth {@code value} XP each, six blocks above you (they fall onto you). */
+    private static void summonOrbs(int count, int value) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        for (int i = 0; i < count; i++) {
+            cmd("summon experience_orb " + player.getX() + " " + (player.getY() + 6) + " " + player.getZ() + " {Value:" + value + "s}");
+        }
+    }
+
+    private static int orbsNear() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player.level().getEntitiesOfClass(ExperienceOrb.class, player.getBoundingBox().inflate(16.0)).size();
+    }
+
+    private static @Nullable FakePlayerEntity fake() {
+        return Client.getInstance().getModule(FakePlayer.class) instanceof FakePlayer module ? module.getFake() : null;
     }
 
     private static boolean worn(EquipmentSlot slot, Item item) {

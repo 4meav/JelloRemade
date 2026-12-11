@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * The music player's search page: a text field, and the results as a song grid after Enter. Ported verbatim; the
- * search runs yt-dlp ({@code ytsearch21:}) on a daemon thread.
+ * search runs yt-dlp ({@code ytsearch18:}) on a daemon thread.
  */
 public class SearchBox extends Element {
     public ScrollableContentPanel field20840;

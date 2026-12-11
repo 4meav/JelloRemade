@@ -10,7 +10,8 @@
 	"environment": "client",
 	"entrypoints": {
 		"client": [
-			"com.mentalfrostbyte.SigmaMod"
+			"com.mentalfrostbyte.SigmaMod",
+			"com.mentalfrostbyte.jello.gui.impl.jello.ux.UxClient"
 		]
 	},
 	"mixins": [
@@ -29,10 +30,12 @@
 		{ "config": "sigma.visuals.mixins.json", "environment": "client" },
 		{ "config": "sigma.hud.mixins.json", "environment": "client" },
 		{ "config": "sigma.misc.mixins.json", "environment": "client" },
+		{ "config": "sigma.visx.mixins.json", "environment": "client" },
 		{ "config": "sigma.espe.mixins.json", "environment": "client" },
 		{ "config": "sigma.via.mixins.json", "environment": "client" },
 		{ "config": "sigma.preview.mixins.json", "environment": "client" },
-		{ "config": "sigma.w2dev.mixins.json", "environment": "client" }
+		{ "config": "sigma.w2dev.mixins.json", "environment": "client" },
+		{ "config": "sigma.protect.mixins.json", "environment": "client" }
 	],
 	"accessWidener": "sigma.classtweaker",
 	"depends": {

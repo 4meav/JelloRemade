@@ -5,6 +5,9 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.combat.Aimbot;
+import com.mentalfrostbyte.jello.module.impl.combat.AntiBot;
+import com.mentalfrostbyte.jello.module.impl.combat.Teams;
+import com.mentalfrostbyte.jello.module.impl.player.FakePlayer;
 import com.mentalfrostbyte.jello.module.impl.combat.AntiKnockback;
 import com.mentalfrostbyte.jello.module.impl.combat.BowAimbot;
 import com.mentalfrostbyte.jello.module.impl.combat.KillAura;
@@ -40,6 +43,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -104,6 +109,8 @@ public final class M1DevCheck {
     private static float playerHealth;
     private static List<Float> golemHealths = List.of();
     private static boolean sawBlocking;
+    private static boolean sprintAfterHit;
+    private static boolean sawFakeTarget;
     private static final List<Identifier> heard = new CopyOnWriteArrayList<>();
     private static final SoundEventListener SOUNDS = (sound, events, range) -> heard.add(sound.getIdentifier());
     private static double controlDistance;
@@ -462,6 +469,86 @@ public final class M1DevCheck {
             disable(KillAura.class);
         }, () -> !mc.player.isUsingItem(), 20, false);
 
+        // ---- KillAura "Keep sprint": EventKeepSprint fires only for hits the client registers (players, vehicles),
+        // so KillAura keeps a target it cannot hit (a golem behind a wall, Raytrace on) while a sprint hit lands on a
+        // minecart. Without the setting the hit stops sprinting; with it, sprint stays. ----
+        add("KeepSprint setup", () -> {
+            cmd("kill @e[type=!minecraft:player]", "tp @s ~ ~ ~ 180 0", "fill ~-2 ~ ~2 ~2 ~2 ~2 minecraft:stone",
+                    "summon minecraft:iron_golem ~ ~ ~3.5 {NoAI:1b}", "summon minecraft:minecart ~ ~ ~-2");
+            mc.player.getInventory().setSelectedSlot(4);
+            setting(KillAura.class, "Keep sprint", false);
+            enable(KillAura.class);
+        }, () -> golem() != null && minecart() != null && KillAura.targetEntity instanceof IronGolem
+                && mc.player.getAttackStrengthScale(0.5F) >= 1.0F, 60, false);
+        add("KeepSprint control: a sprint hit stops sprinting", () -> {
+            mc.player.setSprinting(true);
+            mc.gameMode.attack(mc.player, minecart());
+            sprintAfterHit = mc.player.isSprinting();
+        }, () -> !sprintAfterHit, 3, true);
+        add("KeepSprint on", () -> {
+            setting(KillAura.class, "Keep sprint", true);
+            cmd("summon minecraft:minecart ~ ~ ~-2");
+        }, () -> minecart() != null && KillAura.targetEntity instanceof IronGolem
+                && mc.player.getAttackStrengthScale(0.5F) >= 1.0F, 60, false);
+        add("KeepSprint: KillAura keeps sprinting through a sprint hit", () -> {
+            mc.player.setSprinting(true);
+            mc.gameMode.attack(mc.player, minecart());
+            sprintAfterHit = mc.player.isSprinting();
+        }, () -> sprintAfterHit, 3, true);
+        add("KeepSprint off", () -> {
+            setting(KillAura.class, "Keep sprint", false);
+            disable(KillAura.class);
+            mc.player.setSprinting(false);
+            cmd("fill ~-2 ~ ~2 ~2 ~2 ~2 minecraft:air", "kill @e[type=minecraft:minecart]", "tp @e[type=minecraft:iron_golem] ~ ~ ~3");
+        }, null, 20, false);
+
+        // ---- Teams and AntiBot on M3's FakePlayer (a client-side player copy where the player stands). ----
+        add("FakePlayer setup", () -> {
+            cmd("kill @e[type=!minecraft:player]");
+            setting(FakePlayer.class, "Health", 100.0F);
+            enable(FakePlayer.class);
+        }, () -> fakePlayer() != null, 20, false);
+        add("Teams setup", () -> {
+            cmd("team add m1red", "team modify m1red color red", "team join m1red @s", "team join m1red FakePlayer");
+            enable(Teams.class);
+            enable(KillAura.class);
+        }, () -> mc.player.getTeam() != null && fakePlayer().getTeam() != null && isEnabled(Teams.class), 40, false);
+        add("Teams: KillAura skips a teammate", () -> sawFakeTarget = false, () -> {
+            sawFakeTarget |= KillAura.targetEntity == fakePlayer();
+            return stepTicks >= 20 && !sawFakeTarget;
+        }, 21, true);
+        add("Teams: KillAura targets a player of another team", () -> cmd("team leave FakePlayer"),
+                () -> KillAura.targetEntity == fakePlayer(), 40, true);
+        add("Teams off", () -> {
+            disable(KillAura.class);
+            disable(Teams.class);
+            disable(FakePlayer.class);
+            cmd("team leave @s", "team remove m1red");
+        }, () -> fakePlayer() == null && mc.player.getTeam() == null, 40, false);
+        add("AntiBot Advanced enable", () -> {
+            setting(AntiBot.class, "Mode", "Advanced");
+            enable(AntiBot.class);
+        }, () -> isEnabled(AntiBot.class), 5, false);
+        add("AntiBot Advanced: a new player is a bot at first", () -> {
+            enable(FakePlayer.class);
+            enable(KillAura.class);
+            sawFakeTarget = false;
+        }, () -> {
+            Player fake = fakePlayer();
+            sawFakeTarget |= fake != null && KillAura.targetEntity == fake;
+            return stepTicks >= 15 && fake != null && Client.getInstance().botManager.isBot(fake) && !sawFakeTarget;
+        }, 16, true);
+        add("AntiBot Advanced: a player standing on the ground turns human", null_(), () -> {
+            Player fake = fakePlayer();
+            return fake != null && !Client.getInstance().botManager.isBot(fake) && KillAura.targetEntity == fake;
+        }, 60, true);
+        add("AntiBot off", () -> {
+            disable(KillAura.class);
+            disable(AntiBot.class);
+            disable(FakePlayer.class);
+            cmd("summon minecraft:iron_golem ~ ~ ~3 {NoAI:1b}");
+        }, () -> fakePlayer() == null && golem() != null, 40, false);
+
         // ---- Aimbot: the golem 3 blocks south, the player looking away. ----
         add("Aimbot Basic enable", () -> {
             mc.player.setYRot(180.0F);
@@ -497,9 +584,12 @@ public final class M1DevCheck {
             mc.player.setYRot(180.0F);
             mc.options.keyUse.setDown(true);
         }, () -> mc.player.isUsingItem() && Math.abs(Mth.wrapDegrees(mc.player.getYRot() - yawTo(golem()))) < 10.0F, 40, true);
+        // The visible step already sent the aimed yaw; look away for real first, or the silent aim equals the last
+        // sent rotation and vanilla sends no rotation packet to check.
         add("BowAimbot Silent", () -> {
             mc.options.keyUse.setDown(false);
             setting(BowAimbot.class, "Silent", true);
+            mc.player.setYRot(180.0F);
         }, null, 10, false);
         add("BowAimbot Silent sends the aim and keeps the view", () -> {
             mc.player.setYRot(180.0F);
@@ -590,6 +680,40 @@ public final class M1DevCheck {
         }
         list.sort(java.util.Comparator.comparingInt(Entity::getId));
         return list;
+    }
+
+    private static @Nullable Player fakePlayer() {
+        Minecraft mc = Minecraft.getInstance();
+        for (Player player : mc.level.players()) {
+            if (player != mc.player && player.isAlive()) {
+                return player;
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable AbstractMinecart minecart() {
+        for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
+            if (entity instanceof AbstractMinecart minecart && minecart.isAlive()) {
+                return minecart;
+            }
+        }
+        return null;
+    }
+
+    /** The integrated server's view of the player (racy read, diagnostics only). */
+    private static String serverState() {
+        Minecraft mc = Minecraft.getInstance();
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) {
+            return "no server";
+        }
+        ServerPlayer player = server.getPlayerList().getPlayer(mc.player.getUUID());
+        if (player == null) {
+            return "no server player";
+        }
+        return "y=" + player.getY() + " fallDistance=" + player.fallDistance + " onGround=" + player.onGround()
+                + " sprinting=" + player.isSprinting() + " clientY=" + mc.player.getY();
     }
 
     private static float yawTo(Entity entity) {
@@ -690,6 +814,22 @@ public final class M1DevCheck {
         String line = (pass ? "PASS " : "FAIL ") + what;
         results.add(line);
         LOGGER.info("[M1TEST] {}", line);
+        if (!pass) {
+            StringBuilder moves = new StringBuilder();
+            int shown = 0;
+            for (int i = sent.size() - 1; i >= 0 && shown < 16; i--) {
+                if (sent.get(i) instanceof ServerboundMovePlayerPacket move) {
+                    moves.insert(0, String.format(" | %s y=%s ground=%s yaw=%s", move.getClass().getSimpleName(),
+                            move.hasPosition() ? Double.toString(move.getY(0.0)) : "-", move.isOnGround(),
+                            move.hasRotation() ? String.format("%.1f", move.getYRot(0.0F)) : "-"));
+                    shown++;
+                } else if (sent.get(i) instanceof ServerboundAttackPacket) {
+                    moves.insert(0, " | ATTACK");
+                }
+            }
+            LOGGER.info("[M1TEST] last moves:{}", moves);
+            LOGGER.info("[M1TEST] server: {}", serverState());
+        }
         if (OUT_DIR != null) {
             String slug = what.replaceAll(" \\(.*", "").toLowerCase().replaceAll("[^a-z0-9]+", "-");
             File file = new File(OUT_DIR, LocalTime.now().format(TIME) + "-" + slug + (pass ? "" : "-FAIL") + ".png");

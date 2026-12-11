@@ -8,7 +8,6 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventSafeWalk;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.BlockFly;
 import com.mentalfrostbyte.jello.module.impl.movement.Fly;
@@ -38,7 +37,6 @@ import team.sdhq.eventBus.annotations.priority.LowerPriority;
  * actually hits, so the rotation stays smooth. Cubecraft speed mode hops with a fixed tick script and pins the
  * camera height between hops.
  */
-@InDevelopment
 public class BlockFlySmoothMode extends Module {
 	/**
 	 * Upstream passed this mode's "Extend" value to the extend search, but Smooth has no such setting, so the lookup
