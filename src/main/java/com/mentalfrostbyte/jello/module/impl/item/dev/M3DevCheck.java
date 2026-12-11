@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.module.impl.item.AutoEat;
 import com.mentalfrostbyte.jello.module.impl.item.AutoGapple;
 import com.mentalfrostbyte.jello.module.impl.item.AutoPotion;
 import com.mentalfrostbyte.jello.module.impl.item.AutoReplenish;
+import com.mentalfrostbyte.jello.module.impl.item.AutoSoup;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTools;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTotem;
 import com.mentalfrostbyte.jello.module.impl.item.ChestStealer;
@@ -410,6 +411,32 @@ public final class M3DevCheck {
                 && mc.player.inventoryMenu.getCarried().isEmpty() && !isEnabled(ChestSwap.class), 40, true);
         add("ChestSwap off", () -> cmd("clear @s"), null, 10, false);
 
+        // AutoSoup: Legit eats a hotbar stew (vanilla eats it over 32 ticks), drops the bowl and swaps back; then with
+        // "Bowls" on Stack a refill moves the hotbar bowl into the main inventory and shift-clicks stews into the hotbar.
+        add("AutoSoup enable", () -> {
+            cmd("clear @s", "effect clear @s", "kill @e[type=item]", "item replace entity @s hotbar.4 with mushroom_stew");
+            mc.player.getInventory().setSelectedSlot(0);
+            setting(AutoSoup.class, "Soup mode", "Legit");
+            setting(AutoSoup.class, "Bowls", "Drop");
+            setFood(10);
+            enable(AutoSoup.class);
+        }, () -> isEnabled(AutoSoup.class), 5, false);
+        add("AutoSoup Legit eats, drops bowl, swaps back", () -> setHealth(10.0F),
+                () -> count(Items.MUSHROOM_STEW) == 0 && count(Items.BOWL) == 0 && !mc.player.isUsingItem()
+                        && mc.player.getInventory().getSelectedSlot() == 0, 200, true);
+        add("AutoSoup refills hotbar, stacks bowls", () -> {
+            setting(AutoSoup.class, "Bowls", "Stack");
+            setHealth(20.0F);
+            cmd("item replace entity @s hotbar.1 with bowl", "item replace entity @s inventory.3 with mushroom_stew",
+                    "item replace entity @s inventory.4 with mushroom_stew");
+        }, () -> hotbarCount(Items.MUSHROOM_STEW) == 2 && hotbarCount(Items.BOWL) == 0 && count(Items.BOWL) == 1, 100, true);
+        add("AutoSoup off", () -> {
+            disable(AutoSoup.class);
+            setting(AutoSoup.class, "Soup mode", "Instant");
+            setting(AutoSoup.class, "Bowls", "Drop");
+            cmd("clear @s");
+        }, null, 10, false);
+
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
         }, null, 40, false);
@@ -465,6 +492,17 @@ public final class M3DevCheck {
 
     private static ItemStack hotbar(int slot) {
         return Minecraft.getInstance().player.getInventory().getItem(slot);
+    }
+
+    private static int hotbarCount(Item item) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        int total = 0;
+        for (int i = 0; i < 9; i++) {
+            if (player.getInventory().getItem(i).is(item)) {
+                total++;
+            }
+        }
+        return total;
     }
 
     private static boolean worn(EquipmentSlot slot, Item item) {
