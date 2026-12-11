@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.module.impl.item.AutoReplenish;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTools;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTotem;
 import com.mentalfrostbyte.jello.module.impl.item.ChestStealer;
+import com.mentalfrostbyte.jello.module.impl.item.InvManager;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import com.mentalfrostbyte.jello.module.impl.player.AutoRespawn;
 import com.mentalfrostbyte.jello.module.settings.Setting;
@@ -296,6 +297,29 @@ public final class M3DevCheck {
         add("AutoEat off", () -> {
             disable(AutoEat.class);
             cmd("clear @s");
+        }, null, 10, false);
+
+        // InventoryTweaks: best sword into hotbar slot 1, worse sword and junk thrown, best tools and blocks kept,
+        // a shield into the offhand. Thrown items are removed so they are not picked up again.
+        add("InventoryTweaks enable", () -> {
+            cmd("clear @s", "item replace entity @s inventory.5 with diamond_sword", "item replace entity @s inventory.6 with wooden_sword",
+                    "item replace entity @s inventory.7 with stick 16", "item replace entity @s inventory.8 with diamond_pickaxe",
+                    "item replace entity @s inventory.9 with wooden_pickaxe", "item replace entity @s inventory.10 with cobblestone 32");
+            enable(InvManager.class);
+        }, () -> isEnabled(InvManager.class), 5, false);
+        add("InventoryTweaks moves best sword to slot 1", () -> {
+        }, () -> hotbar(0).is(Items.DIAMOND_SWORD), 100, true);
+        add("InventoryTweaks throws junk, keeps best tools and blocks", () -> {
+        }, () -> count(Items.WOODEN_SWORD) == 0 && count(Items.STICK) == 0 && count(Items.WOODEN_PICKAXE) == 0
+                && count(Items.DIAMOND_PICKAXE) == 1 && count(Items.COBBLESTONE) == 32 && count(Items.DIAMOND_SWORD) == 1, 200, true);
+        add("InventoryTweaks Auto Shield", () -> {
+            cmd("kill @e[type=item]", "item replace entity @s inventory.12 with shield");
+            setting(InvManager.class, "Auto Shield", true);
+        }, () -> mc.player.getOffhandItem().is(Items.SHIELD), 100, true);
+        add("InventoryTweaks off", () -> {
+            setting(InvManager.class, "Auto Shield", false);
+            disable(InvManager.class);
+            cmd("clear @s", "kill @e[type=item]");
         }, null, 10, false);
 
         // Lets the last screenshot readback finish before the game stops.
