@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.movement.dev;
 
+import com.mentalfrostbyte.jello.compat.via.TargetVersion;
+import com.mentalfrostbyte.jello.compat.via.ViaCompat;
+import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.impl.combat.KillAura;
@@ -43,6 +46,7 @@ import com.mojang.logging.LogUtils;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -147,6 +151,8 @@ public final class M2DevCheck {
     private static double lastAngle;
     /** Server yaw held every tick for the CorrectMovement check; NaN when off. */
     private static float heldYaw = Float.NaN;
+    /** Via scenario: ground-touch positions sent while flying (VanillaFly's 1.8 kick bypass). */
+    private static int groundPackets;
 
     /** RotationService goes back to the camera after each tick's pick, so the held yaw is set again on EventUpdate. */
     public static final class RotationHold {
@@ -154,6 +160,16 @@ public final class M2DevCheck {
         public void onUpdate(EventUpdate event) {
             if (!Float.isNaN(heldYaw)) {
                 RotationService.setRotation(heldYaw, 0.0F);
+            }
+        }
+
+        /** Counts on-ground positions more than a block below the player (VanillaFly's 1.8 kick bypass). */
+        @EventTarget
+        public void onSend(EventSendPacket event) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null && event.getPacket() instanceof ServerboundMovePlayerPacket move && move.hasPosition()
+                    && move.isOnGround() && move.getY(mc.player.getY()) < mc.player.getY() - 1.0) {
+                groundPackets++;
             }
         }
     }
@@ -957,8 +973,53 @@ public final class M2DevCheck {
                     () -> "min health " + minHealth);
         }
 
+        if (ViaCompat.isPresent()) {
+            planVia(bx, by, bz);
+        }
+
         // Lets the last screenshot readback finish before the game stops.
         add("end", M2DevCheck::releaseAll, null, 40, false);
+    }
+
+    /**
+     * With the real ViaFabricPlus ({@code -PwithVia}): sets its target to 1.8 in singleplayer, where the connection
+     * stays native but {@link ViaCompat#targetVersion()} and ViaFabricPlus' client emulation follow the target, and
+     * checks M2's 1.8 branches that need no key changes (see the Fly step). Puts the target back to native at the end
+     * (ViaFabricPlus saves it).
+     */
+    private static void planVia(int bx, int by, int bz) {
+        Minecraft mc = Minecraft.getInstance();
+        reset("Via");
+        add("Via target 1.8", () -> LOGGER.info("[M2TEST] Via {} accepted 1.8: {}", ViaCompat.status(),
+                ViaCompat.setTargetVersion(TargetVersion.V1_8)), null, 5, false);
+        check("Via reports 1.8 in singleplayer", () -> ViaCompat.targetVersion().equalTo(TargetVersion.V1_8), 5,
+                () -> "target " + ViaCompat.targetVersion().name());
+
+        add("Via ElytraFly enable", () -> enable(ElytraFly.class), null, 2, false);
+        check("Via ElytraFly turns itself off before 1.9", () -> !Client.getInstance().getModule(ElytraFly.class).isEnabled(), 2, null);
+        add("Via BoatFly enable", () -> enable(BoatFly.class), null, 2, false);
+        check("Via BoatFly turns itself off before 1.9", () -> !Client.getInstance().getModule(BoatFly.class).isEnabled(), 2, null);
+
+        // VanillaFly kick bypass: after 30 airborne ticks it touches the ground by packet instead of dipping 0.04.
+        // No key changes from here on: with an old target ViaFabricPlus sends input packets through its Via connection,
+        // which singleplayer does not have (NullPointerException in PacketWrapper.scheduleSendToServer).
+        reset("Via Fly Vanilla");
+        add("Via Fly Vanilla enable", () -> {
+            cmd(tp(0, 5, 0));
+            setting(Fly.class, "Type", "Vanilla");
+            enable(Fly.class);
+        }, null, 5, false);
+        add("Via Fly Vanilla hover", () -> {
+            markY = mc.player.getY();
+            groundPackets = 0;
+        }, null, 1, false);
+        check("Via Fly Vanilla touches the ground by packet and keeps hovering", () -> stepTicks >= 40 && groundPackets > 0
+                        && mc.getConnection() != null && !mc.player.onGround() && Math.abs(mc.player.getY() - markY) < 0.3, 41,
+                () -> "ground packets " + groundPackets + ", drift " + round(mc.player.getY() - markY));
+        add("Via Fly Vanilla off", () -> disable(Fly.class), null, 1, false);
+
+        add("Via target native", () -> ViaCompat.setTargetVersion(TargetVersion.NATIVE), null, 5, false);
+        check("Via back to native", () -> ViaCompat.targetVersion().isNative(), 5, () -> "target " + ViaCompat.targetVersion().name());
     }
 
     // -------------------------------------------------------------------------------------------------------------

@@ -259,6 +259,7 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
 - **Ownership (F4 notes left these to C2):** `jello/gui/base/elements/impl/FloatingBubble.java` (needs `MainMenuScreen`), `jello/gui/base/elements/impl/altmanager/**` (Account, AccountUI, Ban, Head, Info; `UIClientPlayerEntity` is dropped), and `jello/managers/util/account/**` (Account, Ban, BanListener, MicrosoftLogin, sorting) with `AccountManager`.
 - **Dependency, not a change:** the Classic ClickGUI screens (`ClassicClickGui`, `CategoryHolder`, `ModuleSettingGroup`, `panel/*`, `buttons/Class4345`) wait in `prep/c2/` until C1's `gui/impl/classic/clickgui/buttons/Textbox.java` is on main.
 - **Agreed with M7:** the DisconnectedScreen "Reconnect" button calls `AutoReconnect.showReconnectButton()`, `canReconnect()`, `getReconnectButtonLabel()` and `reconnect(DisconnectedScreen)` once M7's module is on main. C2 then deletes its temporary `mixin.menus.ConnectScreenMixin` in the same commit, so only M7's `mixin.misc.ConnectScreenMixin` records the server.
+- **CR-C2-1 (settings, C1's editor; additive): `SettingType.REGISTRY_LIST`.** For a `RegistryListSetting` over a registry that is not blocks, items or entity types (SoundBlocker's sound events, PacketCanceller's packet types). `SettingPanel` handles it in the existing `BLOCK_LIST`/`ITEM_LIST`/`ENTITY_TYPE_LIST` case: the same `RegistryPicker` with search, rows named by id path and no icon. Two lines (the enum value, one `case` label), in C2's protect commit.
 
 ### Lane M2 status (2026-12-11, after main @f43a49e)
 - Landed: CR-M2-2 (`PacketSender.sendNoEventPacket`), CR-M2-3 (MoveInput write-back), CR-M2-6 (`EventJump` local player only), CR-M2-7 (`MovementUtil` EventMove overloads). CR-M2-8 needs no change: the EventMove hook already writes the vector back only when `delta == getDeltaMovement()`. M2's stand-ins (`MoveEvents`, `NoEventSend`) are deleted.
@@ -266,6 +267,23 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
 - ~~Still throwing TODO(D)~~: resolved on main @6abbe60, except `BlockUtil.rayTrace(yaw, pitch, range, EventMotion)`, which M2 does not call.
 - **26.x protocol note, all lanes (no contract change):** the server accepts one position packet per client tick and disconnects on a second one (`invalid_player_movement`, `ServerGamePacketListenerImpl.receivedPositionThisTick`; only `ServerboundClientTickEndPacket` clears it). A module that sends its own `ServerboundMovePlayerPacket.Pos`/`PosRot` next to the normal one must follow each with `ServerboundClientTickEndPacket.INSTANCE`, and anything that holds packets (Blink) must hold the tick ends too. M2 fixed Blink, NCPLongJump (High), VClip, VClipPhase, VanillaLegitNoFall and BasicClickTP. Outside M2: `combat/criticals/PacketCriticals` sends extra positions the same way.
 - **Event bus note, all lanes (no contract change):** `EventBus.register` reads `getDeclaredMethods()` only, so `@EventTarget` methods inherited from a superclass never fire. NoFall "Water Bucket" (extends AutoMLG) declares its listeners again; no other module inherits listeners today.
+- **ViaFabricPlus (docs/VIA_ADAPTATIONS.md, M2), no contract change.** The rules are in `movement/util/MovementVersions`, unit-tested by `MovementVersionsTest`; modules pass `ViaCompat.targetVersion()`.
+  - Checked with the real ViaFabricPlus 5.1.4 (`-PwithVia`, `SIGMA_M2_TEST_ONLY=Via`). `ViaCompat.setTargetVersion(V1_8)` in singleplayer makes `targetVersion()` report 1.8 while the connection stays native. All 5 checks pass: the target reports 1.8; ElytraFly and BoatFly turn themselves off; VanillaFly touches the ground by packet and keeps hovering; the target goes back to native.
+  - **Harness limit, for lane VIA:** with an old target in singleplayer, the first key change crashes the game. ViaFabricPlus' `LocalPlayer.sendChanges` redirect sends the input packet through a Via connection that singleplayer lacks: NPE in `PacketWrapper.scheduleSendToServer`. So FastLadder's 1.8 branch (it needs jump held) is unit-tested only. The target is saved in `run/config/viafabricplus/settings.json`, so put it back if a run dies mid-way.
+  - Done:
+    - FastLadder: on 1.8, jump alone does not climb (upstream's check).
+    - VanillaFly kick bypass: on 1.8, upstream's ground touch by packet.
+    - VanillaPhase: 0.0625 inset on 1.8 (the module is still `@InDevelopment`).
+    - ElytraFly and BoatFly: enabling either in a world on a server older than 1.9 shows a notice and turns it off. BoatFly also stays idle after a switch to an older server.
+    - BlockFly "NoSwing" on ≤26.2: sends a punch packet, which Via turns into the swing packet those servers expect.
+    - Blink: the Javadoc lists the packets ViaFabricPlus sends past it (A4).
+  - Not needed in M2:
+    - VanillaStep raises the `STEP_HEIGHT` attribute, which ViaFabricPlus' ≤1.20.5 `collide` replacement reads through `maxUpStep()`.
+    - The Cubecraft, Cubecraft2, VClip and Hypixel stubs have no behaviour to branch.
+    - A1, A5 and A7 are lane A's.
+  - Left:
+    - BlockFly and AutoMLG "FakeInv" on ≤1.11.1 would need a `ViaCompat.sendOpenInventory()` (lane VIA).
+    - Jesus' bounce values on ≤1.15.2 are unchecked; that needs a real old server.
 ## Lane SCHEM (schematic builder & printer), 2026-12-11
 ### CR-SCHEM-1: C5 `PathingService` schematic build (SCHEM → W1), additive defaults like CR-W1-3
 - **Why:** "Build with Baritone" hands the active placement to Baritone's `IBuilderProcess`. Until C5 has a build call, SCHEM reaches Baritone the way W1 does: it calls `BaritoneProbe.check()`, then loads its own isolated `jello/schematic/baritone` package by name. That package holds `BaritoneBuilderFactory` and `BaritoneSchematicBuilder` (`build(name, ISchematic, origin)`, `pause`/`resume`/`isPaused`, `cancelEverything`). With this CR, W1 owns the only `baritone.*` builder code and SCHEM deletes that package.

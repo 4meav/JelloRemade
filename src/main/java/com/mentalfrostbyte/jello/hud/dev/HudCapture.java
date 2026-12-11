@@ -337,13 +337,23 @@ public final class HudCapture {
             }
         }));
         STEPS.add(new Step(20600, () -> capture(mc, "p1_text_editing")));
-        STEPS.add(new Step(20700, () -> {
+        // Escape through the screen host, as a real key press: first it leaves the format field, then it closes.
+        STEPS.add(new Step(20700, () -> hostEscape(mc)));
+        STEPS.add(new Step(20800, () -> {
             HudEditorScreen editor = editor();
-            if (editor != null) {
-                editor.keyPressed(GLFW.GLFW_KEY_ENTER);
+            if (editor == null || editor.textField() != null) {
+                Client.logger.error("HUD capture: Escape in the format field should leave the field and keep the editor");
+            }
+            hostEscape(mc);
+        }));
+        STEPS.add(new Step(21000, () -> {
+            if (editor() != null) {
+                Client.logger.error("HUD capture: Escape did not close the HUD editor");
+                mc.gui.setScreen(null);
+            } else {
+                Client.logger.info("HUD capture: Escape left the format field, then closed the editor");
             }
         }));
-        STEPS.add(new Step(20800, () -> mc.gui.setScreen(null)));
         STEPS.add(new Step(21400, () -> capture(mc, "p1_text")));
         STEPS.add(new Step(21500, () -> {
             HudLayoutStore.reset(TextElement.ID);
@@ -360,7 +370,19 @@ public final class HudCapture {
         }));
         STEPS.add(new Step(22600, () -> capture(mc, "music_particles")));
         STEPS.add(new Step(22700, () -> setMusicPlaying(false)));
-        STEPS.add(new Step(22900, () -> {
+        // CR-A-1 suffix in Jello ActiveMods: a dev-only module with a suffix, put straight into ActiveMods' list
+        // (not the module registry) and taken out again.
+        // No suffix first, then a long one: the row re-sorts to the top and glides there.
+        STEPS.add(new Step(22800, () -> activeModsSuffixTest(true)));
+        STEPS.add(new Step(23400, () -> capture(mc, "activemods_suffix_before")));
+        STEPS.add(new Step(23500, () -> suffixText = "1,234 / 5,000 blocks"));
+        STEPS.add(new Step(23650, () -> capture(mc, "activemods_suffix_glide")));
+        STEPS.add(new Step(24300, () -> capture(mc, "activemods_suffix")));
+        STEPS.add(new Step(24400, () -> {
+            activeModsSuffixTest(false);
+            suffixText = null;
+        }));
+        STEPS.add(new Step(24600, () -> {
         }));
     }
 
@@ -379,6 +401,52 @@ public final class HudCapture {
         }
     }
 
+    private static volatile String suffixText;
+    private static final Module SUFFIX_TEST = new Module(com.mentalfrostbyte.jello.module.data.ModuleCategory.WORLD,
+            "Suffix Test", "HUD capture only") {
+        @Override
+        public String getSuffix() {
+            return suffixText;
+        }
+    };
+
+    @SuppressWarnings("unchecked")
+    private static void activeModsSuffixTest(boolean add) {
+        Module activeMods = Client.getInstance().moduleManager.getModuleByName("ActiveMods");
+        if (activeMods == null) {
+            Client.logger.error("HUD capture: no ActiveMods");
+            return;
+        }
+        try {
+            java.lang.reflect.Field listField = activeMods.getClass().getDeclaredField("activeModules");
+            listField.setAccessible(true);
+            List<Module> list = (List<Module>) listField.get(activeMods);
+            java.util.Map<Module, com.mentalfrostbyte.jello.gui.base.animations.Animation> animations =
+                    ((com.mentalfrostbyte.jello.module.impl.gui.jello.ActiveMods) activeMods).animations;
+            if (add) {
+                SUFFIX_TEST.enabled = true;
+                com.mentalfrostbyte.jello.gui.base.animations.Animation animation =
+                        new com.mentalfrostbyte.jello.gui.base.animations.Animation(150, 150,
+                                com.mentalfrostbyte.jello.gui.base.animations.Animation.Direction.FORWARDS);
+                animations.put(SUFFIX_TEST, animation);
+                // Where ActiveMods' name-width sort puts it.
+                int width = com.mentalfrostbyte.jello.util.client.render.ResourceRegistry.JelloLightFont20.getWidth(SUFFIX_TEST.getName());
+                int index = 0;
+                while (index < list.size() && com.mentalfrostbyte.jello.util.client.render.ResourceRegistry.JelloLightFont20
+                        .getWidth(list.get(index).getName()) >= width) {
+                    index++;
+                }
+                list.add(index, SUFFIX_TEST);
+            } else {
+                SUFFIX_TEST.enabled = false;
+                list.remove(SUFFIX_TEST);
+                animations.remove(SUFFIX_TEST);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Client.logger.error("HUD capture: suffix test failed", e);
+        }
+    }
+
     private static void setMusicPlaying(boolean playing) {
         try {
             java.lang.reflect.Field field = com.mentalfrostbyte.jello.managers.MusicManager.class.getDeclaredField("playing");
@@ -386,6 +454,12 @@ public final class HudCapture {
             field.setBoolean(Client.getInstance().musicManager, playing);
         } catch (ReflectiveOperationException e) {
             Client.logger.error("HUD capture: could not fake the music player", e);
+        }
+    }
+
+    private static void hostEscape(Minecraft mc) {
+        if (mc.gui.screen() instanceof SigmaScreenHost host) {
+            host.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
         }
     }
 

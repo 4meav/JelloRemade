@@ -12,9 +12,9 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventPushBlock;
 import com.mentalfrostbyte.jello.event.impl.player.EventSprint;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventUpdatePlayerActionState;
-import com.mentalfrostbyte.jello.compat.via.TargetVersion;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
+import com.mentalfrostbyte.jello.hooks.ViaGates;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveButton;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
@@ -162,7 +162,7 @@ public abstract class LocalPlayerMixin {
     @ModifyExpressionValue(method = "sendPosition", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;lastOnGround:Z", opcode = Opcodes.GETFIELD, ordinal = 0))
     private boolean sigma$idlePacketOnGround(boolean original, @Share("motion") LocalRef<EventMotion> motion) {
         EventMotion event = motion.get();
-        if (event != null && ViaCompat.targetVersion().olderThanOrEqualTo(TargetVersion.V1_8)) {
+        if (event != null && ViaGates.viaSendsIdlePacket(ViaCompat.targetVersion())) {
             return !event.isOnGround();
         }
         return original;
@@ -302,7 +302,7 @@ public abstract class LocalPlayerMixin {
         if (impulseChanged || directionsChanged) {
             Vec2 moveVector = new Vec2(move.strafe, move.forward);
             // VIA A7: 1.21.4 and older keep the diagonal at sqrt(2) (ViaFabricPlus's input tick does too).
-            if (moveVector.lengthSquared() > 1.0F && ViaCompat.targetVersion().newerThan(TargetVersion.V1_21_4)) {
+            if (moveVector.lengthSquared() > 1.0F && ViaGates.normalizesDiagonal(ViaCompat.targetVersion())) {
                 moveVector = moveVector.normalized();
             }
             ((ClientInputAccessor) input).sigma$setMoveVector(moveVector);
@@ -344,6 +344,22 @@ public abstract class LocalPlayerMixin {
     @ModifyReturnValue(method = "shouldStopRunSprinting", at = @At("RETURN"))
     private boolean sigma$sprintStop(boolean original) {
         return original || this.sigma$sprintBlocked;
+    }
+
+    /**
+     * VIA A1: on 1.21.9 and older ViaFabricPlus redirects the sprint checks in {@code aiStep} (and returns early from
+     * them), so the two hooks above may not run. A blocked sprint is stopped here instead, before the movement
+     * ({@code super.aiStep()}); swimming is left alone, as in vanilla's run-sprint check. Native: never applies.
+     * Not behaviour-tested on an old server.
+     */
+    @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;aiStep()V"))
+    private void sigma$sprintBlockUnderVia(CallbackInfo ci) {
+        if (this.sigma$sprintBlocked) {
+            LocalPlayer self = this.sigma$self();
+            if (ViaGates.forceSprintOff(ViaCompat.targetVersion(), true, self.isSprinting(), self.isSwimming())) {
+                self.setSprinting(false);
+            }
+        }
     }
 
     // ---- KillAura "Raytrace" (old GameRenderer#getMouseOver override): while RotationService.isPickOverride() is set,

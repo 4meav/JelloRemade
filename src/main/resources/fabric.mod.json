@@ -33,7 +33,8 @@
 		{ "config": "sigma.espe.mixins.json", "environment": "client" },
 		{ "config": "sigma.via.mixins.json", "environment": "client" },
 		{ "config": "sigma.preview.mixins.json", "environment": "client" },
-		{ "config": "sigma.w2dev.mixins.json", "environment": "client" }
+		{ "config": "sigma.w2dev.mixins.json", "environment": "client" },
+		{ "config": "sigma.protect.mixins.json", "environment": "client" }
 	],
 	"accessWidener": "sigma.classtweaker",
 	"depends": {

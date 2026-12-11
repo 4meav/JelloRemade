@@ -752,6 +752,10 @@ public class RenderUtil {
     }
 
     public static void method11466(int var0, int var1, int var2, int var3, int var4, int var5, int var6) {
+        if (drawFloatingPanel(var0, var1, var2, var3, var4)) {
+            return;
+        }
+
         int var9 = 36;
         int var10 = 10;
         int var11 = var9 - var10;
@@ -818,6 +822,23 @@ public class RenderUtil {
         }
 
         restoreScissor();
+    }
+
+    /**
+     * The floating panel of method11466 / method11467 (radius 10, the textures' drop shadow) drawn per framebuffer pixel
+     * by the compat layer, then the GL state the textured version leaves (its last call is a drawImage). False in world
+     * mode, where the textures are drawn.
+     */
+    private static boolean drawFloatingPanel(int x, int y, int width, int height, int color) {
+        if (!GuiBridge.drawFloatingPanel(x, y, width, height, 10.0F, color)) {
+            return false;
+        }
+
+        RenderSystem116.color4f((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F,
+                (color >> 24 & 0xFF) / 255.0F);
+        RenderSystem116.enableTexture();
+        RenderSystem116.disableBlend();
+        return true;
     }
 
     public static void drawTexture(float x, float y, float width, float height, Texture texture, int color) {
@@ -900,6 +921,10 @@ public class RenderUtil {
     }
 
     public static void method11467(int var0, int var1, int var2, int var3, int var4) {
+        if (drawFloatingPanel(var0, var1, var2, var3, var4)) {
+            return;
+        }
+
         int var7 = 36;
         int var8 = 10;
         int var9 = var7 - var8;

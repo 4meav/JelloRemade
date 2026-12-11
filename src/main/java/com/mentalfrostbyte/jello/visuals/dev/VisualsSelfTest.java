@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.visuals.dev;
 
+import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -12,6 +13,7 @@ import com.mentalfrostbyte.jello.module.impl.render.Freecam;
 import com.mentalfrostbyte.jello.module.impl.render.Fullbright;
 import com.mentalfrostbyte.jello.module.impl.render.NoRender;
 import com.mentalfrostbyte.jello.module.impl.render.Zoom;
+import com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger;
 import com.mentalfrostbyte.jello.module.impl.world.Weather;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.visuals.CameraController;
@@ -63,7 +65,7 @@ public final class VisualsSelfTest {
     private static int menuTicks;
     private static final List<Class<? extends Module>> TESTED = List.of(
             Zoom.class, Freecam.class, FreeLook.class, CameraNoClip.class, Cape.class, Fullbright.class,
-            Weather.class, NoRender.class, OldHitting.class, ShulkerInfo.class);
+            Weather.class, TimeChanger.class, NoRender.class, OldHitting.class, ShulkerInfo.class);
 
     private static boolean worldRequested;
     private static boolean backupSkipped;
@@ -175,6 +177,8 @@ public final class VisualsSelfTest {
             if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
                 Client.getInstance().setupClient(ClientMode.JELLO);
             }
+            checkWeatherMigration();
+
             // The profile keeps whatever the last run left behind: start every module under test off and at defaults.
             for (Class<? extends Module> type : TESTED) {
                 Module module = module(type);
@@ -310,8 +314,10 @@ public final class VisualsSelfTest {
         then(20, mc -> shot("07-fullbright"));
         then(1, mc -> {
             module(Fullbright.class).setState(false);
-            setValue(Weather.class, "Time", 6000.0F);
             module(Weather.class).setState(true);
+            check(VisualsHooks.customTime < 0L, "Weather leaves the time alone (TimeChanger owns it)");
+            setValue(TimeChanger.class, "Time", 6000.0F);
+            module(TimeChanger.class).setState(true);
         });
         then(40, mc -> shot("08-weather-noon-at-server-midnight"));
         then(1, mc -> command(mc, "weather rain"));
@@ -342,6 +348,7 @@ public final class VisualsSelfTest {
             command(mc, "weather rain");
             command(mc, "time set noon");
             module(Weather.class).setState(false);
+            module(TimeChanger.class).setState(false);
         });
         then(60, mc -> {
             check(mc.level.getRainLevel(1.0F) > 0.0F && mc.level.getThunderLevel(1.0F) == 0.0F,
@@ -431,6 +438,42 @@ public final class VisualsSelfTest {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
+    /** Old Weather entries (built-in "Old Hypixel" profile, and one that only changed the time) load into Weather + TimeChanger. */
+    private static void checkWeatherMigration() {
+        Weather weather = (Weather) module(Weather.class);
+        TimeChanger timeChanger = (TimeChanger) module(TimeChanger.class);
+
+        weather.resetModuleState();
+        timeChanger.resetModuleState();
+        weather.initialize(JsonParser.parseString("""
+                {"name": "Weather", "enabled": true, "allowed": true, "options": [
+                  {"name": "Custom time", "value": true}, {"name": "Time", "value": 19059}, {"name": "Disable rain", "value": true}]}
+                """).getAsJsonObject());
+        check(weather.isEnabled() && "Clear".equals(weather.getStringSettingValueByName("Weather"))
+                        && timeChanger.isEnabled() && timeChanger.getNumberValueBySettingName("Time") == 19059.0F,
+                "old Weather entry (Old Hypixel): Weather on and Clear, TimeChanger on at 19059");
+
+        weather.resetModuleState();
+        timeChanger.resetModuleState();
+        weather.initialize(JsonParser.parseString("""
+                {"name": "Weather", "enabled": true, "options": [
+                  {"name": "Custom time", "value": true}, {"name": "Time", "value": 1000}, {"name": "Disable rain", "value": false}]}
+                """).getAsJsonObject());
+        check(!weather.isEnabled() && timeChanger.isEnabled() && timeChanger.getNumberValueBySettingName("Time") == 1000.0F,
+                "old time-only Weather entry: Weather off, TimeChanger on at 1000");
+
+        weather.resetModuleState();
+        timeChanger.resetModuleState();
+        timeChanger.initialize(JsonParser.parseString("""
+                {"name": "TimeChanger", "enabled": true, "options": [{"name": "Time", "value": 3000}]}
+                """).getAsJsonObject());
+        weather.initialize(JsonParser.parseString("""
+                {"name": "Weather", "enabled": true, "options": [{"name": "Custom time", "value": true}, {"name": "Time", "value": 1000}]}
+                """).getAsJsonObject());
+        check(timeChanger.getNumberValueBySettingName("Time") == 3000.0F,
+                "TimeChanger's own entry wins over an old Weather time");
+    }
+
     private static void setValue(Class<? extends Module> type, String setting, Object value) {
         Setting raw = module(type).getSettingMap().get(setting);
         raw.setCurrentValue(value);

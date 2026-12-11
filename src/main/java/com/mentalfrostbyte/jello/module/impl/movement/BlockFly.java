@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.movement;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
+import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
@@ -13,6 +14,7 @@ import com.mentalfrostbyte.jello.module.impl.movement.blockfly.BlockFlyAACMode;
 import com.mentalfrostbyte.jello.module.impl.movement.blockfly.BlockFlyHypixelMode;
 import com.mentalfrostbyte.jello.module.impl.movement.blockfly.BlockFlyNCPMode;
 import com.mentalfrostbyte.jello.module.impl.movement.blockfly.BlockFlySmoothMode;
+import com.mentalfrostbyte.jello.module.impl.movement.util.MovementVersions;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -29,6 +31,7 @@ import com.mentalfrostbyte.mixin.movement.LivingEntityAccessor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.Slot;
@@ -233,14 +236,17 @@ public class BlockFly extends ModuleWithModuleSettings {
 
 	/**
 	 * Places against {@code hit} with {@code hand}, then swings unless "NoSwing" is on. Upstream's NoSwing sent the
-	 * swing packet without animating; 26.3 has no serverbound swing packet (the server swings from the use packet), so
-	 * NoSwing sends nothing.
+	 * swing packet without animating. A 26.3 server swings from the use packet, so there NoSwing sends nothing; older
+	 * servers (ViaFabricPlus, up to 26.2) expect the swing packet, so NoSwing sends a punch, which Via turns into it.
+	 * With the animation, ViaFabricPlus sends the swing packet itself on those servers.
 	 */
 	public void placeBlock(InteractionHand hand, BlockHitResult hit) {
 		SwingAnimation swing = mc.player.getItemInHand(hand).getInteractAnimation();
 		mc.gameMode.useItemOn(mc.player, hand, hit);
 		if (!this.getBooleanValueFromSettingName("NoSwing")) {
 			mc.player.swing(hand, swing, false);
+		} else if (MovementVersions.placementNeedsSwingPacket(ViaCompat.targetVersion())) {
+			mc.getConnection().send(ServerboundPunchPacket.INSTANCE);
 		}
 	}
 
