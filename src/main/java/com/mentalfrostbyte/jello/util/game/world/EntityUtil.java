@@ -84,7 +84,15 @@ public class EntityUtil implements MinecraftUtil {
 
 	/** Point inside {@code box} (95% shrunk) closest to the player's eye. Same as {@code PlayerUtil.getBoundingBoxCenter}. */
 	public static Vec3 getCenteredPosition(AABB box) {
-		throw new UnsupportedOperationException("TODO(D)");
+		Vec3 center = box.getCenter();
+		double minY = box.minY;
+		double height = (box.maxY - minY) * 0.95;
+		double width = (box.maxX - box.minX) * 0.95;
+		double depth = (box.maxZ - box.minZ) * 0.95;
+		double y = Math.max(minY, Math.min(minY + height, mc.player.getY() + mc.player.getEyeHeight()));
+		double x = Math.max(center.x - width / 2.0, Math.min(center.x + width / 2.0, mc.player.getX()));
+		double z = Math.max(center.z - depth / 2.0, Math.min(center.z + depth / 2.0, mc.player.getZ()));
+		return new Vec3(x, y, z);
 	}
 
 	/** True when the player's look ray reaches {@code entity}'s box (grown 0.3) with no block in between. */
