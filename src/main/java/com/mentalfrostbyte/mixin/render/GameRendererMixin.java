@@ -41,6 +41,12 @@ abstract class GameRendererMixin {
         SigmaFrame.runWorldPass(projectionMatrix, cameraState.viewRotationMatrix, cameraState.depthFar);
     }
 
+    /** The finished frame (world and GUI) is copied back for {@code glReadPixels} when one is due. */
+    @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V", shift = At.Shift.AFTER))
+    private void sigma$readbackAfterGui(CallbackInfo ci) {
+        SigmaFrame.afterGuiRendered();
+    }
+
     /**
      * 1.16's GUI screen blur ({@code RenderUtil2.blur}) was the game renderer's post shader: applied to the level
      * (hand included) after the other post effects, before the HUD and screens.

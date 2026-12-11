@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.gui.combined;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.interfaces.Class7261;
 import com.mentalfrostbyte.jello.gui.base.interfaces.IGuiEventListener;
 import com.mentalfrostbyte.jello.gui.base.interfaces.IWidthSetter;
@@ -19,6 +18,8 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class CustomGuiScreen implements IGuiEventListener {
     private final List<CustomGuiScreen> children = new ArrayList<>();
@@ -52,7 +53,8 @@ public class CustomGuiScreen implements IGuiEventListener {
     public String text;
     public TrueTypeFont font;
     public ColorHelper textColor;
-    private final ArrayList<Runnable> runOnDimensionUpdate = new ArrayList<Runnable>();
+    /** Deferred work, drained on the render thread in updatePanelDimensions; any thread may add. */
+    private final Queue<Runnable> runOnDimensionUpdate = new ConcurrentLinkedQueue<>();
     private boolean field20917;
     private CustomGuiScreen field20919;
     private int heightO;
@@ -127,11 +129,13 @@ public class CustomGuiScreen implements IGuiEventListener {
         return null;
     }
 
+    /**
+     * Runs {@code that} at the start of the next {@link #updatePanelDimensions} on the render thread. Safe from any
+     * thread and from inside another deferred task (which then runs on the following update).
+     */
     public void runThisOnDimensionUpdate(Runnable that) {
-        synchronized (this) {
-            if (that != null) {
-                this.runOnDimensionUpdate.add(that);
-            }
+        if (that != null) {
+            this.runOnDimensionUpdate.add(that);
         }
     }
 
@@ -172,17 +176,15 @@ public class CustomGuiScreen implements IGuiEventListener {
         this.heightO = newHeight;
         this.field20908 = this.isVisible() && this.method13229(newHeight, newWidth);
 
-        try {
-            for (Runnable runnable : this.runOnDimensionUpdate) {
-                if (runnable != null) {
-                    runnable.run();
-                }
+        // Only the tasks queued before this update: one that queues another defers it to the next update.
+        for (int pending = this.runOnDimensionUpdate.size(); pending > 0; pending--) {
+            Runnable runnable = this.runOnDimensionUpdate.poll();
+            if (runnable == null) {
+                break;
             }
-        } catch (ConcurrentModificationException e) {
-            Client.getInstance().logger.info("kys concurrent modification exception go away");
+            runnable.run();
         }
 
-        this.runOnDimensionUpdate.clear();
         this.field20917 = true;
 
         try {

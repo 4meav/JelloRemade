@@ -244,6 +244,20 @@ public class Account {
 		return account;
 	}
 
+	/** Whether a Microsoft login of {@code result} belongs to this alt: the same profile, or the legacy alt it replaces. */
+	public boolean matchesMicrosoft(MicrosoftLogin.Result result) {
+		return (this.isMicrosoft() || this.legacyPremium)
+				&& (result.uuid().toString().equals(this.uuid) || result.name().equalsIgnoreCase(this.knownName));
+	}
+
+	/** A Microsoft login for this alt (see {@link #matchesMicrosoft}): new session, its bans and use count are kept. */
+	public void applyMicrosoft(MicrosoftLogin.Result result) {
+		this.msaSession = result.sessionJson();
+		this.knownName = result.name();
+		this.uuid = result.uuid().toString();
+		this.legacyPremium = false;
+	}
+
 	/** An offline alt. Callers check {@link #isValidOfflineName} first. */
 	public static Account offline(String name) {
 		Account account = new Account(name, "", null, name);

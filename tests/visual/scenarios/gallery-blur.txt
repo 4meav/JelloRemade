@@ -1,0 +1,42 @@
+# Gallery blur pages: vanilla blur shader over the fixed photo (needs a world: the
+# 1.16 post-effect only runs in-world). Void spectator world, vanilla HUD hidden.
+mode jello
+world capture
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+frames 20
+hide-gui true
+open gallery-blur 0
+frames 3
+capture gallery-blur/r00
+open gallery-blur 1
+frames 3
+capture gallery-blur/r01
+open gallery-blur 2
+frames 3
+capture gallery-blur/r02
+open gallery-blur 3
+frames 3
+capture gallery-blur/r03
+open gallery-blur 4
+frames 3
+capture gallery-blur/r04
+open gallery-blur 6
+frames 3
+capture gallery-blur/r06
+open gallery-blur 8
+frames 3
+capture gallery-blur/r08
+open gallery-blur 12
+frames 3
+capture gallery-blur/r12
+open gallery-blur 16
+frames 3
+capture gallery-blur/r16
+open gallery-blur 20
+frames 3
+capture gallery-blur/r20
+open gallery-blur 35
+frames 3
+capture gallery-blur/r35
+quit

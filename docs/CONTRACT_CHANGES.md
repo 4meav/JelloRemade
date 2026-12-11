@@ -45,8 +45,8 @@ Append requests here (lane, contract, what, why, proposed signature). The contra
 - **Remove:** the `fabric.mod.json` line, `sigma.w2dev.mixins.json` and `src/main/java/com/mentalfrostbyte/mixin/w2dev/`.
 
 ## M4 (world render), 2026-12-11
-Full detail of R1-R5 is in the shared note `M4-render-needs.md`. Until B's members land, M4 calls a temporary
-no-op `module/impl/render/worldrender/PendingRender` with the same signatures and swaps to `RenderUtil` after.
+Full detail of R1-R5 is in the shared note `M4-render-needs.md`. R1-R4 landed (main @b53d8e4); M4 calls `RenderUtil`
+directly and the temporary `PendingRender` is deleted. R5 (`drawItem`) is still open.
 - **C3, lane B. R1:** world mode for `EventRender3D`, so ported GL 1.x module bodies draw in the level (day one).
 - **C3, lane B. R2:** `RenderUtil.renderWireframeBox(BoundingBox, int)` (width 2.8), `renderWireframeBox(BoundingBox, float, int)`, `render3DColoredBox(BoundingBox, int)`, verbatim (day one).
 - **C3, lane B. R3:** `RenderUtil.method11477(Class2329)` verbatim (F2's deferred list), with world-mode stencil emulation for `method11476/7/8`. `Class2329` is M4's (`module/impl/render/jello/esp/util/Class2329`, field15940 = EQUAL, field15941 = NOTEQUAL, `glFunc()` gives 514/517). It lands on main with M4's first hand-in, so B can compile against it.
@@ -59,6 +59,7 @@ no-op `module/impl/render/worldrender/PendingRender` with the same signatures an
   - `EventRender2DCustom` (2D ESP).
   - XRay itself flips `Minecraft.smartCull` and calls `levelExtractor.allChanged()`; no hook is needed for that.
 - **Settings:** BlockESP's "Blocks" is now a `BlockListSetting` (upstream: `BooleanListSetting`). The saved JSON is the same list of block ids, so old configs load. The ClickGUI needs a `BLOCK_LIST` editor (F4/C1); XRay uses one too.
+- **CR-M4-1 (hooks, lane A): move the `EventRenderBlocks` hook to `Block.shouldRenderFace(BlockState, BlockState, Direction)`.** With Fabric API, Indigo's `AltModelBlockRendererImpl` builds chunk sections. It calls that static method directly and never reaches the current HEAD hook on `ModelBlockRenderer.shouldRenderFace`, so the event fired 0 times across chunk rebuilds in the M4 self-test. Vanilla's `ModelBlockRenderer.shouldRenderFace` also ends in `Block.shouldRenderFace` (after its `!cull` early return), so one HEAD hook there covers both renderers. Drop the old hook; keeping both would fire twice per face. Verified locally with a temporary mixin (not committed): about 33.4M faces hidden, ores and block entities kept. Code is in the shared note `M4-xray-hook.md`. XRay stays `@InDevelopment` until this lands. The Sodium equivalent is still open.
 
 ## Lane M3 (player & inventory modules), 2026-12-11
 Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.
@@ -265,3 +266,55 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
 - ~~Still throwing TODO(D)~~: resolved on main @6abbe60, except `BlockUtil.rayTrace(yaw, pitch, range, EventMotion)`, which M2 does not call.
 - **26.x protocol note, all lanes (no contract change):** the server accepts one position packet per client tick and disconnects on a second one (`invalid_player_movement`, `ServerGamePacketListenerImpl.receivedPositionThisTick`; only `ServerboundClientTickEndPacket` clears it). A module that sends its own `ServerboundMovePlayerPacket.Pos`/`PosRot` next to the normal one must follow each with `ServerboundClientTickEndPacket.INSTANCE`, and anything that holds packets (Blink) must hold the tick ends too. M2 fixed Blink, NCPLongJump (High), VClip, VClipPhase, VanillaLegitNoFall and BasicClickTP. Outside M2: `combat/criticals/PacketCriticals` sends extra positions the same way.
 - **Event bus note, all lanes (no contract change):** `EventBus.register` reads `getDeclaredMethods()` only, so `@EventTarget` methods inherited from a superclass never fire. NoFall "Water Bucket" (extends AutoMLG) declares its listeners again; no other module inherits listeners today.
+## Lane SCHEM (schematic builder & printer), 2026-12-11
+### CR-SCHEM-1: C5 `PathingService` schematic build (SCHEM → W1), additive defaults like CR-W1-3
+- **Why:** "Build with Baritone" hands the active placement to Baritone's `IBuilderProcess`. Until C5 has a build call, SCHEM reaches Baritone the way W1 does: it calls `BaritoneProbe.check()`, then loads its own isolated `jello/schematic/baritone` package by name. That package holds `BaritoneBuilderFactory` and `BaritoneSchematicBuilder` (`build(name, ISchematic, origin)`, `pause`/`resume`/`isPaused`, `cancelEverything`). With this CR, W1 owns the only `baritone.*` builder code and SCHEM deletes that package.
+- **Proposed** (`jello.pathing`; the spec is an interface so pathing does not depend on `jello.schematic`; SCHEM's `PlacementView` adapts to it):
+```java
+/** A world-aligned box of wanted states (mirror/rotation already applied). Read from Baritone's thread: must be immutable. */
+public interface BuildSpec {
+    BlockPos min();                       // minimum world corner
+    Vec3i size();                         // box size
+    /** Wanted state at a world position, or null to leave the cell alone (outside the layers, structure void). */
+    @Nullable BlockState desiredAt(int x, int y, int z);
+}
+/** Builds the spec; air cells are dug out only when clearAir. Replaces any running build. False when unavailable. */
+default boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) { return false; }
+/** True while a build runs, paused included. Pause, resume and stop use the existing pause(owner)/resume(owner)/stop(). */
+default boolean isBuilding() { return false; }
+```
+- **No `buildProgress()` needed:** Baritone reports no progress. SCHEM scans the world itself (`schematic.ProgressTracker`, 40k cells/tick) for the progress strip and the material list.
+- **Mapping in W1's backend:** `IBuilderProcess.build(name, new ISchematic{...}, spec.min())`:
+  - `inSchematic` = `desiredAt != null && (clearAir || !air)`.
+  - `desiredState` = `desiredAt` or `current`.
+  - `isBuilding` = `getBuilderProcess().isActive()`.
+  - SCHEM's `BaritoneSchematicBuilder.ViewSchematic` is the reference.
+
+### SCHEM integrator lines (frozen files; applied only temporarily for the harness, reverted)
+- `ModuleRegistry` (shared list, after `InfinityMiner`): `modules.add(new com.mentalfrostbyte.jello.module.impl.world.Printer());`
+- `GuiManager.registerJello()` and its import:
+```java
+import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
+replacementScreens.put(SchematicsHolder.class, JELLO + "schematic.SchematicsScreen");
+screenToScreenName.put(SchematicsHolder.class, "Schematics");
+```
+- No `fabric.mod.json` change. The dev harness `jello/schematic/dev/SchemDevHarness` (TODO(release-remove)) is installed from the Printer constructor through Fabric `ClientTickEvents`, with no mixin, and only when `SIGMA_SCHEM_TEST` is set in a development launch.
+
+### SCHEM → D: `.schematic` command (alias `.schem`)
+Every call goes through `SchematicManager.get()` (`files()`, `refresh()`, `select(file, origin)`, `active()`, `activeView()`, `changed()`, `deselect()`, `progress()`), `SchematicBuilder.get()` and the Printer module.
+- `.schematic` → opens `new SchematicsScreen()` (or the holder).
+- `.schematic list [filter]` → `refresh()` and print `files()`.
+- `.schematic load <file>` → `select(relative, null)`. Suggestions come from `files()` relative paths.
+- `.schematic origin here|look|<x> <y> <z>` → `active().setOrigin(...)`, then `changed()`.
+- `.schematic rotate 0|90|180|270` → `setRotation`.
+- `.schematic mirror none|lr|fb` → `setMirror`.
+- `.schematic layers <from> [to] | all` → `setLayers(from-1, to-1 | Placement.ALL)`, 1-based for the user.
+- `.schematic build|pause|resume|stop` → `SchematicBuilder.get().start(activeView(), false)` / `pause()` / `resume()` / `stop()`.
+- `.schematic print` → toggles `Printer`.
+- `.schematic info` → name, size, `progress()`.
+- `.schematic hide` → `deselect()`.
+
+## Lane A (2026-12-11)
+- **CR-A-1 (Module API, additive): `Module.getSuffix()`.** `public String getSuffix() { return null; }`, overridden by a module to show text after its name in ActiveMods: Jello draws it right-aligned after the name at half alpha; Classic appends it after the Mode/Type suffix. Read every frame on the render thread. Why: the builders (HighwayBuilder, Tunneler) show their stats there. Jello's sort order stays by name width, so the list doesn't reshuffle while a suffix changes. Touches `Module` (frozen) and both `ActiveMods` (M6): a separate commit, so it can be dropped.
+- **CR-M4-1 (A, done):** `EventRenderBlocks` moved from `ModelBlockRenderer.shouldRenderFace` to HEAD of the static `Block.shouldRenderFace`, which Fabric API's Indigo also reaches; the old hook is removed so a face fires once. Sodium has its own hook in `sigma.compat.mixins.json`.
+- **`BreakHold` (new hook, no contract change):** `jello.hooks.BreakHold.add(BooleanSupplier)`; while any holder is true, `Minecraft.continueAttack` skips its `stopDestroyBlock()` (the "attack key up" abort), so a module can mine through `gameMode.startDestroyBlock`/`continueDestroyBlock` with real block-prediction sequence numbers. M7's Nuker-only wrap (`mixin.misc.MinecraftMixin`) still works; Nuker can switch to a holder and drop it.

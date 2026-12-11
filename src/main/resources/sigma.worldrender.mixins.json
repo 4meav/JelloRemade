@@ -3,7 +3,8 @@
 	"package": "com.mentalfrostbyte.mixin.worldrender",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"EntityRendererMixin"
+		"EntityRendererMixin",
+		"MinecraftWorldRenderSelfTestMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

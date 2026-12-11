@@ -4,10 +4,8 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.RenderSystem116;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.jello.esp.util.Class2329;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.PendingRender;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.EntityGlow;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.EspTargets;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
@@ -37,7 +35,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * The 1.16 vanilla-nametag and render-layer suppression during the re-render passes is no longer needed: nothing is
  * re-rendered.
  */
-@InDevelopment
 public class ShadowESP extends Module {
     public ShadowESP() {
         super(ModuleCategory.RENDER, "Shadow", "Draws a line arround entities");
@@ -46,12 +43,12 @@ public class ShadowESP extends Module {
 
     @Override
     public void onEnable() {
-        EntityGlow.set(this::isValid, entity -> this.parseSettingValueToIntBySettingName("Color") & 0xFFFFFF);
+        EntityGlow.set(this, this::isValid, entity -> this.parseSettingValueToIntBySettingName("Color") & 0xFFFFFF);
     }
 
     @Override
     public void onDisable() {
-        EntityGlow.clear();
+        EntityGlow.clear(this);
     }
 
     @EventTarget
@@ -59,7 +56,7 @@ public class ShadowESP extends Module {
         if (mc.player != null && mc.level != null) {
             this.setupState();
             // Mask = the silhouettes vanilla just drew into the entity outline target (our players glow).
-            PendingRender.useEntityOutlineMask(Class2329.field15941);
+            RenderUtil.useEntityOutlineMask(Class2329.field15941);
             GL11.glLineWidth(1.0F);
             this.drawHalos();
             RenderSystem116.alphaFunc(518, 0.0F);

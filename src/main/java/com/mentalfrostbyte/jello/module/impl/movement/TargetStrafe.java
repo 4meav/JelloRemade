@@ -5,7 +5,6 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.combat.KillAura;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
@@ -26,7 +25,6 @@ import team.sdhq.eventBus.annotations.priority.LowerPriority;
  *   <li>The void test reaches down to the world's minimum Y instead of 0.</li>
  * </ul>
  */
-@InDevelopment
 public class TargetStrafe extends Module {
     private int direction = 1;
     private boolean avoidingVoid;
