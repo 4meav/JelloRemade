@@ -9,10 +9,14 @@ import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
@@ -35,7 +39,7 @@ import java.nio.file.Files;
 /**
  * Development-only check of the compat world mode ({@code EventRender3D}): a filled box with its wireframe drawn
  * through walls, a depth-tested box sunk into the ground, a stencil outline, a halo masked by a glowing armor stand's
- * silhouette, a tracer and a billboard panel with Jello text.
+ * silhouette, a tracer and a billboard panel with Jello text; on the HUD, the player model ({@code drawEntityOnScreen}).
  * <p>
  * F8 toggles it in a development environment. With {@code SIGMA_COMPAT_TEST=world} it recreates the flat
  * "Sigma dev world", looks south, draws, and with {@code SIGMA_COMPAT_TEST_OUT} set saves a screenshot there and stops
@@ -70,12 +74,16 @@ public final class WorldTest {
         if (!registered) {
             registered = true;
             SigmaFrame.addWorldPassListener(WorldTest::draw);
+            HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("sigma", "dev_world_test"),
+                    (graphics, deltaTracker) -> drawHud(graphics));
         }
 
         if (!AUTO) {
             return;
         }
 
+        // The automated run must not stop on the pause menu when its window is in the background.
+        mc.options.pauseOnLostFocus = false;
         if (mc.level == null) {
             if (!worldRequested && mc.gui.screen() != null && mc.gui.overlay() == null) {
                 worldRequested = true;
@@ -210,6 +218,24 @@ public final class WorldTest {
         RenderUtil.drawString(ResourceRegistry.JelloLightFont20, -52.0F, -10.0F, "Sigma world mode", 0xFFFFFFFF);
         GL11.glPopMatrix();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** HUD panel with the player model, as InfoHUD draws it (CR-M6-4). */
+    private static void drawHud(GuiGraphicsExtractor graphics) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!enabled || mc.player == null) {
+            return;
+        }
+
+        SigmaFrame.begin(graphics, true);
+        try {
+            RenderUtil.drawRect(10.0F, 300.0F, 130.0F, 470.0F, 0x80202028);
+            RenderUtil.drawEntityOnScreen(70, 455, 75, mc.player);
+            GL11.glEnable(GL11.GL_BLEND);
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, 16.0F, 304.0F, "drawEntityOnScreen", 0xFFFFFFFF);
+        } finally {
+            SigmaFrame.end();
+        }
     }
 
     private static boolean isDev() {
