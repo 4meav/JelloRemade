@@ -1,0 +1,80 @@
+package com.mentalfrostbyte.jello.hooks;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.compat.gl.SigmaFrame;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
+import team.sdhq.eventBus.EventBus;
+
+/**
+ * Event sites that go through Fabric API callbacks rather than mixins (lane A; the mixins are in
+ * {@code com.mentalfrostbyte.mixin.core}). Registered once from {@code SigmaMod}.
+ */
+public final class CoreHooks {
+    private static final Identifier RENDER_2D_CUSTOM = Identifier.fromNamespaceAndPath("sigma", "render_2d_custom");
+
+    private static @Nullable LevelRenderContext levelContext;
+
+    private CoreHooks() {
+    }
+
+    public static void register() {
+        LevelRenderEvents.END_MAIN.register(CoreHooks::render3D);
+        HudElementRegistry.attachElementBefore(VanillaHudElements.CROSSHAIR, RENDER_2D_CUSTOM, (graphics, deltaTracker) -> render2DCustom(graphics));
+    }
+
+    /**
+     * The level pass's context while {@link EventRender3D} runs (pose stack, camera, level state), else null. For
+     * lane B's world-mode frame and for {@code worldToScreen}.
+     */
+    public static @Nullable LevelRenderContext levelContext() {
+        return levelContext;
+    }
+
+    /**
+     * E06 {@link EventRender3D}: at the end of the main level pass, before the hand. Skipped like the old hook when
+     * {@link Client#dontRenderHand} is set or there is no player.
+     * <p>
+     * TODO(B): wrap the call in the GL 1.x world-mode frame (camera-rotation modelview, level projection, depth test
+     * off, blend 770/771; see M4's R1). Until then the compat layer drops the draw calls made here.
+     */
+    private static void render3D(LevelRenderContext context) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (Client.dontRenderHand || minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+
+        levelContext = context;
+        try {
+            EventBus.call(new EventRender3D());
+        } finally {
+            levelContext = null;
+        }
+    }
+
+    /**
+     * E22 {@link EventRender2DCustom}: an under-HUD 2D layer inside a Sigma HUD frame, before the crosshair and hotbar.
+     * Vanilla's camera overlays (vignette, pumpkin, portal) are one element now, so the layer draws above the pumpkin
+     * overlay too. Hidden with the HUD (F1), as before.
+     */
+    private static void render2DCustom(GuiGraphicsExtractor graphics) {
+        if (!EventBus.hasListeners(EventRender2DCustom.class)) {
+            return;
+        }
+
+        SigmaFrame.begin(graphics, true);
+        try {
+            EventBus.call(new EventRender2DCustom());
+        } finally {
+            SigmaFrame.end();
+        }
+    }
+}
