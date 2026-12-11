@@ -2,8 +2,10 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.gui.base.animations.ScrollMomentum;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.host.InputMappings;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
@@ -78,12 +80,13 @@ public class CommandPalette extends Screen {
 
     private final Spring open = new Spring(0.0F, Spring.SOFT_OMEGA);
     private final Spring highlight = new Spring(0.0F);
-    private final Spring scroll = new Spring(0.0F);
+    /** Momentum scrolling with rubber-band ends, like every Sigma list. */
+    private final ScrollMomentum scroll = new ScrollMomentum();
     private final Spring panelH = new Spring(SEARCH_H + FOOTER_H, Spring.SOFT_OMEGA);
     private final Spring moreOpen = new Spring(0.0F, Spring.FAST_OMEGA);
     private final Spring moreHighlight = new Spring(0.0F, Spring.FAST_OMEGA);
     private final Map<String, Spring> knobs = new HashMap<>();
-    private final long openedAt = System.currentTimeMillis();
+    private final long openedAt = SigmaClock.millis();
 
     private int mouseX = -1;
     private int mouseY = -1;
@@ -92,13 +95,14 @@ public class CommandPalette extends Screen {
     public CommandPalette() {
         super(SCREEN_NAME);
         this.setListening(false);
-        this.open.target(1.0F);
         UxRender.blur();
         this.all = PaletteIndex.build();
         this.refilter();
         this.highlight.snap(this.selectedRow() != null ? this.selectedRow().y() : 0.0F);
         this.panelH.snap(this.targetPanelH() * 0.92F);
         UxRender.sound("pop");
+        // last, so building the index does not eat into the open animation
+        this.open.target(1.0F);
     }
 
     /** Opens the palette in a non-pausing host. */
@@ -242,7 +246,7 @@ public class CommandPalette extends Screen {
             }
         }
         this.contentH = this.rows.isEmpty() ? 0.0F : y + 6.0F;
-        this.scroll.target(0.0F);
+        this.scroll.snapTo(0.0F);
         if (this.selectedRow() != null) {
             this.highlight.target(this.selectedRow().y());
         }
@@ -285,7 +289,7 @@ public class CommandPalette extends Screen {
         if (!this.closed) {
             this.closed = true;
             UxRender.sound("click");
-            UxScreens.close();
+            UxScreens.beginClose(this.open);
         }
     }
 
@@ -340,13 +344,17 @@ public class CommandPalette extends Screen {
         if (index > 0 && this.rows.get(index - 1).header() != null) {
             top -= HEADER_H;
         }
-        float s = this.scroll.target();
+        float max = Math.max(0.0F, this.contentH - listH);
+        // where the list is headed, so repeated arrow presses add up
+        float rest = Math.max(0.0F, Math.min(this.scroll.restingPosition(), max));
+        float s = rest;
         if (top - 6 < s) {
             s = Math.max(0.0F, top - 6);
         } else if (row.y() + row.h() + 6 > s + listH) {
             s = row.y() + row.h() + 6 - listH;
         }
-        this.scroll.target(Math.max(0.0F, Math.min(s, Math.max(0.0F, this.contentH - listH))));
+        // a fling of the remaining distance glides there and stops
+        this.scroll.fling(Math.max(0.0F, Math.min(s, max)) - rest);
     }
 
     // =====================================================================================================
@@ -565,8 +573,7 @@ public class CommandPalette extends Screen {
 
     @Override
     public void voidEvent3(float amount) {
-        float listH = this.listH();
-        this.scroll.target(Math.max(0.0F, Math.min(this.scroll.target() - amount * 60.0F, Math.max(0.0F, this.contentH - listH))));
+        this.scroll.fling(-amount * 60.0F);
     }
 
     private Row rowAt(int mx, int my) {
@@ -574,7 +581,7 @@ public class CommandPalette extends Screen {
         if (mx < px || mx > px + this.panelW() || my < listTop || my > listTop + this.listH()) {
             return null;
         }
-        float y = my - listTop + this.scroll.peek();
+        float y = my - listTop + this.scroll.getPosition();
         for (Row row : this.selectable) {
             if (y >= row.y() && y < row.y() + row.h()) {
                 return row;
@@ -600,10 +607,10 @@ public class CommandPalette extends Screen {
         float h = row.item().more.size() * MORE_ROW + 12;
         float x = this.panelX() + this.panelW() - MORE_W - 14;
         float listTop = this.panelY() + SEARCH_H + 1;
-        float y = listTop + row.y() - this.scroll.peek() + ROW_H - 4;
+        float y = listTop + row.y() - this.scroll.getPosition() + ROW_H - 4;
         float bottomLimit = this.panelY() + this.panelH.peek() - 8;
         if (y + h > bottomLimit) {
-            y = Math.max(this.panelY() + 8, listTop + row.y() - this.scroll.peek() - h + 4);
+            y = Math.max(this.panelY() + 8, listTop + row.y() - this.scroll.getPosition() - h + 4);
         }
         return new float[]{x, y, h};
     }
@@ -614,6 +621,9 @@ public class CommandPalette extends Screen {
 
     @Override
     public void draw(float partialTicks) {
+        if (this.closed && UxScreens.closeFinished(this, this.open)) {
+            return;
+        }
         float o = Math.max(0.0F, Math.min(1.0F, this.open.get()));
         this.panelH.target(this.targetPanelH());
         float ph = this.panelH.get();
@@ -671,14 +681,14 @@ public class CommandPalette extends Screen {
             UxRender.textFit(UxRender.LIGHT25, tx, ty, q, (int) (pw - 58 - 40), alpha(UxRender.TEXT, 0.85F * o));
         }
         // caret: soft blink
-        long t = System.currentTimeMillis() - this.openedAt;
+        long t = SigmaClock.millis() - this.openedAt;
         float blink = 0.5F + 0.5F * (float) Math.cos(t / 530.0 * Math.PI);
         float caretX = tx + Math.min(UxRender.width(UxRender.LIGHT25, q), pw - 98) + 2;
         UxRender.rect(caretX, py + 21, 2.0F, SEARCH_H - 42, alpha(UxRender.ACCENT, (0.35F + 0.65F * blink) * o));
     }
 
     private void drawList(float px, float top, float pw, float listH, float o) {
-        float s = this.scroll.get();
+        float s = this.scroll.update(0.0F, Math.max(0.0F, this.contentH - this.listH()));
         if (this.rows.isEmpty()) {
             UxIcons.SEARCH.draw(px + pw / 2.0F, top + 34, 26, alpha(UxRender.TEXT, 0.22F * o));
             UxRender.textCentered(UxRender.LIGHT18, px + pw / 2.0F, top + 54, "No results for \"" + this.query + "\"", alpha(UxRender.TEXT, 0.45F * o));

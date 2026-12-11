@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.tour;
 
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 
@@ -11,7 +12,7 @@ final class Illustrations {
     }
 
     private static float wave(double period, double phase) {
-        return (float) Math.sin(System.currentTimeMillis() / period * Math.PI * 2 + phase);
+        return (float) Math.sin(SigmaClock.millis() / period * Math.PI * 2 + phase);
     }
 
     private static void card(float x, float y, float w, float h, float r, float a) {
@@ -36,7 +37,7 @@ final class Illustrations {
         String[] titles = {"Combat", "Movement", "Render", "World"};
         float pw = 104, gap = 16;
         float x0 = x + (w - (4 * pw + 3 * gap)) / 2;
-        int lit = (int) ((System.currentTimeMillis() / 1200) % 5);
+        int lit = (int) ((SigmaClock.millis() / 1200) % 5);
         for (int i = 0; i < 4; i++) {
             float px = x0 + i * (pw + gap), py = y + 30 + (i % 2) * 8;
             card(px, py, pw, 150, 8, a);
@@ -90,7 +91,7 @@ final class Illustrations {
         UxRender.round(x + w * 0.62F, y - 10, 70, h + 20, 30, alpha(0xFF7DB8E8, 0.6F * a));
         float px = x + 120, py = y + 150;
         float tx = x + 330, ty = y + 92;
-        float t = (float) ((System.currentTimeMillis() % 2400) / 2400.0);
+        float t = (float) ((SigmaClock.millis() % 2400) / 2400.0);
         int n = 14;
         for (int i = 0; i < n; i++) {
             float f0 = (i + t) / n, f1 = Math.min(1, f0 + 0.035F);

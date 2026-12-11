@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ux.music;
 
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
@@ -52,10 +53,10 @@ public class NowPlayingScreen extends Screen {
     public NowPlayingScreen() {
         super(SCREEN_NAME);
         this.setListening(false);
-        this.open.target(1);
         this.playMorph.snap(this.source.isPlaying() ? 1 : 0);
         this.artScale.snap(this.source.isPlaying() ? 1 : 0.86F);
         UxRender.blur();
+        this.open.target(1);
     }
 
     public static void open() {
@@ -263,7 +264,7 @@ public class NowPlayingScreen extends Screen {
     private void close() {
         if (!this.closed) {
             this.closed = true;
-            UxScreens.close();
+            UxScreens.beginClose(this.open);
         }
     }
 
@@ -271,6 +272,9 @@ public class NowPlayingScreen extends Screen {
 
     @Override
     public void draw(float partialTicks) {
+        if (this.closed && UxScreens.closeFinished(this, this.open)) {
+            return;
+        }
         float o = this.open.get();
         float a = clamp01(o);
         boolean has = this.source.hasTrack();
@@ -323,7 +327,7 @@ public class NowPlayingScreen extends Screen {
     private void drawBackdrop(String title, float a) {
         UxRender.rect(0, 0, this.widthA, this.heightA, alpha(UxRender.TEXT, 0.12F * a));
         int[] colors = palette(title.isEmpty() ? "jello" : title);
-        double t = System.currentTimeMillis() / 1000.0;
+        double t = SigmaClock.millis() / 1000.0;
         float w = this.widthA, h = this.heightA, r = Math.max(w, h) * 0.42F;
         for (int i = 0; i < 3; i++) {
             float bx = w * (0.25F + 0.25F * i) + (float) Math.sin(t * 0.13 + i * 2.1) * w * 0.08F;

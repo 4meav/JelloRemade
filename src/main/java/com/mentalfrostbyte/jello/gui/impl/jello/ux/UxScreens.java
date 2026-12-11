@@ -45,9 +45,34 @@ public final class UxScreens {
         return client.guiManager != null && client.guiManager.openScreenByName(name);
     }
 
+    /** Closes at once (dev harness, demos); screens with an open spring animate out with {@link #beginClose}. */
     public static void close() {
         UxRender.unblur();
         Minecraft.getInstance().gui.setScreen(null);
+    }
+
+    /**
+     * Starts a UX screen's close the way the ClickGUI closes: the blur goes at once and {@code open} springs to 0
+     * (SNAPPY). The screen then calls {@link #closeFinished} from its draw.
+     */
+    public static void beginClose(Spring open) {
+        UxRender.unblur();
+        open.target(0.0F, Spring.DEFAULT_OMEGA);
+    }
+
+    /**
+     * For a closing screen's draw: once {@code open} is all but 0, shows the game again (unless an action already put
+     * another screen up) and returns true.
+     */
+    public static boolean closeFinished(Screen screen, Spring open) {
+        if (open.peek() > 0.02F) {
+            return false;
+        }
+        SigmaScreenHost host = SigmaScreenHost.current();
+        if (host != null && host.getRoot() == screen) {
+            Minecraft.getInstance().gui.setScreen(null);
+        }
+        return true;
     }
 
     /** Opens the Jello ClickGUI with {@code module}'s settings panel open (as clicking it in its category does). */
