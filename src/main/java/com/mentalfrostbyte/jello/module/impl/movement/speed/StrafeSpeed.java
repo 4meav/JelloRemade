@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -15,7 +14,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * (x * 0.91 + 0.026 settles at the sprint speed), never below the base speed times "Speed". At Speed 1 this is about
  * vanilla bunny-hop distance with instant turning.
  */
-@InDevelopment
 public class StrafeSpeed extends Module {
     /** A sprint jump adds 0.2 to the 0.2873 sprint speed: about 1.7 times. */
     private static final double JUMP_BOOST = 1.7;

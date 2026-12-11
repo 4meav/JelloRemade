@@ -7,7 +7,8 @@
 		"KeyMappingAccessor",
 		"LivingEntityAccessor",
 		"LocalPlayerAccessor",
-		"PlayerKeepSprintMixin"
+		"PlayerKeepSprintMixin",
+		"dev.MinecraftM2DevMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
