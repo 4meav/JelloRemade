@@ -11,15 +11,15 @@ import net.minecraft.world.effect.MobEffects;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * NoStatusEffects (upstream AntiLevitation, renamed; legacy name "AntiLevitation"): removes the chosen effects on the
- * client every tick. Levitation (on by default, as upstream) stops you floating up, since your client moves you;
+ * AntiLevitation, under its 1.16 name (parity; configs saved as "NoStatusEffects" load through that legacy name,
+ * CR-1): removes the chosen effects on the client every tick. Levitation (on by default, as upstream) stops you floating up, since your client moves you;
  * Blindness, Darkness and Nausea are only drawn by the client, so removing them just clears the view. The server still
  * has every effect.
  */
 public class AntiLevitation extends Module {
     public AntiLevitation() {
-        super(ModuleCategory.MISC, "NoStatusEffects", "Removes levitation effects");
-        this.addLegacyName("AntiLevitation");
+        super(ModuleCategory.MISC, "AntiLevitation", "Removes levitation effects");
+        this.addLegacyName("NoStatusEffects");
         this.registerSetting(new BooleanSetting("Levitation", "Removes levitation", true));
         this.registerSetting(new BooleanSetting("Blindness", "Removes blindness (view only)", false));
         this.registerSetting(new BooleanSetting("Darkness", "Removes darkness (view only)", false));

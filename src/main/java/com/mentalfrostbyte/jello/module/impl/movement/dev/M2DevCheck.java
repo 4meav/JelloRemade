@@ -35,6 +35,7 @@ import com.mentalfrostbyte.jello.module.impl.player.AntiVoid;
 import com.mentalfrostbyte.jello.module.impl.player.AutoSprint;
 import com.mentalfrostbyte.jello.module.impl.player.AutoWalk;
 import com.mentalfrostbyte.jello.module.impl.player.Blink;
+import com.mentalfrostbyte.jello.module.impl.player.InvMove;
 import com.mentalfrostbyte.jello.module.impl.player.NoFall;
 import com.mentalfrostbyte.jello.module.impl.player.Parkour;
 import com.mentalfrostbyte.jello.module.impl.player.Sneak;
@@ -217,6 +218,10 @@ public final class M2DevCheck {
         mc.options.pauseOnLostFocus = false;
         if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
             Client.getInstance().setupClient(ClientMode.JELLO);
+        }
+
+        if (ONLY == null || ONLY.stream().anyMatch("No world"::startsWith)) {
+            noWorldCheck(mc);
         }
 
         LevelSettings settings = new LevelSettings("M2 test", GameType.SURVIVAL,
@@ -1054,6 +1059,50 @@ public final class M2DevCheck {
         add("Via Sprint target native", () -> ViaCompat.setTargetVersion(TargetVersion.NATIVE), null, 2, false);
         check("Via Sprint back to native", () -> ViaCompat.targetVersion().isNative(), 5, null);
         add("Via Sprint off", () -> setting(AutoSprint.class, "Omni", false), null, 1, false);
+    }
+
+    /**
+     * On the title screen, before any world: turns every M2 module on and off, each mode of a container too, the way
+     * the ClickGUI can on the main menu. Nothing may throw (AntiVoid's onEnable did, as in upstream 5.1).
+     */
+    private static void noWorldCheck(Minecraft mc) {
+        List<Class<? extends Module>> modules = new ArrayList<>(TESTED);
+        modules.remove(KillAura.class); // lane M1's, only here for TargetStrafe
+        modules.add(InvMove.class);
+        List<String> failures = new ArrayList<>();
+        int toggles = 0;
+        for (Class<? extends Module> type : modules) {
+            Module module = Client.getInstance().getModule(type);
+            if (module instanceof ModuleWithModuleSettings container) {
+                int original = container.modeSetting.getModeIndex();
+                for (int i = 0; i < container.modeSetting.getAvailableModes().size(); i++) {
+                    container.modeSetting.setModeByIndex(i);
+                    toggleWithoutWorld(module, module.getName() + " " + container.modeSetting.getCurrentValue(), failures);
+                    toggles++;
+                }
+                container.modeSetting.setModeByIndex(original);
+            } else {
+                toggleWithoutWorld(module, module.getName(), failures);
+                toggles++;
+            }
+        }
+        record(mc, failures.isEmpty(), "No world: every M2 module and mode toggles on the title screen (" + toggles + " toggles"
+                + (failures.isEmpty() ? ")" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    private static void toggleWithoutWorld(Module module, String name, List<String> failures) {
+        try {
+            module.setEnabled(true);
+            module.setEnabled(false);
+        } catch (Throwable throwable) {
+            failures.add(name + " " + throwable.getClass().getSimpleName());
+            LOGGER.error("[M2TEST] {} threw with no world", name, throwable);
+            try {
+                module.setEnabled(false);
+            } catch (Throwable ignored) {
+                // Already reported.
+            }
+        }
     }
 
     // -------------------------------------------------------------------------------------------------------------

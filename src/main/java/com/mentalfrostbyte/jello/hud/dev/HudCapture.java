@@ -131,6 +131,21 @@ public final class HudCapture {
                 if (Client.getInstance().clientMode != mode) {
                     Client.getInstance().setupClient(mode);
                 }
+                if (titleHold == 0) {
+                    watchListenerErrors();
+                    noWorldCheck();
+                    titleHold = 1;
+                    return;
+                }
+                if (titleHold <= TITLE_HOLD_TICKS) {
+                    titleHold++;
+                    return;
+                }
+                for (Module module : titleHeld) {
+                    module.setEnabled(false);
+                }
+                report("No world: " + titleOn + " M6 modules on for " + TITLE_HOLD_TICKS + " ticks on the title screen, no listener threw",
+                        drainListenerErrors());
                 if (mc.getLevelSource().levelExists(WORLD)) {
                     mc.createWorldOpenFlows().openWorld(WORLD, mc::stop);
                 } else {
@@ -158,11 +173,175 @@ public final class HudCapture {
                     STEPS.get(next++).action.run();
                 }
                 if (next >= STEPS.size() && pendingSaves == 0) {
+                    report("No M6 event listener threw during the rest of the run", drainListenerErrors());
                     stage = 3;
                     mc.stop();
                 }
             }
             default -> {
+            }
+        }
+    }
+
+    /**
+     * On the title screen, before any world (lane M2's "No world" check): turns each M6 module (GUI, VISX, preview,
+     * DVD Simulator) on and off once per mode of a container and per value of each mode setting, the way the ClickGUI
+     * can on the main menu, then restores the module. Nothing may throw.
+     */
+    private static final int TITLE_HOLD_TICKS = 60;
+    private static int titleHold;
+    /** Modules turned on for the title-screen hold (off before it, so they are turned off after it). */
+    private static final List<Module> titleHeld = new ArrayList<>();
+
+    private static void noWorldCheck() {
+        List<String> failures = new ArrayList<>();
+        List<String> covered = new ArrayList<>();
+        int toggles = 0;
+        for (Module module : Client.getInstance().moduleManager.getModules()) {
+            String type = module.getClass().getName();
+            if (!type.startsWith("com.mentalfrostbyte.jello.module.impl.gui.")
+                    && !type.startsWith("com.mentalfrostbyte.jello.module.impl.render.visx.")
+                    && !type.equals("com.mentalfrostbyte.jello.module.impl.render.DVDSimulator")) {
+                continue;
+            }
+            boolean wasEnabled = module.isEnabled();
+            covered.add(module.getName());
+            toggleWithoutWorld(module, module.getName(), failures);
+            toggles++;
+            for (com.mentalfrostbyte.jello.module.settings.Setting<?> setting : module.getSettingMap().values()) {
+                if (setting instanceof com.mentalfrostbyte.jello.module.settings.impl.ModeSetting modes) {
+                    int original = modes.getModeIndex();
+                    for (int i = 0; i < modes.getAvailableModes().size(); i++) {
+                        if (i == original) {
+                            continue;
+                        }
+                        String name = module.getName() + " " + modes.getName() + "=" + modes.getAvailableModes().get(i);
+                        try {
+                            modes.setModeByIndex(i);
+                        } catch (Throwable throwable) {
+                            failures.add(name + " (mode change) " + throwable.getClass().getSimpleName());
+                            Client.logger.error("HUD capture: {} mode change threw with no world", name, throwable);
+                            continue;
+                        }
+                        toggleWithoutWorld(module, name, failures);
+                        toggles++;
+                    }
+                    try {
+                        modes.setModeByIndex(original);
+                    } catch (Throwable ignored) {
+                        // Reported above.
+                    }
+                }
+            }
+            try {
+                module.setEnabled(wasEnabled);
+                // Then on through the hold, so its event handlers run without a world too; its mode settings are
+                // stepped while it is on (a container's modes switch while on).
+                if (!wasEnabled) {
+                    module.setEnabled(true);
+                    titleHeld.add(module);
+                }
+            } catch (Throwable ignored) {
+                // Reported by the toggles.
+            }
+            if (module.isEnabled()) {
+                titleOn++;
+                for (com.mentalfrostbyte.jello.module.settings.Setting<?> setting : module.getSettingMap().values()) {
+                    if (setting instanceof com.mentalfrostbyte.jello.module.settings.impl.ModeSetting modes) {
+                        int original = modes.getModeIndex();
+                        String name = module.getName() + " " + modes.getName();
+                        try {
+                            for (int i = 0; i < modes.getAvailableModes().size(); i++) {
+                                modes.setModeByIndex(i);
+                                modeChangesWhileOn++;
+                            }
+                            modes.setModeByIndex(original);
+                        } catch (Throwable throwable) {
+                            failures.add(name + " (stepped while on) " + throwable.getClass().getSimpleName());
+                            Client.logger.error("HUD capture: {} threw stepping modes while on with no world", name, throwable);
+                        }
+                    }
+                }
+            }
+        }
+        Client.logger.info("HUD capture: No world: covered {}", String.join(", ", covered));
+        failures.addAll(drainListenerErrors());
+        report("No world: " + toggles + " toggles and " + modeChangesWhileOn + " mode changes while on, of M6 modules on the"
+                + " title screen, none threw", failures);
+    }
+
+    private static int titleOn;
+    private static int modeChangesWhileOn;
+
+    /** Exceptions the event bus logged (and swallowed) from M6 listeners. */
+    private static final List<String> listenerErrors = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static boolean errorWatchWorks;
+
+    /**
+     * Lane M1's watch: the event bus logs a listener's exception on {@code Sigma/EventBus} and swallows it, so a
+     * try/catch around a toggle cannot see it. An appender collects the ones from M6 classes; a probe proves it.
+     */
+    private static void watchListenerErrors() {
+        org.apache.logging.log4j.core.LoggerContext context =
+                (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        org.apache.logging.log4j.core.appender.AbstractAppender appender = new org.apache.logging.log4j.core.appender.AbstractAppender(
+                "M6ListenerErrors", null, null, true, org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+            @Override
+            public void append(org.apache.logging.log4j.core.LogEvent event) {
+                String message = event.getMessage().getFormattedMessage();
+                if ("Sigma/EventBus".equals(event.getLoggerName()) && isM6(message)) {
+                    listenerErrors.add(message.substring(message.lastIndexOf('.') + 1) + " "
+                            + (event.getThrown() == null ? "" : event.getThrown().getClass().getSimpleName()));
+                }
+            }
+        };
+        appender.start();
+        context.getConfiguration().getRootLogger().addAppender(appender, org.apache.logging.log4j.Level.ERROR, null);
+        context.updateLoggers();
+
+        // Self-test, so a check that sees no errors means something.
+        org.slf4j.LoggerFactory.getLogger("Sigma/EventBus").error("Exception from listener: "
+                + "com.mentalfrostbyte.jello.hud.dev.HudCapture#appenderProbe (M6 harness self-test, not an error)");
+        errorWatchWorks = listenerErrors.size() == 1;
+        listenerErrors.clear();
+    }
+
+    private static boolean isM6(String message) {
+        return message.contains(".module.impl.gui.") || message.contains(".module.impl.render.visx.")
+                || message.contains(".module.impl.render.DVDSimulator") || message.contains(".jello.hud.")
+                || message.contains(".managers.NotificationManager");
+    }
+
+    private static List<String> drainListenerErrors() {
+        List<String> errors = new ArrayList<>(listenerErrors);
+        listenerErrors.removeAll(errors);
+        if (!errorWatchWorks) {
+            errors.add("the listener-error watch did not see its probe");
+        }
+        return errors;
+    }
+
+    private static void report(String passed, List<String> failures) {
+        if (failures.isEmpty()) {
+            Client.logger.info("HUD capture: PASS {}", passed);
+        } else {
+            Client.logger.error("HUD capture: FAIL {}: {}", passed, String.join("; ", failures));
+        }
+    }
+
+    /** On then off, or off then on for a module that is on (HUD modules are on by default). */
+    private static void toggleWithoutWorld(Module module, String name, List<String> failures) {
+        boolean on = module.isEnabled();
+        try {
+            module.setEnabled(!on);
+            module.setEnabled(on);
+        } catch (Throwable throwable) {
+            failures.add(name + " " + throwable.getClass().getSimpleName());
+            Client.logger.error("HUD capture: {} threw with no world", name, throwable);
+            try {
+                module.setEnabled(on);
+            } catch (Throwable ignored) {
+                // Already reported.
             }
         }
     }

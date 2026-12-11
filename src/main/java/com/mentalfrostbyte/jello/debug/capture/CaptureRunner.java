@@ -718,6 +718,11 @@ public final class CaptureRunner {
         throw new IllegalArgumentException("no setting " + name + " in " + module.getName());
     }
 
+    /** The old fork's {@code CaptureClock.random()}: the capture stream's next double in capture mode, else {@link Math#random()}. */
+    public static double random() {
+        return ENABLED ? randomStream.nextDouble() : Math.random();
+    }
+
     /** The old fork's {@code CaptureClock.newRandom()}: a generator seeded from the capture stream in capture mode. */
     /** True while {@code module-rows} limits the ClickGUI / TabGUI rows (ModuleManagerCaptureMixin). */
     public static boolean filtersModuleRows() {

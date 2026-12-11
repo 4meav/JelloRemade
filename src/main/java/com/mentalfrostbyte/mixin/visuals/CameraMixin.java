@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Freecam, FreeLook, Zoom, CameraTweaks (old CameraNoClip), and the camera-state parts of NoRender (NoHurtCam,
+ * Freecam, FreeLook, Zoom, CameraNoClip, and the camera-state parts of NoRender (NoHurtCam,
  * blindness/darkness sky). 26.3 computes position, rotation and FOV in {@code Camera.update} (game side) and copies
  * them into {@link CameraRenderState} in {@code extractRenderState}; the renderer only reads that state, so every
  * override here happens before or during extraction.
@@ -71,13 +71,13 @@ public abstract class CameraMixin {
         }
     }
 
-    /** CameraTweaks: third-person distance. */
+    /** CameraNoClip: third-person distance. */
     @ModifyArg(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"))
     private float sigma$cameraDistance(float original) {
         return VisualsHooks.cameraDistance > 0.0F ? VisualsHooks.cameraDistance : original;
     }
 
-    /** CameraTweaks (old CameraNoClip): the third-person camera is not pulled in front of blocks. */
+    /** CameraNoClip: the third-person camera is not pulled in front of blocks. */
     @Inject(method = "getMaxZoom", at = @At("HEAD"), cancellable = true)
     private void sigma$noClip(float cameraDist, CallbackInfoReturnable<Float> cir) {
         if (VisualsHooks.cameraNoClip) {

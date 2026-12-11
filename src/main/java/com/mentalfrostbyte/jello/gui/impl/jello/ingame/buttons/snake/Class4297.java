@@ -4,7 +4,7 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.util.system.render.ScreenDimension;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.system.math.counter.TimerUtil;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
@@ -17,7 +17,8 @@ public class Class4297 extends AnimatedIconPanel {
    private static String[] field20816;
    public Minecraft field20817 = Minecraft.getInstance();
    public Class8455 field20818;
-   public TimerUtil field20819 = new TimerUtil();
+   /** When the snake last stepped (SigmaClock, so capture mode steps it on the capture clock). */
+   public long field20819 = SigmaClock.millis();
    public int field20820;
 
    public Class4297(CustomGuiScreen var1, String var2, int var3, int var4, int var5, int var6, int var7) {
@@ -26,13 +27,12 @@ public class Class4297 extends AnimatedIconPanel {
       this.widthA = var5 * var7;
       this.heightA = var6 * var7;
       this.field20820 = var7;
-      this.field20819.start();
    }
 
    @Override
    public void draw(float partialTicks) {
-      if (this.field20819.getElapsedTime() > 70L) {
-         this.field20819.reset();
+      if (SigmaClock.millis() - this.field20819 > 70L) {
+         this.field20819 = SigmaClock.millis();
          this.field20818.method29728();
       }
 

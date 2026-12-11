@@ -33,7 +33,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Upstream gui.jello.ShulkerInfo, renamed BetterTooltips (MIGRATION_PLAN §6, Meteor parity). Two parts:
+ * Upstream gui.jello.ShulkerInfo (1.16 name kept; "BetterTooltips" is a legacy name), extended with Meteor's
+ * BetterTooltips previews. Two parts:
  * <ul>
  *   <li>Vanilla-styled previews in item tooltips, for both modes' look: container contents, the ender chest, filled
  *   maps, food values ({@link TooltipPreviews} through ItemStackMixin).</li>
@@ -54,8 +55,9 @@ public class ShulkerInfo extends Module {
     private final TooltipPreviews.Settings previews = new TooltipPreviews.Settings();
 
     public ShulkerInfo() {
-        super(ModuleCategory.GUI, "BetterTooltips", "Shows shulker information");
-        this.addLegacyName("ShulkerInfo");
+        super(ModuleCategory.GUI, "ShulkerInfo", "Shows shulker information");
+        // Shipped as "BetterTooltips" for a few hours of Phase 1; its configs still load here.
+        this.addLegacyName("BetterTooltips");
         this.setAvailableOnClassic(false);
         this.registerSetting(new BooleanSetting("Shulkers", "Show the contents of shulker boxes and other containers", true));
         this.registerSetting(new BooleanSetting("Ender chest", "Show your ender chest on ender chests", true));

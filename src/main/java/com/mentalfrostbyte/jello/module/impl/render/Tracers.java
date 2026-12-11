@@ -53,6 +53,7 @@ public class Tracers extends Module {
         GL11.glDisable(GL11.GL_LINE_SMOOTH);
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glDepthMask(true);
+        GL11.glShadeModel(GL11.GL_FLAT);
     }
 
     /** Old method16522. The start point follows the player's own rotation, as 1.16 did (not the camera's). */
