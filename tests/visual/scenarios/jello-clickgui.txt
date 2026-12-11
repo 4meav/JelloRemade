@@ -1,0 +1,131 @@
+# ClickGUI with no world, Jello. Both clients draw it over the cleared (black) frame: no world, no blur, no HUD.
+# Runs in the old capture fork and in the new client, for ClickGUI-versus-old comparisons.
+# 1.16 never clears its framebuffer without a world (translucent screens would pile up over earlier frames):
+clear-frames true
+mode jello
+# ClickGUI / TabGUI rows: only the modules both clients have (the new client's extra rows are listed in module-rows.txt)
+module-rows ../fixtures/modules-jello-shared.txt
+frames 5
+mouse 0 0
+open clickgui
+at 0
+frames 2
+capture clickgui-noworld/open_t000
+at 25
+frames 2
+capture clickgui-noworld/open_t025
+at 50
+frames 2
+capture clickgui-noworld/open_t050
+at 75
+frames 2
+capture clickgui-noworld/open_t075
+at 100
+frames 2
+capture clickgui-noworld/open_t100
+at 125
+frames 2
+capture clickgui-noworld/open_t125
+at 150
+frames 2
+capture clickgui-noworld/open_t150
+at 175
+frames 2
+capture clickgui-noworld/open_t175
+at 200
+frames 2
+capture clickgui-noworld/open_t200
+at 225
+frames 2
+capture clickgui-noworld/open_t225
+at 250
+frames 2
+capture clickgui-noworld/open_t250
+at 275
+frames 2
+capture clickgui-noworld/open_t275
+at 300
+frames 2
+capture clickgui-noworld/open_t300
+at 325
+frames 2
+capture clickgui-noworld/open_t325
+at 350
+frames 2
+capture clickgui-noworld/open_t350
+at 375
+frames 2
+capture clickgui-noworld/open_t375
+at 400
+frames 2
+capture clickgui-noworld/open_t400
+at 425
+frames 2
+capture clickgui-noworld/open_t425
+at 450
+frames 2
+capture clickgui-noworld/open_t450
+run 3000
+frames 2
+capture clickgui-noworld/open
+point AntiVoid
+mark
+at 150
+frames 2
+capture clickgui-noworld/hover_antivoid_t150
+run 1000
+frames 2
+capture clickgui-noworld/hover_antivoid
+click right
+mark
+at 0
+frames 2
+capture clickgui-noworld/settings_t000
+at 50
+frames 2
+capture clickgui-noworld/settings_t050
+at 100
+frames 2
+capture clickgui-noworld/settings_t100
+at 150
+frames 2
+capture clickgui-noworld/settings_t150
+at 200
+frames 2
+capture clickgui-noworld/settings_t200
+at 300
+frames 2
+capture clickgui-noworld/settings_t300
+run 3000
+frames 2
+capture clickgui-noworld/settings_antivoid
+point Fall Distanceslider
+run 1000
+frames 2
+capture clickgui-noworld/settings_slider_hover
+point Modebtn
+click
+run 1000
+frames 2
+capture clickgui-noworld/settings_dropdown_open
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 3000
+point Breadcrumbs
+click right
+run 3000
+frames 2
+capture clickgui-noworld/settings_breadcrumbs_color
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 3000
+point more
+click
+run 3000
+frames 2
+capture clickgui-noworld/configs
+quit

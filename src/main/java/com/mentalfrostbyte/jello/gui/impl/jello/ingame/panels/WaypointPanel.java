@@ -85,7 +85,7 @@ public class WaypointPanel extends Element {
 
     /** W2: create mode with an optional known Y ("Add at my position"). */
     public WaypointPanel(CustomGuiScreen var1, String var2, int var3, int var4, BlockPos pos, boolean yKnown, ResourceKey<Level> dimension) {
-        super(var1, var2, var3 - 107, var4 + 10, 214, 200, ColorHelper.field27961, "", false);
+        super(var1, var2, var3 - 107, var4 + 10, 214, 218, ColorHelper.field27961, "", false);
         this.dimension = dimension;
         this.field20727 = pos;
         this.place();
@@ -123,7 +123,7 @@ public class WaypointPanel extends Element {
                         this,
                         "Coords",
                         20,
-                        this.heightA - 44,
+                        this.heightA - 58,
                         this.widthA - 100,
                         20,
                         TextField.field20741,
@@ -195,7 +195,7 @@ public class WaypointPanel extends Element {
 
         this.addToList(this.gotoButton = new ActionButton(this, "goto", 20, 232, this.widthA - 40, 44, ActionButton.BLUE, W2Services.gotoLabel()));
         this.gotoButton.onClick((screen, button) -> this.onGotoClicked());
-        this.addToList(this.hubButton = new TextButton(this, "hub", 20, 304, w18("Baritone Hub ›"), 24, ColorHelper.field27961, "Baritone Hub ›", ResourceRegistry.JelloLightFont14));
+        this.addToList(this.hubButton = new TextButton(this, "hub", 20, 304, w18("Baritone Hub »"), 24, ColorHelper.field27961, "Baritone Hub »", ResourceRegistry.JelloLightFont14));
         this.hubButton.onClick((screen, button) -> this.onOpenHub.run());
     }
 
@@ -339,10 +339,9 @@ public class WaypointPanel extends Element {
         if (this.editing != null) {
             this.drawEditDetails(partialTicks);
         } else {
-            // W2: the dimension the new waypoint will be saved in, right of the coordinates field.
-            String dim = W2Services.dimensionName(this.dimension);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) (this.xA + this.widthA - 20 - ResourceRegistry.JelloLightFont14.getWidth(dim)),
-                    (float) (this.yA + this.heightA - 40), dim, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.4F * partialTicks));
+            // W2: the dimension the new waypoint will be saved in, under the coordinates field (the popover is 18 px taller).
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) (this.xA + 20), (float) (this.yA + this.heightA - 32),
+                    W2Services.dimensionName(this.dimension), RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.4F * partialTicks));
         }
 
         super.draw(partialTicks);
@@ -379,7 +378,7 @@ public class WaypointPanel extends Element {
         if (this.error != null) {
             status = this.error;
         } else if (this.isGoal()) {
-            status = JelloDraw.stateLabel(path.state()) + " · " + W2Services.formatEta(path.etaTicks()) + " · " + W2Services.formatDistance(path.distance());
+            status = JelloDraw.join(JelloDraw.stateLabel(path.state()), W2Services.formatEta(path.etaTicks()), W2Services.formatDistance(path.distance()));
             JelloDraw.bar((float) (this.xA + 20), (float) (this.yA + 280), (float) (this.widthA - 40), path.progress(), JelloDraw.stateColor(path.state()), partialTicks);
         } else if (!W2Services.hasBaritone()) {
             String reason = W2Services.pathing().unavailableReason();

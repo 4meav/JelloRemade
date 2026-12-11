@@ -20,7 +20,7 @@ public class RenderUtil2 {
      * Whether the screen-blur post effect is on, and its radius. 1.16 loaded {@code shaders/post/blur.json} into the
      * game renderer; on 26.x the compat blur (Phase 1, lane B) reads these instead.
      */
-    public static boolean blurActive;
+    public static volatile boolean blurActive;
     public static int blurRadius = 20;
 
     public static int applyAlpha(int color, float alpha) {

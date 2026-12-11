@@ -4,12 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.macro.MacroManager;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,7 +37,17 @@ import java.util.function.Function;
 public class KeyManager {
     public static final String CLICK_GUI_SCREEN = "Click GUI";
     public static final String DEFAULT_CLICK_GUI_KEY = "key.keyboard.right.shift";
+    /** W2-3: the Baritone Hub's default key. B has no default vanilla binding in 26.3 (the narrator is Ctrl+B). */
+    public static final String BARITONE_HUB_SCREEN = "Baritone Hub";
+    public static final String DEFAULT_BARITONE_HUB_KEY = "key.keyboard.b";
     public static final String UNBOUND = "key.keyboard.unknown";
+    /**
+     * Lane UX: the Spotlight command palette, Ctrl+Space by default. A bind key may be a chord written
+     * {@code "ctrl+<key name>"}; {@link #dispatchPress(String, boolean)} tries the chord first while Ctrl is held.
+     */
+    public static final String COMMAND_PALETTE_SCREEN = "Command Palette";
+    public static final String CTRL_CHORD = "ctrl+";
+    public static final String DEFAULT_COMMAND_PALETTE_KEY = CTRL_CHORD + "key.keyboard.space";
 
     private static final Map<Integer, String> GLFW_TO_NAME = new HashMap<>();
     private static final Map<String, Integer> NAME_TO_GLFW = new HashMap<>();
@@ -47,11 +55,14 @@ public class KeyManager {
     private final LinkedHashSet<Bound> boundables = new LinkedHashSet<>();
 
     /**
-     * @param freshConfig true when there was no config file; binds Right Shift to the Click GUI, like the old client.
+     * @param freshConfig true when there was no config file; binds Right Shift to the Click GUI, like the old client,
+     *                    and B to the Baritone Hub
      */
     public KeyManager(boolean freshConfig) {
         if (freshConfig) {
             this.boundables.add(new Bound(DEFAULT_CLICK_GUI_KEY, null, CLICK_GUI_SCREEN));
+            this.boundables.add(new Bound(DEFAULT_BARITONE_HUB_KEY, null, BARITONE_HUB_SCREEN));
+            this.boundables.add(new Bound(DEFAULT_COMMAND_PALETTE_KEY, null, COMMAND_PALETTE_SCREEN));
         }
     }
 
@@ -107,9 +118,11 @@ public class KeyManager {
         for (Bound bound : this.getBindedObjects(keyName)) {
             switch (bound.getKeybindType()) {
                 case MODULE -> bound.module().toggle();
-                case SCREEN -> openScreen(bound.screen());
+                case SCREEN -> openScreen(bound.getScreenTarget());
             }
         }
+        // Lane CMD: macros bound to this key (MacroManager keeps its own key list, saved in sigma5/macros.json).
+        MacroManager.onKeyPress(keyName);
     }
 
     /**
@@ -117,28 +130,30 @@ public class KeyManager {
      * mode and before a mode is picked.
      */
     public static void dispatchPress(String keyName) {
+        dispatchPress(keyName, false);
+    }
+
+    /**
+     * As {@link #dispatchPress(String)}; with {@code ctrl} held, binds on the chord {@code "ctrl+" + keyName} run
+     * instead of the key's own binds when there are any (Ctrl+Space opens the Command Palette, Space still jumps).
+     */
+    public static void dispatchPress(String keyName, boolean ctrl) {
         Client client = Client.getInstance();
         if (client.clientMode != ClientMode.NOADDONS && client.moduleManager != null) {
-            client.moduleManager.getKeyManager().press(keyName);
+            KeyManager keys = client.moduleManager.getKeyManager();
+            if (ctrl && !keys.getBindedObjects(CTRL_CHORD + keyName).isEmpty()) {
+                keys.press(CTRL_CHORD + keyName);
+                return;
+            }
+            keys.press(keyName);
         }
     }
 
-    /** Opens the Sigma screen with this old display name ("Click GUI", ...) through its vanilla holder screen. */
+    /** Opens the Sigma screen with this old display name ("Click GUI", ...) through GuiManager. */
     private static void openScreen(String screenName) {
         GuiManager guiManager = Client.getInstance().guiManager;
-        Class<? extends Screen> holder = guiManager != null ? guiManager.method33477(screenName) : null;
-        if (holder == null) {
-            return;
-        }
-
-        try {
-            String title = GuiManager.screenToScreenName.getOrDefault(holder, screenName);
-            Screen screen = holder.getDeclaredConstructor(Component.class).newInstance(Component.literal(title));
-            if (guiManager.hasReplacement(screen)) {
-                Minecraft.getInstance().gui.setScreen(screen);
-            }
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            Client.logger.warn("Could not open screen {}", screenName, exception);
+        if (guiManager != null) {
+            guiManager.openScreenByName(screenName);
         }
     }
 
@@ -170,6 +185,24 @@ public class KeyManager {
             obj.addProperty("key", NAME_TO_GLFW.getOrDefault(bound.key(), -1));
             keybinds.add(obj);
         }
+        if (this.getKeybindFor(BARITONE_HUB_SCREEN) == null) {
+            // An explicit "unbound" entry, so loading doesn't give the Hub its default key back.
+            JsonObject obj = new JsonObject();
+            obj.addProperty("type", "screen");
+            obj.addProperty("target", BARITONE_HUB_SCREEN);
+            obj.addProperty("keyName", UNBOUND);
+            obj.addProperty("key", -1);
+            keybinds.add(obj);
+        }
+        if (this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null) {
+            // Lane UX: same explicit "unbound" entry for the Command Palette.
+            JsonObject obj = new JsonObject();
+            obj.addProperty("type", "screen");
+            obj.addProperty("target", COMMAND_PALETTE_SCREEN);
+            obj.addProperty("keyName", UNBOUND);
+            obj.addProperty("key", -1);
+            keybinds.add(obj);
+        }
         config.add("keybinds", keybinds);
     }
 
@@ -177,10 +210,15 @@ public class KeyManager {
      * Reads the {@code "keybinds"} array of {@code config}, adding to the current binds. Module targets are resolved
      * through {@code moduleByName} (exact name, then legacy names); binds whose module is unknown or whose key is
      * invalid are dropped.
+     * <p>
+     * A config that predates the Baritone Hub (no entry for it, bound or unbound) gets the Hub's default key, unless
+     * that key already has a bind (W2).
      */
     public void load(JsonObject config, Function<String, Module> moduleByName) {
         JsonElement keybindsElement = config == null ? null : config.get("keybinds");
         if (keybindsElement == null || !keybindsElement.isJsonArray()) {
+            this.addDefaultHubBind();
+            this.addDefaultPaletteBind();
             return;
         }
 
@@ -196,6 +234,8 @@ public class KeyManager {
             }
         }
 
+        boolean hubMentioned = false;
+        boolean paletteMentioned = false;
         for (JsonElement element : keybindsElement.getAsJsonArray()) {
             if (element == null || !element.isJsonObject()) {
                 continue;
@@ -205,6 +245,12 @@ public class KeyManager {
             String type = string(json, "type");
             String target = string(json, "target");
             String keyName = readKeyName(json);
+            if ("screen".equals(type) && BARITONE_HUB_SCREEN.equals(target)) {
+                hubMentioned = true;
+            }
+            if ("screen".equals(type) && COMMAND_PALETTE_SCREEN.equals(target)) {
+                paletteMentioned = true;
+            }
             if (type == null || target == null || !isBound(keyName)) {
                 continue;
             }
@@ -220,6 +266,26 @@ public class KeyManager {
                 default -> {
                 }
             }
+        }
+
+        if (!hubMentioned) {
+            this.addDefaultHubBind();
+        }
+        if (!paletteMentioned) {
+            this.addDefaultPaletteBind();
+        }
+    }
+
+    /** Lane UX: a config that predates the Command Palette gets Ctrl+Space, unless that chord already has a bind. */
+    private void addDefaultPaletteBind() {
+        if (this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null && this.getBindedObjects(DEFAULT_COMMAND_PALETTE_KEY).isEmpty()) {
+            this.boundables.add(new Bound(DEFAULT_COMMAND_PALETTE_KEY, null, COMMAND_PALETTE_SCREEN));
+        }
+    }
+
+    private void addDefaultHubBind() {
+        if (this.getKeybindFor(BARITONE_HUB_SCREEN) == null && this.getBindedObjects(DEFAULT_BARITONE_HUB_KEY).isEmpty()) {
+            this.boundables.add(new Bound(DEFAULT_BARITONE_HUB_KEY, null, BARITONE_HUB_SCREEN));
         }
     }
 

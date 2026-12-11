@@ -1,7 +1,9 @@
 package org.newdawn.slick;
 
+import com.mentalfrostbyte.compat.gl.DistanceFieldFont;
 import com.mentalfrostbyte.jello.util.system.network.ImageUtil;
 import org.newdawn.slick.opengl.Texture;
+import org.newdawn.slick.opengl.TextureImpl;
 import org.newdawn.slick.opengl.renderer.Renderer;
 import org.newdawn.slick.opengl.renderer.SGL;
 import org.newdawn.slick.opengl.GLUtils;
@@ -15,6 +17,11 @@ import java.util.Map;
 
 /**
  * A TrueType font implementation for Slick
+ * <p>
+ * Sigma port: chars 0-255 come from the 1.16 bitmap atlas, drawn as in 1.16 when one unit is one framebuffer pixel.
+ * Chars outside it (U+0100 and up: "…", arrows, non-Latin text) and all chars of text drawn magnified use
+ * distance-field glyphs ({@link DistanceFieldFont}), sharp at any size; shrunk text keeps the atlas, as in 1.16. {@link #tabular()} gives the same font with fixed-advance
+ * digits, for numbers that change (coordinates, ping, timers).
  *
  * @author James Chambers (Jimmy)
  * @author Jeremy Adams (elias4444)
@@ -67,6 +74,15 @@ public class TrueTypeFont implements Font {
      */
     private FontMetrics fontMetrics;
 
+    /** Baseline offset from the top of a glyph cell (the AWT ascent at this size). */
+    private int ascent;
+    /** Distance-field glyphs of this face, created on first use. */
+    private DistanceFieldFont distanceField;
+    /** {@link #tabular()}: digits advance by {@link #digitAdvance}, centred in it. */
+    private boolean tabularDigits;
+    private int digitAdvance;
+    private TrueTypeFont tabularView;
+
     /**
      * Constructor for the TrueTypeFont class Pass in the preloaded standard
      * Java TrueType font, and whether you want it to be cached with
@@ -109,6 +125,74 @@ public class TrueTypeFont implements Font {
 
     public TrueTypeFont(java.awt.Font font, int size) {
         this(font, true, null, size);
+    }
+
+    /** A view of {@code base} sharing its atlas (see {@link #tabular()}). */
+    private TrueTypeFont(TrueTypeFont base) {
+        this.size = base.size;
+        this.fontTexture = base.fontTexture;
+        System.arraycopy(base.charArray, 0, this.charArray, 0, base.charArray.length);
+        this.customChars.putAll(base.customChars);
+        this.antiAlias = base.antiAlias;
+        this.fontSize = base.fontSize;
+        this.fontHeight = base.fontHeight;
+        this.textureWidth = base.textureWidth;
+        this.textureHeight = base.textureHeight;
+        this.font = base.font;
+        this.fontMetrics = base.fontMetrics;
+        this.ascent = base.ascent;
+    }
+
+    /**
+     * This font with tabular digits: every digit 0-9 advances as far as the widest one, centred in that space, so
+     * numbers that change (coordinates, ping, ETA, timers) keep the text around them still. Other chars are unchanged.
+     * Use the returned font for drawing and {@code getWidth} alike; it shares this font's atlas.
+     */
+    public TrueTypeFont tabular() {
+        if (this.tabularDigits || this.getClass() != TrueTypeFont.class) {
+            return this;
+        }
+
+        if (this.tabularView == null) {
+            TrueTypeFont view = new TrueTypeFont(this);
+            view.tabularDigits = true;
+            for (char c = '0'; c <= '9'; c++) {
+                IntObject digit = this.charArray[c];
+                if (digit != null) {
+                    view.digitAdvance = Math.max(view.digitAdvance, digit.actualWidth);
+                }
+            }
+
+            this.tabularView = view;
+        }
+
+        return this.tabularView;
+    }
+
+    private IntObject glyph(int codePoint) {
+        if (codePoint < 256) {
+            return this.charArray[codePoint];
+        }
+
+        return codePoint <= Character.MAX_VALUE ? (IntObject) this.customChars.get((char) codePoint) : null;
+    }
+
+    /** The pen advance of an atlas glyph (fixed for digits in a {@link #tabular()} font). */
+    private int advance(IntObject glyph, int codePoint) {
+        return this.tabularDigits && codePoint >= '0' && codePoint <= '9' ? this.digitAdvance : glyph.actualWidth;
+    }
+
+    /** The glyph's offset from the pen: centres digits of a {@link #tabular()} font in their fixed advance. */
+    private int offset(IntObject glyph, int codePoint) {
+        return this.tabularDigits && codePoint >= '0' && codePoint <= '9' ? (this.digitAdvance - glyph.actualWidth) / 2 : 0;
+    }
+
+    private DistanceFieldFont distanceField() {
+        if (this.distanceField == null) {
+            this.distanceField = DistanceFieldFont.of(this.font);
+        }
+
+        return this.distanceField;
     }
 
     /**
@@ -235,6 +319,7 @@ public class TrueTypeFont implements Font {
                 }
             }
 
+            this.ascent = this.fontMetrics != null ? this.fontMetrics.getAscent() : this.fontSize;
             this.fontTexture = BufferedImageUtil.getTexture(this.font.toString(), imgTemp);
         } catch (IOException var15) {
             System.err.println("Failed to create font.");
@@ -283,18 +368,15 @@ public class TrueTypeFont implements Font {
      */
     public int getWidth(String whatchars) {
         int totalwidth = 0;
-        IntObject intObject;
-        char currentChar;
-        for (int i = 0; i < whatchars.length(); i++) {
-            currentChar = whatchars.charAt(i);
-            if (currentChar < 256) {
-                intObject = charArray[currentChar];
+        for (int i = 0; i < whatchars.length(); ) {
+            int codePoint = whatchars.codePointAt(i);
+            i += Character.charCount(codePoint);
+            IntObject intObject = this.glyph(codePoint);
+            if (intObject != null) {
+                totalwidth += intObject.width + this.advance(intObject, codePoint) - intObject.actualWidth;
             } else {
-                intObject = (IntObject) customChars.get(currentChar);
+                totalwidth += this.distanceField().advance(codePoint, this.font.getSize2D());
             }
-
-            if (intObject != null)
-                totalwidth += intObject.width;
         }
         return totalwidth;
     }
@@ -352,23 +434,26 @@ public class TrueTypeFont implements Font {
             x -= (float) (this.size - 1);
         }
 
+        // Distance-field glyphs for chars outside the atlas, and for all chars of magnified text. Shadow fonts
+        // (size > 0, blurred) keep the atlas and only advance over chars outside it.
+        boolean scaled = this.size == 0 && DistanceFieldFont.magnifiedText();
+        int[] fieldChars = null;
+        float[] fieldPens = null;
+        int fieldCount = 0;
+
         GL.glBegin(7);
         int charIdx = 0;
 
-        for (int var11 = 0; var11 < string.length(); var11++) {
-            char charCurrent = string.charAt(var11);
-            if (charCurrent >= 256) {
-                intObject = (IntObject) this.customChars.get(charCurrent);
-            } else {
-                intObject = this.charArray[charCurrent];
-            }
-
-            if (intObject != null) {
+        for (int var11 = 0; var11 < string.length(); ) {
+            int codePoint = string.codePointAt(var11);
+            intObject = this.glyph(codePoint);
+            if (intObject != null && !scaled) {
                 if (var11 >= startIndex || var11 <= endIndex) {
+                    float left = x + (float) (charIdx + this.offset(intObject, codePoint));
                     this.drawQuad(
-                            x + (float) charIdx,
+                            left,
                             y,
-                            x + (float) charIdx + (float) intObject.width,
+                            left + (float) intObject.width,
                             y + (float) intObject.height,
                             (float) intObject.storedX,
                             (float) intObject.storedY,
@@ -377,11 +462,30 @@ public class TrueTypeFont implements Font {
                     );
                 }
 
-                charIdx += intObject.actualWidth;
+                charIdx += this.advance(intObject, codePoint);
+            } else {
+                if (this.size == 0) {
+                    if (fieldChars == null) {
+                        fieldChars = new int[string.length()];
+                        fieldPens = new float[string.length()];
+                    }
+
+                    fieldChars[fieldCount] = codePoint;
+                    fieldPens[fieldCount++] = x + (float) (charIdx + (intObject != null ? this.offset(intObject, codePoint) : 0));
+                }
+
+                charIdx += intObject != null ? this.advance(intObject, codePoint) : this.distanceField().advance(codePoint, this.font.getSize2D());
             }
+
+            var11 += Character.charCount(codePoint);
         }
 
         GL.glEnd();
+        if (fieldCount > 0) {
+            this.distanceField().draw(fieldChars, fieldPens, fieldCount, y + (float) this.ascent, this.font.getSize2D());
+            // The atlas pages were bound behind Slick's texture cache.
+            TextureImpl.unbind();
+        }
     }
 
     /**

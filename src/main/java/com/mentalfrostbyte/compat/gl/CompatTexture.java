@@ -2,11 +2,13 @@ package com.mentalfrostbyte.compat.gl;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.frontend.FrontendCommandEncoder;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
@@ -27,6 +29,13 @@ public final class CompatTexture {
     int magFilter = GL11.GL_LINEAR;
     int wrapS = GL11.GL_REPEAT;
     int wrapT = GL11.GL_REPEAT;
+    /** The alpha channel is a distance field ({@link DistanceFieldFont}): the shaders turn it into coverage. */
+    boolean distanceField;
+    /**
+     * Minified through mipmaps ({@link org.newdawn.slick.opengl.TextureImpl#mipmapped()}): the levels are box-filtered
+     * from the image when it is uploaded. Sub-image writes after the upload change level 0 only.
+     */
+    private boolean mipmapped;
 
     /** RGBA8 pixels waiting for upload (null once uploaded). Owned by this object, freed with MemoryUtil. */
     private @Nullable ByteBuffer pending;
@@ -72,12 +81,13 @@ public final class CompatTexture {
     /** Writes a sub-rectangle (glTexSubImage2D) of RGBA8 pixels, tightly packed. */
     synchronized void defineSub(int x, int y, int w, int h, ByteBuffer rgba) {
         if (this.pending == null) {
-            // Already uploaded: keep a CPU copy only for the region by re-uploading the region directly when possible.
+            // Already uploaded: write the region to the GPU texture, at once on the render thread outside a render
+            // pass (draws recorded later this frame see it), otherwise at the next Sigma frame.
             ByteBuffer region = MemoryUtil.memAlloc(w * h * 4);
             ByteBuffer src = rgba.duplicate();
             src.limit(Math.min(src.limit(), src.position() + w * h * 4));
             region.put(src).flip();
-            GlState.runOnRenderThread(() -> {
+            Runnable write = () -> {
                 try {
                     if (this.gpuTexture != null && !this.gpuTexture.isClosed()) {
                         RenderSystem.getDevice().createCommandEncoder().writeToTexture(this.gpuTexture, region, 0, 0, x, y, w, h);
@@ -85,7 +95,13 @@ public final class CompatTexture {
                 } finally {
                     MemoryUtil.memFree(region);
                 }
-            });
+            };
+            if (RenderSystem.isOnRenderThread() && !inRenderPass()) {
+                write.run();
+            } else {
+                GlState.runOnRenderThread(write);
+            }
+
             return;
         }
 
@@ -102,27 +118,39 @@ public final class CompatTexture {
         this.dirty = true;
     }
 
+    synchronized void setMipmapped() {
+        this.mipmapped = true;
+    }
+
+    /** A texture write is refused while a render pass is open; then the write waits for the next Sigma frame. */
+    private static boolean inRenderPass() {
+        return RenderSystem.getDevice().createCommandEncoder() instanceof FrontendCommandEncoder encoder && encoder.isInRenderPass();
+    }
+
     /** Creates or refreshes the GPU texture. Render thread only. Returns null if the texture is unusable. */
     synchronized @Nullable GpuTextureView ensureUploaded() {
         if (this.deleted || this.width <= 0 || this.height <= 0) {
             return null;
         }
 
+        int levels = this.mipmapped ? 32 - Integer.numberOfLeadingZeros(Math.max(this.width, this.height)) : 1;
         if (this.gpuTexture == null || this.gpuTexture.isClosed()
-                || this.gpuTexture.getWidth(0) != this.width || this.gpuTexture.getHeight(0) != this.height) {
+                || this.gpuTexture.getWidth(0) != this.width || this.gpuTexture.getHeight(0) != this.height
+                || this.pending != null && this.gpuTexture.getMipLevels() != levels) {
             this.closeGpu();
             this.gpuTexture = RenderSystem.getDevice().createTexture(
                     () -> "Sigma compat texture #" + this.id,
                     GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC,
-                    GpuFormat.RGBA8_UNORM, this.width, this.height, 1, 1);
+                    GpuFormat.RGBA8_UNORM, this.width, this.height, 1, levels);
             this.gpuView = RenderSystem.getDevice().createTextureView(this.gpuTexture);
             this.dirty = true;
         }
 
         if (this.dirty && this.pending != null) {
             this.pending.clear();
-            RenderSystem.getDevice().createCommandEncoder()
-                    .writeToTexture(this.gpuTexture, this.pending, 0, 0, 0, 0, this.width, this.height);
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            encoder.writeToTexture(this.gpuTexture, this.pending, 0, 0, 0, 0, this.width, this.height);
+            this.writeMipmaps(encoder, this.gpuTexture.getMipLevels());
             MemoryUtil.memFree(this.pending);
             this.pending = null;
             this.dirty = false;
@@ -131,11 +159,73 @@ public final class CompatTexture {
         return this.gpuView;
     }
 
-    /** The sampler matching the current GL sampler state (no mipmaps: mipmap MIN filters degrade to their base). */
+    /** Levels 1.. of the uploaded image, each the 2 x 2 box average of the level above, as glGenerateMipmap. */
+    private void writeMipmaps(CommandEncoder encoder, int levels) {
+        ByteBuffer src = this.pending;
+        int sw = this.width, sh = this.height;
+        for (int level = 1; level < levels; level++) {
+            int w = Math.max(1, sw >> 1), h = Math.max(1, sh >> 1);
+            ByteBuffer dst = MemoryUtil.memAlloc(w * h * 4);
+            for (int y = 0; y < h; y++) {
+                int r0 = Math.min(2 * y, sh - 1) * sw, r1 = Math.min(2 * y + 1, sh - 1) * sw;
+                for (int x = 0; x < w; x++) {
+                    int c0 = Math.min(2 * x, sw - 1), c1 = Math.min(2 * x + 1, sw - 1);
+                    for (int c = 0; c < 4; c++) {
+                        int sum = (src.get((r0 + c0) * 4 + c) & 255) + (src.get((r0 + c1) * 4 + c) & 255)
+                                + (src.get((r1 + c0) * 4 + c) & 255) + (src.get((r1 + c1) * 4 + c) & 255);
+                        dst.put((y * w + x) * 4 + c, (byte) ((sum + 2) >> 2));
+                    }
+                }
+            }
+
+            encoder.writeToTexture(this.gpuTexture, dst, level, 0, 0, 0, w, h);
+            if (src != this.pending) {
+                MemoryUtil.memFree(src);
+            }
+
+            src = dst;
+            sw = w;
+            sh = h;
+        }
+
+        if (src != this.pending) {
+            MemoryUtil.memFree(src);
+        }
+    }
+
+    /**
+     * The sampler matching the current GL sampler state, without an LOD clamp: the GL backend's no-mipmap sampler sets
+     * max LOD 0, and GL then counts every sample as magnified, so 1.16's {@code drawImage} (MIN LINEAR, MAG NEAREST)
+     * would minify NEAREST. A texture without mip levels samples level 0 (the view's max level); mipmap MIN filters
+     * degrade to their base unless the texture was uploaded with mipmaps ({@link #mipmapped}), which minify trilinearly.
+     */
     GpuSampler sampler() {
         return RenderSystem.getSamplerCache().getSampler(
-                toAddressMode(this.wrapS), toAddressMode(this.wrapT), toFilter(this.minFilter), toFilter(this.magFilter), false);
+                toAddressMode(this.wrapS), toAddressMode(this.wrapT), toFilter(this.minFilter), toFilter(this.magFilter), true);
     }
+
+    /**
+     * Added to the packed alpha-test value of this texture's vertices (gui_common.glsl's {@code sigma_texel}): 128 for
+     * a distance field. Legacy GL_CLAMP (Slick's {@code BufferedImageUtil} textures) blends LINEAR samples at the edges
+     * with the transparent border color, which {@link AddressMode} cannot express, so the shader weights them: 256 for
+     * S, 512 for T, plus 1024 when only minified samples filter LINEAR, 2048 when only magnified ones do.
+     */
+    float stateFlags() {
+        float flags = this.distanceField ? GlState.DISTANCE_FIELD_FLAG : 0.0F;
+        boolean s = isBorderClamp(this.wrapS), t = isBorderClamp(this.wrapT);
+        boolean minLinear = toFilter(this.minFilter) == FilterMode.LINEAR, magLinear = toFilter(this.magFilter) == FilterMode.LINEAR;
+        if ((s || t) && (minLinear || magLinear)) {
+            flags += (s ? 256 : 0) + (t ? 512 : 0) + (magLinear ? 0 : 1024) + (minLinear ? 0 : 2048);
+        }
+
+        return flags;
+    }
+
+    private static boolean isBorderClamp(int glWrap) {
+        return glWrap == GL11.GL_CLAMP || glWrap == GL_CLAMP_TO_BORDER;
+    }
+
+    private static final int GL_CLAMP_TO_BORDER = 0x812D;
 
     private static AddressMode toAddressMode(int glWrap) {
         return glWrap == GL11.GL_REPEAT ? AddressMode.REPEAT : AddressMode.CLAMP_TO_EDGE;

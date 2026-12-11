@@ -39,7 +39,7 @@ class ModuleRegistryTest {
 	@Test
 	void modeSpecificModules() {
 		int shared = ModuleRegistry.create(ClientMode.NOADDONS).size();
-		assertEquals(shared + 14, ModuleRegistry.create(ClientMode.JELLO).size());
+		assertEquals(shared + 20, ModuleRegistry.create(ClientMode.JELLO).size());
 		assertEquals(shared + 3, ModuleRegistry.create(ClientMode.CLASSIC).size());
 	}
 
@@ -50,7 +50,7 @@ class ModuleRegistryTest {
 			names.add(module.getName());
 		}
 		for (String absent : List.of("ServerCrasher", "Spammer", "Jargon", "StaffRepealer", "PortalGodMode",
-				"Auto32k", "FastBow", "Regen", "InfiniteAura", "FakeLag", "ChatFilter", "FPSBooster", "GameIdler")) {
+				"Auto32k", "FastBow", "Regen", "InfiniteAura", "FakeLag", "ChatFilter", "FPSBooster", "GameIdler", "NewAura")) {
 			assertFalse(names.contains(absent), absent);
 		}
 		for (String present : List.of("KillAura", "Fly", "ESP", "Waypoints", "AutoEat", "FreeLook", "Zoom", "NoRender")) {
@@ -75,8 +75,8 @@ class ModuleRegistryTest {
 				}
 			}
 		}
-		Module sprint = ModuleRegistry.create(ClientMode.JELLO).stream().filter(m -> m.getName().equals("Sprint")).findFirst().orElseThrow();
-		assertEquals(List.of("AutoSprint"), sprint.getLegacyNames());
+		Module sprint = ModuleRegistry.create(ClientMode.JELLO).stream().filter(m -> m.getName().equals("AutoSprint")).findFirst().orElseThrow();
+		assertEquals(List.of("Sprint"), sprint.getLegacyNames());
 	}
 
 	/**

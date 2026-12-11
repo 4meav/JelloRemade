@@ -6,7 +6,6 @@ import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -54,7 +53,7 @@ import java.util.Set;
  *   <li>"Real chest" test (skips server menus that use chest GUIs): a chest, barrel or ender chest block entity within
  *       8 blocks, computed once per opened menu (upstream scanned 17³ block states every frame).</li>
  *   <li>Inventory full: an item is skipped when it cannot fit; when nothing left fits, the chest counts as done.</li>
- *   <li>Junk rules ported to tags/components. InventoryTweaks' "Archery" means "clean bows and arrows": upstream made
+ *   <li>Junk rules ported to tags/components. InvManager's "Archery" means "clean bows and arrows": upstream made
  *       bows junk with it on but arrows junk always; now both follow it. Seeds are matched by item id, not the
  *       localized name.</li>
  *   <li>Aura: chests come from the block entities of the chunks in reach (upstream deleted every non-chest block
@@ -62,7 +61,6 @@ import java.util.Set;
  *       with itself); it opens through {@code gameMode.useItemOn} after the rotation was sent in Motion pre.</li>
  * </ul>
  */
-@InDevelopment // clicks need lane D's InvManagerUtil.clickSlot body (still TODO(D))
 public class ChestStealer extends Module {
     private static final double REAL_CHEST_RANGE = 8.0;
 
@@ -215,56 +213,26 @@ public class ChestStealer extends Module {
             return false;
         }
 
-        // InventoryTweaks (was InvManager) owns the "Sword"/"Archery" preferences, as upstream.
-        Module inventoryTweaks = findModule("InventoryTweaks"); // also finds it by its legacy name "InvManager"
+        // InvManager owns the "Sword"/"Archery" preferences, as upstream.
+        Module invManager = ItemModuleUtil.findModule("InvManager");
         if (stack.is(ItemTags.SWORDS)) {
-            return !ItemModuleUtil.isBestWeapon(stack, inventoryTweaks == null || inventoryTweaks.getBooleanValueFromSettingName("Sword"));
+            return !ItemModuleUtil.isBestWeapon(stack, invManager == null || invManager.getBooleanValueFromSettingName("Sword"));
         } else if (stack.is(ItemTags.PICKAXES) || stack.is(ItemTags.AXES) || stack.is(ItemTags.HOES)) {
             return !ItemModuleUtil.isBestToolOfKind(stack);
         } else if (stack.has(DataComponents.POTION_CONTENTS) && !stack.is(ItemTags.ARROWS)) {
-            return hasNegativeEffects(stack);
+            return ItemModuleUtil.hasNegativeEffects(stack);
         } else if (stack.getItem() instanceof BlockItem) {
             return !ItemModuleUtil.isPlaceableBlock(stack);
         } else if (stack.is(ItemTags.ARROWS) || stack.is(Items.BOW) || stack.is(Items.CROSSBOW)) {
-            return inventoryTweaks == null || inventoryTweaks.getBooleanValueFromSettingName("Archery"); // default: clean
+            return invManager == null || invManager.getBooleanValueFromSettingName("Archery"); // default: clean
         } else if (stack.is(Items.WATER_BUCKET)) {
             // AutoMLG (lane M2; may have become a NoFall mode) needs one. Looked up by name on purpose.
-            Module autoMlg = findModule("AutoMLG");
+            Module autoMlg = ItemModuleUtil.findModule("AutoMLG");
             if (autoMlg != null && autoMlg.isEnabled()) {
                 return false;
             }
         }
         return Junk.ITEMS.contains(stack.getItem()) || ItemModuleUtil.itemPath(stack).contains("seed");
-    }
-
-    /** The first registered module with one of {@code names}, or null. By name so renames and lane moves do not break the build. */
-    private static Module findModule(String... names) {
-        ModuleManager manager = Client.getInstance().moduleManager;
-        if (manager == null) {
-            return null;
-        }
-        for (String name : names) {
-            Module module = manager.getModuleByName(name);
-            if (module != null) {
-                return module;
-            }
-        }
-        return null;
-    }
-
-    /** Upstream {@code hasNegativePotionEffects}: poison, instant damage, slowness or weakness. */
-    private static boolean hasNegativeEffects(ItemStack stack) {
-        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
-        if (contents == null) {
-            return false;
-        }
-        for (MobEffectInstance effect : contents.getAllEffects()) {
-            if (effect.getEffect().is(MobEffects.POISON) || effect.getEffect().is(MobEffects.INSTANT_DAMAGE)
-                    || effect.getEffect().is(MobEffects.SLOWNESS) || effect.getEffect().is(MobEffects.WEAKNESS)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     // ---------------------------------------------------------------------------------------------------------------

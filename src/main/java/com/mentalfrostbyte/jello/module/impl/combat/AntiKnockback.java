@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat;
 
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.combat.antikb.AACAntiKB;
@@ -20,8 +19,6 @@ import com.mentalfrostbyte.jello.util.client.ClientMode;
  * Basic, Delay and Legit work; the server-specific modes (AAC, Spartan, Minemen, Gomme, Vulcan, Grim) are P2 stubs
  * that keep their settings so old configs still select them.
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
-@InDevelopment
 public class AntiKnockback extends ModuleWithModuleSettings {
     public AntiKnockback() {
         super(

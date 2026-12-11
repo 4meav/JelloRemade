@@ -33,6 +33,9 @@ public class MapFrame extends Element {
     public float field20656;
     public float field20657;
     public ChunkPos field20658;
+    /** W2: the map is a snapshot; fetch it again when W1's revision moves, at most every 10 frames. */
+    private int mapRevision = Integer.MIN_VALUE;
+    private int framesSinceFetch;
     /** W2: the waypoint selected in the list; its pin is drawn larger with a halo. */
     public UUID selected;
     private final List<Class8041> field20659 = new ArrayList<>();
@@ -120,8 +123,18 @@ public class MapFrame extends Element {
             this.field20647.field20687 = true;
         }
 
-        if (this.field20654 == null || this.field20649 != this.field20655 || !this.field20658.equals(var5)) {
+        this.framesSinceFetch++;
+        boolean moved = this.field20654 == null || this.field20649 != this.field20655 || !this.field20658.equals(var5);
+        int revision = W2Services.mapRevision();
+        boolean stale = revision != this.mapRevision && this.framesSinceFetch >= 10;
+        if (moved || stale) {
             this.field20654 = W2Services.mapTile(var5, this.field20649 * 2);
+            this.mapRevision = revision;
+            this.framesSinceFetch = 0;
+            if (!moved) {
+                // Same view, new pixels: the zoom buttons' blur samples the map under them.
+                this.field20647.field20687 = true;
+            }
         }
 
         if (this.field20654 == null || this.field20649 != this.field20655 || this.field20651 != this.field20657 || this.field20650 != this.field20656) {
@@ -195,6 +208,25 @@ public class MapFrame extends Element {
         this.field20655 = this.field20649;
         this.field20658 = var5;
         super.draw(partialTicks);
+    }
+
+    /**
+     * W2: centres the map on a block, then pans it so the block's pin tip sits {@code tipFromTop} px below the
+     * frame's top edge (room for the editor popover underneath). Returns the tip in frame coordinates.
+     */
+    public int[] focus(int x, int z, int tipFromTop) {
+        this.method13077(x, z);
+        float chunkPx = (float) Math.max(this.widthA, this.heightA) / ((float) (this.field20649 - 1) * 2.0F);
+        this.field20650 -= (float) (this.tipOf(x, z)[1] - tipFromTop) / chunkPx;
+        return this.tipOf(x, z);
+    }
+
+    /** drawPin's projection, in frame coordinates (no xA/yA). */
+    private int[] tipOf(int x, int z) {
+        float var21 = (float) Math.max(this.widthA, this.heightA) / ((float) (this.field20649 - 1) * 2.0F);
+        float var19 = (float) x - ((float) (this.chunkPos.x() * 16) - this.field20651 * 16.0F) + 1.0F;
+        float var20 = (float) z - ((float) (this.chunkPos.z() * 16) - this.field20650 * 16.0F) + 1.0F;
+        return new int[]{Math.round(var19 * var21 / 16.0F) + this.widthA / 2, Math.round(var20 * var21 / 16.0F) + this.heightA / 2 + 4};
     }
 
     /** One map pin; the old loop body, scaled around the pin's tip. */

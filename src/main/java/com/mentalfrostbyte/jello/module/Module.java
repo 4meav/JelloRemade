@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.module.settings.impl.SubOptionSetting2;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -43,6 +44,8 @@ public class Module {
     public Map<String, Setting> settingMap = new LinkedHashMap<>();
     private final List<String> legacyNames = new ArrayList<>();
     private int randomAssOffset = 0;
+    /** False from a quiet reset ({@link #resetModuleState(boolean)}) until the setting observers ran again. */
+    private boolean settingObserversNotified = true;
 
     public Module(ModuleCategory category, String name, String description) {
         this.category = category;
@@ -112,7 +115,18 @@ public class Module {
         }
     }
 
+    /** Disables the module and resets every setting to its default, then notifies the settings' observers. */
     public void resetModuleState() {
+        this.resetModuleState(true);
+    }
+
+    /**
+     * Disables the module and resets every setting to its default.
+     *
+     * @param notify false when a config is applied right afterwards ({@link ModuleManager#load}): the load then
+     *               notifies each setting once, with its final value (CR-C2-2)
+     */
+    public void resetModuleState(boolean notify) {
         if (this.enabled) {
             this.onDisable();
         }
@@ -123,15 +137,48 @@ public class Module {
         for (Setting setting : this.settingMap.values()) {
             setting.resetToDefault();
         }
+
+        this.settingObserversNotified = false;
+        if (notify) {
+            this.notifySettingObservers();
+        }
+    }
+
+    /**
+     * CR-C2-2: runs the observers of every setting once (a group's sub-settings before the group), whether or not the
+     * value changed, so caches derived from settings (often built in the constructor) and open editors follow a load.
+     * Loads set values without {@code setCurrentValue}, which alone notifies; {@link #initialize(JsonObject)} calls
+     * this after applying the options and before {@code onEnable()}.
+     */
+    public void notifySettingObservers() {
+        this.settingObserversNotified = true;
+        for (Setting<?> setting : this.settingMap.values()) {
+            notifyWithSubSettings(setting);
+        }
+    }
+
+    /** False between a quiet reset and the next {@link #notifySettingObservers()}. */
+    public boolean areSettingObserversNotified() {
+        return this.settingObserversNotified;
+    }
+
+    private static void notifyWithSubSettings(Setting<?> setting) {
+        if (setting instanceof SubOptionSetting2 group) {
+            for (Setting<?> subSetting : group.getSubSettings()) {
+                notifyWithSubSettings(subSetting);
+            }
+        }
+        setting.notifyObservers();
     }
 
     /**
      * Applies one module entry of a config: {@code {"name", "enabled", "allowed", "options": [{"name", "value"}...]}}.
      * {@code enabled} may be a boolean or the string "false"; unknown options are ignored and missing ones keep their
-     * defaults. Does not touch the event bus: {@link ModuleManager#load} does that.
+     * defaults. Then every setting's observers run once ({@link #notifySettingObservers()}), with the module not yet
+     * enabled, and then {@code onEnable()}. Does not touch the event bus: {@link ModuleManager#load} does that.
      */
     public JsonObject initialize(JsonObject config) throws JsonParseException {
-        this.enabled = readBoolean(config, "enabled", false) && !this.isInDevelopment();
+        boolean enabled = readBoolean(config, "enabled", false) && !this.isInDevelopment();
         this.allowed = readBoolean(config, "allowed", true);
 
         JsonElement optionsElement = config.get("options");
@@ -159,6 +206,10 @@ public class Module {
             }
         }
 
+        // Before `enabled` is set (ModuleManager.load reset the module to disabled), so observers that only act on an
+        // enabled module (apply, reload chunks) leave that to onEnable().
+        this.notifySettingObservers();
+        this.enabled = enabled;
         if (this.enabled && mc != null && mc.level != null) {
             this.onEnable();
         }
@@ -186,6 +237,14 @@ public class Module {
 
     public String getName() {
         return this.name;
+    }
+
+    /**
+     * Text shown after the name in ActiveMods (both modes), such as a builder's progress, or null for none. Read every
+     * frame on the render thread, so keep it cheap; override in the module (CR-A-1).
+     */
+    public String getSuffix() {
+        return null;
     }
 
     public String getDescription() {

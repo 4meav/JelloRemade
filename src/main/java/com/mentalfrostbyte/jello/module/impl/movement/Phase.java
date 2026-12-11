@@ -1,23 +1,26 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderFire;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
-import com.mentalfrostbyte.jello.module.impl.movement.phase.FullBlockPhase;
-import com.mentalfrostbyte.jello.module.impl.movement.phase.MinibloxPhase;
-import com.mentalfrostbyte.jello.module.impl.movement.phase.NCPPhase;
-import com.mentalfrostbyte.jello.module.impl.movement.phase.NoClipPhase;
-import com.mentalfrostbyte.jello.module.impl.movement.phase.UnfullPhase;
-import com.mentalfrostbyte.jello.module.impl.movement.phase.VClipPhase;
-import com.mentalfrostbyte.jello.module.impl.movement.phase.VanillaPhase;
+import com.mentalfrostbyte.jello.module.impl.movement.phase.*;
+import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * Stub (module): name, category, description and settings from upstream; behaviour is lane M2's.
- * Upstream: module.impl.movement.Phase.
+ * Port of upstream {@code movement/Phase}: modes in upstream order; NoClip, FullBlock, VClip and Vanilla are ported,
+ * NCP, Unfull and Miniblox (P2) stay F3's stubs. While on, the in-wall and fire overlays are hidden.
  */
 @InDevelopment
 public class Phase extends ModuleWithModuleSettings {
-	public Phase() {
-		super(ModuleCategory.MOVEMENT, "Phase", "Allows you to go through blocks", new FullBlockPhase(), new NCPPhase(), new NoClipPhase(), new UnfullPhase(), new VClipPhase(), new VanillaPhase(), new MinibloxPhase());
-	}
+    public Phase() {
+        super(ModuleCategory.MOVEMENT, "Phase", "Allows you to go through blocks", new FullBlockPhase(), new NCPPhase(), new NoClipPhase(),
+                new UnfullPhase(), new VClipPhase(), new VanillaPhase(), new MinibloxPhase());
+    }
+
+    @EventTarget
+    public void onRenderFire(EventRenderFire event) {
+        event.setFireHeight(0.0F);
+        event.cancelled = true;
+    }
 }

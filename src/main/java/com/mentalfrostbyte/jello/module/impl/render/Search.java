@@ -6,10 +6,8 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.search.ChunkRegion;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.PendingRender;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.BlockListSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -41,8 +39,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * BlockESP (display name was "Search"; Meteor parity rename, the legacy name keeps old configs). Same settings, same look: a wire
- * box at α .14 around every matching block, through walls.
+ * Search, its 1.16 name ("BlockESP", the Meteor name it had for a while, is a legacy name, so configs saved under it
+ * still load). Same settings, same look: a wire box at α .14 around every matching block, through walls.
  * <p>
  * Rewritten scan (research 03 §9: "changed chunks are never rescanned; world reads happen off-thread"):
  * <ul>
@@ -54,7 +52,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ul>
  * "Blocks" is a {@link BlockListSetting}; it reads the old string list of block ids.
  */
-@InDevelopment
 public class Search extends Module {
     private static final int CHUNKS_PER_TICK = 4;
 
@@ -68,8 +65,8 @@ public class Search extends Module {
     private int tickCounter = 0;
 
     public Search() {
-        super(ModuleCategory.RENDER, "BlockESP", "Searches blocks through the world");
-        this.addLegacyName("Search");
+        super(ModuleCategory.RENDER, "Search", "Searches blocks through the world");
+        this.addLegacyName("BlockESP");
         this.registerSetting(this.chunkRangeSetting = new NumberSetting<>("Chunk Range", "Range at which search scans blocks", 5.0F, 1.0F, 12.0F, 1.0F));
         this.registerSetting(this.tickDelay = new NumberSetting<>("Tick Delay", "Delay between each refresh (greatly increases performance)", 50, 0, 500, 50));
         this.registerSetting(this.showHolesSetting = new BooleanSetting("Holes", "Shows 1x1 explosion protection holes", false));
@@ -217,7 +214,7 @@ public class Search extends Module {
                 double x = (double) pos.getX() - cam.x;
                 double y = (double) pos.getY() - cam.y;
                 double z = (double) pos.getZ() - cam.z;
-                PendingRender.renderWireframeBox(new BoundingBox(x, y, z, x + 1.0, y + 1.0, z + 1.0), color);
+                RenderUtil.renderWireframeBox(new BoundingBox(x, y, z, x + 1.0, y + 1.0, z + 1.0), color);
             }
         }
         GL11.glEnable(GL11.GL_DEPTH_TEST);

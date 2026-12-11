@@ -754,12 +754,12 @@ public final class GL11 {
         GlState.colorMaskG = green;
         GlState.colorMaskB = blue;
         GlState.colorMaskA = alpha;
-        if (!(red && green && blue && alpha)) {
-            GlState.unsupported("glColorMask(false) (stencil mask emulation)");
-        }
     }
 
-    /** Stencil state is recorded; mask-target emulation (doc 04 section 6.4) is TODO lane B. */
+    /**
+     * Stencil state is recorded. The 1-bit masks Sigma uses are emulated with mask textures: {@code GlWorld} in world
+     * mode, {@code GuiMasks} in 2D frames.
+     */
     public static void glStencilFunc(int func, int ref, int mask) {
         GlState.stencilFunc = func;
         GlState.stencilRef = ref;
@@ -801,11 +801,19 @@ public final class GL11 {
 
     // ================================================================ framebuffer
 
-    /** Clears are not emulated in GUI passes yet (stencil/BlurEngine use them; TODO lane B). */
+    /** Stencil clears are emulated (world mode and 2D frames); other clears are not emulated (BlurEngine uses them). */
     public static void glClear(int mask) {
         if ((mask & GL_STENCIL_BUFFER_BIT) != 0) {
-            GlState.unsupported("glClear(GL_STENCIL_BUFFER_BIT)");
+            if (GlWorld.active) {
+                GlWorld.clearStencil();
+            } else if ((GlState.stencilWriteMask & 1) != 0) {
+                GuiMasks.clear(GlWorld.clearStencilValue());
+            }
         }
+    }
+
+    public static void glClearStencil(int s) {
+        GlWorld.setClearStencil(s);
     }
 
     public static void glClearColor(float red, float green, float blue, float alpha) {
@@ -836,18 +844,24 @@ public final class GL11 {
      * Framebuffer readback. TODO(B): FramebufferReadback service (doc 04 section 6.2); until then the buffer is
      * filled with zeros.
      */
+    /**
+     * Reads the main render target (GL_RGBA, GL_RGB or GL_BGRA unsigned bytes, GL layout); see
+     * {@link FramebufferReadback}. Pixels outside the target, or of other formats, read as zero.
+     */
     public static void glReadPixels(int x, int y, int width, int height, int format, int type, ByteBuffer pixels) {
-        GlState.unsupported("glReadPixels");
         for (int i = pixels.position(); i < pixels.limit(); i++) {
             pixels.put(i, (byte) 0);
+        }
+
+        if (!FramebufferReadback.read(x, y, width, height, format, type, pixels)) {
+            GlState.unsupported("glReadPixels(format " + format + ", type " + type + ")");
         }
     }
 
     public static void glReadPixels(int x, int y, int width, int height, int format, int type, IntBuffer pixels) {
-        GlState.unsupported("glReadPixels");
-        for (int i = pixels.position(); i < pixels.limit(); i++) {
-            pixels.put(i, 0);
-        }
+        ByteBuffer bytes = ByteBuffer.allocateDirect(pixels.remaining() * 4).order(java.nio.ByteOrder.nativeOrder());
+        glReadPixels(x, y, width, height, format, type, bytes);
+        pixels.duplicate().put(bytes.asIntBuffer());
     }
 
     public static void glFlush() {

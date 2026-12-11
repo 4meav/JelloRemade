@@ -1,0 +1,37 @@
+{
+  "alts": [
+    {
+      "bans": [],
+      "email": "CaptureAlt",
+      "password": "",
+      "token": "",
+      "knownName": "CaptureAlt",
+      "knownUUID": "8667ba71-b85a-4004-af54-457a9734eed7",
+      "useCount": 3,
+      "lastUsed": 1599913600000,
+      "dateAdded": 1597408000000
+    },
+    {
+      "bans": [],
+      "email": "SecondAlt",
+      "password": "",
+      "token": "",
+      "knownName": "SecondAlt",
+      "knownUUID": "8667ba71-b85a-4004-af54-457a9734eed7",
+      "useCount": 0,
+      "lastUsed": 0,
+      "dateAdded": 1597408000000
+    },
+    {
+      "bans": [],
+      "email": "Third_Alt_Name",
+      "password": "",
+      "token": "",
+      "knownName": "Third_Alt_Name",
+      "knownUUID": "8667ba71-b85a-4004-af54-457a9734eed7",
+      "useCount": 12,
+      "lastUsed": 1599996400000,
+      "dateAdded": 1597408000000
+    }
+  ]
+}

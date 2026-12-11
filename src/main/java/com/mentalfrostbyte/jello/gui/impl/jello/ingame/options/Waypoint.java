@@ -46,7 +46,7 @@ public class Waypoint extends Element {
       this.field21294 = var6;
       this.field20883 = true;
       this.setWaypoint(waypoint);
-      this.addToList(this.goButton = new GoButton(this, "go", var5 - 95, var6 / 2 - 15));
+      this.addToList(this.goButton = new GoButton(this, "go", var5 - 78, var6 / 2 - 15));
    }
 
    /** W2: refreshes the row after an edit without rebuilding the list. */
@@ -92,18 +92,20 @@ public class Waypoint extends Element {
          RenderUtil.drawRoundedRect2((float) this.xA, (float) (this.yA + 14), 3.0F, (float) (this.heightA - 28), JelloDraw.BLUE);
       }
 
+      // W2: name and detail stop short of the Go button (when shown) or the drag handle.
+      int textW = (this.goButton.isSelfVisible() ? this.goButton.getXA() : this.widthA - 43) - 4 - 68;
       RenderUtil.drawString(
          ResourceRegistry.JelloLightFont20,
          (float)(this.xA + 68),
          (float)(this.yA + 14),
-         this.field21291,
+         JelloDraw.fit(ResourceRegistry.JelloLightFont20, this.field21291, textW),
               RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.8F)
       );
       RenderUtil.drawString(
          ResourceRegistry.JelloLightFont14,
          (float)(this.xA + 68),
          (float)(this.yA + 38),
-         this.detailLine(),
+         JelloDraw.fit(ResourceRegistry.JelloLightFont14, this.detailLine(), textW),
               RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F)
       );
       int var5 = this.widthA - 43;
@@ -125,8 +127,8 @@ public class Waypoint extends Element {
       );
       RenderUtil.drawCircle((float)(this.xA + 35), (float)(this.yA + this.heightA / 2), 17.0F, this.field21293);
       // W2: the icon on a white disc just below-right of the colour disc, like a badge.
-      RenderUtil.drawCircle((float)(this.xA + 44), (float)(this.yA + this.heightA / 2 + 9), 14.0F, ClientColors.LIGHT_GREYISH_BLUE.getColor());
-      JelloDraw.item(WaypointIconItems.stack(this.waypoint.icon()), this.xA + 39, this.yA + this.heightA / 2 + 4, 10);
+      RenderUtil.drawCircle((float)(this.xA + 45), (float)(this.yA + this.heightA / 2 + 8), 18.0F, ClientColors.LIGHT_GREYISH_BLUE.getColor());
+      JelloDraw.item(WaypointIconItems.stack(this.waypoint.icon()), this.xA + 38, this.yA + this.heightA / 2 + 1, 14);
       RenderUtil.drawRoundedRect(
          (float)this.xA, (float)this.yA, (float)this.widthA, (float)this.heightA, 14.0F, partialTicks * 0.2F * this.field21289.calcPercent()
       );

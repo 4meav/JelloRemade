@@ -1,39 +1,80 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.AACSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.BoostSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.CubecraftSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.GommeSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.HypixelNewSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.HypixelSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.InvadedSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.LegitSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.LowHopSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.MinemenSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.MineplexSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.NCPSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.OldAACSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.SlowHopSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.TestSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.UpdatedNCPSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.VanillaSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.VerusSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.ViperMCSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.VulcanSpeed;
-import com.mentalfrostbyte.jello.module.impl.movement.speed.YPortSpeed;
-import com.mentalfrostbyte.jello.module.settings.impl.*;
+import com.mentalfrostbyte.jello.module.impl.movement.speed.*;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * Stub (module): name, category, description and settings from upstream; behaviour is lane M2's.
- * Upstream: module.impl.movement.Speed.
+ * Port of upstream {@code movement/Speed}: the 21 upstream modes in upstream order (config index), plus "Strafe"
+ * (new, Meteor parity, 07 §B.3) at the end so old configs keep their mode index.
+ * <ul>
+ *   <li>Day one: Vanilla, Strafe, Legit, SlowHop, Boost, LowHop. The other modes are P2 and stay F3's stubs.</li>
+ *   <li>The lagback packet arrives on the netty thread; the counter reset and the toggle run on the client thread.</li>
+ * </ul>
  */
-@InDevelopment
 public class Speed extends ModuleWithModuleSettings {
-	public Speed() {
-		super(ModuleCategory.MOVEMENT, "Speed", "Vroom vroom", new VanillaSpeed(), new UpdatedNCPSpeed(), new HypixelSpeed(), new HypixelNewSpeed(), new AACSpeed(), new OldAACSpeed(), new ViperMCSpeed(), new SlowHopSpeed(), new NCPSpeed(), new LegitSpeed(), new CubecraftSpeed(), new YPortSpeed(), new MinemenSpeed(), new BoostSpeed(), new VerusSpeed(), new VulcanSpeed(), new LowHopSpeed(), new InvadedSpeed(), new MineplexSpeed(), new GommeSpeed(), new TestSpeed());
-		this.registerSetting(new BooleanSetting("Lag back checker", "Disable speed when you get lag back", true));
-	}
+    /** Ticks since the last server teleport; HypixelSpeed and others read it. Client thread only. */
+    public static int tickCounter;
+
+    public Speed() {
+        super(
+                ModuleCategory.MOVEMENT,
+                "Speed",
+                "Vroom vroom",
+                new VanillaSpeed(),
+                new UpdatedNCPSpeed(),
+                new HypixelSpeed(),
+                new HypixelNewSpeed(),
+                new AACSpeed(),
+                new OldAACSpeed(),
+                new ViperMCSpeed(),
+                new SlowHopSpeed(),
+                new NCPSpeed(),
+                new LegitSpeed(),
+                new CubecraftSpeed(),
+                new YPortSpeed(),
+                new MinemenSpeed(),
+                new BoostSpeed(),
+                new VerusSpeed(),
+                new VulcanSpeed(),
+                new LowHopSpeed(),
+                new InvadedSpeed(),
+                new MineplexSpeed(),
+                new GommeSpeed(),
+                new TestSpeed(),
+                new StrafeSpeed()
+        );
+        this.registerSetting(new BooleanSetting("Lag back checker", "Disable speed when you get lag back", true));
+        tickCounter = 0;
+    }
+
+    @EventTarget
+    public void onTick(EventUpdate event) {
+        tickCounter++;
+    }
+
+    @EventTarget
+    public void onReceivePacket(EventReceivePacket event) {
+        if (!(event.packet instanceof ClientboundPlayerPositionPacket)) {
+            return;
+        }
+
+        mc.execute(() -> {
+            if (mc.player == null) {
+                return;
+            }
+
+            tickCounter = 0;
+            if (this.isEnabled() && this.getBooleanValueFromSettingName("Lag back checker") && mc.player.tickCount > 2) {
+                Client.getInstance().notificationManager.send("Speed", "Disabled speed due to lagback.");
+                this.toggle();
+            }
+        });
+    }
 }

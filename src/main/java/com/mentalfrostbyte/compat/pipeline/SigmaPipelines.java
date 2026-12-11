@@ -7,9 +7,13 @@ import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
@@ -88,6 +92,201 @@ public final class SigmaPipelines {
                     .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
                     .build());
 
+    /**
+     * {@link #GUI_COLOR} with {@code GL_BLEND} off: 1.16 RenderUtil fills end with {@code disableBlend()} and Slick text
+     * inherits that state, so text and fills after them are drawn unblended (alpha test only).
+     */
+    public static final RenderPipeline GUI_COLOR_OPAQUE = RenderPipelines.register(
+            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+                    .withLocation(id("pipeline/gui_color_opaque"))
+                    .withVertexShader(id("core/gui_color"))
+                    .withFragmentShader(id("core/gui_color"))
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .build());
+
+    /** {@link #GUI_TEX} with {@code GL_BLEND} off. */
+    public static final RenderPipeline GUI_TEX_OPAQUE = RenderPipelines.register(
+            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+                    .withLocation(id("pipeline/gui_tex_opaque"))
+                    .withVertexShader(id("core/gui_tex"))
+                    .withFragmentShader(id("core/gui_tex"))
+                    .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .build());
+
+    /**
+     * Jello's floating panel with its drop shadow, computed per pixel ({@code core/gui_rounded}): UV0 is the offset from
+     * the panel's inner rectangle in corner radii. Always blended, as 1.16's textured version was.
+     */
+    public static final RenderPipeline GUI_ROUNDED = RenderPipelines.register(
+            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+                    .withLocation(id("pipeline/gui_rounded"))
+                    .withVertexShader(id("core/gui_tex"))
+                    .withFragmentShader(id("core/gui_rounded"))
+                    .build());
+
+    /** Parameters of {@link #BLUR116}: {@code vec2 BlurDir; float Radius;} (std140). */
+    public static final BindGroupLayout SIGMA_BLUR = BindGroupLayout.builder()
+            .withUniform("SigmaBlur", UniformType.UNIFORM_BUFFER)
+            .build();
+
+    /**
+     * One pass of 1.16's {@code blur} post program (box of {@code 2 * Radius + 1} texels along {@code BlurDir}), as a
+     * full-screen triangle: {@code InSampler} in, the render pass's color target out, no blending.
+     */
+    public static final RenderPipeline BLUR116 = RenderPipelines.register(
+            RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                    .withLocation(id("pipeline/blur116"))
+                    .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+                    .withFragmentShader(id("core/blur116"))
+                    .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
+                    .withBindGroupLayout(SIGMA_BLUR)
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                    .build());
+
+    /** GUI stencil emulation: a draw into a mask texture (writes 1 where the fragment passes scissor and alpha test). */
+    public static final RenderPipeline GUI_MASK_WRITE = RenderPipelines.register(
+            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+                    .withLocation(id("pipeline/gui_mask_write"))
+                    .withVertexShader(id("core/gui_color"))
+                    .withFragmentShader(id("core/gui_color"))
+                    .withShaderDefine("SIGMA_GUI_MASK_WRITE")
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .build());
+
+    /**
+     * GUI pipelines tested against a stencil mask texture ({@code Sampler1}), by {@code [textured][blend]}; the test
+     * (pass where set / clear) is packed into the alpha-test value times 32.
+     */
+    private static final RenderPipeline[][] GUI_MASKED = new RenderPipeline[2][2];
+
+    static {
+        for (int t = 0; t < 2; t++) {
+            for (int b = 0; b < 2; b++) {
+                String name = t == 1 ? "gui_tex" : "gui_color";
+                RenderPipeline.Builder builder = RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+                        .withLocation(id("pipeline/" + name + "_masked" + (b == 1 ? "" : "_opaque")))
+                        .withVertexShader(id("core/" + name))
+                        .withFragmentShader(id("core/" + name))
+                        .withShaderDefine("SIGMA_GUI_MASK_TEST")
+                        .withBindGroupLayout(t == 1 ? BindGroupLayouts.SAMPLER0_SAMPLER1 : BindGroupLayouts.SAMPLER1);
+                if (b == 0) {
+                    builder.withColorTargetState(ColorTargetState.DEFAULT);
+                }
+
+                GUI_MASKED[t][b] = RenderPipelines.register(builder.build());
+            }
+        }
+    }
+
+    /** The GUI pipeline for the GL texture and blend state. */
+    public static RenderPipeline gui(boolean textured, boolean blend) {
+        return textured ? (blend ? GUI_TEX : GUI_TEX_OPAQUE) : (blend ? GUI_COLOR : GUI_COLOR_OPAQUE);
+    }
+
+    /** As {@link #gui(boolean, boolean)}, tested against a GUI stencil mask when {@code masked}. */
+    public static RenderPipeline gui(boolean textured, boolean blend, boolean masked) {
+        return masked ? GUI_MASKED[textured ? 1 : 0][blend ? 1 : 0] : gui(textured, blend);
+    }
+
+    /**
+     * World mode format (GL 1.x drawing inside {@code EventRender3D}): {@code Position} clip-space x, y, z, {@code Color},
+     * {@code UV0} texture coordinate, {@code UV3} = (clip w, packed alpha test). Transform and wide-line expansion run on
+     * the CPU, so the shaders take clip coordinates as they are.
+     */
+    public static final VertexFormat SIGMA_WORLD_FORMAT = VertexFormat.builder(0)
+            .addAttribute("Position", GpuFormat.RGB32_FLOAT)
+            .addAttribute("Color", GpuFormat.RGBA8_UNORM)
+            .addAttribute("UV0", GpuFormat.RG32_FLOAT)
+            .addAttribute("UV3", GpuFormat.RG32_FLOAT)
+            .build();
+
+    private static final RenderPipeline.Snippet SIGMA_WORLD_SNIPPET = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withColorTargetState(new ColorTargetState(SIGMA_BLEND))
+            .withCull(false)
+            .withVertexBinding(0, SIGMA_WORLD_FORMAT)
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .buildSnippet();
+
+    /** Stencil emulation of a world pipeline: none, color draw tested against the mask, or a write into the mask. */
+    public static final int MASK_NONE = 0, MASK_TEST = 1, MASK_WRITE = 2;
+
+    private static final BindGroupLayout SIGMA_MASK = BindGroupLayout.builder()
+            .withUniform("SigmaMask", UniformType.COMBINED_IMAGE_SAMPLER)
+            .build();
+
+    /**
+     * World pipelines by {@code [mask kind][textured][CompareOp ordinal + 1]}, depth index 0 = no depth test. Depth is
+     * never written.
+     */
+    private static final RenderPipeline[][][][] WORLD = new RenderPipeline[3][2][2][CompareOp.values().length + 1];
+
+    static {
+        // The common variants are registered so they compile with the resource reload; the rest compile on first use.
+        for (int textured = 0; textured < 2; textured++) {
+            boolean t = textured == 1;
+            WORLD[MASK_NONE][1][textured][0] = RenderPipelines.register(worldPipeline(t, true, null, MASK_NONE));
+            WORLD[MASK_NONE][1][textured][CompareOp.GREATER_THAN_OR_EQUAL.ordinal() + 1] =
+                    RenderPipelines.register(worldPipeline(t, true, CompareOp.GREATER_THAN_OR_EQUAL, MASK_NONE));
+            WORLD[MASK_TEST][1][textured][0] = RenderPipelines.register(worldPipeline(t, true, null, MASK_TEST));
+            WORLD[MASK_WRITE][0][textured][0] = RenderPipelines.register(worldPipeline(t, false, null, MASK_WRITE));
+        }
+    }
+
+    /**
+     * The world pipeline for a texture state, blend state, depth test and stencil emulation kind.
+     *
+     * @param depthTest the 26.x (reverse Z) compare op, or null for no depth test
+     * @param maskKind  {@link #MASK_NONE}, {@link #MASK_TEST} or {@link #MASK_WRITE} (mask writes ignore blend and depth)
+     */
+    public static RenderPipeline world(boolean textured, boolean blend, @Nullable CompareOp depthTest, int maskKind) {
+        if (maskKind == MASK_WRITE) {
+            depthTest = null;
+            blend = false;
+        }
+
+        int b = blend ? 1 : 0;
+        int t = textured ? 1 : 0;
+        int d = depthTest == null ? 0 : depthTest.ordinal() + 1;
+        RenderPipeline pipeline = WORLD[maskKind][b][t][d];
+        if (pipeline == null) {
+            pipeline = worldPipeline(textured, blend, depthTest, maskKind);
+            WORLD[maskKind][b][t][d] = pipeline;
+        }
+
+        return pipeline;
+    }
+
+    private static RenderPipeline worldPipeline(boolean textured, boolean blend, @Nullable CompareOp depthTest, int maskKind) {
+        String name = textured ? "world_tex" : "world_color";
+        String suffix = (maskKind == MASK_TEST ? "_mask_test" : maskKind == MASK_WRITE ? "_mask_write" : "")
+                + (blend || maskKind == MASK_WRITE ? "" : "_opaque")
+                + (depthTest == null ? "" : "_depth_" + depthTest.name().toLowerCase(java.util.Locale.ROOT));
+        RenderPipeline.Builder builder = RenderPipeline.builder(SIGMA_WORLD_SNIPPET)
+                .withLocation(id("pipeline/" + name + suffix))
+                .withVertexShader(id("core/" + name))
+                .withFragmentShader(id("core/" + name))
+                .withDepthStencilState(depthTest == null ? Optional.empty() : Optional.of(new DepthStencilState(depthTest, false)));
+        if (textured) {
+            builder.withBindGroupLayout(BindGroupLayouts.SAMPLER0);
+        }
+
+        if (!blend) {
+            builder.withColorTargetState(ColorTargetState.DEFAULT);
+        }
+
+        if (maskKind == MASK_TEST) {
+            builder.withShaderDefine("SIGMA_MASK_TEST").withBindGroupLayout(SIGMA_MASK);
+        } else if (maskKind == MASK_WRITE) {
+            // The mask target: no blending, the fragment writes the mask value.
+            builder.withShaderDefine("SIGMA_MASK_WRITE").withColorTargetState(ColorTargetState.DEFAULT);
+        }
+
+        return builder.build();
+    }
+
     private SigmaPipelines() {
     }
 
@@ -149,7 +348,7 @@ public final class SigmaPipelines {
         };
 
         try (source) {
-            for (RenderPipeline pipeline : List.of(GUI_COLOR, GUI_TEX)) {
+            for (RenderPipeline pipeline : List.of(GUI_COLOR, GUI_TEX, GUI_COLOR_OPAQUE, GUI_TEX_OPAQUE, GUI_ROUNDED, BLUR116)) {
                 CompiledRenderPipeline compiled = RenderSystem.getDevice()
                         .compilePipeline(pipeline, source, Util.backgroundExecutor())
                         .join()

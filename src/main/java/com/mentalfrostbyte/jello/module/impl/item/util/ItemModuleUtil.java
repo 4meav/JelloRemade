@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.item.util;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.managers.ModuleManager;
+import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.game.player.InvManagerUtil;
 import com.mentalfrostbyte.jello.util.game.player.tracker.PlayerStateTracker;
 import com.mentalfrostbyte.jello.util.game.player.tracker.SlotChangeTracker;
@@ -18,6 +20,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
@@ -29,6 +33,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -313,7 +318,7 @@ public final class ItemModuleUtil {
 
     /**
      * True when nothing in the inventory hits harder than {@code stack} (upstream {@code InvManager.method16431}). With
-     * {@code swordsOnly} (InventoryTweaks "Sword") only swords compete and only a sword can be best.
+     * {@code swordsOnly} (InvManager "Sword") only swords compete and only a sword can be best.
      */
     public static boolean isBestWeapon(ItemStack stack, boolean swordsOnly) {
         if (swordsOnly && !stack.is(ItemTags.SWORDS)) {
@@ -401,6 +406,39 @@ public final class ItemModuleUtil {
     /** Registry path of the item ({@code "wheat_seeds"}); replaces upstream's localized-name substring checks. */
     public static String itemPath(ItemStack stack) {
         return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Shared lookups
+
+    /** The first registered module with one of {@code names}, or null. By name so renames and lane moves do not break the build. */
+    public static @Nullable Module findModule(String... names) {
+        ModuleManager manager = Client.getInstance().moduleManager;
+        if (manager == null) {
+            return null;
+        }
+        for (String name : names) {
+            Module module = manager.getModuleByName(name);
+            if (module != null) {
+                return module;
+            }
+        }
+        return null;
+    }
+
+    /** Upstream {@code hasNegativePotionEffects}: poison, instant damage, slowness or weakness. */
+    public static boolean hasNegativeEffects(ItemStack stack) {
+        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
+        if (contents == null) {
+            return false;
+        }
+        for (MobEffectInstance effect : contents.getAllEffects()) {
+            if (effect.getEffect().is(MobEffects.POISON) || effect.getEffect().is(MobEffects.INSTANT_DAMAGE)
+                    || effect.getEffect().is(MobEffects.SLOWNESS) || effect.getEffect().is(MobEffects.WEAKNESS)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------------------------------------------------------

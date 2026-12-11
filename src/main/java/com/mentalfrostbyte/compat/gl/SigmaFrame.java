@@ -1,9 +1,17 @@
 package com.mentalfrostbyte.compat.gl;
 
+import com.mentalfrostbyte.Client;
 import com.mojang.blaze3d.platform.Window;
+import com.mojang.logging.LogUtils;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import org.joml.Matrix4f;
+import org.slf4j.Logger;
+
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A Sigma drawing pass, replacing the 1.16 frame hook ({@code GameRenderer} lines 630-655) and the start of
@@ -21,8 +29,13 @@ import net.minecraft.client.renderer.state.gui.GuiRenderState;
  * {@code begin} sets up the 1.16 Sigma matrices (one Sigma unit = {@link #scaleFactor} framebuffer px, independent of
  * the 26.x GUI scale), an empty scissor stack and the alpha-test state of the context. Draw calls made outside a frame
  * are dropped with a one-time warning.
+ * <p>
+ * World mode ({@link #beginWorld}/{@link #endWorld}, run by {@link #runWorldPass}) is the 1.16 {@code EventRender3D}
+ * pass: GL calls draw camera-relative world geometry into the level instead.
  */
 public final class SigmaFrame {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     /**
      * Framebuffer-to-window pixel ratio (1.16 {@code GuiManager.scaleFactor}): 1 on Windows, 2 on Retina/HiDPI.
      * Recomputed from the window at every {@link #begin} unless {@link #scaleFactorOverride} is positive.
@@ -55,6 +68,15 @@ public final class SigmaFrame {
 
         updateScaleFactor();
         GlState.beginFrame(renderState, scaleFactor, hudContext);
+        if (!hudContext) {
+            FramebufferReadback.onScreenFrame();
+        }
+    }
+
+    /** Called once per frame after vanilla drew the GUI (frame readback for {@code glReadPixels}). */
+    public static void afterGuiRendered() {
+        GuiMasks.endOfFrame();
+        FramebufferReadback.afterGui();
     }
 
     public static void end() {
@@ -71,6 +93,115 @@ public final class SigmaFrame {
 
     public static boolean isActive() {
         return depth > 0;
+    }
+
+    // ---------------------------------------------------------------- world mode
+
+    private static final List<Runnable> worldPassListeners = new CopyOnWriteArrayList<>();
+    private static final List<Runnable> afterWorldPass = new java.util.ArrayList<>();
+    private static boolean worldActive;
+
+    /**
+     * Registers code to run in every world pass (the 1.16 {@code EventRender3D} point: end of the main level pass,
+     * before the hand), inside a world frame. The event bridge registers {@code EventRender3D} dispatch here.
+     */
+    public static void addWorldPassListener(Runnable listener) {
+        worldPassListeners.add(listener);
+    }
+
+    /**
+     * Runs the world pass. Called by {@code mixin.render.GameRendererMixin} with the level's projection and camera rotation.
+     * Skipped without a level or player, or when {@code Client.dontRenderHand} is set, as in 1.16.
+     */
+    public static void runWorldPass(Matrix4f levelProjection, Matrix4f viewRotation, float depthFar) {
+        Minecraft mc = Minecraft.getInstance();
+        if (worldPassListeners.isEmpty() || worldActive || depth > 0 || mc.level == null || mc.player == null || Client.dontRenderHand) {
+            return;
+        }
+
+        beginWorld(levelProjection, viewRotation, depthFar);
+        try {
+            for (Runnable listener : worldPassListeners) {
+                try {
+                    listener.run();
+                } catch (RuntimeException e) {
+                    LOGGER.error("Sigma world pass listener failed", e);
+                }
+            }
+        } finally {
+            endWorld();
+        }
+    }
+
+    /**
+     * Starts a world frame: GL calls draw into the level (camera-relative world space) until {@link #endWorld}. The
+     * initial state is 1.16's around {@code EventRender3D}: modelview = camera rotation only, projection = the level
+     * projection, depth test off, no depth write. {@code glGetFloatv}/{@code glGetIntegerv} return the world matrices
+     * and viewport, so {@code RenderUtil.worldToScreen} works inside it.
+     *
+     * @param levelProjection the projection the level was drawn with (26.x conventions, view bobbing included)
+     * @param viewRotation    the camera rotation (26.x {@code CameraRenderState.viewRotationMatrix})
+     * @param depthFar        the camera's far plane ({@code CameraRenderState.depthFar})
+     */
+    public static void beginWorld(Matrix4f levelProjection, Matrix4f viewRotation, float depthFar) {
+        if (worldActive || depth > 0) {
+            throw new IllegalStateException("Sigma world frame started inside another Sigma frame");
+        }
+
+        worldActive = true;
+        GlState.beginWorldFrame(levelProjection, viewRotation, depthFar);
+    }
+
+    public static void endWorld() {
+        if (!worldActive) {
+            return;
+        }
+
+        worldActive = false;
+        try {
+            GlState.endWorldFrame();
+        } finally {
+            for (Runnable task : afterWorldPass) {
+                try {
+                    task.run();
+                } catch (RuntimeException e) {
+                    LOGGER.error("Sigma after-world-pass task failed", e);
+                }
+            }
+
+            afterWorldPass.clear();
+        }
+    }
+
+    /**
+     * Runs {@code task} once, after this world frame's drawing has been submitted (1.16 {@code @LowestPriority}
+     * {@code EventRender3D} listeners saw the other listeners' drawing in the framebuffer). Only inside a world frame.
+     */
+    public static void afterWorldPass(Runnable task) {
+        if (worldActive) {
+            afterWorldPass.add(task);
+        }
+    }
+
+    public static boolean isWorldActive() {
+        return worldActive;
+    }
+
+    /**
+     * R4: while the GL stencil test is enabled in this world frame, stencil tests read the silhouettes vanilla drew
+     * into its entity outline target this frame (entities that glow) instead of the stencil mask. Reset when
+     * {@code GL_STENCIL_TEST} is disabled and at the end of the world frame. Without glowing entities in view the
+     * silhouette mask is empty.
+     */
+    public static void useEntityOutlineMask() {
+        if (worldActive) {
+            GlWorld.entityMaskSource = true;
+        }
+    }
+
+    /** Called by {@code mixin.render.LevelRendererMixin} once vanilla drew the entity silhouettes for this frame. */
+    public static void onEntityOutlineDrawn(GpuTexture outlineColor) {
+        GlWorld.captureEntityOutline(outlineColor);
     }
 
     /** GUI-scaled units of 26.x per Sigma pixel unit: {@code scaleFactor / guiScale}. */

@@ -2,7 +2,13 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.capture",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"DeltaTrackerTimerAccessor",
+		"GameRendererCaptureMixin",
+		"MainMenuScreenCaptureMixin",
+		"MinecraftCaptureMixin",
+		"ModuleManagerCaptureMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},

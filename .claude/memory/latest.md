@@ -23,7 +23,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - MC 26.3
 
 ## State of `main`
-- **Tip:** `a39c048` (Phase 1 merges: D clickSlot `7b766c7`, M4 `2d84386`, M1 `7277b03`, A batch 1 `3778d3a`, M3 `804f0c5`, W2 `719c592`, C1 batch 1 `a39c048`). Build green, 30/30 tests, runClient boots clean. contracts-v1 = `b7abff9`. Test fix CR-M3-4 = `7968ae1`.
+- **Tip:** `2a446d8`+ (~04:10). Since b53d8e4: deps (Sodium compileOnly, ViaFabricPlus dev `-PwithVia`, MinecraftAuth nested) d86b713; A batches 4-5 + screen-bind fix; M1/M2(x2)/M3/M5(x2)/M6/M7/C1/C2(x3)/D/B(drawItem, blur, R5, AA, PiP crash fix e1f6c7c)/W2(x2); agents FARM, HWY, PREVIEW, VIA, MU, ESPE merged + registered. Build green, boot clean @9c5f5ba.
 - **Screens:** new-client SwitchScreen and LoadingScreen verified (`SigmaRemade-progress/f4/`); old-client targets in `SigmaRemade-progress/v/`.
 - **Verified:** build green, 22/22 tests pass, and `runClient` boots ("Sigma 5.1.0b16 loaded", no mixin errors).
 - **Merged:**
@@ -73,6 +73,17 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - **Lanes report** `hand-in @sha: <what>`; the integrator merges continuously.
 - **Checkpoint reports:** 05:00, 06:30, 08:00, 09:30 PST.
 
+## User decisions (2026-12-11 ~03:05)
+- **Jello client only.** Classic/Sigma mode is not a priority; it only needs to not crash. All lanes and agents are told.
+- The user asked for many new features and for agents to build them. Over Remote Control, sessions can't be started mid-turn, so they run as background Agent-tool agents in worktrees (`.claude/worktrees/agent-*`, branches `worktree-agent-*`). Each final report gives the branch, sha, and the ModuleRegistry / `fabric.mod.json` lines the integrator applies at merge.
+- **RAM limit:** 31 GB total, about 5 GB free with 16 sessions and 7 agents running. Launch queued agents one at a time as running ones finish; see the queue in pending_tasks.md.
+- **Goto works end to end:** W1's 2000-block run in a fresh instance ARRIVED. W1's follow-up fixes are uncommitted, waiting for the user's approval in W1's session.
+
+## User decisions ~03:35-04:00
+- Approved all 3 downloads (done, in build). W1 commit still needs the user's OK in W1's session.
+- Polish list routed: B = alert frosted glass (readback), AA (done), native-res rounded shader, sounds.json, SDF Unicode font + tabular digits, drawEntityState for C2; C1 = springs, momentum scroll, shared-element transitions, GUI-scale-4/720p captures.
+- Lane UX background agent (Spotlight Ctrl+Space, status pill, Maps upgrades via W2 patch, Now Playing, first-run tour); patches in docs/ux-patches go via integrator; send user screenshots per feature.
+
 ## Phase 1 blockers (as of ~03:00)
 - W1 pathing merged (`b0f3a03`). W2 is verifying Goto end to end with a dev harness (`mixin/w2dev`, env `SIGMA_W2_TEST`; remove in Phase 2). Map tiles are still pending from W1.
 - The 12 M4 modules are blocked on A's EventRender3D plus B's world mode (R1/R2).
@@ -92,3 +103,5 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 | Phase 2 | from 09:30 |
 | Day-one release jar | about 11:30 PST |
 | P1 leftovers, P2, anti-aliasing calibration | day 2+ |
+- 2026-12-11 06:30 parity decision (integrator, from user's "look exactly like the older client"): modules that existed in 1.16 keep their 1.16 display name, own row and default state; renames keep a config alias. Sent: M7 ChatCleaner (was "BetterChat"), M5 NoHurtCam (+CameraNoClip/"CameraTweaks"). Animation frames report-only, except the switch-screen fade-in (C2).
+- 08:00 V parity (main e7b62f5): menus 20/31 all configs, music 12/12 @1080p, clickgui shared rows 5/33, world 0/50 (MiniMap blocked on W1 commit). Routed: B minified text -> 1.16 LINEAR bitmap (decision), C2 alt manager skin/avatars, M6 toast x @720p, F4 music 1px @720p, M4 ESP on-off (search/tracers/xray). screens/maps excluded (intentional UX). All 17 1.16 renames landed (docs by F3). Main tip c88f1d1 + V merge 1340f4e. Still waiting: user "commit" in W1; user OK for DiscordPresence test.

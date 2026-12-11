@@ -3,7 +3,11 @@
 	"package": "com.mentalfrostbyte.mixin.worldrender",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"EntityRendererMixin"
+		"EntityRendererMixin",
+		"LevelExtractorBlockOutlineMixin",
+		"LevelRendererEntityOutlineMixin",
+		"LivingEntityRendererInvoker",
+		"MinecraftWorldRenderSelfTestMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

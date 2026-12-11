@@ -2,7 +2,15 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.movement",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"ClientInputMixin",
+		"KeyMappingAccessor",
+		"LivingEntityAccessor",
+		"LocalPlayerAccessor",
+		"LocalPlayerOmniSprintMixin",
+		"PlayerKeepSprintMixin",
+		"dev.MinecraftM2DevMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},

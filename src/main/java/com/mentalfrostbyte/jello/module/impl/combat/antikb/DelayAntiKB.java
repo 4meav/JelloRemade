@@ -4,7 +4,6 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -25,8 +24,6 @@ import java.util.concurrent.atomic.AtomicInteger;
  * now (upstream used an ArrayList from both threads); held packets are applied when the mode is turned off instead of
  * being lost, and dropped on world change (they belong to the old level).
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
-@InDevelopment
 public class DelayAntiKB extends Module {
     private final Queue<Packet<?>> held = new ConcurrentLinkedQueue<>();
     private final AtomicInteger delay = new AtomicInteger();

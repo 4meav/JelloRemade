@@ -1,0 +1,759 @@
+package com.mentalfrostbyte.jello.visuals.dev;
+
+import com.google.gson.JsonParser;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.managers.ModuleManager;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.ShulkerInfo;
+import com.mentalfrostbyte.jello.module.impl.player.OldHitting;
+import com.mentalfrostbyte.jello.module.impl.render.CameraNoClip;
+import com.mentalfrostbyte.jello.module.impl.render.Cape;
+import com.mentalfrostbyte.jello.module.impl.render.FreeLook;
+import com.mentalfrostbyte.jello.module.impl.render.Freecam;
+import com.mentalfrostbyte.jello.module.impl.render.Fullbright;
+import com.mentalfrostbyte.jello.module.impl.render.NoRender;
+import com.mentalfrostbyte.jello.module.impl.render.ItemPhysics;
+import com.mentalfrostbyte.jello.module.impl.render.NameProtect;
+import com.mentalfrostbyte.jello.module.impl.render.Streaming;
+import com.mentalfrostbyte.jello.module.impl.render.AntiBlind;
+import com.mentalfrostbyte.jello.module.impl.render.LowFire;
+import com.mentalfrostbyte.jello.module.impl.render.NoHurtCam;
+import com.mentalfrostbyte.jello.module.impl.render.NoServerInfo;
+import com.mentalfrostbyte.jello.module.impl.render.Zoom;
+import com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger;
+import com.mentalfrostbyte.jello.module.impl.world.Weather;
+import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
+import com.mentalfrostbyte.jello.visuals.CameraController;
+import com.mentalfrostbyte.jello.visuals.VisualsHooks;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.logging.LogUtils;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.BackupConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+
+/**
+ * Dev-only in-world check of lane M5's modules, for runClient with {@code SIGMA_M5_TEST_OUT=<folder>}. It opens the
+ * world {@code SIGMA_M5_TEST_WORLD} (default {@code m5-test}, under run/saves) from the first menu, picking the Jello
+ * mode if none is set. Once the player is in the world it enables each module through the
+ * normal {@code setState} path, drives inputs (keys, mouse turns) and the integrated server (commands, effects),
+ * saves a screenshot per step into the folder, logs PASS/FAIL checks to {@code results.txt}, and closes the game.
+ * Without the variable, or outside a development environment, it does nothing.
+ */
+public final class VisualsSelfTest {
+    private static final @Nullable String OUT = System.getenv("SIGMA_M5_TEST_OUT");
+    public static final boolean ENABLED = OUT != null && FabricLoader.getInstance().isDevelopmentEnvironment();
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String WORLD = System.getenv().getOrDefault("SIGMA_M5_TEST_WORLD", "m5-test");
+    private static final int WARMUP_TICKS = 100;
+    private static int menuTicks;
+    private static final List<Class<? extends Module>> TESTED = List.of(
+            Zoom.class, Freecam.class, FreeLook.class, CameraNoClip.class, Cape.class, Fullbright.class,
+            Weather.class, TimeChanger.class, NoRender.class, NoHurtCam.class, AntiBlind.class, LowFire.class,
+            NoServerInfo.class, OldHitting.class, ShulkerInfo.class);
+
+    /** Every M5 module, for the title-screen toggle check (the in-development ones refuse to turn on). */
+    private static final List<Class<? extends Module>> ALL_M5 = List.of(
+            Zoom.class, Freecam.class, FreeLook.class, CameraNoClip.class, Cape.class, Fullbright.class, Weather.class,
+            NoRender.class, NoHurtCam.class, AntiBlind.class, LowFire.class, NoServerInfo.class, OldHitting.class,
+            ShulkerInfo.class, NameProtect.class, Streaming.class, ItemPhysics.class);
+
+    /** {@code SIGMA_M5_TEST_MODE=classic}: only the title-screen checks, in the Classic mode, then quit. */
+    private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    /** How long the title-screen check keeps every M5 module on (per-frame hooks run with no world meanwhile). */
+    private static final int TITLE_HOLD_TICKS = 60;
+    private static final List<Module> titleHeld = new ArrayList<>();
+    private static boolean finished;
+
+    private static boolean worldRequested;
+    private static boolean backupSkipped;
+
+    private static final List<Step> STEPS = new ArrayList<>();
+    private static final List<String> RESULTS = new ArrayList<>();
+    private static int inWorldTicks;
+    private static int stepIndex;
+    private static int waited;
+    private static Vec3 playerStart = Vec3.ZERO;
+    private static float fovVanilla;
+    private static float playerYaw;
+
+    private record Step(int delay, Consumer<Minecraft> action) {
+    }
+
+    private VisualsSelfTest() {
+    }
+
+    static {
+        if (ENABLED) {
+            buildSteps();
+        }
+    }
+
+    /** End of every client tick. */
+    public static void tick(Minecraft mc) {
+        if (finished) {
+            return;
+        }
+
+        if (mc.player == null || mc.level == null) {
+            menuTick(mc);
+            return;
+        }
+
+        if (stepIndex >= STEPS.size()) {
+            return;
+        }
+
+        if (++inWorldTicks < WARMUP_TICKS) {
+            return;
+        }
+
+        Step step = STEPS.get(stepIndex);
+        if (waited++ < step.delay()) {
+            return;
+        }
+
+        waited = 0;
+        stepIndex++;
+        try {
+            step.action().accept(mc);
+        } catch (RuntimeException exception) {
+            record(false, "step " + stepIndex + " threw " + exception);
+            LOGGER.error("[M5 self-test] step {} failed", stepIndex, exception);
+        }
+    }
+
+    /** Before the world: once loading is done and a menu shows, pick the Jello mode and open the test world. */
+    private static void menuTick(Minecraft mc) {
+        if (worldRequested) {
+            // A test world saved by an older build asks for a backup first: join without one (dev runs, Mojang names).
+            if (mc.gui.screen() instanceof BackupConfirmScreen backup) {
+                if (backupSkipped) {
+                    return;
+                }
+                backupSkipped = true;
+                try {
+                    Field listener = BackupConfirmScreen.class.getDeclaredField("onProceed");
+                    listener.setAccessible(true);
+                    LOGGER.info("[M5 self-test] skipping the backup prompt");
+                    ((BackupConfirmScreen.Listener) listener.get(backup)).proceed(false, false);
+                } catch (ReflectiveOperationException exception) {
+                    LOGGER.error("[M5 self-test] could not skip the backup prompt", exception);
+                }
+                return;
+            }
+
+            // Report whatever stands between the request and the world (a confirmation screen, a loading screen).
+            if (++menuTicks % 100 == 0) {
+                Screen screen = mc.gui.screen();
+                LOGGER.info("[M5 self-test] waiting for the world, screen: {}", screen == null ? "none" : screen.getClass().getName());
+                if (menuTicks == 200) {
+                    shot("00b-waiting-for-world");
+                }
+            }
+            return;
+        }
+
+        if (mc.gui.overlay() != null || mc.gui.screen() == null) {
+            return;
+        }
+
+        if (++menuTicks % 20 == 1) {
+            LOGGER.info("[M5 self-test] menu: {}", mc.gui.screen().getClass().getName());
+        }
+
+        if (menuTicks == 40) {
+            shot("00-menu");
+        } else if (menuTicks == 50) {
+            ClientMode mode = CLASSIC ? ClientMode.CLASSIC : ClientMode.JELLO;
+            if (Client.getInstance().clientMode != mode) {
+                Client.getInstance().setupClient(mode);
+            }
+            watchListenerErrors();
+            noWorldCheck();
+            holdOnTitleScreen();
+        } else if (menuTicks == 50 + TITLE_HOLD_TICKS / 2) {
+            shot(CLASSIC ? "00c-classic-title-hold" : "00a-title-hold");
+        } else if (menuTicks == 50 + TITLE_HOLD_TICKS) {
+            releaseTitleHold();
+            if (CLASSIC) {
+                finish(mc);
+            }
+        } else if (menuTicks == 60 + TITLE_HOLD_TICKS) {
+            worldRequested = true;
+            if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+                Client.getInstance().setupClient(ClientMode.JELLO);
+            }
+            LOGGER.info("[M5 self-test] opening world {}", WORLD);
+            mc.createWorldOpenFlows().openWorld(WORLD, () -> LOGGER.error("[M5 self-test] opening {} was cancelled", WORLD));
+        }
+    }
+
+    private static void buildSteps() {
+        then(0, mc -> {
+            if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+                Client.getInstance().setupClient(ClientMode.JELLO);
+            }
+            checkWeatherMigration();
+
+            // The profile keeps whatever the last run left behind: start every module under test off and at defaults.
+            for (Class<? extends Module> type : TESTED) {
+                Module module = module(type);
+                module.setState(false);
+                module.getSettingMap().values().forEach(Setting::resetToDefault);
+            }
+            mc.options.pauseOnLostFocus = false;
+            mc.options.chatVisibility().set(ChatVisiblity.HIDDEN);
+            mc.getTutorial().setStep(TutorialSteps.NONE);
+            mc.gui.toastManager().clear();
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            command(mc, "gamemode survival @a");
+            // The saved world keeps the mobs earlier runs' night spawned; they push the player around.
+            command(mc, "difficulty peaceful");
+            command(mc, "kill @e[type=!minecraft:player]");
+            command(mc, "effect clear @a");
+            command(mc, "effect give @a resistance 600 4 true");
+            command(mc, "time set noon");
+            command(mc, "weather clear");
+            command(mc, "item replace entity @a weapon.mainhand with air");
+            mc.player.setXRot(0.0F);
+        });
+        then(40, mc -> shot("01-baseline"));
+
+        // Base FOV (for the custom-FOV module) replaces the FOV option; Zoom divides the result.
+        then(1, mc -> {
+            fovVanilla = mc.gameRenderer.mainCamera().getFov();
+            VisualsHooks.baseFov = 100.0F;
+        });
+        then(5, mc -> {
+            float expected = fovVanilla * 100.0F / mc.options.fov().get();
+            float fov = mc.gameRenderer.mainCamera().getFov();
+            check(Math.abs(fov - expected) < 0.5F, "base FOV 100: camera FOV " + fov + " (expected " + expected + ")");
+            shot("02a-basefov-100");
+        });
+
+        // Zoom
+        then(1, mc -> module(Zoom.class).setState(true));
+        then(30, mc -> {
+            check(VisualsHooks.zoom() > 3.5F, "zoom eased to " + VisualsHooks.zoom() + " (setting 4)");
+            float expected = fovVanilla * 100.0F / mc.options.fov().get() / VisualsHooks.zoom();
+            float fov = mc.gameRenderer.mainCamera().getFov();
+            check(Math.abs(fov - expected) < 0.5F, "zoom divides the base FOV: " + fov + " (expected " + expected + ")");
+            shot("02-zoom");
+        });
+        then(1, mc -> {
+            module(Zoom.class).setState(false);
+            VisualsHooks.baseFov = -1.0F;
+            check(VisualsHooks.zoomTarget == 1.0F, "zoom target reset to 1 on disable");
+        });
+        then(30, mc -> {
+            float fov = mc.gameRenderer.mainCamera().getFov();
+            check(Math.abs(fov - fovVanilla) < 0.5F, "FOV back to the option: " + fov + " (was " + fovVanilla + ")");
+        });
+
+        // Freecam: the jump key moves the camera up through KeyboardInputMixin, the player stays put.
+        then(20, mc -> {
+            playerStart = mc.player.position();
+            module(Freecam.class).setState(true);
+            check(VisualsHooks.camera != null && VisualsHooks.camera.kind() == CameraController.Kind.FREECAM, "freecam installs a camera");
+            mc.options.keyJump.setDown(true);
+        });
+        then(6, mc -> {
+            mc.options.keyJump.setDown(false);
+            CameraController camera = VisualsHooks.camera;
+            double rise = camera == null ? 0.0 : camera.position(1.0F).y - mc.player.getEyeY();
+            check(rise > 3.0, "freecam camera rose " + String.format("%.1f", rise) + " blocks above the eyes");
+            Vec3 moved = mc.player.position().subtract(playerStart);
+            check(moved.length() < 0.1, "player did not move while in freecam (moved " + moved + ")");
+            if (camera != null) {
+                camera.setRotation(camera.yaw(), 90.0F);
+            }
+        });
+        then(10, mc -> shot("03-freecam"));
+        then(1, mc -> {
+            module(Freecam.class).setState(false);
+            check(VisualsHooks.camera == null, "freecam removes the camera on disable");
+        });
+
+        // FreeLook: a mouse turn moves the camera, not the player.
+        then(20, mc -> {
+            playerYaw = mc.player.getYRot();
+            module(FreeLook.class).setState(true);
+            check(mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK, "freelook switches to third person");
+            if (VisualsHooks.camera != null) {
+                VisualsHooks.camera.turn(600.0, 0.0);
+            }
+        });
+        then(20, mc -> {
+            check(Math.abs(mc.player.getYRot() - playerYaw) < 0.01F, "player yaw unchanged by a freelook turn");
+            shot("04-freelook");
+        });
+        then(1, mc -> {
+            module(FreeLook.class).setState(false);
+            check(mc.options.getCameraType() == CameraType.FIRST_PERSON, "freelook restores the camera type");
+        });
+
+        // CameraNoClip at distance 10.
+        then(10, mc -> {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            setValue(CameraNoClip.class, "Distance", 10.0F);
+            module(CameraNoClip.class).setState(true);
+        });
+        then(20, mc -> {
+            check(VisualsHooks.cameraDistance == 10.0F && VisualsHooks.cameraNoClip, "cameranoclip flags set");
+            shot("05-cameranoclip");
+        });
+        then(1, mc -> {
+            module(CameraNoClip.class).setState(false);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+        });
+
+        // Cape on the local player, seen from behind.
+        then(10, mc -> {
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            setValue(Cape.class, "Cape", "Monkey");
+            module(Cape.class).setState(true);
+        });
+        then(20, mc -> {
+            check(VisualsHooks.capeTexture != null && mc.player.getSkin().cape() != null
+                    && mc.player.getSkin().cape().texturePath().equals(VisualsHooks.capeTexture), "cape: texture on the local player's skin");
+            shot("05b-cape");
+        });
+        then(1, mc -> {
+            module(Cape.class).setState(false);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+        });
+
+        // Night, Fullbright, Weather's custom time.
+        then(10, mc -> command(mc, "time set midnight"));
+        then(40, mc -> shot("06-night"));
+        then(1, mc -> module(Fullbright.class).setState(true));
+        then(20, mc -> shot("07-fullbright"));
+        then(1, mc -> {
+            module(Fullbright.class).setState(false);
+            module(Weather.class).setState(true);
+            check(VisualsHooks.customTime < 0L, "Weather leaves the time alone (TimeChanger owns it)");
+            setValue(TimeChanger.class, "Time", 6000.0F);
+            module(TimeChanger.class).setState(true);
+        });
+        then(40, mc -> shot("08-weather-noon-at-server-midnight"));
+        then(1, mc -> command(mc, "weather rain"));
+        then(100, mc -> {
+            check(mc.level.getRainLevel(1.0F) == 0.0F, "weather Clear: no rain while it rains on the server");
+            shot("09-weather-clear-while-server-rains");
+        });
+        then(1, mc -> {
+            command(mc, "weather clear");
+            setValue(Weather.class, "Weather", "Rain");
+            setValue(Weather.class, "Strength", 0.5F);
+        });
+        then(60, mc -> {
+            check(mc.level.getRainLevel(1.0F) == 0.5F && mc.level.getThunderLevel(1.0F) == 0.0F,
+                    "weather Rain 0.5 while the server is clear (rain " + mc.level.getRainLevel(1.0F) + ")");
+            shot("09b-weather-rain-half");
+        });
+        then(1, mc -> {
+            setValue(Weather.class, "Weather", "Thunder");
+            setValue(Weather.class, "Strength", 1.0F);
+        });
+        then(40, mc -> {
+            check(mc.level.getRainLevel(1.0F) == 1.0F && mc.level.getThunderLevel(1.0F) == 1.0F && mc.level.isThundering(),
+                    "weather Thunder 1.0: full rain and thunder on the client");
+            shot("09c-weather-thunder");
+        });
+        then(1, mc -> {
+            command(mc, "weather rain");
+            command(mc, "time set noon");
+            module(Weather.class).setState(false);
+            module(TimeChanger.class).setState(false);
+        });
+        then(60, mc -> {
+            check(mc.level.getRainLevel(1.0F) > 0.0F && mc.level.getThunderLevel(1.0F) == 0.0F,
+                    "server weather (rain, no thunder) back after Weather is disabled");
+            shot("10-rain");
+            command(mc, "weather clear");
+        });
+
+        // NoRender: blindness and fire.
+        then(40, mc -> {
+            command(mc, "effect give @a blindness 60 0 true");
+            server(mc, player -> player.igniteForSeconds(30.0F));
+        });
+        then(40, mc -> shot("11-norender-off"));
+        then(1, mc -> module(NoRender.class).setState(true));
+        then(20, mc -> {
+            check(VisualsHooks.noBlindness && VisualsHooks.fireOverlayAlpha > 0.0F, "norender flags set");
+            shot("12-norender-on");
+        });
+        then(1, mc -> {
+            module(NoRender.class).setState(false);
+            check(!VisualsHooks.noBlindness && VisualsHooks.fireOverlayAlpha < 0.0F, "norender flags cleared");
+            module(AntiBlind.class).setState(true);
+            module(LowFire.class).setState(true);
+        });
+        then(20, mc -> {
+            check(VisualsHooks.noBlindness && VisualsHooks.noNausea && VisualsHooks.fireOverlayAlpha > 0.0F && !VisualsHooks.noHurtCam,
+                    "1.16 AntiBlind + LowFire on their own: blindness/nausea hidden, low fire");
+            shot("12b-antiblind-lowfire");
+            module(AntiBlind.class).setState(false);
+            module(LowFire.class).setState(false);
+            check(!VisualsHooks.noBlindness && VisualsHooks.fireOverlayAlpha < 0.0F, "AntiBlind + LowFire off: flags cleared");
+
+            module(NoHurtCam.class).setState(true);
+            module(NoServerInfo.class).setState(true);
+            check(VisualsHooks.noHurtCam && VisualsHooks.noBossBar && VisualsHooks.noScoreboard && !VisualsHooks.noBlindness,
+                    "1.16 NoHurtCam + NoServerInfo on their own");
+            // Combined with NoRender: a flag stays on while either asks for it; "Fire overlay: None" beats LowFire.
+            setValue(NoRender.class, "Hurt camera", false);
+            setValue(NoRender.class, "Fire overlay", "None");
+            module(NoRender.class).setState(true);
+            module(LowFire.class).setState(true);
+            module(NoHurtCam.class).setState(false);
+            check(!VisualsHooks.noHurtCam && VisualsHooks.noFireOverlay && VisualsHooks.fireOverlayAlpha < 0.0F && VisualsHooks.noBossBar,
+                    "NoRender + 1.16 modules combine (hurt cam off, fire None over LowFire, boss bar from NoServerInfo)");
+            module(NoRender.class).setState(false);
+            check(VisualsHooks.fireOverlayAlpha > 0.0F && !VisualsHooks.noFireOverlay, "LowFire alone again after NoRender is off");
+            module(LowFire.class).setState(false);
+            module(NoServerInfo.class).setState(false);
+            check(!VisualsHooks.noBossBar && !VisualsHooks.noScoreboard && VisualsHooks.fireOverlayAlpha < 0.0F, "all off: flags cleared");
+
+            ModuleManager manager = Client.getInstance().moduleManager;
+            check(manager.getModuleByName("CameraTweaks") == module(CameraNoClip.class) && "CameraNoClip".equals(module(CameraNoClip.class).getName())
+                            && manager.getModuleByName("BetterTooltips") == module(ShulkerInfo.class) && "ShulkerInfo".equals(module(ShulkerInfo.class).getName()),
+                    "1.16 names CameraNoClip and ShulkerInfo, with the Phase 1 names as aliases");
+        });
+        then(1, mc -> {
+            command(mc, "effect clear @a blindness");
+            server(mc, player -> player.setRemainingFireTicks(0));
+            mc.player.clearFire();
+        });
+
+        // OldHitting: block with a sword.
+        then(40, mc -> {
+            check(!mc.player.isOnFire(), "fire is out before the sword shots");
+            command(mc, "item replace entity @a weapon.mainhand with diamond_sword");
+        });
+        then(20, mc -> mc.options.keyUse.setDown(true));
+        then(10, mc -> shot("13a-sword-use-vanilla"));
+        then(1, mc -> module(OldHitting.class).setState(true));
+        then(10, mc -> {
+            check(VisualsHooks.handAnimation != null && VisualsHooks.handAnimation.blocking.getAsBoolean(), "oldhitting: blocking while use is held");
+            shot("13b-oldhitting-block");
+        });
+        then(1, mc -> {
+            mc.options.keyUse.setDown(false);
+            module(OldHitting.class).setState(false);
+        });
+
+        // ShulkerInfo: tooltip previews.
+        then(10, mc -> {
+            module(ShulkerInfo.class).setState(true);
+            ItemStack box = new ItemStack(Items.DYED_SHULKER_BOX.purple());
+            box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(
+                    new ItemStack(Items.DIAMOND, 64), new ItemStack(Items.GOLDEN_APPLE, 3), ItemStack.EMPTY,
+                    new ItemStack(Items.ENDER_PEARL, 16), new ItemStack(Items.TOTEM_OF_UNDYING),
+                    new ItemStack(Items.NETHERITE_SWORD), ItemStack.EMPTY, ItemStack.EMPTY, new ItemStack(Items.OAK_LOG, 32),
+                    new ItemStack(Items.COOKED_BEEF, 20))));
+            mc.gui.setScreen(new TooltipScreen(box));
+        });
+        then(20, mc -> shot("14-tooltip-shulker"));
+        then(1, mc -> mc.gui.setScreen(new TooltipScreen(new ItemStack(Items.COOKED_BEEF, 5))));
+        then(20, mc -> shot("15-tooltip-food"));
+        then(1, mc -> {
+            mc.gui.setScreen(null);
+            module(ShulkerInfo.class).setState(false);
+        });
+
+        then(20, VisualsSelfTest::finish);
+    }
+
+    private static void finish(Minecraft mc) {
+        finished = true;
+        check(errorWatchWorks && listenerErrors.isEmpty(), "0 M5 listener errors during the whole run" + listenerErrorText());
+        long failed = RESULTS.stream().filter(line -> line.startsWith("FAIL")).count();
+        RESULTS.add((failed == 0 ? "ALL PASSED" : failed + " FAILED") + " (" + RESULTS.size() + " checks)");
+        try {
+            Files.write(new File(OUT, "results.txt").toPath(), RESULTS);
+        } catch (IOException exception) {
+            LOGGER.error("[M5 self-test] could not write results", exception);
+        }
+        LOGGER.info("[M5 self-test] done: {}", RESULTS.getLast());
+        mc.stop();
+    }
+
+    private static void then(int delay, Consumer<Minecraft> action) {
+        STEPS.add(new Step(delay, action));
+    }
+
+    private static Module module(Class<? extends Module> type) {
+        Module module = Client.getInstance().getModule(type);
+        if (module == null) {
+            throw new IllegalStateException(type.getSimpleName() + " is not registered");
+        }
+        return module;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    /**
+     * On the title screen, before any world (the ClickGUI can toggle modules there): every M5 module goes on, has each
+     * mode and on/off option changed while on, goes off, and then goes on and off once per mode. Nothing may throw.
+     */
+    private static void noWorldCheck() {
+        List<String> failures = new ArrayList<>();
+        int steps = 0;
+        List<String> unregistered = new ArrayList<>();
+        for (Class<? extends Module> type : ALL_M5) {
+            Module module = Client.getInstance().getModule(type);
+            if (module == null) {
+                unregistered.add(type.getSimpleName());
+                continue;
+            }
+            try {
+                module.setEnabled(true);
+                for (Setting<?> setting : module.getSettingMap().values()) {
+                    if (setting instanceof ModeSetting mode) {
+                        int original = mode.getModeIndex();
+                        for (int i = 0; i < mode.getAvailableModes().size(); i++, steps++) {
+                            mode.setModeByIndex(i);
+                        }
+                        mode.setModeByIndex(original);
+                    } else if (setting instanceof BooleanSetting flag) {
+                        boolean original = flag.getCurrentValue();
+                        flag.setCurrentValue(!original);
+                        flag.setCurrentValue(original);
+                        steps++;
+                    }
+                }
+                module.setEnabled(false);
+                steps++;
+
+                for (Setting<?> setting : module.getSettingMap().values()) {
+                    if (setting instanceof ModeSetting mode) {
+                        int original = mode.getModeIndex();
+                        for (int i = 0; i < mode.getAvailableModes().size(); i++, steps++) {
+                            mode.setModeByIndex(i);
+                            module.setEnabled(true);
+                            module.setEnabled(false);
+                        }
+                        mode.setModeByIndex(original);
+                    }
+                }
+            } catch (Throwable throwable) {
+                failures.add(module.getName() + " " + throwable.getClass().getSimpleName());
+                LOGGER.error("[M5 self-test] {} threw with no world", module.getName(), throwable);
+                try {
+                    module.setEnabled(false);
+                } catch (Throwable ignored) {
+                    // Already reported.
+                }
+            }
+        }
+        check(failures.isEmpty(), "No world: every M5 module, mode and option toggles on the title screen ("
+                + Client.getInstance().clientMode + ", " + steps + " steps"
+                + (unregistered.isEmpty() ? "" : ", not in this mode: " + String.join(", ", unregistered))
+                + (failures.isEmpty() ? ")" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    /** Exceptions the event bus logged (and swallowed) from M5 listeners: lane M1's watch, filtered to M5's modules. */
+    private static final List<String> listenerErrors = new CopyOnWriteArrayList<>();
+    private static boolean errorWatchWorks;
+
+    private static void watchListenerErrors() {
+        if (errorWatchWorks) {
+            return;
+        }
+
+        List<String> listeners = ALL_M5.stream().map(type -> type.getName() + "#").toList();
+        LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        AbstractAppender appender = new AbstractAppender("M5ListenerErrors", null, null, true, Property.EMPTY_ARRAY) {
+            @Override
+            public void append(LogEvent event) {
+                String message = event.getMessage().getFormattedMessage();
+                if ("Sigma/EventBus".equals(event.getLoggerName()) && listeners.stream().anyMatch(message::contains)) {
+                    listenerErrors.add(message.substring(message.lastIndexOf('.') + 1) + " "
+                            + (event.getThrown() == null ? "" : event.getThrown().getClass().getSimpleName()));
+                }
+            }
+        };
+        appender.start();
+        context.getConfiguration().getRootLogger().addAppender(appender, Level.ERROR, null);
+        context.updateLoggers();
+
+        // Probe, so a check that sees no errors means something.
+        org.slf4j.LoggerFactory.getLogger("Sigma/EventBus").error("Exception from listener: "
+                + Zoom.class.getName() + "#appenderProbe (M5 self-test probe, not an error)");
+        errorWatchWorks = listenerErrors.size() == 1;
+        listenerErrors.clear();
+    }
+
+    private static String listenerErrorText() {
+        return listenerErrors.isEmpty() ? "" : " (listeners threw: " + String.join("; ", listenerErrors) + ")";
+    }
+
+    /** Turns every M5 module that can be on (in this mode) on, and leaves it on for {@link #TITLE_HOLD_TICKS}. */
+    private static void holdOnTitleScreen() {
+        for (Class<? extends Module> type : ALL_M5) {
+            Module module = Client.getInstance().getModule(type);
+            if (module != null && !module.isEnabled()) {
+                module.setEnabled(true);
+                if (module.isEnabled()) {
+                    titleHeld.add(module);
+                }
+            }
+        }
+        LOGGER.info("[M5 self-test] title screen: {} modules on for {} ticks", titleHeld.size(), TITLE_HOLD_TICKS);
+    }
+
+    private static void releaseTitleHold() {
+        List<String> failures = new ArrayList<>();
+        for (Module module : titleHeld) {
+            try {
+                module.setEnabled(false);
+            } catch (Throwable throwable) {
+                failures.add(module.getName() + " " + throwable.getClass().getSimpleName());
+                LOGGER.error("[M5 self-test] {} threw turning off after the title-screen hold", module.getName(), throwable);
+            }
+        }
+        check(failures.isEmpty() && !titleHeld.isEmpty(), "No world: " + titleHeld.size() + " M5 modules stayed on " + TITLE_HOLD_TICKS
+                + " ticks on the title screen (" + Client.getInstance().clientMode + ")"
+                + (failures.isEmpty() ? "" : ", threw: " + String.join("; ", failures)));
+        check(errorWatchWorks && listenerErrors.isEmpty(), "No world: 0 M5 listener errors on the title screen"
+                + (errorWatchWorks ? "" : " (the error watch did not see its probe)") + listenerErrorText());
+        titleHeld.clear();
+    }
+
+    /** Old Weather entries (built-in "Old Hypixel" profile, and one that only changed the time) load into Weather + TimeChanger. */
+    private static void checkWeatherMigration() {
+        Weather weather = (Weather) module(Weather.class);
+        TimeChanger timeChanger = (TimeChanger) module(TimeChanger.class);
+
+        weather.resetModuleState();
+        timeChanger.resetModuleState();
+        weather.initialize(JsonParser.parseString("""
+                {"name": "Weather", "enabled": true, "allowed": true, "options": [
+                  {"name": "Custom time", "value": true}, {"name": "Time", "value": 19059}, {"name": "Disable rain", "value": true}]}
+                """).getAsJsonObject());
+        check(weather.isEnabled() && "Clear".equals(weather.getStringSettingValueByName("Weather"))
+                        && timeChanger.isEnabled() && timeChanger.getNumberValueBySettingName("Time") == 19059.0F,
+                "old Weather entry (Old Hypixel): Weather on and Clear, TimeChanger on at 19059");
+
+        weather.resetModuleState();
+        timeChanger.resetModuleState();
+        weather.initialize(JsonParser.parseString("""
+                {"name": "Weather", "enabled": true, "options": [
+                  {"name": "Custom time", "value": true}, {"name": "Time", "value": 1000}, {"name": "Disable rain", "value": false}]}
+                """).getAsJsonObject());
+        check(!weather.isEnabled() && timeChanger.isEnabled() && timeChanger.getNumberValueBySettingName("Time") == 1000.0F,
+                "old time-only Weather entry: Weather off, TimeChanger on at 1000");
+
+        weather.resetModuleState();
+        timeChanger.resetModuleState();
+        timeChanger.initialize(JsonParser.parseString("""
+                {"name": "TimeChanger", "enabled": true, "options": [{"name": "Time", "value": 3000}]}
+                """).getAsJsonObject());
+        weather.initialize(JsonParser.parseString("""
+                {"name": "Weather", "enabled": true, "options": [{"name": "Custom time", "value": true}, {"name": "Time", "value": 1000}]}
+                """).getAsJsonObject());
+        check(timeChanger.getNumberValueBySettingName("Time") == 3000.0F,
+                "TimeChanger's own entry wins over an old Weather time");
+    }
+
+    private static void setValue(Class<? extends Module> type, String setting, Object value) {
+        Setting raw = module(type).getSettingMap().get(setting);
+        raw.setCurrentValue(value);
+    }
+
+    private static void command(Minecraft mc, String command) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server != null) {
+            server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
+        }
+    }
+
+    private static void server(Minecraft mc, Consumer<ServerPlayer> action) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server != null) {
+            server.execute(() -> server.getPlayerList().getPlayers().forEach(action));
+        }
+    }
+
+    private static void check(boolean passed, String what) {
+        record(passed, what);
+    }
+
+    private static void record(boolean passed, String what) {
+        String line = (passed ? "PASS " : "FAIL ") + what;
+        RESULTS.add(line);
+        LOGGER.info("[M5 self-test] {}", line);
+    }
+
+    private static void shot(String name) {
+        Minecraft mc = Minecraft.getInstance();
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> save(name, image));
+    }
+
+    private static void save(String name, NativeImage image) {
+        try (image) {
+            File file = new File(OUT, name + ".png");
+            Files.createDirectories(file.getAbsoluteFile().getParentFile().toPath());
+            image.writeToFile(file);
+            LOGGER.info("[M5 self-test] saved {}", file.getAbsolutePath());
+        } catch (IOException exception) {
+            LOGGER.error("[M5 self-test] could not save {}", name, exception);
+        }
+    }
+
+    /** Draws one item's tooltip in the middle of the screen. */
+    private static final class TooltipScreen extends Screen {
+        private final ItemStack stack;
+
+        TooltipScreen(ItemStack stack) {
+            super(Component.literal("M5 tooltip test"));
+            this.stack = stack;
+        }
+
+        @Override
+        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+            super.extractRenderState(graphics, mouseX, mouseY, a);
+            graphics.setTooltipForNextFrame(this.font, this.stack, this.width / 2 - 80, this.height / 2 - 40);
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
+    }
+}

@@ -9,6 +9,10 @@ Append requests here (lane, contract, what, why, proposed signature). The contra
 - Ownership: `jello/gui/impl/others/ChatUtil.java` moved from C2 to F4/C1 (widget TextField needs it).
 - `NotificationManager`: F3's facade (extends `managers.data.Manager`) won over F1's placeholder; M6 owns it after the freeze.
 
+## M7 requests (2026-12-11)
+- **CR-1, C2 module API (F1 → A): legacy display names.** Approved and implemented before contracts-v1. `Module.addLegacyName(String)` / `getLegacyNames()`; `ModuleManager.load`, `getModuleByName` and `KeyManager.load` fall back to legacy names. Why: renamed modules (FastBreak→SpeedMine, Packet dumper→PacketLogger, FakeForge→ServerSpoof, ChatCleaner→BetterChat, and other lanes' renames) would otherwise drop the user's config and keybind under exact-name matching (D14).
+- **CR-2, C5 `PathingService` (W1):** `clearArea(BlockPos corner1, BlockPos corner2)` (Baritone `BuilderProcess.clearArea`) for Excavator. Accepted as CR-W1-3, in C5 at contracts-v1.
+
 ## W2-1: C5/C6 surface the Baritone and waypoint screens need (W2 → F3 drafts, W1 implements) — DONE (adopted by F3; accessor `PathingService.get()` / `WaypointStore.current()`; helpers moved to W2)
 - **Who:** lane W2 (Baritone & waypoint screens).
 - **What:** the exact interfaces W2 codes against are in `prep/w2/proposed-contract/` on branch `claude/lane-w2-8d2a69` (copy in the shared notes folder, `W2-contract-proposal/`). They keep the plan's C5/C6 sketch and add:
@@ -34,9 +38,15 @@ Append requests here (lane, contract, what, why, proposed signature). The contra
 - **What:** on a fresh config, also bind `key.keyboard.b` → screen "Baritone Hub" (next to Right Shift → Click GUI). Needs W2-2.
 - **Why:** the Phase 1 card is mouse-only after one key. B is not a default vanilla binding as far as W2 knows (narrator is Ctrl+B); please check it against 26.3 Options before taking it.
 
+## W2-4: dev-only W2 harness (W2, approved by the integrator 2026-12-11) — TODO(release-remove) at the Phase 2 freeze
+- **What:** one line in `fabric.mod.json` → `{ "config": "sigma.w2dev.mixins.json", "environment": "client" }`, plus W2-owned `mixin/w2dev/**` (a `Minecraft.tick` TAIL hook and `W2DevHarness`).
+- **Why:** desktop clicks are unsafe with several lanes' clients open, so the harness plays the Phase 1 card with real `MouseHandler` events and saves PNGs to `progress\w2\`.
+- **Inert unless** the env var `SIGMA_W2_TEST` is set. Its worlds are `run/saves/w2dev-*` and the next run deletes them.
+- **Remove:** the `fabric.mod.json` line, `sigma.w2dev.mixins.json` and `src/main/java/com/mentalfrostbyte/mixin/w2dev/`.
+
 ## M4 (world render), 2026-12-11
-Full detail of R1-R5 is in the shared note `M4-render-needs.md`. Until B's members land, M4 calls a temporary
-no-op `module/impl/render/worldrender/PendingRender` with the same signatures and swaps to `RenderUtil` after.
+Full detail of R1-R5 is in the shared note `M4-render-needs.md`. R1-R4 landed (main @b53d8e4); M4 calls `RenderUtil`
+directly and the temporary `PendingRender` is deleted. R5 (`drawItem`) is still open.
 - **C3, lane B. R1:** world mode for `EventRender3D`, so ported GL 1.x module bodies draw in the level (day one).
 - **C3, lane B. R2:** `RenderUtil.renderWireframeBox(BoundingBox, int)` (width 2.8), `renderWireframeBox(BoundingBox, float, int)`, `render3DColoredBox(BoundingBox, int)`, verbatim (day one).
 - **C3, lane B. R3:** `RenderUtil.method11477(Class2329)` verbatim (F2's deferred list), with world-mode stencil emulation for `method11476/7/8`. `Class2329` is M4's (`module/impl/render/jello/esp/util/Class2329`, field15940 = EQUAL, field15941 = NOTEQUAL, `glFunc()` gives 514/517). It lands on main with M4's first hand-in, so B can compile against it.
@@ -49,6 +59,18 @@ no-op `module/impl/render/worldrender/PendingRender` with the same signatures an
   - `EventRender2DCustom` (2D ESP).
   - XRay itself flips `Minecraft.smartCull` and calls `levelExtractor.allChanged()`; no hook is needed for that.
 - **Settings:** BlockESP's "Blocks" is now a `BlockListSetting` (upstream: `BooleanListSetting`). The saved JSON is the same list of block ids, so old configs load. The ClickGUI needs a `BLOCK_LIST` editor (F4/C1); XRay uses one too.
+- **CR-M4-1 (hooks, lane A): move the `EventRenderBlocks` hook to `Block.shouldRenderFace(BlockState, BlockState, Direction)`.** With Fabric API, Indigo's `AltModelBlockRendererImpl` builds chunk sections. It calls that static method directly and never reaches the current HEAD hook on `ModelBlockRenderer.shouldRenderFace`, so the event fired 0 times across chunk rebuilds in the M4 self-test. Vanilla's `ModelBlockRenderer.shouldRenderFace` also ends in `Block.shouldRenderFace` (after its `!cull` early return), so one HEAD hook there covers both renderers. Drop the old hook; keeping both would fire twice per face. Verified locally with a temporary mixin (not committed): about 33.4M faces hidden, ores and block entities kept. Code is in the shared note `M4-xray-hook.md`. XRay stays `@InDevelopment` until this lands. The Sodium equivalent is still open.
+- **CR-M4-2 (render-compat, lane B): honour `GL_CULL_FACE` in world mode, on at the start of every world frame.**
+  - **Problem.** During `EventRender3D`, 1.16 had back-face culling on: vanilla's resting state is cull back, front CCW, and nothing on that path turns it off when it isn't raining. World mode ignores `GL_CULL_FACE`; only the GUI path culls (`GlState.emitTriangle` → `backFacing`). `RenderUtil.render3DColoredBox` lists every face twice, once per winding (48 vertices). So a 1.16 box shows four layers where 1.16 showed two.
+  - **Measured** against Lane V's old-client references (jello-esp, 1280x720 s2), ChestESP "Box" fill at α 0.14 on the chest front:
+    - 1.16: effective α 0.256. Two layers would give 0.260.
+    - Port: 0.446. Four layers would give 0.453.
+  - **Ask:**
+    - In `GlState.beginWorldFrame`, set `cullFace = true`.
+    - In world mode, drop back-facing filled primitives (triangles, quads, strips, fans, polygons) while it is on. Use GL's window-space test: front = CCW with y up, i.e. after projection and the viewport.
+    - Never cull lines or points, including the quads `GlWorld.line` makes for wide lines.
+    - `glDisable(GL_CULL_FACE)` turns culling off as in 1.16, and `RenderSystem116` already tracks it.
+  - **Also affected,** since they use the same boxes: Search, Projectiles' hit box, StorageESP and Box Outline, and the new M4 boxes (HoleESP, VoidESP, LightOverlay, TunnelESP, ItemESP, LogoutSpots, BlockSelection, BreakIndicators). Their fills get lighter, matching the 1.16 ChestESP fill they were styled after. M4 re-verifies after it lands; no M4 code change is needed.
 
 ## Lane M3 (player & inventory modules), 2026-12-11
 Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.
@@ -192,3 +214,185 @@ default List<BlockPos> currentPath() { return List.of(); }
   - Please drop the `AntiBotBase` TODO that restores `EventBus.register(this)` in the constructor. M1's AntiBot now registers the active strategy and unregisters it on mode change and disable. Self-registration would bring back upstream's leak of one listener per mode switch.
 - **CR-M1-5 (lane D, registry).** NewAura is folded into KillAura. KillAura gets a new "Keep sprint" setting, and NewAura's "1.9" click mode is KillAura's "Cooldown". Please remove NewAura from `ModuleRegistry` and delete its stub. Until then the stub stays `@InDevelopment`.
 - **CR-M1-6 (lane B, render).** AuraESP is ported verbatim onto compat GL11 inside `EventRender3D`, so it needs the world mode M4 requested (`M4-render-needs.md` R1). It adds `GL_TRIANGLE_STRIP` with per-vertex colour (`glShadeModel` SMOOTH/FLAT through `RenderSystem116.shadeModel`). `GL_POLYGON_OFFSET_FILL` may be a no-op.
+
+## M5 (camera & visuals), 2026-12-11
+- **CR-M5-1, WITHDRAWN 2026-12-11 (parity decision: 1.16 modules keep their name, row and default state).** AntiBlind, NoHurtCam, LowFire and NoServerInfo stay registered and work as their own modules; NoRender combines its options with them (`NoRender.syncHooks`). Lane D: nothing to do. CameraNoClip and ShulkerInfo are back to their 1.16 names ("CameraTweaks"/"BetterTooltips" are legacy names). The original request, kept for the record: **CR-M5-1, registry (lane D).** Remove `AntiBlind`, `NoHurtCam`, `LowFire` and `NoServerInfo` from `ModuleRegistry.create` and delete their stub files (`module/impl/render/{AntiBlind,NoHurtCam,LowFire,NoServerInfo}.java`; nothing else references them). In the same change, add to `NoRender`'s constructor `for (String name : MERGED) this.addLegacyName(name);`. The constant and the merge logic are already there. `ModuleRegistryTest.legacyNamesAreUnambiguous` rejects those legacy names while the old modules are registered, so they can't land separately. No Module/ModuleManager change is needed: `NoRender.initialize(JsonObject)` merges an old entry (AntiBlind → Blindness + Nausea, NoHurtCam → Hurt camera, LowFire → Fire overlay "Low", NoServerInfo → Boss bar + Scoreboard; any old one enabled turns NoRender on), and ModuleManager already skips legacy entries when a config has a "NoRender" entry.
+- **Hooks, lane A.** M5 needs these fired; the modules keep `@InDevelopment` (or the feature is inert) until they are:
+  - `EventReplaceText` from the font renderer (NameProtect, Streaming), `EventGetLocationSkin` from the skin lookup, where cancel means the default skin (Streaming), and `EventRenderCapeLayer` (Cape, P1).
+  - `EventMouse` on scroll, with cancel skipping vanilla's scroll handling (hotbar), even with no screen open (Zoom's scroll, BetterTooltips' panel selection).
+  - `EventRenderShulker` after a vanilla `AbstractContainerScreen` renders, inside `SigmaFrame.begin(graphics, false)` / `end()` (BetterTooltips' Jello panel draws with the compat RenderUtil).
+  - `EventUpdate` and `EventLoadWorld`. Freecam and FreeLook turn off on world change; EventUpdate re-installs the camera if a config load enabled them before a world existed.
+  - Not needed: `EventHandAnimation` (OldHitting hooks the hand renderer directly), `EventRenderFire` (NoRender sets the overlay alpha), `EventGetFovModifier` (Zoom hooks `Camera.calculateFov`).
+- **C3, lane B (P1).** BetterTooltips' 3D panel over dropped shulker boxes needs `render3DColoredBox`/`renderWireframeBox` (same as M4's R2) and a world-space billboard for `method16676`. Blur (P1) reuses the Jello blur pass once it draws.
+- **Ownership note.** `jello/visuals/**` (camera/zoom/tooltip/hand helpers, the dev self-test) and `mixin/visuals/**` are M5's. Weather (`module/impl/world`), OldHitting (`module/impl/player`) and ShulkerInfo/BetterTooltips (`module/impl/gui/jello`) are M5's per MODULE_OWNERSHIP.md, whatever their folder.
+- **CR-M1-7 (M2 and lane A, keep sprint).** Nothing fires `EventKeepSprint`, so KillAura's "Keep sprint" has no effect. `mixin.movement.PlayerKeepSprintMixin` (M2) skips the post-hit slowdown and sprint stop only when `AutoSprint.keepSprint()` is set. Proposed: once per `causeExtraKnockback` for the local player, the mixin posts `EventKeepSprint(true)`, and it skips both calls when `greater` comes back false or AutoSprint asks for it. That is upstream's single event, which both AutoSprint and KillAura listened to.
+- **CR-M1-8 (info for every lane that sends movement packets).** A 26.3 server accepts one position packet per client tick. `ServerGamePacketListenerImpl.handleMovePlayer` disconnects with "Invalid move player packet" on a second position packet, and only `handleClientTickEnd` (the client's `ServerboundClientTickEndPacket`, sent at the end of `Minecraft.tick`) clears the flag. Rotation-only and status-only packets don't count. Upstream's back-to-back crit offsets got the player kicked on the integrated server. M1's Packet criticals now spread them over ticks (see the `PacketCriticals` javadoc). Any module that sends extra `Pos`/`PosRot` packets in a tick, or replays several at once (NoFall, Blink, AntiVoid, VClip-style teleports), needs the same care.
+## M6 (HUD & notifications), 2026-12-11
+
+### CR-M6-1: C8 `SigmaHudElement` / `HudRegistry` (additive, non-breaking)
+- **Why:** the HUD editor needs a label, a default inset, a default layer and a preview for hidden elements. Modules re-register on a CLASSIC/JELLO switch.
+- **Doc fixes:**
+  - `Size` is in Sigma units (window pixels, `SigmaFrame.getWindowWidth/Height`), not GUI-scaled pixels.
+  - Elements are drawn by M6's HUD pass (`sigma:hud` Fabric HUD element) after `EventRender2DOffset`, not from `EventRender2D`.
+- **Proposed defaults:**
+  ```java
+  default String displayName() { return id(); }
+  default int defaultOffsetX() { return 10; }
+  default int defaultOffsetY() { return 10; }
+  default int defaultLayer() { return 0; }
+  default void renderPreview(float partialTicks) { render(partialTicks); } // editor, when hidden or not in game
+  default boolean hideInDebug() { return false; }
+  ```
+- **`HudRegistry.register`:** a duplicate id replaces the old element (keeping its slot) instead of throwing.
+
+- **Status:** approved by the integrator and implemented by M6 (C8 owner after contracts-v1) at d9692ba: `SigmaHudElement` defaults as above, `HudRegistry.register` replaces in place (`LinkedHashMap.put` keeps the slot).
+
+### CR-M6-2: C1 `EventRenderGUI` carries the graphics
+- **Why:** Jello ActiveMods pushes the scoreboard sidebar down by its list height (1.16 `GL11.glTranslatef` around `renderScoreboard`). In 26.3 that is a pose translate on the extractor.
+- **Proposed:**
+  ```java
+  public EventRenderGUI(boolean pre, GuiGraphicsExtractor graphics)
+  public GuiGraphicsExtractor getGraphics()
+  ```
+- **Lane A** fires pre/post by wrapping `VanillaHudElements.SCOREBOARD` via `HudElementRegistry.replaceElement`.
+
+### CR-M6-3: ownership
+- `jello/util/client/render/classicgui/**` (`CategoryDrawPart`, `CategoryDrawPartBackground`) moves from B to M6. Only classic TabGUI uses it; ports are drafted in `prep/m6`.
+- The watermark half of 1.16 `GuiManager.renderWatermark` is drawn by M6's HUD pass (`jello/hud/Watermark`). F4's notes list it as not yet ported.
+
+### CR-M6-4: C3 (lane B) `RenderUtil.drawEntityOnScreen`
+- **Why:** InfoHUD draws the player model. 1.16 used a private helper in InfoHUD (upstream lines 134-184).
+- **Proposed:** `public static void drawEntityOnScreen(int posX, int posY, int scale, LivingEntity entity)`. It is the 26.3 GUI entity render (picture-in-picture entity state):
+  - Arguments are in Sigma units; the feet are at (posX, posY) and `scale` is pixels per block.
+  - The entity keeps its live yaw, pitch and head yaw: identity camera orientation, no mouse follow.
+  - No shadow, full-bright light (15728880).
+  - M6 keeps the call site; B owns the bridge into the render pipeline.
+
+### CR-M6-5: C8 `SigmaHudElement.defaultShown()` (M6 owns C8; additive)
+- **Why:** M6's new P1 elements (Potion Timers, Player Radar) must start hidden, so the default HUD stays the 1.16 one. Users show them in the HUD editor (right-click).
+- **Change:** `default boolean defaultShown() { return true; }`. `HudLayout.defaultsOf` uses it, so a reset also restores the hidden state. Existing elements need no change.
+
+### CR-M6-6: shared `TimerUtil` and `Counter` read `SigmaClock.millis()` (capture-mode behaviour only)
+- They used `System.currentTimeMillis()`. `SigmaClock` is the wall clock in play, so nothing changes there; in capture mode it is lane V's virtual clock, as the old-client rig patched both classes to `CaptureClock`. Why: notification toasts (and every other Sigma stopwatch) animated on wall time while the capture stepped virtual time, so a toast's slide-in depended on frame speed (world/notify at 720p was caught 12 px short of its 1.16 position). Touches F3's facades `util/system/math/counter/{TimerUtil,Counter}` only; a separate commit, so it can be dropped.
+
+## Lane M2 (movement)
+CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
+- **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.
+- **CR-M2-3 (A):** the `EventMoveInput` hook writes `forward/strafe/jumping/sneaking` back into `ClientInput` (`keyPresses` and `moveVector`), so Fly, ElytraFly and BoatFly can clear sneak without the crouch pose or a dismount.
+- **CR-M2-4 (A):** cancelling `EventSlowDown` also lifts the item-use sprint block (`LocalPlayer.isSlowDueToUsingItem` in the sprint checks); otherwise NoSlow still drops sprint.
+- **CR-M2-5 (A):** document the thread `EventBlockCollision` fires on. Jesus only reads state, so either thread works.
+- **CR-M2-6 (A, events):** `EventJump` fires for every living entity and carries none. Proposed: fire it for the local player only, as `EventStep` and `EventMoveFlying` do. SlowHop, HighJump and CorrectMovement change the jump of whoever jumps.
+- **CR-M2-7 (D, C4 MovementUtil):** add the overloads the facade's own Javadoc promises once F1's events landed: `setMotion(EventMove, double)`, `setMotion(EventMove, double, float, float, float)`, `silentStrafe(EventMoveInput, float)` (upstream bodies; `setMotion` also writes the player's horizontal delta movement). Until then M2 calls its own `module/impl/movement/util/MoveEvents` with the same behaviour and switches back afterwards.
+- **CR-M2-8 (A, EventMove hook):** reproduce upstream's motion aliasing. Upstream passed the motion object itself as the move vector, so event setters changed both the move and the motion, while a listener calling `setMotion` replaced the motion field (the move kept the old object). Hook rule: build the event from the delta movement `v0`; after dispatch, call `move(type, event.getVector())`; then `setDeltaMovement(event.getVector())` **only if** `getDeltaMovement() == v0` (identity: no listener replaced it). If a listener did replace it, keep the listener's. Strafe, Phase (FullBlock, Vanilla), BlockFly and the speed modes' `onDisable`-style pushes depend on this.
+- **Runtime dependency, not a signature change (D):** every M2 module calls `MovementUtil` (`getSmartSpeed`, `isMoving`, `getYaw`, `getJumpBoost`, `lowHopSpeed`, `moveInDirection`) and some call `BlockUtil.isAboveBounds` and `InvManagerUtil.getSlotWithMaxItemCount`. These still throw `TODO(D)`, so no M2 module can be enabled before D fills those bodies.
+## Lane C2 requests (2026-12-11)
+- **Build (integrator): add MinecraftAuth for the alt manager (P1).** `net.raphimc:MinecraftAuth:5.0.2` (LGPL-3.0, used as an unmodified library), bundled with `include`, plus its runtime dependencies `net.lenni0451.commons:httpclient:1.9.2` and `net.lenni0451.commons:gson:1.9.2` (gson itself comes with Minecraft). Repositories: Maven Central and `https://maven.lenni0451.net/everything`. Why: Microsoft no longer accepts the password login upstream used (OpenAuth), so alts use the device-code flow ("Device code" / "Web login"). Only `managers/util/account/microsoft/MicrosoftLogin.java` imports it; the stub there fails with a message until the dependency lands (the real adapter is drafted in commit 512f3b6).
+- **C11 (lane A): `SessionAccess.swap(net.minecraft.client.User)`.** C2 calls it on the render thread (`Minecraft.executeBlocking`) from `AccountManager.login`, after building the `User` off-thread. Any FQCN works; C2 swaps the `swapSession` stub in `AccountManager` when it is on main.
+- **Ownership (F4 notes left these to C2):** `jello/gui/base/elements/impl/FloatingBubble.java` (needs `MainMenuScreen`), `jello/gui/base/elements/impl/altmanager/**` (Account, AccountUI, Ban, Head, Info; `UIClientPlayerEntity` is dropped), and `jello/managers/util/account/**` (Account, Ban, BanListener, MicrosoftLogin, sorting) with `AccountManager`.
+- **Dependency, not a change:** the Classic ClickGUI screens (`ClassicClickGui`, `CategoryHolder`, `ModuleSettingGroup`, `panel/*`, `buttons/Class4345`) wait in `prep/c2/` until C1's `gui/impl/classic/clickgui/buttons/Textbox.java` is on main.
+- **Agreed with M7:** the DisconnectedScreen "Reconnect" button calls `AutoReconnect.showReconnectButton()`, `canReconnect()`, `getReconnectButtonLabel()` and `reconnect(DisconnectedScreen)` once M7's module is on main. C2 then deletes its temporary `mixin.menus.ConnectScreenMixin` in the same commit, so only M7's `mixin.misc.ConnectScreenMixin` records the server.
+- **CR-C2-1 (settings, C1's editor; additive): `SettingType.REGISTRY_LIST`.** For a `RegistryListSetting` over a registry that is not blocks, items or entity types (SoundBlocker's sound events, PacketCanceller's packet types). `SettingPanel` handles it in the existing `BLOCK_LIST`/`ITEM_LIST`/`ENTITY_TYPE_LIST` case: the same `RegistryPicker` with search, rows named by id path and no icon. Two lines (the enum value, one `case` label), in C2's protect commit.
+- **CR-C2-2 (lane A, `Module`/`Setting`; behaviour fix): fire setting observers after a config load.** *Done (lane A): see "Lane A" below.*
+  - **Problem.** `Module.initialize(JsonObject)` applies each option with `Setting.loadCurrentValueFromJSONObject`, which assigns `currentValue` directly; `notifyObservers()` runs only from `setCurrentValue`. Profile switches go through the same path. So anything derived from a setting in an observer is stale after every launch and profile switch:
+    - module caches (C2's SoundBlocker and PacketCanceller lost their block lists on the second launch; they now re-check the list identity as a workaround);
+    - the ClickGUI widgets bound with `setting.addObserver(...)` in `SettingPanel` (editors keep showing the old value if the panel is open during a profile load).
+  - **Ask.**
+    - In `Module.initialize`, call `setting.notifyObservers()` for every setting it loaded, after all options are applied (so an observer that reads several settings sees the final values) and before the `onEnable()` call.
+    - Do the same wherever else a config or profile is applied to settings without `setCurrentValue`.
+    - Do not route loads through `setCurrentValue`: a setting whose value did not change should still notify once, so caches built in a constructor (before the load) are refreshed.
+  - **Who checks.** Observers must tolerate being called with an unchanged value (C2's protect modules no longer depend on observers at all). Any lane whose observer has side effects (sounds, network) should check.
+
+### Lane M2 status (2026-12-11, after main @f43a49e)
+- Landed: CR-M2-2 (`PacketSender.sendNoEventPacket`), CR-M2-3 (MoveInput write-back), CR-M2-6 (`EventJump` local player only), CR-M2-7 (`MovementUtil` EventMove overloads). CR-M2-8 needs no change: the EventMove hook already writes the vector back only when `delta == getDeltaMovement()`. M2's stand-ins (`MoveEvents`, `NoEventSend`) are deleted.
+- **CR-M2-9 (A, events):** `EventMoveFlying` (CorrectMovement), `EventMoveRideable` (EntitySpeed) and `EventRenderFire` (Phase) are never fired.
+- ~~Still throwing TODO(D)~~: resolved on main @6abbe60, except `BlockUtil.rayTrace(yaw, pitch, range, EventMotion)`, which M2 does not call.
+- **26.x protocol note, all lanes (no contract change):** the server accepts one position packet per client tick and disconnects on a second one (`invalid_player_movement`, `ServerGamePacketListenerImpl.receivedPositionThisTick`; only `ServerboundClientTickEndPacket` clears it). A module that sends its own `ServerboundMovePlayerPacket.Pos`/`PosRot` next to the normal one must follow each with `ServerboundClientTickEndPacket.INSTANCE`, and anything that holds packets (Blink) must hold the tick ends too. M2 fixed Blink, NCPLongJump (High), VClip, VClipPhase, VanillaLegitNoFall and BasicClickTP. Outside M2: `combat/criticals/PacketCriticals` sends extra positions the same way.
+- **Event bus note, all lanes (no contract change):** `EventBus.register` reads `getDeclaredMethods()` only, so `@EventTarget` methods inherited from a superclass never fire. NoFall "Water Bucket" (extends AutoMLG) declares its listeners again; no other module inherits listeners today.
+- **ViaFabricPlus (docs/VIA_ADAPTATIONS.md, M2), no contract change.** The rules are in `movement/util/MovementVersions`, unit-tested by `MovementVersionsTest`; modules pass `ViaCompat.targetVersion()`.
+  - Checked with the real ViaFabricPlus 5.1.4 (`-PwithVia`, `SIGMA_M2_TEST_ONLY=Via`). `ViaCompat.setTargetVersion(V1_8)` in singleplayer makes `targetVersion()` report 1.8 while the connection stays native. All 9 checks pass (the 4 Sprint checks are above). The first 5: the target reports 1.8; ElytraFly and BoatFly turn themselves off; VanillaFly touches the ground by packet and keeps hovering; the target goes back to native.
+  - **Harness limit, for lane VIA:** with an old target in singleplayer, the first key change crashes the game. ViaFabricPlus' `LocalPlayer.sendChanges` redirect sends the input packet through a Via connection that singleplayer lacks: NPE in `PacketWrapper.scheduleSendToServer`. So FastLadder's 1.8 branch (it needs jump held) is unit-tested only. The target is saved in `run/config/viafabricplus/settings.json`, so put it back if a run dies mid-way.
+  - Done:
+    - FastLadder: on 1.8, jump alone does not climb (upstream's check).
+    - VanillaFly kick bypass: on 1.8, upstream's ground touch by packet.
+    - VanillaPhase: 0.0625 inset on 1.8 (the module is still `@InDevelopment`).
+    - ElytraFly and BoatFly: enabling either in a world on a server older than 1.9 shows a notice and turns it off. BoatFly also stays idle after a switch to an older server.
+    - BlockFly "NoSwing" on ≤26.2: sends a punch packet, which Via turns into the swing packet those servers expect.
+    - Blink: the Javadoc lists the packets ViaFabricPlus sends past it (A4).
+    - Sprint "Omni" on ≤1.21.4: `mixin.movement.LocalPlayerOmniSprintMixin`, gated by `MovementVersions.omniStartsSprint`.
+      - Why: wrapping `aiStep`'s `hasForwardImpulse()` call would not help. On ≤1.21.4 that call only feeds the double-tap branch, and ViaFabricPlus' `canStartSprinting` redirect in `aiStep` returns false, which skips that branch.
+      - What blocks omni: ViaFabricPlus' `canStartSprinting` replacement (`v1_21_9/movement/MixinLocalPlayer`) also requires its own `isWalking1_21_4()` (forward input ≥ 0.8). So the mixin starts the sprint itself, just before `super.aiStep()`, under vanilla's other start conditions.
+      - Priority 900, so lane A's A1 stop at the same call runs after it.
+      - Checked with the real ViaFabricPlus at target 1.21.4: without Omni, no sideways sprint; with Omni, it starts and holds. With the mixin unregistered, the start check fails.
+  - Not needed in M2:
+    - VanillaStep raises the `STEP_HEIGHT` attribute, which ViaFabricPlus' ≤1.20.5 `collide` replacement reads through `maxUpStep()`.
+    - The Cubecraft, Cubecraft2, VClip and Hypixel stubs have no behaviour to branch.
+    - A1, A5 and A7 are lane A's.
+  - Left:
+    - BlockFly and AutoMLG "FakeInv" on ≤1.11.1 would need a `ViaCompat.sendOpenInventory()` (lane VIA).
+    - Jesus' bounce values on ≤1.15.2 are unchecked; that needs a real old server.
+- **1.16 names (parity decision), integrator line needed in a frozen test.** AutoSprint and InvMove show their 1.16 names and rows again; "Sprint" and "GUIMove" are now their config aliases (`addLegacyName`). 1.16's settings come first, in 1.16 order (AutoSprint: NoJumpDelay, then Omni and Keep Sprint; InvMove: AACP, Hypixel, then Sigma GUIs and Sneak). Tested by `managers/M2ParityNamesTest`; `ProfileTest` now uses AutoSprint as the current name and Sprint as the legacy one. AntiLevitation (was NoStatusEffects) is not M2's; lane M7 restored it.
+  - `ModuleRegistryTest.legacyNamesAreUnambiguous` (frozen for M2) still looks up "Sprint" and fails. Its lines 78–79 need:
+    ```java
+    Module sprint = ModuleRegistry.create(ClientMode.JELLO).stream().filter(m -> m.getName().equals("AutoSprint")).findFirst().orElseThrow();
+    assertEquals(List.of("Sprint"), sprint.getLegacyNames());
+    ```
+- **Harness, 55/55 twice in a row (no contract change).** Phase NoClip and NoFall Cancel had been failing because both are `@InDevelopment` on purpose, so the harness's enable did nothing and it measured vanilla. With the marks lifted they still can't work on 26.x:
+  - Phase NoClip: the server sends back every move into a block (`isEntityCollidingWithAnythingNew`). The client got 0.17 into the wall; the server stayed at the face.
+  - NoFall Cancel: 26.x `Entity.checkFallDamage` adds the move's own drop before its on-ground check, so the one grounded landing packet still takes the whole fall (17 damage from 20 blocks).
+  - Those checks now assert that the locked modes can't be turned on. Every scenario reset teleports on the integrated server with absolute values (zero velocity, no fall distance), then waits until the player is centred, still and on the ground. The BlockFly tower starts from its own reset.
+## Lane SCHEM (schematic builder & printer), 2026-12-11
+### CR-SCHEM-1: C5 `PathingService` schematic build (SCHEM → W1), additive defaults like CR-W1-3
+- **Why:** "Build with Baritone" hands the active placement to Baritone's `IBuilderProcess`. Until C5 has a build call, SCHEM reaches Baritone the way W1 does: it calls `BaritoneProbe.check()`, then loads its own isolated `jello/schematic/baritone` package by name. That package holds `BaritoneBuilderFactory` and `BaritoneSchematicBuilder` (`build(name, ISchematic, origin)`, `pause`/`resume`/`isPaused`, `cancelEverything`). With this CR, W1 owns the only `baritone.*` builder code and SCHEM deletes that package.
+- **Proposed** (`jello.pathing`; the spec is an interface so pathing does not depend on `jello.schematic`; SCHEM's `PlacementView` adapts to it):
+```java
+/** A world-aligned box of wanted states (mirror/rotation already applied). Read from Baritone's thread: must be immutable. */
+public interface BuildSpec {
+    BlockPos min();                       // minimum world corner
+    Vec3i size();                         // box size
+    /** Wanted state at a world position, or null to leave the cell alone (outside the layers, structure void). */
+    @Nullable BlockState desiredAt(int x, int y, int z);
+}
+/** Builds the spec; air cells are dug out only when clearAir. Replaces any running build. False when unavailable. */
+default boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) { return false; }
+/** True while a build runs, paused included. Pause, resume and stop use the existing pause(owner)/resume(owner)/stop(). */
+default boolean isBuilding() { return false; }
+```
+- **No `buildProgress()` needed:** Baritone reports no progress. SCHEM scans the world itself (`schematic.ProgressTracker`, 40k cells/tick) for the progress strip and the material list.
+- **Mapping in W1's backend:** `IBuilderProcess.build(name, new ISchematic{...}, spec.min())`:
+  - `inSchematic` = `desiredAt != null && (clearAir || !air)`.
+  - `desiredState` = `desiredAt` or `current`.
+  - `isBuilding` = `getBuilderProcess().isActive()`.
+  - SCHEM's `BaritoneSchematicBuilder.ViewSchematic` is the reference.
+
+### SCHEM integrator lines (frozen files; applied only temporarily for the harness, reverted)
+- `ModuleRegistry` (shared list, after `InfinityMiner`): `modules.add(new com.mentalfrostbyte.jello.module.impl.world.Printer());`
+- `GuiManager.registerJello()` and its import:
+```java
+import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
+replacementScreens.put(SchematicsHolder.class, JELLO + "schematic.SchematicsScreen");
+screenToScreenName.put(SchematicsHolder.class, "Schematics");
+```
+- No `fabric.mod.json` change. The dev harness `jello/schematic/dev/SchemDevHarness` (TODO(release-remove)) is installed from the Printer constructor through Fabric `ClientTickEvents`, with no mixin, and only when `SIGMA_SCHEM_TEST` is set in a development launch.
+
+### SCHEM → D: `.schematic` command (alias `.schem`)
+Every call goes through `SchematicManager.get()` (`files()`, `refresh()`, `select(file, origin)`, `active()`, `activeView()`, `changed()`, `deselect()`, `progress()`), `SchematicBuilder.get()` and the Printer module.
+- `.schematic` → opens `new SchematicsScreen()` (or the holder).
+- `.schematic list [filter]` → `refresh()` and print `files()`.
+- `.schematic load <file>` → `select(relative, null)`. Suggestions come from `files()` relative paths.
+- `.schematic origin here|look|<x> <y> <z>` → `active().setOrigin(...)`, then `changed()`.
+- `.schematic rotate 0|90|180|270` → `setRotation`.
+- `.schematic mirror none|lr|fb` → `setMirror`.
+- `.schematic layers <from> [to] | all` → `setLayers(from-1, to-1 | Placement.ALL)`, 1-based for the user.
+- `.schematic build|pause|resume|stop` → `SchematicBuilder.get().start(activeView(), false)` / `pause()` / `resume()` / `stop()`.
+- `.schematic print` → toggles `Printer`.
+- `.schematic info` → name, size, `progress()`.
+- `.schematic hide` → `deselect()`.
+
+## Lane A (2026-12-11)
+- **CR-A-1 (Module API, additive): `Module.getSuffix()`.** `public String getSuffix() { return null; }`, overridden by a module to show text after its name in ActiveMods: Jello draws it right-aligned after the name at half alpha; Classic appends it after the Mode/Type suffix. Read every frame on the render thread. Why: the builders (HighwayBuilder, Tunneler) show their stats there. Jello's sort order stays by name width, so the list doesn't reshuffle while a suffix changes. Touches `Module` (frozen) and both `ActiveMods` (M6): a separate commit, so it can be dropped.
+- **CR-M4-1 (A, done):** `EventRenderBlocks` moved from `ModelBlockRenderer.shouldRenderFace` to HEAD of the static `Block.shouldRenderFace`, which Fabric API's Indigo also reaches; the old hook is removed so a face fires once. Sodium has its own hook in `sigma.compat.mixins.json`.
+- **`BreakHold` (new hook, no contract change):** `jello.hooks.BreakHold.add(BooleanSupplier)`; while any holder is true, `Minecraft.continueAttack` skips its `stopDestroyBlock()` (the "attack key up" abort), so a module can mine through `gameMode.startDestroyBlock`/`continueDestroyBlock` with real block-prediction sequence numbers. M7's Nuker-only wrap (`mixin.misc.MinecraftMixin`) still works; Nuker can switch to a holder and drop it.
+- **CR-C2-2 (A, done): setting observers run once per load.** Every load (startup, `.config`, profile switch; all go through `ModuleManager.load`) runs each setting's observers exactly once after the module's entry is applied, also when the value did not change and also for modules missing from the profile (defaults). Sub-settings of a group run before the group; a mode's settings run with its `ModuleWithModuleSettings`.
+  - API (Module, additive): `resetModuleState(boolean notify)` (the no-arg form notifies; `load` resets quietly), `notifySettingObservers()`, `areSettingObserversNotified()`.
+  - **Ordering:** observers run before `enabled` is set from the config (the module is still disabled from the reset), then `onEnable()` runs. So observers guarded by `isEnabled()` (apply, reload chunks, `setup()`, Cape's `onEnable()`) skip at load and `onEnable()` does that work, as before; at startup without a world nothing enable-only runs early. An observer must tolerate an unchanged value and a repeat call.
+  - Checked in a world with the 16 observer modules enabled: reloading the current state, switching to an empty profile and back each notified all 688 settings exactly once and kept the enabled set. Tests: `SettingObserversOnLoadTest`.

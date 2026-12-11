@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.common;
 
+import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -89,7 +90,9 @@ public class PickList extends Element {
 
     @Override
     public void draw(float partialTicks) {
+        GL11.glPushMatrix();
         super.draw(partialTicks);
+        GL11.glPopMatrix();
         if (this.entries.isEmpty()) {
             RenderUtil.drawString(
                     ResourceRegistry.JelloLightFont14,

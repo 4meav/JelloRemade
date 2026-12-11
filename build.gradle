@@ -11,18 +11,27 @@ repositories {
 	// Mod/library mavens are added here by the integrator when a lane requests a dependency.
 	// W1: vendored jars in libs/ (Baritone). Resolved as module components so Loom can nest them.
 	flatDir { dirs 'libs' }
+	mavenCentral()   // C2: MinecraftAuth (user-approved 2026-12-11)
 }
 
-// W1: vendored Baritone, checked against libs/*.sha256 before compiling.
-def baritoneJar = file('libs/baritone-api-fabric-1.20.0.jar')
-def baritoneSha = file('libs/baritone-api-fabric-1.20.0.jar.sha256')
+// Vendored jars (user-approved downloads), each checked against its .sha256 before compiling.
+// W1: Baritone (shipped). A: Sodium (compile-only, never shipped). VIA: ViaFabricPlus (dev runtime only, never shipped).
+def vendoredJars = [
+	file('libs/baritone-api-fabric-1.20.0.jar'),
+	file('libs/sodium-fabric-0.9.4+mc26.3.jar'),
+	file('libs/dev/ViaFabricPlus-5.1.4.jar'),
+]
+def vendoredChecks = vendoredJars.collect { [it, file("${it.path}.sha256")] }   // resolved at configuration time
 def verifyVendoredLibs = tasks.register('verifyVendoredLibs') {
-	inputs.files(baritoneJar, baritoneSha)
+	inputs.files(vendoredChecks.flatten())
 	doLast {
-		def expected = baritoneSha.text.trim().split(/\s+/)[0].toLowerCase()
-		def actual = java.security.MessageDigest.getInstance('SHA-256').digest(baritoneJar.bytes).encodeHex().toString()
-		if (actual != expected) {
-			throw new GradleException("SHA-256 mismatch for ${baritoneJar.name}: expected ${expected}, got ${actual}")
+		vendoredChecks.each { pair ->
+			def jar = pair[0]
+			def expected = pair[1].text.trim().split(/\s+/)[0].toLowerCase()
+			def actual = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+			if (actual != expected) {
+				throw new GradleException("SHA-256 mismatch for ${jar.name}: expected ${expected}, got ${actual}")
+			}
 		}
 	}
 }
@@ -30,6 +39,14 @@ tasks.named('compileJava') { dependsOn verifyVendoredLibs }
 
 loom {
 	accessWidenerPath = file("src/main/resources/sigma.classtweaker")
+	// V: `-PcaptureOffline` runs the client offline like the old capture fork (dead local proxy). Dev runs only, not shipped.
+	runs {
+		client {
+			if (project.hasProperty('captureOffline')) {
+				vmArgs '-Dhttp.proxyHost=127.0.0.1', '-Dhttp.proxyPort=9', '-Dhttps.proxyHost=127.0.0.1', '-Dhttps.proxyPort=9', '-DsocksProxyHost=127.0.0.1', '-DsocksProxyPort=9', '-Djava.net.useSystemProxies=false'
+			}
+		}
+	}
 }
 
 dependencies {
@@ -45,6 +62,24 @@ dependencies {
 	if (!project.hasProperty('noBaritone')) {
 		localRuntime ':baritone-api-fabric:1.20.0'   // dev runClient only; `-PnoBaritone` tests the fallback
 	}
+
+	// A: Sodium 0.9.4+mc26.3 for the @Pseudo XRay/RenderBlocks hook. Compile-only, never shipped; `-PwithSodium` runs it.
+	compileOnly files('libs/sodium-fabric-0.9.4+mc26.3.jar')
+	if (project.hasProperty('withSodium')) {
+		localRuntime files('libs/sodium-fabric-0.9.4+mc26.3.jar')
+	}
+
+	// VIA: ViaFabricPlus 5.1.4 for runtime testing of the reflective integration. Never shipped; `-PwithVia` runs it.
+	if (project.hasProperty('withVia')) {
+		localRuntime files('libs/dev/ViaFabricPlus-5.1.4.jar')
+	}
+
+	// C2: MinecraftAuth 5.0.2 (LGPL-3.0) for Microsoft login in the alt manager, nested with its lenni0451 commons deps.
+	// Gson comes from Minecraft at runtime.
+	implementation 'net.raphimc:MinecraftAuth:5.0.2'
+	include 'net.raphimc:MinecraftAuth:5.0.2'
+	include 'net.lenni0451.commons:httpclient:1.9.2'
+	include 'net.lenni0451.commons:gson:1.9.2'
 
 	testImplementation platform("org.junit:junit-bom:5.11.4")
 	testImplementation "org.junit.jupiter:junit-jupiter"

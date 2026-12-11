@@ -6,9 +6,7 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.PendingRender;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
@@ -31,11 +29,11 @@ import java.util.List;
  * spawn: block light 0, a spawn-valid floor (sturdy top, not glass, leaves, ...) and a non-solid, non-fluid space.
  * Red when sky light is also 0 (spawns at any time), yellow when only at night.
  * <p>
- * Look follows the other world modules: 2 px smooth lines through walls in "Cross" (an X on the floor), or the
- * StorageESP Box style (α .14 fill and a wire) in "Box". Scanned on the client thread every {@link #SCAN_INTERVAL}
+ * Look follows the other world modules: 2 px smooth lines in "Cross" (an X on the floor), or the
+ * ChestESP Box style (α .14 fill and a wire) in "Box". Unlike the ESPs it is depth-tested, so only floors in view
+ * are marked. Scanned on the client thread every {@link #SCAN_INTERVAL}
  * ticks; nothing is read off-thread.
  */
-@InDevelopment
 public class LightOverlay extends Module {
     private static final int SCAN_INTERVAL = 10;
     private static final double LIFT = 0.02;
@@ -123,7 +121,7 @@ public class LightOverlay extends Module {
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(false);
 
         if (cross) {
@@ -148,13 +146,13 @@ public class LightOverlay extends Module {
                 double y = spot.pos().getY() - cam.y;
                 double z = spot.pos().getZ() - cam.z;
                 BoundingBox box = new BoundingBox(x, y, z, x + 1.0, y + LIFT, z + 1.0);
-                PendingRender.render3DColoredBox(box, RenderUtil.applyAlpha(color, 0.14F));
-                PendingRender.renderWireframeBox(box, 2.0F, RenderUtil.applyAlpha(color, 0.6F));
+                RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(color, 0.14F));
+                RenderUtil.renderWireframeBox(box, 2.0F, RenderUtil.applyAlpha(color, 0.6F));
             }
         }
 
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDisable(GL11.GL_DEPTH_TEST); // back to the event's initial state for the listeners after this one
         GL11.glDisable(GL11.GL_LINE_SMOOTH);
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glDepthMask(true);

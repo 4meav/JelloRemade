@@ -13,11 +13,14 @@ import com.mentalfrostbyte.jello.event.impl.player.EventRunLoop;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventPlace;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventStopUseItem;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventUseItem;
+import com.mentalfrostbyte.jello.hooks.BreakHold;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
+import com.mentalfrostbyte.jello.util.game.player.rotation.RotationService;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 import org.spongepowered.asm.mixin.Mixin;
@@ -49,6 +52,17 @@ public abstract class MinecraftMixin {
     private float sigma$gameTimer(float tickMillis) {
         float speed = GameTimer.getSpeed();
         return speed == GameTimer.DEFAULT_SPEED ? tickMillis : tickMillis / speed;
+    }
+
+    // ---- RotationService: back to the player's own rotation after the tick's crosshair pick, which also clears
+    // KillAura's pick override (upstream reset RotationCore at the same point of the tick). ----
+
+    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;pick(F)V", shift = At.Shift.AFTER))
+    private void sigma$resetRotation(CallbackInfo ci) {
+        LocalPlayer player = ((Minecraft) (Object) this).player;
+        if (player != null) {
+            RotationService.resetToPlayer(player.getYRot(), player.getXRot());
+        }
     }
 
     // ---- E07 EventLoadWorld: after joining a world or changing dimension (not on disconnect). ----
@@ -112,13 +126,15 @@ public abstract class MinecraftMixin {
         }
     }
 
-    @Inject(method = "pickBlockOrEntity", at = @At("HEAD"), cancellable = true)
-    private void sigma$clickMiddle(CallbackInfo ci) {
+    /**
+     * At the call in {@code handleKeybinds}, not at HEAD of {@code pickBlockOrEntity}: ViaFabricPlus (1.21.2 and older)
+     * has a cancellable HEAD there that would return before a Sigma HEAD hook (VIA A6).
+     */
+    @WrapWithCondition(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;pickBlockOrEntity()V"))
+    private boolean sigma$clickMiddle(Minecraft minecraft) {
         EventClick event = new EventClick(EventClick.Button.MID);
         EventBus.call(event);
-        if (event.isCancelled()) {
-            ci.cancel();
-        }
+        return !event.isCancelled();
     }
 
     // ---- E26 EventRayTraceResult around the entity attack in startAttack: pre (hovering) before the attack, where
@@ -147,5 +163,12 @@ public abstract class MinecraftMixin {
             event.unhover();
             EventBus.call(event);
         }
+    }
+
+    // ---- BreakHold: a module mining through the game mode keeps its break when the attack key is up. ----
+
+    @WrapWithCondition(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;stopDestroyBlock()V"))
+    private boolean sigma$breakHold(MultiPlayerGameMode gameMode) {
+        return !BreakHold.isHeld();
     }
 }

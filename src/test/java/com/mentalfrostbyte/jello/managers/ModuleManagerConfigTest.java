@@ -271,13 +271,15 @@ class ModuleManagerConfigTest {
         assertEquals("key.mouse.middle", keys.getKeybindFor(this.fly));
         assertEquals("key.keyboard.f6", keys.getKeybindFor(manager.getModuleByName("GamePlay")));
         assertNull(keys.getKeybindFor(this.stub));
-        assertEquals(4, keys.getBinds().size());
+        assertEquals(KeyManager.DEFAULT_BARITONE_HUB_KEY, keys.getKeybindFor(KeyManager.BARITONE_HUB_SCREEN), "a config from before the Hub gets its key");
+        assertEquals(KeyManager.DEFAULT_COMMAND_PALETTE_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "a config from before Spotlight gets Ctrl+Space");
+        assertEquals(6, keys.getBinds().size());
         assertEquals(1, keys.getBindedObjects("key.keyboard.r").size());
 
         JsonObject saved = new JsonObject();
         manager.saveAll(saved);
         JsonArray binds = saved.getAsJsonArray("keybinds");
-        assertEquals(4, binds.size());
+        assertEquals(6, binds.size());
         JsonObject first = binds.get(0).getAsJsonObject();
         assertEquals("key.keyboard.r", first.get("keyName").getAsString());
         assertEquals(82, first.get("key").getAsInt(), "the GLFW code is still written for older clients");
@@ -285,9 +287,41 @@ class ModuleManagerConfigTest {
     }
 
     @Test
-    void freshConfigBindsRightShiftToClickGui() {
+    void freshConfigBindsRightShiftToClickGuiAndBToTheBaritoneHub() {
         ModuleManager manager = this.manager();
         manager.loadProfileFromJSON(new JsonObject(), true);
+        assertEquals(KeyManager.DEFAULT_CLICK_GUI_KEY, manager.getKeyManager().getKeybindFor(KeyManager.CLICK_GUI_SCREEN));
+        assertEquals(KeyManager.DEFAULT_BARITONE_HUB_KEY, manager.getKeyManager().getKeybindFor(KeyManager.BARITONE_HUB_SCREEN));
+    }
+
+    @Test
+    void anOlderConfigGetsTheHubKeyUnlessItIsTakenOrTheHubWasUnbound() {
+        ModuleManager manager = this.manager();
+        manager.loadProfileFromJSON(json("""
+                {"mods": [], "keybinds": [{"type": "screen", "target": "Click GUI", "keyName": "key.keyboard.right.shift"}]}
+                """), false);
+        assertEquals(KeyManager.DEFAULT_BARITONE_HUB_KEY, manager.getKeyManager().getKeybindFor(KeyManager.BARITONE_HUB_SCREEN));
+
+        manager.loadProfileFromJSON(json("""
+                {"mods": [], "keybinds": [{"type": "mod", "target": "KillAura", "keyName": "key.keyboard.b"}]}
+                """), false);
+        assertNull(manager.getKeyManager().getKeybindFor(KeyManager.BARITONE_HUB_SCREEN), "B already has a bind");
+        assertEquals("key.keyboard.b", manager.getKeyManager().getKeybindFor(this.killAura));
+
+        manager.loadProfileFromJSON(json("{\"mods\": []}"), false);
+        assertEquals(KeyManager.DEFAULT_BARITONE_HUB_KEY, manager.getKeyManager().getKeybindFor(KeyManager.BARITONE_HUB_SCREEN), "no keybinds at all");
+    }
+
+    @Test
+    void anUnboundHubStaysUnboundAcrossSaveAndLoad() {
+        ModuleManager manager = this.manager();
+        manager.loadProfileFromJSON(new JsonObject(), true);
+        manager.getKeyManager().unbind(KeyManager.BARITONE_HUB_SCREEN);
+
+        JsonObject saved = new JsonObject();
+        manager.saveAll(saved);
+        manager.loadProfileFromJSON(saved, false);
+        assertNull(manager.getKeyManager().getKeybindFor(KeyManager.BARITONE_HUB_SCREEN));
         assertEquals(KeyManager.DEFAULT_CLICK_GUI_KEY, manager.getKeyManager().getKeybindFor(KeyManager.CLICK_GUI_SCREEN));
     }
 

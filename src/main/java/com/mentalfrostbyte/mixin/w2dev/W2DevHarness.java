@@ -1,0 +1,673 @@
+package com.mentalfrostbyte.mixin.w2dev;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.MapFrame;
+import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
+import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
+import com.mentalfrostbyte.jello.pathing.PathStatus;
+import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.logging.LogUtils;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+/**
+ * TODO(release-remove): lane W2's dev harness (approved by the integrator for Phase 1, removed at the Phase 2 freeze).
+ * <p>Does nothing unless {@code SIGMA_W2_TEST} is set. Then, from the client tick, it plays the Phase 1 card with real
+ * mouse events through {@link net.minecraft.client.MouseHandler} (move, press, release next tick):
+ * picks Jello, creates a flat peaceful world {@code w2dev-HHmmss} in the run directory (older {@code w2dev-} worlds
+ * are deleted first), opens Maps, right-clicks the map to create a waypoint, clicks Add, clicks the new row, clicks
+ * Goto, opens the Hub from the editor and watches the path, then visits the Goto, Mine and Settings screens and quits.
+ * PNGs go to {@code SIGMA_W2_TEST_OUT} (default {@code D:\Projects\SigmaRemade-progress\w2}) as {@code HHmm-what.png}.
+ */
+public final class W2DevHarness {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final boolean ENABLED = System.getenv("SIGMA_W2_TEST") != null;
+    /** SIGMA_W2_TEST=screens plays the second scenario: Hub by its B key, then Goto's tabs, Mine and Settings edits. */
+    private static final boolean SCREENS = "screens".equals(System.getenv("SIGMA_W2_TEST"));
+    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "D:/Projects/SigmaRemade-progress/w2"));
+    private static final int TIMEOUT_TICKS = 20 * 60 * 8;
+    private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HHmm");
+    /** Optional suffix for the PNG names, e.g. the window size of this run. */
+    private static final String TAG = System.getenv().getOrDefault("SIGMA_W2_TEST_TAG", "");
+
+    private static int step;
+    private static int wait;
+    private static int ticks;
+    private static int stepTicks;
+    private static @Nullable MouseButtonInfo pendingRelease;
+    private static @Nullable KeyEvent pendingKeyRelease;
+    /** Typed one char per tick: the verbatim TextField only moves endSelect on the next frame, so two chars in one frame replace each other. */
+    private static final StringBuilder pendingText = new StringBuilder();
+    private static @Nullable UUID created;
+    private static String endState = "";
+    private static final Set<UUID> before = new HashSet<>();
+
+    private W2DevHarness() {
+    }
+
+    public static void tick(Minecraft mc) {
+        if (!ENABLED) {
+            return;
+        }
+        ticks++;
+        stepTicks++;
+        if (pendingRelease != null) {
+            mc.mouseHandler.onButton(mc.getWindow().handle(), pendingRelease, 0);
+            pendingRelease = null;
+            return;
+        }
+        if (pendingKeyRelease != null) {
+            mc.keyboardHandler.keyPress(mc.getWindow().handle(), 0, pendingKeyRelease);
+            pendingKeyRelease = null;
+            return;
+        }
+        if (!pendingText.isEmpty()) {
+            mc.keyboardHandler.charTyped(mc.getWindow().handle(), new CharacterEvent(pendingText.charAt(0)));
+            pendingText.deleteCharAt(0);
+            return;
+        }
+        if (ticks > TIMEOUT_TICKS) {
+            LOGGER.error("[W2 harness] timed out at step {}", step);
+            shot(mc, "timeout");
+            mc.stop();
+            return;
+        }
+        if (wait > 0) {
+            wait--;
+            return;
+        }
+        try {
+            run(mc);
+        } catch (Throwable t) {
+            LOGGER.error("[W2 harness] failed at step {}", step, t);
+            shot(mc, "error-step" + step);
+            step = 99;
+            wait = 40;
+        }
+    }
+
+    private static void next(int waitTicks) {
+        step++;
+        stepTicks = 0;
+        wait = waitTicks;
+        LOGGER.info("[W2 harness] step {}", step);
+    }
+
+    private static void run(Minecraft mc) throws IOException {
+        switch (step) {
+            case 0 -> {
+                if (!mc.isGameLoadFinished() || mc.gui.overlay() != null || mc.gui.screen() == null) {
+                    return;
+                }
+                mc.options.pauseOnLostFocus = false;
+                mc.getTutorial().setStep(TutorialSteps.NONE);
+                if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+                    Client.getInstance().setupClient(ClientMode.JELLO);
+                }
+                next(40);
+            }
+            case 1 -> {
+                deleteOldWorlds(mc);
+                String name = "w2dev-" + LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"));
+                LevelSettings settings = new LevelSettings(name, GameType.SURVIVAL,
+                        new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
+                mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(20261211L, false, false),
+                        provider -> provider.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+                        new TitleScreen());
+                next(20);
+            }
+            case 2 -> {
+                // In the world, no screen, chunks around and the pathing backend installed (first player tick).
+                if (mc.player == null || mc.level == null || mc.gui.screen() != null || stepTicks < 100 || !PathingService.get().isAvailable()) {
+                    return;
+                }
+                LOGGER.info("[W2 harness] pathing backend: {} (available {})", PathingService.get().backendName(), PathingService.get().isAvailable());
+                for (Waypoint waypoint : WaypointStore.current().all()) {
+                    before.add(waypoint.id());
+                }
+                if (SCREENS) {
+                    // A waypoint for the Goto Waypoint tab; this scenario is about the other screens.
+                    WaypointStore.current().add(Waypoint.create("Village", mc.player.blockPosition().offset(40, 0, 25), mc.level.dimension(),
+                            -9240708, "pin", Waypoint.Type.MANUAL));
+                    // W2-3 binds B only on a fresh config; this run dir's config is older, so bind it like the keybind screen does.
+                    Client.getInstance().moduleManager.getKeyManager().bindScreen("key.keyboard.b", "Baritone Hub");
+                    pressKey(mc, InputConstants.KEY_B);
+                    step = 20;
+                    next(40);
+                    return;
+                }
+                // The Maps keybind's path: vanilla shows MapsHolder, Sigma swaps in a host that does not pause the game.
+                mc.gui.setScreen(new MapsHolder(Component.literal("Jello Maps")));
+                next(40);
+            }
+            case 3 -> {
+                shot(mc, "maps-open");
+                MapsScreen maps = (MapsScreen) root();
+                MapFrame frame = maps.field21036.field20614;
+                int cx = frame.method13271() + frame.getWidthA() / 2;
+                int cy = frame.method13272() + frame.getHeightA() / 2;
+                click(mc, cx + 150, cy - 60, InputConstants.MOUSE_BUTTON_RIGHT);
+                next(20);
+            }
+            case 4 -> {
+                shot(mc, "create-popover");
+                clickChild(mc, "addButton");
+                next(20);
+            }
+            case 5 -> {
+                for (Waypoint waypoint : WaypointStore.current().all()) {
+                    if (!before.contains(waypoint.id())) {
+                        created = waypoint.id();
+                    }
+                }
+                if (created == null) {
+                    throw new IllegalStateException("Add did not create a waypoint");
+                }
+                shot(mc, "waypoint-added");
+                clickChild(mc, "waypoint " + created);
+                next(30);
+            }
+            case 6 -> {
+                shot(mc, "editor");
+                clickChild(mc, "goto");
+                next(60);
+            }
+            case 7 -> {
+                shot(mc, "goto-started");
+                LOGGER.info("[W2 harness] status after Goto: {}", PathingService.get().status());
+                clickChild(mc, "hub");
+                next(30);
+            }
+            case 8 -> {
+                shot(mc, "hub-mid-path-1");
+                next(80);
+            }
+            case 9 -> {
+                shot(mc, "hub-mid-path-2");
+                next(0);
+            }
+            case 10 -> {
+                PathStatus status = PathingService.get().status();
+                if (status.isActive() && stepTicks < 20 * 90) {
+                    return;
+                }
+                endState = status.state().name().toLowerCase();
+                LOGGER.info("[W2 harness] path ended: {}", status);
+                next(10);
+            }
+            case 11 -> {
+                shot(mc, "hub-" + endState);
+                clickChild(mc, "gotoTile");
+                next(40);
+            }
+            case 12 -> {
+                shot(mc, "goto-screen");
+                clickChild(mc, "back");
+                next(30);
+            }
+            case 13 -> {
+                clickChild(mc, "mineTile");
+                next(40);
+            }
+            case 14 -> {
+                shot(mc, "mine-screen");
+                clickChild(mc, "back");
+                next(30);
+            }
+            case 15 -> {
+                clickChild(mc, "settingsTile");
+                next(40);
+            }
+            case 16 -> {
+                shot(mc, "settings-screen");
+                next(20);
+            }
+            // ---- SIGMA_W2_TEST=screens ----
+            case 21 -> {
+                shot(mc, "s-hub-by-key-b");
+                clickChild(mc, "gotoTile");
+                next(30);
+            }
+            case 22 -> {
+                clickChild(mc, "coordinates/here");
+                next(10);
+            }
+            case 23 -> {
+                shot(mc, "s-goto-use-my-position");
+                clickChild(mc, "tabs/tab4");
+                next(20);
+            }
+            case 24 -> {
+                clickChild(mc, "direction/direction/chip2");
+                next(10);
+            }
+            case 25 -> {
+                shot(mc, "s-goto-direction-east");
+                clickChild(mc, "tabs/tab3");
+                next(20);
+            }
+            case 26 -> {
+                clickChild(mc, "block/search");
+                typeText(mc, "diamond");
+                next(20);
+            }
+            case 27 -> {
+                shot(mc, "s-goto-block-search");
+                clickChild(mc, "tabs/tab2");
+                next(20);
+            }
+            case 28 -> {
+                shot(mc, "s-goto-player-tab");
+                clickChild(mc, "tabs/tab1");
+                next(20);
+            }
+            case 29 -> {
+                clickChild(mc, "waypoint/list/row0");
+                next(10);
+            }
+            case 30 -> {
+                shot(mc, "s-goto-waypoint-picked");
+                clickChild(mc, "go");
+                next(60);
+            }
+            case 31 -> {
+                shot(mc, "s-hub-going-to-village");
+                clickChild(mc, "stop");
+                next(10);
+            }
+            case 32 -> {
+                shot(mc, "s-hub-after-stop");
+                clickChild(mc, "mineTile");
+                step = 49;
+                next(30);
+            }
+            case 50 -> {
+                shot(mc, "s-mine-picker-all");
+                clickChild(mc, "blocks/textbox");
+                next(10);
+            }
+            case 51 -> {
+                typeText(mc, "diamond");
+                next(20);
+            }
+            case 52 -> {
+                shot(mc, "s-mine-picker-diamond");
+                step = 32;
+                next(5);
+            }
+            case 33 -> {
+                clickChild(mc, "quickDiamonds");
+                next(5);
+            }
+            case 34 -> {
+                clickChild(mc, "plus");
+                next(5);
+            }
+            case 35 -> {
+                clickChild(mc, "plus");
+                next(10);
+            }
+            case 36 -> {
+                shot(mc, "s-mine-diamonds-x2");
+                clickChild(mc, "mine");
+                next(60);
+            }
+            case 37 -> {
+                shot(mc, "s-hub-mining");
+                LOGGER.info("[W2 harness] status while mining: {}", PathingService.get().status());
+                if (PathingService.get().status().isActive()) {
+                    clickChild(mc, "stop");
+                }
+                next(20);
+            }
+            case 38 -> {
+                clickChild(mc, "settingsTile");
+                next(30);
+            }
+            case 39 -> {
+                clickChild(mc, "search");
+                typeText(mc, "sprint");
+                next(20);
+            }
+            case 40 -> {
+                shot(mc, "s-settings-search-sprint");
+                clickChild(mc, "rows/row0/value");
+                next(10);
+            }
+            case 41 -> {
+                shot(mc, "s-settings-toggled");
+                clickChild(mc, "changedOnly");
+                next(30);
+            }
+            case 42 -> {
+                shot(mc, "s-settings-changed-only");
+                clickChild(mc, "rows/row0/reset");
+                next(30);
+            }
+            case 43 -> {
+                shot(mc, "s-settings-reset");
+                mc.gui.setScreen(new MapsHolder(Component.literal("Jello Maps")));
+                step = 59;
+                next(40);
+            }
+            // ---- Maps with lane UX's UxMapFrame: pin card, More to the editor, list selection, right-click, zoom, route ----
+            case 60 -> {
+                shot(mc, "s-maps-ux-open");
+                clickPin(mc, village());
+                next(30);
+            }
+            case 61 -> {
+                shot(mc, "s-maps-card");
+                clickUxButton(mc, "more");
+                next(40);
+            }
+            case 62 -> {
+                shot(mc, "s-maps-editor-from-card");
+                clickMapEmpty(mc);
+                next(20);
+            }
+            case 63 -> {
+                clickChild(mc, "waypoint " + village().id());
+                next(40);
+            }
+            case 64 -> {
+                shot(mc, "s-maps-list-select");
+                clickMapEmpty(mc);
+                next(20);
+            }
+            case 65 -> {
+                MapFrame frame = mapFrame();
+                click(mc, frame.method13271() + frame.getWidthA() / 2.0 + 150, frame.method13272() + frame.getHeightA() / 2.0 - 60, InputConstants.MOUSE_BUTTON_RIGHT);
+                next(20);
+            }
+            case 66 -> {
+                shot(mc, "s-maps-right-click");
+                clickMapEmpty(mc);
+                next(10);
+            }
+            case 67 -> {
+                // zoom in around the player, where the Village pin stays in view
+                clickUxButton(mc, "recenter");
+                next(40);
+            }
+            case 68 -> {
+                clickUxButton(mc, "in");
+                next(10);
+            }
+            case 69 -> {
+                clickUxButton(mc, "in");
+                next(40);
+            }
+            case 70 -> {
+                shot(mc, "s-maps-zoomed-in");
+                clickPin(mc, village());
+                next(30);
+            }
+            case 71 -> {
+                clickUxButton(mc, "go");
+                next(40);
+            }
+            case 72 -> {
+                shot(mc, "s-maps-route");
+                LOGGER.info("[W2 harness] status on the map: {}", PathingService.get().status());
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                next(15);
+            }
+            case 73 -> {
+                shot(mc, "s-world-route");
+                LOGGER.info("[W2 harness] status in the world: {}; route {}", PathingService.get().status(), RouteOverlay.current());
+                addRouteProbes(mc);
+                next(5);
+            }
+            case 74 -> {
+                shot(mc, "s-world-route-probes");
+                PathingService.get().stop();
+                next(10);
+            }
+            default -> {
+                LOGGER.info("[W2 harness] done, quitting");
+                mc.stop();
+                step = 100;
+                wait = Integer.MAX_VALUE;
+            }
+        }
+    }
+
+    // ---- input ----
+
+    private static CustomGuiScreen root() {
+        SigmaScreenHost host = SigmaScreenHost.current();
+        if (host == null || host.getRoot() == null) {
+            throw new IllegalStateException("No Sigma screen is open");
+        }
+        return host.getRoot();
+    }
+
+    /** Clicks the centre of the first visible element at {@code path} ("tabs/tab1": "tab1" inside "tabs"). */
+    private static void clickChild(Minecraft mc, String name) {
+        CustomGuiScreen element = root();
+        for (String part : name.split("/")) {
+            element = element == null ? null : find(element, part);
+        }
+        if (element == null) {
+            throw new IllegalStateException("No element named '" + name + "' on " + root().getClass().getSimpleName());
+        }
+        click(mc, element.method13271() + element.getWidthA() / 2.0, element.method13272() + element.getHeightA() / 2.0, InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    private static @Nullable CustomGuiScreen find(CustomGuiScreen parent, String name) {
+        for (CustomGuiScreen child : parent.getChildren()) {
+            if (!child.isSelfVisible()) {
+                continue;
+            }
+            if (name.equals(child.getName())) {
+                return child;
+            }
+            CustomGuiScreen found = find(child, name);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    /** A real key press through vanilla's handler (Sigma's key dispatch hooks it); released on the next tick. */
+    private static void pressKey(Minecraft mc, int key) {
+        KeyEvent event = new KeyEvent(key, 0, 0);
+        mc.keyboardHandler.keyPress(mc.getWindow().handle(), 1, event);
+        pendingKeyRelease = event;
+        LOGGER.info("[W2 harness] key {}", key);
+    }
+
+    private static void typeText(Minecraft mc, String text) {
+        pendingText.append(text);
+    }
+
+    /** Moves the real cursor state, presses now, releases on the next tick. */
+    private static void click(Minecraft mc, double x, double y, int button) {
+        long handle = mc.getWindow().handle();
+        mc.mouseHandler.onMove(handle, x, y, 0.0, 0.0);
+        if (mc.mouseHandler.xpos() != x || mc.mouseHandler.ypos() != y) {
+            setCursor(mc, x, y);
+        }
+        MouseButtonInfo info = new MouseButtonInfo(button, 0);
+        mc.mouseHandler.onButton(handle, info, 1);
+        pendingRelease = info;
+        LOGGER.info("[W2 harness] click {} at {},{}", button, (int) x, (int) y);
+    }
+
+    // ---- lane UX's map (private members read by reflection: dev harness only) ----
+
+    private static Waypoint village() {
+        return WaypointStore.current().all().stream().filter(w -> w.name().equals("Village")).findFirst()
+                .orElseThrow(() -> new IllegalStateException("No Village waypoint"));
+    }
+
+    private static MapFrame mapFrame() {
+        return ((MapsScreen) root()).field21036.field20614;
+    }
+
+    private static UxMapFrame uxFrame() {
+        if (mapFrame() instanceof UxMapFrame ux) {
+            return ux;
+        }
+        throw new IllegalStateException("The map is not lane UX's UxMapFrame");
+    }
+
+    /** Left-clicks the frame's left edge, clear of pins, popovers and controls (closes the card and popovers). */
+    private static void clickMapEmpty(Minecraft mc) {
+        MapFrame frame = mapFrame();
+        click(mc, frame.method13271() + 40, frame.method13272() + frame.getHeightA() / 2.0, InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    private static void clickUxButton(Minecraft mc, String name) {
+        UxMapFrame ux = uxFrame();
+        try {
+            Method buttons = UxMapFrame.class.getDeclaredMethod("buttons");
+            buttons.setAccessible(true);
+            float[] r = ((Map<?, ?>) buttons.invoke(ux)).get(name) instanceof float[] f ? f : null;
+            if (r == null) {
+                throw new IllegalStateException("No map button '" + name + "'");
+            }
+            click(mc, ux.method13271() + r[0] + r[2] / 2.0, ux.method13272() + r[1] + r[3] / 2.0, InputConstants.MOUSE_BUTTON_LEFT);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot read the map buttons", e);
+        }
+    }
+
+    private static void clickPin(Minecraft mc, Waypoint waypoint) {
+        UxMapFrame ux = uxFrame();
+        try {
+            Field hits = UxMapFrame.class.getDeclaredField("pinHits");
+            hits.setAccessible(true);
+            for (Object hit : (List<?>) hits.get(ux)) {
+                Method w = hit.getClass().getDeclaredMethod("waypoint");
+                Method x = hit.getClass().getDeclaredMethod("x");
+                Method y = hit.getClass().getDeclaredMethod("y");
+                w.setAccessible(true);
+                x.setAccessible(true);
+                y.setAccessible(true);
+                if (((Waypoint) w.invoke(hit)).id().equals(waypoint.id())) {
+                    click(mc, ux.method13271() + (float) x.invoke(hit), ux.method13272() + (float) y.invoke(hit), InputConstants.MOUSE_BUTTON_LEFT);
+                    return;
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot read the map pins", e);
+        }
+        throw new IllegalStateException("No pin drawn for " + waypoint.name());
+    }
+
+    /**
+     * Two test lines through UxRender.worldStrip, as RouteOverlay draws its route (1.02 below the eye, 4 px):
+     * magenta starts 2 blocks ahead of the player, yellow starts at the player's feet (in the camera plane, like the
+     * route's first point), 2 blocks to the side. Both end 20 blocks ahead.
+     */
+    private static void addRouteProbes(Minecraft mc) {
+        Vec3 feet = mc.player.position().add(0, 0.6, 0);
+        Vec3 look = new Vec3(mc.player.getLookAngle().x, 0, mc.player.getLookAngle().z).normalize();
+        Vec3 side = new Vec3(-look.z, 0, look.x).scale(2);
+        Vec3[] ahead = {feet.add(look.scale(2)), feet.add(look.scale(20))};
+        Vec3[] fromFeet = {feet.add(side), feet.add(side).add(look.scale(20))};
+        UxRender.onWorldPass(() -> {
+            Vec3 cam = UxRender.camera();
+            for (Vec3[] probe : new Vec3[][]{ahead, fromFeet}) {
+                double[] xyz = new double[6];
+                for (int i = 0; i < 2; i++) {
+                    xyz[i * 3] = probe[i].x - cam.x;
+                    xyz[i * 3 + 1] = probe[i].y - cam.y;
+                    xyz[i * 3 + 2] = probe[i].z - cam.z;
+                }
+                UxRender.worldStrip(xyz, null, 4.0F, probe == ahead ? 0xFFFF00FF : 0xFFFFFF00);
+            }
+        });
+        LOGGER.info("[W2 harness] route probes from {} looking {}", feet, look);
+    }
+
+    private static void setCursor(Minecraft mc, double x, double y) {
+        try {
+            Field xpos = mc.mouseHandler.getClass().getDeclaredField("xpos");
+            Field ypos = mc.mouseHandler.getClass().getDeclaredField("ypos");
+            xpos.setAccessible(true);
+            ypos.setAccessible(true);
+            xpos.setDouble(mc.mouseHandler, x);
+            ypos.setDouble(mc.mouseHandler, y);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot move the cursor", e);
+        }
+    }
+
+    // ---- output ----
+
+    private static void shot(Minecraft mc, String what) {
+        Path file = OUT.resolve(LocalTime.now().format(HHMM) + "-" + what + TAG + ".png");
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> save(image, file));
+    }
+
+    private static void save(NativeImage image, Path file) {
+        try (image) {
+            Files.createDirectories(file.getParent());
+            image.writeToFile(file);
+            LOGGER.info("[W2 harness] saved {}", file);
+        } catch (IOException e) {
+            LOGGER.error("[W2 harness] could not save {}", file, e);
+        }
+    }
+
+    private static void deleteOldWorlds(Minecraft mc) throws IOException {
+        Path saves = mc.gameDirectory.toPath().resolve("saves");
+        if (!Files.isDirectory(saves)) {
+            return;
+        }
+        try (Stream<Path> worlds = Files.list(saves)) {
+            for (Path world : worlds.filter(path -> path.getFileName().toString().startsWith("w2dev-")).toList()) {
+                try (Stream<Path> files = Files.walk(world)) {
+                    for (Path path : files.sorted(Comparator.reverseOrder()).toList()) {
+                        Files.deleteIfExists(path);
+                    }
+                }
+            }
+        }
+    }
+}

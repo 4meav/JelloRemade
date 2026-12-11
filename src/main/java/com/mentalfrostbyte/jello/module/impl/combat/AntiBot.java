@@ -4,7 +4,6 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.BotManager;
 import com.mentalfrostbyte.jello.managers.util.combat.AntiBotBase;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.combat.antibot.HypixelAntiBot;
 import com.mentalfrostbyte.jello.module.impl.combat.antibot.MovementAntiBot;
@@ -19,8 +18,6 @@ import team.sdhq.eventBus.EventBus;
  * disabled (upstream's AntiBotBase registered itself in its constructor, so every mode switch leaked a listening
  * strategy); a mode change while AntiBot is disabled no longer installs a strategy.
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
-@InDevelopment
 public class AntiBot extends Module {
     private AntiBotBase strategy;
 

@@ -1,19 +1,25 @@
 package com.mentalfrostbyte.jello.util.game.render;
 
 import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.compat.gl.GuiBridge;
 import com.mentalfrostbyte.compat.gl.RenderSystem116;
+import org.newdawn.slick.opengl.TextureImpl;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.compat.gl.Tessellator116;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.buttons.keybind.Keys;
+import com.mentalfrostbyte.jello.module.impl.render.jello.esp.util.Class2329;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
+import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 import org.lwjgl.BufferUtils;
 import org.newdawn.slick.Color;
 import org.newdawn.slick.TrueTypeFont;
@@ -30,8 +36,7 @@ import static com.mentalfrostbyte.compat.gl.GL11.GL_SCISSOR_TEST;
 /**
  * Sigma's 2D drawing helpers, ported verbatim on top of the compat GL layer ({@code compat.gl}).
  * <p>
- * Members of the 1.16 class that need classes owned by other lanes return once those classes are in main:
- * {@code renderWireframeBox}/{@code render3DColoredBox} (BoundingBox) and {@code method11477} (Class2329).
+ * {@link #method11477(int)} and {@link #useEntityOutlineMask(Class2329)} are new (lane B).
  * The dead {@code drawCircle(boolean, ...)} (KillAuraOG has its own copy) is not ported.
  */
 public class RenderUtil {
@@ -95,6 +100,46 @@ public class RenderUtil {
         field18461 = true;
     }
 
+    public static void method11477(Class2329 var0) {
+        GL11.glColorMask(true, true, true, true);
+        GL11.glDepthMask(true);
+        GL11.glStencilMask(0);
+        GL11.glStencilFunc(var0 != Class2329.field15940 ? 517 : 514, 1, 1);
+    }
+
+    /**
+     * {@link #method11477(Class2329)} with the stencil function passed directly: {@code 514} (GL_EQUAL, draw inside
+     * the mask) or {@code 517} (GL_NOTEQUAL, draw outside it).
+     */
+    public static void method11477(int stencilFunc) {
+        GL11.glColorMask(true, true, true, true);
+        GL11.glDepthMask(true);
+        GL11.glStencilMask(0);
+        GL11.glStencilFunc(stencilFunc, 1, 1);
+    }
+
+    /**
+     * New (R4, Jello Shadow ESP): replaces {@code method11476()} + re-rendering the entities into the stencil +
+     * {@code method11477(mode)}. In world mode the mask becomes the silhouettes vanilla drew into its entity outline
+     * target this frame (entities that glow, e.g. through {@code EntityGlow}); then draws are tested against it as
+     * after {@code method11477(mode)}. Close with {@link #method11478()}.
+     */
+    public static void useEntityOutlineMask(Class2329 mode) {
+        GL11.glPushMatrix();
+        GL11.glEnable(2960);
+        SigmaFrame.useEntityOutlineMask();
+        method11477(mode);
+    }
+
+    /**
+     * New (CR-M6-4), the 1.16 InfoHUD {@code drawEntityOnScreen}: the entity as it is in the world (own body and head
+     * rotation, no camera rotation), feet at ({@code x}, {@code y}), {@code scale} units per block, drawn through
+     * vanilla's GUI entity renderer in the current Sigma frame.
+     */
+    public static void drawEntityOnScreen(int x, int y, int scale, LivingEntity entity) {
+        GuiBridge.drawEntity((float) x, (float) y, (float) scale, entity);
+    }
+
     public static void method11478() {
         GL11.glStencilMask(-1);
         GL11.glDisable(2960);
@@ -113,9 +158,32 @@ public class RenderUtil {
         }
     }
 
-    /** Item icons go through 26.x item rendering; the GUI item bridge is Phase 1 lane B work. */
+    /**
+     * The item's GUI model scaled into {@code width x height} at ({@code posX}, {@code posY}), without count or bar.
+     * 1.16's GUI-lighting and lightmap calls are part of the item bridge ({@link GuiBridge#renderItemIntoGui}).
+     */
     public static void drawItem(ItemStack itemStack, int posX, int posY, int width, int height) {
-        // TODO(B): draw through the 26.x GUI item render state at (posX, posY) scaled to width x height.
+        if (itemStack != null) {
+            GL11.glPushMatrix();
+            GL11.glTranslatef((float) posX, (float) posY, 0.0F);
+            GL11.glScalef((float) width / 16.0F, (float) height / 16.0F, 0.0F);
+            if (itemStack.getCount() == 0) {
+                itemStack = new ItemStack(itemStack.getItem());
+            }
+
+            RenderSystem116.enableColorMaterial();
+            RenderSystem116.disableLighting();
+            RenderSystem116.enableBlend();
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            GL11.glDepthFunc(519);
+            GuiBridge.renderItemIntoGui(itemStack, 0, 0);
+            GL11.glDepthFunc(515);
+            GL11.glPopMatrix();
+            GL11.glAlphaFunc(519, 0.0F);
+            RenderSystem116.disableDepthTest();
+            TextureImpl.unbind();
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        }
     }
 
     /**
@@ -487,6 +555,161 @@ public class RenderUtil {
         GL11.glPopMatrix();
     }
 
+
+    public static void renderWireframeBox(BoundingBox boxIn, int color) {
+        renderWireframeBox(boxIn, 2.8F, color);
+    }
+
+    public static void renderWireframeBox(BoundingBox boxIn, float width, int color) {
+        if (boxIn != null) {
+            float var5 = (float) (color >> 24 & 0xFF) / 255.0F;
+            float var6 = (float) (color >> 16 & 0xFF) / 255.0F;
+            float var7 = (float) (color >> 8 & 0xFF) / 255.0F;
+            float var8 = (float) (color & 0xFF) / 255.0F;
+            GL11.glColor4f(var6, var7, var8, var5);
+            GL11.glDisable(3553);
+            GL11.glDisable(2896);
+            GL11.glLineWidth(width);
+            GL11.glEnable(2848);
+            GL11.glEnable(3042);
+            GL11.glBegin(3);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(3);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(1);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glEnable(3553);
+            GL11.glEnable(2896);
+            GL11.glDisable(2848);
+            GL11.glDisable(3042);
+        }
+    }
+
+    public static void render3DColoredBox(BoundingBox boxIn, int color) {
+        if (boxIn != null) {
+            float var4 = (float) (color >> 24 & 0xFF) / 255.0F;
+            float var5 = (float) (color >> 16 & 0xFF) / 255.0F;
+            float var6 = (float) (color >> 8 & 0xFF) / 255.0F;
+            float var7 = (float) (color & 0xFF) / 255.0F;
+            GL11.glColor4f(var5, var6, var7, var4);
+            GL11.glEnable(3042);
+            GL11.glDisable(3553);
+            GL11.glDisable(2896);
+            GL11.glLineWidth(1.8F * SigmaFrame.scaleFactor);
+            GL11.glBlendFunc(770, 771);
+            GL11.glEnable(2848);
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.maxY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.maxY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glBegin(7);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.minZ);
+            GL11.glVertex3d(boxIn.minX, boxIn.minY, boxIn.maxZ);
+            GL11.glVertex3d(boxIn.maxX, boxIn.minY, boxIn.maxZ);
+            GL11.glEnd();
+            GL11.glEnable(3553);
+            GL11.glEnable(2896);
+            GL11.glDisable(2848);
+            GL11.glDisable(3042);
+        }
+    }
+
+    /** {@link #renderWireframeBox(BoundingBox, int)} for a camera-relative {@link AABB}. */
+    public static void renderWireframeBox(AABB cameraRelative, int color) {
+        renderWireframeBox(new BoundingBox(cameraRelative), color);
+    }
+
+    /** {@link #renderWireframeBox(BoundingBox, float, int)} for a camera-relative {@link AABB}. */
+    public static void renderWireframeBox(AABB cameraRelative, float width, int color) {
+        renderWireframeBox(new BoundingBox(cameraRelative), width, color);
+    }
+
+    /** {@link #render3DColoredBox(BoundingBox, int)} for a camera-relative {@link AABB}. */
+    public static void render3DColoredBox(AABB cameraRelative, int color) {
+        render3DColoredBox(new BoundingBox(cameraRelative), color);
+    }
+
     public static void method11415(CustomGuiScreen var0) {
         startScissor(var0.getXA(), var0.getYA(), var0.getWidthA() + var0.getXA(), var0.getHeightA() + var0.getYA(), true);
     }
@@ -529,6 +752,10 @@ public class RenderUtil {
     }
 
     public static void method11466(int var0, int var1, int var2, int var3, int var4, int var5, int var6) {
+        if (drawFloatingPanel(var0, var1, var2, var3, var4)) {
+            return;
+        }
+
         int var9 = 36;
         int var10 = 10;
         int var11 = var9 - var10;
@@ -595,6 +822,23 @@ public class RenderUtil {
         }
 
         restoreScissor();
+    }
+
+    /**
+     * The floating panel of method11466 / method11467 (radius 10, the textures' drop shadow) drawn per framebuffer pixel
+     * by the compat layer, then the GL state the textured version leaves (its last call is a drawImage). False in world
+     * mode, where the textures are drawn.
+     */
+    private static boolean drawFloatingPanel(int x, int y, int width, int height, int color) {
+        if (!GuiBridge.drawFloatingPanel(x, y, width, height, 10.0F, color)) {
+            return false;
+        }
+
+        RenderSystem116.color4f((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F,
+                (color >> 24 & 0xFF) / 255.0F);
+        RenderSystem116.enableTexture();
+        RenderSystem116.disableBlend();
+        return true;
     }
 
     public static void drawTexture(float x, float y, float width, float height, Texture texture, int color) {
@@ -677,6 +921,10 @@ public class RenderUtil {
     }
 
     public static void method11467(int var0, int var1, int var2, int var3, int var4) {
+        if (drawFloatingPanel(var0, var1, var2, var3, var4)) {
+            return;
+        }
+
         int var7 = 36;
         int var8 = 10;
         int var9 = var7 - var8;

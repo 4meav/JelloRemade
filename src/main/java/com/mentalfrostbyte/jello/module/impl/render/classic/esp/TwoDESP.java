@@ -5,7 +5,6 @@ import com.mentalfrostbyte.compat.gl.RenderSystem116;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -28,7 +27,6 @@ import java.util.Map;
  * gates the health bar it was meant to control (default on, so the default look is unchanged). The no-op FPS-smoothed
  * scale ({@code method16520}, always 1) is dropped.
  */
-@InDevelopment
 public class TwoDESP extends Module {
     public static Map<LivingEntity, double[]> field23728 = new HashMap<>();
     public static Map<LivingEntity, double[]> field23729 = new HashMap<>();

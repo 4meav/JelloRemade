@@ -19,6 +19,7 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.compat.gl.GL11;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map.Entry;
 
@@ -243,6 +244,66 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 panel.addToList(var11);
                 panel.addToList(var12);
                 var4 += 150 + var5 - 10;
+                break;
+            case BLOCK_LIST:
+            case ITEM_LIST:
+            case ENTITY_TYPE_LIST:
+            case REGISTRY_LIST: {
+                // New in the port: block/item/entity-type lists, laid out like the BOOLEAN2 picker.
+                @SuppressWarnings("unchecked")
+                RegistryListSetting<Object> listSetting = (RegistryListSetting<Object>) setting;
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                RegistryPicker<Object> picker = new RegistryPicker<>(
+                        panel,
+                        setting.getName() + "picker",
+                        panel.getWidthA() - var5,
+                        var4 + 5,
+                        175,
+                        250,
+                        RegistryPicker.entries(listSetting.getRegistry()),
+                        listSetting.getCurrentValue()
+                );
+                this.field21223.put(label, setting);
+                setting.addObserver(changed -> picker.setSelected(listSetting.getCurrentValue()));
+                picker.onPress(element -> listSetting.setCurrentValue(new ArrayList<>(picker.getSelected())));
+                picker.setSize((element, parent) -> element.setXA(panel.getWidthA() - 175 - var5));
+                panel.addToList(label);
+                panel.addToList(picker);
+                var4 += 250 + var5;
+                break;
+            }
+            case KEYBIND: {
+                // New in the port: a key stored by name, edited with a key field as wide as the MODE dropdown.
+                KeybindSetting keybindSetting = (KeybindSetting) setting;
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 27, Text.defaultColorHelper, setting.getName());
+                KeybindField field = new KeybindField(
+                        panel, setting.getName() + "key", panel.getWidthA() - var5 - 123, var4 + 27 / 4 - 1, 123, 27, keybindSetting.getCurrentValue()
+                );
+                this.field21223.put(label, setting);
+                setting.addObserver(changed -> field.setKeyName(keybindSetting.getCurrentValue()));
+                field.onPress(element -> keybindSetting.setCurrentValue(field.getKeyName()));
+                field.setSize((element, parent) -> element.setXA(panel.getWidthA() - 123 - var5));
+                panel.addToList(label);
+                panel.addToList(field);
+                var4 += 27 + var5;
+                break;
+            }
+            case STRING_LIST: {
+                // New in the port: free-text lists, laid out like the BOOLEAN2 picker.
+                StringListSetting stringListSetting = (StringListSetting) setting;
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                StringListEditor editor = new StringListEditor(
+                        panel, setting.getName() + "list", panel.getWidthA() - var5, var4 + 5, 175, 160, stringListSetting.getCurrentValue()
+                );
+                this.field21223.put(label, setting);
+                setting.addObserver(changed -> editor.setValues(stringListSetting.getCurrentValue()));
+                editor.onPress(element -> stringListSetting.setCurrentValue(new ArrayList<>(editor.getValues())));
+                editor.setSize((element, parent) -> element.setXA(panel.getWidthA() - 175 - var5));
+                panel.addToList(label);
+                panel.addToList(editor);
+                var4 += 160 + var5;
+                break;
+            }
         }
 
         return var4 - (var5 - 10);

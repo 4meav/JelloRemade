@@ -2,7 +2,11 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.menus",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"DisconnectedScreenMixin",
+		"MinecraftDevShotMixin",
+		"MouseHandlerAccessor"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},

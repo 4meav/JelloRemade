@@ -1,0 +1,148 @@
+# Jello world render (drafted by lane M4): ESP modes, ChestESP, Tracers, NameTags, Search holes,
+# Projectiles, XRay in the void capture world, at noon, facing south.
+# No backdrop: these modules draw inside the world pass, and a backdrop would cover them.
+# Every module shot has an "off" partner showing the same frame without the module. The diff compares on minus off,
+# so vanilla 1.16 vs 26.3 differences (sky, lighting, mob models, hand) cancel out.
+# Every command below is valid in both 1.16.4 and 26.3. "fakeplayer" is new in both runners:
+#   fakeplayer <name> <x> <y> <z> <yaw>
+#   It adds a client-side remote player (1.16 RemoteClientPlayerEntity, 26.3 RemotePlayer).
+#   The UUID must be fixed, and the skin must be the wide Steve:
+#   - 1.16 gives Steve for an even UUID hash.
+#   - 26.3 picks the skin by floorMod(hash, 18); wide Steve is index 15, which needs an odd hash.
+#   So no single UUID matches. The 26.3 side has to override getSkin() and return the wide/steve skin.
+# "tick-clock true": game ticks follow the capture clock, so entity idle animation is identical in every run and
+# frozen while the clock is pinned ("frames"); "ticks n" then runs the clock for n * 50 ms. Each module gets one tick
+# after it is enabled or its type changes (tick-driven submodules); one tick of idle arm sway is far below a pixel.
+# Capture mode hides vanilla toasts (the /give recipe toast slides on real time).
+# After server commands, "sleep-real" waits for their packets in real time while the clock (and so the ticks) stay
+# pinned: entities spawn before the first tick, blocks are placed before the capture.
+mode jello
+mouse 0 0
+world capture
+tick-clock true
+cmd /difficulty easy
+cmd /gamemode creative
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /summon minecraft:husk -2.5 80 6.5 {NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon minecraft:sheep 3.5 80 6.5 {NoAI:1b,NoGravity:1b,Silent:1b,Color:0b,Rotation:[180f,0f]}
+cmd /setblock 3 80 3 minecraft:chest
+cmd /setblock -3 80 3 minecraft:trapped_chest
+cmd /setblock 1 80 9 minecraft:ender_chest
+fakeplayer SigmaTester 0.5 80 5.5 180
+sleep-real 2000
+frames 2
+run 1000
+frames 2
+capture esp/scene
+
+# ESP (Jello): all four modes, with players, mobs and passives shown. Baseline: esp/scene
+setting ESP|Show Mobs|true
+setting ESP|Show Passives|true
+setting ESP|Type|Vanilla
+ticks 1
+enable ESP
+ticks 1
+frames 3
+capture esp/vanilla
+setting ESP|Type|Shadow
+ticks 1
+frames 3
+capture esp/shadow
+setting ESP|Type|Sims
+ticks 1
+frames 3
+capture esp/sims
+setting ESP|Type|Box Outline
+ticks 1
+frames 3
+capture esp/box_outline
+disable ESP
+frames 3
+capture esp/scene_after_esp
+
+# ChestESP (Outline is the default type, then Box). Baseline: esp/scene
+enable ChestESP
+ticks 1
+frames 3
+capture esp/chestesp_outline
+setting ChestESP|Type|Box
+ticks 1
+frames 3
+capture esp/chestesp_box
+disable ChestESP
+
+# Tracers and NameTags. Baseline: esp/scene
+enable Tracers
+ticks 1
+frames 3
+capture esp/tracers
+disable Tracers
+enable NameTags
+ticks 1
+frames 3
+capture esp/nametags
+disable NameTags
+
+# Search with Holes: a 1x1 obsidian hole left of centre, behind the sheep (in frame). Search refreshes every 50 ticks.
+cmd /setblock 4 79 9 minecraft:obsidian
+cmd /setblock 3 80 9 minecraft:obsidian
+cmd /setblock 5 80 9 minecraft:obsidian
+cmd /setblock 4 80 8 minecraft:obsidian
+cmd /setblock 4 80 10 minecraft:obsidian
+sleep-real 1000
+# 1.16 doesn't re-mesh a section changed by a setblock while the clock is pinned: "rerender" rebuilds every section
+# there (F3+A; a no-op in 26.3), the frames let it compile, the ticks let light updates settle in both clients.
+rerender
+ticks 20
+frames 30
+capture esp/search_off
+setting Search|Holes|true
+enable Search
+ticks 60
+frames 3
+capture esp/search
+disable Search
+
+# Search with Blocks (M4): Holes off, Blocks = obsidian, so both clients box the 5 obsidian blocks. Baseline:
+# esp/search_off. esp/search above records the port's deliberate Holes fix (1.16's Holes never finds a hole: it
+# collects only non-air blocks, then looks for air among them).
+setting Search|Holes|false
+setting Search|Blocks|minecraft:obsidian
+enable Search
+ticks 60
+frames 3
+capture esp/search_blocks
+disable Search
+
+# Projectiles: a snowball in hand (slot 0). Baseline: esp/projectiles_off
+cmd /give @s minecraft:snowball 1
+sleep-real 1000
+# the clock is pinned, so no tick has run since the /give: run the equip animation to its end (M4) so the hand is
+# at rest in both frames and on - off is only the overlay
+ticks 20
+frames 2
+capture esp/projectiles_off
+enable Projectiles
+ticks 1
+frames 3
+capture esp/projectiles
+disable Projectiles
+
+# XRay: hides everything but the ore list. Baseline: esp/xray_off. Chunk rebuilds need frames.
+cmd /setblock -1 80 10 minecraft:stone
+cmd /setblock -2 80 10 minecraft:diamond_ore
+sleep-real 1000
+# 1.16 doesn't re-mesh a section changed by a setblock while the clock is pinned: "rerender" rebuilds every section
+# there (F3+A; a no-op in 26.3), the frames let it compile, the ticks let light updates settle in both clients.
+rerender
+ticks 20
+frames 30
+capture esp/xray_off
+enable XRay
+ticks 10
+frames 30
+capture esp/xray
+disable XRay
+quit

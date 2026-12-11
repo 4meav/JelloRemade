@@ -1,0 +1,8 @@
+{
+  "_note": "music/*: the Jello music player inside the ClickGUI, no world: everything is Sigma-owned (black cleared frame behind).",
+  "default": {
+    "include": "all",
+    "exclude": []
+  },
+  "shots": {}
+}

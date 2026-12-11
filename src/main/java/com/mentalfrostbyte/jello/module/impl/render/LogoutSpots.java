@@ -6,9 +6,7 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.PendingRender;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.EspTargets;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -42,14 +40,13 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 /**
  * LogoutSpots (new P1 parity module, no upstream code; extends the old Waypoints "Unspawn Positions" idea).
  * <p>
- * When a player whose entity was loaded leaves the tab list, their last box stays in the world with a Nametags-style
+ * When a player whose entity was loaded leaves the tab list, their last box stays in the world with a NameTags-style
  * label, and (with "Waypoints") a {@link Waypoint.Type#LOGOUT} waypoint is added to the current store, so the Maps
  * screen and Baritone Goto can use it. When the player joins again the spot and its waypoint are removed.
  * <p>
  * Packets only queue UUIDs (network thread); everything else happens on the client thread. A player last seen up to
  * {@link #SEEN_GRACE_TICKS} ago still counts, because the entity is often removed a tick before the tab-list entry.
  */
-@InDevelopment
 public class LogoutSpots extends Module {
     private static final int SEEN_GRACE_TICKS = 40;
 
@@ -151,15 +148,15 @@ public class LogoutSpots extends Module {
             AABB box = spot.box().move(-cam.x, -cam.y, -cam.z);
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             BoundingBox render = new BoundingBox(box);
-            PendingRender.render3DColoredBox(render, RenderUtil.applyAlpha(color, 0.14F));
-            PendingRender.renderWireframeBox(render, RenderUtil.applyAlpha(color, 0.6F));
+            RenderUtil.render3DColoredBox(render, RenderUtil.applyAlpha(color, 0.14F));
+            RenderUtil.renderWireframeBox(render, RenderUtil.applyAlpha(color, 0.6F));
             GL11.glColor3f(1.0F, 1.0F, 1.0F);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             this.drawLabel(spot.name(), (box.minX + box.maxX) / 2.0, box.maxY + 0.5, (box.minZ + box.maxZ) / 2.0);
         }
     }
 
-    /** The Nametags billboard (rounded 50% panel, JelloLight 25), with the name only. Camera-relative position. */
+    /** The NameTags billboard (rounded 50% panel, JelloLight 25), with the name only. Camera-relative position. */
     private void drawLabel(String name, double x, double y, double z) {
         TrueTypeFont font = ResourceRegistry.JelloLightFont25;
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
