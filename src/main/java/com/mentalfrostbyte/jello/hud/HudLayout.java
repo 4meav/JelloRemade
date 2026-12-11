@@ -16,9 +16,9 @@ import com.mentalfrostbyte.jello.hud.SigmaHudElement.Anchor;
  * @param shown   false when the user hid the element in the editor
  */
 public record HudLayout(Anchor anchor, int offsetX, int offsetY, int layer, boolean shown) {
-    /** Where an element sits until the user moves it: its default anchor, inset and layer (C8). */
+    /** Where an element sits until the user moves it: its default anchor, inset, layer and shown state (C8). */
     public static HudLayout defaultsOf(SigmaHudElement element) {
-        return new HudLayout(element.defaultAnchor(), element.defaultOffsetX(), element.defaultOffsetY(), element.defaultLayer(), true);
+        return new HudLayout(element.defaultAnchor(), element.defaultOffsetX(), element.defaultOffsetY(), element.defaultLayer(), element.defaultShown());
     }
 
     /** 0 = left, 1 = centre, 2 = right ({@code Anchor} is declared row by row). */

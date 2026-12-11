@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.hud.editor;
 
-import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -11,8 +10,11 @@ import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,7 +81,8 @@ public class HudEditorScreen extends Screen {
      * the chat screen has closed.
      */
     public static void open() {
-        SigmaScreenHost.open(new HudEditorScreen());
+        // Same host as the "HUD Editor" bind builds: the holder's title, and the game keeps running in singleplayer.
+        Minecraft.getInstance().gui.setScreen(new SigmaScreenHost(new HudEditorScreen(), HudEditorScreen::new, new HudEditorHolder(Component.literal(SCREEN_NAME))));
     }
 
     /** Makes the editor a bindable screen ({@link #SCREEN_NAME}). Jello screen set only; Classic has no editor. */
