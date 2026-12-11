@@ -56,7 +56,7 @@ public class ShadowESP extends Module {
         if (mc.player != null && mc.level != null) {
             this.setupState();
             // Mask = the silhouettes vanilla just drew into the entity outline target (our players glow).
-            RenderUtil.useEntityOutlineMask(Class2329.field15941.glFunc());
+            RenderUtil.useEntityOutlineMask(Class2329.field15941);
             GL11.glLineWidth(1.0F);
             this.drawHalos();
             RenderSystem116.alphaFunc(518, 0.0F);

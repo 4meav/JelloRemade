@@ -2,8 +2,8 @@ package com.mentalfrostbyte.jello.module.impl.render;
 
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
-import com.mentalfrostbyte.jello.module.impl.render.storageesp.BoxStorageESP;
-import com.mentalfrostbyte.jello.module.impl.render.storageesp.OutlineStorageESP;
+import com.mentalfrostbyte.jello.module.impl.render.chestesp.BoxChestESP;
+import com.mentalfrostbyte.jello.module.impl.render.chestesp.OutlineChestESP;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.BlockEntityTracker;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
@@ -20,17 +20,18 @@ import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
 
 /**
  * StorageESP, formerly ChestESP (Meteor parity name). Modes and the six old settings keep their names, values and
- * order, so the Box / Outline look and old configs carry over (the module's config key needs the
- * ChestESP → StorageESP alias, see NEEDS.md).
+ * order, so the Box / Outline look and old configs carry over ({@code addLegacyName("ChestESP")} loads old configs
+ * and keybinds).
  * <p>
  * Extended (07 §B.4 "all storage types"): barrels, shulker boxes, hoppers, furnaces (all three kinds) and
  * dispensers/droppers, each with a toggle and colour appended after the old settings. They default off, so the
  * default look is the old one.
  */
-public class StorageESP extends ModuleWithModuleSettings {
-    public StorageESP() {
+public class ChestESP extends ModuleWithModuleSettings {
+    public ChestESP() {
         super(ModuleCategory.RENDER, "StorageESP", "Allows you to see chests through blocks",
-                new OutlineStorageESP(), new BoxStorageESP());
+                new OutlineChestESP(), new BoxChestESP());
+        this.addLegacyName("ChestESP");
         this.registerSetting(new BooleanSetting("Show Regular Chests", "Renders the regular chest esp", true));
         this.registerSetting(new ColorSetting("Regular Color", "The render color", ClientColors.LIGHT_GREYISH_BLUE.getColor()));
         this.registerSetting(new BooleanSetting("Show Trapped Chests", "Renders the regular chest esp", true));
@@ -49,7 +50,7 @@ public class StorageESP extends ModuleWithModuleSettings {
 
     /**
      * The ARGB colour to draw {@code blockEntity} with (before the mode's alpha), or 0 when it is not shown. Reads the
-     * parent's settings; call it as {@code ((StorageESP) mode.access()).colorFor(...)}. Order matters: trapped chests
+     * parent's settings; call it as {@code ((ChestESP) mode.access()).colorFor(...)}. Order matters: trapped chests
      * are chests.
      */
     public int colorFor(BlockEntity blockEntity) {

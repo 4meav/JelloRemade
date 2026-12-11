@@ -41,7 +41,7 @@ public class BoxOutlineESP extends Module {
             RenderUtil.method11476();
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             this.drawBoxes(false);
-            RenderUtil.method11477(Class2329.field15941.glFunc());
+            RenderUtil.method11477(Class2329.field15941);
             GL11.glLineWidth(3.0F);
             RenderSystem116.alphaFunc(518, 0.0F);
             RenderSystem116.enableAlphaTest();

@@ -4,7 +4,7 @@ import com.mentalfrostbyte.compat.gl.GL11;
 
 /**
  * Stencil test mode for {@code RenderUtil.method11477}: field15940 = EQUAL (inside the mask), field15941 = NOTEQUAL
- * (outside it). Kept verbatim; {@link #glFunc()} maps it to the int overload requested from lane B (R3).
+ * (outside it). Kept verbatim; {@link #glFunc()} gives lane B the GL test function for its world-mode stencil (R3).
  */
 public enum Class2329 {
     field15940,
