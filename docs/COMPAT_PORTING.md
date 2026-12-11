@@ -24,7 +24,7 @@ Every compat draw call must run between `SigmaFrame.begin(graphicsExtractor, hud
 - `SigmaFrame.addWorldPassListener(Runnable)`: runs every frame at the 1.16 `EventRender3D` point (end of the main level pass, before the hand), inside a world frame. Lane A registers `EventRender3D` dispatch here. Skipped without level/player and while `Client.dontRenderHand` is set.
 - Initial state as 1.16 around the event: modelview = camera rotation only, projection = level projection (bobbing included), depth test off, no depth write, blend off, flat shading (as 1.16 left them), texture 0 bound. Draw camera-relative (`pos - camera.position()`).
 - `glGetFloatv(GL_MODELVIEW/PROJECTION_MATRIX)` and `glGetIntegerv(GL_VIEWPORT)` return the world matrices in GL conventions (projection z in [-1,1], not reverse Z), so 1.16 `worldToScreen` code works unchanged.
-- Depth test compares with the level depth (`glDepthFunc` 515/519 etc.); depth is never written. Lines are expanded on the CPU (`glLineWidth` in fb px, no AA fringe yet); points are squares/discs.
+- Depth test compares with the level depth (`glDepthFunc` 515/519 etc.); depth is never written. Lines are expanded on the CPU (`glLineWidth` in fb px); points are squares/discs; smoothing as in the GUI (below).
 - No-ops in world mode: lighting, color material, point smooth size, polygon offset, normals, light model, lightmap/multitexture.
 - Slick `TextureImpl` keeps 1.16 `lastBind` caching: call `TextureImpl.unbind()` after other GL texture use, as the 1.16 modules do, or Slick text draws untextured.
 - Stencil (1 bit, as Sigma uses it) is emulated with a mask texture: `method11476()` -> draws -> `method11477(...)` -> draws tested EQUAL/NOTEQUAL -> `method11478()`. `glClear(GL_STENCIL_BUFFER_BIT)` clears it. Stencil writes during color draws are not emulated; GUI-mode stencil is still TODO.
@@ -50,7 +50,7 @@ Sigma pipelines are compiled into the startup pipeline cache at the end of `Game
 - GUI stencil (`initStencilBuffer`, `configureStencilTest`, `method11476/8` outside world mode): state recorded, no masking yet.
 - `recreateDepthBuffer(RenderTarget)`/`resetDepthBuffer()`: no-op.
 - `glReadPixels` returns zeros (warns once): ImageUtil region blur and `getColorFromScreen` look wrong until FramebufferReadback.
-- Points (`drawCircle`) are a CPU disc without AA; lines have no AA; `GL_CLAMP` border color not emulated.
+- `GL_POINT_SMOOTH`/`GL_LINE_SMOOTH` (GUI and world): with blending, alpha falls from full at size/2 - 0.5 px to 0 at size/2 + 0.5 px (coverage); without blending, solid and 1 px wider. Line ends are not feathered. `GL_CLAMP` border color not emulated.
 - `DefaultClientFont` draws the 1.16 `ascii.png` bitmap font (1.16 width rule, NEAREST); only `ascii.png` glyphs exist (accented/non-Latin chars advance 6 and draw nothing).
 
 ## Assets
