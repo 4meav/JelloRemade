@@ -1,0 +1,371 @@
+package com.mentalfrostbyte.jello.module;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.managers.ModuleManager;
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
+import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
+import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
+import team.sdhq.eventBus.EventBus;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Base class of every Sigma module. Settings are registered in the constructor with {@link #registerSetting} and read
+ * back by exact name. {@code @EventTarget} handlers are on the event bus only while the module is enabled.
+ */
+public class Module {
+    public static Minecraft mc = Minecraft.getInstance();
+    private static final Set<String> WARNED_SETTINGS = ConcurrentHashMap.newKeySet();
+
+    public String name;
+    public String descriptor;
+    public ModuleCategory category;
+    public boolean enabled;
+    public boolean allowed;
+    private boolean availableOnClassic = true;
+    private Module someMod = null;
+
+    public Map<String, Setting> settingMap = new LinkedHashMap<>();
+    private int randomAssOffset = 0;
+
+    public Module(ModuleCategory category, String name, String description) {
+        this.category = category;
+        this.name = name;
+        this.descriptor = description;
+        this.allowed = true;
+    }
+
+    public void registerSetting(Setting setting) {
+        if (!this.settingMap.containsKey(setting.getName())) {
+            this.settingMap.put(setting.getName(), setting);
+        } else {
+            throw new IllegalArgumentException("Attempted to add an option with the same name: " + this.name + "." + setting.getName());
+        }
+    }
+
+    public void registerSetting(Setting... settings) {
+        for (Setting setting : settings) {
+            this.registerSetting(setting);
+        }
+    }
+
+    /**
+     * The current value of the named setting, or null (with a one-time warning) if this module has no such setting.
+     */
+    public Object getSettingValueBySettingName(String settingName) {
+        Setting setting = this.settingMap.get(settingName);
+        if (setting == null) {
+            if (WARNED_SETTINGS.add(this.getClass().getName() + "." + settingName)) {
+                Client.logger.warn("Module {} has no setting named \"{}\"", this.name, settingName);
+            }
+            return null;
+        }
+        return setting.getCurrentValue();
+    }
+
+    public boolean getBooleanValueFromSettingName(String settingName) {
+        Object value = this.getSettingValueBySettingName(settingName);
+        return value != null && Boolean.parseBoolean(value.toString());
+    }
+
+    public int parseSettingValueToIntBySettingName(String settingName) {
+        try {
+            return Integer.parseInt(String.valueOf(this.getSettingValueBySettingName(settingName)));
+        } catch (NumberFormatException exception) {
+            return -1;
+        }
+    }
+
+    public float getNumberValueBySettingName(String settingName) {
+        try {
+            return Float.parseFloat(String.valueOf(this.getSettingValueBySettingName(settingName)));
+        } catch (NumberFormatException exception) {
+            return -1.0F;
+        }
+    }
+
+    public String getStringSettingValueByName(String settingName) {
+        return this.getSettingValueBySettingName(settingName) instanceof String value ? value : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    public void setSetting(String settingName, String value) {
+        Setting setting = this.settingMap.get(settingName);
+        if (setting != null) {
+            setting.setCurrentValue(value);
+        }
+    }
+
+    public void resetModuleState() {
+        if (this.enabled) {
+            this.onDisable();
+        }
+
+        this.enabled = false;
+        this.allowed = true;
+
+        for (Setting setting : this.settingMap.values()) {
+            setting.resetToDefault();
+        }
+    }
+
+    /**
+     * Applies one module entry of a config: {@code {"name", "enabled", "allowed", "options": [{"name", "value"}...]}}.
+     * {@code enabled} may be a boolean or the string "false"; unknown options are ignored and missing ones keep their
+     * defaults. Does not touch the event bus: {@link ModuleManager#load} does that.
+     */
+    public JsonObject initialize(JsonObject config) throws JsonParseException {
+        this.enabled = readBoolean(config, "enabled", false) && !this.isInDevelopment();
+        this.allowed = readBoolean(config, "allowed", true);
+
+        JsonElement optionsElement = config.get("options");
+        if (optionsElement != null && optionsElement.isJsonArray()) {
+            JsonArray options = optionsElement.getAsJsonArray();
+            for (JsonElement option : options) {
+                if (option == null || !option.isJsonObject()) {
+                    continue;
+                }
+
+                JsonObject settingCfg = option.getAsJsonObject();
+                JsonElement optName = settingCfg.get("name");
+                if (optName == null || !optName.isJsonPrimitive()) {
+                    continue;
+                }
+
+                Setting<?> setting = this.settingMap.get(optName.getAsString());
+                if (setting != null) {
+                    try {
+                        setting.loadCurrentValueFromJSONObject(settingCfg);
+                    } catch (RuntimeException exception) {
+                        Client.logger.warn("Could not load setting {}.{} from config", this.getName(), setting.getName(), exception);
+                    }
+                }
+            }
+        }
+
+        if (this.enabled && mc != null && mc.level != null) {
+            this.onEnable();
+        }
+
+        return config;
+    }
+
+    public JsonObject buildUpModuleData(JsonObject obj) {
+        obj.addProperty("name", this.getName());
+        obj.addProperty("enabled", this.enabled);
+        obj.addProperty("allowed", this.isAllowed());
+        JsonArray jsonArray = new JsonArray();
+
+        for (Setting<?> s : this.settingMap.values()) {
+            jsonArray.add(s.buildUpSettingData(new JsonObject()));
+        }
+
+        obj.add("options", jsonArray);
+        return obj;
+    }
+
+    public String getFormattedName() {
+        return this.name;
+    }
+
+    public String getName() {
+        return this.name;
+    }
+
+    public String getDescription() {
+        return this.descriptor;
+    }
+
+    public void onEnable() {
+    }
+
+    public void onDisable() {
+    }
+
+    /**
+     * True when the class is annotated {@link InDevelopment}: the UI shows "WIP" and the module cannot be enabled.
+     */
+    public boolean isInDevelopment() {
+        return this.getClass().isAnnotationPresent(InDevelopment.class);
+    }
+
+    public ModuleCategory getCategoryBasedOnMode() {
+        ClientMode mode = Client.getInstance().clientMode;
+        if (mode == ClientMode.CLASSIC && this.category.equals(ModuleCategory.ITEM)) {
+            return ModuleCategory.PLAYER;
+        } else {
+            return mode == ClientMode.CLASSIC && this.category.equals(ModuleCategory.EXPLOIT) ? ModuleCategory.MISC : this.category;
+        }
+    }
+
+    public int getRandomAssOffset() {
+        return this.randomAssOffset;
+    }
+
+    public ModuleCategory getCategory() {
+        return this.category;
+    }
+
+    public boolean isEnabled() {
+        ClientMode mode = Client.getInstance().clientMode;
+        if (mode != ClientMode.NOADDONS) {
+            return (mode != ClientMode.CLASSIC || this.isAvailableOnClassic()) && this.enabled;
+        } else {
+            return false;
+        }
+    }
+
+    /**
+     * Enables or disables with callbacks and bus registration, but without the toggle sound.
+     */
+    public void setState(boolean enabled) {
+        if (enabled && this.isInDevelopment()) {
+            return;
+        }
+
+        if (this.enabled != enabled) {
+            if (!(this.enabled = enabled)) {
+                EventBus.unregister(this);
+                this.onDisable();
+            } else {
+                EventBus.register(this);
+                this.onEnable();
+            }
+        }
+    }
+
+    /**
+     * Sets the flag and bus registration only; no callbacks, no sound.
+     */
+    public void setEnabledBasic(boolean enabled) {
+        if (enabled && this.isInDevelopment()) {
+            return;
+        }
+
+        this.enabled = enabled;
+        if (!this.enabled) {
+            EventBus.unregister(this);
+        } else {
+            EventBus.register(this);
+        }
+    }
+
+    /**
+     * Enables or disables with bus registration, the toggle sound and {@link #onEnable()}/{@link #onDisable()}.
+     */
+    public void setEnabled(boolean newEnabled) {
+        if (newEnabled && this.isInDevelopment()) {
+            return;
+        }
+
+        if (this.enabled != newEnabled) {
+            if (!(this.enabled = newEnabled)) {
+                EventBus.unregister(this);
+                if (!(this instanceof ModuleWithModuleSettings)) {
+                    this.playToggleSound(false);
+                }
+
+                this.onDisable();
+            } else {
+                EventBus.register(this);
+                this.playToggleSound(true);
+                this.onEnable();
+                this.randomAssOffset++;
+            }
+        }
+    }
+
+    private void playToggleSound(boolean enabled) {
+        Client client = Client.getInstance();
+        ModuleManager moduleManager = client.moduleManager;
+        if (moduleManager == null) {
+            return;
+        }
+
+        // Both the Jello and the Classic ActiveMods are named "ActiveMods"; only the one for the current mode is registered.
+        Module activeMods = moduleManager.getModuleByName("ActiveMods");
+        if (activeMods == null || !activeMods.getBooleanValueFromSettingName("Sound")) {
+            return;
+        }
+
+        if (client.clientMode == ClientMode.JELLO) {
+            // TODO(merge): enable once F3's SoundManager facade is on main.
+            // if (client.soundManager != null) client.soundManager.play(enabled ? "activate" : "deactivate");
+        } else if (client.clientMode == ClientMode.CLASSIC && mc != null) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.STONE_BUTTON_CLICK_ON, enabled ? 0.7F : 0.6F));
+        }
+    }
+
+    public void toggle() {
+        this.setEnabled(!this.isEnabled());
+    }
+
+    public boolean isAllowed() {
+        return this.allowed;
+    }
+
+    public void setAllowed(boolean allowed) {
+        this.allowed = allowed;
+    }
+
+    public void setSomeMod(Module mod) {
+        this.someMod = mod;
+    }
+
+    /**
+     * The parent {@link ModuleWithModuleSettings} of a mode, or this module itself.
+     */
+    public Module access() {
+        return this.someMod != null ? this.someMod : this;
+    }
+
+    public void setAvailableOnClassic(boolean availableOnClassic) {
+        this.availableOnClassic = availableOnClassic;
+    }
+
+    public boolean isAvailableOnClassic() {
+        return this.availableOnClassic;
+    }
+
+    /**
+     * Called after a config load.
+     */
+    public void initialize() {
+    }
+
+    /**
+     * Cross-module enabled check; {@link ModuleWithModuleSettings} delegates to its active mode.
+     */
+    public boolean isEnabled2() {
+        return this.isEnabled();
+    }
+
+    public Map<String, Setting> getSettingMap() {
+        return this.settingMap;
+    }
+
+    /** Reads a boolean that may be stored as a JSON boolean or as the string "true"/"false". */
+    protected static boolean readBoolean(JsonObject object, String key, boolean fallback) {
+        JsonElement element = object.get(key);
+        if (element == null || !element.isJsonPrimitive()) {
+            return fallback;
+        }
+        if (element.getAsJsonPrimitive().isBoolean()) {
+            return element.getAsBoolean();
+        }
+        String text = element.getAsString().trim();
+        return text.equalsIgnoreCase("true") || (!text.equalsIgnoreCase("false") && fallback);
+    }
+}
