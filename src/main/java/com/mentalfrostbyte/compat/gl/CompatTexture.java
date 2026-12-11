@@ -204,6 +204,29 @@ public final class CompatTexture {
                 toAddressMode(this.wrapS), toAddressMode(this.wrapT), toFilter(this.minFilter), toFilter(this.magFilter), true);
     }
 
+    /**
+     * Added to the packed alpha-test value of this texture's vertices (gui_common.glsl's {@code sigma_texel}): 128 for
+     * a distance field. Legacy GL_CLAMP (Slick's {@code BufferedImageUtil} textures) blends LINEAR samples at the edges
+     * with the transparent border color, which {@link AddressMode} cannot express, so the shader weights them: 256 for
+     * S, 512 for T, plus 1024 when only minified samples filter LINEAR, 2048 when only magnified ones do.
+     */
+    float stateFlags() {
+        float flags = this.distanceField ? GlState.DISTANCE_FIELD_FLAG : 0.0F;
+        boolean s = isBorderClamp(this.wrapS), t = isBorderClamp(this.wrapT);
+        boolean minLinear = toFilter(this.minFilter) == FilterMode.LINEAR, magLinear = toFilter(this.magFilter) == FilterMode.LINEAR;
+        if ((s || t) && (minLinear || magLinear)) {
+            flags += (s ? 256 : 0) + (t ? 512 : 0) + (magLinear ? 0 : 1024) + (minLinear ? 0 : 2048);
+        }
+
+        return flags;
+    }
+
+    private static boolean isBorderClamp(int glWrap) {
+        return glWrap == GL11.GL_CLAMP || glWrap == GL_CLAMP_TO_BORDER;
+    }
+
+    private static final int GL_CLAMP_TO_BORDER = 0x812D;
+
     private static AddressMode toAddressMode(int glWrap) {
         return glWrap == GL11.GL_REPEAT ? AddressMode.REPEAT : AddressMode.CLAMP_TO_EDGE;
     }

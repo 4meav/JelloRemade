@@ -37,6 +37,19 @@ vec4 sigma_texel(sampler2D tex, vec2 uv, inout float packedState) {
     vec4 texel = texture(tex, uv);
     vec2 dx = dFdx(uv);
     vec2 dy = dFdy(uv);
+    // Legacy GL_CLAMP (compat.gl.CompatTexture#stateFlags): sampled clamp-to-edge, a LINEAR sample within half a texel
+    // of an edge takes the transparent border's share. Flags 256 S, 512 T, 1024 only minified, 2048 only magnified.
+    if (packedState > 255.5) {
+        int flags = int(floor(packedState / 256.0 + 0.001));
+        packedState -= float(flags) * 256.0;
+        vec2 size = vec2(textureSize(tex, 0));
+        bool minified = max(length(dx * size), length(dy * size)) > 1.0;
+        if (!((flags & 4) != 0 && !minified) && !((flags & 8) != 0 && minified)) {
+            vec2 st = clamp(uv, 0.0, 1.0) * size;
+            vec2 border = max(0.5 - st, 0.0) + max(st - (size - 0.5), 0.0);
+            texel *= ((flags & 1) != 0 ? 1.0 - border.x : 1.0) * ((flags & 2) != 0 ? 1.0 - border.y : 1.0);
+        }
+    }
     if (packedState > 127.5) {
         packedState -= 128.0;
         vec2 texels = vec2(textureSize(tex, 0));

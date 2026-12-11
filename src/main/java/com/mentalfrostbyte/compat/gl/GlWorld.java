@@ -556,7 +556,7 @@ final class GlWorld {
 
     private static void triangle(float[] clip, float[] uv, int[] colors, int a, int b, int c, int provoking) {
         boolean textured = externalView != null || GlState.texture2D && GlState.boundTexture != 0;
-        boolean distanceField = false;
+        float textureFlags = 0.0F;
         GpuTextureView view = externalView;
         GpuSampler sampler = externalSampler;
         if (textured && view == null) {
@@ -566,7 +566,7 @@ final class GlWorld {
                 textured = false;
             } else {
                 sampler = tex.sampler();
-                distanceField = tex.distanceField;
+                textureFlags = tex.stateFlags();
             }
         }
 
@@ -576,7 +576,7 @@ final class GlWorld {
         }
 
         Draw draw = prepare(SigmaPipelines.world(textured, GlState.blend, depthCompare(), maskKind(mask)), view, sampler, maskKind(mask));
-        float alpha = packedState(mask) + (distanceField ? GlState.DISTANCE_FIELD_FLAG : 0.0F);
+        float alpha = packedState(mask) + textureFlags;
         for (int i : new int[]{a, b, c}) {
             int color = provoking >= 0 ? colors[provoking] : colors[i];
             push(draw, clip[i * 4], clip[i * 4 + 1], clip[i * 4 + 2], clip[i * 4 + 3],
