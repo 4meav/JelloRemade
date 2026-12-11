@@ -8,7 +8,10 @@ SC="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; W="$2"; H="$3"; GS="$4"; O
 rm -rf "$OUT"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 # the capture world is created fresh each run (same as the old fork, which copies a clean run dir)
 rm -rf "$ROOT/run/saves/capture"
+# Sigma state comes from the fixtures every run (configs, alts, waypoints), as the old fork copies its fixture run dir
+rm -rf "$ROOT/run/sigma5" "$ROOT/run/jello"
 mkdir -p "$ROOT/run"
+cp -r "$ROOT/tests/visual/fixtures/run/sigma5" "$ROOT/tests/visual/fixtures/run/jello" "$ROOT/run/"
 # Fixed options: GUI scale, no first-launch onboarding, English, silent.
 printf '%s\n' "guiScale:$GS" "onboardAccessibility:false" "lang:en_us" "fullscreen:false" "tutorialStep:none" \
   "joinedFirstServer:true" "skipMultiplayerWarning:true" "narrator:0" "soundCategory_master:0.0" > "$ROOT/run/options.txt"

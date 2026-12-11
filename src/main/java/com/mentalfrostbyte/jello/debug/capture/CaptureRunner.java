@@ -85,7 +85,7 @@ import java.util.regex.Pattern;
  * <p>Supported so far: {@code mode}, {@code world}, {@code cmd}, {@code clear-chat}, {@code hide-gui}, {@code backdrop},
  * {@code open none|clickgui|keyboard|maps|snake|bird|spotlight|options|credits|mainmenu|changelog|switch|altmanager|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
  * {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]}, {@code key},
- * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code log},
+ * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code log},
  * {@code quit}. Any other command stops the run with exit status 3, so missing coverage is never silent; with
  * {@code SIGMA_CAPTURE_LENIENT=1} it is logged as {@code [capture] SKIPPED} and the run goes on (the shots it affects
  * then fail the diff).
@@ -362,6 +362,10 @@ public final class CaptureRunner {
             }
             case "backdrop", "blur-source" -> {
                 backdrop = Boolean.parseBoolean(arg);
+                return false;
+            }
+            case "loading" -> {
+                mc.gui.setOverlay(arg.equals("off") ? null : new CaptureLoadingOverlay(Float.parseFloat(arg)));
                 return false;
             }
             case "enable", "disable" -> {
