@@ -1,4 +1,4 @@
-# Latest state (2026-12-11)
+# Latest state (2026-12-11 ~02:40 PST): PHASE 1 RUNNING
 
 ## Project
 Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fork) to a client-only **Fabric mod on Minecraft 26.3**.
@@ -6,45 +6,83 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - Baritone and waypoints with one-click Goto.
 
 ## Decisions made with the user
-- **Utility client.** Harmful or abusive modules are excluded: ServerCrasher, spam, crash exploits.
+- **Utility client.** Harmful or abusive modules are excluded.
 - **Feature goal = Meteor Client parity** (169 modules), built in Sigma's style. No Meteor (GPL) code is copied.
-- **Baritone integration** with polished screens. Clicking a waypoint and pressing Goto must just work, so Baritone is bundled.
-- **Pixel-faithful visuals.** Old GUI code is ported verbatim on a GL-compat drawing layer, with the same AWT fonts and assets, gated by screenshot diffs against the old client.
-- **Maximize parallelism.** Up to 15 lanes.
+- **Baritone** with polished screens and one-click waypoint Goto. Baritone is bundled.
+- **Pixel-faithful visuals.** The old GUI is ported verbatim on a GL-compat layer and gated by screenshot diffs.
+- **Maximize parallelism.** 15 lanes. The user approved launching wave 2 early.
+- **Progress screenshots:** the user wants visual updates.
+  - Lanes save PNGs to `D:\Projects\SigmaRemade-progress\<lane>\`.
+  - The integrator renders a status board with `D:\Projects\SigmaRemade-progress\board.py` and sends it with SendUserFile.
 
-## Decisions made in planning (see MIGRATION_PLAN.md §1)
-- **Target 26.3, not 26.4.** Official Baritone 1.20.0 and ViaFabricPlus stop at 26.3. 26.4 is a fast-follow.
-- **Port base:** SigmaRebase upstream `origin/main` `f07acc6b`. The local checkout is 724 commits behind.
-- **Toolchain (verified by build + runClient):**
-  - Java 25: Temurin 25.0.5.1+2 unpacked to `%USERPROFILE%\.jdks\jdk-25.0.5.1+2`; `gradle.properties` sets `org.gradle.java.home` to it.
-  - Gradle 9.8.2; Loom 1.19.7 (`net.fabricmc.fabric-loom` 1.19-SNAPSHOT), no mappings, `implementation`.
-  - Loader 0.20.1, Fabric API 0.169.0+26.3.
+## Toolchain (verified)
+- Temurin 25.0.5.1+2 at `%USERPROFILE%\.jdks\jdk-25.0.5.1+2`
+- Gradle 9.8.2
+- Loom 1.19.7, Loader 0.20.1
+- Fabric API 0.169.0+26.3
+- MC 26.3
 
-## State
-- **Git repo:** SigmaRemade is a git repo on `main`:
-  - `4460d3f`: docs and plan
-  - `3c497fd`: skeleton (15 per-lane mixin configs, sectioned `sigma.classtweaker`, `SigmaMod` entrypoint)
-  - Verified: `gradlew build`, `genSources` and `runClient` all pass ("Sigma skeleton loaded", no mixin errors).
-- **Old source, read-only:** `D:\Projects\SigmaRebase-upstream` (git archive of `f07acc6b`). The user's `D:\Projects\SigmaRebase` is untouched.
-- **Phase 0 wave 1 running.** Each lane is in its own worktree off `main`; this session is the integrator.
+## State of `main`
+- **Tip:** `b7abff9` = tag **contracts-v1** (about 50 min ahead of plan). F3 stubs `4d5706d`: ModuleRegistry has 136 modules, all `@InDevelopment` stubs with settings and legacy names. 549 Java files; build green; ModuleRegistryTest 5/5 plus 25 tests; runClient boots.
+- **Screens:** new-client SwitchScreen and LoadingScreen verified (`SigmaRemade-progress/f4/`); old-client targets in `SigmaRemade-progress/v/`.
+- **Verified:** build green, 22/22 tests pass, and `runClient` boots ("Sigma 5.1.0b16 loaded", no mixin errors).
+- **Merged:**
+  - F1 core-api (`c4f908e`) and Client.addTexture/notificationManager (`ba23eca`)
+  - F2 compat-signatures (`7131de3`)
+  - F3 facades (`0dd6a32`)
+  - F4 GUI framework/host (`e144912`)
+- **Corrections and ownership changes:** recorded in `docs/CONTRACT_CHANGES.md`. Waypoints path, ContainerInput clicks, the C5/C6 changes, ChatUtil → F4, NotificationManager is F3's.
 
-| Lane | Session | Watch for |
+## Lanes (all sessions in own worktrees under `.claude/worktrees/`, branches `claude/lane-*`)
+
+**Wave 1**
+
+| Lane | Session | Status / next |
 |---|---|---|
-| V | `local_362a41b2-0cf1-454b-a773-55387d288459` (lane-v) | Capture copy at `D:\Projects\SigmaRebase-capture` |
-| F1 | `local_391b904b-c395-45de-aa6f-4e91794c7f9c` (lane-f1) | Milestone "core-api" (F3 waits on it), then "F1 done" |
-| F2 | `local_c9f94200-da85-4bbd-b5fc-ee927870a0c7` (lane-f2) | Milestone "compat-signatures" (F4 waits on it), then "F2 done" |
-| F3 | `local_a49c7146-0f3e-45db-8d5a-7df8feb1be3d` (lane-f3) | "facades ready", "stubs ready", "F3 done" |
-| F4 | `local_3bb82ee3-a56e-4cae-b557-a6016121f5a4` (lane-f4) | "F4 done" |
+| F1 | `local_391b904b…` | Next: Client bootstrap (b), then the mixin.core hooks |
+| F2 | `local_c9f94200…` | Next: minimal backend and first pixels; preload pipelines in `preloadUiShader`; re-add `RenderUtil.method11415/11414` |
+| F3 | `local_a49c7146…` | Next: module stubs, ModuleRegistry, `docs/MODULE_OWNERSHIP.md` |
+| F4 | `local_3bb82ee3…` | runClient check and screenshots, then "F4 done" |
+| V | `local_362a41b2…` | Old client builds and runs in capture mode (`D:\Projects\SigmaRebase-capture`). 135 JDK17 textures/atlases dumped to `out/atlas-jdk17`. Gallery and references pending. |
 
-## Integrator duties
-- Merge a milestone into `main` when it is reported.
-- Then tell the dependent lane to `git merge main`:
-  - core-api → F3
-  - compat-signatures → F4
-  - F3 facades and F4 GuiManager → F1
-- When `Client` and `ModuleRegistry` land, F1 replaces its `ModuleRegistry` stub with F3's.
+**Wave 2** (prep mode, launched about 01:55)
 
-## Next
-1. Merge the Phase 0 milestones as they arrive.
-2. At T+1:00, launch wave 2 (C2, W1, W2, M1–M7) in prep mode.
-3. Tag `contracts-v1` at about T+2:30.
+| Lane | Session |
+|---|---|
+| C2 | `local_222719e2…` |
+| W1 | `local_c568c659…` (may need the user to approve the Baritone jar download) |
+| W2 | `local_28aa84ce…` |
+| M1 | `local_00602693…` |
+| M2 | `local_b13781fe…` |
+| M3 | `local_48f83245…` |
+| M4 | `local_522679f8…` |
+| M5 | `local_1ddeff43…` |
+| M6 | `local_3edaebd6…` |
+| M7 | `local_0b5b1e59…` |
+
+## Open cross-lane items (02:25)
+- **F1:** CR-1 legacy names merged (`a4d2ab1`); now on lane-A mixin.core hooks.
+- **F3:** stubs, ModuleRegistry, MODULE_OWNERSHIP fixes (AntiCactus/DebugSpeed/Unstuck→M2, Weather→M5, AntiLevitation/PortalGui/FastPlace→M3, NewChunks→M4), BoundingBox facade, `clearArea` in C5 (from W1).
+- **F2:** done (`a870e0c`); now lane B. Priorities: M4 R1–R3 (world mode, boxes, stencil), V's blend/lastBind behaviours, `GalleryGL.textState` hook.
+- **Ownership:** Maps-only helpers → W2. C1 switches to `KeyManager.Bound/BindType` and deletes KeybindTypes/KeybindTypesWrapper.
+
+## Phase 1 (started at contracts-v1)
+- **Lane mapping:** F1→A, F2→B, F3→D, F4→C1. Wave 2 left prep mode: drafts move from `prep/<lane>/` into `src/` over the stubs in `docs/MODULE_OWNERSHIP.md`.
+- **Ownership transferred:** module stubs → module lanes; pathing, waypoint and WaypointsManager → W1; hud and NotificationManager → M6; AccountManager and MusicManager → C2. Textbox (classic clickgui) → C1.
+- **Frozen** (changes only via `docs/CONTRACT_CHANGES.md`): build files, fabric.mod.json, Client, ModuleManager, ModuleRegistry (D applies additions), events, the Module/settings API, and the pathing/waypoint/hud/notification/command interfaces.
+- **Lanes report** `hand-in @sha: <what>`; the integrator merges continuously.
+- **Checkpoint reports:** 05:00, 06:30, 08:00, 09:30 PST.
+
+## Integrator procedure
+- **Merging:** merge on hand-in with `--no-ff`, check paths against ownership, run `gradlew build`, and message the dependent lanes.
+- **Messages:** SendMessage needs the full listed name plus the `[ref]` from ListAgents. The short names (lane-f1) don't resolve.
+
+## ETA (as of 02:15 PST, T0 ≈ 00:55)
+| Milestone | Expected |
+|---|---|
+| First Sigma pixels | done 02:06 (F2 compat test screen) |
+| contracts-v1 | done ~02:40 (b7abff9) |
+| Checkpoints | 05:00 / 06:30 / 08:00 |
+| Phase 2 | from 09:30 |
+| Day-one release jar | about 11:30 PST |
+| P1 leftovers, P2, anti-aliasing calibration | day 2+ |
