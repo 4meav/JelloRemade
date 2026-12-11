@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.managers.AccountManager;
 import com.mentalfrostbyte.jello.managers.BotManager;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.managers.FriendManager;
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.managers.MusicManager;
 import com.mentalfrostbyte.jello.managers.NotificationManager;
@@ -63,7 +64,7 @@ public class Client {
     /** Null until a mode is picked ({@link #setupClient(ClientMode)}). */
     public ModuleManager moduleManager;
     // The managers below are created in start() and are never null afterwards.
-    // TODO(merge): public GuiManager guiManager; (F4)
+    public GuiManager guiManager;
     public BotManager botManager;
     public CommandManager commandManager;
     public FriendManager friendManager;
@@ -115,7 +116,7 @@ public class Client {
         }
 
         // The old order (ViaManager and JelloAI are dropped: ViaFabricPlus and later work).
-        // TODO(merge): guiManager = new GuiManager(); (F4)
+        this.guiManager = new GuiManager();
         this.botManager = new BotManager();
         this.botManager.init();
         this.commandManager = new CommandManager();
@@ -155,7 +156,7 @@ public class Client {
         this.clientMode = mode;
         this.moduleManager = new ModuleManager();
 
-        // TODO(merge): F4's GuiManager: guiManager.useClassic() in CLASSIC mode, guiManager.useJello() in JELLO mode.
+        // The old client called guiManager.useClassic()/useJello() here; GuiManager now follows clientMode itself.
 
         this.moduleManager.register(mode);
         this.moduleManager.loadProfileFromJSON(this.config, this.freshConfig);
@@ -175,7 +176,9 @@ public class Client {
      */
     public void saveClientData() {
         try {
-            // TODO(merge): if (guiManager != null) guiManager.getUIConfig(config);
+            if (this.guiManager != null) {
+                this.guiManager.getUIConfig(this.config);
+            }
             if (this.moduleManager != null) {
                 this.moduleManager.saveAll(this.config);
             }
