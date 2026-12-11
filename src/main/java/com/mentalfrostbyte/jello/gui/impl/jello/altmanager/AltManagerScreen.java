@@ -322,7 +322,9 @@ public class AltManagerScreen extends Screen {
         this.microsoftLogin = MicrosoftLoginFlow.start(openBrowser, new MicrosoftLoginFlow.Listener() {
             @Override
             public void onCode(MicrosoftLogin.DeviceCode code) {
-                AltManagerScreen.this.showMicrosoftAlert(List.of("Go to " + code.verificationUri(), "and enter " + code.userCode()), "Cancel");
+                // "https://www.microsoft.com/link" is wider than the alert; the short form opens the same page.
+                String uri = code.verificationUri().replaceFirst("^https?://(www\\.)?", "");
+                AltManagerScreen.this.showMicrosoftAlert(List.of("Go to " + uri, "and enter " + code.userCode()), "Cancel");
             }
 
             @Override
