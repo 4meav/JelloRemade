@@ -9,7 +9,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.UxDevHarness;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.DevRuns;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
 import net.minecraft.client.Minecraft;
 
@@ -69,7 +69,7 @@ public class WelcomeTour extends Screen {
         UxScreens.open(WelcomeTour::new);
     }
 
-    /** Client tick: opens the tour once, a few seconds after the first world join in Jello mode. */
+    /** Client tick: opens the tour once, a few seconds after the first world join in Jello mode (not in harness runs). */
     public static void tick(Minecraft mc) {
         if (mc.player == null || mc.level == null) {
             worldTicks = 0;
@@ -77,7 +77,7 @@ public class WelcomeTour extends Screen {
         }
         worldTicks++;
         if (worldTicks == 80 && mc.gui.screen() == null && !UxStore.tourSeen()
-                && !UxDevHarness.active()) {
+                && !DevRuns.automated()) {
             open();
         }
     }
