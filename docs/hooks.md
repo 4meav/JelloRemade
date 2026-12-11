@@ -12,6 +12,10 @@ Unless the row says otherwise, events fire on the **render (main) thread**.
 | `EventMotion` | `LocalPlayer.sendPosition`: pre at HEAD, post at RETURN (same object, `postUpdate()`) | pre: no sprint/move packet, no post | x/y/z/yaw/pitch/onGround/horizontalCollision replace every read in the method, so they go into the packet and into `xLast`.. `lastHorizontalCollision`. `getRunnableList()` runs before post. |
 | `EventMove` | `LocalPlayer.move(MoverType, Vec3)` wrap | skips the move | A changed vector replaces the argument. If the argument was the player's own delta movement, `setDeltaMovement` is set to it too. |
 | `EventJump` | `LivingEntity.jumpFromGround`, local player only | ignored | x/z replace the motion the jump starts from, y takes part in `max(jumpPower, y)`, and yaw sets the sprint-boost direction. |
+| `EventStep` | `Entity.collide`, local player only, when vanilla is about to take a step-up result | returns the non-step collided move (with any `setX/Y/Z` applied) | `getHeight()` is the actual rise. It fires only for steps that happen; the old hook also fired for steps it computed but did not take. |
+| `EventSafeWalk` | `Player.maybeBackOffFromEdge`, local player only: pre (`onEdge=true`) on entry, post (`onEdge=false`) on every exit | n/a | Post runs before `collide`, so a step height set there applies to this move. `SAFE` forces the back-off, bypassing the flying, upward-motion, mover-type, sneak and on-ground checks. |
+| `EventBlockCollision` | `BlockCollisions.computeNext`, each block shape looked up for the local player | n/a | **Main thread** (the player's own collision queries; other entities and the server never fire it). Covers every axis and edge or pose checks. `getBlockPos()` is vanilla's mutable cursor: copy it to keep it. |
+| `EventMoveButton`, `EventMoveInput` | `LocalPlayer.aiStep`, after `input.tick()`, before `EventSlowDown` | n/a | Impulses use the old units (-1..1 per axis). Changes are written back into `input.keyPresses` (jump, sneak, directions) and `moveVector` (normalized only when longer than 1) (CR-M2-3). A changed `sneakFactor` replaces the sneaking-speed attribute in `modifyInput`. |
 | `EventPushBlock` | `LocalPlayer.moveTowardsClosestSpace` HEAD | skips the push | |
 | `EventUpdatePlayerActionState` | `LocalPlayer.applyInput` HEAD | n/a | |
 | `EventSlowDown` | `LocalPlayer.aiStep`, after `input.tick()`, only while using an item and not riding | input multiplier 1.0 and no item-use sprint block (CR-M2-4) | `slowDown` replaces `itemUseSpeedMultiplier()` in `modifyInput`. |
@@ -32,4 +36,6 @@ Unless the row says otherwise, events fire on the **render (main) thread**.
 
 Texture cleanup: `Client.releaseTextures()` runs at `GameRenderer.render` TAIL.
 
-Not yet hooked: Render3D/HUD events (wait on lanes B/M6), `EventStep`, `EventSafeWalk`, `EventBlockCollision`, `EventMoveInput`, GameTimer, the KillAura pick override, and lifecycle hooks.
+`GameTimer`: `Minecraft.getTickTargetMillis` (the tick length `DeltaTracker.Timer` divides by) is divided by `GameTimer.getSpeed()`. The vanilla value already follows the server's `TickRateManager`.
+
+Not yet hooked: Render3D/HUD events (wait on lanes B/M6), the KillAura pick override, NoSlow's remaining hooks, the FakeForge brand, lifecycle hooks, and `SessionAccess.swap`.
