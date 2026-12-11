@@ -74,7 +74,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - **Checkpoint reports:** 05:00, 06:30, 08:00, 09:30 PST.
 
 ## Phase 1 blockers (as of ~03:00)
-- W2 Goto is blocked on W1 calling `PathingService.install` (asked as W1's next hand-in), then the map tiles.
+- W1 pathing merged (`b0f3a03`). W2 is verifying Goto end to end with a dev harness (`mixin/w2dev`, env `SIGMA_W2_TEST`; remove in Phase 2). Map tiles are still pending from W1.
 - The 12 M4 modules are blocked on A's EventRender3D plus B's world mode (R1/R2).
 - M1 is blocked on D's RotationService, CombatUtil and EntityUtil bodies.
 - SCREEN-bind dispatch is with A. Profile restores are with D.

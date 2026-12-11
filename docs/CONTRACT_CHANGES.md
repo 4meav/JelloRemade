@@ -70,3 +70,108 @@ Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.
   **Landed on main @7968ae1** (bootstrap in @BeforeAll; everyStubIsInDevelopment replaced by modeNamesAreUnique).
   Also, `everyStubIsInDevelopment` fails as soon as a lane lands a real module. It needs a Phase 1 shape, e.g. assert
   `@InDevelopment` only on classes still listed as stubs, or drop it.
+
+## CR-W1-1: Baritone dependency (W1 → integrator, build.gradle) — 2026-12-11
+- **What:** vendored official `libs/baritone-api-fabric-1.20.0.jar` (unmodified, SHA-256 `49adfc06…cbca6`, LGPL-3.0; see `libs/README.md`), as `compileOnly` + `include` (jar-in-jar) + `localRuntime` (dev runs), a SHA-256 check before `compileJava`, and the license texts in the release jar's `META-INF/licenses/`.
+- **Why:** MIGRATION_PLAN D10 and the W1 card: one-click Goto must work with zero setup.
+- **Tested** on lane-w1 with `gradlew build` (Loom 1.19.7): the nested jar is byte-identical, `-PnoBaritone` drops it from `runtimeClasspath`, and a wrong hash fails the build. `include files(...)` does **not** work in Loom 1.19 ("not a module component"), hence the `flatDir` repository.
+- **Patch** (`git apply`-able copy in the shared notes folder: `W1-baritone-build.patch`):
+
+```diff
+diff --git a/build.gradle b/build.gradle
+index aa722bb..c671866 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -9,8 +9,25 @@ base {
+ 
+ repositories {
+ 	// Mod/library mavens are added here by the integrator when a lane requests a dependency.
++	// W1: vendored jars in libs/ (Baritone). Resolved as module components so Loom can nest them.
++	flatDir { dirs 'libs' }
+ }
+ 
++// W1: vendored Baritone, checked against libs/*.sha256 before compiling.
++def baritoneJar = file('libs/baritone-api-fabric-1.20.0.jar')
++def baritoneSha = file('libs/baritone-api-fabric-1.20.0.jar.sha256')
++def verifyVendoredLibs = tasks.register('verifyVendoredLibs') {
++	inputs.files(baritoneJar, baritoneSha)
++	doLast {
++		def expected = baritoneSha.text.trim().split(/\s+/)[0].toLowerCase()
++		def actual = java.security.MessageDigest.getInstance('SHA-256').digest(baritoneJar.bytes).encodeHex().toString()
++		if (actual != expected) {
++			throw new GradleException("SHA-256 mismatch for ${baritoneJar.name}: expected ${expected}, got ${actual}")
++		}
++	}
++}
++tasks.named('compileJava') { dependsOn verifyVendoredLibs }
++
+ loom {
+ 	accessWidenerPath = file("src/main/resources/sigma.classtweaker")
+ }
+@@ -21,6 +38,14 @@ dependencies {
+ 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+ 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+ 
++	// W1: vendored official Baritone (LGPL-3.0, unmodified). API compile-time only; nested as jar-in-jar.
++	// A user-installed `baritone` jar in mods/ wins over the nested one (Fabric Loader root-mod priority).
++	compileOnly ':baritone-api-fabric:1.20.0'
++	include ':baritone-api-fabric:1.20.0'
++	if (!project.hasProperty('noBaritone')) {
++		localRuntime ':baritone-api-fabric:1.20.0'   // dev runClient only; `-PnoBaritone` tests the fallback
++	}
++
+ 	testImplementation platform("org.junit:junit-bom:5.11.4")
+ 	testImplementation "org.junit.jupiter:junit-jupiter"
+ 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+@@ -46,6 +71,11 @@ java {
+ 	targetCompatibility = JavaVersion.VERSION_25
+ }
+ 
++// W1: LGPL-3.0 notice for the nested Baritone jar (research 07 §C.5.1).
++jar {
++	from('libs/licenses') { into 'META-INF/licenses' }
++}
++
+ test {
+ 	useJUnitPlatform()
+ }
+```
+
+## CR-W1-2: C5/C6 interfaces — superseded (2026-12-11)
+W1's own C5/C6 drafts are withdrawn: main @e144912 ships F3's version (W2's shape). W1 implements that. The remaining gaps are CR-W1-3.
+
+## CR-W1-3: additive `PathingService` defaults (W1 → F3 now, W1 after the freeze) — 2026-12-11
+- **What:** five `default` methods. They need no change to `Unavailable` or to any implementation, and they break no caller:
+```java
+/** Runs a Baritone console command without its prefix, e.g. "goto 100 64 200" (D's `.b`). Output goes to chat. */
+default boolean executeCommand(String command) { return false; }
+/** Completions for a partial console command (no prefix), for `.b` suggestions. */
+default List<String> tabComplete(String partialCommand) { return List.of(); }
+/** Pause held per owner: pathing stays paused while any owner holds one (KillAura "pause pathing" vs the Hub button). */
+default void pause(Object owner) { this.pause(); }
+default void resume(Object owner) { this.resume(); }
+/** Clears every block between the corners, inclusive (M7 Excavator; Baritone BuilderProcess.clearArea). */
+default boolean clearArea(BlockPos corner1, BlockPos corner2) { return false; }
+```
+- **Why:**
+  - Plan §6 D card: "`.b <baritone command>` through PathingService". There's no command entry point today, and D can't import `baritone.*`.
+  - With a single-owner `pause()`, a module's `resume()` silently undoes the user's Hub pause.
+  - Excavator is "Baritone-only" (07 §C.4), and only `clearArea` does it.
+- **Not requested** (W1 works around them inside its own files):
+  - `Waypoint.createdAt` and `linkedId` (portal pairs) live as extra JSON fields in W1's store file.
+  - AutoWalk "Smart" can use `goTo(pos ahead, XZ_ONLY)`.
+## Lane M1 (combat), 2026-12-11
+- **CR-M1-1 (lane A, pick hook).** In 26.3 the crosshair pick is `Minecraft.pick(float)` → `LocalPlayer.raycastHitResult(float, Entity)` → private static `LocalPlayer.pick(Entity, double, double, float)`. GameRenderer no longer does it. While `RotationService.isPickOverride()` is set, that pick should use `RotationService.getYaw()/getPitch()` for the view vector. That covers both the `Entity.pick` block ray and `Entity.getViewVector` for the entity ray and the `AttackRange` path. The override should be cleared, through `RotationService.resetToPlayer` or `setPickOverride(false)`, right after `Minecraft.tick`'s `pick(1.0F)` and before `handleKeybinds`, which is upstream's order. KillAura sets the override every tick it has a target and Raytrace is on, then re-picks through `MinecraftInvoker.sigmaCombat$pick(1.0F)` (in `mixin.combat`, owned by M1). Its tick-aligned attack in `EventPlace` reads `mc.hitResult` from that pick.
+- **CR-M1-2 (lane A, EventReceivePacket).** Please fire the event on the connection read path, before the packet reaches its listener, and not inside the `ClientPacketListener.handle*` methods. DelayAntiKB holds velocity and explosion packets and later replays them on the main thread with `packet.handle(connection)`. A hook inside the handlers would catch the replay and queue it again. `setPacket` has to be honored too: BasicAntiKB rebuilds the record packets with scaled motion.
+- **CR-M1-3 (lane A, info: what M1 relies on).**
+  - `EventRayTraceResult` comes as a hover call before `gameMode.attack`, then an unhover call after. KillAura fires the same pair itself around its own attacks (`AttackRunnable.attackEntity`), so Criticals, WTap and AutoWeapon react to aura hits; upstream's aura went through `clickMouse`.
+  - `EventPlace` is the tick-aligned window in `handleKeybinds`, before the attack and use loops.
+  - Setting `EventUseItem.useItem` presses use for that tick.
+  - `EventStopUseItem` cancel keeps the item in use.
+  - `EventMotion` setters (yaw, pitch, y, onGround, moving) apply to the move packet.
+  - `EventKeepSprint.greater=false` keeps sprint and speed after a hit.
+- **CR-M1-4 (lane D, BotManager / AntiBotBase).**
+  - `BotManager.tick` body, as upstream: for every player in the level, if `antiBot.isBot(p)` and `p` is not in `bots`, add it; otherwise, if `antiBot.isNotBot(p)`, remove it.
+  - Please drop the `AntiBotBase` TODO that restores `EventBus.register(this)` in the constructor. M1's AntiBot now registers the active strategy and unregisters it on mode change and disable. Self-registration would bring back upstream's leak of one listener per mode switch.
+- **CR-M1-5 (lane D, registry).** NewAura is folded into KillAura. KillAura gets a new "Keep sprint" setting, and NewAura's "1.9" click mode is KillAura's "Cooldown". Please remove NewAura from `ModuleRegistry` and delete its stub. Until then the stub stays `@InDevelopment`.
+- **CR-M1-6 (lane B, render).** AuraESP is ported verbatim onto compat GL11 inside `EventRender3D`, so it needs the world mode M4 requested (`M4-render-needs.md` R1). It adds `GL_TRIANGLE_STRIP` with per-vertex colour (`glShadeModel` SMOOTH/FLAT through `RenderSystem116.shadeModel`). `GL_POLYGON_OFFSET_FILL` may be a no-op.
