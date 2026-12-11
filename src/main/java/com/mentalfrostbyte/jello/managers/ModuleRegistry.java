@@ -57,7 +57,6 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.KillAura());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.WTap());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.BowAimbot());
-		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.NewAura());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.AntiBlind());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.DVDSimulator());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.Fullbright());

@@ -13,12 +13,12 @@ public final class HudRegistry {
 	private HudRegistry() {
 	}
 
-	/** Throws if another element already uses {@code element.id()}. */
+	/**
+	 * Adds an element. An element with the same id is replaced in place, keeping its slot in the order: modules
+	 * re-register theirs when {@code ModuleRegistry} rebuilds them on a client-mode switch. CR-M6-1.
+	 */
 	public static void register(SigmaHudElement element) {
-		SigmaHudElement previous = ELEMENTS.putIfAbsent(element.id(), element);
-		if (previous != null && previous != element) {
-			throw new IllegalArgumentException("Duplicate HUD element id: " + element.id());
-		}
+		ELEMENTS.put(element.id(), element);
 	}
 
 	public static void unregister(String id) {

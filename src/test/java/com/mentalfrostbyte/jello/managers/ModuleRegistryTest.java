@@ -50,7 +50,7 @@ class ModuleRegistryTest {
 			names.add(module.getName());
 		}
 		for (String absent : List.of("ServerCrasher", "Spammer", "Jargon", "StaffRepealer", "PortalGodMode",
-				"Auto32k", "FastBow", "Regen", "InfiniteAura", "FakeLag", "ChatFilter", "FPSBooster", "GameIdler")) {
+				"Auto32k", "FastBow", "Regen", "InfiniteAura", "FakeLag", "ChatFilter", "FPSBooster", "GameIdler", "NewAura")) {
 			assertFalse(names.contains(absent), absent);
 		}
 		for (String present : List.of("KillAura", "Fly", "ESP", "Waypoints", "AutoEat", "FreeLook", "Zoom", "NoRender")) {
