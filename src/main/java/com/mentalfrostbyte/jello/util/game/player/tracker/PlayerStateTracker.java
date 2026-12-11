@@ -1,6 +1,13 @@
 package com.mentalfrostbyte.jello.util.game.player.tracker;
 
+import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
+import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
+import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import team.sdhq.eventBus.EventBus;
+import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
  * Global player counters ({@code Client.playerTracker}). Renamed (docs/renames/F3.md):
@@ -8,8 +15,6 @@ import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
  * {@code focusGameTicks}→{@link #getFocusTicks}, {@code getPing}→{@link #getTpsRatio},
  * {@code getPingAsTicks}→{@link #getTps}, {@code method31334}→{@link #resetGroundAndFocusTicks},
  * {@code method31324/5/6}→{@link #onTick}/{@link #onInventoryClickSent}/{@link #onKeepAlive}.
- * <p>Lane D wires the three {@code on*} methods to EventUpdate, EventSendPacket ({@code ServerboundContainerClickPacket})
- * and EventReceivePacket ({@code ClientboundKeepAlivePacket}) once F1's events are on main.
  */
 public class PlayerStateTracker implements MinecraftUtil {
 	private int focusTicks = 0;
@@ -20,8 +25,27 @@ public class PlayerStateTracker implements MinecraftUtil {
 	private long lastKeepAliveMillis = System.currentTimeMillis();
 	private float tpsRatio = 1.0F;
 
-	/** Registers the tracker on the event bus. TODO(D): EventBus.register(this) once F1's bus is on main. */
 	public void init() {
+		EventBus.register(this);
+	}
+
+	@EventTarget
+	public void onUpdate(EventUpdate event) {
+		this.onTick();
+	}
+
+	@EventTarget
+	public void onSendPacket(EventSendPacket event) {
+		if (event.packet instanceof ServerboundContainerClickPacket) {
+			this.onInventoryClickSent();
+		}
+	}
+
+	@EventTarget
+	public void onReceivePacket(EventReceivePacket event) {
+		if (event.packet instanceof ClientboundKeepAlivePacket) {
+			this.onKeepAlive();
+		}
 	}
 
 	/** Per-tick counters. Upstream: {@code method31324(EventUpdate)}. */

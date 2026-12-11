@@ -1,8 +1,11 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
+import org.newdawn.slick.opengl.Texture;
+import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -38,7 +41,7 @@ public class NotificationManager extends Manager {
 				shown.time.setElapsedTime(Math.min(shown.time.getElapsedTime(), ANIMATION_TIME + 1));
 				shown.desc = notification.desc;
 				shown.repeatCount++;
-				// TODO(merge): shown.icon = notification.icon; once F2's Texture is on main.
+				shown.icon = notification.icon;
 				return;
 			}
 		}
@@ -53,7 +56,10 @@ public class NotificationManager extends Manager {
 		this.send(new Notification(title, message, durationMs));
 	}
 
-	// TODO(merge): send(String title, String message, Texture icon, int durationMs) once F2's Texture is on main (C7).
+	/** C7: {@code send(title, message, icon, durationMs)}. */
+	public void send(String title, String message, Texture icon, int durationMs) {
+		this.send(new Notification(title, message, durationMs, icon));
+	}
 
 	public List<Notification> getNotifications() {
 		return this.notifications;
@@ -86,7 +92,12 @@ public class NotificationManager extends Manager {
 		return sum / count;
 	}
 
-	/** Upstream {@code onTick(EventUpdate)}: drops expired notifications. TODO(D): call from EventUpdate. */
+	@EventTarget
+	public void onTick(EventUpdate event) {
+		this.tick();
+	}
+
+	/** Drops expired notifications. */
 	public void tick() {
 		this.notifications.removeIf(notification -> notification.time.getElapsedTime() > notification.showTime);
 	}

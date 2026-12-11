@@ -6,17 +6,21 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import org.jspecify.annotations.Nullable;
 
-import java.util.Collection;
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Sigma's pathing API (C5). Modules and screens use only this; lane W1 installs {@code BaritonePathing} (when the
- * Baritone probe succeeds) or the guide-mode fallback with {@link #install}. Until then {@link #get()} returns
- * {@link #UNAVAILABLE}. All methods are called on the client thread.
+ * Sigma's pathing API (C5). Modules and screens use only this, never {@code baritone.*} (plan D10). Lane W1 installs
+ * {@code BaritonePathing} (when the Baritone probe passes) or the guide-mode fallback with {@link #install}; until
+ * then {@link #get()} returns {@link #UNAVAILABLE}.
+ * <p>The shape merges the plan's sketch with lane W2's proposal ({@code backendName}, {@code unavailableReason},
+ * {@code goToBlock}, {@code forceStop}, {@code recentGoals}, {@code settings}). Every method runs on the client thread
+ * and none may throw when Baritone is absent: the guide implementation answers instead.
  */
 public interface PathingService {
-	/** A service that cannot path: every goto fails at once, everything else does nothing. */
+	/** Nothing installed: gotos are refused, processes return false, status is IDLE. */
 	PathingService UNAVAILABLE = new Unavailable();
 
 	static PathingService get() {
@@ -25,30 +29,38 @@ public interface PathingService {
 	}
 
 	/** Lane W1. {@code null} goes back to {@link #UNAVAILABLE}. */
-	static void install(PathingService service) {
+	static void install(@Nullable PathingService service) {
 		Unavailable.installed = service;
 	}
 
-	/** False when nothing can path (Baritone missing and no fallback), so UIs can grey out actions. */
+	/** True when Baritone is loaded and usable (probe passed, no {@code baritone-meteor} conflict). */
 	boolean isAvailable();
 
-	/** Goes to {@code waypoint}; XZ precision is used automatically when its Y is unknown. */
+	/** "Baritone 1.20.0" or "Guide", for the Hub header. */
+	String backendName();
+
+	/** One line for the user when {@link #isAvailable()} is false; null when available. */
+	@Nullable String unavailableReason();
+
+	/** One-click goto: portal routing, retry, stuck handling, notifications; guide mode without Baritone. */
 	GotoHandle goTo(Waypoint waypoint, GotoOptions options);
 
-	/** Goes to {@code pos} in {@code dim}; crosses dimensions through portals when the service can. */
-	GotoHandle goTo(BlockPos pos, ResourceKey<Level> dim, GotoOptions options);
+	GotoHandle goTo(BlockPos pos, ResourceKey<Level> dimension, GotoOptions options);
 
-	/** Mines {@code blocks} until {@code quantity} items are gained; 0 means forever. */
-	void mine(Collection<Block> blocks, int quantity);
+	/** The nearest block of this type (Baritone GetToBlockProcess); refused without Baritone. */
+	GotoHandle goToBlock(Block block, GotoOptions options);
 
-	/** Follows entities matching {@code filter}. */
-	void follow(Predicate<Entity> filter);
+	/** Mines {@code blocks} until {@code quantity} items are gained, 0 meaning forever. False if it cannot. */
+	boolean mine(List<Block> blocks, int quantity);
 
-	/** Explores outward from the player's position. */
-	void explore();
+	/** Follows entities matching {@code target}. False if it cannot. */
+	boolean follow(Predicate<Entity> target);
 
-	/** Harvests and replants crops within {@code range} blocks. */
-	void farm(int range);
+	/** Explores outward from the player. False if it cannot. */
+	boolean explore();
+
+	/** Harvests and replants crops within {@code range} blocks. False if it cannot. */
+	boolean farm(int range);
 
 	void pause();
 
@@ -56,14 +68,24 @@ public interface PathingService {
 
 	boolean isPaused();
 
-	/** Cancels whatever is running. */
+	/** Cancels the active goto or process (Baritone {@code cancelEverything}). */
 	void stop();
 
+	/** Hub "Force stop" (Baritone {@code forceCancel}); may equal {@link #stop()} in guide mode. */
+	void forceStop();
+
+	/** Current snapshot, never null ({@link PathStatus#IDLE} when nothing runs). */
 	PathStatus status();
+
+	/** The last few goals, most recent first. */
+	List<PathStatus.RecentGoal> recentGoals();
 
 	void addListener(PathListener listener);
 
 	void removeListener(PathListener listener);
+
+	/** Baritone's settings, wrapped; null when unavailable. */
+	@Nullable PathingSettings settings();
 }
 
 /** {@link PathingService#UNAVAILABLE} and the installed-service slot. */
@@ -71,35 +93,56 @@ final class Unavailable implements PathingService {
 	/** Null means {@link PathingService#UNAVAILABLE} (not referenced here, to avoid a class-init cycle). */
 	static volatile PathingService installed;
 
+	private static final String REASON = "Pathing is not available";
+
 	@Override
 	public boolean isAvailable() {
 		return false;
 	}
 
 	@Override
+	public String backendName() {
+		return "None";
+	}
+
+	@Override
+	public String unavailableReason() {
+		return REASON;
+	}
+
+	@Override
 	public GotoHandle goTo(Waypoint waypoint, GotoOptions options) {
-		return GotoHandle.failed(waypoint.pos(), "Pathing is not available");
+		return GotoHandle.refused(REASON);
 	}
 
 	@Override
-	public GotoHandle goTo(BlockPos pos, ResourceKey<Level> dim, GotoOptions options) {
-		return GotoHandle.failed(pos, "Pathing is not available");
+	public GotoHandle goTo(BlockPos pos, ResourceKey<Level> dimension, GotoOptions options) {
+		return GotoHandle.refused(REASON);
 	}
 
 	@Override
-	public void mine(Collection<Block> blocks, int quantity) {
+	public GotoHandle goToBlock(Block block, GotoOptions options) {
+		return GotoHandle.refused(REASON);
 	}
 
 	@Override
-	public void follow(Predicate<Entity> filter) {
+	public boolean mine(List<Block> blocks, int quantity) {
+		return false;
 	}
 
 	@Override
-	public void explore() {
+	public boolean follow(Predicate<Entity> target) {
+		return false;
 	}
 
 	@Override
-	public void farm(int range) {
+	public boolean explore() {
+		return false;
+	}
+
+	@Override
+	public boolean farm(int range) {
+		return false;
 	}
 
 	@Override
@@ -120,8 +163,17 @@ final class Unavailable implements PathingService {
 	}
 
 	@Override
+	public void forceStop() {
+	}
+
+	@Override
 	public PathStatus status() {
 		return PathStatus.IDLE;
+	}
+
+	@Override
+	public List<PathStatus.RecentGoal> recentGoals() {
+		return List.of();
 	}
 
 	@Override
@@ -130,5 +182,10 @@ final class Unavailable implements PathingService {
 
 	@Override
 	public void removeListener(PathListener listener) {
+	}
+
+	@Override
+	public PathingSettings settings() {
+		return null;
 	}
 }

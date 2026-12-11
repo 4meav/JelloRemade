@@ -1,23 +1,52 @@
 package com.mentalfrostbyte.jello.pathing;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A snapshot of the pathing state (C5).
+ * Pathing snapshot, cheap enough to read every frame (C5; research 07 §D.1 screen 1). Shape from lane W2's proposal.
  *
- * @param state           what the service is doing
- * @param goal            the current target, null when idle
- * @param etaTicks        estimated ticks to the goal, -1 if unknown
- * @param distance        straight-line distance to the goal in blocks, -1 if unknown
- * @param segmentEtaTicks estimated ticks left in the current path segment (Baritone plans long trips in segments),
- *                        -1 if unknown
- * @param process         short status text for the UI, such as "Mining diamond_ore" or "Guide mode"
+ * @param state         GotoSession state
+ * @param process       Baritone's {@code mostRecentInControl().displayName0()}, "Guide", or "" when idle
+ * @param goal          goal text, e.g. "Home (120, 64, -30)"; null when idle
+ * @param goalPos       null when idle or when the goal has no single position (mine, follow)
+ * @param goalDimension dimension of {@code goalPos}
+ * @param etaTicks      estimated ticks to the goal, -1 when unknown (guide mode: from the current speed)
+ * @param segmentTicks  ticks remaining in the current path segment, -1 when unknown
+ * @param distance      straight-line blocks to the goal, -1 when unknown
+ * @param progress      0..1 ({@code 1 - distance / distance at start}), -1 when unknown (mine forever, follow)
+ * @param pathLength    positions in the current path segment, 0 when none
+ * @param pathIndex     executor position in that segment
+ * @param leg           1-based leg of a cross-dimension route, 0 when not routed
+ * @param legs          total legs, 0 when not routed
+ * @param message       last notable event ("Recalculating", "Retry 2/3", a failure reason), or null
+ * @param startedAtMs   {@code Util.getMillis()} when this goto started, 0 when idle
  */
-public record PathStatus(State state, @Nullable BlockPos goal, long etaTicks, double distance, long segmentEtaTicks, String process) {
-	public static final PathStatus IDLE = new PathStatus(State.IDLE, null, -1, -1, -1, "");
+public record PathStatus(
+		State state,
+		String process,
+		@Nullable String goal,
+		@Nullable BlockPos goalPos,
+		@Nullable ResourceKey<Level> goalDimension,
+		double etaTicks,
+		double segmentTicks,
+		double distance,
+		float progress,
+		int pathLength,
+		int pathIndex,
+		int leg,
+		int legs,
+		@Nullable String message,
+		long startedAtMs
+) {
+	public static final PathStatus IDLE = new PathStatus(State.IDLE, "", null, null, null, -1, -1, -1, -1, 0, 0, 0, 0, null, 0L);
 
-	/** The {@code GotoSession} states of research 07 §D. ARRIVED, FAILED and CANCELLED are terminal. */
+	/**
+	 * Research 07 §D: Idle → Planning → Pathing ⇄ Paused → PortalTransit → Arrived | Failed | Cancelled; GUIDING is
+	 * the no-Baritone guide mode (arrow and distance).
+	 */
 	public enum State {
 		IDLE,
 		PLANNING,
@@ -26,10 +55,16 @@ public record PathStatus(State state, @Nullable BlockPos goal, long etaTicks, do
 		PORTAL_TRANSIT,
 		ARRIVED,
 		FAILED,
-		CANCELLED;
+		CANCELLED,
+		GUIDING
+	}
 
-		public boolean isTerminal() {
-			return this == ARRIVED || this == FAILED || this == CANCELLED;
-		}
+	public boolean isActive() {
+		return this.state == State.PLANNING || this.state == State.PATHING || this.state == State.PAUSED
+				|| this.state == State.PORTAL_TRANSIT || this.state == State.GUIDING;
+	}
+
+	/** One entry of the recent-goals list. */
+	public record RecentGoal(String label, BlockPos pos, ResourceKey<Level> dimension, boolean yKnown, long atMs) {
 	}
 }

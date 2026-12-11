@@ -1,8 +1,11 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.command.SigmaCommandSource;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.data.Manager;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
@@ -11,6 +14,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,7 +52,6 @@ public class CommandManager extends Manager {
 		super.init();
 		// TODO(D): register the ported commands, as upstream: VClip, HClip, Damage, ClearChat, EntityDesync, Peek,
 		//  Insult, Bind, Help, Friend, Enemy, Toggle, Config, Panic, HighDPI, KillPotion, Enchant, TP.
-		// TODO(D): call runQueuedRunnables() from the client tick (upstream: @EventTarget EventUpdate).
 		if (!chatHookInstalled) {
 			chatHookInstalled = true;
 			ClientSendMessageEvents.ALLOW_CHAT.register(message -> !this.handleChatMessage(message));
@@ -109,6 +112,11 @@ public class CommandManager extends Manager {
 	}
 
 	/** Upstream {@code method30237}: runs and clears everything queued with {@link #runRunnable}. */
+	@EventTarget
+	public void onUpdate(EventUpdate event) {
+		this.runQueuedRunnables();
+	}
+
 	public void runQueuedRunnables() {
 		Runnable runnable;
 		while ((runnable = QUEUED.poll()) != null) {
@@ -121,8 +129,7 @@ public class CommandManager extends Manager {
 	 * {@code ..escaped} line that was re-sent as {@code .escaped}); {@code false} lets it go to the server.
 	 */
 	public boolean handleChatMessage(String message) {
-		// TODO(D): return false when Client.getInstance().clientMode == ClientMode.NOADDONS (needs F1's Client).
-		if (bypass || !message.startsWith(CHAT_COMMAND_CHAR)) {
+		if (bypass || Client.getInstance().clientMode == ClientMode.NOADDONS || !message.startsWith(CHAT_COMMAND_CHAR)) {
 			return false;
 		}
 		if (message.startsWith(CHAT_COMMAND_CHAR + CHAT_COMMAND_CHAR)) {

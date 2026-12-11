@@ -14,110 +14,73 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * The waypoints of one server or world (C6), with change listeners. Lane W1 owns persistence and switching stores
- * on world join; until then {@link #current()} is an in-memory store.
- * <p>Thread safety: copy-on-write lists, so render code can iterate while the game thread edits.
- * <p>TODO(W1): per-server/world load and save (new format), {@link #setCurrent} on join, import on first join.
+ * The waypoints of the current server or world (C6). Shape from lane W2's proposal plus the plan's legacy import.
+ * Lane W1 implements persistence and installs a store per server/world with {@link #setCurrent}; until then
+ * {@link #current()} is an {@link InMemoryWaypointStore}. Client thread only; every mutation notifies listeners
+ * (and, in W1's store, saves).
  */
-public class WaypointStore {
-	public enum Change {
-		ADDED,
-		REMOVED,
-		UPDATED
-	}
-
-	@FunctionalInterface
-	public interface Listener {
-		void onWaypointChanged(Change change, Waypoint waypoint);
-	}
-
+public interface WaypointStore {
 	/** Y given to imported old waypoints, which stored only X and Z (upstream drew them at 64). */
-	public static final int LEGACY_Y = 64;
+	int LEGACY_Y = 64;
 
-	private static volatile WaypointStore current = new WaypointStore();
-
-	private final List<Waypoint> waypoints = new CopyOnWriteArrayList<>();
-	private final List<Listener> listeners = new CopyOnWriteArrayList<>();
-
-	/** The store of the server or world being played (never null). */
-	public static WaypointStore current() {
-		return current;
+	/** Never null. */
+	static WaypointStore current() {
+		WaypointStore store = InMemoryWaypointStore.installed;
+		return store != null ? store : InMemoryWaypointStore.DEFAULT;
 	}
 
-	/** Lane W1: switches stores on world join. Listeners are per store; re-register after a switch. */
-	public static void setCurrent(WaypointStore store) {
-		current = store;
+	/** Lane W1, on world join. Listeners belong to a store: re-register after a switch. */
+	static void setCurrent(WaypointStore store) {
+		InMemoryWaypointStore.installed = store;
 	}
 
-	/** All waypoints in insertion order (unmodifiable snapshot). */
-	public List<Waypoint> all() {
-		return Collections.unmodifiableList(new ArrayList<>(this.waypoints));
+	/** All waypoints in user order (the Maps list is drag-reorderable). Unmodifiable. */
+	List<Waypoint> all();
+
+	/** Adds {@code waypoint}, or replaces the one with its id. */
+	void add(Waypoint waypoint);
+
+	/** Replaces the waypoint with the same id; does nothing if there is none. */
+	void update(Waypoint waypoint);
+
+	void remove(UUID id);
+
+	/** Persists a drag reorder. Ids not in {@code order} keep their relative order at the end. */
+	void reorder(List<UUID> order);
+
+	/** "server - play.example.net" / "local - My World": the Maps screen subtitle (old {@code method29998}). */
+	String contextName();
+
+	/** The dimension the store treats as current (the player's), for the default filter. */
+	ResourceKey<Level> currentDimension();
+
+	void addListener(Runnable onChange);
+
+	void removeListener(Runnable onChange);
+
+	default Optional<Waypoint> byId(UUID id) {
+		return this.all().stream().filter(waypoint -> waypoint.id().equals(id)).findFirst();
 	}
 
-	public List<Waypoint> inDimension(ResourceKey<Level> dim) {
-		return this.waypoints.stream().filter(waypoint -> waypoint.dim().equals(dim)).toList();
-	}
-
-	public Optional<Waypoint> byId(UUID id) {
-		return this.waypoints.stream().filter(waypoint -> waypoint.id().equals(id)).findFirst();
-	}
-
-	/** Adds {@code waypoint}, or replaces the one with the same id. */
-	public void add(Waypoint waypoint) {
-		if (this.replace(waypoint)) {
-			this.fire(Change.UPDATED, waypoint);
-		} else {
-			this.waypoints.add(waypoint);
-			this.fire(Change.ADDED, waypoint);
-		}
-	}
-
-	/** Replaces the waypoint with {@code waypoint}'s id. Returns false if there is none. */
-	public boolean update(Waypoint waypoint) {
-		if (!this.replace(waypoint)) {
-			return false;
-		}
-		this.fire(Change.UPDATED, waypoint);
-		return true;
-	}
-
-	public boolean remove(UUID id) {
-		Optional<Waypoint> existing = this.byId(id);
-		if (existing.isEmpty() || !this.waypoints.remove(existing.get())) {
-			return false;
-		}
-		this.fire(Change.REMOVED, existing.get());
-		return true;
-	}
-
-	public void addListener(Listener listener) {
-		this.listeners.add(listener);
-	}
-
-	public void removeListener(Listener listener) {
-		this.listeners.remove(listener);
+	default List<Waypoint> inDimension(ResourceKey<Level> dim) {
+		return this.all().stream().filter(waypoint -> waypoint.dim().equals(dim)).toList();
 	}
 
 	/**
-	 * Reads an old Sigma {@code waypoints.json} ({@code {"waypoints": [{"name", "color", "x", "z"}]}}, written per
-	 * world to {@code jello/maps/<local/<world> | server/<ip>>/waypoints.json}) into new MANUAL waypoints in
-	 * {@code dim}, with {@code yKnown = false} and Y = {@link #LEGACY_Y}. Entries without a name get "Waypoint".
-	 * Does not add them: the caller decides (and skips duplicates).
+	 * Reads an old Sigma {@code waypoints.json} ({@code {"waypoints": [{"name", "color", "x", "z"}]}}, written per world
+	 * to {@code jello/maps/<local/<world> | server/<ip>>/waypoints.json}; the plan's "sigma5/waypoints.json" is wrong)
+	 * as new MANUAL waypoints in {@code dim}, {@code yKnown = false}, Y = {@link #LEGACY_Y}. Nameless entries become
+	 * "Waypoint". Returns them without adding: the caller decides and skips duplicates.
 	 */
-	public static List<Waypoint> importLegacy(Path file, ResourceKey<Level> dim) throws IOException {
-		JsonElement root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+	static List<Waypoint> importLegacy(Path file, ResourceKey<Level> dim) throws IOException {
 		List<Waypoint> imported = new ArrayList<>();
-		if (!root.isJsonObject()) {
-			return imported;
-		}
-		JsonArray array = GsonUtil.getJSONArrayOrNull(root.getAsJsonObject(), "waypoints");
+		JsonElement root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+		JsonArray array = root.isJsonObject() ? GsonUtil.getJSONArrayOrNull(root.getAsJsonObject(), "waypoints") : null;
 		if (array == null) {
 			return imported;
 		}
@@ -129,24 +92,8 @@ public class WaypointStore {
 			String name = GsonUtil.getStringOrDefault(json, "name", "Waypoint");
 			BlockPos pos = new BlockPos(GsonUtil.getIntOrDefault(json, "x", 0), LEGACY_Y, GsonUtil.getIntOrDefault(json, "z", 0));
 			int color = GsonUtil.getIntOrDefault(json, "color", 0xFFFFFFFF);
-			imported.add(new Waypoint(UUID.randomUUID(), name, pos, false, dim, color, Waypoint.DEFAULT_ICON, Waypoint.Type.MANUAL, true));
+			imported.add(new Waypoint(UUID.randomUUID(), name, pos, false, dim, color, WaypointIcons.PIN, Waypoint.Type.MANUAL, true));
 		}
 		return imported;
-	}
-
-	private boolean replace(Waypoint waypoint) {
-		for (int i = 0; i < this.waypoints.size(); i++) {
-			if (this.waypoints.get(i).id().equals(waypoint.id())) {
-				this.waypoints.set(i, waypoint);
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private void fire(Change change, Waypoint waypoint) {
-		for (Listener listener : this.listeners) {
-			listener.onWaypointChanged(change, waypoint);
-		}
 	}
 }

@@ -1,25 +1,24 @@
 package com.mentalfrostbyte.jello.pathing;
 
 /**
- * How a goto ends and moves (C5).
+ * Options for one goto (C5; research 07 §D.1 screen 2 and §D.2 (2)). Shape from lane W2's proposal.
  *
- * @param precision  how close counts as arrived
- * @param nearRadius the radius for {@link Precision#NEAR}
- * @param walkOnly   never break or place blocks on the way
- * @param useElytra  fly with an elytra when the service can
+ * @param precision  EXACT = GoalBlock, NEAR = GoalNear(pos, nearRadius), XZ_ONLY = GoalXZ
+ * @param nearRadius radius for NEAR, default 2
+ * @param walkOnly   never break or place blocks (temporarily sets Baritone's allowBreak/allowPlace false)
+ * @param elytra     use the elytra process when research 07 §D.2 (5) allows it; ignored otherwise
+ * @param label      what the Hub and notifications call the target ("Home", "Diamond ore", "x 100 z -40")
  */
-public record GotoOptions(Precision precision, int nearRadius, boolean walkOnly, boolean useElytra) {
-	/** Next to the target block (Baritone {@code GoalGetToBlock}), breaking and placing allowed, no elytra. */
-	public static final GotoOptions DEFAULT = new GotoOptions(Precision.ADJACENT, 0, false, false);
+public record GotoOptions(Precision precision, int nearRadius, boolean walkOnly, boolean elytra, String label) {
 
 	public enum Precision {
-		/** Feet exactly on the target. */
 		EXACT,
-		/** Within one block of the target. */
-		ADJACENT,
-		/** Within {@code nearRadius} blocks. */
 		NEAR,
-		/** The target column at any height; used when the target's Y is unknown. */
-		XZ
+		XZ_ONLY
+	}
+
+	/** NEAR with radius 2, breaking and placing allowed, no elytra. */
+	public static GotoOptions defaults(String label) {
+		return new GotoOptions(Precision.NEAR, 2, false, false, label);
 	}
 }

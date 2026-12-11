@@ -1,14 +1,14 @@
 package com.mentalfrostbyte.jello.managers.util.notifs;
 
+import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.system.math.counter.TimerUtil;
+import org.newdawn.slick.opengl.Texture;
 
 import java.awt.Color;
 
 /**
  * One toast (C7). Two notifications are equal when their titles are equal: sending a second one with the same title
  * refreshes the first instead of stacking.
- * <p>TODO(merge): the {@code Texture icon} field and the two icon constructors come back once F2's Slick
- * {@code org.newdawn.slick.opengl.Texture} and {@code Resources.infoIconPNG} are on main (upstream default icon).
  */
 public class Notification {
 	/** Upstream {@code field43601}: screen colour samples taken along the top and bottom edges. */
@@ -17,6 +17,7 @@ public class Notification {
 
 	public String title;
 	public String desc;
+	public Texture icon;
 	public int showTime;
 	public TimerUtil time = new TimerUtil();
 	/** Upstream {@code field43608}. */
@@ -26,11 +27,21 @@ public class Notification {
 	/** Upstream {@code field43610}: how many times a same-title notification refreshed this one. */
 	public int repeatCount = 0;
 
-	public Notification(String title, String desc, int showTime) {
+	public Notification(String title, String desc, int showTime, Texture icon) {
 		this.title = title;
 		this.desc = desc;
+		this.icon = icon;
 		this.showTime = showTime;
 		this.time.start();
+	}
+
+	public Notification(String title, String desc, Texture icon) {
+		this(title, desc, DEFAULT_SHOW_TIME, icon);
+	}
+
+	/** Uses the info icon. */
+	public Notification(String title, String desc, int showTime) {
+		this(title, desc, showTime, Resources.infoIconPNG);
 	}
 
 	public Notification(String title, String desc) {
