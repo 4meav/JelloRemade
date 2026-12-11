@@ -80,6 +80,9 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Deque;
 import java.util.Arrays;
 import java.util.List;
@@ -112,7 +115,7 @@ public final class M2DevCheck {
     private static final @Nullable List<String> ONLY = System.getenv("SIGMA_M2_TEST_ONLY") == null ? null
             : Arrays.asList(System.getenv("SIGMA_M2_TEST_ONLY").split(","));
 
-    private enum Phase2 { START, LOADING, SETTLE, RUN, DONE }
+    private enum Phase2 { START, NO_WORLD, LOADING, SETTLE, RUN, DONE }
 
     /**
      * One step: {@code action} once, then wait until {@code until} holds (PASS) or {@code ticks} ran out (FAIL).
@@ -187,6 +190,18 @@ public final class M2DevCheck {
         try {
             switch (phase) {
                 case START -> start(mc);
+                case NO_WORLD -> {
+                    if (++phaseTicks >= NO_WORLD_HOLD_TICKS) {
+                        setAllNoWorld(false, "off");
+                        if (++noWorldVariant < noWorldVariants) {
+                            holdNoWorld(noWorldVariant);
+                            phaseTicks = 0;
+                        } else {
+                            finishNoWorld(mc);
+                            createWorld(mc);
+                        }
+                    }
+                }
                 case LOADING -> {
                     if (mc.player != null && mc.level != null && mc.gui.screen() == null) {
                         phase = Phase2.SETTLE;
@@ -221,9 +236,33 @@ public final class M2DevCheck {
         }
 
         if (ONLY == null || ONLY.stream().anyMatch("No world"::startsWith)) {
+            watchListenerErrors(true);
+            // Positive control: the watch must see a listener exception that the event bus logs and swallows.
+            WatchControl control = new WatchControl();
+            EventBus.register(control);
+            EventBus.call(new WatchControlEvent());
+            EventBus.unregister(control);
+
             noWorldCheck(mc);
+
+            noWorldVariants = 1;
+            for (Module module : noWorldModules()) {
+                if (module instanceof ModuleWithModuleSettings container) {
+                    noWorldOriginalModes.put(container, container.modeSetting.getModeIndex());
+                    noWorldVariants = Math.max(noWorldVariants, container.modeSetting.getAvailableModes().size());
+                }
+            }
+            noWorldVariant = 0;
+            holdNoWorld(0);
+            phase = Phase2.NO_WORLD;
+            phaseTicks = 0;
+            return;
         }
 
+        createWorld(mc);
+    }
+
+    private static void createWorld(Minecraft mc) throws IOException {
         LevelSettings settings = new LevelSettings("M2 test", GameType.SURVIVAL,
                 new LevelSettings.DifficultySettings(Difficulty.EASY, false, false), true, WorldDataConfiguration.DEFAULT);
         String folder = FileUtil.findAvailableName(mc.getLevelSource().getBaseDir(), "M2 test", "");
@@ -1066,13 +1105,9 @@ public final class M2DevCheck {
      * the ClickGUI can on the main menu. Nothing may throw (AntiVoid's onEnable did, as in upstream 5.1).
      */
     private static void noWorldCheck(Minecraft mc) {
-        List<Class<? extends Module>> modules = new ArrayList<>(TESTED);
-        modules.remove(KillAura.class); // lane M1's, only here for TargetStrafe
-        modules.add(InvMove.class);
         List<String> failures = new ArrayList<>();
         int toggles = 0;
-        for (Class<? extends Module> type : modules) {
-            Module module = Client.getInstance().getModule(type);
+        for (Module module : noWorldModules()) {
             if (module instanceof ModuleWithModuleSettings container) {
                 int original = container.modeSetting.getModeIndex();
                 for (int i = 0; i < container.modeSetting.getAvailableModes().size(); i++) {
@@ -1088,6 +1123,135 @@ public final class M2DevCheck {
         }
         record(mc, failures.isEmpty(), "No world: every M2 module and mode toggles on the title screen (" + toggles + " toggles"
                 + (failures.isEmpty() ? ")" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    /** Every M2 module: the scenario modules without lane M1's KillAura (only there for TargetStrafe), plus InvMove. */
+    private static List<Module> noWorldModules() {
+        List<Module> modules = new ArrayList<>();
+        for (Class<? extends Module> type : TESTED) {
+            if (type != KillAura.class) {
+                modules.add(Client.getInstance().getModule(type));
+            }
+        }
+        modules.add(Client.getInstance().getModule(InvMove.class));
+        return modules;
+    }
+
+    private static final int NO_WORLD_HOLD_TICKS = 20;
+    private static int noWorldVariant;
+    private static int noWorldVariants;
+    private static final Map<ModuleWithModuleSettings, Integer> noWorldOriginalModes = new LinkedHashMap<>();
+    private static final List<String> noWorldFailures = new ArrayList<>();
+    /** "Owner#method Exception" of each listener exception the event bus logged while the watch was on, and its count. */
+    private static final Map<String, Integer> listenerErrors = Collections.synchronizedMap(new LinkedHashMap<>());
+    private static org.apache.logging.log4j.core.appender.AbstractAppender listenerWatch;
+
+    /** Containers to mode {@code variant} (or their last), then every M2 module on, kept on while the title screen ticks. */
+    private static void holdNoWorld(int variant) {
+        for (Module module : noWorldModules()) {
+            if (module instanceof ModuleWithModuleSettings container) {
+                container.modeSetting.setModeByIndex(Math.min(variant, container.modeSetting.getAvailableModes().size() - 1));
+            }
+        }
+        setAllNoWorld(true, "on");
+    }
+
+    private static void setAllNoWorld(boolean enabled, String what) {
+        for (Module module : noWorldModules()) {
+            try {
+                module.setEnabled(enabled);
+            } catch (Throwable throwable) {
+                noWorldFailures.add(module.getName() + " " + what + " " + throwable.getClass().getSimpleName());
+                LOGGER.error("[M2TEST] {} {} threw with no world", module.getName(), what, throwable);
+            }
+        }
+    }
+
+    private static void finishNoWorld(Minecraft mc) {
+        watchListenerErrors(false);
+        noWorldOriginalModes.forEach((container, index) -> container.modeSetting.setModeByIndex(index));
+        List<String> ours = new ArrayList<>();
+        List<String> others = new ArrayList<>();
+        boolean controlSeen = false;
+        synchronized (listenerErrors) {
+            for (Map.Entry<String, Integer> entry : listenerErrors.entrySet()) {
+                if (entry.getKey().startsWith(WatchControl.class.getName() + "#")) {
+                    controlSeen = true;
+                } else {
+                    (isM2Listener(entry.getKey()) ? ours : others).add(entry.getKey() + " x" + entry.getValue());
+                }
+            }
+        }
+        if (!controlSeen) {
+            ours.add("listener watch control not seen (the check is blind)");
+        }
+        if (!others.isEmpty()) {
+            LOGGER.info("[M2TEST] INFO No world: other lanes' listeners threw on the title screen: {}", String.join("; ", others));
+        }
+        List<String> failures = new ArrayList<>(noWorldFailures);
+        failures.addAll(ours);
+        record(mc, failures.isEmpty(), "No world: every M2 module and mode stays on " + NO_WORLD_HOLD_TICKS
+                + " title-screen ticks (" + noWorldVariants + " mode passes, " + noWorldModules().size() + " modules"
+                + (failures.isEmpty() ? ", 0 listener errors; watch control seen)" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    /** A listener of an M2 module or of one of its mode modules, by its owner class name. */
+    private static boolean isM2Listener(String what) {
+        String owner = what.substring(0, Math.max(0, what.indexOf('#')));
+        for (Module module : noWorldModules()) {
+            List<Module> owners = new ArrayList<>(List.of(module));
+            if (module instanceof ModuleWithModuleSettings container) {
+                owners.addAll(Arrays.asList(container.moduleArray));
+            }
+            for (Module candidate : owners) {
+                String name = candidate.getClass().getName();
+                if (owner.equals(name) || owner.startsWith(name + "$")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Fired only by the no-world check's control. */
+    public static final class WatchControlEvent extends team.sdhq.eventBus.Event {
+    }
+
+    /** Throws from a listener once, so the no-world check proves it sees what the event bus logs and swallows. */
+    public static final class WatchControl {
+        @EventTarget
+        public void onControl(WatchControlEvent event) {
+            throw new IllegalStateException("M2 no-world check: listener-watch control (expected)");
+        }
+    }
+
+    /** Counts the event bus's "Exception from listener" errors (it logs and swallows them) while on. */
+    private static void watchListenerErrors(boolean on) {
+        org.apache.logging.log4j.core.LoggerContext context =
+                (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        org.apache.logging.log4j.core.config.LoggerConfig root = context.getConfiguration().getRootLogger();
+        if (on) {
+            listenerWatch = new org.apache.logging.log4j.core.appender.AbstractAppender("M2NoWorldWatch", null, null, true,
+                    org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+                @Override
+                public void append(org.apache.logging.log4j.core.LogEvent event) {
+                    String message = event.getMessage().getFormattedMessage();
+                    if (message.startsWith("Exception from listener: ")) {
+                        Throwable thrown = event.getThrown();
+                        String what = message.substring("Exception from listener: ".length())
+                                + (thrown == null ? "" : " " + thrown.getClass().getSimpleName());
+                        listenerErrors.merge(what, 1, Integer::sum);
+                    }
+                }
+            };
+            listenerWatch.start();
+            root.addAppender(listenerWatch, org.apache.logging.log4j.Level.ERROR, null);
+        } else if (listenerWatch != null) {
+            root.removeAppender(listenerWatch.getName());
+            listenerWatch.stop();
+            listenerWatch = null;
+        }
+        context.updateLoggers();
     }
 
     private static void toggleWithoutWorld(Module module, String name, List<String> failures) {

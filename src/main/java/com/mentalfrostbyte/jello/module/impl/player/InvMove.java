@@ -18,8 +18,8 @@ import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * Port of upstream {@code player/InvMove}, renamed GUIMove for Meteor parity. Old configs store it as "InvMove": needs
- * the legacy-name alias (Module.addLegacyName, main @a4d2ab1).
+ * Port of upstream {@code player/InvMove}. It keeps its 1.16 name and ClickGUI row (parity decision); "GUIMove", its
+ * name in earlier builds of this client, is a config alias. 1.16's settings come first, in 1.16 order.
  * <ul>
  *   <li>Upstream re-pressed every keyboard binding from raw GLFW state. Here only the movement keys are re-pressed
  *       (jump, sprint, and sneak when "Sneak" is on), polled through SDL ({@link MovementKeys}).</li>
@@ -35,8 +35,8 @@ public class InvMove extends Module {
     private boolean sprintSuppressed;
 
     public InvMove() {
-        super(ModuleCategory.PLAYER, "GUIMove", "Move freely in the inventory");
-        this.addLegacyName("InvMove");
+        super(ModuleCategory.PLAYER, "InvMove", "Move freely in the inventory");
+        this.addLegacyName("GUIMove");
         this.registerSetting(new BooleanSetting("AACP", "Bypass for AACP", true));
         this.registerSetting(new BooleanSetting("Hypixel", "Bypass for Hypixel", false));
         this.registerSetting(new BooleanSetting("Sigma GUIs", "Also move in the ClickGUI and other Sigma screens", true));
