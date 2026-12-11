@@ -151,6 +151,14 @@ From reading VFP 5.1.4's sources. Neither mod crashes the other; these findings 
 | A7 | `EventMoveInput` write-back normalises diagonals; `EventJump` y | `v1_21_4/MixinKeyboardInput` keeps diagonals at √2; `v1_21/MixinLivingEntity` redirects the jump `Math.max` | Movement modules on ≤1.21.4 / ≤1.21 | Skip normalising when `targetVersion() ≤ 1.21.4`; apply `EventJump` y after VFP's value |
 | A8 | — | `v1_20_5/MixinMultiPlayerGameMode` sends a PosRot with the camera rotation before every `useItem` (1.17–1.20.5) | Silent rotations (KillAura autoblock, BlockFly) | Rewrite it in `EventSendPacket` with `RotationService`'s rotation |
 
+Lane A status (2026-12-11). The version checks are in `jello.hooks.ViaGates`, unit-tested with fake versions (`ViaGatesTest`). Native, auto-detect and singleplayer never match, so the native path is unchanged; in-world checks of sprint, step and jump pass natively, with and without ViaFabricPlus loaded, and the mixin audit is clean with it.
+- **A1 done, not behaviour-tested on an old server.** On ≤1.21.9 a cancelled `EventSprint` sets sprinting off before `super.aiStep()` in `LocalPlayer.aiStep` (not while swimming, like vanilla's run-sprint check). The omni-sprint part is M2's (`mixin.movement.ClientInputMixin`, `hasForwardImpulse` return): on ≤1.21.4 VFP's `easierUnderwaterSprinting` (`@WrapOperation` on the `hasForwardImpulse()` calls in `aiStep`) returns its own `isWalking1_21_4()` without calling the original, so omni-sprint is bypassed there and needs M2's own wrap of those calls.
+- **A2 done, not behaviour-tested on an old server.** On ≤1.20.5 a `@WrapMethod` on `collide` (around VFP's replacement) compares the result with the plain collision and fires `EventStep` with the same height and non-step vector as the native site; it stays quiet when the native site already fired.
+- **A5 done, not behaviour-tested on an old server.** On ≤1.8 the redirected `lastOnGround` read compares against `EventMotion`'s onGround. VFP skips 1.3.1–1.4.1 in its range; this check includes them (`TargetVersion` has no constants for those).
+- **A6 done, tested natively** (one middle click, one `EventClick(MID)`): fired from the `pickBlockOrEntity()` call in `handleKeybinds`.
+- **A7 done, not behaviour-tested on an old server.** On ≤1.21.4 the `EventMoveInput` write-back keeps the diagonal at √2. On ≤1.21 a `@ModifyExpressionValue` on the jump's `Math.max` (chained onto VFP's redirect) lets a y a listener changed take part again (`max(VFP's value, y)`); an unchanged y keeps VFP's value.
+- **A3, A4, A8:** module, tracker and `RotationService` changes, not lane A hooks.
+
 Checked and fine:
 - **Packet events:** `EventReceivePacket` and `EventSendPacket` see native 26.3 packets. Via's codecs sit below Minecraft's in the pipeline, and VFP has no mixin on `channelRead0` or `send`.
 - **No crashes:** no `@Redirect` or `@Overwrite` from VFP collides with a Sigma injection, so `defaultRequire 1` is safe.

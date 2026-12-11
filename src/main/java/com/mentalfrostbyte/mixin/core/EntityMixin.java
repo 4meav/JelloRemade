@@ -4,18 +4,24 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveFlying;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveRideable;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventStep;
+import com.mentalfrostbyte.jello.hooks.ViaGates;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import team.sdhq.eventBus.EventBus;
+
+import java.util.List;
 
 /**
  * E36 {@link EventMoveFlying} around {@code Entity#moveRelative} and E37 {@link EventMoveRideable} around
@@ -37,9 +43,47 @@ public abstract class EntityMixin {
             return stepped;
         }
 
+        this.sigma$stepFired = true;
         EventStep event = new EventStep(stepped.y, movementStep);
         EventBus.call(event);
         return event.isCancelled() ? event.getVector() : stepped;
+    }
+
+    /** The native step site ran during the current {@code collide} (see {@link #sigma$stepUnderVia}). */
+    @Unique
+    private boolean sigma$stepFired;
+
+    /**
+     * VIA A2: on 1.20.5 and older ViaFabricPlus replaces {@code collide} from a cancellable HEAD, so the site above never
+     * runs. Around the whole method (ViaFabricPlus's replacement included) the step is detected from the result
+     * instead: anything else than the plain collision, with a rise, is a step, and {@code EventStep} gets the same
+     * height and non-step vector as natively. Skipped when the native site fired. Native: never applies.
+     * Not behaviour-tested on an old server.
+     */
+    @WrapMethod(method = "collide")
+    private Vec3 sigma$stepUnderVia(Vec3 movement, Operation<Vec3> original) {
+        if (!((Object) this instanceof LocalPlayer player) || !ViaGates.viaReplacesCollide(ViaCompat.targetVersion())
+                || !EventBus.hasListeners(EventStep.class)) {
+            return original.call(movement);
+        }
+
+        this.sigma$stepFired = false;
+        Vec3 result = original.call(movement);
+        if (this.sigma$stepFired) {
+            return result;
+        }
+
+        // Vanilla's plain collision (collide's movementStep).
+        AABB box = player.getBoundingBox();
+        List<VoxelShape> entityColliders = player.level().getEntityCollisions(player, box.expandTowards(movement).expandTowards(0.0, player.maxUpStep(), 0.0));
+        Vec3 plain = movement.lengthSqr() == 0.0 ? movement : Entity.collideBoundingBox(player, movement, box, player.level(), entityColliders);
+        if (!ViaGates.isStep(result, plain)) {
+            return result;
+        }
+
+        EventStep event = new EventStep(result.y, plain);
+        EventBus.call(event);
+        return event.isCancelled() ? event.getVector() : result;
     }
 
     @Unique
