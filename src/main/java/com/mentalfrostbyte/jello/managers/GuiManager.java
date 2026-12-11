@@ -22,6 +22,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SnakeHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SpotlightHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.buttons.JelloOptionsButton;
+import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
 import com.mentalfrostbyte.jello.hud.Watermark;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.mixin.gui.LoadingOverlayAccessor;
@@ -34,7 +35,6 @@ import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
-import org.newdawn.slick.opengl.TextureImpl;
 import team.sdhq.eventBus.EventBus;
 import org.slf4j.Logger;
 
@@ -151,6 +151,8 @@ public class GuiManager {
         screenToScreenName.put(SnakeHolder.class, "Snake");
         screenToScreenName.put(BirdHolder.class, "Bird");
         screenToScreenName.put(SpotlightHolder.class, "Spotlight");
+        replacementScreens.put(SchematicsHolder.class, JELLO + "schematic.SchematicsScreen");
+        screenToScreenName.put(SchematicsHolder.class, "Schematics");
     }
 
     public void useClassic() {
@@ -323,9 +325,6 @@ public class GuiManager {
 
         SigmaFrame.begin(graphics, true);
         try {
-            // The frame reset leaves Slick's last-bound texture cached; when the watermark is the frame's first
-            // Slick draw, a stale cache skips its bind and it draws white (M6's finding; the real fix is lane B's).
-            TextureImpl.unbind();
             Watermark.draw();
             EventBus.call(new EventRender2DOffset());
         } finally {

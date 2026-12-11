@@ -51,6 +51,21 @@ public final class GuiBridge {
     }
 
     /**
+     * Jello's floating panel (Alerts, alt manager): the rectangle with corners of {@code radius} in {@code color} and the
+     * drop shadow of 1.16's {@code floating_corner} / {@code floating_border} textures, drawn per framebuffer pixel
+     * instead of from the 36 px textures (blocky at GUI scale 2 and up). False outside a Sigma 2D frame (world mode),
+     * where the caller draws the textures. Leaves the GL state alone.
+     */
+    public static boolean drawFloatingPanel(float x, float y, float width, float height, float radius, int color) {
+        if (GlWorld.active || GlState.target == null) {
+            return false;
+        }
+
+        GlState.emitRoundedPanel(x, y, x + width, y + height, radius, color);
+        return true;
+    }
+
+    /**
      * As {@link #drawEntity}, for a render state built without an entity (no level, e.g. a player model from the main
      * menu). {@code boxHeight} is the entity height in blocks (the picture box is sized from it); {@code extraRotation}
      * is applied after the upright flip (1.16 code that tilted the model towards the mouse).

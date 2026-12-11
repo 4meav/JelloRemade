@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.macro.MacroManager;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -112,6 +113,8 @@ public class KeyManager {
                 case SCREEN -> openScreen(bound.getScreenTarget());
             }
         }
+        // Lane CMD: macros bound to this key (MacroManager keeps its own key list, saved in sigma5/macros.json).
+        MacroManager.onKeyPress(keyName);
     }
 
     /**
@@ -161,6 +164,15 @@ public class KeyManager {
             obj.addProperty("key", NAME_TO_GLFW.getOrDefault(bound.key(), -1));
             keybinds.add(obj);
         }
+        if (this.getKeybindFor(BARITONE_HUB_SCREEN) == null) {
+            // An explicit "unbound" entry, so loading doesn't give the Hub its default key back.
+            JsonObject obj = new JsonObject();
+            obj.addProperty("type", "screen");
+            obj.addProperty("target", BARITONE_HUB_SCREEN);
+            obj.addProperty("keyName", UNBOUND);
+            obj.addProperty("key", -1);
+            keybinds.add(obj);
+        }
         config.add("keybinds", keybinds);
     }
 
@@ -168,10 +180,14 @@ public class KeyManager {
      * Reads the {@code "keybinds"} array of {@code config}, adding to the current binds. Module targets are resolved
      * through {@code moduleByName} (exact name, then legacy names); binds whose module is unknown or whose key is
      * invalid are dropped.
+     * <p>
+     * A config that predates the Baritone Hub (no entry for it, bound or unbound) gets the Hub's default key, unless
+     * that key already has a bind (W2).
      */
     public void load(JsonObject config, Function<String, Module> moduleByName) {
         JsonElement keybindsElement = config == null ? null : config.get("keybinds");
         if (keybindsElement == null || !keybindsElement.isJsonArray()) {
+            this.addDefaultHubBind();
             return;
         }
 
@@ -187,6 +203,7 @@ public class KeyManager {
             }
         }
 
+        boolean hubMentioned = false;
         for (JsonElement element : keybindsElement.getAsJsonArray()) {
             if (element == null || !element.isJsonObject()) {
                 continue;
@@ -196,6 +213,9 @@ public class KeyManager {
             String type = string(json, "type");
             String target = string(json, "target");
             String keyName = readKeyName(json);
+            if ("screen".equals(type) && BARITONE_HUB_SCREEN.equals(target)) {
+                hubMentioned = true;
+            }
             if (type == null || target == null || !isBound(keyName)) {
                 continue;
             }
@@ -211,6 +231,16 @@ public class KeyManager {
                 default -> {
                 }
             }
+        }
+
+        if (!hubMentioned) {
+            this.addDefaultHubBind();
+        }
+    }
+
+    private void addDefaultHubBind() {
+        if (this.getKeybindFor(BARITONE_HUB_SCREEN) == null && this.getBindedObjects(DEFAULT_BARITONE_HUB_KEY).isEmpty()) {
+            this.boundables.add(new Bound(DEFAULT_BARITONE_HUB_KEY, null, BARITONE_HUB_SCREEN));
         }
     }
 

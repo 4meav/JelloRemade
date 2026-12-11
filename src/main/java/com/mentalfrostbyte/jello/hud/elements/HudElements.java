@@ -10,5 +10,8 @@ public final class HudElements {
     public static void register() {
         HudRegistry.register(new PotionTimersElement());
         HudRegistry.register(new PlayerRadarElement());
+        HudRegistry.register(new ArmorElement());
+        HudRegistry.register(new InventoryElement());
+        HudRegistry.register(new TextElement());
     }
 }

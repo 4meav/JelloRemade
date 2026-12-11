@@ -209,6 +209,10 @@ public class ActiveMods extends Module {
 			suffix = suffix + " " + mod.getStringSettingValueByName("Type");
 		}
 
+		String moduleSuffix = mod.getSuffix();
+		if (moduleSuffix != null && !moduleSuffix.isEmpty()) {
+			suffix = suffix + " " + moduleSuffix;
+		}
 		return suffix;
 	}
 

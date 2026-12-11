@@ -12,9 +12,9 @@ import java.util.List;
 
 /**
  * Sigma's UI sounds. Upstream decoded MP3s with JLayer on a new thread per sound, outside the game's volume settings.
- * The port plays {@code sigma:ui.<name>} through the vanilla sound engine as a UI sound, so the master volume applies.
- * <p>The OGG files and their {@code assets/sigma/sounds.json} entries ({@code "ui.activate"}, ...) belong to the
- * assets lane (F2); until they exist the engine logs "unknown sound event" and plays nothing.
+ * The port plays {@code sigma:ui.<name>} (registered in {@code assets/sigma/sounds.json}) through the vanilla sound
+ * engine as a UI sound, so the master volume applies. It plays at full volume like upstream: vanilla's two-argument
+ * {@code forUI} plays UI sounds at 0.25.
  */
 public class SoundManager extends Manager {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Sigma/Sound");
@@ -26,6 +26,6 @@ public class SoundManager extends Manager {
 			return;
 		}
 		SoundEvent event = SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("sigma", "ui." + name));
-		MinecraftUtil.mc.getSoundManager().play(SimpleSoundInstance.forUI(event, 1.0F));
+		MinecraftUtil.mc.getSoundManager().play(SimpleSoundInstance.forUI(event, 1.0F, 1.0F));
 	}
 }
