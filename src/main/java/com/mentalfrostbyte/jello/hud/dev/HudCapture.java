@@ -366,7 +366,7 @@ public final class HudCapture {
         STEPS.add(new Step(22800, () -> activeModsSuffixTest(true)));
         STEPS.add(new Step(23400, () -> capture(mc, "activemods_suffix_before")));
         STEPS.add(new Step(23500, () -> suffixText = "1,234 / 5,000 blocks"));
-        STEPS.add(new Step(23580, () -> capture(mc, "activemods_suffix_glide")));
+        STEPS.add(new Step(23650, () -> capture(mc, "activemods_suffix_glide")));
         STEPS.add(new Step(24300, () -> capture(mc, "activemods_suffix")));
         STEPS.add(new Step(24400, () -> {
             activeModsSuffixTest(false);
