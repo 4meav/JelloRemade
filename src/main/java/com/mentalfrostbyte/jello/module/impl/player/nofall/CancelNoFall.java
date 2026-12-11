@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player.nofall;
 
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -15,7 +16,10 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * <p>On a setback teleport, upstream sent its own grounded PosRot before vanilla accepted the teleport. On 26.x the
  * server ignores moves until {@code ServerboundAcceptTeleportationPacket} (which now carries the position), so the
  * first move packet after the accept is spoofed grounded instead. Verify on a 26.3 server, then drop the WIP mark.
+ * <p>Checked in game on a 26.x server: a 20-block fall still did 17 damage, the same as without NoFall. Stays
+ * {@code @InDevelopment}.
  */
+@InDevelopment
 public class CancelNoFall extends Module {
     private volatile boolean falling;
     private volatile boolean teleported;

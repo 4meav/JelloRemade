@@ -1122,6 +1122,10 @@ public final class M2DevCheck {
         if (!module.isEnabled()) {
             LOGGER.warn("[M2TEST] {} could not be enabled (still @InDevelopment?)", module.getName());
         }
+        if (module instanceof ModuleWithModuleSettings container && !container.getModWithTypeSetToName().isEnabled()) {
+            LOGGER.warn("[M2TEST] {} mode {} could not be enabled (still @InDevelopment?)", module.getName(),
+                    container.getModWithTypeSetToName().getName());
+        }
     }
 
     private static void disable(Class<? extends Module> type) {

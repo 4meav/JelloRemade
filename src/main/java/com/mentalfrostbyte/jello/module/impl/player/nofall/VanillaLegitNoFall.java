@@ -12,7 +12,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * sequence could fire from the post dispatch too; pre only here. The landing sequence (+3.01 up, back down, grounded)
  * is kept as-is; verify against a 26.3 server before removing the WIP mark.
  */
-@com.mentalfrostbyte.jello.module.data.InDevelopment
 public class VanillaLegitNoFall extends Module {
     private boolean falling;
 
