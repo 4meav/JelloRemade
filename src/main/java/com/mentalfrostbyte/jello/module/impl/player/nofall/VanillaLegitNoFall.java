@@ -10,7 +10,8 @@ import team.sdhq.eventBus.annotations.EventTarget;
 /**
  * Port of upstream {@code nofall/VanillaLegitNoFall} (P1). Upstream had no {@code isPre} check, so the landing
  * sequence could fire from the post dispatch too; pre only here. The landing sequence (+3.01 up, back down, grounded)
- * is kept as-is; verify against a 26.3 server before removing the WIP mark.
+ * is kept as-is, each position followed by a tick end (26.x takes one position per tick). Checked in game: a 20-block
+ * fall does no damage on a 26.x server.
  */
 public class VanillaLegitNoFall extends Module {
     private boolean falling;
