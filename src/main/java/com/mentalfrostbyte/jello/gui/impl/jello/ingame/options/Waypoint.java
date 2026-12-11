@@ -127,8 +127,8 @@ public class Waypoint extends Element {
       );
       RenderUtil.drawCircle((float)(this.xA + 35), (float)(this.yA + this.heightA / 2), 17.0F, this.field21293);
       // W2: the icon on a white disc just below-right of the colour disc, like a badge.
-      RenderUtil.drawCircle((float)(this.xA + 44), (float)(this.yA + this.heightA / 2 + 9), 14.0F, ClientColors.LIGHT_GREYISH_BLUE.getColor());
-      JelloDraw.item(WaypointIconItems.stack(this.waypoint.icon()), this.xA + 39, this.yA + this.heightA / 2 + 4, 10);
+      RenderUtil.drawCircle((float)(this.xA + 45), (float)(this.yA + this.heightA / 2 + 8), 18.0F, ClientColors.LIGHT_GREYISH_BLUE.getColor());
+      JelloDraw.item(WaypointIconItems.stack(this.waypoint.icon()), this.xA + 38, this.yA + this.heightA / 2 + 1, 14);
       RenderUtil.drawRoundedRect(
          (float)this.xA, (float)this.yA, (float)this.widthA, (float)this.heightA, 14.0F, partialTicks * 0.2F * this.field21289.calcPercent()
       );

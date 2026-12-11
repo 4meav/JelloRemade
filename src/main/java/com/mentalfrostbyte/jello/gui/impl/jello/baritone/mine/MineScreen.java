@@ -153,8 +153,18 @@ public class MineScreen extends JelloCardScreen {
 
     private void setSelection(List<String> ids) {
         this.picker.method13071(ids.toArray(new String[0]));
-        this.picker.method13069("");
+        this.picker.method13069(this.query());
         this.error = null;
+    }
+
+    /** The picker's own search text, so a quick add keeps the list the user is looking at. */
+    private String query() {
+        for (CustomGuiScreen child : this.picker.getChildren()) {
+            if (child instanceof TextField field && "textbox".equals(child.getName())) {
+                return field.getText();
+            }
+        }
+        return "";
     }
 
     private int count() {
