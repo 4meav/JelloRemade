@@ -1,0 +1,324 @@
+package com.mentalfrostbyte.jello.managers;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mentalfrostbyte.jello.config.ConfigIO;
+import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
+import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanListSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.InputSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.SpeedRampSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.StringListSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.SubOptionSetting;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import team.sdhq.eventBus.EventBus;
+import team.sdhq.eventBus.annotations.EventTarget;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ModuleManagerConfigTest {
+    static class KillAura extends Module {
+        int updates;
+
+        KillAura() {
+            super(ModuleCategory.COMBAT, "KillAura", "Attacks entities");
+            this.registerSetting(new NumberSetting<Float>("Range", "Reach", 3.7F, 2.8F, 8.0F, 0.01F));
+            this.registerSetting(new ModeSetting("Mode", "Mode", 0, "Single", "Switch", "Multi"));
+            this.registerSetting(new BooleanSetting("Players", "Target players", true));
+            this.registerSetting(new InputSetting("Name", "Name", "Sigma"));
+            this.registerSetting(new ColorSetting("Color", "Color", 0xFF00FF00));
+            this.registerSetting(new SpeedRampSetting("Ramp", "Ramp", 1F, 2F, 3F, 4F));
+            this.registerSetting(new BooleanListSetting("Blocks", "Blocks", true));
+            this.registerSetting(new StringListSetting("Names", "Names", "a"));
+            this.registerSetting(new SubOptionSetting("Sub", "Sub", false,
+                    new BooleanSetting("Child", "Child", false),
+                    new NumberSetting<Float>("Amount", "Amount", 1F, 0F, 10F, 1F)));
+        }
+
+        @EventTarget
+        void onUpdate(EventUpdate event) {
+            this.updates++;
+        }
+    }
+
+    static class GamePlay extends Module {
+        GamePlay() {
+            super(ModuleCategory.MISC, "GamePlay", "Game helpers");
+        }
+    }
+
+    static class VanillaFly extends Module {
+        VanillaFly() {
+            super(ModuleCategory.MOVEMENT, "Vanilla", "Vanilla fly");
+            this.registerSetting(new NumberSetting<Float>("Speed", "Speed", 1F, 0.1F, 5F, 0.1F));
+        }
+    }
+
+    static class MotionFly extends Module {
+        int updates;
+
+        MotionFly() {
+            super(ModuleCategory.MOVEMENT, "Motion", "Motion fly");
+            this.registerSetting(new BooleanSetting("Glide", "Glide", false));
+        }
+
+        @EventTarget
+        void onUpdate(EventUpdate event) {
+            this.updates++;
+        }
+    }
+
+    static class Fly extends ModuleWithModuleSettings {
+        Fly(VanillaFly vanilla, MotionFly motion) {
+            super(ModuleCategory.MOVEMENT, "Fly", "Fly", vanilla, motion);
+        }
+    }
+
+    @InDevelopment
+    static class Stub extends Module {
+        Stub() {
+            super(ModuleCategory.WORLD, "Stub", "Not done");
+        }
+    }
+
+    private final KillAura killAura = new KillAura();
+    private final VanillaFly vanilla = new VanillaFly();
+    private final MotionFly motion = new MotionFly();
+    private final Fly fly = new Fly(this.vanilla, this.motion);
+    private final Stub stub = new Stub();
+
+    private ModuleManager manager() {
+        ModuleManager manager = new ModuleManager();
+        manager.registerModules(List.of(this.killAura, new GamePlay(), new GamePlay(), this.fly, this.stub));
+        return manager;
+    }
+
+    @AfterEach
+    void cleanBus() {
+        for (Module module : List.of(this.killAura, this.fly, this.vanilla, this.motion, this.stub)) {
+            EventBus.unregister(module);
+        }
+    }
+
+    private static JsonObject json(String text) {
+        return JsonParser.parseString(text).getAsJsonObject();
+    }
+
+    @Test
+    void registersSortedWithoutDuplicates() {
+        ModuleManager manager = this.manager();
+        assertEquals(List.of("Fly", "GamePlay", "KillAura", "Stub"), manager.getModules().stream().map(Module::getName).toList());
+        assertSame(this.killAura, manager.getModuleByClass(KillAura.class));
+        assertSame(this.fly, manager.getModuleByName("Fly"));
+        assertNull(manager.getModuleByName("killaura"), "names match exactly");
+        assertEquals(1, manager.getModulesByCategory(ModuleCategory.MOVEMENT).size());
+    }
+
+    @Test
+    void loadsAnOldStyleConfig() {
+        ModuleManager manager = this.manager();
+        manager.load(json("""
+                {"mods": [
+                  {"name": "KillAura", "enabled": true, "allowed": true, "options": [
+                    {"name": "Range", "value": 4.2},
+                    {"name": "Mode", "value": "Multi"},
+                    {"name": "Players", "value": "false"},
+                    {"name": "Name", "value": "Jello"},
+                    {"name": "Color", "value": -16776961, "rainbow": true},
+                    {"name": "Ramp", "value": ["5.0", 6, 7.5, 8]},
+                    {"name": "Blocks", "value": ["minecraft:stone", "minecraft:dirt"]},
+                    {"name": "Sub", "value": true, "children": [{"name": "Child", "value": true}, {"name": "Amount", "value": "7"}]},
+                    {"name": "Unknown", "value": 1}
+                  ]},
+                  {"name": "GamePlay", "enabled": "false", "allowed": true, "options": []},
+                  {"name": "NoSuchModule", "enabled": true},
+                  {"name": "Fly", "enabled": "true", "options": [{"name": "Type", "value": "Motion"}],
+                   "sub-options": {"Vanilla": [{"name": "Speed", "value": 2.5}], "Motion": [{"name": "Glide", "value": true}]}},
+                  {"name": "Stub", "enabled": true}
+                ]}
+                """));
+
+        assertTrue(this.killAura.isEnabled());
+        assertEquals(4.2F, this.killAura.getNumberValueBySettingName("Range"), 1e-6);
+        assertEquals("Multi", this.killAura.getStringSettingValueByName("Mode"));
+        assertFalse(this.killAura.getBooleanValueFromSettingName("Players"));
+        assertEquals("Jello", this.killAura.getStringSettingValueByName("Name"));
+        ColorSetting color = (ColorSetting) this.killAura.getSettingMap().get("Color");
+        assertTrue(color.rainbow);
+        assertEquals(-16776961, color.currentValue);
+        assertEquals(List.of(5F, 6F, 7.5F, 8F), floats(((SpeedRampSetting) this.killAura.getSettingMap().get("Ramp")).getValues()));
+        assertEquals(List.of("minecraft:stone", "minecraft:dirt"), this.killAura.getSettingMap().get("Blocks").getCurrentValue());
+        SubOptionSetting sub = (SubOptionSetting) this.killAura.getSettingMap().get("Sub");
+        assertTrue(sub.getCurrentValue());
+        assertEquals(true, sub.getSubSettings().get(0).getCurrentValue(), "sub-option children load (old client never did)");
+        assertEquals(7F, sub.getSubSettings().get(1).getCurrentValue());
+
+        assertFalse(manager.getModuleByName("GamePlay").isEnabled(), "\"false\" string");
+
+        assertTrue(this.fly.isEnabled());
+        assertSame(this.motion, this.fly.parentModule);
+        assertTrue(this.motion.isEnabled());
+        assertFalse(this.vanilla.isEnabled());
+        assertEquals(2.5F, this.vanilla.getNumberValueBySettingName("Speed"), 1e-6);
+        assertTrue(this.motion.getBooleanValueFromSettingName("Glide"));
+
+        assertFalse(this.stub.isEnabled(), "@InDevelopment modules never enable");
+
+        // Only enabled modules (and the active mode) are on the bus.
+        EventBus.call(new EventUpdate());
+        assertEquals(1, this.killAura.updates);
+        assertEquals(1, this.motion.updates);
+    }
+
+    @Test
+    void roundTripsThroughSaveAndLoad() {
+        ModuleManager manager = this.manager();
+        this.killAura.setState(true);
+        this.killAura.getSettingMap().get("Range").setCurrentValue(5.5F);
+        this.killAura.setSetting("Mode", "Switch");
+        ((NumberSetting<?>) ((SubOptionSetting) this.killAura.getSettingMap().get("Sub")).getSubSettings().get(1)).setCurrentValue(9F);
+        this.fly.setSetting("Type", "Motion");
+        this.motion.getSettingMap().get("Glide").setCurrentValue(true);
+
+        JsonObject saved = manager.writeModules(new JsonObject());
+        String text = saved.toString();
+
+        ModuleManager reloaded = this.manager();
+        reloaded.load(json(text));
+        assertTrue(this.killAura.isEnabled());
+        assertEquals(5.5F, this.killAura.getNumberValueBySettingName("Range"), 1e-6);
+        assertEquals("Switch", this.killAura.getStringSettingValueByName("Mode"));
+        assertEquals(9F, ((SubOptionSetting) this.killAura.getSettingMap().get("Sub")).getSubSettings().get(1).getCurrentValue());
+        assertFalse(this.fly.isEnabled());
+        assertEquals("Motion", this.fly.getStringSettingValueByName("Type"));
+        assertTrue(this.motion.getBooleanValueFromSettingName("Glide"));
+    }
+
+    @Test
+    void loadResetsModulesMissingFromTheConfig() {
+        ModuleManager manager = this.manager();
+        this.killAura.setState(true);
+        this.killAura.getSettingMap().get("Range").setCurrentValue(6F);
+        manager.load(json("{\"mods\": []}"));
+        assertFalse(this.killAura.isEnabled());
+        assertEquals(3.7F, this.killAura.getNumberValueBySettingName("Range"), 1e-6);
+        EventBus.call(new EventUpdate());
+        assertEquals(0, this.killAura.updates);
+    }
+
+    @Test
+    void inDevelopmentModulesCannotBeEnabled() {
+        this.stub.setEnabled(true);
+        assertFalse(this.stub.isEnabled());
+        this.stub.setState(true);
+        this.stub.setEnabledBasic(true);
+        this.stub.toggle();
+        assertFalse(this.stub.isEnabled());
+        assertTrue(this.stub.isInDevelopment());
+        assertFalse(this.killAura.isInDevelopment());
+    }
+
+    @Test
+    void missingSettingNamesFailSoftly() {
+        assertFalse(this.killAura.getBooleanValueFromSettingName("Sprint"));
+        assertEquals(-1F, this.killAura.getNumberValueBySettingName("Nope"));
+        assertNull(this.killAura.getStringSettingValueByName("Nope"));
+    }
+
+    @Test
+    void keybindsMigrateFromGlfwCodesAndSaveByName() {
+        ModuleManager manager = this.manager();
+        manager.loadProfileFromJSON(json("""
+                {"mods": [],
+                 "keybinds": [
+                   {"type": "mod", "target": "KillAura", "key": 82},
+                   {"type": "screen", "target": "Click GUI", "key": 344},
+                   {"type": "mod", "target": "Fly", "key": 2},
+                   {"type": "mod", "target": "GamePlay", "keyName": "key.keyboard.f6"},
+                   {"type": "mod", "target": "NoSuchModule", "key": 70},
+                   {"type": "mod", "target": "Stub", "key": -1}
+                 ]}
+                """), false);
+
+        KeyManager keys = manager.getKeyManager();
+        assertEquals("key.keyboard.r", keys.getKeybindFor(this.killAura));
+        assertEquals("key.keyboard.right.shift", keys.getKeybindFor(KeyManager.CLICK_GUI_SCREEN));
+        assertEquals("key.mouse.middle", keys.getKeybindFor(this.fly));
+        assertEquals("key.keyboard.f6", keys.getKeybindFor(manager.getModuleByName("GamePlay")));
+        assertNull(keys.getKeybindFor(this.stub));
+        assertEquals(4, keys.getBinds().size());
+        assertEquals(1, keys.getBindedObjects("key.keyboard.r").size());
+
+        JsonObject saved = new JsonObject();
+        manager.saveAll(saved);
+        JsonArray binds = saved.getAsJsonArray("keybinds");
+        assertEquals(4, binds.size());
+        JsonObject first = binds.get(0).getAsJsonObject();
+        assertEquals("key.keyboard.r", first.get("keyName").getAsString());
+        assertEquals(82, first.get("key").getAsInt(), "the GLFW code is still written for older clients");
+        assertNotNull(saved.getAsJsonArray("mods"));
+    }
+
+    @Test
+    void freshConfigBindsRightShiftToClickGui() {
+        ModuleManager manager = this.manager();
+        manager.loadProfileFromJSON(new JsonObject(), true);
+        assertEquals(KeyManager.DEFAULT_CLICK_GUI_KEY, manager.getKeyManager().getKeybindFor(KeyManager.CLICK_GUI_SCREEN));
+    }
+
+    @Test
+    void rebindingReplacesTheOldBind() {
+        KeyManager keys = new KeyManager(false);
+        keys.bindModule("key.keyboard.r", this.killAura);
+        keys.bindModule("key.keyboard.k", this.killAura);
+        assertEquals("key.keyboard.k", keys.getKeybindFor(this.killAura));
+        assertTrue(keys.getBindedObjects("key.keyboard.r").isEmpty());
+        keys.unbind(this.killAura);
+        assertNull(keys.getKeybindFor(this.killAura));
+    }
+
+    @Test
+    void configWritesAreAtomicAndCorruptFilesAreKept(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("sigma5").resolve("config.json");
+        assertNull(ConfigIO.read(file));
+
+        JsonObject config = json("{\"profile\": \"Default\"}");
+        ConfigIO.write(file, config);
+        assertEquals(config, ConfigIO.read(file));
+        try (var listing = Files.list(file.getParent())) {
+            assertEquals(1, listing.count(), "no temp files left behind");
+        }
+
+        Files.writeString(file, "{not json", StandardCharsets.UTF_8);
+        assertNull(ConfigIO.read(file));
+        try (var listing = Files.list(file.getParent())) {
+            assertTrue(listing.anyMatch(p -> p.getFileName().toString().startsWith("config.json.corrupt-")));
+        }
+    }
+
+    private static List<Float> floats(float[] values) {
+        return List.of(values[0], values[1], values[2], values[3]);
+    }
+}
