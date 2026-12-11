@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.baritone.common;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
@@ -68,6 +69,12 @@ public abstract class JelloCardScreen extends Screen {
     }
 
     protected void onClose() {
+    }
+
+    /** addToList that hands the child back, for one-line "add, then wire onClick". */
+    protected static <T extends CustomGuiScreen> T add(CustomGuiScreen parent, T child) {
+        parent.addToList(child);
+        return child;
     }
 
     @Override

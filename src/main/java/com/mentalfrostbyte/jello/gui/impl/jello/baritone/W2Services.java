@@ -82,6 +82,26 @@ public final class W2Services {
         return handle.accepted() ? null : handle.failureReason();
     }
 
+    /** An accepted handle for starts that report a boolean (follow, mine); cancel stops pathing. */
+    public static GotoHandle acceptedHandle() {
+        return new GotoHandle() {
+            @Override
+            public boolean accepted() {
+                return true;
+            }
+
+            @Override
+            public @Nullable String failureReason() {
+                return null;
+            }
+
+            @Override
+            public void cancel() {
+                pathing().stop();
+            }
+        };
+    }
+
     // ---- player and world ----
 
     public static boolean inWorld() {

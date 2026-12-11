@@ -93,12 +93,13 @@ public class GotoScreen extends JelloCardScreen {
         this.showTab(baritone || tab != BLOCK ? tab : COORDINATES);
 
         String back = "‹ Hub";
-        this.card.addToList(new TextButton(this.card, "back", 30, h - 44, ResourceRegistry.JelloLightFont18.getWidth(back), 24,
+        add(this.card, new TextButton(this.card, "back", 30, h - 44, ResourceRegistry.JelloLightFont18.getWidth(back), 24,
                 ColorHelper.field27961, back, ResourceRegistry.JelloLightFont18))
                 .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
 
-        // Options strip, shared by every tab.
+        // Options strip, shared by every tab; the labels draw under the chips and checkboxes.
         int optionsY = h - 128;
+        this.card.addToList(new OptionsView(this.card, SIDEBAR, h - 150, contentW, 150));
         this.card.addToList(this.precision = FilterChips.small(this.card, "precision", SIDEBAR + 110, optionsY,
                 Arrays.asList("Exact", "Near", "XZ only"), 1, index -> {
                 }));
@@ -157,32 +158,36 @@ public class GotoScreen extends JelloCardScreen {
         this.goButton.setEnabled(this.current().problem() == null);
     }
 
-    @Override
-    public void draw(float partialTicks) {
-        super.draw(partialTicks);
-    }
-
-    /** Draws the options labels and the hint line; called by the card under its children. */
-    private void drawOptions(float partialTicks) {
-        int x = this.card.getXA() + SIDEBAR;
-        int y = this.card.getYA() + this.card.getHeightA() - 128;
-        JelloDraw.rule(x + 30, y - 18, this.card.getWidthA() - SIDEBAR - 60, partialTicks);
-        JelloDraw.note(x + 30, y + 4, "Arrive", partialTicks);
-        if (W2Services.hasBaritone()) {
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont18, x + 62, y + 39, "Walk only", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont18, x + 202, y + 39, "Use elytra", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
+    /** Bottom strip of the content column: rule, "Arrive" and checkbox labels, and the hint or error line. */
+    private class OptionsView extends Element {
+        OptionsView(CustomGuiScreen parent, int x, int y, int width, int height) {
+            super(parent, "optionsView", x, y, width, height, false);
         }
 
-        String line = this.error != null ? this.error : this.current().hint();
-        if (line == null) {
-            line = this.current().problem();
-        }
-        if (line != null) {
-            int color = this.error != null ? JelloDraw.RED : JelloDraw.TEXT;
-            int maxWidth = this.card.getWidthA() - SIDEBAR - 60 - 180;
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x + 30, this.card.getYA() + this.card.getHeightA() - 58,
-                    JelloDraw.fit(ResourceRegistry.JelloLightFont14, line, maxWidth),
-                    RenderUtil2.applyAlpha(color, (this.error != null ? 0.9F : 0.5F) * partialTicks));
+        @Override
+        public void draw(float partialTicks) {
+            int x = this.xA;
+            int y = this.yA + 22;
+            JelloDraw.rule(x + 30, this.yA + 4, this.widthA - 60, partialTicks);
+            JelloDraw.note(x + 30, y + 4, "Arrive", partialTicks);
+            if (W2Services.hasBaritone()) {
+                RenderUtil.drawString(ResourceRegistry.JelloLightFont18, x + 62, y + 39, "Walk only", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
+                RenderUtil.drawString(ResourceRegistry.JelloLightFont18, x + 202, y + 39, "Use elytra", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
+            }
+
+            Tab tab = GotoScreen.this.current();
+            String error = GotoScreen.this.error;
+            String line = error != null ? error : tab.hint();
+            if (line == null) {
+                line = tab.problem();
+            }
+            if (line != null) {
+                int color = error != null ? JelloDraw.RED : JelloDraw.TEXT;
+                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x + 30, this.yA + this.heightA - 58,
+                        JelloDraw.fit(ResourceRegistry.JelloLightFont14, line, this.widthA - 60 - 180),
+                        RenderUtil2.applyAlpha(color, (error != null ? 0.9F : 0.5F) * partialTicks));
+            }
+            super.draw(partialTicks);
         }
     }
 
@@ -209,31 +214,25 @@ public class GotoScreen extends JelloCardScreen {
             JelloDraw.heading(this.xA + 30, this.yA + 25, this.title(), partialTicks);
             this.drawLabels(partialTicks);
             super.draw(partialTicks);
-            GotoScreen.this.drawOptionsOnce(this, partialTicks);
         }
 
         void drawLabels(float partialTicks) {
         }
     }
 
-    // drawOptions must run once per frame, after the visible tab's children; only the visible tab draws.
-    private void drawOptionsOnce(Tab tab, float partialTicks) {
-    }
-
     private class CoordinatesTab extends Tab {
         private final TextField x;
         private final TextField y;
         private final TextField z;
-        private final FilterChips dimension;
+        private FilterChips dimension;
 
         CoordinatesTab(CustomGuiScreen parent, int width, int height) {
             super(parent, "coordinates", width, height);
             int fieldW = (width - 60 - 20) / 3;
-            BlockPos me = W2Services.inWorld() ? W2Services.playerPos() : BlockPos.ZERO;
             this.addToList(this.x = field(this, "x", 30, 86, fieldW, "x"));
             this.addToList(this.y = field(this, "y", 40 + fieldW, 86, fieldW, "y (any)"));
             this.addToList(this.z = field(this, "z", 50 + fieldW * 2, 86, fieldW, "z"));
-            this.addToList(new TextButton(this, "here", 30, 128, ResourceRegistry.JelloLightFont14.getWidth("Use my position"), 20,
+            add(this, new TextButton(this, "here", 30, 128, ResourceRegistry.JelloLightFont14.getWidth("Use my position"), 20,
                     ColorHelper.field27961, "Use my position", ResourceRegistry.JelloLightFont14))
                     .onClick((screen, button) -> {
                         BlockPos pos = W2Services.playerPos();
@@ -242,7 +241,7 @@ public class GotoScreen extends JelloCardScreen {
                         this.z.setText(String.valueOf(pos.getZ()));
                         this.dimension.select(Math.max(0, DIMENSIONS.indexOf(W2Services.playerDimension())));
                     });
-            this.addToList(new TextButton(this, "paste", 50 + ResourceRegistry.JelloLightFont14.getWidth("Use my position"), 128,
+            add(this, new TextButton(this, "paste", 50 + ResourceRegistry.JelloLightFont14.getWidth("Use my position"), 128,
                     ResourceRegistry.JelloLightFont14.getWidth("Paste"), 20, ColorHelper.field27961, "Paste", ResourceRegistry.JelloLightFont14))
                     .onClick((screen, button) -> {
                         int[] parsed = W2Services.parseCoords(W2Services.clipboard());
@@ -258,10 +257,6 @@ public class GotoScreen extends JelloCardScreen {
             int here = Math.max(0, DIMENSIONS.indexOf(W2Services.inWorld() ? W2Services.playerDimension() : Level.OVERWORLD));
             this.addToList(this.dimension = FilterChips.small(this, "dimension", 30, 176, Arrays.asList("Overworld", "Nether", "End"), here, index -> {
             }));
-            if (me != BlockPos.ZERO) {
-                this.x.setText("");
-                this.z.setText("");
-            }
         }
 
         @Override
@@ -436,7 +431,7 @@ public class GotoScreen extends JelloCardScreen {
             if (this.follow.method13703() && W2Services.hasBaritone()) {
                 UUID id = player.getUUID();
                 return W2Services.pathing().follow(entity -> entity.getUUID().equals(id))
-                        ? GotoHandle.accepted(W2Services.pathing()) : GotoHandle.refused("Baritone refused to follow");
+                        ? W2Services.acceptedHandle() : GotoHandle.refused("Baritone refused to follow");
             }
             return W2Services.pathing().goTo(player.blockPosition(), mc.level.dimension(), GotoScreen.this.options(player.getName().getString(), true));
         }
