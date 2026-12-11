@@ -100,7 +100,9 @@ One command per line; `#` starts a comment.
 | `point <text or name> [\| fx fy]` | Mouse to the visible Sigma element whose text (first) or name matches, at fraction fx, fy of its box (default centre) |
 | `click [right]` | Press now, release next frame |
 | `key <glfw code\|escape\|enter>`, `type <text>`, `scroll <dy>` | Injected input |
-| `enable/disable <Module>`, `setting <Module>\|<Setting>\|<value>` | Module state, no sounds |
+| `enable/disable <Module>`, `setting <Module>\|<Setting>\|<value>` | Module state, no sounds; the value is parsed as the setting's type. The new client also accepts 1.16 module names (legacy names) |
+| `ticks <n>` | Wait for n client ticks (game ticks run on real time in both clients; use it for tick-driven module refreshes) |
+| `fakeplayer <name> <x> <y> <z> <yaw>` | Client-side remote player, fixed UUID, Steve skin in both clients (26.3: the wide Steve) |
 | `notify <title>\|<text>` | Sigma notification |
 | `loading <0..1>\|off` | Sigma loading overlay at a fixed progress |
 | `world <name>` | Create or load the void spectator world and wait until it is ready |

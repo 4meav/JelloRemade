@@ -21,21 +21,26 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SpotlightHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.mixin.menus.MouseHandlerAccessor;
+import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.device.DeviceInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -64,6 +69,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -85,7 +91,7 @@ import java.util.regex.Pattern;
  * <p>Supported so far: {@code mode}, {@code world}, {@code cmd}, {@code clear-chat}, {@code hide-gui}, {@code backdrop},
  * {@code open none|clickgui|keyboard|maps|snake|bird|spotlight|options|credits|mainmenu|changelog|switch|altmanager|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
  * {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]}, {@code key},
- * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code log},
+ * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code setting}, {@code ticks}, {@code fakeplayer}, {@code log},
  * {@code quit}. Any other command stops the run with exit status 3, so missing coverage is never silent; with
  * {@code SIGMA_CAPTURE_LENIENT=1} it is logged as {@code [capture] SKIPPED} and the run goes on (the shots it affects
  * then fail the diff).
@@ -117,6 +123,14 @@ public final class CaptureRunner {
     private static boolean repin;
     private static long t0 = EPOCH;
     private static int pendingRelease = -1;
+    /** Client ticks so far ({@code Minecraft.tick}); {@code ticks N} waits for N of them. */
+    private static int ticks;
+    private static int waitTicksUntil = -1;
+    /** {@code fakeplayer}: a fixed UUID (an even hash, Steve in 1.16) and negative ids no server entity uses. */
+    private static final UUID FAKE_PLAYER_UUID = new UUID(0L, 2L);
+    /** 26.x picks the default skin by {@code floorMod(uuid.hashCode(), 18)}: 15 is the wide Steve. */
+    private static final UUID WIDE_STEVE = new UUID(0L, 15L);
+    private static int fakePlayers;
     /** {@code mouse}/{@code point} moved the pointer in this command run; no frame has seen it there yet. */
     private static boolean moved;
     private static String pendingChars = "";
@@ -192,6 +206,12 @@ public final class CaptureRunner {
         if (waitFrames > 0) {
             waitFrames--;
             return;
+        }
+        if (waitTicksUntil >= 0) {
+            if (ticks < waitTicksUntil) {
+                return;
+            }
+            waitTicksUntil = -1;
         }
         if (waitWorld) {
             if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null || mc.gui.screen() != null
@@ -375,6 +395,36 @@ public final class CaptureRunner {
                 module(arg).setState(cmd.equals("enable"));
                 return false;
             }
+            case "setting" -> {
+                // setting <module>|<setting>|<value>, the value parsed as the setting's type
+                String[] p = arg.split("\\s*\\|\\s*");
+                setting(module(p[0]), p[1], p[2]);
+                return false;
+            }
+            case "ticks" -> {
+                // ticks <n>: wait for n client ticks (game ticks run on real time in both clients)
+                waitTicksUntil = ticks + Integer.parseInt(arg);
+                return true;
+            }
+            case "fakeplayer" -> {
+                // fakeplayer <name> <x> <y> <z> <yaw>: a client-side remote player with the wide Steve skin
+                String[] f = arg.split("\\s+");
+                float yaw = Float.parseFloat(f[4]);
+                RemotePlayer player = new RemotePlayer(mc.level, new GameProfile(FAKE_PLAYER_UUID, f[0])) {
+                    @Override
+                    public PlayerSkin getSkin() {
+                        return DefaultPlayerSkin.get(WIDE_STEVE);
+                    }
+                };
+                player.setId(-4242 - fakePlayers++);
+                player.snapTo(Double.parseDouble(f[1]), Double.parseDouble(f[2]), Double.parseDouble(f[3]), yaw, 0.0F);
+                player.setYHeadRot(yaw);
+                player.yHeadRotO = yaw;
+                player.setYBodyRot(yaw);
+                player.yBodyRotO = yaw;
+                mc.level.addEntity(player);
+                return false;
+            }
             case "notify" -> {
                 String[] n = arg.split("\\s*\\|\\s*");
                 Client.getInstance().notificationManager.send(new Notification(n[0], n.length > 1 ? n[1] : ""));
@@ -540,13 +590,42 @@ public final class CaptureRunner {
         mc.gui.setScreen(screen);
     }
 
+    /** A module by name, or by a 1.16 name it was renamed from (scenarios are shared with the old fork). */
     private static Module module(String name) {
         for (Module m : Client.getInstance().moduleManager.getModuleMap().values()) {
             if (m.getName().equalsIgnoreCase(name)) {
                 return m;
             }
         }
+        for (Module m : Client.getInstance().moduleManager.getModuleMap().values()) {
+            for (String legacy : m.getLegacyNames()) {
+                if (legacy.equalsIgnoreCase(name)) {
+                    return m;
+                }
+            }
+        }
         throw new IllegalArgumentException("no module " + name);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void setting(Module module, String name, String value) {
+        for (Setting setting : module.getSettingMap().values()) {
+            if (setting.getName().equalsIgnoreCase(name)) {
+                Object current = setting.getCurrentValue();
+                setting.setCurrentValue(current instanceof Boolean ? Boolean.valueOf(value)
+                        : current instanceof Float ? Float.valueOf(value)
+                        : current instanceof Double ? Double.valueOf(value)
+                        : current instanceof Integer ? Integer.valueOf(value)
+                        : value);
+                return;
+            }
+        }
+        throw new IllegalArgumentException("no setting " + name + " in " + module.getName());
+    }
+
+    /** {@code Minecraft.tick} HEAD. */
+    public static void onTick() {
+        ticks++;
     }
 
     private static SigmaScreenHost host(Minecraft mc) {

@@ -15,6 +15,11 @@ abstract class MinecraftCaptureMixin {
         CaptureRunner.beforeFrame((Minecraft) (Object) this);
     }
 
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void sigma$captureTick(CallbackInfo ci) {
+        CaptureRunner.onTick();
+    }
+
     @Inject(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render()V", shift = At.Shift.AFTER))
     private void sigma$captureFrame(boolean advanceGameTime, CallbackInfo ci) {
         CaptureRunner.afterRender((Minecraft) (Object) this);
