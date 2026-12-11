@@ -96,6 +96,7 @@ public final class VisxDevCheck {
     private static final UUID MANNEQUIN_A = UUID.fromString("7a11ce00-0000-4000-8000-00000000000a");
     private static final UUID MANNEQUIN_B = UUID.fromString("7a11ce00-0000-4000-8000-00000000000b");
     private static final List<RemotePlayer> fakes = new ArrayList<>();
+    private static int nextFakeId = -4200;
 
     private VisxDevCheck() {
     }
@@ -386,7 +387,7 @@ public final class VisxDevCheck {
         onServer(mc, level -> {
             if (level.getEntity(id) instanceof Mannequin mannequin) {
                 mannequin.setItemInHand(InteractionHand.MAIN_HAND, totem ? new ItemStack(Items.TOTEM_OF_UNDYING) : ItemStack.EMPTY);
-                mannequin.setInvulnerableTime(0);
+                mannequin.damageCooldownTime = 0;
                 mannequin.hurtServer(level, level.damageSources().generic(), 1000.0F);
             } else {
                 LOGGER.warn("[VISXTEST] mannequin {} missing on the server", id);
@@ -409,6 +410,7 @@ public final class VisxDevCheck {
 
     private static RemotePlayer fake(Minecraft mc, String name, double x, double y, double z, float yaw) {
         RemotePlayer player = new RemotePlayer(mc.level, new GameProfile(UUID.nameUUIDFromBytes(name.getBytes()), name));
+        player.setId(nextFakeId--);
         player.snapTo(x, y, z, yaw, 0.0F);
         player.setYBodyRot(yaw);
         player.setYHeadRot(yaw);
