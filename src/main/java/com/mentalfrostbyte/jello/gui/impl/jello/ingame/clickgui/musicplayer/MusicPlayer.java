@@ -37,6 +37,8 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * The Jello ClickGUI's music player panel: the playlist tabs, the song grid or search, the controls and the
@@ -72,6 +74,12 @@ public class MusicPlayer extends AnimatedIconPanel {
     public boolean field20874 = false;
 
     public ClickGuiScreen parent;
+    /**
+     * PORT: work from the list loader threads, run on the render thread in {@link #updatePanelDimensions}. Upstream
+     * used {@code runThisOnDimensionUpdate}, whose list is iterated without a lock, so a list that finished during a
+     * frame was dropped (a missing playlist tab).
+     */
+    private final Queue<Runnable> loaded = new ConcurrentLinkedQueue<>();
 
     public MusicPlayer(ClickGuiScreen parent, String var2) {
         super(parent, var2, 875, 55, 800, 600, false);
@@ -125,7 +133,7 @@ public class MusicPlayer extends AnimatedIconPanel {
                     videoMap.put(video.videoId, video);
                 }
 
-                this.runThisOnDimensionUpdate(new Songs(this, video, color, player));
+                this.loaded.add(new Songs(this, video, color, player));
             }, "Sigma Music list " + video.name);
             thread.setDaemon(true);
             thread.start();
@@ -207,6 +215,11 @@ public class MusicPlayer extends AnimatedIconPanel {
         long var5 = System.nanoTime() - time;
         float var7 = Math.min(10.0F, Math.max(0.0F, (float) var5 / 1.810361E7F));
         time = System.nanoTime();
+        Runnable task;
+        while ((task = this.loaded.poll()) != null) {
+            task.run();
+        }
+
         super.updatePanelDimensions(newHeight, newWidth);
         if (this.parent != null) {
             if (!this.method13216()) {

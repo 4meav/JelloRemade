@@ -13,6 +13,8 @@ import com.mentalfrostbyte.jello.util.client.youtube.YoutubeJPGThumbnail;
 import com.mentalfrostbyte.jello.util.client.youtube.YoutubeVideoData;
 
 import java.util.ArrayList;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * The music player's search page: a text field, and the results as a song grid after Enter. Ported verbatim; the
@@ -23,12 +25,24 @@ public class SearchBox extends Element {
     public TextField searchBox;
     private volatile ArrayList<YoutubeVideoData> field20842;
     private final MusicManager field20843 = Client.getInstance().musicManager;
+    /** PORT: results from the search thread, shown on the render thread (see {@code MusicPlayer.loaded}). */
+    private final Queue<Runnable> found = new ConcurrentLinkedQueue<>();
 
     public SearchBox(CustomGuiScreen var1, String var2, int var3, int var4, int var5, int var6, String var7) {
         super(var1, var2, var3, var4, var5, var6, ColorHelper.field27961, var7, false);
         this.addToList(this.field20840 = new ScrollableContentPanel(this, "albumView", 0, 0, var5, var6, ColorHelper.field27961, "View"));
         this.addToList(this.searchBox = new TextField(this, "searchInput", 30, 14, var5 - 60, 70, TextField.field20742, "", "Search..."));
         this.searchBox.setReAddChildren(true);
+    }
+
+    @Override
+    public void updatePanelDimensions(int newHeight, int newWidth) {
+        Runnable task;
+        while ((task = this.found.poll()) != null) {
+            task.run();
+        }
+
+        super.updatePanelDimensions(newHeight, newWidth);
     }
 
     @Override
@@ -51,7 +65,7 @@ public class SearchBox extends Element {
                         }
 
                         this.field20842 = results;
-                        this.runThisOnDimensionUpdate(
+                        this.found.add(
                                 () -> {
                                     this.removeChildren(this.field20840);
                                     this.addToList(
