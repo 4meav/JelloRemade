@@ -10,7 +10,8 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 /**
- * BetterChat (upstream ChatCleaner; class name kept, legacy config name "ChatCleaner" via CR-1).
+ * ChatCleaner, under its 1.16 name and description (parity). Configs saved while it was called "BetterChat" still
+ * load through that legacy name (CR-1).
  * <p>P0 (this draft): the old anarchy-server spam filter, unchanged word lists. Upstream cancelled {@code SChatPacket}
  * on the Netty thread; 26.x splits chat into signed player chat and system messages, so this uses Fabric's
  * {@code ClientReceiveMessageEvents.ALLOW_CHAT}/{@code ALLOW_GAME} on the main thread with the decorated text
@@ -33,8 +34,9 @@ public class ChatCleaner extends Module {
 	private static boolean hooksRegistered;
 
 	public ChatCleaner() {
-		super(ModuleCategory.MISC, "BetterChat", "Cleans chat in an attempt to avoid spam on anarchy servers");
-		this.addLegacyName("ChatCleaner");
+		// Upstream's description, typo included: the ClickGUI shows it.
+		super(ModuleCategory.MISC, "ChatCleaner", "Cleans chat in atempt to avoid spam on anarchy servers");
+		this.addLegacyName("BetterChat");
 		this.registerSetting(new BooleanSetting("Spam filter", "Hide common anarchy-server spam (the old ChatCleaner)", true));
 		registerHooks();
 	}

@@ -19,6 +19,7 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import com.mentalfrostbyte.jello.util.game.world.PositionUtil;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
@@ -81,7 +82,9 @@ public class BoxOutlineESP extends Module {
                         entity.getBbWidth() * 44.0F,
                         entity.getBbHeight() * 21.0F,
                         Resources.shadowPNG,
-                        this.color,
+                        // Measured against the old client (Lane V's jello-esp capture): this halo darkens 1.25x as much as
+                        // Shadow ESP's, which passes the same 0.8-alpha colour, i.e. 1.16 drew it at full alpha here.
+                        this.color | 0xFF000000,
                         false);
                 GL11.glPopMatrix();
             }
@@ -105,7 +108,11 @@ public class BoxOutlineESP extends Module {
                 double dx = (entity.getX() - entity.xOld) * partialTicks - (entity.getX() - entity.xOld);
                 double dy = (entity.getY() - entity.yOld) * partialTicks - (entity.getY() - entity.yOld);
                 double dz = (entity.getZ() - entity.zOld) * partialTicks - (entity.getZ() - entity.zOld);
-                BoundingBox box = new BoundingBox(entity.getBoundingBox().move(dx, dy, dz)).expand(0.1F);
+                // 1.16 BoundingBox.expand(0.1F) grew the min corner by 0.1 and the max corner by 0.2; the box sits that way
+                // in the old client (checked against Lane V's jello-esp capture), so it is built here as it was drawn.
+                AABB moved = entity.getBoundingBox().move(dx, dy, dz);
+                BoundingBox box = new BoundingBox(moved.minX - 0.1F, moved.minY - 0.1F, moved.minZ - 0.1F,
+                        moved.maxX + 0.2F, moved.maxY + 0.2F, moved.maxZ + 0.2F);
                 if (wire) {
                     RenderUtil.renderWireframeBox(box, 3.0F, RenderUtil2.applyAlpha(color,
                             Client.getInstance().clientMode != ClientMode.JELLO ? 0.8F : 0.35F));
