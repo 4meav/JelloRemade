@@ -2,7 +2,11 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.gui",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"GuiMixin",
+		"KeyboardHandlerMixin",
+		"LoadingOverlayAccessor"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
