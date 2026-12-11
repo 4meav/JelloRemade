@@ -30,44 +30,68 @@ import team.sdhq.eventBus.annotations.priority.LowerPriority;
  *       26.3 has no swing packet.</li>
  *   <li>Hotbar only. Upstream could also pull a bucket out of the inventory behind a {@code TODO} condition and a
  *       1.11 ViaVersion branch; that is not ported.</li>
- *   <li>Ownership note "becomes a NoFall mode": the logic stays here until the registry change (lane D) decides how
- *       old "AutoMLG" configs map onto NoFall.</li>
+ *   <li>Ownership note "becomes a NoFall mode": NoFall's "Water Bucket" mode ({@code WaterBucketNoFall}) is this
+ *       class under another name. The standalone module stays registered until lane D decides how old "AutoMLG"
+ *       configs map onto NoFall. The aim state is shared, and only the instance that started a placement drives it,
+ *       so running both never places twice.</li>
  * </ul>
  */
 @InDevelopment
 public class AutoMLG extends Module {
     /** Ticks since aiming started, -1 when idle. Static as upstream ({@code AutoMLG.method16421}). */
     private static int aimTicks = -1;
+    /** The instance that started the current placement; the others stand by until it ends. */
+    private static AutoMLG owner;
 
     private int bucketSlot;
     private int previousSlot;
     private BlockPos target;
 
     public AutoMLG() {
-        super(ModuleCategory.ITEM, "AutoMLG", "Automatically places water when falling");
+        this(ModuleCategory.ITEM, "AutoMLG", "Automatically places water when falling");
+    }
+
+    /** For the NoFall "Water Bucket" mode. */
+    protected AutoMLG(ModuleCategory category, String name, String description) {
+        super(category, name, description);
         this.registerSetting(new BooleanSetting("Cubecraft", "Cubecraft bypass", true));
     }
 
-    /** True while AutoMLG aims and places water; Jesus then lets the player fall into the liquid. */
-    public boolean isPlacing() {
+    /**
+     * True while AutoMLG or the NoFall "Water Bucket" mode aims and places water; Jesus then lets the player fall into
+     * the liquid.
+     */
+    public static boolean isPlacing() {
         return aimTicks >= 0;
     }
 
     @Override
     public void onEnable() {
-        aimTicks = -1;
+        this.release();
     }
 
     @Override
     public void onDisable() {
-        aimTicks = -1;
+        this.release();
+    }
+
+    private void release() {
+        if (owner == null || owner == this) {
+            aimTicks = -1;
+            owner = null;
+        }
+
         this.target = null;
+    }
+
+    private boolean isOwner() {
+        return owner == this;
     }
 
     /** Stops horizontal drift while aiming, so the block under the player stays the target. */
     @EventTarget
     public void onMove(EventMove event) {
-        if (aimTicks > 0 && !mc.player.onGround()) {
+        if (aimTicks > 0 && this.isOwner() && !mc.player.onGround()) {
             MoveEvents.setMotion(event, 0.0);
         }
     }
@@ -75,7 +99,7 @@ public class AutoMLG extends Module {
     @EventTarget
     @LowerPriority
     public void onMotion(EventMotion event) {
-        if (!mc.gameMode.canHurtPlayer()) {
+        if (!mc.gameMode.canHurtPlayer() || aimTicks >= 0 && !this.isOwner()) {
             return;
         }
 
@@ -87,6 +111,7 @@ public class AutoMLG extends Module {
         if (aimTicks == (this.getBooleanValueFromSettingName("Cubecraft") ? 5 : 3)) {
             this.useBucket(event.getYaw(), event.getPitch());
             aimTicks = -1;
+            owner = null;
             this.target = null;
             mc.player.getInventory().setSelectedSlot(this.previousSlot);
         }
@@ -108,6 +133,7 @@ public class AutoMLG extends Module {
             this.bucketSlot = slot;
             this.target = landing;
             aimTicks = 0;
+            owner = this;
         } else if (this.target != null) {
             this.useBucket(event.getYaw(), event.getPitch());
         }

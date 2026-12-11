@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.movement;
 
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
-import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventBlockCollision;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventJump;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
@@ -198,8 +197,7 @@ public class Jesus extends Module {
     }
 
     private static boolean isMlgActive() {
-        AutoMLG mlg = Client.getInstance().getModule(AutoMLG.class);
-        return mlg != null && mlg.isEnabled() && mlg.isPlacing();
+        return AutoMLG.isPlacing();
     }
 
     /** True when every collision just under the feet comes from a liquid (or seagrass) block. */
