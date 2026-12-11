@@ -1,0 +1,5 @@
+{
+ "_note": "gallery-blur/*: the blurred backdrop photo. Excluded: the 'Sigma Jello' watermark at the top-left (17,23)-(151,86), which the old client draws crisp over the blur even with hide-gui; that is a HUD parity item, tracked in the clickgui/world diffs, not blur calibration.",
+ "default": {"include": "all", "exclude": [[0, 0, 170, 100]]},
+ "shots": {}
+}

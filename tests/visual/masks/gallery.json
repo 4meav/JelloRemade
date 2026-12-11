@@ -1,0 +1,15 @@
+{
+ "_note": "gallery/* draws four 320x720 bands at the top-left; outside them the frame shows whatever the host left behind (old client: the dark menu background), which is not gallery content.",
+ "default": {
+  "include": [
+   [
+    0,
+    0,
+    1280,
+    720
+   ]
+  ],
+  "exclude": []
+ },
+ "shots": {}
+}
