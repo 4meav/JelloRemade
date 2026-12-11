@@ -15,5 +15,7 @@ public enum SettingType {
     ITEM_LIST,
     ENTITY_TYPE_LIST,
     KEYBIND,
-    STRING_LIST
+    STRING_LIST,
+    /** Any other {@code RegistryListSetting} (sounds, packet types): the same picker, without item icons. */
+    REGISTRY_LIST
 }

@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.base.elements.impl;
 
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.base.animations.ScrollMomentum;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.VerticalScrollBarButton;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.ScrollableContentPanel;
@@ -21,6 +22,15 @@ public class VerticalScrollBar extends AnimatedIconPanel implements Class4293 {
     public boolean field20795;
     public final VerticalScrollBarButton field20796;
     public TimerUtil field20797 = new TimerUtil();
+    /**
+     * Wheel and track clicks glide with momentum and rubber-band past the ends (user polish list); the old code
+     * jumped. {@link #offset} stays the logical, in-range position that the scroll bar, configs and callers read
+     * and write; the content follows {@link #visualOffset}, which may overshoot the ends.
+     */
+    private final ScrollMomentum momentum = new ScrollMomentum();
+    /** {@link #offset} as of the last momentum step; any other value means a caller set it directly. */
+    private int publishedOffset;
+    private int visualOffset;
 
     public VerticalScrollBar(CustomGuiScreen var1, int var2) {
         super(var1, "verticalScrollBar", var1.getWidthA() - var2 - 5, 5, var2, var1.getHeightA() - 10, false);
@@ -49,8 +59,8 @@ public class VerticalScrollBar extends AnimatedIconPanel implements Class4293 {
                 return;
             }
 
-            this.offset = this.offset
-                    - Math.round(!(scroll < 0.0F) ? (float) ((ScrollableContentPanel) this.parent).field21207 * scroll : 1.0F * (float) ((ScrollableContentPanel) this.parent).field21207 * scroll);
+            this.syncDirectOffset();
+            this.momentum.fling(-(float) ((ScrollableContentPanel) this.parent).field21207 * scroll);
             this.field20797.reset();
             this.field20797.start();
         }
@@ -58,6 +68,7 @@ public class VerticalScrollBar extends AnimatedIconPanel implements Class4293 {
 
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
+        this.stepMomentum();
         super.updatePanelDimensions(newHeight, newWidth);
         this.field20908 = this.method13228(newHeight, newWidth, false);
         this.field20794 = this.field20794
@@ -115,10 +126,12 @@ public class VerticalScrollBar extends AnimatedIconPanel implements Class4293 {
                 int var6 = mouseY - this.method13272();
                 if (var6 <= this.field20796.getYA() + this.field20796.getHeightA()) {
                     if (var6 < this.field20796.getYA()) {
-                        this.offset = this.offset - (int) ((float) ((ScrollableContentPanel) this.parent).getButton().getHeightA() / 4.0F);
+                        this.syncDirectOffset();
+                        this.momentum.fling(-(float) ((ScrollableContentPanel) this.parent).getButton().getHeightA() / 4.0F);
                     }
                 } else {
-                    this.offset = this.offset + (int) ((float) ((ScrollableContentPanel) this.parent).getButton().getHeightA() / 4.0F);
+                    this.syncDirectOffset();
+                    this.momentum.fling((float) ((ScrollableContentPanel) this.parent).getButton().getHeightA() / 4.0F);
                 }
             }
 
@@ -140,9 +153,30 @@ public class VerticalScrollBar extends AnimatedIconPanel implements Class4293 {
         this.offset = GsonUtil.getIntOrDefault(config, "offset", this.offset);
     }
 
+    /** The content's scroll position this frame: {@link #offset} plus any rubber-band overshoot. */
     @Override
     public int method13162() {
-        return this.offset;
+        this.syncDirectOffset();
+        return this.visualOffset;
+    }
+
+    private void stepMomentum() {
+        this.syncDirectOffset();
+        ScrollableContentPanel panel = (ScrollableContentPanel) this.parent;
+        float max = Math.max(0.0F, (float) (panel.getButton().getHeightA() - panel.getHeightA()));
+        float position = this.momentum.update(0.0F, max);
+        this.visualOffset = Math.round(position);
+        this.offset = Math.round(Math.max(0.0F, Math.min(max, position)));
+        this.publishedOffset = this.offset;
+    }
+
+    /** Follows a direct write to {@link #offset} (scroll bar drag, restored or loaded state) without gliding. */
+    private void syncDirectOffset() {
+        if (this.offset != this.publishedOffset) {
+            this.momentum.snapTo((float) this.offset);
+            this.visualOffset = this.offset;
+            this.publishedOffset = this.offset;
+        }
     }
 
 }

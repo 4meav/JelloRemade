@@ -75,6 +75,7 @@ public final class SigmaFrame {
 
     /** Called once per frame after vanilla drew the GUI (frame readback for {@code glReadPixels}). */
     public static void afterGuiRendered() {
+        GuiMasks.endOfFrame();
         FramebufferReadback.afterGui();
     }
 
