@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
@@ -50,7 +51,7 @@ public class AutoWalk extends Module {
     @Override
     public void onDisable() {
         this.stopSmart();
-        mc.options.keyUp.setDown(GUIMove.isPhysicallyDown(mc.options.keyUp));
+        MovementKeys.release(mc.options.keyUp);
     }
 
     @EventTarget
@@ -60,7 +61,7 @@ public class AutoWalk extends Module {
         }
 
         if (!this.isSmart() || this.smartFallback) {
-            mc.options.keyUp.setDown(true);
+            MovementKeys.setDown(mc.options.keyUp, true);
             return;
         }
 

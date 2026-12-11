@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
 import com.mentalfrostbyte.jello.module.impl.movement.BlockFly;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.mixin.movement.LivingEntityAccessor;
@@ -35,7 +36,7 @@ public class Sprint extends Module {
 
         BlockFly blockFly = Client.getInstance().getModule(BlockFly.class);
         boolean blockFlyNoSprint = blockFly != null && blockFly.isEnabled() && blockFly.getBooleanValueFromSettingName("No Sprint");
-        mc.options.keySprint.setDown(!blockFlyNoSprint);
+        MovementKeys.setDown(mc.options.keySprint, !blockFlyNoSprint);
 
         if (this.getBooleanValueFromSettingName("NoJumpDelay")) {
             ((LivingEntityAccessor) mc.player).sigma$setNoJumpDelay(0);
@@ -45,7 +46,7 @@ public class Sprint extends Module {
     @Override
     public void onDisable() {
         // Hand the key back to its physical state (upstream: setPressed(isKeyDown()), which was a no-op).
-        mc.options.keySprint.setDown(GUIMove.isPhysicallyDown(mc.options.keySprint));
+        MovementKeys.release(mc.options.keySprint);
     }
 
     /** Read by {@code ClientInputMixin}. */

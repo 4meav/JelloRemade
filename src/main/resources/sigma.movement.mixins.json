@@ -3,7 +3,9 @@
 	"package": "com.mentalfrostbyte.mixin.movement",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"LivingEntityAccessor"
+		"KeyMappingAccessor",
+		"LivingEntityAccessor",
+		"LocalPlayerAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
