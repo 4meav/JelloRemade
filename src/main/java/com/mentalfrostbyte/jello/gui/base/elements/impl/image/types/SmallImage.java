@@ -46,8 +46,7 @@ public class SmallImage extends Button {
 
     @Override
     public void draw(float partialTicks) {
-        // TODO(merge): && Client.getInstance().notificationManager.isRenderingNotification() (F3's NotificationManager)
-        if (this.texture.equals(Resources.optionsPNG1) && false) {
+        if (this.texture.equals(Resources.optionsPNG1) && Client.getInstance().notificationManager.isRenderingNotification()) {
             return;
         }
 
