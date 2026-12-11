@@ -194,13 +194,14 @@ public final class CompatTexture {
     }
 
     /**
-     * The sampler matching the current GL sampler state. Mipmap MIN filters degrade to their base unless the texture
-     * was uploaded with mipmaps ({@link #mipmapped}), which then minifies trilinearly.
+     * The sampler matching the current GL sampler state, without an LOD clamp: the GL backend's no-mipmap sampler sets
+     * max LOD 0, and GL then counts every sample as magnified, so 1.16's {@code drawImage} (MIN LINEAR, MAG NEAREST)
+     * would minify NEAREST. A texture without mip levels samples level 0 (the view's max level); mipmap MIN filters
+     * degrade to their base unless the texture was uploaded with mipmaps ({@link #mipmapped}), which minify trilinearly.
      */
     GpuSampler sampler() {
-        boolean mipmaps = this.gpuTexture != null && this.gpuTexture.getMipLevels() > 1;
         return RenderSystem.getSamplerCache().getSampler(
-                toAddressMode(this.wrapS), toAddressMode(this.wrapT), toFilter(this.minFilter), toFilter(this.magFilter), mipmaps);
+                toAddressMode(this.wrapS), toAddressMode(this.wrapT), toFilter(this.minFilter), toFilter(this.magFilter), true);
     }
 
     private static AddressMode toAddressMode(int glWrap) {
