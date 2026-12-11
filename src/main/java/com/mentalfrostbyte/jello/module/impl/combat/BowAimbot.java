@@ -4,7 +4,6 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
@@ -30,8 +29,6 @@ import java.util.List;
  * Changes from upstream: the two sorter classes are one {@code Comparator} with a consistent tie-break (upstream's
  * violated the comparator contract on ties).
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
-@InDevelopment
 public class BowAimbot extends Module {
     private List<LivingEntity> targets = new ArrayList<>();
 

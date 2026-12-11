@@ -4,7 +4,10 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
+import com.mentalfrostbyte.jello.module.impl.combat.Aimbot;
 import com.mentalfrostbyte.jello.module.impl.combat.AntiKnockback;
+import com.mentalfrostbyte.jello.module.impl.combat.BowAimbot;
+import com.mentalfrostbyte.jello.module.impl.combat.KillAura;
 import com.mentalfrostbyte.jello.module.impl.combat.AutoClicker;
 import com.mentalfrostbyte.jello.module.impl.combat.AutoWeapon;
 import com.mentalfrostbyte.jello.module.impl.combat.Criticals;
@@ -33,6 +36,7 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.FileUtil;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.golem.IronGolem;
@@ -98,6 +102,8 @@ public final class M1DevCheck {
     private static double maxRise;
     private static float golemHealth;
     private static float playerHealth;
+    private static List<Float> golemHealths = List.of();
+    private static boolean sawBlocking;
     private static final List<Identifier> heard = new CopyOnWriteArrayList<>();
     private static final SoundEventListener SOUNDS = (sound, events, range) -> heard.add(sound.getIdentifier());
     private static double controlDistance;
@@ -397,6 +403,118 @@ public final class M1DevCheck {
             mc.getSoundManager().removeListener(SOUNDS);
         }, null, 5, false);
 
+        // ---- KillAura: a golem behind the player; defaults (Single, Raytrace, Silent, 8 CPS, NCP rotations). ----
+        add("KillAura setup", () -> {
+            cmd("kill @e[type=!player]", "tp @s ~ ~ ~ 180 0", "summon minecraft:iron_golem ~ ~ ~3 {NoAI:1b}",
+                    "item replace entity @s weapon.offhand with minecraft:shield");
+            mc.player.getInventory().setSelectedSlot(4);
+        }, () -> golem() != null && mc.player.getOffhandItem().is(Items.SHIELD), 40, false);
+        add("KillAura enable", () -> {
+            mc.player.setYRot(180.0F);
+            mc.player.setXRot(0.0F);
+            sent.clear();
+            golemHealth = golem().getHealth();
+            enable(KillAura.class);
+        }, () -> isEnabled(KillAura.class), 5, false);
+        add("KillAura Single turns to and hits a golem behind the player", null_(),
+                () -> count(ServerboundAttackPacket.class) >= 1 && golem().getHealth() < golemHealth, 100, true);
+        add("KillAura rotations are silent and sent toward the target", null_(),
+                () -> Math.abs(Mth.wrapDegrees(mc.player.getYRot() - 180.0F)) < 1.0F
+                        && Math.abs(Mth.wrapDegrees(lastSentYaw() - yawTo(golem()))) < 25.0F, 5, true);
+        add("KillAura hits at about 8 CPS", () -> sent.clear(), () -> {
+            long attacks = count(ServerboundAttackPacket.class);
+            return stepTicks >= 40 && attacks >= 10 && attacks <= 22;
+        }, 41, true);
+        add("KillAura target out of range", () -> cmd("tp @e[type=minecraft:iron_golem] ~ ~ ~6"), null, 10, false);
+        add("KillAura does not hit beyond its range", () -> sent.clear(),
+                () -> stepTicks >= 30 && count(ServerboundAttackPacket.class) == 0, 31, true);
+        add("KillAura Multi setup", () -> {
+            setting(KillAura.class, "Mode", "Multi");
+            setting(KillAura.class, "Raytrace", false);
+            cmd("tp @e[type=minecraft:iron_golem] ~ ~ ~3", "summon minecraft:iron_golem ~ ~ ~-3 {NoAI:1b}");
+        }, () -> golems().size() == 2, 40, false);
+        add("KillAura Multi hits both golems", () -> {
+            sent.clear();
+            golemHealths = golems().stream().map(IronGolem::getHealth).toList();
+        }, () -> {
+            List<IronGolem> now = golems();
+            return now.size() == 2 && now.get(0).getHealth() < golemHealths.get(0) && now.get(1).getHealth() < golemHealths.get(1);
+        }, 60, true);
+        add("KillAura shield setup", () -> {
+            setting(KillAura.class, "Mode", "Single");
+            setting(KillAura.class, "Raytrace", true);
+            cmd("kill @e[type=minecraft:iron_golem]", "summon minecraft:iron_golem ~ ~ ~3 {NoAI:1b}");
+            mc.options.keyUse.setDown(true);
+        }, () -> golem() != null && mc.player.isUsingItem(), 40, false);
+        add("KillAura hits while the player holds a shield up", () -> sent.clear(),
+                () -> stepTicks >= 40 && count(ServerboundAttackPacket.class) >= 4, 41, true);
+        add("KillAura autoblock Basic1", () -> {
+            mc.options.keyUse.setDown(false);
+            setting(KillAura.class, "Autoblock Mode", "Basic1");
+            sawBlocking = false;
+        }, null, 5, false);
+        add("KillAura Basic1 blocks between hits", () -> sent.clear(), () -> {
+            sawBlocking |= mc.player.isUsingItem() && mc.player.getUseItem().is(Items.SHIELD);
+            return stepTicks >= 60 && sawBlocking && count(ServerboundAttackPacket.class) >= 4;
+        }, 61, true);
+        add("KillAura off", () -> {
+            setting(KillAura.class, "Autoblock Mode", "None");
+            disable(KillAura.class);
+        }, () -> !mc.player.isUsingItem(), 20, false);
+
+        // ---- Aimbot: the golem 3 blocks south, the player looking away. ----
+        add("Aimbot Basic enable", () -> {
+            mc.player.setYRot(180.0F);
+            mc.player.setXRot(0.0F);
+            setting(Aimbot.class, "Animals/Monsters", true);
+            mode(Aimbot.class, "Basic");
+            enable(Aimbot.class);
+        }, () -> isEnabled(Aimbot.class), 5, false);
+        add("Aimbot Basic snaps onto the golem", null_(),
+                () -> Math.abs(Mth.wrapDegrees(mc.player.getYRot() - yawTo(golem()))) < 10.0F
+                        && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof IronGolem, 40, true);
+        add("Aimbot Smooth", () -> {
+            mode(Aimbot.class, "Smooth");
+            mc.player.setYRot(60.0F);
+            mc.player.setXRot(0.0F);
+        }, null, 3, false);
+        add("Aimbot Smooth turns onto the golem", null_(),
+                () -> Math.abs(Mth.wrapDegrees(mc.player.getYRot() - yawTo(golem()))) < 15.0F, 200, true);
+        add("Aimbot off", () -> disable(Aimbot.class), null, 5, false);
+
+        // ---- BowAimbot: the golem 12 blocks south, drawing a bow while looking away. Superflat spawns slimes, and
+        // the default "Angle" sort rightly prefers one in front of the player, so they go and "Range" sorts. ----
+        add("BowAimbot setup", () -> {
+            cmd("kill @e[type=!minecraft:player,type=!minecraft:iron_golem]", "tp @e[type=minecraft:iron_golem] ~ ~ ~12",
+                    "item replace entity @s hotbar.5 with minecraft:bow", "give @s minecraft:arrow 64");
+            setting(BowAimbot.class, "Animals/Monsters", true);
+            setting(BowAimbot.class, "Sort mode", "Range");
+            setting(BowAimbot.class, "Silent", false);
+            enable(BowAimbot.class);
+        }, () -> hotbar(5).is(Items.BOW) && isEnabled(BowAimbot.class), 40, false);
+        add("BowAimbot aims while drawing", () -> {
+            mc.player.getInventory().setSelectedSlot(5);
+            mc.player.setYRot(180.0F);
+            mc.options.keyUse.setDown(true);
+        }, () -> mc.player.isUsingItem() && Math.abs(Mth.wrapDegrees(mc.player.getYRot() - yawTo(golem()))) < 10.0F, 40, true);
+        add("BowAimbot Silent", () -> {
+            mc.options.keyUse.setDown(false);
+            setting(BowAimbot.class, "Silent", true);
+        }, null, 10, false);
+        add("BowAimbot Silent sends the aim and keeps the view", () -> {
+            mc.player.setYRot(180.0F);
+            sent.clear();
+            mc.options.keyUse.setDown(true);
+        }, () -> mc.player.isUsingItem() && Math.abs(Mth.wrapDegrees(mc.player.getYRot() - 180.0F)) < 1.0F
+                && Math.abs(Mth.wrapDegrees(lastSentYaw() - yawTo(golem()))) < 10.0F, 40, true);
+        add("BowAimbot off", () -> {
+            mc.options.keyUse.setDown(false);
+            disable(BowAimbot.class);
+            mc.player.getInventory().setSelectedSlot(4);
+        }, null, 10, false);
+
+        // AutoLog acts in multiplayer only (as upstream), so it is not checked here.
+
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
         }, null, 40, false);
@@ -455,12 +573,40 @@ public final class M1DevCheck {
     private static @Nullable IronGolem golem() {
         Minecraft mc = Minecraft.getInstance();
         for (Entity entity : mc.level.entitiesForRendering()) {
-            if (entity instanceof IronGolem golem) {
+            if (entity instanceof IronGolem golem && golem.isAlive()) {
                 return golem;
             }
         }
         return null;
     }
+
+
+    private static List<IronGolem> golems() {
+        List<IronGolem> list = new ArrayList<>();
+        for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
+            if (entity instanceof IronGolem golem && golem.isAlive()) {
+                list.add(golem);
+            }
+        }
+        list.sort(java.util.Comparator.comparingInt(Entity::getId));
+        return list;
+    }
+
+    private static float yawTo(Entity entity) {
+        Vec3 eye = Minecraft.getInstance().player.getEyePosition();
+        return (float) (Math.atan2(entity.getZ() - eye.z, entity.getX() - eye.x) * 180.0 / Math.PI) - 90.0F;
+    }
+
+    /** The yaw of the last movement packet with a rotation, or NaN. */
+    private static float lastSentYaw() {
+        for (int i = sent.size() - 1; i >= 0; i--) {
+            if (sent.get(i) instanceof ServerboundMovePlayerPacket move && move.hasRotation()) {
+                return move.getYRot(0.0F);
+            }
+        }
+        return Float.NaN;
+    }
+
 
     private static void aimAtGolem() {
         LocalPlayer player = Minecraft.getInstance().player;
