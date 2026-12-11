@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.visuals;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
@@ -107,6 +108,11 @@ public final class VisualsHooks {
     /** Client-side time of day in ticks (0..24000), or a negative value for the server's time. */
     public static long customTime = -1L;
 
+    // ---- Cape -----------------------------------------------------------------------------------------------------
+
+    /** The local player's cape texture (a full texture path), or null for the account's own cape. */
+    public static @Nullable Identifier capeTexture;
+
     /** Clamps and stores the zoom target; values below 1 mean no zoom. */
     public static void setZoom(float divisor) {
         zoomTarget = Mth.clamp(divisor, 1.0F, 100.0F);
@@ -129,5 +135,6 @@ public final class VisualsHooks {
         tooltips = null;
         noWeather = false;
         customTime = -1L;
+        capeTexture = null;
     }
 }

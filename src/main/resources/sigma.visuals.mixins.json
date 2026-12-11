@@ -3,6 +3,7 @@
 	"package": "com.mentalfrostbyte.mixin.visuals",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractClientPlayerMixin",
 		"AbstractContainerScreenAccessor",
 		"CameraMixin",
 		"ClientClockInstanceMixin",
@@ -14,6 +15,7 @@
 		"LevelExtractorMixin",
 		"LevelMixin",
 		"LightmapRenderStateExtractorMixin",
+		"MinecraftSelfTestMixin",
 		"MobEffectFogEnvironmentMixin",
 		"MouseHandlerMixin",
 		"ScreenEffectRendererMixin"
