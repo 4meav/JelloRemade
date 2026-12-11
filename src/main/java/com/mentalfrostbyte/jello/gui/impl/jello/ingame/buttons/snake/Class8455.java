@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.buttons.snake;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.debug.capture.CaptureRunner;
 import com.mentalfrostbyte.jello.util.system.render.ScreenDimension;
 
 public class Class8455 {
@@ -60,7 +61,8 @@ public class Class8455 {
       ScreenDimension var3 = null;
 
       while (this.field36261.method29656(var3) || this.method29730(var3)) {
-         var3 = new ScreenDimension((int)Math.round(Math.random() * (double)this.field36259), (int)Math.round(Math.random() * (double)this.field36260));
+         // the capture random stream in capture mode (as the old fork's CaptureClock.random()), Math.random() otherwise
+         var3 = new ScreenDimension((int)Math.round(CaptureRunner.random() * (double)this.field36259), (int)Math.round(CaptureRunner.random() * (double)this.field36260));
       }
 
       return var3;
