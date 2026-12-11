@@ -337,13 +337,23 @@ public final class HudCapture {
             }
         }));
         STEPS.add(new Step(20600, () -> capture(mc, "p1_text_editing")));
-        STEPS.add(new Step(20700, () -> {
+        // Escape through the screen host, as a real key press: first it leaves the format field, then it closes.
+        STEPS.add(new Step(20700, () -> hostEscape(mc)));
+        STEPS.add(new Step(20800, () -> {
             HudEditorScreen editor = editor();
-            if (editor != null) {
-                editor.keyPressed(GLFW.GLFW_KEY_ENTER);
+            if (editor == null || editor.textField() != null) {
+                Client.logger.error("HUD capture: Escape in the format field should leave the field and keep the editor");
+            }
+            hostEscape(mc);
+        }));
+        STEPS.add(new Step(21000, () -> {
+            if (editor() != null) {
+                Client.logger.error("HUD capture: Escape did not close the HUD editor");
+                mc.gui.setScreen(null);
+            } else {
+                Client.logger.info("HUD capture: Escape left the format field, then closed the editor");
             }
         }));
-        STEPS.add(new Step(20800, () -> mc.gui.setScreen(null)));
         STEPS.add(new Step(21400, () -> capture(mc, "p1_text")));
         STEPS.add(new Step(21500, () -> {
             HudLayoutStore.reset(TextElement.ID);
@@ -444,6 +454,12 @@ public final class HudCapture {
             field.setBoolean(Client.getInstance().musicManager, playing);
         } catch (ReflectiveOperationException e) {
             Client.logger.error("HUD capture: could not fake the music player", e);
+        }
+    }
+
+    private static void hostEscape(Minecraft mc) {
+        if (mc.gui.screen() instanceof SigmaScreenHost host) {
+            host.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
         }
     }
 
