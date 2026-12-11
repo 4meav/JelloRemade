@@ -2,7 +2,9 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.commands",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"LocalPlayerAccessor"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
