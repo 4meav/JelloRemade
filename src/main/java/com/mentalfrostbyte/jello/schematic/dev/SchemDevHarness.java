@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsScreen;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.world.Printer;
+import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.schematic.BlockMatch;
 import com.mentalfrostbyte.jello.schematic.Materials;
 import com.mentalfrostbyte.jello.schematic.Placement;
@@ -71,10 +72,12 @@ import java.util.function.BooleanSupplier;
  * development launch it creates a superflat survival world with cheats, builds a test structure on the integrated
  * server, exports it with {@link StructureTemplate} to {@code schematics/schemtest/printer_test.nbt}, loads it,
  * places it rotated and mirrored, gives the blocks (half in the hotbar, half in the inventory), runs the Printer and
- * checks every cell; then writes a Sponge v3 hut, shows its ghost preview and builds it with Baritone. It logs
+ * checks every cell; then writes a Sponge v3 hut, shows its ghost preview and builds it with Baritone (through
+ * {@code PathingService.buildSchematic}), pausing, resuming, stopping and restarting the build on the way. It logs
  * {@code [SCHEMTEST] PASS/FAIL <step>}, saves screenshots to {@code SIGMA_SCHEM_TEST_OUT} (default
- * D:/Projects/SigmaRemade-progress/schem) and closes the game. Registered from the Printer's constructor through
- * Fabric's client tick (no mixin). Inert otherwise.
+ * D:/Projects/SigmaRemade-progress/schem) and closes the game. Registered through Fabric's client tick (no mixin)
+ * from the {@code .schematic} command's constructor, which runs at startup before a mode is picked (the harness picks
+ * Jello), and from the Printer's. Inert otherwise.
  */
 public final class SchemDevHarness {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -373,6 +376,28 @@ public final class SchemDevHarness {
         add("baritone building screenshot", () -> {
         }, null, 200, false);
         add("baritone mid screenshot", () -> shot(mc, "baritone-building"), null, 5, false);
+        // CR-SCHEM-1: pause is the builder's own PathingService pause; Baritone holds still until resumed.
+        add("baritone pause", () -> SchematicBuilder.get().pause(), () -> SchematicBuilder.get().state() == SchematicBuilder.State.PAUSED
+                && PathingService.get().isPaused() && PathingService.get().isBuilding(), 5, true);
+        add("baritone pause settles", () -> {
+        }, null, 20, false);
+        add("baritone holds while paused", () -> {
+            pausedCorrect = manager.progress().correct();
+            pauseTicks = 0;
+        }, () -> {
+            if (++pauseTicks < 100) {
+                return false;
+            }
+            LOGGER.info("[SCHEMTEST] paused at {} correct, now {}; builder {}", pausedCorrect, manager.progress().correct(), SchematicBuilder.get().state());
+            return manager.progress().correct() == pausedCorrect && SchematicBuilder.get().state() == SchematicBuilder.State.PAUSED
+                    && PathingService.get().isBuilding();
+        }, 100, true);
+        add("baritone resume", () -> SchematicBuilder.get().resume(), () -> SchematicBuilder.get().state() == SchematicBuilder.State.BUILDING
+                && !PathingService.get().isPaused() && (manager.progress().correct() > pausedCorrect || manager.progress().done()), 600, true);
+        add("baritone stop", () -> SchematicBuilder.get().stop(), () -> SchematicBuilder.get().state() == SchematicBuilder.State.STOPPED
+                && !PathingService.get().isBuilding(), 20, true);
+        add("baritone restart", () -> SchematicBuilder.get().start(manager.activeView(), false),
+                () -> SchematicBuilder.get().isRunning() && PathingService.get().isBuilding(), 20, true);
         add("baritone builds the hut", () -> {
         }, () -> {
             if (++watchTicks % 400 == 0 && mc.player != null) {
@@ -400,6 +425,8 @@ public final class SchemDevHarness {
     private static boolean parseOk;
 
     private static int watchTicks;
+    private static long pausedCorrect;
+    private static int pauseTicks;
 
     private static void dumpMismatches(@Nullable PlacementView view) {
         Minecraft mc = Minecraft.getInstance();
