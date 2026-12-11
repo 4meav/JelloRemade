@@ -114,6 +114,17 @@ public final class SigmaPipelines {
                     .withColorTargetState(ColorTargetState.DEFAULT)
                     .build());
 
+    /**
+     * Jello's floating panel with its drop shadow, computed per pixel ({@code core/gui_rounded}): UV0 is the offset from
+     * the panel's inner rectangle in corner radii. Always blended, as 1.16's textured version was.
+     */
+    public static final RenderPipeline GUI_ROUNDED = RenderPipelines.register(
+            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+                    .withLocation(id("pipeline/gui_rounded"))
+                    .withVertexShader(id("core/gui_tex"))
+                    .withFragmentShader(id("core/gui_rounded"))
+                    .build());
+
     /** Parameters of {@link #BLUR116}: {@code vec2 BlurDir; float Radius;} (std140). */
     public static final BindGroupLayout SIGMA_BLUR = BindGroupLayout.builder()
             .withUniform("SigmaBlur", UniformType.UNIFORM_BUFFER)
@@ -134,9 +145,49 @@ public final class SigmaPipelines {
                     .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                     .build());
 
+    /** GUI stencil emulation: a draw into a mask texture (writes 1 where the fragment passes scissor and alpha test). */
+    public static final RenderPipeline GUI_MASK_WRITE = RenderPipelines.register(
+            RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+                    .withLocation(id("pipeline/gui_mask_write"))
+                    .withVertexShader(id("core/gui_color"))
+                    .withFragmentShader(id("core/gui_color"))
+                    .withShaderDefine("SIGMA_GUI_MASK_WRITE")
+                    .withColorTargetState(ColorTargetState.DEFAULT)
+                    .build());
+
+    /**
+     * GUI pipelines tested against a stencil mask texture ({@code Sampler1}), by {@code [textured][blend]}; the test
+     * (pass where set / clear) is packed into the alpha-test value times 32.
+     */
+    private static final RenderPipeline[][] GUI_MASKED = new RenderPipeline[2][2];
+
+    static {
+        for (int t = 0; t < 2; t++) {
+            for (int b = 0; b < 2; b++) {
+                String name = t == 1 ? "gui_tex" : "gui_color";
+                RenderPipeline.Builder builder = RenderPipeline.builder(SIGMA_GUI_SNIPPET)
+                        .withLocation(id("pipeline/" + name + "_masked" + (b == 1 ? "" : "_opaque")))
+                        .withVertexShader(id("core/" + name))
+                        .withFragmentShader(id("core/" + name))
+                        .withShaderDefine("SIGMA_GUI_MASK_TEST")
+                        .withBindGroupLayout(t == 1 ? BindGroupLayouts.SAMPLER0_SAMPLER1 : BindGroupLayouts.SAMPLER1);
+                if (b == 0) {
+                    builder.withColorTargetState(ColorTargetState.DEFAULT);
+                }
+
+                GUI_MASKED[t][b] = RenderPipelines.register(builder.build());
+            }
+        }
+    }
+
     /** The GUI pipeline for the GL texture and blend state. */
     public static RenderPipeline gui(boolean textured, boolean blend) {
         return textured ? (blend ? GUI_TEX : GUI_TEX_OPAQUE) : (blend ? GUI_COLOR : GUI_COLOR_OPAQUE);
+    }
+
+    /** As {@link #gui(boolean, boolean)}, tested against a GUI stencil mask when {@code masked}. */
+    public static RenderPipeline gui(boolean textured, boolean blend, boolean masked) {
+        return masked ? GUI_MASKED[textured ? 1 : 0][blend ? 1 : 0] : gui(textured, blend);
     }
 
     /**
@@ -297,7 +348,7 @@ public final class SigmaPipelines {
         };
 
         try (source) {
-            for (RenderPipeline pipeline : List.of(GUI_COLOR, GUI_TEX, GUI_COLOR_OPAQUE, GUI_TEX_OPAQUE, BLUR116)) {
+            for (RenderPipeline pipeline : List.of(GUI_COLOR, GUI_TEX, GUI_COLOR_OPAQUE, GUI_TEX_OPAQUE, GUI_ROUNDED, BLUR116)) {
                 CompiledRenderPipeline compiled = RenderSystem.getDevice()
                         .compilePipeline(pipeline, source, Util.backgroundExecutor())
                         .join()
