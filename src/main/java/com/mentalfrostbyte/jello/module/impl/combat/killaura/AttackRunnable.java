@@ -73,7 +73,9 @@ public class AttackRunnable implements Runnable {
                 continue;
             }
 
-            if (KillAura.autoBlock.isBlocking()) {
+            // Lower the shield first, whether the aura or the player raised it (vanilla never attacks while using an item).
+            if (KillAura.autoBlock.isBlocking()
+                    || (player.isUsingItem() && player.getUseItem().has(DataComponents.BLOCKS_ATTACKS))) {
                 KillAura.autoBlock.stopAutoBlock();
             }
 

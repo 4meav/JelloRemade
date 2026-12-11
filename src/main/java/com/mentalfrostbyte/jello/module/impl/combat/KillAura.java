@@ -31,6 +31,7 @@ import com.mentalfrostbyte.jello.util.game.player.constructor.Rotation;
 import com.mentalfrostbyte.jello.util.game.player.rotation.RotationService;
 import com.mentalfrostbyte.mixin.combat.MinecraftInvoker;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.HitResult;
@@ -88,6 +89,8 @@ public class KillAura extends Module {
 
     /** Ticks since the last attack; compared with the current CPS timing. */
     private float attackTimer;
+    /** Player tick of the last attack volley: at most one per tick. */
+    private int lastAttackTick = -1;
     /** Index into the targets for Switch and Multi2. */
     private int attackDelay;
     /** Hotbar slot at the last post-motion (upstream name). */
@@ -315,10 +318,20 @@ public class KillAura extends Module {
         }
     }
 
-    /** Vanilla autoblock: holds the use key every (Unblock Rate + 1) ticks while the crosshair is on an entity. */
+    /**
+     * Fires every tick before {@link EventPlace}, which is skipped while an item is in use. With a shield up, the
+     * HitEvent attack runs here (upstream blocked with swords, which the client never treated as "in use").
+     * Then the Vanilla autoblock: holds the use key every (Unblock Rate + 1) ticks while the crosshair is on an entity.
+     */
     @EventTarget
     @HighestPriority
     public void onUseItem(EventUseItem event) {
+        LocalPlayer player = mc.player;
+        if (player != null && this.hitEvent.getCurrentValue() && !this.targets.isEmpty() && !pausedByBlockFly()
+                && player.isUsingItem() && player.getUseItem().has(DataComponents.BLOCKS_ATTACKS)) {
+            this.attack();
+        }
+
         if (targetEntity == null || mc.player == null || !"Vanilla".equals(this.getStringSettingValueByName("Autoblock Mode"))) {
             return;
         }
@@ -519,7 +532,7 @@ public class KillAura extends Module {
         if (player == null || targetData == null || targetData.getEntity() == null) {
             return;
         }
-        if (this.attackTimer < autoBlock.getCpsTiming(0)) {
+        if (this.attackTimer < autoBlock.getCpsTiming(0) || player.tickCount == this.lastAttackTick) {
             return;
         }
         // 1.9+ cooldown: wait for a full attack-strength charge.
@@ -535,6 +548,7 @@ public class KillAura extends Module {
         // Keep at most one tick of remainder, so a long raytrace miss does not turn into a burst of hits.
         this.attackTimer = Math.max(0.0F, Math.min(this.attackTimer - autoBlock.getCpsTiming(0), 1.0F));
         autoBlock.rollNextTiming();
+        this.lastAttackTick = player.tickCount;
         isActive = true;
         if (this.getStringSettingValueByName("Mode").equals("Multi2")) {
             this.attackDelay++;
