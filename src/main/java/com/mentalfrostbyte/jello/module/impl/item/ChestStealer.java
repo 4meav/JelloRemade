@@ -53,7 +53,7 @@ import java.util.Set;
  *   <li>"Real chest" test (skips server menus that use chest GUIs): a chest, barrel or ender chest block entity within
  *       8 blocks, computed once per opened menu (upstream scanned 17³ block states every frame).</li>
  *   <li>Inventory full: an item is skipped when it cannot fit; when nothing left fits, the chest counts as done.</li>
- *   <li>Junk rules ported to tags/components. InventoryTweaks' "Archery" means "clean bows and arrows": upstream made
+ *   <li>Junk rules ported to tags/components. InvManager's "Archery" means "clean bows and arrows": upstream made
  *       bows junk with it on but arrows junk always; now both follow it. Seeds are matched by item id, not the
  *       localized name.</li>
  *   <li>Aura: chests come from the block entities of the chunks in reach (upstream deleted every non-chest block
@@ -213,10 +213,10 @@ public class ChestStealer extends Module {
             return false;
         }
 
-        // InventoryTweaks (was InvManager) owns the "Sword"/"Archery" preferences, as upstream.
-        Module inventoryTweaks = ItemModuleUtil.findModule("InventoryTweaks"); // also finds it by its legacy name "InvManager"
+        // InvManager owns the "Sword"/"Archery" preferences, as upstream.
+        Module invManager = ItemModuleUtil.findModule("InvManager");
         if (stack.is(ItemTags.SWORDS)) {
-            return !ItemModuleUtil.isBestWeapon(stack, inventoryTweaks == null || inventoryTweaks.getBooleanValueFromSettingName("Sword"));
+            return !ItemModuleUtil.isBestWeapon(stack, invManager == null || invManager.getBooleanValueFromSettingName("Sword"));
         } else if (stack.is(ItemTags.PICKAXES) || stack.is(ItemTags.AXES) || stack.is(ItemTags.HOES)) {
             return !ItemModuleUtil.isBestToolOfKind(stack);
         } else if (stack.has(DataComponents.POTION_CONTENTS) && !stack.is(ItemTags.ARROWS)) {
@@ -224,7 +224,7 @@ public class ChestStealer extends Module {
         } else if (stack.getItem() instanceof BlockItem) {
             return !ItemModuleUtil.isPlaceableBlock(stack);
         } else if (stack.is(ItemTags.ARROWS) || stack.is(Items.BOW) || stack.is(Items.CROSSBOW)) {
-            return inventoryTweaks == null || inventoryTweaks.getBooleanValueFromSettingName("Archery"); // default: clean
+            return invManager == null || invManager.getBooleanValueFromSettingName("Archery"); // default: clean
         } else if (stack.is(Items.WATER_BUCKET)) {
             // AutoMLG (lane M2; may have become a NoFall mode) needs one. Looked up by name on purpose.
             Module autoMlg = ItemModuleUtil.findModule("AutoMLG");

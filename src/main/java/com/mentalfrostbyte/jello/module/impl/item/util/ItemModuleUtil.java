@@ -318,7 +318,7 @@ public final class ItemModuleUtil {
 
     /**
      * True when nothing in the inventory hits harder than {@code stack} (upstream {@code InvManager.method16431}). With
-     * {@code swordsOnly} (InventoryTweaks "Sword") only swords compete and only a sword can be best.
+     * {@code swordsOnly} (InvManager "Sword") only swords compete and only a sword can be best.
      */
     public static boolean isBestWeapon(ItemStack stack, boolean swordsOnly) {
         if (swordsOnly && !stack.is(ItemTags.SWORDS)) {

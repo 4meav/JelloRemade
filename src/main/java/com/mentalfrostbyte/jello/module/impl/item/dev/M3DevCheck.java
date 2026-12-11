@@ -378,24 +378,24 @@ public final class M3DevCheck {
             cmd("clear @s", "setblock ~2 ~ ~ air", "setblock ~-2 ~ ~ air");
         }, null, 10, false);
 
-        // AutoTool: swaps a pickaxe in from the inventory, selects one in the hotbar, switches back on release.
-        add("AutoTool place", () -> {
+        // AutoTools: swaps a pickaxe in from the inventory, selects one in the hotbar, switches back on release.
+        add("AutoTools place", () -> {
             cmd("clear @s", "setblock ~2 ~1 ~ stone", "item replace entity @s inventory.0 with diamond_pickaxe");
             mc.player.getInventory().setSelectedSlot(0);
             enable(AutoTools.class);
         }, null, 20, false);
-        add("AutoTool swaps pickaxe in from inventory", () -> aimAndAttack(mc.player.blockPosition().east(2).above()),
+        add("AutoTools swaps pickaxe in from inventory", () -> aimAndAttack(mc.player.blockPosition().east(2).above()),
                 () -> mc.player.getMainHandItem().is(Items.DIAMOND_PICKAXE), 40, true);
-        add("AutoTool hotbar place", () -> {
+        add("AutoTools hotbar place", () -> {
             mc.options.keyAttack.setDown(false);
             cmd("clear @s", "setblock ~2 ~1 ~ stone", "item replace entity @s hotbar.4 with diamond_pickaxe");
             mc.player.getInventory().setSelectedSlot(0);
         }, null, 20, false);
-        add("AutoTool selects hotbar pickaxe", () -> aimAndAttack(mc.player.blockPosition().east(2).above()),
+        add("AutoTools selects hotbar pickaxe", () -> aimAndAttack(mc.player.blockPosition().east(2).above()),
                 () -> mc.player.getInventory().getSelectedSlot() == 4, 40, true);
-        add("AutoTool switches back", () -> mc.options.keyAttack.setDown(false),
+        add("AutoTools switches back", () -> mc.options.keyAttack.setDown(false),
                 () -> mc.player.getInventory().getSelectedSlot() == 0, 40, true);
-        add("AutoTool off", () -> {
+        add("AutoTools off", () -> {
             disable(AutoTools.class);
             cmd("clear @s", "setblock ~2 ~1 ~ air");
         }, null, 10, false);
@@ -414,24 +414,24 @@ public final class M3DevCheck {
             cmd("clear @s");
         }, null, 10, false);
 
-        // InventoryTweaks: best sword into hotbar slot 1, worse sword and junk thrown, best tools and blocks kept,
+        // InvManager: best sword into hotbar slot 1, worse sword and junk thrown, best tools and blocks kept,
         // a shield into the offhand. Thrown items are removed so they are not picked up again.
-        add("InventoryTweaks enable", () -> {
+        add("InvManager enable", () -> {
             cmd("clear @s", "item replace entity @s inventory.5 with diamond_sword", "item replace entity @s inventory.6 with wooden_sword",
                     "item replace entity @s inventory.7 with stick 16", "item replace entity @s inventory.8 with diamond_pickaxe",
                     "item replace entity @s inventory.9 with wooden_pickaxe", "item replace entity @s inventory.10 with cobblestone 32");
             enable(InvManager.class);
         }, () -> isEnabled(InvManager.class), 5, false);
-        add("InventoryTweaks moves best sword to slot 1", () -> {
+        add("InvManager moves best sword to slot 1", () -> {
         }, () -> hotbar(0).is(Items.DIAMOND_SWORD), 100, true);
-        add("InventoryTweaks throws junk, keeps best tools and blocks", () -> {
+        add("InvManager throws junk, keeps best tools and blocks", () -> {
         }, () -> count(Items.WOODEN_SWORD) == 0 && count(Items.STICK) == 0 && count(Items.WOODEN_PICKAXE) == 0
                 && count(Items.DIAMOND_PICKAXE) == 1 && count(Items.COBBLESTONE) == 32 && count(Items.DIAMOND_SWORD) == 1, 200, true);
-        add("InventoryTweaks Auto Shield", () -> {
+        add("InvManager Auto Shield", () -> {
             cmd("kill @e[type=item]", "item replace entity @s inventory.12 with shield");
             setting(InvManager.class, "Auto Shield", true);
         }, () -> mc.player.getOffhandItem().is(Items.SHIELD), 100, true);
-        add("InventoryTweaks off", () -> {
+        add("InvManager off", () -> {
             setting(InvManager.class, "Auto Shield", false);
             disable(InvManager.class);
             cmd("clear @s", "kill @e[type=item]");
@@ -546,10 +546,10 @@ public final class M3DevCheck {
             cmd("clear @s");
         }, null, 10, false);
 
-        // FastUse: Fast Place (looking down at the ground with stone in hand) takes one tick off the right-click delay
+        // FastEat: Fast Place (looking down at the ground with stone in hand) takes one tick off the right-click delay
         // per tick with "Reduce Delay" (4 -> 2 after one tick) and clears it without; Timer mode runs the client timer
         // while the last ticks of eating remain, and resets it afterwards.
-        add("FastUse enable", () -> {
+        add("FastEat enable", () -> {
             cmd("clear @s", "item replace entity @s hotbar.0 with stone 64", "item replace entity @s hotbar.1 with bread");
             mc.player.getInventory().setSelectedSlot(0);
             mc.player.setXRot(90.0F);
@@ -557,14 +557,14 @@ public final class M3DevCheck {
             setting(FastEat.class, "Reduce Delay", true);
             enable(FastEat.class);
         }, () -> isEnabled(FastEat.class) && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK, 10, false);
-        add("FastUse Reduce Delay halves place delay",
+        add("FastEat Reduce Delay halves place delay",
                 () -> ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$setRightClickDelay(4),
                 () -> ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$getRightClickDelay() == 2, 2, true);
-        add("FastUse clears place delay without Reduce Delay", () -> {
+        add("FastEat clears place delay without Reduce Delay", () -> {
             setting(FastEat.class, "Reduce Delay", false);
             ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$setRightClickDelay(4);
         }, () -> ((MinecraftRightClickDelayAccessor) mc).sigmaPlayer$getRightClickDelay() == 0, 2, true);
-        add("FastUse Timer mode while eating", () -> {
+        add("FastEat Timer mode while eating", () -> {
             setting(FastEat.class, "Fast Place", false);
             setting(FastEat.class, "Mode", "Timer");
             mc.player.setXRot(0.0F);
@@ -576,7 +576,7 @@ public final class M3DevCheck {
             sawTimer |= GameTimer.isModified();
             return sawTimer && count(Items.BREAD) == 0 && !mc.player.isUsingItem() && !GameTimer.isModified();
         }, 120, true);
-        add("FastUse off", () -> {
+        add("FastEat off", () -> {
             mc.options.keyUse.setDown(false);
             disable(FastEat.class);
             setting(FastEat.class, "Mode", "Basic");
@@ -617,9 +617,9 @@ public final class M3DevCheck {
                 () -> mc.gui.screen() == null, 10, true);
         add("Portals cleanup", () -> cmd("setblock ~ ~ ~ air"), null, 40, false);
 
-        // NoRotate: a teleport with a rotation moves the player but keeps the client's yaw/pitch; with NoRotate off
+        // NoViewReset: a teleport with a rotation moves the player but keeps the client's yaw/pitch; with NoViewReset off
         // (control) the teleport sets them.
-        add("NoRotate keeps rotation on teleport", () -> {
+        add("NoViewReset keeps rotation on teleport", () -> {
             mc.player.setYRot(0.0F);
             mc.player.setXRot(0.0F);
             startPos = mc.player.getZ();
@@ -627,11 +627,11 @@ public final class M3DevCheck {
             cmd("tp @s ~ ~ ~2 90 45");
         }, () -> Math.abs(mc.player.getZ() - startPos - 2.0) < 0.1 && Math.abs(mc.player.getYRot()) < 0.01F
                 && Math.abs(mc.player.getXRot()) < 0.01F, 40, true);
-        add("NoRotate off: teleport sets rotation (control)", () -> {
+        add("NoViewReset off: teleport sets rotation (control)", () -> {
             disable(NoViewReset.class);
             cmd("tp @s ~ ~ ~-2 90 45");
         }, () -> Math.abs(mc.player.getYRot() - 90.0F) < 0.01F && Math.abs(mc.player.getXRot() - 45.0F) < 0.01F, 40, true);
-        add("NoRotate cleanup", () -> {
+        add("NoViewReset cleanup", () -> {
             mc.player.setYRot(0.0F);
             mc.player.setXRot(0.0F);
         }, null, 5, false);
@@ -923,6 +923,24 @@ public final class M3DevCheck {
         add("FakePlayer off removes it", () -> disable(FakePlayer.class), () -> fake() == null && mc.level.getEntity(FakePlayer.ENTITY_ID) == null, 10, true);
         add("FakePlayer cleanup", () -> cmd("clear @s", "tp @s " + (base.getX() + 0.5) + " " + base.getY() + " " + (base.getZ() + 0.5) + " 0 0"), null, 10, false);
 
+        // Parity: the ClickGUI's Item and Player panels have the 1.16 rows and not the newer names; the panels are
+        // scrolled to them for the screenshot.
+        add("ClickGUI open", () -> mc.gui.setScreen(
+                        new com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder(net.minecraft.network.chat.Component.literal("Click GUI"))),
+                () -> stepTicks > 40 && !clickGuiRows(com.mentalfrostbyte.jello.module.data.ModuleCategory.ITEM).isEmpty(), 120, false);
+        add("ClickGUI shows the 1.16 rows", () -> {
+            scrollClickGuiTo(com.mentalfrostbyte.jello.module.data.ModuleCategory.ITEM, "AutoTools");
+            scrollClickGuiTo(com.mentalfrostbyte.jello.module.data.ModuleCategory.PLAYER, "FastEat");
+        }, () -> {
+            List<String> item = clickGuiRows(com.mentalfrostbyte.jello.module.data.ModuleCategory.ITEM);
+            List<String> player = clickGuiRows(com.mentalfrostbyte.jello.module.data.ModuleCategory.PLAYER);
+            return stepTicks > 40 && item.containsAll(List.of("AutoTools", "ChestStealer", "InvManager"))
+                    && player.containsAll(List.of("FastEat", "NoViewReset"))
+                    && java.util.Collections.disjoint(item, List.of("AutoTool", "InventoryTweaks"))
+                    && java.util.Collections.disjoint(player, List.of("FastUse", "NoRotate"));
+        }, 60, true);
+        add("ClickGUI close", () -> mc.gui.setScreen(null), null, 10, false);
+
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
         }, null, 40, false);
@@ -930,6 +948,48 @@ public final class M3DevCheck {
 
     // -------------------------------------------------------------------------------------------------------------
     // Helpers
+
+    /** The ClickGUI panel of {@code category} (dev only: the panel map is private), or null when it is not open. */
+    private static com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.@Nullable PanelGroup clickGuiPanel(
+            com.mentalfrostbyte.jello.module.data.ModuleCategory category) {
+        if (!(Client.getInstance().guiManager.getScreen() instanceof com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen screen)) {
+            return null;
+        }
+        try {
+            Field field = com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen.class.getDeclaredField("categoryPanels");
+            field.setAccessible(true);
+            return (com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.PanelGroup) ((Map<?, ?>) field.get(screen)).get(category);
+        } catch (ReflectiveOperationException exception) {
+            LOGGER.warn("[M3TEST] no ClickGUI panel map", exception);
+            return null;
+        }
+    }
+
+    /** The module rows of a ClickGUI panel, by name, top to bottom (each row is a child named "<module>Button"). */
+    private static List<String> clickGuiRows(com.mentalfrostbyte.jello.module.data.ModuleCategory category) {
+        var panel = clickGuiPanel(category);
+        List<String> rows = new ArrayList<>();
+        if (panel != null && panel.modListView != null) {
+            for (var row : panel.modListView.getButton().getChildren()) {
+                if (row.getName().endsWith("Button")) {
+                    rows.add(row.getName().substring(0, row.getName().length() - "Button".length()));
+                }
+            }
+        }
+        return rows;
+    }
+
+    /** Scrolls a ClickGUI panel so {@code module}'s row is at the top. */
+    private static void scrollClickGuiTo(com.mentalfrostbyte.jello.module.data.ModuleCategory category, String module) {
+        var panel = clickGuiPanel(category);
+        if (panel != null && panel.modListView != null) {
+            for (var row : panel.modListView.getButton().getChildren()) {
+                if (row.getName().equals(module + "Button")) {
+                    panel.modListView.method13512(row.getYA());
+                }
+            }
+        }
+    }
 
     private static void add(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report) {
         steps.add(new Step(name, action, until, ticks, report));
