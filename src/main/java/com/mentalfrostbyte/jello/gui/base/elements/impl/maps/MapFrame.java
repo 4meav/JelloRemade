@@ -33,6 +33,9 @@ public class MapFrame extends Element {
     public float field20656;
     public float field20657;
     public ChunkPos field20658;
+    /** W2: the map is a snapshot; fetch it again when W1's revision moves, at most every 10 frames. */
+    private int mapRevision = Integer.MIN_VALUE;
+    private int framesSinceFetch;
     /** W2: the waypoint selected in the list; its pin is drawn larger with a halo. */
     public UUID selected;
     private final List<Class8041> field20659 = new ArrayList<>();
@@ -120,8 +123,18 @@ public class MapFrame extends Element {
             this.field20647.field20687 = true;
         }
 
-        if (this.field20654 == null || this.field20649 != this.field20655 || !this.field20658.equals(var5)) {
+        this.framesSinceFetch++;
+        boolean moved = this.field20654 == null || this.field20649 != this.field20655 || !this.field20658.equals(var5);
+        int revision = W2Services.mapRevision();
+        boolean stale = revision != this.mapRevision && this.framesSinceFetch >= 10;
+        if (moved || stale) {
             this.field20654 = W2Services.mapTile(var5, this.field20649 * 2);
+            this.mapRevision = revision;
+            this.framesSinceFetch = 0;
+            if (!moved) {
+                // Same view, new pixels: the zoom buttons' blur samples the map under them.
+                this.field20647.field20687 = true;
+            }
         }
 
         if (this.field20654 == null || this.field20649 != this.field20655 || this.field20651 != this.field20657 || this.field20650 != this.field20656) {
