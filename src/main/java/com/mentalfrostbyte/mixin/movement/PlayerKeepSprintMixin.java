@@ -2,7 +2,7 @@ package com.mentalfrostbyte.mixin.movement;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.jello.module.impl.player.Sprint;
+import com.mentalfrostbyte.jello.module.impl.player.AutoSprint;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -37,7 +37,7 @@ public abstract class PlayerKeepSprintMixin {
             return false;
         }
 
-        Sprint sprint = Client.getInstance().getModule(Sprint.class);
+        AutoSprint sprint = Client.getInstance().getModule(AutoSprint.class);
         return sprint != null && sprint.keepSprint();
     }
 }

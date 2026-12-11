@@ -2,7 +2,7 @@ package com.mentalfrostbyte.mixin.movement;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.jello.module.impl.player.Sprint;
+import com.mentalfrostbyte.jello.module.impl.player.AutoSprint;
 import net.minecraft.client.player.ClientInput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,7 +24,7 @@ public abstract class ClientInputMixin {
             return true;
         }
 
-        Sprint sprint = Client.getInstance().getModule(Sprint.class);
+        AutoSprint sprint = Client.getInstance().getModule(AutoSprint.class);
         return sprint != null && sprint.omni() && this.moveVector.lengthSquared() > 1.0E-5F;
     }
 }

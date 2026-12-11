@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
+import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -51,6 +52,6 @@ public class StrafeSpeed extends Module {
             this.speed = Math.max(base, this.speed * 0.91 + 0.026);
         }
 
-        MovementUtil.setMotion(event, this.speed);
+        MoveEvents.setMotion(event, this.speed);
     }
 }

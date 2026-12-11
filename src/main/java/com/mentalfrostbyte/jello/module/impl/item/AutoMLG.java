@@ -15,4 +15,9 @@ public class AutoMLG extends Module {
 		super(ModuleCategory.ITEM, "AutoMLG", "Automatically places water when falling");
 		this.registerSetting(new BooleanSetting("Cubecraft", "Cubecraft bypass", true));
 	}
+
+	/** True while AutoMLG aims and places water; Jesus then lets the player fall into the liquid. TODO(M2): port. */
+	public boolean isPlacing() {
+		return false;
+	}
 }
