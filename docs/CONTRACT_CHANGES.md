@@ -67,3 +67,15 @@ index aa722bb..c671866 100644
  	useJUnitPlatform()
  }
 ```
+
+## CR-W1-2: C5 `pathing` and C6 `waypoint` interfaces (W1 → F3, frozen at contracts-v1) — 2026-12-11
+- **What:** W1-drafted, javac-checked interface files for F3 to ship verbatim:
+  - `jello/pathing/{PathingService, Pathing, NoPathing, GotoTarget, GotoOptions, GotoHandle, GotoState, PathStatus, PathSnapshot, PathListener, PathingSettings}`
+  - `jello/waypoint/{Waypoint, WaypointCoords, WaypointStore, WaypointListener}`
+  - plus a `managers/WaypointsManager` stub with the old public API (`getWaypoints`, `method29990/29991/29993/29998/30003`, `getWaypointHeight`, `field36375`) and `store()`
+- **Source:** `prep/w1/src/main/java/com/mentalfrostbyte/jello/` on `claude/lane-w1-e9c23d`. Rationale and signatures are in the notes folder: `W1-C5-C6-proposal.md`.
+- **Why it differs from the §3.3 sketch:**
+  - `goTo` returns the orchestrated goto handle.
+  - Pause is per owner.
+  - Added `walkInDirection` (M2), `pickup`/`clearArea` (M7), `executeCommand` (D), `settings()` (W2) and `setOverride` (Jesus, Step, NoFall).
+  - `Waypoint` gains `createdAt` and `linkedId` (portal pairing).
