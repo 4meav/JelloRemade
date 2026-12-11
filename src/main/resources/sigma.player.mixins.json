@@ -3,10 +3,12 @@
 	"package": "com.mentalfrostbyte.mixin.player",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"ChatScreenSeedClickMixin",
 		"LocalPlayerPortalsMixin",
 		"MinecraftNoInteractMixin",
 		"MinecraftRightClickDelayAccessor",
 		"PlayerFakePlayerAttackMixin",
+		"dev.ChatScreenClickInvoker",
 		"dev.MinecraftM3DevMixin"
 	],
 	"injectors": {
