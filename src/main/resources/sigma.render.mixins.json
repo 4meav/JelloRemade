@@ -2,7 +2,10 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.render",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"dev.KeyboardHandlerDevMixin",
+		"dev.MinecraftDevMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},

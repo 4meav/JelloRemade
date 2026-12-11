@@ -1,12 +1,12 @@
 # Pending tasks
 
-## Phase 0 (wave 1, running since 2026-12-11)
+## Phase 0 (wave 1, running since 2026-12-11; F1/F2/F3/F4 first cuts merged)
 - [ ] F1 Skeleton & core contracts (milestone core-api → F3)
 - [ ] F2 Render-compat API + assets (milestone compat-signatures → F4)
 - [ ] F3 Facades, stubs, name map
-- [ ] F4 GUI framework & screen host
+- [ ] F4 GUI framework & screen host (cut merged e144912; runClient check + screenshots pending)
+- [ ] F2 preload Sigma pipelines in preloadUiShader (startup LoadingScreen crash)
 - [ ] V Old-client reference capture
-- [ ] Launch wave 2 (C2, W1, W2, M1–M7) in prep mode at T+1:00
 - [ ] Tag `contracts-v1`
 
 ## Phase 1
