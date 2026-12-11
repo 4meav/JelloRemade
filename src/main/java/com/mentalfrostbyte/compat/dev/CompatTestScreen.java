@@ -33,7 +33,7 @@ import java.nio.file.Files;
  */
 public final class CompatTestScreen extends Screen {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final boolean AUTO_OPEN = System.getenv("SIGMA_COMPAT_TEST") != null;
+    private static final boolean AUTO_OPEN = System.getenv("SIGMA_COMPAT_TEST") != null && !WorldTest.AUTO;
     private static final @Nullable String SCREENSHOT_PATH = System.getenv("SIGMA_COMPAT_TEST_OUT");
     private static boolean autoOpened;
 
