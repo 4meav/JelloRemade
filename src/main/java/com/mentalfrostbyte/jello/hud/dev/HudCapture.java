@@ -254,7 +254,9 @@ public final class HudCapture {
             command(mc, "clear @s");
             command(mc, "gamemode spectator");
         }));
-        STEPS.add(new Step(14500, () -> {
+        STEPS.add(new Step(14400, () -> forceEnable("DVD Simulator")));
+        STEPS.add(new Step(15400, () -> capture(mc, "dvd")));
+        STEPS.add(new Step(15500, () -> {
         }));
     }
 
