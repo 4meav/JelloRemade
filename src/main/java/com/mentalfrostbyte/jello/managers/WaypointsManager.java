@@ -1,11 +1,19 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.managers.data.Manager;
+import com.mentalfrostbyte.jello.pathing.impl.SigmaPathingService;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import com.mentalfrostbyte.jello.waypoint.impl.JsonWaypointStore;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
+import team.sdhq.eventBus.annotations.EventTarget;
+
+import java.nio.file.Path;
 
 import java.util.List;
 
@@ -21,6 +29,24 @@ import java.util.List;
  * {@code onLoadWorld} (save, then switch store) and {@code onTick} (render new chunks), {@code getWaypointHeight}.
  */
 public class WaypointsManager extends Manager {
+	private SigmaPathingService pathing;
+
+	/** Installs the pathing service (Baritone or guide mode) as {@code PathingService.get()}. Never throws. */
+	@Override
+	public void init() {
+		super.init();
+		try {
+			this.pathing = new SigmaPathingService(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("pathing.json"));
+			this.pathing.init();
+		} catch (RuntimeException | LinkageError e) {
+			Client.logger.error("Pathing failed to start", e);
+		}
+	}
+
+	/** W1's service, for the Waypoints module and the path renderer; null only if it failed to start. */
+	public SigmaPathingService getPathing() {
+		return this.pathing;
+	}
 
 	public List<Waypoint> getWaypoints() {
 		return WaypointStore.current().all();
@@ -35,8 +61,25 @@ public class WaypointsManager extends Manager {
 		WaypointStore.current().remove(waypoint.id());
 	}
 
-	/** TODO(W1): persist the current store. */
+	/** The store saves on every change; this forces a write (upstream {@code method29991}). */
 	public void saveWaypoints() {
+		if (WaypointStore.current() instanceof JsonWaypointStore store) {
+			store.save();
+		}
+	}
+
+	/** Join or dimension change: switch to this server's or world's store when the world key changed. */
+	@EventTarget
+	public void onLoadWorld(EventLoadWorld event) {
+		String key = this.getWorldKey();
+		if (!(WaypointStore.current() instanceof JsonWaypointStore store) || !store.worldKey().equals(key)) {
+			Path game = FabricLoader.getInstance().getGameDir();
+			try {
+				WaypointStore.setCurrent(JsonWaypointStore.open(game.resolve("sigma5").resolve("waypoints"), game.resolve("jello").resolve("maps"), key));
+			} catch (RuntimeException e) {
+				Client.logger.error("Could not open the waypoint store for {}", key, e);
+			}
+		}
 	}
 
 	/**

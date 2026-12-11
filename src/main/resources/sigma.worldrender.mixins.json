@@ -2,7 +2,9 @@
 	"required": true,
 	"package": "com.mentalfrostbyte.mixin.worldrender",
 	"compatibilityLevel": "JAVA_25",
-	"client": [],
+	"client": [
+		"EntityRendererMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
