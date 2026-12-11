@@ -62,11 +62,35 @@ public interface PathingService {
 	/** Harvests and replants crops within {@code range} blocks. False if it cannot. */
 	boolean farm(int range);
 
+	/** Clears every block between the corners, inclusive (M7 Excavator; Baritone BuilderProcess.clearArea). CR-W1-3. */
+	default boolean clearArea(BlockPos corner1, BlockPos corner2) {
+		return false;
+	}
+
 	void pause();
 
 	void resume();
 
+	/** Pause held per owner: pathing stays paused while any owner holds one (KillAura "pause pathing" vs the Hub button). CR-W1-3. */
+	default void pause(Object owner) {
+		this.pause();
+	}
+
+	default void resume(Object owner) {
+		this.resume();
+	}
+
 	boolean isPaused();
+
+	/** Runs a Baritone console command without its prefix, e.g. "goto 100 64 200" (D's {@code .b}). Output goes to chat. CR-W1-3. */
+	default boolean executeCommand(String command) {
+		return false;
+	}
+
+	/** Completions for a partial console command (no prefix), for {@code .b} suggestions. CR-W1-3. */
+	default List<String> tabComplete(String partialCommand) {
+		return List.of();
+	}
 
 	/** Cancels the active goto or process (Baritone {@code cancelEverything}). */
 	void stop();
