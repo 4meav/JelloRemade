@@ -1,0 +1,125 @@
+# Jello menus without a world: switch screen, main menu (intro + hovers), changelog,
+# alt manager (fixture alts), loading overlay. "at" = pinned clock since "open";
+# "run" = clock runs 16 ms/frame (chained animations), then pins again.
+mode jello
+mouse 0 0
+open switch
+at 0
+frames 2
+capture menus/switch_t0
+at 300
+frames 2
+capture menus/switch_t300
+run 3000
+frames 2
+capture menus/switch
+# the switch screen resets the client mode; choose Jello again
+mode jello
+open mainmenu
+at 0
+frames 2
+capture menus/mainmenu_t0000
+at 100
+frames 2
+capture menus/mainmenu_t0100
+at 250
+frames 2
+capture menus/mainmenu_t0250
+at 500
+frames 2
+capture menus/mainmenu_t0500
+at 1000
+frames 2
+capture menus/mainmenu_t1000
+run 5000
+frames 2
+capture menus/mainmenu
+point Singleplayer
+mark
+at 150
+frames 2
+capture menus/mainmenu_hover_singleplayer_t150
+run 1000
+frames 2
+capture menus/mainmenu_hover_singleplayer
+point Multiplayer
+mark
+at 150
+frames 2
+capture menus/mainmenu_hover_multiplayer_t150
+run 1000
+frames 2
+capture menus/mainmenu_hover_multiplayer
+point Realms
+mark
+at 150
+frames 2
+capture menus/mainmenu_hover_realms_t150
+run 1000
+frames 2
+capture menus/mainmenu_hover_realms
+point Options
+mark
+at 150
+frames 2
+capture menus/mainmenu_hover_options_t150
+run 1000
+frames 2
+capture menus/mainmenu_hover_options
+point Alt Manager
+mark
+at 150
+frames 2
+capture menus/mainmenu_hover_alt_manager_t150
+run 1000
+frames 2
+capture menus/mainmenu_hover_alt_manager
+point Changelog
+run 1000
+frames 2
+capture menus/mainmenu_hover_changelog_link
+mouse 0 0
+open changelog
+at 0
+frames 2
+capture menus/changelog_t0
+at 300
+frames 2
+capture menus/changelog_t300
+run 3000
+frames 2
+capture menus/changelog
+open altmanager
+at 0
+frames 2
+capture menus/altmanager_t0
+at 300
+frames 2
+capture menus/altmanager_t300
+run 3000
+frames 2
+capture menus/altmanager
+point CaptureAlt
+click
+run 1000
+frames 2
+capture menus/altmanager_selected
+point Date Added
+click
+run 1000
+frames 2
+capture menus/altmanager_sort_dropdown
+mouse 0 0
+open mainmenu
+run 5000
+loading 0.0
+frames 2
+capture menus/loading_p000
+loading 0.5
+frames 2
+capture menus/loading_p050
+loading 1.0
+frames 2
+capture menus/loading_p100
+loading off
+quit

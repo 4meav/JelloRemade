@@ -12,12 +12,14 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Saved HUD placements, keyed by {@link SigmaHudElement#id()}, in {@code sigma5/hud.json}. An element with no entry
- * uses its defaults; for the ported Sigma modules that means the exact 1.16 position and stacking.
+ * uses its defaults; for the ported Sigma modules that means the exact 1.16 position and stacking. An entry may also
+ * carry an element's text (the Text element's format), kept when the placement is reset.
  * M6-internal (not part of C8).
  */
 public final class HudLayoutStore {
     public static final String FILE = "hud.json";
     private static final Map<String, HudLayout> LAYOUTS = new ConcurrentHashMap<>();
+    private static final Map<String, String> TEXTS = new ConcurrentHashMap<>();
 
     private HudLayoutStore() {
     }
@@ -45,6 +47,15 @@ public final class HudLayoutStore {
         LAYOUTS.clear();
     }
 
+    /** The element's saved text, or null. */
+    public static String getText(String id) {
+        return TEXTS.get(id);
+    }
+
+    public static void setText(String id, String text) {
+        TEXTS.put(id, text);
+    }
+
     private static Path path() {
         return Client.getInstance().file.toPath().resolve(FILE);
     }
@@ -59,6 +70,12 @@ public final class HudLayoutStore {
             for (String id : root.keySet()) {
                 JsonObject entry = root.getAsJsonObject(id);
                 try {
+                    if (entry.has("text")) {
+                        TEXTS.put(id, entry.get("text").getAsString());
+                    }
+                    if (!entry.has("anchor")) {
+                        continue;
+                    }
                     LAYOUTS.put(id, new HudLayout(
                             SigmaHudElement.Anchor.valueOf(entry.get("anchor").getAsString()),
                             entry.get("x").getAsInt(),
@@ -83,6 +100,11 @@ public final class HudLayoutStore {
             entry.addProperty("y", layout.offsetY());
             entry.addProperty("layer", layout.layer());
             entry.addProperty("shown", layout.shown());
+            root.add(id, entry);
+        });
+        TEXTS.forEach((id, text) -> {
+            JsonObject entry = root.has(id) ? root.getAsJsonObject(id) : new JsonObject();
+            entry.addProperty("text", text);
             root.add(id, entry);
         });
         try {

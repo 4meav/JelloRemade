@@ -1,9 +1,9 @@
 # gradle / loom
 .gradle/
-build/
-out/
-run/
-classes/
+/build/
+/out/
+/run/
+/classes/
 *.class
 
 # ide
@@ -15,7 +15,7 @@ classes/
 .settings/
 .classpath
 .project
-bin/
+/bin/
 
 # os
 .DS_Store

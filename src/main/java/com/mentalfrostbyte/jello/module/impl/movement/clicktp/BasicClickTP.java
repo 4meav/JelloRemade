@@ -4,7 +4,6 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventClick;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.ClickTP;
 import com.mentalfrostbyte.jello.util.system.math.counter.TimerUtil;
@@ -23,7 +22,6 @@ import java.util.List;
  * blocks (one position packet per free step), then moves the player there. The path stays drawn for 4 seconds.
  * TODO(B/M4 R2): the per-step boxes come back with {@code RenderUtil.render3DColoredBox}; the path line is drawn.
  */
-@InDevelopment
 public class BasicClickTP extends Module {
     private final List<Vec3> positions = new ArrayList<>();
     private final TimerUtil timer = new TimerUtil();

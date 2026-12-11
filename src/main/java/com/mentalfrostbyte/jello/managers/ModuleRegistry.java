@@ -158,6 +158,11 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AntiAFK());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AutoFish());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.MiddleClickExtra());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.GhostHand());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AntiHunger());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AutoMend());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.NoInteract());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.player.FakePlayer());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.FreeLook());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.Zoom());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.NoRender());
@@ -171,6 +176,7 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.entityesp.EntityOwner());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Excavator());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.InfinityMiner());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Printer());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.StashFinder());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.AutoFarm());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.AutoBreed());
@@ -179,6 +185,12 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Tunneler());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.DiscordPresence());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.Notifier());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TotemPopNotify());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TotemPopGhosts());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.VisualRange());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.BossBarStack());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.CustomFOV());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger());
 
 		return modules;
 	}
