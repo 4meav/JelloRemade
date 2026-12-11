@@ -131,6 +131,19 @@ public final class HudCapture {
                 if (Client.getInstance().clientMode != mode) {
                     Client.getInstance().setupClient(mode);
                 }
+                if (titleHold == 0) {
+                    noWorldCheck();
+                    titleHold = 1;
+                    return;
+                }
+                if (titleHold <= TITLE_HOLD_TICKS) {
+                    titleHold++;
+                    return;
+                }
+                for (Module module : titleHeld) {
+                    module.setEnabled(false);
+                }
+                Client.logger.info("HUD capture: No world: {} M6 modules stayed on {} ticks on the title screen", titleHeld.size(), TITLE_HOLD_TICKS);
                 if (mc.getLevelSource().levelExists(WORLD)) {
                     mc.createWorldOpenFlows().openWorld(WORLD, mc::stop);
                 } else {
@@ -163,6 +176,92 @@ public final class HudCapture {
                 }
             }
             default -> {
+            }
+        }
+    }
+
+    /**
+     * On the title screen, before any world (lane M2's "No world" check): turns each M6 module (GUI, VISX, preview,
+     * DVD Simulator) on and off once per mode of a container and per value of each mode setting, the way the ClickGUI
+     * can on the main menu, then restores the module. Nothing may throw.
+     */
+    private static final int TITLE_HOLD_TICKS = 60;
+    private static int titleHold;
+    /** Modules turned on for the title-screen hold (off before it, so they are turned off after it). */
+    private static final List<Module> titleHeld = new ArrayList<>();
+
+    private static void noWorldCheck() {
+        List<String> failures = new ArrayList<>();
+        List<String> covered = new ArrayList<>();
+        int toggles = 0;
+        for (Module module : Client.getInstance().moduleManager.getModules()) {
+            String type = module.getClass().getName();
+            if (!type.startsWith("com.mentalfrostbyte.jello.module.impl.gui.")
+                    && !type.startsWith("com.mentalfrostbyte.jello.module.impl.render.visx.")
+                    && !type.equals("com.mentalfrostbyte.jello.module.impl.render.DVDSimulator")) {
+                continue;
+            }
+            boolean wasEnabled = module.isEnabled();
+            covered.add(module.getName());
+            toggleWithoutWorld(module, module.getName(), failures);
+            toggles++;
+            for (com.mentalfrostbyte.jello.module.settings.Setting<?> setting : module.getSettingMap().values()) {
+                if (setting instanceof com.mentalfrostbyte.jello.module.settings.impl.ModeSetting modes) {
+                    int original = modes.getModeIndex();
+                    for (int i = 0; i < modes.getAvailableModes().size(); i++) {
+                        if (i == original) {
+                            continue;
+                        }
+                        String name = module.getName() + " " + modes.getName() + "=" + modes.getAvailableModes().get(i);
+                        try {
+                            modes.setModeByIndex(i);
+                        } catch (Throwable throwable) {
+                            failures.add(name + " (mode change) " + throwable.getClass().getSimpleName());
+                            Client.logger.error("HUD capture: {} mode change threw with no world", name, throwable);
+                            continue;
+                        }
+                        toggleWithoutWorld(module, name, failures);
+                        toggles++;
+                    }
+                    try {
+                        modes.setModeByIndex(original);
+                    } catch (Throwable ignored) {
+                        // Reported above.
+                    }
+                }
+            }
+            try {
+                module.setEnabled(wasEnabled);
+                // Then on through the hold, so its event handlers run without a world too.
+                if (!wasEnabled) {
+                    module.setEnabled(true);
+                    titleHeld.add(module);
+                }
+            } catch (Throwable ignored) {
+                // Reported by the toggles.
+            }
+        }
+        Client.logger.info("HUD capture: No world: covered {}", String.join(", ", covered));
+        if (failures.isEmpty()) {
+            Client.logger.info("HUD capture: No world: {} toggles of M6 modules on the title screen, none threw", toggles);
+        } else {
+            Client.logger.error("HUD capture: No world: {} toggles of M6 modules, threw: {}", toggles, String.join("; ", failures));
+        }
+    }
+
+    /** On then off, or off then on for a module that is on (HUD modules are on by default). */
+    private static void toggleWithoutWorld(Module module, String name, List<String> failures) {
+        boolean on = module.isEnabled();
+        try {
+            module.setEnabled(!on);
+            module.setEnabled(on);
+        } catch (Throwable throwable) {
+            failures.add(name + " " + throwable.getClass().getSimpleName());
+            Client.logger.error("HUD capture: {} threw with no world", name, throwable);
+            try {
+                module.setEnabled(on);
+            } catch (Throwable ignored) {
+                // Already reported.
             }
         }
     }
