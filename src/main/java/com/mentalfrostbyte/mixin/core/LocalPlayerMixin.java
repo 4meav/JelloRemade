@@ -17,6 +17,7 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveButton;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventSlowDown;
+import com.mentalfrostbyte.jello.util.game.player.rotation.RotationService;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
@@ -24,7 +25,11 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec2;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -169,6 +174,7 @@ public abstract class LocalPlayerMixin {
             }
         }
         event.postUpdate();
+        RotationService.onRotationSent(event.getYaw(), event.getPitch());
         EventBus.call(event);
     }
 
@@ -321,5 +327,35 @@ public abstract class LocalPlayerMixin {
     @ModifyReturnValue(method = "shouldStopRunSprinting", at = @At("RETURN"))
     private boolean sigma$sprintStop(boolean original) {
         return original || this.sigma$sprintBlocked;
+    }
+
+    // ---- KillAura "Raytrace" (old GameRenderer#getMouseOver override): while RotationService.isPickOverride() is set,
+    // the crosshair pick of the local player aims along the server rotation instead of the camera. MinecraftMixin clears
+    // the override after the tick's pick. The item attack-range pick (spears) is not overridden. ----
+
+    @WrapOperation(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;"))
+    private static HitResult sigma$pickBlock(Entity camera, double range, float partialTicks, boolean withLiquids, Operation<HitResult> original) {
+        if (!sigma$overridesPick(camera)) {
+            return original.call(camera, range, partialTicks, withLiquids);
+        }
+
+        Vec3 from = camera.getEyePosition(partialTicks);
+        Vec3 to = from.add(sigma$serverViewVector().scale(range));
+        return camera.level().clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, withLiquids ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE, camera));
+    }
+
+    @WrapOperation(method = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewVector(F)Lnet/minecraft/world/phys/Vec3;"))
+    private static Vec3 sigma$pickDirection(Entity camera, float partialTicks, Operation<Vec3> original) {
+        return sigma$overridesPick(camera) ? sigma$serverViewVector() : original.call(camera, partialTicks);
+    }
+
+    @Unique
+    private static boolean sigma$overridesPick(Entity camera) {
+        return RotationService.isPickOverride() && camera == Minecraft.getInstance().player;
+    }
+
+    @Unique
+    private static Vec3 sigma$serverViewVector() {
+        return Entity.calculateViewVector(RotationService.getPitch(), RotationService.getYaw());
     }
 }

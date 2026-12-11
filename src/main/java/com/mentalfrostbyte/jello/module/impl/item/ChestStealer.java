@@ -6,7 +6,6 @@ import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -62,7 +61,6 @@ import java.util.Set;
  *       with itself); it opens through {@code gameMode.useItemOn} after the rotation was sent in Motion pre.</li>
  * </ul>
  */
-@InDevelopment // clicks need lane D's InvManagerUtil.clickSlot body (still TODO(D))
 public class ChestStealer extends Module {
     private static final double REAL_CHEST_RANGE = 8.0;
 

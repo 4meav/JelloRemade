@@ -19,3 +19,20 @@
 - [ ] Anti-aliasing LUT calibration
 - [ ] RearView, music player, minigames
 - [ ] Bump to 26.4 when official Baritone ships
+
+## Background feature agents (Agent tool, worktree isolation)
+Running since ~03:00: MU music (yt-dlp + JAAD m4a player), VIA (ViaFabricPlus reflective integration + Jello version selector), SCHEM (schematic parsers, Printer, Baritone builder, Schematics screen), HWY (HighwayBuilder, Tunneler), FARM (AutoFarm, AutoBreed, AutoShear), ESPE (ItemESP, Chams, SkeletonESP, EntityOwner), PREVIEW (InventoryPreview: shulker/echest/map/peek; plus `.peek` and ItemHighlight).
+On each completion: merge the branch (ownership check plus build), apply its reported ModuleRegistry and fabric.mod.json lines, boot, then launch the next queued agent if free RAM is over about 6 GB.
+
+### Queue (launch in this order; same brief template as the running agents: owned paths, frozen list, no downloads, env-gated harness, Jello only)
+1. CMD: `.server`, `.spectate`, `.dismount`, `.inventory`, `.save-map`, plus macros (keybind → chat/command sequence with delays, Jello Macros screen). `.friend` is lane D's; `.peek` is PREVIEW's; `.locate` is SEED's.
+2. PROTECT: AntiCrash/AntiLag (malicious packets: particles, explosions, huge NBT, books and signs, positions, long strings; lag books), PacketCanceller (C2S/S2C packet lists), SoundBlocker, IgnoreServerPacks (ignore forced resource packs).
+3. POPS: totem-pop notifications (chat + Jello notification via M6's NotificationManager), visual-range notifications, totem-pop ghosts (fading player model).
+4. PLAYERX: GhostHand, AntiHunger, AutoMend, NoInteract, FakePlayer.
+5. VISX: boss-bar stacking, custom FOV, time changer. The weather changer is M5's Weather module (M5 told).
+6. CRAFT: AutoCraft, AutoSmelt, AutoBrew.
+7. BASEHUNT: TrailFinder, TunnelESP (render: needs lane B's world mode).
+8. ESPB, relaunch (first try failed on a worktree race): HoleESP, VoidESP, BreakIndicators, BlockSelection in `module/impl/render/extra/**`.
+9. SEED: OreSim, `.seed`, `.locate` (seed-based structures, /locate fallback), slime chunks.
+- [ ] Clean up the orphan worktree `.claude/worktrees/agent-aafd09affa8852ec7` (failed ESPB launch; empty checkout, locked).
+- [ ] Ask the user to approve the MinecraftAuth 5.0.2 dependency download (C2's alt manager) with file names, source and sizes, when C2 needs it.

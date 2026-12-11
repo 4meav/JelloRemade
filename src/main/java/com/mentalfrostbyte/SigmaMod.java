@@ -1,5 +1,6 @@
 package com.mentalfrostbyte;
 
+import com.mentalfrostbyte.jello.hooks.CoreHooks;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import org.slf4j.Logger;
@@ -16,6 +17,7 @@ public final class SigmaMod implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Client.getInstance().start();
+		CoreHooks.register();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> Client.getInstance().shutdown());
 		if (Boolean.getBoolean("sigma.mixin.audit")) {
 			// Development check (-Dsigma.mixin.audit=true): loads every mixin target now, so an injection that no

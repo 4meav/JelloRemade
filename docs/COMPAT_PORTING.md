@@ -20,8 +20,19 @@ Every compat draw call must run between `SigmaFrame.begin(graphicsExtractor, hud
 - Nesting is allowed (inner begin/end only flushes). Draws outside a frame are dropped with a one-time warning.
 - Coordinates are Sigma units (1 unit = `scaleFactor` framebuffer px), independent of MC's GUI scale, exactly like 1.16.
 
+## World mode (EventRender3D)
+- `SigmaFrame.addWorldPassListener(Runnable)`: runs every frame at the 1.16 `EventRender3D` point (end of the main level pass, before the hand), inside a world frame. Lane A registers `EventRender3D` dispatch here. Skipped without level/player and while `Client.dontRenderHand` is set.
+- Initial state as 1.16 around the event: modelview = camera rotation only, projection = level projection (bobbing included), depth test off, no depth write, blend off, flat shading (as 1.16 left them), texture 0 bound. Draw camera-relative (`pos - camera.position()`).
+- `glGetFloatv(GL_MODELVIEW/PROJECTION_MATRIX)` and `glGetIntegerv(GL_VIEWPORT)` return the world matrices in GL conventions (projection z in [-1,1], not reverse Z), so 1.16 `worldToScreen` code works unchanged.
+- Depth test compares with the level depth (`glDepthFunc` 515/519 etc.); depth is never written. Lines are expanded on the CPU (`glLineWidth` in fb px, no AA fringe yet); points are squares/discs.
+- No-ops in world mode: lighting, color material, point smooth size, polygon offset, normals, light model, lightmap/multitexture.
+- Slick `TextureImpl` keeps 1.16 `lastBind` caching: call `TextureImpl.unbind()` after other GL texture use, as the 1.16 modules do, or Slick text draws untextured.
+- Stencil (1 bit, as Sigma uses it) is emulated with a mask texture: `method11476()` -> draws -> `method11477(...)` -> draws tested EQUAL/NOTEQUAL -> `method11478()`. `glClear(GL_STENCIL_BUFFER_BIT)` clears it. Stencil writes during color draws are not emulated; GUI-mode stencil is still TODO.
+- `RenderUtil.useEntityOutlineMask(Class2329)` (R4): the mask is the silhouettes vanilla drew into its entity outline target this frame (glowing entities, e.g. via `setGlowingTag` or client glow), instead of a drawn mask. Close with `method11478()`.
+- Boxes: `render3DColoredBox`/`renderWireframeBox` take a `BoundingBox` or a camera-relative `AABB`.
+
 ## Deferred RenderUtil members (return when the owning lane's class is in main; lane B adds them)
-`renderWireframeBox`, `render3DColoredBox` (BoundingBox, F3), `method11477(Class2329)` (M4).
+None left: `renderWireframeBox`, `render3DColoredBox`, `method11477(Class2329)` are back (plus `method11477(int)`).
 Restored: `method11415`/`method11414(CustomGuiScreen)` (replace the inlined TODO(merge) scissors) and `getKeyName(int)` (codes not in `Keys` are named through `KeyManager.migrateGlfwKey`). Dead `drawCircle(boolean,...)` not ported (KillAuraOG has its own copy).
 `util/client/render/classicgui/CategoryDrawPart(Background)` removed until TabGUI is in main (they only serve TabGUI).
 
@@ -30,7 +41,7 @@ Sigma pipelines are compiled into the startup pipeline cache at the end of `Game
 
 ## Stubs (Phase 1 lane B)
 - Blur: `RenderUtil2.blur()/setShaderParams/resetShaders` only record `blurActive`/`blurRadius`; `BlurEngine.drawBlur` keeps the region bookkeeping; `endBlur()` draws nothing.
-- Stencil (`initStencilBuffer`, `method11476/8`, `configureStencilTest`): state recorded, no masking yet.
+- GUI stencil (`initStencilBuffer`, `configureStencilTest`, `method11476/8` outside world mode): state recorded, no masking yet.
 - `drawItem/renderItem(ItemStack,...)` (26.3 ItemStack): no-op. `recreateDepthBuffer(RenderTarget)`/`resetDepthBuffer()`: no-op.
 - `glReadPixels` returns zeros (warns once): ImageUtil region blur and `getColorFromScreen` look wrong until FramebufferReadback.
 - Points (`drawCircle`) are a CPU disc without AA; lines have no AA; `GL_CLAMP` border color not emulated.
