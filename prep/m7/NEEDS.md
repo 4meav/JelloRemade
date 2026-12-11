@@ -91,7 +91,7 @@ Fabric API used directly (registered once, gated on `isEnabled()`):
   - Why: Excavator (P1). `mine()` can't express "dig out this box".
 
 ## Coordination
-- **C2:** AutoReconnect button split confirmed by the integrator; C2 is to confirm the four methods with M7 directly.
+- **C2:** AutoReconnect split confirmed by C2 (`mixin.menus.DisconnectedScreenMixin`: button in `init`, label and `active` refreshed in `tick()`). Fabric's `afterTick` fires at the `screen.tick()` call site, so C2's override can't stop M7's countdown. C2 uses a stand-in, plus its own temporary `ConnectScreenMixin`, until AutoReconnect is on main; then C2 switches to M7's hooks and deletes that mixin. Tell C2 when it lands.
   - C2 adds the button to `DisconnectedScreen`.
   - It calls `AutoReconnect.showReconnectButton()`, `canReconnect()`, `getReconnectButtonLabel()` and `reconnect(DisconnectedScreen)`.
   - M7 owns the capture, the countdown and the accessors.
