@@ -1,0 +1,32 @@
+# gradle / loom
+.gradle/
+build/
+out/
+run/
+classes/
+*.class
+
+# ide
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+bin/
+
+# os
+.DS_Store
+Thumbs.db
+
+# java crash / profiling
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
+
+# local-only
+.claude/settings.local.json
+tests/visual/output/
