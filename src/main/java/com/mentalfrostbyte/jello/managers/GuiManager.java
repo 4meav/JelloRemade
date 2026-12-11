@@ -61,6 +61,7 @@ public class GuiManager {
     /** Keep vanilla's title screen instead of the Sigma main menu (for modpacks). Also {@code -Dsigma.vanillaTitleScreen=true}. */
     private static boolean vanillaTitleScreen = Boolean.getBoolean("sigma.vanillaTitleScreen");
     private static final boolean VANILLA_LOADING = Boolean.getBoolean("sigma.vanillaLoading");
+    private static final boolean STARTUP_LOADING_SCREEN = Boolean.getBoolean("sigma.startupLoadingScreen");
 
     private static final String JELLO_MAIN_MENU = "com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen";
     private static final String CLASSIC_MAIN_MENU = "com.mentalfrostbyte.jello.gui.impl.classic.mainmenu.ClassicMainScreen";
@@ -279,6 +280,14 @@ public class GuiManager {
         }
 
         LoadingOverlayAccessor vanilla = (LoadingOverlayAccessor) overlay;
+        // TODO(merge): the startup reload (the only one with fadeIn false) draws before Sigma's pipelines can
+        // compile: GameRenderer.preloadUiShader builds a fallback pipeline cache from the vanilla pack only,
+        // so a Sigma draw there crashes. Until F2 preloads its pipelines, the Sigma screen covers later
+        // reloads only. -Dsigma.startupLoadingScreen=true forces it, to test that fix.
+        if (!vanilla.sigma$getFadeIn() && !STARTUP_LOADING_SCREEN) {
+            return overlay;
+        }
+
         try {
             return new LoadingScreen(vanilla.sigma$getMinecraft(), vanilla.sigma$getReload(), vanilla.sigma$getOnFinish(), vanilla.sigma$getFadeIn());
         } catch (RuntimeException e) {
