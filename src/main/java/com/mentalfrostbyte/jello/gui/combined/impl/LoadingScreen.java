@@ -70,7 +70,7 @@ public class LoadingScreen extends LoadingOverlay {
         float var13 = 1.0F;
         float var16 = this.reloadMonitor.getActualProgress();
         this.progress = this.progress * 0.95F + var16 * 0.050000012F;
-        SigmaFrame.begin(graphics);
+        SigmaFrame.begin(graphics, false);
         try {
             GL11.glPushMatrix();
             // PORT: the old overlay ran in vanilla's GUI-scaled matrix and scaled by

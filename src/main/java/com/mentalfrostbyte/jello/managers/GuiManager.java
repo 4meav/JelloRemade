@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.managers;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.holders.NoAddonHolder;
@@ -453,14 +454,16 @@ public class GuiManager {
         updateScaleFactor();
     }
 
+    /**
+     * PORT: the render layer owns the ratio now ({@link SigmaFrame#scaleFactor}, recomputed at every
+     * {@code SigmaFrame.begin}); this keeps the old public field in step for the code that reads it.
+     */
     public static void updateScaleFactor() {
         Minecraft minecraft = Minecraft.getInstance();
         Window window = minecraft != null ? minecraft.getWindow() : null;
         if (window != null && window.getScreenWidth() != 0 && window.getScreenHeight() != 0) {
-            scaleFactor = (float) Math.max(
-                    window.getWidth() / window.getScreenWidth(),
-                    window.getHeight() / window.getScreenHeight()
-            );
+            SigmaFrame.updateScaleFactor();
+            scaleFactor = SigmaFrame.scaleFactor;
         }
     }
 

@@ -316,7 +316,7 @@ public class Alert extends Element {
 	protected void finalize() throws Throwable {
         try {
             if (this.field21281 != null) {
-                Client.getInstance().addTexture(this.field21281);
+                // TODO(merge): Client.getInstance().addTexture(this.field21281); (F1's Client has no texture list yet)
             }
         } finally {
             super.finalize();

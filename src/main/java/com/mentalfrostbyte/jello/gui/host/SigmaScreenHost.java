@@ -190,7 +190,8 @@ public class SigmaScreenHost extends Screen {
             return;
         }
 
-        SigmaFrame.begin(graphics);
+        SigmaFrame.begin(graphics, false);
+        GuiManager.scaleFactor = SigmaFrame.scaleFactor;
         try {
             this.endTick();
             if (this.root != null && this.minecraft.gui.overlay() == null) {
