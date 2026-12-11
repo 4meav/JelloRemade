@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.managers;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.debug.capture.CaptureRunner;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderChat;
@@ -13,6 +14,7 @@ import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
+import com.mentalfrostbyte.jello.util.client.youtube.StreamUrlResolver;
 import com.mentalfrostbyte.jello.util.client.youtube.YoutubeContentType;
 import com.mentalfrostbyte.jello.util.client.youtube.YoutubeVideoData;
 import com.mentalfrostbyte.jello.util.client.youtube.YtDlp;
@@ -57,12 +59,7 @@ import java.net.URLConnection;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -89,8 +86,6 @@ public class MusicManager extends Manager implements MinecraftUtil {
     private static final Logger LOGGER = LogManager.getLogger("Jello Music");
     /** Songs longer than this (seconds) are skipped, as upstream did. */
     private static final long MAX_DURATION = 1300L;
-    /** A stream URL is resolved again this long before it expires. */
-    private static final long URL_EXPIRY_MARGIN_MS = 120_000L;
 
     public BufferedImage scaledThumbnail;
     public volatile String songTitle = "";
@@ -121,20 +116,25 @@ public class MusicManager extends Manager implements MinecraftUtil {
     private volatile boolean seekRequested = false;
     /** Upstream {@code field32170}. */
     private volatile double bufferedTime = 0.0;
-    private final Map<String, CachedUrl> streamUrls = new ConcurrentHashMap<>();
-    /** yt-dlp lookups in progress, so a song's URL is looked up once even when playback waits on its prefetch. */
-    private final Map<String, CompletableFuture<URL>> resolving = new ConcurrentHashMap<>();
-    private final Set<Thread> prefetchThreads = ConcurrentHashMap.newKeySet();
+    /** Stream URLs: cached (also on disk once {@link #init()} ran), prefetched, looked up once per song. */
+    private volatile StreamUrlResolver streamUrls = new StreamUrlResolver(YtDlp::audioStreamUrls, null, System::currentTimeMillis);
     private final AtomicBoolean installing = new AtomicBoolean();
     private final AtomicLong decodedFrames = new AtomicLong();
-
-    private record CachedUrl(URL url, long expiresAt) {
-    }
+    /** From a click (play, next, previous) until the song's first audio is written. */
+    private volatile boolean loading;
+    /** {@link System#nanoTime()} of the last click that started a song, for the click-to-audio log line. */
+    private volatile long requestedAt;
 
     @Override
     public void init() {
         super.init();
         try {
+            if (!CaptureRunner.ENABLED) { // Screenshot captures stay off the network and the disk caches.
+                this.streamUrls = new StreamUrlResolver(YtDlp::audioStreamUrls,
+                        Client.getInstance().file.toPath().resolve("music").resolve("urls.json"), System::currentTimeMillis);
+                this.streamUrls.load();
+            }
+
             this.loadSettings();
             ClientLifecycleEvents.CLIENT_STOPPING.register(client -> this.shutdown());
             MusicTestHarness.register(this);
@@ -453,6 +453,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
         this.playing = playing;
         if (playing && this.videoManager != null && (current == null || current.finished)) {
             this.currentVideoIndex = this.currentVideoIndex2;
+            this.startLoading();
             this.initializeAudioPlayback();
         }
     }
@@ -481,6 +482,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
             this.currentVideoIndex = this.currentVideoIndex2 - 1;
             this.totalDuration = 0L;
             this.bufferedTime = 0.0;
+            this.startLoading();
             this.initializeAudioPlayback();
         }
     }
@@ -490,8 +492,23 @@ public class MusicManager extends Manager implements MinecraftUtil {
             this.currentVideoIndex = this.currentVideoIndex2 + 1;
             this.totalDuration = 0L;
             this.bufferedTime = 0.0;
+            this.startLoading();
             this.initializeAudioPlayback();
         }
+    }
+
+    private void startLoading() {
+        this.requestedAt = System.nanoTime();
+        this.duration = -1L; // The last song's length is not shown while the next one loads.
+        this.loading = true;
+    }
+
+    /**
+     * Whether a song was started (play, next, previous, the end of the last one) and its audio has not begun yet:
+     * the player shows a loading ring instead of the play button.
+     */
+    public boolean isLoading() {
+        return this.loading && this.playing;
     }
 
     /** Plays {@code videoData} of {@code vidManager}'s list, then the rest of it ({@code null}: just this song). */
@@ -513,6 +530,8 @@ public class MusicManager extends Manager implements MinecraftUtil {
             }
         }
 
+        this.songTitle = videoData.title; // At once; the artwork follows from the thumbnail thread.
+        this.startLoading();
         this.initializeAudioPlayback();
     }
 
@@ -537,6 +556,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
     /** Seeks the current song to {@code duration} seconds (upstream {@code setDuration}). */
     public void setDuration(double duration) {
+        duration = Math.max(0.0, duration); // A click on the bar while a song loads (length -1).
         this.seekTarget = duration;
         this.totalDuration = (long) duration;
         this.seekRequested = true;
@@ -613,14 +633,14 @@ public class MusicManager extends Manager implements MinecraftUtil {
     }
 
     /**
-     * A direct m4a URL for the video: cached until shortly before it expires, else resolved with yt-dlp (blocking,
-     * playback thread). Null, with a notification, when yt-dlp fails.
+     * A direct m4a URL for the video: cached until shortly before it expires (also across restarts), the result of a
+     * prefetch already running for it, else looked up with yt-dlp (blocking, playback thread). Null, with a
+     * notification, when yt-dlp fails.
      */
     public URL resolveAudioStream(String videoId) throws InterruptedException {
-        long now = System.currentTimeMillis();
-        CachedUrl cached = this.streamUrls.get(videoId);
-        if (cached != null && cached.expiresAt - URL_EXPIRY_MARGIN_MS > now) {
-            return cached.url;
+        URL cached = this.streamUrls.cached(videoId);
+        if (cached != null) {
+            return cached;
         }
 
         if (!YtDlp.isAvailable()) {
@@ -629,9 +649,10 @@ public class MusicManager extends Manager implements MinecraftUtil {
         }
 
         try {
-            return this.lookUpStreamUrl(videoId);
+            return this.streamUrls.resolve(videoId);
         } catch (YtDlp.YtDlpException exception) {
             String reason = exception.reason();
+            LOGGER.warn("Could not resolve the stream of {}: {}", videoId, reason);
             if (reason.contains("blocked it in your country") || reason.contains("not available in your country")) {
                 Client.getInstance().notificationManager.send(new Notification("Now Playing", "Not available in your region."));
             } else {
@@ -645,60 +666,27 @@ public class MusicManager extends Manager implements MinecraftUtil {
         return null;
     }
 
-    /** Runs yt-dlp for the URL and caches it; waits instead if a lookup for the same song is already running. */
-    private URL lookUpStreamUrl(String videoId) throws IOException, InterruptedException {
-        CompletableFuture<URL> running = this.resolving.get(videoId);
-        if (running != null) {
-            try {
-                return running.get();
-            } catch (ExecutionException exception) {
-                if (exception.getCause() instanceof YtDlp.YtDlpException failed) {
-                    throw failed;
-                }
-                // Otherwise that lookup was stopped: try again here.
-            }
-        }
-
-        CompletableFuture<URL> lookup = new CompletableFuture<>();
-        this.resolving.put(videoId, lookup);
-        try {
-            URL url = YtDlp.audioStreamUrl(videoId);
-            this.streamUrls.put(videoId, new CachedUrl(url, YtDlp.expiryMillis(url, System.currentTimeMillis())));
-            lookup.complete(url);
-            return url;
-        } catch (IOException | InterruptedException | RuntimeException exception) {
-            lookup.completeExceptionally(exception);
-            throw exception;
-        } finally {
-            this.resolving.remove(videoId, lookup);
+    /**
+     * Looks up the stream URLs of these songs in the background, in this order (nearest to what the player points at
+     * first), replacing songs queued earlier and not started yet. Called with the songs the player shows, so that a
+     * click on one starts it at once. Does nothing without yt-dlp and in screenshot captures.
+     */
+    public void prefetchStreams(List<String> videoIds) {
+        if (!CaptureRunner.ENABLED && YtDlp.isAvailable()) {
+            this.streamUrls.prefetch(videoIds);
         }
     }
 
-    /**
-     * Looks up the URL of the song that plays next while this one plays, so that "next" and the move to the next
-     * song do not wait for yt-dlp (10 to 40 s per song). Failures are only logged: playback looks it up again.
-     */
-    private void prefetchStreamUrl(String videoId) {
-        CachedUrl cached = this.streamUrls.get(videoId);
-        if (cached != null && cached.expiresAt - URL_EXPIRY_MARGIN_MS > System.currentTimeMillis()
-                || this.resolving.containsKey(videoId) || !YtDlp.isAvailable()) {
-            return;
-        }
+    /** Whether the song's stream URL is known (cached and valid), so it starts without yt-dlp. */
+    public boolean hasStreamUrl(String videoId) {
+        return this.streamUrls.cached(videoId) != null;
+    }
 
-        Thread thread = new Thread(() -> {
-            try {
-                this.lookUpStreamUrl(videoId);
-            } catch (InterruptedException exception) {
-                // Client stopping.
-            } catch (IOException | RuntimeException exception) {
-                LOGGER.info("Could not prefetch the stream of {}: {}", videoId, exception.toString());
-            } finally {
-                this.prefetchThreads.remove(Thread.currentThread());
-            }
-        }, "Sigma Music prefetch");
-        thread.setDaemon(true);
-        this.prefetchThreads.add(thread);
-        thread.start();
+    /** The song that plays next is looked up ahead of anything else queued, while this one plays. */
+    private void prefetchNext(String videoId) {
+        if (!CaptureRunner.ENABLED && YtDlp.isAvailable()) {
+            this.streamUrls.prefetchFirst(videoId);
+        }
     }
 
     // ---- playback ----
@@ -717,17 +705,17 @@ public class MusicManager extends Manager implements MinecraftUtil {
         }
     }
 
-    /** Stops playback and waits briefly for the threads (client stop). */
+    /** Stops playback and the prefetch, and waits briefly for the threads (client stop). */
     public void shutdown() {
         Session current = this.session;
         this.session = null;
         this.playing = false;
-        for (Thread prefetch : this.prefetchThreads) {
-            prefetch.interrupt(); // Kills its yt-dlp.
-        }
-
         if (current != null) {
             current.stop();
+        }
+
+        this.streamUrls.shutdown(0L); // Interrupts the prefetch (kills its yt-dlp); joined below.
+        if (current != null) {
             try {
                 current.thread.join(2000L);
             } catch (InterruptedException exception) {
@@ -739,14 +727,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
             }
         }
 
-        for (Thread prefetch : this.prefetchThreads) {
-            try {
-                prefetch.join(3000L);
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                break;
-            }
-        }
+        this.streamUrls.shutdown(3000L);
     }
 
     private void adjustAudioVolume(SourceDataLine var1, int var2) {
@@ -795,6 +776,8 @@ public class MusicManager extends Manager implements MinecraftUtil {
         private volatile MusicStream stream;
         volatile SourceDataLine line;
         private int appliedVolume = -1;
+        /** Whether the current song wrote any audio (else it failed or was skipped). */
+        private boolean wroteAudio;
 
         Session(MusicVideoManager manager, int startIndex) {
             this.videos = List.copyOf(manager.videoList);
@@ -849,6 +832,8 @@ public class MusicManager extends Manager implements MinecraftUtil {
         private void loop() throws InterruptedException, InterruptedIOException {
             int size = this.videos.size();
             int index = this.startIndex;
+            boolean first = true;
+            int failedInARow = 0;
             if (index < 0 || index >= size) {
                 index = 0;
             }
@@ -861,7 +846,13 @@ public class MusicManager extends Manager implements MinecraftUtil {
                 YoutubeVideoData video = this.videos.get(index);
                 MusicManager.this.currentVideoIndex2 = index;
                 MusicManager.this.currentVideo = video;
+                MusicManager.this.songTitle = video.title;
                 MusicManager.this.visualizerData.clear();
+                if (!first) {
+                    MusicManager.this.startLoading(); // The previous song ended: this one loads.
+                }
+
+                first = false;
 
                 while (!MusicManager.this.playing) {
                     Thread.sleep(300L);
@@ -871,6 +862,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
                     }
                 }
 
+                this.wroteAudio = false;
                 URL url = MusicManager.this.resolveAudioStream(video.videoId);
                 if (url != null && this.isCurrent()) {
                     try {
@@ -891,6 +883,12 @@ public class MusicManager extends Manager implements MinecraftUtil {
                 }
 
                 if (!this.isCurrent()) {
+                    return;
+                }
+
+                // PORT: every song of the list failed (or was too long) in a row: stop instead of retrying forever.
+                failedInARow = this.wroteAudio ? 0 : failedInARow + 1;
+                if (failedInARow >= size) {
                     return;
                 }
 
@@ -921,7 +919,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
                 @Override
                 public URL refresh() throws IOException {
-                    MusicManager.this.streamUrls.remove(videoId);
+                    MusicManager.this.streamUrls.invalidate(videoId);
                     try {
                         URL fresh = MusicManager.this.resolveAudioStream(videoId);
                         if (fresh == null) {
@@ -951,6 +949,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
                 MusicManager.this.duration = trackDuration;
                 if (trackDuration > MAX_DURATION) {
+                    LOGGER.info("Skipping \"{}\" ({}): {} s is too long", video.title, videoId, trackDuration);
                     MusicManager.this.notify("Now Playing", "Music is too long.");
                     return;
                 }
@@ -958,7 +957,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
                 LOGGER.info("Playing \"{}\" ({}): {} s, {} Hz, {} channel(s), {} MP4", video.title, videoId, trackDuration,
                         demuxer.getSampleRate(), demuxer.getChannelCount(), demuxer.isFragmented() ? "fragmented" : "progressive");
                 if (upcoming != null) {
-                    MusicManager.this.prefetchStreamUrl(upcoming.videoId);
+                    MusicManager.this.prefetchNext(upcoming.videoId);
                 }
 
                 Decoder decoder = new Decoder(demuxer.getDecoderSpecificInfo());
@@ -1022,6 +1021,11 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
                     output.write(pcm, 0, pcm.length);
                     MusicManager.this.decodedFrames.incrementAndGet();
+                    this.wroteAudio = true;
+                    if (MusicManager.this.loading && this.isCurrent()) {
+                        MusicManager.this.loading = false;
+                        LOGGER.info("Click to first audio of \"{}\": {} ms", video.title, (System.nanoTime() - MusicManager.this.requestedAt) / 1_000_000L);
+                    }
                     if (!this.isCurrent()) {
                         return;
                     }

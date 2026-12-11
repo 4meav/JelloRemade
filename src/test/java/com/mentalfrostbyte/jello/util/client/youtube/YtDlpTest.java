@@ -7,13 +7,22 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** yt-dlp output parsing, argument cleaning, executable lookup and the installer's asset and checksum choice. */
 class YtDlpTest {
@@ -69,7 +78,8 @@ class YtDlpTest {
         assertEquals(false, YoutubeUtil.isVideoId(null));
         assertThrows(IllegalArgumentException.class, () -> YtDlp.playlist("PL&calc"));
         assertThrows(IllegalArgumentException.class, () -> YtDlp.channel("a b"));
-        assertThrows(IllegalArgumentException.class, () -> YtDlp.audioStreamUrl("--exec=x"));
+        assertThrows(IllegalArgumentException.class, () -> YtDlp.audioStreamUrls(List.of("K4DyBUG242c", "--exec=x"), (id, url) -> {
+        }, new HashMap<>()));
     }
 
     @Test
@@ -91,7 +101,87 @@ class YtDlpTest {
     }
 
     @Test
+    void resolvesPyenvShimToPython(@TempDir Path dir) throws IOException {
+        Path root = dir.resolve("pyenv-win");
+        Path shim = Files.createDirectories(root.resolve("shims")).resolve("yt-dlp.bat");
+        Files.createFile(shim);
+        Path withModule = Files.createDirectories(root.resolve("versions/3.10.9/Lib/site-packages/yt_dlp"));
+        Files.createFile(withModule.resolve("__init__.py"));
+        Path python = Files.createFile(root.resolve("versions/3.10.9/python.exe"));
+        Path scriptOnly = Files.createDirectories(root.resolve("versions/3.12.4/Scripts"));
+        Path script = Files.createFile(scriptOnly.resolve("yt-dlp.exe"));
+        Files.createFile(root.resolve("versions/3.12.4/python.exe"));
+        Files.writeString(root.resolve("version"), "3.10.9\n");
+        Path work = Files.createDirectories(dir.resolve("game"));
+
+        // The global version: python -I -m yt_dlp, no cmd.exe.
+        YtDlp.Launcher global = YtDlp.resolveLauncher(shim, null, work);
+        assertEquals(List.of(python.toString(), "-I", "-X", "utf8", "-m", "yt_dlp"), global.command());
+        assertFalse(global.isShim());
+        // PYENV_VERSION wins; the first listed version that has yt-dlp is used, its Scripts exe if not a module.
+        assertEquals(List.of(script.toString()), YtDlp.resolveLauncher(shim, "9.9.9 3.12.4", work).command());
+        // A .python-version file in the working directory (or above) comes before the global version.
+        Files.writeString(dir.resolve(".python-version"), "3.12.4");
+        assertEquals(List.of(script.toString()), YtDlp.resolveLauncher(shim, "", work).command());
+        // No version with yt-dlp: the shim itself (slow, but it works).
+        YtDlp.Launcher fallback = YtDlp.resolveLauncher(shim, "9.9.9", work);
+        assertEquals(List.of(shim.toString()), fallback.command());
+        assertTrue(fallback.isShim());
+        // A real executable runs as is; a .bat that is not a pyenv shim too.
+        Path exe = Files.createFile(dir.resolve("yt-dlp.exe"));
+        assertEquals(List.of(exe.toString()), YtDlp.resolveLauncher(exe, null, work).command());
+        Path otherBat = Files.createFile(work.resolve("yt-dlp.cmd"));
+        assertEquals(List.of(otherBat.toString()), YtDlp.resolveLauncher(otherBat, null, work).command());
+    }
+
+    @Test
+    void pairsPrintedIdsAndUrls() {
+        Map<String, URL> found = new LinkedHashMap<>();
+        YtDlp.UrlLineParser parser = new YtDlp.UrlLineParser(new LinkedHashSet<>(List.of("K4DyBUG242c", "DArzZ3RvejU", "LLuShq1I19w")), found::put);
+        parser.accept("Deprecated Feature: Support for Python version 3.10 has been deprecated.");
+        parser.accept("K4DyBUG242c");
+        parser.accept("https://rr4---sn-x.googlevideo.com/videoplayback?expire=1765432100&itag=140");
+        parser.accept("DArzZ3RvejU");
+        parser.accept("LLuShq1I19w\r");
+        parser.accept("https://rr8---sn-x.googlevideo.com/videoplayback?expire=1765432200");
+        parser.accept("https://stray.example/no-id-before");
+        assertEquals(List.of("K4DyBUG242c", "LLuShq1I19w"), List.copyOf(found.keySet()));
+        assertEquals("https://rr8---sn-x.googlevideo.com/videoplayback?expire=1765432200", found.get("LLuShq1I19w").toString());
+    }
+
+    @Test
+    void unpacksOnedirBuild(@TempDir Path dir) throws IOException {
+        Path zip = dir.resolve("yt-dlp_win.zip");
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
+            for (String name : List.of("_internal/", "_internal/python312.dll", "_internal/yt-dlp-helper.exe", "yt-dlp.exe")) {
+                out.putNextEntry(new ZipEntry(name));
+                if (!name.endsWith("/")) {
+                    out.write(name.getBytes(StandardCharsets.UTF_8));
+                }
+                out.closeEntry();
+            }
+        }
+
+        Path into = dir.resolve("onedir");
+        assertEquals(into.resolve("yt-dlp.exe").toAbsolutePath().normalize(), YtDlpInstaller.unzip(zip, into));
+        assertTrue(Files.isRegularFile(into.resolve("_internal/python312.dll")));
+
+        Path evil = dir.resolve("evil.zip");
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(evil))) {
+            out.putNextEntry(new ZipEntry("../outside.exe"));
+            out.closeEntry();
+        }
+
+        assertThrows(IOException.class, () -> YtDlpInstaller.unzip(evil, dir.resolve("evil")));
+        assertFalse(Files.exists(dir.resolve("outside.exe")));
+    }
+
+    @Test
     void picksReleaseAsset() {
+        assertEquals("yt-dlp_win.zip", YtDlpInstaller.onedirAssetName("Windows 11", "amd64"));
+        assertEquals("yt-dlp_win_arm64.zip", YtDlpInstaller.onedirAssetName("Windows 11", "aarch64"));
+        assertEquals("yt-dlp_win_x86.zip", YtDlpInstaller.onedirAssetName("Windows 10", "x86"));
+        assertNull(YtDlpInstaller.onedirAssetName("Linux", "amd64"));
         assertEquals("yt-dlp.exe", YtDlpInstaller.assetName("Windows 11", "amd64"));
         assertEquals("yt-dlp_arm64.exe", YtDlpInstaller.assetName("Windows 11", "aarch64"));
         assertEquals("yt-dlp_x86.exe", YtDlpInstaller.assetName("Windows 10", "x86"));
