@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.hud.elements;
 
+import com.mentalfrostbyte.jello.hud.HudBlur;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudState;
@@ -8,8 +9,8 @@ import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 import org.newdawn.slick.TrueTypeFont;
@@ -80,7 +81,7 @@ public final class InventoryElement implements SigmaHudElement {
             int screenY = layout.resolveY(HudState.height(), HEIGHT);
             RenderUtil.drawBlurredBackground(screenX, screenY, screenX + WIDTH, screenY + HEIGHT);
             BlurEngine.drawBlur(screenX, screenY, WIDTH, HEIGHT);
-            BlurEngine.endBlur();
+            HudBlur.endBlur();
             RenderUtil.restoreScissor();
         }
 

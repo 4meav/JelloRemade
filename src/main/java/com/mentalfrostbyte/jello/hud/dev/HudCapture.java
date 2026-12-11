@@ -281,9 +281,29 @@ public final class HudCapture {
         }));
         STEPS.add(new Step(17700, () -> capture(mc, "brainfreeze")));
         STEPS.add(new Step(17800, () -> mc.gui.setScreen(null)));
-        STEPS.add(new Step(18000, () -> {
+        // The watermark with no Sigma HUD module after it (how the other lanes' harnesses run).
+        STEPS.add(new Step(17900, () -> {
+            for (Module module : Client.getInstance().moduleManager.getModules()) {
+                if (module.enabled) {
+                    paused.add(module);
+                    module.enabled = false;
+                    EventBus.unregister(module);
+                    module.onDisable();
+                }
+            }
+        }));
+        STEPS.add(new Step(19000, () -> capture(mc, "watermark_only")));
+        STEPS.add(new Step(19100, () -> {
+            for (Module module : paused) {
+                forceEnable(module.getName());
+            }
+            paused.clear();
+        }));
+        STEPS.add(new Step(19300, () -> {
         }));
     }
+
+    private static final List<Module> paused = new ArrayList<>();
 
     private static void forceEnable(String name) {
         Module module = Client.getInstance().moduleManager.getModuleByName(name);
