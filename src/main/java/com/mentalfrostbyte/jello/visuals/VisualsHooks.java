@@ -20,6 +20,14 @@ public final class VisualsHooks {
     /** The active detached camera (Freecam or FreeLook), or null for the vanilla camera. */
     public static @Nullable CameraController camera;
 
+    // ---- Camera: FOV ---------------------------------------------------------------------------------------------
+
+    /**
+     * World FOV in degrees that stands in for the FOV option, or a negative value for the option. Sprint/speed, fluid
+     * and death effects still apply on top, and Zoom divides the result. For the custom-FOV module.
+     */
+    public static float baseFov = -1.0F;
+
     // ---- Camera: Zoom --------------------------------------------------------------------------------------------
 
     /** Zoom: the FOV divisor the zoom is easing towards (1 = no zoom). */
@@ -123,6 +131,7 @@ public final class VisualsHooks {
     /** Resets every switch to vanilla (used when the client mode changes or on shutdown). */
     public static void resetAll() {
         camera = null;
+        baseFov = -1.0F;
         zoomTarget = 1.0F;
         zoomCurrent = 1.0F;
         zoomLastNanos = 0L;
