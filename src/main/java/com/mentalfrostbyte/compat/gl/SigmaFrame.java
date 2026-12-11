@@ -68,6 +68,14 @@ public final class SigmaFrame {
 
         updateScaleFactor();
         GlState.beginFrame(renderState, scaleFactor, hudContext);
+        if (!hudContext) {
+            FramebufferReadback.onScreenFrame();
+        }
+    }
+
+    /** Called once per frame after vanilla drew the GUI (frame readback for {@code glReadPixels}). */
+    public static void afterGuiRendered() {
+        FramebufferReadback.afterGui();
     }
 
     public static void end() {
