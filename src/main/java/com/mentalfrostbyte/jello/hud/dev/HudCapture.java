@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.hud.HudLayout;
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
@@ -220,7 +221,14 @@ public final class HudCapture {
         STEPS.add(new Step(10300, () -> capture(mc, "scoreboard")));
         // TabGUI navigation through EventKeyPress (GLFW codes, as lane A fires them).
         STEPS.add(new Step(10400, () -> key(GLFW.GLFW_KEY_DOWN)));
-        STEPS.add(new Step(10500, () -> key(GLFW.GLFW_KEY_RIGHT)));
+        // Without HQ blur TabGUI's backdrop is a vertical gradient of sampled screen colours (per-vertex colours:
+        // needs GL_SMOOTH). The samples ease in over several frames.
+        STEPS.add(new Step(10500, () -> {
+            key(GLFW.GLFW_KEY_RIGHT);
+            GuiManager.get().setHqIngameBlur(false);
+        }));
+        STEPS.add(new Step(10950, () -> capture(mc, "tabgui_open_no_hq_blur")));
+        STEPS.add(new Step(11050, () -> GuiManager.get().setHqIngameBlur(true)));
         STEPS.add(new Step(11300, () -> capture(mc, "tabgui_open")));
         STEPS.add(new Step(11400, () -> key(GLFW.GLFW_KEY_LEFT)));
         STEPS.add(new Step(11500, () -> command(mc, "scoreboard objectives remove m6")));
