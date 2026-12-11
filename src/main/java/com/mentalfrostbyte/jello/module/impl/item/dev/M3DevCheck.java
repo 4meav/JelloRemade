@@ -1,0 +1,428 @@
+package com.mentalfrostbyte.jello.module.impl.item.dev;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.impl.item.AutoArmor;
+import com.mentalfrostbyte.jello.module.impl.item.AutoEat;
+import com.mentalfrostbyte.jello.module.impl.item.AutoReplenish;
+import com.mentalfrostbyte.jello.module.impl.item.AutoTools;
+import com.mentalfrostbyte.jello.module.impl.item.AutoTotem;
+import com.mentalfrostbyte.jello.module.impl.item.ChestStealer;
+import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
+import com.mentalfrostbyte.jello.module.impl.player.AutoRespawn;
+import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.logging.LogUtils;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.FileUtil;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Development-only in-game check of lane M3's modules (temporary, like F2's compat test screen).
+ * <p>With the environment variable {@code SIGMA_M3_TEST} set in a development launch, it picks the Jello mode,
+ * creates a superflat survival world with cheats, and runs one scenario per module: it sets up items with commands,
+ * enables the module, waits for the expected inventory state and logs {@code [M3TEST] PASS/FAIL <step>}. With
+ * {@code SIGMA_M3_TEST_OUT} set to a directory it saves a screenshot per reported step there and writes
+ * {@code m3-test-results.txt}. The game closes when all steps ran. Inert in a normal launch.
+ * <p>Modules marked {@code @InDevelopment} cannot be enabled, so their steps fail until the annotation is lifted.
+ */
+public final class M3DevCheck {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final boolean ENABLED = System.getenv("SIGMA_M3_TEST") != null;
+    private static final @Nullable String OUT_DIR = System.getenv("SIGMA_M3_TEST_OUT");
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
+
+    private enum Phase { START, LOADING, SETTLE, RUN, DONE }
+
+    /** One step: {@code action} once, then wait until {@code until} holds (PASS) or {@code ticks} ran out (FAIL). */
+    private record Step(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report) {
+    }
+
+    private static Phase phase = Phase.START;
+    private static int phaseTicks;
+    private static final Deque<Step> steps = new ArrayDeque<>();
+    private static @Nullable Step current;
+    private static int stepTicks;
+    private static final List<String> results = new ArrayList<>();
+    private static @Nullable LocalPlayer deathWitness;
+
+    private M3DevCheck() {
+    }
+
+    /** From the client tick (mixin {@code player.dev.MinecraftM3DevMixin}). */
+    public static void tick(Minecraft mc) {
+        if (!ENABLED || phase == Phase.DONE || !FabricLoader.getInstance().isDevelopmentEnvironment()) {
+            return;
+        }
+
+        try {
+            switch (phase) {
+                case START -> start(mc);
+                case LOADING -> {
+                    if (mc.player != null && mc.level != null && mc.gui.screen() == null) {
+                        phase = Phase.SETTLE;
+                        phaseTicks = 0;
+                    }
+                }
+                case SETTLE -> {
+                    if (++phaseTicks >= 60) {
+                        plan();
+                        phase = Phase.RUN;
+                    }
+                }
+                case RUN -> run(mc);
+                default -> {
+                }
+            }
+        } catch (Throwable throwable) {
+            LOGGER.error("[M3TEST] harness error", throwable);
+            finish(mc);
+        }
+    }
+
+    private static void start(Minecraft mc) throws IOException {
+        if (mc.gui.overlay() != null || mc.gui.screen() == null) {
+            return;
+        }
+
+        mc.options.pauseOnLostFocus = false;
+        if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+            Client.getInstance().setupClient(ClientMode.JELLO);
+        }
+
+        LevelSettings settings = new LevelSettings("M3 test", GameType.SURVIVAL,
+                new LevelSettings.DifficultySettings(Difficulty.EASY, false, false), true, WorldDataConfiguration.DEFAULT);
+        String folder = FileUtil.findAvailableName(mc.getLevelSource().getBaseDir(), "M3 test", "");
+        LOGGER.info("[M3TEST] creating world {}", folder);
+        mc.createWorldOpenFlows().createFreshLevel(folder, settings, new WorldOptions("m3".hashCode(), false, false),
+                WorldPresets::createTestWorldDimensions, new TitleScreen());
+        phase = Phase.LOADING;
+    }
+
+    private static void run(Minecraft mc) {
+        if (mc.gui.screen() instanceof PauseScreen) {
+            mc.gui.setScreen(null);
+        }
+
+        if (current == null) {
+            current = steps.poll();
+            if (current == null) {
+                finish(mc);
+                return;
+            }
+            stepTicks = 0;
+            try {
+                current.action().run();
+            } catch (Throwable throwable) {
+                record(mc, false, current.name() + " (action threw " + throwable + ")");
+                current = null;
+                return;
+            }
+        }
+
+        stepTicks++;
+        Step step = current;
+        if (step.until() == null) {
+            if (stepTicks >= step.ticks()) {
+                current = null;
+            }
+            return;
+        }
+
+        boolean done;
+        try {
+            done = stepTicks >= 2 && step.until().getAsBoolean();
+        } catch (Throwable throwable) {
+            done = false;
+        }
+
+        if (done) {
+            if (step.report()) {
+                record(mc, true, step.name() + " (" + stepTicks + " ticks)");
+            }
+            current = null;
+        } else if (stepTicks >= step.ticks()) {
+            record(mc, false, step.name() + " (timed out after " + stepTicks + " ticks)");
+            current = null;
+        }
+    }
+
+    // -------------------------------------------------------------------------------------------------------------
+    // Scenarios
+
+    private static void plan() {
+        Minecraft mc = Minecraft.getInstance();
+        add("setup", () -> cmd("time set day", "weather clear", "kill @e[type=!player]", "clear @s"), null, 20, false);
+
+        // AutoRespawn: dies, and a new player entity is alive without the death screen.
+        add("AutoRespawn enable", () -> enable(AutoRespawn.class), () -> isEnabled(AutoRespawn.class), 5, false);
+        add("AutoRespawn respawns", () -> {
+            deathWitness = mc.player;
+            cmd("kill @s");
+        }, () -> mc.player != null && mc.player != deathWitness && mc.player.isAlive() && !(mc.gui.screen() instanceof DeathScreen), 120, true);
+        add("AutoRespawn off", () -> disable(AutoRespawn.class), null, 20, false);
+
+        // AutoTotem (Strict): a totem in the main inventory moves to the offhand.
+        add("AutoTotem enable", () -> {
+            cmd("clear @s", "item replace entity @s inventory.4 with totem_of_undying");
+            enable(AutoTotem.class);
+        }, () -> isEnabled(AutoTotem.class), 5, false);
+        add("AutoTotem equips offhand", () -> {
+        }, () -> mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING) && count(Items.TOTEM_OF_UNDYING) == 0, 60, true);
+        add("AutoTotem off", () -> {
+            disable(AutoTotem.class);
+            cmd("clear @s");
+        }, null, 10, false);
+
+        // AutoArmor: equips four pieces from the inventory, then upgrades the chestplate.
+        add("AutoArmor enable", () -> {
+            cmd("clear @s", "item replace entity @s inventory.0 with iron_helmet",
+                    "item replace entity @s inventory.1 with diamond_chestplate",
+                    "item replace entity @s inventory.2 with leather_leggings",
+                    "item replace entity @s inventory.3 with golden_boots");
+            enable(AutoArmor.class);
+        }, () -> isEnabled(AutoArmor.class), 5, false);
+        add("AutoArmor equips all four", () -> {
+        }, () -> worn(EquipmentSlot.HEAD, Items.IRON_HELMET) && worn(EquipmentSlot.CHEST, Items.DIAMOND_CHESTPLATE)
+                && worn(EquipmentSlot.LEGS, Items.LEATHER_LEGGINGS) && worn(EquipmentSlot.FEET, Items.GOLDEN_BOOTS), 160, true);
+        add("AutoArmor upgrades chestplate", () -> cmd("item replace entity @s inventory.5 with netherite_chestplate"),
+                () -> worn(EquipmentSlot.CHEST, Items.NETHERITE_CHESTPLATE) && count(Items.DIAMOND_CHESTPLATE) == 1, 100, true);
+        add("AutoArmor off", () -> {
+            disable(AutoArmor.class);
+            cmd("clear @s");
+        }, null, 10, false);
+
+        // AutoReplenish: tops up a low hotbar stack, then refills an emptied slot.
+        add("AutoReplenish enable", () -> {
+            cmd("clear @s", "item replace entity @s hotbar.0 with cobblestone 64", "item replace entity @s inventory.0 with cobblestone 64");
+            mc.player.getInventory().setSelectedSlot(0);
+            enable(AutoReplenish.class);
+        }, null, 20, false);
+        add("AutoReplenish tops up low stack", () -> cmd("item replace entity @s hotbar.0 with cobblestone 3"),
+                () -> hotbar(0).is(Items.COBBLESTONE) && hotbar(0).getCount() == 64, 80, true);
+        add("AutoReplenish refills empty slot", () -> cmd("item replace entity @s hotbar.0 with air"),
+                () -> hotbar(0).is(Items.COBBLESTONE), 80, true);
+        add("AutoReplenish off", () -> {
+            disable(AutoReplenish.class);
+            cmd("clear @s");
+        }, null, 10, false);
+
+        // ChestStealer: takes the good items from an opened chest, leaves the junk, closes it; then Aura opens one.
+        add("ChestStealer place", () -> {
+            cmd("clear @s", "setblock ~2 ~ ~ chest{Items:[{Slot:0b,id:\"minecraft:diamond\",count:5},"
+                    + "{Slot:1b,id:\"minecraft:iron_ingot\",count:7},{Slot:2b,id:\"minecraft:stick\",count:3}]}");
+            enable(ChestStealer.class);
+        }, null, 20, false);
+        add("ChestStealer loots and closes", () -> openChest(mc.player.blockPosition().east(2)),
+                () -> count(Items.DIAMOND) == 5 && count(Items.IRON_INGOT) == 7 && count(Items.STICK) == 0 && mc.gui.screen() == null, 120, true);
+        add("ChestStealer Aura opens and loots", () -> {
+            cmd("setblock ~-2 ~ ~ chest{Items:[{Slot:0b,id:\"minecraft:gold_ingot\",count:4}]}");
+            setting(ChestStealer.class, "Aura", true);
+        }, () -> count(Items.GOLD_INGOT) == 4 && mc.gui.screen() == null, 200, true);
+        add("ChestStealer off", () -> {
+            setting(ChestStealer.class, "Aura", false);
+            disable(ChestStealer.class);
+            cmd("clear @s", "setblock ~2 ~ ~ air", "setblock ~-2 ~ ~ air");
+        }, null, 10, false);
+
+        // AutoTool: swaps a pickaxe in from the inventory, selects one in the hotbar, switches back on release.
+        add("AutoTool place", () -> {
+            cmd("clear @s", "setblock ~2 ~1 ~ stone", "item replace entity @s inventory.0 with diamond_pickaxe");
+            mc.player.getInventory().setSelectedSlot(0);
+            enable(AutoTools.class);
+        }, null, 20, false);
+        add("AutoTool swaps pickaxe in from inventory", () -> aimAndAttack(mc.player.blockPosition().east(2).above()),
+                () -> mc.player.getMainHandItem().is(Items.DIAMOND_PICKAXE), 40, true);
+        add("AutoTool hotbar place", () -> {
+            mc.options.keyAttack.setDown(false);
+            cmd("clear @s", "setblock ~2 ~1 ~ stone", "item replace entity @s hotbar.4 with diamond_pickaxe");
+            mc.player.getInventory().setSelectedSlot(0);
+        }, null, 20, false);
+        add("AutoTool selects hotbar pickaxe", () -> aimAndAttack(mc.player.blockPosition().east(2).above()),
+                () -> mc.player.getInventory().getSelectedSlot() == 4, 40, true);
+        add("AutoTool switches back", () -> mc.options.keyAttack.setDown(false),
+                () -> mc.player.getInventory().getSelectedSlot() == 0, 40, true);
+        add("AutoTool off", () -> {
+            disable(AutoTools.class);
+            cmd("clear @s", "setblock ~2 ~1 ~ air");
+        }, null, 10, false);
+
+        // AutoEat: below the hunger threshold it eats bread from the hotbar and selects the old slot again.
+        add("AutoEat enable", () -> {
+            cmd("clear @s", "item replace entity @s hotbar.3 with bread 8");
+            mc.player.getInventory().setSelectedSlot(0);
+            enable(AutoEat.class);
+        }, null, 20, false);
+        add("AutoEat eats and swaps back", () -> setFood(10),
+                () -> mc.player.getFoodData().getFoodLevel() >= 16 && !mc.player.isUsingItem()
+                        && mc.player.getInventory().getSelectedSlot() == 0 && count(Items.BREAD) <= 6, 300, true);
+        add("AutoEat off", () -> {
+            disable(AutoEat.class);
+            cmd("clear @s");
+        }, null, 10, false);
+
+        // Lets the last screenshot readback finish before the game stops.
+        add("end", () -> {
+        }, null, 40, false);
+    }
+
+    // -------------------------------------------------------------------------------------------------------------
+    // Helpers
+
+    private static void add(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report) {
+        steps.add(new Step(name, action, until, ticks, report));
+    }
+
+    private static void cmd(String... commands) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        for (String command : commands) {
+            player.connection.sendCommand(command);
+        }
+    }
+
+    private static void enable(Class<? extends Module> type) {
+        Module module = Client.getInstance().getModule(type);
+        module.setEnabled(true);
+        if (!module.isEnabled()) {
+            LOGGER.warn("[M3TEST] {} could not be enabled (still @InDevelopment?)", module.getName());
+        }
+    }
+
+    private static boolean isEnabled(Class<? extends Module> type) {
+        return Client.getInstance().getModule(type).isEnabled();
+    }
+
+    private static void disable(Class<? extends Module> type) {
+        Client.getInstance().getModule(type).setEnabled(false);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void setting(Class<? extends Module> type, String name, Object value) {
+        Setting setting = Client.getInstance().getModule(type).getSettingMap().get(name);
+        setting.setCurrentValue(value);
+    }
+
+    private static int count(Item item) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        int total = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.is(item)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
+    private static ItemStack hotbar(int slot) {
+        return Minecraft.getInstance().player.getInventory().getItem(slot);
+    }
+
+    private static boolean worn(EquipmentSlot slot, Item item) {
+        return Minecraft.getInstance().player.getItemBySlot(slot).is(item);
+    }
+
+    private static void openChest(BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.WEST, pos, false);
+        mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+    }
+
+    private static void aimAndAttack(BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        float[] rotation = ItemModuleUtil.rotationTo(Vec3.atCenterOf(pos));
+        mc.player.setYRot(rotation[0]);
+        mc.player.setXRot(rotation[1]);
+        mc.options.keyAttack.setDown(true);
+    }
+
+    /** Sets the food level on the integrated server; the client learns it from the next health packet. */
+    private static void setFood(int food) {
+        Minecraft mc = Minecraft.getInstance();
+        IntegratedServer server = mc.getSingleplayerServer();
+        UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null) {
+                player.getFoodData().setFoodLevel(food);
+                player.getFoodData().setSaturation(0.0F);
+            }
+        });
+    }
+
+    private static void record(Minecraft mc, boolean pass, String what) {
+        String line = (pass ? "PASS " : "FAIL ") + what;
+        results.add(line);
+        LOGGER.info("[M3TEST] {}", line);
+        if (OUT_DIR != null) {
+            String slug = what.replaceAll(" \\(.*", "").toLowerCase().replaceAll("[^a-z0-9]+", "-");
+            File file = new File(OUT_DIR, LocalTime.now().format(TIME) + "-" + slug + (pass ? "" : "-FAIL") + ".png");
+            Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> save(image, file));
+        }
+    }
+
+    private static void save(NativeImage image, File file) {
+        try (image) {
+            Files.createDirectories(file.getAbsoluteFile().getParentFile().toPath());
+            image.writeToFile(file);
+        } catch (IOException e) {
+            LOGGER.error("[M3TEST] could not save {}", file, e);
+        }
+    }
+
+    private static void finish(Minecraft mc) {
+        phase = Phase.DONE;
+        mc.options.keyAttack.setDown(false);
+        long passed = results.stream().filter(line -> line.startsWith("PASS")).count();
+        String summary = "M3 in-game check: " + passed + "/" + results.size() + " passed";
+        LOGGER.info("[M3TEST] {}", summary);
+        if (OUT_DIR != null) {
+            try {
+                List<String> lines = new ArrayList<>(results);
+                lines.add(summary);
+                Files.createDirectories(new File(OUT_DIR).toPath());
+                Files.write(new File(OUT_DIR, "m3-test-results.txt").toPath(), lines);
+            } catch (IOException e) {
+                LOGGER.error("[M3TEST] could not write results", e);
+            }
+        }
+        mc.stop();
+    }
+}

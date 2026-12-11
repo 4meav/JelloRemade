@@ -1,4 +1,4 @@
-# Latest state (2026-12-11 02:15 PST)
+# Latest state (2026-12-11 ~02:40 PST): PHASE 1 RUNNING
 
 ## Project
 Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fork) to a client-only **Fabric mod on Minecraft 26.3**.
@@ -23,7 +23,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - MC 26.3
 
 ## State of `main`
-- **Tip:** `a870e0c` (F2 done: startup pipeline preload, RenderUtil restores). Before that: `605212b` (F1 CR-1 legacy names `a4d2ab1`, F4 done `605212b`; 25/25 tests). Earlier: `06abe83`. F2 backend and 129 assets (`13e1107`); Baritone 1.20.0 bundled (`6d59f43`, SHA-256 checked against the GitHub release digest); F1 done (`06abe83`). 24/24 tests.
+- **Tip:** `a39c048` (Phase 1 merges: D clickSlot `7b766c7`, M4 `2d84386`, M1 `7277b03`, A batch 1 `3778d3a`, M3 `804f0c5`, W2 `719c592`, C1 batch 1 `a39c048`). Build green, 30/30 tests, runClient boots clean. contracts-v1 = `b7abff9`. Test fix CR-M3-4 = `7968ae1`.
 - **Screens:** new-client SwitchScreen and LoadingScreen verified (`SigmaRemade-progress/f4/`); old-client targets in `SigmaRemade-progress/v/`.
 - **Verified:** build green, 22/22 tests pass, and `runClient` boots ("Sigma 5.1.0b16 loaded", no mixin errors).
 - **Merged:**
@@ -66,6 +66,19 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - **F2:** done (`a870e0c`); now lane B. Priorities: M4 R1–R3 (world mode, boxes, stencil), V's blend/lastBind behaviours, `GalleryGL.textState` hook.
 - **Ownership:** Maps-only helpers → W2. C1 switches to `KeyManager.Bound/BindType` and deletes KeybindTypes/KeybindTypesWrapper.
 
+## Phase 1 (started at contracts-v1)
+- **Lane mapping:** F1→A, F2→B, F3→D, F4→C1. Wave 2 left prep mode: drafts move from `prep/<lane>/` into `src/` over the stubs in `docs/MODULE_OWNERSHIP.md`.
+- **Ownership transferred:** module stubs → module lanes; pathing, waypoint and WaypointsManager → W1; hud and NotificationManager → M6; AccountManager and MusicManager → C2. Textbox (classic clickgui) → C1.
+- **Frozen** (changes only via `docs/CONTRACT_CHANGES.md`): build files, fabric.mod.json, Client, ModuleManager, ModuleRegistry (D applies additions), events, the Module/settings API, and the pathing/waypoint/hud/notification/command interfaces.
+- **Lanes report** `hand-in @sha: <what>`; the integrator merges continuously.
+- **Checkpoint reports:** 05:00, 06:30, 08:00, 09:30 PST.
+
+## Phase 1 blockers (as of ~03:00)
+- W1 pathing merged (`b0f3a03`). W2 is verifying Goto end to end with a dev harness (`mixin/w2dev`, env `SIGMA_W2_TEST`; remove in Phase 2). Map tiles are still pending from W1.
+- The 12 M4 modules are blocked on A's EventRender3D plus B's world mode (R1/R2).
+- M1 is blocked on D's RotationService, CombatUtil and EntityUtil bodies.
+- SCREEN-bind dispatch is with A. Profile restores are with D.
+
 ## Integrator procedure
 - **Merging:** merge on hand-in with `--no-ff`, check paths against ownership, run `gradlew build`, and message the dependent lanes.
 - **Messages:** SendMessage needs the full listed name plus the `[ref]` from ListAgents. The short names (lane-f1) don't resolve.
@@ -74,7 +87,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 | Milestone | Expected |
 |---|---|
 | First Sigma pixels | done 02:06 (F2 compat test screen) |
-| contracts-v1 | about 03:30 |
+| contracts-v1 | done ~02:40 (b7abff9) |
 | Checkpoints | 05:00 / 06:30 / 08:00 |
 | Phase 2 | from 09:30 |
 | Day-one release jar | about 11:30 PST |

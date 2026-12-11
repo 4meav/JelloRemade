@@ -19,6 +19,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.KeyboardHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SnakeHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SpotlightHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.buttons.JelloOptionsButton;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.mixin.gui.LoadingOverlayAccessor;
 import com.mojang.blaze3d.platform.Window;
@@ -26,7 +27,9 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.Overlay;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
@@ -245,6 +248,16 @@ public class GuiManager {
             return new SigmaScreenHost(new SwitchScreen(), SwitchScreen::new, screen);
         }
 
+        if (screen instanceof PauseScreen && !(screen instanceof JelloOptionsButton)) {
+            // The pause menu with the "Jello for Sigma Options" button (old method33457).
+            try {
+                return new JelloOptionsButton();
+            } catch (RuntimeException e) {
+                LOGGER.error("Error creating the Sigma pause menu", e);
+                return screen;
+            }
+        }
+
         if (title) {
             if (clientMode == ClientMode.NOADDONS) {
                 return new NoAddonHolder();
@@ -427,6 +440,29 @@ public class GuiManager {
         }
 
         return null;
+    }
+
+    /**
+     * Opens the Sigma screen bound by name (a {@code KeyManager} screen target such as "Click GUI"), as the old
+     * {@code ModuleKeyPress} did for SCREEN binds. Returns false for an unknown name or a screen without a replacement.
+     */
+    public boolean openScreenByName(String name) {
+        Class<? extends net.minecraft.client.gui.screens.Screen> holder = name == null ? null : this.method33477(name);
+        if (holder == null) {
+            return false;
+        }
+
+        try {
+            net.minecraft.client.gui.screens.Screen screen = holder.getDeclaredConstructor(Component.class).newInstance(Component.literal(name));
+            if (this.hasReplacement(screen)) {
+                Minecraft.getInstance().gui.setScreen(screen);
+                return true;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOGGER.error("Error opening screen {}", name, e);
+        }
+
+        return false;
     }
 
     public String getNameForTarget(Class<? extends net.minecraft.client.gui.screens.Screen> screen) {
