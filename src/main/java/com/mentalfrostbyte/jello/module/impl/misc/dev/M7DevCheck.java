@@ -85,7 +85,7 @@ import java.util.function.BooleanSupplier;
 /**
  * TODO(release-remove): development-only in-game check of lane M7's modules (pattern: lane M3's {@code M3DevCheck}).
  * <p>With the environment variable {@code SIGMA_M7_TEST} set in a development launch, it picks the Jello mode, enables
- * ServerSpoof (the brand goes out at login), creates a superflat survival world with cheats and runs one scenario per
+ * FakeForge (the brand goes out at login), creates a superflat survival world with cheats and runs one scenario per
  * module, measuring what the module actually did (blocks gone, ticks per second, chat lines, notifications,
  * waypoints, screens). It logs {@code [M7TEST] PASS/FAIL <step>}; with {@code SIGMA_M7_TEST_OUT} set to a directory it
  * saves a screenshot per reported step and writes {@code m7-test-results.txt}. {@code SIGMA_M7_TEST_ONLY}
@@ -176,7 +176,7 @@ public final class M7DevCheck {
 				chat.add(message.getString());
 			}
 		});
-		// The brand is sent while logging in, so ServerSpoof must be on before the world exists.
+		// The brand is sent while logging in, so FakeForge must be on before the world exists.
 		enable(FakeForge.class);
 
 		LevelSettings settings = new LevelSettings("M7 test", GameType.SURVIVAL,
@@ -247,10 +247,10 @@ public final class M7DevCheck {
 		Minecraft mc = Minecraft.getInstance();
 		add("setup", () -> cmd("time set day", "weather clear", "kill @e[type=!player]", "clear @s"), null, 20, false);
 
-		// ServerSpoof: the brand sent at login was the spoofed one (enabled before the world was created).
-		add("ServerSpoof brand", () -> {
+		// FakeForge: the brand sent at login was the spoofed one (enabled before the world was created).
+		add("FakeForge brand", () -> {
 		}, () -> "fml,forge".equals(sentBrand), 10, true);
-		add("ServerSpoof off", () -> disable(FakeForge.class), null, 2, false);
+		add("FakeForge off", () -> disable(FakeForge.class), null, 2, false);
 
 		if (wanted("Timer")) {
 			// Timer: default 2.0 doubles the client tick rate: 40 ticks take about one second instead of two.
@@ -260,46 +260,46 @@ public final class M7DevCheck {
 			add("Timer resets on disable", () -> disable(Timer.class), () -> GameTimer.getSpeed() == 1.0F, 10, true);
 		}
 
-		if (wanted("SpeedMine")) {
-			// SpeedMine: stone by hand (about 150 ticks), held attack, timed without and then with the module ("Break
+		if (wanted("FastBreak")) {
+			// FastBreak: stone by hand (about 150 ticks), held attack, timed without and then with the module ("Break
 			// at" 0.8 saves about 20%). The second stone is elsewhere: re-mining the same position takes vanilla's
 			// "continue" path, which is checked separately below.
 			BlockPos target = base.offset(2, 1, 0);
 			BlockPos target2 = base.offset(2, 1, 1);
-			add("SpeedMine setup", () -> cmd("clear @s", "setblock " + pos(target) + " stone"), null, 10, false);
-			add("SpeedMine baseline", () -> holdAttackOn(target), () -> {
+			add("FastBreak setup", () -> cmd("clear @s", "setblock " + pos(target) + " stone"), null, 10, false);
+			add("FastBreak baseline", () -> holdAttackOn(target), () -> {
 				if (isAir(target)) {
 					baselineTicks = stepTicks;
 					return true;
 				}
 				return false;
 			}, 250, true);
-			add("SpeedMine release", () -> releaseAttack(), null, 10, false);
-			add("SpeedMine reset", () -> {
+			add("FastBreak release", () -> releaseAttack(), null, 10, false);
+			add("FastBreak reset", () -> {
 				cmd("setblock " + pos(target2) + " stone");
 				enable(FastBreak.class);
 			}, null, 10, false);
-			add("SpeedMine breaks faster", () -> holdAttackOn(target2), () -> {
+			add("FastBreak breaks faster", () -> holdAttackOn(target2), () -> {
 				if (miningTicks == 0 && isAir(target2)) {
 					miningTicks = stepTicks;
-					LOGGER.info("[M7TEST] SpeedMine: {} ticks vs {} without", miningTicks, baselineTicks);
+					LOGGER.info("[M7TEST] FastBreak: {} ticks vs {} without", miningTicks, baselineTicks);
 				}
 				// Still air 20 ticks later: the server accepted the early break instead of putting the block back.
 				return miningTicks > 0 && miningTicks < baselineTicks * 0.9 && stepTicks >= miningTicks + 20 && isAir(target2);
 			}, 250, true);
-			add("SpeedMine release 2", () -> releaseAttack(), null, 10, false);
-			add("SpeedMine same spot", () -> {
+			add("FastBreak release 2", () -> releaseAttack(), null, 10, false);
+			add("FastBreak same spot", () -> {
 				miningTicks = 0;
 				cmd("setblock " + pos(target2) + " stone");
 			}, null, 10, false);
-			add("SpeedMine faster on the same spot", () -> holdAttackOn(target2), () -> {
+			add("FastBreak faster on the same spot", () -> holdAttackOn(target2), () -> {
 				if (miningTicks == 0 && isAir(target2)) {
 					miningTicks = stepTicks;
-					LOGGER.info("[M7TEST] SpeedMine same spot: {} ticks vs {} without", miningTicks, baselineTicks);
+					LOGGER.info("[M7TEST] FastBreak same spot: {} ticks vs {} without", miningTicks, baselineTicks);
 				}
 				return miningTicks > 0 && miningTicks < baselineTicks * 0.9 && stepTicks >= miningTicks + 20 && isAir(target2);
 			}, 250, true);
-			add("SpeedMine off", () -> {
+			add("FastBreak off", () -> {
 				releaseAttack();
 				disable(FastBreak.class);
 			}, null, 10, false);
@@ -325,24 +325,24 @@ public final class M7DevCheck {
 			}, null, 10, false);
 		}
 
-		if (wanted("PacketLogger")) {
+		if (wanted("PacketDumper")) {
 			Path file = Client.getInstance().file.toPath().resolve("latest_packets.txt");
-			add("PacketLogger on", () -> enable(PacketDumper.class), null, 40, false);
-			add("PacketLogger writes packets", () -> {
+			add("Packet dumper on", () -> enable(PacketDumper.class), null, 40, false);
+			add("Packet dumper writes packets", () -> {
 			}, () -> fileContains(file, "	-->	") && fileContains(file, "	<--	"), 100, true);
-			add("PacketLogger off", () -> disable(PacketDumper.class), null, 5, false);
+			add("Packet dumper off", () -> disable(PacketDumper.class), null, 5, false);
 		}
 
-		if (wanted("BetterChat")) {
-			// BetterChat: an invite link is hidden, an ordinary line is not.
-			add("BetterChat on", () -> {
+		if (wanted("ChatCleaner")) {
+			// ChatCleaner: an invite link is hidden, an ordinary line is not.
+			add("ChatCleaner on", () -> {
 				enable(ChatCleaner.class);
 				chat.clear();
 			}, null, 5, false);
-			add("BetterChat hides spam", () -> cmd("tellraw @s \"<Bob> join discord.gg/m7test now\"",
+			add("ChatCleaner hides spam", () -> cmd("tellraw @s \"<Bob> join discord.gg/m7test now\"",
 					"tellraw @s \"<Bob> m7 control line\""),
 				() -> chatHas("m7 control line") && !chatHas("discord.gg/m7test"), 60, true);
-			add("BetterChat off", () -> disable(ChatCleaner.class), null, 5, false);
+			add("ChatCleaner off", () -> disable(ChatCleaner.class), null, 5, false);
 		}
 
 		if (wanted("AntiVanish")) {
@@ -689,7 +689,7 @@ public final class M7DevCheck {
 		mc.stop();
 	}
 
-	/** Records the brand the client sends while logging in (ServerSpoof). */
+	/** Records the brand the client sends while logging in (FakeForge). */
 	public static final class SendProbe {
 		@EventTarget
 		public void onSend(EventSendPacket event) {
