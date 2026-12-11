@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.gui.classic;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
@@ -30,7 +29,6 @@ import java.util.TreeMap;
  * RenderSystem calls go to {@code compat.gl} ({@code RenderSystem116}), the window width is in Sigma units, and the
  * list is a HUD-editor element. Category stays RENDER, as upstream.
  */
-@InDevelopment
 public class ActiveMods extends Module {
 	private TreeMap<Module, Animation> animations = new TreeMap<>();
 	/** Height drawn last frame, for the HUD editor's frame. */

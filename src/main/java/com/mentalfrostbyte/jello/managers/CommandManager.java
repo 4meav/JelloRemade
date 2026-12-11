@@ -3,6 +3,23 @@ package com.mentalfrostbyte.jello.managers;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.command.SigmaCommandSource;
+import com.mentalfrostbyte.jello.command.impl.Baritone;
+import com.mentalfrostbyte.jello.command.impl.Bind;
+import com.mentalfrostbyte.jello.command.impl.ClearChat;
+import com.mentalfrostbyte.jello.command.impl.Config;
+import com.mentalfrostbyte.jello.command.impl.Damage;
+import com.mentalfrostbyte.jello.command.impl.Enchant;
+import com.mentalfrostbyte.jello.command.impl.Enemy;
+import com.mentalfrostbyte.jello.command.impl.EntityDesync;
+import com.mentalfrostbyte.jello.command.impl.Friend;
+import com.mentalfrostbyte.jello.command.impl.HClip;
+import com.mentalfrostbyte.jello.command.impl.Help;
+import com.mentalfrostbyte.jello.command.impl.Hud;
+import com.mentalfrostbyte.jello.command.impl.Panic;
+import com.mentalfrostbyte.jello.command.impl.Peek;
+import com.mentalfrostbyte.jello.command.impl.Toggle;
+import com.mentalfrostbyte.jello.command.impl.VClip;
+import com.mentalfrostbyte.jello.command.impl.Waypoints;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -50,12 +67,38 @@ public class CommandManager extends Manager {
 	@Override
 	public void init() {
 		super.init();
-		// TODO(D): register the ported commands, as upstream: VClip, HClip, Damage, ClearChat, EntityDesync, Peek,
-		//  Insult, Bind, Help, Friend, Enemy, Toggle, Config, Panic, HighDPI, KillPotion, Enchant, TP.
+		if (this.commands.isEmpty()) {
+			this.registerCommands();
+		}
 		if (!chatHookInstalled) {
 			chatHookInstalled = true;
 			ClientSendMessageEvents.ALLOW_CHAT.register(message -> !this.handleChatMessage(message));
 		}
+	}
+
+	/**
+	 * Upstream's commands in upstream order, then the port's new ones. Dropped (research 03): Insult (abusive),
+	 * KillPotion (griefing), HighDPI (obsolete). TODO(D): TP needs upstream's Hypixel PlayerFinder teleport; not ported
+	 * yet.
+	 */
+	private void registerCommands() {
+		this.register(new VClip());
+		this.register(new HClip());
+		this.register(new Damage());
+		this.register(new ClearChat());
+		this.register(new EntityDesync());
+		this.register(new Peek());
+		this.register(new Bind());
+		this.register(new Help());
+		this.register(new Friend());
+		this.register(new Enemy());
+		this.register(new Toggle());
+		this.register(new Config());
+		this.register(new Panic());
+		this.register(new Enchant());
+		this.register(new Baritone());
+		this.register(new Waypoints());
+		this.register(new Hud());
 	}
 
 	/** Adds {@code command} and registers a Brigadier literal for its name and each alias. */

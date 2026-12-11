@@ -197,6 +197,25 @@ public class MapFrame extends Element {
         super.draw(partialTicks);
     }
 
+    /**
+     * W2: centres the map on a block, then pans it so the block's pin tip sits {@code tipFromTop} px below the
+     * frame's top edge (room for the editor popover underneath). Returns the tip in frame coordinates.
+     */
+    public int[] focus(int x, int z, int tipFromTop) {
+        this.method13077(x, z);
+        float chunkPx = (float) Math.max(this.widthA, this.heightA) / ((float) (this.field20649 - 1) * 2.0F);
+        this.field20650 -= (float) (this.tipOf(x, z)[1] - tipFromTop) / chunkPx;
+        return this.tipOf(x, z);
+    }
+
+    /** drawPin's projection, in frame coordinates (no xA/yA). */
+    private int[] tipOf(int x, int z) {
+        float var21 = (float) Math.max(this.widthA, this.heightA) / ((float) (this.field20649 - 1) * 2.0F);
+        float var19 = (float) x - ((float) (this.chunkPos.x() * 16) - this.field20651 * 16.0F) + 1.0F;
+        float var20 = (float) z - ((float) (this.chunkPos.z() * 16) - this.field20650 * 16.0F) + 1.0F;
+        return new int[]{Math.round(var19 * var21 / 16.0F) + this.widthA / 2, Math.round(var20 * var21 / 16.0F) + this.heightA / 2 + 4};
+    }
+
     /** One map pin; the old loop body, scaled around the pin's tip. */
     private void drawPin(Waypoint waypoint, int var6, float scale) {
         float var17 = (float) (this.chunkPos.x() * 16) - this.field20651 * 16.0F;

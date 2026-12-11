@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
@@ -49,7 +48,7 @@ public class LowHopSpeed extends Module {
             this.moveSpeed = Math.max(MovementUtil.lowHopSpeed(), this.moveSpeed * 0.98);
         }
 
-        MoveEvents.setMotion(event, this.moveSpeed);
+        MovementUtil.setMotion(event, this.moveSpeed);
     }
 
     private void setY(EventMove event, double y) {

@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
@@ -48,7 +47,6 @@ import java.util.List;
  *   <li>HUD editor: the list registers as a movable element ({@link ModuleHudElement}).</li>
  * </ul>
  */
-@InDevelopment
 public class ActiveMods extends Module {
     private int totalHeight;
     public HashMap<Module, Animation> animations = new HashMap<>();
@@ -138,11 +136,11 @@ public class ActiveMods extends Module {
     }
 
     /**
-     * 1.16 {@code GL11.glTranslatef(0, dy, 0)} around {@code renderScoreboard}.
-     * TODO(CR-M6-2): {@code event.getGraphics().pose().translate(0.0F, dy)} once lane A's EventRenderGUI carries the
-     * graphics and is fired around VanillaHudElements.SCOREBOARD. Until then nothing fires the event.
+     * 1.16 {@code GL11.glTranslatef(0, dy, 0)} around {@code renderScoreboard}: lane A fires EventRenderGUI pre/post
+     * around the sidebar with the HUD's extractor, so the pre shift is undone by the post shift.
      */
     private static void shiftScoreboard(EventRenderGUI event, float dy) {
+        event.getGraphics().pose().translate(0.0F, dy);
     }
 
     private @NotNull Collection<PlayerScoreEntry> getScores() {

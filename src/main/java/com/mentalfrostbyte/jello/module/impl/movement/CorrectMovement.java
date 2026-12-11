@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventJump;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveFlying;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
@@ -15,7 +14,7 @@ import team.sdhq.eventBus.annotations.priority.HighestPriority;
 /**
  * Port of upstream {@code movement/CorrectMovement} ("movement fix"): input, jump and acceleration follow the silent
  * server yaw ({@link RotationService#getYaw()}, was {@code RotationCore.currentYaw}) so a server-side rotation does
- * not change where the player walks. Needs lane D's {@code MoveEvents.silentStrafe(EventMoveInput, float)}.
+ * not change where the player walks. Needs lane D's {@code MovementUtil.silentStrafe(EventMoveInput, float)}.
  */
 @InDevelopment
 public class CorrectMovement extends Module {
@@ -26,7 +25,7 @@ public class CorrectMovement extends Module {
     @EventTarget
     @HighestPriority
     public void onInput(EventMoveInput event) {
-        MoveEvents.silentStrafe(event, RotationService.getYaw());
+        MovementUtil.silentStrafe(event, RotationService.getYaw());
     }
 
     @EventTarget

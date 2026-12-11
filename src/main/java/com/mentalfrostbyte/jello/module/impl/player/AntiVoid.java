@@ -9,7 +9,7 @@ import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.Fly;
 import com.mentalfrostbyte.jello.module.impl.movement.HighJump;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
+import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
@@ -63,7 +63,7 @@ public class AntiVoid extends Module {
                 this.fallen = 0.0;
             }
         } else {
-            MoveEvents.setMotion(event, 0.0);
+            MovementUtil.setMotion(event, 0.0);
             event.setY(0.0);
             this.freezeTicks--;
         }
@@ -75,7 +75,7 @@ public class AntiVoid extends Module {
 
         if (this.slowTicks > 0) {
             this.slowTicks--;
-            MoveEvents.setMotion(event, 0.1);
+            MovementUtil.setMotion(event, 0.1);
         }
     }
 
