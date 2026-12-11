@@ -27,7 +27,7 @@ import java.util.List;
  * and four sides are all blast-proof (bedrock, obsidian or crying obsidian). Green when all five are bedrock, which
  * nothing can break; orange when any is obsidian.
  * <p>
- * Look follows the other world modules (StorageESP Box): an α .14 box in the hole and a .6 wire. Depth-tested like
+ * Look follows the other world modules (ChestESP Box): an α .14 box in the hole and a .6 wire. Depth-tested like
  * LightOverlay, so holes behind terrain are not drawn. Scanned on the client thread every {@link #SCAN_INTERVAL} ticks.
  */
 public class HoleESP extends Module {

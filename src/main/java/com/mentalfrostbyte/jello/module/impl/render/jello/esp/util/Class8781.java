@@ -5,7 +5,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.scores.PlayerTeam;
 
 /**
- * Team colour helpers (Nametags strip colour). 26.x: {@code Team.getColor()} is an {@code Optional} with {@code rgb()}.
+ * Team colour helpers (NameTags strip colour). 26.x: {@code Team.getColor()} is an {@code Optional} with {@code rgb()}.
  */
 public class Class8781 {
     public static boolean method31662(Player player) {

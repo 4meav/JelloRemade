@@ -30,7 +30,7 @@ import java.util.List;
  * Red when sky light is also 0 (spawns at any time), yellow when only at night.
  * <p>
  * Look follows the other world modules: 2 px smooth lines in "Cross" (an X on the floor), or the
- * StorageESP Box style (α .14 fill and a wire) in "Box". Unlike the ESPs it is depth-tested, so only floors in view
+ * ChestESP Box style (α .14 fill and a wire) in "Box". Unlike the ESPs it is depth-tested, so only floors in view
  * are marked. Scanned on the client thread every {@link #SCAN_INTERVAL}
  * ticks; nothing is read off-thread.
  */
