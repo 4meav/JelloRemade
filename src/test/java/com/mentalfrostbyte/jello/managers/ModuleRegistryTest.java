@@ -1,9 +1,11 @@
 package com.mentalfrostbyte.jello.managers;
 
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -15,6 +17,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModuleRegistryTest {
+
+	/** Registry-backed settings (ItemListSetting, BlockListSetting, ...) read BuiltInRegistries in module constructors. */
+	@BeforeAll
+	static void bootstrap() {
+		SharedConstants.tryDetectVersion();
+		Bootstrap.bootStrap();
+	}
 
 	@Test
 	void everyModeBuildsWithUniqueNames() {
@@ -70,16 +79,19 @@ class ModuleRegistryTest {
 		assertEquals(List.of("AutoSprint"), sprint.getLegacyNames());
 	}
 
-	/** Phase 0 stubs: every module and every mode is {@code @InDevelopment}, so nothing half-ported can be enabled. */
+	/**
+	 * Mode names are unique within each module. (Phase 0 also required every module to be {@code @InDevelopment};
+	 * Phase 1 lanes remove the annotation from modules that work, so that check is gone.)
+	 */
 	@Test
-	void everyStubIsInDevelopment() {
-		for (Module module : ModuleRegistry.create(ClientMode.JELLO)) {
-			assertTrue(module.getClass().isAnnotationPresent(InDevelopment.class), module.getName());
-			if (module instanceof ModuleWithModuleSettings parent) {
-				Set<String> modeNames = new HashSet<>();
-				for (Module mode : parent.moduleArray) {
-					assertTrue(mode.getClass().isAnnotationPresent(InDevelopment.class), module.getName() + "/" + mode.getName());
-					assertTrue(modeNames.add(mode.getName()), module.getName() + ": duplicate mode " + mode.getName());
+	void modeNamesAreUnique() {
+		for (ClientMode mode : ClientMode.values()) {
+			for (Module module : ModuleRegistry.create(mode)) {
+				if (module instanceof ModuleWithModuleSettings parent) {
+					Set<String> modeNames = new HashSet<>();
+					for (Module m : parent.moduleArray) {
+						assertTrue(modeNames.add(m.getName()), mode + ": " + module.getName() + ": duplicate mode " + m.getName());
+					}
 				}
 			}
 		}
