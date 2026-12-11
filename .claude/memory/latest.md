@@ -1,4 +1,4 @@
-# Latest state (2026-12-11 02:15 PST)
+# Latest state (2026-12-11 ~02:40 PST): PHASE 1 RUNNING
 
 ## Project
 Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fork) to a client-only **Fabric mod on Minecraft 26.3**.
@@ -23,7 +23,8 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - MC 26.3
 
 ## State of `main`
-- **Tip:** `13e1107` (F2 backend + 129 assets merged; first pixels verified in `SigmaRemade-progress/f2/0206-compat-test-v2.png`).
+- **Tip:** `b7abff9` = tag **contracts-v1** (about 50 min ahead of plan). F3 stubs `4d5706d`: ModuleRegistry has 136 modules, all `@InDevelopment` stubs with settings and legacy names. 549 Java files; build green; ModuleRegistryTest 5/5 plus 25 tests; runClient boots.
+- **Screens:** new-client SwitchScreen and LoadingScreen verified (`SigmaRemade-progress/f4/`); old-client targets in `SigmaRemade-progress/v/`.
 - **Verified:** build green, 22/22 tests pass, and `runClient` boots ("Sigma 5.1.0b16 loaded", no mixin errors).
 - **Merged:**
   - F1 core-api (`c4f908e`) and Client.addTexture/notificationManager (`ba23eca`)
@@ -59,6 +60,19 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 | M6 | `local_3edaebd6…` |
 | M7 | `local_0b5b1e59…` |
 
+## Open cross-lane items (02:25)
+- **F1:** CR-1 legacy names merged (`a4d2ab1`); now on lane-A mixin.core hooks.
+- **F3:** stubs, ModuleRegistry, MODULE_OWNERSHIP fixes (AntiCactus/DebugSpeed/Unstuck→M2, Weather→M5, AntiLevitation/PortalGui/FastPlace→M3, NewChunks→M4), BoundingBox facade, `clearArea` in C5 (from W1).
+- **F2:** done (`a870e0c`); now lane B. Priorities: M4 R1–R3 (world mode, boxes, stencil), V's blend/lastBind behaviours, `GalleryGL.textState` hook.
+- **Ownership:** Maps-only helpers → W2. C1 switches to `KeyManager.Bound/BindType` and deletes KeybindTypes/KeybindTypesWrapper.
+
+## Phase 1 (started at contracts-v1)
+- **Lane mapping:** F1→A, F2→B, F3→D, F4→C1. Wave 2 left prep mode: drafts move from `prep/<lane>/` into `src/` over the stubs in `docs/MODULE_OWNERSHIP.md`.
+- **Ownership transferred:** module stubs → module lanes; pathing, waypoint and WaypointsManager → W1; hud and NotificationManager → M6; AccountManager and MusicManager → C2. Textbox (classic clickgui) → C1.
+- **Frozen** (changes only via `docs/CONTRACT_CHANGES.md`): build files, fabric.mod.json, Client, ModuleManager, ModuleRegistry (D applies additions), events, the Module/settings API, and the pathing/waypoint/hud/notification/command interfaces.
+- **Lanes report** `hand-in @sha: <what>`; the integrator merges continuously.
+- **Checkpoint reports:** 05:00, 06:30, 08:00, 09:30 PST.
+
 ## Integrator procedure
 - **Merging:** merge on hand-in with `--no-ff`, check paths against ownership, run `gradlew build`, and message the dependent lanes.
 - **Messages:** SendMessage needs the full listed name plus the `[ref]` from ListAgents. The short names (lane-f1) don't resolve.
@@ -67,7 +81,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 | Milestone | Expected |
 |---|---|
 | First Sigma pixels | done 02:06 (F2 compat test screen) |
-| contracts-v1 | about 03:30 |
+| contracts-v1 | done ~02:40 (b7abff9) |
 | Checkpoints | 05:00 / 06:30 / 08:00 |
 | Phase 2 | from 09:30 |
 | Day-one release jar | about 11:30 PST |

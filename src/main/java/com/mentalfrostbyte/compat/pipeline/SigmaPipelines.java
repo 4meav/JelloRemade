@@ -1,6 +1,12 @@
 package com.mentalfrostbyte.compat.pipeline;
 
+import com.mojang.blaze3d.pipeline.PipelineCache;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.logging.LogUtils;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
+import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
@@ -9,8 +15,18 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -29,6 +45,8 @@ import java.util.Optional;
  * All pipelines blend like {@code blendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ZERO)}, no depth, no culling.
  */
 public final class SigmaPipelines {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String NAMESPACE = "sigma";
     public static final VertexFormat SIGMA_GUI_FORMAT = VertexFormat.builder(0)
             .addAttribute("Position", GpuFormat.RGB32_FLOAT)
             .addAttribute("Color", GpuFormat.RGBA8_UNORM)
@@ -74,10 +92,85 @@ public final class SigmaPipelines {
     }
 
     private static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath("sigma", path);
+        return Identifier.fromNamespaceAndPath(NAMESPACE, path);
     }
 
     /** Forces class init so the pipelines are registered before the first resource reload. */
     public static void bootstrap() {
+    }
+
+    /**
+     * Compiles every Sigma pipeline into the startup pipeline cache.
+     * <p>
+     * {@code GameRenderer.preloadUiShader} builds that cache (used until the first resource reload ends) from the
+     * vanilla pack only, so Sigma's shaders are not visible to it and a Sigma draw during the startup reload (the
+     * loading screen) would fail. Called at the end of {@code preloadUiShader}: Sigma shaders and includes are read
+     * from the mod jar, everything else from the vanilla pack.
+     */
+    public static void preloadForStartup(ResourceManager vanillaResources, PipelineCache startupCache) {
+        Map<Identifier, ShaderSource.CachedIncludeSource> includes = ShaderManager.listAllIncludes(vanillaResources);
+        ShaderSource source = new ShaderSource() {
+            @Override
+            public @Nullable String getShader(Identifier id, ShaderType type) {
+                Identifier file = type.idConverter().idToFile(id);
+                try {
+                    if (NAMESPACE.equals(id.getNamespace())) {
+                        return readFromJar(file);
+                    }
+
+                    return vanillaResources.getResourceOrThrow(file).readAllAsString();
+                } catch (IOException e) {
+                    LOGGER.error("Couldn't preload shader {}", file, e);
+                    return null;
+                }
+            }
+
+            @Override
+            public ShaderSource.@Nullable CachedIncludeSource getInclude(Identifier id) {
+                if (!NAMESPACE.equals(id.getNamespace())) {
+                    return includes.get(id);
+                }
+
+                return includes.computeIfAbsent(id, key -> {
+                    Identifier file = Identifier.fromNamespaceAndPath(NAMESPACE, "shaders/include/" + key.getPath());
+                    try {
+                        return ShaderSource.CachedIncludeSource.create(key, readFromJar(file));
+                    } catch (IOException e) {
+                        LOGGER.error("Couldn't preload shader include {}", file, e);
+                        return null;
+                    }
+                });
+            }
+
+            @Override
+            public void close() {
+                includes.values().forEach(ShaderSource.CachedIncludeSource::close);
+            }
+        };
+
+        try (source) {
+            for (RenderPipeline pipeline : List.of(GUI_COLOR, GUI_TEX)) {
+                CompiledRenderPipeline compiled = RenderSystem.getDevice()
+                        .compilePipeline(pipeline, source, Util.backgroundExecutor())
+                        .join()
+                        .finishCompile();
+                if (compiled != null) {
+                    startupCache.insert(pipeline, compiled);
+                } else {
+                    LOGGER.error("Couldn't preload pipeline {}", pipeline.getLocation());
+                }
+            }
+        }
+    }
+
+    private static String readFromJar(Identifier file) throws IOException {
+        String path = "assets/" + file.getNamespace() + "/" + file.getPath();
+        try (InputStream in = SigmaPipelines.class.getClassLoader().getResourceAsStream(path)) {
+            if (in == null) {
+                throw new IOException("Missing " + path);
+            }
+
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 }

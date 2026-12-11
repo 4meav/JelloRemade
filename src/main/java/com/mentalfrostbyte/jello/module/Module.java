@@ -16,7 +16,10 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import team.sdhq.eventBus.EventBus;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,6 +41,7 @@ public class Module {
     private Module someMod = null;
 
     public Map<String, Setting> settingMap = new LinkedHashMap<>();
+    private final List<String> legacyNames = new ArrayList<>();
     private int randomAssOffset = 0;
 
     public Module(ModuleCategory category, String name, String description) {
@@ -186,6 +190,22 @@ public class Module {
 
     public String getDescription() {
         return this.descriptor;
+    }
+
+    /**
+     * Records a name this module had in an older client (for a renamed module: {@code addLegacyName("AutoSprint")}
+     * on Sprint). Config and profile entries and keybinds saved under that name then load into this module. Call it
+     * from the constructor, before the module is registered.
+     */
+    public void addLegacyName(String legacyName) {
+        if (legacyName != null && !legacyName.isBlank() && !legacyName.equals(this.name) && !this.legacyNames.contains(legacyName)) {
+            this.legacyNames.add(legacyName);
+        }
+    }
+
+    /** Older names of this module, oldest first; empty for a module that was never renamed. */
+    public List<String> getLegacyNames() {
+        return Collections.unmodifiableList(this.legacyNames);
     }
 
     public void onEnable() {
