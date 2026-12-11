@@ -1,11 +1,12 @@
 package com.mentalfrostbyte;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Fabric client entrypoint. Lane F1 wires this to {@code Client.getInstance().start()}.
+ * Fabric client entrypoint: starts {@link Client} and saves it when the game stops.
  */
 public final class SigmaMod implements ClientModInitializer {
 	public static final String MOD_ID = "sigma";
@@ -13,6 +14,8 @@ public final class SigmaMod implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
-		LOGGER.info("Sigma skeleton loaded");
+		Client.getInstance().start();
+		ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> Client.getInstance().shutdown());
+		LOGGER.info("Sigma {} loaded", Client.FULL_VERSION);
 	}
 }

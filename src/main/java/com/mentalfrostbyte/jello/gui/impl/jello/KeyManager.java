@@ -1,0 +1,334 @@
+package com.mentalfrostbyte.jello.gui.impl.jello;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mentalfrostbyte.jello.module.Module;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * Key binds: a key opens a Sigma screen or toggles a module.
+ * <p>
+ * Keys are stored by Minecraft key <b>name</b> ({@code "key.keyboard.r"}, {@code "key.mouse.middle"}); 26.3 reads
+ * input through SDL, so the old GLFW int codes are not valid key values any more. Convert a name to a live key with
+ * {@code InputConstants.getKey(name)}, and an input event to a name with {@code InputConstants.getKey(event).getName()}
+ * (or {@code InputConstants.Type.MOUSE.getOrCreate(button).getName()}).
+ * <p>
+ * Config format, in {@code sigma5/config.json}: {@code "keybinds": [{"type": "mod"|"screen", "target": <module or
+ * screen name>, "keyName": "key.keyboard.r", "key": 82}]}. {@code keyName} is authoritative; {@code key} is the old
+ * GLFW code, still written so older clients can read the file, and read (then migrated) when {@code keyName} is
+ * missing. Screen targets are the old screen names: "Click GUI", "Keybind Manager", "Jello Maps", "Snake", "Bird",
+ * "Spotlight".
+ */
+public class KeyManager {
+    public static final String CLICK_GUI_SCREEN = "Click GUI";
+    public static final String DEFAULT_CLICK_GUI_KEY = "key.keyboard.right.shift";
+    public static final String UNBOUND = "key.keyboard.unknown";
+
+    private static final Map<Integer, String> GLFW_TO_NAME = new HashMap<>();
+    private static final Map<String, Integer> NAME_TO_GLFW = new HashMap<>();
+
+    private final LinkedHashSet<Bound> boundables = new LinkedHashSet<>();
+
+    /**
+     * @param freshConfig true when there was no config file; binds Right Shift to the Click GUI, like the old client.
+     */
+    public KeyManager(boolean freshConfig) {
+        if (freshConfig) {
+            this.boundables.add(new Bound(DEFAULT_CLICK_GUI_KEY, null, CLICK_GUI_SCREEN));
+        }
+    }
+
+    /** Binds {@code keyName} to toggle {@code module}, replacing the module's previous bind. */
+    public void bindModule(String keyName, Module module) {
+        Objects.requireNonNull(module, "module");
+        this.unbind(module);
+        if (isBound(keyName)) {
+            this.boundables.add(new Bound(keyName, module, null));
+        }
+    }
+
+    /** Binds {@code keyName} to open the screen named {@code screenName}, replacing the screen's previous bind. */
+    public void bindScreen(String keyName, String screenName) {
+        Objects.requireNonNull(screenName, "screenName");
+        this.unbind(screenName);
+        if (isBound(keyName)) {
+            this.boundables.add(new Bound(keyName, null, screenName));
+        }
+    }
+
+    /** Removes the bind of a module or a screen name. */
+    public void unbind(Object target) {
+        this.boundables.removeIf(bound -> bound.getTarget().equals(target));
+    }
+
+    /** The key name bound to a screen, or null. */
+    public String getKeybindFor(String screenName) {
+        for (Bound bound : this.boundables) {
+            if (bound.getKeybindType() == BindType.SCREEN && bound.screen().equals(screenName)) {
+                return bound.key();
+            }
+        }
+        return null;
+    }
+
+    /** The key name bound to a module, or null. */
+    public String getKeybindFor(Module module) {
+        for (Bound bound : this.boundables) {
+            if (bound.getKeybindType() == BindType.MODULE && bound.module() == module) {
+                return bound.key();
+            }
+        }
+        return null;
+    }
+
+    /** Every bind on {@code keyName}, in bind order. */
+    public List<Bound> getBindedObjects(String keyName) {
+        List<Bound> bound = new ArrayList<>();
+        if (isBound(keyName)) {
+            for (Bound boundable : this.boundables) {
+                if (boundable.key().equals(keyName)) {
+                    bound.add(boundable);
+                }
+            }
+        }
+        return bound;
+    }
+
+    public List<Bound> getBinds() {
+        return Collections.unmodifiableList(new ArrayList<>(this.boundables));
+    }
+
+    /** Writes the {@code "keybinds"} array into {@code config}. */
+    public void getKeybindsJSONObject(JsonObject config) {
+        JsonArray keybinds = new JsonArray();
+        for (Bound bound : this.boundables) {
+            JsonObject obj = new JsonObject();
+            obj.addProperty("type", bound.getKeybindType() == BindType.MODULE ? "mod" : "screen");
+            obj.addProperty("target", bound.getKeybindType() == BindType.MODULE ? bound.module().getName() : bound.screen());
+            obj.addProperty("keyName", bound.key());
+            obj.addProperty("key", NAME_TO_GLFW.getOrDefault(bound.key(), -1));
+            keybinds.add(obj);
+        }
+        config.add("keybinds", keybinds);
+    }
+
+    /**
+     * Reads the {@code "keybinds"} array of {@code config}, adding to the current binds. Module targets are resolved
+     * through {@code moduleByName} (exact name, then legacy names); binds whose module is unknown or whose key is
+     * invalid are dropped.
+     */
+    public void load(JsonObject config, Function<String, Module> moduleByName) {
+        JsonElement keybindsElement = config == null ? null : config.get("keybinds");
+        if (keybindsElement == null || !keybindsElement.isJsonArray()) {
+            return;
+        }
+
+        // Module targets saved under their current name; an entry under an old name of the same module is skipped.
+        Set<Module> boundByCurrentName = new HashSet<>();
+        for (JsonElement element : keybindsElement.getAsJsonArray()) {
+            if (element != null && element.isJsonObject() && "mod".equals(string(element.getAsJsonObject(), "type"))) {
+                String target = string(element.getAsJsonObject(), "target");
+                Module module = target != null ? moduleByName.apply(target) : null;
+                if (module != null && target.equals(module.getName())) {
+                    boundByCurrentName.add(module);
+                }
+            }
+        }
+
+        for (JsonElement element : keybindsElement.getAsJsonArray()) {
+            if (element == null || !element.isJsonObject()) {
+                continue;
+            }
+
+            JsonObject json = element.getAsJsonObject();
+            String type = string(json, "type");
+            String target = string(json, "target");
+            String keyName = readKeyName(json);
+            if (type == null || target == null || !isBound(keyName)) {
+                continue;
+            }
+
+            switch (type) {
+                case "mod" -> {
+                    Module module = moduleByName.apply(target);
+                    if (module != null && (target.equals(module.getName()) || !boundByCurrentName.contains(module))) {
+                        this.bindModule(keyName, module);
+                    }
+                }
+                case "screen" -> this.bindScreen(keyName, target);
+                default -> {
+                }
+            }
+        }
+    }
+
+    private static String readKeyName(JsonObject json) {
+        String keyName = string(json, "keyName");
+        if (keyName != null) {
+            return keyName;
+        }
+
+        JsonElement key = json.get("key");
+        if (key != null && key.isJsonPrimitive()) {
+            try {
+                return migrateGlfwKey(key.getAsInt());
+            } catch (NumberFormatException exception) {
+                // A string here is already a key name.
+                return key.getAsString();
+            }
+        }
+        return null;
+    }
+
+    private static String string(JsonObject json, String key) {
+        JsonElement element = json.get(key);
+        return element != null && element.isJsonPrimitive() ? element.getAsString() : null;
+    }
+
+    private static boolean isBound(String keyName) {
+        return keyName != null && !keyName.isEmpty() && !keyName.equals(UNBOUND);
+    }
+
+    /**
+     * Converts an old (1.16, GLFW) key code to a 26.3 key name. Codes 0-7 are mouse buttons, as the old client stored
+     * them. Returns null for -1, 0 as a key, and codes without a 26.3 equivalent.
+     */
+    public static String migrateGlfwKey(int glfwKey) {
+        return GLFW_TO_NAME.get(glfwKey);
+    }
+
+    /** The old GLFW code for a key name, or -1. */
+    public static int toGlfwKey(String keyName) {
+        return NAME_TO_GLFW.getOrDefault(keyName, -1);
+    }
+
+    private static void glfw(int code, String name) {
+        GLFW_TO_NAME.put(code, name);
+        NAME_TO_GLFW.putIfAbsent(name, code);
+    }
+
+    static {
+        // Mouse buttons (the old client passed GLFW button numbers 0-7 as key codes).
+        glfw(0, "key.mouse.left");
+        glfw(1, "key.mouse.right");
+        glfw(2, "key.mouse.middle");
+        for (int button = 3; button <= 7; button++) {
+            glfw(button, "key.mouse." + (button + 1));
+        }
+
+        glfw(32, "key.keyboard.space");
+        glfw(39, "key.keyboard.apostrophe");
+        glfw(44, "key.keyboard.comma");
+        glfw(45, "key.keyboard.minus");
+        glfw(46, "key.keyboard.period");
+        glfw(47, "key.keyboard.slash");
+        for (int digit = 0; digit <= 9; digit++) {
+            glfw(48 + digit, "key.keyboard." + digit);
+        }
+        glfw(59, "key.keyboard.semicolon");
+        glfw(61, "key.keyboard.equal");
+        for (char letter = 'a'; letter <= 'z'; letter++) {
+            glfw(65 + (letter - 'a'), "key.keyboard." + letter);
+        }
+        glfw(91, "key.keyboard.left.bracket");
+        glfw(92, "key.keyboard.backslash");
+        glfw(93, "key.keyboard.right.bracket");
+        glfw(96, "key.keyboard.grave.accent");
+        glfw(161, "key.keyboard.world.1");
+        glfw(162, "key.keyboard.world.2");
+
+        glfw(256, "key.keyboard.escape");
+        glfw(257, "key.keyboard.enter");
+        glfw(258, "key.keyboard.tab");
+        glfw(259, "key.keyboard.backspace");
+        glfw(260, "key.keyboard.insert");
+        glfw(261, "key.keyboard.delete");
+        glfw(262, "key.keyboard.right");
+        glfw(263, "key.keyboard.left");
+        glfw(264, "key.keyboard.down");
+        glfw(265, "key.keyboard.up");
+        glfw(266, "key.keyboard.page.up");
+        glfw(267, "key.keyboard.page.down");
+        glfw(268, "key.keyboard.home");
+        glfw(269, "key.keyboard.end");
+        glfw(280, "key.keyboard.caps.lock");
+        glfw(281, "key.keyboard.scroll.lock");
+        glfw(282, "key.keyboard.num.lock");
+        glfw(283, "key.keyboard.print.screen");
+        glfw(284, "key.keyboard.pause");
+        for (int f = 1; f <= 24; f++) {
+            glfw(289 + f, "key.keyboard.f" + f);
+        }
+        for (int digit = 0; digit <= 9; digit++) {
+            glfw(320 + digit, "key.keyboard.keypad." + digit);
+        }
+        glfw(330, "key.keyboard.keypad.period");
+        glfw(331, "key.keyboard.keypad.divide");
+        glfw(332, "key.keyboard.keypad.multiply");
+        glfw(333, "key.keyboard.keypad.subtract");
+        glfw(334, "key.keyboard.keypad.add");
+        glfw(335, "key.keyboard.keypad.enter");
+        glfw(336, "key.keyboard.keypad.equal");
+        glfw(340, "key.keyboard.left.shift");
+        glfw(341, "key.keyboard.left.control");
+        glfw(342, "key.keyboard.left.alt");
+        glfw(343, "key.keyboard.left.win");
+        glfw(344, "key.keyboard.right.shift");
+        glfw(345, "key.keyboard.right.control");
+        glfw(346, "key.keyboard.right.alt");
+        glfw(347, "key.keyboard.right.win");
+        glfw(348, "key.keyboard.menu");
+    }
+
+    public enum BindType {
+        MODULE,
+        SCREEN
+    }
+
+    /**
+     * One bind: {@code key} toggles {@code module} or opens the screen named {@code screen} (exactly one is set).
+     * Two binds are equal when they have the same target.
+     */
+    public record Bound(String key, Module module, String screen) {
+        public BindType getKeybindType() {
+            return this.module != null ? BindType.MODULE : BindType.SCREEN;
+        }
+
+        public Object getTarget() {
+            return this.module != null ? this.module : this.screen;
+        }
+
+        public String getKeybind() {
+            return this.key;
+        }
+
+        public Module getModuleTarget() {
+            return this.module;
+        }
+
+        public String getScreenTarget() {
+            return this.screen;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Bound bound && this.getTarget().equals(bound.getTarget());
+        }
+
+        @Override
+        public int hashCode() {
+            return this.getTarget().hashCode();
+        }
+    }
+}
