@@ -1,0 +1,12 @@
+{
+	"_comment": "TODO(release-remove): lane W2 dev harness (SIGMA_W2_TEST). Removed at the Phase 2 freeze.",
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.w2dev.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"MinecraftW2DevMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

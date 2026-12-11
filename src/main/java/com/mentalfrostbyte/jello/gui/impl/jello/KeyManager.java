@@ -7,9 +7,6 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,6 +36,9 @@ import java.util.function.Function;
 public class KeyManager {
     public static final String CLICK_GUI_SCREEN = "Click GUI";
     public static final String DEFAULT_CLICK_GUI_KEY = "key.keyboard.right.shift";
+    /** W2-3: the Baritone Hub's default key. B has no default vanilla binding in 26.3 (the narrator is Ctrl+B). */
+    public static final String BARITONE_HUB_SCREEN = "Baritone Hub";
+    public static final String DEFAULT_BARITONE_HUB_KEY = "key.keyboard.b";
     public static final String UNBOUND = "key.keyboard.unknown";
 
     private static final Map<Integer, String> GLFW_TO_NAME = new HashMap<>();
@@ -47,11 +47,13 @@ public class KeyManager {
     private final LinkedHashSet<Bound> boundables = new LinkedHashSet<>();
 
     /**
-     * @param freshConfig true when there was no config file; binds Right Shift to the Click GUI, like the old client.
+     * @param freshConfig true when there was no config file; binds Right Shift to the Click GUI, like the old client,
+     *                    and B to the Baritone Hub
      */
     public KeyManager(boolean freshConfig) {
         if (freshConfig) {
             this.boundables.add(new Bound(DEFAULT_CLICK_GUI_KEY, null, CLICK_GUI_SCREEN));
+            this.boundables.add(new Bound(DEFAULT_BARITONE_HUB_KEY, null, BARITONE_HUB_SCREEN));
         }
     }
 
@@ -107,7 +109,7 @@ public class KeyManager {
         for (Bound bound : this.getBindedObjects(keyName)) {
             switch (bound.getKeybindType()) {
                 case MODULE -> bound.module().toggle();
-                case SCREEN -> openScreen(bound.screen());
+                case SCREEN -> openScreen(bound.getScreenTarget());
             }
         }
     }
@@ -123,22 +125,11 @@ public class KeyManager {
         }
     }
 
-    /** Opens the Sigma screen with this old display name ("Click GUI", ...) through its vanilla holder screen. */
+    /** Opens the Sigma screen with this old display name ("Click GUI", ...) through GuiManager. */
     private static void openScreen(String screenName) {
         GuiManager guiManager = Client.getInstance().guiManager;
-        Class<? extends Screen> holder = guiManager != null ? guiManager.method33477(screenName) : null;
-        if (holder == null) {
-            return;
-        }
-
-        try {
-            String title = GuiManager.screenToScreenName.getOrDefault(holder, screenName);
-            Screen screen = holder.getDeclaredConstructor(Component.class).newInstance(Component.literal(title));
-            if (guiManager.hasReplacement(screen)) {
-                Minecraft.getInstance().gui.setScreen(screen);
-            }
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            Client.logger.warn("Could not open screen {}", screenName, exception);
+        if (guiManager != null) {
+            guiManager.openScreenByName(screenName);
         }
     }
 

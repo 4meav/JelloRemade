@@ -20,7 +20,7 @@ Unless the row says otherwise, events fire on the **render (main) thread**.
 | `EventUpdatePlayerActionState` | `LocalPlayer.applyInput` HEAD | n/a | |
 | `EventSlowDown` | `LocalPlayer.aiStep`, after `input.tick()`, only while using an item and not riding | input multiplier 1.0 and no item-use sprint block (CR-M2-4) | `slowDown` replaces `itemUseSpeedMultiplier()` in `modifyInput`. |
 | `EventSprint` | `LocalPlayer.aiStep`, after `input.tick()` | cannot start sprinting, and a running sprint stops | |
-| `EventReceivePacket` | `Connection.channelRead0`, client side; bundle sub-packets in `ClientPacketListener.handleBundlePacket` | drops the packet | **Netty thread** for top-level packets, **main thread** for bundle sub-packets. `setPacket` replaces the packet. |
+| `EventReceivePacket` | `Connection.channelRead0`, client side (the read path only) | drops the packet | **Netty thread**. `setPacket` replaces the packet. A bundle fires as a whole, then once per sub-packet; dropped or replaced sub-packets rebuild the bundle. Packets replayed later through `Packet#handle` (DelayAntiKB) do not fire again. |
 | `EventSendPacket` | `Connection.send(Packet, listener, flush)` HEAD, client side | drops the packet | Whichever thread sends (main thread for gameplay packets). `PacketSender.sendNoEventPacket` bypasses it (CR-M2-2). |
 | `EventRunLoop` | `Minecraft.runTick` HEAD | n/a | every frame |
 | `EventLoadWorld` | `Minecraft.setLevel` TAIL | n/a | join and dimension change |
@@ -29,6 +29,10 @@ Unless the row says otherwise, events fire on the **render (main) thread**.
 | `EventClick` | HEAD of `startAttack` (LEFT), `startUseItem` (RIGHT), `pickBlockOrEntity` (MID) | aborts the click | |
 | `EventRayTraceResult` | around `MultiPlayerGameMode.attack` in `startAttack` | pre: no attack, swing or packet | Post is the same object after `unhover()`. |
 | `EventRender2D` | `GameRenderer.extract`, before `extractCamera` (world frames only) | n/a | Before camera/entity interpolation, as before. |
+| `EventRender3D` | Fabric `LevelRenderEvents.END_MAIN` (end of the main level pass, before the hand) in `jello.hooks.CoreHooks` | n/a | Skipped when `Client.dontRenderHand` is set or there is no player. `CoreHooks.levelContext()` gives the pass's context during the call. Lane B adds the GL 1.x world-mode frame around it; until then the compat layer drops the draws. |
+| `EventRender2DCustom` | Fabric HUD element before `VanillaHudElements.CROSSHAIR`, inside a Sigma HUD frame | n/a | Only when it has listeners. Draws above all camera overlays (vanilla merged vignette and pumpkin into one element). |
+| `EventRenderNameTag` | `EntityRenderer.extractNameTags`, on the `shouldShowName` result, for any entity vanilla would label | hides the tag | Render thread, during render-state extraction. |
+| `EventRenderBlocks` | `ModelBlockRenderer.shouldRenderFace` HEAD | hides the face | `setShouldRenderSide(true)` forces the face. **Chunk-build worker threads**: listeners must be thread-safe. Not covered yet: Sodium. |
 | `EventRenderGUI` | around `Hud.displayScoreboardSidebar`, only with an objective shown (CR-M6-2) | pre: skips the sidebar | `getGraphics()` is the HUD extractor. |
 | `EventKeyPress` | `KeyboardHandler.keyPress` HEAD (no screen; TAB in chat) and `MouseHandler.onButton` HEAD (no screen) | swallows the input | Old GLFW key and button codes (`KeyManager.toGlfwKey`). Keybinds toggle on press only. |
 | `EventMouseHover` | key or mouse release, no screen | mouse: swallows the release | Old key-release event, misnamed. |
@@ -36,6 +40,12 @@ Unless the row says otherwise, events fire on the **render (main) thread**.
 
 Texture cleanup: `Client.releaseTextures()` runs at `GameRenderer.render` TAIL.
 
+Crosshair pick: while `RotationService.isPickOverride()` is set, `LocalPlayer.pick` aims the block and entity pick along `RotationService.getYaw()/getPitch()` (KillAura "Raytrace"). After the pick in `Minecraft.tick`, `RotationService.resetToPlayer` clears the override. `RotationService.onRotationSent` runs after each `EventMotion` send.
+
+Key binds: `KeyManager.press` toggles modules and opens screen binds through `GuiManager.openScreenByName`. A fresh config binds Right Shift to "Click GUI" and B to "Baritone Hub" (W2-3).
+
 `GameTimer`: `Minecraft.getTickTargetMillis` (the tick length `DeltaTracker.Timer` divides by) is divided by `GameTimer.getSpeed()`. The vanilla value already follows the server's `TickRateManager`.
 
-Not yet hooked: Render3D/HUD events (wait on lanes B/M6), the KillAura pick override, NoSlow's remaining hooks, the FakeForge brand, lifecycle hooks, and `SessionAccess.swap`.
+Session swap (C11): `com.mentalfrostbyte.jello.hooks.SessionAccess.swap(User)` switches the game to another account. Call it on the render thread (`Minecraft.getInstance().executeBlocking(() -> SessionAccess.swap(user))`), while disconnected. It replaces `Minecraft.user` and rebuilds what the game built from the old session at startup: the profile and user-properties fetches, the user API service, chat-signing profile keys, telemetry, the chat-report context, the friends service and social manager, and the Realms client and data fetcher. A user with a blank access token gets the offline services.
+
+Not yet hooked: the Sodium path for `EventRenderBlocks`, NoSlow's remaining hooks, the FakeForge brand, lifecycle hooks, and the other dispatch sites from research 01 §5.
