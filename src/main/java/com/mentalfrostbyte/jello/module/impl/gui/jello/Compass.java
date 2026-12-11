@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
@@ -22,7 +21,6 @@ import java.util.List;
  * ({@code rotationYaw} → {@code getYRot()}) and the HUD-editor placement wrapper. The strip is 5 x 60 x 2 = 600 units
  * wide, centred on the window, labels from y = 30 (+60 with F3 open).
  */
-@InDevelopment
 public class Compass extends Module {
     private final ModuleHudElement hudElement = new ModuleHudElement(this, "sigma.compass");
 

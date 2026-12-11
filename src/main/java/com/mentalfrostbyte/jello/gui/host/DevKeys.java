@@ -11,12 +11,11 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * Temporary development key: right shift opens the Click GUI holder (through the screen-replacement
- * hook, so it lands in a {@link SigmaScreenHost}) in game with no screen open, or from the title screen
- * (so it can be tried without a world). Never while an overlay is up.
+ * Development key: right shift opens the Click GUI holder from the title screen (through the screen-replacement
+ * hook, so it lands in a {@link SigmaScreenHost}), so the GUI can be tried without a world. In game the real bind
+ * (KeyManager, right shift by default) opens it, so this key does nothing there. Never while an overlay is up.
  *
- * <p>Active in a development launch or with {@code -Dsigma.devKeys=true}. Remove once the key
- * manager and the ClickGui module are ported and bind the real key.
+ * <p>Active in a development launch or with {@code -Dsigma.devKeys=true}.
  */
 public final class DevKeys {
     private static final boolean ENABLED = FabricLoader.getInstance().isDevelopmentEnvironment() || Boolean.getBoolean("sigma.devKeys");
@@ -32,7 +31,7 @@ public final class DevKeys {
 
         Minecraft mc = Minecraft.getInstance();
         Screen screen = mc.gui.screen();
-        if (handle != mc.getWindow().handle() || mc.gui.overlay() != null || screen != null && !isTitleScreen(screen)) {
+        if (handle != mc.getWindow().handle() || mc.gui.overlay() != null || screen == null || !isTitleScreen(screen)) {
             return false;
         }
 

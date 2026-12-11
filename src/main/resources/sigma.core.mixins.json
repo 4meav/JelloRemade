@@ -14,9 +14,11 @@
 		"LivingEntityMixin",
 		"LocalPlayerMixin",
 		"MinecraftMixin",
+		"MinecraftSessionAccessor",
 		"ModelBlockRendererMixin",
 		"MouseInputMixin",
-		"PlayerMixin"
+		"PlayerMixin",
+		"RealmsClientAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

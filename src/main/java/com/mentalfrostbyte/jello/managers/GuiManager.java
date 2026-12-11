@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.gui.combined.impl.LoadingScreen;
 import com.mentalfrostbyte.jello.gui.combined.impl.SwitchScreen;
 import com.mentalfrostbyte.jello.gui.host.PlaceholderScreen;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.BaritoneHubHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.BirdHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.CreditsHolder;
@@ -131,6 +132,8 @@ public class GuiManager {
         replacementScreens.put(ClickGuiHolder.class, JELLO + "clickgui.ClickGuiScreen");
         replacementScreens.put(KeyboardHolder.class, JELLO + "KeyboardScreen");
         replacementScreens.put(MapsHolder.class, JELLO + "MapsScreen");
+        // W2-2: W2's Baritone Hub (registered here because syncScreenSet clears registerReplacement entries).
+        replacementScreens.put(BaritoneHubHolder.class, "com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen");
         replacementScreens.put(SnakeHolder.class, JELLO + "SnakeGameScreen");
         replacementScreens.put(BirdHolder.class, JELLO + "BirdGameScreen");
         replacementScreens.put(SpotlightHolder.class, JELLO + "SpotlightScreen");
@@ -139,6 +142,7 @@ public class GuiManager {
         screenToScreenName.put(ClickGuiHolder.class, "Click GUI");
         screenToScreenName.put(KeyboardHolder.class, "Keybind Manager");
         screenToScreenName.put(MapsHolder.class, "Jello Maps");
+        screenToScreenName.put(BaritoneHubHolder.class, "Baritone Hub");
         screenToScreenName.put(SnakeHolder.class, "Snake");
         screenToScreenName.put(BirdHolder.class, "Bird");
         screenToScreenName.put(SpotlightHolder.class, "Spotlight");

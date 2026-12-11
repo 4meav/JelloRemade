@@ -1,7 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
+import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
@@ -21,7 +21,6 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
-import com.mojang.blaze3d.platform.InputConstants;
 import team.sdhq.eventBus.annotations.EventTarget;
 import team.sdhq.eventBus.annotations.priority.HighestPriority;
 
@@ -34,8 +33,8 @@ import java.util.List;
 /**
  * Port of upstream {@code module/impl/gui/jello/TabGUI} (f07acc6b), verbatim except:
  * <ul>
- *   <li>Key codes: 1.16 GLFW 257/262-265 → 26.3 {@code InputConstants.KEY_RETURN/RIGHT/LEFT/DOWN/UP} (SDL codes, the
- *       values {@code EventKeyPress} carries on 26.3).</li>
+ *   <li>Key codes stay GLFW 257/262-265 ({@code gui.host.GLFW} constants): lane A's {@code EventKeyPress} carries
+ *       GLFW codes on 26.3 ({@code KeyManager.toGlfwKey}).</li>
  *   <li>{@code Minecraft.getFps()} is an instance method; hideGUI/showDebugInfo via {@link HudState}.</li>
  *   <li>HUD-editor placement: drawing is wrapped in the element's placement; {@code BlurEngine.drawBlur} and the
  *       colour sampling take screen coordinates, so they get the editor shift; a moved TabGUI no longer pushes the
@@ -44,7 +43,6 @@ import java.util.List;
  * HQ blur ({@code getHqIngameBlur()}, default on) needs lane B's blur116; without it, the panel samples screen colours
  * through {@code RenderUtil.getColorFromScreen} (lane B readback).
  */
-@InDevelopment
 public class TabGUI extends Module {
     public static final int field23762 = 3;
     public static TabGUI tabGUIModule;
@@ -362,7 +360,7 @@ public class TabGUI extends Module {
     public void method16599(EventKeyPress var1) {
         if (this.isEnabled()) {
             switch (var1.getKey()) {
-                case InputConstants.KEY_RETURN:
+                case GLFW.GLFW_KEY_ENTER:
                     if (this.field23781) {
                         this.field23785.toggle();
                         this.field23789.add(new Class8224(this, this.field23781));
@@ -370,7 +368,7 @@ public class TabGUI extends Module {
                     break;
                 default:
                     return;
-                case InputConstants.KEY_RIGHT:
+                case GLFW.GLFW_KEY_RIGHT:
                     this.field23789.add(new Class8224(this, this.field23781));
                     if (this.field23781) {
                         this.field23785.toggle();
@@ -378,10 +376,10 @@ public class TabGUI extends Module {
 
                     this.field23781 = true;
                     break;
-                case InputConstants.KEY_LEFT:
+                case GLFW.GLFW_KEY_LEFT:
                     this.field23781 = false;
                     break;
-                case InputConstants.KEY_DOWN:
+                case GLFW.GLFW_KEY_DOWN:
                     if (!this.field23781) {
                         this.field23775++;
                         this.field23784 = 0;
@@ -389,7 +387,7 @@ public class TabGUI extends Module {
                         this.field23784++;
                     }
                     break;
-                case InputConstants.KEY_UP:
+                case GLFW.GLFW_KEY_UP:
                     if (!this.field23781) {
                         this.field23775--;
                         this.field23784 = 0;

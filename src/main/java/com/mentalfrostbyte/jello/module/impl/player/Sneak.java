@@ -4,7 +4,7 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.impl.movement.util.NoEventSend;
+import com.mentalfrostbyte.jello.event.impl.game.network.PacketSender;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.world.entity.player.Input;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -23,14 +23,14 @@ public class Sneak extends Module {
     @Override
     public void onEnable() {
         if (mc.player != null) {
-            NoEventSend.send(new ServerboundPlayerInputPacket(withShift(mc.player.input.keyPresses, true)));
+            PacketSender.sendNoEventPacket(new ServerboundPlayerInputPacket(withShift(mc.player.input.keyPresses, true)));
         }
     }
 
     @Override
     public void onDisable() {
         if (mc.player != null && mc.getConnection() != null) {
-            NoEventSend.send(new ServerboundPlayerInputPacket(mc.player.input.keyPresses));
+            PacketSender.sendNoEventPacket(new ServerboundPlayerInputPacket(mc.player.input.keyPresses));
         }
     }
 
@@ -38,7 +38,7 @@ public class Sneak extends Module {
     public void onSendPacket(EventSendPacket event) {
         if (event.packet instanceof ServerboundPlayerInputPacket packet && !packet.input().shift()) {
             event.cancelled = true;
-            NoEventSend.send(new ServerboundPlayerInputPacket(withShift(packet.input(), true)));
+            PacketSender.sendNoEventPacket(new ServerboundPlayerInputPacket(withShift(packet.input(), true)));
         }
     }
 

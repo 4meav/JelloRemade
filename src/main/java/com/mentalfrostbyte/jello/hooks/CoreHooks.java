@@ -7,7 +7,6 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
@@ -27,7 +26,8 @@ public final class CoreHooks {
     }
 
     public static void register() {
-        LevelRenderEvents.END_MAIN.register(CoreHooks::render3D);
+        // Lane B's world pass: runs inside the GL 1.x world-mode frame after the level render, before the hand.
+        SigmaFrame.addWorldPassListener(() -> render3D(null));
         HudElementRegistry.attachElementBefore(VanillaHudElements.CROSSHAIR, RENDER_2D_CUSTOM, (graphics, deltaTracker) -> render2DCustom(graphics));
     }
 
@@ -43,10 +43,10 @@ public final class CoreHooks {
      * E06 {@link EventRender3D}: at the end of the main level pass, before the hand. Skipped like the old hook when
      * {@link Client#dontRenderHand} is set or there is no player.
      * <p>
-     * TODO(B): wrap the call in the GL 1.x world-mode frame (camera-rotation modelview, level projection, depth test
-     * off, blend 770/771; see M4's R1). Until then the compat layer drops the draw calls made here.
+     * Called from lane B's {@link SigmaFrame#addWorldPassListener world pass}, so module draws run inside the GL 1.x
+     * world-mode frame (camera-rotation modelview, level projection; see docs/COMPAT_PORTING.md "World mode").
      */
-    private static void render3D(LevelRenderContext context) {
+    private static void render3D(@Nullable LevelRenderContext context) {
         Minecraft minecraft = Minecraft.getInstance();
         if (Client.dontRenderHand || minecraft.player == null || minecraft.level == null) {
             return;
