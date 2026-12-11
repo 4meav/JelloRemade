@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.preview",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AbstractContainerScreenPreviewMixin",
+		"GuiGraphicsExtractorPreviewMixin",
+		"HudPreviewAccessor",
+		"HudPreviewMixin",
+		"ItemStackPreviewMixin",
+		"dev.ContainerScreenPreviewAccessor",
+		"dev.MinecraftPreviewDevMixin",
+		"dev.MouseHandlerPreviewAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

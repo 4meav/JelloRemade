@@ -4,7 +4,6 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.Fly;
 import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
@@ -36,7 +35,6 @@ import team.sdhq.eventBus.annotations.priority.LowerPriority;
  *       so running both never places twice.</li>
  * </ul>
  */
-@InDevelopment
 public class AutoMLG extends Module {
     /** Ticks since aiming started, -1 when idle. Static as upstream ({@code AutoMLG.method16421}). */
     private static int aimTicks = -1;

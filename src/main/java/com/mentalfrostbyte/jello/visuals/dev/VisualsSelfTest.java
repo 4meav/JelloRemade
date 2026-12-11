@@ -74,6 +74,7 @@ public final class VisualsSelfTest {
     private static int stepIndex;
     private static int waited;
     private static Vec3 playerStart = Vec3.ZERO;
+    private static float fovVanilla;
     private static float playerYaw;
 
     private record Step(int delay, Consumer<Minecraft> action) {
@@ -186,6 +187,9 @@ public final class VisualsSelfTest {
             mc.gui.toastManager().clear();
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             command(mc, "gamemode survival @a");
+            // The saved world keeps the mobs earlier runs' night spawned; they push the player around.
+            command(mc, "difficulty peaceful");
+            command(mc, "kill @e[type=!minecraft:player]");
             command(mc, "effect clear @a");
             command(mc, "effect give @a resistance 600 4 true");
             command(mc, "time set noon");
@@ -195,15 +199,35 @@ public final class VisualsSelfTest {
         });
         then(40, mc -> shot("01-baseline"));
 
+        // Base FOV (for the custom-FOV module) replaces the FOV option; Zoom divides the result.
+        then(1, mc -> {
+            fovVanilla = mc.gameRenderer.mainCamera().getFov();
+            VisualsHooks.baseFov = 100.0F;
+        });
+        then(5, mc -> {
+            float expected = fovVanilla * 100.0F / mc.options.fov().get();
+            float fov = mc.gameRenderer.mainCamera().getFov();
+            check(Math.abs(fov - expected) < 0.5F, "base FOV 100: camera FOV " + fov + " (expected " + expected + ")");
+            shot("02a-basefov-100");
+        });
+
         // Zoom
         then(1, mc -> module(Zoom.class).setState(true));
         then(30, mc -> {
             check(VisualsHooks.zoom() > 3.5F, "zoom eased to " + VisualsHooks.zoom() + " (setting 4)");
+            float expected = fovVanilla * 100.0F / mc.options.fov().get() / VisualsHooks.zoom();
+            float fov = mc.gameRenderer.mainCamera().getFov();
+            check(Math.abs(fov - expected) < 0.5F, "zoom divides the base FOV: " + fov + " (expected " + expected + ")");
             shot("02-zoom");
         });
         then(1, mc -> {
             module(Zoom.class).setState(false);
+            VisualsHooks.baseFov = -1.0F;
             check(VisualsHooks.zoomTarget == 1.0F, "zoom target reset to 1 on disable");
+        });
+        then(30, mc -> {
+            float fov = mc.gameRenderer.mainCamera().getFov();
+            check(Math.abs(fov - fovVanilla) < 0.5F, "FOV back to the option: " + fov + " (was " + fovVanilla + ")");
         });
 
         // Freecam: the jump key moves the camera up through KeyboardInputMixin, the player stays put.
@@ -218,7 +242,8 @@ public final class VisualsSelfTest {
             CameraController camera = VisualsHooks.camera;
             double rise = camera == null ? 0.0 : camera.position(1.0F).y - mc.player.getEyeY();
             check(rise > 3.0, "freecam camera rose " + String.format("%.1f", rise) + " blocks above the eyes");
-            check(mc.player.position().distanceTo(playerStart) < 0.1, "player did not move while in freecam");
+            Vec3 moved = mc.player.position().subtract(playerStart);
+            check(moved.length() < 0.1, "player did not move while in freecam (moved " + moved + ")");
             if (camera != null) {
                 camera.setRotation(camera.yaw(), 90.0F);
             }

@@ -97,6 +97,8 @@ public class AccountManager extends Manager {
 		try {
 			User user = account.login();
 			swapSession(user);
+			// A Microsoft refresh may have rotated the saved session: write it now, on the render thread.
+			Minecraft.getInstance().execute(this::saveAlts);
 			this.email = account.getEmail();
 			this.lastError = null;
 			return true;

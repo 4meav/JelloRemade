@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mentalfrostbyte.jello.visuals.CameraController;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.effect.MobEffects;
@@ -12,6 +13,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -34,6 +36,10 @@ public abstract class CameraMixin {
     private boolean detached;
     @Shadow
     private boolean isPanoramicMode;
+
+    @Shadow
+    @Final
+    private Minecraft minecraft;
 
     @Shadow
     protected abstract void setRotation(float yRot, float xRot);
@@ -79,11 +85,20 @@ public abstract class CameraMixin {
         }
     }
 
-    /** Zoom: divides the world FOV (the hand keeps its own HUD FOV). */
+    /**
+     * Base FOV, then Zoom, on the world FOV (the hand keeps its own HUD FOV). Vanilla multiplies the FOV option by the
+     * sprint/speed modifier and then by the fluid and death factors, so rescaling the result by base/option is the same
+     * as replacing the option and keeps those effects.
+     */
     @ModifyReturnValue(method = "calculateFov", at = @At("RETURN"))
-    private float sigma$zoom(float fov) {
+    private float sigma$fov(float fov) {
         if (this.isPanoramicMode) {
             return fov;
+        }
+
+        float base = VisualsHooks.baseFov;
+        if (base > 0.0F) {
+            fov *= base / this.minecraft.options.fov().get();
         }
 
         float divisor = VisualsHooks.advanceZoom();

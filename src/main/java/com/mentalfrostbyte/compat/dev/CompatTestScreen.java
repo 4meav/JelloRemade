@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.compat.dev;
 
+import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -139,6 +140,28 @@ public final class CompatTestScreen extends Screen {
         // Rounded corners (drawCircle points) and a rounded button.
         RenderUtil.drawRoundedButton(640.0F, 40.0F, 160.0F, 50.0F, 10.0F, 0xFF2A9D8F);
         RenderUtil.drawRoundedRect(640.0F, 110.0F, 160.0F, 50.0F, 12.0F, 0xFFE9C46A);
+
+        // Smooth points (drawCircle) and smooth lines (GL_LINE_SMOOTH with blending), widths 1, 2 and 3.5.
+        RenderUtil.drawCircle(660.0F, 200.0F, 8.0F, 0xFFFFFFFF);
+        RenderUtil.drawCircle(690.0F, 200.0F, 20.0F, 0xFFE76F51);
+        RenderUtil.drawCircle(735.0F, 205.0F, 36.0F, 0x80FFFFFF);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(770, 771);
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        float[] widths = {1.0F, 2.0F, 3.5F};
+        for (int i = 0; i < widths.length; i++) {
+            GL11.glLineWidth(widths[i]);
+            GL11.glBegin(GL11.GL_LINES);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            GL11.glVertex2f(650.0F, 240.0F + i * 18.0F);
+            GL11.glColor4f(0.4F, 0.8F, 1.0F, 1.0F);
+            GL11.glVertex2f(840.0F, 228.0F + i * 18.0F);
+            GL11.glEnd();
+        }
+
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
 
         // Jello fonts.
         RenderUtil.drawString(ResourceRegistry.JelloLightFont40, 40.0F, 240.0F, "Jello compat test", 0xFFFFFFFF);

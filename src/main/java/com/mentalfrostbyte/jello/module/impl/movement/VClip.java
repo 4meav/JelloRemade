@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -90,6 +91,8 @@ public class VClip extends Module {
 
         double y = mc.player.getY() + blocks;
         mc.getConnection().send(new ServerboundMovePlayerPacket.Pos(mc.player.getX(), y, mc.player.getZ(), false, mc.player.horizontalCollision));
+        // 26.x servers take one position per tick and kick on a second: each extra position ends its own tick.
+        mc.getConnection().send(ServerboundClientTickEndPacket.INSTANCE);
         mc.player.setPos(mc.player.getX(), y, mc.player.getZ());
         Client.getInstance().notificationManager.send("Successfuly VCliped", blocks + " Blocks", Resources.directionIconPNG, 2000);
     }
