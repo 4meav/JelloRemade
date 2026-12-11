@@ -5,7 +5,6 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -22,7 +21,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Breadcrumbs: a 2 px line strip along the path the player walked, fading out over 14 blocks and cut at 24.
  * Ported verbatim on lane B's world mode (R1: LINE_STRIP with per-vertex colour).
  */
-@InDevelopment
 public class Breadcrumbs extends Module {
     private final List<Vec3> breadcrumbsPath = new CopyOnWriteArrayList<>();
 
