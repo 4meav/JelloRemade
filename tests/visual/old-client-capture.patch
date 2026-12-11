@@ -7937,10 +7937,10 @@ index 00000000..3c04ab8d
 +}
 diff --git a/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
 new file mode 100644
-index 00000000..115ee916
+index 00000000..170a73d3
 --- /dev/null
 +++ b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
-@@ -0,0 +1,579 @@
+@@ -0,0 +1,594 @@
 +package com.mentalfrostbyte.capture;
 +
 +import com.mentalfrostbyte.Client;
@@ -8408,6 +8408,21 @@ index 00000000..115ee916
 +        for (Setting setting : module.getSettingMap().values()) {
 +            if (setting.getName().equalsIgnoreCase(name)) {
 +                Object current = setting.getCurrentValue();
++                if (current instanceof java.util.List) {
++                    // a list setting (block ids etc.): "a,b,c", loaded through the setting's own JSON form, which both
++                    // clients share ({"value": ["minecraft:obsidian", ...]})
++                    com.google.gson.JsonArray ids = new com.google.gson.JsonArray();
++                    for (String id : value.split("\\s*,\\s*")) {
++                        if (!id.isEmpty()) {
++                            ids.add(id);
++                        }
++                    }
++                    com.google.gson.JsonObject json = new com.google.gson.JsonObject();
++                    json.addProperty("name", setting.getName());
++                    json.add("value", ids);
++                    setting.loadCurrentValueFromJSONObject(json);
++                    return;
++                }
 +                setting.setCurrentValue(current instanceof Boolean ? Boolean.valueOf(value)
 +                        : current instanceof Float ? Float.valueOf(value)
 +                        : current instanceof Double ? Double.valueOf(value)

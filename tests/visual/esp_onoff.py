@@ -8,7 +8,7 @@ from PIL import Image
 
 PAIRS = [('vanilla', 'scene'), ('shadow', 'scene'), ('sims', 'scene'), ('box_outline', 'scene'),
          ('scene_after_esp', 'scene'), ('chestesp_outline', 'scene'), ('chestesp_box', 'scene'),
-         ('tracers', 'scene'), ('nametags', 'scene'), ('search', 'search_off'), ('projectiles', 'projectiles_off'),
+         ('tracers', 'scene'), ('nametags', 'scene'), ('search', 'search_off'), ('search_blocks', 'search_off'), ('projectiles', 'projectiles_off'),
          ('xray', 'xray_off')]
 
 
