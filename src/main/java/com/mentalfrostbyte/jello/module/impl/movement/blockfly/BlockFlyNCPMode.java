@@ -105,6 +105,12 @@ public class BlockFlyNCPMode extends Module {
 
 	@Override
 	public void onDisable() {
+		if (mc.player == null) {
+			// Toggled with no world loaded (ClickGUI on the main menu).
+			this.previousSlot = -1;
+			GameTimer.reset();
+			return;
+		}
 		if (this.previousSlot != -1 && this.parent().getStringSettingValueByName("ItemSpoof").equals("Switch")) {
 			mc.player.getInventory().setSelectedSlot(this.previousSlot);
 		}
