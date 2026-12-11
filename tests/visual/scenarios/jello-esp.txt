@@ -119,6 +119,9 @@ disable Search
 # Projectiles: a snowball in hand (slot 0). Baseline: esp/projectiles_off
 cmd /give @s minecraft:snowball 1
 sleep-real 1000
+# the clock is pinned, so no tick has run since the /give: run the equip animation to its end (M4) so the hand is
+# at rest in both frames and on - off is only the overlay
+ticks 20
 frames 2
 capture esp/projectiles_off
 enable Projectiles
