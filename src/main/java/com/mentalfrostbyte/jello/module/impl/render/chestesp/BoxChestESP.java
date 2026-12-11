@@ -3,10 +3,8 @@ package com.mentalfrostbyte.jello.module.impl.render.chestesp;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.ChestESP;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.PendingRender;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.BlockEntityTracker;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
@@ -21,7 +19,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * StorageESP "Box" (old BoxChestESP): a filled box at α .14 plus a 2 px wire in the same colour, through walls.
  * Ported verbatim on lane B's world mode (R1, R2).
  */
-@InDevelopment
 public class BoxChestESP extends Module {
     public BoxChestESP() {
         super(ModuleCategory.RENDER, "Box", "Draws a box where chests are");
@@ -54,8 +51,8 @@ public class BoxChestESP extends Module {
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glAlphaFunc(519, 0.0F);
-            PendingRender.render3DColoredBox(box, color);
-            PendingRender.renderWireframeBox(box, 2.0F, color);
+            RenderUtil.render3DColoredBox(box, color);
+            RenderUtil.renderWireframeBox(box, 2.0F, color);
             GL11.glDisable(GL11.GL_BLEND);
         }
     }

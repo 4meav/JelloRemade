@@ -1,11 +1,9 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.render.chestesp.BoxChestESP;
 import com.mentalfrostbyte.jello.module.impl.render.chestesp.OutlineChestESP;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.BlockEntityTracker;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -28,7 +26,6 @@ import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
  * dispensers/droppers, each with a toggle and colour appended after the old settings. They default off, so the
  * default look is the old one.
  */
-@InDevelopment
 public class ChestESP extends ModuleWithModuleSettings {
     public ChestESP() {
         super(ModuleCategory.RENDER, "StorageESP", "Allows you to see chests through blocks",
@@ -47,7 +44,6 @@ public class ChestESP extends ModuleWithModuleSettings {
         this.registerSetting(new ColorSetting("Shulker Color", "The render color", 0xFFF07FD2));
         this.registerSetting(new BooleanSetting("Show Others", "Renders hoppers, furnaces, dispensers and droppers", false));
         this.registerSetting(new ColorSetting("Other Color", "The render color", 0xFFB4B4B4));
-        BlockEntityTracker.ensureRegistered();
     }
 
     /**

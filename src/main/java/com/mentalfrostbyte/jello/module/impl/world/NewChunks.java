@@ -5,9 +5,7 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.PendingRender;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
@@ -42,7 +40,6 @@ import java.util.concurrent.ConcurrentHashMap;
  *     and are cleared on world change.</li>
  * </ul>
  */
-@InDevelopment
 public class NewChunks extends Module {
     private static final long NEW_WINDOW_MS = 10_000L;
     private static final int KEEP_RANGE = 30;
@@ -113,8 +110,8 @@ public class NewChunks extends Module {
             double y = -cam.y;
             GL11.glDisable(GL11.GL_DEPTH_TEST);
             BoundingBox box = new BoundingBox(x, y, z, x + 16.0, y + 16.0, z + 16.0);
-            PendingRender.render3DColoredBox(box, color);
-            PendingRender.renderWireframeBox(box, color);
+            RenderUtil.render3DColoredBox(box, color);
+            RenderUtil.renderWireframeBox(box, color);
             GL11.glColor3f(1.0F, 1.0F, 1.0F);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
         }

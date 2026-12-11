@@ -21,11 +21,11 @@ public class VanillaESP extends Module {
     @Override
     public void onEnable() {
         // Colour null = keep the team colour, as 1.16 did.
-        EntityGlow.set(entity -> EspTargets.isTarget(this, entity), null);
+        EntityGlow.set(this, entity -> EspTargets.isTarget(this, entity), null);
     }
 
     @Override
     public void onDisable() {
-        EntityGlow.clear();
+        EntityGlow.clear(this);
     }
 }

@@ -4,7 +4,6 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.EspTargets;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
@@ -21,7 +20,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * Tracers: a 2 px line from a point 10 blocks ahead of the view to each player's mid-height, fading from α .45 to 0.
  * Ported verbatim on lane B's GL11 world mode (R1: GL_LINES with smooth per-vertex colour).
  */
-@InDevelopment
 public class Tracers extends Module {
     public Tracers() {
         super(ModuleCategory.RENDER, "Tracers", "Shows players");

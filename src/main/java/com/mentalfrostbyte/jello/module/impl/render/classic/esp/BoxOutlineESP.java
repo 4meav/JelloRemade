@@ -5,10 +5,8 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.RenderSystem116;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.jello.esp.util.Class2329;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.PendingRender;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.EspTargets;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
@@ -28,7 +26,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * plus (Jello) the {@code shadow.png} halo over players. Ported verbatim; the stencil trick runs on lane B's
  * world-mode mask emulation (NEEDS.md R3): filled boxes write the mask, wires and halo draw where mask != 1.
  */
-@InDevelopment
 public class BoxOutlineESP extends Module {
     public int color = RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.8F);
 
@@ -44,7 +41,7 @@ public class BoxOutlineESP extends Module {
             RenderUtil.method11476();
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             this.drawBoxes(false);
-            PendingRender.method11477(Class2329.field15941);
+            RenderUtil.method11477(Class2329.field15941);
             GL11.glLineWidth(3.0F);
             RenderSystem116.alphaFunc(518, 0.0F);
             RenderSystem116.enableAlphaTest();
@@ -110,10 +107,10 @@ public class BoxOutlineESP extends Module {
                 double dz = (entity.getZ() - entity.zOld) * partialTicks - (entity.getZ() - entity.zOld);
                 BoundingBox box = new BoundingBox(entity.getBoundingBox().move(dx, dy, dz)).expand(0.1F);
                 if (wire) {
-                    PendingRender.renderWireframeBox(box, 3.0F, RenderUtil2.applyAlpha(color,
+                    RenderUtil.renderWireframeBox(box, 3.0F, RenderUtil2.applyAlpha(color,
                             Client.getInstance().clientMode != ClientMode.JELLO ? 0.8F : 0.35F));
                 } else {
-                    PendingRender.render3DColoredBox(box, ClientColors.LIGHT_GREYISH_BLUE.getColor());
+                    RenderUtil.render3DColoredBox(box, ClientColors.LIGHT_GREYISH_BLUE.getColor());
                 }
 
                 GL11.glDisable(GL11.GL_BLEND);
