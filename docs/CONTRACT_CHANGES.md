@@ -313,3 +313,8 @@ Every call goes through `SchematicManager.get()` (`files()`, `refresh()`, `selec
 - `.schematic print` → toggles `Printer`.
 - `.schematic info` → name, size, `progress()`.
 - `.schematic hide` → `deselect()`.
+
+## Lane A (2026-12-11)
+- **CR-A-1 (Module API, additive): `Module.getSuffix()`.** `public String getSuffix() { return null; }`, overridden by a module to show text after its name in ActiveMods: Jello draws it right-aligned after the name at half alpha; Classic appends it after the Mode/Type suffix. Read every frame on the render thread. Why: the builders (HighwayBuilder, Tunneler) show their stats there. Jello's sort order stays by name width, so the list doesn't reshuffle while a suffix changes. Touches `Module` (frozen) and both `ActiveMods` (M6): a separate commit, so it can be dropped.
+- **CR-M4-1 (A, done):** `EventRenderBlocks` moved from `ModelBlockRenderer.shouldRenderFace` to HEAD of the static `Block.shouldRenderFace`, which Fabric API's Indigo also reaches; the old hook is removed so a face fires once. Sodium has its own hook in `sigma.compat.mixins.json`.
+- **`BreakHold` (new hook, no contract change):** `jello.hooks.BreakHold.add(BooleanSupplier)`; while any holder is true, `Minecraft.continueAttack` skips its `stopDestroyBlock()` (the "attack key up" abort), so a module can mine through `gameMode.startDestroyBlock`/`continueDestroyBlock` with real block-prediction sequence numbers. M7's Nuker-only wrap (`mixin.misc.MinecraftMixin`) still works; Nuker can switch to a holder and drop it.
