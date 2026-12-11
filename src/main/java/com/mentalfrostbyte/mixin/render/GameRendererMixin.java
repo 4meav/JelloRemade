@@ -17,8 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 abstract class GameRendererMixin {
-    /** Registers the Sigma GUI renderers with Fabric before the first GUI frame. */
-    @Inject(method = "<init>", at = @At("RETURN"))
+    /**
+     * Registers the Sigma GUI renderers with Fabric before the GuiRenderer exists (Fabric closes its registry at the end
+     * of this constructor).
+     */
+    @Inject(method = "<init>", at = @At(value = "NEW", target = "net/minecraft/client/gui/render/GuiRenderer"))
     private void sigma$registerGuiRenderers(CallbackInfo ci) {
         GuiItemPip.register();
     }
