@@ -224,6 +224,10 @@ public final class CmdDevHarness {
         Minecraft mc = Minecraft.getInstance();
         add("setup", () -> {
             cmd("time set day", "weather clear", "gamerule advance_time false", "clear @s");
+            spawnDummy(mc);
+        }, null, 20, false);
+        // Separate step: the commands above arrive as packets, so "clear @s" could otherwise run after the map is given.
+        add("setup maps", () -> {
             onServer((server, player) -> {
                 ServerLevel level = server.overworld();
                 player.getInventory().setItem(1, paintedMap(level, player, 0));
@@ -233,8 +237,7 @@ public final class CmdDevHarness {
                 frame.setItem(paintedMap(level, player, 1));
                 level.addFreshEntity(frame);
             });
-            spawnDummy(mc);
-        }, null, 40, false);
+        }, () -> mc.player.getInventory().getItem(1).is(Items.FILLED_MAP), 40, false);
 
         // .server
         add("server info", () -> type(".server"),
@@ -282,10 +285,12 @@ public final class CmdDevHarness {
         }, null, 10, false);
         add("save-map item frame", () -> type(".save-map"), () -> checkNewMap(128, "map-frame"), 40, true);
         add("save-map bad scale", () -> type(".save-map 99"), () -> chatHas("Scale must be a whole number from 1 to 8"), 20, false);
-        add("save-map nothing", () -> {
-            mc.player.setXRot(-60.0F);
-            type(".save-map");
-        }, () -> chatHas("Hold a filled map"), 20, false);
+        add("look at floor", () -> {
+            // Straight down, away from the item frame; the crosshair target updates on the next frames.
+            mc.player.setXRot(90.0F);
+            mc.player.xRotO = 90.0F;
+        }, null, 10, false);
+        add("save-map nothing", () -> type(".save-map"), () -> chatHas("Hold a filled map"), 20, false);
 
         // .dismount
         add("mount pig", () -> cmd("summon pig ~ ~ ~2 {NoAI:1b,Tags:[\"cmdpig\"]}", "ride @s mount @e[type=pig,tag=cmdpig,limit=1]"),
