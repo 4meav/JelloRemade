@@ -54,10 +54,10 @@ public class ClickGuiScreen extends Screen {
         int y = 30;
         this.addToList(this.brainFreeze = new BrainFreezeOverlay(this, "brainFreeze"));
 
-        for (Module module : Client.getInstance().moduleManager.getModuleMap().values()) {
-            if (!this.categoryPanels.containsKey(module.getCategoryBasedOnMode())) {
-                PanelGroup clickGUIPanels = new PanelGroup(this, module.getCategoryBasedOnMode().name(), x, y, module.getCategoryBasedOnMode());
-                this.categoryPanels.put(module.getCategoryBasedOnMode(), clickGUIPanels);
+        for (ModuleCategory category : panelOrder()) {
+            if (!this.categoryPanels.containsKey(category)) {
+                PanelGroup clickGUIPanels = new PanelGroup(this, category.name(), x, y, category);
+                this.categoryPanels.put(category, clickGUIPanels);
                 this.addToList(clickGUIPanels);
 
                 x += clickGUIPanels.getWidthA() + 10;
@@ -69,6 +69,10 @@ public class ClickGuiScreen extends Screen {
                 clickGUIPanels.method13507(var2 -> this.runThisOnDimensionUpdate(() -> {
                     this.addToList(this.settingGroup = new SettingGroup(this, "settings", 0, 0, this.widthA, this.heightA, var2));
                     this.settingGroup.setReAddChildren(true);
+                    int[] row = rowBounds(clickGUIPanels, var2);
+                    if (row != null) {
+                        this.settingGroup.expandFrom(row[0], row[1], row[2], row[3]);
+                    }
                 }));
             }
         }
@@ -126,6 +130,57 @@ public class ClickGuiScreen extends Screen {
         }
 
         return false;
+    }
+
+    /**
+     * The old client laid the panels out in the order each category's alphabetically first module came up in the
+     * module map, which gave the order below. New modules (AntiAFK sorts before AntiVoid) would reshuffle that, so the
+     * old order is pinned; a category it does not list follows in the old first-module order.
+     */
+    private static final List<ModuleCategory> PANEL_ORDER = List.of(
+            ModuleCategory.GUI, ModuleCategory.COMBAT, ModuleCategory.RENDER, ModuleCategory.WORLD,
+            ModuleCategory.MISC, ModuleCategory.PLAYER, ModuleCategory.ITEM, ModuleCategory.MOVEMENT
+    );
+
+    /** The visible part of a module's row in its panel, in screen coordinates, or null if it is scrolled out of view. */
+    private static int[] rowBounds(PanelGroup panel, Module module) {
+        if (panel.modListView == null) {
+            return null;
+        }
+
+        for (CustomGuiScreen row : panel.modListView.getButton().getChildren()) {
+            if (row.getName().equals(module.getName() + "Button")) {
+                int top = Math.max(row.method13272(), panel.modListView.method13272());
+                int bottom = Math.min(row.method13272() + row.getHeightA(), panel.modListView.method13272() + panel.modListView.getHeightA());
+                return bottom > top ? new int[]{row.method13271(), top, row.getWidthA(), bottom - top} : null;
+            }
+        }
+
+        return null;
+    }
+
+    private static List<ModuleCategory> panelOrder() {
+        List<ModuleCategory> present = new ArrayList<>();
+        for (Module module : Client.getInstance().moduleManager.getModuleMap().values()) {
+            if (!present.contains(module.getCategoryBasedOnMode())) {
+                present.add(module.getCategoryBasedOnMode());
+            }
+        }
+
+        List<ModuleCategory> ordered = new ArrayList<>();
+        for (ModuleCategory category : PANEL_ORDER) {
+            if (present.contains(category)) {
+                ordered.add(category);
+            }
+        }
+
+        for (ModuleCategory category : present) {
+            if (!ordered.contains(category)) {
+                ordered.add(category);
+            }
+        }
+
+        return ordered;
     }
 
     public void method13315() {
