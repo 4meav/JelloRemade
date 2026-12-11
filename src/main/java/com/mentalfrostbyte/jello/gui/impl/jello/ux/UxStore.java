@@ -20,14 +20,16 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Lane UX's own small state file, {@code sigma5/ux.json} in Sigma's config dir: whether the welcome tour was seen and
- * the Spotlight pins. Separate from config.json so UX never races the client's config writer.
+ * Lane UX's own small state file, {@code sigma5/ux.json} in Sigma's config dir: whether the welcome tour was seen, the
+ * Spotlight pins, and the status pill's popup switches (totem pops, module toggles). Separate from config.json so UX never races the client's config writer.
  */
 public final class UxStore {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static boolean loaded;
     private static boolean tourSeen;
+    private static boolean pillTotems = true;
+    private static boolean pillToggles = true;
     private static final Set<String> PINS = new LinkedHashSet<>();
 
     private UxStore() {
@@ -51,6 +53,8 @@ public final class UxStore {
             if (root.isJsonObject()) {
                 JsonObject json = root.getAsJsonObject();
                 tourSeen = json.has("tourSeen") && json.get("tourSeen").getAsBoolean();
+                pillTotems = !json.has("pillTotems") || json.get("pillTotems").getAsBoolean();
+                pillToggles = !json.has("pillToggles") || json.get("pillToggles").getAsBoolean();
                 if (json.has("pins") && json.get("pins").isJsonArray()) {
                     for (JsonElement pin : json.getAsJsonArray("pins")) {
                         PINS.add(pin.getAsString());
@@ -65,6 +69,8 @@ public final class UxStore {
     private static void save() {
         JsonObject json = new JsonObject();
         json.addProperty("tourSeen", tourSeen);
+        json.addProperty("pillTotems", pillTotems);
+        json.addProperty("pillToggles", pillToggles);
         JsonArray pins = new JsonArray();
         PINS.forEach(pins::add);
         json.add("pins", pins);
@@ -107,5 +113,29 @@ public final class UxStore {
     public static List<String> pins() {
         load();
         return new ArrayList<>(PINS);
+    }
+
+    /** Status pill: show totem-pop popups (default on). */
+    public static boolean pillTotems() {
+        load();
+        return pillTotems;
+    }
+
+    public static void setPillTotems(boolean on) {
+        load();
+        pillTotems = on;
+        save();
+    }
+
+    /** Status pill: show module on/off popups (default on). */
+    public static boolean pillToggles() {
+        load();
+        return pillToggles;
+    }
+
+    public static void setPillToggles(boolean on) {
+        load();
+        pillToggles = on;
+        save();
     }
 }

@@ -7,7 +7,9 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.tour.WelcomeTour;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
@@ -22,6 +24,8 @@ import net.minecraft.world.entity.player.Player;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -84,6 +88,11 @@ public final class PaletteIndex {
         if (W2Services.inWorld()) {
             items.add(action("waypoint:add", "Add waypoint here", W2Services.formatCoords(W2Services.playerPos(), true), UxIcons.PLUS, PaletteIndex::addWaypointHere));
         }
+        items.add(action("music:now-playing", "Now Playing", "Music player with Up Next", UxIcons.MUSIC, NowPlayingScreen::open));
+        items.add(action("tour", "Welcome tour", "The four-page introduction", UxIcons.INFO, WelcomeTour::open));
+        items.add(toggleAction("pill:totems", "Pill: totem pops", "Show totem pops in the status pill", UxIcons.SHIELD, UxStore::pillTotems, UxStore::setPillTotems));
+        items.add(toggleAction("pill:toggles", "Pill: module toggles", "Show modules turning on and off in the status pill", UxIcons.POWER,
+                UxStore::pillToggles, UxStore::setPillToggles));
         for (Supplier<PaletteItem> extra : EXTRA_ACTIONS) {
             PaletteItem item = extra.get();
             if (item != null) {
@@ -98,6 +107,16 @@ public final class PaletteIndex {
             palette.closeQuietly();
             run.run();
         };
+        item.more.add(pin(item));
+        return item;
+    }
+
+    /** An on/off action with a switch; Return and Tab flip it and the palette stays open. */
+    public static PaletteItem toggleAction(String key, String title, String subtitle, UxIcons icon, BooleanSupplier get, Consumer<Boolean> set) {
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.ACTION, "action:" + key, title, subtitle, icon);
+        item.state = get;
+        item.tab = () -> set.accept(!get.getAsBoolean());
+        item.run = palette -> item.tab.run();
         item.more.add(pin(item));
         return item;
     }

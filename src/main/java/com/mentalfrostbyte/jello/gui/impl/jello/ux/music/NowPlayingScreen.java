@@ -277,7 +277,7 @@ public class NowPlayingScreen extends Screen {
         String title = has ? this.source.title() : "";
         if (!title.equals(this.lastTitle)) {
             this.lastTitle = title;
-            this.progress.snap(this.fraction());
+            this.progress.snap((float) this.fraction());
         }
         boolean playing = has && this.source.isPlaying();
         this.playMorph.target(playing ? 1 : 0);
@@ -328,10 +328,7 @@ public class NowPlayingScreen extends Screen {
         for (int i = 0; i < 3; i++) {
             float bx = w * (0.25F + 0.25F * i) + (float) Math.sin(t * 0.13 + i * 2.1) * w * 0.08F;
             float by = h * (0.35F + 0.15F * (i % 2)) + (float) Math.cos(t * 0.11 + i * 1.3) * h * 0.1F;
-            // stacked translucent discs read as a soft radial wash
-            for (int k = 6; k >= 1; k--) {
-                UxRender.circle(bx, by, r * k / 6.0F, alpha(colors[i], 0.07F * a));
-            }
+            UxRender.glow(bx, by, r, alpha(colors[i], 0.5F * a));
         }
         Texture art = this.source.artwork();
         if (art != null) {

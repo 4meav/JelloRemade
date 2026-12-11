@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
@@ -164,6 +165,9 @@ public final class StatusPill implements SigmaHudElement {
             }
         }
         // a profile load flips many at once: not worth a popup each
+        if (!UxStore.pillToggles()) {
+            return;
+        }
         if (changes == 1 && changed != null) {
             boolean on = changed.isEnabled();
             post(UxIcons.POWER, changed.getName(), on ? "Enabled" : "Disabled", on ? UxRender.ACCENT : UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 1800L);

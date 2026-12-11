@@ -10,7 +10,6 @@ import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
-import team.sdhq.eventBus.EventBus;
 
 /**
  * Lane UX wiring, run from the client tick: once the client is up in Jello mode it registers the status pill (C8),
@@ -39,7 +38,7 @@ public final class UxRuntime {
                 if (!registered) {
                     registered = true;
                     StatusPill.register();
-                    EventBus.register(PillEvents.INSTANCE);
+                    PillEvents.register();
                     LOGGER.info("UX: status pill, Command Palette and tour registered");
                 }
                 // GuiManager rebuilds its screen table on a mode switch; keep our entry in it.

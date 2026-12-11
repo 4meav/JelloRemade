@@ -25,7 +25,7 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  */
 public class WelcomeTour extends Screen {
     private static final float W = 600;
-    private static final float H = 450;
+    private static final float H = 476;
     private static final float ART_H = 222;
     private static int worldTicks;
 
@@ -77,7 +77,7 @@ public class WelcomeTour extends Screen {
         }
         worldTicks++;
         if (worldTicks == 80 && mc.gui.screen() == null && !UxStore.tourSeen()
-                && (!UxDevHarness.active() || UxDevHarness.enabled("tour"))) {
+                && !UxDevHarness.active()) {
             open();
         }
     }
@@ -200,7 +200,7 @@ public class WelcomeTour extends Screen {
         for (int i = 0; i < this.pages.size(); i++) {
             float near = Math.max(0, 1 - Math.abs(i - slide));
             float w = 7 + 12 * near;
-            UxRender.round(x, cy + H - 96, w, 7, 3.5F, alpha(UxRender.mix(UxRender.mix(UxRender.TEXT, UxRender.WHITE, 0.85F), UxRender.ACCENT, near), a));
+            UxRender.round(x, cy + H - 84, w, 7, 3.5F, alpha(UxRender.mix(UxRender.mix(UxRender.TEXT, UxRender.WHITE, 0.85F), UxRender.ACCENT, near), a));
             x += w + 7;
         }
 

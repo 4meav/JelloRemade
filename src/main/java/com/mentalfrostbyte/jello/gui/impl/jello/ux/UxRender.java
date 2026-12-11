@@ -282,10 +282,24 @@ public final class UxRender {
                 ((color >>> 24) & 0xFF) / 255.0F * alpha).endVertex();
     }
 
+    /**
+     * One triangle, always counter-clockwise on screen: main's 2D frames cull like 1.16 (clockwise-on-screen
+     * triangles are dropped), and the shape builders here emit both windings.
+     */
     private static void tri(Tessellator116.Builder b, float x1, float y1, float a1, float x2, float y2, float a2, float x3, float y3, float a3, int color) {
+        // y points down on screen, so a negative cross product is counter-clockwise as seen
+        float cross = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
+        if (cross == 0.0F) {
+            return;
+        }
         v(b, x1, y1, color, a1);
-        v(b, x2, y2, color, a2);
-        v(b, x3, y3, color, a3);
+        if (cross < 0.0F) {
+            v(b, x2, y2, color, a2);
+            v(b, x3, y3, color, a3);
+        } else {
+            v(b, x3, y3, color, a3);
+            v(b, x2, y2, color, a2);
+        }
     }
 
     /** A quad (two triangles) a-b-c-d, each corner with its own alpha factor. */
@@ -456,6 +470,31 @@ public final class UxRender {
             closed[i] = java.util.Arrays.copyOf(o[i], o[i].length - 1);
         }
         fillOutline(closed, cx, cy, color);
+    }
+
+    /** A soft radial glow: {@code color} at the centre fading smoothly (eased) to clear at {@code radius}. */
+    public static void glow(float cx, float cy, float radius, int color) {
+        if (radius <= 0 || ((color >>> 24) & 0xFF) == 0) {
+            return;
+        }
+        int segments = 64;
+        float[] rings = {0.0F, 0.35F, 0.65F, 1.0F};
+        float[] alphas = {1.0F, 0.72F, 0.3F, 0.0F};
+        Tessellator116.Builder b = begin();
+        for (int i = 0; i < segments; i++) {
+            double t0 = Math.PI * 2 * i / segments, t1 = Math.PI * 2 * (i + 1) / segments;
+            float c0 = (float) Math.cos(t0), s0 = (float) Math.sin(t0), c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
+            for (int r = 0; r < rings.length - 1; r++) {
+                float ri = rings[r] * radius, ro = rings[r + 1] * radius;
+                if (ri == 0) {
+                    tri(b, cx, cy, alphas[0], cx + c0 * ro, cy + s0 * ro, alphas[1], cx + c1 * ro, cy + s1 * ro, alphas[1], color);
+                } else {
+                    quad(b, cx + c0 * ri, cy + s0 * ri, alphas[r], cx + c0 * ro, cy + s0 * ro, alphas[r + 1],
+                            cx + c1 * ro, cy + s1 * ro, alphas[r + 1], cx + c1 * ri, cy + s1 * ri, alphas[r], color);
+                }
+            }
+        }
+        end();
     }
 
     /** Anti-aliased arc stroke centred on {@code radius}; angles in degrees, 0 at 12 o'clock, clockwise. */

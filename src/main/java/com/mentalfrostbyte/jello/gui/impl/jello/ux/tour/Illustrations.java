@@ -56,7 +56,7 @@ final class Illustrations {
 
     /** A search bar with results and a sliding highlight. */
     static void spotlight(float x, float y, float w, float h, float a) {
-        float bw = 360, bx = x + (w - bw) / 2, by = y + 26;
+        float bw = 340, bx = x + 36, by = y + 22;
         card(bx, by, bw, 170, 12, a);
         UxIcons.SEARCH.draw(bx + 22, by + 22, 16, alpha(UxRender.TEXT, 0.45F * a));
         UxRender.text(UxRender.LIGHT20, bx + 40, by + 10, "kil", alpha(UxRender.TEXT, 0.8F * a));

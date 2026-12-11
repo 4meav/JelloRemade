@@ -1,52 +1,42 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.pill;
 
-import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
-import team.sdhq.eventBus.annotations.EventTarget;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
+import com.mentalfrostbyte.jello.module.impl.render.visx.TotemPops;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
-/** Game events lane UX turns into pill popups: totem pops (entity event 35). Module toggles are polled by the pill. */
-public final class PillEvents {
+/**
+ * Totem pops as pill popups, from the shared {@link TotemPops} source (which counts pops whether or not any module
+ * is on); gated by the {@code pillTotems} switch in {@code ux.json}. Module toggles are polled by the pill itself.
+ */
+public final class PillEvents implements TotemPops.Listener {
     public static final PillEvents INSTANCE = new PillEvents();
-    private static final byte TOTEM_POP = 35;
-    private final Map<UUID, Integer> pops = new HashMap<>();
 
     private PillEvents() {
     }
 
-    @EventTarget
-    public void onPacket(EventReceivePacket event) {
-        if (event.getPacket() instanceof ClientboundEntityEventPacket packet && packet.getEventId() == TOTEM_POP) {
-            Minecraft mc = Minecraft.getInstance();
-            mc.execute(() -> this.onTotem(mc, packet));
-        }
+    public static void register() {
+        TotemPops.addListener(INSTANCE);
     }
 
-    private void onTotem(Minecraft mc, ClientboundEntityEventPacket packet) {
-        if (mc.level == null || !UxRender.jello()) {
+    @Override
+    public void onPop(TotemPops.Pop pop) {
+        if (!UxRender.jello() || !UxStore.pillTotems()) {
             return;
         }
-        Entity entity = packet.getEntity(mc.level);
-        if (!(entity instanceof Player player)) {
-            return;
-        }
-        int count = this.pops.merge(player.getUUID(), 1, Integer::sum);
-        boolean self = player == mc.player;
-        String name = self ? "You" : player.getName().getString();
-        StatusPill.post(UxIcons.SHIELD, name + (self ? " popped a totem" : " popped a totem"),
-                count == 1 ? "First pop" : count + " pops", self ? UxRender.RED : UxRender.ORANGE, 2600L);
+        String name = pop.self() ? "You" : pop.name();
+        StatusPill.post(UxIcons.SHIELD, name + " popped a totem", pop.count() == 1 ? "First pop" : pop.count() + " pops",
+                pop.self() ? UxRender.RED : UxRender.ORANGE, 2600L);
     }
 
-    /** Pop counts reset on a new world. */
-    public void reset() {
-        this.pops.clear();
+    @Override
+    public void onDeath(UUID id, String name, int pops, boolean self) {
+        if (!UxRender.jello() || !UxStore.pillTotems()) {
+            return;
+        }
+        StatusPill.post(UxIcons.CROSS, (self ? "You" : name) + " died", "after " + pops + (pops == 1 ? " pop" : " pops"),
+                UxRender.RED, 2600L);
     }
 }

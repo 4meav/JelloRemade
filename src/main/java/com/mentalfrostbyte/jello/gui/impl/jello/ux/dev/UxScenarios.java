@@ -3,6 +3,9 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ux.dev;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.tour.WelcomeTour;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.CommandPalette;
@@ -52,6 +55,69 @@ final class UxScenarios {
         if (scenarios.contains("pill")) {
             pill(steps);
         }
+        if (scenarios.contains("tour")) {
+            tour(steps);
+        }
+        if (scenarios.contains("music")) {
+            music(steps);
+        }
+    }
+
+    private static void tour(List<UxDevHarness.Step> steps) {
+        step(steps, 10, "tour open", mc -> {
+            UxStore.setTourSeen(false);
+            WelcomeTour.open();
+        });
+        for (int i = 0; i < 4; i++) {
+            int page = i;
+            if (page > 0) {
+                step(steps, 0, "tour next", mc -> UxDevHarness.press(mc, InputConstants.KEY_RIGHT));
+            }
+            step(steps, 25, "shot tour " + page, mc -> shot(mc, "tour-" + (page + 1) + "-page"));
+        }
+        step(steps, 0, "tour finish", mc -> UxDevHarness.press(mc, InputConstants.KEY_RETURN));
+        step(steps, 15, "tour seen", mc -> LOGGER.info("[UX harness] tour seen after finish: {} (screen {})", UxStore.tourSeen(), mc.gui.screen()));
+        step(steps, 5, "empty state", mc -> EmptyStateDemo.open());
+        step(steps, 20, "shot empty", mc -> shot(mc, "tour-5-empty-state"));
+        step(steps, 0, "close", mc -> UxScreens.close());
+        step(steps, 10, "settle", mc -> {
+        });
+    }
+
+    private static NowPlayingScreen nowPlaying() {
+        return UxDevHarness.root() instanceof NowPlayingScreen s ? s : null;
+    }
+
+    private static void music(List<UxDevHarness.Step> steps) {
+        step(steps, 5, "no music", mc -> NowPlayingScreen.open());
+        step(steps, 25, "shot nothing", mc -> shot(mc, "music-1-nothing-playing"));
+        step(steps, 0, "close", mc -> UxScreens.close());
+        step(steps, 10, "demo source", mc -> {
+            NowPlayingSource.install(new DemoMusicSource());
+            NowPlayingScreen.open();
+        });
+        step(steps, 30, "shot playing", mc -> shot(mc, "music-2-playing"));
+        step(steps, 0, "pause", mc -> UxDevHarness.press(mc, InputConstants.KEY_SPACE));
+        step(steps, 20, "shot paused", mc -> shot(mc, "music-3-paused"));
+        step(steps, 0, "play", mc -> UxDevHarness.press(mc, InputConstants.KEY_SPACE));
+        step(steps, 2, "next + repeat one + shuffle", mc -> {
+            NowPlayingScreen screen = nowPlaying();
+            if (screen != null) {
+                screen.press("next");
+                screen.press("repeat");
+                screen.press("shuffle");
+            }
+        });
+        step(steps, 0, "seek", mc -> UxDevHarness.press(mc, InputConstants.KEY_RIGHT));
+        step(steps, 25, "shot next", mc -> {
+            LOGGER.info("[UX harness] now playing {} at {}s", NowPlayingSource.get().rawTitle(), (int) NowPlayingSource.get().position());
+            shot(mc, "music-4-next-repeat-shuffle");
+        });
+        step(steps, 0, "close", mc -> UxScreens.close());
+        step(steps, 20, "shot mini", mc -> shot(mc, "music-5-pill-mini-player"));
+        step(steps, 0, "music off", mc -> NowPlayingSource.install(null));
+        step(steps, 10, "settle", mc -> {
+        });
     }
 
     private static CommandPalette palette() {

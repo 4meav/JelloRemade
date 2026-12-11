@@ -143,6 +143,8 @@ public final class UxDevHarness {
                     return;
                 }
                 LOGGER.info("[UX harness] in world; pathing {} ({})", PathingService.get().backendName(), PathingService.get().isAvailable());
+                PathingService.get().addListener((previous, current) ->
+                        LOGGER.info("[UX harness] path {} -> {} ({})", previous.state(), current.state(), current.message()));
                 for (int[] size : SIZES) {
                     String sizeTag = "-" + size[1] + "p-gs" + size[2];
                     STEPS.add(new Step(0, null, "resize " + sizeTag, m -> resize(m, size[0], size[1], size[2], sizeTag)));
@@ -231,7 +233,8 @@ public final class UxDevHarness {
         }
     }
 
-    public static final int CTRL = 0x2;
+    /** SDL modifier bits (26.3 KeyEvent): LCTRL | RCTRL. */
+    public static final int CTRL = 0x40;
     public static final int KEY_SPACE = InputConstants.KEY_SPACE;
 
     private static void deleteOldWorlds(Minecraft mc) throws IOException {
