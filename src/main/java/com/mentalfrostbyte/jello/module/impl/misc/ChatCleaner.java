@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.misc;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -19,7 +18,6 @@ import java.util.Locale;
  * <p>P1: timestamps, stacking repeated lines as "(x2)", coordinate links that add a waypoint (C6), via a
  * {@code ChatComponent.addMessage} mixin in {@code sigma.misc.mixins.json}.
  */
-@InDevelopment
 public class ChatCleaner extends Module {
 	private static final String[] SPAM_KEYWORDS = {
 		"> ", "http://", "https://", "discord.gg", "www.", "ʳᵘˢʰᵉʳʰᵃᶜᵏ", "♿", "/ignore", "#TeamRusher",

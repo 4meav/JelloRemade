@@ -4,7 +4,6 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BlockListSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -31,7 +30,6 @@ import java.util.Set;
  * in runClient). A chunk is reported once per world, and never when a STASH waypoint already sits in it (the store
  * persists across sessions). Unlike NewChunks it does not guess chunk age.
  */
-@InDevelopment
 public class StashFinder extends Module {
 	private static final int STASH_COLOR = 0xFFFFAA00;
 	private static boolean hooksRegistered;

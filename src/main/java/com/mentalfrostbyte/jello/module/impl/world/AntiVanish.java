@@ -6,7 +6,6 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -26,7 +25,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * the (non thread-safe) player map on the Netty thread. Here the check is marshalled to the client thread, each
  * hidden UUID is reported once, and the list resets on world change instead of every 6400 ticks.
  */
-@InDevelopment
 public class AntiVanish extends Module {
 	private static final int NOTIFY_MS = 5500;
 	private final Set<UUID> vanished = ConcurrentHashMap.newKeySet();
@@ -55,7 +53,7 @@ public class AntiVanish extends Module {
 
 		mc.execute(() -> {
 			ClientPacketListener connection = mc.getConnection();
-			if (connection == null || mc.getCurrentServer() == null) {
+			if (connection == null) {
 				return;
 			}
 			for (ClientboundPlayerInfoUpdatePacket.Entry entry : packet.entries()) {

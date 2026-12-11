@@ -4,7 +4,6 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.StringListSetting;
@@ -32,7 +31,6 @@ import java.util.List;
  * Records (most 26.x packets) are dumped by component; bundles are expanded.
  * <p>Thread safety: receive fires on the Netty thread, send on the main thread, so writes are synchronized.
  */
-@InDevelopment
 public class PacketDumper extends Module {
 	private static final int MAX_VALUE_LENGTH = 512;
 	private BufferedWriter writer;
@@ -110,6 +108,8 @@ public class PacketDumper extends Module {
 			}
 			try {
 				this.writer.write(line.toString());
+				// A debugging tool: the file should be readable while the game runs.
+				this.writer.flush();
 			} catch (IOException exception) {
 				Client.logger.warn("PacketLogger: write failed, disabling", exception);
 				mc.execute(() -> this.setEnabled(false));
