@@ -8,3 +8,9 @@
   - the MC 26.x/Fabric toolchain
   - Meteor parity and Baritone
 - 2026-12-11: `MIGRATION_PLAN.md` written: 3 phases, 15 lanes, contracts, ownership rules, Baritone one-click Goto design, visual gate, risks, Definition of Done.
+- 2026-12-11: Phase 0 prerequisites:
+  - JDK 25 (Temurin 25.0.5.1+2, SHA-256 verified) in `~/.jdks`
+  - upstream `f07acc6b` exported to `D:\Projects\SigmaRebase-upstream`
+  - git repo initialized
+  - Fabric 26.3 skeleton built, sources generated and `runClient`-verified on `main` (`3c497fd`)
+- 2026-12-11: Phase 0 wave 1 launched: lanes V, F1, F2, F3 and F4 as separate sessions in their own worktrees.
