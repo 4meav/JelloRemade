@@ -301,8 +301,9 @@ public class Module {
         }
 
         if (client.clientMode == ClientMode.JELLO) {
-            // TODO(merge): enable once F3's SoundManager facade is on main.
-            // if (client.soundManager != null) client.soundManager.play(enabled ? "activate" : "deactivate");
+            if (client.soundManager != null) {
+                client.soundManager.play(enabled ? "activate" : "deactivate");
+            }
         } else if (client.clientMode == ClientMode.CLASSIC && mc != null) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.STONE_BUTTON_CLICK_ON, enabled ? 0.7F : 0.6F));
         }
