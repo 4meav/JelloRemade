@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -40,6 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *     and are cleared on world change.</li>
  * </ul>
  */
+@InDevelopment // not verified in game yet: needs a server that sends new chunks with flowing fluid
 public class NewChunks extends Module {
     private static final long NEW_WINDOW_MS = 10_000L;
     private static final int KEEP_RANGE = 30;
