@@ -18,9 +18,9 @@ import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
 
 /**
- * StorageESP, formerly ChestESP (Meteor parity name). Modes and the six old settings keep their names, values and
- * order, so the Box / Outline look and old configs carry over ({@code addLegacyName("ChestESP")} loads old configs
- * and keybinds).
+ * ChestESP, its 1.16 name (parity decision 2026-12-11; "StorageESP", the Meteor name it had for a while, is a legacy
+ * name, so configs and keybinds saved under it still load). Modes and the six old settings keep their names, values
+ * and order, so the Box / Outline look and old configs carry over.
  * <p>
  * Extended (07 §B.4 "all storage types"): barrels, shulker boxes, hoppers, furnaces (all three kinds) and
  * dispensers/droppers, each with a toggle and colour appended after the old settings. They default off, so the
@@ -28,9 +28,9 @@ import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
  */
 public class ChestESP extends ModuleWithModuleSettings {
     public ChestESP() {
-        super(ModuleCategory.RENDER, "StorageESP", "Allows you to see chests through blocks",
+        super(ModuleCategory.RENDER, "ChestESP", "Allows you to see chests through blocks",
                 new OutlineChestESP(), new BoxChestESP());
-        this.addLegacyName("ChestESP");
+        this.addLegacyName("StorageESP");
         this.registerSetting(new BooleanSetting("Show Regular Chests", "Renders the regular chest esp", true));
         this.registerSetting(new ColorSetting("Regular Color", "The render color", ClientColors.LIGHT_GREYISH_BLUE.getColor()));
         this.registerSetting(new BooleanSetting("Show Trapped Chests", "Renders the regular chest esp", true));

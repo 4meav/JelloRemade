@@ -52,7 +52,8 @@ import java.util.Map.Entry;
 import java.util.UUID;
 
 /**
- * Jello Nametags (display name was "NameTags"; renamed for Meteor parity; the legacy name keeps old configs). Jello-only.
+ * Jello NameTags, its 1.16 name ("Nametags", the Meteor spelling it had for a while, is a legacy name, so configs saved
+ * under it still load). Jello-only.
  * <p>
  * Ported verbatim on lane B's world mode (R1: billboard 2D helpers; R5: {@code drawItem} in the furnace panel).
  * Changes for 26.x:
@@ -87,8 +88,8 @@ public class NameTags extends Module {
     public boolean trackFurnaces = false;
 
     public NameTags() {
-        super(ModuleCategory.RENDER, "Nametags", "Render better name tags");
-        this.addLegacyName("NameTags");
+        super(ModuleCategory.RENDER, "NameTags", "Render better name tags");
+        this.addLegacyName("Nametags");
         this.registerSetting(new BooleanSetting("Magnify", "Scales nametags to keep them readable", true));
         this.registerSetting(new BooleanSetting("Furnaces", "Shows furnaces info once open", true));
         this.registerSetting(new BooleanSetting("Mob Owners", "Shows mob owners", true));

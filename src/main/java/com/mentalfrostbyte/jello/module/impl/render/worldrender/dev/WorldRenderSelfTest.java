@@ -38,6 +38,7 @@ import com.mojang.logging.LogUtils;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.client.player.RemotePlayer;
@@ -83,10 +84,18 @@ import team.sdhq.eventBus.annotations.priority.LowestPriority;
 
 import java.io.File;
 import java.io.IOException;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.LoggerConfig;
+import org.apache.logging.log4j.core.config.Property;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.TreeMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -95,8 +104,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
- * Dev-only in-world check of lane M4's modules. Run with {@code SIGMA_M4_TEST_OUT=<folder>} and
- * {@code ./gradlew runClient --args="--quickPlaySingleplayer <world>"}. In the world it builds a small arena in front
+ * Dev-only check of lane M4's modules. Run with {@code SIGMA_M4_TEST_OUT=<folder>} (and {@code SIGMA_M4_TEST_WORLD}, default
+ * m4-test) and {@code ./gradlew runClient}, without quick play: on the title screen it toggles every M4 module and mode
+ * and holds them on for a while (no listener may throw), then opens the world. In the world it builds a small arena in front
  * of the player (a creeper, a cow, a client-side fake player, a husk behind a stone wall with a diamond ore in it,
  * storage blocks), toggles each module through the normal {@code setState} path, saves a screenshot per step, writes
  * PASS/FAIL lines to {@code results.txt} and closes the game. Without the variable, or outside a development
@@ -112,7 +122,30 @@ public final class WorldRenderSelfTest {
     private static final List<Step> STEPS = new ArrayList<>();
     private static final List<String> RESULTS = new ArrayList<>();
     private static int inWorldTicks;
-    private static boolean noWorldDone;
+    /** The world the self-test opens after the title-screen phase ({@code SIGMA_M4_TEST_WORLD}, default m4-test). */
+    private static final String WORLD = System.getenv().getOrDefault("SIGMA_M4_TEST_WORLD", "m4-test");
+    private static final int NO_WORLD_HOLD_TICKS = 20;
+    private static final List<Class<? extends Module>> M4_MODULES = List.of(Breadcrumbs.class, ChestESP.class,
+            LightOverlay.class, LogoutSpots.class, Projectiles.class, Search.class, Tracers.class, XRay.class, ESP.class,
+            NameTags.class, NewChunks.class, HoleESP.class, VoidESP.class, BreakIndicators.class, BlockSelection.class,
+            TunnelESP.class, TrailFinder.class, ItemESP.class, Chams.class, SkeletonESP.class, EntityOwner.class);
+    /** Helpers M4 modules put on the event bus, and their mode modules, by package. */
+    private static final List<String> M4_PACKAGES = List.of("com.mentalfrostbyte.jello.module.impl.render.classic.esp.",
+            "com.mentalfrostbyte.jello.module.impl.render.jello.esp.", "com.mentalfrostbyte.jello.module.impl.render.chestesp.",
+            "com.mentalfrostbyte.jello.module.impl.render.worldrender.", "com.mentalfrostbyte.jello.module.impl.render.entityesp.",
+            "com.mentalfrostbyte.jello.module.impl.render.jello.nametags.", "com.mentalfrostbyte.jello.module.impl.render.projectiles.");
+
+    private enum NoWorld { WAITING, HOLDING, DONE }
+
+    private static NoWorld noWorld = NoWorld.WAITING;
+    private static final List<Module> noWorldModules = new ArrayList<>();
+    private static final List<String> noWorldMissing = new ArrayList<>();
+    private static final List<String> holdFailures = new ArrayList<>();
+    private static final Map<String, Integer> LISTENER_ERRORS = new LinkedHashMap<>();
+    private static @Nullable AbstractAppender listenerWatch;
+    private static int holdVariant;
+    private static int holdVariants;
+    private static int holdTicks;
     private static int stepIndex;
     private static int waited;
     private static boolean backupSkipped;
@@ -156,10 +189,11 @@ public final class WorldRenderSelfTest {
             skipBackup(backup);
             return;
         }
-        if (!noWorldDone && mc.level == null && mc.player == null && mc.gui.overlay() == null) {
-            noWorldDone = true;
-            noWorldCheck();
-            return;
+        if (noWorld != NoWorld.DONE) {
+            noWorldTick(mc);
+            if (noWorld != NoWorld.DONE) {
+                return;
+            }
         }
         if (mc.player == null || mc.level == null || stepIndex >= STEPS.size() || ++inWorldTicks < WARMUP_TICKS) {
             return;
@@ -179,26 +213,75 @@ public final class WorldRenderSelfTest {
     }
 
     /**
-     * Before any world (resources loaded, the world not joined yet): turns every M4 module on and off, each mode of a
-     * mode container too, as the ClickGUI can on the title screen. Nothing may throw.
+     * The title-screen phase, before the world: {@link #noWorldToggles} once, then every M4 module held on for
+     * {@link #NO_WORLD_HOLD_TICKS} ticks per mode pass, then the test world is opened. The event bus logs and swallows a
+     * listener's exception, so the phase watches its log for them: none of an M4 listener may throw.
      */
-    private static void noWorldCheck() {
-        if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
-            Client.getInstance().setupClient(ClientMode.JELLO);
-        }
-        List<Class<? extends Module>> modules = List.of(Breadcrumbs.class, ChestESP.class, LightOverlay.class,
-                LogoutSpots.class, Projectiles.class, Search.class, Tracers.class, XRay.class, ESP.class, NameTags.class,
-                NewChunks.class, HoleESP.class, VoidESP.class, BreakIndicators.class, BlockSelection.class, TunnelESP.class,
-                TrailFinder.class, ItemESP.class, Chams.class, SkeletonESP.class, EntityOwner.class);
-        List<String> failures = new ArrayList<>();
-        List<String> missing = new ArrayList<>();
-        int toggles = 0;
-        for (Class<? extends Module> type : modules) {
-            Module module = Client.getInstance().getModule(type);
-            if (module == null) {
-                missing.add(type.getSimpleName());
-                continue;
+    private static void noWorldTick(Minecraft mc) {
+        if (noWorld == NoWorld.WAITING) {
+            if (mc.level != null || mc.player != null) {
+                record(false, "no world: the title-screen phase did not run (a world was already loading; launch without"
+                        + " --quickPlaySingleplayer)");
+                noWorld = NoWorld.DONE;
+                return;
             }
+            if (mc.gui.overlay() != null || mc.gui.screen() == null) {
+                return;
+            }
+            if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+                Client.getInstance().setupClient(ClientMode.JELLO);
+            }
+            mc.options.pauseOnLostFocus = false;
+            noWorldModules.clear();
+            for (Class<? extends Module> type : M4_MODULES) {
+                Module module = Client.getInstance().getModule(type);
+                if (module == null) {
+                    noWorldMissing.add(type.getSimpleName());
+                } else {
+                    noWorldModules.add(module);
+                }
+            }
+            // Classic mode's ESP (its 2D and Vanilla modes exist only there), unregistered, as the Classic client has it.
+            noWorldModules.add(new com.mentalfrostbyte.jello.module.impl.render.classic.ESP());
+            watchListenerErrors(true);
+            // Positive control: the watch must see a listener exception the event bus swallows.
+            WatchControl control = new WatchControl();
+            EventBus.register(control);
+            EventBus.call(new WatchControlEvent());
+            EventBus.unregister(control);
+            noWorldToggles();
+            holdVariants = 1;
+            for (Module module : noWorldModules) {
+                if (module instanceof ModuleWithModuleSettings container) {
+                    holdVariants = Math.max(holdVariants, container.modeSetting.getAvailableModes().size());
+                }
+            }
+            holdVariant = 0;
+            holdTicks = 0;
+            holdNoWorld(0);
+            noWorld = NoWorld.HOLDING;
+            return;
+        }
+        if (++holdTicks < NO_WORLD_HOLD_TICKS) {
+            return;
+        }
+        setAllNoWorld(false, "off");
+        if (++holdVariant < holdVariants) {
+            holdNoWorld(holdVariant);
+            holdTicks = 0;
+            return;
+        }
+        finishNoWorld();
+        noWorld = NoWorld.DONE;
+        LOGGER.info("[M4 self-test] opening world {}", WORLD);
+        mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.gui.setScreen(new TitleScreen()));
+    }
+
+    /** Each M4 module on and off, each mode of a mode container too, as the ClickGUI can on the title screen. */
+    private static void noWorldToggles() {
+        List<String> failures = new ArrayList<>();
+        int toggles = 0;
+        for (Module module : noWorldModules) {
             if (module instanceof ModuleWithModuleSettings container) {
                 int original = container.modeSetting.getModeIndex();
                 for (int i = 0; i < container.modeSetting.getAvailableModes().size(); i++) {
@@ -212,9 +295,10 @@ public final class WorldRenderSelfTest {
                 toggles++;
             }
         }
-        record(failures.isEmpty() && missing.isEmpty(), "no world: every M4 module and mode toggles before a world loads ("
-                + toggles + " toggles" + (failures.isEmpty() ? "" : ", threw: " + String.join("; ", failures))
-                + (missing.isEmpty() ? "" : ", not registered: " + String.join(", ", missing)) + ")");
+        record(failures.isEmpty() && noWorldMissing.isEmpty(), "no world: every M4 module and mode toggles before a world"
+                + " loads (" + toggles + " toggles, Classic ESP included" + (failures.isEmpty() ? "" : ", threw: "
+                + String.join("; ", failures)) + (noWorldMissing.isEmpty() ? "" : ", not registered: "
+                + String.join(", ", noWorldMissing)) + ")");
     }
 
     private static void toggleWithoutWorld(Module module, String name, List<String> failures) {
@@ -229,6 +313,118 @@ public final class WorldRenderSelfTest {
             } catch (Throwable ignored) {
                 // Already reported.
             }
+        }
+    }
+
+    /** Containers to mode {@code variant} (or their last), then every M4 module on, kept on while the title screen ticks. */
+    private static void holdNoWorld(int variant) {
+        for (Module module : noWorldModules) {
+            if (module instanceof ModuleWithModuleSettings container) {
+                container.modeSetting.setModeByIndex(Math.min(variant, container.modeSetting.getAvailableModes().size() - 1));
+            }
+        }
+        setAllNoWorld(true, "on");
+    }
+
+    private static void setAllNoWorld(boolean enabled, String what) {
+        for (Module module : noWorldModules) {
+            try {
+                module.setEnabled(enabled);
+            } catch (Throwable throwable) {
+                holdFailures.add(module.getName() + " " + what + " " + throwable.getClass().getSimpleName());
+                LOGGER.error("[M4 self-test] {} {} threw with no world", module.getName(), what, throwable);
+            }
+        }
+    }
+
+    private static void finishNoWorld() {
+        watchListenerErrors(false);
+        for (Module module : noWorldModules) {
+            if (module instanceof ModuleWithModuleSettings container) {
+                container.modeSetting.setModeByIndex(0);
+            }
+        }
+        List<String> ours = new ArrayList<>();
+        List<String> others = new ArrayList<>();
+        boolean controlSeen = false;
+        synchronized (LISTENER_ERRORS) {
+            for (Map.Entry<String, Integer> entry : LISTENER_ERRORS.entrySet()) {
+                if (entry.getKey().startsWith(WatchControl.class.getName() + "#")) {
+                    controlSeen = true;
+                } else {
+                    (isM4Listener(entry.getKey()) ? ours : others).add(entry.getKey() + " x" + entry.getValue());
+                }
+            }
+        }
+        if (!controlSeen) {
+            ours.add("listener watch control not seen (the check is blind)");
+        }
+        if (!others.isEmpty()) {
+            LOGGER.info("[M4 self-test] INFO no world: other lanes' listeners threw on the title screen: {}",
+                    String.join("; ", others));
+        }
+        List<String> failures = new ArrayList<>(holdFailures);
+        failures.addAll(ours);
+        record(failures.isEmpty(), "no world: every M4 module and mode stays on " + NO_WORLD_HOLD_TICKS
+                + " title-screen ticks (" + holdVariants + " mode passes, " + noWorldModules.size() + " modules"
+                + (failures.isEmpty() ? ", 0 listener errors; watch control seen)" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
+    /** Counts the event bus's "Exception from listener" errors (it logs and swallows them) while on. */
+    private static void watchListenerErrors(boolean on) {
+        LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        LoggerConfig root = context.getConfiguration().getRootLogger();
+        if (on) {
+            listenerWatch = new AbstractAppender("M4NoWorldWatch", null, null, true, Property.EMPTY_ARRAY) {
+                @Override
+                public void append(LogEvent event) {
+                    String message = event.getMessage().getFormattedMessage();
+                    if (message.startsWith("Exception from listener: ")) {
+                        Throwable thrown = event.getThrown();
+                        String what = message.substring("Exception from listener: ".length())
+                                + (thrown == null ? "" : " " + thrown.getClass().getSimpleName());
+                        synchronized (LISTENER_ERRORS) {
+                            LISTENER_ERRORS.merge(what, 1, Integer::sum);
+                        }
+                    }
+                }
+            };
+            listenerWatch.start();
+            root.addAppender(listenerWatch, Level.ERROR, null);
+        } else if (listenerWatch != null) {
+            root.removeAppender(listenerWatch.getName());
+            listenerWatch.stop();
+            listenerWatch = null;
+        }
+        context.updateLoggers();
+    }
+
+    /** A listener of an M4 module, of one of its modes or of an M4 helper, by its owner class name. */
+    private static boolean isM4Listener(String what) {
+        String owner = what.substring(0, Math.max(0, what.indexOf('#')));
+        for (String pkg : M4_PACKAGES) {
+            if (owner.startsWith(pkg)) {
+                return true;
+            }
+        }
+        for (Module module : noWorldModules) {
+            String type = module.getClass().getName();
+            if (owner.equals(type) || owner.startsWith(type + "$")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Fired only by the no-world check's control. */
+    public static final class WatchControlEvent extends team.sdhq.eventBus.Event {
+    }
+
+    /** Throws from a listener once, so the no-world check proves it sees what the event bus logs and swallows. */
+    public static final class WatchControl {
+        @EventTarget
+        public void onControl(WatchControlEvent event) {
+            throw new IllegalStateException("M4 no-world check: listener-watch control (expected)");
         }
     }
 
@@ -324,24 +520,24 @@ public final class WorldRenderSelfTest {
         then(20, mc -> shot("05-esp-box-outline"));
         then(1, mc -> module(ESP.class).setState(false));
 
-        // StorageESP: Outline, then Box with barrels.
+        // ChestESP: Outline, then Box with barrels.
         then(5, mc -> {
             setValue(ChestESP.class, "Show Barrels", false);
             setValue(ChestESP.class, "Type", "Outline");
             module(ChestESP.class).setState(true);
             ChestESP storage = (ChestESP) module(ChestESP.class);
             long shown = BlockEntityTracker.loaded().stream().filter(be -> storage.colorFor(be) != 0).count();
-            check(shown >= 3, "storageesp: " + shown + " storage blocks to draw (chest, trapped chest, ender chest)");
+            check(shown >= 3, "chestesp: " + shown + " storage blocks to draw (chest, trapped chest, ender chest)");
         });
-        then(20, mc -> shot("06-storageesp-outline"));
+        then(20, mc -> shot("06-chestesp-outline"));
         then(1, mc -> {
             setValue(ChestESP.class, "Show Barrels", true);
             setValue(ChestESP.class, "Type", "Box");
         });
-        then(20, mc -> shot("07-storageesp-box-barrels"));
+        then(20, mc -> shot("07-chestesp-box-barrels"));
         then(1, mc -> module(ChestESP.class).setState(false));
 
-        // Nametags on the fake player (with the item row) and on a furnace the player opened.
+        // NameTags on the fake player (with the item row) and on a furnace the player opened.
         then(5, mc -> {
             setValue(NameTags.class, "Items", true);
             module(NameTags.class).setState(true);
@@ -387,12 +583,12 @@ public final class WorldRenderSelfTest {
             mc.player.setYRot(0.0F);
         });
 
-        // BlockESP on the diamond ore inside the wall.
+        // Search on the diamond ore inside the wall.
         then(5, mc -> {
             setValue(Search.class, "Blocks", new ArrayList<>(List.of(Blocks.DIAMOND_ORE, Blocks.CHEST)));
             module(Search.class).setState(true);
         });
-        then(60, mc -> shot("10-blockesp"));
+        then(60, mc -> shot("10-search"));
         then(1, mc -> module(Search.class).setState(false));
 
         // XRay: first the chunk-build hook it needs (lane A), then the module itself unless still @InDevelopment.
@@ -418,13 +614,13 @@ public final class WorldRenderSelfTest {
             module(XRay.class).setState(false);
         });
 
-        // Trajectories with a snowball, aiming a little up.
+        // Projectiles with a snowball, aiming a little up.
         then(40, mc -> {
             command(mc, "item replace entity @a weapon.mainhand with snowball");
             mc.player.setXRot(-8.0F);
             module(Projectiles.class).setState(true);
         });
-        then(20, mc -> shot("12-trajectories"));
+        then(20, mc -> shot("12-projectiles"));
         then(1, mc -> {
             module(Projectiles.class).setState(false);
             command(mc, "item replace entity @a weapon.mainhand with air");

@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Throwable items Trajectories can predict, and the simulation itself (old {@code ProjectileItems.getTraceThings}).
+ * Throwable items Projectiles can predict, and the simulation itself (old {@code ProjectileItems.getTraceThings}).
  * <p>
  * Fixed while porting (research 03 §9 "one gravity value for every projectile type"): each entry carries vanilla
  * 26.3's launch power, gravity and drag (bow/crossbow/trident 0.05, throwables 0.03, splash/lingering potions 0.05,

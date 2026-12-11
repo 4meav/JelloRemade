@@ -41,7 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * collision, no fluid: air, torches, rails) and walled on every side by full solid blocks (stone, deepslate,
  * netherrack, ores). Natural caves are irregular, so they rarely keep those exact walls for several blocks.
  * <p>
- * Scanned on the client thread like BlockESP: a few chunks per tick, skipping sections with only air or with no open
+ * Scanned on the client thread like Search: a few chunks per tick, skipping sections with only air or with no open
  * block, cached per chunk and rescanned when a chunk or block packet touches it or a neighbour. A run belongs to the
  * chunk it starts in and may extend into the next one. Drawn through walls as "Box" (α .14 fill and .6 wire) or
  * "Outline" (wire only), one box per run.

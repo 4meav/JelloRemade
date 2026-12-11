@@ -40,7 +40,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 /**
  * LogoutSpots (new P1 parity module, no upstream code; extends the old Waypoints "Unspawn Positions" idea).
  * <p>
- * When a player whose entity was loaded leaves the tab list, their last box stays in the world with a Nametags-style
+ * When a player whose entity was loaded leaves the tab list, their last box stays in the world with a NameTags-style
  * label, and (with "Waypoints") a {@link Waypoint.Type#LOGOUT} waypoint is added to the current store, so the Maps
  * screen and Baritone Goto can use it. When the player joins again the spot and its waypoint are removed.
  * <p>
@@ -156,7 +156,7 @@ public class LogoutSpots extends Module {
         }
     }
 
-    /** The Nametags billboard (rounded 50% panel, JelloLight 25), with the name only. Camera-relative position. */
+    /** The NameTags billboard (rounded 50% panel, JelloLight 25), with the name only. Camera-relative position. */
     private void drawLabel(String name, double x, double y, double z) {
         TrueTypeFont font = ResourceRegistry.JelloLightFont25;
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
