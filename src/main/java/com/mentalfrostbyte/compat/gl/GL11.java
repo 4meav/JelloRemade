@@ -754,14 +754,11 @@ public final class GL11 {
         GlState.colorMaskG = green;
         GlState.colorMaskB = blue;
         GlState.colorMaskA = alpha;
-        if (!(red && green && blue && alpha) && !GlWorld.active) {
-            GlState.unsupported("glColorMask(false) outside world mode (GUI stencil masks)");
-        }
     }
 
     /**
-     * Stencil state is recorded. World mode emulates the 1-bit masks Sigma uses with a mask texture (see
-     * {@code GlWorld}); GUI masks are TODO lane B.
+     * Stencil state is recorded. The 1-bit masks Sigma uses are emulated with mask textures: {@code GlWorld} in world
+     * mode, {@code GuiMasks} in 2D frames.
      */
     public static void glStencilFunc(int func, int ref, int mask) {
         GlState.stencilFunc = func;
@@ -804,13 +801,13 @@ public final class GL11 {
 
     // ================================================================ framebuffer
 
-    /** Stencil clears are emulated in world mode; other clears are not emulated (BlurEngine uses them; TODO lane B). */
+    /** Stencil clears are emulated (world mode and 2D frames); other clears are not emulated (BlurEngine uses them). */
     public static void glClear(int mask) {
         if ((mask & GL_STENCIL_BUFFER_BIT) != 0) {
             if (GlWorld.active) {
                 GlWorld.clearStencil();
-            } else {
-                GlState.unsupported("glClear(GL_STENCIL_BUFFER_BIT) outside world mode");
+            } else if ((GlState.stencilWriteMask & 1) != 0) {
+                GuiMasks.clear(GlWorld.clearStencilValue());
             }
         }
     }

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.google.gson.JsonParseException;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.holders.NoAddonHolder;
@@ -22,16 +23,20 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SnakeHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SpotlightHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.buttons.JelloOptionsButton;
 import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
+import com.mentalfrostbyte.jello.hud.Watermark;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.mixin.gui.LoadingOverlayAccessor;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
+import org.newdawn.slick.opengl.TextureImpl;
+import team.sdhq.eventBus.EventBus;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
@@ -304,6 +309,30 @@ public class GuiManager {
         } catch (RuntimeException e) {
             LOGGER.error("Error creating the Sigma loading screen", e);
             return overlay;
+        }
+    }
+
+    /**
+     * The hidden-HUD half of 1.16 {@code renderWatermark()}: the old client drew the watermark and fired
+     * {@link EventRender2DOffset} after the HUD whenever a world was loaded, even with F1 (hide GUI). M6's HUD pass
+     * ({@code hud.SigmaHudPass}) does it while the HUD shows; Fabric skips HUD elements while it is hidden, so
+     * {@code mixin.gui.HudMixin} calls this then. (The other half, drawing the Sigma screen on top, is the
+     * {@link SigmaScreenHost}.)
+     */
+    public static void renderWatermark(GuiGraphicsExtractor graphics) {
+        if (Minecraft.getInstance().level == null || getClientMode() == ClientMode.NOADDONS) {
+            return;
+        }
+
+        SigmaFrame.begin(graphics, true);
+        try {
+            // The frame reset leaves Slick's last-bound texture cached; when the watermark is the frame's first
+            // Slick draw, a stale cache skips its bind and it draws white (M6's finding; the real fix is lane B's).
+            TextureImpl.unbind();
+            Watermark.draw();
+            EventBus.call(new EventRender2DOffset());
+        } finally {
+            SigmaFrame.end();
         }
     }
 
