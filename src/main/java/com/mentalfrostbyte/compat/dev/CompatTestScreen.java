@@ -242,6 +242,13 @@ public final class CompatTestScreen extends Screen {
         int width = ResourceRegistry.JelloLightFont20.tabular().getWidth("0123456789");
         RenderUtil.drawRect(300.0F, 420.0F, 300.0F + width, 422.0F, 0xFF2A9D8F);
 
+        // Glyphs first drawn on later frames: their fields are written into an atlas page already on the GPU.
+        GL11.glPushMatrix();
+        GL11.glTranslatef(560.0F, 425.0F, 0.0F);
+        GL11.glScalef(1.5F, 1.5F, 1.0F);
+        RenderUtil.drawString(ResourceRegistry.JelloLightFont20.tabular(), 0.0F, 0.0F, "frame " + this.frames + " → " + (char) ('А' + this.frames % 32), 0xFFE9C46A);
+        GL11.glPopMatrix();
+
         // Bitmap (1.00) next to distance field (1.03): the switch a zoom animation crosses.
         float[] near = {1.0F, 1.03F};
         for (int i = 0; i < near.length; i++) {

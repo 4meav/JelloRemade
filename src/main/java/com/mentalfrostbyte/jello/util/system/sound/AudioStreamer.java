@@ -22,8 +22,10 @@ import java.util.regex.Pattern;
  */
 public final class AudioStreamer implements Runnable {
     private static final Logger LOGGER = LogManager.getLogger("Jello Music");
-    /** Bytes per Range request. */
+    /** Bytes per Range request after the first. */
     public static final int CHUNK_SIZE = 4 << 20;
+    /** Bytes of the first Range request: small, so the header and the first seconds of audio arrive at once. */
+    public static final int FIRST_CHUNK_SIZE = 256 << 10;
     static final int MAX_RETRIES = 3;
     static final int MAX_URL_REFRESHES = 2;
     private static final int TIMEOUT_MS = 15_000;
@@ -131,7 +133,7 @@ public final class AudioStreamer implements Runnable {
             }
 
             long position = this.position;
-            long end = position + CHUNK_SIZE - 1L;
+            long end = position + (position == 0L ? FIRST_CHUNK_SIZE : CHUNK_SIZE) - 1L;
             if (total > 0L) {
                 end = Math.min(end, total - 1L);
             }

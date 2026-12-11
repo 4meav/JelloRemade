@@ -146,6 +146,10 @@ public final class M3DevCheck {
 
     /** From the client tick (mixin {@code player.dev.MinecraftM3DevMixin}). */
     public static void tick(Minecraft mc) {
+        if (M3SeedCheck.ACTIVE) {
+            M3SeedCheck.tick(mc);
+            return;
+        }
         if (!ENABLED || phase == Phase.DONE || !FabricLoader.getInstance().isDevelopmentEnvironment()) {
             return;
         }

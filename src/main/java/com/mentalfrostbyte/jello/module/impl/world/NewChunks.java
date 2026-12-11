@@ -99,6 +99,7 @@ public class NewChunks extends Module {
         ChunkPos playerChunk = mc.player.chunkPosition();
         Vec3 cam = WorldRender.cameraPos();
         int color = RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F);
+        GL11.glDisable(GL11.GL_DEPTH_TEST); // and left off: the event's initial state
         for (Long key : this.newChunks) {
             ChunkPos chunkPos = ChunkPos.unpack(key);
             int dx = playerChunk.x() - chunkPos.x();
@@ -110,12 +111,10 @@ public class NewChunks extends Module {
             double x = chunkPos.getMinBlockX() - cam.x;
             double z = chunkPos.getMinBlockZ() - cam.z;
             double y = -cam.y;
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
             BoundingBox box = new BoundingBox(x, y, z, x + 16.0, y + 16.0, z + 16.0);
             RenderUtil.render3DColoredBox(box, color);
             RenderUtil.renderWireframeBox(box, color);
             GL11.glColor3f(1.0F, 1.0F, 1.0F);
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
         }
     }
 }

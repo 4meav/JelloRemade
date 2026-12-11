@@ -41,6 +41,13 @@ public class KeyManager {
     public static final String BARITONE_HUB_SCREEN = "Baritone Hub";
     public static final String DEFAULT_BARITONE_HUB_KEY = "key.keyboard.b";
     public static final String UNBOUND = "key.keyboard.unknown";
+    /**
+     * Lane UX: the Spotlight command palette, Ctrl+Space by default. A bind key may be a chord written
+     * {@code "ctrl+<key name>"}; {@link #dispatchPress(String, boolean)} tries the chord first while Ctrl is held.
+     */
+    public static final String COMMAND_PALETTE_SCREEN = "Command Palette";
+    public static final String CTRL_CHORD = "ctrl+";
+    public static final String DEFAULT_COMMAND_PALETTE_KEY = CTRL_CHORD + "key.keyboard.space";
 
     private static final Map<Integer, String> GLFW_TO_NAME = new HashMap<>();
     private static final Map<String, Integer> NAME_TO_GLFW = new HashMap<>();
@@ -55,6 +62,7 @@ public class KeyManager {
         if (freshConfig) {
             this.boundables.add(new Bound(DEFAULT_CLICK_GUI_KEY, null, CLICK_GUI_SCREEN));
             this.boundables.add(new Bound(DEFAULT_BARITONE_HUB_KEY, null, BARITONE_HUB_SCREEN));
+            this.boundables.add(new Bound(DEFAULT_COMMAND_PALETTE_KEY, null, COMMAND_PALETTE_SCREEN));
         }
     }
 
@@ -122,9 +130,22 @@ public class KeyManager {
      * mode and before a mode is picked.
      */
     public static void dispatchPress(String keyName) {
+        dispatchPress(keyName, false);
+    }
+
+    /**
+     * As {@link #dispatchPress(String)}; with {@code ctrl} held, binds on the chord {@code "ctrl+" + keyName} run
+     * instead of the key's own binds when there are any (Ctrl+Space opens the Command Palette, Space still jumps).
+     */
+    public static void dispatchPress(String keyName, boolean ctrl) {
         Client client = Client.getInstance();
         if (client.clientMode != ClientMode.NOADDONS && client.moduleManager != null) {
-            client.moduleManager.getKeyManager().press(keyName);
+            KeyManager keys = client.moduleManager.getKeyManager();
+            if (ctrl && !keys.getBindedObjects(CTRL_CHORD + keyName).isEmpty()) {
+                keys.press(CTRL_CHORD + keyName);
+                return;
+            }
+            keys.press(keyName);
         }
     }
 
@@ -173,6 +194,15 @@ public class KeyManager {
             obj.addProperty("key", -1);
             keybinds.add(obj);
         }
+        if (this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null) {
+            // Lane UX: same explicit "unbound" entry for the Command Palette.
+            JsonObject obj = new JsonObject();
+            obj.addProperty("type", "screen");
+            obj.addProperty("target", COMMAND_PALETTE_SCREEN);
+            obj.addProperty("keyName", UNBOUND);
+            obj.addProperty("key", -1);
+            keybinds.add(obj);
+        }
         config.add("keybinds", keybinds);
     }
 
@@ -188,6 +218,7 @@ public class KeyManager {
         JsonElement keybindsElement = config == null ? null : config.get("keybinds");
         if (keybindsElement == null || !keybindsElement.isJsonArray()) {
             this.addDefaultHubBind();
+            this.addDefaultPaletteBind();
             return;
         }
 
@@ -204,6 +235,7 @@ public class KeyManager {
         }
 
         boolean hubMentioned = false;
+        boolean paletteMentioned = false;
         for (JsonElement element : keybindsElement.getAsJsonArray()) {
             if (element == null || !element.isJsonObject()) {
                 continue;
@@ -215,6 +247,9 @@ public class KeyManager {
             String keyName = readKeyName(json);
             if ("screen".equals(type) && BARITONE_HUB_SCREEN.equals(target)) {
                 hubMentioned = true;
+            }
+            if ("screen".equals(type) && COMMAND_PALETTE_SCREEN.equals(target)) {
+                paletteMentioned = true;
             }
             if (type == null || target == null || !isBound(keyName)) {
                 continue;
@@ -235,6 +270,16 @@ public class KeyManager {
 
         if (!hubMentioned) {
             this.addDefaultHubBind();
+        }
+        if (!paletteMentioned) {
+            this.addDefaultPaletteBind();
+        }
+    }
+
+    /** Lane UX: a config that predates the Command Palette gets Ctrl+Space, unless that chord already has a bind. */
+    private void addDefaultPaletteBind() {
+        if (this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null && this.getBindedObjects(DEFAULT_COMMAND_PALETTE_KEY).isEmpty()) {
+            this.boundables.add(new Bound(DEFAULT_COMMAND_PALETTE_KEY, null, COMMAND_PALETTE_SCREEN));
         }
     }
 

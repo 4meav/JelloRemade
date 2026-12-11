@@ -71,7 +71,8 @@ public class MapPanel extends Element {
          this.waypointList.addWaypoint(var10);
       }
 
-      this.addToList(this.field20614 = new MapFrame(this, "mapFrame", this.field20616, 0, this.widthA - this.field20616, this.heightA));
+      // Lane UX: inertial pan, smooth zoom at the cursor, vector pins with a callout card, zoom/recenter buttons, route.
+      this.addToList(this.field20614 = new com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame(this, "mapFrame", this.field20616, 0, this.widthA - this.field20616, this.heightA));
 
       this.addToList(this.addButton = new AddButton(this, "addHere", 30 + ResourceRegistry.JelloLightFont25.getWidth("Waypoints") + 12, 22));
       this.addButton.onClick((screen, button) -> this.onAddHere.run());

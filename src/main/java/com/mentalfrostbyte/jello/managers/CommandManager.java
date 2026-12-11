@@ -113,6 +113,8 @@ public class CommandManager extends Manager {
 		this.register(new InventoryCommand());
 		this.register(new SaveMap());
 		this.register(new MacroCommand());
+		this.register(new com.mentalfrostbyte.jello.command.impl.Seed());
+		this.register(new com.mentalfrostbyte.jello.command.impl.Locate());
 		this.register(new Schematics());
 	}
 

@@ -97,8 +97,10 @@ final class FramebufferReadback {
     }
 
     /**
-     * Reads GL_RGBA / GL_RGB / GL_BGRA unsigned bytes (rows from the bottom, {@code GL_PACK_ALIGNMENT} 4) into
-     * {@code out} from its position. False when the format is not supported; pixels with no data are left alone.
+     * Reads GL_RGBA / GL_RGB / GL_BGRA unsigned bytes, or signed normalized bytes ({@code GL_BYTE}, {@code round(c * 127)}
+     * as GL packs them; 1.16's {@code RenderUtil.getColorFromScreen} reads those and doubles them), rows from the bottom,
+     * {@code GL_PACK_ALIGNMENT} 4, into {@code out} from its position. False when the format is not supported; pixels
+     * with no data are left alone.
      */
     static boolean read(int x, int y, int width, int height, int format, int type, ByteBuffer out) {
         int components = switch (format) {
@@ -106,7 +108,8 @@ final class FramebufferReadback {
             case GL11.GL_RGB -> 3;
             default -> 0;
         };
-        if (components == 0 || type != GL11.GL_UNSIGNED_BYTE) {
+        boolean signed = type == GL11.GL_BYTE;
+        if (components == 0 || type != GL11.GL_UNSIGNED_BYTE && !signed) {
             return false;
         }
 
@@ -130,6 +133,13 @@ final class FramebufferReadback {
                 }
 
                 byte r = source.get(src), g = source.get(src + 1), b = source.get(src + 2), a = source.get(src + 3);
+                if (signed) {
+                    r = toSigned(r);
+                    g = toSigned(g);
+                    b = toSigned(b);
+                    a = toSigned(a);
+                }
+
                 if (format == GL_BGRA) {
                     out.put(dst, b).put(dst + 1, g).put(dst + 2, r).put(dst + 3, a);
                 } else {
@@ -142,5 +152,10 @@ final class FramebufferReadback {
         }
 
         return true;
+    }
+
+    /** An unsigned normalized byte as a signed normalized one: {@code round(c * 127)} for {@code c = u / 255}. */
+    private static byte toSigned(byte unsigned) {
+        return (byte) Math.round((unsigned & 0xFF) * 127 / 255.0F);
     }
 }

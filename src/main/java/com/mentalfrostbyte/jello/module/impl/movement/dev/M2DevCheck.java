@@ -1020,6 +1020,40 @@ public final class M2DevCheck {
 
         add("Via target native", () -> ViaCompat.setTargetVersion(TargetVersion.NATIVE), null, 5, false);
         check("Via back to native", () -> ViaCompat.targetVersion().isNative(), 5, () -> "target " + ViaCompat.targetVersion().name());
+
+        // Sprint Omni on 1.21.4, strafing left along the arena: keys go down at native (see the Fly step), then the
+        // target changes and the sprint is dropped. Without Omni it must not start again; with Omni it must, and last.
+        reset("Via Sprint");
+        add("Via Sprint place", () -> cmd(tp(-3, 0, 0)), null, 5, false);
+        add("Via Sprint keys", () -> {
+            mc.player.setYRot(0.0F);
+            setting(AutoSprint.class, "Omni", false);
+            enable(AutoSprint.class);
+            keys(mc.options.keyLeft);
+        }, null, 2, false);
+        add("Via Sprint target 1.21.4", () -> ViaCompat.setTargetVersion(TargetVersion.V1_21_4), null, 2, false);
+        add("Via Sprint drop", () -> {
+            mc.player.setSprinting(false);
+            good = 0;
+        }, null, 1, false);
+        check("Via Sprint without Omni does not sprint strafing on 1.21.4", () -> (good += mc.player.isSprinting() ? 1 : 0) == 0
+                && stepTicks >= 8, 9, () -> "sprinting ticks " + good + ", target " + ViaCompat.targetVersion().name());
+        add("Via Sprint Omni", () -> {
+            setting(AutoSprint.class, "Omni", true);
+            mc.player.setSprinting(false);
+        }, null, 1, false);
+        check("Via Sprint Omni starts sprinting strafing on 1.21.4", () -> mc.player.isSprinting(), 10,
+                () -> "move " + round(mc.player.input.getMoveVector().x) + " " + round(mc.player.input.getMoveVector().y)
+                        + ", target " + ViaCompat.targetVersion().name());
+        add("Via Sprint hold", () -> {
+            mark();
+            good = 0;
+        }, null, 1, false);
+        check("Via Sprint Omni keeps sprinting on 1.21.4", () -> (good += mc.player.isSprinting() ? 0 : 1) == 0 && stepTicks >= 15,
+                16, () -> "ticks not sprinting " + good + ", moved " + round(mc.player.getX() - startX));
+        add("Via Sprint target native", () -> ViaCompat.setTargetVersion(TargetVersion.NATIVE), null, 2, false);
+        check("Via Sprint back to native", () -> ViaCompat.targetVersion().isNative(), 5, null);
+        add("Via Sprint off", () -> setting(AutoSprint.class, "Omni", false), null, 1, false);
     }
 
     // -------------------------------------------------------------------------------------------------------------

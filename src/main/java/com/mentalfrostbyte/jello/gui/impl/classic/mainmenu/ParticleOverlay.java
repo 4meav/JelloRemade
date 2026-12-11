@@ -38,8 +38,10 @@ public class ParticleOverlay extends AnimatedIconPanel {
    @Override
    public void draw(float partialTicks) {
       this.method13225();
-      int var4 = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-      int var5 = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+      // PORT: upstream used the GUI-scaled size, but Particle draws at 2x in window pixels, so the stars only filled the
+      // window at GUI scale 2 (top-left 2/3 at scale 3, a quarter at scale 4). Half the window is the same at scale 2.
+      int var4 = (Minecraft.getInstance().getWindow().getScreenWidth() + 1) / 2;
+      int var5 = (Minecraft.getInstance().getWindow().getScreenHeight() + 1) / 2;
       int var6 = (int)((float)var4 / 4.0F);
       boolean var7 = false;
       if (this.field21274.size() < var6) {

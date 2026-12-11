@@ -8,11 +8,17 @@ SC="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; W="$2"; H="$3"; GS="$4"; O
 rm -rf "$OUT"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 # the capture world is created fresh each run (same as the old fork, which copies a clean run dir)
 rm -rf "$ROOT/run/saves/capture"
+# Sigma state comes from the fixtures every run (configs, alts, waypoints), as the old fork copies its fixture run dir
+rm -rf "$ROOT/run/sigma5" "$ROOT/run/jello"
 mkdir -p "$ROOT/run"
-# Fixed options: GUI scale, no first-launch onboarding, English, silent.
+cp -r "$ROOT/tests/visual/fixtures/run/sigma5" "$ROOT/tests/visual/fixtures/run/jello" "$ROOT/run/"
+# Fixed options: GUI scale, no first-launch onboarding, English, silent, no "Saving world" indicator
+# (26.x draws it even with the HUD hidden when a pausing screen saves the world; 1.16 has none). The vignette is
+# switched off by CaptureRunner (26.3 re-applies the graphics preset at startup, which would turn it back on).
 printf '%s\n' "guiScale:$GS" "onboardAccessibility:false" "lang:en_us" "fullscreen:false" "tutorialStep:none" \
-  "joinedFirstServer:true" "skipMultiplayerWarning:true" "narrator:0" "soundCategory_master:0.0" > "$ROOT/run/options.txt"
+  "joinedFirstServer:true" "skipMultiplayerWarning:true" "narrator:0" "soundCategory_master:0.0" \
+  "showAutosaveIndicator:false" > "$ROOT/run/options.txt"
 export SIGMA_CAPTURE_SCENARIO="$(cygpath -w "$SC")" SIGMA_CAPTURE_OUT="$(cygpath -w "$OUT")"
 cd "$ROOT"
 ./gradlew runClient --console=plain --args="--width $W --height $H" > "$OUT/client.log" 2>&1 || true
-echo "captured=$(grep -ac '\[capture\] captured' "$OUT/client.log") finished=$(grep -ac '\[capture\] scenario finished' "$OUT/client.log")"
+echo "captured=$(grep -ac '\[capture\] captured' "$OUT/client.log") finished=$(grep -ac '\[capture\] scenario finished' "$OUT/client.log") skipped=$(grep -ac '\[capture\] SKIPPED' "$OUT/client.log")"
