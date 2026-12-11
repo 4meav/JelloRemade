@@ -235,7 +235,25 @@ public final class HudCapture {
             HudLayoutStore.save();
             command(mc, "effect clear @s");
         }));
-        STEPS.add(new Step(13300, () -> {
+        // InfoHUD with a full player model and armour: creative, flying (the world is void), damaged armour.
+        STEPS.add(new Step(13200, () -> {
+            command(mc, "gamemode creative");
+            command(mc, "item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=120]");
+            command(mc, "item replace entity @s armor.chest with minecraft:diamond_chestplate");
+            command(mc, "item replace entity @s armor.legs with minecraft:golden_leggings[minecraft:damage=90]");
+            command(mc, "item replace entity @s armor.feet with minecraft:leather_boots");
+        }));
+        STEPS.add(new Step(13400, () -> {
+            if (mc.player != null) {
+                mc.player.getAbilities().flying = true;
+            }
+        }));
+        STEPS.add(new Step(14200, () -> capture(mc, "infohud_creative")));
+        STEPS.add(new Step(14300, () -> {
+            command(mc, "clear @s");
+            command(mc, "gamemode spectator");
+        }));
+        STEPS.add(new Step(14500, () -> {
         }));
     }
 
