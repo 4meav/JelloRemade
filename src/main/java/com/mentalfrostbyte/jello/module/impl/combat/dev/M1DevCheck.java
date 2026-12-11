@@ -40,6 +40,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -104,6 +105,7 @@ public final class M1DevCheck {
     private static float playerHealth;
     private static List<Float> golemHealths = List.of();
     private static boolean sawBlocking;
+    private static boolean sprintAfterHit;
     private static final List<Identifier> heard = new CopyOnWriteArrayList<>();
     private static final SoundEventListener SOUNDS = (sound, events, range) -> heard.add(sound.getIdentifier());
     private static double controlDistance;
@@ -368,10 +370,27 @@ public final class M1DevCheck {
         add("Criticals Hypixel wait", null_(), null, 40, false);
         add("Criticals Packet: no fall damage, still connected", null_(),
                 () -> mc.player.getHealth() >= playerHealth && mc.getConnection() != null, 5, true);
-        add("Criticals off", () -> {
+        add("Criticals select NoGround", () -> {
             modeSetting(Criticals.class, "Packet", "Mode", "Basic");
+            mode(Criticals.class, "NoGround");
+        }, null, 30, false);
+        add("Criticals NoGround hit is critical", () -> {
+            aimAtGolem();
+            golemHealth = golem().getHealth();
+            click();
+        }, () -> golemHealth - golem().getHealth() > 9.5F, 20, true);
+        add("Criticals NoGround second hit is critical too", () -> {
+            aimAtGolem();
+            golemHealth = golem().getHealth();
+            click();
+        }, null, 30, false);
+        add("Criticals NoGround check second hit", null_(), () -> golemHealth - golem().getHealth() > 9.5F, 5, true);
+        add("Criticals NoGround off", () -> {
+            mode(Criticals.class, "Packet");
             disable(Criticals.class);
-        }, null, 10, false);
+        }, null, 40, false);
+        add("Criticals NoGround: no fall damage, still connected", null_(),
+                () -> mc.player.getHealth() >= playerHealth && mc.getConnection() != null, 5, true);
 
         // InteractRange: golem moved to 5 blocks; base reach 3 misses it, Range 6 reaches it.
         add("move golem to 5 blocks", () -> cmd("tp @e[type=minecraft:iron_golem] ~ ~ ~5"), null, 20, false);
@@ -461,6 +480,39 @@ public final class M1DevCheck {
             setting(KillAura.class, "Autoblock Mode", "None");
             disable(KillAura.class);
         }, () -> !mc.player.isUsingItem(), 20, false);
+
+        // ---- KillAura "Keep sprint": EventKeepSprint fires only for hits the client registers (players, vehicles),
+        // so KillAura keeps a target it cannot hit (a golem behind a wall, Raytrace on) while a sprint hit lands on a
+        // minecart. Without the setting the hit stops sprinting; with it, sprint stays. ----
+        add("KeepSprint setup", () -> {
+            cmd("kill @e[type=!minecraft:player]", "tp @s ~ ~ ~ 180 0", "fill ~-2 ~ ~2 ~2 ~2 ~2 minecraft:stone",
+                    "summon minecraft:iron_golem ~ ~ ~3.5 {NoAI:1b}", "summon minecraft:minecart ~ ~ ~-2");
+            mc.player.getInventory().setSelectedSlot(4);
+            setting(KillAura.class, "Keep sprint", false);
+            enable(KillAura.class);
+        }, () -> golem() != null && minecart() != null && KillAura.targetEntity instanceof IronGolem
+                && mc.player.getAttackStrengthScale(0.5F) >= 1.0F, 60, false);
+        add("KeepSprint control: a sprint hit stops sprinting", () -> {
+            mc.player.setSprinting(true);
+            mc.gameMode.attack(mc.player, minecart());
+            sprintAfterHit = mc.player.isSprinting();
+        }, () -> !sprintAfterHit, 3, true);
+        add("KeepSprint on", () -> {
+            setting(KillAura.class, "Keep sprint", true);
+            cmd("summon minecraft:minecart ~ ~ ~-2");
+        }, () -> minecart() != null && KillAura.targetEntity instanceof IronGolem
+                && mc.player.getAttackStrengthScale(0.5F) >= 1.0F, 60, false);
+        add("KeepSprint: KillAura keeps sprinting through a sprint hit", () -> {
+            mc.player.setSprinting(true);
+            mc.gameMode.attack(mc.player, minecart());
+            sprintAfterHit = mc.player.isSprinting();
+        }, () -> sprintAfterHit, 3, true);
+        add("KeepSprint off", () -> {
+            setting(KillAura.class, "Keep sprint", false);
+            disable(KillAura.class);
+            mc.player.setSprinting(false);
+            cmd("fill ~-2 ~ ~2 ~2 ~2 ~2 minecraft:air", "kill @e[type=minecraft:minecart]", "tp @e[type=minecraft:iron_golem] ~ ~ ~3");
+        }, null, 20, false);
 
         // ---- Aimbot: the golem 3 blocks south, the player looking away. ----
         add("Aimbot Basic enable", () -> {
@@ -590,6 +642,15 @@ public final class M1DevCheck {
         }
         list.sort(java.util.Comparator.comparingInt(Entity::getId));
         return list;
+    }
+
+    private static @Nullable AbstractMinecart minecart() {
+        for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
+            if (entity instanceof AbstractMinecart minecart && minecart.isAlive()) {
+                return minecart;
+            }
+        }
+        return null;
     }
 
     private static float yawTo(Entity entity) {

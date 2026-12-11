@@ -4,7 +4,6 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventJump;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventStep;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
@@ -22,8 +21,6 @@ import team.sdhq.eventBus.annotations.priority.HigherPriority;
  * every stage advanced twice a tick and the post call edited a packet already built); the "walking on liquid" check
  * reads the fluid under the player instead of Jesus's static.
  */
-// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
-@InDevelopment
 public class NoGroundCriticals extends Module {
     private int stage;
     private boolean oldHypixel;
