@@ -23,6 +23,7 @@ import com.mentalfrostbyte.jello.command.impl.Peek;
 import com.mentalfrostbyte.jello.command.impl.SaveMap;
 import com.mentalfrostbyte.jello.command.impl.ServerInfo;
 import com.mentalfrostbyte.jello.command.impl.Spectate;
+import com.mentalfrostbyte.jello.command.impl.Schematics;
 import com.mentalfrostbyte.jello.command.impl.Toggle;
 import com.mentalfrostbyte.jello.command.impl.VClip;
 import com.mentalfrostbyte.jello.command.impl.Waypoints;
@@ -112,6 +113,7 @@ public class CommandManager extends Manager {
 		this.register(new InventoryCommand());
 		this.register(new SaveMap());
 		this.register(new MacroCommand());
+		this.register(new Schematics());
 	}
 
 	/** Adds {@code command} and registers a Brigadier literal for its name and each alias. */
