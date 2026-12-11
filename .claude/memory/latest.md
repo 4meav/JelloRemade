@@ -103,3 +103,4 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 | Phase 2 | from 09:30 |
 | Day-one release jar | about 11:30 PST |
 | P1 leftovers, P2, anti-aliasing calibration | day 2+ |
+- 2026-12-11 06:30 parity decision (integrator, from user's "look exactly like the older client"): modules that existed in 1.16 keep their 1.16 display name, own row and default state; renames keep a config alias. Sent: M7 ChatCleaner (was "BetterChat"), M5 NoHurtCam (+CameraNoClip/"CameraTweaks"). Animation frames report-only, except the switch-screen fade-in (C2).
