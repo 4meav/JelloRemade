@@ -1,0 +1,5 @@
+{
+ "_note": "Sigma-owned area for gallery-blur/* shots. Default: whole frame (no vanilla pixels: menus are Sigma screens, in-world shots draw the fixed photo backdrop over the world). Add per-shot overrides under shots.",
+ "default": {"include": "all", "exclude": []},
+ "shots": {}
+}

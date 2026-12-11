@@ -1,0 +1,4 @@
+# Reference screenshots and atlas dumps are large binaries: keep them in git-lfs.
+reference/**/*.png filter=lfs diff=lfs merge=lfs -text
+atlas-dumps/**/*.png filter=lfs diff=lfs merge=lfs -text
+*.patch -text
