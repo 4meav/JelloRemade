@@ -38,7 +38,7 @@ public class RegistryPicker<T> extends Element {
     public static final int ROW = 28;
     private static final int ICON = 16;
     private static final int TEXT_INDENT = 32;
-    private static final TrueTypeFont ROW_FONT = ResourceRegistry.JelloLightFont18;
+    static final TrueTypeFont ROW_FONT = ResourceRegistry.JelloLightFont18;
 
     public record Entry<T>(T value, String name, String id, ItemStack icon) {
     }
@@ -164,14 +164,14 @@ public class RegistryPicker<T> extends Element {
         this.callUIHandlers();
     }
 
-    private static ColorHelper rowColors(boolean selected) {
+    static ColorHelper rowColors(boolean selected) {
         int clear = RenderUtil2.applyAlpha(-3487030, 0.0F);
         return new ColorHelper(!selected ? 1895167477 : -14047489, !selected ? clear : -14042881)
                 .setTextColor(!selected ? ClientColors.DEEP_TEAL.getColor() : ClientColors.LIGHT_GREYISH_BLUE.getColor())
                 .method19412(FontSizeAdjust.field14488);
     }
 
-    private static String fit(String text, int width) {
+    static String fit(String text, int width) {
         if (ROW_FONT.getWidth(text) <= width) {
             return text;
         }
@@ -217,7 +217,8 @@ public class RegistryPicker<T> extends Element {
 
             super.draw(partialTicks);
             if (!this.entry.icon().isEmpty()) {
-                RenderUtil.drawItem(this.entry.icon(), this.getXA() + 8, this.getYA() + (this.getHeightA() - ICON) / 2, ICON, ICON);
+                // super.draw leaves the row's own translation applied, so this is in row coordinates.
+                RenderUtil.drawItem(this.entry.icon(), 8, (this.getHeightA() - ICON) / 2, ICON, ICON);
             }
         }
     }
