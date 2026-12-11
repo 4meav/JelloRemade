@@ -260,6 +260,15 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
 - **Dependency, not a change:** the Classic ClickGUI screens (`ClassicClickGui`, `CategoryHolder`, `ModuleSettingGroup`, `panel/*`, `buttons/Class4345`) wait in `prep/c2/` until C1's `gui/impl/classic/clickgui/buttons/Textbox.java` is on main.
 - **Agreed with M7:** the DisconnectedScreen "Reconnect" button calls `AutoReconnect.showReconnectButton()`, `canReconnect()`, `getReconnectButtonLabel()` and `reconnect(DisconnectedScreen)` once M7's module is on main. C2 then deletes its temporary `mixin.menus.ConnectScreenMixin` in the same commit, so only M7's `mixin.misc.ConnectScreenMixin` records the server.
 - **CR-C2-1 (settings, C1's editor; additive): `SettingType.REGISTRY_LIST`.** For a `RegistryListSetting` over a registry that is not blocks, items or entity types (SoundBlocker's sound events, PacketCanceller's packet types). `SettingPanel` handles it in the existing `BLOCK_LIST`/`ITEM_LIST`/`ENTITY_TYPE_LIST` case: the same `RegistryPicker` with search, rows named by id path and no icon. Two lines (the enum value, one `case` label), in C2's protect commit.
+- **CR-C2-2 (lane A, `Module`/`Setting`; behaviour fix): fire setting observers after a config load.**
+  - **Problem.** `Module.initialize(JsonObject)` applies each option with `Setting.loadCurrentValueFromJSONObject`, which assigns `currentValue` directly; `notifyObservers()` runs only from `setCurrentValue`. Profile switches go through the same path. So anything derived from a setting in an observer is stale after every launch and profile switch:
+    - module caches (C2's SoundBlocker and PacketCanceller lost their block lists on the second launch; they now re-check the list identity as a workaround);
+    - the ClickGUI widgets bound with `setting.addObserver(...)` in `SettingPanel` (editors keep showing the old value if the panel is open during a profile load).
+  - **Ask.**
+    - In `Module.initialize`, call `setting.notifyObservers()` for every setting it loaded, after all options are applied (so an observer that reads several settings sees the final values) and before the `onEnable()` call.
+    - Do the same wherever else a config or profile is applied to settings without `setCurrentValue`.
+    - Do not route loads through `setCurrentValue`: a setting whose value did not change should still notify once, so caches built in a constructor (before the load) are refreshed.
+  - **Who checks.** Observers must tolerate being called with an unchanged value (C2's protect modules no longer depend on observers at all). Any lane whose observer has side effects (sounds, network) should check.
 
 ### Lane M2 status (2026-12-11, after main @f43a49e)
 - Landed: CR-M2-2 (`PacketSender.sendNoEventPacket`), CR-M2-3 (MoveInput write-back), CR-M2-6 (`EventJump` local player only), CR-M2-7 (`MovementUtil` EventMove overloads). CR-M2-8 needs no change: the EventMove hook already writes the vector back only when `delta == getDeltaMovement()`. M2's stand-ins (`MoveEvents`, `NoEventSend`) are deleted.
