@@ -9,6 +9,10 @@ Append requests here (lane, contract, what, why, proposed signature). The contra
 - Ownership: `jello/gui/impl/others/ChatUtil.java` moved from C2 to F4/C1 (widget TextField needs it).
 - `NotificationManager`: F3's facade (extends `managers.data.Manager`) won over F1's placeholder; M6 owns it after the freeze.
 
+## M7 requests (2026-12-11)
+- **CR-1, C2 module API (F1 → A): legacy display names.** Approved and implemented before contracts-v1. `Module.addLegacyName(String)` / `getLegacyNames()`; `ModuleManager.load`, `getModuleByName` and `KeyManager.load` fall back to legacy names. Why: renamed modules (FastBreak→SpeedMine, Packet dumper→PacketLogger, FakeForge→ServerSpoof, ChatCleaner→BetterChat, and other lanes' renames) would otherwise drop the user's config and keybind under exact-name matching (D14).
+- **CR-2, C5 `PathingService` (W1):** `clearArea(BlockPos corner1, BlockPos corner2)` (Baritone `BuilderProcess.clearArea`) for Excavator. Accepted as CR-W1-3, in C5 at contracts-v1.
+
 ## W2-1: C5/C6 surface the Baritone and waypoint screens need (W2 → F3 drafts, W1 implements) — DONE (adopted by F3; accessor `PathingService.get()` / `WaypointStore.current()`; helpers moved to W2)
 - **Who:** lane W2 (Baritone & waypoint screens).
 - **What:** the exact interfaces W2 codes against are in `prep/w2/proposed-contract/` on branch `claude/lane-w2-8d2a69` (copy in the shared notes folder, `W2-contract-proposal/`). They keep the plan's C5/C6 sketch and add:
