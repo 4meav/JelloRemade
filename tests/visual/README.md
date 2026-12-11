@@ -185,3 +185,17 @@ client). Classic mode is out of scope (Jello client only).
     python -I tests/visual/esp_onoff.py <old dir with esp/> <new dir with esp/>
 
 For every pair it prints the overlay pixels (|on - off| > 16) in each client, their IoU, and the share of the overlap with the same on-minus-off delta (within 16). It compares deltas, not absolute colours, because under a translucent fill the absolute colour mostly measures the sky behind it.
+
+## Gate exceptions (integrator decisions)
+
+Captured and compared as usual, but they don't count toward the gate:
+
+| shots | status | why |
+|---|---|---|
+| `screens/maps` | intentional | the user-requested UX redesign of the maps screen |
+| `menus/altmanager` | intentional | lane B's mipmapped minification keeps the empty-state hint text readable (with it off the shot passes at 99.976%) |
+| `menus/altmanager_selected`, `menus/altmanager_sort_dropdown` | report-only | the skin preview uses 26.3's default skin and lighting by design |
+| `*_t<ms>` animation frames | report-only | animation timing; the switch-screen fade-in was the one exception (fixed) |
+| `menus/mainmenu*` version text (bottom-right box) | masked | differs by design (D11), see masks/menus.json |
+| `clickgui-raw/*` | report-only | all rows in both clients; the gate uses the shared rows (`module-rows`) |
+| `jello-esp` | on−off only | vanilla 1.16 vs 26.3 rendering differs; compare with esp_onoff.py |
