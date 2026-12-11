@@ -46,6 +46,10 @@ public class MapsScreen extends Screen {
       this.field21036.waypointList.onGoto = this::gotoOrStop;
       this.field21036.onAddHere = this::addHere;
       this.field21036.onOpenHub = this::openHub;
+      // Lane UX: "More" on a pin's callout card opens this editor popover.
+      if (this.field21036.field20614 instanceof com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame ux) {
+         ux.onMore = this::openEditor;
+      }
       RenderUtil2.blur();
    }
 
@@ -54,12 +58,16 @@ public class MapsScreen extends Screen {
       this.field21036.waypointList.setSelected(waypoint.id());
       this.field21036.field20614.selected = waypoint.id();
       MapFrame frame = this.field21036.field20614;
-      // The pin goes near the top of the map so the 340 px editor fits under it inside the card.
+      // The pin goes near the top of the map so the 340 px editor fits under it inside the card. Lane UX's pins carry
+      // their name under the tip, so the editor hangs below that label: the pin rises 14 px and the editor drops 6,
+      // which still fits a 854x480 window.
+      int label = frame instanceof com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame ? 20 : 0;
+      int tipFromTop = 70 - label * 7 / 10;
       int[] tip = waypoint.dim().equals(W2Services.playerDimension())
-              ? frame.focus(waypoint.pos().getX(), waypoint.pos().getZ(), 70)
-              : new int[]{frame.getWidthA() / 2, 70};
+              ? frame.focus(waypoint.pos().getX(), waypoint.pos().getZ(), tipFromTop)
+              : new int[]{frame.getWidthA() / 2, tipFromTop};
       int anchorX = this.field21036.getXA() + frame.getXA() + tip[0];
-      int anchorY = this.field21036.getYA() + frame.getYA() + tip[1];
+      int anchorY = this.field21036.getYA() + frame.getYA() + tip[1] + label;
       this.runThisOnDimensionUpdate(() -> {
          this.closePopover();
          WaypointPanel editor = new WaypointPanel(this, "popover", anchorX, anchorY, waypoint);
