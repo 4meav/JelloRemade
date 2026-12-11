@@ -1,5 +1,6 @@
 package com.mentalfrostbyte;
 
+import com.mentalfrostbyte.compat.gl.GuiItemPip;
 import com.mentalfrostbyte.jello.hooks.CoreHooks;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -18,6 +19,8 @@ public final class SigmaMod implements ClientModInitializer {
 	public void onInitializeClient() {
 		Client.getInstance().start();
 		CoreHooks.register();
+		// Fabric's documented point: GuiRenderer reads the registry while GameRenderer is being constructed.
+		GuiItemPip.register();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> Client.getInstance().shutdown());
 		if (Boolean.getBoolean("sigma.mixin.audit")) {
 			// Development check (-Dsigma.mixin.audit=true): loads every mixin target now, so an injection that no
