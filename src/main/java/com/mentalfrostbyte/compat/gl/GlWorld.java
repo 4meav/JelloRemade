@@ -708,7 +708,7 @@ final class GlWorld {
         float ox = sx / radius * outer, oy = sy / radius * outer;
         float ix = sx / radius * inner, iy = sy / radius * inner;
         int clear = color & 0x00FFFFFF;
-        int segments = Math.max(12, Math.min(128, (int) Math.ceil(outer * 4.0F)));
+        int segments = Math.max(12, Math.min(256, (int) Math.ceil(Math.PI * Math.sqrt(outer * 128.0F))));
         float pcos = 1.0F, psin = 0.0F;
         for (int s = 1; s <= segments; s++) {
             double ang = Math.PI * 2.0 * s / segments;

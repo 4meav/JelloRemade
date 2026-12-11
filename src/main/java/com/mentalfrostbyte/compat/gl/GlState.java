@@ -1072,7 +1072,9 @@ public final class GlState {
             cy += POINT_CENTRE_BIAS;
             float outer = radius + pointRamp(POINT_ZERO, radius);
             float inner = blend ? radius + pointRamp(POINT_FULL, radius) : outer;
-            int segments = Math.max(12, Math.min(128, (int) Math.ceil(outer * 4.0F)));
+            // Chords at most 1/256 px inside the circle (sagitta r * (1 - cos(pi / n)) ~ r * pi^2 / (2 n^2)): coarser
+            // polygons shave up to 0.03 px off the edge pixels between their vertices, in 1/32-px-centred corners too.
+            int segments = Math.max(12, Math.min(256, (int) Math.ceil(Math.PI * Math.sqrt(outer * 128.0F))));
             float pcos = 1.0F, psin = 0.0F;
             for (int s = 1; s <= segments; s++) {
                 double ang = Math.PI * 2.0 * s / segments;
