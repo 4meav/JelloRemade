@@ -19,8 +19,8 @@ import java.util.Map;
  * A TrueType font implementation for Slick
  * <p>
  * Sigma port: chars 0-255 come from the 1.16 bitmap atlas, drawn as in 1.16 when one unit is one framebuffer pixel.
- * Chars outside it (U+0100 and up: "…", arrows, non-Latin text) and all chars of text drawn scaled use distance-field
- * glyphs ({@link DistanceFieldFont}), sharp at any size. {@link #tabular()} gives the same font with fixed-advance
+ * Chars outside it (U+0100 and up: "…", arrows, non-Latin text) and all chars of text drawn magnified use
+ * distance-field glyphs ({@link DistanceFieldFont}), sharp at any size; shrunk text keeps the atlas, as in 1.16. {@link #tabular()} gives the same font with fixed-advance
  * digits, for numbers that change (coordinates, ping, timers).
  *
  * @author James Chambers (Jimmy)
@@ -434,9 +434,9 @@ public class TrueTypeFont implements Font {
             x -= (float) (this.size - 1);
         }
 
-        // Distance-field glyphs for chars outside the atlas, and for all chars of scaled text. Shadow fonts
+        // Distance-field glyphs for chars outside the atlas, and for all chars of magnified text. Shadow fonts
         // (size > 0, blurred) keep the atlas and only advance over chars outside it.
-        boolean scaled = this.size == 0 && DistanceFieldFont.scaledText();
+        boolean scaled = this.size == 0 && DistanceFieldFont.magnifiedText();
         int[] fieldChars = null;
         float[] fieldPens = null;
         int fieldCount = 0;
