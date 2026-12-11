@@ -6,13 +6,11 @@ import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.combat.wtap.LegitWTap;
 import com.mentalfrostbyte.jello.module.impl.combat.wtap.NormalWTap;
 
-/**
- * Stub (module): name, category, description and settings from upstream; behaviour is lane M1's.
- * Upstream: module.impl.combat.WTap.
- */
+/** Sprint reset on hits for extra knockback. Same modes as upstream. */
+// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
 @InDevelopment
 public class WTap extends ModuleWithModuleSettings {
-	public WTap() {
-		super(ModuleCategory.COMBAT, "WTap", "Increase the knockback you give to players", new NormalWTap(), new LegitWTap());
-	}
+    public WTap() {
+        super(ModuleCategory.COMBAT, "WTap", "Increase the knockback you give to players", new NormalWTap(), new LegitWTap());
+    }
 }

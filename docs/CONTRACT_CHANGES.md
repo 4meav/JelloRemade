@@ -9,6 +9,176 @@ Append requests here (lane, contract, what, why, proposed signature). The contra
 - Ownership: `jello/gui/impl/others/ChatUtil.java` moved from C2 to F4/C1 (widget TextField needs it).
 - `NotificationManager`: F3's facade (extends `managers.data.Manager`) won over F1's placeholder; M6 owns it after the freeze.
 
+## M7 requests (2026-12-11)
+- **CR-1, C2 module API (F1 → A): legacy display names.** Approved and implemented before contracts-v1. `Module.addLegacyName(String)` / `getLegacyNames()`; `ModuleManager.load`, `getModuleByName` and `KeyManager.load` fall back to legacy names. Why: renamed modules (FastBreak→SpeedMine, Packet dumper→PacketLogger, FakeForge→ServerSpoof, ChatCleaner→BetterChat, and other lanes' renames) would otherwise drop the user's config and keybind under exact-name matching (D14).
+- **CR-2, C5 `PathingService` (W1):** `clearArea(BlockPos corner1, BlockPos corner2)` (Baritone `BuilderProcess.clearArea`) for Excavator. Accepted as CR-W1-3, in C5 at contracts-v1.
+
+## W2-1: C5/C6 surface the Baritone and waypoint screens need (W2 → F3 drafts, W1 implements) — DONE (adopted by F3; accessor `PathingService.get()` / `WaypointStore.current()`; helpers moved to W2)
+- **Who:** lane W2 (Baritone & waypoint screens).
+- **What:** the exact interfaces W2 codes against are in `prep/w2/proposed-contract/` on branch `claude/lane-w2-8d2a69` (copy in the shared notes folder, `W2-contract-proposal/`). They keep the plan's C5/C6 sketch and add:
+  - `PathingService`: `backendName()`, `unavailableReason()`, `goToBlock(Block, GotoOptions)`, `forceStop()`, `recentGoals()`, `settings() → PathingSettings` (nullable), `removeListener`.
+  - `PathStatus` record: state (incl. GUIDING), process, goal text, goalPos/dim, etaTicks, segmentTicks, distance, progress, pathLength/pathIndex, leg/legs, message, startedAtMs; `PathStatus.IDLE`.
+  - `GotoOptions` record (precision EXACT/NEAR/XZ_ONLY, nearRadius, walkOnly, elytra, label); `GotoHandle{accepted, failureReason, cancel}`; `PathListener(previous, current)`.
+  - `PathingSettings` (NEW): Baritone settings wrapped as `Entry{name, group, kind, description, value, defaultValue, set, setFromString, valueAsString, reset, range}` + `save()`, `resetToSigmaDefaults()`, 9 topic groups.
+  - `WaypointStore`: `reorder(List<UUID>)`, `contextName()`, `currentDimension()`, `removeListener`. `Waypoint` record unchanged, plus `with*` helpers. `WaypointIcons` key constants.
+- **Why:** D10 keeps every `baritone.*` import inside `jello.pathing.baritone`, so the Settings screen needs a wrapper; the Hub needs ETA/progress/segment fields in one snapshot; the Maps list is drag-reorderable and shows the server/world name.
+- **Also requested (ownership, not a contract):** the old Maps-only helpers move from F4/C1 to W2: `gui/impl/jello/ingame/options/{WaypointList,Waypoint}.java`, `ingame/buttons/Waypoint.java`, `ingame/panels/others/{BadgeSelect,Class774,Waypoint}.java`, `gui/base/elements/impl/maps/{MapFrame,Zoom}.java`, `gui/base/interfaces/{Class9514,Class9693}.java`. Only MapsScreen/MapPanel/WaypointPanel use them (upstream grep). Waypoint2 and Chunk stay with F4 (W1's manager uses them).
+- **Accessor:** W2 reaches the service through one private helper; please name the accessor (e.g. `Client.getInstance().pathing` / `.waypoints`, or `PathingService.get()`).
+
+## W2-2: register the Baritone Hub as a Jello screen (W2 → F4, GuiManager)
+- **Who:** lane W2. **Contract:** GuiManager's Jello screen registry (F4).
+- **What:** two lines in `GuiManager.registerJello()`, next to MapsHolder:
+  `replacementScreens.put(BaritoneHubHolder.class, "com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen");`
+  `screenToScreenName.put(BaritoneHubHolder.class, "Baritone Hub");`
+  The holder is `com.mentalfrostbyte.jello.gui.impl.jello.baritone.BaritoneHubHolder` (W2-owned, on branch `claude/lane-w2-8d2a69`).
+- **Why:** `registerReplacement` entries are wiped when `syncScreenSet` re-runs `registerJello()` (it clears the map), so W2 cannot register from its own code. With the entry, the Keybind Manager can bind "Baritone Hub" and Spotlight can open it. Until then the Hub opens from Maps ("Hub ›").
+
+## W2-3: default key for the Baritone Hub (W2 → F1/A, KeyManager)
+- **Who:** lane W2. **Contract:** KeyManager defaults (F1/A).
+- **What:** on a fresh config, also bind `key.keyboard.b` → screen "Baritone Hub" (next to Right Shift → Click GUI). Needs W2-2.
+- **Why:** the Phase 1 card is mouse-only after one key. B is not a default vanilla binding as far as W2 knows (narrator is Ctrl+B); please check it against 26.3 Options before taking it.
+
+## M4 (world render), 2026-12-11
+Full detail of R1-R5 is in the shared note `M4-render-needs.md`. Until B's members land, M4 calls a temporary
+no-op `module/impl/render/worldrender/PendingRender` with the same signatures and swaps to `RenderUtil` after.
+- **C3, lane B. R1:** world mode for `EventRender3D`, so ported GL 1.x module bodies draw in the level (day one).
+- **C3, lane B. R2:** `RenderUtil.renderWireframeBox(BoundingBox, int)` (width 2.8), `renderWireframeBox(BoundingBox, float, int)`, `render3DColoredBox(BoundingBox, int)`, verbatim (day one).
+- **C3, lane B. R3:** `RenderUtil.method11477(Class2329)` verbatim (F2's deferred list), with world-mode stencil emulation for `method11476/7/8`. `Class2329` is M4's (`module/impl/render/jello/esp/util/Class2329`, field15940 = EQUAL, field15941 = NOTEQUAL, `glFunc()` gives 514/517). It lands on main with M4's first hand-in, so B can compile against it.
+- **C3, lane B. R4, new member:** `RenderUtil.useEntityOutlineMask(Class2329)`, called in place of `method11476()` + `method11477(..)`. It tests against the vanilla entity outline target (silhouettes of glowing entities after the main pass) and ends with `method11478()`. M4 makes the chosen players glow with its own `mixin.worldrender.EntityRendererMixin`. Used by Jello "Shadow" ESP.
+- **C3, lane B. R5 (P1):** `RenderUtil.drawItem(ItemStack, int, int, int, int)` inside a world-mode billboard (Nametags). Batching for thousands of world boxes (BlockESP, LightOverlay).
+- **Hooks, lane A:**
+  - `EventRender3D` bridge at the end of the main level pass. Every M4 module needs it.
+  - `EventRenderBlocks` fired per face from `ModelBlockRenderer.shouldRenderFace` (private on 26.3), plus the plugin-gated Sodium equivalent (face culling and Sodium's occlusion culling) for XRay.
+  - `EventRenderNameTag` for every entity that has a name tag (Nametags cancels it for players and owned mobs).
+  - `EventRender2DCustom` (2D ESP).
+  - XRay itself flips `Minecraft.smartCull` and calls `levelExtractor.allChanged()`; no hook is needed for that.
+- **Settings:** BlockESP's "Blocks" is now a `BlockListSetting` (upstream: `BooleanListSetting`). The saved JSON is the same list of block ids, so old configs load. The ClickGUI needs a `BLOCK_LIST` editor (F4/C1); XRay uses one too.
+
+## Lane M3 (player & inventory modules), 2026-12-11
+Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.
+- **CR-M3-2: `EventStopUseItem` semantics (C1; owner A). Confirmation only, no signature change.** It must fire from
+  `MultiPlayerGameMode.releaseUsingItem` (vanilla `Minecraft.handleKeybinds` calls that when use is not held), and
+  cancelling it must keep the item in use. AutoEat eats via `gameMode.useItem` without holding the use key (holding the key
+  would auto-click blocks) and cancels this event while it eats.
+- **CR-M3-3: FastPlace into FastUse (registry; decided by the integrator 2026-12-11; no registry change).** FastUse
+  (class `player/FastEat`, legacy name "FastEat") gains FastPlace's "Reduce Delay". Old FastPlace configs do not map 1:1:
+  its enabled state and keybind would also turn on fast eating. So FastUse does not take the legacy name "FastPlace", and
+  `world/FastPlace` stays registered as an `@InDevelopment` stub (now M3's).
+- **CR-M3-4: tests that build modules must bootstrap Minecraft (test harness; owner F3/A).** `ItemListSetting` (and the
+  block/entity variants) read `BuiltInRegistries` in a module's constructor, so `ModuleRegistryTest` throws
+  `ExceptionInInitializerError` ("Not bootstrapped") for the first module with registry-list defaults (M3: AutoEat's
+  "Blacklist"). Fix, verified locally (all 5 registry tests run, about 0.1 s):
+  `@BeforeAll static void bootstrap() { SharedConstants.tryDetectVersion(); Bootstrap.bootStrap(); }` in
+  `ModuleRegistryTest` (and `ModuleManagerConfigTest` if it builds real modules). Alternative: lazy
+  `Supplier<List<T>>` defaults in `RegistryListSetting`.
+  **Landed on main @7968ae1** (bootstrap in @BeforeAll; everyStubIsInDevelopment replaced by modeNamesAreUnique).
+  Also, `everyStubIsInDevelopment` fails as soon as a lane lands a real module. It needs a Phase 1 shape, e.g. assert
+  `@InDevelopment` only on classes still listed as stubs, or drop it.
+
+## CR-W1-1: Baritone dependency (W1 → integrator, build.gradle) — 2026-12-11
+- **What:** vendored official `libs/baritone-api-fabric-1.20.0.jar` (unmodified, SHA-256 `49adfc06…cbca6`, LGPL-3.0; see `libs/README.md`), as `compileOnly` + `include` (jar-in-jar) + `localRuntime` (dev runs), a SHA-256 check before `compileJava`, and the license texts in the release jar's `META-INF/licenses/`.
+- **Why:** MIGRATION_PLAN D10 and the W1 card: one-click Goto must work with zero setup.
+- **Tested** on lane-w1 with `gradlew build` (Loom 1.19.7): the nested jar is byte-identical, `-PnoBaritone` drops it from `runtimeClasspath`, and a wrong hash fails the build. `include files(...)` does **not** work in Loom 1.19 ("not a module component"), hence the `flatDir` repository.
+- **Patch** (`git apply`-able copy in the shared notes folder: `W1-baritone-build.patch`):
+
+```diff
+diff --git a/build.gradle b/build.gradle
+index aa722bb..c671866 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -9,8 +9,25 @@ base {
+ 
+ repositories {
+ 	// Mod/library mavens are added here by the integrator when a lane requests a dependency.
++	// W1: vendored jars in libs/ (Baritone). Resolved as module components so Loom can nest them.
++	flatDir { dirs 'libs' }
+ }
+ 
++// W1: vendored Baritone, checked against libs/*.sha256 before compiling.
++def baritoneJar = file('libs/baritone-api-fabric-1.20.0.jar')
++def baritoneSha = file('libs/baritone-api-fabric-1.20.0.jar.sha256')
++def verifyVendoredLibs = tasks.register('verifyVendoredLibs') {
++	inputs.files(baritoneJar, baritoneSha)
++	doLast {
++		def expected = baritoneSha.text.trim().split(/\s+/)[0].toLowerCase()
++		def actual = java.security.MessageDigest.getInstance('SHA-256').digest(baritoneJar.bytes).encodeHex().toString()
++		if (actual != expected) {
++			throw new GradleException("SHA-256 mismatch for ${baritoneJar.name}: expected ${expected}, got ${actual}")
++		}
++	}
++}
++tasks.named('compileJava') { dependsOn verifyVendoredLibs }
++
+ loom {
+ 	accessWidenerPath = file("src/main/resources/sigma.classtweaker")
+ }
+@@ -21,6 +38,14 @@ dependencies {
+ 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+ 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+ 
++	// W1: vendored official Baritone (LGPL-3.0, unmodified). API compile-time only; nested as jar-in-jar.
++	// A user-installed `baritone` jar in mods/ wins over the nested one (Fabric Loader root-mod priority).
++	compileOnly ':baritone-api-fabric:1.20.0'
++	include ':baritone-api-fabric:1.20.0'
++	if (!project.hasProperty('noBaritone')) {
++		localRuntime ':baritone-api-fabric:1.20.0'   // dev runClient only; `-PnoBaritone` tests the fallback
++	}
++
+ 	testImplementation platform("org.junit:junit-bom:5.11.4")
+ 	testImplementation "org.junit.jupiter:junit-jupiter"
+ 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+@@ -46,6 +71,11 @@ java {
+ 	targetCompatibility = JavaVersion.VERSION_25
+ }
+ 
++// W1: LGPL-3.0 notice for the nested Baritone jar (research 07 §C.5.1).
++jar {
++	from('libs/licenses') { into 'META-INF/licenses' }
++}
++
+ test {
+ 	useJUnitPlatform()
+ }
+```
+
+## CR-W1-2: C5/C6 interfaces — superseded (2026-12-11)
+W1's own C5/C6 drafts are withdrawn: main @e144912 ships F3's version (W2's shape). W1 implements that. The remaining gaps are CR-W1-3.
+
+## CR-W1-3: additive `PathingService` defaults (W1 → F3 now, W1 after the freeze) — 2026-12-11
+- **What:** five `default` methods. They need no change to `Unavailable` or to any implementation, and they break no caller:
+```java
+/** Runs a Baritone console command without its prefix, e.g. "goto 100 64 200" (D's `.b`). Output goes to chat. */
+default boolean executeCommand(String command) { return false; }
+/** Completions for a partial console command (no prefix), for `.b` suggestions. */
+default List<String> tabComplete(String partialCommand) { return List.of(); }
+/** Pause held per owner: pathing stays paused while any owner holds one (KillAura "pause pathing" vs the Hub button). */
+default void pause(Object owner) { this.pause(); }
+default void resume(Object owner) { this.resume(); }
+/** Clears every block between the corners, inclusive (M7 Excavator; Baritone BuilderProcess.clearArea). */
+default boolean clearArea(BlockPos corner1, BlockPos corner2) { return false; }
+```
+- **Why:**
+  - Plan §6 D card: "`.b <baritone command>` through PathingService". There's no command entry point today, and D can't import `baritone.*`.
+  - With a single-owner `pause()`, a module's `resume()` silently undoes the user's Hub pause.
+  - Excavator is "Baritone-only" (07 §C.4), and only `clearArea` does it.
+- **Not requested** (W1 works around them inside its own files):
+  - `Waypoint.createdAt` and `linkedId` (portal pairs) live as extra JSON fields in W1's store file.
+  - AutoWalk "Smart" can use `goTo(pos ahead, XZ_ONLY)`.
+## Lane M1 (combat), 2026-12-11
+- **CR-M1-1 (lane A, pick hook).** In 26.3 the crosshair pick is `Minecraft.pick(float)` → `LocalPlayer.raycastHitResult(float, Entity)` → private static `LocalPlayer.pick(Entity, double, double, float)`. GameRenderer no longer does it. While `RotationService.isPickOverride()` is set, that pick should use `RotationService.getYaw()/getPitch()` for the view vector. That covers both the `Entity.pick` block ray and `Entity.getViewVector` for the entity ray and the `AttackRange` path. The override should be cleared, through `RotationService.resetToPlayer` or `setPickOverride(false)`, right after `Minecraft.tick`'s `pick(1.0F)` and before `handleKeybinds`, which is upstream's order. KillAura sets the override every tick it has a target and Raytrace is on, then re-picks through `MinecraftInvoker.sigmaCombat$pick(1.0F)` (in `mixin.combat`, owned by M1). Its tick-aligned attack in `EventPlace` reads `mc.hitResult` from that pick.
+- **CR-M1-2 (lane A, EventReceivePacket).** Please fire the event on the connection read path, before the packet reaches its listener, and not inside the `ClientPacketListener.handle*` methods. DelayAntiKB holds velocity and explosion packets and later replays them on the main thread with `packet.handle(connection)`. A hook inside the handlers would catch the replay and queue it again. `setPacket` has to be honored too: BasicAntiKB rebuilds the record packets with scaled motion.
+- **CR-M1-3 (lane A, info: what M1 relies on).**
+  - `EventRayTraceResult` comes as a hover call before `gameMode.attack`, then an unhover call after. KillAura fires the same pair itself around its own attacks (`AttackRunnable.attackEntity`), so Criticals, WTap and AutoWeapon react to aura hits; upstream's aura went through `clickMouse`.
+  - `EventPlace` is the tick-aligned window in `handleKeybinds`, before the attack and use loops.
+  - Setting `EventUseItem.useItem` presses use for that tick.
+  - `EventStopUseItem` cancel keeps the item in use.
+  - `EventMotion` setters (yaw, pitch, y, onGround, moving) apply to the move packet.
+  - `EventKeepSprint.greater=false` keeps sprint and speed after a hit.
+- **CR-M1-4 (lane D, BotManager / AntiBotBase).**
+  - `BotManager.tick` body, as upstream: for every player in the level, if `antiBot.isBot(p)` and `p` is not in `bots`, add it; otherwise, if `antiBot.isNotBot(p)`, remove it.
+  - Please drop the `AntiBotBase` TODO that restores `EventBus.register(this)` in the constructor. M1's AntiBot now registers the active strategy and unregisters it on mode change and disable. Self-registration would bring back upstream's leak of one listener per mode switch.
+- **CR-M1-5 (lane D, registry).** NewAura is folded into KillAura. KillAura gets a new "Keep sprint" setting, and NewAura's "1.9" click mode is KillAura's "Cooldown". Please remove NewAura from `ModuleRegistry` and delete its stub. Until then the stub stays `@InDevelopment`.
+- **CR-M1-6 (lane B, render).** AuraESP is ported verbatim onto compat GL11 inside `EventRender3D`, so it needs the world mode M4 requested (`M4-render-needs.md` R1). It adds `GL_TRIANGLE_STRIP` with per-vertex colour (`glShadeModel` SMOOTH/FLAT through `RenderSystem116.shadeModel`). `GL_POLYGON_OFFSET_FILL` may be a no-op.
 ## M6 (HUD & notifications), 2026-12-11
 
 ### CR-M6-1: C8 `SigmaHudElement` / `HudRegistry` (additive, non-breaking)
@@ -49,3 +219,19 @@ Append requests here (lane, contract, what, why, proposed signature). The contra
   - The entity keeps its live yaw, pitch and head yaw: identity camera orientation, no mouse follow.
   - No shadow, full-bright light (15728880).
   - M6 keeps the call site; B owns the bridge into the render pipeline.
+## Lane M2 (movement)
+CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
+- **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.
+- **CR-M2-3 (A):** the `EventMoveInput` hook writes `forward/strafe/jumping/sneaking` back into `ClientInput` (`keyPresses` and `moveVector`), so Fly, ElytraFly and BoatFly can clear sneak without the crouch pose or a dismount.
+- **CR-M2-4 (A):** cancelling `EventSlowDown` also lifts the item-use sprint block (`LocalPlayer.isSlowDueToUsingItem` in the sprint checks); otherwise NoSlow still drops sprint.
+- **CR-M2-5 (A):** document the thread `EventBlockCollision` fires on. Jesus only reads state, so either thread works.
+- **CR-M2-6 (A, events):** `EventJump` fires for every living entity and carries none. Proposed: fire it for the local player only, as `EventStep` and `EventMoveFlying` do. SlowHop, HighJump and CorrectMovement change the jump of whoever jumps.
+- **CR-M2-7 (D, C4 MovementUtil):** add the overloads the facade's own Javadoc promises once F1's events landed: `setMotion(EventMove, double)`, `setMotion(EventMove, double, float, float, float)`, `silentStrafe(EventMoveInput, float)` (upstream bodies; `setMotion` also writes the player's horizontal delta movement). Until then M2 calls its own `module/impl/movement/util/MoveEvents` with the same behaviour and switches back afterwards.
+- **CR-M2-8 (A, EventMove hook):** reproduce upstream's motion aliasing. Upstream passed the motion object itself as the move vector, so event setters changed both the move and the motion, while a listener calling `setMotion` replaced the motion field (the move kept the old object). Hook rule: build the event from the delta movement `v0`; after dispatch, call `move(type, event.getVector())`; then `setDeltaMovement(event.getVector())` **only if** `getDeltaMovement() == v0` (identity: no listener replaced it). If a listener did replace it, keep the listener's. Strafe, Phase (FullBlock, Vanilla), BlockFly and the speed modes' `onDisable`-style pushes depend on this.
+- **Runtime dependency, not a signature change (D):** every M2 module calls `MovementUtil` (`getSmartSpeed`, `isMoving`, `getYaw`, `getJumpBoost`, `lowHopSpeed`, `moveInDirection`) and some call `BlockUtil.isAboveBounds` and `InvManagerUtil.getSlotWithMaxItemCount`. These still throw `TODO(D)`, so no M2 module can be enabled before D fills those bodies.
+## Lane C2 requests (2026-12-11)
+- **Build (integrator): add MinecraftAuth for the alt manager (P1).** `net.raphimc:MinecraftAuth:5.0.2` (LGPL-3.0, used as an unmodified library), bundled with `include`, plus its runtime dependencies `net.lenni0451.commons:httpclient:1.9.2` and `net.lenni0451.commons:gson:1.9.2` (gson itself comes with Minecraft). Repositories: Maven Central and `https://maven.lenni0451.net/everything`. Why: Microsoft no longer accepts the password login upstream used (OpenAuth), so alts use the device-code flow ("Device code" / "Web login"). Only `managers/util/account/microsoft/MicrosoftLogin.java` imports it; the stub there fails with a message until the dependency lands (the real adapter is drafted in commit 512f3b6).
+- **C11 (lane A): `SessionAccess.swap(net.minecraft.client.User)`.** C2 calls it on the render thread (`Minecraft.executeBlocking`) from `AccountManager.login`, after building the `User` off-thread. Any FQCN works; C2 swaps the `swapSession` stub in `AccountManager` when it is on main.
+- **Ownership (F4 notes left these to C2):** `jello/gui/base/elements/impl/FloatingBubble.java` (needs `MainMenuScreen`), `jello/gui/base/elements/impl/altmanager/**` (Account, AccountUI, Ban, Head, Info; `UIClientPlayerEntity` is dropped), and `jello/managers/util/account/**` (Account, Ban, BanListener, MicrosoftLogin, sorting) with `AccountManager`.
+- **Dependency, not a change:** the Classic ClickGUI screens (`ClassicClickGui`, `CategoryHolder`, `ModuleSettingGroup`, `panel/*`, `buttons/Class4345`) wait in `prep/c2/` until C1's `gui/impl/classic/clickgui/buttons/Textbox.java` is on main.
+- **Agreed with M7:** the DisconnectedScreen "Reconnect" button calls `AutoReconnect.showReconnectButton()`, `canReconnect()`, `getReconnectButtonLabel()` and `reconnect(DisconnectedScreen)` once M7's module is on main. C2 then deletes its temporary `mixin.menus.ConnectScreenMixin` in the same commit, so only M7's `mixin.misc.ConnectScreenMixin` records the server.
