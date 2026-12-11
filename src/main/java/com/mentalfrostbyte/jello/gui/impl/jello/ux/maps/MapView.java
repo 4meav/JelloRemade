@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.maps;
 
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 
 /**
@@ -26,7 +27,7 @@ public final class MapView {
     private boolean dragging;
     private double velX;
     private double velZ;
-    private long lastNanos = System.nanoTime();
+    private long lastMillis = SigmaClock.millis();
 
     private boolean anchored;
     private float anchorX;
@@ -105,7 +106,7 @@ public final class MapView {
         double bx = -dxPixels / ppb, bz = -dyPixels / ppb;
         this.targetX += bx;
         this.targetZ += bz;
-        double dt = Math.max(1e-3, Math.min(0.1, (System.nanoTime() - this.lastNanos) / 1e9));
+        double dt = Math.max(1e-3, Math.min(0.1, (SigmaClock.millis() - this.lastMillis) / 1e3));
         // a short moving average of the drag speed, in blocks per second
         this.velX = this.velX * 0.6 + bx / dt * 0.4;
         this.velZ = this.velZ * 0.6 + bz / dt * 0.4;
@@ -161,9 +162,9 @@ public final class MapView {
 
     /** Advances the glide and the cursor-anchored zoom; {@code size} is the view's larger side in pixels. */
     public void update(float size) {
-        long now = System.nanoTime();
-        double dt = Math.max(0, Math.min(0.1, (now - this.lastNanos) / 1e9));
-        this.lastNanos = now;
+        long now = SigmaClock.millis();
+        double dt = Math.max(0, Math.min(0.1, (now - this.lastMillis) / 1e3));
+        this.lastMillis = now;
         this.viewSize = Math.max(1, size);
 
         if (!this.dragging && (this.velX != 0 || this.velZ != 0)) {

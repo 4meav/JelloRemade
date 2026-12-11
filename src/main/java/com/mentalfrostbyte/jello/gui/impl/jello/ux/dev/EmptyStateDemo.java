@@ -14,6 +14,8 @@ public final class EmptyStateDemo extends Screen {
 
     public EmptyStateDemo() {
         super("UX empty state demo");
+        // a computed layout: a saved one from another window size would misplace it
+        this.setListening(false);
         UxRender.blur();
         this.addToList(new EmptyState(this, "empty", 40, (this.heightA - H) / 2, W, H, UxIcons.WAYPOINT, "No waypoints yet",
                 "Save a spot to come back to it with one click.", "Add current position", PaletteIndex::addWaypointHere));

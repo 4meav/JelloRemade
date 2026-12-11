@@ -30,6 +30,8 @@ public final class Spring {
     public static final Params BOUNCY = new Params(0.27F, 0.62F);
     /** No overshoot; settles in about 310 ms, at rest by 350 ms. Large moves such as shared-element transitions. */
     public static final Params GENTLE = new Params(0.28F, 1.0F);
+    /** No overshoot; settles in about 135 ms, at rest by 155 ms. Hover and toggle feedback. */
+    public static final Params QUICK = new Params(0.12F, 1.0F);
 
     /** Fixed integration step (240 Hz), so the motion does not depend on the frame rate. */
     private static final float STEP_SECONDS = 1.0F / 240.0F;

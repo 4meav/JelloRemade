@@ -46,7 +46,6 @@ public class WelcomeTour extends Screen {
     public WelcomeTour() {
         super("Welcome");
         this.setListening(false);
-        this.open.target(1);
         UxRender.blur();
         String clickGui = PaletteIndex.keyLabel(keyFor(KeyManager.CLICK_GUI_SCREEN, "key.keyboard.right.shift"));
         String palette = PaletteIndex.keyLabel(keyFor("Command Palette", "ctrl+key.keyboard.space"));
@@ -54,6 +53,7 @@ public class WelcomeTour extends Screen {
         this.pages.add(new Page("Search everything", "Press " + palette + " for the Spotlight. Type a few letters of a module, setting, waypoint, command or friend, then press Return.", UxIcons.SEARCH));
         this.pages.add(new Page("Go anywhere", "Open Jello Maps, click a waypoint and press Go. Baritone walks you there while the pill at the top shows the distance and ETA.", UxIcons.GO));
         this.pages.add(new Page("Make the HUD yours", "Open the HUD editor from the Spotlight to drag, hide and layer every HUD element, the status pill included.", UxIcons.HUD));
+        this.open.target(1);
     }
 
     private static String keyFor(String screen, String fallback) {
@@ -101,12 +101,15 @@ public class WelcomeTour extends Screen {
         if (!this.closed) {
             this.closed = true;
             UxStore.setTourSeen(true);
-            UxScreens.close();
+            UxScreens.beginClose(this.open);
         }
     }
 
     @Override
     public void keyPressed(int key) {
+        if (this.closed) {
+            return;
+        }
         switch (key) {
             case 256 -> this.finish();
             case 262, 257, 335, 32 -> this.go(this.page + 1);
@@ -155,6 +158,9 @@ public class WelcomeTour extends Screen {
     public boolean onClick(int mouseX, int mouseY, int button) {
         this.mouseX = mouseX;
         this.mouseY = mouseY;
+        if (this.closed) {
+            return true;
+        }
         if (this.in(this.nextRect())) {
             this.go(this.page + 1);
         } else if (this.in(this.backRect())) {
@@ -169,6 +175,9 @@ public class WelcomeTour extends Screen {
 
     @Override
     public void draw(float partialTicks) {
+        if (this.closed && UxScreens.closeFinished(this, this.open)) {
+            return;
+        }
         float o = Math.max(0, Math.min(1, this.open.get()));
         float cx = this.cardX(), cy = this.cardY();
         UxRender.rect(0, 0, this.widthA, this.heightA, alpha(UxRender.TEXT, 0.2F * Math.min(1, o)));

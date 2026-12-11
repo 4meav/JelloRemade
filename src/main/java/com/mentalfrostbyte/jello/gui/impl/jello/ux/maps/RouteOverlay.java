@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.maps;
 
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
@@ -95,7 +96,7 @@ public final class RouteOverlay {
         for (int i = 2; i < xy.length; i += 2) {
             length += (float) Math.hypot(xy[i] - xy[i - 2], xy[i + 1] - xy[i - 1]);
         }
-        float spacing = 46, offset = (System.currentTimeMillis() % 1400) / 1400.0F * spacing;
+        float spacing = 46, offset = (SigmaClock.millis() % 1400) / 1400.0F * spacing;
         for (float d = offset; d < length; d += spacing) {
             float[] p = along(xy, d);
             UxRender.circle(p[0], p[1], 2.2F, alpha(UxRender.WHITE, 0.95F * alpha));

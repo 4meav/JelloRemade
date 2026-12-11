@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.pill;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
@@ -127,13 +128,13 @@ public final class StatusPill implements SigmaHudElement {
     private static final PathListener LISTENER = (previous, current) -> {
         if (current.state() == PathStatus.State.ARRIVED || current.state() == PathStatus.State.FAILED) {
             result = current;
-            resultAt = System.currentTimeMillis();
+            resultAt = SigmaClock.millis();
         } else if (previous.isActive() && current.state() == PathStatus.State.IDLE && arrivedAt(previous)
-                && (result == null || System.currentTimeMillis() - resultAt > 1000)) {
+                && (result == null || SigmaClock.millis() - resultAt > 1000)) {
             // the service can go straight from PATHING to IDLE on arrival: infer it from where the player stands
             result = new PathStatus(PathStatus.State.ARRIVED, previous.process(), previous.goal(), previous.goalPos(), previous.goalDimension(),
                     -1, -1, 0, 1, previous.pathLength(), previous.pathIndex(), previous.leg(), previous.legs(), null, previous.startedAtMs());
-            resultAt = System.currentTimeMillis();
+            resultAt = SigmaClock.millis();
         }
     };
 
@@ -203,7 +204,7 @@ public final class StatusPill implements SigmaHudElement {
     }
 
     private void choose() {
-        long now = System.currentTimeMillis();
+        long now = SigmaClock.millis();
         if (popup != null && now - popupAt > popup.durationMs()) {
             popup = null;
         }
@@ -418,7 +419,7 @@ public final class StatusPill implements SigmaHudElement {
         UxRender.arc(ringX, cy, 20, 3.5F, 0, 360, alpha(UxRender.WHITE, 0.14F * a));
         float progress = s.progress();
         if (progress < 0 || s.state() == PathStatus.State.PLANNING) {
-            float start = (System.currentTimeMillis() % 1400L) / 1400.0F * 360.0F;
+            float start = (SigmaClock.millis() % 1400L) / 1400.0F * 360.0F;
             UxRender.arc(ringX, cy, 20, 3.5F, start, start + 80, alpha(ringColor, a));
         } else if (progress > 0) {
             UxRender.arc(ringX, cy, 20, 3.5F, 0, 360 * Math.min(1, progress), alpha(ringColor, a));
@@ -482,7 +483,7 @@ public final class StatusPill implements SigmaHudElement {
             UxRender.textFit(UxRender.LIGHT12, tx, cy + 1, artist, maxW, alpha(UxRender.WHITE, 0.55F * a));
         }
         boolean live = !preview && src.spectrum(this.bands);
-        long t = System.currentTimeMillis();
+        long t = SigmaClock.millis();
         for (int i = 0; i < BARS; i++) {
             float target;
             if (live) {
