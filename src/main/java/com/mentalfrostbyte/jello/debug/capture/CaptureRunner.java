@@ -6,7 +6,17 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.gui.combined.impl.SwitchScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.altmanager.AltManagerScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.BirdHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.CreditsHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.JelloOptionsHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.KeyboardHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SnakeHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SpotlightHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -73,7 +83,7 @@ import java.util.regex.Pattern;
  * lets it run for about ms). Input is injected into the {@link SigmaScreenHost} queues, as the fork injects into
  * {@code GuiManager}.
  * <p>Supported so far: {@code mode}, {@code world}, {@code cmd}, {@code clear-chat}, {@code hide-gui}, {@code backdrop},
- * {@code open none|clickgui|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
+ * {@code open none|clickgui|keyboard|maps|snake|bird|spotlight|options|credits|mainmenu|changelog|switch|altmanager|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
  * {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]}, {@code key},
  * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code log},
  * {@code quit}. Any other command stops the run with exit status 3, so missing coverage is never silent; with
@@ -301,6 +311,27 @@ public final class CaptureRunner {
                         gallery = null;
                         mc.gui.setScreen(new ClickGuiHolder(Component.literal("Click GUI")));
                     }
+                    // the same holders and titles as the old fork; GuiManager swaps each for its Sigma screen
+                    case "keyboard" -> holder(mc, new KeyboardHolder(Component.literal("Keybind Manager")));
+                    case "maps" -> holder(mc, new MapsHolder(Component.literal("Jello Maps")));
+                    case "snake" -> holder(mc, new SnakeHolder(Component.literal("Snake")));
+                    case "bird" -> holder(mc, new BirdHolder(Component.literal("Bird")));
+                    case "spotlight" -> holder(mc, new SpotlightHolder(Component.literal("Spotlight")));
+                    case "options" -> holder(mc, new JelloOptionsHolder());
+                    case "credits" -> holder(mc, new CreditsHolder(Component.literal("Credits")));
+                    case "mainmenu" -> holder(mc, new TitleScreen());
+                    case "changelog" -> {
+                        holder(mc, new TitleScreen());
+                        ((MainMenuScreen) host(mc).getRoot()).animateIn();
+                    }
+                    case "switch" -> {
+                        gallery = null;
+                        SigmaScreenHost.open(new SwitchScreen());
+                    }
+                    case "altmanager" -> {
+                        gallery = null;
+                        SigmaScreenHost.open(new AltManagerScreen());
+                    }
                     default -> {
                         gallery = null;
                         mc.gui.setScreen(null); // lenient runs capture the bare frame rather than the previous screen
@@ -477,6 +508,11 @@ public final class CaptureRunner {
             throw new IllegalStateException("no integrated server for " + command);
         }
         server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command));
+    }
+
+    private static void holder(Minecraft mc, net.minecraft.client.gui.screens.Screen screen) {
+        gallery = null;
+        mc.gui.setScreen(screen);
     }
 
     private static Module module(String name) {

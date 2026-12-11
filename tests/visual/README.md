@@ -73,6 +73,10 @@ In the old client's capture mode:
   to the window and swapped. The image is written as an RGB PNG, and `manifest.jsonl` gets its
   name, sha256, size, GUI scale, frame number and clock. `env.json` records GL vendor/renderer/version,
   Java and OS.
+- **Music player.** The 8 station tabs are built by racing threads, so their order was random per open.
+  The capture fork runs the loaders inline in declaration order (Trap Nation, Chill Nation, VEVO, Rap Nation,
+  MrSuicideSheep, Trap City, CloudKid, NCS), with the network off (no songs or thumbnails). The new client
+  must do the same under `CaptureRunner.ENABLED` (lane MU).
 - **World.** In-world shots use a void, peaceful spectator world (`world capture`, seed
   20201216, no daylight/weather cycle). The player is teleported to 0.5 80 0.5 facing south at
   noon. `backdrop true` draws the fixed photo (`Resources.backgroundPNG`, 1:1 from the top-left)
