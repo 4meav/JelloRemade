@@ -1827,6 +1827,139 @@
     "stable": true,
     "width": 1280
    },
+   "esp/box_outline": {
+    "file": "1280x720-s4/esp/box_outline.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "26322b2bfe6bbe3af34e7c1c748b2e38a75ed69a4d28e143e06d5f772a4487c3",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/chestesp_box": {
+    "file": "1280x720-s4/esp/chestesp_box.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "5e15541272f85fa89d71ee189be11ca68e2a7a6af9528f75eb696cb4a386313f",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/chestesp_outline": {
+    "file": "1280x720-s4/esp/chestesp_outline.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "30559f8e33eb8401280242c8720a7555dc18b7a2d9baaec36957350edbcc868f",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/nametags": {
+    "file": "1280x720-s4/esp/nametags.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "9d44412338626470c029a9a446abd917881f482c22bce4136b5711fb3840d509",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/projectiles": {
+    "file": "1280x720-s4/esp/projectiles.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "7d38478c10d717610554fea6d20ec1699b8c39dbd2e404b864a371da758d25bd",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/projectiles_off": {
+    "file": "1280x720-s4/esp/projectiles_off.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "5b3b2f38f7b693d14c29d117b34dca95b898f69a2c90c17332f6735db399d856",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/scene": {
+    "file": "1280x720-s4/esp/scene.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "08ada48b8ac89131810543f2488d867a00d4660496089f95046f384dd82d9a28",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/scene_after_esp": {
+    "file": "1280x720-s4/esp/scene_after_esp.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "cf642d3eb3bb8c78d3d7450a2ba2b93a01a08059b2f5887ce6756bca60c02058",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/search": {
+    "file": "1280x720-s4/esp/search.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "998fd1acd58dfc4c3b005754426c645f5974b34b5d2183cd788ec19ac5c68638",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/search_off": {
+    "file": "1280x720-s4/esp/search_off.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "3f625cebbf3b38468583ac38f680d149c5507fe7f3c2f11e293ec6c1dae79f34",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/shadow": {
+    "file": "1280x720-s4/esp/shadow.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "c678c652232d5445d36d0a9329572838240d1373d25b548147bda30e26ba4003",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/sims": {
+    "file": "1280x720-s4/esp/sims.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "dd0603d5d58ddfcd5c4c292367fe0fb52dc73a1f71edb59803146be0f20b506a",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/tracers": {
+    "file": "1280x720-s4/esp/tracers.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "2280452310e15d159f8c199f57ebb78b48f71a7ff895384590fe179911c4c6af",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/vanilla": {
+    "file": "1280x720-s4/esp/vanilla.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "ffa9c38b641cdad7cf51ed765e0d79218d86c2a752370aa75cc236de48b1ddaa",
+    "stable": true,
+    "width": 1280
+   },
+   "esp/xray": {
+    "file": "1280x720-s4/esp/xray.png",
+    "height": 720,
+    "repeat_sha256": [
+     "0d1f90f9c2f84f53da4f9eefa8079b722df769cdf937e53788a73ab43ffb4611",
+     "d4c49fbc2efdfcd6a1a76e4e56dbf0dec15580722206cc71475af4ad6e889e86",
+     "0d1f90f9c2f84f53da4f9eefa8079b722df769cdf937e53788a73ab43ffb4611"
+    ],
+    "repeats": 3,
+    "sha256": "0d1f90f9c2f84f53da4f9eefa8079b722df769cdf937e53788a73ab43ffb4611",
+    "stable": false,
+    "width": 1280
+   },
+   "esp/xray_off": {
+    "file": "1280x720-s4/esp/xray_off.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "cebe45eedacf05912a7e49db9311dff8bec1e4378fbf03f814e48e0ed96bb83b",
+    "stable": true,
+    "width": 1280
+   },
    "gallery-blur/r00": {
     "height": 720,
     "repeats": 3,
@@ -2997,6 +3130,139 @@
     "stable": true,
     "width": 1920
    },
+   "esp/box_outline": {
+    "file": "1920x1080-s2/esp/box_outline.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "cf91494b64ad15cd1e237764d4e8aa820ed4d2a51edb6262176ad0fbc03ded23",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/chestesp_box": {
+    "file": "1920x1080-s2/esp/chestesp_box.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "a62d786f8d89bf5583a93c11a6c7976bcfd0e7ee0fa7440cf6dcc58c5368ace5",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/chestesp_outline": {
+    "file": "1920x1080-s2/esp/chestesp_outline.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "2f1a7871c018b87743ea658d7fea4bab52afddc12683b1eefbe25e55536c0f28",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/nametags": {
+    "file": "1920x1080-s2/esp/nametags.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "6a2ac00bd3ad8e5bc9e86304f8ed8eed648cf97fc7f25943fdd3bb472bec5fe6",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/projectiles": {
+    "file": "1920x1080-s2/esp/projectiles.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "2715a7a071cb09831666bdabdacb065d134b8412af5eff49cb106afe862dad79",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/projectiles_off": {
+    "file": "1920x1080-s2/esp/projectiles_off.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "1a9dca63516de4d93d43bbcb2e7456b164433a3a3f1188c6a53c537894e8f701",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/scene": {
+    "file": "1920x1080-s2/esp/scene.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "59f1a578208b8812496088475c9b0b201e70ad059b60a206143a475c5158e9a8",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/scene_after_esp": {
+    "file": "1920x1080-s2/esp/scene_after_esp.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "fb83fdc09be85884aff90cccf63422c6031a9568c6705f75fcacf6ac88aed4da",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/search": {
+    "file": "1920x1080-s2/esp/search.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "67f6c5657c9f9de1b84e975d1abd9960b74fb8a6163dab4566cb15a112d6de1c",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/search_off": {
+    "file": "1920x1080-s2/esp/search_off.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "1315573277f7d40d1d4a1437791370bc6725e7ed09500e0b5a0d79dc679d8bef",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/shadow": {
+    "file": "1920x1080-s2/esp/shadow.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "751a17dd34e1d78cc24b83cf831291ba0feb4177c1da9923fa5ed2a4cbf5adea",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/sims": {
+    "file": "1920x1080-s2/esp/sims.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "285023407110aa2751f830cd9de8b72051620908904a077ecf1f2ad3996cdcc8",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/tracers": {
+    "file": "1920x1080-s2/esp/tracers.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "b0442c99e2d09c01ea38d667f4c2e7689b7308fdf5ce70952ffe74d6a8446ccd",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/vanilla": {
+    "file": "1920x1080-s2/esp/vanilla.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "ee1d01b099e16bddc4e6882005918c176c840418c04d1d153cd848265fefc6bb",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/xray": {
+    "file": "1920x1080-s2/esp/xray.png",
+    "height": 1080,
+    "repeat_sha256": [
+     "77f7a9e54f9c20071a81c0140caa0cb2239a275219d734b2da1622bddfc2634e",
+     "0045641eb180ba3efb5e1df2fb7f231432194138af90fa4504f59bfd7383a4fe",
+     "77f7a9e54f9c20071a81c0140caa0cb2239a275219d734b2da1622bddfc2634e"
+    ],
+    "repeats": 3,
+    "sha256": "77f7a9e54f9c20071a81c0140caa0cb2239a275219d734b2da1622bddfc2634e",
+    "stable": false,
+    "width": 1920
+   },
+   "esp/xray_off": {
+    "file": "1920x1080-s2/esp/xray_off.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "146167f8b8879f12a397248fbdc8331794e6be34ea912343f9279a0da45f2d45",
+    "stable": true,
+    "width": 1920
+   },
    "gallery-blur/r00": {
     "file": "1920x1080-s2/gallery-blur/r00.png",
     "height": 1080,
@@ -4164,6 +4430,134 @@
     "repeats": 3,
     "same_as": "1920x1080-s2/clickgui/settings_t300.png",
     "sha256": "129a3292db0ea0684074ac632ee30544b1d70dd750ebcb16a8cf7c97023d2878",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/box_outline": {
+    "file": "1920x1080-s4/esp/box_outline.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "75465b97f7a25b1887d6f5edba62e77c51bb1f270d0165c12ca57d75d58b88fd",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/chestesp_box": {
+    "file": "1920x1080-s4/esp/chestesp_box.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "caa1ce6c908a244421bc35ddd8d1d5e3f2bc25d4696e942dd520a04fdd71a1d0",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/chestesp_outline": {
+    "file": "1920x1080-s4/esp/chestesp_outline.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "5b37815851fd4fa94895d51eaeec54afe3ffb97b9bd6ebcfbf031e82c2a6aca1",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/nametags": {
+    "file": "1920x1080-s4/esp/nametags.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "75a236176f3e6b397afc77b203a675fe78b65b62287a62dd1183e5409158f067",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/projectiles": {
+    "file": "1920x1080-s4/esp/projectiles.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "14e1123cc7df39988cdaf1806db9f2abb5e9be6105d08d7d09591029d9413ede",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/projectiles_off": {
+    "file": "1920x1080-s4/esp/projectiles_off.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "76c81fad125742045bb3a2d70fcad7a67bc95308f8969a46bc462020e07f110f",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/scene": {
+    "file": "1920x1080-s4/esp/scene.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "93018c7b2e88fd9603a503aae2ee1a8f1c531a0b21bf766c2378246a1a09dd03",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/scene_after_esp": {
+    "file": "1920x1080-s4/esp/scene_after_esp.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "80ab4dc56a9800e0873c6895862ed28e21aabca4a2a4768491d8543807a1c5cf",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/search": {
+    "file": "1920x1080-s4/esp/search.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "b2710001f8a3ab83dafecc8a7b8ee5d2a8f4914ba74ee465800dbe87a4903187",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/search_off": {
+    "file": "1920x1080-s4/esp/search_off.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "4a6b57b2fde58e470c65b337fe14637cb4e8b7f8f5762fd4809cdff9f88ccf01",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/shadow": {
+    "file": "1920x1080-s4/esp/shadow.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "915dba7fee07f3b4d73ece358d04d7b7fb66112bee4e0cca14ae8e68549c3144",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/sims": {
+    "file": "1920x1080-s4/esp/sims.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "6ff31357a39540b36fc4076cece75a40996b38a950bceac7fb8fd2e933a80e64",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/tracers": {
+    "file": "1920x1080-s4/esp/tracers.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "b1a634e271b2170900cc4e8e68687246c61eeb32068c9dc77e01629b47048c84",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/vanilla": {
+    "file": "1920x1080-s4/esp/vanilla.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "f338a65919768cb83c400a492696b592df2e5be3a36b7cf4bdae663ea4cb4f69",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/xray": {
+    "file": "1920x1080-s4/esp/xray.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "af565175bf1b68fabfac81bf30370eacf41beae6f86449def3427791ba19a35b",
+    "stable": true,
+    "width": 1920
+   },
+   "esp/xray_off": {
+    "file": "1920x1080-s4/esp/xray_off.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "ce1ecd4f22e1c5531b9116d4df4f045b68d12fc561fd75159b53ccd5ec25db94",
     "stable": true,
     "width": 1920
    },
