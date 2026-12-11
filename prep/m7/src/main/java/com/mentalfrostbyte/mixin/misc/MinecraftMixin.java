@@ -19,7 +19,7 @@ public abstract class MinecraftMixin {
 		method = "continueAttack",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;stopDestroyBlock()V")
 	)
-	private void sigma$keepNukerBreaking(MultiPlayerGameMode gameMode, Operation<Void> original) {
+	private void sigmaMisc$keepNukerBreaking(MultiPlayerGameMode gameMode, Operation<Void> original) {
 		if (!Nuker.isHoldingBreak()) {
 			original.call(gameMode);
 		}

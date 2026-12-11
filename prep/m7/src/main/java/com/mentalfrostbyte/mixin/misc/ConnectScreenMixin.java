@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ConnectScreen.class)
 public abstract class ConnectScreenMixin {
 	@Inject(method = "startConnecting", at = @At("HEAD"))
-	private static void sigma$rememberServer(
+	private static void sigmaMisc$rememberServer(
 		Screen parent, Minecraft minecraft, ServerAddress hostAndPort, ServerData data, boolean isQuickPlay,
 		@Nullable TransferState transferState, CallbackInfo ci
 	) {

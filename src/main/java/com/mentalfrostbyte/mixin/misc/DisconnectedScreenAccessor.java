@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(DisconnectedScreen.class)
 public interface DisconnectedScreenAccessor {
 	@Accessor("parent")
-	Screen sigma$getParent();
+	Screen sigmaMisc$getParent();
 
 	@Accessor("details")
-	DisconnectionDetails sigma$getDetails();
+	DisconnectionDetails sigmaMisc$getDetails();
 }

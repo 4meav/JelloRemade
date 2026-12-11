@@ -98,7 +98,7 @@ public class AutoReconnect extends Module {
 		if (!canReconnect()) {
 			return;
 		}
-		Screen parent = ((DisconnectedScreenAccessor) screen).sigma$getParent();
+		Screen parent = ((DisconnectedScreenAccessor) screen).sigmaMisc$getParent();
 		ConnectScreen.startConnecting(parent, Minecraft.getInstance(), lastAddress, lastServer, false, null);
 	}
 
@@ -141,7 +141,7 @@ public class AutoReconnect extends Module {
 
 		DisconnectedScreen disconnected = countdownScreen;
 		AutoReconnect module = instance();
-		String reason = ((DisconnectedScreenAccessor) disconnected).sigma$getDetails().reason().getString();
+		String reason = ((DisconnectedScreenAccessor) disconnected).sigmaMisc$getDetails().reason().getString();
 		reconnect(disconnected);
 		MinecraftUtil.addChatMessage("AutoReconnect - reconnected you after you were: " + reason);
 		if (module != null && module.getBooleanValueFromSettingName("One time")) {

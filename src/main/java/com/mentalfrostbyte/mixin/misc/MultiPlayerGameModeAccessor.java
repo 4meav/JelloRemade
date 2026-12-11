@@ -12,17 +12,17 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(MultiPlayerGameMode.class)
 public interface MultiPlayerGameModeAccessor {
 	@Accessor("destroyProgress")
-	float sigma$getDestroyProgress();
+	float sigmaMisc$getDestroyProgress();
 
 	@Accessor("destroyProgress")
-	void sigma$setDestroyProgress(float progress);
+	void sigmaMisc$setDestroyProgress(float progress);
 
 	@Accessor("destroyDelay")
-	int sigma$getDestroyDelay();
+	int sigmaMisc$getDestroyDelay();
 
 	@Accessor("destroyDelay")
-	void sigma$setDestroyDelay(int ticks);
+	void sigmaMisc$setDestroyDelay(int ticks);
 
 	@Accessor("destroyBlockPos")
-	BlockPos sigma$getDestroyBlockPos();
+	BlockPos sigmaMisc$getDestroyBlockPos();
 }

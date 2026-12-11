@@ -1,6 +1,6 @@
 package com.mentalfrostbyte.mixin.misc;
 
-import com.mentalfrostbyte.jello.module.impl.misc.ServerSpoof;
+import com.mentalfrostbyte.jello.module.impl.misc.FakeForge;
 import net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl;
 import net.minecraft.network.protocol.common.custom.BrandPayload;
 import org.spongepowered.asm.mixin.Mixin;
@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
- * ServerSpoof: the brand sent to the server in the configuration phase. Upstream (FakeForge) patched
+ * FakeForge (ServerSpoof): the brand sent to the server in the configuration phase. Upstream (FakeForge) patched
  * {@code ClientBrandRetriever.getClientModName}, which also changed crash reports and the F3 screen; this only changes
  * what the server sees.
  */
@@ -18,7 +18,7 @@ public abstract class ClientHandshakePacketListenerImplMixin {
 		method = "handleLoginFinished",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/common/custom/BrandPayload;<init>(Ljava/lang/String;)V")
 	)
-	private String sigma$spoofBrand(String brand) {
-		return ServerSpoof.getBrand(brand);
+	private String sigmaMisc$spoofBrand(String brand) {
+		return FakeForge.getBrand(brand);
 	}
 }

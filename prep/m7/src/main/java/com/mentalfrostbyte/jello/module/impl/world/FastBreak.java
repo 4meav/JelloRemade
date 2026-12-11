@@ -11,7 +11,8 @@ import net.minecraft.world.level.GameType;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * Upstream {@code FastBreak} (legacy config name "FastBreak"): finishes blocks early.
+ * FastBreak, Meteor's "SpeedMine" (display name stays "FastBreak" so old configs load; see prep/m7/NEEDS.md, CR-1):
+ * finishes blocks early.
  * <p>Upstream bug fixed: it set the progress to 1.0 above 0.7 and then <b>always</b> to 0, so it reset the progress
  * every tick and slowed or prevented breaking. Here the progress is pushed to 1.0 once it reaches {@code Break at};
  * the next {@code continueDestroyBlock} then sends STOP_DESTROY_BLOCK with its prediction sequence (vanilla path, so
@@ -19,12 +20,12 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * <p>Upstream refused to enable outside survival (and NPE'd with no world); now it just does nothing there.
  * <p>Order: {@code EventUpdate} (player tick) runs after {@code Minecraft.continueAttack} in the same client tick.
  */
-public class SpeedMine extends Module {
+public class FastBreak extends Module {
 	private final NumberSetting<Float> breakAt;
 	private final BooleanSetting noDelay;
 
-	public SpeedMine() {
-		super(ModuleCategory.WORLD, "SpeedMine", "Break blocks faster");
+	public FastBreak() {
+		super(ModuleCategory.WORLD, "FastBreak", "Break blocks faster");
 		this.registerSetting(this.breakAt = new NumberSetting<>("Break at", "Break progress at which the block is finished", 0.7F, 0.5F, 1.0F, 0.05F));
 		this.registerSetting(this.noDelay = new BooleanSetting("No delay", "Removes the 5 tick cooldown between blocks", false));
 	}
@@ -37,11 +38,11 @@ public class SpeedMine extends Module {
 		}
 
 		MultiPlayerGameModeAccessor accessor = (MultiPlayerGameModeAccessor) gameMode;
-		if (this.noDelay.getCurrentValue() && accessor.sigma$getDestroyDelay() > 0) {
-			accessor.sigma$setDestroyDelay(0);
+		if (this.noDelay.getCurrentValue() && accessor.sigmaMisc$getDestroyDelay() > 0) {
+			accessor.sigmaMisc$setDestroyDelay(0);
 		}
-		if (gameMode.isDestroying() && accessor.sigma$getDestroyProgress() >= this.breakAt.getCurrentValue()) {
-			accessor.sigma$setDestroyProgress(1.0F);
+		if (gameMode.isDestroying() && accessor.sigmaMisc$getDestroyProgress() >= this.breakAt.getCurrentValue()) {
+			accessor.sigmaMisc$setDestroyProgress(1.0F);
 		}
 	}
 }
