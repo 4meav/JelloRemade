@@ -8,6 +8,8 @@ import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.elements.ArmorElement;
+import com.mentalfrostbyte.jello.hud.elements.InventoryElement;
 import com.mentalfrostbyte.jello.hud.elements.PotionTimersElement;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
@@ -250,20 +252,36 @@ public final class HudCapture {
             }
         }));
         STEPS.add(new Step(14200, () -> capture(mc, "infohud_creative")));
-        STEPS.add(new Step(14300, () -> {
+        // P1 Armor and Inventory, shown, with a few stacks in the main inventory.
+        STEPS.add(new Step(14250, () -> {
+            show(ArmorElement.ID);
+            show(InventoryElement.ID);
+            command(mc, "item replace entity @s inventory.0 with minecraft:cobblestone 64");
+            command(mc, "item replace entity @s inventory.4 with minecraft:diamond_sword[minecraft:damage=1400]");
+            command(mc, "item replace entity @s inventory.10 with minecraft:golden_apple 5");
+            command(mc, "item replace entity @s inventory.20 with minecraft:ender_pearl 16");
+            command(mc, "item replace entity @s inventory.26 with minecraft:oak_log 23");
+        }));
+        STEPS.add(new Step(14900, () -> capture(mc, "p1_armor_inventory")));
+        STEPS.add(new Step(14950, () -> {
+            HudLayoutStore.reset(ArmorElement.ID);
+            HudLayoutStore.reset(InventoryElement.ID);
+            HudLayoutStore.save();
+        }));
+        STEPS.add(new Step(15000, () -> {
             command(mc, "clear @s");
             command(mc, "gamemode spectator");
         }));
-        STEPS.add(new Step(14400, () -> forceEnable("DVD Simulator")));
-        STEPS.add(new Step(15400, () -> capture(mc, "dvd")));
+        STEPS.add(new Step(15100, () -> forceEnable("DVD Simulator")));
+        STEPS.add(new Step(16100, () -> capture(mc, "dvd")));
         // BrainFreeze: snow over the Jello ClickGUI (lane C1's BrainFreezeOverlay reads the module).
-        STEPS.add(new Step(15500, () -> {
+        STEPS.add(new Step(16200, () -> {
             forceEnable("BrainFreeze");
             Client.getInstance().guiManager.openScreenByName("Click GUI");
         }));
-        STEPS.add(new Step(17000, () -> capture(mc, "brainfreeze")));
-        STEPS.add(new Step(17100, () -> mc.gui.setScreen(null)));
-        STEPS.add(new Step(17300, () -> {
+        STEPS.add(new Step(17700, () -> capture(mc, "brainfreeze")));
+        STEPS.add(new Step(17800, () -> mc.gui.setScreen(null)));
+        STEPS.add(new Step(18000, () -> {
         }));
     }
 
@@ -278,6 +296,11 @@ public final class HudCapture {
             EventBus.register(module);
             module.onEnable();
         }
+    }
+
+    private static void show(String id) {
+        HudLayout layout = HudLayoutStore.get(HudRegistry.get(id));
+        HudLayoutStore.set(id, new HudLayout(layout.anchor(), layout.offsetX(), layout.offsetY(), layout.layer(), true));
     }
 
     private static void key(int glfwKey) {
