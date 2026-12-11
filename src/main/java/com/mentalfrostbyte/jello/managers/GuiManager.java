@@ -285,6 +285,12 @@ public class GuiManager {
         // so a Sigma draw there crashes. Until F2 preloads its pipelines, the Sigma screen covers later
         // reloads only. -Dsigma.startupLoadingScreen=true forces it, to test that fix.
         if (!vanilla.sigma$getFadeIn() && !STARTUP_LOADING_SCREEN) {
+            try {
+                LoadingScreen.loadTextures();
+            } catch (RuntimeException e) {
+                LOGGER.error("Error loading the Sigma loading-screen textures", e);
+            }
+
             return overlay;
         }
 
