@@ -61,7 +61,7 @@ public class InvManagerUtil implements MinecraftUtil {
 
 	/** Drops the whole stack in {@code slot} (THROW, button 1). */
 	public static void clickSlot(int slot) {
-		throw new UnsupportedOperationException("TODO(D)");
+		clickInventory(slot, 1, ContainerInput.THROW);
 	}
 
 	public static boolean isPotionItem(ItemStack itemStack) {
@@ -131,9 +131,18 @@ public class InvManagerUtil implements MinecraftUtil {
 		throw new UnsupportedOperationException("TODO(D)");
 	}
 
-	/** Clicks through {@code handleContainerInput}; returns the carried stack after the click. */
+	/**
+	 * Clicks through {@code handleContainerInput} (which applies the click locally and sends it with the state id and
+	 * hashed stacks); returns the stack on the cursor after the click. Returns {@link ItemStack#EMPTY} without
+	 * clicking when there is no game mode (not in a world). A {@code containerId} other than the open menu's is
+	 * ignored by Minecraft, as on a vanilla client.
+	 */
 	public static ItemStack clickSlot(int containerId, int slotId, int usedButton, ContainerInput mode, Player entity) {
-		throw new UnsupportedOperationException("TODO(D)");
+		if (mc.gameMode == null || entity == null) {
+			return ItemStack.EMPTY;
+		}
+		mc.gameMode.handleContainerInput(containerId, slotId, usedButton, mode, entity);
+		return entity.containerMenu.getCarried();
 	}
 
 	/**
@@ -146,7 +155,7 @@ public class InvManagerUtil implements MinecraftUtil {
 
 	/** SWAPs {@code slot} with hotbar slot {@code mouseButton} (40 = offhand). */
 	public static void clickSlot(int slot, int mouseButton) {
-		throw new UnsupportedOperationException("TODO(D)");
+		clickInventory(slot, mouseButton, ContainerInput.SWAP);
 	}
 
 	/** True when no other armor piece in slots 5-44 for the same equipment slot is stronger. */
@@ -187,7 +196,14 @@ public class InvManagerUtil implements MinecraftUtil {
 
 	/** {@code quickMove} ? QUICK_MOVE : THROW on {@code slotId} with {@code mouseButton}. */
 	public static void clickSlot(int slotId, int mouseButton, boolean quickMove) {
-		throw new UnsupportedOperationException("TODO(D)");
+		clickInventory(slotId, mouseButton, quickMove ? ContainerInput.QUICK_MOVE : ContainerInput.THROW);
+	}
+
+	/** A click in the player's own inventory menu (upstream {@code mc.player.container.windowId}). */
+	private static void clickInventory(int slot, int button, ContainerInput mode) {
+		if (mc.player != null) {
+			clickSlot(mc.player.inventoryMenu.containerId, slot, button, mode, mc.player);
+		}
 	}
 
 	/** Block item that scaffold may place (not in {@code BlockUtil.blocksToNotPlace}, no buttons/plants/doors/...). */

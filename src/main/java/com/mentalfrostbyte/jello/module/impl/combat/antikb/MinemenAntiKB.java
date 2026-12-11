@@ -5,12 +5,12 @@ import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 
 /**
- * Stub (mode of AntiKnockback): name, category, description and settings from upstream; behaviour is lane M1's.
- * Upstream: module.impl.combat.antikb.MinemenAntiKB.
+ * P2 stub: upstream's server-specific "Minemen" mode. Name, description and settings are kept so old configs load
+ * and keep this mode selected; it cannot be enabled until it is ported and tested against that anticheat.
  */
 @InDevelopment
 public class MinemenAntiKB extends Module {
-	public MinemenAntiKB() {
-		super(ModuleCategory.COMBAT, "Minemen", "Minemen Club bypass");
-	}
+    public MinemenAntiKB() {
+        super(ModuleCategory.COMBAT, "Minemen", "Minemen Club bypass");
+    }
 }
