@@ -74,14 +74,26 @@ index aa722bb..c671866 100644
  }
 ```
 
-## CR-W1-2: C5 `pathing` and C6 `waypoint` interfaces (W1 → F3, frozen at contracts-v1) — 2026-12-11
-- **What:** W1-drafted, javac-checked interface files for F3 to ship verbatim:
-  - `jello/pathing/{PathingService, Pathing, NoPathing, GotoTarget, GotoOptions, GotoHandle, GotoState, PathStatus, PathSnapshot, PathListener, PathingSettings}`
-  - `jello/waypoint/{Waypoint, WaypointCoords, WaypointStore, WaypointListener}`
-  - plus a `managers/WaypointsManager` stub with the old public API (`getWaypoints`, `method29990/29991/29993/29998/30003`, `getWaypointHeight`, `field36375`) and `store()`
-- **Source:** `prep/w1/src/main/java/com/mentalfrostbyte/jello/` on `claude/lane-w1-e9c23d`. Rationale and signatures are in the notes folder: `W1-C5-C6-proposal.md`.
-- **Why it differs from the §3.3 sketch:**
-  - `goTo` returns the orchestrated goto handle.
-  - Pause is per owner.
-  - Added `walkInDirection` (M2), `pickup`/`clearArea` (M7), `executeCommand` (D), `settings()` (W2) and `setOverride` (Jesus, Step, NoFall).
-  - `Waypoint` gains `createdAt` and `linkedId` (portal pairing).
+## CR-W1-2: C5/C6 interfaces — superseded (2026-12-11)
+W1's own C5/C6 drafts are withdrawn: main @e144912 ships F3's version (W2's shape). W1 implements that. The remaining gaps are CR-W1-3.
+
+## CR-W1-3: additive `PathingService` defaults (W1 → F3 now, W1 after the freeze) — 2026-12-11
+- **What:** five `default` methods. They need no change to `Unavailable` or to any implementation, and they break no caller:
+```java
+/** Runs a Baritone console command without its prefix, e.g. "goto 100 64 200" (D's `.b`). Output goes to chat. */
+default boolean executeCommand(String command) { return false; }
+/** Completions for a partial console command (no prefix), for `.b` suggestions. */
+default List<String> tabComplete(String partialCommand) { return List.of(); }
+/** Pause held per owner: pathing stays paused while any owner holds one (KillAura "pause pathing" vs the Hub button). */
+default void pause(Object owner) { this.pause(); }
+default void resume(Object owner) { this.resume(); }
+/** Clears every block between the corners, inclusive (M7 Excavator; Baritone BuilderProcess.clearArea). */
+default boolean clearArea(BlockPos corner1, BlockPos corner2) { return false; }
+```
+- **Why:**
+  - Plan §6 D card: "`.b <baritone command>` through PathingService". There's no command entry point today, and D can't import `baritone.*`.
+  - With a single-owner `pause()`, a module's `resume()` silently undoes the user's Hub pause.
+  - Excavator is "Baritone-only" (07 §C.4), and only `clearArea` does it.
+- **Not requested** (W1 works around them inside its own files):
+  - `Waypoint.createdAt` and `linkedId` (portal pairs) live as extra JSON fields in W1's store file.
+  - AutoWalk "Smart" can use `goTo(pos ahead, XZ_ONLY)`.
