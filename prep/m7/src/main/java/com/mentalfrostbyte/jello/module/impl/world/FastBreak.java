@@ -11,8 +11,7 @@ import net.minecraft.world.level.GameType;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * FastBreak, Meteor's "SpeedMine" (display name stays "FastBreak" so old configs load; see prep/m7/NEEDS.md, CR-1):
- * finishes blocks early.
+ * SpeedMine (upstream FastBreak; class name kept, legacy config name "FastBreak" via CR-1): finishes blocks early.
  * <p>Upstream bug fixed: it set the progress to 1.0 above 0.7 and then <b>always</b> to 0, so it reset the progress
  * every tick and slowed or prevented breaking. Here the progress is pushed to 1.0 once it reaches {@code Break at};
  * the next {@code continueDestroyBlock} then sends STOP_DESTROY_BLOCK with its prediction sequence (vanilla path, so
@@ -25,7 +24,8 @@ public class FastBreak extends Module {
 	private final BooleanSetting noDelay;
 
 	public FastBreak() {
-		super(ModuleCategory.WORLD, "FastBreak", "Break blocks faster");
+		super(ModuleCategory.WORLD, "SpeedMine", "Break blocks faster");
+		this.addLegacyName("FastBreak");
 		this.registerSetting(this.breakAt = new NumberSetting<>("Break at", "Break progress at which the block is finished", 0.7F, 0.5F, 1.0F, 0.05F));
 		this.registerSetting(this.noDelay = new BooleanSetting("No delay", "Removes the 5 tick cooldown between blocks", false));
 	}

@@ -1,22 +1,36 @@
 # Lane M7 (world & misc automation): needs from other lanes
 
 Prep drafts in `prep/m7/src/main/java/...` mirror their final `src/` paths. They type-check with `javac` against
-`main@c163137`, plus a stub for `RenderUtil.render3DColoredBox` (see B below). At contracts-v1 they replace F3's
-stub files with the same names.
+`main@59424fc`, with two scratch stubs:
+- `RenderUtil.render3DColoredBox` (see B below)
+- `Module.addLegacyName` (CR-1, approved, F1 is adding it)
+
+At contracts-v1 they replace F3's stub files with the same class names.
 
 ## Drafted (P0 / day one)
 
-| File (= F3 stub) | Display name | What changed vs upstream |
+| File (= F3 stub) | Display name (legacy name) | What changed vs upstream |
 |---|---|---|
 | `misc/AutoReconnect` | AutoReconnect | <ul><li>Remembers the last server on every `ConnectScreen.startConnecting`, so failed connects are retried too.</li><li>New `Delay` setting (default 5 s; 0 = old instant reconnect).</li><li>Countdown runs on Fabric screen events.</li><li>Static hooks for C2's button.</li></ul> |
-| `world/FastBreak` (Meteor: SpeedMine) | FastBreak | <ul><li>Reset bug fixed: progress goes to 1.0 at `Break at` (0.7) and is never zeroed.</li><li>New `No delay` setting.</li><li>Gated to survival instead of refusing enable (upstream NPE'd with no world).</li></ul> |
+| `world/FastBreak` | SpeedMine (FastBreak) | <ul><li>Reset bug fixed: progress goes to 1.0 at `Break at` (0.7) and is never zeroed.</li><li>New `No delay` setting.</li><li>Gated to survival instead of refusing enable (upstream NPE'd with no world).</li></ul> |
 | `world/Nuker` | Nuker | <ul><li>Breaks through `MultiPlayerGameMode` (sequence numbers).</li><li>Radius is `Range` (upstream: `Range/2`), clamped to `blockInteractionRange`.</li><li>New: `Shape` Sphere/Cube/Flatten; `Filter` + `Blocks` block list (was unused); `Max per tick` caps creative and One hit.</li><li>Targets are taken top-down, then nearest.</li><li>Survival actually finishes non-instant blocks now (see `MinecraftMixin`).</li></ul> |
 | `world/Timer` | Timer | <ul><li>Default is 2.0 (upstream 0.1 = slow motion); a saved 0.1 is migrated to 2.0 on load.</li><li>Goes through `GameTimer`.</li></ul> |
-| `misc/ChatCleaner` (Meteor: BetterChat) | ChatCleaner | <ul><li>Same spam lists, now on Fabric `ClientReceiveMessageEvents.ALLOW_CHAT/ALLOW_GAME` (main thread, decorated text).</li><li>Action-bar messages are never hidden.</li><li>New `Spam filter` toggle.</li></ul> |
-| `misc/PacketDumper` (Meteor: PacketLogger) | Packet dumper | <ul><li>The file opens on enable and closes on disable (upstream truncated it on every launch and never closed it).</li><li>Record and bundle aware; synchronized (netty + main threads).</li><li>New `Outgoing` / `Incoming` / `Filter` settings.</li></ul> |
-| `misc/FakeForge` (Meteor: ServerSpoof) | FakeForge | <ul><li>Spoofs only the `BrandPayload` sent to the server, not `ClientBrandRetriever` (crash reports and F3 stay honest).</li><li>A blank setting falls back to the real brand.</li></ul> |
+| `misc/ChatCleaner` | BetterChat (ChatCleaner) | <ul><li>Same spam lists, now on Fabric `ClientReceiveMessageEvents.ALLOW_CHAT/ALLOW_GAME` (main thread, decorated text).</li><li>Action-bar messages are never hidden.</li><li>New `Spam filter` toggle.</li></ul> |
+| `misc/PacketDumper` | PacketLogger (Packet dumper) | <ul><li>The file opens on enable and closes on disable (upstream truncated it on every launch and never closed it).</li><li>Record and bundle aware; synchronized (netty + main threads).</li><li>New `Outgoing` / `Incoming` / `Filter` settings.</li></ul> |
+| `misc/FakeForge` | ServerSpoof (FakeForge) | <ul><li>Spoofs only the `BrandPayload` sent to the server, not `ClientBrandRetriever` (crash reports and F3 stay honest).</li><li>A blank setting falls back to the real brand.</li></ul> |
 
-Display names stay the old ones so `sigma5/` configs load (D14). The Meteor names need CR-1.
+Meteor display names with the old names as legacy names (CR-1), so `sigma5/` configs and keybinds still load (D14).
+
+## Drafted (P1)
+| File | Notes |
+|---|---|
+| `world/AntiVanish` | <ul><li>Rewritten: `UPDATE_LATENCY` for a UUID with no `PlayerInfo` → "A player is vanished !".</li><li>Checked on the client thread (upstream read the player map on Netty).</li><li>"no longer Vanished" when the player reappears.</li><li>Resets on world change.</li></ul> |
+| `misc/NickNameDetector` | Each player reported once per world (upstream: every tick). TODO(merge): `botManager.isBot` once D wires BotManager into `Client`. |
+| `world/StashFinder` (new) | <ul><li>Fabric `ClientChunkEvents.CHUNK_LOAD`, counting storage block entities against a `Storage blocks` list.</li><li>A chunk at or above `Minimum` becomes a STASH waypoint (`WaypointIcons.STASH`) plus a notification.</li><li>No duplicate if a STASH waypoint is already in that chunk.</li><li>Verify in runClient that block entities are present at CHUNK_LOAD.</li></ul> |
+| `misc/Notifier` (new) | <ul><li>Visual range, totem pops, join/leave.</li><li>The notification title is the player name, because C7 merges equal titles.</li></ul> |
+| `world/InfinityMiner` (new) | <ul><li>`PathingService.mine(blocks, 0)`, polled every second.</li><li>`When full`: Go home (goTo the enable position) / Disable / Keep mining.</li><li>Restarts up to 3 times; stops on world change.</li><li>Refused with the service's reason without Baritone.</li></ul> |
+
+Not drafted yet: Excavator (waits for CR-2, plus a two-corner selection UX), DiscordPresence (waits for D's RPC manager), and all P2.
 
 ## Events (contract C1, lane A fires them)
 - `EventUpdate`: FastBreak, Timer. It must fire at `LocalPlayer.tick` HEAD, which is after `Minecraft.continueAttack` in the same client tick. FastBreak relies on that order.
@@ -65,14 +79,14 @@ Fabric API used directly (registered once, gated on `isEnabled()`):
 - **P1:** a `ChatComponent.addMessage` mixin for timestamps, "(x2)" stacking and coordinate links.
 
 ## Contract change requests
-- **CR-1 (C2 module API, F1 → A): legacy display names.**
+- **CR-1 (C2 module API, F1 → A): legacy display names.** APPROVED (integrator, 2026-12-11); F1 is adding it before the freeze.
   - What:
     - `protected void addLegacyName(String)` and `public List<String> getLegacyNames()` on `Module`.
     - `ModuleManager.load` and `getModuleByName` fall back to legacy names.
     - So does `KeyManager.load`'s module lookup.
   - Why: the plan renames modules (FastBreak→SpeedMine, Packet dumper→PacketLogger, FakeForge→ServerSpoof, ChatCleaner→BetterChat; other lanes: AutoSprint→Sprint, InvMove→GUIMove, ChestESP→StorageESP, AutoTools→AutoTool...). With exact-name matching (D14), a rename drops the user's config and keybind.
-  - Until it lands, M7 keeps the old display names.
-- **CR-2 (C5, W1):**
+  - M7 drafts already call `addLegacyName(...)`.
+- **CR-2 (C5, W1):** forwarded to W1 and F3.
   - What: `boolean clearArea(BlockPos corner1, BlockPos corner2)`, backed by Baritone `BuilderProcess.clearArea`. `Unavailable` returns false.
   - Why: Excavator (P1). `mine()` can't express "dig out this box".
 
@@ -84,23 +98,19 @@ Fabric API used directly (registered once, gated on `isEnabled()`):
 - **M3:** FastPlace becomes part of FastUse (M3).
   - Proposal: M3 implements the "Reduce Delay" behaviour (`Minecraft.rightClickDelay`) in FastUse.
   - The `world/FastPlace` stub goes to M3, which can keep it as a thin alias, or drop it once CR-1 can map "FastPlace" → FastUse.
-- **Ownership to confirm in `docs/MODULE_OWNERSHIP.md`:** the plan assigns these `world/`/`misc/` stubs to other lanes:
+- **Ownership (confirmed by the integrator; F3 is updating `docs/MODULE_OWNERSHIP.md`):** these `world/`/`misc/` stubs go to other lanes:
   - AntiCactus, DebugSpeed, Unstuck → M2
   - Weather → M5
-  - AntiLevitation, PortalGui, FastPlace → M3
+  - AntiLevitation, PortalGui, FastPlace → M3 (M3 folds FastPlace's "Reduce Delay" into FastUse and takes the stub)
   - NewChunks → M4
 
   M7 keeps AutoReconnect, FastBreak, Nuker, Timer, ChatCleaner, PacketDumper, FakeForge, AntiVanish, NickNameDetector, PacketEssentials, CakeEater, Murderer, GamePlay (+ modes), NoteblockPlayer, Disabler (+ P2 modes).
 - **New P1 stubs needed:** Notifier, DiscordPresence, StashFinder, Excavator, InfinityMiner. They aren't in F3's world/misc stubs yet: F3 creates them, or M7 creates them after the freeze.
 
 ## Next (P1 order after day one)
-1. AntiVanish (notification)
-2. NickNameDetector (fix: once per player, not every tick)
-3. StashFinder
-4. Notifier
-5. InfinityMiner
-6. Excavator (CR-2)
-7. DiscordPresence (D's RPC)
-8. ChatCleaner P1 extensions
+1. P1 drafts above: runClient check (StashFinder's CHUNK_LOAD timing)
+2. Excavator (CR-2)
+3. DiscordPresence (D's RPC)
+4. BetterChat P1 extensions
 
 P2: PacketEssentials (safe subset only), CakeEater, Murderer (PlayerFaceRenderer, no HTTP), GamePlay modes (minus Mineplex), NoteblockPlayer, Disabler (minus TP, Miniblox Desync, VerusTest).

@@ -23,7 +23,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 /**
- * PacketDumper, Meteor's "PacketLogger" (display name stays "Packet dumper" so old configs load; CR-1). Dev tool:
+ * PacketLogger (upstream PacketDumper; class name kept, legacy config name "Packet dumper" via CR-1). Dev tool:
  * writes every packet
  * with its fields to {@code sigma5/latest_packets.txt}.
  * <p>Fixes vs upstream: the file was truncated and kept open from the constructor on every launch, even when the
@@ -36,7 +36,8 @@ public class PacketDumper extends Module {
 	private BufferedWriter writer;
 
 	public PacketDumper() {
-		super(ModuleCategory.MISC, "Packet dumper", "Dumps packets sent to and fro from the client and server");
+		super(ModuleCategory.MISC, "PacketLogger", "Dumps packets sent to and fro from the client and server");
+		this.addLegacyName("Packet dumper");
 		this.registerSetting(new BooleanSetting("Outgoing", "Log packets sent to the server", true));
 		this.registerSetting(new BooleanSetting("Incoming", "Log packets received from the server", true));
 		this.registerSetting(new StringListSetting("Filter", "Only log packets whose class name contains one of these (empty: all)"));
@@ -51,7 +52,7 @@ public class PacketDumper extends Module {
 				this.writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8);
 			}
 		} catch (IOException exception) {
-			Client.logger.warn("Packet dumper: cannot open {}", file, exception);
+			Client.logger.warn("PacketLogger: cannot open {}", file, exception);
 			this.setEnabled(false);
 		}
 	}
@@ -63,7 +64,7 @@ public class PacketDumper extends Module {
 				try {
 					this.writer.close();
 				} catch (IOException exception) {
-					Client.logger.warn("Packet dumper: cannot close the log", exception);
+					Client.logger.warn("PacketLogger: cannot close the log", exception);
 				}
 				this.writer = null;
 			}
@@ -108,7 +109,7 @@ public class PacketDumper extends Module {
 			try {
 				this.writer.write(line.toString());
 			} catch (IOException exception) {
-				Client.logger.warn("Packet dumper: write failed, disabling", exception);
+				Client.logger.warn("PacketLogger: write failed, disabling", exception);
 				mc.execute(() -> this.setEnabled(false));
 			}
 		}

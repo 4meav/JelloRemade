@@ -6,7 +6,7 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.InputSetting;
 
 /**
- * FakeForge, Meteor's "ServerSpoof" (display name stays "FakeForge" so old configs load; CR-1): spoofs the client
+ * ServerSpoof (upstream FakeForge; class name kept, legacy config name "FakeForge" via CR-1): spoofs the client
  * brand the server sees.
  * <p>Hook: {@code mixin.misc.ClientHandshakePacketListenerImplMixin} rewrites the {@code BrandPayload} sent at the
  * start of the configuration phase. A server only sees a brand when it (re)connects, so a change applies on the next
@@ -15,7 +15,8 @@ import com.mentalfrostbyte.jello.module.settings.impl.InputSetting;
  */
 public class FakeForge extends Module {
 	public FakeForge() {
-		super(ModuleCategory.MISC, "FakeForge", "Fakes client mod type on connection");
+		super(ModuleCategory.MISC, "ServerSpoof", "Fakes client mod type on connection");
+		this.addLegacyName("FakeForge");
 		this.registerSetting(new InputSetting("Client Brand", "Client brand to set", "fml,forge"));
 	}
 
