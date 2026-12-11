@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.combat;
 
 import com.mentalfrostbyte.jello.event.impl.game.EventRayTraceResult;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
@@ -22,6 +23,8 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * is sent first) and for KillAura, which calls {@link #selectWeaponFor} before its attack-charge check.
  * Stays on the current item when nothing is strictly better, and never switches while an item is in use.
  */
+// Written; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
+@InDevelopment
 public class AutoWeapon extends Module {
     public AutoWeapon() {
         super(ModuleCategory.COMBAT, "AutoWeapon", "Switches to your best weapon when you attack");

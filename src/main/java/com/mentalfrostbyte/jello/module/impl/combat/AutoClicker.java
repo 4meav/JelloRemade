@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.combat;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventPlace;
 import com.mentalfrostbyte.jello.event.impl.player.action.EventUseItem;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.combat.killaura.InteractAutoBlock;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -30,6 +31,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *     <li>"AutoBlock" blocks with a {@code blocks_attacks} item (shield) in either hand; swords no longer block.</li>
  * </ul>
  */
+// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
+@InDevelopment
 public class AutoClicker extends Module {
     private long lastClickMs;
     private long intervalMs;
