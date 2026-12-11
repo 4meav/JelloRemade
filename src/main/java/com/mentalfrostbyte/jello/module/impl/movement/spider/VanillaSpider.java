@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement.spider;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -8,7 +7,6 @@ import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /** Port of upstream {@code spider/VanillaSpider}. The Spider container is unchanged from F3's stub (3 modes). */
-@InDevelopment
 public class VanillaSpider extends Module {
     public VanillaSpider() {
         super(ModuleCategory.MOVEMENT, "Vanilla", "Spider for Vanilla");

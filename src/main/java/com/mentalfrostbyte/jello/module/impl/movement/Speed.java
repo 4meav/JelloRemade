@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -19,7 +18,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *   <li>The lagback packet arrives on the netty thread; the counter reset and the toggle run on the client thread.</li>
  * </ul>
  */
-@InDevelopment
 public class Speed extends ModuleWithModuleSettings {
     /** Ticks since the last server teleport; HypixelSpeed and others read it. Client thread only. */
     public static int tickCounter;
