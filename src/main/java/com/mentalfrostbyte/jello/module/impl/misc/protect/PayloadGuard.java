@@ -25,15 +25,18 @@ import java.util.List;
 /**
  * Size checks for {@link AntiCrash}: text components, item stacks and NBT. Every walk is depth-bounded and stops as
  * soon as a budget is spent, so measuring a hostile payload is cheap and cannot overflow the stack.
- * <p>Legitimate content stays far below the limits: a full 100-page book is about 100k characters and a few hundred
- * nodes; crash payloads are millions of nodes, nesting in the hundreds, or translation fallbacks that expand
- * exponentially ({@code %1$s%1$s...} nested in itself).
+ * <p>Legitimate content stays below the limits: a full 100-page book is about 100k characters and a few hundred
+ * nodes, gradient-heavy chat a few thousand nodes; crash payloads are millions of nodes, nesting in the hundreds, or
+ * translation fallbacks that expand exponentially ({@code %1$s%1$s...} nested in itself).
  */
 final class PayloadGuard {
-    /** One component tree (a chat line, a title, a name, a book page). */
-    static final Budget TEXT = new Budget(32, 2048, 32767);
+    /**
+     * One component tree (a chat line, a title, a name, a book page). Gradient text makes one node per character,
+     * so a busy tab list header reaches a few thousand nodes legitimately.
+     */
+    static final Budget TEXT = new Budget(64, 8192, 32767);
     /** All the text of one item stack, nested items included. */
-    static final Budget ITEM = new Budget(32, 8192, 131072);
+    static final Budget ITEM = new Budget(64, 32768, 131072);
     /** A block entity's NBT (signs, banners, lecterns). */
     static final int NBT_MAX_DEPTH = 32;
     static final int NBT_MAX_CHARS = 65536;

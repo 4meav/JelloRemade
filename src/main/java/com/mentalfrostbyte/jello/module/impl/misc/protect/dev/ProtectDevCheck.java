@@ -187,6 +187,11 @@ public final class ProtectDevCheck {
     }
 
     private static void run(Minecraft mc) {
+        if (mc.player == null) {
+            record(mc, false, (current != null ? current.name() : "between steps") + " (disconnected)");
+            finish(mc);
+            return;
+        }
         if (mc.gui.screen() instanceof PauseScreen) {
             mc.gui.setScreen(null);
         }
@@ -289,7 +294,7 @@ public final class ProtectDevCheck {
             pages.add(Filterable.passThrough(nested(100)));
             pages.add(Filterable.passThrough(Component.literal("legit page")));
             book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough("Crash"), "Server", 0, pages, true));
-            book.set(DataComponents.CUSTOM_NAME, Component.literal("W".repeat(100_000)));
+            book.set(DataComponents.CUSTOM_NAME, Component.literal("W".repeat(40_000)));
             player.getInventory().setItem(0, book);
             player.containerMenu.broadcastChanges();
             player.inventoryMenu.broadcastChanges();
@@ -315,10 +320,10 @@ public final class ProtectDevCheck {
             return content != null && content.pages().size() == 100 && held.has(DataComponents.CUSTOM_NAME);
         }, 60, false);
 
-        add("anticrash signs: 100k-character sign dropped", () -> {
+        add("anticrash signs: 20,000-character sign dropped", () -> {
             CompoundTag tag = new CompoundTag();
             CompoundTag front = new CompoundTag();
-            front.putString("huge", "S".repeat(100_000));
+            front.putString("huge", "S".repeat(20_000));
             tag.put("front_text", front);
             send(blockEntityData(mc.player.blockPosition().north(2), BlockEntityTypes.SIGN, tag));
         }, () -> antiCrash.count("oversized sign") >= 1, 40, false);
@@ -362,7 +367,7 @@ public final class ProtectDevCheck {
             }
         }), () -> antiCrash.count("title spam") >= 70, 60, true);
 
-        add("anticrash settings panel", () -> openSettings(mc, AntiCrash.class), () -> true, 30, true);
+        add("anticrash settings panel", () -> openSettings(mc, AntiCrash.class), () -> stepTicks >= 25, 40, true);
         add("close settings", () -> mc.gui.setScreen(null), null, 10, false);
 
         // ---- NoResourcePack ---------------------------------------------------------------------------------------
@@ -397,7 +402,7 @@ public final class ProtectDevCheck {
             EventBus.unregister(PACK_LISTENER);
         }, null, 10, false);
 
-        add("noresourcepack settings panel", () -> openSettings(mc, NoResourcePack.class), () -> true, 30, true);
+        add("noresourcepack settings panel", () -> openSettings(mc, NoResourcePack.class), () -> stepTicks >= 25, 40, true);
         add("close settings", () -> mc.gui.setScreen(null), null, 10, false);
 
         // ---- SoundBlocker -----------------------------------------------------------------------------------------
@@ -424,15 +429,15 @@ public final class ProtectDevCheck {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HARP, 1.0F));
         }, () -> SoundBlocker.BLOCKED.get() == soundsBlockedBefore + 2, 20, false);
 
-        add("soundblocker settings panel", () -> openSettings(mc, SoundBlocker.class), () -> true, 30, true);
+        add("soundblocker settings panel", () -> openSettings(mc, SoundBlocker.class), () -> stepTicks >= 25, 40, true);
         add("close settings", () -> mc.gui.setScreen(null), null, 10, false);
 
         // ---- PacketCanceller --------------------------------------------------------------------------------------
-        add("packetcanceller: in/set_health dropped (client health stays 20)", () -> {
+        add("packetcanceller: in/set_experience dropped (client stays at level 0)", () -> {
             enable(PacketCanceller.class);
-            setting(PacketCanceller.class, "Packets", new ArrayList<>(List.of(packetType("in/set_health"), packetType("out/set_carried_item"))));
-            onServer((server, player) -> player.setHealth(6.0F));
-        }, () -> stepTicks >= 20 && mc.player.getHealth() == 20.0F, 40, false);
+            setting(PacketCanceller.class, "Packets", new ArrayList<>(List.of(packetType("in/set_experience"), packetType("out/set_carried_item"))));
+            onServer((server, player) -> player.setExperienceLevels(30));
+        }, () -> stepTicks >= 20 && mc.player.experienceLevel == 0, 40, false);
 
         add("packetcanceller: out/set_carried_item dropped (server keeps slot 0)", () -> {
             mc.player.getInventory().setSelectedSlot(5);
@@ -444,18 +449,18 @@ public final class ProtectDevCheck {
             return stepTicks >= 20 && serverSlot == 0;
         }, 40, false);
 
-        add("packetcanceller settings panel", () -> openSettings(mc, PacketCanceller.class), () -> true, 30, true);
+        add("packetcanceller settings panel", () -> openSettings(mc, PacketCanceller.class), () -> stepTicks >= 25, 40, true);
         add("close settings", () -> mc.gui.setScreen(null), null, 10, false);
 
-        add("packetcanceller: off again, health and slot sync", () -> {
+        add("packetcanceller: off again, experience and slot sync", () -> {
             Client.getInstance().getModule(PacketCanceller.class).setEnabled(false);
-            onServer((server, player) -> player.setHealth(7.0F));
+            onServer((server, player) -> player.setExperienceLevels(31));
             mc.player.getInventory().setSelectedSlot(4);
         }, () -> {
             if (stepTicks % 5 == 0) {
                 onServer((server, player) -> serverSlot = player.getInventory().getSelectedSlot());
             }
-            return mc.player.getHealth() <= 8.0F && serverSlot == 4;
+            return mc.player.experienceLevel == 31 && serverSlot == 4;
         }, 60, false);
     }
 

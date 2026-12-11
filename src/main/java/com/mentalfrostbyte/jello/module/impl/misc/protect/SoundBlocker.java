@@ -39,6 +39,10 @@ public class SoundBlocker extends Module {
     private final List<Preset> presets = new ArrayList<>();
     private Set<Identifier> exact = Set.of();
     private List<String> prefixes = List.of();
+    /** What the caches were built from: config loads replace the lists without notifying observers. */
+    private List<SoundEvent> builtSounds;
+    private List<String> builtOther;
+    private int builtPresets = -1;
 
     public SoundBlocker() {
         super(ModuleCategory.MISC, "SoundBlocker", "Blocks chosen sounds");
@@ -57,14 +61,11 @@ public class SoundBlocker extends Module {
         this.preset("Note blocks and bells", "Note blocks and bells", false, "block.note_block.", "block.bell.");
         this.registerSetting(this.other = new StringListSetting("Other sounds", "Sound ids to block; end with * to match a prefix"));
 
-        this.sounds.addObserver(setting -> this.refresh());
-        this.other.addObserver(setting -> this.refresh());
         this.refresh();
     }
 
     private void preset(String name, String description, boolean enabled, String... ids) {
         BooleanSetting setting = new BooleanSetting(name, description, enabled);
-        setting.addObserver(changed -> this.refresh());
         this.registerSetting(setting);
         List<String> list = new ArrayList<>();
         for (String id : ids) {
@@ -78,7 +79,20 @@ public class SoundBlocker extends Module {
         this.refresh();
     }
 
+    private int presetMask() {
+        int mask = 0;
+        for (int i = 0; i < this.presets.size(); i++) {
+            if (this.presets.get(i).setting().getCurrentValue()) {
+                mask |= 1 << i;
+            }
+        }
+        return mask;
+    }
+
     private void refresh() {
+        this.builtSounds = this.sounds.getCurrentValue();
+        this.builtOther = this.other.getCurrentValue();
+        this.builtPresets = this.presetMask();
         Set<Identifier> exact = new HashSet<>();
         for (SoundEvent event : this.sounds.getCurrentValue()) {
             Identifier id = BuiltInRegistries.SOUND_EVENT.getKey(event);
@@ -115,6 +129,10 @@ public class SoundBlocker extends Module {
 
     /** Whether the sound with this id is blocked. */
     public boolean blocks(Identifier id) {
+        if (this.builtSounds != this.sounds.getCurrentValue() || this.builtOther != this.other.getCurrentValue()
+                || this.builtPresets != this.presetMask()) {
+            this.refresh();
+        }
         if (this.exact.contains(id)) {
             return true;
         }
