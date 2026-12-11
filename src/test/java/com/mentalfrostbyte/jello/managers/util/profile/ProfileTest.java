@@ -24,7 +24,7 @@ class ProfileTest {
 		SharedConstants.tryDetectVersion();
 		Bootstrap.bootStrap();
 		for (Module module : ModuleRegistry.create(ClientMode.JELLO)) {
-			if (module.getName().equals("Sprint")) {
+			if (module.getName().equals("AutoSprint")) {
 				sprint = module;
 			} else if (module.getName().equals("ESP")) {
 				esp = module;
@@ -42,11 +42,11 @@ class ProfileTest {
 
 	@Test
 	void getModuleConfigPrefersTheCurrentNameOverALegacyOne() {
-		Profile legacyOnly = profile("[{\"name\": \"AutoSprint\", \"enabled\": true}]");
-		assertEquals("AutoSprint", legacyOnly.getModuleConfig(sprint).get("name").getAsString());
+		Profile legacyOnly = profile("[{\"name\": \"Sprint\", \"enabled\": true}]");
+		assertEquals("Sprint", legacyOnly.getModuleConfig(sprint).get("name").getAsString());
 
-		Profile both = profile("[{\"name\": \"AutoSprint\"}, 3, {\"name\": \"Sprint\"}]");
-		assertEquals("Sprint", both.getModuleConfig(sprint).get("name").getAsString());
+		Profile both = profile("[{\"name\": \"Sprint\"}, 3, {\"name\": \"AutoSprint\"}]");
+		assertEquals("AutoSprint", both.getModuleConfig(sprint).get("name").getAsString());
 
 		assertNull(profile("[]").getModuleConfig(sprint));
 		assertNull(new Profile("empty", (JsonObject) null).getModuleConfig(sprint));
@@ -54,8 +54,8 @@ class ProfileTest {
 
 	@Test
 	void updateModuleConfigReplacesInsteadOfAppending() {
-		Profile profile = profile("[{\"name\": \"Sprint\", \"enabled\": true}]");
-		profile.updateModuleConfig(entry("Sprint", false), sprint);
+		Profile profile = profile("[{\"name\": \"AutoSprint\", \"enabled\": true}]");
+		profile.updateModuleConfig(entry("AutoSprint", false), sprint);
 		assertEquals(1, profile.moduleConfig.getAsJsonArray("mods").size());
 		assertFalse(profile.getModuleConfig(sprint).get("enabled").getAsBoolean());
 	}
@@ -67,7 +67,7 @@ class ProfileTest {
 		assertTrue(profile.getModuleConfig(esp).get("enabled").getAsBoolean());
 
 		Profile empty = new Profile("empty", new JsonObject());
-		empty.updateModuleConfig(entry("Sprint", true), sprint);
+		empty.updateModuleConfig(entry("AutoSprint", true), sprint);
 		assertEquals(1, empty.moduleConfig.getAsJsonArray("mods").size());
 	}
 }

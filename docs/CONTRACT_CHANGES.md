@@ -298,6 +298,12 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
   - Left:
     - BlockFly and AutoMLG "FakeInv" on ≤1.11.1 would need a `ViaCompat.sendOpenInventory()` (lane VIA).
     - Jesus' bounce values on ≤1.15.2 are unchecked; that needs a real old server.
+- **1.16 names (parity decision), integrator line needed in a frozen test.** AutoSprint and InvMove show their 1.16 names and rows again; "Sprint" and "GUIMove" are now their config aliases (`addLegacyName`). 1.16's settings come first, in 1.16 order (AutoSprint: NoJumpDelay, then Omni and Keep Sprint; InvMove: AACP, Hypixel, then Sigma GUIs and Sneak). Tested by `managers/M2ParityNamesTest`; `ProfileTest` now uses AutoSprint as the current name and Sprint as the legacy one. AntiLevitation (was NoStatusEffects) is not M2's; lane M7 restored it.
+  - `ModuleRegistryTest.legacyNamesAreUnambiguous` (frozen for M2) still looks up "Sprint" and fails. Its lines 78–79 need:
+    ```java
+    Module sprint = ModuleRegistry.create(ClientMode.JELLO).stream().filter(m -> m.getName().equals("AutoSprint")).findFirst().orElseThrow();
+    assertEquals(List.of("Sprint"), sprint.getLegacyNames());
+    ```
 ## Lane SCHEM (schematic builder & printer), 2026-12-11
 ### CR-SCHEM-1: C5 `PathingService` schematic build (SCHEM → W1), additive defaults like CR-W1-3
 - **Why:** "Build with Baritone" hands the active placement to Baritone's `IBuilderProcess`. Until C5 has a build call, SCHEM reaches Baritone the way W1 does: it calls `BaritoneProbe.check()`, then loads its own isolated `jello/schematic/baritone` package by name. That package holds `BaritoneBuilderFactory` and `BaritoneSchematicBuilder` (`build(name, ISchematic, origin)`, `pause`/`resume`/`isPaused`, `cancelEverything`). With this CR, W1 owns the only `baritone.*` builder code and SCHEM deletes that package.
