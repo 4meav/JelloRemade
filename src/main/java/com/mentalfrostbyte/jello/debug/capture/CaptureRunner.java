@@ -781,11 +781,6 @@ public final class CaptureRunner {
                 out.stream().filter(l -> l.startsWith("missing")).count());
     }
 
-    /** {@code Math.random()} for Bird and Snake (GameRandomCaptureMixin): the seeded stream, as the old fork's CaptureClock.random(). */
-    public static double random() {
-        return ENABLED ? randomStream.nextDouble() : Math.random();
-    }
-
     public static Random newRandom() {
         return ENABLED ? new Random(randomStream.nextLong()) : new Random();
     }
