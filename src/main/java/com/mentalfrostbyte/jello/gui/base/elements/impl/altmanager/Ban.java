@@ -86,8 +86,7 @@ public class Ban extends AnimatedIconPanel {
                 }
             }
 
-            // TODO(merge): RenderUtil.method11415(this); (F2 re-adds it). Same scissor, inlined:
-            RenderUtil.startScissor(this.getXA(), this.getYA(), this.getWidthA() + this.getXA(), this.getHeightA() + this.getYA(), true);
+            RenderUtil.method11415(this);
             RenderUtil.drawRoundedRect(
                     (float) this.xA,
                     (float) this.yA,

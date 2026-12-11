@@ -141,8 +141,7 @@ public class Dropdown extends Element {
       }
 
       if (this.getText() != null) {
-         // TODO(merge): RenderUtil.method11415(this); (F2 re-adds it, see F4 notes). Same scissor, inlined:
-         RenderUtil.startScissor(this.getXA(), this.getYA(), this.getWidthA() + this.getXA(), this.getHeightA() + this.getYA(), true);
+         RenderUtil.method11415(this);
          RenderUtil.drawString(
             this.getFont(),
             (float)(this.getXA() + 7),
@@ -154,8 +153,7 @@ public class Dropdown extends Element {
       }
 
       if (!this.method13673()) {
-         // TODO(merge): RenderUtil.method11415(this); (F2 re-adds it, see F4 notes). Same scissor, inlined:
-         RenderUtil.startScissor(this.getXA(), this.getYA(), this.getWidthA() + this.getXA(), this.getHeightA() + this.getYA(), true);
+         RenderUtil.method11415(this);
       }
 
       super.draw(partialTicks);

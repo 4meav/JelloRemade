@@ -3,10 +3,11 @@ package com.mentalfrostbyte.jello.managers.util.account.microsoft;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.login.server.SDisconnectLoginPacket;
-import net.minecraft.network.login.server.SLoginSuccessPacket;
-import net.minecraft.network.play.server.SDisconnectPacket;
-import net.minecraft.network.play.server.SChatPacket;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.login.ClientboundLoginDisconnectPacket;
+import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
@@ -22,7 +23,7 @@ public class BanListener {
     @EventTarget
     public void onPacketReceive(EventReceivePacket event) {
         if (this.mc.getCurrentServer() != null) {
-            if (event.packet instanceof SChatPacket packet) {
+            if (event.packet instanceof ClientboundSystemChatPacket packet) {
                 ArrayList<String> banMessages = new ArrayList<>(
                         Arrays.asList(
                                 "You are permanently banned from MinemenClub. ",
@@ -30,9 +31,10 @@ public class BanListener {
                                 "You are blacklisted from MinemenClub. "
                         )
                 );
-                if (!packet.getChatComponent().getSiblings().isEmpty()
-                        && banMessages.contains(packet.getChatComponent().getString())
-                        && packet.getChatComponent().getSiblings().get(0).getStyle().getColor().toString().equalsIgnoreCase("red")) {
+                TextColor color = packet.content().getSiblings().isEmpty() ? null : packet.content().getSiblings().get(0).getStyle().getColor();
+                if (color != null
+                        && banMessages.contains(packet.content().getString())
+                        && color.toString().equalsIgnoreCase("red")) {
                     Account account = Client.getInstance().accountManager.containsAccount();
                     if (account != null) {
                         Ban ban = new Ban(this.mc.getCurrentServer().ip, new Date(Long.MAX_VALUE));
@@ -43,9 +45,9 @@ public class BanListener {
                 }
             }
 
-            if (!(event.packet instanceof SDisconnectLoginPacket packet)) {
-                if (!(event.packet instanceof SDisconnectPacket packet)) {
-                    if (event.packet instanceof SLoginSuccessPacket) {
+            if (!(event.packet instanceof ClientboundLoginDisconnectPacket packet)) {
+                if (!(event.packet instanceof ClientboundDisconnectPacket packet)) {
+                    if (event.packet instanceof ClientboundLoginFinishedPacket) {
                         long currentTimeMillis = System.currentTimeMillis();
                         if (this.mc.getCurrentServer() == null) {
                             return;
@@ -60,7 +62,7 @@ public class BanListener {
                         }
                     }
                 } else {
-                    long banDur = this.calculateBanDuration(packet.getReason().getString());
+                    long banDur = this.calculateBanDuration(packet.reason().getString());
                     if (banDur == 0L) {
                         return;
                     }
@@ -74,7 +76,7 @@ public class BanListener {
                     }
                 }
             } else {
-                long banDur = this.calculateBanDuration(packet.getReason().getString());
+                long banDur = this.calculateBanDuration(packet.reason().getString());
                 if (banDur == 0L) {
                     return;
                 }

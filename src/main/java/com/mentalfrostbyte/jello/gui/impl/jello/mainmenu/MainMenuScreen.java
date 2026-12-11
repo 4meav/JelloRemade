@@ -80,7 +80,7 @@ public class MainMenuScreen extends Screen {
     public MainMenuScreen() {
         super("Main Screen");
         this.setListening(false);
-        currentTime = SigmaClock.nanos(); // PORT: was System.nanoTime(); SigmaClock so capture mode is deterministic (CR: F4 adds nanos())
+        currentTime = nanos();
         if (background == null) {
             background = Resources.createScaledAndProcessedTexture2("com/mentalfrostbyte/gui/resources/background/panorama5.png", 0.075F, 8);
         }
@@ -139,9 +139,9 @@ public class MainMenuScreen extends Screen {
         float scaleOffset = 0.07F * transitionProgress;
         this.mainMenuScreen.method13279(1.0F - scaleOffset, 1.0F - scaleOffset);
         this.mainMenuScreen.setHovered(this.field20972.calcPercent() == 0.0F);
-        long elapsedTime = SigmaClock.nanos() - currentTime;
+        long elapsedTime = nanos() - currentTime;
         field20982 = Math.min(10.0F, Math.max(0.0F, (float) elapsedTime / 1.810361E7F / 2.0F));
-        currentTime = SigmaClock.nanos();
+        currentTime = nanos();
         int offsetY = -this.getHeightO();
         float offsetX = (float) this.getWidthO() / (float) this.getWidthA() * -114.0F;
         if (this.field20968) {
@@ -291,5 +291,10 @@ public class MainMenuScreen extends Screen {
 
         currentTitle = goodbyeTitles[new Random().nextInt(goodbyeTitles.length)];
         currentMessage = goodbyeMessages[new Random().nextInt(goodbyeMessages.length)];
+    }
+
+    /** PORT: upstream used System.nanoTime(); in capture mode (lane V) time comes from SigmaClock so frames repeat. */
+    private static long nanos() {
+        return SigmaClock.isWallClock() ? System.nanoTime() : SigmaClock.millis() * 1_000_000L;
     }
 }
