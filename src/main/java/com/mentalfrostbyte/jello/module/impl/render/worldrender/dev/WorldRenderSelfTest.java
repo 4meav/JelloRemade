@@ -30,7 +30,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.BackupConfirmScreen;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.core.BlockPos;
+import com.mentalfrostbyte.jello.module.impl.render.jello.nametags.FurnaceTracker;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.inventory.AbstractFurnaceMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
+import net.minecraft.world.phys.BlockHitResult;
+import java.util.function.Predicate;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
@@ -76,6 +87,7 @@ public final class WorldRenderSelfTest {
     private static int waited;
     private static boolean backupSkipped;
     private static @Nullable RemotePlayer fake;
+    private static @Nullable BlockPos furnace;
     private static final BlockEventProbe PROBE = new BlockEventProbe();
 
     /** Counts EventRenderBlocks (chunk-build threads) and how many of them XRay cancelled. */
@@ -236,10 +248,42 @@ public final class WorldRenderSelfTest {
         then(20, mc -> shot("07-storageesp-box-barrels"));
         then(1, mc -> module(ChestESP.class).setState(false));
 
-        // Nametags and Tracers on the fake player.
-        then(5, mc -> module(NameTags.class).setState(true));
-        then(20, mc -> shot("08-nametags"));
+        // Nametags on the fake player (with the item row) and on a furnace the player opened.
+        then(5, mc -> {
+            setValue(NameTags.class, "Items", true);
+            module(NameTags.class).setState(true);
+            fake.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+            fake.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+            fake.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            fake.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+            fake.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            command(mc, "execute as @p at @p run setblock ^2 ^ ^3 furnace[facing=north]{Items:[{Slot:2b,id:\"minecraft:iron_ingot\",count:5}]}");
+        });
+        then(10, mc -> {
+            furnace = nearest(mc, pos -> mc.level.getBlockState(pos).getBlock() instanceof AbstractFurnaceBlock);
+            check(furnace != null, "nametags: furnace placed");
+            if (furnace != null) {
+                mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(furnace), Direction.NORTH, furnace, false));
+            }
+        });
+        then(10, mc -> {
+            check(mc.player.containerMenu instanceof AbstractFurnaceMenu, "nametags: furnace opened");
+            mc.player.closeContainer();
+        });
+        then(10, mc -> {
+            NameTags tags = (NameTags) module(NameTags.class);
+            FurnaceTracker tracker = furnace == null ? null : tags.furnaceTrackers.get(furnace);
+            ItemStack output = tracker == null ? null : tracker.refreshOutput();
+            check(output != null && output.is(Items.IRON_INGOT) && output.getCount() == 5,
+                    "nametags: furnace panel tracks its output (" + output + ")");
+            shot("08-nametags");
+        });
         then(1, mc -> {
+            if (furnace != null) {
+                command(mc, "setblock " + furnace.getX() + " " + furnace.getY() + " " + furnace.getZ() + " air");
+            }
+            setValue(NameTags.class, "Items", false);
             module(NameTags.class).setState(false);
             mc.player.setYRot(-35.0F);
             module(Tracers.class).setState(true);
@@ -375,6 +419,18 @@ public final class WorldRenderSelfTest {
         if (server != null) {
             server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
         }
+    }
+
+    /** The nearest block within 6 of the player that matches, or null. */
+    private static @Nullable BlockPos nearest(Minecraft mc, Predicate<BlockPos> test) {
+        BlockPos center = mc.player.blockPosition();
+        BlockPos best = null;
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-6, -3, -6), center.offset(6, 3, 6))) {
+            if (test.test(pos) && (best == null || pos.distSqr(center) < best.distSqr(center))) {
+                best = pos.immutable();
+            }
+        }
+        return best;
     }
 
     private static void skip(String what) {
