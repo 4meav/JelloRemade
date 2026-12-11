@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.misc.AutoReconnect;
 import com.mentalfrostbyte.jello.module.impl.misc.ChatCleaner;
+import com.mentalfrostbyte.jello.module.impl.misc.DiscordPresence;
 import com.mentalfrostbyte.jello.module.impl.misc.FakeForge;
 import com.mentalfrostbyte.jello.module.impl.misc.NickNameDetector;
 import com.mentalfrostbyte.jello.module.impl.misc.Notifier;
@@ -19,6 +20,8 @@ import com.mentalfrostbyte.jello.module.impl.world.Nuker;
 import com.mentalfrostbyte.jello.module.impl.world.StashFinder;
 import com.mentalfrostbyte.jello.module.impl.world.Timer;
 import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.SubOptionSetting2;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -58,6 +61,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.Vec3;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import team.sdhq.eventBus.EventBus;
@@ -72,11 +80,13 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -85,11 +95,13 @@ import java.util.function.BooleanSupplier;
 /**
  * TODO(release-remove): development-only in-game check of lane M7's modules (pattern: lane M3's {@code M3DevCheck}).
  * <p>With the environment variable {@code SIGMA_M7_TEST} set in a development launch, it picks the Jello mode, enables
- * ServerSpoof (the brand goes out at login), creates a superflat survival world with cheats and runs one scenario per
+ * FakeForge (the brand goes out at login), creates a superflat survival world with cheats and runs one scenario per
  * module, measuring what the module actually did (blocks gone, ticks per second, chat lines, notifications,
  * waypoints, screens). It logs {@code [M7TEST] PASS/FAIL <step>}; with {@code SIGMA_M7_TEST_OUT} set to a directory it
  * saves a screenshot per reported step and writes {@code m7-test-results.txt}. {@code SIGMA_M7_TEST_ONLY}
- * (comma-separated step-name prefixes) limits the run. AutoReconnect runs last: it leaves the world and connects to a
+ * (comma-separated step-name prefixes) limits the run. "No world" runs first, on the title screen: every misc/world
+ * module on and off in every mode, then all on together for a few ticks (the ClickGUI allows both on the main menu).
+ * AutoReconnect runs last: it leaves the world and connects to a
  * closed local port. The game closes when all steps ran. Inert in a normal launch.
  * <p>Packet-driven modules (AntiVanish, Notifier) get synthetic packets through {@link EventBus}; the packets are never
  * applied to the game. DiscordPresence is not run: it would change the user's real Discord status.
@@ -103,7 +115,8 @@ public final class M7DevCheck {
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
 	private static final String BAD_SERVER = "127.0.0.1:1";
 
-	private enum Phase { START, LOADING, SETTLE, RUN, DONE }
+	private enum Phase { START, NO_WORLD, LOADING, SETTLE, RUN, DONE }
+	private static final int NO_WORLD_HOLD_TICKS = 60;
 
 	/** One step: {@code action} once, then wait until {@code until} holds (PASS) or {@code ticks} ran out (FAIL). */
 	private record Step(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report) {
@@ -136,7 +149,16 @@ public final class M7DevCheck {
 		try {
 			switch (phase) {
 				case START -> start(mc);
+				case NO_WORLD -> {
+					if (++phaseTicks >= NO_WORLD_HOLD_TICKS) {
+						recordNoWorldHold(mc);
+						createWorld(mc);
+					}
+				}
 				case LOADING -> {
+					if (heldThroughLoad && mc.player != null) {
+						endHoldThroughLoad(mc);
+					}
 					if (mc.player != null && mc.level != null && mc.gui.screen() == null) {
 						phase = Phase.SETTLE;
 						phaseTicks = 0;
@@ -176,7 +198,18 @@ public final class M7DevCheck {
 				chat.add(message.getString());
 			}
 		});
-		// The brand is sent while logging in, so ServerSpoof must be on before the world exists.
+		if (wanted("No world")) {
+			noWorldToggles(mc);
+			startNoWorldHold();
+			phase = Phase.NO_WORLD;
+			phaseTicks = 0;
+			return;
+		}
+		createWorld(mc);
+	}
+
+	private static void createWorld(Minecraft mc) throws IOException {
+		// The brand is sent while logging in, so FakeForge must be on before the world exists.
 		enable(FakeForge.class);
 
 		LevelSettings settings = new LevelSettings("M7 test", GameType.SURVIVAL,
@@ -247,10 +280,10 @@ public final class M7DevCheck {
 		Minecraft mc = Minecraft.getInstance();
 		add("setup", () -> cmd("time set day", "weather clear", "kill @e[type=!player]", "clear @s"), null, 20, false);
 
-		// ServerSpoof: the brand sent at login was the spoofed one (enabled before the world was created).
-		add("ServerSpoof brand", () -> {
+		// FakeForge: the brand sent at login was the spoofed one (enabled before the world was created).
+		add("FakeForge brand", () -> {
 		}, () -> "fml,forge".equals(sentBrand), 10, true);
-		add("ServerSpoof off", () -> disable(FakeForge.class), null, 2, false);
+		add("FakeForge off", () -> disable(FakeForge.class), null, 2, false);
 
 		if (wanted("Timer")) {
 			// Timer: default 2.0 doubles the client tick rate: 40 ticks take about one second instead of two.
@@ -260,46 +293,46 @@ public final class M7DevCheck {
 			add("Timer resets on disable", () -> disable(Timer.class), () -> GameTimer.getSpeed() == 1.0F, 10, true);
 		}
 
-		if (wanted("SpeedMine")) {
-			// SpeedMine: stone by hand (about 150 ticks), held attack, timed without and then with the module ("Break
+		if (wanted("FastBreak")) {
+			// FastBreak: stone by hand (about 150 ticks), held attack, timed without and then with the module ("Break
 			// at" 0.8 saves about 20%). The second stone is elsewhere: re-mining the same position takes vanilla's
 			// "continue" path, which is checked separately below.
 			BlockPos target = base.offset(2, 1, 0);
 			BlockPos target2 = base.offset(2, 1, 1);
-			add("SpeedMine setup", () -> cmd("clear @s", "setblock " + pos(target) + " stone"), null, 10, false);
-			add("SpeedMine baseline", () -> holdAttackOn(target), () -> {
+			add("FastBreak setup", () -> cmd("clear @s", "setblock " + pos(target) + " stone"), null, 10, false);
+			add("FastBreak baseline", () -> holdAttackOn(target), () -> {
 				if (isAir(target)) {
 					baselineTicks = stepTicks;
 					return true;
 				}
 				return false;
 			}, 250, true);
-			add("SpeedMine release", () -> releaseAttack(), null, 10, false);
-			add("SpeedMine reset", () -> {
+			add("FastBreak release", () -> releaseAttack(), null, 10, false);
+			add("FastBreak reset", () -> {
 				cmd("setblock " + pos(target2) + " stone");
 				enable(FastBreak.class);
 			}, null, 10, false);
-			add("SpeedMine breaks faster", () -> holdAttackOn(target2), () -> {
+			add("FastBreak breaks faster", () -> holdAttackOn(target2), () -> {
 				if (miningTicks == 0 && isAir(target2)) {
 					miningTicks = stepTicks;
-					LOGGER.info("[M7TEST] SpeedMine: {} ticks vs {} without", miningTicks, baselineTicks);
+					LOGGER.info("[M7TEST] FastBreak: {} ticks vs {} without", miningTicks, baselineTicks);
 				}
 				// Still air 20 ticks later: the server accepted the early break instead of putting the block back.
 				return miningTicks > 0 && miningTicks < baselineTicks * 0.9 && stepTicks >= miningTicks + 20 && isAir(target2);
 			}, 250, true);
-			add("SpeedMine release 2", () -> releaseAttack(), null, 10, false);
-			add("SpeedMine same spot", () -> {
+			add("FastBreak release 2", () -> releaseAttack(), null, 10, false);
+			add("FastBreak same spot", () -> {
 				miningTicks = 0;
 				cmd("setblock " + pos(target2) + " stone");
 			}, null, 10, false);
-			add("SpeedMine faster on the same spot", () -> holdAttackOn(target2), () -> {
+			add("FastBreak faster on the same spot", () -> holdAttackOn(target2), () -> {
 				if (miningTicks == 0 && isAir(target2)) {
 					miningTicks = stepTicks;
-					LOGGER.info("[M7TEST] SpeedMine same spot: {} ticks vs {} without", miningTicks, baselineTicks);
+					LOGGER.info("[M7TEST] FastBreak same spot: {} ticks vs {} without", miningTicks, baselineTicks);
 				}
 				return miningTicks > 0 && miningTicks < baselineTicks * 0.9 && stepTicks >= miningTicks + 20 && isAir(target2);
 			}, 250, true);
-			add("SpeedMine off", () -> {
+			add("FastBreak off", () -> {
 				releaseAttack();
 				disable(FastBreak.class);
 			}, null, 10, false);
@@ -325,24 +358,24 @@ public final class M7DevCheck {
 			}, null, 10, false);
 		}
 
-		if (wanted("PacketLogger")) {
+		if (wanted("PacketDumper")) {
 			Path file = Client.getInstance().file.toPath().resolve("latest_packets.txt");
-			add("PacketLogger on", () -> enable(PacketDumper.class), null, 40, false);
-			add("PacketLogger writes packets", () -> {
+			add("Packet dumper on", () -> enable(PacketDumper.class), null, 40, false);
+			add("Packet dumper writes packets", () -> {
 			}, () -> fileContains(file, "	-->	") && fileContains(file, "	<--	"), 100, true);
-			add("PacketLogger off", () -> disable(PacketDumper.class), null, 5, false);
+			add("Packet dumper off", () -> disable(PacketDumper.class), null, 5, false);
 		}
 
-		if (wanted("BetterChat")) {
-			// BetterChat: an invite link is hidden, an ordinary line is not.
-			add("BetterChat on", () -> {
+		if (wanted("ChatCleaner")) {
+			// ChatCleaner: an invite link is hidden, an ordinary line is not.
+			add("ChatCleaner on", () -> {
 				enable(ChatCleaner.class);
 				chat.clear();
 			}, null, 5, false);
-			add("BetterChat hides spam", () -> cmd("tellraw @s \"<Bob> join discord.gg/m7test now\"",
+			add("ChatCleaner hides spam", () -> cmd("tellraw @s \"<Bob> join discord.gg/m7test now\"",
 					"tellraw @s \"<Bob> m7 control line\""),
 				() -> chatHas("m7 control line") && !chatHas("discord.gg/m7test"), 60, true);
-			add("BetterChat off", () -> disable(ChatCleaner.class), null, 5, false);
+			add("ChatCleaner off", () -> disable(ChatCleaner.class), null, 5, false);
 		}
 
 		if (wanted("AntiVanish")) {
@@ -650,6 +683,231 @@ public final class M7DevCheck {
 		return packet;
 	}
 
+	// -------------------------------------------------------------------------------------------------------------
+	// No world: the ClickGUI can toggle modules (and change modes) on the main menu, before any world exists.
+
+	private static @Nullable ListenerErrors listenerErrors;
+
+	/** Every registered misc/world module (lane M7's area, the farming, building and seed modules included). */
+	private static List<Module> areaModules() {
+		List<Module> modules = new ArrayList<>();
+		for (Module module : Client.getInstance().moduleManager.getModules()) {
+			String pkg = module.getClass().getPackageName();
+			boolean area = pkg.startsWith("com.mentalfrostbyte.jello.module.impl.misc")
+				|| pkg.startsWith("com.mentalfrostbyte.jello.module.impl.world");
+			// DiscordPresence would set the user's real Discord status.
+			if (area && !module.isInDevelopment() && !(module instanceof DiscordPresence)) {
+				modules.add(module);
+			}
+		}
+		return modules;
+	}
+
+	private static List<ModeSetting> modeSettings(Collection<? extends Setting<?>> settings) {
+		List<ModeSetting> modes = new ArrayList<>();
+		for (Setting<?> setting : settings) {
+			if (setting instanceof ModeSetting mode) {
+				modes.add(mode);
+			} else if (setting instanceof SubOptionSetting2 parent) {
+				modes.addAll(modeSettings(parent.getSubSettings()));
+			}
+		}
+		return modes;
+	}
+
+	/**
+	 * Each module on and off at its defaults, then in every option of every mode setting, then on while each mode
+	 * is picked (a mode change on an enabled module). Nothing may throw.
+	 */
+	@SuppressWarnings("unchecked")
+	private static void noWorldToggles(Minecraft mc) {
+		List<String> failures = new ArrayList<>();
+		int toggles = 0;
+		List<Module> modules = areaModules();
+		LOGGER.info("[M7TEST] no world, modules: {}", modules.stream().map(Module::getName).toList());
+		for (Module module : modules) {
+			toggleWithoutWorld(module, module.getName(), failures);
+			toggles++;
+			for (ModeSetting mode : modeSettings((Collection<? extends Setting<?>>) (Collection<?>) module.getSettingMap().values())) {
+				int original = mode.getModeIndex();
+				List<String> options = mode.getAvailableModes();
+				for (int i = 0; i < options.size(); i++) {
+					String name = module.getName() + " " + mode.getName() + "=" + options.get(i);
+					try {
+						mode.setModeByIndex(i);
+					} catch (Throwable throwable) {
+						failures.add(name + " (set) " + throwable.getClass().getSimpleName());
+						LOGGER.error("[M7TEST] {}: setting the mode threw with no world", name, throwable);
+					}
+					toggleWithoutWorld(module, name, failures);
+					toggles++;
+				}
+				String name = module.getName() + " " + mode.getName() + " changed while on";
+				try {
+					module.setEnabled(true);
+					for (int i = 0; i < options.size(); i++) {
+						mode.setModeByIndex(i);
+					}
+					mode.setModeByIndex(original);
+					module.setEnabled(false);
+				} catch (Throwable throwable) {
+					failures.add(name + " " + throwable.getClass().getSimpleName());
+					LOGGER.error("[M7TEST] {} threw with no world", name, throwable);
+					safeDisable(module);
+					mode.setModeByIndex(original);
+				}
+				toggles++;
+			}
+		}
+		record(mc, failures.isEmpty(), "No world: " + modules.size() + " misc/world modules toggle in every mode on the title screen ("
+			+ toggles + " toggles" + (failures.isEmpty() ? ")" : ", threw: " + String.join("; ", failures) + ")"));
+	}
+
+	private static void toggleWithoutWorld(Module module, String name, List<String> failures) {
+		try {
+			module.setEnabled(true);
+			module.setEnabled(false);
+		} catch (Throwable throwable) {
+			failures.add(name + " " + throwable.getClass().getSimpleName());
+			LOGGER.error("[M7TEST] {} threw with no world", name, throwable);
+			safeDisable(module);
+		}
+	}
+
+	private static void safeDisable(Module module) {
+		try {
+			module.setEnabled(false);
+		} catch (Throwable ignored) {
+			// Already reported.
+		}
+	}
+
+	/**
+	 * All of them on together while the title screen ticks and renders, then still on while the world loads (login
+	 * packets arrive before there is a player), as after turning them on in the main-menu ClickGUI and joining.
+	 * The event bus logs and swallows listener exceptions, so {@link ListenerErrors} watches its log for the whole run.
+	 */
+	private static void startNoWorldHold() {
+		listenerErrors = ListenerErrors.attach();
+		// Control: a listener in this package that throws must be collected, or a clean result means nothing.
+		ThrowingProbe probe = new ThrowingProbe();
+		EventBus.register(probe);
+		EventBus.call(new ProbeEvent());
+		EventBus.unregister(probe);
+		if (listenerErrors != null) {
+			List<String> control = listenerErrors.drain();
+			errorWatchWorks = control.remove("M7DevCheck$ThrowingProbe#onProbe IllegalStateException") && control.isEmpty();
+		}
+		for (Module module : areaModules()) {
+			try {
+				module.setEnabled(true);
+			} catch (Throwable throwable) {
+				LOGGER.error("[M7TEST] {} threw on enable with no world", module.getName(), throwable);
+			}
+		}
+		heldThroughLoad = true;
+	}
+
+	private static boolean errorWatchWorks;
+	private static boolean heldThroughLoad;
+
+	private static void recordNoWorldHold(Minecraft mc) {
+		List<String> errors = listenerErrors != null ? listenerErrors.drain() : List.of();
+		boolean pass = errorWatchWorks && errors.isEmpty();
+		record(mc, pass, "No world: all on together for " + NO_WORLD_HOLD_TICKS + " title-screen ticks ("
+			+ (!errorWatchWorks ? "the listener-error watch failed its self-test)" : errors.isEmpty() ? "0 listener errors)"
+			: "listeners threw: " + String.join("; ", new LinkedHashSet<>(errors)) + ")"));
+	}
+
+	/** At the first tick with a player: off again before the in-world steps, which turn on what they test. */
+	private static void endHoldThroughLoad(Minecraft mc) {
+		heldThroughLoad = false;
+		List<String> failures = new ArrayList<>();
+		for (Module module : areaModules()) {
+			try {
+				module.setEnabled(false);
+			} catch (Throwable throwable) {
+				failures.add(module.getName() + " (disable) " + throwable.getClass().getSimpleName());
+				LOGGER.error("[M7TEST] {} threw on disable after the world load", module.getName(), throwable);
+				safeDisable(module);
+			}
+		}
+		if (listenerErrors != null) {
+			failures.addAll(listenerErrors.drain());
+		}
+		record(mc, errorWatchWorks && failures.isEmpty(), "No world: all on through the world load ("
+			+ (failures.isEmpty() ? "0 listener errors)" : "threw: " + String.join("; ", new LinkedHashSet<>(failures)) + ")"));
+	}
+
+	/** Listener errors from the in-world steps, which a step's own check cannot see. */
+	private static void recordRunListenerErrors(Minecraft mc) {
+		if (listenerErrors == null) {
+			return;
+		}
+		List<String> errors = listenerErrors.detach();
+		listenerErrors = null;
+		record(mc, errors.isEmpty(), "No listener errors in the in-world steps ("
+			+ (errors.isEmpty() ? "0)" : String.join("; ", new LinkedHashSet<>(errors)) + ")"));
+	}
+
+	/** Collects the event bus's "Exception from listener" errors for misc/world modules. */
+	private static final class ListenerErrors extends AbstractAppender {
+		private final List<String> errors = Collections.synchronizedList(new ArrayList<>());
+
+		private ListenerErrors() {
+			super("M7NoWorldListenerErrors", null, null, true, new Property[0]);
+		}
+
+		/**
+		 * On the root logger config, not on the event bus's logger: a logger's own appender gets it a config of its own
+		 * that no longer passes events to the console and latest.log.
+		 */
+		static @Nullable ListenerErrors attach() {
+			if (!(LogManager.getContext(false) instanceof LoggerContext context)) {
+				LOGGER.warn("[M7TEST] not log4j-core: listener errors are not collected");
+				return null;
+			}
+			ListenerErrors appender = new ListenerErrors();
+			appender.start();
+			context.getConfiguration().getRootLogger().addAppender(appender, null, null);
+			context.updateLoggers();
+			return appender;
+		}
+
+		List<String> drain() {
+			synchronized (this.errors) {
+				List<String> drained = new ArrayList<>(this.errors);
+				this.errors.clear();
+				return drained;
+			}
+		}
+
+		List<String> detach() {
+			if (LogManager.getContext(false) instanceof LoggerContext context) {
+				context.getConfiguration().getRootLogger().removeAppender(this.getName());
+				context.updateLoggers();
+			}
+			this.stop();
+			synchronized (this.errors) {
+				return new ArrayList<>(this.errors);
+			}
+		}
+
+		@Override
+		public void append(LogEvent event) {
+			if (!"Sigma/EventBus".equals(event.getLoggerName())) {
+				return;
+			}
+			String message = event.getMessage().getFormattedMessage();
+			String prefix = "Exception from listener: com.mentalfrostbyte.jello.module.impl.";
+			if (message.startsWith(prefix + "misc") || message.startsWith(prefix + "world")) {
+				String where = message.substring(message.lastIndexOf('.') + 1);
+				Throwable thrown = event.getThrown();
+				this.errors.add(where + (thrown != null ? " " + thrown.getClass().getSimpleName() : ""));
+			}
+		}
+	}
+
 	private static void record(Minecraft mc, boolean pass, String what) {
 		String line = (pass ? "PASS " : "FAIL ") + what;
 		results.add(line);
@@ -673,6 +931,7 @@ public final class M7DevCheck {
 	private static void finish(Minecraft mc) {
 		phase = Phase.DONE;
 		mc.options.keyAttack.setDown(false);
+		recordRunListenerErrors(mc);
 		long passed = results.stream().filter(line -> line.startsWith("PASS")).count();
 		String summary = "M7 in-game check: " + passed + "/" + results.size() + " passed";
 		LOGGER.info("[M7TEST] {}", summary);
@@ -689,7 +948,17 @@ public final class M7DevCheck {
 		mc.stop();
 	}
 
-	/** Records the brand the client sends while logging in (ServerSpoof). */
+	/** Records the brand the client sends while logging in (FakeForge). */
+	public static final class ProbeEvent extends team.sdhq.eventBus.Event {
+	}
+
+	public static final class ThrowingProbe {
+		@EventTarget
+		public void onProbe(ProbeEvent event) {
+			throw new IllegalStateException("M7 control");
+		}
+	}
+
 	public static final class SendProbe {
 		@EventTarget
 		public void onSend(EventSendPacket event) {
