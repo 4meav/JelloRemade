@@ -18,11 +18,10 @@ public final class PathingNotifier {
             mc.execute(() -> send(title, message));
             return;
         }
+        Client.logger.info("[{}] {}", title, message);
         NotificationManager notifications = Client.getInstance().getNotificationManager();
         if (notifications != null) {
             notifications.send(title, message);
-        } else {
-            Client.logger.info("[{}] {}", title, message);
         }
     }
 }

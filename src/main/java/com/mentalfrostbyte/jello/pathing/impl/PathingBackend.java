@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.pathing.impl;
 
+import com.mentalfrostbyte.jello.pathing.BuildSpec;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -89,6 +90,15 @@ public interface PathingBackend {
 
     boolean clearArea(BlockPos a, BlockPos b);
 
+    /** CR-SCHEM-1: Baritone's builder on the spec. False when the backend cannot build. */
+    default boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) {
+        return false;
+    }
+
+    default boolean isBuilding() {
+        return false;
+    }
+
     boolean executeCommand(String command);
 
     List<String> tabComplete(String partialCommand);
@@ -97,4 +107,8 @@ public interface PathingBackend {
 
     /** Applies or releases the "draw paths ourselves" settings while Sigma's renderer is on. */
     void setOwnRendering(boolean ownRendering);
+
+    /** The client is stopping: release anything that would keep the JVM alive. */
+    default void shutdown() {
+    }
 }

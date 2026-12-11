@@ -330,8 +330,53 @@ final class GotoSession implements GotoHandle {
         }
     }
 
+    /**
+     * Baritone cancelled its path without us asking. Its goal processes also cancel themselves on arrival, and
+     * everything is cancelled on a dimension change, so only a cancel away from the goal is a real stop.
+     */
     void onCancelledExternally() {
+        if (this.state == PathStatus.State.ARRIVED || this.state == PathStatus.State.FAILED
+                || this.state == PathStatus.State.CANCELLED) {
+            return;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            if (this.request.block() != null) {
+                if (this.isNextTo(player.blockPosition(), this.request.block())) {
+                    this.arrive();
+                    return;
+                }
+            } else if (!this.legs.isEmpty()) {
+                WaypointRouter.Leg leg = this.currentLeg();
+                if (!player.level().dimension().equals(leg.dimension())) {
+                    return; // the next tick advances the portal leg or re-plans
+                }
+                if (leg.kind() == WaypointRouter.LegKind.PORTAL) {
+                    boolean inPortal = player.portalProcess != null && player.portalProcess.isInsidePortalThisTick();
+                    if (inPortal || this.state == PathStatus.State.PORTAL_TRANSIT) {
+                        return; // waiting for the dimension change
+                    }
+                } else if (this.activeGoal.isReached(player.blockPosition())) {
+                    this.arrive();
+                    return;
+                }
+            }
+        }
         this.service.cancelSession(this, "Stopped from Baritone");
+    }
+
+    /** GetToBlockProcess stops within reach of the block. */
+    private boolean isNextTo(BlockPos feet, Block block) {
+        net.minecraft.world.level.Level level = Minecraft.getInstance().level;
+        if (level == null) {
+            return false;
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-3, -3, -3), feet.offset(3, 4, 3))) {
+            if (level.getBlockState(pos).is(block)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void scheduleRetry(GoalSpec goal, String note) {

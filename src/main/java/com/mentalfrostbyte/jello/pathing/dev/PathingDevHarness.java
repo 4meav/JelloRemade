@@ -1,0 +1,291 @@
+package com.mentalfrostbyte.jello.pathing.dev;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.pathing.BuildSpec;
+import com.mentalfrostbyte.jello.pathing.GotoHandle;
+import com.mentalfrostbyte.jello.pathing.GotoOptions;
+import com.mentalfrostbyte.jello.pathing.PathStatus;
+import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
+/**
+ * DEV ONLY (remove before release, like F2's CompatTestScreen): drives the Phase 1 goto check without a person.
+ * {@code SIGMA_W1_TEST=goto} creates (or opens) the world {@code w1-test} (survival, peaceful, fixed seed), adds an
+ * XZ-only waypoint {@code SIGMA_W1_TEST_DIST} blocks east (default 2000), clicks "Goto" through
+ * {@link PathingService}, logs the status every 5 s and saves screenshots to {@code SIGMA_W1_TEST_OUT}.
+ * {@code SIGMA_W1_TEST_QUIT=1} closes the game when the goto ends or after {@code SIGMA_W1_TEST_MINUTES} (default 20).
+ */
+public final class PathingDevHarness {
+    private static final String WORLD = "w1-test";
+    private static final long SEED = 20261211L;
+
+    private enum Phase { BOOT, JOINING, RUNNING, ENDING, DONE }
+
+    private final int distance = intEnv("SIGMA_W1_TEST_DIST", 2000);
+    private final int timeoutTicks = intEnv("SIGMA_W1_TEST_MINUTES", 20) * 60 * 20;
+    private final boolean quit = "1".equals(System.getenv("SIGMA_W1_TEST_QUIT"));
+    private final Path out;
+    private String scenario = "goto";
+    private BlockPos buildMin;
+    private Phase phase = Phase.BOOT;
+    private int ticks;
+    private int phaseTicks;
+    private int shots;
+    private PathStatus.State finalState;
+
+    private PathingDevHarness(Path out) {
+        this.out = out;
+    }
+
+    /** Called from WaypointsManager.init(); does nothing unless SIGMA_W1_TEST is set. */
+    public static void installIfRequested() {
+        String scenario = System.getenv("SIGMA_W1_TEST");
+        if (scenario == null || scenario.isBlank()) {
+            return;
+        }
+        String outEnv = System.getenv("SIGMA_W1_TEST_OUT");
+        Path out = Path.of(outEnv != null && !outEnv.isBlank() ? outEnv : "w1-test-shots");
+        PathingDevHarness harness = new PathingDevHarness(out);
+        harness.scenario = scenario.trim();
+        ClientTickEvents.END_CLIENT_TICK.register(harness::tick);
+        log("installed: scenario=" + scenario + " distance=" + harness.distance + " out=" + out.toAbsolutePath());
+    }
+
+    private void tick(Minecraft mc) {
+        this.ticks++;
+        this.phaseTicks++;
+        try {
+            switch (this.phase) {
+                case BOOT -> this.boot(mc);
+                case JOINING -> this.joining(mc);
+                case RUNNING -> this.running(mc);
+                case ENDING -> this.ending(mc);
+                case DONE -> {
+                }
+            }
+        } catch (RuntimeException e) {
+            log("harness error: " + e);
+            Client.logger.error("[W1 test] harness failed", e);
+            this.phase = Phase.DONE;
+        }
+    }
+
+    private void boot(Minecraft mc) {
+        mc.options.pauseOnLostFocus = false; // the run window loses focus while nobody watches; a paused world stops Baritone
+        if (mc.level != null || mc.gui.overlay() != null || mc.gui.screen() == null || this.phaseTicks < 40) {
+            return;
+        }
+        if (mc.getLevelSource().levelExists(WORLD)) {
+            log("opening existing world " + WORLD);
+            mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.gui.setScreen(new TitleScreen()));
+        } else {
+            log("creating world " + WORLD + " seed " + SEED);
+            LevelSettings settings = new LevelSettings(WORLD, GameType.SURVIVAL,
+                    new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
+            mc.createWorldOpenFlows().createFreshLevel(WORLD, settings, new WorldOptions(SEED, true, false),
+                    WorldPresets::createNormalWorldDimensions, new TitleScreen());
+        }
+        this.next(Phase.JOINING);
+    }
+
+    private void joining(Minecraft mc) {
+        if (mc.player == null || mc.level == null) {
+            this.phaseTicks = 0;
+            return;
+        }
+        if (this.phaseTicks < 100) {
+            return; // let chunks and Baritone settle
+        }
+        if (this.scenario.equals("build") && this.phaseTicks < 160) {
+            if (this.phaseTicks == 100) {
+                prepareBuild(mc);
+            }
+            return; // let the teleport and the inventory sync before Baritone looks
+        }
+        BlockPos feet = mc.player.blockPosition();
+        BlockPos target = new BlockPos(feet.getX() + this.distance, WaypointStore.LEGACY_Y, feet.getZ());
+        Waypoint waypoint = new Waypoint(UUID.randomUUID(), "W1 test +" + this.distance, target, false, Level.OVERWORLD,
+                0xFF36A3FF, WaypointIcons.FLAG, Waypoint.Type.MANUAL, true);
+        WaypointStore.current().add(waypoint);
+        PathingService service = PathingService.get();
+        if ("1".equals(System.getenv("SIGMA_W1_TEST_AUTOWALK")) && Client.getInstance().waypointsManager.getPathing() != null) {
+            Client.getInstance().waypointsManager.getPathing().config().setGuideAutoWalk(true);
+            log("guide auto-walk on");
+        }
+        log("backend="+ service.backendName() + " available=" + service.isAvailable() + " reason=" + service.unavailableReason());
+        log("start " + feet.toShortString() + " -> " + target.getX() + " ~ " + target.getZ());
+        boolean accepted;
+        if (this.scenario.equals("build")) {
+            // CR-SCHEM-1: a 3x1x3 cobblestone pad on the ground three blocks east of the player (open air above).
+            BlockPos min = feet.offset(3, 0, -1);
+            this.buildMin = min;
+            BuildSpec spec = new BuildSpec() {
+                @Override
+                public BlockPos min() {
+                    return min;
+                }
+
+                @Override
+                public Vec3i size() {
+                    return new Vec3i(3, 1, 3);
+                }
+
+                @Override
+                public BlockState desiredAt(int x, int y, int z) {
+                    return Blocks.COBBLESTONE.defaultBlockState();
+                }
+            };
+            accepted = service.buildSchematic("W1 test pad", spec, false);
+            log("buildSchematic -> " + accepted + " isBuilding=" + service.isBuilding() + " at " + min.toShortString());
+        } else if (this.scenario.equals("cmd")) {
+            // A job started outside goTo (D's .b): status() must still report it.
+            String command = System.getenv("SIGMA_W1_TEST_CMD") != null ? System.getenv("SIGMA_W1_TEST_CMD") : "goto ~60 ~ ~";
+            accepted = service.executeCommand(command);
+            log("executeCommand '" + command + "' -> " + accepted);
+        } else {
+            GotoHandle handle = service.goTo(waypoint, GotoOptions.defaults(waypoint.name()));
+            accepted = handle.accepted();
+            log("goto accepted=" + handle.accepted() + " failure=" + handle.failureReason());
+        }
+        service.addListener((previous, current) -> {
+            log("state " + previous.state() + " -> " + current.state() + (current.message() != null ? " (" + current.message() + ")" : ""));
+            if (!previous.isActive() || current.isActive()) {
+                return;
+            }
+            if (this.finalState == null) {
+                this.finalState = previous.state() == PathStatus.State.ARRIVED || previous.state() == PathStatus.State.FAILED
+                        || previous.state() == PathStatus.State.CANCELLED ? previous.state() : current.state();
+            }
+        });
+        this.screenshot(mc, "start");
+        this.next(accepted ? Phase.RUNNING : Phase.ENDING);
+    }
+
+    private void running(Minecraft mc) {
+        if (mc.gui.screen() instanceof PauseScreen) {
+            mc.gui.setScreen(null);
+        }
+        PathStatus status = PathingService.get().status();
+        if (this.phaseTicks % 100 == 0 && mc.player != null) {
+            log(String.format("t=%ds %s %s dist=%.0f progress=%.2f eta=%.0ft path=%d/%d pos=%s msg=%s", this.phaseTicks / 20,
+                    status.state(), status.process(), status.distance(), status.progress(), status.etaTicks(), status.pathIndex(),
+                    status.pathLength(), mc.player.blockPosition().toShortString(), status.message())
+                    + (this.buildMin != null ? " building=" + PathingService.get().isBuilding() : "")
+                    + " route=" + PathingService.get().currentPath().size());
+        }
+        if (this.phaseTicks % 1200 == 0) {
+            this.screenshot(mc, "t" + this.phaseTicks / 20 + "s");
+        }
+        boolean finished = this.finalState != null || (!status.isActive() && this.phaseTicks > 60);
+        if (finished || this.phaseTicks > this.timeoutTicks) {
+            if (this.buildMin != null && mc.level != null) {
+                int placed = 0;
+                for (BlockPos pos : BlockPos.betweenClosed(this.buildMin, this.buildMin.offset(2, 0, 2))) {
+                    placed += mc.level.getBlockState(pos).is(Blocks.COBBLESTONE) ? 1 : 0;
+                }
+                log("build result: " + placed + "/9 cobblestone, isBuilding=" + PathingService.get().isBuilding());
+            }
+            log("finished: " + (this.finalState != null ? this.finalState : finished ? status.state() : "TIMEOUT")
+                    + " after " + this.phaseTicks / 20 + "s at " + (mc.player != null ? mc.player.blockPosition().toShortString() : "?"));
+            if (!finished) {
+                PathingService.get().stop();
+            }
+            this.next(Phase.ENDING);
+        }
+    }
+
+    private void ending(Minecraft mc) {
+        if (this.phaseTicks == 20) {
+            this.screenshot(mc, "end");
+        }
+        if (this.phaseTicks > 80) {
+            this.next(Phase.DONE);
+            if (this.quit) {
+                log("quitting");
+                mc.stop();
+            }
+        }
+    }
+
+    /**
+     * Survival: Baritone needs the blocks in the inventory, and an earlier run may have left the player in a tunnel.
+     * On the integrated server's thread: give 64 cobblestone and stand the player on the surface.
+     */
+    private static void prepareBuild(Minecraft mc) {
+        IntegratedServer server = mc.getSingleplayerServer();
+        UUID id = mc.player.getUUID();
+        if (server == null) {
+            return;
+        }
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null) {
+                return;
+            }
+            player.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            BlockPos at = player.blockPosition();
+            int surface = player.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
+            player.teleportTo(at.getX() + 0.5, surface, at.getZ() + 0.5);
+            log("gave 64 cobblestone, moved to surface y=" + surface);
+        });
+    }
+
+    private void next(Phase phase) {
+        this.phase = phase;
+        this.phaseTicks = 0;
+    }
+
+    private void screenshot(Minecraft mc, String what) {
+        String name = String.format("%02d-%s.png", ++this.shots, what);
+        Path file = this.out.resolve(name);
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
+            try (image) {
+                Files.createDirectories(this.out);
+                image.writeToFile(file);
+                log("screenshot " + file.toAbsolutePath());
+            } catch (Exception e) {
+                Client.logger.warn("[W1 test] screenshot failed", e);
+            }
+        });
+    }
+
+    private static int intEnv(String name, int fallback) {
+        try {
+            String value = System.getenv(name);
+            return value == null ? fallback : Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private static void log(String message) {
+        Client.logger.info("[W1 test] {}", message);
+    }
+}

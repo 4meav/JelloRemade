@@ -2,15 +2,22 @@ package com.mentalfrostbyte.jello.managers;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.Chunk;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.pathing.impl.SigmaPathingService;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints;
 import com.mentalfrostbyte.jello.waypoint.impl.JsonWaypointStore;
+import com.mentalfrostbyte.jello.waypoint.impl.MapTiles;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import org.jspecify.annotations.Nullable;
+import team.sdhq.eventBus.EventBus;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.nio.file.Path;
@@ -24,12 +31,13 @@ import java.util.List;
  * {@code method29990} → {@link #addWaypoint}, {@code method29993} → {@link #removeWaypoint},
  * {@code method29991} → {@link #saveWaypoints}, {@code method29998} → {@link #getWorldKey},
  * {@code method29999} → {@link #getMapsDirectory}.
- * <p>TODO(W1): the map chunk cache (upstream {@code field36372..field36376}, {@code method29996/29997},
- * {@code method30000..30005}: Java-serialized {@code Class7927} chunk images under {@code jello/maps/<key>/}),
- * {@code onLoadWorld} (save, then switch store) and {@code onTick} (render new chunks), {@code getWaypointHeight}.
+ * <p>Lane W1: {@link #init()} installs the pathing service; {@link #onLoadWorld} switches in the world's
+ * {@link JsonWaypointStore}; the map chunk images (upstream {@code field36372..field36376}, {@code method29996..30005},
+ * once {@code .jmap} files under {@code jello/maps/<key>/}) are now kept in memory by {@link MapTiles}.
  */
 public class WaypointsManager extends Manager {
 	private SigmaPathingService pathing;
+	private final MapTiles mapTiles = new MapTiles();
 
 	/** Installs the pathing service (Baritone or guide mode) as {@code PathingService.get()}. Never throws. */
 	@Override
@@ -38,6 +46,9 @@ public class WaypointsManager extends Manager {
 		try {
 			this.pathing = new SigmaPathingService(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("pathing.json"));
 			this.pathing.init();
+			com.mentalfrostbyte.jello.pathing.hud.PathingHud.register(this.pathing);
+			EventBus.register(new AutoWaypoints(this.pathing.config(), this.pathing));
+			com.mentalfrostbyte.jello.pathing.dev.PathingDevHarness.installIfRequested();
 		} catch (RuntimeException | LinkageError e) {
 			Client.logger.error("Pathing failed to start", e);
 		}
@@ -72,7 +83,9 @@ public class WaypointsManager extends Manager {
 	@EventTarget
 	public void onLoadWorld(EventLoadWorld event) {
 		String key = this.getWorldKey();
-		if (!(WaypointStore.current() instanceof JsonWaypointStore store) || !store.worldKey().equals(key)) {
+		boolean newWorld = !(WaypointStore.current() instanceof JsonWaypointStore store) || !store.worldKey().equals(key);
+		this.mapTiles.reset(newWorld);
+		if (newWorld) {
 			Path game = FabricLoader.getInstance().getGameDir();
 			try {
 				WaypointStore.setCurrent(JsonWaypointStore.open(game.resolve("sigma5").resolve("waypoints"), game.resolve("jello").resolve("maps"), key));
@@ -102,8 +115,45 @@ public class WaypointsManager extends Manager {
 		return "jello/maps/" + this.getWorldKey();
 	}
 
-	/** Upstream {@code getWaypointHeight(BlockPos, boolean)}: the surface height to draw a waypoint at. */
-	public int getWaypointHeight(BlockPos pos, boolean ignoreLeaves) {
-		throw new UnsupportedOperationException("TODO(W1)");
+	/** Upstream {@code onTick}: samples newly loaded chunks into the map (client thread, a few per tick). */
+	@EventTarget
+	public void onTick(EventUpdate event) {
+		this.mapTiles.tick(MinecraftUtil.mc);
+	}
+
+	/**
+	 * Upstream {@code method30003}: a {@code 16 * sizeChunks} pixel RGB image of the chunks around {@code centre} in
+	 * the current dimension, laid out as before (rows along X, columns along Z; {@code sizeChunks} even). Chunks not
+	 * seen this session are {@link MapTiles#UNSAMPLED}. Null only when no world is loaded.
+	 */
+	public @Nullable Chunk getMapImage(ChunkPos centre, int sizeChunks) {
+		if (MinecraftUtil.mc.level == null) {
+			return null;
+		}
+		return this.mapTiles.image(MinecraftUtil.mc.level.dimension(), centre, sizeChunks);
+	}
+
+	/**
+	 * Bumped whenever a chunk image is added or replaced, or the world changes. {@link #getMapImage} returns a snapshot:
+	 * fetch again when this differs from the value at the last fetch.
+	 */
+	public int getMapRevision() {
+		return this.mapTiles.revision();
+	}
+
+	/** Samples the loaded chunks again over the next ticks (after terrain changed). */
+	public void refreshMap() {
+		this.mapTiles.refresh();
+	}
+
+	/**
+	 * Upstream {@code getWaypointHeight(BlockPos, boolean)}. Despite the name it returns the map colour (opaque ARGB) of
+	 * the surface block at {@code pos}; {@code shadeEdges} also shades chunk-edge rows. See {@link MapTiles#sampleColor}.
+	 */
+	public int getWaypointHeight(BlockPos pos, boolean shadeEdges) {
+		if (MinecraftUtil.mc.level == null) {
+			return MapTiles.UNSAMPLED;
+		}
+		return MapTiles.sampleColor(MinecraftUtil.mc.level, pos, shadeEdges);
 	}
 }
