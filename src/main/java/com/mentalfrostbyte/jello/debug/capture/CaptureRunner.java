@@ -32,6 +32,8 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.device.DeviceInfo;
 import net.minecraft.util.Util;
+import net.minecraft.client.CloudStatus;
+import org.joml.Matrix4f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -170,6 +172,11 @@ public final class CaptureRunner {
         }
 
         frame++;
+        if (frame == 1) {
+            // virtual from launch, pinned at EPOCH until the scenario starts (the old fork's CaptureClock): screens
+            // built before the scenario (SwitchScreen's static fade) see no jump from wall time to EPOCH
+            SigmaClock.setSource(() -> now);
+        }
         if (started && !pinned) {
             now += FRAME_STEP_MS;
         }
@@ -307,11 +314,10 @@ public final class CaptureRunner {
             Files.createDirectories(Path.of(OUT));
             Files.deleteIfExists(Path.of(OUT, "manifest.jsonl"));
             writeEnv();
-            SigmaClock.setSource(() -> now);
-            SigmaFrame.addWorldPassListener(CaptureRunner::drawBackdrop);
             // no vignette (the old fork turns OptiFine's off); 26.3 re-applies the graphics preset (FANCY: vignette on)
             // at startup, after options.txt is read, so it is switched off here; the preset's other values stay
             mc.options.vignette().set(false);
+            mc.options.cloudStatus().set(CloudStatus.OFF); // the old fixture has renderClouds:false (preset: fancy clouds)
         } catch (IOException e) {
             throw new IllegalStateException("capture: cannot read " + SCENARIO + " or write " + OUT, e);
         }
@@ -607,10 +613,24 @@ public final class CaptureRunner {
     }
 
     /**
-     * World pass ({@link SigmaFrame#addWorldPassListener}, the 1.16 {@code EventRender3D} point, after Sigma's own 3D
-     * drawing): the backdrop photo at 1:1 from the top-left corner in framebuffer pixels. The old fork draws it right
-     * before the blur pass; here too the Sigma blur ({@code applyPostEffects}) and the GUI come after it.
+     * End of {@code GameRenderer.renderLevel} (GameRendererCaptureMixin): the backdrop photo at 1:1 from the top-left
+     * corner in framebuffer pixels, where the old fork draws it ({@code CaptureMode.beforeBlurPass}, after
+     * {@code renderWorld}). Sigma's world pass and the HQ blur's capture of the world (1.16 EventRender3D) come before
+     * it, so the HUD's blurred backdrops see the world; the screen blur ({@code applyPostEffects}, 1.16's post shader)
+     * and the GUI come after it, so screens blur the photo.
      */
+    public static void drawBackdropAfterWorld() {
+        if (!ENABLED || !started || !backdrop || SigmaFrame.isWorldActive()) {
+            return;
+        }
+        SigmaFrame.beginWorld(new Matrix4f(), new Matrix4f(), 1.0F);
+        try {
+            drawBackdrop();
+        } finally {
+            SigmaFrame.endWorld();
+        }
+    }
+
     private static void drawBackdrop() {
         if (!backdrop) {
             return;
@@ -754,6 +774,11 @@ public final class CaptureRunner {
                 names.size() - out.stream().filter(l -> l.startsWith("missing")).count(),
                 out.stream().filter(l -> l.startsWith("extra")).count(),
                 out.stream().filter(l -> l.startsWith("missing")).count());
+    }
+
+    /** {@code Math.random()} for Bird and Snake (GameRandomCaptureMixin): the seeded stream, as the old fork's CaptureClock.random(). */
+    public static double random() {
+        return ENABLED ? randomStream.nextDouble() : Math.random();
     }
 
     public static Random newRandom() {

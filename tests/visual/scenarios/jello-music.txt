@@ -3,8 +3,8 @@
 # Network is off in the old client: the station list is the 8 built-in playlists, with no thumbnails or songs.
 clear-frames true
 mode jello
-# ClickGUI / TabGUI rows: only the modules the old client has (the new client's extra rows are listed in module-rows.txt)
-module-rows ../fixtures/modules-jello-1.16.txt
+# ClickGUI / TabGUI rows: only the modules both clients have (the new client's extra rows are listed in module-rows.txt)
+module-rows ../fixtures/modules-jello-shared.txt
 frames 5
 mouse 0 0
 open clickgui

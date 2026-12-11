@@ -7698,10 +7698,10 @@ index 00000000..cb35ed0c
 +}
 diff --git a/src/main/java/com/mentalfrostbyte/capture/CaptureMode.java b/src/main/java/com/mentalfrostbyte/capture/CaptureMode.java
 new file mode 100644
-index 00000000..a44787fd
+index 00000000..3c04ab8d
 --- /dev/null
 +++ b/src/main/java/com/mentalfrostbyte/capture/CaptureMode.java
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,233 @@
 +package com.mentalfrostbyte.capture;
 +
 +import com.google.gson.GsonBuilder;
@@ -7754,6 +7754,8 @@ index 00000000..a44787fd
 +    static boolean clearFrames;
 +    /** Client ticks so far (Minecraft.runTick); the scenario command "ticks N" waits for N of them. */
 +    public static int ticks;
++    /** "module-rows FILE": the ClickGUI / TabGUI rows to show (module names); null shows every module. */
++    public static java.util.Set<String> moduleRows;
 +    /** "tick-clock true": game ticks follow the capture clock (frozen while it is pinned), not real time. */
 +    static boolean tickClock;
 +    static long tickClockOffset;
@@ -7935,10 +7937,10 @@ index 00000000..a44787fd
 +}
 diff --git a/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
 new file mode 100644
-index 00000000..e71d5a3c
+index 00000000..b2f791d9
 --- /dev/null
 +++ b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
-@@ -0,0 +1,547 @@
+@@ -0,0 +1,568 @@
 +package com.mentalfrostbyte.capture;
 +
 +import com.mentalfrostbyte.Client;
@@ -8013,6 +8015,8 @@ index 00000000..e71d5a3c
 +    private boolean done = false;
 +    private boolean started = false;
 +
++    private File scriptDir;
++
 +    CaptureRunner(File script) {
 +        if (script == null) {
 +            CaptureMode.log("no scenario given; capture mode idle");
@@ -8029,6 +8033,7 @@ index 00000000..e71d5a3c
 +        } catch (IOException e) {
 +            throw new IllegalStateException("cannot read scenario " + script, e);
 +        }
++        scriptDir = script.getAbsoluteFile().getParentFile();
 +        CaptureClock.pin(CaptureClock.EPOCH);
 +        CaptureMode.log("scenario " + script + ": " + commands.size() + " commands");
 +    }
@@ -8168,7 +8173,25 @@ index 00000000..e71d5a3c
 +                return true;
 +            }
 +            case "module-rows" -> {
-+                // the new client's row filter; the old client's rows are the list itself
++                // module-rows FILE|all: show only the modules named in FILE (category<TAB>name per line, relative
++                // to the scenario) in the ClickGUI and TabGUI, so both clients have the same rows
++                if (arg.equals("all")) {
++                    CaptureMode.moduleRows = null;
++                    return false;
++                }
++                java.util.Set<String> names = new java.util.LinkedHashSet<>();
++                try {
++                    for (String row : Files.readAllLines(new File(scriptDir, arg).toPath(), StandardCharsets.UTF_8)) {
++                        if (!row.isBlank() && !row.startsWith("#")) {
++                            String[] cols = row.split("\t");
++                            names.add(cols[cols.length - 1].trim());
++                        }
++                    }
++                } catch (IOException e) {
++                    throw new IllegalArgumentException("module-rows: cannot read " + arg, e);
++                }
++                CaptureMode.moduleRows = names;
++                CaptureMode.log("module-rows: " + names.size() + " rows");
 +                return false;
 +            }
 +            case "sleep-real" -> {
@@ -9568,6 +9591,21 @@ index a42ea1f1..849da286 100644
                  RenderUtil.drawString(Resources.bold14, 73.0F, 2.0F, "5.1.0", RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
                  RenderUtil.drawString(Resources.bold14, 72.0F, 1.0F, "5.1.0", RenderUtil2.applyAlpha(var8, Math.min(1.0F, var7 * 1.4F)));
              } else {
+diff --git a/src/main/java/com/mentalfrostbyte/jello/managers/ModuleManager.java b/src/main/java/com/mentalfrostbyte/jello/managers/ModuleManager.java
+index 0428b410..51ccd6f8 100644
+--- a/src/main/java/com/mentalfrostbyte/jello/managers/ModuleManager.java
++++ b/src/main/java/com/mentalfrostbyte/jello/managers/ModuleManager.java
+@@ -331,7 +331,9 @@ public class ModuleManager {
+         ArrayList<Module> moduleList = new ArrayList<>();
+ 
+         for (Module moduleFromMap : this.moduleMap.values()) {
+-            if (moduleFromMap.getCategoryBasedOnMode().equals(category)) {
++            if (moduleFromMap.getCategoryBasedOnMode().equals(category)
++                    && (com.mentalfrostbyte.capture.CaptureMode.moduleRows == null // CAPTURE FORK: module-rows
++                    || com.mentalfrostbyte.capture.CaptureMode.moduleRows.contains(moduleFromMap.getName()))) {
+                 moduleList.add(moduleFromMap);
+             }
+         }
 diff --git a/src/main/java/com/mentalfrostbyte/jello/managers/util/account/microsoft/Account.java b/src/main/java/com/mentalfrostbyte/jello/managers/util/account/microsoft/Account.java
 index 1b2a4630..023f65d5 100644
 --- a/src/main/java/com/mentalfrostbyte/jello/managers/util/account/microsoft/Account.java

@@ -1,6 +1,8 @@
-# Module rows of the old (1.16, Sigma Jello 5.1) Jello ClickGUI and TabGUI: category<TAB>name, from the modules the
-# old ModuleManager registers in Jello mode. Capture mode's "module-rows" shows only these rows in the new client
-# (gating on rows both clients have); the new client's extra rows are listed in <out>/module-rows.txt.
+# ClickGUI and TabGUI rows both clients have (Jello): category<TAB>name, by the 1.16 name. These are the 123 modules the old
+# (1.16, Sigma Jello 5.1) ModuleManager registers in Jello mode, minus the 14 the port removed on purpose (MODULE_OWNERSHIP:
+# ServerCrasher, Spammer, Jargon, StaffRepealer, PortalGodMode, Auto32k, FastBow, Regen, InfiniteAura, FakeLag, ChatFilter,
+# FPSBooster, GameIdler; NewAura folded into KillAura). "module-rows" shows only these rows in both clients (the new
+# client matches by name or legacy name); the new client's extra rows are listed in <out>/module-rows.txt.
 COMBAT	Aimbot
 COMBAT	AntiBot
 COMBAT	AntiKnockBack
@@ -8,13 +10,9 @@ COMBAT	AutoClicker
 COMBAT	AutoLog
 COMBAT	BowAimbot
 COMBAT	Criticals
-COMBAT	FastBow
 COMBAT	HitSounds
-COMBAT	InfiniteAura
 COMBAT	InteractRange
 COMBAT	KillAura
-COMBAT	NewAura
-COMBAT	Regen
 COMBAT	Teams
 COMBAT	WTap
 GUI	ActiveMods
@@ -40,20 +38,14 @@ ITEM	InvManager
 MISC	AntiLevitation
 MISC	AutoReconnect
 MISC	ChatCleaner
-MISC	ChatFilter
 MISC	DebugSpeed
 MISC	FakeForge
-MISC	GameIdler
 MISC	GamePlay
-MISC	Jargon
 MISC	Murderer
 MISC	NickNameDetector
 MISC	NoteblockPlayer
 MISC	Packet dumper
 MISC	PacketEssentials
-MISC	PortalGodMode
-MISC	Spammer
-MISC	StaffRepealer
 MISC	Unstuck
 MOVEMENT	BlockFly
 MOVEMENT	BoatFly
@@ -96,7 +88,6 @@ RENDER	Cape
 RENDER	ChestESP
 RENDER	DVD Simulator
 RENDER	ESP
-RENDER	FPSBooster
 RENDER	Freecam
 RENDER	Fullbright
 RENDER	ItemPhysics
@@ -113,14 +104,11 @@ RENDER	Waypoints
 RENDER	XRay
 WORLD	AntiCactus
 WORLD	AntiVanish
-WORLD	Auto32k
 WORLD	CakeEater
 WORLD	Disabler
-WORLD	FakeLag
 WORLD	FastBreak
 WORLD	FastPlace
 WORLD	NewChunks
 WORLD	Nuker
-WORLD	ServerCrasher
 WORLD	Timer
 WORLD	Weather
