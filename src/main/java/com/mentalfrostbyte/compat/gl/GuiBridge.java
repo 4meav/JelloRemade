@@ -77,12 +77,15 @@ public final class GuiBridge {
     /**
      * 1.16 {@code ItemRenderer.renderItemIntoGUI(stack, x, y)}: the item's GUI model in the 16 x 16 box at (x, y) of the
      * current modelview (no count or durability bar), with its GL state changes (blend on with 770/771, color white,
-     * alpha test off, depth test on). Drawn at its on-screen size by {@link GuiItemPip}.
+     * alpha test off, depth test on). Drawn at its on-screen size by {@link GuiItemPip}; in world mode (a billboard) as
+     * the item's image on the box, which is what 1.16's flattened item was.
      */
     public static void renderItemIntoGui(ItemStack stack, int x, int y) {
         if (GlWorld.active) {
-            // TODO(B): R5, the item on a world-mode billboard.
-            GlState.warnOnce("item-world", "renderItemIntoGUI in world mode is not drawn yet");
+            TrackingItemStackRenderState item = guiModel(stack);
+            if (item != null) {
+                GlWorld.item(item, x, y, 16.0F, 16.0F);
+            }
         } else if (GlState.target == null) {
             GlState.warnOnce("item-outside-frame", "renderItemIntoGUI outside a Sigma 2D frame dropped");
         } else if (!stack.isEmpty()) {
@@ -107,11 +110,8 @@ public final class GuiBridge {
             return;
         }
 
-        Minecraft mc = Minecraft.getInstance();
-        TrackingItemStackRenderState item = new TrackingItemStackRenderState();
-        // 1.16 resolved the GUI model with no world and no entity.
-        mc.getItemModelResolver().updateForTopItem(item, stack, ItemDisplayContext.GUI, null, null, 0);
-        if (item.isEmpty()) {
+        TrackingItemStackRenderState item = guiModel(stack);
+        if (item == null) {
             return;
         }
 
@@ -121,6 +121,13 @@ public final class GuiBridge {
         GlState.target.addPicturesInPictureState(new GuiItemPip.State(item, x0, y0, x1, y1,
                 (minX + maxX) / 2.0F - (x0 + x1) / 2.0F, (minY + maxY) / 2.0F - (y0 + y1) / 2.0F,
                 maxX - minX, maxY - minY, scissor, bounds));
+    }
+
+    /** The item's GUI model, resolved as 1.16 did (no world, no entity), or null when there is nothing to draw. */
+    private static @Nullable TrackingItemStackRenderState guiModel(ItemStack stack) {
+        TrackingItemStackRenderState item = new TrackingItemStackRenderState();
+        Minecraft.getInstance().getItemModelResolver().updateForTopItem(item, stack, ItemDisplayContext.GUI, null, null, 0);
+        return item.isEmpty() ? null : item;
     }
 
     /**

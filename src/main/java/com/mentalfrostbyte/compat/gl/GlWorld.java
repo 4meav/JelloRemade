@@ -16,6 +16,7 @@ import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.StagedVertexBuffer;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
@@ -503,11 +504,57 @@ final class GlWorld {
         };
     }
 
+    /** Texture for the next {@link #submit} instead of the bound GL texture (world-mode items). */
+    private static @Nullable GpuTextureView externalView;
+    private static @Nullable GpuSampler externalSampler;
+
+    /**
+     * R5: the item's GUI image on the quad {@code (x, y)..(x + w, y + h)} of the current modelview (z = 0), white, with the
+     * current blend, depth and mask state. The image resolution follows the quad's size on screen.
+     */
+    static void item(TrackingItemStackRenderState item, float x, float y, float w, float h) {
+        float[] pos = {x, y, 0.0F, x + w, y, 0.0F, x + w, y + h, 0.0F, x, y + h, 0.0F};
+        clipMatrix.set(toRenderClip).mul(GlState.projection).mul(GlState.modelview);
+        float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+        for (int i = 0; i < 4; i++) {
+            scratch.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], 1.0F);
+            clipMatrix.transform(scratch);
+            if (scratch.w < MIN_W) {
+                return;
+            }
+
+            float px = scratch.x / scratch.w * framebufferWidth / 2.0F;
+            float py = scratch.y / scratch.w * framebufferHeight / 2.0F;
+            minX = Math.min(minX, px);
+            maxX = Math.max(maxX, px);
+            minY = Math.min(minY, py);
+            maxY = Math.max(maxY, py);
+        }
+
+        float extent = Math.max(maxX - minX, maxY - minY);
+        if (!(extent >= 1.0F)) {
+            return;
+        }
+
+        int size = Math.min(512, Math.max(16, (int) Math.ceil(extent)));
+        externalView = WorldItems.draw(item, size, worldFrame);
+        externalSampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        try {
+            // The item image is stored bottom row first: v = 1 at the top (y) edge.
+            float[] uv = {0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.0F, 0.0F, 0.0F};
+            int[] colors = {-1, -1, -1, -1};
+            submit(GL11.GL_QUADS, pos, uv, colors, 4);
+        } finally {
+            externalView = null;
+            externalSampler = null;
+        }
+    }
+
     private static void triangle(float[] clip, float[] uv, int[] colors, int a, int b, int c, int provoking) {
-        boolean textured = GlState.texture2D && GlState.boundTexture != 0;
-        GpuTextureView view = null;
-        GpuSampler sampler = null;
-        if (textured) {
+        boolean textured = externalView != null || GlState.texture2D && GlState.boundTexture != 0;
+        GpuTextureView view = externalView;
+        GpuSampler sampler = externalSampler;
+        if (textured && view == null) {
             CompatTexture tex = GlState.bound();
             view = tex == null ? null : tex.ensureUploaded();
             if (view == null) {
@@ -534,7 +581,8 @@ final class GlWorld {
     /**
      * A wide line: a quad {@code lineWidth} framebuffer px wide around the projected segment (GL wide lines ignore the
      * matrices), clipped to the camera plane first. Smooth shading interpolates the colors along the line.
-     * TODO(B): LINE_SMOOTH fringe, shared with the GUI lines.
+     * GL_LINE_SMOOTH as in the GUI ({@code GlState.emitLine}): a 1 px coverage ramp on each side with blending, a solid
+     * line 1 px wider without.
      */
     private static void line(float[] clip, int[] colors, int a, int b, boolean flat) {
         float[] p = Arrays.copyOfRange(clip, a * 4, a * 4 + 4);
@@ -563,10 +611,10 @@ final class GlWorld {
             return;
         }
 
-        float half = Math.max(1.0F, GlState.lineWidth) / 2.0F;
-        // Perpendicular offset, in NDC per unit of w.
-        float ox = -dy / len * half / halfW;
-        float oy = dx / len * half / halfH;
+        float width = Math.max(1.0F, GlState.lineWidth);
+        // Unit perpendicular in framebuffer px, as NDC per unit of w.
+        float ux = -dy / len / halfW;
+        float uy = dx / len / halfH;
         int mask = maskState();
         if (mask == SKIP) {
             return;
@@ -574,16 +622,36 @@ final class GlWorld {
 
         Draw draw = prepare(SigmaPipelines.world(false, GlState.blend, depthCompare(), maskKind(mask)), null, null, maskKind(mask));
         float alpha = packedState(mask);
-        float p0x = p[0] + ox * p[3], p0y = p[1] + oy * p[3];
-        float p1x = p[0] - ox * p[3], p1y = p[1] - oy * p[3];
-        float q0x = q[0] + ox * q[3], q0y = q[1] + oy * q[3];
-        float q1x = q[0] - ox * q[3], q1y = q[1] - oy * q[3];
-        push(draw, p0x, p0y, p[2], p[3], 0.0F, 0.0F, colorP, alpha);
-        push(draw, p1x, p1y, p[2], p[3], 0.0F, 0.0F, colorP, alpha);
-        push(draw, q1x, q1y, q[2], q[3], 0.0F, 0.0F, colorQ, alpha);
-        push(draw, p0x, p0y, p[2], p[3], 0.0F, 0.0F, colorP, alpha);
-        push(draw, q1x, q1y, q[2], q[3], 0.0F, 0.0F, colorQ, alpha);
-        push(draw, q0x, q0y, q[2], q[3], 0.0F, 0.0F, colorQ, alpha);
+        if (!GlState.lineSmooth) {
+            band(draw, p, q, ux, uy, width / 2.0F, -width / 2.0F, colorP, colorQ, colorP, colorQ, alpha);
+        } else if (!GlState.blend) {
+            band(draw, p, q, ux, uy, width / 2.0F + 0.5F, -width / 2.0F - 0.5F, colorP, colorQ, colorP, colorQ, alpha);
+        } else {
+            float inner = width / 2.0F - 0.5F;
+            float outer = width / 2.0F + 0.5F;
+            int clearP = colorP & 0x00FFFFFF, clearQ = colorQ & 0x00FFFFFF;
+            if (inner > 0.0F) {
+                band(draw, p, q, ux, uy, inner, -inner, colorP, colorQ, colorP, colorQ, alpha);
+            }
+
+            band(draw, p, q, ux, uy, outer, inner, clearP, clearQ, colorP, colorQ, alpha);
+            band(draw, p, q, ux, uy, -inner, -outer, colorP, colorQ, clearP, clearQ, alpha);
+        }
+    }
+
+    /** The part of a line between {@code d0} and {@code d1} px along the perpendicular, colors at (p, d0), (q, d0), (p, d1), (q, d1). */
+    private static void band(Draw draw, float[] p, float[] q, float ux, float uy, float d0, float d1,
+                             int p0, int q0, int p1, int q1, float alpha) {
+        float p0x = p[0] + ux * d0 * p[3], p0y = p[1] + uy * d0 * p[3];
+        float p1x = p[0] + ux * d1 * p[3], p1y = p[1] + uy * d1 * p[3];
+        float q0x = q[0] + ux * d0 * q[3], q0y = q[1] + uy * d0 * q[3];
+        float q1x = q[0] + ux * d1 * q[3], q1y = q[1] + uy * d1 * q[3];
+        push(draw, p0x, p0y, p[2], p[3], 0.0F, 0.0F, p0, alpha);
+        push(draw, p1x, p1y, p[2], p[3], 0.0F, 0.0F, p1, alpha);
+        push(draw, q1x, q1y, q[2], q[3], 0.0F, 0.0F, q1, alpha);
+        push(draw, p0x, p0y, p[2], p[3], 0.0F, 0.0F, p0, alpha);
+        push(draw, q1x, q1y, q[2], q[3], 0.0F, 0.0F, q1, alpha);
+        push(draw, q0x, q0y, q[2], q[3], 0.0F, 0.0F, q0, alpha);
     }
 
     /** A point of {@code pointSize} framebuffer px: square, or a disc with POINT_SMOOTH. */
@@ -612,16 +680,34 @@ final class GlWorld {
             return;
         }
 
-        int segments = Math.max(12, Math.min(96, (int) Math.ceil(radius * 4.0F)));
-        float px = x + sx, py = y;
+        // As the GUI points: full alpha to radius - 0.5 px, falling to 0 at radius + 0.5 px (solid to + 0.5 without blending).
+        float outer = radius + 0.5F;
+        float inner = GlState.blend ? radius - 0.5F : outer;
+        float ox = sx / radius * outer, oy = sy / radius * outer;
+        float ix = sx / radius * inner, iy = sy / radius * inner;
+        int clear = color & 0x00FFFFFF;
+        int segments = Math.max(12, Math.min(128, (int) Math.ceil(outer * 4.0F)));
+        float pcos = 1.0F, psin = 0.0F;
         for (int s = 1; s <= segments; s++) {
             double ang = Math.PI * 2.0 * s / segments;
-            float qx = x + (float) Math.cos(ang) * sx, qy = y + (float) Math.sin(ang) * sy;
-            push(draw, x, y, z, w, 0.0F, 0.0F, color, alpha);
-            push(draw, px, py, z, w, 0.0F, 0.0F, color, alpha);
-            push(draw, qx, qy, z, w, 0.0F, 0.0F, color, alpha);
-            px = qx;
-            py = qy;
+            float qcos = (float) Math.cos(ang), qsin = (float) Math.sin(ang);
+            if (inner > 0.0F) {
+                push(draw, x, y, z, w, 0.0F, 0.0F, color, alpha);
+                push(draw, x + pcos * ix, y + psin * iy, z, w, 0.0F, 0.0F, color, alpha);
+                push(draw, x + qcos * ix, y + qsin * iy, z, w, 0.0F, 0.0F, color, alpha);
+            }
+
+            if (outer > inner) {
+                push(draw, x + pcos * ix, y + psin * iy, z, w, 0.0F, 0.0F, color, alpha);
+                push(draw, x + pcos * ox, y + psin * oy, z, w, 0.0F, 0.0F, clear, alpha);
+                push(draw, x + qcos * ox, y + qsin * oy, z, w, 0.0F, 0.0F, clear, alpha);
+                push(draw, x + pcos * ix, y + psin * iy, z, w, 0.0F, 0.0F, color, alpha);
+                push(draw, x + qcos * ox, y + qsin * oy, z, w, 0.0F, 0.0F, clear, alpha);
+                push(draw, x + qcos * ix, y + qsin * iy, z, w, 0.0F, 0.0F, color, alpha);
+            }
+
+            pcos = qcos;
+            psin = qsin;
         }
     }
 
