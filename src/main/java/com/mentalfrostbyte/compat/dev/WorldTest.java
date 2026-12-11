@@ -9,6 +9,9 @@ import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.world.item.ItemStack;
+import com.mentalfrostbyte.jello.managers.SoundManager;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.Items;
 import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -120,6 +123,15 @@ public final class WorldTest {
                 stand.setGlowingTag(true);
                 server.overworld().addFreshEntity(stand);
             });
+        }
+
+        if (ticksInWorld == 20) {
+            // Every Sigma UI sound once (sounds.json): the log shows "unknown soundEvent" for any that is missing.
+            for (int i = 0; i < SoundManager.VALID_SOUNDS.size(); i++) {
+                String name = SoundManager.VALID_SOUNDS.get(i);
+                mc.getSoundManager().playDelayed(SimpleSoundInstance.forUI(
+                        SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("sigma", "ui." + name)), 1.0F), i * 8);
+            }
         }
 
         if (ticksInWorld == 100 && SCREENSHOT_PATH != null && !captured) {

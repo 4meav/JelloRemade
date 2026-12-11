@@ -847,18 +847,24 @@ public final class GL11 {
      * Framebuffer readback. TODO(B): FramebufferReadback service (doc 04 section 6.2); until then the buffer is
      * filled with zeros.
      */
+    /**
+     * Reads the main render target (GL_RGBA, GL_RGB or GL_BGRA unsigned bytes, GL layout); see
+     * {@link FramebufferReadback}. Pixels outside the target, or of other formats, read as zero.
+     */
     public static void glReadPixels(int x, int y, int width, int height, int format, int type, ByteBuffer pixels) {
-        GlState.unsupported("glReadPixels");
         for (int i = pixels.position(); i < pixels.limit(); i++) {
             pixels.put(i, (byte) 0);
+        }
+
+        if (!FramebufferReadback.read(x, y, width, height, format, type, pixels)) {
+            GlState.unsupported("glReadPixels(format " + format + ", type " + type + ")");
         }
     }
 
     public static void glReadPixels(int x, int y, int width, int height, int format, int type, IntBuffer pixels) {
-        GlState.unsupported("glReadPixels");
-        for (int i = pixels.position(); i < pixels.limit(); i++) {
-            pixels.put(i, 0);
-        }
+        ByteBuffer bytes = ByteBuffer.allocateDirect(pixels.remaining() * 4).order(java.nio.ByteOrder.nativeOrder());
+        glReadPixels(x, y, width, height, format, type, bytes);
+        pixels.duplicate().put(bytes.asIntBuffer());
     }
 
     public static void glFlush() {

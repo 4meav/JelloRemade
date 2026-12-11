@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 
 /**
@@ -44,6 +45,23 @@ public final class GuiBridge {
             return;
         }
 
+        EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        EntityRenderState state = dispatcher.getRenderer(entity).createRenderState(entity, 1.0F);
+        drawEntityState(x, y, scale, state, entity.getBbHeight(), new Quaternionf());
+    }
+
+    /**
+     * As {@link #drawEntity}, for a render state built without an entity (no level, e.g. a player model from the main
+     * menu). {@code boxHeight} is the entity height in blocks (the picture box is sized from it); {@code extraRotation}
+     * is applied after the upright flip (1.16 code that tilted the model towards the mouse).
+     */
+    public static void drawEntityState(float x, float y, float scale, EntityRenderState state, float boxHeight,
+                                       Quaternionfc extraRotation) {
+        if (GlState.target == null) {
+            GlState.warnOnce("entity-outside-frame", "drawEntityOnScreen outside a Sigma 2D frame dropped");
+            return;
+        }
+
         GlState.flushBatch();
         Vector3f feet = GlState.modelview.transformPosition(x, y, 0.0F, new Vector3f());
         Vector3f unit = GlState.modelview.transformDirection(1.0F, 0.0F, 0.0F, new Vector3f());
@@ -52,14 +70,12 @@ public final class GuiBridge {
             return;
         }
 
-        EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
-        EntityRenderState state = dispatcher.getRenderer(entity).createRenderState(entity, 1.0F);
         state.shadowPieces.clear();
         state.outlineColor = 0;
         state.lightCoords = FULL_BRIGHT;
 
         // A box around the model with room for held items and poses; the model is placed inside it by translation.
-        float height = Math.max(entity.getBbHeight(), 1.0F) * size;
+        float height = Math.max(boxHeight, 1.0F) * size;
         int x0 = (int) Math.floor(feet.x - height);
         int x1 = (int) Math.ceil(feet.x + height);
         int y0 = (int) Math.floor(feet.y - height * 1.5F);
@@ -69,7 +85,7 @@ public final class GuiBridge {
         // The picture-in-picture renderer scales by size and puts the origin at the box centre (y down), then rotates
         // the model upright, as 1.16's scale(1, 1, -1) + ZP 180.
         Vector3f translation = new Vector3f((feet.x - centerX) / size, (feet.y - centerY) / size, 0.0F);
-        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
+        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).mul(extraRotation);
         GlState.target.addPicturesInPictureState(
                 new GuiEntityRenderState(state, translation, rotation, null, x0, y0, x1, y1, size, scissor()));
     }
