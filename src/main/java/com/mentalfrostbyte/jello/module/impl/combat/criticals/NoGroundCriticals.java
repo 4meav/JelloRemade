@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventJump;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventStep;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
@@ -20,7 +21,15 @@ import team.sdhq.eventBus.annotations.priority.HigherPriority;
  * Changes from upstream: the state machine runs on the pre-motion event only (upstream ran it for pre and post, so
  * every stage advanced twice a tick and the post call edited a packet already built); the "walking on liquid" check
  * reads the fluid under the player instead of Jesus's static.
+ * <p>
+ * Does not work on a 26.3 server (checked in game, M1DevCheck): the packets reach the server as intended (rise 0.065,
+ * fall back with {@code onGround=false}, fall distance 0.065), but the server's own player tick
+ * ({@code ServerGamePacketListenerImpl.tickPlayer} → {@code ServerPlayer.doTick}) sets {@code onGround} again while the
+ * player rests on a block, so hits a tick or more later are not critical. Packet criticals work because their fall and
+ * the attack arrive in the same tick. A rework would have to hover above the block (upstream's "Hover" idea).
  */
+// Ported, but a 26.3 server does not give these crits (see the class javadoc). Kept for old configs; P2: rework.
+@InDevelopment
 public class NoGroundCriticals extends Module {
     private int stage;
     private boolean oldHypixel;

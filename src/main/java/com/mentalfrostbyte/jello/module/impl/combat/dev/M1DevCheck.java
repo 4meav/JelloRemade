@@ -370,27 +370,10 @@ public final class M1DevCheck {
         add("Criticals Hypixel wait", null_(), null, 40, false);
         add("Criticals Packet: no fall damage, still connected", null_(),
                 () -> mc.player.getHealth() >= playerHealth && mc.getConnection() != null, 5, true);
-        add("Criticals select NoGround", () -> {
+        add("Criticals off", () -> {
             modeSetting(Criticals.class, "Packet", "Mode", "Basic");
-            mode(Criticals.class, "NoGround");
-        }, null, 30, false);
-        add("Criticals NoGround hit is critical", () -> {
-            aimAtGolem();
-            golemHealth = golem().getHealth();
-            click();
-        }, () -> golemHealth - golem().getHealth() > 9.5F, 20, true);
-        add("Criticals NoGround second hit is critical too", () -> {
-            aimAtGolem();
-            golemHealth = golem().getHealth();
-            click();
-        }, null, 30, false);
-        add("Criticals NoGround check second hit", null_(), () -> golemHealth - golem().getHealth() > 9.5F, 5, true);
-        add("Criticals NoGround off", () -> {
-            mode(Criticals.class, "Packet");
             disable(Criticals.class);
-        }, null, 40, false);
-        add("Criticals NoGround: no fall damage, still connected", null_(),
-                () -> mc.player.getHealth() >= playerHealth && mc.getConnection() != null, 5, true);
+        }, null, 10, false);
 
         // InteractRange: golem moved to 5 blocks; base reach 3 misses it, Range 6 reaches it.
         add("move golem to 5 blocks", () -> cmd("tp @e[type=minecraft:iron_golem] ~ ~ ~5"), null, 20, false);
@@ -549,9 +532,12 @@ public final class M1DevCheck {
             mc.player.setYRot(180.0F);
             mc.options.keyUse.setDown(true);
         }, () -> mc.player.isUsingItem() && Math.abs(Mth.wrapDegrees(mc.player.getYRot() - yawTo(golem()))) < 10.0F, 40, true);
+        // The visible step already sent the aimed yaw; look away for real first, or the silent aim equals the last
+        // sent rotation and vanilla sends no rotation packet to check.
         add("BowAimbot Silent", () -> {
             mc.options.keyUse.setDown(false);
             setting(BowAimbot.class, "Silent", true);
+            mc.player.setYRot(180.0F);
         }, null, 10, false);
         add("BowAimbot Silent sends the aim and keeps the view", () -> {
             mc.player.setYRot(180.0F);
@@ -653,6 +639,21 @@ public final class M1DevCheck {
         return null;
     }
 
+    /** The integrated server's view of the player (racy read, diagnostics only). */
+    private static String serverState() {
+        Minecraft mc = Minecraft.getInstance();
+        IntegratedServer server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) {
+            return "no server";
+        }
+        ServerPlayer player = server.getPlayerList().getPlayer(mc.player.getUUID());
+        if (player == null) {
+            return "no server player";
+        }
+        return "y=" + player.getY() + " fallDistance=" + player.fallDistance + " onGround=" + player.onGround()
+                + " sprinting=" + player.isSprinting() + " clientY=" + mc.player.getY();
+    }
+
     private static float yawTo(Entity entity) {
         Vec3 eye = Minecraft.getInstance().player.getEyePosition();
         return (float) (Math.atan2(entity.getZ() - eye.z, entity.getX() - eye.x) * 180.0 / Math.PI) - 90.0F;
@@ -751,6 +752,22 @@ public final class M1DevCheck {
         String line = (pass ? "PASS " : "FAIL ") + what;
         results.add(line);
         LOGGER.info("[M1TEST] {}", line);
+        if (!pass) {
+            StringBuilder moves = new StringBuilder();
+            int shown = 0;
+            for (int i = sent.size() - 1; i >= 0 && shown < 16; i--) {
+                if (sent.get(i) instanceof ServerboundMovePlayerPacket move) {
+                    moves.insert(0, String.format(" | %s y=%s ground=%s yaw=%s", move.getClass().getSimpleName(),
+                            move.hasPosition() ? Double.toString(move.getY(0.0)) : "-", move.isOnGround(),
+                            move.hasRotation() ? String.format("%.1f", move.getYRot(0.0F)) : "-"));
+                    shown++;
+                } else if (sent.get(i) instanceof ServerboundAttackPacket) {
+                    moves.insert(0, " | ATTACK");
+                }
+            }
+            LOGGER.info("[M1TEST] last moves:{}", moves);
+            LOGGER.info("[M1TEST] server: {}", serverState());
+        }
         if (OUT_DIR != null) {
             String slug = what.replaceAll(" \\(.*", "").toLowerCase().replaceAll("[^a-z0-9]+", "-");
             File file = new File(OUT_DIR, LocalTime.now().format(TIME) + "-" + slug + (pass ? "" : "-FAIL") + ".png");
