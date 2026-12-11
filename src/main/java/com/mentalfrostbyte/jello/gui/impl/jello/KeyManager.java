@@ -3,7 +3,13 @@ package com.mentalfrostbyte.jello.gui.impl.jello;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -90,6 +96,50 @@ public class KeyManager {
             }
         }
         return null;
+    }
+
+    /**
+     * A key or mouse button went down (the old {@code ModuleKeyPress.press}): toggles the modules bound to
+     * {@code keyName} and opens the bound Sigma screen. Called by the core input hooks with no screen open, on the
+     * first press only (the old client also toggled on key repeat, so holding a bind flickered the module).
+     */
+    public void press(String keyName) {
+        for (Bound bound : this.getBindedObjects(keyName)) {
+            switch (bound.getKeybindType()) {
+                case MODULE -> bound.module().toggle();
+                case SCREEN -> openScreen(bound.screen());
+            }
+        }
+    }
+
+    /**
+     * Input-hook entry point: {@link #press(String)} on the current module manager's binds, except in "No addons"
+     * mode and before a mode is picked.
+     */
+    public static void dispatchPress(String keyName) {
+        Client client = Client.getInstance();
+        if (client.clientMode != ClientMode.NOADDONS && client.moduleManager != null) {
+            client.moduleManager.getKeyManager().press(keyName);
+        }
+    }
+
+    /** Opens the Sigma screen with this old display name ("Click GUI", ...) through its vanilla holder screen. */
+    private static void openScreen(String screenName) {
+        GuiManager guiManager = Client.getInstance().guiManager;
+        Class<? extends Screen> holder = guiManager != null ? guiManager.method33477(screenName) : null;
+        if (holder == null) {
+            return;
+        }
+
+        try {
+            String title = GuiManager.screenToScreenName.getOrDefault(holder, screenName);
+            Screen screen = holder.getDeclaredConstructor(Component.class).newInstance(Component.literal(title));
+            if (guiManager.hasReplacement(screen)) {
+                Minecraft.getInstance().gui.setScreen(screen);
+            }
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            Client.logger.warn("Could not open screen {}", screenName, exception);
+        }
     }
 
     /** Every bind on {@code keyName}, in bind order. */
