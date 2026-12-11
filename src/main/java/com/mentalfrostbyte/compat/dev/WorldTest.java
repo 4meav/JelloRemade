@@ -2,6 +2,7 @@ package com.mentalfrostbyte.compat.dev;
 
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
+import com.mentalfrostbyte.jello.module.impl.render.jello.esp.util.Class2329;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
@@ -163,7 +164,7 @@ public final class WorldTest {
         BoundingBox outlined = new BoundingBox(bx - 3.0 - cam.x, by - cam.y, bz - 0.5 - cam.z, bx - 2.0 - cam.x, by + 1.0 - cam.y, bz + 0.5 - cam.z);
         RenderUtil.method11476();
         RenderUtil.render3DColoredBox(outlined, 0xFFFFFFFF);
-        RenderUtil.method11477(GL11.GL_NOTEQUAL);
+        RenderUtil.method11477(Class2329.field15941);
         RenderUtil.renderWireframeBox(outlined, 6.0F, 0xFFFFD000);
         RenderUtil.method11478();
         TextureImpl.unbind();
@@ -171,11 +172,7 @@ public final class WorldTest {
         // Entity silhouette mask as Jello Shadow ESP: a halo around each glowing armor stand, drawn outside its silhouette.
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity instanceof ArmorStand) {
-                GL11.glPushMatrix();
-                GL11.glEnable(GL11.GL_STENCIL_TEST);
-                SigmaFrame.useEntityOutlineMask();
-                GL11.glStencilMask(0);
-                GL11.glStencilFunc(GL11.GL_NOTEQUAL, 1, 1);
+                RenderUtil.useEntityOutlineMask(Class2329.field15941);
                 GL11.glPushMatrix();
                 GL11.glTranslated(entity.getX() - cam.x, entity.getY() + entity.getBbHeight() / 2.0 - cam.y, entity.getZ() - cam.z);
                 GL11.glRotatef(-camera.yRot(), 0.0F, 1.0F, 0.0F);

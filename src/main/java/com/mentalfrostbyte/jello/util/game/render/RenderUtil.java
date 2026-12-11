@@ -7,6 +7,7 @@ import com.mentalfrostbyte.compat.gl.Tessellator116;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.buttons.keybind.Keys;
+import com.mentalfrostbyte.jello.module.impl.render.jello.esp.util.Class2329;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -32,8 +33,7 @@ import static com.mentalfrostbyte.compat.gl.GL11.GL_SCISSOR_TEST;
 /**
  * Sigma's 2D drawing helpers, ported verbatim on top of the compat GL layer ({@code compat.gl}).
  * <p>
- * {@code method11477(Class2329)} takes the stencil function as an int instead ({@link #method11477(int)}): the enum
- * lives in M4's module package.
+ * {@link #method11477(int)} and {@link #useEntityOutlineMask(Class2329)} are new (lane B).
  * The dead {@code drawCircle(boolean, ...)} (KillAuraOG has its own copy) is not ported.
  */
 public class RenderUtil {
@@ -97,15 +97,35 @@ public class RenderUtil {
         field18461 = true;
     }
 
+    public static void method11477(Class2329 var0) {
+        GL11.glColorMask(true, true, true, true);
+        GL11.glDepthMask(true);
+        GL11.glStencilMask(0);
+        GL11.glStencilFunc(var0 != Class2329.field15940 ? 517 : 514, 1, 1);
+    }
+
     /**
-     * 1.16 {@code method11477(Class2329)} (switch a mask to testing) with the stencil function passed directly:
-     * {@code 514} (GL_EQUAL, draw inside the mask) or {@code 517} (GL_NOTEQUAL, draw outside it).
+     * {@link #method11477(Class2329)} with the stencil function passed directly: {@code 514} (GL_EQUAL, draw inside
+     * the mask) or {@code 517} (GL_NOTEQUAL, draw outside it).
      */
     public static void method11477(int stencilFunc) {
         GL11.glColorMask(true, true, true, true);
         GL11.glDepthMask(true);
         GL11.glStencilMask(0);
         GL11.glStencilFunc(stencilFunc, 1, 1);
+    }
+
+    /**
+     * New (R4, Jello Shadow ESP): replaces {@code method11476()} + re-rendering the entities into the stencil +
+     * {@code method11477(mode)}. In world mode the mask becomes the silhouettes vanilla drew into its entity outline
+     * target this frame (entities that glow, e.g. through {@code EntityGlow}); then draws are tested against it as
+     * after {@code method11477(mode)}. Close with {@link #method11478()}.
+     */
+    public static void useEntityOutlineMask(Class2329 mode) {
+        GL11.glPushMatrix();
+        GL11.glEnable(2960);
+        SigmaFrame.useEntityOutlineMask();
+        method11477(mode);
     }
 
     public static void method11478() {
