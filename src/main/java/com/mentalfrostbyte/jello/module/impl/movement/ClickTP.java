@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.movement;
 
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.movement.clicktp.BasicClickTP;
@@ -22,7 +21,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * ray. Drawn with the GL11 compat layer inside {@link EventRender3D}, as upstream. Unlike upstream, a ray that hits
  * nothing gives no target (upstream drew at, and teleported to, the end of the ray, or crashed on a null hit).
  */
-@InDevelopment
 public class ClickTP extends ModuleWithModuleSettings {
     private final NumberSetting<Float> maxRange;
 
