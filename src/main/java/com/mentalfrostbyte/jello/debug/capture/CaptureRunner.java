@@ -329,7 +329,6 @@ public final class CaptureRunner {
                 switch (a[0]) {
                     case "none" -> {
                         gallery = null;
-                        backdrop = false;
                         mc.gui.setScreen(null);
                     }
                     case "gallery" -> {
