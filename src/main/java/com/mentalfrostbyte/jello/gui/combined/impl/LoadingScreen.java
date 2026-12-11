@@ -48,8 +48,17 @@ public class LoadingScreen extends LoadingOverlay {
         this.exceptionHandler = exceptionHandler;
         this.reloading = reloading;
 
-        // Loaded straight from the jar: these are needed before the first resource reload finishes.
-        // PORT: loaded once; the old constructor reloaded (and leaked) them on every reload.
+        loadTextures();
+    }
+
+    /**
+     * Loads {@link #sigmaLogo}, {@link #back} and {@link #background} straight from the jar, once.
+     * <p>
+     * PORT: the old constructor loaded them (again on every reload, leaking the previous ones). They are
+     * also what {@code SwitchScreen} draws, and the startup reload may keep vanilla's overlay
+     * ({@code GuiManager.replaceVanillaOverlay}), so GuiManager also calls this at startup.
+     */
+    public static void loadTextures() {
         if (sigmaLogo == null) {
             sigmaLogo = Resources.loadTexture("com/mentalfrostbyte/gui/resources/sigma/logo.png");
             back = Resources.loadTexture("com/mentalfrostbyte/gui/resources/loading/back.png");

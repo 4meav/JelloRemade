@@ -5,31 +5,53 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
+import com.mentalfrostbyte.jello.managers.util.profile.Profile;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import team.sdhq.eventBus.EventBus;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Owns the module instances of the current {@link ClientMode}, their event-bus registration, and the module part of
  * the config ({@code "mods"}) and keybinds.
  * <p>
  * Module state lives in {@code "mods"}: {@code [{"name", "enabled", "allowed", "options": [...], "sub-options": {...}}]},
- * matched by exact display name. The same shape is used by {@code sigma5/config.json} and by profile files.
+ * matched by exact display name. The same shape is used by {@code sigma5/config.json} and by profile files
+ * ({@code sigma5/profiles/*.profile}, {@link ProfileManager}); the current profile wins, as in the old client.
  */
 public class ModuleManager {
+    public static final String DEFAULT_PROFILE = "Default";
+    public static final String CLASSIC_PROFILE = "Classic";
+
     private final Map<Class<? extends Module>, Module> moduleMap = new LinkedHashMap<>();
     private final Map<String, Module> modulesByName = new LinkedHashMap<>();
+    /** Old names of renamed modules ({@link Module#getLegacyNames()}); a current name always wins. */
+    private final Map<String, Module> modulesByLegacyName = new LinkedHashMap<>();
     private final List<Module> modules = new ArrayList<>();
     private KeyManager keyManager = new KeyManager(false);
+    private final Supplier<ProfileManager> profileFactory;
+    private ProfileManager profile;
+
+    public ModuleManager() {
+        this(ProfileManager::new);
+    }
+
+    /** For tests: profiles come from {@code profileFactory} instead of {@code sigma5/profiles}. */
+    ModuleManager(Supplier<ProfileManager> profileFactory) {
+        this.profileFactory = profileFactory;
+    }
 
     /**
      * Unregisters every module (and every mode of a {@link ModuleWithModuleSettings}) from the event bus and forgets
@@ -43,6 +65,7 @@ public class ModuleManager {
         this.modules.clear();
         this.moduleMap.clear();
         this.modulesByName.clear();
+        this.modulesByLegacyName.clear();
     }
 
     /**
@@ -77,6 +100,17 @@ public class ModuleManager {
             this.moduleMap.put(module.getClass(), module);
             this.modules.add(module);
         }
+
+        for (Module module : this.modules) {
+            for (String legacyName : module.getLegacyNames()) {
+                if (this.modulesByName.containsKey(legacyName)) {
+                    Client.logger.warn("Ignoring legacy name {} of {}: a current module has that name", legacyName, module.getName());
+                } else if (this.modulesByLegacyName.putIfAbsent(legacyName, module) != null) {
+                    Client.logger.warn("Ignoring legacy name {} of {}: {} already claims it",
+                            legacyName, module.getName(), this.modulesByLegacyName.get(legacyName).getName());
+                }
+            }
+        }
     }
 
     public Map<Class<? extends Module>, Module> getModuleMap() {
@@ -97,9 +131,10 @@ public class ModuleManager {
         return (T) this.moduleMap.get(module);
     }
 
-    /** The module with this exact display name, or null. */
+    /** The module with this exact display name, else the one that had it as a legacy name, else null. */
     public Module getModuleByName(String name) {
-        return this.modulesByName.get(name);
+        Module module = this.modulesByName.get(name);
+        return module != null ? module : this.modulesByLegacyName.get(name);
     }
 
     public List<Module> getModulesByCategory(ModuleCategory category) {
@@ -126,17 +161,23 @@ public class ModuleManager {
 
         JsonElement mods = json == null ? null : json.get("mods");
         if (mods != null && mods.isJsonArray()) {
+            Set<String> currentNames = new HashSet<>();
             for (JsonElement element : mods.getAsJsonArray()) {
-                if (element == null || !element.isJsonObject()) {
+                String name = entryName(element);
+                if (name != null && this.modulesByName.containsKey(name)) {
+                    currentNames.add(name);
+                }
+            }
+
+            for (JsonElement element : mods.getAsJsonArray()) {
+                String name = entryName(element);
+                Module module = name != null ? this.getModuleByName(name) : null;
+                // An entry under an old name is skipped when the same array also has one under the current name.
+                if (module == null || !name.equals(module.getName()) && currentNames.contains(module.getName())) {
                     continue;
                 }
 
                 JsonObject moduleObject = element.getAsJsonObject();
-                JsonElement name = moduleObject.get("name");
-                Module module = name != null && name.isJsonPrimitive() ? this.modulesByName.get(name.getAsString()) : null;
-                if (module == null) {
-                    continue;
-                }
 
                 try {
                     module.initialize(moduleObject);
@@ -180,26 +221,73 @@ public class ModuleManager {
     }
 
     /**
-     * Loads module state and keybinds from the client config at startup: the {@code "mods"} array, then
-     * {@code "keybinds"}. With {@code freshConfig}, Right Shift opens the Click GUI.
+     * Loads module state and keybinds at startup, like the old client: the profile named by the config's
+     * {@code "profile"} key ({@code "Classic"} in Classic mode) supplies the modules. A profile without a
+     * {@code "mods"} array (a new or unreadable one) falls back to the config's own {@code "mods"}. Keybinds come from
+     * the config. With {@code freshConfig}, Right Shift opens the Click GUI.
      */
     public void loadProfileFromJSON(JsonObject json, boolean freshConfig) {
         this.keyManager = new KeyManager(freshConfig);
 
-        // TODO(merge): with F3's ProfileManager on main, load the active profile here like the old client
-        // ("profile" key, forced to "Classic" in CLASSIC mode); the profile's modConfig then overrides "mods".
-        this.load(json);
+        String profileName = Client.getInstance().clientMode == ClientMode.CLASSIC ? CLASSIC_PROFILE : readProfileName(json);
+        JsonObject modules = json;
+        try {
+            this.profile = this.profileFactory.get();
+            this.profile.loadProfile(profileName);
+            Profile current = this.profile.getCurrentConfig();
+            if (current != null && current.moduleConfig != null && current.moduleConfig.has("mods")) {
+                modules = current.moduleConfig;
+            }
+        } catch (IOException | RuntimeException exception) {
+            Client.logger.warn("Could not load profiles!", exception);
+        }
+
+        this.load(modules);
         this.keyManager.load(json, this::getModuleByName);
     }
 
     /**
-     * Saves module state and keybinds into the client config (was {@code method14660}).
+     * Saves module state into the current profile (written through {@link ProfileManager}, which no longer deletes
+     * every profile first) and into the config, plus the {@code "profile"} name and keybinds (was
+     * {@code method14660}).
      */
     public void saveAll(JsonObject json) {
         this.writeModules(json);
+
+        ProfileManager profiles = this.profile;
+        Profile current = profiles != null ? profiles.getCurrentConfig() : null;
+        if (current != null) {
+            json.addProperty("profile", current.profileName);
+            current.moduleConfig = this.writeModules(new JsonObject());
+            try {
+                profiles.saveAndReplaceConfigs();
+            } catch (IOException | RuntimeException exception) {
+                Client.logger.warn("Unable to save mod profiles...", exception);
+            }
+        }
+
         this.keyManager.getKeybindsJSONObject(json);
-        // TODO(merge): also save the current profile through F3's ProfileManager (write only that profile; the old
-        // client deleted every profile first).
+    }
+
+    /** The profile manager; null until {@link #loadProfileFromJSON(JsonObject, boolean)}. */
+    public ProfileManager getConfigurationManager() {
+        return this.profile;
+    }
+
+    private static String entryName(JsonElement element) {
+        if (element == null || !element.isJsonObject()) {
+            return null;
+        }
+        JsonElement name = element.getAsJsonObject().get("name");
+        return name != null && name.isJsonPrimitive() ? name.getAsString() : null;
+    }
+
+    private static String readProfileName(JsonObject json) {
+        JsonElement name = json == null ? null : json.get("profile");
+        if (name != null && name.isJsonPrimitive() && !name.getAsString().isBlank()) {
+            return name.getAsString();
+        }
+        return DEFAULT_PROFILE;
     }
 
     private static void unregisterFromBus(Module module) {

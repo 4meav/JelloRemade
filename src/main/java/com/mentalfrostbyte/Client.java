@@ -2,10 +2,22 @@ package com.mentalfrostbyte;
 
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.config.ConfigIO;
+import com.mentalfrostbyte.jello.managers.AccountManager;
+import com.mentalfrostbyte.jello.managers.BotManager;
+import com.mentalfrostbyte.jello.managers.CommandManager;
+import com.mentalfrostbyte.jello.managers.FriendManager;
+import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
+import com.mentalfrostbyte.jello.managers.MusicManager;
 import com.mentalfrostbyte.jello.managers.NotificationManager;
+import com.mentalfrostbyte.jello.managers.SoundManager;
+import com.mentalfrostbyte.jello.managers.WaypointsManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mentalfrostbyte.jello.util.game.player.tracker.MinerTracker;
+import com.mentalfrostbyte.jello.util.game.player.tracker.PlayerStateTracker;
+import com.mentalfrostbyte.jello.util.game.player.tracker.SlotChangeTracker;
+import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
 import net.fabricmc.loader.api.FabricLoader;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -49,20 +61,23 @@ public class Client {
     /** True when there was no readable {@code config.json} at startup. */
     public boolean freshConfig;
 
+    /** Null until a mode is picked ({@link #setupClient(ClientMode)}). */
     public ModuleManager moduleManager;
-    /** Created in {@link #start()}; never null afterwards (a placeholder until F3/M6's manager lands). */
+    // The managers below are created in start() and are never null afterwards.
+    public GuiManager guiManager;
+    public BotManager botManager;
+    public CommandManager commandManager;
+    public FriendManager friendManager;
+    public MusicManager musicManager;
+    public SoundManager soundManager;
     public NotificationManager notificationManager;
-    // TODO(merge): manager fields from lanes F3 and F4, enabled once they are on main:
-    // public GuiManager guiManager;            (F4)
-    // public BotManager botManager;            (F3)
-    // public CommandManager commandManager;    (F3)
-    // public FriendManager friendManager;      (F3)
-    // public SoundManager soundManager;        (F3)
-    // public AccountManager accountManager;    (F3)
-    // public PlayerStateTracker playerTracker; (F3)
-    // public SlotChangeTracker slotChangeTracker; (F3; the old client never created it)
-    // public WaypointsManager waypointsManager; (F3)
-    // public MinerTracker minerTracker;        (F3)
+    public AccountManager accountManager;
+    public PlayerStateTracker playerTracker;
+    /** The old client declared it but never created it, so its listener never ran. */
+    public SlotChangeTracker slotChangeTracker;
+    public WaypointsManager waypointsManager;
+    public BlurEngine blurEngine;
+    public MinerTracker minerTracker;
 
     public static boolean dontRenderHand = false;
     public boolean loading = true;
@@ -100,19 +115,32 @@ public class Client {
             this.config = new JsonObject();
         }
 
-        // TODO(merge): create and init the managers in the old order once F3's facades and F4's GuiManager are on main:
-        // guiManager = new GuiManager();
-        // botManager = new BotManager(); botManager.init();
-        // commandManager = new CommandManager(); commandManager.init();
-        // friendManager = new FriendManager(); friendManager.init();
-        // soundManager = new SoundManager(); soundManager.init();
-        notificationManager = new NotificationManager();
-        notificationManager.init();
-        // accountManager = new AccountManager(); accountManager.init();
-        // playerTracker = new PlayerStateTracker(); playerTracker.init();
-        // slotChangeTracker = new SlotChangeTracker(); slotChangeTracker.init();
-        // waypointsManager = new WaypointsManager(); waypointsManager.init();
-        // minerTracker = new MinerTracker(); minerTracker.init();
+        // The old order (ViaManager and JelloAI are dropped: ViaFabricPlus and later work).
+        this.guiManager = new GuiManager();
+        this.botManager = new BotManager();
+        this.botManager.init();
+        this.commandManager = new CommandManager();
+        this.commandManager.init();
+        this.friendManager = new FriendManager();
+        this.friendManager.init();
+        this.musicManager = new MusicManager();
+        this.musicManager.init();
+        this.soundManager = new SoundManager();
+        this.soundManager.init();
+        this.notificationManager = new NotificationManager();
+        this.notificationManager.init();
+        this.accountManager = new AccountManager();
+        this.accountManager.init();
+        this.playerTracker = new PlayerStateTracker();
+        this.playerTracker.init();
+        this.slotChangeTracker = new SlotChangeTracker();
+        this.slotChangeTracker.init();
+        this.waypointsManager = new WaypointsManager();
+        this.waypointsManager.init();
+        this.blurEngine = new BlurEngine();
+        this.blurEngine.init();
+        this.minerTracker = new MinerTracker();
+        this.minerTracker.init();
         logger.info("Initialized.");
     }
 
@@ -128,7 +156,7 @@ public class Client {
         this.clientMode = mode;
         this.moduleManager = new ModuleManager();
 
-        // TODO(merge): F4's GuiManager: guiManager.useClassic() in CLASSIC mode, guiManager.useJello() in JELLO mode.
+        // The old client called guiManager.useClassic()/useJello() here; GuiManager now follows clientMode itself.
 
         this.moduleManager.register(mode);
         this.moduleManager.loadProfileFromJSON(this.config, this.freshConfig);
@@ -148,7 +176,9 @@ public class Client {
      */
     public void saveClientData() {
         try {
-            // TODO(merge): if (guiManager != null) guiManager.getUIConfig(config);
+            if (this.guiManager != null) {
+                this.guiManager.getUIConfig(this.config);
+            }
             if (this.moduleManager != null) {
                 this.moduleManager.saveAll(this.config);
             }
