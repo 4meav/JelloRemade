@@ -243,6 +243,10 @@ default boolean clearArea(BlockPos corner1, BlockPos corner2) { return false; }
 ### CR-M6-5: C8 `SigmaHudElement.defaultShown()` (M6 owns C8; additive)
 - **Why:** M6's new P1 elements (Potion Timers, Player Radar) must start hidden, so the default HUD stays the 1.16 one. Users show them in the HUD editor (right-click).
 - **Change:** `default boolean defaultShown() { return true; }`. `HudLayout.defaultsOf` uses it, so a reset also restores the hidden state. Existing elements need no change.
+
+### CR-M6-6: shared `TimerUtil` and `Counter` read `SigmaClock.millis()` (capture-mode behaviour only)
+- They used `System.currentTimeMillis()`. `SigmaClock` is the wall clock in play, so nothing changes there; in capture mode it is lane V's virtual clock, as the old-client rig patched both classes to `CaptureClock`. Why: notification toasts (and every other Sigma stopwatch) animated on wall time while the capture stepped virtual time, so a toast's slide-in depended on frame speed (world/notify at 720p was caught 12 px short of its 1.16 position). Touches F3's facades `util/system/math/counter/{TimerUtil,Counter}` only; a separate commit, so it can be dropped.
+
 ## Lane M2 (movement)
 CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
 - **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.
