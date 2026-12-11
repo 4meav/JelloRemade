@@ -105,6 +105,17 @@ frames 3
 capture esp/search
 disable Search
 
+# Search with Blocks (M4): Holes off, Blocks = obsidian, so both clients box the 5 obsidian blocks. Baseline:
+# esp/search_off. esp/search above records the port's deliberate Holes fix (1.16's Holes never finds a hole: it
+# collects only non-air blocks, then looks for air among them).
+setting Search|Holes|false
+setting Search|Blocks|minecraft:obsidian
+enable Search
+ticks 60
+frames 3
+capture esp/search_blocks
+disable Search
+
 # Projectiles: a snowball in hand (slot 0). Baseline: esp/projectiles_off
 cmd /give @s minecraft:snowball 1
 sleep-real 1000

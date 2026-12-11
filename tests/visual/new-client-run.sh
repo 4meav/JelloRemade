@@ -25,7 +25,9 @@ cd "$ROOT"
 # Fixed user: the old fork's name, and a UUID that picks the same default skin as 1.16. The old fork's "Capture" has
 # an offline UUID with an odd hash, so 1.16 draws slim Alex; 26.x picks DEFAULT_SKINS[floorMod(hash, 18)], and index 0
 # is slim Alex (hash 18). Without these, every run is a random "Player###" with a random skin (the first-person hand).
-./gradlew runClient --console=plain \
+# -PcaptureOffline asks build.gradle's client run to start the JVM with the network off (dead local proxy), as the old
+# fork's run.sh does; Gradle ignores it until build.gradle defines that switch.
+./gradlew runClient --console=plain -PcaptureOffline \
   --args="--width $W --height $H --username Capture --uuid 00000000-0000-0000-0000-000000000012" \
   > "$OUT/client.log" 2>&1 || true
 echo "captured=$(grep -ac '\[capture\] captured' "$OUT/client.log") finished=$(grep -ac '\[capture\] scenario finished' "$OUT/client.log") skipped=$(grep -ac '\[capture\] SKIPPED' "$OUT/client.log")"

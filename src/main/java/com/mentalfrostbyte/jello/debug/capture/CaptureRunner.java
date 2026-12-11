@@ -720,6 +720,21 @@ public final class CaptureRunner {
         for (Setting setting : module.getSettingMap().values()) {
             if (setting.getName().equalsIgnoreCase(name)) {
                 Object current = setting.getCurrentValue();
+                if (current instanceof java.util.List) {
+                    // a list setting (block ids etc.): "a,b,c", loaded through the setting's own JSON form, which both
+                    // clients share ({"value": ["minecraft:obsidian", ...]})
+                    com.google.gson.JsonArray ids = new com.google.gson.JsonArray();
+                    for (String id : value.split("\\s*,\\s*")) {
+                        if (!id.isEmpty()) {
+                            ids.add(id);
+                        }
+                    }
+                    com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+                    json.addProperty("name", setting.getName());
+                    json.add("value", ids);
+                    setting.loadCurrentValueFromJSONObject(json);
+                    return;
+                }
                 setting.setCurrentValue(current instanceof Boolean ? Boolean.valueOf(value)
                         : current instanceof Float ? Float.valueOf(value)
                         : current instanceof Double ? Double.valueOf(value)
