@@ -4,7 +4,9 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.Chunk;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.managers.data.Manager;
+import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.pathing.impl.SigmaPathingService;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -47,6 +49,8 @@ public class WaypointsManager extends Manager {
 			this.pathing = new SigmaPathingService(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("pathing.json"));
 			this.pathing.init();
 			com.mentalfrostbyte.jello.pathing.hud.PathingHud.register(this.pathing);
+			// Lane UX's route on the map and in the world: Baritone's planned path (CR-W1-4) instead of the straight line.
+			RouteOverlay.install(() -> PathingService.get().currentPath());
 			EventBus.register(new AutoWaypoints(this.pathing.config(), this.pathing));
 			com.mentalfrostbyte.jello.pathing.dev.PathingDevHarness.installIfRequested();
 		} catch (RuntimeException | LinkageError e) {

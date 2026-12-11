@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.pathing.dev;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.pathing.BuildSpec;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
@@ -198,7 +199,7 @@ public final class PathingDevHarness {
                     status.state(), status.process(), status.distance(), status.progress(), status.etaTicks(), status.pathIndex(),
                     status.pathLength(), mc.player.blockPosition().toShortString(), status.message())
                     + (this.buildMin != null ? " building=" + PathingService.get().isBuilding() : "")
-                    + " route=" + PathingService.get().currentPath().size());
+                    + " route=" + PathingService.get().currentPath().size() + " overlay=" + overlay());
         }
         if (this.phaseTicks % 1200 == 0) {
             this.screenshot(mc, "t" + this.phaseTicks / 20 + "s");
@@ -255,6 +256,12 @@ public final class PathingDevHarness {
             player.teleportTo(at.getX() + 0.5, surface, at.getZ() + 0.5);
             log("gave 64 cobblestone, moved to surface y=" + surface);
         });
+    }
+
+    /** What lane UX's route overlay draws: planned (Baritone's path) or the straight-line guess, and its point count. */
+    private static String overlay() {
+        RouteOverlay.Route route = RouteOverlay.current();
+        return route == null ? "none" : (route.planned() ? "planned/" : "straight/") + route.points().size();
     }
 
     private void next(Phase phase) {
