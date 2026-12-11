@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.macro.MacroManager;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -112,6 +113,8 @@ public class KeyManager {
                 case SCREEN -> openScreen(bound.getScreenTarget());
             }
         }
+        // Lane CMD: macros bound to this key (MacroManager keeps its own key list, saved in sigma5/macros.json).
+        MacroManager.onKeyPress(keyName);
     }
 
     /**

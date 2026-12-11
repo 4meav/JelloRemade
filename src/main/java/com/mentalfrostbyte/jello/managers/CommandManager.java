@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.command.impl.Bind;
 import com.mentalfrostbyte.jello.command.impl.ClearChat;
 import com.mentalfrostbyte.jello.command.impl.Config;
 import com.mentalfrostbyte.jello.command.impl.Damage;
+import com.mentalfrostbyte.jello.command.impl.Dismount;
 import com.mentalfrostbyte.jello.command.impl.Enchant;
 import com.mentalfrostbyte.jello.command.impl.Enemy;
 import com.mentalfrostbyte.jello.command.impl.EntityDesync;
@@ -15,8 +16,14 @@ import com.mentalfrostbyte.jello.command.impl.Friend;
 import com.mentalfrostbyte.jello.command.impl.HClip;
 import com.mentalfrostbyte.jello.command.impl.Help;
 import com.mentalfrostbyte.jello.command.impl.Hud;
+import com.mentalfrostbyte.jello.command.impl.InventoryCommand;
+import com.mentalfrostbyte.jello.command.impl.MacroCommand;
 import com.mentalfrostbyte.jello.command.impl.Panic;
 import com.mentalfrostbyte.jello.command.impl.Peek;
+import com.mentalfrostbyte.jello.command.impl.SaveMap;
+import com.mentalfrostbyte.jello.command.impl.ServerInfo;
+import com.mentalfrostbyte.jello.command.impl.Spectate;
+import com.mentalfrostbyte.jello.command.impl.Schematics;
 import com.mentalfrostbyte.jello.command.impl.Toggle;
 import com.mentalfrostbyte.jello.command.impl.VClip;
 import com.mentalfrostbyte.jello.command.impl.Waypoints;
@@ -100,6 +107,13 @@ public class CommandManager extends Manager {
 		this.register(new Baritone());
 		this.register(new Waypoints());
 		this.register(new Hud());
+		this.register(new ServerInfo());
+		this.register(new Spectate());
+		this.register(new Dismount());
+		this.register(new InventoryCommand());
+		this.register(new SaveMap());
+		this.register(new MacroCommand());
+		this.register(new Schematics());
 	}
 
 	/** Adds {@code command} and registers a Brigadier literal for its name and each alias. */

@@ -7,8 +7,13 @@ import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.elements.ArmorElement;
+import com.mentalfrostbyte.jello.hud.elements.InventoryElement;
 import com.mentalfrostbyte.jello.hud.elements.PotionTimersElement;
+import com.mentalfrostbyte.jello.hud.elements.TextElement;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -58,7 +63,8 @@ public final class HudCapture {
     private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
     private static final String WORLD = "m6-hud-capture";
     private static final String[] JELLO_MODULES = {
-            "TabGUI", "ActiveMods", "KeyStrokes", "Compass", "Coords", "MiniMap", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
+            "TabGUI", "ActiveMods", "KeyStrokes", "Compass", "Coords", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
+    // MiniMap joins once W1's WaypointsManager.getWaypointHeight is on main (it throws TODO(W1) until then).
     private static final String[] CLASSIC_MODULES = {"TabGUI", "ActiveMods", "ChatCleaner", "AutoRespawn"};
 
     private record Step(long atMs, Runnable action) {
@@ -249,13 +255,121 @@ public final class HudCapture {
             }
         }));
         STEPS.add(new Step(14200, () -> capture(mc, "infohud_creative")));
-        STEPS.add(new Step(14300, () -> {
+        // P1 Armor and Inventory, shown, with a few stacks in the main inventory.
+        STEPS.add(new Step(14250, () -> {
+            show(ArmorElement.ID);
+            show(InventoryElement.ID);
+            command(mc, "item replace entity @s inventory.0 with minecraft:cobblestone 64");
+            command(mc, "item replace entity @s inventory.4 with minecraft:diamond_sword[minecraft:damage=1400]");
+            command(mc, "item replace entity @s inventory.10 with minecraft:golden_apple 5");
+            command(mc, "item replace entity @s inventory.20 with minecraft:ender_pearl 16");
+            command(mc, "item replace entity @s inventory.26 with minecraft:oak_log 23");
+        }));
+        STEPS.add(new Step(14900, () -> capture(mc, "p1_armor_inventory")));
+        STEPS.add(new Step(14950, () -> {
+            HudLayoutStore.reset(ArmorElement.ID);
+            HudLayoutStore.reset(InventoryElement.ID);
+            HudLayoutStore.save();
+        }));
+        STEPS.add(new Step(15000, () -> {
             command(mc, "clear @s");
             command(mc, "gamemode spectator");
         }));
-        STEPS.add(new Step(14500, () -> {
+        STEPS.add(new Step(15100, () -> forceEnable("DVD Simulator")));
+        STEPS.add(new Step(16100, () -> capture(mc, "dvd")));
+        // BrainFreeze: snow over the Jello ClickGUI (lane C1's BrainFreezeOverlay reads the module).
+        STEPS.add(new Step(16200, () -> {
+            forceEnable("BrainFreeze");
+            Client.getInstance().guiManager.openScreenByName("Click GUI");
+        }));
+        STEPS.add(new Step(17700, () -> capture(mc, "brainfreeze")));
+        STEPS.add(new Step(17800, () -> mc.gui.setScreen(null)));
+        // The watermark with no Sigma HUD module after it (how the other lanes' harnesses run).
+        STEPS.add(new Step(17900, () -> {
+            for (Module module : Client.getInstance().moduleManager.getModules()) {
+                if (module.enabled) {
+                    paused.add(module);
+                    module.enabled = false;
+                    EventBus.unregister(module);
+                    module.onDisable();
+                }
+            }
+        }));
+        STEPS.add(new Step(19000, () -> capture(mc, "watermark_only")));
+        STEPS.add(new Step(19100, () -> {
+            for (Module module : paused) {
+                forceEnable(module.getName());
+            }
+            paused.clear();
+        }));
+        // P1 Text: shown, then edited through the editor (double-click, type, Enter).
+        STEPS.add(new Step(19200, () -> {
+            show(TextElement.ID);
+            HudEditorScreen.open();
+        }));
+        STEPS.add(new Step(19800, () -> {
+            HudEditorScreen editor = editor();
+            SigmaHudElement text = HudRegistry.get(TextElement.ID);
+            if (editor == null || text == null) {
+                Client.logger.error("HUD capture: no editor or Text element");
+                return;
+            }
+            SigmaHudElement.Size size = text.size();
+            HudLayout layout = HudLayoutStore.get(text);
+            int x = layout.resolveX(HudState.width(), size.width()) + size.width() / 2;
+            int y = layout.resolveY(HudState.height(), size.height()) + size.height() / 2;
+            for (int i = 0; i < 2; i++) {
+                editor.onClick(x, y, 0);
+                editor.onClick2(x, y, 0);
+            }
+            if (editor.textField() == null) {
+                Client.logger.error("HUD capture: double-click did not open the Text format field");
+            }
+        }));
+        STEPS.add(new Step(20000, () -> {
+            HudEditorScreen editor = editor();
+            if (editor != null) {
+                // One layout pass per character, as between real key presses.
+                for (char c : "{name}  {x} {y} {z}  {facing}  {fps} FPS".toCharArray()) {
+                    editor.charTyped(c);
+                    editor.updatePanelDimensions(0, 0);
+                }
+            }
+        }));
+        STEPS.add(new Step(20600, () -> capture(mc, "p1_text_editing")));
+        STEPS.add(new Step(20700, () -> {
+            HudEditorScreen editor = editor();
+            if (editor != null) {
+                editor.keyPressed(GLFW.GLFW_KEY_ENTER);
+            }
+        }));
+        STEPS.add(new Step(20800, () -> mc.gui.setScreen(null)));
+        STEPS.add(new Step(21400, () -> capture(mc, "p1_text")));
+        STEPS.add(new Step(21500, () -> {
+            HudLayoutStore.reset(TextElement.ID);
+            HudLayoutStore.setText(TextElement.ID, TextElement.DEFAULT_FORMAT);
+            HudLayoutStore.save();
+        }));
+        // MusicParticles with a faked song: the playing flag and one loud visualizer frame (no audio, no network).
+        STEPS.add(new Step(21600, () -> {
+            forceEnable("MusicParticles");
+            double[] frame = new double[128];
+            java.util.Arrays.fill(frame, 2.0E7);
+            Client.getInstance().musicManager.visualizerData.add(frame);
+            setMusicPlaying(true);
+        }));
+        STEPS.add(new Step(22600, () -> capture(mc, "music_particles")));
+        STEPS.add(new Step(22700, () -> setMusicPlaying(false)));
+        // CR-A-1 suffix in Jello ActiveMods: a dev-only module with a suffix, put straight into ActiveMods' list
+        // (not the module registry) and taken out again.
+        STEPS.add(new Step(22800, () -> activeModsSuffixTest(true)));
+        STEPS.add(new Step(23600, () -> capture(mc, "activemods_suffix")));
+        STEPS.add(new Step(23700, () -> activeModsSuffixTest(false)));
+        STEPS.add(new Step(23900, () -> {
         }));
     }
+
+    private static final List<Module> paused = new ArrayList<>();
 
     private static void forceEnable(String name) {
         Module module = Client.getInstance().moduleManager.getModuleByName(name);
@@ -268,6 +382,70 @@ public final class HudCapture {
             EventBus.register(module);
             module.onEnable();
         }
+    }
+
+    private static final Module SUFFIX_TEST = new Module(com.mentalfrostbyte.jello.module.data.ModuleCategory.WORLD,
+            "Suffix Test", "HUD capture only") {
+        @Override
+        public String getSuffix() {
+            return "38/64";
+        }
+    };
+
+    @SuppressWarnings("unchecked")
+    private static void activeModsSuffixTest(boolean add) {
+        Module activeMods = Client.getInstance().moduleManager.getModuleByName("ActiveMods");
+        if (activeMods == null) {
+            Client.logger.error("HUD capture: no ActiveMods");
+            return;
+        }
+        try {
+            java.lang.reflect.Field listField = activeMods.getClass().getDeclaredField("activeModules");
+            listField.setAccessible(true);
+            List<Module> list = (List<Module>) listField.get(activeMods);
+            java.util.Map<Module, com.mentalfrostbyte.jello.gui.base.animations.Animation> animations =
+                    ((com.mentalfrostbyte.jello.module.impl.gui.jello.ActiveMods) activeMods).animations;
+            if (add) {
+                SUFFIX_TEST.enabled = true;
+                com.mentalfrostbyte.jello.gui.base.animations.Animation animation =
+                        new com.mentalfrostbyte.jello.gui.base.animations.Animation(150, 150,
+                                com.mentalfrostbyte.jello.gui.base.animations.Animation.Direction.FORWARDS);
+                animations.put(SUFFIX_TEST, animation);
+                // Where ActiveMods' name-width sort puts it.
+                int width = com.mentalfrostbyte.jello.util.client.render.ResourceRegistry.JelloLightFont20.getWidth(SUFFIX_TEST.getName());
+                int index = 0;
+                while (index < list.size() && com.mentalfrostbyte.jello.util.client.render.ResourceRegistry.JelloLightFont20
+                        .getWidth(list.get(index).getName()) >= width) {
+                    index++;
+                }
+                list.add(index, SUFFIX_TEST);
+            } else {
+                SUFFIX_TEST.enabled = false;
+                list.remove(SUFFIX_TEST);
+                animations.remove(SUFFIX_TEST);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Client.logger.error("HUD capture: suffix test failed", e);
+        }
+    }
+
+    private static void setMusicPlaying(boolean playing) {
+        try {
+            java.lang.reflect.Field field = com.mentalfrostbyte.jello.managers.MusicManager.class.getDeclaredField("playing");
+            field.setAccessible(true);
+            field.setBoolean(Client.getInstance().musicManager, playing);
+        } catch (ReflectiveOperationException e) {
+            Client.logger.error("HUD capture: could not fake the music player", e);
+        }
+    }
+
+    private static HudEditorScreen editor() {
+        return SigmaScreenHost.current() != null && SigmaScreenHost.current().getRoot() instanceof HudEditorScreen editor ? editor : null;
+    }
+
+    private static void show(String id) {
+        HudLayout layout = HudLayoutStore.get(HudRegistry.get(id));
+        HudLayoutStore.set(id, new HudLayout(layout.anchor(), layout.offsetX(), layout.offsetY(), layout.layer(), true));
     }
 
     private static void key(int glfwKey) {

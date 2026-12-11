@@ -259,6 +259,7 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
 - **Ownership (F4 notes left these to C2):** `jello/gui/base/elements/impl/FloatingBubble.java` (needs `MainMenuScreen`), `jello/gui/base/elements/impl/altmanager/**` (Account, AccountUI, Ban, Head, Info; `UIClientPlayerEntity` is dropped), and `jello/managers/util/account/**` (Account, Ban, BanListener, MicrosoftLogin, sorting) with `AccountManager`.
 - **Dependency, not a change:** the Classic ClickGUI screens (`ClassicClickGui`, `CategoryHolder`, `ModuleSettingGroup`, `panel/*`, `buttons/Class4345`) wait in `prep/c2/` until C1's `gui/impl/classic/clickgui/buttons/Textbox.java` is on main.
 - **Agreed with M7:** the DisconnectedScreen "Reconnect" button calls `AutoReconnect.showReconnectButton()`, `canReconnect()`, `getReconnectButtonLabel()` and `reconnect(DisconnectedScreen)` once M7's module is on main. C2 then deletes its temporary `mixin.menus.ConnectScreenMixin` in the same commit, so only M7's `mixin.misc.ConnectScreenMixin` records the server.
+- **CR-C2-1 (settings, C1's editor; additive): `SettingType.REGISTRY_LIST`.** For a `RegistryListSetting` over a registry that is not blocks, items or entity types (SoundBlocker's sound events, PacketCanceller's packet types). `SettingPanel` handles it in the existing `BLOCK_LIST`/`ITEM_LIST`/`ENTITY_TYPE_LIST` case: the same `RegistryPicker` with search, rows named by id path and no icon. Two lines (the enum value, one `case` label), in C2's protect commit.
 
 ### Lane M2 status (2026-12-11, after main @f43a49e)
 - Landed: CR-M2-2 (`PacketSender.sendNoEventPacket`), CR-M2-3 (MoveInput write-back), CR-M2-6 (`EventJump` local player only), CR-M2-7 (`MovementUtil` EventMove overloads). CR-M2-8 needs no change: the EventMove hook already writes the vector back only when `delta == getDeltaMovement()`. M2's stand-ins (`MoveEvents`, `NoEventSend`) are deleted.
@@ -266,3 +267,55 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
 - ~~Still throwing TODO(D)~~: resolved on main @6abbe60, except `BlockUtil.rayTrace(yaw, pitch, range, EventMotion)`, which M2 does not call.
 - **26.x protocol note, all lanes (no contract change):** the server accepts one position packet per client tick and disconnects on a second one (`invalid_player_movement`, `ServerGamePacketListenerImpl.receivedPositionThisTick`; only `ServerboundClientTickEndPacket` clears it). A module that sends its own `ServerboundMovePlayerPacket.Pos`/`PosRot` next to the normal one must follow each with `ServerboundClientTickEndPacket.INSTANCE`, and anything that holds packets (Blink) must hold the tick ends too. M2 fixed Blink, NCPLongJump (High), VClip, VClipPhase, VanillaLegitNoFall and BasicClickTP. Outside M2: `combat/criticals/PacketCriticals` sends extra positions the same way.
 - **Event bus note, all lanes (no contract change):** `EventBus.register` reads `getDeclaredMethods()` only, so `@EventTarget` methods inherited from a superclass never fire. NoFall "Water Bucket" (extends AutoMLG) declares its listeners again; no other module inherits listeners today.
+## Lane SCHEM (schematic builder & printer), 2026-12-11
+### CR-SCHEM-1: C5 `PathingService` schematic build (SCHEM → W1), additive defaults like CR-W1-3
+- **Why:** "Build with Baritone" hands the active placement to Baritone's `IBuilderProcess`. Until C5 has a build call, SCHEM reaches Baritone the way W1 does: it calls `BaritoneProbe.check()`, then loads its own isolated `jello/schematic/baritone` package by name. That package holds `BaritoneBuilderFactory` and `BaritoneSchematicBuilder` (`build(name, ISchematic, origin)`, `pause`/`resume`/`isPaused`, `cancelEverything`). With this CR, W1 owns the only `baritone.*` builder code and SCHEM deletes that package.
+- **Proposed** (`jello.pathing`; the spec is an interface so pathing does not depend on `jello.schematic`; SCHEM's `PlacementView` adapts to it):
+```java
+/** A world-aligned box of wanted states (mirror/rotation already applied). Read from Baritone's thread: must be immutable. */
+public interface BuildSpec {
+    BlockPos min();                       // minimum world corner
+    Vec3i size();                         // box size
+    /** Wanted state at a world position, or null to leave the cell alone (outside the layers, structure void). */
+    @Nullable BlockState desiredAt(int x, int y, int z);
+}
+/** Builds the spec; air cells are dug out only when clearAir. Replaces any running build. False when unavailable. */
+default boolean buildSchematic(String name, BuildSpec spec, boolean clearAir) { return false; }
+/** True while a build runs, paused included. Pause, resume and stop use the existing pause(owner)/resume(owner)/stop(). */
+default boolean isBuilding() { return false; }
+```
+- **No `buildProgress()` needed:** Baritone reports no progress. SCHEM scans the world itself (`schematic.ProgressTracker`, 40k cells/tick) for the progress strip and the material list.
+- **Mapping in W1's backend:** `IBuilderProcess.build(name, new ISchematic{...}, spec.min())`:
+  - `inSchematic` = `desiredAt != null && (clearAir || !air)`.
+  - `desiredState` = `desiredAt` or `current`.
+  - `isBuilding` = `getBuilderProcess().isActive()`.
+  - SCHEM's `BaritoneSchematicBuilder.ViewSchematic` is the reference.
+
+### SCHEM integrator lines (frozen files; applied only temporarily for the harness, reverted)
+- `ModuleRegistry` (shared list, after `InfinityMiner`): `modules.add(new com.mentalfrostbyte.jello.module.impl.world.Printer());`
+- `GuiManager.registerJello()` and its import:
+```java
+import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
+replacementScreens.put(SchematicsHolder.class, JELLO + "schematic.SchematicsScreen");
+screenToScreenName.put(SchematicsHolder.class, "Schematics");
+```
+- No `fabric.mod.json` change. The dev harness `jello/schematic/dev/SchemDevHarness` (TODO(release-remove)) is installed from the Printer constructor through Fabric `ClientTickEvents`, with no mixin, and only when `SIGMA_SCHEM_TEST` is set in a development launch.
+
+### SCHEM → D: `.schematic` command (alias `.schem`)
+Every call goes through `SchematicManager.get()` (`files()`, `refresh()`, `select(file, origin)`, `active()`, `activeView()`, `changed()`, `deselect()`, `progress()`), `SchematicBuilder.get()` and the Printer module.
+- `.schematic` → opens `new SchematicsScreen()` (or the holder).
+- `.schematic list [filter]` → `refresh()` and print `files()`.
+- `.schematic load <file>` → `select(relative, null)`. Suggestions come from `files()` relative paths.
+- `.schematic origin here|look|<x> <y> <z>` → `active().setOrigin(...)`, then `changed()`.
+- `.schematic rotate 0|90|180|270` → `setRotation`.
+- `.schematic mirror none|lr|fb` → `setMirror`.
+- `.schematic layers <from> [to] | all` → `setLayers(from-1, to-1 | Placement.ALL)`, 1-based for the user.
+- `.schematic build|pause|resume|stop` → `SchematicBuilder.get().start(activeView(), false)` / `pause()` / `resume()` / `stop()`.
+- `.schematic print` → toggles `Printer`.
+- `.schematic info` → name, size, `progress()`.
+- `.schematic hide` → `deselect()`.
+
+## Lane A (2026-12-11)
+- **CR-A-1 (Module API, additive): `Module.getSuffix()`.** `public String getSuffix() { return null; }`, overridden by a module to show text after its name in ActiveMods: Jello draws it right-aligned after the name at half alpha; Classic appends it after the Mode/Type suffix. Read every frame on the render thread. Why: the builders (HighwayBuilder, Tunneler) show their stats there. Jello's sort order stays by name width, so the list doesn't reshuffle while a suffix changes. Touches `Module` (frozen) and both `ActiveMods` (M6): a separate commit, so it can be dropped.
+- **CR-M4-1 (A, done):** `EventRenderBlocks` moved from `ModelBlockRenderer.shouldRenderFace` to HEAD of the static `Block.shouldRenderFace`, which Fabric API's Indigo also reaches; the old hook is removed so a face fires once. Sodium has its own hook in `sigma.compat.mixins.json`.
+- **`BreakHold` (new hook, no contract change):** `jello.hooks.BreakHold.add(BooleanSupplier)`; while any holder is true, `Minecraft.continueAttack` skips its `stopDestroyBlock()` (the "attack key up" abort), so a module can mine through `gameMode.startDestroyBlock`/`continueDestroyBlock` with real block-prediction sequence numbers. M7's Nuker-only wrap (`mixin.misc.MinecraftMixin`) still works; Nuker can switch to a holder and drop it.

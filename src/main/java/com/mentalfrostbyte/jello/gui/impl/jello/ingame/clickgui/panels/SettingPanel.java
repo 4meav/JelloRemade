@@ -247,7 +247,8 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 break;
             case BLOCK_LIST:
             case ITEM_LIST:
-            case ENTITY_TYPE_LIST: {
+            case ENTITY_TYPE_LIST:
+            case REGISTRY_LIST: {
                 // New in the port: block/item/entity-type lists, laid out like the BOOLEAN2 picker.
                 @SuppressWarnings("unchecked")
                 RegistryListSetting<Object> listSetting = (RegistryListSetting<Object>) setting;

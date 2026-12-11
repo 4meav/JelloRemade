@@ -4,7 +4,9 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"LocalPlayerPortalsMixin",
+		"MinecraftNoInteractMixin",
 		"MinecraftRightClickDelayAccessor",
+		"PlayerFakePlayerAttackMixin",
 		"dev.MinecraftM3DevMixin"
 	],
 	"injectors": {

@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.configs;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
+import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
@@ -26,14 +27,14 @@ import java.util.List;
 
 public class ConfigScreen extends Element {
     private final List<Button> field21297 = new ArrayList<Button>();
-    public final Animation field21298;
+    /** Popover alpha and scale (0.8 + 0.2 * value): springs open with overshoot, settles closed (replaces 300/100 ms). */
+    public final Spring presence = new Spring(Spring.BOUNCY);
     public ScrollableContentPanel profileScrollView;
     public ConfigGroup field21300;
     private final List<ProfileGroup> field21301 = new ArrayList<ProfileGroup>();
 
     public ConfigScreen(CustomGuiScreen var1, String var2, int var3, int var4) {
         super(var1, var2, var3 - 250, var4 - 500, 250, 500, ColorHelper.field27961, false);
-        this.field21298 = new Animation(300, 100);
         this.setReAddChildren(true);
         this.setListening(false);
         TextButton addButton;
@@ -46,6 +47,8 @@ public class ConfigScreen extends Element {
         this.addToList(this.field21300 = new ConfigGroup(this, "profile", 0, 69, this.widthA, 200));
         this.field21300.setReAddChildren(true);
         this.method13615();
+        // Start the open after building the popover, so it plays from 0.
+        this.presence.setTarget(1.0F);
     }
 
     public void method13610() {
@@ -94,13 +97,11 @@ public class ConfigScreen extends Element {
 
     public void method13613() {
         this.field21300.field20703.changeDirection(Animation.Direction.BACKWARDS);
-        if (this.field21298.getDirection() != Animation.Direction.BACKWARDS) {
-            this.field21298.changeDirection(Animation.Direction.BACKWARDS);
-        }
+        this.presence.setTarget(0.0F, Spring.SNAPPY);
     }
 
     public boolean method13614() {
-        return this.field21298.getDirection() == Animation.Direction.BACKWARDS && this.field21298.calcPercent() == 0.0F;
+        return this.presence.getTarget() == 0.0F && this.presence.get() <= 0.02F;
     }
 
     @Override
@@ -147,12 +148,9 @@ public class ConfigScreen extends Element {
 
     @Override
     public void draw(float partialTicks) {
-        partialTicks = this.field21298.calcPercent();
+        float var4 = this.presence.get();
+        partialTicks = Math.max(0.0F, Math.min(1.0F, var4));
         this.method13616();
-        float var4 = SmoothInterpolator.interpolate(partialTicks, 0.37, 1.48, 0.17, 0.99);
-        if (this.field21298.getDirection() == Animation.Direction.BACKWARDS) {
-            var4 = SmoothInterpolator.interpolate(partialTicks, 0.38, 0.73, 0.0, 1.0);
-        }
 
         this.method13279(0.8F + var4 * 0.2F, 0.8F + var4 * 0.2F);
         this.drawBackground((int) ((float) this.widthA * 0.25F * (1.0F - var4)));

@@ -3,7 +3,7 @@ package com.mentalfrostbyte.jello.gui.base.elements.impl;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.alerts.AlertComponent;
 import com.mentalfrostbyte.jello.gui.base.alerts.ComponentType;
-import com.mentalfrostbyte.jello.gui.base.animations.Animation;
+import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
@@ -14,7 +14,6 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
 import com.mentalfrostbyte.jello.util.system.network.ImageUtil;
 import net.minecraft.client.Minecraft;
 import org.newdawn.slick.opengl.Texture;
@@ -38,7 +37,10 @@ public class Alert extends Element {
     public CustomGuiScreen screen;
     public String alertName;
     public Texture field21281;
-    private final Animation field21282 = new Animation(285, 100);
+    /** Dialog scale: springs up from 0 with overshoot, shrinks to 0.5 as it closes (replaces 285 ms elastic / 100 ms). */
+    private final Spring scale = new Spring(Spring.BOUNCY);
+    /** Dialog and backdrop alpha. */
+    private final Spring fade = new Spring(Spring.SNAPPY);
     public boolean field21283;
     public int field21284 = 240;
     public int field21285 = 0;
@@ -184,7 +186,12 @@ public class Alert extends Element {
             }
         }
 
-        this.field21282.changeDirection(!hovered ? Animation.Direction.BACKWARDS : Animation.Direction.FORWARDS);
+        if (hovered && this.fade.isAt(0.0F)) {
+            this.scale.snapTo(0.0F);
+        }
+
+        this.fade.setTarget(hovered ? 1.0F : 0.0F);
+        this.scale.setTarget(hovered ? 1.0F : 0.5F, hovered ? Spring.BOUNCY : Spring.SNAPPY);
         super.setHovered(hovered);
     }
 
@@ -222,19 +229,13 @@ public class Alert extends Element {
         super.onClick3(mouseX, mouseY, mouseButton);
     }
 
-    public float method13602(float var1, float var2) {
-        return this.field21282.getDirection() != Animation.Direction.BACKWARDS
-                ? (float) (Math.pow(2.0, -10.0F * var1) * Math.sin((double) (var1 - var2 / 4.0F) * (Math.PI * 2) / (double) var2) + 1.0)
-                : 0.5F + QuadraticEasing.easeOutQuad(var1, 0.0F, 1.0F, 1.0F) * 0.5F;
-    }
-
     @Override
     public void draw(float partialTicks) {
-        if (this.field21282.calcPercent() != 0.0F) {
+        if (!this.fade.isAt(0.0F)) {
             int var4 = this.field21284 + 60;
             int var5 = this.field21285 + 60;
-            float var7 = !this.isHovered() ? this.field21282.calcPercent() : Math.min(this.field21282.calcPercent() / 0.25F, 1.0F);
-            float var8 = this.method13602(this.field21282.calcPercent(), 1.0F);
+            float var7 = this.fade.get01();
+            float var8 = Math.max(0.0F, this.scale.get());
             var4 = (int) ((float) var4 * var8);
             var5 = (int) ((float) var5 * var8);
             RenderUtil.drawTexture(
