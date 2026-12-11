@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.module.impl.item.AutoArmor;
 import com.mentalfrostbyte.jello.module.impl.item.AutoEXP;
 import com.mentalfrostbyte.jello.module.impl.item.AutoEat;
 import com.mentalfrostbyte.jello.module.impl.item.AutoGapple;
+import com.mentalfrostbyte.jello.module.impl.item.AutoPotion;
 import com.mentalfrostbyte.jello.module.impl.item.AutoReplenish;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTools;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTotem;
@@ -32,6 +33,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.FileUtil;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -368,6 +370,28 @@ public final class M3DevCheck {
         add("AutoEXP off", () -> {
             disable(AutoEXP.class);
             cmd("clear @s", "kill @e[type=!player]");
+        }, null, 10, false);
+
+        // AutoPotion: a healing potion from the main inventory goes to the hotbar and is thrown at the feet; then a
+        // swiftness potion in the hotbar is thrown once the throw interval has passed.
+        add("AutoPotion enable", () -> {
+            cmd("clear @s", "effect clear @s",
+                    "item replace entity @s inventory.5 with splash_potion[potion_contents={potion:\"minecraft:strong_healing\"}]");
+            mc.player.getInventory().setSelectedSlot(0);
+            setting(AutoPotion.class, "Speed", false);
+            enable(AutoPotion.class);
+        }, () -> isEnabled(AutoPotion.class), 5, false);
+        add("AutoPotion heals at low health", () -> setHealth(5.0F),
+                () -> count(Items.SPLASH_POTION) == 0 && mc.player.getHealth() > 10.0F
+                        && mc.player.getInventory().getSelectedSlot() == 0, 200, true);
+        add("AutoPotion throws swiftness", () -> {
+            cmd("item replace entity @s hotbar.3 with splash_potion[potion_contents={potion:\"minecraft:swiftness\"}]");
+            setting(AutoPotion.class, "Speed", true);
+        }, () -> mc.player.hasEffect(MobEffects.SPEED) && count(Items.SPLASH_POTION) == 0
+                && mc.player.getInventory().getSelectedSlot() == 0, 200, true);
+        add("AutoPotion off", () -> {
+            disable(AutoPotion.class);
+            cmd("clear @s", "effect clear @s");
         }, null, 10, false);
 
         // Lets the last screenshot readback finish before the game stops.
