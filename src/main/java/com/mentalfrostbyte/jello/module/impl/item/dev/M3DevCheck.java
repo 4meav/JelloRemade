@@ -75,6 +75,8 @@ import net.minecraft.world.level.block.Blocks;
 import com.mentalfrostbyte.jello.module.impl.player.Derp;
 import com.mentalfrostbyte.jello.module.impl.player.FlagDetector;
 import net.minecraft.util.Mth;
+import com.mentalfrostbyte.jello.module.impl.player.AntiAFK;
+import com.mentalfrostbyte.jello.module.impl.player.AutoFish;
 
 /**
  * Development-only in-game check of lane M3's modules (temporary, like F2's compat test screen).
@@ -600,6 +602,46 @@ public final class M3DevCheck {
         }, () -> ((FlagDetector) Client.getInstance().getModule(FlagDetector.class)).getFlagCount() >= 1, 40, true);
         add("FlagDetector off", () -> disable(FlagDetector.class), null, 5, false);
 
+        // AntiAFK: with a 1 s delay and the player idle it turns (and jumps), which the server counts as activity.
+        // The setup step settles first so its own rotation change is not mistaken for AntiAFK's.
+        add("AntiAFK setup", () -> {
+            mc.player.setYRot(0.0F);
+            mc.player.setXRot(0.0F);
+            setting(AntiAFK.class, "Delay", 1.0F);
+        }, null, 10, false);
+        add("AntiAFK acts when idle", () -> {
+            startPos = serverPlayer().getLastActionTime();
+            waitTicks = 0;
+            enable(AntiAFK.class);
+        }, () -> ++waitTicks >= 25 && serverPlayer().getLastActionTime() > (long) startPos
+                && Math.abs(mc.player.getYRot()) > 1.0F, 80, true);
+        add("AntiAFK off", () -> {
+            disable(AntiAFK.class);
+            setting(AntiAFK.class, "Delay", 30.0F);
+            mc.player.setYRot(0.0F);
+        }, null, 10, false);
+
+        // AutoFish: cast a Lure III rod into a pool (rain for faster bites); AutoFish reels in on the bite and casts
+        // again. Passes once something was caught and a new hook is out.
+        add("AutoFish setup", () -> {
+            cmd("clear @s", "kill @e[type=!player]", "weather rain", "fill ~2 ~-3 ~-3 ~10 ~-1 ~3 water",
+                    "item replace entity @s hotbar.0 with fishing_rod[enchantments={\"minecraft:lure\":3}]");
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.player.setYRot(-90.0F);
+            mc.player.setXRot(10.0F);
+            enable(AutoFish.class);
+        }, null, 20, false);
+        add("AutoFish cast", () -> mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND),
+                () -> mc.player.fishing != null && mc.player.fishing.isInWater(), 60, false);
+        add("AutoFish reels in a catch and recasts", () -> {
+        }, () -> caughtItems() > 0 && mc.player.fishing != null, 1200, true);
+        add("AutoFish off", () -> {
+            disable(AutoFish.class);
+            cmd("clear @s", "kill @e[type=!player]", "weather clear", "fill ~2 ~-3 ~-3 ~10 ~-1 ~3 dirt");
+            mc.player.setYRot(0.0F);
+            mc.player.setXRot(0.0F);
+        }, null, 20, false);
+
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
         }, null, 40, false);
@@ -661,6 +703,19 @@ public final class M3DevCheck {
     private static ServerPlayer serverPlayer() {
         Minecraft mc = Minecraft.getInstance();
         return mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+    }
+
+    /** Inventory stacks other than fishing rods. */
+    private static int caughtItems() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        int total = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (!stack.isEmpty() && !stack.is(Items.FISHING_ROD)) {
+                total++;
+            }
+        }
+        return total;
     }
 
     private static int hotbarCount(Item item) {
