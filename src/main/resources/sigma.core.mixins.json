@@ -6,6 +6,7 @@
 		"ClientPacketListenerMixin",
 		"ConnectionMixin",
 		"GameRendererMixin",
+		"HudMixin",
 		"KeyboardInputMixin",
 		"LivingEntityMixin",
 		"LocalPlayerMixin",
