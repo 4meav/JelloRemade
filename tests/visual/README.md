@@ -47,8 +47,10 @@ holds the numbers. The exit status is 1 if any shot fails or is missing.
     under the HUD and the screen. The Sigma blur must blur it, as it blurs the world under a Sigma screen.
     `gallery-blur/r00` (radius 0) is pixel-exact against the old client.
 
-  It supports the commands needed for `gallery`, `gallery-blur` and `jello-clickgui` so far. Any other command fails
-  the run (exit 3). Run it with `bash tests/visual/new-client-run.sh <scenario> <w> <h> <guiScale> <out>`, or capture and
+  It supports the commands needed for `gallery`, `gallery-blur` and `jello-clickgui` so far, plus `enable`, `disable`
+  and `notify`. Any other command fails the run (exit 3). With `SIGMA_CAPTURE_LENIENT=1`, which `diff-new.sh` sets,
+  the command is logged as `[capture] SKIPPED` and the run goes on. An unsupported `open` leaves no screen, so the
+  shots it affects fail the diff instead of silently showing the previous screen. Run it with `bash tests/visual/new-client-run.sh <scenario> <w> <h> <guiScale> <out>`, or capture and
   diff in one go with `bash tests/visual/diff-new.sh <scenario> [configs]`.
 
 In the old client's capture mode:

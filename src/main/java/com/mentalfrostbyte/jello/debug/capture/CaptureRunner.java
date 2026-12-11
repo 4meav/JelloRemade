@@ -7,6 +7,8 @@ import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder;
+import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
+import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.mixin.menus.MouseHandlerAccessor;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -73,8 +75,10 @@ import java.util.regex.Pattern;
  * <p>Supported so far: {@code mode}, {@code world}, {@code cmd}, {@code clear-chat}, {@code hide-gui}, {@code backdrop},
  * {@code open none|clickgui|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
  * {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]}, {@code key},
- * {@code type}, {@code scroll}, {@code clear-frames}, {@code log}, {@code quit}. Any other command stops the run with
- * exit status 3, so missing coverage is never silent.
+ * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code log},
+ * {@code quit}. Any other command stops the run with exit status 3, so missing coverage is never silent; with
+ * {@code SIGMA_CAPTURE_LENIENT=1} it is logged as {@code [capture] SKIPPED} and the run goes on (the shots it affects
+ * then fail the diff).
  * Development tool; remove before release with the rest of {@code jello/debug/capture}.
  */
 public final class CaptureRunner {
@@ -82,6 +86,8 @@ public final class CaptureRunner {
     private static final String SCENARIO = System.getenv("SIGMA_CAPTURE_SCENARIO");
     private static final String OUT = System.getenv("SIGMA_CAPTURE_OUT");
     public static final boolean ENABLED = SCENARIO != null && OUT != null;
+    /** {@code SIGMA_CAPTURE_LENIENT=1}: log and skip a command the new client cannot do yet instead of failing the run. */
+    private static final boolean LENIENT = "1".equals(System.getenv("SIGMA_CAPTURE_LENIENT"));
     public static final long EPOCH = 1_600_000_000_000L;
     private static final long FRAME_STEP_MS = 16L;
 
@@ -203,6 +209,10 @@ public final class CaptureRunner {
                     return;
                 }
             } catch (RuntimeException e) {
+                if (LENIENT) {
+                    LOGGER.warn("[capture] SKIPPED line {}: {} ({})", pc, line, e.toString());
+                    continue;
+                }
                 LOGGER.error("[capture] FAILED at line {}: {}", pc, line, e);
                 done = true;
                 exitSoon(3);
@@ -291,7 +301,11 @@ public final class CaptureRunner {
                         gallery = null;
                         mc.gui.setScreen(new ClickGuiHolder(Component.literal("Click GUI")));
                     }
-                    default -> throw new UnsupportedOperationException("open " + a[0] + " is not supported in the new client yet");
+                    default -> {
+                        gallery = null;
+                        mc.gui.setScreen(null); // lenient runs capture the bare frame rather than the previous screen
+                        throw new UnsupportedOperationException("open " + a[0] + " is not supported in the new client yet");
+                    }
                 }
                 return false;
             }
@@ -317,6 +331,15 @@ public final class CaptureRunner {
             }
             case "backdrop", "blur-source" -> {
                 backdrop = Boolean.parseBoolean(arg);
+                return false;
+            }
+            case "enable", "disable" -> {
+                module(arg).setState(cmd.equals("enable"));
+                return false;
+            }
+            case "notify" -> {
+                String[] n = arg.split("\\s*\\|\\s*");
+                Client.getInstance().notificationManager.send(new Notification(n[0], n.length > 1 ? n[1] : ""));
                 return false;
             }
             case "clear-frames" -> {
@@ -454,6 +477,15 @@ public final class CaptureRunner {
             throw new IllegalStateException("no integrated server for " + command);
         }
         server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command));
+    }
+
+    private static Module module(String name) {
+        for (Module m : Client.getInstance().moduleManager.getModuleMap().values()) {
+            if (m.getName().equalsIgnoreCase(name)) {
+                return m;
+            }
+        }
+        throw new IllegalArgumentException("no module " + name);
     }
 
     private static SigmaScreenHost host(Minecraft mc) {

@@ -15,4 +15,4 @@ printf '%s\n' "guiScale:$GS" "onboardAccessibility:false" "lang:en_us" "fullscre
 export SIGMA_CAPTURE_SCENARIO="$(cygpath -w "$SC")" SIGMA_CAPTURE_OUT="$(cygpath -w "$OUT")"
 cd "$ROOT"
 ./gradlew runClient --console=plain --args="--width $W --height $H" > "$OUT/client.log" 2>&1 || true
-echo "captured=$(grep -ac '\[capture\] captured' "$OUT/client.log") finished=$(grep -ac '\[capture\] scenario finished' "$OUT/client.log")"
+echo "captured=$(grep -ac '\[capture\] captured' "$OUT/client.log") finished=$(grep -ac '\[capture\] scenario finished' "$OUT/client.log") skipped=$(grep -ac '\[capture\] SKIPPED' "$OUT/client.log")"
