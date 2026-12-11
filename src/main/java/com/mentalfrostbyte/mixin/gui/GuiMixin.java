@@ -1,12 +1,15 @@
 package com.mentalfrostbyte.mixin.gui;
 
+import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Screen and overlay replacement (old client: the {@code displayGuiScreen} hook into
@@ -29,6 +32,12 @@ public abstract class GuiMixin {
     @ModifyVariable(method = "setScreen", at = @At("STORE"), argsOnly = true)
     private Screen sigma$replaceFallbackScreen(Screen screen) {
         return GuiManager.replaceVanillaScreen(screen);
+    }
+
+    /** With no Sigma screen showing after the change, a blur a Sigma screen left on is cleared. */
+    @Inject(method = "setScreen", at = @At("TAIL"))
+    private void sigma$guardBlur(Screen screen, CallbackInfo ci) {
+        SigmaScreenHost.guardBlur(true);
     }
 
     @ModifyVariable(method = "setOverlay", at = @At("HEAD"), argsOnly = true)
