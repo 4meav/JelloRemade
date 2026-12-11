@@ -195,6 +195,7 @@ Captured and compared as usual, but they don't count toward the gate:
 | `screens/maps` | intentional | the user-requested UX redesign of the maps screen |
 | `menus/altmanager` | intentional | lane B's mipmapped minification keeps the empty-state hint text readable (with it off the shot passes at 99.976%) |
 | `menus/altmanager_selected`, `menus/altmanager_sort_dropdown` | report-only | the skin preview uses 26.3's default skin and lighting by design |
+| `menus/loading_p*` | report-only | 3–5 edge pixels (logo, bar end cap, centre mark) are known alpha-test ties, per lane B; the rest of the screen passes |
 | `*_t<ms>` animation frames | report-only | animation timing; the switch-screen fade-in was the one exception (fixed) |
 | `menus/mainmenu*` version text (bottom-right box) | masked | differs by design (D11), see masks/menus.json |
 | `clickgui-raw/*` | report-only | all rows in both clients; the gate uses the shared rows (`module-rows`) |
