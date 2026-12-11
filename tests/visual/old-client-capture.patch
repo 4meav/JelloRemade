@@ -7935,10 +7935,10 @@ index 00000000..a44787fd
 +}
 diff --git a/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
 new file mode 100644
-index 00000000..51282f33
+index 00000000..e71d5a3c
 --- /dev/null
 +++ b/src/main/java/com/mentalfrostbyte/capture/CaptureRunner.java
-@@ -0,0 +1,543 @@
+@@ -0,0 +1,547 @@
 +package com.mentalfrostbyte.capture;
 +
 +import com.mentalfrostbyte.Client;
@@ -8166,6 +8166,10 @@ index 00000000..51282f33
 +            case "frames" -> {
 +                waitFrames = Integer.parseInt(arg) - 1;
 +                return true;
++            }
++            case "module-rows" -> {
++                // the new client's row filter; the old client's rows are the list itself
++                return false;
 +            }
 +            case "sleep-real" -> {
 +                waitRealUntil = System.currentTimeMillis() + Long.parseLong(arg);

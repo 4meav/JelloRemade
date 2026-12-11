@@ -68,6 +68,9 @@ import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -140,6 +143,8 @@ public final class CaptureRunner {
     private static long tickClockOffset;
     /** The old fork's {@code CaptureClock} random stream: same seed, reseeded by {@code seed n}. */
     private static Random randomStream = new Random(0x51634AL);
+    /** Names of the ClickGUI / TabGUI rows to show ({@code module-rows}); null shows every module. */
+    private static Set<String> moduleRows;
     /** {@code mouse}/{@code point} moved the pointer in this command run; no frame has seen it there yet. */
     private static boolean moved;
     private static String pendingChars = "";
@@ -420,6 +425,29 @@ public final class CaptureRunner {
                 setting(module(p[0]), p[1], p[2]);
                 return false;
             }
+            case "module-rows" -> {
+                // module-rows <file>|all: show only the old client's ClickGUI / TabGUI rows (file: category<TAB>name
+                // per line, relative to the scenario), so both clients have the same rows; the new client's extra rows
+                // and any old rows it lacks are listed in <out>/module-rows.txt
+                if (arg.equals("all")) {
+                    moduleRows = null;
+                    return false;
+                }
+                Set<String> names = new LinkedHashSet<>();
+                try {
+                    for (String row : Files.readAllLines(Path.of(SCENARIO).getParent().resolve(arg), StandardCharsets.UTF_8)) {
+                        if (!row.isBlank() && !row.startsWith("#")) {
+                            String[] cols = row.split("\t");
+                            names.add(cols[cols.length - 1].trim());
+                        }
+                    }
+                } catch (IOException e) {
+                    throw new IllegalArgumentException("module-rows: cannot read " + arg, e);
+                }
+                moduleRows = names;
+                writeModuleRows(names);
+                return false;
+            }
             case "seed" -> {
                 // seed <n>: reseed the capture random stream (the old fork's CaptureClock.reseed)
                 randomStream = new Random(Long.parseLong(arg));
@@ -671,6 +699,63 @@ public final class CaptureRunner {
     }
 
     /** The old fork's {@code CaptureClock.newRandom()}: a generator seeded from the capture stream in capture mode. */
+    /** True while {@code module-rows} limits the ClickGUI / TabGUI rows (ModuleManagerCaptureMixin). */
+    public static boolean filtersModuleRows() {
+        return ENABLED && moduleRows != null;
+    }
+
+    /** The rows of {@code modules} that the old client has too, in the same order. */
+    public static List<Module> filterModuleRows(List<Module> modules) {
+        List<Module> rows = new ArrayList<>();
+        for (Module m : modules) {
+            if (isModuleRow(m, moduleRows)) {
+                rows.add(m);
+            }
+        }
+        return rows;
+    }
+
+    private static boolean isModuleRow(Module m, Set<String> names) {
+        if (names.contains(m.getName())) {
+            return true;
+        }
+        for (String legacy : m.getLegacyNames()) {
+            if (names.contains(legacy)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Writes the new client's extra rows (hidden by module-rows) and the old rows it lacks to module-rows.txt. */
+    private static void writeModuleRows(Set<String> names) {
+        List<String> out = new ArrayList<>();
+        Set<String> found = new LinkedHashSet<>();
+        for (Module m : Client.getInstance().moduleManager.getModuleMap().values()) {
+            if (isModuleRow(m, names)) {
+                found.add(m.getName());
+                found.addAll(m.getLegacyNames());
+            } else {
+                out.add("extra\t" + m.getCategoryBasedOnMode() + "\t" + m.getName());
+            }
+        }
+        for (String name : names) {
+            if (!found.contains(name)) {
+                out.add("missing\t" + name);
+            }
+        }
+        out.sort(null);
+        try {
+            Files.write(Path.of(OUT, "module-rows.txt"), out, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("capture: cannot write module-rows.txt", e);
+        }
+        LOGGER.info("[capture] module-rows: {} rows kept, {} extra rows hidden, {} old rows missing",
+                names.size() - out.stream().filter(l -> l.startsWith("missing")).count(),
+                out.stream().filter(l -> l.startsWith("extra")).count(),
+                out.stream().filter(l -> l.startsWith("missing")).count());
+    }
+
     public static Random newRandom() {
         return ENABLED ? new Random(randomStream.nextLong()) : new Random();
     }
