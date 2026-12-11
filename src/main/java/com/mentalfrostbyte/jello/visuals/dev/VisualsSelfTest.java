@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.visuals.dev;
 
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.ShulkerInfo;
@@ -12,10 +13,19 @@ import com.mentalfrostbyte.jello.module.impl.render.FreeLook;
 import com.mentalfrostbyte.jello.module.impl.render.Freecam;
 import com.mentalfrostbyte.jello.module.impl.render.Fullbright;
 import com.mentalfrostbyte.jello.module.impl.render.NoRender;
+import com.mentalfrostbyte.jello.module.impl.render.ItemPhysics;
+import com.mentalfrostbyte.jello.module.impl.render.NameProtect;
+import com.mentalfrostbyte.jello.module.impl.render.Streaming;
+import com.mentalfrostbyte.jello.module.impl.render.AntiBlind;
+import com.mentalfrostbyte.jello.module.impl.render.LowFire;
+import com.mentalfrostbyte.jello.module.impl.render.NoHurtCam;
+import com.mentalfrostbyte.jello.module.impl.render.NoServerInfo;
 import com.mentalfrostbyte.jello.module.impl.render.Zoom;
 import com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger;
 import com.mentalfrostbyte.jello.module.impl.world.Weather;
 import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.visuals.CameraController;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -65,7 +75,14 @@ public final class VisualsSelfTest {
     private static int menuTicks;
     private static final List<Class<? extends Module>> TESTED = List.of(
             Zoom.class, Freecam.class, FreeLook.class, CameraNoClip.class, Cape.class, Fullbright.class,
-            Weather.class, TimeChanger.class, NoRender.class, OldHitting.class, ShulkerInfo.class);
+            Weather.class, TimeChanger.class, NoRender.class, NoHurtCam.class, AntiBlind.class, LowFire.class,
+            NoServerInfo.class, OldHitting.class, ShulkerInfo.class);
+
+    /** Every M5 module, for the title-screen toggle check (the in-development ones refuse to turn on). */
+    private static final List<Class<? extends Module>> ALL_M5 = List.of(
+            Zoom.class, Freecam.class, FreeLook.class, CameraNoClip.class, Cape.class, Fullbright.class, Weather.class,
+            NoRender.class, NoHurtCam.class, AntiBlind.class, LowFire.class, NoServerInfo.class, OldHitting.class,
+            ShulkerInfo.class, NameProtect.class, Streaming.class, ItemPhysics.class);
 
     private static boolean worldRequested;
     private static boolean backupSkipped;
@@ -162,6 +179,11 @@ public final class VisualsSelfTest {
 
         if (menuTicks == 40) {
             shot("00-menu");
+        } else if (menuTicks == 50) {
+            if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+                Client.getInstance().setupClient(ClientMode.JELLO);
+            }
+            noWorldCheck();
         } else if (menuTicks == 60) {
             worldRequested = true;
             if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
@@ -276,15 +298,15 @@ public final class VisualsSelfTest {
             check(mc.options.getCameraType() == CameraType.FIRST_PERSON, "freelook restores the camera type");
         });
 
-        // CameraTweaks at distance 10.
+        // CameraNoClip at distance 10.
         then(10, mc -> {
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             setValue(CameraNoClip.class, "Distance", 10.0F);
             module(CameraNoClip.class).setState(true);
         });
         then(20, mc -> {
-            check(VisualsHooks.cameraDistance == 10.0F && VisualsHooks.cameraNoClip, "cameratweaks flags set");
-            shot("05-cameratweaks");
+            check(VisualsHooks.cameraDistance == 10.0F && VisualsHooks.cameraNoClip, "cameranoclip flags set");
+            shot("05-cameranoclip");
         });
         then(1, mc -> {
             module(CameraNoClip.class).setState(false);
@@ -371,6 +393,41 @@ public final class VisualsSelfTest {
         then(1, mc -> {
             module(NoRender.class).setState(false);
             check(!VisualsHooks.noBlindness && VisualsHooks.fireOverlayAlpha < 0.0F, "norender flags cleared");
+            module(AntiBlind.class).setState(true);
+            module(LowFire.class).setState(true);
+        });
+        then(20, mc -> {
+            check(VisualsHooks.noBlindness && VisualsHooks.noNausea && VisualsHooks.fireOverlayAlpha > 0.0F && !VisualsHooks.noHurtCam,
+                    "1.16 AntiBlind + LowFire on their own: blindness/nausea hidden, low fire");
+            shot("12b-antiblind-lowfire");
+            module(AntiBlind.class).setState(false);
+            module(LowFire.class).setState(false);
+            check(!VisualsHooks.noBlindness && VisualsHooks.fireOverlayAlpha < 0.0F, "AntiBlind + LowFire off: flags cleared");
+
+            module(NoHurtCam.class).setState(true);
+            module(NoServerInfo.class).setState(true);
+            check(VisualsHooks.noHurtCam && VisualsHooks.noBossBar && VisualsHooks.noScoreboard && !VisualsHooks.noBlindness,
+                    "1.16 NoHurtCam + NoServerInfo on their own");
+            // Combined with NoRender: a flag stays on while either asks for it; "Fire overlay: None" beats LowFire.
+            setValue(NoRender.class, "Hurt camera", false);
+            setValue(NoRender.class, "Fire overlay", "None");
+            module(NoRender.class).setState(true);
+            module(LowFire.class).setState(true);
+            module(NoHurtCam.class).setState(false);
+            check(!VisualsHooks.noHurtCam && VisualsHooks.noFireOverlay && VisualsHooks.fireOverlayAlpha < 0.0F && VisualsHooks.noBossBar,
+                    "NoRender + 1.16 modules combine (hurt cam off, fire None over LowFire, boss bar from NoServerInfo)");
+            module(NoRender.class).setState(false);
+            check(VisualsHooks.fireOverlayAlpha > 0.0F && !VisualsHooks.noFireOverlay, "LowFire alone again after NoRender is off");
+            module(LowFire.class).setState(false);
+            module(NoServerInfo.class).setState(false);
+            check(!VisualsHooks.noBossBar && !VisualsHooks.noScoreboard && VisualsHooks.fireOverlayAlpha < 0.0F, "all off: flags cleared");
+
+            ModuleManager manager = Client.getInstance().moduleManager;
+            check(manager.getModuleByName("CameraTweaks") == module(CameraNoClip.class) && "CameraNoClip".equals(module(CameraNoClip.class).getName())
+                            && manager.getModuleByName("BetterTooltips") == module(ShulkerInfo.class) && "ShulkerInfo".equals(module(ShulkerInfo.class).getName()),
+                    "1.16 names CameraNoClip and ShulkerInfo, with the Phase 1 names as aliases");
+        });
+        then(1, mc -> {
             command(mc, "effect clear @a blindness");
             server(mc, player -> player.setRemainingFireTicks(0));
             mc.player.clearFire();
@@ -393,7 +450,7 @@ public final class VisualsSelfTest {
             module(OldHitting.class).setState(false);
         });
 
-        // BetterTooltips: tooltip previews.
+        // ShulkerInfo: tooltip previews.
         then(10, mc -> {
             module(ShulkerInfo.class).setState(true);
             ItemStack box = new ItemStack(Items.DYED_SHULKER_BOX.purple());
@@ -438,6 +495,59 @@ public final class VisualsSelfTest {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
+    /**
+     * On the title screen, before any world (the ClickGUI can toggle modules there): every M5 module goes on, has each
+     * mode and on/off option changed while on, goes off, and then goes on and off once per mode. Nothing may throw.
+     */
+    private static void noWorldCheck() {
+        List<String> failures = new ArrayList<>();
+        int steps = 0;
+        for (Class<? extends Module> type : ALL_M5) {
+            Module module = module(type);
+            try {
+                module.setEnabled(true);
+                for (Setting<?> setting : module.getSettingMap().values()) {
+                    if (setting instanceof ModeSetting mode) {
+                        int original = mode.getModeIndex();
+                        for (int i = 0; i < mode.getAvailableModes().size(); i++, steps++) {
+                            mode.setModeByIndex(i);
+                        }
+                        mode.setModeByIndex(original);
+                    } else if (setting instanceof BooleanSetting flag) {
+                        boolean original = flag.getCurrentValue();
+                        flag.setCurrentValue(!original);
+                        flag.setCurrentValue(original);
+                        steps++;
+                    }
+                }
+                module.setEnabled(false);
+                steps++;
+
+                for (Setting<?> setting : module.getSettingMap().values()) {
+                    if (setting instanceof ModeSetting mode) {
+                        int original = mode.getModeIndex();
+                        for (int i = 0; i < mode.getAvailableModes().size(); i++, steps++) {
+                            mode.setModeByIndex(i);
+                            module.setEnabled(true);
+                            module.setEnabled(false);
+                        }
+                        mode.setModeByIndex(original);
+                    }
+                }
+            } catch (Throwable throwable) {
+                failures.add(module.getName() + " " + throwable.getClass().getSimpleName());
+                LOGGER.error("[M5 self-test] {} threw with no world", module.getName(), throwable);
+                try {
+                    module.setEnabled(false);
+                } catch (Throwable ignored) {
+                    // Already reported.
+                }
+            }
+        }
+        check(failures.isEmpty(), "No world: every M5 module, mode and option toggles on the title screen (" + steps + " steps"
+                + (failures.isEmpty() ? ")" : ", threw: " + String.join("; ", failures) + ")"));
+    }
+
     /** Old Weather entries (built-in "Old Hypixel" profile, and one that only changed the time) load into Weather + TimeChanger. */
     private static void checkWeatherMigration() {
         Weather weather = (Weather) module(Weather.class);
