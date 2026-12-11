@@ -25,6 +25,7 @@ import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.mixin.capture.DeltaTrackerTimerAccessor;
 import com.mentalfrostbyte.mixin.menus.MouseHandlerAccessor;
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -93,7 +94,7 @@ import java.util.regex.Pattern;
  * <p>Supported so far: {@code mode}, {@code world}, {@code cmd}, {@code clear-chat}, {@code hide-gui}, {@code backdrop},
  * {@code open none|clickgui|keyboard|maps|snake|bird|spotlight|options|credits|mainmenu|changelog|switch|altmanager|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
  * {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]}, {@code key},
- * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code setting}, {@code seed}, {@code ticks}, {@code tick-clock}, {@code fakeplayer}, {@code log},
+ * {@code type}, {@code scroll}, {@code clear-frames}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code setting}, {@code seed}, {@code ticks}, {@code tick-clock}, {@code sleep-real}, {@code fakeplayer}, {@code log},
  * {@code quit}. Any other command stops the run with exit status 3, so missing coverage is never silent; with
  * {@code SIGMA_CAPTURE_LENIENT=1} it is logged as {@code [capture] SKIPPED} and the run goes on (the shots it affects
  * then fail the diff).
@@ -128,6 +129,7 @@ public final class CaptureRunner {
     /** Client ticks so far ({@code Minecraft.tick}); {@code ticks N} waits for N of them. */
     private static int ticks;
     private static int waitTicksUntil = -1;
+    private static long waitRealUntil;
     /** {@code fakeplayer}: a fixed UUID (an even hash, Steve in 1.16) and negative ids no server entity uses. */
     private static final UUID FAKE_PLAYER_UUID = new UUID(0L, 2L);
     /** 26.x picks the default skin by {@code floorMod(uuid.hashCode(), 18)}: 15 is the wide Steve. */
@@ -215,6 +217,12 @@ public final class CaptureRunner {
         if (waitFrames > 0) {
             waitFrames--;
             return;
+        }
+        if (waitRealUntil > 0) {
+            if (System.currentTimeMillis() < waitRealUntil) {
+                return;
+            }
+            waitRealUntil = 0;
         }
         if (waitTicksUntil >= 0) {
             if (ticks < waitTicksUntil) {
@@ -430,7 +438,18 @@ public final class CaptureRunner {
                 // tick-clock true|false: game ticks (entity animation, partial ticks) follow the capture clock
                 tickClock = Boolean.parseBoolean(arg);
                 tickClockOffset = Util.getMillis() - now;
+                if (tickClock) {
+                    // restart the timer at partial tick 0, so every run has the same tick phase
+                    DeltaTrackerTimerAccessor timer = (DeltaTrackerTimerAccessor) mc.getDeltaTracker();
+                    timer.sigma$setLastMs(now + tickClockOffset);
+                    timer.sigma$setDeltaTickResidual(0.0F);
+                }
                 return false;
+            }
+            case "sleep-real" -> {
+                // sleep-real <ms>: keep rendering for ms of real time (server work, packets); the capture clock is unchanged
+                waitRealUntil = System.currentTimeMillis() + Long.parseLong(arg);
+                return true;
             }
             case "fakeplayer" -> {
                 // fakeplayer <name> <x> <y> <z> <yaw>: a client-side remote player with the wide Steve skin

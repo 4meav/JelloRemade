@@ -108,7 +108,8 @@ One command per line; `#` starts a comment.
 | `key <glfw code\|escape\|enter>`, `type <text>`, `scroll <dy>` | Injected input |
 | `enable/disable <Module>`, `setting <Module>\|<Setting>\|<value>` | Module state, no sounds; the value is parsed as the setting's type. The new client also accepts 1.16 module names (legacy names) |
 | `ticks <n>` | Wait for n client ticks (real time; under `tick-clock true`: run the clock n × 50 ms) |
-| `tick-clock true\|false` | Game ticks (entity animation, partial ticks) follow the capture clock, frozen while it is pinned |
+| `tick-clock true\|false` | Game ticks (entity animation, partial ticks) follow the capture clock, frozen while it is pinned; `true` restarts the tick timer at partial tick 0 |
+| `sleep-real <ms>` | Keep rendering for ms of real time with the capture clock unchanged (wait for server commands' packets) |
 | `seed <n>` | Reseed the capture random stream |
 | `fakeplayer <name> <x> <y> <z> <yaw>` | Client-side remote player, fixed UUID, Steve skin in both clients (26.3: the wide Steve) |
 | `notify <title>\|<text>` | Sigma notification |

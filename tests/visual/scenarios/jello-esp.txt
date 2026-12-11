@@ -14,6 +14,8 @@
 # frozen while the clock is pinned ("frames"); "ticks n" then runs the clock for n * 50 ms. Each module gets one tick
 # after it is enabled or its type changes (tick-driven submodules); one tick of idle arm sway is far below a pixel.
 # Capture mode hides vanilla toasts (the /give recipe toast slides on real time).
+# After server commands, "sleep-real" waits for their packets in real time while the clock (and so the ticks) stay
+# pinned: entities spawn before the first tick, blocks are placed before the capture.
 mode jello
 mouse 0 0
 world capture
@@ -29,7 +31,8 @@ cmd /setblock 3 80 3 minecraft:chest
 cmd /setblock -3 80 3 minecraft:trapped_chest
 cmd /setblock 1 80 9 minecraft:ender_chest
 fakeplayer SigmaTester 0.5 80 5.5 180
-frames 20
+sleep-real 2000
+frames 2
 run 1000
 frames 2
 capture esp/scene
@@ -88,7 +91,8 @@ cmd /setblock 3 80 9 minecraft:obsidian
 cmd /setblock 5 80 9 minecraft:obsidian
 cmd /setblock 4 80 8 minecraft:obsidian
 cmd /setblock 4 80 10 minecraft:obsidian
-frames 10
+sleep-real 1000
+frames 2
 capture esp/search_off
 setting Search|Holes|true
 enable Search
@@ -99,7 +103,8 @@ disable Search
 
 # Projectiles: a snowball in hand (slot 0). Baseline: esp/projectiles_off
 cmd /give @s minecraft:snowball 1
-frames 10
+sleep-real 1000
+frames 2
 capture esp/projectiles_off
 enable Projectiles
 ticks 1
@@ -110,7 +115,8 @@ disable Projectiles
 # XRay: hides everything but the ore list. Baseline: esp/xray_off. Chunk rebuilds need frames.
 cmd /setblock -1 80 10 minecraft:stone
 cmd /setblock -2 80 10 minecraft:diamond_ore
-frames 10
+sleep-real 1000
+frames 2
 capture esp/xray_off
 enable XRay
 ticks 10

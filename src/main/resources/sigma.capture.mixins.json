@@ -3,6 +3,7 @@
 	"package": "com.mentalfrostbyte.mixin.capture",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"DeltaTrackerTimerAccessor",
 		"MainMenuScreenCaptureMixin",
 		"MinecraftCaptureMixin"
 	],
