@@ -2,6 +2,8 @@ package com.mentalfrostbyte.jello.debug.capture;
 
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
@@ -20,21 +22,19 @@ import com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mentalfrostbyte.jello.util.client.render.Resources;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.mixin.menus.MouseHandlerAccessor;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.device.DeviceInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -121,9 +121,8 @@ public final class CaptureRunner {
     private static boolean waitWorld;
     /** A command is running; world loading renders nested frames, which must not run further commands. */
     private static boolean executing;
-    /** {@code backdrop true}: the fixed photo under every GUI frame, as the old fork draws it before the blur pass. */
+    /** {@code backdrop true}: the fixed photo over the world, as the old fork draws it before the blur pass. */
     private static boolean backdrop;
-    private static final Identifier BACKDROP = Identifier.fromNamespaceAndPath("sigma", "gui/background/background.png");
     private static final int BACKDROP_W = 3840;
     private static final int BACKDROP_H = 1080;
     /** The old fork's capture world: void superflat, seed 20201216, spectator, peaceful, cheats on. */
@@ -264,6 +263,7 @@ public final class CaptureRunner {
             Files.deleteIfExists(Path.of(OUT, "manifest.jsonl"));
             writeEnv();
             SigmaClock.setSource(() -> now);
+            SigmaFrame.addWorldPassListener(CaptureRunner::drawBackdrop);
         } catch (IOException e) {
             throw new IllegalStateException("capture: cannot read " + SCENARIO + " or write " + OUT, e);
         }
@@ -470,22 +470,31 @@ public final class CaptureRunner {
     }
 
     /**
-     * {@code Gui.extractRenderState}, right after the GUI render state is reset: the backdrop photo at 1:1 from the
-     * top-left corner, under the HUD and the screen. The old fork draws it over the world right before the blur pass, so
-     * the Sigma blur must blur it, as it blurs the world under a Sigma screen.
+     * World pass ({@link SigmaFrame#addWorldPassListener}, the 1.16 {@code EventRender3D} point, after Sigma's own 3D
+     * drawing): the backdrop photo at 1:1 from the top-left corner in framebuffer pixels. The old fork draws it right
+     * before the blur pass; here too the Sigma blur ({@code applyPostEffects}) and the GUI come after it.
      */
-    public static void drawBackdrop(Minecraft mc, GuiRenderState state) {
-        if (!ENABLED || !backdrop) {
+    private static void drawBackdrop() {
+        if (!backdrop) {
             return;
         }
-        int w = Math.min(mc.getWindow().getWidth(), BACKDROP_W);
-        int h = Math.min(mc.getWindow().getHeight(), BACKDROP_H);
-        float scale = (float) mc.getWindow().getGuiScale();
-        GuiGraphicsExtractor graphics = new GuiGraphicsExtractor(mc, state, 0, 0);
-        graphics.pose().pushMatrix();
-        graphics.pose().scale(1.0F / scale, 1.0F / scale);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, BACKDROP, 0, 0, 0.0F, 0.0F, w, h, w, h, BACKDROP_W, BACKDROP_H);
-        graphics.pose().popMatrix();
+        Minecraft mc = Minecraft.getInstance();
+        int fw = mc.getWindow().getWidth();
+        int fh = mc.getWindow().getHeight();
+        float w = Math.min(fw, BACKDROP_W);
+        float h = Math.min(fh, BACKDROP_H);
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glPushMatrix();
+        GL11.glLoadIdentity();
+        GL11.glOrtho(0.0, fw, fh, 0.0, -1.0, 1.0);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        GL11.glLoadIdentity();
+        RenderUtil.drawImage(0.0F, 0.0F, w, h, Resources.backgroundPNG, -1, 0.0F, 0.0F, w, h, false);
+        GL11.glPopMatrix();
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glPopMatrix();
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
     }
 
     /** Opens saves/<name>, or creates the old fork's capture world there. */
