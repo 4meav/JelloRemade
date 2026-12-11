@@ -11,7 +11,17 @@ public class BadgeSelect extends Element {
    public int field21296;
 
    public BadgeSelect(CustomGuiScreen var1, String var2, int var3, int var4) {
+      this(var1, var2, var3, var4, WaypointColors.values()[0].color);
+   }
+
+   /** W2: preselects the badge whose colour equals initialColor (the first one when none does). */
+   public BadgeSelect(CustomGuiScreen var1, String var2, int var3, int var4, int initialColor) {
       super(var1, var2, var3, var4, 200, 18, ColorHelper.field27961, false);
+      boolean known = false;
+      for (WaypointColors colors : WaypointColors.values()) {
+         known |= colors.color == initialColor;
+      }
+
       int offset = 0;
       boolean var7 = true;
 
@@ -20,7 +30,7 @@ public class BadgeSelect extends Element {
          offset += 25;
          Waypoint var12;
          this.addToList(var12 = new Waypoint(this, var10004, offset, 0, var11));
-         if (var7) {
+         if (known ? var11.color == initialColor : var7) {
             var12.field20598 = true;
             this.field21296 = var11.color;
          }
@@ -36,6 +46,7 @@ public class BadgeSelect extends Element {
             ((Waypoint)var1x).field20598 = true;
             ((Waypoint)var1x).field20599.changeDirection(Animation.Direction.FORWARDS);
             this.field21296 = ((Waypoint)var1x).color.color;
+            this.callUIHandlers();
          });
          var7 = false;
       }

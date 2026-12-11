@@ -1,0 +1,225 @@
+package com.mentalfrostbyte.jello.gui.impl.jello.baritone;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.pathing.GotoHandle;
+import com.mentalfrostbyte.jello.pathing.GotoOptions;
+import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Locale;
+
+/**
+ * The one place lane W2's screens reach the C5/C6 contracts, plus the small formatting helpers every
+ * screen shares. If the accessor names change at contracts-v1, only this file changes.
+ */
+public final class W2Services {
+    private static final Minecraft mc = Minecraft.getInstance();
+
+    private W2Services() {
+    }
+
+    // ---- contracts ----
+
+    /** TODO(contracts-v1): accessor name from F3 (proposed in docs/CONTRACT_CHANGES.md W2-1). */
+    public static PathingService pathing() {
+        return Client.getInstance().pathing;
+    }
+
+    /** TODO(contracts-v1): accessor name from F3. Null outside a world. */
+    public static @Nullable WaypointStore waypoints() {
+        return Client.getInstance().waypoints;
+    }
+
+    public static boolean hasBaritone() {
+        PathingService service = pathing();
+        return service != null && service.isAvailable();
+    }
+
+    /** "Goto" with Baritone, "Guide" without (plan section 8 (7)). */
+    public static String gotoLabel() {
+        return hasBaritone() ? "Goto" : "Guide";
+    }
+
+    /** One-click Goto on a waypoint: NEAR 2 by default, XZ only when Y is unknown (plan section 8 (2)). */
+    public static GotoHandle gotoWaypoint(Waypoint waypoint) {
+        GotoOptions.Precision precision = waypoint.yKnown() ? GotoOptions.Precision.NEAR : GotoOptions.Precision.XZ_ONLY;
+        return pathing().goTo(waypoint, new GotoOptions(precision, 2, false, false, waypoint.name()));
+    }
+
+    // ---- player and world ----
+
+    public static boolean inWorld() {
+        return mc.player != null && mc.level != null;
+    }
+
+    public static BlockPos playerPos() {
+        return mc.player != null ? mc.player.blockPosition() : BlockPos.ZERO;
+    }
+
+    public static ResourceKey<Level> playerDimension() {
+        return mc.level != null ? mc.level.dimension() : Level.OVERWORLD;
+    }
+
+    public static float playerYaw() {
+        return mc.player != null ? mc.player.getYRot() : 0.0F;
+    }
+
+    // ---- formatting ----
+
+    public static String dimensionName(@Nullable ResourceKey<Level> dimension) {
+        if (dimension == null) {
+            return "";
+        } else if (dimension == Level.OVERWORLD) {
+            return "Overworld";
+        } else if (dimension == Level.NETHER) {
+            return "Nether";
+        } else if (dimension == Level.END) {
+            return "End";
+        }
+
+        String path = dimension.identifier().getPath().replace('_', ' ');
+        return path.isEmpty() ? "?" : Character.toUpperCase(path.charAt(0)) + path.substring(1);
+    }
+
+    /** "120 64 -30", or "120 ~ -30" when Y is unknown. */
+    public static String formatCoords(BlockPos pos, boolean yKnown) {
+        return pos.getX() + " " + (yKnown ? Integer.toString(pos.getY()) : "~") + " " + pos.getZ();
+    }
+
+    /** "x 120  y 64  z -30" for the light 14 px detail lines (old rows used "x:120 z:-30"). */
+    public static String formatCoordsLabelled(BlockPos pos, boolean yKnown) {
+        return yKnown
+                ? "x:" + pos.getX() + " y:" + pos.getY() + " z:" + pos.getZ()
+                : "x:" + pos.getX() + " z:" + pos.getZ();
+    }
+
+    /** 20 ticks a second: "42s", "3:07", "1h 05m"; "–" when unknown. */
+    public static String formatEta(double ticks) {
+        if (ticks < 0 || Double.isNaN(ticks) || Double.isInfinite(ticks)) {
+            return "–";
+        }
+
+        long seconds = Math.round(ticks / 20.0);
+        if (seconds < 60) {
+            return seconds + "s";
+        } else if (seconds < 3600) {
+            return seconds / 60 + ":" + String.format(Locale.ROOT, "%02d", seconds % 60);
+        }
+
+        return seconds / 3600 + "h " + String.format(Locale.ROOT, "%02d", seconds % 3600 / 60) + "m";
+    }
+
+    /** "312 m", "4.8 km"; "–" when unknown. */
+    public static String formatDistance(double blocks) {
+        if (blocks < 0 || Double.isNaN(blocks)) {
+            return "–";
+        } else if (blocks < 1000) {
+            return Math.round(blocks) + " m";
+        }
+
+        return String.format(Locale.ROOT, "%.1f km", blocks / 1000.0);
+    }
+
+    /** Straight-line distance from the player, with Overworld/Nether conversion; -1 for the End or no world. */
+    public static double distanceTo(BlockPos pos, ResourceKey<Level> dimension, boolean yKnown) {
+        if (!inWorld()) {
+            return -1;
+        }
+
+        BlockPos target = convert(pos, dimension, playerDimension());
+        if (target == null) {
+            return -1;
+        }
+
+        BlockPos me = playerPos();
+        double dx = target.getX() - me.getX();
+        double dz = target.getZ() - me.getZ();
+        double dy = yKnown ? target.getY() - me.getY() : 0;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /**
+     * Overworld ↔ Nether conversion with Math.floorDiv (Meteor's truncating "/" is off by one for negatives,
+     * plan section 8 (3)). Same dimension returns pos; anything involving another dimension returns null.
+     */
+    public static @Nullable BlockPos convert(BlockPos pos, ResourceKey<Level> from, ResourceKey<Level> to) {
+        if (from == to) {
+            return pos;
+        } else if (from == Level.OVERWORLD && to == Level.NETHER) {
+            return new BlockPos(Math.floorDiv(pos.getX(), 8), pos.getY(), Math.floorDiv(pos.getZ(), 8));
+        } else if (from == Level.NETHER && to == Level.OVERWORLD) {
+            return new BlockPos(pos.getX() * 8, pos.getY(), pos.getZ() * 8);
+        }
+
+        return null;
+    }
+
+    /** What Share and Copy put out: "Home: 120 64 -30 (Overworld)". */
+    public static String shareText(Waypoint waypoint) {
+        return waypoint.name() + ": " + formatCoords(waypoint.pos(), waypoint.yKnown()) + " (" + dimensionName(waypoint.dim()) + ")";
+    }
+
+    // ---- input parsing ----
+
+    /**
+     * Parses "x z", "x y z", "x, y, z" or "x / y / z". "~" means the player's coordinate, "~5" an offset from it.
+     * Returns {x, y, z} with y = Integer.MIN_VALUE when it was not given (Y unknown), or null when it does not parse.
+     */
+    public static int @Nullable [] parseCoords(String text) {
+        if (text == null) {
+            return null;
+        }
+
+        String[] parts = text.trim().replace(",", " ").replace("/", " ").split("\\s+");
+        if (parts.length != 2 && parts.length != 3) {
+            return null;
+        }
+
+        BlockPos me = playerPos();
+        Integer x = parseAxis(parts[0], me.getX());
+        Integer y = parts.length == 3 ? parseAxis(parts[1], me.getY()) : Integer.valueOf(Integer.MIN_VALUE);
+        Integer z = parseAxis(parts[parts.length - 1], me.getZ());
+        return x == null || y == null || z == null ? null : new int[]{x, y, z};
+    }
+
+    /** One axis: an integer, "~" or "~offset"; null when it does not parse. Also used by the Goto screen's X/Y/Z fields. */
+    public static @Nullable Integer parseAxis(String part, int relativeTo) {
+        String trimmed = part.trim();
+        try {
+            if (trimmed.startsWith("~")) {
+                return trimmed.length() == 1 ? relativeTo : relativeTo + Integer.parseInt(trimmed.substring(1));
+            }
+
+            return Integer.parseInt(trimmed);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    // ---- clipboard and chat ----
+
+    public static void copyToClipboard(String text) {
+        mc.keyboardHandler.setClipboard(text);
+    }
+
+    public static String clipboard() {
+        String text = mc.keyboardHandler.getClipboard();
+        return text == null ? "" : text;
+    }
+
+    /** Sends a plain chat line (Share, after the user confirmed the preview). False outside a server connection. */
+    public static boolean sendChat(String text) {
+        if (mc.getConnection() == null) {
+            return false;
+        }
+
+        mc.getConnection().sendChat(text);
+        return true;
+    }
+}
