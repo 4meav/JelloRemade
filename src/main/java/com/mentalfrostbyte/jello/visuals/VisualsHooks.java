@@ -63,7 +63,7 @@ public final class VisualsHooks {
         return zoomCurrent;
     }
 
-    // ---- Camera: CameraTweaks (old CameraNoClip) ----------------------------------------------------------------
+    // ---- Camera: CameraNoClip ----------------------------------------------------------------
 
     /** Third-person camera passes through blocks (old CameraNoClip). */
     public static boolean cameraNoClip;
@@ -104,9 +104,9 @@ public final class VisualsHooks {
     /** The first-person sword animation, or null for vanilla. */
     public static HandAnimations.@Nullable Settings handAnimation;
 
-    // ---- BetterTooltips (old ShulkerInfo) -------------------------------------------------------------------------
+    // ---- ShulkerInfo -------------------------------------------------------------------------
 
-    /** Which tooltip previews are on, or null when BetterTooltips is off. */
+    /** Which tooltip previews are on, or null when ShulkerInfo is off. */
     public static TooltipPreviews.@Nullable Settings tooltips;
 
     // ---- Weather / TimeChanger ------------------------------------------------------------------------------------
