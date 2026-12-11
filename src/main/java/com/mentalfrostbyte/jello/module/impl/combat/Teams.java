@@ -5,12 +5,13 @@ import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 
 /**
- * Stub (module): name, category, description and settings from upstream; behaviour is lane M1's.
- * Upstream: module.impl.combat.Teams.
+ * A flag: while enabled, combat modules skip players that {@code CombatUtil.arePlayersOnSameTeam} reports as team
+ * mates (KillAura's target filter, Aimbot, BowAimbot). Same as upstream; no settings.
  */
+// Ported; remove once lane A's event hooks and lane D's facade bodies are in and it is verified in game.
 @InDevelopment
 public class Teams extends Module {
-	public Teams() {
-		super(ModuleCategory.COMBAT, "Teams", "Avoid combat module to target your team mates");
-	}
+    public Teams() {
+        super(ModuleCategory.COMBAT, "Teams", "Avoid combat module to target your team mates");
+    }
 }
