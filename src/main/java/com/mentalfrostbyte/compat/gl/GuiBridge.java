@@ -9,7 +9,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.client.renderer.state.gui.pip.GuiEntityRenderState;
+import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
@@ -68,6 +72,55 @@ public final class GuiBridge {
         Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
         GlState.target.addPicturesInPictureState(
                 new GuiEntityRenderState(state, translation, rotation, null, x0, y0, x1, y1, size, scissor()));
+    }
+
+    /**
+     * 1.16 {@code ItemRenderer.renderItemIntoGUI(stack, x, y)}: the item's GUI model in the 16 x 16 box at (x, y) of the
+     * current modelview (no count or durability bar), with its GL state changes (blend on with 770/771, color white,
+     * alpha test off, depth test on). Drawn at its on-screen size by {@link GuiItemPip}.
+     */
+    public static void renderItemIntoGui(ItemStack stack, int x, int y) {
+        if (GlWorld.active) {
+            // TODO(B): R5, the item on a world-mode billboard.
+            GlState.warnOnce("item-world", "renderItemIntoGUI in world mode is not drawn yet");
+        } else if (GlState.target == null) {
+            GlState.warnOnce("item-outside-frame", "renderItemIntoGUI outside a Sigma 2D frame dropped");
+        } else if (!stack.isEmpty()) {
+            submitItem(stack, x, y);
+        }
+
+        RenderSystem116.enableBlend();
+        RenderSystem116.blendFunc(770, 771);
+        RenderSystem116.color4f(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem116.disableAlphaTest();
+        RenderSystem116.enableDepthTest();
+    }
+
+    private static void submitItem(ItemStack stack, int x, int y) {
+        Vector3f a = GlState.modelview.transformPosition(x, y, 0.0F, new Vector3f());
+        Vector3f b = GlState.modelview.transformPosition(x + 16.0F, y + 16.0F, 0.0F, new Vector3f());
+        float minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x);
+        float minY = Math.min(a.y, b.y), maxY = Math.max(a.y, b.y);
+        int x0 = (int) Math.floor(minX), x1 = (int) Math.ceil(maxX);
+        int y0 = (int) Math.floor(minY), y1 = (int) Math.ceil(maxY);
+        if (x1 <= x0 || y1 <= y0) {
+            return;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        TrackingItemStackRenderState item = new TrackingItemStackRenderState();
+        // 1.16 resolved the GUI model with no world and no entity.
+        mc.getItemModelResolver().updateForTopItem(item, stack, ItemDisplayContext.GUI, null, null, 0);
+        if (item.isEmpty()) {
+            return;
+        }
+
+        GlState.flushBatch();
+        ScreenRectangle scissor = scissor();
+        ScreenRectangle bounds = PictureInPictureRenderState.getBounds(x0, y0, x1, y1, scissor);
+        GlState.target.addPicturesInPictureState(new GuiItemPip.State(item, x0, y0, x1, y1,
+                (minX + maxX) / 2.0F - (x0 + x1) / 2.0F, (minY + maxY) / 2.0F - (y0 + y1) / 2.0F,
+                maxX - minX, maxY - minY, scissor, bounds));
     }
 
     /**

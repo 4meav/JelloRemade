@@ -2,6 +2,7 @@ package com.mentalfrostbyte.mixin.render;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mentalfrostbyte.compat.gl.Blur116;
+import com.mentalfrostbyte.compat.gl.GuiItemPip;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.compat.pipeline.SigmaPipelines;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
@@ -16,6 +17,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 abstract class GameRendererMixin {
+    /** Registers the Sigma GUI renderers with Fabric before the first GUI frame. */
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void sigma$registerGuiRenderers(CallbackInfo ci) {
+        GuiItemPip.register();
+    }
+
     /** Adds the Sigma pipelines to the startup pipeline cache, so Sigma can draw during the startup reload. */
     @Inject(method = "preloadUiShader", at = @At("TAIL"))
     private static void sigma$preloadSigmaPipelines(ResourceManager resourceManager, CallbackInfo ci) {
