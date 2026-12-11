@@ -159,6 +159,9 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.item.AutoEat());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.item.AutoReplenish());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.item.ChestSwap());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.item.craft.AutoCraft());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.item.craft.AutoSmelt());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.item.craft.AutoBrew());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AntiAFK());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.AutoFish());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.MiddleClickExtra());
