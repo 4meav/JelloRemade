@@ -31,6 +31,13 @@ Every compat draw call must run between `SigmaFrame.begin(graphicsExtractor, hud
 - `RenderUtil.useEntityOutlineMask(Class2329)` (R4): the mask is the silhouettes vanilla drew into its entity outline target this frame (glowing entities, e.g. via `setGlowingTag` or client glow), instead of a drawn mask. Close with `method11478()`.
 - Boxes: `render3DColoredBox`/`renderWireframeBox` take a `BoundingBox` or a camera-relative `AABB`.
 
+## Items, entities and blur
+- `RenderUtil.drawItem/renderItem(ItemStack, x, y, w, h)`: the item's GUI model in the box under the current matrix and scissor (no count or bar), at its exact on-screen size (`compat.gl.GuiItemPip`, one picture-in-picture texture per item, redrawn only when the model or placement changes). Flat GUI lighting for every item, block models too, as 1.16's drawItem set it up. Leaves 1.16's state: blend on, alpha func ALWAYS, depth test off, `TextureImpl.unbind()`. Inside world mode (NameTags billboards) it is not drawn yet (R5).
+- `RenderUtil.drawEntityOnScreen(x, y, scale, entity)`: feet at (x, y), `scale` units per block, the entity with its own rotations (InfoHUD).
+- Both are vanilla GUI content: they layer above the Sigma drawing before them and below the Sigma drawing after them that overlaps them, and need a 2D frame.
+- Screen blur: `RenderUtil2.blur()` + `setShaderParams(radius)` blur the level (world, world-mode drawing and hand) before the HUD and screens until `resetShaders()`, as 1.16's post shader. Radius as 1.16 (box of 2r+1 texels, horizontal then vertical).
+- HQ in-game blur (`GuiManager.getHqIngameBlur()`): report areas with `BlurEngine.drawBlur(x, y, w, h)` (screen units) every frame; `BlurEngine.endBlur()` draws the level blurred at radius 35 (last world pass) under the element, clipped by the current scissor, opaque. Nothing is drawn until an area was reported in an earlier frame.
+
 ## Deferred RenderUtil members (return when the owning lane's class is in main; lane B adds them)
 None left: `renderWireframeBox`, `render3DColoredBox`, `method11477(Class2329)` are back (plus `method11477(int)`).
 Restored: `method11415`/`method11414(CustomGuiScreen)` (replace the inlined TODO(merge) scissors) and `getKeyName(int)` (codes not in `Keys` are named through `KeyManager.migrateGlfwKey`). Dead `drawCircle(boolean,...)` not ported (KillAuraOG has its own copy).
@@ -40,9 +47,8 @@ Restored: `method11415`/`method11414(CustomGuiScreen)` (replace the inlined TODO
 Sigma pipelines are compiled into the startup pipeline cache at the end of `GameRenderer.preloadUiShader` (`mixin.render.GameRendererMixin` -> `SigmaPipelines.preloadForStartup`), so Sigma can draw during the first resource reload (the loading screen). A new Sigma pipeline must be added to the list in `preloadForStartup`.
 
 ## Stubs (Phase 1 lane B)
-- Blur: `RenderUtil2.blur()/setShaderParams/resetShaders` only record `blurActive`/`blurRadius`; `BlurEngine.drawBlur` keeps the region bookkeeping; `endBlur()` draws nothing.
 - GUI stencil (`initStencilBuffer`, `configureStencilTest`, `method11476/8` outside world mode): state recorded, no masking yet.
-- `drawItem/renderItem(ItemStack,...)` (26.3 ItemStack): no-op. `recreateDepthBuffer(RenderTarget)`/`resetDepthBuffer()`: no-op.
+- `drawItem/renderItem` on a world-mode billboard (R5): not drawn. `recreateDepthBuffer(RenderTarget)`/`resetDepthBuffer()`: no-op.
 - `glReadPixels` returns zeros (warns once): ImageUtil region blur and `getColorFromScreen` look wrong until FramebufferReadback.
 - Points (`drawCircle`) are a CPU disc without AA; lines have no AA; `GL_CLAMP` border color not emulated.
 - `DefaultClientFont` draws the 1.16 `ascii.png` bitmap font (1.16 width rule, NEAREST); only `ascii.png` glyphs exist (accented/non-Latin chars advance 6 and draw nothing).

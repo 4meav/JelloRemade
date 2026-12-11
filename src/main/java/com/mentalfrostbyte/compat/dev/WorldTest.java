@@ -4,7 +4,12 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.module.impl.render.jello.esp.util.Class2329;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
+import com.mentalfrostbyte.jello.managers.GuiManager;
+import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -50,6 +55,8 @@ public final class WorldTest {
     static final boolean AUTO = "world".equals(System.getenv("SIGMA_COMPAT_TEST"));
     private static final @Nullable String SCREENSHOT_PATH = System.getenv("SIGMA_COMPAT_TEST_OUT");
     private static final String WORLD_ID = "Sigma dev world";
+    /** With {@code SIGMA_COMPAT_TEST_BLUR=1} the automated run also turns on the GUI screen blur (radius 20). */
+    private static final boolean SCREEN_BLUR = "1".equals(System.getenv("SIGMA_COMPAT_TEST_BLUR"));
 
     private static boolean registered;
     private static boolean enabled = AUTO;
@@ -84,6 +91,11 @@ public final class WorldTest {
 
         // The automated run must not stop on the pause menu when its window is in the background.
         mc.options.pauseOnLostFocus = false;
+        GuiManager.get().setHqIngameBlur(true);
+        if (SCREEN_BLUR) {
+            RenderUtil2.blurActive = true;
+            RenderUtil2.blurRadius = 20;
+        }
         if (mc.level == null) {
             if (!worldRequested && mc.gui.screen() != null && mc.gui.overlay() == null) {
                 worldRequested = true;
@@ -229,6 +241,32 @@ public final class WorldTest {
 
         SigmaFrame.begin(graphics, true);
         try {
+            // HQ in-game blur under a panel, as TabGUI draws its background.
+            BlurEngine.drawBlur(150, 300, 160, 120);
+            RenderUtil.startScissor(150.0F, 300.0F, 160.0F, 120.0F);
+            BlurEngine.endBlur();
+            RenderUtil.restoreScissor();
+            RenderUtil.drawRect(150.0F, 300.0F, 310.0F, 420.0F, 0x30FFFFFF);
+            GL11.glEnable(GL11.GL_BLEND);
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, 156.0F, 304.0F, "HQ blur", 0xFFFFFFFF);
+
+            // drawItem: 45 (NameTags), a block at 45, 32 (InfoHUD armour), an enchanted item (glint), 16, and one under a
+            // scaled matrix.
+            RenderUtil.drawRect(320.0F, 300.0F, 600.0F, 420.0F, 0x80202028);
+            RenderUtil.drawItem(new ItemStack(Items.DIAMOND_SWORD), 330, 330, 45, 45);
+            RenderUtil.drawItem(new ItemStack(Items.GRASS_BLOCK), 385, 330, 45, 45);
+            RenderUtil.drawItem(new ItemStack(Items.IRON_CHESTPLATE), 440, 336, 32, 32);
+            RenderUtil.drawItem(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), 482, 336, 32, 32);
+            RenderUtil.drawItem(new ItemStack(Items.CHEST), 524, 344, 16, 16);
+            GL11.glPushMatrix();
+            GL11.glTranslatef(550.0F, 330.0F, 0.0F);
+            GL11.glScalef(2.5F, 2.5F, 1.0F);
+            RenderUtil.drawItem(new ItemStack(Items.OAK_STAIRS), 0, 0, 16, 16);
+            GL11.glPopMatrix();
+            GL11.glEnable(GL11.GL_BLEND);
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, 326.0F, 304.0F, "drawItem", 0xFFFFFFFF);
+            RenderUtil.drawRect(330.0F, 380.0F, 375.0F, 384.0F, 0xFFFF4040);
+
             RenderUtil.drawRect(10.0F, 300.0F, 130.0F, 470.0F, 0x80202028);
             RenderUtil.drawEntityOnScreen(70, 455, 75, mc.player);
             GL11.glEnable(GL11.GL_BLEND);

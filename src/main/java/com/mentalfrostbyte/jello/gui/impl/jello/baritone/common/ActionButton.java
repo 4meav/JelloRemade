@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import org.newdawn.slick.TrueTypeFont;
 
 /**
@@ -52,6 +53,19 @@ public class ActionButton extends Button {
 
     @Override
     public void draw(float partialTicks) {
-        super.draw(this.enabled ? partialTicks : partialTicks * 0.4F);
+        if (this.enabled) {
+            super.draw(partialTicks);
+            return;
+        }
+        // Disabled: an opaque colour washed toward the card, not alpha (translucent rounded pieces overlap into dots).
+        ColorHelper normal = this.textColor;
+        int card = ClientColors.LIGHT_GREYISH_BLUE.getColor();
+        int washed = RenderUtil2.shiftTowardsOther(normal.getPrimaryColor(), card, 0.45F) | 0xFF000000;
+        this.textColor = new ColorHelper(washed, washed, normal.getTertiary(), RenderUtil2.applyAlpha(normal.getTextColor(), 0.8F));
+        try {
+            super.draw(partialTicks);
+        } finally {
+            this.textColor = normal;
+        }
     }
 }
