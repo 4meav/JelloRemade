@@ -109,8 +109,11 @@ class ModuleManagerConfigTest {
     private final Fly fly = new Fly(this.vanilla, this.motion);
     private final Stub stub = new Stub();
 
+    @TempDir
+    Path profileDir;
+
     private ModuleManager manager() {
-        ModuleManager manager = new ModuleManager();
+        ModuleManager manager = new ModuleManager(() -> new ProfileManager(this.profileDir));
         manager.registerModules(List.of(this.killAura, new GamePlay(), new GamePlay(), this.fly, this.stub));
         return manager;
     }
@@ -297,6 +300,47 @@ class ModuleManagerConfigTest {
         assertTrue(keys.getBindedObjects("key.keyboard.r").isEmpty());
         keys.unbind(this.killAura);
         assertNull(keys.getKeybindFor(this.killAura));
+    }
+
+    @Test
+    void theCurrentProfileSuppliesModulesAndIsSavedBack() throws IOException {
+        Files.writeString(this.profileDir.resolve("PvP.profile"), """
+                {"modConfig": {"mods": [{"name": "KillAura", "enabled": true, "options": [{"name": "Range", "value": 5.0}]}]}}
+                """, StandardCharsets.UTF_8);
+
+        ModuleManager manager = this.manager();
+        manager.loadProfileFromJSON(json("""
+                {"profile": "PvP", "mods": [{"name": "KillAura", "enabled": false}]}
+                """), false);
+        assertTrue(this.killAura.isEnabled(), "the profile wins over the config's mods");
+        assertEquals(5F, this.killAura.getNumberValueBySettingName("Range"), 1e-6);
+        assertEquals("PvP", manager.getConfigurationManager().getCurrentConfig().profileName);
+
+        this.killAura.getSettingMap().get("Range").setCurrentValue(4F);
+        JsonObject saved = new JsonObject();
+        manager.saveAll(saved);
+        assertEquals("PvP", saved.get("profile").getAsString());
+        String written = Files.readString(this.profileDir.resolve("PvP.profile"), StandardCharsets.UTF_8);
+        JsonObject profile = JsonParser.parseString(written).getAsJsonObject();
+        assertEquals(4F, profile.getAsJsonObject("modConfig").getAsJsonArray("mods").asList().stream()
+                .map(element -> element.getAsJsonObject())
+                .filter(mod -> mod.get("name").getAsString().equals("KillAura"))
+                .findFirst().orElseThrow()
+                .getAsJsonArray("options").asList().stream()
+                .map(element -> element.getAsJsonObject())
+                .filter(option -> option.get("name").getAsString().equals("Range"))
+                .findFirst().orElseThrow()
+                .get("value").getAsFloat(), 1e-6);
+    }
+
+    @Test
+    void aNewProfileFallsBackToTheConfigMods() {
+        ModuleManager manager = this.manager();
+        manager.loadProfileFromJSON(json("""
+                {"mods": [{"name": "KillAura", "enabled": true}]}
+                """), false);
+        assertTrue(this.killAura.isEnabled());
+        assertEquals(ModuleManager.DEFAULT_PROFILE, manager.getConfigurationManager().getCurrentConfig().profileName);
     }
 
     @Test
