@@ -1,0 +1,954 @@
+package com.mentalfrostbyte.compat.gl;
+
+import com.mentalfrostbyte.compat.pipeline.SigmaPipelines;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.logging.LogUtils;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/**
+ * The GL 1.x state machine behind {@link GL11}, {@link RenderSystem116} and {@link Tessellator116}.
+ * <p>
+ * <b>Internal to the compat layer.</b> GUI code must call the GL-style facades, never this class.
+ * <p>
+ * Semantics follow doc 04 section 6.2: state leaks between calls exactly like GL (current color, texture, alpha
+ * test, scissor box, per-texture sampler state). Vertices are transformed on the CPU by the modelview matrix into
+ * 26.x GUI units, converted to independent triangles, and batched into {@link SigmaGuiElement}s in painter's order.
+ */
+public final class GlState {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Set<String> WARNED = new HashSet<>();
+
+    // ---------------------------------------------------------------- matrices
+    static int matrixMode = GL11.GL_MODELVIEW;
+    static final ArrayDeque<Matrix4f> modelviewStack = new ArrayDeque<>();
+    static final ArrayDeque<Matrix4f> projectionStack = new ArrayDeque<>();
+    static final ArrayDeque<Matrix4f> textureStack = new ArrayDeque<>();
+    static Matrix4f modelview = new Matrix4f();
+    static Matrix4f projection = new Matrix4f();
+    static Matrix4f textureMatrix = new Matrix4f();
+
+    // ---------------------------------------------------------------- current vertex attributes
+    static float colorR = 1.0F, colorG = 1.0F, colorB = 1.0F, colorA = 1.0F;
+    static float texU, texV;
+
+    // ---------------------------------------------------------------- capabilities and fixed-function state
+    static boolean blend;
+    static boolean texture2D;
+    static boolean alphaTest;
+    static boolean scissorTest;
+    static boolean depthTest;
+    static boolean cullFace;
+    static boolean lighting;
+    static boolean pointSmooth;
+    static boolean lineSmooth;
+    static boolean polygonSmooth;
+    static boolean stencilTest;
+    static boolean polygonOffsetFill;
+    static boolean colorMaterial;
+    static boolean fog;
+    static final Set<Integer> otherCaps = new HashSet<>();
+
+    static int alphaFunc = GL11.GL_ALWAYS;
+    static float alphaRef;
+    static int blendSrcRgb = GL11.GL_ONE, blendDstRgb = GL11.GL_ZERO, blendSrcAlpha = GL11.GL_ONE, blendDstAlpha = GL11.GL_ZERO;
+    static int shadeModel = GL11.GL_SMOOTH;
+    static float lineWidth = 1.0F;
+    static float pointSize = 1.0F;
+    static int depthFunc = GL11.GL_LESS;
+    static boolean depthMask = true;
+    static boolean colorMaskR = true, colorMaskG = true, colorMaskB = true, colorMaskA = true;
+    static int stencilFunc = GL11.GL_ALWAYS, stencilRef, stencilValueMask = -1, stencilWriteMask = -1;
+    static int stencilFail = GL11.GL_KEEP, stencilZFail = GL11.GL_KEEP, stencilZPass = GL11.GL_KEEP;
+    static int scissorX, scissorY, scissorW, scissorH;
+    static int viewportX, viewportY, viewportW, viewportH;
+    static int unpackAlignment = 4;
+    static int unpackRowLength;
+    static int unpackSkipRows;
+    static int unpackSkipPixels;
+    static float clearR, clearG, clearB, clearA;
+
+    // ---------------------------------------------------------------- textures
+    static final Int2ObjectOpenHashMap<CompatTexture> textures = new Int2ObjectOpenHashMap<>();
+    static int nextTextureId = 1;
+    static int boundTexture;
+    private static final List<CompatTexture> pendingDeletes = new ArrayList<>();
+    private static final ConcurrentLinkedQueue<Runnable> renderThreadTasks = new ConcurrentLinkedQueue<>();
+
+    // ---------------------------------------------------------------- immediate mode
+    static int beginMode = -1;
+    private static float[] imPos = new float[3 * 64];
+    private static float[] imUv = new float[2 * 64];
+    private static int[] imColor = new int[64];
+    private static int imCount;
+
+    // ---------------------------------------------------------------- frame and batching
+    static @Nullable GuiRenderState target;
+    static int guiScale = 1;
+    static int framebufferWidth = 1;
+    static int framebufferHeight = 1;
+    private static int baseModelviewDepth;
+
+    private static @Nullable RenderPipeline batchPipeline;
+    private static @Nullable GpuTextureView batchView;
+    private static @Nullable GpuSampler batchSampler;
+    private static float[] batchData = new float[SigmaGuiElement.STRIDE * 96];
+    private static int[] batchColors = new int[96];
+    private static int batchCount;
+    private static int boundsX0, boundsY0, boundsX1, boundsY1;
+    static int droppedOutsideFrame;
+
+    private GlState() {
+    }
+
+    static {
+        modelviewStack.push(modelview);
+        projectionStack.push(projection);
+        textureStack.push(textureMatrix);
+    }
+
+    // ================================================================ diagnostics
+
+    static void warnOnce(String key, String message) {
+        if (WARNED.add(key)) {
+            LOGGER.warn("[Sigma compat GL] {}", message);
+        }
+    }
+
+    /** Called by facades for GL features the compat layer does not emulate yet. */
+    static void unsupported(String what) {
+        warnOnce("unsupported:" + what, what + " is not emulated yet (TODO lane B); call ignored");
+    }
+
+    // ================================================================ thread helpers
+
+    /** Runs {@code task} on the render thread: now if already there, else at the start of the next Sigma frame. */
+    static void runOnRenderThread(Runnable task) {
+        if (RenderSystem.isOnRenderThread()) {
+            task.run();
+        } else {
+            renderThreadTasks.add(task);
+        }
+    }
+
+    // ================================================================ frame
+
+    /**
+     * Starts a Sigma pass: sets up the 1.16 Sigma matrices, an empty scissor state and the given alpha-test state.
+     * See {@link SigmaFrame#begin}.
+     */
+    static void beginFrame(GuiRenderState renderState, float scaleFactor, boolean hudContext) {
+        Runnable task;
+        while ((task = renderThreadTasks.poll()) != null) {
+            task.run();
+        }
+
+        flushDeletes();
+        Minecraft mc = Minecraft.getInstance();
+        target = renderState;
+        guiScale = Math.max(1, mc.getWindow().getGuiScale());
+        framebufferWidth = Math.max(1, mc.getWindow().getWidth());
+        framebufferHeight = Math.max(1, mc.getWindow().getHeight());
+        droppedOutsideFrame = 0;
+
+        // 1.16 GUI matrices: projection ortho(0, fbW / guiScale, fbH / guiScale, 0, 1000, 3000), modelview
+        // translate(0, 0, -2000); the Sigma frame hook then applies glScaled(1 / guiScale), glScaled(scaleFactor) and
+        // translatef(0, 0, 1000) (GameRenderer lines 630-655). One Sigma unit = scaleFactor framebuffer px.
+        projectionStack.clear();
+        projection = new Matrix4f().setOrtho(0.0F, (float) framebufferWidth / guiScale, (float) framebufferHeight / guiScale, 0.0F, 1000.0F, 3000.0F);
+        projectionStack.push(projection);
+        modelviewStack.clear();
+        float s = scaleFactor / guiScale;
+        modelview = new Matrix4f().translate(0.0F, 0.0F, -2000.0F).scale(s, s, 1.0F).translate(0.0F, 0.0F, 1000.0F);
+        modelviewStack.push(modelview);
+        baseModelviewDepth = modelviewStack.size();
+        textureStack.clear();
+        textureMatrix = new Matrix4f();
+        textureStack.push(textureMatrix);
+        matrixMode = GL11.GL_MODELVIEW;
+
+        colorR = colorG = colorB = colorA = 1.0F;
+        scissorTest = false;
+        scissorX = 0;
+        scissorY = 0;
+        scissorW = framebufferWidth;
+        scissorH = framebufferHeight;
+        viewportX = 0;
+        viewportY = 0;
+        viewportW = framebufferWidth;
+        viewportH = framebufferHeight;
+        depthTest = false;
+        texture2D = true;
+        blend = false;
+        lighting = false;
+        stencilTest = false;
+        pointSmooth = false;
+        lineSmooth = false;
+        polygonSmooth = false;
+        shadeModel = GL11.GL_FLAT;
+        // The vanilla 1.16 HUD left alpha test on with GREATER 0.1 (doc 04 section 6.5); screens set ALWAYS anyway.
+        alphaTest = hudContext;
+        alphaFunc = GL11.GL_GREATER;
+        alphaRef = 0.1F;
+        beginMode = -1;
+        imCount = 0;
+        RenderSystem116.syncCacheWithState();
+    }
+
+    static void endFrame() {
+        if (beginMode != -1) {
+            warnOnce("unbalanced-begin", "glBegin without glEnd at the end of a Sigma frame");
+            beginMode = -1;
+            imCount = 0;
+        }
+
+        flushBatch();
+        if (modelviewStack.size() != baseModelviewDepth) {
+            warnOnce("unbalanced-matrix", "unbalanced glPushMatrix/glPopMatrix in a Sigma frame (depth "
+                    + modelviewStack.size() + " != " + baseModelviewDepth + ")");
+        }
+
+        target = null;
+    }
+
+    static boolean inFrame() {
+        return target != null;
+    }
+
+    // ================================================================ matrices
+
+    static Matrix4f current() {
+        return switch (matrixMode) {
+            case GL11.GL_PROJECTION -> projection;
+            case GL11.GL_TEXTURE -> textureMatrix;
+            default -> modelview;
+        };
+    }
+
+    private static ArrayDeque<Matrix4f> currentStack() {
+        return switch (matrixMode) {
+            case GL11.GL_PROJECTION -> projectionStack;
+            case GL11.GL_TEXTURE -> textureStack;
+            default -> modelviewStack;
+        };
+    }
+
+    static void pushMatrix() {
+        ArrayDeque<Matrix4f> stack = currentStack();
+        if (stack.size() >= 64) {
+            warnOnce("stack-overflow", "matrix stack overflow (GL_STACK_OVERFLOW), push ignored");
+            return;
+        }
+
+        Matrix4f copy = new Matrix4f(current());
+        stack.push(copy);
+        setCurrentRef(copy);
+    }
+
+    static void popMatrix() {
+        ArrayDeque<Matrix4f> stack = currentStack();
+        if (stack.size() <= 1) {
+            warnOnce("stack-underflow", "matrix stack underflow (GL_STACK_UNDERFLOW), pop ignored");
+            return;
+        }
+
+        stack.pop();
+        setCurrentRef(stack.peek());
+    }
+
+    private static void setCurrentRef(Matrix4f m) {
+        switch (matrixMode) {
+            case GL11.GL_PROJECTION -> projection = m;
+            case GL11.GL_TEXTURE -> textureMatrix = m;
+            default -> modelview = m;
+        }
+    }
+
+    static void loadIdentity() {
+        current().identity();
+    }
+
+    static void translate(float x, float y, float z) {
+        current().translate(x, y, z);
+    }
+
+    static void scale(float x, float y, float z) {
+        current().scale(x, y, z);
+    }
+
+    static void rotate(float angleDegrees, float x, float y, float z) {
+        float len = (float) Math.sqrt(x * x + y * y + z * z);
+        if (len == 0.0F) {
+            return;
+        }
+
+        current().rotate((float) Math.toRadians(angleDegrees), x / len, y / len, z / len);
+    }
+
+    static void multMatrix(Matrix4f m) {
+        current().mul(m);
+    }
+
+    static void loadMatrix(Matrix4f m) {
+        current().set(m);
+    }
+
+    static void ortho(double l, double r, double b, double t, double n, double f) {
+        current().ortho((float) l, (float) r, (float) b, (float) t, (float) n, (float) f);
+    }
+
+    // ================================================================ capabilities
+
+    static void setCapability(int cap, boolean enabled) {
+        switch (cap) {
+            case GL11.GL_BLEND -> blend = enabled;
+            case GL11.GL_TEXTURE_2D -> texture2D = enabled;
+            case GL11.GL_ALPHA_TEST -> alphaTest = enabled;
+            case GL11.GL_SCISSOR_TEST -> scissorTest = enabled;
+            case GL11.GL_DEPTH_TEST -> depthTest = enabled;
+            case GL11.GL_CULL_FACE -> cullFace = enabled;
+            case GL11.GL_LIGHTING -> lighting = enabled;
+            case GL11.GL_POINT_SMOOTH -> pointSmooth = enabled;
+            case GL11.GL_LINE_SMOOTH -> lineSmooth = enabled;
+            case GL11.GL_POLYGON_SMOOTH -> polygonSmooth = enabled;
+            case GL11.GL_STENCIL_TEST -> stencilTest = enabled;
+            case GL11.GL_POLYGON_OFFSET_FILL -> polygonOffsetFill = enabled;
+            case GL11.GL_COLOR_MATERIAL -> colorMaterial = enabled;
+            case GL11.GL_FOG -> fog = enabled;
+            default -> {
+                if (enabled) {
+                    otherCaps.add(cap);
+                } else {
+                    otherCaps.remove(cap);
+                }
+            }
+        }
+    }
+
+    static boolean isEnabled(int cap) {
+        return switch (cap) {
+            case GL11.GL_BLEND -> blend;
+            case GL11.GL_TEXTURE_2D -> texture2D;
+            case GL11.GL_ALPHA_TEST -> alphaTest;
+            case GL11.GL_SCISSOR_TEST -> scissorTest;
+            case GL11.GL_DEPTH_TEST -> depthTest;
+            case GL11.GL_CULL_FACE -> cullFace;
+            case GL11.GL_LIGHTING -> lighting;
+            case GL11.GL_POINT_SMOOTH -> pointSmooth;
+            case GL11.GL_LINE_SMOOTH -> lineSmooth;
+            case GL11.GL_POLYGON_SMOOTH -> polygonSmooth;
+            case GL11.GL_STENCIL_TEST -> stencilTest;
+            case GL11.GL_POLYGON_OFFSET_FILL -> polygonOffsetFill;
+            case GL11.GL_COLOR_MATERIAL -> colorMaterial;
+            case GL11.GL_FOG -> fog;
+            default -> otherCaps.contains(cap);
+        };
+    }
+
+    // ================================================================ color
+
+    static void color(float r, float g, float b, float a) {
+        colorR = r;
+        colorG = g;
+        colorB = b;
+        colorA = a;
+    }
+
+    /** GL float to unorm8 conversion: clamp, scale by 255, round to nearest. */
+    static int packColor(float r, float g, float b, float a) {
+        return unorm8(a) << 24 | unorm8(r) << 16 | unorm8(g) << 8 | unorm8(b);
+    }
+
+    private static int unorm8(float c) {
+        if (!(c > 0.0F)) {
+            return 0;
+        }
+
+        return c >= 1.0F ? 255 : Math.round(c * 255.0F);
+    }
+
+    // ================================================================ textures
+
+    static void genTextures(int[] out) {
+        for (int i = 0; i < out.length; i++) {
+            out[i] = genTexture();
+        }
+    }
+
+    static synchronized int genTexture() {
+        int id = nextTextureId++;
+        textures.put(id, new CompatTexture(id));
+        return id;
+    }
+
+    static synchronized void bindTexture(int id) {
+        if (id != 0 && !textures.containsKey(id)) {
+            // GL creates the object on first bind of an unused name.
+            textures.put(id, new CompatTexture(id));
+            nextTextureId = Math.max(nextTextureId, id + 1);
+        }
+
+        boundTexture = id;
+    }
+
+    static synchronized @Nullable CompatTexture bound() {
+        return boundTexture == 0 ? null : textures.get(boundTexture);
+    }
+
+    static synchronized void deleteTexture(int id) {
+        CompatTexture tex = textures.remove(id);
+        if (boundTexture == id) {
+            boundTexture = 0;
+        }
+
+        if (tex != null) {
+            synchronized (pendingDeletes) {
+                pendingDeletes.add(tex);
+            }
+        }
+    }
+
+    /** Deletes are deferred to the next frame start, after any frame that referenced the texture was drawn. */
+    private static void flushDeletes() {
+        synchronized (pendingDeletes) {
+            for (CompatTexture tex : pendingDeletes) {
+                tex.destroy();
+            }
+
+            pendingDeletes.clear();
+        }
+    }
+
+    static void texParameter(int pname, int value) {
+        CompatTexture tex = bound();
+        if (tex == null) {
+            return;
+        }
+
+        switch (pname) {
+            case GL11.GL_TEXTURE_MIN_FILTER -> tex.minFilter = value;
+            case GL11.GL_TEXTURE_MAG_FILTER -> tex.magFilter = value;
+            case GL11.GL_TEXTURE_WRAP_S -> tex.wrapS = value;
+            case GL11.GL_TEXTURE_WRAP_T -> tex.wrapT = value;
+            default -> {
+            }
+        }
+    }
+
+    static int getTexParameter(int pname) {
+        CompatTexture tex = bound();
+        if (tex == null) {
+            return 0;
+        }
+
+        return switch (pname) {
+            case GL11.GL_TEXTURE_MIN_FILTER -> tex.minFilter;
+            case GL11.GL_TEXTURE_MAG_FILTER -> tex.magFilter;
+            case GL11.GL_TEXTURE_WRAP_S -> tex.wrapS;
+            case GL11.GL_TEXTURE_WRAP_T -> tex.wrapT;
+            case GL11.GL_TEXTURE_WIDTH -> tex.width;
+            case GL11.GL_TEXTURE_HEIGHT -> tex.height;
+            default -> 0;
+        };
+    }
+
+    /**
+     * glTexImage2D: converts the client pixels to RGBA8 the way GL unpacks them (format, type, unpack alignment and
+     * row length) and stores them on the bound texture.
+     */
+    static void texImage2D(int width, int height, int format, int type, @Nullable ByteBuffer pixels) {
+        CompatTexture tex = bound();
+        if (tex == null) {
+            warnOnce("teximage-unbound", "glTexImage2D with no texture bound");
+            return;
+        }
+
+        tex.define(width, height, pixels == null ? null : toRgba8(width, height, format, type, pixels));
+    }
+
+    static void texSubImage2D(int x, int y, int width, int height, int format, int type, ByteBuffer pixels) {
+        CompatTexture tex = bound();
+        if (tex == null) {
+            return;
+        }
+
+        ByteBuffer rgba = toRgba8(width, height, format, type, pixels);
+        tex.defineSub(x, y, width, height, rgba);
+    }
+
+    private static ByteBuffer toRgba8(int width, int height, int format, int type, ByteBuffer pixels) {
+        if (type != GL11.GL_UNSIGNED_BYTE && type != GL11.GL_BYTE) {
+            warnOnce("teximage-type-" + type, "glTexImage2D pixel type " + type + " treated as GL_UNSIGNED_BYTE");
+        }
+
+        int components = switch (format) {
+            case GL11.GL_RGBA, GL12_BGRA -> 4;
+            case GL11.GL_RGB, GL12_BGR -> 3;
+            case GL11.GL_LUMINANCE_ALPHA -> 2;
+            default -> 1;
+        };
+        int rowPixels = unpackRowLength > 0 ? unpackRowLength : width;
+        int rowBytes = rowPixels * components;
+        int align = Math.max(1, unpackAlignment);
+        int stride = (rowBytes + align - 1) / align * align;
+        ByteBuffer out = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder());
+        int base = pixels.position() + unpackSkipRows * stride + unpackSkipPixels * components;
+
+        for (int row = 0; row < height; row++) {
+            int rowStart = base + row * stride;
+            for (int col = 0; col < width; col++) {
+                int p = rowStart + col * components;
+                int r, g, b, a;
+                if (p + components > pixels.limit()) {
+                    r = g = b = 0;
+                    a = 0;
+                } else {
+                    switch (format) {
+                        case GL11.GL_RGBA -> {
+                            r = pixels.get(p) & 0xFF;
+                            g = pixels.get(p + 1) & 0xFF;
+                            b = pixels.get(p + 2) & 0xFF;
+                            a = pixels.get(p + 3) & 0xFF;
+                        }
+                        case GL12_BGRA -> {
+                            b = pixels.get(p) & 0xFF;
+                            g = pixels.get(p + 1) & 0xFF;
+                            r = pixels.get(p + 2) & 0xFF;
+                            a = pixels.get(p + 3) & 0xFF;
+                        }
+                        case GL11.GL_RGB -> {
+                            r = pixels.get(p) & 0xFF;
+                            g = pixels.get(p + 1) & 0xFF;
+                            b = pixels.get(p + 2) & 0xFF;
+                            a = 255;
+                        }
+                        case GL12_BGR -> {
+                            b = pixels.get(p) & 0xFF;
+                            g = pixels.get(p + 1) & 0xFF;
+                            r = pixels.get(p + 2) & 0xFF;
+                            a = 255;
+                        }
+                        case GL11.GL_LUMINANCE_ALPHA -> {
+                            r = g = b = pixels.get(p) & 0xFF;
+                            a = pixels.get(p + 1) & 0xFF;
+                        }
+                        case GL11.GL_ALPHA -> {
+                            r = g = b = 255;
+                            a = pixels.get(p) & 0xFF;
+                        }
+                        default -> {
+                            r = g = b = pixels.get(p) & 0xFF;
+                            a = 255;
+                        }
+                    }
+                }
+
+                out.put((byte) r).put((byte) g).put((byte) b).put((byte) a);
+            }
+        }
+
+        out.flip();
+        return out;
+    }
+
+    static final int GL12_BGR = 0x80E0;
+    static final int GL12_BGRA = 0x80E1;
+
+    // ================================================================ immediate mode
+
+    static void begin(int mode) {
+        if (beginMode != -1) {
+            warnOnce("nested-begin", "glBegin inside glBegin (GL_INVALID_OPERATION), ignored");
+            return;
+        }
+
+        beginMode = mode;
+        imCount = 0;
+    }
+
+    static void vertex(float x, float y, float z) {
+        if (beginMode == -1) {
+            return;
+        }
+
+        if (imCount == imColor.length) {
+            int n = imCount * 2;
+            imPos = java.util.Arrays.copyOf(imPos, n * 3);
+            imUv = java.util.Arrays.copyOf(imUv, n * 2);
+            imColor = java.util.Arrays.copyOf(imColor, n);
+        }
+
+        imPos[imCount * 3] = x;
+        imPos[imCount * 3 + 1] = y;
+        imPos[imCount * 3 + 2] = z;
+        imUv[imCount * 2] = texU;
+        imUv[imCount * 2 + 1] = texV;
+        imColor[imCount] = packColor(colorR, colorG, colorB, colorA);
+        imCount++;
+    }
+
+    static void end() {
+        if (beginMode == -1) {
+            warnOnce("end-without-begin", "glEnd without glBegin (GL_INVALID_OPERATION), ignored");
+            return;
+        }
+
+        int mode = beginMode;
+        beginMode = -1;
+        submit(mode, imPos, imUv, imColor, imCount);
+        imCount = 0;
+    }
+
+    /**
+     * Submits one primitive batch with the current GL state. Positions are object-space (x, y, z) and are transformed
+     * by the current modelview matrix here.
+     */
+    static void submit(int mode, float[] pos, float[] uv, int[] colors, int count) {
+        if (count == 0) {
+            return;
+        }
+
+        if (target == null) {
+            droppedOutsideFrame++;
+            warnOnce("outside-frame", "draw call outside a SigmaFrame dropped (3D world mode is TODO lane B)");
+            return;
+        }
+
+        // Transform to GUI units once.
+        float[] gui = new float[count * 2];
+        Vector4f v = new Vector4f();
+        for (int i = 0; i < count; i++) {
+            v.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], 1.0F);
+            modelview.transform(v);
+            float w = v.w == 0.0F ? 1.0F : v.w;
+            gui[i * 2] = v.x / w;
+            gui[i * 2 + 1] = v.y / w;
+        }
+
+        boolean flat = shadeModel == GL11.GL_FLAT;
+        switch (mode) {
+            case GL11.GL_POINTS -> emitPoints(gui, colors, count);
+            case GL11.GL_LINES -> {
+                for (int i = 0; i + 1 < count; i += 2) {
+                    emitLine(gui, colors, i, i + 1, flat);
+                }
+            }
+            case GL11.GL_LINE_STRIP -> {
+                for (int i = 0; i + 1 < count; i++) {
+                    emitLine(gui, colors, i, i + 1, flat);
+                }
+            }
+            case GL11.GL_LINE_LOOP -> {
+                for (int i = 0; i + 1 < count; i++) {
+                    emitLine(gui, colors, i, i + 1, flat);
+                }
+
+                if (count > 2) {
+                    emitLine(gui, colors, count - 1, 0, flat);
+                }
+            }
+            case GL11.GL_TRIANGLES -> {
+                for (int i = 0; i + 2 < count; i += 3) {
+                    emitTriangle(gui, uv, colors, i, i + 1, i + 2, flat ? i + 2 : -1);
+                }
+            }
+            case GL11.GL_TRIANGLE_STRIP -> {
+                for (int i = 0; i + 2 < count; i++) {
+                    if ((i & 1) == 0) {
+                        emitTriangle(gui, uv, colors, i, i + 1, i + 2, flat ? i + 2 : -1);
+                    } else {
+                        emitTriangle(gui, uv, colors, i + 1, i, i + 2, flat ? i + 2 : -1);
+                    }
+                }
+            }
+            case GL11.GL_TRIANGLE_FAN -> {
+                for (int i = 1; i + 1 < count; i++) {
+                    emitTriangle(gui, uv, colors, 0, i, i + 1, flat ? i + 1 : -1);
+                }
+            }
+            case GL11.GL_QUADS -> {
+                // Same diagonal as GL and Blaze3D QUADS: (0,1,2)(0,2,3); flat shading takes the 4th vertex.
+                for (int i = 0; i + 3 < count; i += 4) {
+                    emitTriangle(gui, uv, colors, i, i + 1, i + 2, flat ? i + 3 : -1);
+                    emitTriangle(gui, uv, colors, i, i + 2, i + 3, flat ? i + 3 : -1);
+                }
+            }
+            case GL11.GL_QUAD_STRIP -> {
+                for (int i = 0; i + 3 < count; i += 2) {
+                    emitTriangle(gui, uv, colors, i, i + 1, i + 3, flat ? i + 3 : -1);
+                    emitTriangle(gui, uv, colors, i, i + 3, i + 2, flat ? i + 3 : -1);
+                }
+            }
+            case GL11.GL_POLYGON -> {
+                for (int i = 1; i + 1 < count; i++) {
+                    emitTriangle(gui, uv, colors, 0, i, i + 1, flat ? 0 : -1);
+                }
+            }
+            default -> warnOnce("mode-" + mode, "unknown primitive mode " + mode);
+        }
+    }
+
+    // ---------------------------------------------------------------- primitive emitters
+
+    private static float packedAlphaTest() {
+        if (!alphaTest) {
+            return 7 * 4.0F;
+        }
+
+        int func = switch (alphaFunc) {
+            case GL11.GL_NEVER -> 0;
+            case GL11.GL_LESS -> 1;
+            case GL11.GL_EQUAL -> 2;
+            case GL11.GL_LEQUAL -> 3;
+            case GL11.GL_GREATER -> 4;
+            case GL11.GL_NOTEQUAL -> 5;
+            case GL11.GL_GEQUAL -> 6;
+            default -> 7;
+        };
+        return func * 4.0F + Math.max(0.0F, Math.min(1.0F, alphaRef));
+    }
+
+    /** Scissor rect in framebuffer px, top-left origin: x0, y0, x1, y1. */
+    private static int[] scissorRect() {
+        if (!scissorTest) {
+            return new int[]{-32768, -32768, 32767, 32767};
+        }
+
+        int x0 = scissorX;
+        int x1 = scissorX + Math.max(0, scissorW);
+        int y0 = framebufferHeight - (scissorY + Math.max(0, scissorH));
+        int y1 = framebufferHeight - scissorY;
+        return new int[]{clampShort(x0), clampShort(y0), clampShort(x1), clampShort(y1)};
+    }
+
+    private static int clampShort(int v) {
+        return Math.max(-32768, Math.min(32767, v));
+    }
+
+    private static void emitTriangle(float[] gui, float[] uv, int[] colors, int a, int b, int c, int provoking) {
+        boolean textured = texture2D && boundTexture != 0;
+        RenderPipeline pipeline;
+        GpuTextureView view = null;
+        GpuSampler sampler = null;
+        if (textured) {
+            CompatTexture tex = bound();
+            view = tex == null ? null : tex.ensureUploaded();
+            if (view == null) {
+                textured = false;
+            } else {
+                sampler = tex.sampler();
+            }
+        }
+
+        pipeline = textured ? SigmaPipelines.GUI_TEX : SigmaPipelines.GUI_COLOR;
+        int[] sc = scissorRect();
+        float[] xs = {gui[a * 2], gui[b * 2], gui[c * 2]};
+        float[] ys = {gui[a * 2 + 1], gui[b * 2 + 1], gui[c * 2 + 1]};
+        if (!acceptBounds(xs, ys, sc)) {
+            return;
+        }
+
+        prepareBatch(pipeline, view, sampler);
+        float alpha = packedAlphaTest();
+        int[] idx = {a, b, c};
+        for (int k = 0; k < 3; k++) {
+            int i = idx[k];
+            int color = provoking >= 0 ? colors[provoking] : colors[i];
+            pushVertex(gui[i * 2], gui[i * 2 + 1], textured ? uv[i * 2] : 0.0F, textured ? uv[i * 2 + 1] : 0.0F, color, sc, alpha);
+        }
+    }
+
+    /** Untextured triangle given directly in GUI units (lines and points). */
+    private static void emitSolidTriangle(float x0, float y0, float x1, float y1, float x2, float y2, int color, int[] sc, float alpha) {
+        float[] xs = {x0, x1, x2};
+        float[] ys = {y0, y1, y2};
+        if (!acceptBounds(xs, ys, sc)) {
+            return;
+        }
+
+        prepareBatch(SigmaPipelines.GUI_COLOR, null, null);
+        pushVertex(x0, y0, 0.0F, 0.0F, color, sc, alpha);
+        pushVertex(x1, y1, 0.0F, 0.0F, color, sc, alpha);
+        pushVertex(x2, y2, 0.0F, 0.0F, color, sc, alpha);
+    }
+
+    /**
+     * Wide line as a quad of {@code lineWidth} framebuffer px (GL wide lines ignore the matrix scale).
+     * TODO(B): smooth-line AA fringe and calibration against the reference GPU.
+     */
+    private static void emitLine(float[] gui, int[] colors, int a, int b, boolean flat) {
+        float gs = guiScale;
+        float ax = gui[a * 2] * gs, ay = gui[a * 2 + 1] * gs;
+        float bx = gui[b * 2] * gs, by = gui[b * 2 + 1] * gs;
+        float dx = bx - ax, dy = by - ay;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        if (len == 0.0F) {
+            return;
+        }
+
+        float half = Math.max(1.0F, lineWidth) / 2.0F;
+        float nx = -dy / len * half, ny = dx / len * half;
+        int color = colors[b];
+        int[] sc = scissorRect();
+        float alpha = packedAlphaTest();
+        emitSolidTriangle((ax + nx) / gs, (ay + ny) / gs, (ax - nx) / gs, (ay - ny) / gs, (bx - nx) / gs, (by - ny) / gs, color, sc, alpha);
+        emitSolidTriangle((ax + nx) / gs, (ay + ny) / gs, (bx - nx) / gs, (by - ny) / gs, (bx + nx) / gs, (by + ny) / gs, color, sc, alpha);
+    }
+
+    /**
+     * Points: a disc of diameter {@code pointSize} framebuffer px around the transformed centre (the diameter ignores
+     * modelview scale and rotation, as GL_POINT_SMOOTH did). Square points when smoothing is off.
+     * TODO(B): replace with the sigma:gui_point pipeline (analytic coverage, calibrated on the reference GPU).
+     */
+    private static void emitPoints(float[] gui, int[] colors, int count) {
+        float gs = guiScale;
+        float radius = Math.max(1.0F, pointSize) / 2.0F;
+        int[] sc = scissorRect();
+        float alpha = packedAlphaTest();
+        for (int i = 0; i < count; i++) {
+            float cx = gui[i * 2] * gs, cy = gui[i * 2 + 1] * gs;
+            int color = colors[i];
+            if (!pointSmooth) {
+                float x0 = (cx - radius) / gs, y0 = (cy - radius) / gs, x1 = (cx + radius) / gs, y1 = (cy + radius) / gs;
+                emitSolidTriangle(x0, y0, x0, y1, x1, y1, color, sc, alpha);
+                emitSolidTriangle(x0, y0, x1, y1, x1, y0, color, sc, alpha);
+                continue;
+            }
+
+            int segments = Math.max(12, Math.min(96, (int) Math.ceil(radius * 4.0F)));
+            float px = cx + radius, py = cy;
+            for (int s = 1; s <= segments; s++) {
+                double ang = Math.PI * 2.0 * s / segments;
+                float qx = cx + (float) Math.cos(ang) * radius, qy = cy + (float) Math.sin(ang) * radius;
+                emitSolidTriangle(cx / gs, cy / gs, px / gs, py / gs, qx / gs, qy / gs, color, sc, alpha);
+                px = qx;
+                py = qy;
+            }
+        }
+    }
+
+    /** Clips the triangle AABB (GUI units) to its scissor and grows the batch bounds; false when fully clipped. */
+    private static boolean acceptBounds(float[] xs, float[] ys, int[] sc) {
+        float gs = guiScale;
+        float minX = Math.min(xs[0], Math.min(xs[1], xs[2])) * gs;
+        float maxX = Math.max(xs[0], Math.max(xs[1], xs[2])) * gs;
+        float minY = Math.min(ys[0], Math.min(ys[1], ys[2])) * gs;
+        float maxY = Math.max(ys[0], Math.max(ys[1], ys[2])) * gs;
+        minX = Math.max(minX, sc[0]);
+        minY = Math.max(minY, sc[1]);
+        maxX = Math.min(maxX, sc[2]);
+        maxY = Math.min(maxY, sc[3]);
+        if (!(maxX > minX) || !(maxY > minY)) {
+            return false;
+        }
+
+        int x0 = (int) Math.floor(minX / gs) - 1;
+        int y0 = (int) Math.floor(minY / gs) - 1;
+        int x1 = (int) Math.ceil(maxX / gs) + 1;
+        int y1 = (int) Math.ceil(maxY / gs) + 1;
+        pendingBounds[0] = x0;
+        pendingBounds[1] = y0;
+        pendingBounds[2] = x1;
+        pendingBounds[3] = y1;
+        return true;
+    }
+
+    private static final int[] pendingBounds = new int[4];
+
+    private static void prepareBatch(RenderPipeline pipeline, @Nullable GpuTextureView view, @Nullable GpuSampler sampler) {
+        if (batchCount > 0 && (pipeline != batchPipeline || view != batchView || sampler != batchSampler)) {
+            flushBatch();
+        }
+
+        if (batchCount == 0) {
+            batchPipeline = pipeline;
+            batchView = view;
+            batchSampler = sampler;
+            boundsX0 = pendingBounds[0];
+            boundsY0 = pendingBounds[1];
+            boundsX1 = pendingBounds[2];
+            boundsY1 = pendingBounds[3];
+        } else {
+            boundsX0 = Math.min(boundsX0, pendingBounds[0]);
+            boundsY0 = Math.min(boundsY0, pendingBounds[1]);
+            boundsX1 = Math.max(boundsX1, pendingBounds[2]);
+            boundsY1 = Math.max(boundsY1, pendingBounds[3]);
+        }
+    }
+
+    private static void pushVertex(float gx, float gy, float u, float v, int color, int[] sc, float alpha) {
+        if (batchCount == batchColors.length) {
+            batchColors = java.util.Arrays.copyOf(batchColors, batchCount * 2);
+            batchData = java.util.Arrays.copyOf(batchData, batchCount * 2 * SigmaGuiElement.STRIDE);
+        }
+
+        int o = batchCount * SigmaGuiElement.STRIDE;
+        batchData[o] = gx;
+        batchData[o + 1] = gy;
+        batchData[o + 2] = u;
+        batchData[o + 3] = v;
+        batchData[o + 4] = sc[0];
+        batchData[o + 5] = sc[1];
+        batchData[o + 6] = sc[2];
+        batchData[o + 7] = sc[3];
+        batchData[o + 8] = gx * guiScale;
+        batchData[o + 9] = gy * guiScale;
+        batchData[o + 10] = alpha;
+        batchColors[batchCount] = color;
+        batchCount++;
+    }
+
+    /** Submits the pending batch as one {@link SigmaGuiElement}. */
+    static void flushBatch() {
+        if (batchCount == 0 || target == null || batchPipeline == null) {
+            batchCount = 0;
+            return;
+        }
+
+        TextureSetup setup = batchView != null && batchSampler != null
+                ? TextureSetup.singleTexture(batchView, batchSampler)
+                : TextureSetup.noTexture();
+        ScreenRectangle bounds = new ScreenRectangle(boundsX0, boundsY0, Math.max(1, boundsX1 - boundsX0), Math.max(1, boundsY1 - boundsY0));
+        target.addGuiElement(new SigmaGuiElement(
+                batchPipeline,
+                setup,
+                java.util.Arrays.copyOf(batchData, batchCount * SigmaGuiElement.STRIDE),
+                java.util.Arrays.copyOf(batchColors, batchCount),
+                batchCount,
+                bounds));
+        batchCount = 0;
+        batchPipeline = null;
+        batchView = null;
+        batchSampler = null;
+    }
+
+    // ================================================================ queries
+
+    static void getMatrix(int pname, float[] out16) {
+        Matrix4f m = switch (pname) {
+            case GL11.GL_PROJECTION_MATRIX -> projection;
+            case GL11.GL_TEXTURE_MATRIX -> textureMatrix;
+            default -> modelview;
+        };
+        m.get(out16);
+    }
+}

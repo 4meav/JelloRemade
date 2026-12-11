@@ -30,3 +30,6 @@ replay_*.log
 # local-only
 .claude/settings.local.json
 tests/visual/output/
+
+# test / runtime logs
+logs/
