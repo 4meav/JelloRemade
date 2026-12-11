@@ -14,6 +14,7 @@ of the old client, taken under fully controlled conditions, are the acceptance g
 | `collect_refs.py` | Turns repeated capture runs into `reference/` and checks zero noise |
 | `atlas_diff.py` | Diffs atlas dumps across JDKs |
 | `new-client-run.sh` | Runs a scenario in the new client (`gradlew runClient` in capture mode) |
+| `diff-new.sh <scenario>` | Captures a scenario in the new client at all four configs and diffs it against `reference/` (pass rates + heatmaps) |
 | `old-client-capture.patch` | Capture mode for the old client: `git diff` of the capture fork against the upstream export |
 | `output/` | Heatmaps and reports (gitignored) |
 
@@ -93,6 +94,7 @@ One command per line; `#` starts a comment.
 | `world <name>` | Create or load the void spectator world and wait until it is ready |
 | `cmd </command>` | Chat command (`/tp`, `/time`) |
 | `hide-gui true\|false`, `backdrop true\|false` | F1 state, photo backdrop |
+| `clear-frames true\|false` | Old client: clear the framebuffer every frame while there is no world (1.16 does not; the new client always does) |
 | `tree` | Log the Sigma element tree (names, text, boxes) for writing `point` lines |
 | `quit` | End |
 

@@ -52,7 +52,7 @@ import java.util.regex.Pattern;
  * {@code GuiManager}.
  * <p>Supported so far: {@code mode}, {@code open none|clickgui|gallery <page>}, {@code mark}, {@code at}, {@code run},
  * {@code unpin}, {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]},
- * {@code key}, {@code type}, {@code scroll}, {@code log}, {@code quit}. Any other command stops the run with exit status 3,
+ * {@code key}, {@code type}, {@code scroll}, {@code clear-frames}, {@code log}, {@code quit}. Any other command stops the run with exit status 3,
  * so missing coverage is never silent.
  * Development tool; remove before release with the rest of {@code jello/debug/capture}.
  */
@@ -234,6 +234,10 @@ public final class CaptureRunner {
                     }
                     default -> throw new UnsupportedOperationException("open " + a[0] + " is not supported in the new client yet");
                 }
+                return false;
+            }
+            case "clear-frames" -> {
+                // the old fork clears its framebuffer each frame without a world; 26.x always does
                 return false;
             }
             case "mark" -> {

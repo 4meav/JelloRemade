@@ -131,7 +131,7 @@ def main():
     ap.add_argument('--ref', required=True)
     ap.add_argument('--new', required=True)
     ap.add_argument('--config')
-    ap.add_argument('--only', default='', help='name prefix filter, e.g. gallery/')
+    ap.add_argument('--only', default='', help='name prefix filter, comma-separated, e.g. gallery/ or world/,clickgui/')
     ap.add_argument('--masks', default=os.path.join(HERE, 'masks'))
     ap.add_argument('--out', default=os.path.join(HERE, 'output'))
     ap.add_argument('--tol', type=int, default=2)
@@ -139,6 +139,7 @@ def main():
     ap.add_argument('--frac', type=float, default=0.9995)
     ap.add_argument('--all-heatmaps', action='store_true')
     args = ap.parse_args()
+    only = tuple(args.only.split(','))
     args.out_dir = os.path.join(args.out, args.config or 'plain')
 
     index = ref_index(args.ref, args.config)
@@ -158,7 +159,7 @@ def main():
                     shots.append((os.path.relpath(p, args.new)[:-4].replace(os.sep, '/'), p))
     results = []
     for name, path in shots:
-        if not name.startswith(args.only):
+        if not name.startswith(only):
             continue
         ref_path = index.get(name) if index is not None else os.path.join(args.ref, name + '.png')
         if not ref_path or not os.path.exists(ref_path):
@@ -168,7 +169,7 @@ def main():
     if index is not None:
         seen = {r['name'] for r in results}
         for n in sorted(index):
-            if n.startswith(args.only) and n not in seen:
+            if n.startswith(only) and n not in seen:
                 results.append({'name': n, 'pass': False, 'error': 'missing in --new'})
 
     results.sort(key=lambda r: r['name'])

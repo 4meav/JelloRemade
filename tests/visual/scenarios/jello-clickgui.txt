@@ -1,5 +1,7 @@
 # ClickGUI with no world, Jello. Both clients draw it over the cleared (black) frame: no world, no blur, no HUD.
 # Runs in the old capture fork and in the new client, for ClickGUI-versus-old comparisons.
+# 1.16 never clears its framebuffer without a world (translucent screens would pile up over earlier frames):
+clear-frames true
 mode jello
 frames 5
 mouse 0 0

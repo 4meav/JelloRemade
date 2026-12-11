@@ -1,0 +1,309 @@
+{
+ "configs": {
+  "1280x720-s2": {
+   "gallery/alpha": {
+    "file": "1280x720-s2/gallery/alpha.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "2c774f00e50fda37e1fc0a1f6a133fca4725a8b930a87c542bab87de2206d39d",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/circles": {
+    "file": "1280x720-s2/gallery/circles.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "510f19df115a0b0a5e772db19c33bd9609b10e4a26b9da68379eac2f951dde0f",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/fills": {
+    "file": "1280x720-s2/gallery/fills.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "09e20bb45350d1fb70a5eb1800ac4d3634868123cabeebc3a800dbdba107ba7e",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/fonts-registry": {
+    "file": "1280x720-s2/gallery/fonts-registry.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "aa490a6e0bdc90a39ffd1e196d0a1df09696b18faf95930174057f2b66dda049",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/fonts-registry-shadow": {
+    "file": "1280x720-s2/gallery/fonts-registry-shadow.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "43459bfca260f896ba25571fc51c2a4eeb1492a2ead7ce5e0337ee289ef2831a",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/fonts-resources": {
+    "file": "1280x720-s2/gallery/fonts-resources.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "9520fdfa0d73355052718baf348e4ad26be99755d260fd5172318cf441fb7c2b",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/gradients": {
+    "file": "1280x720-s2/gallery/gradients.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "8c78ff485e8b69fb8883416074274e0de96b1ff77d06cc8157ae59b2d925d78d",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/images": {
+    "file": "1280x720-s2/gallery/images.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "e8a5f513c2156fa03a5dd7b311a44874b749242e5730cae2bf5ba778d53e0661",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/transforms": {
+    "file": "1280x720-s2/gallery/transforms.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "8a5764e12f713a9f9e12b5eb001d70425acacc7ea04ec82b3b893e91e99f2de9",
+    "stable": true,
+    "width": 1280
+   }
+  },
+  "1280x720-s4": {
+   "gallery/alpha": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/gallery/alpha.png",
+    "sha256": "2c774f00e50fda37e1fc0a1f6a133fca4725a8b930a87c542bab87de2206d39d",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/circles": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/gallery/circles.png",
+    "sha256": "510f19df115a0b0a5e772db19c33bd9609b10e4a26b9da68379eac2f951dde0f",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/fills": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/gallery/fills.png",
+    "sha256": "09e20bb45350d1fb70a5eb1800ac4d3634868123cabeebc3a800dbdba107ba7e",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/fonts-registry": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/gallery/fonts-registry.png",
+    "sha256": "aa490a6e0bdc90a39ffd1e196d0a1df09696b18faf95930174057f2b66dda049",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/fonts-registry-shadow": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/gallery/fonts-registry-shadow.png",
+    "sha256": "43459bfca260f896ba25571fc51c2a4eeb1492a2ead7ce5e0337ee289ef2831a",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/fonts-resources": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/gallery/fonts-resources.png",
+    "sha256": "9520fdfa0d73355052718baf348e4ad26be99755d260fd5172318cf441fb7c2b",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/gradients": {
+    "file": "1280x720-s4/gallery/gradients.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "4bbe3984f83724f4d42987c19a9fca99c7f54427266a4b118a5ccdbf354fa378",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/images": {
+    "height": 720,
+    "repeats": 3,
+    "same_as": "1280x720-s2/gallery/images.png",
+    "sha256": "e8a5f513c2156fa03a5dd7b311a44874b749242e5730cae2bf5ba778d53e0661",
+    "stable": true,
+    "width": 1280
+   },
+   "gallery/transforms": {
+    "file": "1280x720-s4/gallery/transforms.png",
+    "height": 720,
+    "repeats": 3,
+    "sha256": "a232d44c8dfe77bff343a184f4618438f151d5f6bc917ca485141b7176f13351",
+    "stable": true,
+    "width": 1280
+   }
+  },
+  "1920x1080-s2": {
+   "gallery/alpha": {
+    "file": "1920x1080-s2/gallery/alpha.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "ccd79663e659aaa444b1c636d837a5e110dcc8fec15b28c473a07f5d3a3bd217",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/circles": {
+    "file": "1920x1080-s2/gallery/circles.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "5ccf7425af7c2d77f3a892bc88b354fa8be5cf7fb75cb08ae4c3aae11f7d86c8",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/fills": {
+    "file": "1920x1080-s2/gallery/fills.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "4b695e322ffb7232902cb1c2e26d52e1c3d86744bb9599aaa0f7dddf37525864",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/fonts-registry": {
+    "file": "1920x1080-s2/gallery/fonts-registry.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "25ed98638f38a162b0813137640d3dfafb3968cc8abfe03bfdf50b75bb9f799f",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/fonts-registry-shadow": {
+    "file": "1920x1080-s2/gallery/fonts-registry-shadow.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "78531db3de9c127763797032659a0b152aed5aeff6c148da3c462fd557241c87",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/fonts-resources": {
+    "file": "1920x1080-s2/gallery/fonts-resources.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "27548f6dcfa3a710fe90c5a4653e89851803a1f4dfe7419a21283e6d4b83fc9e",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/gradients": {
+    "file": "1920x1080-s2/gallery/gradients.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "597247ad14c1fd1df9724b1883fe29fbe0c79b4fae80c3b0c3c467ffc1a390d3",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/images": {
+    "file": "1920x1080-s2/gallery/images.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "7c4fbee16801ebc3b378f00321d6df896fab417c7efe28fb3bd0ccfcc585ff87",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/transforms": {
+    "file": "1920x1080-s2/gallery/transforms.png",
+    "height": 1080,
+    "repeats": 3,
+    "sha256": "14e5e3ceaca5b839d894e402ca1806ab1a2f8ac58f822470eb3fadfae24781d8",
+    "stable": true,
+    "width": 1920
+   }
+  },
+  "1920x1080-s4": {
+   "gallery/alpha": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/gallery/alpha.png",
+    "sha256": "ccd79663e659aaa444b1c636d837a5e110dcc8fec15b28c473a07f5d3a3bd217",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/circles": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/gallery/circles.png",
+    "sha256": "5ccf7425af7c2d77f3a892bc88b354fa8be5cf7fb75cb08ae4c3aae11f7d86c8",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/fills": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/gallery/fills.png",
+    "sha256": "4b695e322ffb7232902cb1c2e26d52e1c3d86744bb9599aaa0f7dddf37525864",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/fonts-registry": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/gallery/fonts-registry.png",
+    "sha256": "25ed98638f38a162b0813137640d3dfafb3968cc8abfe03bfdf50b75bb9f799f",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/fonts-registry-shadow": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/gallery/fonts-registry-shadow.png",
+    "sha256": "78531db3de9c127763797032659a0b152aed5aeff6c148da3c462fd557241c87",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/fonts-resources": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/gallery/fonts-resources.png",
+    "sha256": "27548f6dcfa3a710fe90c5a4653e89851803a1f4dfe7419a21283e6d4b83fc9e",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/gradients": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/gallery/gradients.png",
+    "sha256": "597247ad14c1fd1df9724b1883fe29fbe0c79b4fae80c3b0c3c467ffc1a390d3",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/images": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/gallery/images.png",
+    "sha256": "7c4fbee16801ebc3b378f00321d6df896fab417c7efe28fb3bd0ccfcc585ff87",
+    "stable": true,
+    "width": 1920
+   },
+   "gallery/transforms": {
+    "height": 1080,
+    "repeats": 3,
+    "same_as": "1920x1080-s2/gallery/transforms.png",
+    "sha256": "14e5e3ceaca5b839d894e402ca1806ab1a2f8ac58f822470eb3fadfae24781d8",
+    "stable": true,
+    "width": 1920
+   }
+  }
+ },
+ "env": {
+  "glRenderer": "NVIDIA GeForce RTX 4060 Ti/PCIe/SSE2",
+  "glVendor": "NVIDIA Corporation",
+  "glVersion": "4.6.0 NVIDIA 610.88",
+  "javaVendor": "Eclipse Adoptium",
+  "javaVersion": "17.0.11",
+  "os": "Windows 11 10.0"
+ },
+ "gpu": "nvidia-rtx4060ti-610.88"
+}
