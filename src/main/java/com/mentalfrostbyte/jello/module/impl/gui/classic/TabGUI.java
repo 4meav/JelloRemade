@@ -1,6 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.classic;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
+import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
@@ -22,7 +22,6 @@ import com.mentalfrostbyte.jello.util.system.math.MathHelper;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.hud.HudState;
-import com.mojang.blaze3d.platform.InputConstants;
 import team.sdhq.eventBus.annotations.EventTarget;
 import team.sdhq.eventBus.annotations.priority.HighestPriority;
 
@@ -30,11 +29,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Classic TabGUI. Port of upstream {@code module/impl/gui/classic/TabGUI} (f07acc6b), verbatim except 26.3 key codes
- * ({@code InputConstants}, SDL values) and hideGUI/showDebugInfo via {@code HudState}. Not movable in the HUD editor:
- * the draw parts position themselves ({@code CategoryDrawPartBackground.getStartX/Y}).
+ * Classic TabGUI. Port of upstream {@code module/impl/gui/classic/TabGUI} (f07acc6b), verbatim except hideGUI and
+ * showDebugInfo via {@code HudState}. Key codes stay GLFW, as lane A's {@code EventKeyPress} carries them. Not movable
+ * in the HUD editor: the draw parts position themselves ({@code CategoryDrawPartBackground.getStartX/Y}).
  */
-@InDevelopment
 public class TabGUI extends Module {
     public static final Animation animationProgress = new Animation(200, 200, Animation.Direction.BACKWARDS);
     public Animation secondAnimationProgress = new Animation(500, 0, Animation.Direction.BACKWARDS);
@@ -283,17 +281,17 @@ public class TabGUI extends Module {
 
     public static KeyAction mapKeyToAction(int keyCode) {
         switch (keyCode) {
-            case InputConstants.KEY_RETURN: // ENTER key
+            case GLFW.GLFW_KEY_ENTER: // ENTER key
                 return KeyAction.EnterKey;
             default:
                 return null;
-            case InputConstants.KEY_RIGHT:
+            case GLFW.GLFW_KEY_RIGHT:
                 return KeyAction.RightArrowKey;
-            case InputConstants.KEY_LEFT:
+            case GLFW.GLFW_KEY_LEFT:
                 return KeyAction.LeftArrowKey;
-            case InputConstants.KEY_DOWN:
+            case GLFW.GLFW_KEY_DOWN:
                 return KeyAction.DownArrowKey;
-            case InputConstants.KEY_UP:
+            case GLFW.GLFW_KEY_UP:
                 return KeyAction.UpArrowKey;
         }
     }

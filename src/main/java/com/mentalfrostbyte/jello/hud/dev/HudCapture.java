@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.jello.hud.dev;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
+import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
@@ -30,6 +32,8 @@ import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPreset;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+import team.sdhq.eventBus.EventBus;
 
 import java.io.File;
 import java.io.IOException;
@@ -162,7 +166,10 @@ public final class HudCapture {
         }));
         if (CLASSIC) {
             STEPS.add(new Step(3200, () -> capture(mc, "classic_hud")));
-            STEPS.add(new Step(3400, () -> {
+            STEPS.add(new Step(3300, () -> key(GLFW.GLFW_KEY_DOWN)));
+            STEPS.add(new Step(3400, () -> key(GLFW.GLFW_KEY_RIGHT)));
+            STEPS.add(new Step(4600, () -> capture(mc, "classic_tabgui_open")));
+            STEPS.add(new Step(4800, () -> {
             }));
             return;
         }
@@ -189,7 +196,21 @@ public final class HudCapture {
             HudLayoutStore.save();
         }));
         STEPS.add(new Step(9500, () -> capture(mc, "hud_reset")));
-        STEPS.add(new Step(9700, () -> {
+        // Scoreboard sidebar: Jello ActiveMods pushes it down when its list reaches it (EventRenderGUI).
+        STEPS.add(new Step(9600, () -> {
+            command(mc, "scoreboard objectives add m6 dummy");
+            command(mc, "scoreboard objectives setdisplay sidebar m6");
+            command(mc, "scoreboard players set Alpha m6 3");
+            command(mc, "scoreboard players set Beta m6 2");
+        }));
+        STEPS.add(new Step(10300, () -> capture(mc, "scoreboard")));
+        // TabGUI navigation through EventKeyPress (GLFW codes, as lane A fires them).
+        STEPS.add(new Step(10400, () -> key(GLFW.GLFW_KEY_DOWN)));
+        STEPS.add(new Step(10500, () -> key(GLFW.GLFW_KEY_RIGHT)));
+        STEPS.add(new Step(11300, () -> capture(mc, "tabgui_open")));
+        STEPS.add(new Step(11400, () -> key(GLFW.GLFW_KEY_LEFT)));
+        STEPS.add(new Step(11500, () -> command(mc, "scoreboard objectives remove m6")));
+        STEPS.add(new Step(11700, () -> {
         }));
     }
 
@@ -201,9 +222,13 @@ public final class HudCapture {
         }
         if (!module.enabled) {
             module.enabled = true;
-            team.sdhq.eventBus.EventBus.register(module);
+            EventBus.register(module);
             module.onEnable();
         }
+    }
+
+    private static void key(int glfwKey) {
+        EventBus.call(new EventKeyPress(glfwKey, false, null));
     }
 
     /** Runs as the player on the integrated server, without chat feedback (V's captures have no chat). */
