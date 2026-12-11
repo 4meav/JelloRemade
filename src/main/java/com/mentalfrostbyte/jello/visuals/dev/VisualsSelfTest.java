@@ -61,6 +61,10 @@ public final class VisualsSelfTest {
     private static final String WORLD = System.getenv().getOrDefault("SIGMA_M5_TEST_WORLD", "m5-test");
     private static final int WARMUP_TICKS = 100;
     private static int menuTicks;
+    private static final List<Class<? extends Module>> TESTED = List.of(
+            Zoom.class, Freecam.class, FreeLook.class, CameraNoClip.class, Cape.class, Fullbright.class,
+            Weather.class, NoRender.class, OldHitting.class, ShulkerInfo.class);
+
     private static boolean worldRequested;
     private static boolean backupSkipped;
 
@@ -169,6 +173,12 @@ public final class VisualsSelfTest {
         then(0, mc -> {
             if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
                 Client.getInstance().setupClient(ClientMode.JELLO);
+            }
+            // The profile keeps whatever the last run left behind: start every module under test off and at defaults.
+            for (Class<? extends Module> type : TESTED) {
+                Module module = module(type);
+                module.setState(false);
+                module.getSettingMap().values().forEach(Setting::resetToDefault);
             }
             mc.options.pauseOnLostFocus = false;
             mc.options.chatVisibility().set(ChatVisiblity.HIDDEN);
