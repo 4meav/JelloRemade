@@ -217,7 +217,8 @@ public class RegistryPicker<T> extends Element {
 
             super.draw(partialTicks);
             if (!this.entry.icon().isEmpty()) {
-                RenderUtil.drawItem(this.entry.icon(), this.getXA() + 8, this.getYA() + (this.getHeightA() - ICON) / 2, ICON, ICON);
+                // super.draw leaves the row's own translation applied, so this is in row coordinates.
+                RenderUtil.drawItem(this.entry.icon(), 8, (this.getHeightA() - ICON) / 2, ICON, ICON);
             }
         }
     }

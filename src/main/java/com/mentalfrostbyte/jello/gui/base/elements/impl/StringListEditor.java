@@ -103,10 +103,11 @@ public class StringListEditor extends Element {
         @Override
         public void draw(float partialTicks) {
             super.draw(partialTicks);
+            // super.draw leaves the row's own translation applied, so this is in row coordinates.
             RenderUtil.drawString(
                     RegistryPicker.ROW_FONT,
-                    (float) (this.getXA() + this.getWidthA() - 18),
-                    (float) (this.getYA() + this.getHeightA() / 2),
+                    (float) (this.getWidthA() - 18),
+                    (float) (this.getHeightA() / 2),
                     REMOVE_MARK,
                     RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), (this.method13298() ? 0.8F : 0.35F) * partialTicks),
                     FontSizeAdjust.field14488,

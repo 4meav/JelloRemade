@@ -272,16 +272,16 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 break;
             }
             case KEYBIND: {
-                // New in the port: a key stored by name, edited with a key field sized like INPUT's text field.
+                // New in the port: a key stored by name, edited with a key field as wide as the MODE dropdown.
                 KeybindSetting keybindSetting = (KeybindSetting) setting;
                 Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 27, Text.defaultColorHelper, setting.getName());
                 KeybindField field = new KeybindField(
-                        panel, setting.getName() + "key", panel.getWidthA() - var5 - 114, var4 + 27 / 4 - 1, 114, 27, keybindSetting.getCurrentValue()
+                        panel, setting.getName() + "key", panel.getWidthA() - var5 - 123, var4 + 27 / 4 - 1, 123, 27, keybindSetting.getCurrentValue()
                 );
                 this.field21223.put(label, setting);
                 setting.addObserver(changed -> field.setKeyName(keybindSetting.getCurrentValue()));
                 field.onPress(element -> keybindSetting.setCurrentValue(field.getKeyName()));
-                field.setSize((element, parent) -> element.setXA(panel.getWidthA() - 114 - var5));
+                field.setSize((element, parent) -> element.setXA(panel.getWidthA() - 123 - var5));
                 panel.addToList(label);
                 panel.addToList(field);
                 var4 += 27 + var5;
