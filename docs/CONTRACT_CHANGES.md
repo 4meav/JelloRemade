@@ -243,6 +243,10 @@ default boolean clearArea(BlockPos corner1, BlockPos corner2) { return false; }
 ### CR-M6-5: C8 `SigmaHudElement.defaultShown()` (M6 owns C8; additive)
 - **Why:** M6's new P1 elements (Potion Timers, Player Radar) must start hidden, so the default HUD stays the 1.16 one. Users show them in the HUD editor (right-click).
 - **Change:** `default boolean defaultShown() { return true; }`. `HudLayout.defaultsOf` uses it, so a reset also restores the hidden state. Existing elements need no change.
+
+### CR-M6-6: shared `TimerUtil` and `Counter` read `SigmaClock.millis()` (capture-mode behaviour only)
+- They used `System.currentTimeMillis()`. `SigmaClock` is the wall clock in play, so nothing changes there; in capture mode it is lane V's virtual clock, as the old-client rig patched both classes to `CaptureClock`. Why: notification toasts (and every other Sigma stopwatch) animated on wall time while the capture stepped virtual time, so a toast's slide-in depended on frame speed (world/notify at 720p was caught 12 px short of its 1.16 position). Touches F3's facades `util/system/math/counter/{TimerUtil,Counter}` only; a separate commit, so it can be dropped.
+
 ## Lane M2 (movement)
 CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
 - **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.
@@ -304,6 +308,10 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
     Module sprint = ModuleRegistry.create(ClientMode.JELLO).stream().filter(m -> m.getName().equals("AutoSprint")).findFirst().orElseThrow();
     assertEquals(List.of("Sprint"), sprint.getLegacyNames());
     ```
+- **Harness, 55/55 twice in a row (no contract change).** Phase NoClip and NoFall Cancel had been failing because both are `@InDevelopment` on purpose, so the harness's enable did nothing and it measured vanilla. With the marks lifted they still can't work on 26.x:
+  - Phase NoClip: the server sends back every move into a block (`isEntityCollidingWithAnythingNew`). The client got 0.17 into the wall; the server stayed at the face.
+  - NoFall Cancel: 26.x `Entity.checkFallDamage` adds the move's own drop before its on-ground check, so the one grounded landing packet still takes the whole fall (17 damage from 20 blocks).
+  - Those checks now assert that the locked modes can't be turned on. Every scenario reset teleports on the integrated server with absolute values (zero velocity, no fall distance), then waits until the player is centred, still and on the ground. The BlockFly tower starts from its own reset.
 ## Lane SCHEM (schematic builder & printer), 2026-12-11
 ### CR-SCHEM-1: C5 `PathingService` schematic build (SCHEM → W1), additive defaults like CR-W1-3
 - **Why:** "Build with Baritone" hands the active placement to Baritone's `IBuilderProcess`. Until C5 has a build call, SCHEM reaches Baritone the way W1 does: it calls `BaritoneProbe.check()`, then loads its own isolated `jello/schematic/baritone` package by name. That package holds `BaritoneBuilderFactory` and `BaritoneSchematicBuilder` (`build(name, ISchematic, origin)`, `pause`/`resume`/`isPaused`, `cancelEverything`). With this CR, W1 owns the only `baritone.*` builder code and SCHEM deletes that package.

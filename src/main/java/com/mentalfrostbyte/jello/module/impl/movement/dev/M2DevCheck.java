@@ -60,6 +60,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec2;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -83,6 +84,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.Deque;
 import java.util.Arrays;
 import java.util.List;
@@ -549,25 +551,20 @@ public final class M2DevCheck {
             return Math.hypot(player.getX() - mc.player.getX(), player.getZ() - mc.player.getZ()) < 0.5;
         }, 40, M2DevCheck::serverGap);
 
-        // Phase (NoClip): walks through a 3-block-thick wall.
+        // Phase stays @InDevelopment: a 26.x server sends back every move into a block the player was not already in
+        // (ServerGamePacketListenerImpl.isEntityCollidingWithAnythingNew); with the mark lifted, NoClip got the client
+        // 0.17 into a 3-thick wall and the server kept it at the face. So: the ClickGUI cannot turn it on.
         reset("Phase");
-        add("Phase wall", () -> {
-            cmd(fill(2, 0, -2, 4, 2, 2, "stone"));
-            mark();
+        add("Phase NoClip try", () -> {
             setting(Phase.class, "Type", "NoClip");
-            enable(Phase.class);
-            keys(mc.options.keyUp);
+            Client.getInstance().getModule(Phase.class).setEnabled(true);
         }, null, 1, false);
-        Supplier<String> phaseDetail = () -> position() + ", furthest " + round(maxX - bx) + ", server x "
-                + round(serverPlayer().getX() - bx) + ", snapbacks " + snapbacks + ", mode "
-                + ((ModuleWithModuleSettings) Client.getInstance().getModule(Phase.class)).getModWithTypeSetToName().getName();
-        check("Phase NoClip lets the client into a wall", () -> maxX > bx + 1.9, 60, phaseDetail);
-        check("Phase NoClip walks through a wall", () -> mc.player.getX() > bx + 5.5, 100, phaseDetail);
-        add("Phase clear", () -> {
-            disable(Phase.class);
-            keys();
-            cmd(fill(2, 0, -2, 4, 2, 2, "air"));
-        }, null, 5, false);
+        Supplier<String> phaseDetail = () -> "Phase on " + Client.getInstance().getModule(Phase.class).isEnabled() + ", mode "
+                + modeOf(Phase.class).getName() + " on " + modeOf(Phase.class).isEnabled();
+        check("Phase stays locked (@InDevelopment: 26.x servers reject moves into blocks)",
+                () -> !Client.getInstance().getModule(Phase.class).isEnabled(), 2, phaseDetail);
+        check("Phase NoClip mode stays locked (@InDevelopment)", () -> !modeOf(Phase.class).isEnabled(), 2, phaseDetail);
+        add("Phase clear", () -> disable(Phase.class), null, 1, false);
 
         // Fly (Vanilla, speed 4): rises with jump, hovers with no keys, flies forward fast.
         reset("Fly Vanilla");
@@ -659,16 +656,21 @@ public final class M2DevCheck {
         }, null, 1, false);
         check("BlockFly NCP bridges over a pit", () -> mc.player.getX() > bx + 8.0 && mc.player.getY() > by - 0.2, 200,
                 () -> position() + ", stone left " + count(Items.STONE));
+        // Tower from its own still start (straight off the bridge, momentum could carry the player off the column).
+        reset("BlockFly tower");
         add("BlockFly tower", () -> {
+            mc.player.getInventory().setSelectedSlot(0);
+            setting(BlockFly.class, "Type", "NCP");
+            enable(BlockFly.class);
             mark();
             keys(mc.options.keyJump);
         }, null, 1, false);
         check("BlockFly NCP towers up", () -> mc.player.getY() - startY > 3.0, 100,
-                () -> "rise " + round(mc.player.getY() - startY) + ", stone left " + count(Items.STONE));
+                () -> "rise " + round(mc.player.getY() - startY) + ", stone left " + count(Items.STONE) + ", " + position());
         add("BlockFly clear", () -> {
             disable(BlockFly.class);
             keys();
-            cmd("clear @s", fill(3, 0, -3, 12, 12, 3, "air"), fill(3, -3, -3, 12, -1, 3, "stone"));
+            cmd("clear @s", fill(3, 0, -3, 12, 12, 3, "air"), fill(0, 0, 0, 0, 12, 0, "air"), fill(3, -3, -3, 12, -1, 3, "stone"));
         }, null, 5, false);
 
         // Parkour: walking toward a pit, it jumps at the edge (not before).
@@ -876,7 +878,7 @@ public final class M2DevCheck {
                 setting(NoFall.class, "Mode", "Vanilla");
                 modeSetting(NoFall.class, "Method", method);
                 enable(NoFall.class);
-                cmd(tp(0, 20, 0));
+                place(0, 20, 0);
             }, null, 10, false);
             add("NoFall " + method + " land", () -> {
             }, () -> mc.player.onGround(), 80, false, null);
@@ -897,7 +899,7 @@ public final class M2DevCheck {
                     setting(NoFall.class, "Mode", "Water Bucket");
                     enable(NoFall.class);
                 }
-                cmd(tp(0, 25, 0));
+                place(0, 25, 0);
             }, null, 10, false);
             add(mlg + " land", () -> {
             }, () -> mc.player.onGround() || mc.player.isInWater(), 100, false, null);
@@ -1001,21 +1003,34 @@ public final class M2DevCheck {
             cmd("fill " + hole + " stone");
         }, null, 10, false);
 
-        // NoFall VanillaLegit and Cancel, after AntiVoid: a 20-block fall does no damage (a death respawns at the next reset).
-        for (String mode : new String[]{"VanillaLegit", "Cancel"}) {
+        // NoFall VanillaLegit, after AntiVoid: a 20-block fall does no damage (a death respawns at the next reset).
+        for (String mode : new String[]{"VanillaLegit"}) {
             reset("NoFall " + mode);
             add("NoFall " + mode + " heal", () -> cmd("effect clear @s", "effect give @s instant_health 1 5 true"), null, 20, false);
             add("NoFall " + mode + " drop", () -> {
                 mark();
                 setting(NoFall.class, "Mode", mode);
                 enable(NoFall.class);
-                cmd(tp(0, 20, 0));
+                place(0, 20, 0);
             }, null, 10, false);
             add("NoFall " + mode + " land", () -> {
             }, () -> mc.player.onGround() || !mc.player.isAlive(), 80, false, null);
             check("NoFall " + mode + " takes no fall damage", () -> stepTicks >= 20 && minHealth >= 19.5F, 21,
                     () -> "min health " + minHealth);
         }
+
+        // NoFall "Cancel" stays @InDevelopment: 26.x Entity.checkFallDamage adds the move's own drop before its on-ground
+        // check (1.16 checked on-ground first), so the one grounded packet Cancel sends on landing still takes the whole
+        // fall; with the mark lifted, a 20-block fall did 17 damage. So: NoFall on, but its Cancel mode stays off.
+        reset("NoFall Cancel");
+        add("NoFall Cancel try", () -> {
+            setting(NoFall.class, "Mode", "Cancel");
+            Client.getInstance().getModule(NoFall.class).setEnabled(true);
+        }, null, 1, false);
+        check("NoFall Cancel mode stays locked (@InDevelopment: 26.x counts the landing packet's drop)",
+                () -> modeOf(NoFall.class).getName().equals("Cancel") && !modeOf(NoFall.class).isEnabled(), 2,
+                () -> "mode " + modeOf(NoFall.class).getName() + " on " + modeOf(NoFall.class).isEnabled());
+        add("NoFall Cancel clear", () -> disable(NoFall.class), null, 1, false);
 
         if (ViaCompat.isPresent()) {
             planVia(bx, by, bz);
@@ -1302,9 +1317,45 @@ public final class M2DevCheck {
             }
 
             releaseAll();
-            Minecraft.getInstance().player.setXRot(0.0F);
-            cmd(tp(0, 0, 0));
-        }, null, 15, false);
+            place(0, 0, 0);
+        }, M2DevCheck::settled, 60, false, M2DevCheck::position);
+    }
+
+    /**
+     * Teleports to the block centre at {@code base + (dx, dy, dz)}, facing -90/0, with no velocity and no fall distance.
+     * Runs on the integrated server with absolute (non-relative) values, so the client takes a zero velocity too.
+     */
+    private static void place(int dx, int dy, int dz) {
+        Minecraft mc = Minecraft.getInstance();
+        double x = base.getX() + dx + 0.5;
+        double y = base.getY() + dy;
+        double z = base.getZ() + dz + 0.5;
+        mc.player.setDeltaMovement(Vec3.ZERO);
+        mc.player.resetFallDistance();
+        mc.player.setYRot(-90.0F);
+        mc.player.setXRot(0.0F);
+        IntegratedServer server = mc.getSingleplayerServer();
+        java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null) {
+                player.resetFallDistance();
+                player.teleportTo(player.level(), x, y, z, Set.of(), -90.0F, 0.0F, true);
+            }
+        });
+    }
+
+    /** At the reset spot, on the ground, still, for at least 5 ticks. */
+    private static boolean settled() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        Vec3 motion = player.getDeltaMovement();
+        return stepTicks >= 5 && player.onGround() && Math.abs(player.getX() - (base.getX() + 0.5)) < 1.0E-3
+                && Math.abs(player.getZ() - (base.getZ() + 0.5)) < 1.0E-3 && Math.abs(player.getY() - base.getY()) < 1.0E-3
+                && Math.abs(motion.x) < 1.0E-3 && Math.abs(motion.z) < 1.0E-3 && player.fallDistance == 0.0;
+    }
+
+    private static Module modeOf(Class<? extends ModuleWithModuleSettings> type) {
+        return ((ModuleWithModuleSettings) Client.getInstance().getModule(type)).getModWithTypeSetToName();
     }
 
     private static void releaseAll() {
