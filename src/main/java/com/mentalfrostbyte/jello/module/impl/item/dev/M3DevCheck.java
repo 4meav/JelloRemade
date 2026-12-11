@@ -77,6 +77,12 @@ import com.mentalfrostbyte.jello.module.impl.player.FlagDetector;
 import net.minecraft.util.Mth;
 import com.mentalfrostbyte.jello.module.impl.player.AntiAFK;
 import com.mentalfrostbyte.jello.module.impl.player.AutoFish;
+import com.mentalfrostbyte.jello.module.impl.player.MiddleClickExtra;
+import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import team.sdhq.eventBus.EventBus;
 
 /**
  * Development-only in-game check of lane M3's modules (temporary, like F2's compat test screen).
@@ -110,6 +116,7 @@ public final class M3DevCheck {
     private static boolean sawShift;
     private static boolean sawNoShift;
     private static boolean sawServerYaw;
+    private static int waypointCount;
     private static final List<String> results = new ArrayList<>();
     private static @Nullable LocalPlayer deathWitness;
 
@@ -420,16 +427,17 @@ public final class M3DevCheck {
 
         // ChestSwap: one-shot swap between the worn chestplate and an elytra, from the hotbar (SWAP) and from the main
         // inventory (three PICKUPs); it turns itself off each time.
-        add("ChestSwap equips elytra from hotbar", () -> {
-            cmd("clear @s", "item replace entity @s armor.chest with diamond_chestplate", "item replace entity @s hotbar.2 with elytra");
-            enable(ChestSwap.class);
-        }, () -> worn(EquipmentSlot.CHEST, Items.ELYTRA) && count(Items.DIAMOND_CHESTPLATE) == 1
+        // ChestSwap gives up when there is nothing to swap, so the items must have arrived before it is turned on.
+        add("ChestSwap setup elytra", () -> cmd("clear @s", "item replace entity @s armor.chest with diamond_chestplate",
+                "item replace entity @s hotbar.2 with elytra"),
+                () -> worn(EquipmentSlot.CHEST, Items.DIAMOND_CHESTPLATE) && hotbarCount(Items.ELYTRA) == 1, 20, false);
+        add("ChestSwap equips elytra from hotbar", () -> enable(ChestSwap.class),
+                () -> worn(EquipmentSlot.CHEST, Items.ELYTRA) && count(Items.DIAMOND_CHESTPLATE) == 1
                 && !isEnabled(ChestSwap.class), 40, true);
-        add("ChestSwap equips best chestplate from inventory", () -> {
-            cmd("item replace entity @s hotbar.2 with air", "item replace entity @s inventory.6 with netherite_chestplate",
-                    "item replace entity @s inventory.7 with iron_chestplate");
-            enable(ChestSwap.class);
-        }, () -> worn(EquipmentSlot.CHEST, Items.NETHERITE_CHESTPLATE) && count(Items.ELYTRA) == 1
+        add("ChestSwap setup chestplates", () -> cmd("item replace entity @s hotbar.2 with air",
+                "item replace entity @s inventory.6 with netherite_chestplate", "item replace entity @s inventory.7 with iron_chestplate"),
+                () -> count(Items.NETHERITE_CHESTPLATE) == 1 && count(Items.IRON_CHESTPLATE) == 1 && count(Items.DIAMOND_CHESTPLATE) == 0, 20, false);
+        add("ChestSwap equips best chestplate from inventory", () -> enable(ChestSwap.class), () -> worn(EquipmentSlot.CHEST, Items.NETHERITE_CHESTPLATE) && count(Items.ELYTRA) == 1
                 && mc.player.inventoryMenu.getCarried().isEmpty() && !isEnabled(ChestSwap.class), 40, true);
         add("ChestSwap off", () -> cmd("clear @s"), null, 10, false);
 
@@ -641,6 +649,38 @@ public final class M3DevCheck {
             mc.player.setYRot(0.0F);
             mc.player.setXRot(0.0F);
         }, null, 20, false);
+
+        // MiddleClickExtra: a synthetic middle-click press (mouse button 2, the default pick-block key) aimed at the sky
+        // throws a pearl from the main inventory and selects slot 1 again; aimed at the ground it adds a waypoint on
+        // top of that block. The pearl is killed before it lands.
+        add("MiddleClickExtra setup", () -> {
+            cmd("clear @s", "kill @e[type=!player]", "item replace entity @s inventory.4 with ender_pearl 2");
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.player.setXRot(-60.0F);
+            setting(MiddleClickExtra.class, "Action", "Pearl");
+            enable(MiddleClickExtra.class);
+        }, () -> count(Items.ENDER_PEARL) == 2 && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.MISS, 20, false);
+        add("MiddleClickExtra throws a pearl", () -> EventBus.call(new EventKeyPress(2, false, null)),
+                () -> count(Items.ENDER_PEARL) == 1 && mc.player.getInventory().getSelectedSlot() == 0
+                        && !mc.level.getEntitiesOfClass(ThrownEnderpearl.class, mc.player.getBoundingBox().inflate(64.0)).isEmpty(), 20, true);
+        add("MiddleClickExtra waypoint setup", () -> {
+            cmd("kill @e[type=ender_pearl]");
+            mc.player.setXRot(90.0F);
+            setting(MiddleClickExtra.class, "Action", "Waypoint");
+            waypointCount = WaypointStore.current().all().size();
+        }, () -> mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK, 20, false);
+        add("MiddleClickExtra adds a waypoint", () -> EventBus.call(new EventKeyPress(2, false, null)),
+                () -> WaypointStore.current().all().size() == waypointCount + 1 && WaypointStore.current().all().stream()
+                        .anyMatch(waypoint -> waypoint.pos().equals(((BlockHitResult) mc.hitResult).getBlockPos().above())), 20, true);
+        add("MiddleClickExtra off", () -> {
+            WaypointStore.current().all().stream().filter(waypoint -> waypoint.type() == Waypoint.Type.MANUAL)
+                    .filter(waypoint -> mc.hitResult instanceof BlockHitResult hit && waypoint.pos().equals(hit.getBlockPos().above()))
+                    .toList().forEach(waypoint -> WaypointStore.current().remove(waypoint.id()));
+            disable(MiddleClickExtra.class);
+            setting(MiddleClickExtra.class, "Action", "Pearl");
+            mc.player.setXRot(0.0F);
+            cmd("clear @s", "kill @e[type=ender_pearl]");
+        }, null, 10, false);
 
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
