@@ -3,11 +3,16 @@ package com.mentalfrostbyte.jello.module.impl.item.dev;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.item.AutoArmor;
+import com.mentalfrostbyte.jello.module.impl.item.AutoEXP;
 import com.mentalfrostbyte.jello.module.impl.item.AutoEat;
+import com.mentalfrostbyte.jello.module.impl.item.AutoGapple;
+import com.mentalfrostbyte.jello.module.impl.item.AutoPotion;
 import com.mentalfrostbyte.jello.module.impl.item.AutoReplenish;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTools;
 import com.mentalfrostbyte.jello.module.impl.item.AutoTotem;
 import com.mentalfrostbyte.jello.module.impl.item.ChestStealer;
+import com.mentalfrostbyte.jello.module.impl.item.InvManager;
+import com.mentalfrostbyte.jello.module.impl.item.Offhand;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import com.mentalfrostbyte.jello.module.impl.player.AutoRespawn;
 import com.mentalfrostbyte.jello.module.settings.Setting;
@@ -28,6 +33,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.FileUtil;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -298,6 +304,96 @@ public final class M3DevCheck {
             cmd("clear @s");
         }, null, 10, false);
 
+        // InventoryTweaks: best sword into hotbar slot 1, worse sword and junk thrown, best tools and blocks kept,
+        // a shield into the offhand. Thrown items are removed so they are not picked up again.
+        add("InventoryTweaks enable", () -> {
+            cmd("clear @s", "item replace entity @s inventory.5 with diamond_sword", "item replace entity @s inventory.6 with wooden_sword",
+                    "item replace entity @s inventory.7 with stick 16", "item replace entity @s inventory.8 with diamond_pickaxe",
+                    "item replace entity @s inventory.9 with wooden_pickaxe", "item replace entity @s inventory.10 with cobblestone 32");
+            enable(InvManager.class);
+        }, () -> isEnabled(InvManager.class), 5, false);
+        add("InventoryTweaks moves best sword to slot 1", () -> {
+        }, () -> hotbar(0).is(Items.DIAMOND_SWORD), 100, true);
+        add("InventoryTweaks throws junk, keeps best tools and blocks", () -> {
+        }, () -> count(Items.WOODEN_SWORD) == 0 && count(Items.STICK) == 0 && count(Items.WOODEN_PICKAXE) == 0
+                && count(Items.DIAMOND_PICKAXE) == 1 && count(Items.COBBLESTONE) == 32 && count(Items.DIAMOND_SWORD) == 1, 200, true);
+        add("InventoryTweaks Auto Shield", () -> {
+            cmd("kill @e[type=item]", "item replace entity @s inventory.12 with shield");
+            setting(InvManager.class, "Auto Shield", true);
+        }, () -> mc.player.getOffhandItem().is(Items.SHIELD), 100, true);
+        add("InventoryTweaks off", () -> {
+            setting(InvManager.class, "Auto Shield", false);
+            disable(InvManager.class);
+            cmd("clear @s", "kill @e[type=item]");
+        }, null, 10, false);
+
+        // AutoGapple (Basic): at low health a golden apple from the main inventory goes to the hotbar and is eaten.
+        add("AutoGapple enable", () -> {
+            cmd("clear @s", "effect clear @s", "item replace entity @s inventory.3 with golden_apple");
+            mc.player.getInventory().setSelectedSlot(0);
+            enable(AutoGapple.class);
+        }, () -> isEnabled(AutoGapple.class), 5, false);
+        add("AutoGapple eats at low health", () -> setHealth(6.0F),
+                () -> count(Items.GOLDEN_APPLE) == 0 && mc.player.getAbsorptionAmount() > 0.0F && !mc.player.isUsingItem()
+                        && mc.player.getInventory().getSelectedSlot() == 0, 200, true);
+        add("AutoGapple off", () -> {
+            disable(AutoGapple.class);
+            cmd("clear @s", "effect clear @s");
+        }, null, 10, false);
+
+        // Offhand: keeps end crystals in the offhand and refills it when it empties.
+        add("Offhand enable", () -> {
+            cmd("clear @s", "item replace entity @s inventory.2 with end_crystal 16", "item replace entity @s inventory.4 with end_crystal 16");
+            setting(Offhand.class, "Item", "Crystal");
+            enable(Offhand.class);
+        }, () -> isEnabled(Offhand.class), 5, false);
+        add("Offhand puts crystal in offhand", () -> {
+        }, () -> mc.player.getOffhandItem().is(Items.END_CRYSTAL), 60, true);
+        add("Offhand refills emptied offhand", () -> cmd("item replace entity @s weapon.offhand with air"),
+                () -> mc.player.getOffhandItem().is(Items.END_CRYSTAL) && count(Items.END_CRYSTAL) == 0, 60, true);
+        add("Offhand off", () -> {
+            disable(Offhand.class);
+            setting(Offhand.class, "Item", "Totem");
+            cmd("clear @s");
+        }, null, 10, false);
+
+        // AutoEXP: a worn Mending chestplate at 24% is mended to full with bottles from the main inventory.
+        add("AutoEXP enable", () -> {
+            cmd("clear @s", "item replace entity @s armor.chest with diamond_chestplate[damage=400,enchantments={\"minecraft:mending\":1}]",
+                    "item replace entity @s inventory.0 with experience_bottle 64");
+            mc.player.getInventory().setSelectedSlot(0);
+            enable(AutoEXP.class);
+        }, () -> isEnabled(AutoEXP.class), 5, false);
+        add("AutoEXP mends chestplate and swaps back", () -> {
+        }, () -> worn(EquipmentSlot.CHEST, Items.DIAMOND_CHESTPLATE) && !mc.player.getItemBySlot(EquipmentSlot.CHEST).isDamaged()
+                && mc.player.getInventory().getSelectedSlot() == 0, 600, true);
+        add("AutoEXP off", () -> {
+            disable(AutoEXP.class);
+            cmd("clear @s", "kill @e[type=!player]");
+        }, null, 10, false);
+
+        // AutoPotion: a healing potion from the main inventory goes to the hotbar and is thrown at the feet; then a
+        // swiftness potion in the hotbar is thrown once the throw interval has passed.
+        add("AutoPotion enable", () -> {
+            cmd("clear @s", "effect clear @s",
+                    "item replace entity @s inventory.5 with splash_potion[potion_contents={potion:\"minecraft:strong_healing\"}]");
+            mc.player.getInventory().setSelectedSlot(0);
+            setting(AutoPotion.class, "Speed", false);
+            enable(AutoPotion.class);
+        }, () -> isEnabled(AutoPotion.class), 5, false);
+        add("AutoPotion heals at low health", () -> setHealth(5.0F),
+                () -> count(Items.SPLASH_POTION) == 0 && mc.player.getHealth() > 10.0F
+                        && mc.player.getInventory().getSelectedSlot() == 0, 200, true);
+        add("AutoPotion throws swiftness", () -> {
+            cmd("item replace entity @s hotbar.3 with splash_potion[potion_contents={potion:\"minecraft:swiftness\"}]");
+            setting(AutoPotion.class, "Speed", true);
+        }, () -> mc.player.hasEffect(MobEffects.SPEED) && count(Items.SPLASH_POTION) == 0
+                && mc.player.getInventory().getSelectedSlot() == 0, 200, true);
+        add("AutoPotion off", () -> {
+            disable(AutoPotion.class);
+            cmd("clear @s", "effect clear @s");
+        }, null, 10, false);
+
         // Lets the last screenshot readback finish before the game stops.
         add("end", () -> {
         }, null, 40, false);
@@ -371,6 +467,19 @@ public final class M3DevCheck {
         mc.player.setYRot(rotation[0]);
         mc.player.setXRot(rotation[1]);
         mc.options.keyAttack.setDown(true);
+    }
+
+    /** Sets the health on the integrated server. */
+    private static void setHealth(float health) {
+        Minecraft mc = Minecraft.getInstance();
+        IntegratedServer server = mc.getSingleplayerServer();
+        UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null) {
+                player.setHealth(health);
+            }
+        });
     }
 
     /** Sets the food level on the integrated server; the client learns it from the next health packet. */

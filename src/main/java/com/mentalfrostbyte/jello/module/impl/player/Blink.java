@@ -4,7 +4,7 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.impl.movement.util.NoEventSend;
+import com.mentalfrostbyte.jello.event.impl.game.network.PacketSender;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
@@ -61,7 +61,7 @@ public class Blink extends Module {
         this.packets.clear();
         this.flushing = true;
         try {
-            held.forEach(NoEventSend::send);
+            held.forEach(PacketSender::sendNoEventPacket);
         } finally {
             this.flushing = false;
         }

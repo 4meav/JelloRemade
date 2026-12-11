@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.movement.speed;
 
 import com.mentalfrostbyte.jello.module.data.InDevelopment;
-import com.mentalfrostbyte.jello.module.impl.movement.util.MoveEvents;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventJump;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
@@ -41,7 +40,7 @@ public class SlowHopSpeed extends Module {
         if (!mc.player.onGround()) {
             this.airTicks++;
             this.speed = Math.max(base, 0.36 - this.airTicks / 250.0);
-            MoveEvents.setMotion(event, this.speed);
+            MovementUtil.setMotion(event, this.speed);
         } else {
             this.airTicks = 0;
             if (this.getBooleanValueFromSettingName("AutoJump") && MovementUtil.isMoving()) {

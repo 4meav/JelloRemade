@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -25,7 +24,6 @@ import team.sdhq.eventBus.annotations.priority.LowestPriority;
  * placement wrapper. The text is centred on x = 85 (FontSizeAdjust NEGATE_AND_DIVIDE_BY_2), so the tracked rect is
  * centred there too.
  */
-@InDevelopment
 public class Coords extends Module {
     private final Animation coordinateAnimation = new Animation(1500, 1500, Animation.Direction.BACKWARDS);
     private double playerX, playerY, playerZ;
