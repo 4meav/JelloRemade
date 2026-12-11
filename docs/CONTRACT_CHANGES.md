@@ -238,6 +238,10 @@ default boolean clearArea(BlockPos corner1, BlockPos corner2) { return false; }
   - The entity keeps its live yaw, pitch and head yaw: identity camera orientation, no mouse follow.
   - No shadow, full-bright light (15728880).
   - M6 keeps the call site; B owns the bridge into the render pipeline.
+
+### CR-M6-5: C8 `SigmaHudElement.defaultShown()` (M6 owns C8; additive)
+- **Why:** M6's new P1 elements (Potion Timers, Player Radar) must start hidden, so the default HUD stays the 1.16 one. Users show them in the HUD editor (right-click).
+- **Change:** `default boolean defaultShown() { return true; }`. `HudLayout.defaultsOf` uses it, so a reset also restores the hidden state. Existing elements need no change.
 ## Lane M2 (movement)
 CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
 - **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.
