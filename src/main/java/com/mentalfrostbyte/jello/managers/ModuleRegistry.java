@@ -34,6 +34,7 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.KeyStrokes());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.jello.ESP());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.InfoHUD());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.ServerInfoHUD());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.ShulkerInfo());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.InventoryPreview());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.ItemHighlight());

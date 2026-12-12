@@ -4,8 +4,9 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderGUI;
-import com.mentalfrostbyte.jello.gui.base.animations.Animation;
-import com.mentalfrostbyte.jello.gui.base.animations.Spring;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
@@ -20,7 +21,6 @@ import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
@@ -49,26 +49,44 @@ import java.util.Objects;
  *   <li>F3 right column: {@code overlayDebug.debugInfoRight.size()} comes from the {@code mixin.hud} line counter.</li>
  *   <li>HUD editor: the list registers as a movable element ({@link ModuleHudElement}).</li>
  *   <li>Module suffixes (CR-A-1): the list is sorted by the whole line's width (1.16: the name's), so the stair step
- *       holds. It is re-sorted when the enabled set or a suffix's text changes, and a row that changes place glides
- *       there on a {@link Spring} (SNAPPY) instead of jumping. Without a re-sort the rows move exactly as in 1.16.</li>
+ *       holds. It is re-sorted when the enabled set or a suffix's text changes.</li>
+ *   <li>"Animations" (1.16: a 150 ms scale-in): rows slide in from the right edge and back out, fading, and every row
+ *       glides to its slot when the list reorders or a row above it comes or goes. Both run on lane UX's shared
+ *       {@link Spring}, so the list moves like the UX screens. A row that is switched on gives a 300 ms accent glow,
+ *       started on the frame the activate sound plays. At rest every row sits exactly on its 1.16 slot, so a still
+ *       list draws exactly as in 1.16. With Animations off rows appear, vanish and reorder at once, as in 1.16.</li>
  * </ul>
  */
 public class ActiveMods extends Module {
+    /** Length of the glow a row gives when its module is switched on. */
+    private static final long PULSE_MS = 300L;
     private int totalHeight;
-    public HashMap<Module, Animation> animations = new HashMap<>();
     public TrueTypeFont font = ResourceRegistry.JelloLightFont20;
     private final List<Module> activeModules = new ArrayList<>();
     /** Enabled modules and their suffixes at the last sort; a change re-sorts. */
     private int sortedState;
-    /** Each row's drawn top last frame, and its glide offset from its slot after a re-sort. */
-    private final Map<Module, Integer> lastRowY = new HashMap<>();
-    private final Map<Module, Spring> rowOffsets = new HashMap<>();
+    private final Map<Module, Row> rows = new HashMap<>();
+
+    /** One list row's motion: how far it is shown (0 hidden, 1 in place), its top, and its last switch-on. */
+    private static final class Row {
+        final Spring shown;
+        final Spring y = new Spring(0.0F, Spring.DEFAULT_OMEGA);
+        /** The row was drawn last frame, so it glides to a new slot instead of jumping there. */
+        boolean placed;
+        boolean wasEnabled;
+        long pulseStart = Long.MIN_VALUE;
+
+        Row(boolean enabled) {
+            this.shown = new Spring(enabled ? 1.0F : 0.0F, Spring.SOFT_OMEGA);
+            this.wasEnabled = enabled;
+        }
+    }
     private final ModuleHudElement hudElement = new ModuleHudElement(this, "sigma.activemods");
 
     public ActiveMods() {
         super(ModuleCategory.GUI, "ActiveMods", "Renders active mods");
         this.registerSetting(new ModeSetting("Size", "The font size", 0, "Normal", "Small", "Tiny"));
-        this.registerSetting(new BooleanSetting("Animations", "Scale in animation", true));
+        this.registerSetting(new BooleanSetting("Animations", "Slide, reorder and toggle animations", true));
         this.registerSetting(new BooleanSetting("Sound", "Toggle sound", true));
         this.getSettingMap().get("Size").addObserver(set -> this.setFontSize());
         this.setAvailableOnClassic(false);
@@ -96,16 +114,12 @@ public class ActiveMods extends Module {
     @Override
     public void initialize() {
         this.activeModules.clear();
+        this.rows.clear();
 
         for (Module module : Client.getInstance().moduleManager.getModuleMap().values()) {
             if (module.getCategory() != ModuleCategory.GUI) {
                 this.activeModules.add(module);
-                this.animations.put(module, new Animation(150, 150, Animation.Direction.BACKWARDS));
-
-                if (!this.getBooleanValueFromSettingName("Animations")) {
-                    continue;
-                }
-                this.animations.get(module).changeDirection(!module.isEnabled() ? Animation.Direction.BACKWARDS : Animation.Direction.FORWARDS);
+                this.rows.put(module, new Row(module.isEnabled()));
             }
         }
 
@@ -184,9 +198,18 @@ public class ActiveMods extends Module {
     public void onRender(EventRender2DOffset event) {
         if (Client.getInstance().clientMode == ClientMode.CLASSIC) return;
         if (mc.player != null) {
-            for (Module module : this.animations.keySet()) {
-                if (this.getBooleanValueFromSettingName("Animations")) {
-                    this.animations.get(module).changeDirection(!module.isEnabled() ? Animation.Direction.BACKWARDS : Animation.Direction.FORWARDS);
+            boolean animated = this.getBooleanValueFromSettingName("Animations");
+            long now = SigmaClock.millis();
+            for (Module module : this.activeModules) {
+                Row row = this.row(module);
+                boolean enabled = module.isEnabled();
+                if (enabled && !row.wasEnabled) {
+                    row.pulseStart = now; // Module.setEnabled played the activate sound this frame
+                }
+                row.wasEnabled = enabled;
+                row.shown.target(enabled ? 1.0F : 0.0F);
+                if (!animated) {
+                    row.shown.snap(enabled ? 1.0F : 0.0F);
                 }
             }
 
@@ -217,63 +240,63 @@ public class ActiveMods extends Module {
                 int maxWidth = 0;
                 float listHeight = 0.0F;
                 for (Module module : this.activeModules) {
-                    Animation animation = this.animations.get(module);
-                    float shown = !this.getBooleanValueFromSettingName("Animations")
-                            ? (module.isEnabled() ? 1.0F : 0.0F) : animation.calcPercent();
+                    float shown = shownOf(this.row(module));
                     if (shown > 0.0F) {
                         maxWidth = Math.max(maxWidth, this.font.getWidth(lineOf(module)));
-                        listHeight += (this.font.getHeight() + scale) * QuadraticEasing.easeInOutQuad(shown, 0.0F, 1.0F, 1.0F);
+                        listHeight += (this.font.getHeight() + scale) * room(shown);
                     }
                 }
                 this.hudElement.track(screenWidth - margin - maxWidth, startY, maxWidth, Math.max(1, Math.round(listHeight)));
                 this.hudElement.pushPlacement();
 
                 int color = RenderUtil2.applyAlpha(-1, 0.95F);
-                Map<Module, Integer> drawnRowY = new HashMap<>();
 
                 for (Module module : this.activeModules) {
-                    float animationScale = 1.0F;
-                    float transparency = 1.0F;
-
-                    if (!this.getBooleanValueFromSettingName("Animations")) {
-                        if (!module.isEnabled()) {
-                            continue;
-                        }
-                    } else {
-                        Animation animation = this.animations.get(module);
-                        if (animation.calcPercent() == 0.0F) {
-                            continue;
-                        }
-
-                        transparency = animation.calcPercent();
-                        animationScale = 0.86F + 0.14F * transparency;
+                    Row row = this.row(module);
+                    float transparency = shownOf(row);
+                    if (transparency <= 0.0F) {
+                        row.placed = false;
+                        continue;
                     }
+
+                    // The row's slot is screenHeight; it glides there when the slot moves (Animations on).
+                    if (!animated || !row.placed || !resorted && row.y.settled()) {
+                        // Rows track the opening and closing of rows above them directly (that is already smooth);
+                        // they glide on a spring only when the list reorders.
+                        row.y.snap((float) screenHeight);
+                    } else if (row.y.target() != (float) screenHeight) {
+                        row.y.target((float) screenHeight);
+                    }
+                    row.placed = true;
+                    int rowY = Math.round(row.y.get());
 
                     String moduleName = lineOf(module);
-                    // The row's slot is screenHeight; after a re-sort it glides there from where it was drawn.
-                    Spring offset = this.rowOffsets.computeIfAbsent(module, m -> new Spring(Spring.SNAPPY).precision(0.25F));
-                    Integer previousY = this.lastRowY.get(module);
-                    if (resorted && previousY != null) {
-                        offset.snapTo((float) (previousY - screenHeight));
-                        offset.setTarget(0.0F);
-                    }
-                    int rowY = screenHeight + Math.round(offset.get());
-                    drawnRowY.put(module, rowY);
+                    int lineWidth = this.font.getWidth(moduleName);
+                    // Slides in from the right edge: a hidden row sits one line width plus the margin to the right.
+                    float slide = (1.0F - transparency) * (float) (lineWidth + margin);
                     GL11.glAlphaFunc(519, 0.0F);
+                    float pulse = animated ? pulseOf(row, now) : 0.0F;
+                    if (pulse > 0.0F) {
+                        // Soft accent pill on the row's slot (it does not slide), feathered by three nested layers,
+                        // fading out over PULSE_MS.
+                        float left = (float) (screenWidth - margin - lineWidth);
+                        float right = (float) (screenWidth - margin);
+                        for (int layer = 0; layer < 3; layer++) {
+                            float grow = 6.0F - 2.5F * layer;
+                            RenderUtil.drawRoundedRect(left - grow, (float) rowY - grow / 2.0F, right - left + grow * 2.0F,
+                                    (float) this.font.getHeight() + grow, Math.min(6.0F, grow + 2.0F),
+                                    RenderUtil2.applyAlpha(UxRender.ACCENT, 0.16F * pulse));
+                        }
+                    }
                     GL11.glPushMatrix();
+                    GL11.glTranslatef(slide, 0.0F, 0.0F);
 
-                    int xPos = screenWidth - margin - this.font.getWidth(moduleName) / 2;
-                    int yPos = rowY + 12;
-
-                    GL11.glTranslatef((float) xPos, (float) yPos, 0.0F);
-                    GL11.glScalef(animationScale, animationScale, 1.0F);
-                    GL11.glTranslatef((float) (-xPos), (float) (-yPos), 0.0F);
-
-                    float scaleFactor = (float) Math.sqrt(Math.min(1.2F, (float) this.font.getWidth(moduleName) / 63.0F));
+                    float scaleFactor = (float) Math.sqrt(Math.min(1.2F, (float) lineWidth / 63.0F));
+                    float shadowX = (float) screenWidth - (float) lineWidth * 1.5F - (float) margin - 20.0F;
                     RenderUtil.drawImage(
-                            (float) screenWidth - (float) this.font.getWidth(moduleName) * 1.5F - (float) margin - 20.0F,
+                            shadowX,
                             (float) (rowY - 20),
-                            (float) this.font.getWidth(moduleName) * 3.0F,
+                            (float) lineWidth * 3.0F,
                             this.font.getHeight() + scale + 40,
                             Resources.shadowPNG,
                             RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.36F * transparency * scaleFactor)
@@ -281,7 +304,7 @@ public class ActiveMods extends Module {
                     String suffix = module.getSuffix();
                     boolean hasSuffix = suffix != null && !suffix.isEmpty();
                     RenderUtil.drawString(
-                            this.font, (float) (screenWidth - margin - this.font.getWidth(moduleName)), (float) rowY,
+                            this.font, (float) (screenWidth - margin - lineWidth), (float) rowY,
                             hasSuffix ? module.getFormattedName() : moduleName, transparency != 1.0F ? RenderUtil2.applyAlpha(-1, transparency * 0.95F) : color
                     );
                     if (hasSuffix) {
@@ -290,16 +313,44 @@ public class ActiveMods extends Module {
                                 this.font, (float) (screenWidth - margin - this.font.getWidth(suffix)), (float) rowY, suffix, RenderUtil2.applyAlpha(-1, transparency * 0.5F)
                         );
                     }
+                    if (pulse > 0.0F) {
+                        // The text takes the accent tint too, fading back to white.
+                        RenderUtil.drawString(this.font, (float) (screenWidth - margin - lineWidth), (float) rowY, moduleName,
+                                RenderUtil2.applyAlpha(UxRender.ACCENT, 0.7F * pulse * transparency));
+                    }
                     GL11.glPopMatrix();
-                    screenHeight = (int) ((float) screenHeight + (this.font.getHeight() + scale) * QuadraticEasing.easeInOutQuad(transparency, 0.0F, 1.0F, 1.0F));
+                    screenHeight = (int) ((float) screenHeight + (this.font.getHeight() + scale) * room(transparency));
                 }
 
-                // Only rows drawn this frame keep a place to glide from.
-                this.lastRowY.clear();
-                this.lastRowY.putAll(drawnRowY);
                 this.hudElement.popPlacement();
             }
         }
+    }
+
+    private Row row(Module module) {
+        return this.rows.computeIfAbsent(module, m -> new Row(m.isEnabled()));
+    }
+
+    /** How far the row is shown, 0..1 (the spring never overshoots, but clamp anyway). */
+    private static float shownOf(Row row) {
+        float shown = row.shown.get();
+        return shown < 0.002F ? 0.0F : Math.min(1.0F, shown);
+    }
+
+    /** The share of a line's height a row takes while shown {@code shown}: room opens ahead of the slide. */
+    private static float room(float shown) {
+        float hidden = 1.0F - shown;
+        return 1.0F - hidden * hidden * hidden;
+    }
+
+    /** The switch-on glow, 1 at the switch-on falling to 0 after {@link #PULSE_MS} (ease-out). */
+    private static float pulseOf(Row row, long now) {
+        long age = now - row.pulseStart;
+        if (row.pulseStart == Long.MIN_VALUE || age < 0L || age >= PULSE_MS) {
+            return 0.0F;
+        }
+        float left = 1.0F - (float) age / (float) PULSE_MS;
+        return left * left;
     }
 
     /** The name, then the module's suffix (CR-A-1) after a space. */
