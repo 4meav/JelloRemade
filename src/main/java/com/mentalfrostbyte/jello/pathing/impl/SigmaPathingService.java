@@ -65,7 +65,10 @@ public final class SigmaPathingService implements PathingService {
     private @Nullable String processLabel;
     /** Ticks the labelled process has looked idle; Baritone takes a tick or two to put a new process in control. */
     private int processIdleTicks;
-    private static final int PROCESS_IDLE_GRACE = 20;
+    /** Whether Baritone has run the labelled process yet: before, it gets a start grace; after, idle means done. */
+    private boolean processSeenBusy;
+    private static final int PROCESS_START_GRACE = 20;
+    private static final int PROCESS_END_GRACE = 2;
     private final Set<Object> pauseOwners = new LinkedHashSet<>();
     private final List<PathListener> listeners = new CopyOnWriteArrayList<>();
     private final Deque<PathStatus.RecentGoal> recent = new ArrayDeque<>();
@@ -257,6 +260,7 @@ public final class SigmaPathingService implements PathingService {
         }
         this.processLabel = label;
         this.processIdleTicks = 0;
+        this.processSeenBusy = false;
         this.publish(false);
         return true;
     }
@@ -342,7 +346,8 @@ public final class SigmaPathingService implements PathingService {
             return PathStatus.IDLE;
         }
         // A process we started (mine, follow, clearArea...) or one started some other way: .b commands, Baritone's chat.
-        boolean external = this.processLabel == null && this.backend.isAvailable() && this.backend.isBusy();
+        // A build counts while paused too: the pause process is in control then, not the builder.
+        boolean external = this.processLabel == null && this.backend.isAvailable() && (this.backend.isBusy() || this.backend.isBuilding());
         if (this.processLabel != null || external) {
             String process = this.backend.processName();
             return new PathStatus(this.isPaused() ? PathStatus.State.PAUSED : PathStatus.State.PATHING,
@@ -443,9 +448,12 @@ public final class SigmaPathingService implements PathingService {
         if (this.session != null) {
             this.session.tick(this.isPaused());
         } else if (this.processLabel != null) {
-            if (backend.isBusy() || this.isPaused()) {
+            // isBuilding: Baritone's builder can leave control for a while mid-build (waiting, replanning).
+            if (backend.isBusy() || backend.isBuilding() || this.isPaused()) {
+                this.processSeenBusy |= backend.isBusy();
                 this.processIdleTicks = 0;
-            } else if (++this.processIdleTicks > PROCESS_IDLE_GRACE) {
+            } else if (++this.processIdleTicks > (this.processSeenBusy ? PROCESS_END_GRACE : PROCESS_START_GRACE)) {
+                // Done ("Done building", nothing left to mine...): straight to IDLE, so the HUD clears at once.
                 this.processLabel = null;
                 this.processIdleTicks = 0;
             }

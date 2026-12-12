@@ -56,6 +56,8 @@ public final class BaritonePathing implements PathingBackend {
     private final PauseProcess pauseProcess = new PauseProcess();
     private final BaritoneChatRouter chatRouter;
     private final BaritoneSettingsView settingsView;
+    /** A typed {@code #command} seen this tick; handled on the next tick, after Baritone ran it. */
+    private @Nullable String typedCommand;
     private Events events = NO_EVENTS;
     /** True while Sigma itself is starting or cancelling, so our own CANCELED events are not "external". */
     private boolean selfCancel;
@@ -100,6 +102,36 @@ public final class BaritonePathing implements PathingBackend {
     public void tick() {
         // logger/toaster/notifier are @JavaOnly and reset by `#reloadall`/settings reloads; keep ours in place.
         this.chatRouter.ensureInstalled();
+        String command = this.typedCommand;
+        if (command != null) {
+            this.typedCommand = null;
+            this.afterTypedCommand(command);
+        }
+    }
+
+    /**
+     * A typed {@code #command} ran (and Baritone's {@code set} saved) while runtime-only values were in place: the
+     * render override and walk-only. Keep what the command changed as the user's values, and save those instead.
+     */
+    private void afterTypedCommand(String message) {
+        boolean walkOnly = this.walkOnlyApplied;
+        if (walkOnly) {
+            if (this.settings.allowBreak.value) {
+                this.savedAllowBreak = true;
+            }
+            if (this.settings.allowPlace.value) {
+                this.savedAllowPlace = true;
+            }
+            this.applyWalkOnly(false);
+        }
+        try {
+            this.settingsView.afterCommand(message); // saves (with the user's render values) when its override is on
+            if (walkOnly && !this.ownRendering) {
+                this.settingsView.save();
+            }
+        } finally {
+            this.applyWalkOnly(walkOnly);
+        }
     }
 
     @Override
@@ -285,7 +317,16 @@ public final class BaritonePathing implements PathingBackend {
     @Override
     public boolean executeCommand(String command) {
         this.chatRouter.openCommandWindow();
-        return this.baritone.getCommandManager().execute(command);
+        // Run with the user's own values in place, so a `set` (which saves) never writes runtime-only ones.
+        boolean walkOnly = this.walkOnlyApplied;
+        this.applyWalkOnly(false);
+        this.settingsView.setRenderOverride(false);
+        try {
+            return this.baritone.getCommandManager().execute(command);
+        } finally {
+            this.settingsView.setRenderOverride(this.ownRendering);
+            this.applyWalkOnly(walkOnly);
+        }
     }
 
     @Override
@@ -414,6 +455,7 @@ public final class BaritonePathing implements PathingBackend {
             if (BaritonePathing.this.settings.prefixControl.value
                     && event.getMessage().startsWith(BaritonePathing.this.settings.prefix.value)) {
                 BaritonePathing.this.chatRouter.openCommandWindow();
+                BaritonePathing.this.typedCommand = event.getMessage();
             }
         }
     }

@@ -34,7 +34,7 @@ final class PathProgressElement implements SigmaHudElement {
 
     @Override
     public boolean isVisible() {
-        return PathingHud.shown() != null;
+        return PathingHud.shown() != null && !PathingHud.pillCovers();
     }
 
     @Override

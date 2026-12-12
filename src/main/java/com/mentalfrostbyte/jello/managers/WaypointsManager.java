@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.pathing.impl.SigmaPathingService;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
@@ -40,6 +41,8 @@ import java.util.List;
 public class WaypointsManager extends Manager {
 	private SigmaPathingService pathing;
 	private final MapTiles mapTiles = new MapTiles();
+	/** Lane UX's route draws the planned path; in Jello Baritone's own path and goal lines are then hidden. */
+	private boolean routeInstalled;
 
 	/** Installs the pathing service (Baritone or guide mode) as {@code PathingService.get()}. Never throws. */
 	@Override
@@ -51,6 +54,7 @@ public class WaypointsManager extends Manager {
 			com.mentalfrostbyte.jello.pathing.hud.PathingHud.register(this.pathing);
 			// Lane UX's route on the map and in the world: Baritone's planned path (CR-W1-4) instead of the straight line.
 			RouteOverlay.install(() -> PathingService.get().currentPath());
+			this.routeInstalled = true;
 			EventBus.register(new AutoWaypoints(this.pathing.config(), this.pathing));
 			com.mentalfrostbyte.jello.pathing.dev.PathingDevHarness.installIfRequested();
 		} catch (RuntimeException | LinkageError e) {
@@ -123,6 +127,10 @@ public class WaypointsManager extends Manager {
 	@EventTarget
 	public void onTick(EventUpdate event) {
 		this.mapTiles.tick(MinecraftUtil.mc);
+		if (this.pathing != null) {
+			// Draw the planned path once: Sigma's route in Jello, Baritone's own lines otherwise. Runtime only, never saved.
+			this.pathing.setOwnRendering(this.routeInstalled && Client.getInstance().clientMode == ClientMode.JELLO);
+		}
 	}
 
 	/**
