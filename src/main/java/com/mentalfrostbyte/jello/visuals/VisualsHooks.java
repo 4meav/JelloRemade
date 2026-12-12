@@ -32,29 +32,47 @@ public final class VisualsHooks {
 
     /** Zoom: the FOV divisor the zoom is easing towards (1 = no zoom). */
     public static float zoomTarget = 1.0F;
-    /** Zoom: ease towards {@link #zoomTarget} instead of jumping. */
+    /** Zoom: ease towards {@link #zoomTarget} on a spring instead of jumping. */
     public static boolean zoomSmooth = true;
     /** Zoom: divide mouse sensitivity by the current zoom. */
     public static boolean zoomScaleSensitivity = true;
+    /**
+     * Zoom spring stiffness (rad/s). Critically damped, so it never overshoots: a step is 95% done after 4.74 / omega
+     * (about 200 ms) and 98% after 5.83 / omega (about 245 ms).
+     */
+    public static final float ZOOM_SPRING_OMEGA = 24.0F;
     private static float zoomCurrent = 1.0F;
+    /** The spring runs on log(divisor), so 2x to 4x feels the same as 4x to 8x. */
+    private static float zoomVelocity;
     private static long zoomLastNanos;
 
     /**
-     * Advances the zoom easing by real time and returns the current FOV divisor. Called once per frame from
-     * {@code Camera.calculateFov}.
+     * Advances the zoom spring by real time and returns the current FOV divisor. Called once per frame from
+     * {@code Camera.calculateFov}; mouse sensitivity reads the same value through {@link #zoom()}.
      */
     public static float advanceZoom() {
         long now = System.nanoTime();
-        float seconds = zoomLastNanos == 0L ? 0.0F : Math.min(0.25F, (now - zoomLastNanos) / 1.0E9F);
+        float seconds = zoomLastNanos == 0L ? 0.0F : Math.min(0.1F, (now - zoomLastNanos) / 1.0E9F);
         zoomLastNanos = now;
         if (!zoomSmooth) {
             zoomCurrent = zoomTarget;
-        } else {
-            zoomCurrent += (zoomTarget - zoomCurrent) * Math.min(1.0F, seconds * 12.0F);
-            if (Math.abs(zoomTarget - zoomCurrent) < 0.001F) {
-                zoomCurrent = zoomTarget;
-            }
+            zoomVelocity = 0.0F;
+            return zoomCurrent;
         }
+
+        // Exact step of a critically damped spring (x'' = -2 omega x' - omega^2 x) towards the target.
+        float target = (float) Math.log(zoomTarget);
+        float offset = (float) Math.log(zoomCurrent) - target;
+        float decay = (float) Math.exp(-ZOOM_SPRING_OMEGA * seconds);
+        float temp = (zoomVelocity + ZOOM_SPRING_OMEGA * offset) * seconds;
+        zoomVelocity = (zoomVelocity - ZOOM_SPRING_OMEGA * temp) * decay;
+        offset = (offset + temp) * decay;
+        if (Math.abs(offset) < 1.0E-4F && Math.abs(zoomVelocity) < 1.0E-3F) {
+            offset = 0.0F;
+            zoomVelocity = 0.0F;
+        }
+
+        zoomCurrent = (float) Math.exp(target + offset);
         return zoomCurrent;
     }
 
@@ -134,6 +152,7 @@ public final class VisualsHooks {
         baseFov = -1.0F;
         zoomTarget = 1.0F;
         zoomCurrent = 1.0F;
+        zoomVelocity = 0.0F;
         zoomLastNanos = 0L;
         cameraNoClip = false;
         cameraDistance = -1.0F;

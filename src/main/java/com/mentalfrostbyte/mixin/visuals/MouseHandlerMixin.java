@@ -25,7 +25,7 @@ public abstract class MouseHandlerMixin {
         }
 
         CameraController camera = VisualsHooks.camera;
-        if (camera != null) {
+        if (camera != null && camera.capturesLook()) {
             camera.turn(xo, yo);
         } else {
             original.call(player, xo, yo);

@@ -14,10 +14,12 @@
 		"KeyboardInputMixin",
 		"LevelExtractorMixin",
 		"LevelMixin",
+		"LevelRendererAccessor",
 		"LightmapRenderStateExtractorMixin",
 		"MinecraftSelfTestMixin",
 		"MobEffectFogEnvironmentMixin",
 		"MouseHandlerMixin",
+		"RearViewGameRendererMixin",
 		"ScreenEffectRendererMixin"
 	],
 	"injectors": {

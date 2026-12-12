@@ -4,9 +4,11 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.visuals.CameraController;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
+import net.minecraft.client.Camera;
 import net.minecraft.client.player.LocalPlayer;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -17,6 +19,10 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *
  * <p>Speed keeps the upstream setting (1..10) and scale: upstream moved {@code Speed / 2} blocks per tick.
  *
+ * <p>"Smooth" (new, after the 1.16 settings): the flight speeds up and glides to a stop over about 200 ms instead of
+ * starting and stopping dead, and turning Freecam off glides the camera back to the player's view over 250 ms (the
+ * player gets the keys and the mouse back at once). Off, it behaves as 1.16.
+ *
  * <p>P1 "Click to path": raycast from the camera on middle click and hand the block to
  * {@code Pathing.service().goTo(new GotoTarget.ToPos(pos, true, dim), GotoOptions.DEFAULT)} (C5).
  */
@@ -26,12 +32,21 @@ public class Freecam extends Module {
     public Freecam() {
         super(ModuleCategory.RENDER, "Freecam", "Move client side but not server side");
         this.registerSetting(new NumberSetting<Float>("Speed", "Speed value", 4.0F, 1.0F, 10.0F, 0.1F));
+        this.registerSetting(new BooleanSetting("Smooth", "Ease the camera's movement and its return to you", true));
         this.getSettingMap().get("Speed").addObserver(setting -> {
             if (this.controller != null) {
                 this.controller.setSpeed(this.speed());
             }
         });
+        this.getSettingMap().get("Smooth").addObserver(setting -> {
+            if (this.controller != null) {
+                this.controller.setSmooth(this.smooth());
+            }
+        });
     }
+
+    /** Set while the world changes: the camera is dropped at once instead of gliding back. */
+    private boolean exitNow;
 
     @Override
     public void onEnable() {
@@ -43,10 +58,19 @@ public class Freecam extends Module {
 
     @Override
     public void onDisable() {
-        if (VisualsHooks.camera == this.controller) {
+        CameraController leaving = this.controller;
+        this.controller = null;
+        if (leaving == null || VisualsHooks.camera != leaving) {
+            return;
+        }
+
+        if (this.smooth() && !this.exitNow && mc.player != null && mc.level != null) {
+            // Glide back from where the camera is now (the last frame's view).
+            Camera camera = mc.gameRenderer.mainCamera();
+            leaving.startReturn(camera.position(), camera.yRot(), camera.xRot());
+        } else {
             VisualsHooks.camera = null;
         }
-        this.controller = null;
     }
 
     /** After a config load, which sets the enabled flag and values without onEnable/onDisable or observers. */
@@ -73,18 +97,36 @@ public class Freecam extends Module {
             this.setState(false);
         } else {
             this.controller.setSpeed(this.speed());
+            this.controller.setSmooth(this.smooth());
         }
     }
 
     @EventTarget
     public void onLoadWorld(EventLoadWorld event) {
         // Upstream disabled Freecam on world change; the camera would otherwise float in the old dimension.
-        this.setState(false);
+        this.exitNow = true;
+        try {
+            this.setState(false);
+        } finally {
+            this.exitNow = false;
+        }
     }
 
     private void install(LocalPlayer player) {
-        this.controller = CameraController.freecam(player.getEyePosition(), player.getYRot(), player.getXRot(), this.speed());
+        CameraController previous = VisualsHooks.camera;
+        if (previous != null && previous.ownsPosition() && previous.isReturning()) {
+            // Back on while the last Freecam glides home: carry on from where the camera is.
+            Camera camera = mc.gameRenderer.mainCamera();
+            this.controller = CameraController.freecam(camera.position(), camera.yRot(), camera.xRot(), this.speed());
+        } else {
+            this.controller = CameraController.freecam(player.getEyePosition(), player.getYRot(), player.getXRot(), this.speed());
+        }
+        this.controller.setSmooth(this.smooth());
         VisualsHooks.camera = this.controller;
+    }
+
+    private boolean smooth() {
+        return this.getBooleanValueFromSettingName("Smooth");
     }
 
     private float speed() {
