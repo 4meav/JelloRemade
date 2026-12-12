@@ -284,7 +284,7 @@ public class WaypointPanel extends Element {
         super.updatePanelDimensions(newHeight, newWidth);
         if (this.editing != null) {
             boolean goal = this.isGoal();
-            this.gotoButton.restyle(goal ? "Stop" : W2Services.gotoLabel(), goal ? ActionButton.RED : ActionButton.BLUE);
+            this.gotoButton.restyle(goal ? "Stop" : W2Services.gotoLabel(this.editing), goal ? ActionButton.RED : ActionButton.BLUE);
             this.gotoButton.setEnabled(W2Services.inWorld());
             this.deleteButton.setText(System.currentTimeMillis() - this.deleteArmedAt < 3000L ? "Delete?" : "Delete");
             this.copyButton.setText(System.currentTimeMillis() - this.copiedAt < 1500L ? "Copied" : "Copy");

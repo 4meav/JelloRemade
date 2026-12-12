@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.schematic.SchematicManager;
 import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -121,6 +122,11 @@ public final class W2Services {
         return pathing().isAvailable();
     }
 
+    /** The Goto button on a waypoint: "Go back" on a death waypoint (W1's death toast points here), else {@link #gotoLabel()}. */
+    public static String gotoLabel(@Nullable Waypoint waypoint) {
+        return waypoint != null && waypoint.type() == Waypoint.Type.DEATH ? "Go back" : gotoLabel();
+    }
+
     /** "Goto" with Baritone, "Guide" without (plan section 8 (7)). */
     public static String gotoLabel() {
         return hasBaritone() ? "Goto" : "Guide";
@@ -138,13 +144,16 @@ public final class W2Services {
         return status.isActive() && waypoint.pos().equals(status.goalPos()) && waypoint.dim().equals(status.goalDimension());
     }
 
-    /** Goto on a waypoint, or Stop when it is already the goal. Returns the failure reason, or null. */
+    /**
+     * Goto on a waypoint, or Stop when it is already the goal; a death waypoint goes back with W1's
+     * {@link AutoWaypoints#goBack} (through a portal when it is in the other dimension). Returns the failure reason, or null.
+     */
     public static @Nullable String gotoOrStop(Waypoint waypoint) {
         if (isActiveGoal(waypoint)) {
             pathing().stop();
             return null;
         }
-        GotoHandle handle = gotoWaypoint(waypoint);
+        GotoHandle handle = waypoint.type() == Waypoint.Type.DEATH ? AutoWaypoints.goBack(waypoint) : gotoWaypoint(waypoint);
         return handle.accepted() ? null : handle.failureReason();
     }
 

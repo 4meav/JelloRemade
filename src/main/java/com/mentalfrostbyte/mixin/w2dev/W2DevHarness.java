@@ -68,6 +68,8 @@ public final class W2DevHarness {
     private static final boolean ENABLED = System.getenv("SIGMA_W2_TEST") != null;
     /** SIGMA_W2_TEST=screens plays the second scenario: Hub by its B key, then Goto's tabs, Mine and Settings edits. */
     private static final boolean SCREENS = "screens".equals(System.getenv("SIGMA_W2_TEST"));
+    /** One shot of the Hub's "Go back" row for a death waypoint (W1's AutoWaypoints.latestDeath). */
+    private static final boolean GOBACK = "goback".equals(System.getenv("SIGMA_W2_TEST"));
     private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "D:/Projects/SigmaRemade-progress/w2"));
     private static final String HUT = "w2dev/hut.schem";
     private static final int TIMEOUT_TICKS = 20 * 60 * 8;
@@ -169,6 +171,15 @@ public final class W2DevHarness {
                 LOGGER.info("[W2 harness] pathing backend: {} (available {})", PathingService.get().backendName(), PathingService.get().isAvailable());
                 for (Waypoint waypoint : WaypointStore.current().all()) {
                     before.add(waypoint.id());
+                }
+                if (GOBACK) {
+                    WaypointStore.current().add(Waypoint.create("Death", mc.player.blockPosition().offset(-30, 0, 18), mc.level.dimension(),
+                            -43691, "pin", Waypoint.Type.DEATH));
+                    Client.getInstance().moduleManager.getKeyManager().bindScreen("key.keyboard.b", "Baritone Hub");
+                    pressKey(mc, InputConstants.KEY_B);
+                    step = 89;
+                    next(40);
+                    return;
                 }
                 if (SCREENS) {
                     // A waypoint for the Goto Waypoint tab; this scenario is about the other screens.
@@ -556,6 +567,12 @@ public final class W2DevHarness {
                 }
                 // SchematicManager saves placements 20 ticks after a change
                 next(40);
+            }
+            case 90 -> {
+                shot(mc, "goback-hub");
+                LOGGER.info("[W2 harness] latest death {}", com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints.latestDeath());
+                step = 98;
+                next(5);
             }
             default -> {
                 LOGGER.info("[W2 harness] done, quitting");
