@@ -19,6 +19,7 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.pathing.PathListener;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import org.jspecify.annotations.Nullable;
 import org.newdawn.slick.opengl.Texture;
@@ -415,28 +416,57 @@ public final class StatusPill implements SigmaHudElement {
         float cy = h / 2.0F;
         float ringX = x + 36;
         boolean paused = s.state() == PathStatus.State.PAUSED;
+        // Mining, a schematic build, a .b command...: no destination, and the goal already says what it does.
+        boolean job = W2Services.isJob(s);
+        BuildProgress build = job ? W2Services.buildProgress() : null;
         int ringColor = paused ? UxRender.ORANGE : UxRender.ACCENT;
         UxRender.arc(ringX, cy, 20, 3.5F, 0, 360, alpha(UxRender.WHITE, 0.14F * a));
-        float progress = s.progress();
+        float progress = build != null ? build.fraction() : s.progress();
         if (progress < 0 || s.state() == PathStatus.State.PLANNING) {
             float start = (SigmaClock.millis() % 1400L) / 1400.0F * 360.0F;
             UxRender.arc(ringX, cy, 20, 3.5F, start, start + 80, alpha(ringColor, a));
         } else if (progress > 0) {
             UxRender.arc(ringX, cy, 20, 3.5F, 0, 360 * Math.min(1, progress), alpha(ringColor, a));
         }
-        (paused ? UxIcons.PAUSE : UxIcons.GO).draw(ringX, cy, 15, alpha(UxRender.WHITE, 0.9F * a));
+        if (build != null && !paused) {
+            UxRender.textCentered(UxRender.LIGHT12, ringX, cy - UxRender.height(UxRender.LIGHT12) / 2.0F,
+                    Math.round(progress * 100) + "%", alpha(UxRender.WHITE, 0.9F * a));
+        } else {
+            (paused ? UxIcons.PAUSE : UxIcons.GO).draw(ringX, cy, 15, alpha(UxRender.WHITE, 0.9F * a));
+        }
 
         float tx = x + 68;
         float buttons = 2 * 32 + 8 + 16;
         int maxW = (int) (w - 68 - buttons);
         String goal = s.goal() == null || s.goal().isEmpty() ? "destination" : s.goal();
-        String head = switch (s.state()) {
+        String head = job ? (paused ? "Paused: " + goal : goal) : switch (s.state()) {
             case PLANNING -> "Finding a route to " + goal;
             case PAUSED -> "Paused: " + goal;
             case PORTAL_TRANSIT -> "Through the portal to " + goal;
             case GUIDING -> "Guiding to " + goal;
             default -> "Going to " + goal;
         };
+        if (job) {
+            // a build counts blocks; other jobs show the ETA when Baritone has one, else just the phrase
+            String detail = build != null ? build.correct() + " of " + build.total() + " blocks"
+                    : s.etaTicks() >= 0 ? W2Services.formatEta(s.etaTicks()) + " left" : null;
+            if (detail == null) {
+                UxRender.textFit(UxRender.LIGHT18, tx, cy - UxRender.height(UxRender.LIGHT18) / 2.0F, head, maxW, alpha(UxRender.WHITE, a));
+            } else {
+                UxRender.textFit(UxRender.LIGHT18, tx, cy - 19, head, maxW, alpha(UxRender.WHITE, a));
+                UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, detail, maxW, alpha(UxRender.WHITE, 0.7F * a));
+            }
+        } else {
+            this.drawGotoLine(s, tx, cy, head, maxW, a);
+        }
+
+        float bx = x + w - 16 - 32;
+        this.button(bx, cy, UxIcons.STOP, UxRender.RED, a);
+        this.button(bx - 40, cy, paused ? UxIcons.PLAY : UxIcons.PAUSE, UxRender.WHITE, a);
+    }
+
+    /** A goto's two lines: "Going to X", then distance and ETA. */
+    private void drawGotoLine(PathStatus s, float tx, float cy, String head, int maxW, float a) {
         UxRender.textFit(UxRender.LIGHT18, tx, cy - 19, head, maxW, alpha(UxRender.WHITE, a));
         String dist = s.distance() >= 0 ? W2Services.formatDistance(s.distance()) : "-";
         String eta = s.etaTicks() >= 0 ? W2Services.formatEta(s.etaTicks()) : "-";
@@ -448,10 +478,6 @@ public final class StatusPill implements SigmaHudElement {
         UxIcons.CLOCK.draw(lx + 6, cy + 11, 12, alpha(UxRender.WHITE, 0.55F * a));
         lx += 16;
         UxRender.tabular(UxRender.LIGHT14, lx, cy + 2, eta, alpha(UxRender.WHITE, 0.7F * a));
-
-        float bx = x + w - 16 - 32;
-        this.button(bx, cy, UxIcons.STOP, UxRender.RED, a);
-        this.button(bx - 40, cy, paused ? UxIcons.PLAY : UxIcons.PAUSE, UxRender.WHITE, a);
     }
 
     private void button(float x, float cy, UxIcons icon, int color, float a) {

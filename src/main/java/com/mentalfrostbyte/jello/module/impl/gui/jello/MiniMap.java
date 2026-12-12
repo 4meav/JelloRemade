@@ -8,7 +8,6 @@ import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.minimap.MinimapChunkHandler;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -17,6 +16,7 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.EmptyLevelChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.lwjgl.BufferUtils;
 import org.newdawn.slick.TrueTypeFont;
@@ -40,9 +40,11 @@ import java.util.List;
  *       ({@code drawBlurredBackground}, a screen-space scissor) gets the placement shift. A moved map does not push
  *       the elements below it down.</li>
  *   <li>The colours come from W1's {@code WaypointsManager.getWaypointHeight}.</li>
+ *   <li>Unloaded chunks in the 10x10 window are skipped and drawn in the empty-map colour. 1.16 stopped at the first
+ *       one (the client's shared empty chunk at 0,0), which blanked the map away from spawn at low render
+ *       distances.</li>
  * </ul>
  */
-@InDevelopment
 public class MiniMap extends Module {
     private static float field23708 = 64.0F;
     public ByteBuffer field23704 = null;
@@ -116,8 +118,11 @@ public class MiniMap extends Module {
                 }
 
                 for (LevelChunk chunk : chunks) {
-                    if (chunk == null) {
-                        return;
+                    // 1.16 returned here (null) or took the client's shared empty chunk, which says 0,0: away from
+                    // spawn its handler was dropped as too far and re-added every tick, so the walk never got past
+                    // an unloaded chunk. Skip it; method16502 paints it the empty-map colour.
+                    if (!isLoaded(chunk)) {
+                        continue;
                     }
 
                     boolean var8 = false;
@@ -242,6 +247,11 @@ public class MiniMap extends Module {
         }
     }
 
+    /** A chunk the client has, not its shared empty chunk (which reports 0,0) for one it has not. */
+    private static boolean isLoaded(LevelChunk chunk) {
+        return chunk != null && !(chunk instanceof EmptyLevelChunk);
+    }
+
     public ByteBuffer method16502(int var1) {
         List<LevelChunk> var4 = new ArrayList<>();
         ChunkPos playerChunk = mc.player.chunkPosition();
@@ -261,7 +271,7 @@ public class MiniMap extends Module {
             method16503(var10);
             MinimapChunkHandler var11 = null;
 
-            for (MinimapChunkHandler var13 : this.field23716) {
+            for (MinimapChunkHandler var13 : isLoaded(var9) ? this.field23716 : List.<MinimapChunkHandler>of()) {
                 if (var13.matchesChunk(var9)) {
                     var11 = var13;
                     break;

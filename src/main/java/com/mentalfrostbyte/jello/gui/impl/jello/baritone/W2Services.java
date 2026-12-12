@@ -7,6 +7,9 @@ import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathListener;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.schematic.BuildProgress;
+import com.mentalfrostbyte.jello.schematic.SchematicManager;
+import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.client.Minecraft;
@@ -75,19 +78,43 @@ public final class W2Services {
 
     /**
      * The map image around {@code centre}, {@code size} (even) chunks wide: a snapshot, null when no world is loaded.
-     * TODO(W1): {@code WaypointsManager.getMapImage(centre, size)} (upstream method30003), landing with W1's drop.
+     * W1's {@code WaypointsManager.getMapImage} (upstream method30003).
      */
     public static @Nullable Chunk mapTile(ChunkPos centre, int size) {
-        return null;
+        var manager = Client.getInstance().waypointsManager;
+        return manager == null ? null : manager.getMapImage(centre, size);
     }
 
-    /** Changes whenever a chunk image is added or replaced, or the world changes. TODO(W1): {@code WaypointsManager.getMapRevision()}. */
+    /** Changes whenever a chunk image is added or replaced, or the world changes: fetch {@link #mapTile} again. */
     public static int mapRevision() {
-        return 0;
+        var manager = Client.getInstance().waypointsManager;
+        return manager == null ? 0 : manager.getMapRevision();
     }
 
-    /** Drops the cached map tiles so the map re-renders. TODO(W1): upstream {@code waypointsManager.field36375.clear()}. */
+    /** Samples the loaded chunks again so the map re-renders (upstream {@code waypointsManager.field36375.clear()}). */
     public static void refreshMap() {
+        var manager = Client.getInstance().waypointsManager;
+        if (manager != null) {
+            manager.refreshMap();
+        }
+    }
+
+    /**
+     * A Baritone job rather than a goto: mining, following, exploring, farming, clearing, a schematic build or a
+     * {@code .b} command. Its goal is already a phrase ("Building Test hut", "Mining 1 block type"). C5 stamps only
+     * gotos with their start time and a goal position.
+     */
+    public static boolean isJob(PathStatus status) {
+        return status.isActive() && status.startedAtMs() == 0L && status.goalPos() == null;
+    }
+
+    /** Lane SCHEM's progress of the schematic Baritone is building, or null when no build runs or nothing is counted yet. */
+    public static @Nullable BuildProgress buildProgress() {
+        if (!pathing().isBuilding() || !SchematicBuilder.get().isRunning()) {
+            return null;
+        }
+        BuildProgress progress = SchematicManager.get().progress();
+        return progress.total() > 0 ? progress : null;
     }
 
     public static boolean hasBaritone() {

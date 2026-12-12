@@ -6,11 +6,15 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.schematic.PlacementView;
+import com.mentalfrostbyte.jello.schematic.SchematicManager;
+import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
+import com.mentalfrostbyte.jello.schematic.dev.SchemDevHarness;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
@@ -32,7 +36,6 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
-import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -66,6 +69,7 @@ public final class W2DevHarness {
     /** SIGMA_W2_TEST=screens plays the second scenario: Hub by its B key, then Goto's tabs, Mine and Settings edits. */
     private static final boolean SCREENS = "screens".equals(System.getenv("SIGMA_W2_TEST"));
     private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "D:/Projects/SigmaRemade-progress/w2"));
+    private static final String HUT = "w2dev/hut.schem";
     private static final int TIMEOUT_TICKS = 20 * 60 * 8;
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HHmm");
     /** Optional suffix for the PNG names, e.g. the window size of this run. */
@@ -387,6 +391,17 @@ public final class W2DevHarness {
             }
             case 43 -> {
                 shot(mc, "s-settings-reset");
+                markVillage(mc);
+                step = 56;
+                next(10);
+            }
+            case 57 -> {
+                // the marks went in after the chunks were sampled
+                W2Services.refreshMap();
+                LOGGER.info("[W2 harness] before Maps opens: in-world route registered {}", routeRegistered());
+                next(20);
+            }
+            case 58 -> {
                 mc.gui.setScreen(new MapsHolder(Component.literal("Jello Maps")));
                 step = 59;
                 next(40);
@@ -456,14 +471,91 @@ public final class W2DevHarness {
             }
             case 73 -> {
                 shot(mc, "s-world-route");
-                LOGGER.info("[W2 harness] status in the world: {}; route {}", PathingService.get().status(), RouteOverlay.current());
-                addRouteProbes(mc);
-                next(5);
+                RouteOverlay.Route route = RouteOverlay.current();
+                LOGGER.info("[W2 harness] status in the world: {}; route planned={} points={}", PathingService.get().status(),
+                        route == null ? null : route.planned(), route == null ? 0 : route.points().size());
+                next(0);
             }
             case 74 -> {
-                shot(mc, "s-world-route-probes");
-                PathingService.get().stop();
+                // W1's end-state events: the goto ends ARRIVED (then IDLE) and the route must go with it
+                PathStatus status = PathingService.get().status();
+                if (status.isActive() && stepTicks < 20 * 60) {
+                    return;
+                }
+                LOGGER.info("[W2 harness] goto ended: {} (W2Services shows {}); route {}", status, W2Services.displayStatus().state(), RouteOverlay.current());
                 next(10);
+            }
+            case 75 -> {
+                shot(mc, "s-world-arrived");
+                pressKey(mc, InputConstants.KEY_B);
+                next(30);
+            }
+            case 76 -> {
+                shot(mc, "s-hub-arrived");
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                next(10);
+            }
+            // ---- a schematic build through lane SCHEM's builder: the pill and the Hub read it as a build ----
+            case 77 -> {
+                writeHut(SchematicManager.get().schematicsDir().resolve(HUT));
+                cmd(mc, "clear @s", "give @s minecraft:stone_bricks 32", "give @s minecraft:oak_log 8", "give @s minecraft:oak_planks 128",
+                        "give @s minecraft:glass 16", "give @s minecraft:dirt 64", "tp @s ~ ~ ~ 0 25");
+                next(10);
+            }
+            case 78 -> {
+                SchematicManager manager = SchematicManager.get();
+                manager.refresh();
+                manager.select(HUT, mc.player.blockPosition().offset(-2, 0, 6));
+                manager.changed();
+                next(0);
+            }
+            case 79 -> {
+                PlacementView view = SchematicManager.get().activeView();
+                if (view == null || view.schematic().blockCount() == 0) {
+                    if (stepTicks < 100) {
+                        return;
+                    }
+                    throw new IllegalStateException("The hut did not load");
+                }
+                if (!SchematicBuilder.get().start(view, false)) {
+                    throw new IllegalStateException("Baritone refused the build");
+                }
+                next(120);
+            }
+            case 80 -> {
+                shot(mc, "s-pill-building");
+                PathStatus status = PathingService.get().status();
+                LOGGER.info("[W2 harness] building: {}; job {}; progress {}; blur {}", status, W2Services.isJob(status),
+                        W2Services.buildProgress(), com.mentalfrostbyte.jello.util.game.render.RenderUtil2.blurActive);
+                pressKey(mc, InputConstants.KEY_B);
+                next(30);
+            }
+            case 81 -> {
+                shot(mc, "s-hub-building");
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                next(10);
+            }
+            case 82 -> {
+                SchematicBuilder.get().pause();
+                next(30);
+            }
+            case 83 -> {
+                shot(mc, "s-pill-build-paused");
+                LOGGER.info("[W2 harness] build paused: {}; paused {}; building {}; builder {}", PathingService.get().status(),
+                        PathingService.get().isPaused(), PathingService.get().isBuilding(), SchematicBuilder.get().state());
+                SchematicBuilder.get().stop();
+                next(20);
+            }
+            case 84 -> {
+                // leave nothing of the build behind in the shared run directory
+                SchematicManager.get().removeActive();
+                try {
+                    Files.deleteIfExists(SchematicManager.get().schematicsDir().resolve(HUT));
+                } catch (IOException e) {
+                    LOGGER.warn("[W2 harness] could not delete the test hut", e);
+                }
+                // SchematicManager saves placements 20 ticks after a change
+                next(40);
             }
             default -> {
                 LOGGER.info("[W2 harness] done, quitting");
@@ -600,29 +692,55 @@ public final class W2DevHarness {
     }
 
     /**
-     * Two test lines through UxRender.worldStrip, as RouteOverlay draws its route (1.02 below the eye, 4 px):
-     * magenta starts 2 blocks ahead of the player, yellow starts at the player's feet (in the camera plane, like the
-     * route's first point), 2 blocks to the side. Both end 20 blocks ahead.
+     * Marks the Village waypoint in the terrain so the map shows whether the tiles and the pins line up: a cobblestone
+     * cross centred on it, and a water pool 12 blocks east, 8 blocks north. The world is a throwaway superflat one.
      */
-    private static void addRouteProbes(Minecraft mc) {
-        Vec3 feet = mc.player.position().add(0, 0.6, 0);
-        Vec3 look = new Vec3(mc.player.getLookAngle().x, 0, mc.player.getLookAngle().z).normalize();
-        Vec3 side = new Vec3(-look.z, 0, look.x).scale(2);
-        Vec3[] ahead = {feet.add(look.scale(2)), feet.add(look.scale(20))};
-        Vec3[] fromFeet = {feet.add(side), feet.add(side).add(look.scale(20))};
-        UxRender.onWorldPass(() -> {
-            Vec3 cam = UxRender.camera();
-            for (Vec3[] probe : new Vec3[][]{ahead, fromFeet}) {
-                double[] xyz = new double[6];
-                for (int i = 0; i < 2; i++) {
-                    xyz[i * 3] = probe[i].x - cam.x;
-                    xyz[i * 3 + 1] = probe[i].y - cam.y;
-                    xyz[i * 3 + 2] = probe[i].z - cam.z;
-                }
-                UxRender.worldStrip(xyz, null, 4.0F, probe == ahead ? 0xFFFF00FF : 0xFFFFFF00);
-            }
-        });
-        LOGGER.info("[W2 harness] route probes from {} looking {}", feet, look);
+    private static void markVillage(Minecraft mc) {
+        var pos = village().pos();
+        int x = pos.getX(), y = pos.getY() - 1, z = pos.getZ();
+        cmd(mc,
+                "fill " + (x - 7) + " " + y + " " + z + " " + (x + 7) + " " + y + " " + z + " cobblestone",
+                "fill " + x + " " + y + " " + (z - 7) + " " + x + " " + y + " " + (z + 7) + " cobblestone",
+                "fill " + (x + 12) + " " + y + " " + (z - 14) + " " + (x + 20) + " " + y + " " + (z - 8) + " water");
+        LOGGER.info("[W2 harness] marked the Village at {} {} {}", x, y, z);
+    }
+
+    /** Runs commands as the player, on the integrated server's thread. */
+    private static void cmd(Minecraft mc, String... commands) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) {
+            throw new IllegalStateException("No integrated server");
+        }
+        String player = mc.player.getGameProfile().name();
+        for (String command : commands) {
+            server.execute(() -> {
+                var target = server.getPlayerList().getPlayerByName(player);
+                var source = target != null ? target.createCommandSourceStack() : server.createCommandSourceStack();
+                server.getCommands().performPrefixedCommand(source.withSuppressedOutput(), command);
+            });
+        }
+    }
+
+    /** Lane SCHEM's 5 x 4 x 5 "Test hut" (Sponge v3), written by its dev harness's own writer (dev harness only). */
+    private static void writeHut(Path file) {
+        try {
+            Method write = SchemDevHarness.class.getDeclaredMethod("writeHut", Path.class);
+            write.setAccessible(true);
+            write.invoke(null, file);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot write the test hut", e);
+        }
+    }
+
+    /** RouteOverlay's private registration flag (dev harness only). */
+    private static boolean routeRegistered() {
+        try {
+            Field registered = RouteOverlay.class.getDeclaredField("worldRegistered");
+            registered.setAccessible(true);
+            return registered.getBoolean(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot read RouteOverlay's registration", e);
+        }
     }
 
     private static void setCursor(Minecraft mc, double x, double y) {

@@ -196,7 +196,7 @@ default List<BlockPos> currentPath() { return List.of(); }
   - Pause, resume and stop go through the existing per-owner pause and `stop()`.
   - Mapping, as SCHEM's `ViewSchematic`: `inSchematic = desiredAt != null && (clearAir || !air)`; otherwise the current state is kept.
 - **Checked in game:** survival, 64 cobblestone, a 3×1×3 pad. Baritone placed the blocks, `isBuilding()` stayed true while it ran, and the status showed the build.
-- **For SCHEM:** delete `jello/schematic/baritone` and call `PathingService.get().buildSchematic(...)` once this is on main.
+- **For SCHEM:** delete `jello/schematic/baritone` and call `PathingService.get().buildSchematic(...)` once this is on main. Done (lane D, 2026-12-11): `SchematicBuilder` calls `buildSchematic`/`isBuilding`, pauses with `pause(this)`/`resume(this)` and stops with `stop()`; `PlacementView` implements `BuildSpec`; the package and `BuilderBackend` are deleted.
 - **For UX:** `RouteOverlay.install(() -> PathingService.get().currentPath())`. W1 adds that line once main's RouteOverlay is in W1's tree. An empty list means unknown, so RouteOverlay falls back to the straight line.
 
 ## Lane M1 (combat), 2026-12-11
@@ -362,7 +362,7 @@ default boolean isBuilding() { return false; }
   - `inSchematic` = `desiredAt != null && (clearAir || !air)`.
   - `desiredState` = `desiredAt` or `current`.
   - `isBuilding` = `getBuilderProcess().isActive()`.
-  - SCHEM's `BaritoneSchematicBuilder.ViewSchematic` is the reference.
+  - SCHEM's `BaritoneSchematicBuilder.ViewSchematic` was the reference (deleted; W1's `BaritonePathing.SpecSchematic` replaces it).
 
 ### SCHEM integrator lines (frozen files; applied only temporarily for the harness, reverted)
 - `ModuleRegistry` (shared list, after `InfinityMiner`): `modules.add(new com.mentalfrostbyte.jello.module.impl.world.Printer());`
