@@ -2,14 +2,24 @@ package com.mentalfrostbyte.jello.waypoint.impl;
 
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.pathing.GotoHandle;
+import com.mentalfrostbyte.jello.pathing.GotoOptions;
+import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.pathing.impl.PathingConfig;
+import com.mentalfrostbyte.jello.pathing.impl.PathingNotifier;
 import com.mentalfrostbyte.jello.pathing.impl.SigmaPathingService;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -19,7 +29,9 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Waypoints Sigma adds by itself (MIGRATION_PLAN §8.2):
@@ -48,10 +60,85 @@ public final class AutoWaypoints {
     /** Set by a dimension change after a portal; resolved on the first tick in the new dimension. */
     private @Nullable ResourceKey<Level> pendingFromDim;
     private @Nullable BlockPos pendingFromPos;
+    /** The death waypoint made by the last death, for "Go back". */
+    private @Nullable UUID lastDeathId;
+    /** "Go back" pressed on the death screen: started once the player has respawned. */
+    private @Nullable UUID goBackAfterRespawn;
+    private int aliveTicks;
+    private static @Nullable AutoWaypoints instance;
+    private static boolean screenHookRegistered;
 
     public AutoWaypoints(PathingConfig config, SigmaPathingService pathing) {
         this.config = config;
         this.pathing = pathing;
+        instance = this;
+        if (!screenHookRegistered) {
+            screenHookRegistered = true;
+            ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> onScreenInit(screen, width, height));
+        }
+    }
+
+    // ---- Go back ----
+
+    /** The waypoint of the last death in this world (or the newest death waypoint), or null. */
+    public static @Nullable Waypoint latestDeath() {
+        WaypointStore store = WaypointStore.current();
+        if (instance != null && instance.lastDeathId != null) {
+            Optional<Waypoint> last = store.byId(instance.lastDeathId);
+            if (last.isPresent()) {
+                return last.get();
+            }
+        }
+        return store.all().stream().filter(waypoint -> waypoint.type() == Waypoint.Type.DEATH)
+                .max(Comparator.comparingLong(waypoint -> createdAt(store, waypoint))).orElse(null);
+    }
+
+    /**
+     * "Go back" (death toast, Maps card, Hub): paths to the death waypoint, through a portal if it is in the other
+     * dimension. Arriving within 4 blocks clears the waypoint after 30 s, as any death waypoint.
+     */
+    public static GotoHandle goBack(Waypoint death) {
+        return PathingService.get().goTo(death, GotoOptions.defaults(death.name()));
+    }
+
+    /** The death screen gets a "Go back" button: respawn, then path to where you died. */
+    private static void onScreenInit(Screen screen, int width, int height) {
+        AutoWaypoints self = instance;
+        // The death screen opens before the tick that saves the death waypoint, so look it up on press.
+        if (!(screen instanceof DeathScreen) || self == null || !PathingService.get().isAvailable() || !self.config.deathWaypoints()) {
+            return;
+        }
+        Screens.getWidgets(screen).add(Button.builder(Component.literal("Go back"), button -> {
+            Minecraft mc = Minecraft.getInstance();
+            Waypoint death = latestDeath();
+            if (mc.player != null && death != null) {
+                self.goBackAfterRespawn = death.id();
+                self.aliveTicks = 0;
+                button.active = false;
+                mc.player.respawn();
+            }
+        }).bounds(width / 2 - 100, height / 4 + 120, 200, 20).build());
+    }
+
+    private void tickGoBack(LocalPlayer player) {
+        if (this.goBackAfterRespawn == null) {
+            return;
+        }
+        if (player.isDeadOrDying()) {
+            this.aliveTicks = 0;
+            return;
+        }
+        if (++this.aliveTicks < 10) {
+            return; // let the respawn settle (new level, chunks) before Baritone plans
+        }
+        Optional<Waypoint> death = WaypointStore.current().byId(this.goBackAfterRespawn);
+        this.goBackAfterRespawn = null;
+        if (death.isPresent()) {
+            GotoHandle handle = goBack(death.get());
+            if (!handle.accepted()) {
+                PathingNotifier.send("Go back", Objects.requireNonNullElse(handle.failureReason(), "Can't go back"));
+            }
+        }
     }
 
     @EventTarget
@@ -63,6 +150,7 @@ public final class AutoWaypoints {
         }
         ResourceKey<Level> dim = mc.level.dimension();
         this.trackDeath(player, dim);
+        this.tickGoBack(player);
         if (this.pendingFromDim != null && !this.pendingFromDim.equals(dim)) {
             this.recordPortalPair(this.pendingFromDim, this.pendingFromPos, dim, player.blockPosition());
             this.pendingFromDim = null;
@@ -85,7 +173,8 @@ public final class AutoWaypoints {
         }
         this.portalDim = null;
         this.portalPos = null;
-        this.wasDead = false;
+        // Joining a world where you are already dead (you quit on the death screen) is not a new death.
+        this.wasDead = true;
     }
 
     private void trackDeath(LocalPlayer player, ResourceKey<Level> dim) {
@@ -112,7 +201,12 @@ public final class AutoWaypoints {
             return;
         }
         WaypointStore store = WaypointStore.current();
-        store.add(Waypoint.create("Death " + LocalTime.now().format(TIME), pos.above(), dim, DEATH_COLOR, WaypointIcons.DEATH, Waypoint.Type.DEATH));
+        Waypoint death = Waypoint.create("Death " + LocalTime.now().format(TIME), pos.above(), dim, DEATH_COLOR, WaypointIcons.DEATH, Waypoint.Type.DEATH);
+        store.add(death);
+        this.lastDeathId = death.id();
+        if (this.pathing.isAvailable()) {
+            PathingNotifier.send("You died", "Saved " + death.name() + ". Go back from the death screen, Maps or the Hub.");
+        }
         List<Waypoint> deaths = store.all().stream().filter(waypoint -> waypoint.type() == Waypoint.Type.DEATH)
                 .sorted(Comparator.comparingLong((Waypoint waypoint) -> createdAt(store, waypoint)).reversed()).toList();
         for (int i = Math.max(1, this.config.maxDeathWaypoints()); i < deaths.size(); i++) {

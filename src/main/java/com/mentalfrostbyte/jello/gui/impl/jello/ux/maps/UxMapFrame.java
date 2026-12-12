@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.module.impl.render.Breadcrumbs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
@@ -307,6 +308,7 @@ public class UxMapFrame extends MapFrame {
 
         RenderUtil.startScissor(this.xA, this.yA, this.xA + this.widthA, this.yA + this.heightA, true);
         this.drawGround(a);
+        Breadcrumbs.drawOnMap(this.view, ox, oy, a); // W1: the breadcrumb trail, under the route
         RouteOverlay.drawOnMap(this.view, ox, oy, a);
         this.drawPins(ox, oy, a);
         this.drawPlayer(ox, oy, a);

@@ -8,10 +8,19 @@ import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
+import com.mentalfrostbyte.jello.module.impl.render.Breadcrumbs;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints;
+import com.mentalfrostbyte.jello.waypoint.trail.BreadcrumbTrail;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -58,6 +67,9 @@ public final class PathingDevHarness {
     private final Path out;
     private String scenario = "goto";
     private BlockPos buildMin;
+    private int trailStep;
+    private int stepTicks;
+    private BlockPos deathPos;
     private Phase phase = Phase.BOOT;
     private int ticks;
     private int phaseTicks;
@@ -110,7 +122,8 @@ public final class PathingDevHarness {
             ClientMode mode = ClientMode.valueOf(System.getenv("SIGMA_W1_TEST_MODE"));
             Client.getInstance().setupClient(mode);
             log("client mode " + mode);
-        } else if (this.scenario.equals("render") && Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+        } else if ((this.scenario.equals("render") || this.scenario.equals("trail"))
+                && Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
             Client.getInstance().setupClient(ClientMode.JELLO); // the route overlay and the status pill are Jello's
             log("client mode Jello");
         }
@@ -132,6 +145,16 @@ public final class PathingDevHarness {
             this.phaseTicks = 0;
             return;
         }
+        if (mc.player.isDeadOrDying()) {
+            if (this.phaseTicks == 20) {
+                mc.player.respawn(); // an earlier run quit on the death screen
+                log("respawned");
+            }
+            if (this.phaseTicks > 60) {
+                this.phaseTicks = 0;
+            }
+            return;
+        }
         if (this.phaseTicks < 100) {
             return; // let chunks and Baritone settle
         }
@@ -150,6 +173,11 @@ public final class PathingDevHarness {
         if ("1".equals(System.getenv("SIGMA_W1_TEST_AUTOWALK")) && Client.getInstance().waypointsManager.getPathing() != null) {
             Client.getInstance().waypointsManager.getPathing().config().setGuideAutoWalk(true);
             log("guide auto-walk on");
+        }
+        if (this.scenario.equals("trail")) {
+            Client.getInstance().moduleManager.getModuleByClass(Breadcrumbs.class).setState(true);
+            mc.player.connection.sendCommand("spawnpoint @s ~ ~ ~"); // respawn where the walk starts
+            log("Breadcrumbs on, spawn point set at " + feet.toShortString());
         }
         log("backend="+ service.backendName() + " available=" + service.isAvailable() + " reason=" + service.unavailableReason());
         log("start " + feet.toShortString() + " -> " + target.getX() + " ~ " + target.getZ());
@@ -217,6 +245,9 @@ public final class PathingDevHarness {
         }
         if (this.scenario.equals("render")) {
             this.renderChecks(mc);
+        }
+        if (this.scenario.equals("trail") && this.trailSteps(mc)) {
+            return;
         }
         if (this.buildMin != null && this.phaseTicks == 100) {
             this.screenshot(mc, "building-5s");
@@ -347,6 +378,84 @@ public final class PathingDevHarness {
         } catch (java.io.IOException e) {
             return List.of("unreadable: " + e.getMessage());
         }
+    }
+
+    /**
+     * Breadcrumbs and "Go back": after the walk arrives, look back along the trail, die there, press the death screen's
+     * "Go back", and follow the goto back to the death spot. True while this scenario handles the tick.
+     */
+    private boolean trailSteps(Minecraft mc) {
+        if (this.trailStep == 0) {
+            if (this.finalState != PathStatus.State.ARRIVED) {
+                return false; // still walking out (or failed: the normal end handles it)
+            }
+            this.trailStep = 1;
+            this.stepTicks = 0;
+        }
+        this.stepTicks++;
+        switch (this.trailStep) {
+            case 1 -> {
+                if (this.stepTicks == 10) {
+                    mc.player.setYRot(90.0F); // west, back along the trail
+                    mc.player.setXRot(30.0F);
+                } else if (this.stepTicks == 20) {
+                    log("trail: " + BreadcrumbTrail.points().size() + " points in " + mc.level.dimension().identifier());
+                    this.screenshot(mc, "trail");
+                } else if (this.stepTicks == 25) {
+                    Client.getInstance().guiManager.handleScreen(new MapsScreen()); // the trail on Maps
+                } else if (this.stepTicks == 65) {
+                    this.screenshot(mc, "maps-trail");
+                } else if (this.stepTicks == 75) {
+                    mc.gui.setScreen(null);
+                } else if (this.stepTicks == 90) {
+                    this.deathPos = mc.player.blockPosition();
+                    this.finalState = null;
+                    mc.player.connection.sendCommand("kill @s");
+                    log("killed at " + this.deathPos.toShortString());
+                    this.next2(2);
+                }
+            }
+            case 2 -> {
+                if (mc.gui.screen() instanceof DeathScreen screen && this.stepTicks == 40) {
+                    this.screenshot(mc, "death-screen");
+                    Waypoint death = AutoWaypoints.latestDeath();
+                    log("death waypoint: " + (death == null ? "none" : death.name() + " at " + death.pos().toShortString()));
+                    for (AbstractWidget widget : Screens.getWidgets(screen)) {
+                        if (widget instanceof Button button && button.getMessage().getString().equals("Go back")) {
+                            button.onPress(new KeyEvent(257, 0, 0));
+                            log("pressed Go back");
+                            this.next2(3);
+                            return true;
+                        }
+                    }
+                    log("no Go back button on the death screen");
+                    this.next(Phase.ENDING);
+                } else if (this.stepTicks > 200) {
+                    log("no death screen");
+                    this.next(Phase.ENDING);
+                }
+            }
+            case 3 -> {
+                if (this.stepTicks % 100 == 0 && mc.player != null) {
+                    PathStatus status = PathingService.get().status();
+                    log(String.format("go back t=%ds %s %s pos=%s dist to death=%.0f", this.stepTicks / 20, status.state(),
+                            status.process(), mc.player.blockPosition().toShortString(), Math.sqrt(mc.player.blockPosition().distSqr(this.deathPos))));
+                }
+                if (this.finalState != null || this.stepTicks > 20 * 120) {
+                    log("go back finished: " + this.finalState + " at " + mc.player.blockPosition().toShortString() + ", "
+                            + String.format("%.1f", Math.sqrt(mc.player.blockPosition().distSqr(this.deathPos))) + " blocks from the death spot");
+                    this.next(Phase.ENDING);
+                }
+            }
+            default -> {
+            }
+        }
+        return true;
+    }
+
+    private void next2(int step) {
+        this.trailStep = step;
+        this.stepTicks = 0;
     }
 
     private void next(Phase phase) {
