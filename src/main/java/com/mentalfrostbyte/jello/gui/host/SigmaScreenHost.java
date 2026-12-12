@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.gui.host;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.managers.GuiManager;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
@@ -71,6 +72,37 @@ public class SigmaScreenHost extends Screen {
         SigmaScreenHost host = new SigmaScreenHost(root);
         Minecraft.getInstance().gui.setScreen(host);
         return host;
+    }
+
+    // ---- screen-blur guard ----
+
+    /** A Sigma screen was showing with the screen blur on, so a blur still on after it is Sigma's to clear. */
+    private static boolean blurShownBySigma;
+
+    /**
+     * Each Sigma screen turns the screen blur off in its own close path ({@code RenderUtil2.resetShaders}). A screen
+     * replaced without that path ({@code setScreen(null)}, a server-opened container, a disconnect screen) left the
+     * blur on the world; 1.16 did the same. Runs after every {@code setScreen} ({@code GuiMixin}) and every client
+     * tick ({@link GuiManager}); it never touches the blur while a Sigma screen is showing, so open and close
+     * animations are unchanged.
+     *
+     * @param screenChanged a screen change clears any blur when no Sigma screen is showing; a tick clears only a
+     *                      blur a Sigma screen showed (dev harnesses that set the blur directly keep theirs)
+     */
+    public static void guardBlur(boolean screenChanged) {
+        if (current() != null) {
+            if (RenderUtil2.blurActive) {
+                blurShownBySigma = true;
+            }
+
+            return;
+        }
+
+        if (RenderUtil2.blurActive && (screenChanged || blurShownBySigma)) {
+            RenderUtil2.resetShaders();
+        }
+
+        blurShownBySigma = false;
     }
 
     /** The host vanilla is showing, or null. */

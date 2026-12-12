@@ -57,7 +57,8 @@ public class MusicManagerSource implements NowPlayingSource {
     @Override
     public Texture artwork() {
         MusicManager m = music();
-        return m == null || !this.hasTrack() ? null : m.getSongThumbnail();
+        // The square crop. getSongThumbnail() is the blurred 1.16 background strip, which looked smeared as artwork.
+        return m == null || !this.hasTrack() ? null : m.getNotificationImage();
     }
 
     @Override

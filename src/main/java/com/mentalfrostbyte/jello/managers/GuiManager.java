@@ -28,6 +28,7 @@ import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.mixin.gui.LoadingOverlayAccessor;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.logging.LogUtils;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.LoadingOverlay;
@@ -95,7 +96,13 @@ public class GuiManager {
     public GuiManager() {
         instance = this;
         updateScaleFactor();
+        if (!blurGuardRegistered) {
+            blurGuardRegistered = true;
+            ClientTickEvents.END_CLIENT_TICK.register(minecraft -> SigmaScreenHost.guardBlur(false));
+        }
     }
+
+    private static boolean blurGuardRegistered;
 
     /** The manager instance: the one {@code Client} built, or a new one before {@code Client} exists. */
     public static GuiManager get() {
