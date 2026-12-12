@@ -3,11 +3,13 @@ package com.mentalfrostbyte.mixin.visuals;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mentalfrostbyte.jello.visuals.CameraController;
+import com.mentalfrostbyte.jello.visuals.RearViewRenderer;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Freecam, FreeLook, Zoom, CameraNoClip, and the camera-state parts of NoRender (NoHurtCam,
+ * Freecam, FreeLook, Zoom, CameraNoClip, RearView's camera, and the camera-state parts of NoRender (NoHurtCam,
  * blindness/darkness sky). 26.3 computes position, rotation and FOV in {@code Camera.update} (game side) and copies
  * them into {@link CameraRenderState} in {@code extractRenderState}; the renderer only reads that state, so every
  * override here happens before or during extraction.
@@ -47,27 +49,68 @@ public abstract class CameraMixin {
     @Shadow
     protected abstract void setPosition(Vec3 position);
 
+    /** RearView's second camera ({@link RearViewRenderer}), which ignores Freecam, FreeLook, Zoom and custom FOV. */
+    private boolean sigma$isRearView() {
+        return (Object) this == RearViewRenderer.camera();
+    }
+
     /** FreeLook/Freecam: the camera looks where the controller looks, not where the player looks. */
     @ModifyExpressionValue(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewYRot(F)F"))
     private float sigma$cameraYaw(float original) {
         CameraController camera = VisualsHooks.camera;
-        return camera != null ? camera.yaw() : original;
+        return camera != null && camera.capturesLook() && !this.sigma$isRearView() ? camera.yaw() : original;
     }
 
     @ModifyExpressionValue(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewXRot(F)F"))
     private float sigma$cameraPitch(float original) {
         CameraController camera = VisualsHooks.camera;
-        return camera != null ? camera.pitch() : original;
+        return camera != null && camera.capturesLook() && !this.sigma$isRearView() ? camera.pitch() : original;
     }
 
-    /** Freecam: own position; detached, so the local player is extracted and rendered where it really is. */
+    /**
+     * Freecam: own position; detached, so the local player is extracted and rendered where it really is. While a
+     * Freecam glides back, the view blends from where it left off to the view vanilla just computed (first or third
+     * person), and the camera is dropped once it arrives.
+     * <p>
+     * RearView: the player's eyes, turned round (1.16 added 180 to the player's yaw for its render), never detached,
+     * so the player itself is not drawn, whatever the camera type.
+     */
     @Inject(method = "alignWithEntity", at = @At("TAIL"))
     private void sigma$freecam(float partialTicks, CallbackInfo ci) {
+        if (this.sigma$isRearView()) {
+            if (this.entity != null) {
+                this.setPosition(this.entity.getEyePosition(partialTicks));
+                this.setRotation(this.entity.getViewYRot(partialTicks) + 180.0F, this.entity.getViewXRot(partialTicks));
+            }
+            this.detached = false;
+            return;
+        }
+
         CameraController camera = VisualsHooks.camera;
-        if (camera != null && camera.ownsPosition()) {
+        if (camera == null || !camera.ownsPosition()) {
+            return;
+        }
+
+        if (!camera.isReturning()) {
             this.setRotation(camera.yaw(), camera.pitch());
             this.setPosition(camera.position(partialTicks));
             this.detached = true;
+            return;
+        }
+
+        Camera self = (Camera) (Object) this;
+        Vec3 to = self.position();
+        float toYaw = self.yRot();
+        float toPitch = self.xRot();
+        float t = camera.returnProgress();
+        Vec3 from = camera.returnFrom();
+        Vec3 at = from.lerp(to, t);
+        this.setPosition(at);
+        this.setRotation(camera.returnYaw() + Mth.wrapDegrees(toYaw - camera.returnYaw()) * t, Mth.lerp(t, camera.returnPitch(), toPitch));
+        // The player shows until the camera is nearly back in its head (in third person it shows anyway).
+        this.detached = this.detached || at.distanceToSqr(to) > 0.36;
+        if (t >= 1.0F && VisualsHooks.camera == camera) {
+            VisualsHooks.camera = null;
         }
     }
 
@@ -96,6 +139,10 @@ public abstract class CameraMixin {
             return fov;
         }
 
+        if (this.sigma$isRearView()) {
+            return fov * RearViewRenderer.FOV / this.minecraft.options.fov().get();
+        }
+
         float base = VisualsHooks.baseFov;
         if (base > 0.0F) {
             fov *= base / this.minecraft.options.fov().get();
@@ -119,9 +166,14 @@ public abstract class CameraMixin {
                 || living.hasEffect(MobEffects.DARKNESS) && !VisualsHooks.noDarkness;
         }
 
+        if (this.sigma$isRearView()) {
+            cameraState.isFirstPerson = true;
+            return;
+        }
+
         // Freecam: no first-person screen effects (fire, water) from the player's head; the hand is skipped too.
         CameraController camera = VisualsHooks.camera;
-        if (camera != null && camera.ownsPosition()) {
+        if (camera != null && camera.ownsPosition() && this.detached) {
             cameraState.isFirstPerson = false;
         }
     }
