@@ -480,7 +480,7 @@ public class UxMapFrame extends MapFrame {
     }
 
     private String goLabel() {
-        return this.card != null && W2Services.isActiveGoal(this.card) ? "Stop" : W2Services.gotoLabel();
+        return this.card != null && W2Services.isActiveGoal(this.card) ? "Stop" : W2Services.gotoLabel(this.card);
     }
 
     private float goLabelWidth() {

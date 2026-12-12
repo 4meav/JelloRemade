@@ -12,10 +12,15 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.mine.MineScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.settings.BaritoneSettingsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.target.GotoScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -23,8 +28,10 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 import net.minecraft.world.item.Items;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -202,36 +209,60 @@ public class BaritoneHubScreen extends JelloCardScreen {
         }
     }
 
-    /** "Recent" heading and up to four 30 px rows; a click sends the goal again. */
+    /**
+     * "Recent" heading and up to four 30 px rows: "Go back" to your last death first (W1's death waypoint, so it
+     * survives a restart), then the recent goals. A click goes there again.
+     */
     private static class RecentGoals extends Element {
         private static final int ROW = 30;
         private static final int HEAD = 28;
         private int mouseY;
 
+        /** One row: label, coordinates, the right-hand note, and what a click does. */
+        private record Row(String label, String coords, String note, boolean death, Runnable action) {
+        }
+
         RecentGoals(CustomGuiScreen parent, String name, int x, int y, int width, int height) {
             super(parent, name, x, y, width, height, false);
             this.onClick((screen, button) -> {
-                PathStatus.RecentGoal goal = this.rowAt(this.mouseY);
-                if (goal != null) {
-                    GotoOptions.Precision precision = goal.yKnown() ? GotoOptions.Precision.NEAR : GotoOptions.Precision.XZ_ONLY;
-                    W2Services.pathing().goTo(goal.pos(), goal.dimension(), new GotoOptions(precision, 2, false, false, goal.label()));
+                Row row = this.rowAt(this.mouseY);
+                if (row != null) {
+                    row.action().run();
                 }
             });
         }
 
-        private List<PathStatus.RecentGoal> goals() {
-            List<PathStatus.RecentGoal> all = W2Services.pathing().recentGoals();
-            return all.size() > this.rows() ? all.subList(0, this.rows()) : all;
+        private List<Row> rows() {
+            int capacity = Math.max(0, (this.heightA - HEAD) / ROW);
+            List<Row> rows = new ArrayList<>();
+            Waypoint death = AutoWaypoints.latestDeath();
+            if (death != null) {
+                String coords = W2Services.formatCoords(death.pos(), death.yKnown());
+                if (!death.dim().equals(W2Services.playerDimension())) {
+                    coords = W2Services.dimensionName(death.dim()) + "  " + coords;
+                }
+                rows.add(new Row("Go back", coords, "last death", true, () -> {
+                    String failure = W2Services.gotoOrStop(death);
+                    if (failure != null) {
+                        StatusPill.post(UxIcons.ALERT, "Can't go back", failure, UxRender.RED, 3200L);
+                    }
+                }));
+            }
+            for (PathStatus.RecentGoal goal : W2Services.pathing().recentGoals()) {
+                if (death != null && goal.pos().equals(death.pos()) && goal.dimension().equals(death.dim())) {
+                    continue;
+                }
+                GotoOptions.Precision precision = goal.yKnown() ? GotoOptions.Precision.NEAR : GotoOptions.Precision.XZ_ONLY;
+                rows.add(new Row(goal.label(), W2Services.formatCoords(goal.pos(), goal.yKnown()), JelloDraw.ago(goal.atMs()), false,
+                        () -> W2Services.pathing().goTo(goal.pos(), goal.dimension(), new GotoOptions(precision, 2, false, false, goal.label()))));
+            }
+            return rows.size() > capacity ? rows.subList(0, capacity) : rows;
         }
 
-        private int rows() {
-            return Math.max(0, (this.heightA - HEAD) / ROW);
-        }
-
-        private PathStatus.RecentGoal rowAt(int mouseY) {
+        private @Nullable Row rowAt(int mouseY) {
             int index = (mouseY - this.method13272() - HEAD) / ROW;
-            List<PathStatus.RecentGoal> goals = this.goals();
-            return mouseY - this.method13272() >= HEAD && index >= 0 && index < goals.size() ? goals.get(index) : null;
+            List<Row> rows = this.rows();
+            return mouseY - this.method13272() >= HEAD && index >= 0 && index < rows.size() ? rows.get(index) : null;
         }
 
         @Override
@@ -243,29 +274,31 @@ public class BaritoneHubScreen extends JelloCardScreen {
         @Override
         public void draw(float partialTicks) {
             JelloDraw.heading(this.xA + 10, this.yA, "Recent", partialTicks);
-            List<PathStatus.RecentGoal> goals = this.goals();
-            if (goals.isEmpty()) {
+            List<Row> rows = this.rows();
+            if (rows.isEmpty()) {
                 JelloDraw.note(this.xA + 10, this.yA + HEAD + 6, "Goals you go to show up here", partialTicks);
                 return;
             }
 
-            PathStatus.RecentGoal hovered = this.method13298() ? this.rowAt(this.mouseY) : null;
-            for (int i = 0; i < goals.size(); i++) {
-                PathStatus.RecentGoal goal = goals.get(i);
+            int hovered = this.method13298() && this.mouseY - this.method13272() >= HEAD ? (this.mouseY - this.method13272() - HEAD) / ROW : -1;
+            for (int i = 0; i < rows.size(); i++) {
+                Row row = rows.get(i);
                 int rowY = this.yA + HEAD + i * ROW;
-                if (goal == hovered) {
+                if (i == hovered) {
                     RenderUtil.drawRoundedRect2((float) this.xA, (float) rowY, (float) this.widthA, (float) ROW,
                             RenderUtil2.applyAlpha(RenderUtil2.shiftTowardsBlack(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.03F), partialTicks));
                 }
-                String when = JelloDraw.ago(goal.atMs());
-                int whenWidth = ResourceRegistry.JelloLightFont14.getWidth(when);
+                int noteWidth = ResourceRegistry.JelloLightFont14.getWidth(row.note());
+                int coordsWidth = ResourceRegistry.JelloLightFont14.getWidth(row.coords());
+                // the death row reads as an action, in the Go blue
+                int labelColor = row.death() ? RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks)
+                        : RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks);
                 RenderUtil.drawString(ResourceRegistry.JelloLightFont18, this.xA + 10, rowY + ROW / 2,
-                        JelloDraw.fit(ResourceRegistry.JelloLightFont18, goal.label(), this.widthA - whenWidth - 130),
-                        RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks), FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-                String coords = W2Services.formatCoords(goal.pos(), goal.yKnown());
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - whenWidth - 20, rowY + ROW / 2, coords,
+                        JelloDraw.fit(ResourceRegistry.JelloLightFont18, row.label(), Math.max(40, this.widthA - noteWidth - coordsWidth - 50)),
+                        labelColor, FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
+                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - noteWidth - 20, rowY + ROW / 2, row.coords(),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.4F * partialTicks), FontSizeAdjust.WIDTH_NEGATE, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - 10, rowY + ROW / 2, when,
+                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - 10, rowY + ROW / 2, row.note(),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.4F * partialTicks), FontSizeAdjust.WIDTH_NEGATE, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
             }
         }
