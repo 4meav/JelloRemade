@@ -278,7 +278,8 @@ default List<BlockPos> currentPath() { return List.of(); }
 ### CR-M6-7: ModuleRegistry registers the ServerInfo HUD module (Jello)
 
 - **What:** one line in `ModuleRegistry.create` (JELLO block, after InfoHUD): `new ...gui.jello.ServerInfoHUD()`.
-  `ModuleRegistryTest`'s Jello count goes from `shared + 20` to `shared + 21` (integrator's file).
+  `ModuleRegistryTest`'s Jello count goes from `shared + 20` to `shared + 21` (approved by the integrator; if W1's
+  Breadcrumbs lands in the same batch, the integrator fixes the count at merge).
 - **Why:** the user's feature batch asks for ping/TPS as its own module, off by default.
 - **Effect:** none on anything else. The module is off by default, so the HUD's static shots are unchanged.
 
