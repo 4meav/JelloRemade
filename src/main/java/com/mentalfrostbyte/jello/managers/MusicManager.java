@@ -119,6 +119,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
     /** Stream URLs: cached (also on disk once {@link #init()} ran), prefetched, looked up once per song. */
     private volatile StreamUrlResolver streamUrls = new StreamUrlResolver(YtDlp::audioStreamUrls, null, System::currentTimeMillis);
     private final AtomicBoolean installing = new AtomicBoolean();
+    private final AtomicLong lastYtDlpUpdateCheck = new AtomicLong(Long.MIN_VALUE / 2);
     private final AtomicLong decodedFrames = new AtomicLong();
     /** From a click (play, next, previous) until the song's first audio is written. */
     private volatile boolean loading;
@@ -655,6 +656,48 @@ public class MusicManager extends Manager implements MinecraftUtil {
         thread.start();
     }
 
+    /** Errors about this one video (private, removed, age-gated...), which a newer yt-dlp would not fix. */
+    private boolean isVideoSpecific(String reason) {
+        String r = reason.toLowerCase(java.util.Locale.ROOT);
+        return r.contains("private video") || r.contains("video unavailable") || r.contains("has been removed")
+                || r.contains("confirm your age") || r.contains("members-only") || r.contains("premieres in")
+                || r.contains("live event will begin");
+    }
+
+    /**
+     * When a lookup fails in a way an outdated yt-dlp would explain, checks GitHub for a newer release (at most every 6
+     * hours) and installs it into {@code sigma5/music}, which then takes precedence over a yt-dlp on PATH. Blocking
+     * (playback thread). True when a newer yt-dlp was installed.
+     */
+    private boolean selfUpdateYtDlp() throws InterruptedException {
+        long now = System.currentTimeMillis();
+        long last = this.lastYtDlpUpdateCheck.get();
+        if (now - last < 6L * 60 * 60 * 1000 || !this.lastYtDlpUpdateCheck.compareAndSet(last, now)
+                || !this.installing.compareAndSet(false, true)) {
+            return false;
+        }
+
+        try {
+            String latest = YtDlpInstaller.latestTag();
+            String installed = YtDlp.version();
+            if (latest.equals(installed)) {
+                LOGGER.info("yt-dlp {} is already the latest", installed);
+                return false;
+            }
+
+            LOGGER.info("Updating yt-dlp {} -> {}", installed, latest);
+            Client.getInstance().notificationManager.send(new Notification("Jello Music", "Updating yt-dlp..."));
+            YtDlpInstaller.install();
+            Client.getInstance().notificationManager.send(new Notification("Jello Music", "yt-dlp updated."));
+            return true;
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.warn("Could not update yt-dlp", exception);
+            return false;
+        } finally {
+            this.installing.set(false);
+        }
+    }
+
     /**
      * A direct m4a URL for the video: cached until shortly before it expires (also across restarts), the result of a
      * prefetch already running for it, else looked up with yt-dlp (blocking, playback thread). Null, with a
@@ -678,6 +721,14 @@ public class MusicManager extends Manager implements MinecraftUtil {
             LOGGER.warn("Could not resolve the stream of {}: {}", videoId, reason);
             if (reason.contains("blocked it in your country") || reason.contains("not available in your country")) {
                 Client.getInstance().notificationManager.send(new Notification("Now Playing", "Not available in your region."));
+            } else if (!this.isVideoSpecific(reason) && this.selfUpdateYtDlp()) {
+                // YouTube changes break older yt-dlp builds: after updating, try this song once more.
+                try {
+                    return this.streamUrls.resolve(videoId);
+                } catch (IOException | IllegalArgumentException retry) {
+                    LOGGER.warn("Could not resolve the stream of {} after updating yt-dlp", videoId, retry);
+                    Client.getInstance().notificationManager.send(new Notification("Failed to Play Song", "Check the logs for more details."));
+                }
             } else {
                 Client.getInstance().notificationManager.send(new Notification("Failed to Play Song", "Check the logs for more details."));
             }

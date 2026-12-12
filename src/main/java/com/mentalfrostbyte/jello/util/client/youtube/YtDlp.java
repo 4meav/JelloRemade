@@ -466,6 +466,11 @@ public final class YtDlp {
         }
     }
 
+    /** The installed yt-dlp's version ({@code --version}, e.g. {@code 2026.11.30}), which is also its release tag. */
+    public static String version() throws IOException, InterruptedException {
+        return checked(run(List.of("--version"), Duration.ofSeconds(30), null)).trim();
+    }
+
     /** Pairs {@code --print id} and {@code --print urls} lines: an id line, then its URL line. */
     static final class UrlLineParser implements Consumer<String> {
         private final Set<String> wanted;
