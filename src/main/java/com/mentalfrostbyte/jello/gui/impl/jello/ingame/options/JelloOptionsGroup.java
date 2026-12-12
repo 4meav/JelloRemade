@@ -30,14 +30,47 @@ public class JelloOptionsGroup extends CustomGuiScreen {
       var10.onClick((var0, var1x) -> JelloOptions.showGUI(new KeyboardHolder(Component.literal("Keybind Manager"))));
       var11.onClick((var0, var1x) -> JelloOptions.showGUI(new ClickGuiHolder(Component.literal("Click GUI"))));
       var12.onClick((var0, var1x) -> JelloOptions.showGUI(new CreditsHolder(Component.literal("GuiCredits"))));
+      this.row = checkboxRow(var5);
       Checkbox var13;
-      this.addToList(var13 = new Checkbox(this, "guiBlurCheckBox", var5 / 2 - 70, var6 - 220, 25, 25));
+      this.addToList(var13 = new Checkbox(this, "guiBlurCheckBox", this.row[1], var6 - 220, 25, 25));
       var13.method13705(Client.getInstance().guiManager.getGuiBlur(), false);
       var13.onPress(var1x -> Client.getInstance().guiManager.setGuiBlur(var13.method13703()));
       Checkbox var14;
-      this.addToList(var14 = new Checkbox(this, "guiBlurIngameCheckBox", var5 / 2 + 130, var6 - 220, 25, 25));
+      this.addToList(var14 = new Checkbox(this, "guiBlurIngameCheckBox", this.row[3], var6 - 220, 25, 25));
       var14.method13705(Client.getInstance().guiManager.getHqIngameBlur(), false);
       var14.onPress(var1x -> Client.getInstance().guiManager.setHqIngameBlur(var14.method13703()));
+      Checkbox menuBlur;
+      this.addToList(menuBlur = new Checkbox(this, "menuBlurCheckBox", this.row[5], var6 - 220, 25, 25));
+      menuBlur.method13705(Client.getInstance().guiManager.getMenuBlur(), false);
+      menuBlur.onPress(var1x -> Client.getInstance().guiManager.setMenuBlur(menuBlur.method13703()));
+   }
+
+   private static final String[] ROW_LABELS = {"GUI Blur: ", "GPU Accelerated: ", "Menu Blur: "};
+
+   /** Label and checkbox x for each entry of the checkbox row ({@link #ROW_LABELS}). */
+   private final int[] row;
+
+   /**
+    * The checkbox row, centred: 1.16's "GUI Blur" and "GPU Accelerated", then "Menu Blur" (Sigma's blur behind the
+    * pause menu and container screens). Each entry is its label, 2 px, the 25 px box; 16 px between entries.
+    * Returns label x, box x for each, relative to the group.
+    */
+   private static int[] checkboxRow(int width) {
+      int[] x = new int[ROW_LABELS.length * 2];
+      int total = 16 * (ROW_LABELS.length - 1);
+      for (String label : ROW_LABELS) {
+         total += ResourceRegistry.JelloLightFont20.getWidth(label) + 2 + 25;
+      }
+
+      int at = (width - total) / 2;
+      for (int i = 0; i < ROW_LABELS.length; i++) {
+         x[i * 2] = at;
+         at += ResourceRegistry.JelloLightFont20.getWidth(ROW_LABELS[i]) + 2;
+         x[i * 2 + 1] = at;
+         at += 25 + 16;
+      }
+
+      return x;
    }
 
    @Override
@@ -71,22 +104,15 @@ public class JelloOptionsGroup extends CustomGuiScreen {
          var6,
               RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F * partialTicks)
       );
-      String var7 = "GUI Blur: ";
-      RenderUtil.drawString(
-         ResourceRegistry.JelloLightFont20,
-         (float)(this.getXA() + (this.getWidthA() - ResourceRegistry.JelloLightFont20.getWidth(var7)) / 2 - 114),
-         (float)(this.getYA() + this.getHeightA() - 221),
-         var7,
-         RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F * partialTicks)
-      );
-      String var8 = "GPU Accelerated: ";
-      RenderUtil.drawString(
-         ResourceRegistry.JelloLightFont20,
-         (float)(this.getXA() + (this.getWidthA() - ResourceRegistry.JelloLightFont20.getWidth(var8)) / 2 + 52),
-         (float)(this.getYA() + this.getHeightA() - 221),
-         var8,
-              RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F * partialTicks)
-      );
+      for (int i = 0; i < ROW_LABELS.length; i++) {
+         RenderUtil.drawString(
+            ResourceRegistry.JelloLightFont20,
+            (float)(this.getXA() + this.row[i * 2]),
+            (float)(this.getYA() + this.getHeightA() - 221),
+            ROW_LABELS[i],
+            RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F * partialTicks)
+         );
+      }
       super.draw(partialTicks);
    }
 

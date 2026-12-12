@@ -84,7 +84,8 @@ public class SigmaScreenHost extends Screen {
      * replaced without that path ({@code setScreen(null)}, a server-opened container, a disconnect screen) left the
      * blur on the world; 1.16 did the same. Runs after every {@code setScreen} ({@code GuiMixin}) and every client
      * tick ({@link GuiManager}); it never touches the blur while a Sigma screen is showing, so open and close
-     * animations are unchanged.
+     * animations are unchanged. The {@link MenuBlur} (shown, fading out, or about to take over for the screen that
+     * just opened) clears its own.
      *
      * @param screenChanged a screen change clears any blur when no Sigma screen is showing; a tick clears only a
      *                      blur a Sigma screen showed (dev harnesses that set the blur directly keep theirs)
@@ -95,6 +96,11 @@ public class SigmaScreenHost extends Screen {
                 blurShownBySigma = true;
             }
 
+            return;
+        }
+
+        if (MenuBlur.holds() || RenderUtil2.blurActive && MenuBlur.covers(Minecraft.getInstance().gui.screen())) {
+            blurShownBySigma = false;
             return;
         }
 

@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.holders.NoAddonHolder;
 import com.mentalfrostbyte.jello.gui.combined.impl.LoadingScreen;
 import com.mentalfrostbyte.jello.gui.combined.impl.SwitchScreen;
+import com.mentalfrostbyte.jello.gui.host.MenuBlur;
 import com.mentalfrostbyte.jello.gui.host.PlaceholderScreen;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.BaritoneHubHolder;
@@ -91,6 +92,8 @@ public class GuiManager {
     /** True when the last host frame dispatched a scroll. */
     public boolean field41357;
     private boolean guiBlur = true;
+    /** "Menu Blur" (Jello options): Sigma's blur behind the pause menu and container screens ({@link MenuBlur}). Jello only. */
+    private boolean menuBlur = true;
     private boolean hqIngameBlur = true;
 
     public GuiManager() {
@@ -99,6 +102,7 @@ public class GuiManager {
         if (!blurGuardRegistered) {
             blurGuardRegistered = true;
             ClientTickEvents.END_CLIENT_TICK.register(minecraft -> SigmaScreenHost.guardBlur(false));
+            SigmaFrame.addWorldPassListener(MenuBlur::update);
         }
     }
 
@@ -390,6 +394,7 @@ public class GuiManager {
         saveScreenConfig(this.getHostRoot(), uiConfig);
         uiConfig.addProperty("guiBlur", this.guiBlur);
         uiConfig.addProperty("hqIngameBlur", this.hqIngameBlur);
+        uiConfig.addProperty("menuBlur", this.menuBlur);
         uiConfig.addProperty("hidpicocoa", hidpiCocoa);
         uiConfig.addProperty("vanillaTitleScreen", vanillaTitleScreen);
     }
@@ -402,6 +407,10 @@ public class GuiManager {
 
         if (uiConfig.has("hqIngameBlur")) {
             this.hqIngameBlur = uiConfig.get("hqIngameBlur").getAsBoolean();
+        }
+
+        if (uiConfig.has("menuBlur")) {
+            this.menuBlur = uiConfig.get("menuBlur").getAsBoolean();
         }
 
         if (uiConfig.has("vanillaTitleScreen") && !Boolean.getBoolean("sigma.vanillaTitleScreen")) {
@@ -445,6 +454,14 @@ public class GuiManager {
 
     public boolean getGuiBlur() {
         return this.guiBlur;
+    }
+
+    public void setMenuBlur(boolean to) {
+        this.menuBlur = to;
+    }
+
+    public boolean getMenuBlur() {
+        return this.menuBlur;
     }
 
     public void setHqIngameBlur(boolean to) {
