@@ -29,7 +29,7 @@ import java.util.Map;
 import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
 
 /**
- * The Spotlight command palette (Ctrl+Space): a centred search panel over the blurred world that fuzzy-searches
+ * The Spotlight command palette (` by default): a centred search panel over the blurred world that fuzzy-searches
  * modules, settings, waypoints, commands and friends, grouped by type.
  * <ul>
  *   <li>Return runs the selected result (toggle a module, Goto a waypoint, run a command, open a setting).</li>
@@ -67,6 +67,7 @@ public class CommandPalette extends Screen {
     }
 
     private final StringBuilder query = new StringBuilder();
+    private final long openedAtMs = System.currentTimeMillis();
     private List<PaletteItem> all = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
     private final List<Row> selectable = new ArrayList<>();
@@ -516,11 +517,13 @@ public class CommandPalette extends Screen {
 
     @Override
     public void charTyped(char typed) {
-        if (this.closed || this.mode != Mode.NORMAL || typed < 32 || typed == 127 || this.ctrl()) {
+        // No Ctrl check: GLFW sends no characters for Ctrl+letter shortcuts, and a held Ctrl (sprinting) must not
+        // block typing.
+        if (this.closed || this.mode != Mode.NORMAL || typed < 32 || typed == 127) {
             return;
         }
-        if (typed == ' ' && this.query.isEmpty()) {
-            // the Space of the Ctrl+Space that opened us
+        if (this.query.isEmpty() && System.currentTimeMillis() - this.openedAtMs < 150L) {
+            // the character of the key that opened us (`, or whatever the palette is bound to)
             return;
         }
         if (this.query.length() < 64) {

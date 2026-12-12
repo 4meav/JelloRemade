@@ -272,18 +272,41 @@ class ModuleManagerConfigTest {
         assertEquals("key.keyboard.f6", keys.getKeybindFor(manager.getModuleByName("GamePlay")));
         assertNull(keys.getKeybindFor(this.stub));
         assertEquals(KeyManager.DEFAULT_BARITONE_HUB_KEY, keys.getKeybindFor(KeyManager.BARITONE_HUB_SCREEN), "a config from before the Hub gets its key");
-        assertEquals(KeyManager.DEFAULT_COMMAND_PALETTE_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "a config from before Spotlight gets Ctrl+Space");
-        assertEquals(6, keys.getBinds().size());
+        assertEquals(KeyManager.DEFAULT_COMMAND_PALETTE_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "a config from before Spotlight gets its key");
+        assertEquals(KeyManager.DEFAULT_MAPS_KEY, keys.getKeybindFor(KeyManager.MAPS_SCREEN), "a config from before Maps gets M");
+        assertEquals(7, keys.getBinds().size());
         assertEquals(1, keys.getBindedObjects("key.keyboard.r").size());
 
         JsonObject saved = new JsonObject();
         manager.saveAll(saved);
         JsonArray binds = saved.getAsJsonArray("keybinds");
-        assertEquals(6, binds.size());
+        assertEquals(7, binds.size());
         JsonObject first = binds.get(0).getAsJsonObject();
         assertEquals("key.keyboard.r", first.get("keyName").getAsString());
         assertEquals(82, first.get("key").getAsInt(), "the GLFW code is still written for older clients");
         assertNotNull(saved.getAsJsonArray("mods"));
+    }
+
+    @Test
+    void defaultScreenKeysFillGapsAndCtrlSpaceMovesOffSprint() {
+        ModuleManager manager = this.manager();
+        manager.loadProfileFromJSON(json("""
+                {"mods": [],
+                 "keybinds": [
+                   {"type": "screen", "target": "Command Palette", "keyName": "ctrl+key.keyboard.space"}
+                 ]}
+                """), false);
+        KeyManager keys = manager.getKeyManager();
+        assertEquals(KeyManager.DEFAULT_CLICK_GUI_KEY, keys.getKeybindFor(KeyManager.CLICK_GUI_SCREEN), "a config with no Click GUI entry gets Right Shift");
+        assertEquals(KeyManager.DEFAULT_COMMAND_PALETTE_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "the old Ctrl+Space default moves");
+
+        manager.loadProfileFromJSON(json("""
+                {"mods": [], "keybinds": [{"type": "screen", "target": "Click GUI", "keyName": "key.keyboard.unknown"}]}
+                """), false);
+        assertNull(manager.getKeyManager().getKeybindFor(KeyManager.CLICK_GUI_SCREEN), "an explicit unbind is kept");
+
+        manager.loadProfileFromJSON(json("{\"mods\": []}"), false);
+        assertEquals(KeyManager.DEFAULT_CLICK_GUI_KEY, manager.getKeyManager().getKeybindFor(KeyManager.CLICK_GUI_SCREEN), "a profile with no keybinds gets the defaults");
     }
 
     @Test

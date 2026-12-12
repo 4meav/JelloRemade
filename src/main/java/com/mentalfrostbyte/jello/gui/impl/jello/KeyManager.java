@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -42,12 +43,24 @@ public class KeyManager {
     public static final String DEFAULT_BARITONE_HUB_KEY = "key.keyboard.b";
     public static final String UNBOUND = "key.keyboard.unknown";
     /**
-     * Lane UX: the Spotlight command palette, Ctrl+Space by default. A bind key may be a chord written
+     * Lane UX: the Spotlight command palette, ` (grave) by default; it was Ctrl+Space, which clashed with sprinting
+     * (old configs still holding that default are moved, see {@link #load}). A bind key may be a chord written
      * {@code "ctrl+<key name>"}; {@link #dispatchPress(String, boolean)} tries the chord first while Ctrl is held.
      */
     public static final String COMMAND_PALETTE_SCREEN = "Command Palette";
     public static final String CTRL_CHORD = "ctrl+";
-    public static final String DEFAULT_COMMAND_PALETTE_KEY = CTRL_CHORD + "key.keyboard.space";
+    public static final String DEFAULT_COMMAND_PALETTE_KEY = "key.keyboard.grave.accent";
+    static final String LEGACY_COMMAND_PALETTE_KEY = CTRL_CHORD + "key.keyboard.space";
+    public static final String MAPS_SCREEN = "Jello Maps";
+    public static final String DEFAULT_MAPS_KEY = "key.keyboard.m";
+    /** Screens with a default key. Any config or profile that never mentions one (bound or unbound) gets its default. */
+    private static final Map<String, String> DEFAULT_SCREEN_KEYS = new LinkedHashMap<>();
+    static {
+        DEFAULT_SCREEN_KEYS.put(CLICK_GUI_SCREEN, DEFAULT_CLICK_GUI_KEY);
+        DEFAULT_SCREEN_KEYS.put(BARITONE_HUB_SCREEN, DEFAULT_BARITONE_HUB_KEY);
+        DEFAULT_SCREEN_KEYS.put(COMMAND_PALETTE_SCREEN, DEFAULT_COMMAND_PALETTE_KEY);
+        DEFAULT_SCREEN_KEYS.put(MAPS_SCREEN, DEFAULT_MAPS_KEY);
+    }
 
     private static final Map<Integer, String> GLFW_TO_NAME = new HashMap<>();
     private static final Map<String, Integer> NAME_TO_GLFW = new HashMap<>();
@@ -60,9 +73,7 @@ public class KeyManager {
      */
     public KeyManager(boolean freshConfig) {
         if (freshConfig) {
-            this.boundables.add(new Bound(DEFAULT_CLICK_GUI_KEY, null, CLICK_GUI_SCREEN));
-            this.boundables.add(new Bound(DEFAULT_BARITONE_HUB_KEY, null, BARITONE_HUB_SCREEN));
-            this.boundables.add(new Bound(DEFAULT_COMMAND_PALETTE_KEY, null, COMMAND_PALETTE_SCREEN));
+            this.addDefaultScreenBinds(DEFAULT_SCREEN_KEYS.keySet());
         }
     }
 
@@ -135,7 +146,7 @@ public class KeyManager {
 
     /**
      * As {@link #dispatchPress(String)}; with {@code ctrl} held, binds on the chord {@code "ctrl+" + keyName} run
-     * instead of the key's own binds when there are any (Ctrl+Space opens the Command Palette, Space still jumps).
+     * instead of the key's own binds when there are any (Ctrl+key chords set by the user).
      */
     public static void dispatchPress(String keyName, boolean ctrl) {
         Client client = Client.getInstance();
@@ -185,23 +196,16 @@ public class KeyManager {
             obj.addProperty("key", NAME_TO_GLFW.getOrDefault(bound.key(), -1));
             keybinds.add(obj);
         }
-        if (this.getKeybindFor(BARITONE_HUB_SCREEN) == null) {
-            // An explicit "unbound" entry, so loading doesn't give the Hub its default key back.
-            JsonObject obj = new JsonObject();
-            obj.addProperty("type", "screen");
-            obj.addProperty("target", BARITONE_HUB_SCREEN);
-            obj.addProperty("keyName", UNBOUND);
-            obj.addProperty("key", -1);
-            keybinds.add(obj);
-        }
-        if (this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null) {
-            // Lane UX: same explicit "unbound" entry for the Command Palette.
-            JsonObject obj = new JsonObject();
-            obj.addProperty("type", "screen");
-            obj.addProperty("target", COMMAND_PALETTE_SCREEN);
-            obj.addProperty("keyName", UNBOUND);
-            obj.addProperty("key", -1);
-            keybinds.add(obj);
+        for (String screen : DEFAULT_SCREEN_KEYS.keySet()) {
+            if (this.getKeybindFor(screen) == null) {
+                // An explicit "unbound" entry, so loading doesn't give the screen its default key back.
+                JsonObject obj = new JsonObject();
+                obj.addProperty("type", "screen");
+                obj.addProperty("target", screen);
+                obj.addProperty("keyName", UNBOUND);
+                obj.addProperty("key", -1);
+                keybinds.add(obj);
+            }
         }
         config.add("keybinds", keybinds);
     }
@@ -217,8 +221,7 @@ public class KeyManager {
     public void load(JsonObject config, Function<String, Module> moduleByName) {
         JsonElement keybindsElement = config == null ? null : config.get("keybinds");
         if (keybindsElement == null || !keybindsElement.isJsonArray()) {
-            this.addDefaultHubBind();
-            this.addDefaultPaletteBind();
+            this.addDefaultScreenBinds(DEFAULT_SCREEN_KEYS.keySet());
             return;
         }
 
@@ -234,8 +237,7 @@ public class KeyManager {
             }
         }
 
-        boolean hubMentioned = false;
-        boolean paletteMentioned = false;
+        Set<String> notMentioned = new LinkedHashSet<>(DEFAULT_SCREEN_KEYS.keySet());
         for (JsonElement element : keybindsElement.getAsJsonArray()) {
             if (element == null || !element.isJsonObject()) {
                 continue;
@@ -245,11 +247,8 @@ public class KeyManager {
             String type = string(json, "type");
             String target = string(json, "target");
             String keyName = readKeyName(json);
-            if ("screen".equals(type) && BARITONE_HUB_SCREEN.equals(target)) {
-                hubMentioned = true;
-            }
-            if ("screen".equals(type) && COMMAND_PALETTE_SCREEN.equals(target)) {
-                paletteMentioned = true;
+            if ("screen".equals(type) && target != null) {
+                notMentioned.remove(target);
             }
             if (type == null || target == null || !isBound(keyName)) {
                 continue;
@@ -268,24 +267,21 @@ public class KeyManager {
             }
         }
 
-        if (!hubMentioned) {
-            this.addDefaultHubBind();
-        }
-        if (!paletteMentioned) {
-            this.addDefaultPaletteBind();
-        }
-    }
-
-    /** Lane UX: a config that predates the Command Palette gets Ctrl+Space, unless that chord already has a bind. */
-    private void addDefaultPaletteBind() {
-        if (this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null && this.getBindedObjects(DEFAULT_COMMAND_PALETTE_KEY).isEmpty()) {
-            this.boundables.add(new Bound(DEFAULT_COMMAND_PALETTE_KEY, null, COMMAND_PALETTE_SCREEN));
+        this.addDefaultScreenBinds(notMentioned);
+        // Ctrl+Space was the palette's first default; it fought with sprinting (Ctrl), so move it to the new default.
+        if (LEGACY_COMMAND_PALETTE_KEY.equals(this.getKeybindFor(COMMAND_PALETTE_SCREEN))
+                && this.getBindedObjects(DEFAULT_COMMAND_PALETTE_KEY).isEmpty()) {
+            this.bindScreen(DEFAULT_COMMAND_PALETTE_KEY, COMMAND_PALETTE_SCREEN);
         }
     }
 
-    private void addDefaultHubBind() {
-        if (this.getKeybindFor(BARITONE_HUB_SCREEN) == null && this.getBindedObjects(DEFAULT_BARITONE_HUB_KEY).isEmpty()) {
-            this.boundables.add(new Bound(DEFAULT_BARITONE_HUB_KEY, null, BARITONE_HUB_SCREEN));
+    /** Gives each of these screens its default key, unless it already has a bind or that key is taken. */
+    private void addDefaultScreenBinds(Iterable<String> screens) {
+        for (String screen : screens) {
+            String key = DEFAULT_SCREEN_KEYS.get(screen);
+            if (key != null && this.getKeybindFor(screen) == null && this.getBindedObjects(key).isEmpty()) {
+                this.boundables.add(new Bound(key, null, screen));
+            }
         }
     }
 
