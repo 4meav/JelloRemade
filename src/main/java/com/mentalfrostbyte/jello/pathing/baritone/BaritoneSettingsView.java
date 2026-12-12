@@ -84,6 +84,36 @@ final class BaritoneSettingsView implements PathingSettings {
         this.renderOverrideActive = active;
     }
 
+    /** True while {@code name} is hidden by the render override: the user's own value is in {@link #renderOverride}. */
+    private boolean overridden(String name) {
+        return this.renderOverrideActive && this.renderOverride.containsKey(name);
+    }
+
+    /**
+     * After a typed Baritone command ran with the override on. Baritone's {@code set} saves at once, with the
+     * override's {@code false} in place; adopt what the command changed as the user's value and save their values.
+     */
+    void afterCommand(String message) {
+        if (!this.renderOverrideActive) {
+            return;
+        }
+        String lower = message.toLowerCase();
+        for (Map.Entry<String, Boolean> entry : this.renderOverride.entrySet()) {
+            Settings.Setting<Boolean> setting = this.renderSetting(entry.getKey());
+            if (setting.value) {
+                entry.setValue(true); // set or reset to true: the user's value now
+                setting.value = false;
+            } else if (lower.contains(entry.getKey().toLowerCase())) {
+                entry.setValue(false); // explicitly set to false
+            }
+        }
+        this.save();
+    }
+
+    private Settings.Setting<Boolean> renderSetting(String name) {
+        return name.equals("renderGoal") ? this.settings.renderGoal : this.settings.renderPath;
+    }
+
     static Kind kindOf(Settings.Setting<?> setting) {
         Class<?> type = setting.getValueClass();
         if (type == Boolean.class) {
@@ -240,6 +270,10 @@ final class BaritoneSettingsView implements PathingSettings {
 
         @Override
         public Object value() {
+            // The settings screen shows the user's value, not the "Sigma draws the path" override.
+            if (BaritoneSettingsView.this.overridden(this.setting.getName())) {
+                return BaritoneSettingsView.this.renderOverride.get(this.setting.getName());
+            }
             return this.export(this.setting.value);
         }
 
@@ -276,6 +310,11 @@ final class BaritoneSettingsView implements PathingSettings {
                 if (this.kind == Kind.TEXT) {
                     return this.setFromString((String) value);
                 }
+                if (BaritoneSettingsView.this.overridden(this.setting.getName())) {
+                    // Stays hidden while Sigma draws the path; becomes live (and saved) when the override lifts.
+                    BaritoneSettingsView.this.renderOverride.put(this.setting.getName(), (Boolean) converted);
+                    return true;
+                }
                 double[] range = this.range();
                 if (range != null && converted instanceof Number number
                         && (number.doubleValue() < range[0] || number.doubleValue() > range[1])) {
@@ -292,6 +331,11 @@ final class BaritoneSettingsView implements PathingSettings {
         public boolean setFromString(String text) {
             try {
                 SettingsUtil.parseAndApply(BaritoneSettingsView.this.settings, this.setting.getName().toLowerCase(), text);
+                if (BaritoneSettingsView.this.overridden(this.setting.getName())) {
+                    Settings.Setting<Boolean> live = BaritoneSettingsView.this.renderSetting(this.setting.getName());
+                    BaritoneSettingsView.this.renderOverride.put(this.setting.getName(), live.value);
+                    live.value = false;
+                }
                 return true;
             } catch (RuntimeException e) {
                 Client.logger.debug("Baritone setting {} rejected '{}'", this.setting.getName(), text, e);
@@ -301,13 +345,18 @@ final class BaritoneSettingsView implements PathingSettings {
 
         @Override
         public String valueAsString() {
+            if (BaritoneSettingsView.this.overridden(this.setting.getName())) {
+                return String.valueOf(BaritoneSettingsView.this.renderOverride.get(this.setting.getName()));
+            }
             return SettingsUtil.settingValueToString(this.setting);
         }
 
         @Override
         @SuppressWarnings({"unchecked", "rawtypes"})
         public void reset() {
-            if (BaritoneDefaults.SIGMA_DEFAULTS.containsKey(this.setting.getName())) {
+            if (BaritoneSettingsView.this.overridden(this.setting.getName())) {
+                BaritoneSettingsView.this.renderOverride.put(this.setting.getName(), (Boolean) this.sigmaDefault());
+            } else if (BaritoneDefaults.SIGMA_DEFAULTS.containsKey(this.setting.getName())) {
                 ((Settings.Setting) this.setting).value = this.sigmaDefault();
             } else {
                 this.setting.reset();

@@ -1,8 +1,11 @@
 package com.mentalfrostbyte.jello.pathing.hud;
 
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
@@ -30,7 +33,9 @@ public final class PathingHud {
         registered = true;
         service.addListener((previous, current) -> {
             if (previous.isActive() && !current.isActive()) {
-                finished = current.state() == PathStatus.State.IDLE ? previous : current;
+                // Linger on a result (Arrived, Failed, Cancelled) only. A process that simply ends (a build, a mine)
+                // goes straight to IDLE; showing its last "Pathing" line would read as still running.
+                finished = isResult(current) ? current : null;
                 finishedAtMs = Util.getMillis();
             } else if (current.isActive()) {
                 finished = null;
@@ -41,6 +46,20 @@ public final class PathingHud {
     }
 
     /** The active status, or the one that just ended (for {@link #LINGER_MS}); null when there is nothing to show. */
+    /**
+     * In Jello, lane UX's status pill shows every pathing job and its result at the top centre, so the progress card
+     * steps aside; it stays for Classic.
+     */
+    static boolean pillCovers() {
+        Client client = Client.getInstance();
+        return client != null && client.clientMode == ClientMode.JELLO && HudRegistry.get(StatusPill.ID) != null;
+    }
+
+    private static boolean isResult(PathStatus status) {
+        return status.state() == PathStatus.State.ARRIVED || status.state() == PathStatus.State.FAILED
+                || status.state() == PathStatus.State.CANCELLED;
+    }
+
     static @Nullable PathStatus shown() {
         PathStatus status = PathingService.get().status();
         if (status.isActive()) {

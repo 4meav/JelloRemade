@@ -7,6 +7,8 @@ import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.pathing.PathingSettings;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
@@ -34,6 +36,7 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -102,6 +105,14 @@ public final class PathingDevHarness {
         mc.options.pauseOnLostFocus = false; // the run window loses focus while nobody watches; a paused world stops Baritone
         if (mc.level != null || mc.gui.overlay() != null || mc.gui.screen() == null || this.phaseTicks < 40) {
             return;
+        }
+        if (Client.getInstance().clientMode == ClientMode.INDETERMINATE && System.getenv("SIGMA_W1_TEST_MODE") != null) {
+            ClientMode mode = ClientMode.valueOf(System.getenv("SIGMA_W1_TEST_MODE"));
+            Client.getInstance().setupClient(mode);
+            log("client mode " + mode);
+        } else if (this.scenario.equals("render") && Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
+            Client.getInstance().setupClient(ClientMode.JELLO); // the route overlay and the status pill are Jello's
+            log("client mode Jello");
         }
         if (mc.getLevelSource().levelExists(WORLD)) {
             log("opening existing world " + WORLD);
@@ -204,6 +215,25 @@ public final class PathingDevHarness {
         if (this.phaseTicks % 1200 == 0) {
             this.screenshot(mc, "t" + this.phaseTicks / 20 + "s");
         }
+        if (this.scenario.equals("render")) {
+            this.renderChecks(mc);
+        }
+        if (this.buildMin != null && this.phaseTicks == 100) {
+            this.screenshot(mc, "building-5s");
+        }
+        if (this.buildMin != null && "1".equals(System.getenv("SIGMA_W1_TEST_PAUSE"))) {
+            // W2: a paused build must stay in status() (PAUSED with its label), so the pill and Hub keep Resume.
+            if (this.phaseTicks == 60) {
+                PathingService.get().pause(this);
+                log("build paused");
+            } else if (this.phaseTicks == 160) {
+                PathStatus paused = PathingService.get().status();
+                log("after 5s paused: state=" + paused.state() + " process=" + paused.process() + " isBuilding="
+                        + PathingService.get().isBuilding() + " isPaused=" + PathingService.get().isPaused());
+                PathingService.get().resume(this);
+                log("build resumed");
+            }
+        }
         boolean finished = this.finalState != null || (!status.isActive() && this.phaseTicks > 60);
         if (finished || this.phaseTicks > this.timeoutTicks) {
             if (this.buildMin != null && mc.level != null) {
@@ -262,6 +292,61 @@ public final class PathingDevHarness {
     private static String overlay() {
         RouteOverlay.Route route = RouteOverlay.current();
         return route == null ? "none" : (route.planned() ? "planned/" : "straight/") + route.points().size();
+    }
+
+    /**
+     * In Jello with lane UX's route installed, Baritone's own path and goal lines are hidden at runtime only: the
+     * settings entries keep showing the user's values, and nothing saves the hidden values.
+     */
+    private void renderChecks(Minecraft mc) {
+        PathingSettings settings = PathingService.get().settings();
+        if (settings == null) {
+            return;
+        }
+        PathingSettings.Entry renderPath = entry(settings, "renderPath");
+        PathingSettings.Entry renderGoal = entry(settings, "renderGoal");
+        switch (this.phaseTicks) {
+            case 60 -> log("render: entries renderPath=" + renderPath.value() + " renderGoal=" + renderGoal.value()
+                    + " modified=" + renderPath.isModified() + "/" + renderGoal.isModified() + " file=" + renderLines(mc));
+            case 80 -> {
+                renderGoal.set(false);
+                settings.save();
+                log("render: user sets renderGoal=false -> entry=" + renderGoal.value() + " modified=" + renderGoal.isModified()
+                        + " file=" + renderLines(mc));
+            }
+            case 100 -> {
+                renderGoal.reset();
+                settings.save();
+                log("render: reset renderGoal -> entry=" + renderGoal.value() + " file=" + renderLines(mc));
+            }
+            case 120 -> {
+                boolean ran = PathingService.get().executeCommand("set renderPath true");
+                log("render: .b set renderPath true -> " + ran + " entry=" + renderPath.value() + " file=" + renderLines(mc));
+            }
+            case 150, 290 -> {
+                // freeLook: Baritone steers without turning the camera; face the goal (east) and look down at the route.
+                mc.player.setYRot(-90.0F);
+                mc.player.setXRot(35.0F);
+            }
+            case 160 -> this.screenshot(mc, "world-route-8s");
+            case 300 -> this.screenshot(mc, "world-route-15s");
+            default -> {
+            }
+        }
+    }
+
+    private static PathingSettings.Entry entry(PathingSettings settings, String name) {
+        return settings.all().stream().filter(e -> e.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    /** The render lines of Baritone's saved settings file (it saves only values that differ from its defaults). */
+    private static List<String> renderLines(Minecraft mc) {
+        Path file = mc.gameDirectory.toPath().resolve("baritone").resolve("settings.txt");
+        try {
+            return Files.exists(file) ? Files.readAllLines(file).stream().filter(l -> l.toLowerCase().startsWith("render")).toList() : List.of();
+        } catch (java.io.IOException e) {
+            return List.of("unreadable: " + e.getMessage());
+        }
     }
 
     private void next(Phase phase) {
