@@ -404,3 +404,8 @@ Every call goes through `SchematicManager.get()` (`files()`, `refresh()`, `selec
   - API (Module, additive): `resetModuleState(boolean notify)` (the no-arg form notifies; `load` resets quietly), `notifySettingObservers()`, `areSettingObserversNotified()`.
   - **Ordering:** observers run before `enabled` is set from the config (the module is still disabled from the reset), then `onEnable()` runs. So observers guarded by `isEnabled()` (apply, reload chunks, `setup()`, Cape's `onEnable()`) skip at load and `onEnable()` does that work, as before; at startup without a world nothing enable-only runs early. An observer must tolerate an unchanged value and a repeat call.
   - Checked in a world with the 16 observer modules enabled: reloading the current state, switching to an empty profile and back each notified all 688 settings exactly once and kept the enabled set. Tests: `SettingObserversOnLoadTest`.
+
+## CR-W1-5: Breadcrumbs trail and "Go back" (W1, 2026-12-11)
+- `module/impl/render/Breadcrumbs` (lane M4's upstream port) is replaced in place: same class and name, now in World and off by default. It keeps the "Fade Out" and "Color" settings and adds "Trail length". It draws `jello.waypoint.trail.BreadcrumbTrail` in-world through `UxRender.onWorldPass`/`worldStrip`. ModuleRegistry, the profiles and M4's WorldRenderSelfTest are unchanged.
+- Lane UX's `UxMapFrame.draw` gets one line before `RouteOverlay.drawOnMap`: `Breadcrumbs.drawOnMap(this.view, ox, oy, a);`. The integrator approved this; UX has no live session.
+- New API for W2's screens: `AutoWaypoints.latestDeath()` and `AutoWaypoints.goBack(Waypoint)`. The death screen gets a "Go back" button (Fabric ScreenEvents, no mixin).
