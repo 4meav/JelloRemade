@@ -248,9 +248,16 @@ public final class DevShot {
                     }
                 });
             }
-            case "jsettings" -> {
+            case "jsettings", "jsettings-interface", "jsettings-notifications", "jsettings-about" -> {
                 mc.gui.setScreen(new TitleScreen());
-                Client.getInstance().guiManager.handleScreen(new com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen());
+                var settings = new com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen();
+                settings.showCategory(switch (name) {
+                    case "jsettings-interface" -> 1;
+                    case "jsettings-notifications" -> 2;
+                    case "jsettings-about" -> 3;
+                    default -> 0;
+                });
+                Client.getInstance().guiManager.handleScreen(settings);
             }
             case "disconnected" -> mc.gui.setScreen(new net.minecraft.client.gui.screens.DisconnectedScreen(new TitleScreen(),
                     Component.translatable("connect.failed"), Component.literal("Connection refused: no further information")));

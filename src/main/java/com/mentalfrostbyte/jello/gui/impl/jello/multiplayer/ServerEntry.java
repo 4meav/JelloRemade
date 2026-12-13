@@ -101,6 +101,20 @@ final class ServerEntry {
         return this.pings[(start + i) % SAMPLES];
     }
 
+    /** Takes another entry's last status, ping history included (Jello Settings' thumbnail; no ping of its own). */
+    void copyStatus(ServerEntry from) {
+        if (from.isOnline()) {
+            this.takeStatus(from.data);
+            this.status = from.status;
+        } else if (from.status == Status.OFFLINE) {
+            this.status = Status.OFFLINE;
+            this.failure = from.failure;
+        }
+        System.arraycopy(from.pings, 0, this.pings, 0, SAMPLES);
+        this.pingCount = from.pingCount;
+        this.pingHead = from.pingHead;
+    }
+
     /** Copies a finished ping's result (a scratch copy for live pings) into this entry. */
     void takeStatus(ServerData from) {
         if (from != this.data) {

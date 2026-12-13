@@ -124,6 +124,8 @@ public class JelloMultiplayerScreen extends Screen {
     private int sort;
     private String query = "";
 
+    /** A still copy drawn as Jello Settings' thumbnail ({@link #preview()}): never pings, never becomes current. */
+    private final boolean preview;
     private final int listX;
     private final int listW;
     private final int panelX;
@@ -196,16 +198,32 @@ public class JelloMultiplayerScreen extends Screen {
     private final float[] quad = new float[8];
 
     public JelloMultiplayerScreen() {
+        this(false);
+    }
+
+    /**
+     * The screen as Jello Settings shows it in its thumbnail: the saved servers with their icons and the status the
+     * last opened Multiplayer screen found, if any. It sends no pings and starts no LAN detection; free it with
+     * {@link #disposePreview()}.
+     */
+    public static JelloMultiplayerScreen preview() {
+        return new JelloMultiplayerScreen(true);
+    }
+
+    private JelloMultiplayerScreen(boolean preview) {
         super("Jello Multiplayer");
         this.setListening(false);
-        JelloMultiplayerScreen previous = current;
-        if (previous != null && previous != this) {
-            previous.stop();
-        }
-        current = this;
-        if (!tickInstalled) {
-            tickInstalled = true;
-            ClientTickEvents.END_CLIENT_TICK.register(JelloMultiplayerScreen::tickCurrent);
+        this.preview = preview;
+        if (!preview) {
+            JelloMultiplayerScreen previous = current;
+            if (previous != null && previous != this) {
+                previous.stop();
+            }
+            current = this;
+            if (!tickInstalled) {
+                tickInstalled = true;
+                ClientTickEvents.END_CLIENT_TICK.register(JelloMultiplayerScreen::tickCurrent);
+            }
         }
 
         int w = this.getWidthA();
@@ -279,6 +297,14 @@ public class JelloMultiplayerScreen extends Screen {
         this.editDialog.setFocused(false);
         this.unfocusWidgets();
 
+        if (preview) {
+            this.takeLastStatus();
+            for (ServerEntry entry : this.saved) {
+                if (entry.iconBytes != null) {
+                    this.decodeIcon(entry);
+                }
+            }
+        }
         this.refreshAll();
         this.rebuildVisible();
     }
@@ -342,6 +368,29 @@ public class JelloMultiplayerScreen extends Screen {
         this.faces.clear();
         this.faceImages.clear();
         this.faceRequested.clear();
+    }
+
+    /** Preview: the status the last Multiplayer screen found for the same addresses (it keeps them after closing). */
+    private void takeLastStatus() {
+        JelloMultiplayerScreen last = current;
+        if (last == null) {
+            return;
+        }
+        for (ServerEntry entry : this.saved) {
+            for (ServerEntry known : last.saved) {
+                if (ServerHistory.key(known.data.ip).equals(ServerHistory.key(entry.data.ip))) {
+                    entry.copyStatus(known);
+                    break;
+                }
+            }
+        }
+    }
+
+    /** Preview: frees the icon textures (the preview never starts, so {@link #stop()} has nothing to stop). */
+    public void disposePreview() {
+        for (ServerEntry entry : this.saved) {
+            this.dropIcon(entry);
+        }
     }
 
     private void tick() {
@@ -701,7 +750,7 @@ public class JelloMultiplayerScreen extends Screen {
 
     /** A player's face from crafatar (as the Alt Manager's heads), off-thread; the default head until then. */
     private void requestFace(UUID id) {
-        if (CaptureRunner.ENABLED || id == null || !this.faceRequested.add(id)) {
+        if (CaptureRunner.ENABLED || this.preview || id == null || !this.faceRequested.add(id)) {
             return;
         }
         String url = "https://crafatar.com/avatars/" + id.toString().replace("-", "") + "?size=32&overlay";
@@ -1268,7 +1317,10 @@ public class JelloMultiplayerScreen extends Screen {
                 hovered = index;
             }
         }
-        UxRender.clip(this.listX - 12, CARDS_TOP - 10, this.listW + 24, this.listBottom - CARDS_TOP + 10);
+        // Scissor boxes are in window pixels and ignore the thumbnail's scale: the preview draws unclipped.
+        if (!this.preview) {
+            UxRender.clip(this.listX - 12, CARDS_TOP - 10, this.listW + 24, this.listBottom - CARDS_TOP + 10);
+        }
         for (int i = 0; i < count; i++) {
             if (i == dragFrom) {
                 continue;
@@ -1291,7 +1343,9 @@ public class JelloMultiplayerScreen extends Screen {
             int y = this.mouseY - this.dragGrab;
             this.drawCard(this.visible.get(dragFrom), this.listX, y, true, true);
         }
-        UxRender.unclip();
+        if (!this.preview) {
+            UxRender.unclip();
+        }
     }
 
     private void drawCard(ServerEntry e, int x, int y, boolean hover, boolean lifted) {
@@ -1459,7 +1513,9 @@ public class JelloMultiplayerScreen extends Screen {
         }
         int contentBottom = this.actionsY - 20;
 
-        UxRender.clip(x, y, w, contentBottom - y);
+        if (!this.preview) {
+            UxRender.clip(x, y, w, contentBottom - y);
+        }
         boolean offline = e.status == ServerEntry.Status.OFFLINE;
         this.drawIcon(e, inner, y + 32, 105, 12, WHITE, offline ? 0.45F : 1.0F, Fonts.PANEL_NAME);
         RenderUtil.drawString(Fonts.PANEL_NAME, inner + 127, y + 48, e.name, INK);
@@ -1536,7 +1592,9 @@ public class JelloMultiplayerScreen extends Screen {
                 this.text(lx, cy, e.positionText, ACCENT);
             }
         }
-        UxRender.unclip();
+        if (!this.preview) {
+            UxRender.unclip();
+        }
     }
 
     private int text(int x, int y, String text, int color) {

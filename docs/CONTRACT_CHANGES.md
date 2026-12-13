@@ -472,4 +472,4 @@ The 1.16 Spotlight (modules only, no key) and the newer Command Palette (` key) 
 - **Main menu (C2):**
   - The Jello main menu row has a sixth round button, "Jello Settings" (new icon `assets/sigma/gui/jello/icons/settings.png`, sliders, drawn in the style of the other icons). The row starts at `width/2 - 366` instead of `- 305`, so it stays centred.
   - The jello-menus `mainmenu` reference shot from 1.16 no longer matches (intentional).
-- **DevShot:** new screen names `jsettings` and `multiplayer-edit` (the Edit dialog on the selected server). `multiplayer` now shows the Jello Multiplayer screen in Jello mode.
+- **DevShot:** new screen names `jsettings` (plus `jsettings-interface`, `-notifications`, `-about`) and `multiplayer-edit` (the Edit dialog on the selected server). `multiplayer` now shows the Jello Multiplayer screen in Jello mode.

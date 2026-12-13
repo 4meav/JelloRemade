@@ -1,0 +1,46 @@
+package com.mentalfrostbyte.jello.gui.impl.jello.settings;
+
+import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.Checkbox;
+import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.util.client.render.Resources;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+
+/**
+ * The Jello check as Jello Settings draws it: the ClickGUI's {@link Checkbox} (same animation, click and handlers), but
+ * off is an empty grey ring rather than a grey disc. On is the blue disc with the white check growing in.
+ */
+final class JelloCheck extends Checkbox {
+    private static final int RING = 0xFFC9CCD1;
+    private static final int RING_HOVER = 0xFFA9AEB5;
+
+    JelloCheck(CustomGuiScreen parent, String name, int x, int y, int size) {
+        super(parent, name, x, y, size, size);
+    }
+
+    @Override
+    public void draw(float alpha) {
+        float on = 1.0F - this.field21370.calcPercent();
+        boolean hover = this.method13212();
+        float size = this.widthA;
+        float cx = this.xA + size / 2.0F;
+        float cy = this.yA + size / 2.0F;
+        if (on < 1.0F) {
+            UxRender.roundStroke(this.xA + 1.0F, this.yA + 1.0F, size - 2.0F, size - 2.0F, size / 2.0F - 1.0F, 1.6F,
+                    RenderUtil2.applyAlpha(hover ? RING_HOVER : RING, (1.0F - on) * alpha));
+        }
+        if (on > 0.0F) {
+            int blue = hover ? UxRender.mix(UxRender.ACCENT, 0xFF000000, 0.08F) : UxRender.ACCENT;
+            UxRender.circle(cx, cy, size / 2.0F * (0.7F + 0.3F * on), RenderUtil2.applyAlpha(blue, on * alpha));
+            float scale = 1.5F - 0.5F * on;
+            GL11.glPushMatrix();
+            GL11.glTranslatef(cx, cy, 0.0F);
+            GL11.glScalef(scale, scale, 0.0F);
+            GL11.glTranslatef(-cx, -cy, 0.0F);
+            RenderUtil.drawImage(this.xA, this.yA, size, size, Resources.checkPNG, RenderUtil2.applyAlpha(UxRender.WHITE, on * alpha));
+            GL11.glPopMatrix();
+        }
+    }
+}
