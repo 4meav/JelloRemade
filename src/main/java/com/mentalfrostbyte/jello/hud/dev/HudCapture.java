@@ -104,7 +104,7 @@ public final class HudCapture {
     private static final long STARTED = System.currentTimeMillis();
 
     private static void run(Minecraft mc) {
-        if (stage < 3 && System.currentTimeMillis() - STARTED > 240_000L) {
+        if (stage < 3 && System.currentTimeMillis() - STARTED > 300_000L) {
             Client.logger.error("HUD capture: timed out at stage {}", stage);
             stage = 3;
             mc.stop();
@@ -627,8 +627,62 @@ public final class HudCapture {
             String name = String.format("activemods_seq_off_%04d", ms);
             STEPS.add(new Step(48500 + ms, () -> capture(mc, name)));
         }
+        // One notification system: a real goto that arrives shows one notice (the pill's own result; no toast, no
+        // chat line); the same event twice within a second collapses into one toast with ×2; Notifier's
+        // Notifications settings in the ClickGUI.
         STEPS.add(new Step(49500, () -> {
+            mc.options.renderDistance().set(8);
+            mc.options.broadcastOptions();
+            command(mc, "forceload add 1980 1980 2030 2030");
+            command(mc, "gamemode survival");
+            command(mc, "tp @s 2000.5 61 2000.5 0 0");
         }));
+        STEPS.add(new Step(52500, () -> com.mentalfrostbyte.jello.pathing.PathingService.get().goTo(new net.minecraft.core.BlockPos(2000, 61, 2010),
+                net.minecraft.world.level.Level.OVERWORLD, com.mentalfrostbyte.jello.pathing.GotoOptions.defaults("Home"))));
+        for (int t = 53300; t <= 55700; t += 300) {
+            String name = "notify_arrival_" + (t - 52500);
+            STEPS.add(new Step(t, () -> {
+                Client.logger.info("HUD capture: {} toast(s) shown", Client.getInstance().notificationManager.getNotifications().size());
+                capture(mc, name);
+            }));
+        }
+        STEPS.add(new Step(64000, () -> capture(mc, "notify_arrival_late")));
+        STEPS.add(new Step(64200, () -> postRange(mc)));
+        STEPS.add(new Step(64500, () -> postRange(mc)));
+        STEPS.add(new Step(65300, () -> capture(mc, "notify_collapse_x2")));
+        STEPS.add(new Step(65500, () -> {
+            command(mc, "gamemode spectator");
+            command(mc, "tp @s 0.5 80 0.5 0 0");
+            command(mc, "forceload remove all");
+            mc.options.renderDistance().set(4);
+            mc.options.broadcastOptions();
+            mc.gui.setScreen(new com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder(net.minecraft.network.chat.Component.literal("Click GUI")));
+        }));
+        STEPS.add(new Step(67000, HudCapture::openNotifierSettings));
+        STEPS.add(new Step(68500, () -> capture(mc, "notify_settings")));
+        STEPS.add(new Step(68700, () -> hostEscape(mc)));
+        STEPS.add(new Step(69000, () -> {
+        }));
+    }
+
+    private static void postRange(Minecraft mc) {
+        Client.getInstance().notificationManager.post(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(
+                com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.RANGE, "Steve", "Entered render distance"));
+    }
+
+    /** What a right-click on Notifier's ClickGUI row does: its settings panel. */
+    private static void openNotifierSettings() {
+        com.mentalfrostbyte.jello.gui.host.SigmaScreenHost host = com.mentalfrostbyte.jello.gui.host.SigmaScreenHost.current();
+        Module notifier = Client.getInstance().moduleManager.getModuleByName("Notifier");
+        if (host == null || !(host.getRoot() instanceof com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen gui) || notifier == null) {
+            Client.logger.error("HUD capture: no ClickGUI for the Notifier settings");
+            return;
+        }
+        gui.runThisOnDimensionUpdate(() -> {
+            gui.addToList(gui.settingGroup = new com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.SettingGroup(
+                    gui, "settings", 0, 0, gui.getWidthA(), gui.getHeightA(), notifier));
+            gui.settingGroup.setReAddChildren(true);
+        });
     }
 
     /** How many distinct colours MiniMap's map image holds (1: nothing sampled but the empty-map colour). */

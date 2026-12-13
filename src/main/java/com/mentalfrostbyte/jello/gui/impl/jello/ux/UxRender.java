@@ -578,10 +578,15 @@ public final class UxRender {
 
     /** A polyline with round joins and caps (pairs of x, y). */
     public static void polyline(float[] xy, float width, int color) {
-        for (int i = 0; i + 3 < xy.length; i += 2) {
+        polyline(xy, xy.length, width, color);
+    }
+
+    /** A polyline over the first {@code count} values of {@code xy} (a reused scratch array). */
+    public static void polyline(float[] xy, int count, float width, int color) {
+        for (int i = 0; i + 3 < count; i += 2) {
             line(xy[i], xy[i + 1], xy[i + 2], xy[i + 3], width, color, false);
         }
-        for (int i = 0; i + 1 < xy.length; i += 2) {
+        for (int i = 0; i + 1 < count; i += 2) {
             circle(xy[i], xy[i + 1], width / 2.0F, color);
         }
     }

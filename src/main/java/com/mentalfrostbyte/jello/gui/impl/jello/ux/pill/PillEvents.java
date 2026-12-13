@@ -3,13 +3,20 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ux.pill;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.managers.NotificationManager;
+import com.mentalfrostbyte.jello.managers.util.notifs.Notice;
+import com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind;
+import com.mentalfrostbyte.jello.module.impl.render.visx.TotemPopNotify;
 import com.mentalfrostbyte.jello.module.impl.render.visx.TotemPops;
 
 import java.util.UUID;
 
 /**
- * Totem pops as pill popups, from the shared {@link TotemPops} source (which counts pops whether or not any module
- * is on); gated by the {@code pillTotems} switch in {@code ux.json}. Module toggles are polled by the pill itself.
+ * Totem pops from the shared {@link TotemPops} source (which counts pops whether or not any module is on), gated by
+ * the {@code pillTotems} switch in {@code ux.json}. They go through {@code NotificationManager.post} (kind TOTEM), which
+ * picks toast, pill or off from Notifier's settings (M6, CR-M6-8); while TotemPopNotify is on it reports pops itself,
+ * so this stays quiet and each pop shows once. Module toggles are polled by the pill itself.
  */
 public final class PillEvents implements TotemPops.Listener {
     public static final PillEvents INSTANCE = new PillEvents();
@@ -26,9 +33,13 @@ public final class PillEvents implements TotemPops.Listener {
         if (!UxRender.jello() || !UxStore.pillTotems()) {
             return;
         }
+        if (moduleReports()) {
+            return;
+        }
         String name = pop.self() ? "You" : pop.name();
-        StatusPill.post(UxIcons.SHIELD, name + " popped a totem", pop.count() == 1 ? "First pop" : pop.count() + " pops",
-                pop.self() ? UxRender.RED : UxRender.ORANGE, 2600L);
+        post(Notice.of(NoticeKind.TOTEM, name + " popped a totem", pop.count() == 1 ? "First pop" : pop.count() + " pops")
+                .pill(UxIcons.SHIELD, pop.self() ? UxRender.RED : UxRender.ORANGE, 2600L)
+                .priority(pop.self() ? Notice.Priority.HIGH : Notice.Priority.NORMAL));
     }
 
     @Override
@@ -36,7 +47,23 @@ public final class PillEvents implements TotemPops.Listener {
         if (!UxRender.jello() || !UxStore.pillTotems()) {
             return;
         }
-        StatusPill.post(UxIcons.CROSS, (self ? "You" : name) + " died", "after " + pops + (pops == 1 ? " pop" : " pops"),
-                UxRender.RED, 2600L);
+        if (moduleReports()) {
+            return;
+        }
+        post(Notice.of(NoticeKind.TOTEM, (self ? "You" : name) + " died", "after " + pops + (pops == 1 ? " pop" : " pops"))
+                .pill(UxIcons.CROSS, UxRender.RED, 2600L)
+                .priority(Notice.Priority.HIGH));
+    }
+
+    private static boolean moduleReports() {
+        TotemPopNotify module = Client.getInstance().getModule(TotemPopNotify.class);
+        return module != null && module.isEnabled();
+    }
+
+    private static void post(Notice notice) {
+        NotificationManager notifications = Client.getInstance().notificationManager;
+        if (notifications != null) {
+            notifications.post(notice);
+        }
     }
 }
