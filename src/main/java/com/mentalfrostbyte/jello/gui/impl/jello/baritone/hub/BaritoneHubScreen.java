@@ -67,7 +67,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
         int h = this.card.getHeightA();
 
         this.card.addToList(new StatusView(this.card, "status", 0, 0, SPLIT, h - 84));
-        // top right of the status column: chains ("Then…" while a job runs)
+        // top right of the status column: chains ("Then..." while a job runs)
         this.card.addToList(new ChainButton(this.card, "chain", SPLIT - 30 - 150, 20, 150, 30));
         this.card.addToList(this.pauseButton = new ActionButton(this.card, "pause", 30, h - 74, 130, 44, ActionButton.ORANGE, "Pause"));
         this.pauseButton.onClick((screen, button) -> {
@@ -158,10 +158,11 @@ public class BaritoneHubScreen extends JelloCardScreen {
             float cx = (float) (this.xA + this.widthA / 2);
             float cy = (float) (this.yA + 186);
             JelloDraw.ring(cx, cy, 62.0F, 7.0F, progress, countdown ? JelloDraw.RED : JelloDraw.BLUE, partialTicks);
-            String centre = countdown ? String.valueOf(chain.countdownLeft()) : progress >= 0 ? Math.round(progress * 100.0F) + "%" : "-";
+            long done = chain.slots().stream().filter(slot -> slot.state == ChainRunner.State.DONE).count();
+            String centre = countdown ? String.valueOf(chain.countdownLeft()) : progress >= 0 ? Math.round(progress * 100.0F) + "%" : done + "/" + chain.slots().size();
             RenderUtil.drawString(ResourceRegistry.JelloLightFont25, cx, cy - 4.0F, centre,
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, countdown ? "seconds" : "chain",
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, countdown ? "seconds" : progress >= 0 ? "this step" : "steps done",
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
             int statsY = this.yA + 266;
             int column = (this.widthA - 60) / 3;
@@ -257,7 +258,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
         }
     }
 
-    /** Opens the chain builder: "Then…" while a job runs, the running chain's step, else "Chains". */
+    /** Opens the chain builder: "Then..." while a job runs, the running chain's step, else "Chains". */
     private static class ChainButton extends Element {
         private final Spring hover = new Spring(0, Spring.FAST_OMEGA);
 
@@ -271,7 +272,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
             if (chain.isRunning()) {
                 return chain.progressLabel();
             }
-            return W2Services.displayStatus().isActive() ? "Then…" : "Chains";
+            return W2Services.displayStatus().isActive() ? "Then..." : "Chains";
         }
 
         private float pillWidth() {

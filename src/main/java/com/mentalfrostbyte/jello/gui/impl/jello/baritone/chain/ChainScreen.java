@@ -1336,7 +1336,9 @@ public class ChainScreen extends Screen {
         float pulse = (SigmaClock.millis() % 1600L) / 1600.0F;
         UxRender.roundStroke(t[0] - 4 - 6 * pulse, t[1] - 4 - 6 * pulse, t[2] + 8 + 12 * pulse, t[3] + 8 + 12 * pulse, (t[3] + 8) / 2 + 6 * pulse, 2,
                 alpha(UxRender.ACCENT, (1 - pulse) * 0.6F * a));
-        float bw = 300, bh = 142;
+        float bw = 300;
+        List<String> lines = EmptyState.wrap("Add steps that run after a Baritone job, like a sentence: go somewhere, then mine, then disconnect. Drag a step to move it.", (int) (bw - 40));
+        float bh = 48 + lines.size() * (UxRender.height(UxRender.LIGHT14) + 2) + 54;
         float bx = Math.max(this.cardX() + SIDE + 20, Math.min(this.cardX() + W - bw - 20, t[0] + t[2] / 2 - 40));
         float by = t[1] + t[3] + 16;
         float ax = Math.max(bx + 18, Math.min(bx + bw - 18, t[0] + t[2] / 2));
@@ -1353,7 +1355,7 @@ public class ChainScreen extends Screen {
         UxIcons.GO.draw(bx + 26, by + 28, 12, alpha(UxRender.ACCENT, ca));
         UxRender.text(UxRender.LIGHT18, bx + 46, by + 18, "Chain what happens next", alpha(UxRender.TEXT, 0.85F * ca));
         float ty = by + 48;
-        for (String line : EmptyState.wrap("Add steps that run after a Baritone job, like a sentence: go somewhere, then mine, then disconnect. Drag a step to move it.", (int) (bw - 40))) {
+        for (String line : lines) {
             UxRender.text(UxRender.LIGHT14, bx + 20, ty, line, alpha(UxRender.TEXT, 0.55F * ca));
             ty += UxRender.height(UxRender.LIGHT14) + 2;
         }

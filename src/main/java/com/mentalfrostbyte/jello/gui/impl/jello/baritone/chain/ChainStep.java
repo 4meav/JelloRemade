@@ -203,7 +203,7 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
         }
     }
 
-    /** False when a required target is missing ("Go to …"), so the chain cannot run yet. */
+    /** False when a required target is missing ("Go to ..."), so the chain cannot run yet. */
     public boolean complete() {
         return switch (this.kind) {
             case GOTO_WAYPOINT, BUILD, TOGGLE -> !this.target.isEmpty();
@@ -231,19 +231,19 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
         return switch (this.kind) {
             case GOTO_WAYPOINT -> {
                 Waypoint waypoint = this.waypoint();
-                yield "Go to " + (waypoint != null ? waypoint.name() : this.label.isEmpty() ? "…" : this.label);
+                yield "Go to " + (waypoint != null ? waypoint.name() : this.label.isEmpty() ? "..." : this.label);
             }
-            case GOTO_COORDS -> "Go to " + (this.target.isEmpty() ? "…" : this.target.trim());
+            case GOTO_COORDS -> "Go to " + (this.target.isEmpty() ? "..." : this.target.trim());
             case GO_BACK -> this.amount == 1 ? "Go back to your last death" : "Go back to the start";
             case MINE -> {
                 MinePreset preset = MinePreset.byId(this.target);
-                yield "Mine " + this.amount + " " + (preset != null ? preset.label : "…");
+                yield "Mine " + this.amount + " " + (preset != null ? preset.label : "...");
             }
             case FOLLOW -> "Follow " + (this.target.isEmpty() ? "the nearest player" : this.target) + " for " + this.amount + " min";
-            case BUILD -> "Build " + (this.label.isEmpty() ? this.target.isEmpty() ? "…" : this.target : this.label);
+            case BUILD -> "Build " + (this.label.isEmpty() ? this.target.isEmpty() ? "..." : this.target : this.label);
             case DISCONNECT -> "Disconnect";
-            case TOGGLE -> (this.amount == 1 ? "Turn on " : "Turn off ") + (this.target.isEmpty() ? "…" : this.target);
-            case COMMAND -> "Run " + (this.target.isEmpty() ? "…" : command(this.target));
+            case TOGGLE -> (this.amount == 1 ? "Turn on " : "Turn off ") + (this.target.isEmpty() ? "..." : this.target);
+            case COMMAND -> "Run " + (this.target.isEmpty() ? "..." : command(this.target));
             case WAIT -> "Wait " + duration(this.amount);
             case NOTIFY -> "Notify me";
         };

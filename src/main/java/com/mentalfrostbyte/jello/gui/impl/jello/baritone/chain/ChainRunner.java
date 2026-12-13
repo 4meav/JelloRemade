@@ -202,13 +202,13 @@ public final class ChainRunner implements PathListener {
         return 1.0F - Math.min(1.0F, (System.currentTimeMillis() - this.stepStartMs) / (ChainStep.COUNTDOWN_SECONDS * 1000.0F));
     }
 
-    /** "Disconnecting in 4…", "Running .say hi in 4…". */
+    /** "Disconnecting in 4...", "Running .say hi in 4...". */
     public String countdownTitle() {
         Slot slot = this.current();
         if (slot == null) {
             return "";
         }
-        return (slot.step.kind() == ChainStep.Kind.DISCONNECT ? "Disconnecting" : "Running " + ChainStep.command(slot.step.target())) + " in " + this.countdownLeft() + "…";
+        return (slot.step.kind() == ChainStep.Kind.DISCONNECT ? "Disconnecting" : "Running " + ChainStep.command(slot.step.target())) + " in " + this.countdownLeft() + "...";
     }
 
     /** What a non-path step is doing: "Waiting 25 s", "Next: Disconnect". */
@@ -218,8 +218,8 @@ public final class ChainRunner implements PathListener {
             return "";
         }
         if (this.phase == Phase.GAP) {
-            Slot next = this.next();
-            return next != null ? "Next: " + next.phrase() : slot.phrase();
+            // what just happened ("Arrived at Home"); the pill and the Hub show the next step beside it
+            return slot.note != null ? slot.note : slot.phrase();
         }
         if (this.track == Track.TIMER) {
             long left = slot.step.amount() * 1000L - (System.currentTimeMillis() - this.stepStartMs);

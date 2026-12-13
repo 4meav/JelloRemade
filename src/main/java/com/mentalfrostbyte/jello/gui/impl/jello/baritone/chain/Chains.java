@@ -49,7 +49,7 @@ public final class Chains {
             if (!status.isActive() || ChainRunner.get().isRunning()) {
                 return null;
             }
-            return PaletteIndex.action("chain:then", "Then…", "Add steps after " + (status.goal() == null ? "this job" : status.goal()),
+            return PaletteIndex.action("chain:then", "Then...", "Add steps after " + (status.goal() == null ? "this job" : status.goal()),
                     UxIcons.PLUS, () -> ChainScreen.open(false));
         });
         PaletteIndex.registerAction(() -> ChainRunner.get().isRunning()

@@ -518,7 +518,7 @@ public final class StatusPill implements SigmaHudElement {
         float tx = x + 64;
         int maxW = (int) (w - 64 - 16 - 40);
         ChainRunner.Slot next = chain.next();
-        String detail = chain.progressLabel() + (next != null && !chain.stepTitle().startsWith("Next") ? "  ·  then " + lower(next.phrase()) : "");
+        String detail = chain.progressLabel() + (next != null ? "  ·  then " + lower(next.phrase()) : "");
         UxRender.textFit(UxRender.LIGHT18, tx, cy - 18, chain.stepTitle(), maxW, alpha(UxRender.WHITE, a));
         UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, detail, maxW, alpha(UxRender.WHITE, 0.6F * a));
         this.button(x + w - 16 - 32, cy, UxIcons.STOP, UxRender.RED, a);
