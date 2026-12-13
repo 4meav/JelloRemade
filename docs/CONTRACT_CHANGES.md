@@ -453,3 +453,23 @@ The 1.16 Spotlight (modules only, no key) and the newer Command Palette (` key) 
 - **PaletteItem (breaking for item builders, all in tree updated):** `run` and `Action.run` take the new `SpotlightHost` (`closeQuietly`, `startBind`, `setQuery`, `rebuild`) instead of `CommandPalette`; lambdas that call those methods compile unchanged (W2's `Chains` needed no edit). New optional fields: `description` (matched last, contiguous at a word start, ranked below any title/alt match), `path` (drawn before the title with chevrons: "KillAura › Range"), `visible`, `module`, `setting`, and for settings `active` (+40 while the module is on) and `parentKey` (half the module's recent bonus), so "range" lists the Range of the module in use first.
 - **PaletteIndex:** modules and settings are indexed once per module manager and reused on every open (state read live); settings include sub-option children and each mode's settings (searchable while that mode is selected); Tab toggles boolean settings; a setting's Return calls the new `openSetting(module, setting)`. Profile switches from the search toast "Spotlight" (was "Command Palette").
 - **Other lanes' files (by the task):** `UxStore` (lane UX) keeps `recents` (most recent first, max 20) next to the pins in `ux.json`; `SettingPanel` (ClickGUI) gains `focusSetting(setting)` (scrolls the setting's row to the middle on a spring, then two short accent pulses behind it) and `isFocusing()`; `SpotlightDialog` keeps the 1.16 bar drawing but no longer searches or handles Return (`ghost` is set by the screen); `UxRuntime` no longer registers a "Command Palette" screen; `WelcomeTour` reads the "Spotlight" key; `UxScenarios`' spotlight scenario covers the new screen (TODO(release-remove) harness).
+
+## Lane C2: Jello Multiplayer screen and Jello Settings, 2026-12-13
+- **GuiManager (lane C1's file, two small additions):** `registerJello` maps vanilla's `JoinMultiplayerScreen` to `gui.impl.jello.multiplayer.JelloMultiplayerScreen` (display name "Jello Multiplayer"). `replacementFactory` returns null for `JoinMultiplayerScreen` while `JelloUiPrefs.customMultiplayer()` is off, so vanilla's list shows. Classic mode registers nothing new and keeps vanilla's list.
+- **Effects on the Via lane:**
+  - The Jello Multiplayer screen has no Jello Portal version slider, and no ViaFabricPlus per-server pin in its Edit dialog. A ViaFabricPlus user gets both back by turning "Jello Multiplayer" off in Jello Settings (vanilla's list then shows with the portal).
+  - `ViaDevCheck` flows that open `JoinMultiplayerScreen` in Jello mode and expect `mc.gui.screen() instanceof JoinMultiplayerScreen` now get the Sigma host, unless the switch is off. Not changed here (Via lane's file).
+- **Config (C2 keys):**
+  - `sigma5/config.json` gains `"jelloUi": {"customMultiplayer": bool, "multiplayerSort": int}` (`JelloUiPrefs`).
+  - New file `sigma5/server-history.json`: per server, the time played, when it was last left, and the last position and dimension. Recorded from this version on by `ServerHistory`, which is installed from `AccountManager.init` and uses Fabric `ClientPlayConnectionEvents`, `END_CLIENT_TICK` and `CLIENT_STOPPING`. A server with no record shows none of these fields.
+- **Read-only use of other lanes' APIs (no edits):**
+  - `ProfileManager.current().findForServer(ip)`, for the "Profile · X" chip and the "On join" line.
+  - `FriendManager.isFriend`, for the green rings on friends' heads.
+  - `KeyManager.getKeybindFor(SPOTLIGHT_SCREEN)` and `PaletteIndex.keyLabel`, for the Spotlight key row.
+  - `UxStore.pillTotems/pillToggles` and their setters, for the status pill rows.
+  - The `GuiManager` blur getters and setters, and `isVanillaTitleScreen/setVanillaTitleScreen`.
+  - `UxRender` shapes.
+- **Main menu (C2):**
+  - The Jello main menu row has a sixth round button, "Jello Settings" (new icon `assets/sigma/gui/jello/icons/settings.png`, sliders, drawn in the style of the other icons). The row starts at `width/2 - 366` instead of `- 305`, so it stays centred.
+  - The jello-menus `mainmenu` reference shot from 1.16 no longer matches (intentional).
+- **DevShot:** new screen names `jsettings` and `multiplayer-edit` (the Edit dialog on the selected server). `multiplayer` now shows the Jello Multiplayer screen in Jello mode.

@@ -36,6 +36,7 @@ import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.network.chat.Component;
 import team.sdhq.eventBus.EventBus;
 import org.slf4j.Logger;
@@ -76,6 +77,8 @@ public class GuiManager {
     private static final String JELLO_MAIN_MENU = "com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen";
     private static final String CLASSIC_MAIN_MENU = "com.mentalfrostbyte.jello.gui.impl.classic.mainmenu.ClassicMainScreen";
     private static final String JELLO = "com.mentalfrostbyte.jello.gui.impl.jello.ingame.";
+    /** C2: the Jello Multiplayer screen; replaces vanilla's server list while Jello Settings' switch is on. */
+    private static final String JELLO_MULTIPLAYER = "com.mentalfrostbyte.jello.gui.impl.jello.multiplayer.JelloMultiplayerScreen";
 
     /** Which screen set {@link #replacementScreens} holds; follows {@code Client.clientMode} (see {@link #syncScreenSet}). */
     private static boolean classicScreens;
@@ -166,6 +169,8 @@ public class GuiManager {
         screenToScreenName.put(SchematicsHolder.class, "Schematics");
         replacementScreens.put(com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysHolder.class, "com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysScreen");
         screenToScreenName.put(com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysHolder.class, "Replays");
+        replacementScreens.put(JoinMultiplayerScreen.class, JELLO_MULTIPLAYER);
+        screenToScreenName.put(JoinMultiplayerScreen.class, "Jello Multiplayer");
     }
 
     public void useClassic() {
@@ -218,6 +223,9 @@ public class GuiManager {
         syncScreenSet();
         if (!replacementScreens.containsKey(screen.getClass())) {
             return null;
+        }
+        if (screen instanceof JoinMultiplayerScreen && !com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloUiPrefs.customMultiplayer()) {
+            return null; // C2: Jello Settings > "Jello Multiplayer" off keeps vanilla's server list.
         }
 
         Class<? extends Screen> type = replacementClass(screen.getClass());
