@@ -12,6 +12,20 @@ import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.RearView;
+import com.mentalfrostbyte.jello.module.impl.gui.ContainerSearch;
+import com.mentalfrostbyte.jello.containersearch.ContainerCache;
+import com.mentalfrostbyte.jello.containersearch.ContainerFinder;
+import com.mentalfrostbyte.jello.containersearch.SearchBar;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.BlockHitResult;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.ShulkerInfo;
 import com.mentalfrostbyte.jello.module.impl.player.OldHitting;
 import com.mentalfrostbyte.jello.module.impl.render.BetterTab;
@@ -100,7 +114,9 @@ public final class VisualsSelfTest {
     /** {@code SIGMA_M5_TEST_MODE=classic}: only the title-screen checks, in the Classic mode, then quit. */
     private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
     /** {@code SIGMA_M5_TEST_MODE=quick}: straight into the world, one RearView (Mirror) shot with the new modules on, quit. */
-    private static final boolean QUICK = "quick".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    private static final boolean SEARCH = "search".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    /** {@code SIGMA_M5_TEST_MODE=search}: straight into the world, the ContainerSearch shots (chest search, menu, .find), quit. */
+    private static final boolean QUICK = SEARCH || "quick".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
     /** How long the title-screen check keeps every M5 module on (per-frame hooks run with no world meanwhile). */
     private static final int TITLE_HOLD_TICKS = 60;
     private static final List<Module> titleHeld = new ArrayList<>();
@@ -273,6 +289,11 @@ public final class VisualsSelfTest {
             command(mc, "item replace entity @a weapon.mainhand with air");
             mc.player.setXRot(0.0F);
         });
+        if (SEARCH) {
+            buildSearchShots();
+            then(20, VisualsSelfTest::finish);
+            return;
+        }
         if (QUICK) {
             buildMirrorShot();
             then(20, VisualsSelfTest::finish);
@@ -703,6 +724,116 @@ public final class VisualsSelfTest {
             }
             command(mc, "kill @e[type=minecraft:item]");
         });
+    }
+
+    private static BlockPos searchOrigin = BlockPos.ZERO;
+
+    /**
+     * ContainerSearch: a chest with diamonds, a sharpness sword, a shulker box with diamonds inside, a paper whose lore
+     * says diamonds and some junk; searched for "diamond" (shot 18), the bar's menu (18b). Two more containers are
+     * opened to be remembered, then {@code .find diamond} from chat lists them and outlines them in the world (19).
+     */
+    private static void buildSearchShots() {
+        then(1, mc -> {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.options.chatVisibility().set(ChatVisiblity.FULL);
+            command(mc, "tp @p ~ 200 ~ 0 0");
+        });
+        then(10, mc -> {
+            int x = (int) Math.floor(mc.player.getX());
+            int y = (int) Math.floor(mc.player.getY());
+            int z = (int) Math.floor(mc.player.getZ());
+            searchOrigin = new BlockPos(x, y, z);
+            command(mc, "fill " + (x - 8) + " " + (y - 1) + " " + (z - 10) + " " + (x + 8) + " " + (y - 1) + " " + (z + 8) + " minecraft:stone");
+            command(mc, "fill " + (x - 8) + " " + y + " " + (z - 10) + " " + (x + 8) + " " + (y + 6) + " " + (z + 8) + " minecraft:air");
+            command(mc, "setblock " + x + " " + y + " " + (z + 2) + " minecraft:chest[facing=north]");
+            command(mc, "setblock " + (x - 3) + " " + y + " " + (z + 2) + " minecraft:chest[facing=north]");
+            command(mc, "setblock " + (x + 3) + " " + y + " " + (z + 2) + " minecraft:barrel[facing=north]");
+            command(mc, "tp @p " + (x + 0.5) + " " + y + " " + (z + 0.5) + " 0 0");
+            resize(mc, 1280, 720, 2);
+            module(ContainerSearch.class).setState(true);
+            check(module(ContainerSearch.class).isEnabled(), "ContainerSearch turns on");
+        });
+        then(5, mc -> server(mc, player -> {
+            ServerLevel level = (ServerLevel) player.level();
+            BlockPos o = searchOrigin;
+            ItemStack sword = new ItemStack(Items.IRON_SWORD);
+            sword.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 5);
+            ItemStack shulker = new ItemStack(Items.SHULKER_BOX);
+            shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, 16), new ItemStack(Items.GOLD_INGOT, 8))));
+            ItemStack paper = new ItemStack(Items.PAPER);
+            paper.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Spare diamonds are in the barrel"))));
+            fillContainer(level, o.offset(0, 0, 2), new ItemStack(Items.DIAMOND, 5), new ItemStack(Items.DIRT, 64), new ItemStack(Items.COBBLESTONE, 64),
+                    shulker, new ItemStack(Items.OAK_LOG, 32), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_INGOT, 20),
+                    paper, new ItemStack(Items.BREAD, 12), sword, new ItemStack(Items.TORCH, 48), new ItemStack(Items.DIAMOND_PICKAXE));
+            ItemStack shulker2 = new ItemStack(Items.DYED_SHULKER_BOX.blue());
+            shulker2.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, 3))));
+            fillContainer(level, o.offset(-3, 0, 2), new ItemStack(Items.STONE, 64), shulker2, new ItemStack(Items.COAL, 30));
+            fillContainer(level, o.offset(3, 0, 2), new ItemStack(Items.DIAMOND_BLOCK, 2), new ItemStack(Items.SAND, 64));
+        }));
+        then(5, mc -> openContainer(mc, searchOrigin.offset(0, 0, 2)));
+        then(20, mc -> {
+            SearchBar bar = searchBar(mc);
+            check(bar != null, "the search bar shows on the chest");
+            check(mc.gui.screen() instanceof AbstractContainerScreen<?> screen
+                    && screen.getMenu().slots.stream().filter(slot -> !slot.getItem().isEmpty()).count() >= 12, "the chest holds the test items");
+            if (bar != null) {
+                mc.gui.screen().setFocused(bar);
+                bar.setValue("diamond");
+            }
+        });
+        then(10, mc -> shot("18-search-chest"));
+        then(1, mc -> {
+            SearchBar bar = searchBar(mc);
+            if (bar != null) {
+                mc.gui.screen().setFocused(null);
+                bar.menuOpen = true;
+            }
+        });
+        then(5, mc -> shot("18b-search-menu"));
+        then(1, mc -> mc.player.closeContainer());
+        then(5, mc -> openContainer(mc, searchOrigin.offset(-3, 0, 2)));
+        then(15, mc -> mc.player.closeContainer());
+        then(5, mc -> openContainer(mc, searchOrigin.offset(3, 0, 2)));
+        then(15, mc -> mc.player.closeContainer());
+        then(5, mc -> {
+            check(ContainerCache.all().size() >= 3, "three containers remembered (" + ContainerCache.all().size() + ")");
+            BlockPos o = searchOrigin;
+            command(mc, "tp @p " + (o.getX() + 0.5) + " " + o.getY() + " " + (o.getZ() - 6.5) + " 0 20");
+        });
+        then(10, mc -> {
+            mc.player.connection.sendChat(".find diamond");
+            check(ContainerFinder.find("diamond").size() == 3, "find lists the three containers (" + ContainerFinder.find("diamond").size() + ")");
+            check(ContainerFinder.alpha() > 0.0F, "the world outline is on");
+        });
+        then(20, mc -> shot("19-find-result"));
+        then(1, mc -> {
+            module(ContainerSearch.class).setState(false);
+            mc.options.chatVisibility().set(ChatVisiblity.HIDDEN);
+        });
+    }
+
+    private static void fillContainer(ServerLevel level, BlockPos pos, ItemStack... stacks) {
+        if (level.getBlockEntity(pos) instanceof Container container) {
+            for (int i = 0; i < stacks.length; i++) {
+                container.setItem(i * 2 % container.getContainerSize(), stacks[i]);
+            }
+        } else {
+            record(false, "no container at " + pos);
+        }
+    }
+
+    private static void openContainer(Minecraft mc, BlockPos pos) {
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+    }
+
+    private static @Nullable SearchBar searchBar(Minecraft mc) {
+        Screen screen = mc.gui.screen();
+        if (screen == null) {
+            return null;
+        }
+        return screen.children().stream().filter(SearchBar.class::isInstance).map(SearchBar.class::cast).findFirst().orElse(null);
     }
 
     private static void resize(Minecraft mc, int width, int height, int guiScale) {
