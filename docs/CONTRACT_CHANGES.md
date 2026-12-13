@@ -618,3 +618,13 @@ The crosshair showed through the frosted Spotlight card as a faint "+". While a 
 ## CR-W1-7: timeline pill placement; Beacons HUD hidden under screens (W1, 2026-12-13)
 - **Timeline (W1 files only):** the ghost's "You at HH:MM · Go here" chip no longer sits on the open event card or on a waypoint pin and its name label. `TimelineScrubber.placeGhostChip` tries above, below, right, left (then farther above or below) and picks the first clear spot. It mirrors UxMapFrame's pin and label geometry (a pin about 32 px above the point, a LIGHT14 label 18 px tall starting 5 px below it), so tell W1 if pin or label sizes change.
 - **M3, `Beacons.onRender2D`:** `BeaconHud.draw` is skipped while a screen other than chat is open. The vanilla HUD keeps drawing under screens, so a beam's edge-arrow chip ("‹ Death 13:52 · 301 m") showed faintly through Jello Maps' see-through waypoint list, behind the Death row's red icon. With chat open it still draws.
+## CR-M1-10: Look Info and Chest Contents share top-centre; Mini Inventory at small windows (M1, 2026-12-13)
+- **Cross-lane edit (M5):** `containersearch.ChestCard.showingCard()` (new, public static, read-only): true while the
+  card of the looked-at container shows this frame (card projected, ChestContents on, no screen open). Nothing else in
+  M5's code changed. M1's Block info (Look Info) checks it and, when the looked-at block is that container, fades its own
+  card out quickly (Chest Contents' card already names the container); entities and other blocks are unchanged.
+- **Mini Inventory default place (M1's own code):** above the hotbar now clears the held item's name (59 GUI px above
+  the bottom + 4 px; at 1920 x 1080, GUI scale 4, that is 10 px higher than before, same size and look). When that would
+  reach the Break ring's area under the crosshair (854 x 480 at GUI scale 2), the grid goes beside the hotbar on the
+  right (past the offhand slot for left-handed players), shrunk to fit (0.9 at 854 x 480), and hides below 0.7. A place
+  the user chose in the HUD editor keeps full size. `BreakRing.HALF_HEIGHT` became package-visible for this.

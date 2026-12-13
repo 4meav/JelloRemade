@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.combat.dev;
 
+import com.mentalfrostbyte.jello.containersearch.ChestCard;
 import com.mentalfrostbyte.jello.hooks.BreakHold;
+import com.mentalfrostbyte.jello.module.impl.gui.ChestContents;
 import com.mentalfrostbyte.jello.module.impl.gui.info.LookInfo;
 import com.mentalfrostbyte.jello.module.impl.gui.info.MiniInventory;
 import com.mentalfrostbyte.jello.module.impl.gui.info.ScoreboardRestyle;
@@ -9,9 +11,11 @@ import com.mentalfrostbyte.mixin.misc.MultiPlayerGameModeAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The round-2 HUD screenshot scene ({@code SIGMA_M1_TEST=hud}, run by {@link M1DevCheck}): Block info on an ore and on
@@ -23,6 +27,7 @@ final class M1HudScene {
     /** The block the scene mines; the harness keeps vanilla from cancelling the mining while it holds this. */
     private static BlockPos target = BlockPos.ZERO;
     private static boolean holdBreak;
+    private static BlockPos chest = BlockPos.ZERO;
 
     private M1HudScene() {
     }
@@ -30,26 +35,7 @@ final class M1HudScene {
     static void plan() {
         Minecraft mc = Minecraft.getInstance();
         BreakHold.add(() -> holdBreak);
-
-        M1DevCheck.add("hud setup", () -> {
-            M1DevCheck.cmd("time set day", "weather clear", "kill @e[type=!player]", "clear @s", "gamemode survival", "effect clear @s");
-            BlockPos at = mc.player.blockPosition();
-            M1DevCheck.cmd("tp @s " + (at.getX() + 0.5) + " " + at.getY() + " " + (at.getZ() + 0.5) + " 0 0");
-            M1DevCheck.cmd("item replace entity @s hotbar.0 with diamond_pickaxe",
-                    "item replace entity @s hotbar.0 with diamond_pickaxe[enchantments={fortune:3}]",
-                    "item replace entity @s hotbar.1 with stone_pickaxe");
-            String[] backpack = {"cobblestone 64", "stone 64", "dirt 37", "torch 48", "coal 22", "", "iron_ingot 14", "", "bread 12",
-                    "oak_planks 64", "oak_log 20", "gravel 64", "deepslate 41", "", "redstone 17", "diamond 5", "emerald 3", "arrow 33",
-                    "ender_pearl 8", "golden_apple 2", "", "water_bucket", "", "bow", "", "cooked_beef 24", ""};
-            for (int i = 0; i < backpack.length; i++) {
-                if (!backpack[i].isEmpty()) {
-                    M1DevCheck.cmd("item replace entity @s inventory." + i + " with " + backpack[i]);
-                }
-            }
-            mc.player.getInventory().setSelectedSlot(0);
-            M1DevCheck.enable(LookInfo.class);
-            M1DevCheck.enable(MiniInventory.class);
-        }, null, 40, false);
+        setup(mc);
 
         // ---- Block info on an ore: diamond ore at eye level, two blocks ahead. ----
         M1DevCheck.add("place ore", () -> {
@@ -60,30 +46,7 @@ final class M1HudScene {
         shot("Block info on an ore", () -> mc.hitResult instanceof BlockHitResult hit && mc.level.getBlockState(hit.getBlockPos()).is(Blocks.DIAMOND_ORE));
 
         // ---- Break ring: iron ore with a stone pickaxe (about 1.2 s), shot past half way, then when it breaks. ----
-        M1DevCheck.add("start mining", () -> {
-            setblock(target, "iron_ore");
-            mc.player.getInventory().setSelectedSlot(1);
-        }, null, 10, false);
-        M1DevCheck.add("mine past half", () -> {
-            holdBreak = true;
-            mc.gameMode.startDestroyBlock(target, Direction.NORTH);
-        }, () -> {
-            mine(mc);
-            return progress(mc) >= 0.62F;
-        }, 120, false);
-        shot("Break ring mid-break", () -> mc.gameMode.isDestroying() && progress(mc) > 0.3F);
-        M1DevCheck.add("mine to the end", null_(), () -> {
-            if (!mc.level.getBlockState(target).isAir()) {
-                mine(mc);
-            }
-            return mc.level.getBlockState(target).isAir();
-        }, 120, false);
-        M1DevCheck.add("let the ring turn green", null_(), null, 6, false);
-        shot("Break ring done", () -> mc.level.getBlockState(target).isAir());
-        M1DevCheck.add("stop mining", () -> {
-            holdBreak = false;
-            mc.player.getInventory().setSelectedSlot(0);
-        }, null, 30, false);
+        breakRing(mc, "");
 
         // ---- Block info on a mob: a zombie 2.5 blocks ahead, under a slab so the sun does not burn it. ----
         M1DevCheck.add("summon zombie", () -> {
@@ -132,6 +95,111 @@ final class M1HudScene {
 
         M1DevCheck.add("end", () -> M1DevCheck.record(mc, M1DevCheck.listenerErrors.isEmpty(),
                 "No event listener threw during the HUD scene" + M1DevCheck.listenerErrorText()), null, 40, false);
+    }
+
+    /**
+     * The small-window fixes ({@code SIGMA_M1_TEST=window}): at 854 x 480 and at 1920 x 1080 (GUI scale auto), the Mini
+     * inventory, the Break ring mid-break and done, and a remembered chest with Look Info and Chest Contents both on
+     * (Block info hands over to the chest card).
+     */
+    static void planWindows() {
+        Minecraft mc = Minecraft.getInstance();
+        BreakHold.add(() -> holdBreak);
+        setup(mc);
+
+        // A chest three blocks ahead on the floor, filled, opened and closed so Chest Contents remembers it.
+        M1DevCheck.add("place chest", () -> {
+            chest = mc.player.blockPosition().offset(0, 0, 3);
+            setblock(chest, "chest[facing=north]");
+            M1DevCheck.enable(ChestContents.class);
+        }, null, 10, false);
+        M1DevCheck.add("fill chest", () -> {
+            String[] items = {"diamond 5", "iron_ingot 32", "gold_ingot 12", "emerald 9", "redstone 48", "coal 64", "leather 21",
+                    "book 3", "experience_bottle 16", "golden_apple 4", "ender_pearl 12", "cooked_beef 40", "arrow 64"};
+            for (int i = 0; i < items.length; i++) {
+                M1DevCheck.cmd("item replace block " + chest.getX() + " " + chest.getY() + " " + chest.getZ() + " container." + (i * 2)
+                        + " with " + items[i]);
+            }
+        }, null, 10, false);
+        M1DevCheck.add("open chest", () -> mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(chest), Direction.UP, chest, false)), null, 15, false);
+        M1DevCheck.add("close chest", () -> mc.player.closeContainer(), null, 10, false);
+
+        for (int[] size : new int[][]{{854, 480}, {1920, 1080}}) {
+            String label = size[0] + "x" + size[1];
+            M1DevCheck.add("window " + label, () -> {
+                mc.getWindow().setWindowed(size[0], size[1]);
+                mc.options.guiScale().set(0);
+                mc.resizeGui();
+                look(mc, 0.0F);
+            }, null, 40, false);
+            shot(label + " Mini inventory", () -> mc.getWindow().getWidth() == size[0] && mc.getWindow().getHeight() == size[1]);
+            breakRing(mc, label + " ");
+            M1DevCheck.add("look at the chest " + label, () -> look(mc, 22.0F), null, 30, false);
+            shot(label + " chest with Look Info and Chest Contents", () -> mc.hitResult instanceof BlockHitResult hit
+                    && hit.getBlockPos().equals(chest) && ChestCard.showingCard());
+            M1DevCheck.add("look up " + label, () -> look(mc, 0.0F), null, 20, false);
+        }
+
+        M1DevCheck.add("end", () -> M1DevCheck.record(mc, M1DevCheck.listenerErrors.isEmpty(),
+                "No event listener threw during the window scene" + M1DevCheck.listenerErrorText()), null, 40, false);
+    }
+
+    /** Back on the start block's centre (the setup's), facing the scene at {@code pitch}. */
+    private static void look(Minecraft mc, float pitch) {
+        BlockPos at = chest.equals(BlockPos.ZERO) ? mc.player.blockPosition() : chest.offset(0, 0, -3);
+        M1DevCheck.cmd("tp @s " + (at.getX() + 0.5) + " " + at.getY() + " " + (at.getZ() + 0.5) + " 0 " + pitch);
+    }
+
+    private static void setup(Minecraft mc) {
+        M1DevCheck.add("hud setup", () -> {
+            M1DevCheck.cmd("time set day", "weather clear", "kill @e[type=!player]", "clear @s", "gamemode survival", "effect clear @s");
+            BlockPos at = mc.player.blockPosition();
+            M1DevCheck.cmd("tp @s " + (at.getX() + 0.5) + " " + at.getY() + " " + (at.getZ() + 0.5) + " 0 0");
+            M1DevCheck.cmd("item replace entity @s hotbar.0 with diamond_pickaxe",
+                    "item replace entity @s hotbar.0 with diamond_pickaxe[enchantments={fortune:3}]",
+                    "item replace entity @s hotbar.1 with stone_pickaxe");
+            String[] backpack = {"cobblestone 64", "stone 64", "dirt 37", "torch 48", "coal 22", "", "iron_ingot 14", "", "bread 12",
+                    "oak_planks 64", "oak_log 20", "gravel 64", "deepslate 41", "", "redstone 17", "diamond 5", "emerald 3", "arrow 33",
+                    "ender_pearl 8", "golden_apple 2", "", "water_bucket", "", "bow", "", "cooked_beef 24", ""};
+            for (int i = 0; i < backpack.length; i++) {
+                if (!backpack[i].isEmpty()) {
+                    M1DevCheck.cmd("item replace entity @s inventory." + i + " with " + backpack[i]);
+                }
+            }
+            mc.player.getInventory().setSelectedSlot(0);
+            M1DevCheck.enable(LookInfo.class);
+            M1DevCheck.enable(MiniInventory.class);
+        }, null, 40, false);
+    }
+
+    /** Iron ore at eye level two blocks ahead, mined with the stone pickaxe (about 1.2 s): shot past half way, then broken. */
+    private static void breakRing(Minecraft mc, String prefix) {
+        M1DevCheck.add(prefix + "start mining", () -> {
+            target = mc.player.blockPosition().offset(0, 1, 2);
+            setblock(target, "iron_ore");
+            mc.player.getInventory().setSelectedSlot(1);
+        }, null, 10, false);
+        M1DevCheck.add(prefix + "mine past half", () -> {
+            holdBreak = true;
+            mc.gameMode.startDestroyBlock(target, Direction.NORTH);
+        }, () -> {
+            mine(mc);
+            return progress(mc) >= 0.62F;
+        }, 120, false);
+        shot(prefix + "Break ring mid-break", () -> mc.gameMode.isDestroying() && progress(mc) > 0.3F);
+        M1DevCheck.add(prefix + "mine to the end", null_(), () -> {
+            if (!mc.level.getBlockState(target).isAir()) {
+                mine(mc);
+            }
+            return mc.level.getBlockState(target).isAir();
+        }, 120, false);
+        M1DevCheck.add(prefix + "let the ring turn green", null_(), null, 6, false);
+        shot(prefix + "Break ring done", () -> mc.level.getBlockState(target).isAir());
+        M1DevCheck.add(prefix + "stop mining", () -> {
+            holdBreak = false;
+            mc.player.getInventory().setSelectedSlot(0);
+        }, null, 30, false);
     }
 
     /** A step that takes the screenshot; PASS when {@code check} holds. */

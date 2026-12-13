@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.gui.info;
 
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
@@ -9,6 +10,7 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -26,7 +28,12 @@ public class MiniInventory extends Module {
         HudRegistry.register(new Grid(this));
     }
 
-    /** The grid, a movable HUD element. */
+    /**
+     * The grid, a movable HUD element. Its default place is just above the hotbar, under the crosshair. A small window
+     * (854 x 480, say) has no room there between the Break ring and the held item's name, so the grid moves beside the
+     * hotbar, on the side away from the offhand slot, shrunk to fit; if even that is too small to read, it hides. Once
+     * the user moves it in the HUD editor it stays where they put it, at full size.
+     */
     static final class Grid implements SigmaHudElement {
         private static final int COLUMNS = 9;
         private static final int ROWS = 3;
@@ -36,6 +43,17 @@ public class MiniInventory extends Module {
         private static final float ITEM = 18.0F;
         private static final float WIDTH = PAD * 2 + COLUMNS * SLOT + (COLUMNS - 1) * GAP;
         private static final float HEIGHT = PAD * 2 + ROWS * SLOT + (ROWS - 1) * GAP;
+        /** Vanilla draws the held item's name 59 GUI pixels above the bottom (survival); the hotbar is 182 wide. */
+        private static final int ITEM_NAME_GUI = 59;
+        private static final int HOTBAR_HALF_GUI = 91;
+        private static final int OFFHAND_GUI = 29;
+        private static final float MARGIN = 8.0F;
+        /** Below this the counts and icons are too small to read: hide instead. */
+        private static final float MIN_FIT = 0.7F;
+
+        /** Where the grid goes by default: offsets for {@link Anchor#BOTTOM_CENTER}, a size factor, or hidden. */
+        private record Place(int offsetX, int offsetY, float fit, boolean hidden) {
+        }
 
         private final MiniInventory module;
         private final Spring shown = new Spring(0.0F, Spring.SOFT_OMEGA);
@@ -59,13 +77,41 @@ public class MiniInventory extends Module {
             return Anchor.BOTTOM_CENTER;
         }
 
-        /**
-         * Just above the hotbar, the XP bar and two rows of hearts and armour (about 56 GUI pixels), whatever the GUI
-         * scale.
-         */
+        @Override
+        public int defaultOffsetX() {
+            return this.place().offsetX();
+        }
+
         @Override
         public int defaultOffsetY() {
-            return (int) Math.ceil(56 * HudState.guiScale()) + 6;
+            return this.place().offsetY();
+        }
+
+        /** Fit factor and hidden state apply only to the default place; a place the user chose keeps full size. */
+        private Place place() {
+            if (HudLayoutStore.getOverride(this.id()) != null) {
+                return new Place(0, 0, 1.0F, false);
+            }
+            float s = InfoStyle.scale();
+            double gui = HudState.guiScale();
+            int screenW = HudState.width();
+            int screenH = HudState.height();
+
+            // Above the hotbar, clear of the held item's name, as long as that keeps it below the Break ring.
+            int aboveHotbar = (int) Math.ceil(ITEM_NAME_GUI * gui) + 4;
+            float ringBottom = screenH / 2.0F + BreakRing.HALF_HEIGHT * s + 4.0F;
+            if (screenH - aboveHotbar - HEIGHT * s >= ringBottom) {
+                return new Place(0, aboveHotbar, 1.0F, false);
+            }
+
+            // Beside the hotbar, on the right (on the left the chat would cover it), past the offhand slot when the
+            // main hand is the left one.
+            Minecraft mc = Minecraft.getInstance();
+            boolean offhandRight = mc.options != null && mc.options.mainHand().get() == HumanoidArm.LEFT;
+            float left = screenW / 2.0F + (float) ((HOTBAR_HALF_GUI + (offhandRight ? OFFHAND_GUI : 0)) * gui) + MARGIN;
+            float fit = Math.min(1.0F, (screenW - MARGIN - left) / (WIDTH * s));
+            int width = (int) Math.ceil(WIDTH * s * fit);
+            return new Place(Math.round(left) - (screenW - width) / 2, 6, fit, fit < MIN_FIT);
         }
 
         @Override
@@ -80,7 +126,7 @@ public class MiniInventory extends Module {
 
         @Override
         public Size size() {
-            float s = InfoStyle.scale();
+            float s = InfoStyle.scale() * this.place().fit();
             return new Size((int) Math.ceil(WIDTH * s), (int) Math.ceil(HEIGHT * s));
         }
 
@@ -91,14 +137,15 @@ public class MiniInventory extends Module {
                 return;
             }
             boolean editing = InfoStyle.editorOpen();
-            boolean wanted = editing || !this.module.getBooleanValueFromSettingName(ONLY_SNEAKING) || mc.player.isShiftKeyDown();
+            Place place = this.place();
+            boolean wanted = editing || !place.hidden() && (!this.module.getBooleanValueFromSettingName(ONLY_SNEAKING) || mc.player.isShiftKeyDown());
             this.shown.target(wanted ? 1.0F : 0.0F);
             float a = this.shown.get();
             if (a < 0.01F) {
                 return;
             }
 
-            float s = InfoStyle.scale();
+            float s = InfoStyle.scale() * place.fit();
             InfoStyle.push(s);
             try {
                 this.draw(mc, a);

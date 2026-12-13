@@ -78,6 +78,11 @@ public final class ChestCard {
         TAGS.clear();
     }
 
+    /** Whether this frame shows the card of the looked-at container (lane M1's Block info skips its own card then). */
+    public static boolean showingCard() {
+        return card != null && ChestContents.active() != null && Minecraft.getInstance().gui.screen() == null;
+    }
+
     // ---------------------------------------------------------------------------------------------------------
     // World pass
     // ---------------------------------------------------------------------------------------------------------
