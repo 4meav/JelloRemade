@@ -20,3 +20,6 @@
 - 2026-12-11 02:15–02:30: merged F1 done + CR-1 legacy names, F4 done, F2 done (startup preload), Baritone 1.20.0 bundled (CR-W1-1). F1, F2 and F4 foundation cards complete; screenshots sent to the user.
 - 2026-12-11 ~02:40: F3 stubs merged (136 modules), F4 startup fixes merged, tagged `contracts-v1` @ b7abff9; Phase 1 go-signal sent to all 15 lanes.
 - 2026-12-11 ~02:45-03:00: Phase 1 merges to main: CR-M3-4 test fix, D clickSlot and PORTING_GUIDE, M4 (12 render modules), M1 (combat), A batch 1 (core hooks), M3 (inventory), W2 (Baritone and Maps screens), C1 batch 1 (ClickGUI with 136 modules). Sent the user ClickGUI, settings and keybind screenshots.
+- 2026-12-13: Jello Legit (ClientMode.LEGIT) replaces Classic on the switch screen: Hypixel-safe module set, CPS + ToggleSprint modules, shared-config preservation, command whitelist, Baritone held in guide mode. Uncommitted on main.
+- 2026-12-13: Fixed ItemPhysicsState IllegalClassLoadError (moved out of the mixin package); Legit HUD and ClickGUI verified in a world capture.
+- 2026-12-13: PvP-client mod set for Jello Legit (7 Sonnet lanes + integration): HUD (13), combat info/visuals (7 + Kill Sounds), visuals (10), vanilla HUD tweaks (7 + BetterTab/Blur options), chat/Hypixel (9), QoL (10), Replay MVP. HudColumn layout, Replay Player mixin fix. Uncommitted.

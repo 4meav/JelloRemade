@@ -65,7 +65,9 @@ public final class SigmaHudPass {
         SigmaFrame.begin(graphics, true);
         try {
             Watermark.draw();
-            EventBus.call(new EventRender2DOffset());
+            EventRender2DOffset offset = new EventRender2DOffset();
+            EventBus.call(offset);
+            HudColumn.layout(offset.getYOffset());
             drawElements(partialTicks);
             NotificationManager notifications = Client.getInstance().notificationManager;
             if (notifications != null) {

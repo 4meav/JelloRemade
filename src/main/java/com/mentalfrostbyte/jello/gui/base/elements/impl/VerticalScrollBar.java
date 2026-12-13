@@ -98,7 +98,7 @@ public class VerticalScrollBar extends AnimatedIconPanel implements Class4293 {
         int var5 = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.2F * partialTicks);
         int var6 = this.xA;
         int var7 = this.widthA;
-        if (Client.getInstance().clientMode != ClientMode.JELLO) {
+        if (!Client.getInstance().clientMode.isJello()) {
             var4 = 0;
             var7 -= 8;
             var6 += 8;

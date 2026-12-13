@@ -35,7 +35,13 @@
 		{ "config": "sigma.via.mixins.json", "environment": "client" },
 		{ "config": "sigma.preview.mixins.json", "environment": "client" },
 		{ "config": "sigma.w2dev.mixins.json", "environment": "client" },
-		{ "config": "sigma.protect.mixins.json", "environment": "client" }
+		{ "config": "sigma.protect.mixins.json", "environment": "client" },
+		{ "config": "sigma.pvpcombat.mixins.json", "environment": "client" },
+		{ "config": "sigma.pvpqol.mixins.json", "environment": "client" },
+		{ "config": "sigma.pvpchat.mixins.json", "environment": "client" },
+		{ "config": "sigma.pvptweaks.mixins.json", "environment": "client" },
+		{ "config": "sigma.pvpvisuals.mixins.json", "environment": "client" },
+		{ "config": "sigma.replay.mixins.json", "environment": "client" }
 	],
 	"accessWidener": "sigma.classtweaker",
 	"depends": {

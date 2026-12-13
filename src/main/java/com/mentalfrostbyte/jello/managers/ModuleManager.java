@@ -222,8 +222,29 @@ public class ModuleManager {
             array.add(module.buildUpModuleData(new JsonObject()));
         }
 
+        // Entries for modules this mode does not have are kept: Jello Legit registers a subset of Jello's modules
+        // and saves into the same config and profiles, which must not wipe the full client's settings.
+        JsonElement previous = obj.get("mods");
+        if (previous != null && previous.isJsonArray()) {
+            for (JsonElement element : previous.getAsJsonArray()) {
+                String name = entryName(element);
+                if (name != null && this.getModuleByName(name) == null) {
+                    array.add(element.deepCopy());
+                }
+            }
+        }
+
         obj.add("mods", array);
         return obj;
+    }
+
+    /** {@link #writeModules} into a new object that keeps {@code previous}'s entries for modules this mode lacks. */
+    public JsonObject writeModulesOver(JsonObject previous) {
+        JsonObject obj = new JsonObject();
+        if (previous != null && previous.has("mods")) {
+            obj.add("mods", previous.get("mods"));
+        }
+        return this.writeModules(obj);
     }
 
     /**
@@ -264,7 +285,7 @@ public class ModuleManager {
         Profile current = profiles != null ? profiles.getCurrentConfig() : null;
         if (current != null) {
             json.addProperty("profile", current.profileName);
-            current.moduleConfig = this.writeModules(new JsonObject());
+            current.moduleConfig = this.writeModulesOver(current.moduleConfig);
             try {
                 profiles.saveAndReplaceConfigs();
             } catch (IOException | RuntimeException exception) {
@@ -272,7 +293,40 @@ public class ModuleManager {
             }
         }
 
+        JsonElement previousBinds = json.get("keybinds");
         this.keyManager.getKeybindsJSONObject(json);
+        this.keepForeignModuleBinds(previousBinds, json.getAsJsonArray("keybinds"));
+    }
+
+    /**
+     * Keeps binds of modules this mode does not have (Jello's KillAura while in Jello Legit), so switching flavours
+     * does not drop them, unless their key is now bound to something else.
+     */
+    private void keepForeignModuleBinds(JsonElement previous, JsonArray keybinds) {
+        if (previous == null || !previous.isJsonArray() || keybinds == null) {
+            return;
+        }
+
+        Set<String> usedKeys = new HashSet<>();
+        for (JsonElement element : keybinds) {
+            if (element.isJsonObject() && element.getAsJsonObject().has("keyName")) {
+                usedKeys.add(element.getAsJsonObject().get("keyName").getAsString());
+            }
+        }
+
+        for (JsonElement element : previous.getAsJsonArray()) {
+            if (!element.isJsonObject()) {
+                continue;
+            }
+            JsonObject bind = element.getAsJsonObject();
+            JsonElement type = bind.get("type");
+            JsonElement target = bind.get("target");
+            JsonElement key = bind.get("keyName");
+            if (type != null && "mod".equals(type.getAsString()) && target != null && key != null
+                    && this.getModuleByName(target.getAsString()) == null && usedKeys.add(key.getAsString())) {
+                keybinds.add(bind.deepCopy());
+            }
+        }
     }
 
     /** The profile manager; null until {@link #loadProfileFromJSON(JsonObject, boolean)}. */

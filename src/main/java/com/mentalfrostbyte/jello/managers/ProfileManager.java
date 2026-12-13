@@ -152,7 +152,7 @@ public class ProfileManager {
 	public void saveAndReplaceConfigs() throws IOException {
 		ModuleManager modules = Client.getInstance().moduleManager;
 		if (modules != null && this.currentConfigs != null) {
-			this.currentConfigs.moduleConfig = modules.writeModules(new JsonObject());
+			this.currentConfigs.moduleConfig = modules.writeModulesOver(this.currentConfigs.moduleConfig);
 		}
 		Files.createDirectories(this.directory);
 		Set<String> kept = new HashSet<>();

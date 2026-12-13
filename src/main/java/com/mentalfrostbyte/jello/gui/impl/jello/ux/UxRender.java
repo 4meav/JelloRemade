@@ -276,7 +276,7 @@ public final class UxRender {
     /** True in Jello mode, where UX features run. */
     public static boolean jello() {
         Client client = Client.getInstance();
-        return client != null && client.clientMode == com.mentalfrostbyte.jello.util.client.ClientMode.JELLO;
+        return client != null && client.clientMode.isJello();
     }
 
     // =====================================================================================================

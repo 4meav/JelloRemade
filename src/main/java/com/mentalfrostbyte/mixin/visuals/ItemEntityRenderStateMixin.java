@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.mixin.visuals;
 
+import com.mentalfrostbyte.jello.visuals.ItemPhysicsState;
 import net.minecraft.client.renderer.entity.state.ItemEntityRenderState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;

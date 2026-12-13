@@ -81,6 +81,8 @@ public class Resources {
     public static Texture noaddonsPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/noaddons.png");
     public static Texture jelloPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/jello.png");
     public static Texture sigmaLigmaPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/sigma.png");
+    /** Jello Legit's button on the mode-select screen (took Classic's place); made from jello.png. */
+    public static Texture legitPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/legit.png");
     public static Texture searchPNG = loadTexture("com/mentalfrostbyte/gui/resources/jello/search.png");
     public static Texture optionsPNG1 = loadTexture("com/mentalfrostbyte/gui/resources/jello/options.png");
     public static Texture dvdPNG = loadTexture("com/mentalfrostbyte/gui/resources/jello/dvd.png");

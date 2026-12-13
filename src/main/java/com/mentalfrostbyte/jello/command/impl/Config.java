@@ -67,11 +67,12 @@ public class Config extends Command {
 				executor.send("Usage : .config save <name>");
 				return;
 			}
-			JsonObject modules = Client.getInstance().moduleManager.writeModules(new JsonObject());
 			Profile current = profiles.getCurrentConfig();
 			if (current != null) {
-				current.moduleConfig = modules;
+				current.moduleConfig = Client.getInstance().moduleManager.writeModulesOver(current.moduleConfig);
 			}
+			Profile overwritten = profiles.getConfigByName(name);
+			JsonObject modules = Client.getInstance().moduleManager.writeModulesOver(overwritten != null ? overwritten.moduleConfig : null);
 			profiles.removeConfig(name);
 			profiles.saveConfig(new Profile(name, modules.deepCopy()));
 			executor.send("Saved " + noun);
@@ -87,6 +88,6 @@ public class Config extends Command {
 	}
 
 	private static String noun() {
-		return Client.getInstance().clientMode == ClientMode.JELLO ? "Profile" : "Config";
+		return Client.getInstance().clientMode.isJello() ? "Profile" : "Config";
 	}
 }

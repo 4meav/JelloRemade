@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.pvpcombat",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"EntityHitboxDebugRendererMixin",
+		"OverlayTextureMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

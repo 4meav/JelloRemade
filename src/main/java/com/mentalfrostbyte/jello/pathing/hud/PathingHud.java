@@ -52,7 +52,7 @@ public final class PathingHud {
      */
     static boolean pillCovers() {
         Client client = Client.getInstance();
-        return client != null && client.clientMode == ClientMode.JELLO && HudRegistry.get(StatusPill.ID) != null;
+        return client != null && client.clientMode.isJello() && HudRegistry.get(StatusPill.ID) != null;
     }
 
     private static boolean isResult(PathStatus status) {

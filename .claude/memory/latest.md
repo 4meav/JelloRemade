@@ -116,3 +116,48 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 ## 2026-12-11 ~14:50 PAUSED (user out of usage)
 - Main @fe287aa, build green. All lanes stopped/idle.
 - Resume list: F2 blur116 HUD-column fix (720p TabGUI/KeyStrokes, 17 world fails; see V-final-1445.md); V: unbound Hub key in keyboard fixture + recapture hud_after_screens with Escape, then re-run world ×4 configs; W1 batch UNCOMMITTED (card overlap in Jello, setRenderOverride, stale card after build, paused build -> IDLE) needs user OK in W1 session; then Phase 2 (remove harnesses, release jar, boot check).
+
+## 26.4 port checkpoint (2026-12-11, ~17:45)
+- Worktree `.claude/worktrees/port-264`, branch `port/26.4` (from 02c5202). Main stays 26.3; `release/26.3` branch kept.
+- Versions bumped (MC 26.4, fabric-api 0.169.3+26.4); fabric.mod.json `~26.4`. Uncommitted (classifier blocked the WIP commit; needs the user's OK).
+- Integrator fixed all non-render errors: moved RenderPipeline/ShaderSource/VertexFormat/RenderPipelines imports, MouseHandler xpos/ypos (classtweaker), MthCompat.clamp, SoundCompat.ui (forUI takes Holder), DyeCompat, KeyEvent repeat flag, extract*(graphics) signatures (mouse via graphics.mouseX()), HUD callbacks take only graphics, explosion packet lost knockback, SessionAccess discovery version id, ClientSuggestionContext, SeedWorld createForGenerator, StructureTemplate.createFromWorld.
+- F2 is porting the render layer in the same worktree: SigmaPipelines, Blur116, GlWorld, GuiMasks, WorldItems, FramebufferReadback, SigmaGuiElement, ChamsRenderTypes, TooltipPreviews (GUI_TEXTURED), RearViewRenderer.
+- Baritone: dev localRuntime now behind `-PwithBaritone` (jar pins ~26.3); nested copy expected to be skipped → FallbackPathing.
+- Temporary `-Xmaxerrs 5000` block at end of build.gradle (PORT-26.4 TEMP) — remove before merge.
+- Next: compile clean → boot on Vulkan → fix mixin apply failures → check Jello screens/world/HUD/ESP → ask user to commit + merge.
+
+## 2026-12-13: 26.4 port paused; stub modules dispatched
+- User: "i got it to work, no need to finish porting to 26.4." The port-264 worktree (branch port/26.4) is left uncommitted as-is. It compiles; boot failed on 6 mixin targets (checker at scratchpad mixcheck.py).
+- User asks: finish RearView camera settings, fix Waypoints, fix modules that can't be toggled. Cause: 20 registered modules are still @InDevelopment stubs.
+- Dispatched to owners (merge main @02c5202, build -x test only):
+  - W1: Waypoints
+  - M5: RearView FOV/Mirror/Position, plus BetterTab, Blur, ItemPhysics, NameProtect, Streaming
+  - M2: DebugSpeed, Unstuck, InvMove, Phase + modes
+  - M1: AutoLog
+  - M4: NewChunks
+  - M7: DiscordPresence, Murderer, NoteblockPlayer, PacketEssentials, CakeEater, GamePlay + modes, Disabler + modes
+  - M3: FastPlace
+- ~100 server-specific mode stubs (Fly/Speed/NoFall etc.) remain; not dispatched.
+
+## 2026-12-13: Jello Legit replaces Classic on the switch screen (uncommitted on main)
+- User: replace the Classic (Sigma) choice with a Jello flavour that has only PvP + utility/GUI modules a server like Hypixel allows (nothing for anarchy servers).
+- `ClientMode.LEGIT` + `ClientMode.isJello()` (true for JELLO and LEGIT); every Jello UI check now uses `isJello()`. CLASSIC code stays but is not offered on the switch screen.
+- Modules: `ModuleRegistry.createLegit()` (41: HUD/GUI, HitSounds, OldHitting, NoHurtCam, LowFire, Zoom, CustomFOV, Fullbright, cosmetics, AutoReconnect, DiscordPresence). New: `CPSCounter` ("CPS", GUI) and `ToggleSprint` (AutoSprint without Omni/KeepSprint/NoJumpDelay). Left out on purpose: AutoSprint, NoRender (blindness), FreeLook, RearView, NameTags, ESP, GamePlay (AutoL), Waypoints stub (Unspawn Positions), protect/anarchy modules, ChatCleaner.
+- Shared config/profiles: `ModuleManager.writeModules` keeps "mods" entries of modules the mode lacks (`writeModulesOver`), and `saveAll` keeps foreign module keybinds unless the key is reused, so Legit never wipes the full Jello setup.
+- Commands: `CommandManager.LEGIT_COMMANDS` whitelist (Brigadier `requires` + filtered getCommands).
+- Pathing: `SigmaPathingService.syncFlavour()`: Legit gets guide mode (arrow, no auto-walk) even with Baritone; Baritone `prefixControl`/`chatControl` locked off in memory via `BaritoneFactory.lockChatCommands`.
+- Switch-screen art: `assets/sigma/gui/loading/legit.png` ("Hypixel safe  Legit"), generated from jello.png.
+- Build green, 203/203 tests. Switch screen verified in a DevShot (`SigmaRemade-progress/legit/switch.png`). DevShot/capture frames after that came out all black, in Jello too; each black run logged M5's `mixin.visuals.ItemPhysicsState` IllegalClassLoadError (an interface inside the mixin package) during resource reload, which drops the user's resource packs. Confirmed pre-existing: untouched HEAD 02c5202 gives the same black frames + error.
+- Fixed (uncommitted): moved `ItemPhysicsState` to `jello/visuals/` (was in mixin package `mixin.visuals`). No more resource-reload error; captures render again. Scanned all mixin packages: no other non-mixin classes. Legit in-world capture checked: TabGUI shows only Player/Combat/Render/World/Misc, CPS box under KeyStrokes, ClickGUI has Gui/Combat/Render/World/Misc/Player panels (`SigmaRemade-progress/legit/world/`). Main moved to 2c13d4d meanwhile (M5/M7 merges by other sessions).
+- 2026-12-13 later: user asked to add FreeLook to Legit (done, `createLegit`, 42 modules) and for a researched list of PvP-client mods (Lunar, Badlion, Feather/Dawn, Laby) that could be added. List given in chat; waiting on which to build. Research notes: Lunar ~70 mods, Badlion ~100, Dawn (took over Feather May 2026) 100+, Laby Client (LabyMod renamed Oct 2026) 190+. Third-party lists tag Freelook/Perspective, Auto Text hotkeys and Badlion MiniMap as bannable on Hypixel. Hypixel's Allowed Modifications page returned 403 to the fetcher.
+- 2026-12-13: RearView added to Legit (user: keep RearView instead of building BehindYou). User asked to build EVERY other listed feature with parallel agents. 7 Sonnet Agent-tool agents in worktrees (branches `worktree-agent-*`, based on main 2c13d4d without the uncommitted Legit work), each commits to its branch and reports module FQNs for `createLegit()` + its fabric.mod.json mixin line:
+  - PVP-HUD `gui/pvp`: FPS, Ping, Memory, Clock, ServerAddress, Playtime, Stopwatch, PackDisplay, Saturation, ArmorStatus, PotionStatus, ItemCounter, Cooldowns
+  - PVP-COMBAT `combat/pvp`: ReachDisplay, ComboCounter, PvPInfo, MouseStrokes, TNTCountdown, HitColor, Hitbox; Kill Sounds option in HitSounds
+  - PVP-VISUALS `render/pvp`: Crosshair, ParticleChanger, GlintColorizer, ShinyPots, 2DItems, ClearGlass, MotionBlur, FogCustomizer, ColorSaturation, ChunkBorders
+  - PVP-TWEAKS `render/tweaks`: Scoreboard, BossBar, Titles, Overlays (legit NoRender), NameTag Tweaks, ItemCustomizer, BetterSounds; Tab Editor in BetterTab, Menu Blur in Blur
+  - PVP-CHAT `misc/hypixel`: Chat, AutoGG, AutoFriend, Quickplay, AutoTip, LevelHead (user's Hypixel API key), ToggleChat, BedwarsHUD, TeamView (visible teammates only)
+  - PVP-QOL `player/qol`: BlockInfo, Snaplook, SmartDisconnect, ScrollableTooltips, InventorySearch, LockSlots, AntiBreakingTools, UnfocusedFPS, MinimalBobbing, BorderlessFullscreen
+  - PVP-REPLAY `misc/replay` + `gui/impl/jello/replay`: recorder + viewer MVP
+  On completion: merge each branch (main has uncommitted Legit work; agents must not touch ModuleRegistry), register modules in createLegit, build, boot, capture. Merging/committing still needs the user's OK per global CLAUDE.md.
+- 2026-12-13 (later): all 7 PvP lanes merged into the WORKING TREE of main (uncommitted, on top of the Legit work; integrated and tested in scratch worktree first, then copied; src identical). 57 new modules registered in `ModuleRegistry.createLegit()` (Legit only, full Jello unchanged). Agent branches `worktree-agent-{a062918b,a056f244,ad53bb4a,a516020a,a95e22ed,a1fb8924,adcbbef6}...` still exist (not merged by git). Integrator fixes: Replay `LocalPlayerReplayMixin` crashed boot (isSpectator is declared on Player in 26.3) -> `PlayerReplayMixin` on Player; new `jello/hud/HudColumn` (registry-drawn boxes that are `HudColumn.Member` stack in the left module column after EventRender2DOffset via SigmaHudPass, wrap to new columns at window bottom; leave the column once moved in the editor). Build green 209 tests; boot with -Dsigma.mixin.audit=true clean; capture `D:\Projects\SigmaRemade-progress\legit\pvp\{hud,clickgui}.png` with 49+Replay enabled.
+  Not verified in-game: hit/combat visuals (Hit Color, TNT label, particles, Reach/Combo values), shaders (Motion Blur, Color Saturation), Glint/Clear Glass texture edits, chat hooks on a real server, Hypixel patterns, Replay recording/playback, Quickplay screen, LockSlots/InventorySearch UI. LevelHead API key stored unmasked (InputSetting has no masking).

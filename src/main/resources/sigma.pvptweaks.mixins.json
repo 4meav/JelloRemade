@@ -1,0 +1,20 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.pvptweaks",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"BossHealthOverlayAccessor",
+		"FirstPersonItemTweaksMixin",
+		"HudTweaksMixin",
+		"LivingEntityRendererTweaksMixin",
+		"PlayerTabOverlayTweaksMixin",
+		"SoundEngineVolumeMixin",
+		"SubmitNodeCollectionMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

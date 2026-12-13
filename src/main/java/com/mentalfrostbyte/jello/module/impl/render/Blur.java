@@ -11,7 +11,9 @@ import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -21,7 +23,9 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * same blur as the ClickGUI and "Menu Blur") behind the in-world screens that 26.3 leaves sharp: chat, and the death
  * screen if asked. Pause and container screens are Menu Blur's, and Sigma screens run their own blur; this module
  * leaves both alone. The blur fades in and out on the snappy spring Menu Blur uses. Runs at the world pass, as Menu
- * Blur does.
+ * Blur does. "Menus" (off by default) also blurs behind the pause menu, inventory and containers when Menu Blur does
+ * not already (it is off, or the client mode is not Jello); where Menu Blur covers a screen, this module still leaves it
+ * alone.
  */
 public class Blur extends Module {
     private final Spring level = new Spring(Spring.SNAPPY, 0.0F);
@@ -32,6 +36,7 @@ public class Blur extends Module {
         super(ModuleCategory.RENDER, "Blur", "Blurs the background behind screens");
         this.registerSetting(new BooleanSetting("Chat", "Blur the world behind the chat", true));
         this.registerSetting(new BooleanSetting("Death screen", "Blur the world behind the death screen", false));
+        this.registerSetting(new BooleanSetting("Menus", "Blur the world behind the pause menu, inventory and containers, also where Menu Blur is off", false));
         this.registerSetting(new NumberSetting<Integer>("Radius", "How strong the blur is", 20.0F, 2.0F, 40.0F, 1.0F));
     }
 
@@ -79,7 +84,9 @@ public class Blur extends Module {
         }
 
         return screen instanceof ChatScreen && this.getBooleanValueFromSettingName("Chat")
-                || screen instanceof DeathScreen && this.getBooleanValueFromSettingName("Death screen");
+                || screen instanceof DeathScreen && this.getBooleanValueFromSettingName("Death screen")
+                || (screen instanceof PauseScreen pause && pause.showsPauseMenu() || screen instanceof AbstractContainerScreen<?>)
+                && this.getBooleanValueFromSettingName("Menus");
     }
 
     private void drop(boolean clearBlur) {

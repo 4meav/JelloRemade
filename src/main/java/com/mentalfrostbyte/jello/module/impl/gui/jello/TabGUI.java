@@ -111,6 +111,9 @@ public class TabGUI extends Module {
         if (this.isEnabled() && mc.player != null && mc.level != null) {
             if (!HudState.isDebugOpen()) {
                 if (!HudState.isHudHidden() && this.hudElement.isShown()) {
+                    if (this.field23792.isEmpty()) {
+                        this.field23792 = this.method16597();
+                    }
                     this.field23771 = 5 * this.field23778 + this.field23779;
                     float var4 = Math.abs((float) this.method16592() - this.field23787);
                     boolean var5 = (float) this.method16592() - this.field23787 < 0.0F;
@@ -346,6 +349,11 @@ public class TabGUI extends Module {
         var3.add(ModuleCategory.RENDER);
         var3.add(ModuleCategory.WORLD);
         var3.add(ModuleCategory.MISC);
+        // Jello Legit has no Movement or Item modules: list only categories that have some (Jello has them all).
+        // Built when first drawn (modules are not registered yet when this module is constructed).
+        if (Client.getInstance().moduleManager != null) {
+            var3.removeIf(category -> Client.getInstance().moduleManager.getModulesByCategory(category).isEmpty());
+        }
         return var3;
     }
 

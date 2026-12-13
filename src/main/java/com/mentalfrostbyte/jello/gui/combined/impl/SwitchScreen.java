@@ -38,10 +38,11 @@ public class SwitchScreen extends Screen {
 
         FadedImage none;
         FadedImage jello;
-        FadedImage classic;
+        FadedImage legit;
 
         this.addToList(none = new FadedImage(this, "pb", x, y, bigWidth, bigHeight, Resources.noaddonsPNG));
-        this.addToList(classic = new FadedImage(this, "pb2", x, bigHeight + y + 9, smallWidth, smallHeight, Resources.sigmaLigmaPNG));
+        // Jello Legit (Hypixel-safe modules only) took Classic's place.
+        this.addToList(legit = new FadedImage(this, "pb2", x, bigHeight + y + 9, smallWidth, smallHeight, Resources.legitPNG));
         this.addToList(jello = new FadedImage(this, "pb3", x + smallWidth + 9, bigHeight + y + 9, smallWidth, smallHeight, Resources.jelloPNG));
 
         none.onClick((var0, var1) -> {
@@ -54,8 +55,8 @@ public class SwitchScreen extends Screen {
             Minecraft.getInstance().gui.setScreen(new TitleScreen());
         });
 
-        classic.onClick((var0, var1) -> {
-            Client.getInstance().setupClient(ClientMode.CLASSIC);
+        legit.onClick((var0, var1) -> {
+            Client.getInstance().setupClient(ClientMode.LEGIT);
             Minecraft.getInstance().gui.setScreen(new TitleScreen());
         });
 

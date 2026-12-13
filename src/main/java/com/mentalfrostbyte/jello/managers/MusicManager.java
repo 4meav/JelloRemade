@@ -188,7 +188,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
     @EventTarget
     public void onRender2D(EventRender2DOffset event) {
-        if (Client.getInstance().clientMode == ClientMode.JELLO) {
+        if (Client.getInstance().clientMode.isJello()) {
             double[] var4 = this.playing ? this.latestVisualizerFrame() : null;
             if (var4 != null) {
                 if (this.amplitudes.isEmpty()) {

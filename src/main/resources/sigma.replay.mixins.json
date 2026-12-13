@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.replay",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ConnectionReplayMixin",
+		"PlayerReplayMixin",
+		"PacketDecoderMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

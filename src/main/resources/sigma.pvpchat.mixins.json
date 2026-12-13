@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.pvpchat",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ChatComponentChatMixin",
+		"EntityRenderStateNameLinesMixin",
+		"EntityRendererNameLinesMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

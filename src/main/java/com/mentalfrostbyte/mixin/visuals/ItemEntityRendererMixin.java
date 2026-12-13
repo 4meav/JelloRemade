@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.mixin.visuals;
 
+import com.mentalfrostbyte.jello.visuals.ItemPhysicsState;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mentalfrostbyte.jello.module.impl.render.ItemPhysics;
