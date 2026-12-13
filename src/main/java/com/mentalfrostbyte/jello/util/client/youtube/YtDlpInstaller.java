@@ -100,6 +100,21 @@ public final class YtDlpInstaller {
      *
      * @return the installed executable
      */
+    /** The latest yt-dlp release's tag (e.g. {@code 2026.11.30}), from GitHub's /latest redirect. */
+    public static String latestTag() throws IOException, InterruptedException {
+        return latestTag(HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build());
+    }
+
+    private static String latestTag(HttpClient noRedirects) throws IOException, InterruptedException {
+        HttpResponse<Void> latest = noRedirects.send(request(RELEASES + "/latest"), HttpResponse.BodyHandlers.discarding());
+        String location = latest.headers().firstValue("location").orElse("");
+        Matcher matcher = TAG.matcher(location);
+        if (latest.statusCode() / 100 != 3 || !matcher.matches()) {
+            throw new IOException("Could not find the latest yt-dlp release (HTTP " + latest.statusCode() + ")");
+        }
+        return matcher.group(1);
+    }
+
     public static Path install() throws IOException, InterruptedException {
         String os = System.getProperty("os.name", "");
         String arch = System.getProperty("os.arch", "");
@@ -107,14 +122,7 @@ public final class YtDlpInstaller {
         HttpClient client = HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NORMAL).build();
 
         // 1. The latest release's tag (GitHub redirects /latest to /tag/<tag>).
-        HttpResponse<Void> latest = noRedirects.send(request(RELEASES + "/latest"), HttpResponse.BodyHandlers.discarding());
-        String location = latest.headers().firstValue("location").orElse("");
-        Matcher matcher = TAG.matcher(location);
-        if (latest.statusCode() / 100 != 3 || !matcher.matches()) {
-            throw new IOException("Could not find the latest yt-dlp release (HTTP " + latest.statusCode() + ")");
-        }
-
-        String tag = matcher.group(1);
+        String tag = latestTag(noRedirects);
         String base = RELEASES + "/download/" + tag + "/";
 
         // 2. That release's checksums.

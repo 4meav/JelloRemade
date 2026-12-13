@@ -105,3 +105,14 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 | P1 leftovers, P2, anti-aliasing calibration | day 2+ |
 - 2026-12-11 06:30 parity decision (integrator, from user's "look exactly like the older client"): modules that existed in 1.16 keep their 1.16 display name, own row and default state; renames keep a config alias. Sent: M7 ChatCleaner (was "BetterChat"), M5 NoHurtCam (+CameraNoClip/"CameraTweaks"). Animation frames report-only, except the switch-screen fade-in (C2).
 - 08:00 V parity (main e7b62f5): menus 20/31 all configs, music 12/12 @1080p, clickgui shared rows 5/33, world 0/50 (MiniMap blocked on W1 commit). Routed: B minified text -> 1.16 LINEAR bitmap (decision), C2 alt manager skin/avatars, M6 toast x @720p, F4 music 1px @720p, M4 ESP on-off (search/tracers/xray). screens/maps excluded (intentional UX). All 17 1.16 renames landed (docs by F3). Main tip c88f1d1 + V merge 1340f4e. Still waiting: user "commit" in W1; user OK for DiscordPresence test.
+
+## 2026-12-11 ~14:00 checkpoint
+- W1 merged (73f3f0c) after user approved W1's commit in its session. Build green; boot check clean (Sigma loaded, sound engine started; only vanilla OSHI perf-counter + dev Realms noise).
+- Merged since 08:00: M4 ESP parity complete, C2 alt preview (mipmap + 26.3 skin kept, report-only), V fixtures/pinned skin/offline capture (-PcaptureOffline in build.gradle), B smooth-point tessellation (all settled ClickGUI shots pass at s2).
+- Routed: M6 enable MiniMap on W1 tiles; W2 mapTile forwarders + route registration; F3 SCHEM -> PathingService.buildSchematic, delete schematic/baritone; W1 RouteOverlay.install (needs user OK in W1 session to commit).
+- Then: V final full run (all scenarios, 4 configs, offline) -> Phase 2 harness removal + release jar.
+- DiscordPresence live test: user said skip.
+
+## 2026-12-11 ~14:50 PAUSED (user out of usage)
+- Main @fe287aa, build green. All lanes stopped/idle.
+- Resume list: F2 blur116 HUD-column fix (720p TabGUI/KeyStrokes, 17 world fails; see V-final-1445.md); V: unbound Hub key in keyboard fixture + recapture hud_after_screens with Escape, then re-run world ×4 configs; W1 batch UNCOMMITTED (card overlap in Jello, setRenderOverride, stale card after build, paused build -> IDLE) needs user OK in W1 session; then Phase 2 (remove harnesses, release jar, boot check).

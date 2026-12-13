@@ -11,6 +11,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.RearView;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.ShulkerInfo;
 import com.mentalfrostbyte.jello.module.impl.player.OldHitting;
 import com.mentalfrostbyte.jello.module.impl.render.CameraNoClip;
@@ -32,7 +33,9 @@ import com.mentalfrostbyte.jello.module.impl.world.Weather;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
+import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.visuals.CameraController;
+import com.mentalfrostbyte.jello.visuals.RearViewRenderer;
 import com.mentalfrostbyte.jello.visuals.VisualsHooks;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
@@ -83,13 +86,13 @@ public final class VisualsSelfTest {
     private static final List<Class<? extends Module>> TESTED = List.of(
             Zoom.class, Freecam.class, FreeLook.class, CameraNoClip.class, Cape.class, Fullbright.class,
             Weather.class, TimeChanger.class, NoRender.class, NoHurtCam.class, AntiBlind.class, LowFire.class,
-            NoServerInfo.class, OldHitting.class, ShulkerInfo.class);
+            NoServerInfo.class, OldHitting.class, ShulkerInfo.class, RearView.class);
 
     /** Every M5 module, for the title-screen toggle check (the in-development ones refuse to turn on). */
     private static final List<Class<? extends Module>> ALL_M5 = List.of(
             Zoom.class, Freecam.class, FreeLook.class, CameraNoClip.class, Cape.class, Fullbright.class, Weather.class,
             NoRender.class, NoHurtCam.class, AntiBlind.class, LowFire.class, NoServerInfo.class, OldHitting.class,
-            ShulkerInfo.class, NameProtect.class, Streaming.class, ItemPhysics.class);
+            ShulkerInfo.class, NameProtect.class, Streaming.class, ItemPhysics.class, RearView.class);
 
     /** {@code SIGMA_M5_TEST_MODE=classic}: only the title-screen checks, in the Classic mode, then quit. */
     private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
@@ -109,6 +112,15 @@ public final class VisualsSelfTest {
     private static Vec3 playerStart = Vec3.ZERO;
     private static float fovVanilla;
     private static float playerYaw;
+    /** Easing samples: {ms since the change, progress 0..1}. */
+    private static final List<double[]> samples = new ArrayList<>();
+    private static long sampleStart;
+    private static double sampleFrom;
+    private static Vec3 rearStart = Vec3.ZERO;
+    private static int[] windowBefore = new int[3];
+    private static int framesAt;
+    private static int passesAt;
+    private static int fpsBefore;
 
     private record Step(int delay, Consumer<Minecraft> action) {
     }
@@ -265,9 +277,19 @@ public final class VisualsSelfTest {
             shot("02a-basefov-100");
         });
 
-        // Zoom
-        then(1, mc -> module(Zoom.class).setState(true));
-        then(30, mc -> {
+        // Zoom: FOV and mouse sensitivity follow a critically damped spring (about 200 ms), in and out.
+        then(1, mc -> {
+            module(Zoom.class).setState(true);
+            startSamples();
+        });
+        sampleEachTick(8, mc -> Math.log(VisualsHooks.zoom()) / Math.log(4.0));
+        then(0, mc -> {
+            checkEasing("zoom in", 120.0, 300.0);
+            float expected = fovVanilla * 100.0F / mc.options.fov().get();
+            check(Math.abs(VisualsHooks.zoom() * mc.gameRenderer.mainCamera().getFov() / expected - 1.0F) < 0.01F,
+                    "mouse sensitivity divisor (" + VisualsHooks.zoom() + ") is the camera's current zoom");
+        });
+        then(10, mc -> {
             check(VisualsHooks.zoom() > 3.5F, "zoom eased to " + VisualsHooks.zoom() + " (setting 4)");
             float expected = fovVanilla * 100.0F / mc.options.fov().get() / VisualsHooks.zoom();
             float fov = mc.gameRenderer.mainCamera().getFov();
@@ -276,8 +298,20 @@ public final class VisualsSelfTest {
         });
         then(1, mc -> {
             module(Zoom.class).setState(false);
-            VisualsHooks.baseFov = -1.0F;
             check(VisualsHooks.zoomTarget == 1.0F, "zoom target reset to 1 on disable");
+            startSamples();
+        });
+        sampleEachTick(8, mc -> 1.0 - Math.log(VisualsHooks.zoom()) / Math.log(4.0));
+        then(0, mc -> checkEasing("zoom out", 120.0, 300.0));
+        then(1, mc -> {
+            setValue(Zoom.class, "Smooth", false);
+            module(Zoom.class).setState(true);
+        });
+        then(0, mc -> {
+            check(Math.abs(VisualsHooks.zoom() - 4.0F) < 0.001F, "Zoom with Smooth off snaps to 4 in one tick (" + VisualsHooks.zoom() + ")");
+            module(Zoom.class).setState(false);
+            setValue(Zoom.class, "Smooth", true);
+            VisualsHooks.baseFov = -1.0F;
         });
         then(30, mc -> {
             float fov = mc.gameRenderer.mainCamera().getFov();
@@ -290,9 +324,18 @@ public final class VisualsSelfTest {
             module(Freecam.class).setState(true);
             check(VisualsHooks.camera != null && VisualsHooks.camera.kind() == CameraController.Kind.FREECAM, "freecam installs a camera");
             mc.options.keyJump.setDown(true);
+            startSamples();
         });
-        then(6, mc -> {
+        // Smooth flight: the speed eases up while the key is held, then glides down once it is let go.
+        sampleEachTick(6, mc -> VisualsHooks.camera == null ? 0.0 : VisualsHooks.camera.velocity() / VisualsHooks.camera.speed());
+        then(0, mc -> {
             mc.options.keyJump.setDown(false);
+            checkRamp("freecam speeds up", false);
+            startSamples();
+        });
+        sampleEachTick(6, mc -> VisualsHooks.camera == null ? 0.0 : VisualsHooks.camera.velocity() / VisualsHooks.camera.speed());
+        then(0, mc -> {
+            checkRamp("freecam glides to a stop", true);
             CameraController camera = VisualsHooks.camera;
             double rise = camera == null ? 0.0 : camera.position(1.0F).y - mc.player.getEyeY();
             check(rise > 3.0, "freecam camera rose " + String.format("%.1f", rise) + " blocks above the eyes");
@@ -305,7 +348,32 @@ public final class VisualsSelfTest {
         then(10, mc -> shot("03-freecam"));
         then(1, mc -> {
             module(Freecam.class).setState(false);
-            check(VisualsHooks.camera == null, "freecam removes the camera on disable");
+            CameraController camera = VisualsHooks.camera;
+            check(camera != null && camera.isReturning() && !camera.capturesMovement() && !camera.capturesLook(),
+                    "freecam off: the camera glides back while the player already has the keys and mouse");
+            sampleFrom = mc.gameRenderer.mainCamera().position().distanceTo(mc.player.getEyePosition());
+            startSamples();
+        });
+        sampleEachTick(8, mc -> 1.0 - mc.gameRenderer.mainCamera().position().distanceTo(mc.player.getEyePosition()) / sampleFrom);
+        then(0, mc -> {
+            checkEasing("freecam returns to the player's eyes from " + String.format("%.1f", sampleFrom) + " blocks", 80.0, 300.0);
+            check(VisualsHooks.camera == null, "freecam removes the camera once it is back");
+            check(mc.gameRenderer.mainCamera().position().distanceTo(mc.player.getEyePosition()) < 0.01,
+                    "the view ends exactly at the eyes");
+        });
+        then(1, mc -> {
+            setValue(Freecam.class, "Smooth", false);
+            module(Freecam.class).setState(true);
+            mc.options.keyJump.setDown(true);
+        });
+        then(0, mc -> {
+            mc.options.keyJump.setDown(false);
+            CameraController camera = VisualsHooks.camera;
+            check(camera != null && Math.abs(camera.velocity() / camera.speed() - 1.0) < 0.001,
+                    "Freecam with Smooth off flies at full speed from the first tick");
+            module(Freecam.class).setState(false);
+            check(VisualsHooks.camera == null, "Freecam with Smooth off drops the camera at once (1.16)");
+            setValue(Freecam.class, "Smooth", true);
         });
 
         // FreeLook: a mouse turn moves the camera, not the player.
@@ -497,7 +565,223 @@ public final class VisualsSelfTest {
             module(ShulkerInfo.class).setState(false);
         });
 
+        buildRearViewSteps();
         then(20, VisualsSelfTest::finish);
+    }
+
+    /**
+     * RearView: a red wall behind the player and a blue one in front, on a platform at y 200 (away from the other
+     * steps), checked from the pixels at 720p and 1080p, GUI scale 2 and 4: the frame shows what is behind (red), with no
+     * hand or HUD in it, at 1.16's place and size with the window's aspect ratio, re-rendered every frame, hidden under
+     * screens unless "Show in GUI", from the eyes in third person too, and gone once off.
+     */
+    private static void buildRearViewSteps() {
+        then(1, mc -> {
+            rearStart = mc.player.position();
+            windowBefore = new int[]{mc.getWindow().getWidth(), mc.getWindow().getHeight(), mc.options.guiScale().get()};
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            command(mc, "tp @p ~ 200 ~ 0 0");
+        });
+        then(10, mc -> {
+            command(mc, "execute at @p run fill ~-2 ~-1 ~-2 ~2 ~-1 ~2 minecraft:stone");
+            command(mc, "execute at @p run fill ~-12 ~-6 ~-3 ~12 ~8 ~-3 minecraft:red_concrete");
+            command(mc, "execute at @p run fill ~-12 ~-6 ~4 ~12 ~8 ~4 minecraft:blue_concrete");
+            command(mc, "tp @p ~ ~ ~ 0 0");
+            resize(mc, 1280, 720, 2);
+        });
+        then(40, mc -> {
+            fpsBefore = mc.getFps();
+            module(RearView.class).setState(true);
+            check(module(RearView.class).isEnabled(), "RearView turns on");
+        });
+        then(20, mc -> {
+            framesAt = RearViewRenderer.frames;
+            passesAt = RearViewRenderer.passes;
+        });
+        then(20, mc -> {
+            int frames = RearViewRenderer.frames - framesAt;
+            int passes = RearViewRenderer.passes - passesAt;
+            check(frames > 0 && passes >= frames * 0.95, "rear view re-rendered every frame: " + passes + " passes in " + frames + " frames");
+            record(true, "FPS " + fpsBefore + " before RearView, " + mc.getFps() + " with it (1.16 also drew the world twice)");
+            rearShot("16-rearview-1280x720-s2", true, false);
+        });
+        then(1, mc -> resize(mc, 1920, 1080, 2));
+        then(20, mc -> rearShot("16b-rearview-1920x1080-s2", true, false));
+        then(1, mc -> resize(mc, 1920, 1080, 4));
+        then(20, mc -> rearShot("16c-rearview-1920x1080-s4", true, false));
+        then(1, mc -> resize(mc, 1280, 720, 4));
+        then(20, mc -> rearShot("16d-rearview-1280x720-s4", true, false));
+        then(1, mc -> {
+            resize(mc, 1280, 720, 2);
+            setValue(RearView.class, "Size", 600);
+        });
+        then(20, mc -> rearShot("16e-rearview-size600", true, false));
+        then(1, mc -> {
+            setValue(RearView.class, "Size", 400);
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        });
+        then(20, mc -> rearShot("16f-rearview-third-person", true, false));
+        then(1, mc -> {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            mc.gui.setScreen(new TooltipScreen(new ItemStack(Items.COOKED_BEEF)));
+        });
+        then(20, mc -> rearShot("16g-rearview-screen-open", false, false));
+        then(1, mc -> setValue(RearView.class, "Show in GUI", true));
+        then(20, mc -> rearShot("16h-rearview-show-in-gui", true, true));
+        then(1, mc -> {
+            mc.gui.setScreen(null);
+            setValue(RearView.class, "Show in GUI", false);
+            module(RearView.class).setState(false);
+        });
+        then(10, mc -> rearShot("16i-rearview-off", false, false));
+        then(1, mc -> {
+            command(mc, "execute at @p run fill ~-12 ~-6 ~-3 ~12 ~8 ~4 minecraft:air");
+            command(mc, "tp @p " + rearStart.x + " " + rearStart.y + " " + rearStart.z);
+            resize(mc, windowBefore[0], windowBefore[1], windowBefore[2]);
+        });
+    }
+
+    private static void resize(Minecraft mc, int width, int height, int guiScale) {
+        mc.getWindow().setWindowed(width, height);
+        mc.options.guiScale().set(guiScale);
+        mc.resizeGui();
+    }
+
+    /**
+     * Screenshot plus pixel checks of the rear-view frame. {@code shown}: the frame is up, at 1.16's place and size,
+     * and shows the red wall behind (strictly red inside, so a hand or HUD in it fails; {@code dimmed} allows a
+     * screen's darkened background over it). Not shown: no red where the frame would be.
+     */
+    private static void rearShot(String name, boolean shown, boolean dimmed) {
+        Minecraft mc = Minecraft.getInstance();
+        int size = (int) module(RearView.class).getNumberValueBySettingName("Size");
+        float scale = SigmaFrame.scaleFactor;
+        Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
+            int width = image.getWidth();
+            int height = image.getHeight();
+            int sigmaHeight = (int) ((float) size / ((float) width / (float) height));
+            int x0 = Math.round(width - (10 + size) * scale);
+            int y0 = Math.round(height - (10 + sigmaHeight) * scale);
+            int x1 = Math.round(width - 10 * scale);
+            int y1 = Math.round(height - 10 * scale);
+            double inside = share(image, x0 + 6, y0 + 6, x1 - 6, y1 - 6, dimmed ? 1 : 0);
+            String where = name + " (" + width + "x" + height + ", GUI " + mc.options.guiScale().get() + ")";
+            if (shown) {
+                check(inside >= (dimmed ? 0.8 : 0.98), where + ": the frame shows the wall behind, "
+                        + String.format("%.1f%%", inside * 100.0) + " red" + (dimmed ? " (under the screen's dimming)" : ", nothing else in it"));
+                int[] box = redBox(image, width / 2, height / 2, width, height);
+                int slack = dimmed ? 8 : 3;
+                boolean placed = box != null && Math.abs(box[0] - x0) <= slack && Math.abs(box[1] - y0) <= slack
+                        && Math.abs(box[2] - x1) <= slack && Math.abs(box[3] - y1) <= slack;
+                check(placed, where + ": frame at " + (box == null ? "nowhere" : box[0] + "," + box[1] + " to " + box[2] + "," + box[3])
+                        + ", expected " + x0 + "," + y0 + " to " + x1 + "," + y1 + " (Size " + size + ", window aspect)");
+                if (!dimmed) {
+                    double front = share(image, x0 - 40, y0 + 10, x0 - 12, y1 - 10, 2);
+                    check(front >= 0.95, where + ": the main view beside it still shows the wall in front, "
+                            + String.format("%.1f%%", front * 100.0) + " blue");
+                }
+            } else {
+                check(inside < 0.02, where + ": no rear view (" + String.format("%.1f%%", inside * 100.0) + " red where it would be)");
+            }
+            save(name, image);
+        });
+    }
+
+    /** Share of pixels in the rectangle that are red (kind 0), dimmed red (1) or blue (2). ARGB pixels. */
+    private static double share(NativeImage image, int x0, int y0, int x1, int y1, int kind) {
+        int hits = 0;
+        int total = 0;
+        for (int y = Math.max(0, y0); y < Math.min(image.getHeight(), y1); y++) {
+            for (int x = Math.max(0, x0); x < Math.min(image.getWidth(), x1); x++) {
+                int argb = image.getPixel(x, y);
+                int r = argb >> 16 & 0xFF;
+                int g = argb >> 8 & 0xFF;
+                int b = argb & 0xFF;
+                boolean hit = switch (kind) {
+                    case 0 -> r > 90 && r > g + 50 && r > b + 50;
+                    case 1 -> r > 25 && r > g + 15 && r > b + 15;
+                    default -> b > 80 && b > r + 40 && b > g + 30;
+                };
+                hits += hit ? 1 : 0;
+                total++;
+            }
+        }
+        return total == 0 ? 0.0 : (double) hits / total;
+    }
+
+    /** Bounding box {x0, y0, x1, y1} (exclusive end) of strictly red pixels in the given part of the image. */
+    private static int @Nullable [] redBox(NativeImage image, int fromX, int fromY, int toX, int toY) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = -1;
+        int maxY = -1;
+        for (int y = fromY; y < toY; y++) {
+            for (int x = fromX; x < toX; x++) {
+                int argb = image.getPixel(x, y);
+                int r = argb >> 16 & 0xFF;
+                int g = argb >> 8 & 0xFF;
+                int b = argb & 0xFF;
+                if (r > 90 && r > g + 50 && r > b + 50) {
+                    minX = Math.min(minX, x);
+                    minY = Math.min(minY, y);
+                    maxX = Math.max(maxX, x);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        return maxX < 0 ? null : new int[]{minX, minY, maxX + 1, maxY + 1};
+    }
+
+    private static void startSamples() {
+        samples.clear();
+        sampleStart = System.nanoTime();
+    }
+
+    /** One sample per tick for {@code ticks} ticks: {ms since {@link #startSamples}, value}. */
+    private static void sampleEachTick(int ticks, java.util.function.ToDoubleFunction<Minecraft> value) {
+        for (int i = 0; i < ticks; i++) {
+            then(0, mc -> samples.add(new double[]{(System.nanoTime() - sampleStart) / 1.0E6, value.applyAsDouble(mc)}));
+        }
+    }
+
+    /**
+     * Progress samples (0 = start, 1 = there) of an eased change: not a jump (the first sample, a tick in, is part of the
+     * way), never past the end or backwards, 95% reached between {@code min95} and {@code max95} ms, done by the last.
+     */
+    private static void checkEasing(String what, double min95, double max95) {
+        double previous = 0.0;
+        boolean monotonic = true;
+        double max = 0.0;
+        double at95 = Double.NaN;
+        double previousMs = 0.0;
+        StringBuilder trace = new StringBuilder();
+        for (double[] sample : samples) {
+            double p = sample[1];
+            monotonic &= p >= previous - 0.002;
+            max = Math.max(max, p);
+            if (Double.isNaN(at95) && p >= 0.95) {
+                at95 = previous >= 0.95 ? sample[0] : previousMs + (sample[0] - previousMs) * (0.95 - previous) / Math.max(1.0E-6, p - previous);
+            }
+            trace.append(String.format(" %.0fms:%.2f", sample[0], p));
+            previous = p;
+            previousMs = sample[0];
+        }
+        double first = samples.isEmpty() ? 1.0 : samples.getFirst()[1];
+        double last = samples.isEmpty() ? 0.0 : samples.getLast()[1];
+        check(first > 0.02 && first < 0.8 && monotonic && max <= 1.002 && last >= 0.99 && at95 >= min95 && at95 <= max95,
+                what + ": eased, 95% at " + String.format("%.0f", at95) + " ms (" + (int) min95 + "-" + (int) max95 + "), no overshoot;" + trace);
+    }
+
+    /** Freecam speed samples (share of full speed): speeding up, or gliding down after the key is let go. */
+    private static void checkRamp(String what, boolean down) {
+        StringBuilder trace = new StringBuilder();
+        for (double[] sample : samples) {
+            trace.append(String.format(" %.0fms:%.2f", sample[0], sample[1]));
+        }
+        double first = samples.isEmpty() ? 0.0 : samples.getFirst()[1];
+        double last = samples.isEmpty() ? 0.0 : samples.getLast()[1];
+        boolean eased = down ? first > 0.2 && first < 0.8 && last < 0.05 : first > 0.2 && first < 0.8 && last > 0.95;
+        check(eased, what + " over ~200 ms;" + trace);
     }
 
     private static void finish(Minecraft mc) {

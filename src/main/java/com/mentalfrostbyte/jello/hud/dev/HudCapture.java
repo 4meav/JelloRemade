@@ -564,6 +564,10 @@ public final class HudCapture {
         STEPS.add(new Step(23400, () -> capture(mc, "activemods_suffix_before")));
         STEPS.add(new Step(23500, () -> suffixText = "1,234 / 5,000 blocks"));
         STEPS.add(new Step(23650, () -> capture(mc, "activemods_suffix_glide")));
+        for (int ms : new int[]{40, 100, 200, 300, 450}) {
+            String name = String.format("activemods_seq_reorder_%04d", ms);
+            STEPS.add(new Step(23500 + ms + (ms == 150 ? 1 : 0), () -> capture(mc, name)));
+        }
         STEPS.add(new Step(24300, () -> capture(mc, "activemods_suffix")));
         STEPS.add(new Step(24400, () -> {
             activeModsSuffixTest(false);
@@ -607,7 +611,23 @@ public final class HudCapture {
             mc.options.renderDistance().set(4);
             mc.options.broadcastOptions();
         }));
-        STEPS.add(new Step(44000, () -> {
+        // Ping/TPS element (off by default), under Coords.
+        STEPS.add(new Step(44000, () -> setModule("ServerInfo HUD", true)));
+        STEPS.add(new Step(46500, () -> capture(mc, "serverinfo")));
+        STEPS.add(new Step(46600, () -> setModule("ServerInfo HUD", false)));
+        // ActiveMods: a row slides in with its switch-on glow while the rows under it glide down, then slides out.
+        STEPS.add(new Step(47000, () -> capture(mc, "activemods_seq_on_0000")));
+        STEPS.add(new Step(47100, () -> setModule("AutoReconnect", true)));
+        for (int ms : new int[]{40, 80, 120, 160, 200, 260, 330, 450, 700}) {
+            String name = String.format("activemods_seq_on_%04d", ms);
+            STEPS.add(new Step(47100 + ms, () -> capture(mc, name)));
+        }
+        STEPS.add(new Step(48500, () -> setModule("AutoReconnect", false)));
+        for (int ms : new int[]{40, 80, 120, 160, 200, 260, 330, 450, 700}) {
+            String name = String.format("activemods_seq_off_%04d", ms);
+            STEPS.add(new Step(48500 + ms, () -> capture(mc, name)));
+        }
+        STEPS.add(new Step(49500, () -> {
         }));
     }
 
@@ -696,14 +716,8 @@ public final class HudCapture {
             java.lang.reflect.Field listField = activeMods.getClass().getDeclaredField("activeModules");
             listField.setAccessible(true);
             List<Module> list = (List<Module>) listField.get(activeMods);
-            java.util.Map<Module, com.mentalfrostbyte.jello.gui.base.animations.Animation> animations =
-                    ((com.mentalfrostbyte.jello.module.impl.gui.jello.ActiveMods) activeMods).animations;
             if (add) {
                 SUFFIX_TEST.enabled = true;
-                com.mentalfrostbyte.jello.gui.base.animations.Animation animation =
-                        new com.mentalfrostbyte.jello.gui.base.animations.Animation(150, 150,
-                                com.mentalfrostbyte.jello.gui.base.animations.Animation.Direction.FORWARDS);
-                animations.put(SUFFIX_TEST, animation);
                 // Where ActiveMods' name-width sort puts it.
                 int width = com.mentalfrostbyte.jello.util.client.render.ResourceRegistry.JelloLightFont20.getWidth(SUFFIX_TEST.getName());
                 int index = 0;
@@ -715,7 +729,6 @@ public final class HudCapture {
             } else {
                 SUFFIX_TEST.enabled = false;
                 list.remove(SUFFIX_TEST);
-                animations.remove(SUFFIX_TEST);
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
             Client.logger.error("HUD capture: suffix test failed", e);
