@@ -62,6 +62,8 @@ public final class HudCapture {
     private static final String OUT = System.getenv("SIGMA_HUD_CAPTURE");
     /** {@code classic} runs lane V's classic.txt HUD part instead of jello-world.txt. */
     private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
+    /** {@code stats} plays a short session (mine, place, fight, travel, a totem and a death) and captures the Stats dashboard. */
+    private static final boolean STATS = "stats".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
     private static final String WORLD = "m6-hud-capture";
     private static final String[] JELLO_MODULES = {
             "TabGUI", "ActiveMods", "MiniMap", "KeyStrokes", "Compass", "Coords", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
@@ -161,7 +163,11 @@ public final class HudCapture {
                     command(mc, "time set 6000");
                     command(mc, "tp @s 0.5 80 0.5 0 0");
                 } else if (worldTicks == 80) {
-                    buildScenario(mc);
+                    if (STATS) {
+                        buildStatsScenario(mc);
+                    } else {
+                        buildScenario(mc);
+                    }
                     mark = System.currentTimeMillis();
                     stage = 2;
                 }
@@ -662,6 +668,118 @@ public final class HudCapture {
         STEPS.add(new Step(68500, () -> capture(mc, "notify_settings")));
         STEPS.add(new Step(68700, () -> hostEscape(mc)));
         STEPS.add(new Step(69000, () -> {
+        }));
+    }
+
+    /** A short real session for the Stats dashboard, then the dashboard on Session and on All time. */
+    private static void buildStatsScenario(Minecraft mc) {
+        STEPS.add(new Step(0, () -> {
+            mc.options.renderDistance().set(8);
+            mc.options.broadcastOptions();
+            command(mc, "forceload add 1980 1980 2030 2100");
+            command(mc, "gamemode creative");
+            command(mc, "tp @s 2000.5 61 2000.5 0 0");
+            command(mc, "spawnpoint @s 2000 61 2000");
+            command(mc, "fill 1995 61 1995 2010 66 2100 air");
+            command(mc, "fill 1996 60 2000 2004 60 2140 minecraft:grass_block");
+            command(mc, "kill @e[type=!player]");
+        }));
+        String[] ores = {"stone", "coal_ore", "iron_ore", "diamond_ore", "stone", "deepslate"};
+        STEPS.add(new Step(1500, () -> {
+            for (int i = 0; i < ores.length; i++) {
+                command(mc, "setblock " + (1998 + i) + " 61 1997 minecraft:" + ores[i]);
+                command(mc, "setblock " + (1998 + i) + " 62 1997 minecraft:" + ores[(i + 2) % ores.length]);
+            }
+        }));
+        for (int i = 0; i < 12; i++) {
+            net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(1998 + i % 6, 61 + i / 6, 1997);
+            STEPS.add(new Step(2500 + i * 150L, () -> mc.gameMode.startDestroyBlock(pos, net.minecraft.core.Direction.SOUTH)));
+        }
+        STEPS.add(new Step(4500, () -> command(mc, "item replace entity @s weapon.mainhand with minecraft:stone 64")));
+        for (int i = 0; i < 8; i++) {
+            net.minecraft.core.BlockPos ground = new net.minecraft.core.BlockPos(2001 + i % 4, 60 + i / 4, 1999);
+            STEPS.add(new Step(5000 + i * 200L, () -> mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                    new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(ground).add(0, 0.5, 0), net.minecraft.core.Direction.UP, ground, false))));
+        }
+        STEPS.add(new Step(6600, () -> {
+            for (String at : new String[]{"2002.5 61 2002.5", "2003.5 61 2001.5", "1998.5 61 2002.5"}) {
+                command(mc, "summon pig " + at + " {NoAI:1b,Health:8f,PersistenceRequired:1b}");
+            }
+            command(mc, "item replace entity @s weapon.mainhand with minecraft:netherite_sword");
+        }));
+        for (long t : new long[]{7600, 8800, 10000, 10900}) {
+            STEPS.add(new Step(t, () -> {
+                java.util.List<net.minecraft.world.entity.animal.pig.Pig> husks = mc.level.getEntitiesOfClass(net.minecraft.world.entity.animal.pig.Pig.class,
+                        mc.player.getBoundingBox().inflate(6), net.minecraft.world.entity.LivingEntity::isAlive);
+                Client.logger.info("HUD capture: {} pig(s) in reach, session kills {}, dealt {}", husks.size(),
+                        com.mentalfrostbyte.jello.stats.StatsTracker.get().span(com.mentalfrostbyte.jello.stats.StatsTracker.Span.SESSION).kills(),
+                        com.mentalfrostbyte.jello.stats.StatsTracker.get().span(com.mentalfrostbyte.jello.stats.StatsTracker.Span.SESSION).dealt);
+                if (!husks.isEmpty()) {
+                    mc.gameMode.attack(mc.player, husks.get(0));
+                }
+            }));
+        }
+        STEPS.add(new Step(11000, () -> mc.options.keyUp.setDown(true)));
+        STEPS.add(new Step(16000, () -> mc.options.keySprint.setDown(true)));
+        STEPS.add(new Step(21000, () -> {
+            mc.options.keyUp.setDown(false);
+            mc.options.keySprint.setDown(false);
+        }));
+        STEPS.add(new Step(21500, () -> {
+            mc.options.keyUp.setDown(true);
+            mc.player.getAbilities().flying = true;
+            mc.player.onUpdateAbilities();
+            command(mc, "tp @s ~ ~3 ~");
+        }));
+        STEPS.add(new Step(23000, () -> {
+            mc.options.keyUp.setDown(false);
+            mc.options.keySprint.setDown(false);
+            mc.player.getAbilities().flying = false;
+            mc.player.onUpdateAbilities();
+        }));
+        STEPS.add(new Step(31000, () -> {
+            command(mc, "xp add @s 160 points");
+            for (int i = 0; i < 4; i++) {
+                command(mc, "summon item ~ ~ ~ {Item:{id:\"minecraft:diamond\",count:" + (i + 2) + "}}");
+            }
+        }));
+        STEPS.add(new Step(33000, () -> {
+            command(mc, "gamemode survival");
+            command(mc, "item replace entity @s weapon.offhand with minecraft:totem_of_undying");
+        }));
+        STEPS.add(new Step(34000, () -> command(mc, "damage @s 40 minecraft:cactus")));
+        STEPS.add(new Step(36500, () -> command(mc, "damage @s 100 minecraft:fall")));
+        STEPS.add(new Step(38500, () -> {
+            if (mc.player != null && mc.player.isDeadOrDying()) {
+                mc.player.respawn();
+            }
+            mc.gui.setScreen(null);
+        }));
+        STEPS.add(new Step(41000, () -> command(mc, "gamemode creative")));
+        STEPS.add(new Step(61500, () -> {
+            command(mc, "tp @s 2000.5 61 2000.5 0 0");
+            for (int i = 0; i < ores.length; i++) {
+                command(mc, "setblock " + (1998 + i) + " 61 1997 minecraft:" + ores[(i + 3) % ores.length]);
+            }
+        }));
+        for (int i = 0; i < 6; i++) {
+            net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(1998 + i, 61, 1997);
+            STEPS.add(new Step(62500 + i * 150L, () -> mc.gameMode.startDestroyBlock(pos, net.minecraft.core.Direction.SOUTH)));
+        }
+        STEPS.add(new Step(63600, () -> mc.options.keyUp.setDown(true)));
+        STEPS.add(new Step(67000, () -> mc.options.keyUp.setDown(false)));
+        STEPS.add(new Step(69000, () -> com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen.openOn(com.mentalfrostbyte.jello.stats.StatsTracker.Span.SESSION)));
+        STEPS.add(new Step(71500, () -> capture(mc, "stats_session")));
+        STEPS.add(new Step(72000, () -> {
+            com.mentalfrostbyte.jello.stats.StatsTracker.get().seedForCapture();
+            com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen.openOn(com.mentalfrostbyte.jello.stats.StatsTracker.Span.ALL);
+        }));
+        STEPS.add(new Step(74500, () -> capture(mc, "stats_alltime")));
+        STEPS.add(new Step(75000, () -> hostEscape(mc)));
+        STEPS.add(new Step(75500, () -> {
+            command(mc, "forceload remove all");
+            mc.options.renderDistance().set(4);
+            mc.options.broadcastOptions();
         }));
     }
 

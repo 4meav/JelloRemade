@@ -321,14 +321,14 @@ public class StatsScreen extends JelloCardScreen {
             float rowY = y + 84;
             float barW = w - 32;
             for (int i = 0; i < names.length; i++) {
-                float ry = rowY + i * 20;
+                float ry = rowY + i * 21;
                 boolean none = values[i] < 0.5;
                 small(x + 16, ry, names[i], none ? 0.3F : 0.6F, a);
                 String value = StatsTracker.formatDistance(values[i] * e);
                 small(x + w - 16 - UxRender.width(UxRender.LIGHT12, value), ry, value, none ? 0.3F : 0.6F, a);
-                UxRender.round(x + 16, ry + 13, barW, 3, 1.5F, UxRender.alpha(UxRender.TEXT, 0.06F * a));
+                UxRender.round(x + 16, ry + 16, barW, 3, 1.5F, UxRender.alpha(UxRender.TEXT, 0.06F * a));
                 if (!none) {
-                    UxRender.round(x + 16, ry + 13, Math.max(3, barW * (float) (values[i] / max) * e), 3, 1.5F, UxRender.alpha(UxRender.ACCENT, 0.8F * a));
+                    UxRender.round(x + 16, ry + 16, Math.max(3, barW * (float) (values[i] / max) * e), 3, 1.5F, UxRender.alpha(UxRender.ACCENT, 0.8F * a));
                 }
             }
             if (d.pathed >= 1.0 || d.jobs > 0) {
@@ -351,8 +351,8 @@ public class StatsScreen extends JelloCardScreen {
             this.stat(x + 16, y + 96, "Mobs", count(d.mobKills * e), a);
             this.stat(x + 16 + col, y + 96, "Players", count(d.playerKills * e), a);
             this.stat(x + 16 + col * 2, y + 96, "Deaths", count(d.deaths * e), a);
-            this.stat(x + 16, y + 146, "Dealt", count(d.dealt / 2.0 * e) + " ♥", a);
-            this.stat(x + 16 + col, y + 146, "Taken", count(d.taken / 2.0 * e) + " ♥", a);
+            this.stat(x + 16, y + 146, "Hearts dealt", count(d.dealt / 2.0 * e), a);
+            this.stat(x + 16 + col, y + 146, "Hearts taken", count(d.taken / 2.0 * e), a);
             this.stat(x + 16 + col * 2, y + 146, "Totems", count(d.totems * e), a);
         }
 
@@ -403,19 +403,24 @@ public class StatsScreen extends JelloCardScreen {
                 float valueW = UxRender.width(UxRender.LIGHT14, value);
                 UxRender.textFit(UxRender.LIGHT14, x + 42, ry + 1, (String) info[0], (int) (w - 42 - 26 - valueW), UxRender.alpha(UxRender.TEXT, 0.75F * a));
                 UxRender.text(UxRender.LIGHT14, x + w - 16 - valueW, ry + 1, value, UxRender.alpha(UxRender.TEXT, 0.6F * a));
-                UxRender.round(x + 42, ry + 19, (w - 58) * entry.getValue() / (float) max * e, 2, 1, UxRender.alpha(ore(entry.getKey()) ? UxRender.ORANGE : UxRender.ACCENT, 0.55F * a));
+                UxRender.round(x + 42, ry + 22, (w - 58) * entry.getValue() / (float) max * e, 2, 1, UxRender.alpha(ore(entry.getKey()) ? UxRender.ORANGE : UxRender.ACCENT, 0.55F * a));
             }
             if (top.isEmpty()) {
                 small(x + 16, rowY + 4, "Only placing so far", 0.4F, a);
             }
-            StringBuilder ores = new StringBuilder();
-            int shown = 0;
+            // top ores, deepslate and plain variants together ("Iron 319")
+            Map<String, Integer> oreTotals = new java.util.LinkedHashMap<>();
             for (Map.Entry<String, Integer> entry : top) {
-                if (ore(entry.getKey()) && shown < 3) {
-                    String name = ((String) this.block(entry.getKey())[0]).replace("Deepslate ", "").replace(" Ore", "");
-                    ores.append(shown > 0 ? "  ·  " : "").append(name).append(' ').append(count(entry.getValue() * e));
-                    shown++;
+                if (ore(entry.getKey())) {
+                    String name = ((String) this.block(entry.getKey())[0]).replace("Deepslate ", "").replace("Nether ", "").replace(" Ore", "");
+                    oreTotals.merge(name, entry.getValue(), Integer::sum);
                 }
+            }
+            List<Map.Entry<String, Integer>> oreList = new ArrayList<>(oreTotals.entrySet());
+            oreList.sort((p, q) -> Integer.compare(q.getValue(), p.getValue()));
+            StringBuilder ores = new StringBuilder();
+            for (int i = 0; i < Math.min(3, oreList.size()); i++) {
+                ores.append(i > 0 ? "  \u00b7  " : "").append(oreList.get(i).getKey()).append(' ').append(count(oreList.get(i).getValue() * e));
             }
             String footer = ores.length() > 0 ? "Ores  " + ores : "Picked up " + count(d.pickedUp * e) + "  ·  XP " + count(d.xp * e);
             UxRender.textFit(UxRender.LIGHT12, x + 16, y + h - 18, footer, (int) (w - 32), UxRender.alpha(UxRender.TEXT, 0.45F * a));
@@ -488,6 +493,11 @@ public class StatsScreen extends JelloCardScreen {
             }
             float cy = y + 38;
             float ch = h - 52;
+            if (this.span == Span.SESSION && blocks.length <= 30) {
+                // a short session: a pair of soft bars per minute reads better than a two-point line
+                this.bars(x + 16, cy, w - 32, ch, blocks, metres, e, a);
+                return;
+            }
             this.spark(x + 16, cy, w - 32, ch, metres, UxRender.GREEN, e, a);
             this.spark(x + 16, cy, w - 32, ch, blocks, UxRender.ACCENT, e, a);
         }
@@ -537,6 +547,27 @@ public class StatsScreen extends JelloCardScreen {
                 UxRender.convex(quad, UxRender.alpha(color, 0.08F * a));
             }
             UxRender.polyline(line, 1.6F, UxRender.alpha(color, 0.85F * a));
+        }
+
+        /** Paired bars per minute (blocks, distance), each series scaled to its own max; newest at the right. */
+        private void bars(float x, float y, float w, float h, double[] blocks, double[] metres, float e, float a) {
+            int slots = Math.max(8, blocks.length);
+            float slot = w / slots;
+            float bar = Math.max(2, Math.min(8, slot * 0.3F));
+            double maxBlocks = Math.max(1.0E-6, max(blocks));
+            double maxMetres = Math.max(1.0E-6, max(metres));
+            UxRender.rect(x, y + h, w, 1, UxRender.alpha(UxRender.TEXT, 0.06F * a));
+            for (int i = 0; i < blocks.length; i++) {
+                float sx = x + w - (blocks.length - i) * slot + slot / 2;
+                float bh = (float) (blocks[i] / maxBlocks) * h * e;
+                float mh = (float) (metres[i] / maxMetres) * h * e;
+                if (bh > 0.5F) {
+                    UxRender.round(sx - bar - 1, y + h - bh, bar, bh, Math.min(bar / 2, bh / 2), UxRender.alpha(UxRender.ACCENT, 0.8F * a));
+                }
+                if (mh > 0.5F) {
+                    UxRender.round(sx + 1, y + h - mh, bar, mh, Math.min(bar / 2, mh / 2), UxRender.alpha(UxRender.GREEN, 0.8F * a));
+                }
+            }
         }
 
         private static double[] column(double[][] rows, int index) {

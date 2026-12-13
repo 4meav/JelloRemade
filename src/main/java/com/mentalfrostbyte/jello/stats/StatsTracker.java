@@ -546,10 +546,18 @@ public final class StatsTracker {
     public void onPacket(EventReceivePacket event) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null) {
+        Object raw = event.getPacket();
+        if (player == null || !(raw instanceof ClientboundEntityEventPacket || raw instanceof ClientboundTakeItemEntityPacket
+                || raw instanceof ClientboundPlayerCombatKillPacket)) {
             return;
         }
-        int self = player.getId();
+        int self;
+        try {
+            self = player.getId();
+        } catch (IllegalStateException e) {
+            // logging in: the player has no id yet
+            return;
+        }
         if (event.getPacket() instanceof ClientboundEntityEventPacket packet && packet.getEventId() == 35) {
             ClientLevel level = mc.level;
             Entity entity = level == null ? null : packet.getEntity(level);

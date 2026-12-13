@@ -305,6 +305,23 @@ default List<BlockPos> currentPath() { return List.of(); }
   Baritone messages and everything else as toasts. Chat off everywhere; VisualRange and TotemPopNotify "Chat" now
   default off. A single toast looks and moves exactly as in 1.16.
 
+### CR-M6-9: session stats (StatsTracker) and the Stats dashboard
+
+- **New (M6):** `jello/stats/` (`StatsTracker`, `StatCounters`, `ServerStats`, `StatsPalette`) and
+  `jello/gui/impl/jello/stats/` (`StatsScreen`, `StatsHolder`), command `.stats [session|today|all]`.
+  Files: `sigma5/stats/<server or world key>.json` (all time, today, 30 days of history) and `_settings.json`.
+- **Counting:** client events only, on tick and event hooks (Fabric tick, join/leave, client block break,
+  attack/use-block callbacks; `EventReceivePacket` for your totem pop, item pickup and death message). No per-frame work.
+  Reads `PathingService.status()` and `ChainRunner.isRunning()` for the Baritone numbers; changes neither.
+- **Call sites in shared files (one or two lines each):**
+  - `GuiManager.registerJello`: `StatsHolder` → `StatsScreen`, name "Stats" (bindable like Replays).
+  - `CommandManager`: registers `Stats`; "stats" added to `LEGIT_COMMANDS` (tracking is client-side).
+  - ClickGUI `configs/ConfigScreen` (the "more" popover): a "Stats" link beside "+".
+  - Spotlight: an "open:stats" action through `PaletteIndex.registerAction` (no UX file changed).
+  - `NotificationManager.init` starts the tracker; toasts now also draw (and take clicks) on menu screens when no
+    world is loaded, so the end-of-session card shows where you land after leaving.
+- **Defaults:** the end-of-session card is off (switch "Summary on leave" on the dashboard). `Playtime` is unchanged.
+
 ## Lane M2 (movement)
 CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
 - **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.
