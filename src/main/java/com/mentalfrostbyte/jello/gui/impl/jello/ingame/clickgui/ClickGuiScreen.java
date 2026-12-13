@@ -46,6 +46,9 @@ public class ClickGuiScreen extends Screen {
     public SettingGroup settingGroup;
     public Alert dependenciesAlert;
     public PanelGroup panelGroup = null;
+    /** The profile switcher at the top right; null while there are fewer than two profiles. */
+    public ProfileSwitcher profileSwitcher;
+    private boolean profileSwitcherRebuild;
 
     public ClickGuiScreen() {
         super("JelloScreen");
@@ -86,6 +89,7 @@ public class ClickGuiScreen extends Screen {
         moreButton.setListening(false);
 
         this.musicPlayer.setSelfVisible(true);
+        this.addToList(this.profileSwitcher = ProfileSwitcher.create(this, this.getWidthA()));
         moreButton.onClick((var1, var2) -> this.runThisOnDimensionUpdate(() -> {
             if (this.configButton != null && this.hasChild(this.configButton)) {
                 this.method13234(this.configButton);
@@ -192,8 +196,26 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
+    /** Rebuilds the profile switcher when the profiles or the current one changed (a keybind, a rename, a join). */
+    private void refreshProfileSwitcher() {
+        String signature = ProfileSwitcher.signature();
+        String shown = this.profileSwitcher != null ? this.profileSwitcher.signature : null;
+        if (this.profileSwitcherRebuild || java.util.Objects.equals(signature, shown)) {
+            return;
+        }
+        this.profileSwitcherRebuild = true;
+        this.runThisOnDimensionUpdate(() -> {
+            this.profileSwitcherRebuild = false;
+            if (this.profileSwitcher != null) {
+                this.removeChildren(this.profileSwitcher);
+            }
+            this.addToList(this.profileSwitcher = ProfileSwitcher.create(this, this.getWidthA()));
+        });
+    }
+
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
+        this.refreshProfileSwitcher();
         this.musicPlayer.setSelfVisible(this.musicPlayer.getWidthA() < this.getWidthA() && this.musicPlayer.getHeightA() < this.getHeightA());
         super.updatePanelDimensions(newHeight, newWidth);
         // The blur ramps in over the first half of the open (the old code reached full blur at 25% of the curve).

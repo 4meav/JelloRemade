@@ -8,6 +8,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.configs.buttons.
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.EditButton;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
+import com.mentalfrostbyte.jello.managers.ProfileManager;
 import com.mentalfrostbyte.jello.managers.util.profile.Profile;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
@@ -22,7 +24,14 @@ import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
+/**
+ * One profile row in the profiles popover. Right-click shows Rename, Copy (a duplicate with its own settings) and
+ * Delete. Under the name, a grey line shows the profile's key, server rules and "modules only" flag when it has any.
+ * Renaming goes through {@link ProfileManager#renameConfig}, which keeps the key and refuses taken or invalid names.
+ */
 public class ProfileGroup extends AnimatedIconPanel {
    public CustomGuiScreen buttonList;
    public Animation field21264;
@@ -66,9 +75,15 @@ public class ProfileGroup extends AnimatedIconPanel {
       var12.setTextColor(ClientColors.LIGHT_GREYISH_BLUE.getColor());
       this.addToList(this.buttonList = new EditButton(this, "edit", var5 - this.field21270, 0, this.field21270, var6));
       ConfigButton var13;
-      this.buttonList.addToList(var13 = new ConfigButton(this.buttonList, "rename", 0, 0, this.field21270 / 2, var6, var11, "Rename"));
+      this.buttonList.addToList(var13 = new ConfigButton(this.buttonList, "rename", 0, 0, this.field21270 / 3, var6, var11, "Rename"));
+      ColorHelper copyColors = ColorHelper.field27961.clone();
+      copyColors.setPrimaryColor(-12871201);
+      copyColors.setSecondaryColor(-13858863);
+      copyColors.setTextColor(ClientColors.LIGHT_GREYISH_BLUE.getColor());
+      ConfigButton copyButton;
+      this.buttonList.addToList(copyButton = new ConfigButton(this.buttonList, "copy", this.field21270 / 3, 0, this.field21270 / 3, var6, copyColors, "Copy"));
       ConfigButton deleteButton;
-      this.buttonList.addToList(deleteButton = new ConfigButton(this.buttonList, "remove", this.field21270 / 2, 0, this.field21270 / 2, var6, var12, "Delete"));
+      this.buttonList.addToList(deleteButton = new ConfigButton(this.buttonList, "remove", this.field21270 * 2 / 3, 0, this.field21270 - this.field21270 * 2 / 3, var6, var12, "Delete"));
       this.buttonList.setHovered(false);
       ColorHelper var15 = new ColorHelper(-892679478, -892679478, -892679478, ClientColors.DEEP_TEAL.getColor(), FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
       this.addToList(this.profileName = new TextField(this, "profileName", 16, 8, this.getWidthA() - 60, 50, var15, config.profileName));
@@ -79,25 +94,26 @@ public class ProfileGroup extends AnimatedIconPanel {
          if (this.profileName.isFocused() && var3x == 257) {
             this.profileName.setSelfVisible(false);
             this.profileName.setFocused(false);
-            if (Client.getInstance().moduleManager.getConfigurationManager().getConfigByCaseInsensitiveName(this.profileName.getText())) {
-               return;
-            }
-
-            config.profileName = this.profileName.getText();
-
-            try {
-               System.out.println("Saving and replacing old configs with new names.");
-               Client.getInstance().moduleManager.getConfigurationManager().saveAndReplaceConfigs();
-            } catch (IOException ignored) {
-            }
+            this.commitRename();
          }
       });
       var13.setFont(ResourceRegistry.JelloLightFont18);
+      copyButton.setFont(ResourceRegistry.JelloLightFont18);
       deleteButton.setFont(ResourceRegistry.JelloLightFont18);
-      var13.setSize((var0, var1x) -> var0.setWidthA(Math.round((float)var1x.getWidthA() / 2.0F)));
+      var13.setSize((var0, var1x) -> var0.setWidthA(Math.round((float)var1x.getWidthA() / 3.0F)));
+      copyButton.setSize((var0, var1x) -> {
+         var0.setXA(Math.round((float)var1x.getWidthA() / 3.0F));
+         var0.setWidthA(Math.round((float)var1x.getWidthA() * 2.0F / 3.0F) - Math.round((float)var1x.getWidthA() / 3.0F));
+      });
       deleteButton.setSize((var0, var1x) -> {
-         var0.setXA(Math.round((float)var1x.getWidthA() / 2.0F));
-         var0.setWidthA(Math.round((float)var1x.getWidthA() / 2.0F));
+         var0.setXA(Math.round((float)var1x.getWidthA() * 2.0F / 3.0F));
+         var0.setWidthA(var1x.getWidthA() - Math.round((float)var1x.getWidthA() * 2.0F / 3.0F));
+      });
+      copyButton.onClick((var1x, var2x) -> {
+         this.field21265.changeDirection(Animation.Direction.BACKWARDS);
+         Client.getInstance().moduleManager.getConfigurationManager().duplicateConfig(this.currentConfig);
+         ConfigScreen screen = (ConfigScreen)this.getParent().getParent().getParent();
+         screen.runThisOnDimensionUpdate(screen::method13615);
       });
       deleteButton.onClick((var1x, var2x) -> {
          this.animation.changeDirection(Animation.Direction.FORWARDS);
@@ -148,13 +164,7 @@ public class ProfileGroup extends AnimatedIconPanel {
       if (!this.profileName.isFocused() && this.profileName.isSelfVisible()) {
          this.profileName.setSelfVisible(false);
          this.profileName.setFocused(false);
-         this.currentConfig.profileName = this.profileName.getText();
-
-         try {
-            System.out.println("Saving and replacing old configs with new names.");
-            Client.getInstance().moduleManager.getConfigurationManager().saveAndReplaceConfigs();
-         } catch (IOException var6) {
-         }
+         this.commitRename();
       }
 
       this.field21264.changeDirection(this.method13114(newHeight, newWidth) ? Animation.Direction.FORWARDS : Animation.Direction.BACKWARDS);
@@ -163,6 +173,34 @@ public class ProfileGroup extends AnimatedIconPanel {
       }
 
       super.updatePanelDimensions(newHeight, newWidth);
+   }
+
+   /** Renames the profile to the text field's text; a taken or invalid name puts the old name back. */
+   private void commitRename() {
+      String typed = this.profileName.getText();
+      if (typed != null && typed.trim().equals(this.currentConfig.profileName)) {
+         return;
+      }
+      String refused = Client.getInstance().moduleManager.getConfigurationManager().renameConfig(this.currentConfig, typed);
+      if (refused != null) {
+         this.profileName.setText(this.currentConfig.profileName);
+      }
+   }
+
+   /** "R · mc.hypixel.net, singleplayer · Modules only", or null when the profile has none of these. */
+   public static String details(Profile profile) {
+      List<String> parts = new ArrayList<>();
+      String key = PaletteIndex.keyLabel(Client.getInstance().moduleManager.getKeyManager().getKeybindForProfile(profile.profileName));
+      if (key != null) {
+         parts.add(key);
+      }
+      if (!profile.servers.isEmpty()) {
+         parts.add(String.join(", ", profile.servers));
+      }
+      if (profile.modulesOnly) {
+         parts.add("Modules only");
+      }
+      return parts.isEmpty() ? null : String.join("  \u00b7  ", parts);
    }
 
    @Override
@@ -194,13 +232,24 @@ public class ProfileGroup extends AnimatedIconPanel {
          (float)this.heightA,
          RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.04F * this.field21264.calcPercent() + var6)
       );
+      String details = details(this.currentConfig);
       if (!this.profileName.isFocused()) {
          RenderUtil.drawString(
             ResourceRegistry.JelloLightFont24,
             (float)(this.xA + 20) - var5 * (float)this.widthA,
-            (float)(this.yA + 18),
+            (float)(this.yA + (details != null ? 12 : 18)),
             this.currentConfig.profileName,
                  RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.9F * partialTicks)
+         );
+      }
+
+      if (details != null) {
+         RenderUtil.drawString(
+            ResourceRegistry.JelloLightFont14,
+            (float)(this.xA + 20) - var5 * (float)this.widthA,
+            (float)(this.yA + 42),
+            details,
+            RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.45F * partialTicks)
          );
       }
 
