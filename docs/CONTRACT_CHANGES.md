@@ -596,3 +596,16 @@ Four new modules in `module/impl/gui/info`, all off by default, in the GUI categ
 - **New mixins, in M1's own `sigma.combat.mixins.json` (no other lane's mixin is edited):** `mixin.combat.HudRestyleMixin` cancels at the HEAD of `Hud.displayScoreboardSidebar` and of `Hud.extractTitle`, only while the matching restyle is on (`gui.info.InfoHooks`). The sidebar is skipped inside `displayScoreboardSidebar`, so core `HudMixin`'s `EventRenderGUI` pre/post still fires, NoRender's skip still wins, and pvptweaks' ScoreboardTweaks wrap draws nothing. `mixin.combat.HudTitleAccessor` reads the title, the subtitle and the fade times.
 - **Jello UI scale:** `gui.info.InfoStyle.scale()` returns 1 until lane F2's setting lands. It is the one place to hook it.
 - **Overlap to decide (not changed here):** Jello Legit still has PVP-QOL's `BlockInfo` and PVP-TWEAKS' `Scoreboard`/`Titles` tweaks next to these. They coexist: with a restyle on, the tweak's wrap has nothing to draw.
+## CR-W1-6: Timeline scrubber on Jello Maps (W1, 2026-12-13)
+- New: `jello.waypoint.timeline.*` (TimelineRecorder, TimelineEvent, TimelineFile) records to `sigma5/timeline/<world>/<dimension>.jsonl`, plus `sigma5/timeline/off.txt` (servers switched off) and `sigma5/timeline/offered`. New module `module.impl.world.Timeline` (World, off by default; Keep hours 1–72, Mini-map trail, Trail minutes), registered in both ModuleRegistry lists.
+- New UI: `gui.impl.jello.ux.maps.timeline.TimelineScrubber`.
+- **W2 / UX, `UxMapFrame` hooks (5 lines):**
+  - a `timeline` field;
+  - `this.timeline.mouse(...)` at the end of updatePanelDimensions;
+  - `if (this.timeline.click(lx, ly)) return true;` before the button hit test in onClick;
+  - `this.timeline.contains(x, y) ||` at the head of overlayAt;
+  - `this.timeline.drawOnMap(view, ox, oy, a)` before RouteOverlay.drawOnMap, and `this.timeline.drawBar(xA, yA, widthA, heightA, a)` after drawMenu.
+
+  The bar sits at the bottom, above the coordinates box and left of the zoom/recenter column. Keep that space free, or move the hooks with your perf work.
+- **MiniMap:** one line at the head of drawInside: `TimelineScrubber.drawOnMiniMap(this.projection)`. It draws nothing unless the Timeline module's "Mini-map trail" is on.
+- Reads M5's `ContainerMemory.get` for container contents when the timeline didn't save them, and W2's `ChainRunner.get().isRunning()/name()` once a second.
