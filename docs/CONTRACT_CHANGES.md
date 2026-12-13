@@ -609,3 +609,8 @@ Four new modules in `module/impl/gui/info`, all off by default, in the GUI categ
   The bar sits at the bottom, above the coordinates box and left of the zoom/recenter column. Keep that space free, or move the hooks with your perf work.
 - **MiniMap:** one line at the head of drawInside: `TimelineScrubber.drawOnMiniMap(this.projection)`. It draws nothing unless the Timeline module's "Mini-map trail" is on.
 - Reads M5's `ContainerMemory.get` for container contents when the timeline didn't save them, and W2's `ChainRunner.get().isRunning()/name()` once a second.
+
+## Lane D (F3): no crosshair while the Spotlight is open, 2026-12-13
+The crosshair showed through the frosted Spotlight card as a faint "+". While a `SpotlightScreen` is on screen the HUD's crosshair element is skipped; it is back on the frame the dismiss fade ends (the HUD draws before the screen, and that frame the Spotlight draws nothing and closes).
+- **Hook:** Fabric's `HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, …)`, wrapped once when the first Spotlight is built (`SpotlightScreen.installCrosshairHook`). No mixin and no edit outside the Spotlight. Because the whole element is skipped, the Crosshair module's custom crosshair (`PvpHudMixin`, inside `extractCrosshair`) and the attack indicator hide with it. Elements attached around the crosshair (`render_2d_custom`, `chest_contents`, `container_memory`) are separate layers and still draw.
+- **`SpotlightScreen.hidesCrosshair()`** (public static) says whether the Spotlight is hiding it, for anyone else who checks the crosshair.

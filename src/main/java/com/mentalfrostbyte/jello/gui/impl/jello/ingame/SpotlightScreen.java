@@ -21,6 +21,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.SpotlightSearch;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.SpotlightSearch.Row;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.SpotlightSearch.RowType;
 import com.mentalfrostbyte.jello.module.Module;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 
@@ -126,6 +128,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
 
     public SpotlightScreen() {
         super(SCREEN_NAME);
+        installCrosshairHook();
         this.setListening(false);
         int barW = Math.min(BAR_W, this.getWidthA() - 40);
         this.addToList(this.bar = new SpotlightDialog(this, "search", (this.getWidthA() - barW) / 2, (int) ((float) this.heightA * 0.25F), barW, BAR_H, true));
@@ -266,6 +269,36 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     }
 
     /** True from a dismiss on: the screen is on its way out and takes no more input. */
+    // ---- the crosshair: hidden while the Spotlight is up (it showed through the frosted card as a faint "+")
+
+    private static boolean crosshairHook;
+
+    /**
+     * Wraps the vanilla crosshair HUD element once, through Fabric's HUD registry (no mixin). The wrap skips the
+     * whole element, so the Crosshair module's custom crosshair and the attack indicator, which draw inside it, hide
+     * too. The HUD only draws in a world, so this only matters there.
+     */
+    private static void installCrosshairHook() {
+        if (!crosshairHook) {
+            crosshairHook = true;
+            HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, crosshair -> (graphics, deltaTracker) -> {
+                if (!hidesCrosshair()) {
+                    crosshair.extractRenderState(graphics, deltaTracker);
+                }
+            });
+        }
+    }
+
+    /**
+     * Whether the Spotlight is on screen. The HUD draws before the screen in a frame, so the crosshair returns on the
+     * frame the dismiss fade ends: that frame the Spotlight draws nothing and closes in its input pass.
+     */
+    public static boolean hidesCrosshair() {
+        SigmaScreenHost host = SigmaScreenHost.current();
+        return host != null && host.getRoot() instanceof SpotlightScreen spotlight && !spotlight.closed
+                && !(spotlight.closingAt >= 0L && now() - spotlight.closingAt >= OPEN_MS);
+    }
+
     private boolean leaving() {
         return this.closed || this.closingAt >= 0L;
     }
