@@ -44,6 +44,13 @@ public class ConfigScreen extends Element {
                 )
         );
         addButton.onClick((var1x, var2x) -> this.field21300.method13119(true));
+        // M6: the Stats dashboard sits beside "+" in this "more" popover.
+        String statsLabel = "Stats";
+        int statsWidth = ResourceRegistry.JelloLightFont18.getWidth(statsLabel);
+        TextButton statsButton;
+        this.addToList(statsButton = new TextButton(this, "statsButton", this.widthA - 55 - statsWidth - 18, 0, statsWidth, 69, ColorHelper.field27961,
+                statsLabel, ResourceRegistry.JelloLightFont18));
+        statsButton.onClick((var1x, var2x) -> com.mentalfrostbyte.jello.stats.StatsPalette.openDashboard());
         this.addToList(this.field21300 = new ConfigGroup(this, "profile", 0, 69, this.widthA, 200));
         this.field21300.setReAddChildren(true);
         this.method13615();
