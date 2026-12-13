@@ -11,6 +11,8 @@ import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.preview.ContainerMemory;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import com.mentalfrostbyte.jello.waypoint.timeline.TimelineEvent;
 import com.mentalfrostbyte.jello.waypoint.timeline.TimelineRecorder;
 import net.minecraft.client.Minecraft;
@@ -260,7 +262,8 @@ public final class TimelineScrubber {
                 UxRender.circle(gx, gy, 5.0F, alpha(UxRender.mix(accent, UxRender.TEXT, 0.25F), 0.9F * a));
                 String text = "You at " + HM.format(Instant.ofEpochMilli(t)) + "   Go here";
                 float w = UxRender.width(UxRender.LIGHT12, text) + 18;
-                float cx = gx - w / 2, cy = gy - 34;
+                float[] at2 = this.placeGhostChip(view, ox, oy, gx, gy, w, 22);
+                float cx = at2[0], cy = at2[1];
                 float hv = this.hover("ghost", inRect(this.ghostChip, this.mouseX, this.mouseY));
                 UxRender.shadow(cx, cy, w, 22, 11, 8, 2, 0.14F * a);
                 UxRender.round(cx, cy, w, 22, 11, alpha(UxRender.mix(UxRender.WHITE, accent, 0.08F * hv), 0.96F * a));
@@ -271,6 +274,63 @@ public final class TimelineScrubber {
                 this.ghostShown = true;
             }
         }
+    }
+
+    private final float[] chipAt = new float[2];
+    private final List<float[]> avoid = new ArrayList<>();
+
+    /**
+     * Where the ghost's "You at" chip goes: above the ghost unless that covers the open card (last frame's), the bar or
+     * a waypoint pin or its name label nearby, then below, right, left; with no clear spot, the least covered one.
+     */
+    private float[] placeGhostChip(MapView view, float ox, float oy, float gx, float gy, float w, float h) {
+        this.avoid.clear();
+        if (this.cardShown) {
+            this.avoid.add(new float[]{this.originX + this.card[0] - 4, this.originY + this.card[1] - 4, this.card[2] + 8, this.card[3] + 8});
+        }
+        this.avoid.add(new float[]{this.originX + this.panel[0], this.originY + this.panel[1] - 4, this.panel[2], PANEL_H + 4});
+        WaypointStore store = WaypointStore.current();
+        for (Waypoint wp : store.inDimension(store.currentDimension())) {
+            if (!wp.visible()) {
+                continue;
+            }
+            float tx = ox + view.screenX(wp.pos().getX() + 0.5), ty = oy + view.screenY(wp.pos().getZ() + 0.5);
+            if (Math.abs(tx - gx) > w + 160 || Math.abs(ty - gy) > 120) {
+                continue;
+            }
+            // UxMapFrame's pin (a drop above the point) and its name label under it
+            float lw = UxRender.width(UxRender.LIGHT14, wp.name()) + 14;
+            this.avoid.add(new float[]{tx - 16, ty - 36, 32, 38});
+            this.avoid.add(new float[]{tx - lw / 2 - 2, ty + 3, lw + 4, 22});
+        }
+        float[][] spots = {
+                {gx - w / 2, gy - 34}, {gx - w / 2, gy + 12}, {gx + 14, gy - h / 2}, {gx - 14 - w, gy - h / 2},
+                {gx - w / 2, gy - 58}, {gx - w / 2, gy + 36}};
+        float minX = this.originX + 4, minY = this.originY + 4, maxX = this.originX + this.width - 4, maxY = this.originY + this.height - 4;
+        float best = Float.MAX_VALUE;
+        this.chipAt[0] = spots[0][0];
+        this.chipAt[1] = spots[0][1];
+        for (float[] s : spots) {
+            float cover = 0;
+            for (float[] r : this.avoid) {
+                float ix = Math.min(s[0] + w, r[0] + r[2]) - Math.max(s[0], r[0]), iy = Math.min(s[1] + h, r[1] + r[3]) - Math.max(s[1], r[1]);
+                if (ix > 0 && iy > 0) {
+                    cover += ix * iy;
+                }
+            }
+            if (s[0] < minX || s[1] < minY || s[0] + w > maxX || s[1] + h > maxY) {
+                cover += w * h; // off the frame
+            }
+            if (cover < best) {
+                best = cover;
+                this.chipAt[0] = s[0];
+                this.chipAt[1] = s[1];
+                if (cover == 0) {
+                    break;
+                }
+            }
+        }
+        return this.chipAt;
     }
 
     // ---- bar ----
