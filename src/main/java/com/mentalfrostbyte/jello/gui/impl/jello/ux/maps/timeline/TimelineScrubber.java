@@ -263,6 +263,10 @@ public final class TimelineScrubber {
                 String text = "You at " + HM.format(Instant.ofEpochMilli(t)) + "   Go here";
                 float w = UxRender.width(UxRender.LIGHT12, text) + 18;
                 float[] at2 = this.placeGhostChip(view, ox, oy, gx, gy, w, 22);
+                if (at2 == null) {
+                    set(this.ghostChip, 0, 0, 0, 0); // no clear spot beside the open card: no chip rather than one tucked behind it
+                    return;
+                }
                 float cx = at2[0], cy = at2[1];
                 float hv = this.hover("ghost", inRect(this.ghostChip, this.mouseX, this.mouseY));
                 UxRender.shadow(cx, cy, w, 22, 11, 8, 2, 0.14F * a);
@@ -281,9 +285,10 @@ public final class TimelineScrubber {
 
     /**
      * Where the ghost's "You at" chip goes: above the ghost unless that covers the open card (last frame's), the bar or
-     * a waypoint pin or its name label nearby, then below, right, left; with no clear spot, the least covered one.
+     * a waypoint pin or its name label nearby, then below, right, left; with no clear spot, the least covered one off
+     * the card, or {@code null} (no chip) when every spot would sit under the open card.
      */
-    private float[] placeGhostChip(MapView view, float ox, float oy, float gx, float gy, float w, float h) {
+    private float @Nullable [] placeGhostChip(MapView view, float ox, float oy, float gx, float gy, float w, float h) {
         this.avoid.clear();
         if (this.cardShown) {
             this.avoid.add(new float[]{this.originX + this.card[0] - 4, this.originY + this.card[1] - 4, this.card[2] + 8, this.card[3] + 8});
@@ -307,22 +312,30 @@ public final class TimelineScrubber {
                 {gx - w / 2, gy - 34}, {gx - w / 2, gy + 12}, {gx + 14, gy - h / 2}, {gx - 14 - w, gy - h / 2},
                 {gx - w / 2, gy - 58}, {gx - w / 2, gy + 36}};
         float minX = this.originX + 4, minY = this.originY + 4, maxX = this.originX + this.width - 4, maxY = this.originY + this.height - 4;
-        float best = Float.MAX_VALUE;
+        float best = Float.MAX_VALUE, bestCard = 0;
         this.chipAt[0] = spots[0][0];
         this.chipAt[1] = spots[0][1];
         for (float[] s : spots) {
-            float cover = 0;
-            for (float[] r : this.avoid) {
+            float cover = 0, onCard = 0;
+            for (int i = 0; i < this.avoid.size(); i++) {
+                float[] r = this.avoid.get(i);
                 float ix = Math.min(s[0] + w, r[0] + r[2]) - Math.max(s[0], r[0]), iy = Math.min(s[1] + h, r[1] + r[3]) - Math.max(s[1], r[1]);
                 if (ix > 0 && iy > 0) {
                     cover += ix * iy;
+                    if (i == 0 && this.cardShown) {
+                        onCard = ix * iy;
+                    }
                 }
             }
             if (s[0] < minX || s[1] < minY || s[0] + w > maxX || s[1] + h > maxY) {
                 cover += w * h; // off the frame
             }
+            if (onCard > 0) {
+                cover += 1e6F; // any spot off the card beats every spot on it
+            }
             if (cover < best) {
                 best = cover;
+                bestCard = onCard;
                 this.chipAt[0] = s[0];
                 this.chipAt[1] = s[1];
                 if (cover == 0) {
@@ -330,7 +343,7 @@ public final class TimelineScrubber {
                 }
             }
         }
-        return this.chipAt;
+        return bestCard > 0 ? null : this.chipAt;
     }
 
     // ---- bar ----
