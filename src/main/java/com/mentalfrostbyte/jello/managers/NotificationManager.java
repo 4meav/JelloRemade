@@ -5,7 +5,19 @@ import com.mentalfrostbyte.jello.hud.SigmaHudPass;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.managers.data.Manager;
+import com.mentalfrostbyte.compat.gl.SigmaFrame;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
+import com.mentalfrostbyte.jello.managers.util.notifs.Notice;
+import com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
@@ -28,6 +40,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  *   <li>The unused colour sampler {@code method31998} (never called upstream) is dropped.</li>
  *   <li>{@link #getAverageAnimation} returns 0 for no notifications (upstream NaN, cast to 0 by the caller).</li>
  * </ul>
+ * One notification system: every sender goes through {@link #post(Notice)} with a {@link NoticeKind}. The kind's
+ * route in Notifier's settings sends it to this toast, the UX status pill, or nowhere, plus a chat line when its
+ * "in chat" switch is on (or the sender asked for one). Do Not Disturb holds back everything below
+ * {@link Notice.Priority#HIGH}. The same event again within {@value #COLLAPSE_MS} ms bumps a ×N counter on the shown
+ * toast (and is dropped on the pill) instead of stacking. Toasts: at most {@value #MAX_SHOWN} at once, newest at the
+ * bottom with older ones sliding up; with chat open, hovering one pauses its timer and clicking it opens its screen.
+ * A single toast looks and moves exactly as in 1.16.
  */
 public class NotificationManager extends Manager {
     /** Upstream {@code field39922}: slide in/out time in ms. */
@@ -43,7 +62,17 @@ public class NotificationManager extends Manager {
     /** Upstream {@code field39927}. */
     public static final int PADDING = 10;
 
+    /** Same event again within this long: ×N on the shown toast instead of a new one. */
+    public static final long COLLAPSE_MS = 1000L;
+    /** Toasts shown at once; a fourth sends the oldest out. */
+    public static final int MAX_SHOWN = 3;
+
     private final List<Notification> notifications = new CopyOnWriteArrayList<>();
+    /** Pill posts by kind, title and detail, with when they were posted, for the pill's 1 s collapse. */
+    private final java.util.Map<String, Long> recentPill = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Cursor in Sigma units while chat is open, else -1. */
+    private int mouseX = -1;
+    private int mouseY = -1;
 
     /**
      * Registers the tick listener and starts the HUD pass, which draws the notifications ({@link SigmaHudPass#init()}
@@ -57,23 +86,135 @@ public class NotificationManager extends Manager {
         } catch (RuntimeException e) {
             Client.logger.error("Could not start the Sigma HUD pass", e);
         }
+        try {
+            this.registerChatMouse();
+        } catch (RuntimeException | LinkageError e) {
+            Client.logger.error("Could not hook toast clicks", e);
+        }
+    }
+
+    // ---- routing ----
+
+    /** Routes {@code notice} by its kind's settings. Safe from any thread. */
+    public void post(Notice notice) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && !mc.isSameThread()) {
+            mc.execute(() -> this.post(notice));
+            return;
+        }
+        if (dnd() && notice.priority != Notice.Priority.HIGH) {
+            return;
+        }
+        NoticeKind.Route route = routeOf(notice.kind);
+        if (route == NoticeKind.Route.TOAST) {
+            Notification toast = new Notification(notice.title, notice.detail, notice.toastMs, notice.icon);
+            toast.onClick = notice.onClick;
+            this.show(toast);
+        } else if (route == NoticeKind.Route.PILL && !notice.pillShowsItself && UxRender.jello()) {
+            long now = SigmaClock.millis();
+            String key = notice.kind + "\u0000" + notice.title + "\u0000" + notice.detail;
+            Long last = this.recentPill.put(key, now);
+            this.recentPill.values().removeIf(at -> now - at > COLLAPSE_MS * 10);
+            if (last == null || now - last > COLLAPSE_MS) {
+                StatusPill.post(notice.pillIcon, notice.title, notice.detail.isEmpty() ? null : notice.detail, notice.pillColor, notice.pillMs);
+            }
+        }
+        if ((notice.chatRequested || chatOn(notice.kind)) && mc != null && mc.gui != null) {
+            String line = notice.chatLine != null ? notice.chatLine
+                    : "\u00a7f" + notice.title + (notice.detail.isEmpty() ? "" : "\u00a77: " + notice.detail);
+            MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " " + line);
+        }
+    }
+
+    /** The route Notifier's settings give {@code kind}, else its default. */
+    public static NoticeKind.Route routeOf(NoticeKind kind) {
+        Module settings = settings();
+        if (settings == null) {
+            return kind.defaultRoute;
+        }
+        try {
+            return NoticeKind.Route.of(settings.getStringSettingValueByName(kind.label));
+        } catch (RuntimeException e) {
+            return kind.defaultRoute;
+        }
+    }
+
+    private static boolean chatOn(NoticeKind kind) {
+        return flag(kind.label + " in chat");
+    }
+
+    private static boolean dnd() {
+        return flag("Do Not Disturb");
+    }
+
+    private static boolean flag(String name) {
+        Module settings = settings();
+        if (settings == null) {
+            return false;
+        }
+        try {
+            return settings.getBooleanValueFromSettingName(name);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** The Notifier module, which holds the Notifications settings. */
+    private static Module settings() {
+        Client client = Client.getInstance();
+        return client.moduleManager == null ? null : client.moduleManager.getModuleByName("Notifier");
+    }
+
+    /** A sender without a kind (modules' own toasts): routed as {@link NoticeKind#GENERAL}. */
+    public void send(Notification notification) {
+        Notice notice = Notice.of(NoticeKind.GENERAL, notification.title, notification.desc).icon(notification.icon).toastMs(notification.showTime);
+        notice.onClick = notification.onClick;
+        this.post(notice);
     }
 
     /**
-     * Shows {@code notification}, or refreshes the one already shown with the same title: its timer is rewound to
-     * just after the slide-in, and its text and icon are replaced.
+     * Shows a toast, or refreshes the one already shown with the same title: its timer is rewound to just after the
+     * slide-in and its text and icon are replaced; the same text again within {@link #COLLAPSE_MS} bumps its ×N.
+     * A fourth toast sends the oldest one out.
      */
-    public void send(Notification notification) {
+    private void show(Notification notification) {
+        long now = SigmaClock.millis();
         for (Notification shown : this.notifications) {
-            if (shown.equals(notification)) {
+            if (shown.equals(notification) && shown.time.getElapsedTime() < (long) shown.showTime - ANIMATION_TIME) {
                 shown.time.setElapsedTime(Math.min(shown.time.getElapsedTime(), ANIMATION_TIME + 1));
+                if (shown.desc.equals(notification.desc) && now - shown.lastSendAt <= COLLAPSE_MS) {
+                    shown.repeatCount++;
+                }
+                shown.lastSendAt = now;
                 shown.desc = notification.desc;
-                shown.repeatCount++;
                 shown.icon = notification.icon;
+                if (notification.onClick != null) {
+                    shown.onClick = notification.onClick;
+                }
                 return;
             }
         }
+        int live = 0;
+        for (Notification shown : this.notifications) {
+            if (!leaving(shown)) {
+                live++;
+            }
+        }
+        for (Notification shown : this.notifications) {
+            if (live < MAX_SHOWN) {
+                break;
+            }
+            if (!leaving(shown)) {
+                shown.time.setElapsedTime((long) shown.showTime - ANIMATION_TIME);
+                live--;
+            }
+        }
         this.notifications.add(notification);
+    }
+
+    /** Already sliding out. */
+    private static boolean leaving(Notification notification) {
+        return notification.time.getElapsedTime() >= (long) notification.showTime - ANIMATION_TIME;
     }
 
     public void send(String title, String message) {
@@ -107,12 +248,16 @@ public class NotificationManager extends Manager {
 
     /** Upstream {@code method31994}: mean animation of the first {@code count} notifications, used to stack them. */
     public float getAverageAnimation(int count) {
+        return this.averageAnimation(this.notifications, count);
+    }
+
+    private float averageAnimation(List<Notification> list, int count) {
         if (count <= 0) {
             return 0.0F;
         }
         float sum = 0.0F;
-        for (int i = 0; i < count && i < this.notifications.size(); i++) {
-            sum += this.getAnimation(this.notifications.get(i));
+        for (int i = 0; i < count && i < list.size(); i++) {
+            sum += this.getAnimation(list.get(i));
         }
         return sum / (float) count;
     }
@@ -120,14 +265,23 @@ public class NotificationManager extends Manager {
     /** Upstream {@code onRender(EventRender2DOffset)}, verbatim; called by {@code SigmaHudPass} inside the HUD frame. */
     public void render() {
         if (!HudState.isHudHidden()) {
-            for (int var4 = 0; var4 < this.notifications.size(); var4++) {
-                Notification notif = this.notifications.get(var4);
+            // Newest at the bottom; older ones sit above it and slide up as a new one comes in (1.16: oldest at the
+            // bottom). One toast is drawn exactly as in 1.16.
+            List<Notification> stack = new java.util.ArrayList<>(this.notifications);
+            java.util.Collections.reverse(stack);
+            for (int var4 = 0; var4 < stack.size(); var4++) {
+                Notification notif = stack.get(var4);
+                this.holdIfHovered(notif);
                 float var6 = this.getAnimation(notif);
                 int var7 = HudState.width() - RIGHT_MARGIN - (int) ((float) WIDTH * var6 * var6);
                 int var8 = HudState.height()
                         - HEIGHT
                         - BOTTOM_MARGIN
-                        - var4 * (int) ((float) HEIGHT * this.getAverageAnimation(var4) + (float) PADDING * this.getAverageAnimation(var4));
+                        - var4 * (int) ((float) HEIGHT * this.averageAnimation(stack, var4) + (float) PADDING * this.averageAnimation(stack, var4));
+                notif.drawnX = var7;
+                notif.drawnY = var8;
+                notif.drawnW = WIDTH;
+                notif.drawnH = HEIGHT;
                 float var9 = Math.min(1.0F, var6);
                 int var10 = new Color(0.14F, 0.14F, 0.14F, var9 * 0.93F).getRGB();
                 int var11 = new Color(0.0F, 0.0F, 0.0F, Math.min(var6 * 0.075F, 1.0F)).getRGB();
@@ -144,6 +298,12 @@ public class NotificationManager extends Manager {
                 RenderUtil.drawString(
                         ResourceRegistry.JelloLightFont20, (float) (var7 + HEIGHT + PADDING - 2), (float) (var8 + PADDING), notif.title, var12
                 );
+                if (notif.repeatCount > 0) {
+                    // The same event again within a second: a dim ×N after the title.
+                    RenderUtil.drawString(ResourceRegistry.JelloLightFont20,
+                            (float) (var7 + HEIGHT + PADDING - 2 + ResourceRegistry.JelloLightFont20.getWidth(notif.title + " ")), (float) (var8 + PADDING),
+                            "\u00d7" + (notif.repeatCount + 1), new Color(1.0F, 1.0F, 1.0F, var9 * 0.5F).getRGB());
+                }
                 RenderUtil.drawString(
                         ResourceRegistry.JelloLightFont14,
                         (float) (var7 + HEIGHT + PADDING - 2),
@@ -171,6 +331,77 @@ public class NotificationManager extends Manager {
 
     public void tick() {
         this.notifications.removeIf(notification -> notification.time.getElapsedTime() > (long) notification.showTime);
+    }
+
+    // ---- hover and click (chat open) ----
+
+    private Notification hovered() {
+        if (this.mouseX < 0) {
+            return null;
+        }
+        for (Notification notification : this.notifications) {
+            if (notification.drawnW > 0 && this.mouseX >= notification.drawnX && this.mouseX <= notification.drawnX + notification.drawnW
+                    && this.mouseY >= notification.drawnY && this.mouseY <= notification.drawnY + notification.drawnH) {
+                return notification;
+            }
+        }
+        return null;
+    }
+
+    /** A hovered toast that is fully in stops its clock where it is. */
+    private void holdIfHovered(Notification notification) {
+        if (notification == this.hovered() && !leaving(notification)) {
+            long elapsed = notification.time.getElapsedTime();
+            if (elapsed > ANIMATION_TIME * 2L) {
+                notification.time.setElapsedTime(Math.min(elapsed, notification.heldAt < 0 ? elapsed : notification.heldAt));
+                notification.heldAt = notification.time.getElapsedTime();
+                return;
+            }
+        }
+        notification.heldAt = -1L;
+    }
+
+    /** A click at Sigma coordinates: opens the clicked toast's screen; true when a toast used it. */
+    public boolean click(int x, int y) {
+        this.mouseX = x;
+        this.mouseY = y;
+        Notification notification = this.hovered();
+        if (notification == null || notification.onClick == null) {
+            return false;
+        }
+        Runnable action = notification.onClick;
+        notification.time.setElapsedTime((long) notification.showTime - ANIMATION_TIME);
+        try {
+            action.run();
+        } catch (RuntimeException e) {
+            Client.logger.error("Toast click failed", e);
+        }
+        return true;
+    }
+
+    /** Chat screens forward the cursor and clicks (Fabric screen events, like the UX pill's). */
+    private void registerChatMouse() {
+        ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+            if (screen instanceof ChatScreen) {
+                ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !this.click(sigmaX(mc), sigmaY(mc)));
+                ScreenEvents.afterExtract(screen).register((s, graphics, mx, my, delta) -> {
+                    this.mouseX = sigmaX(mc);
+                    this.mouseY = sigmaY(mc);
+                });
+                ScreenEvents.remove(screen).register(s -> {
+                    this.mouseX = -1;
+                    this.mouseY = -1;
+                });
+            }
+        });
+    }
+
+    private static int sigmaX(Minecraft mc) {
+        return (int) (mc.mouseHandler.xpos() * SigmaFrame.getWindowWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
+    }
+
+    private static int sigmaY(Minecraft mc) {
+        return (int) (mc.mouseHandler.ypos() * SigmaFrame.getWindowHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
     }
 
     public boolean isRenderingNotification() {

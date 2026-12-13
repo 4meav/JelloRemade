@@ -284,6 +284,27 @@ default List<BlockPos> currentPath() { return List.of(); }
 - **Why:** the user's feature batch asks for ping/TPS as its own module, off by default.
 - **Effect:** none on anything else. The module is off by default, so the HUD's static shots are unchanged.
 
+### CR-M6-8: one notification system (NotificationManager.post with a kind)
+
+- **API (M6):** `NotificationManager.post(Notice)`; `Notice.of(NoticeKind, title, detail)` with priority, toast icon, pill
+  look, chat line, `pillShowsItself`, `onClick`. Kinds: MODULE, PATHING, BARITONE, CHAIN, TOTEM, RANGE, PLAYERS,
+  GENERAL. `send(...)` keeps working and routes as GENERAL. Routes and "in chat" switches per kind, plus Do Not
+  Disturb, are Notifier's settings. The same event within 1 s collapses: ×N on the toast, dropped on the pill.
+  Toasts: at most 3, newest at the bottom; with chat open, hover pauses and a click runs `onClick`.
+- **Call sites changed in other lanes' files (no visual change):**
+  - UX `ux/pill/StatusPill.pollModules`: module toggles go through `post` (kind MODULE, route Pill by default,
+    the same popup as before). Nothing else in the pill changed.
+  - UX `ux/pill/PillEvents`: totem pops and deaths go through `post` (kind TOTEM); quiet while TotemPopNotify is
+    on, so each pop shows once. The `pillTotems` switch still gates it.
+  - W2 `chain/ChainRunner`: "finished", "ended early", "stopped" and the Notify step go through `post`
+    (kind CHAIN, toast by default; a click opens the chain screen). The countdown and live chain stay on the pill.
+  - W1 `pathing/impl/PathingNotifier`: its one send goes through `post` (kind PATHING, BARITONE for Baritone's
+    messages; a click opens the Hub). Arrival and goto failure are marked `pillShowsItself`, because the pill's
+    own result shows them. PathingNotifier is named in the task brief; the pathing service is untouched.
+- **Defaults:** module toggles and pathing on the pill (unchanged); chains, totem pops, visual range, joins/leaves,
+  Baritone messages and everything else as toasts. Chat off everywhere; VisualRange and TotemPopNotify "Chat" now
+  default off. A single toast looks and moves exactly as in 1.16.
+
 ## Lane M2 (movement)
 CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
 - **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.

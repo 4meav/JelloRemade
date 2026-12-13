@@ -2,7 +2,11 @@ package com.mentalfrostbyte.jello.module.impl.render.visx;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.CommandManager;
-import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.managers.NotificationManager;
+import com.mentalfrostbyte.jello.managers.util.notifs.Notice;
+import com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -26,8 +30,8 @@ public class TotemPopNotify extends Module implements TotemPops.Listener {
 
     public TotemPopNotify() {
         super(ModuleCategory.COMBAT, "TotemPopNotify", "Tells you when players pop totems");
-        this.registerSetting(this.chat = new BooleanSetting("Chat", "Write pops in chat", true));
-        this.registerSetting(this.notification = new BooleanSetting("Notification", "Show a Jello notification", true));
+        this.registerSetting(this.chat = new BooleanSetting("Chat", "Also write pops in chat", false));
+        this.registerSetting(this.notification = new BooleanSetting("Notification", "Report pops (where: Notifier's Totem pops setting)", true));
         this.registerSetting(this.self = new BooleanSetting("Self", "Also report your own pops", true));
         this.registerSetting(this.deaths = new BooleanSetting("Deaths", "Report players dying after popping", true));
         TotemPops.addListener(this);
@@ -41,7 +45,7 @@ public class TotemPopNotify extends Module implements TotemPops.Listener {
         String name = pop.self() ? "You" : pop.name();
         String totems = pop.count() + (pop.count() == 1 ? " totem" : " totems");
         this.report(pop.name(), name + " popped " + totems,
-                "§f" + name + " §7popped §f" + totems);
+                "§f" + name + " §7popped §f" + totems, pop.self());
     }
 
     @Override
@@ -52,7 +56,7 @@ public class TotemPopNotify extends Module implements TotemPops.Listener {
         String who = self ? "You" : name;
         String totems = pops + (pops == 1 ? " totem" : " totems");
         this.report(name, who + " died after popping " + totems,
-                "§f" + who + " §7died after popping §f" + totems);
+                "§f" + who + " §7died after popping §f" + totems, true);
     }
 
     /** Enabled, and the registered instance (a client-mode switch makes new module instances). */
@@ -60,13 +64,30 @@ public class TotemPopNotify extends Module implements TotemPops.Listener {
         return this.isEnabled() && Client.getInstance().getModule(TotemPopNotify.class) == this;
     }
 
-    /** Notification title is the player's name, so a player's next pop updates their toast instead of stacking. */
-    private void report(String title, String plain, String chatLine) {
-        if (this.chat.getCurrentValue() && mc.gui != null) {
-            MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " " + chatLine);
+    /**
+     * One notice through {@code NotificationManager.post} (kind TOTEM): toast by default, the pill or off per Notifier's
+     * settings, chat when this module's Chat switch or the kind's "in chat" is on. The title is the player's name, so
+     * a player's next pop updates their toast instead of stacking. Your own pops and deaths get past Do Not Disturb.
+     */
+    private void report(String title, String plain, String chatLine, boolean important) {
+        if (!this.notification.getCurrentValue() && !this.chat.getCurrentValue()) {
+            return;
         }
-        if (this.notification.getCurrentValue() && Client.getInstance().notificationManager != null) {
-            Client.getInstance().notificationManager.send(new Notification(title, plain));
+        NotificationManager notifications = Client.getInstance().notificationManager;
+        if (notifications == null) {
+            return;
         }
+        Notice notice = Notice.of(NoticeKind.TOTEM, title, plain)
+                .pill(UxIcons.SHIELD, important ? UxRender.RED : UxRender.ORANGE, 2600L)
+                .chat(chatLine, this.chat.getCurrentValue())
+                .priority(important ? Notice.Priority.HIGH : Notice.Priority.NORMAL);
+        if (!this.notification.getCurrentValue()) {
+            // Chat only: Notifier's route is skipped.
+            if (mc.gui != null) {
+                MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " " + chatLine);
+            }
+            return;
+        }
+        notifications.post(notice);
     }
 }

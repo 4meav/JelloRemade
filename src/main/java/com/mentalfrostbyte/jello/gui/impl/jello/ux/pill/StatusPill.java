@@ -193,11 +193,25 @@ public final class StatusPill implements SigmaHudElement {
         if (!UxStore.pillToggles()) {
             return;
         }
+        // Routed by M6's NotificationManager (kind MODULE, pill by default: unchanged look); CR-M6-8.
         if (changes == 1 && changed != null) {
             boolean on = changed.isEnabled();
-            post(UxIcons.POWER, changed.getName(), on ? "Enabled" : "Disabled", on ? UxRender.ACCENT : UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 1800L);
+            routeToggle(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.MODULE,
+                            changed.getName(), on ? "Enabled" : "Disabled")
+                    .pill(UxIcons.POWER, on ? UxRender.ACCENT : UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 1800L).toastMs(1800));
         } else if (changes > 1) {
-            post(UxIcons.POWER, changes + " modules changed", null, UxRender.ACCENT, 1800L);
+            routeToggle(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.MODULE,
+                            changes + " modules changed", null)
+                    .pill(UxIcons.POWER, UxRender.ACCENT, 1800L).toastMs(1800));
+        }
+    }
+
+    private static void routeToggle(com.mentalfrostbyte.jello.managers.util.notifs.Notice notice) {
+        com.mentalfrostbyte.jello.managers.NotificationManager notifications = Client.getInstance().notificationManager;
+        if (notifications != null) {
+            notifications.post(notice);
+        } else {
+            post(notice.pillIcon, notice.title, notice.detail.isEmpty() ? null : notice.detail, notice.pillColor, notice.pillMs);
         }
     }
 
