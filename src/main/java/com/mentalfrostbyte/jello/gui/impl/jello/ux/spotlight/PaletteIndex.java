@@ -83,7 +83,7 @@ public final class PaletteIndex {
         items.add(action("open:hub", "Open Baritone Hub", "Goto, mine and pathing settings", UxIcons.GO, () -> UxScreens.openByName(UxScreens.BARITONE_HUB)));
         items.add(action("open:hud", "Edit HUD layout", "Move, hide and layer HUD elements", UxIcons.HUD, () -> UxScreens.openByName(UxScreens.HUD_EDITOR)));
         if (PathingService.get().status().isActive()) {
-            items.add(action("path:stop", "Stop pathing", PathingService.get().status().goal(), UxIcons.STOP, () -> PathingService.get().stop()));
+            items.add(action("path:stop", "Stop pathing", PathingService.get().status().goal(), UxIcons.STOP, W2Services::stopPathing));
         }
         if (W2Services.inWorld()) {
             items.add(action("waypoint:add", "Add waypoint here", W2Services.formatCoords(W2Services.playerPos(), true), UxIcons.PLUS, PaletteIndex::addWaypointHere));
