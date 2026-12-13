@@ -10,6 +10,10 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ProfileSwitcher;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.SettingGroup;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
+import com.mentalfrostbyte.jello.hud.HudLayout;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.managers.ProfileManager;
 import com.mentalfrostbyte.jello.managers.util.profile.Profile;
@@ -74,6 +78,7 @@ public final class ProfileDevHarness {
     }
 
     private static boolean installed;
+    private static int guiScaleBefore;
     private static Phase phase = Phase.START;
     private static final Deque<Step> steps = new ArrayDeque<>();
     private static @Nullable Step current;
@@ -126,6 +131,7 @@ public final class ProfileDevHarness {
         }
         mc.options.pauseOnLostFocus = false;
         mc.getWindow().setWindowed(1280, 800);
+        guiScaleBefore = mc.options.guiScale().get();
         mc.getTutorial().setStep(TutorialSteps.NONE);
         if (Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
             Client.getInstance().setupClient(ClientMode.JELLO);
@@ -161,7 +167,7 @@ public final class ProfileDevHarness {
         firstProfile = profiles.getCurrentConfig().profileName;
         firstRange = modules.getModuleByName("KillAura").getNumberValueBySettingName("Range");
         if (profiles.getAllConfigs().size() == 1) {
-            record(ProfileSwitcher.signature() == null, "one profile: no ClickGUI switcher (1.16 parity)");
+            record(!ProfileSwitcher.wanted(), "one profile: no ClickGUI switcher (1.16 parity)");
         }
 
         JsonObject mining = modules.writeModulesOver(null).deepCopy();
@@ -196,25 +202,25 @@ public final class ProfileDevHarness {
         add("open ClickGUI", () -> Minecraft.getInstance().gui.setScreen(new ClickGuiHolder(Component.literal("Click GUI"))),
                 () -> clickGui() != null, 40, true);
         add("ClickGUI shows the switcher on " + MINING, () -> {
-        }, () -> switcher() != null && ("Profile: " + MINING).equals(switcher().getText()), 40, true);
+        }, () -> switcher() != null && MINING.equals(switcher().shownProfile()), 40, true);
         add("open animation", () -> {
         }, null, 30, false);
         add("switcher at the top right", () -> {
         }, () -> switcher().method13271() + switcher().getWidthA() > clickGui().getWidthA() - 20, 2, true);
         add("switcher shot", () -> shot(Minecraft.getInstance(), "03-clickgui-switcher"), null, 2, false);
 
-        add("press on the switcher", () -> press(switcherX(), switcherRowY(-1)), null, 1, false);
-        add("clicking the switcher opens the list", () -> release(switcherX(), switcherRowY(-1)),
-                () -> switcher() != null && switcher().method13657(), 10, true);
-        add("list animation", () -> {
-        }, null, 25, false);
+        add("press on the switcher", () -> press(switcher().pillCenter()), null, 1, false);
+        add("clicking the switcher opens the list", () -> release(switcher().pillCenter()),
+                () -> switcher() != null && switcher().isOpen(), 10, true);
+        // Hover the PvP row so the shot shows the highlight next to Mining's check and J.
+        add("hover " + PVP, () -> mouseTo(switcher().rowCenter(PVP)), null, 25, false);
         add("switcher open shot", () -> shot(Minecraft.getInstance(), "04-switcher-open"), null, 2, false);
 
-        add("press on " + PVP, () -> press(switcherX(), switcherRowY(switcher().values.indexOf(PVP))), null, 1, false);
-        add("clicking " + PVP + " in the list switches", () -> release(switcherX(), switcherRowY(switcher().values.indexOf(PVP))),
+        add("press on " + PVP, () -> press(switcher().rowCenter(PVP)), null, 1, false);
+        add("clicking " + PVP + " in the list switches", () -> release(switcher().rowCenter(PVP)),
                 () -> isCurrent(PVP) && Math.abs(module("KillAura").getNumberValueBySettingName("Range") - PVP_RANGE) < 1e-4, 20, true);
-        add("switcher follows", () -> {
-        }, () -> switcher() != null && ("Profile: " + PVP).equals(switcher().getText()), 20, true);
+        add("switcher follows and closes", () -> {
+        }, () -> switcher() != null && PVP.equals(switcher().shownProfile()) && !switcher().isOpen(), 20, true);
         add("ClickGUI toast", () -> mouseTo(640, 780), null, 12, false);
         add("ClickGUI switch shot", () -> shot(Minecraft.getInstance(), "05-switched-in-clickgui"), null, 100, false);
 
@@ -244,6 +250,31 @@ public final class ProfileDevHarness {
         }, null, 40, false);
         add("profiles popover shot", () -> shot(Minecraft.getInstance(), "08-profiles-key-and-rule"), null, 2, false);
 
+        // Sigma units are window pixels: the GUI scale must not move the switcher, and a narrow window moves it
+        // below the status pill's box instead of over it. Each size uses the largest GUI scale it allows.
+        for (int[] size : new int[][]{{1280, 800, 3}, {800, 600, 2}, {640, 480, 1}, {1280, 800, 0}}) {
+            String label = size[0] + "x" + size[1] + (size[2] > 0 ? ", GUI scale " + size[2] : "");
+            add("window " + label, () -> resize(size[0], size[1], size[2] > 0 ? size[2] : guiScaleBefore), null, 20, false);
+            add("switcher clear of the watermark and status pill at " + label, () -> {
+            }, ProfileDevHarness::switcherClear, 30, true);
+            if (size[0] == 640) {
+                add("narrow: open the list", () -> {
+                    press(switcher().pillCenter());
+                    release(switcher().pillCenter());
+                }, () -> switcher().isOpen(), 5, false);
+                add("narrow: pick " + PVP, () -> {
+                    press(switcher().rowCenter(PVP));
+                    release(switcher().rowCenter(PVP));
+                    mouseTo(320, 400);
+                }, () -> isCurrent(PVP), 10, false);
+                add("narrow: status pill and toast", () -> {
+                }, null, 14, false);
+                add("narrow window shot", () -> shot(Minecraft.getInstance(), "10-narrow-window"), null, 2, false);
+                add("switcher still clear with the status pill showing", () -> {
+                }, ProfileDevHarness::switcherClear, 2, true);
+            }
+        }
+
         add("Keybind Manager lists " + MINING + " on J", () -> Minecraft.getInstance().gui.setScreen(
                         new com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.KeyboardHolder(Component.literal("Keybind Manager"))),
                 () -> com.mentalfrostbyte.jello.gui.impl.jello.ingame.KeyboardScreen.method13328().stream()
@@ -272,15 +303,54 @@ public final class ProfileDevHarness {
         clickGui().onClick2(x, y, 0);
     }
 
-    private static int switcherX() {
-        ProfileSwitcher switcher = switcher();
-        return switcher.method13271() + switcher.getWidthA() / 2;
+    private static void press(int[] at) {
+        press(at[0], at[1]);
     }
 
-    /** The middle of the switcher's pill (row -1) or of list row {@code row}. */
-    private static int switcherRowY(int row) {
+    private static void release(int[] at) {
+        release(at[0], at[1]);
+    }
+
+    private static void mouseTo(int[] at) {
+        mouseTo(at[0], at[1]);
+    }
+
+    private static void resize(int width, int height, int guiScale) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.getWindow().setWindowed(width, height);
+        mc.options.guiScale().set(guiScale);
+        mc.resizeGui();
+    }
+
+    /** True when the switcher's pill is on screen and clear of the watermark's and the status pill's boxes. */
+    private static boolean switcherClear() {
         ProfileSwitcher switcher = switcher();
-        return switcher.method13272() + switcher.getHeightA() * (row + 1) + switcher.getHeightA() / 2;
+        ClickGuiScreen gui = clickGui();
+        if (switcher == null || gui == null || !switcher.isSettled() || gui.getWidthA() != Minecraft.getInstance().getWindow().getScreenWidth()) {
+            return false;
+        }
+        int w = gui.getWidthA();
+        int h = gui.getHeightA();
+        List<int[]> boxes = new ArrayList<>();
+        boxes.add(new int[]{0, 0, 170, 104});
+        StatusPill pill = StatusPill.INSTANCE;
+        HudLayout layout = HudLayoutStore.get(pill);
+        if (layout.shown()) {
+            SigmaHudElement.Size size = pill.size();
+            boxes.add(new int[]{layout.resolveX(w, size.width()), layout.resolveY(h, size.height()), size.width(), size.height()});
+        }
+        int[] b = switcher.pillBounds();
+        for (int[] box : boxes) {
+            if (b[0] < box[0] + box[2] && b[0] + b[2] > box[0] && b[1] < box[1] + box[3] && b[1] + b[3] > box[1]) {
+                return false;
+            }
+        }
+        boolean clear = b[0] >= 0 && b[0] + b[2] <= w && b[1] + b[3] <= h;
+        if (clear) {
+            LOGGER.info("[PROFILETEST] pill at x={} y={} w={} h={} in {}x{}, GUI scale {}", b[0], b[1], b[2], b[3], w, h,
+                    Minecraft.getInstance().getWindow().getGuiScale());
+        }
+        return clear;
     }
 
     /** Puts the game's mouse position (which the Sigma host reads every tick) at window pixel (x, y). */

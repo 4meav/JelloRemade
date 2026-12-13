@@ -89,7 +89,7 @@ public class ClickGuiScreen extends Screen {
         moreButton.setListening(false);
 
         this.musicPlayer.setSelfVisible(true);
-        this.addToList(this.profileSwitcher = ProfileSwitcher.create(this, this.getWidthA()));
+        this.addToList(this.profileSwitcher = ProfileSwitcher.create(this));
         moreButton.onClick((var1, var2) -> this.runThisOnDimensionUpdate(() -> {
             if (this.configButton != null && this.hasChild(this.configButton)) {
                 this.method13234(this.configButton);
@@ -196,11 +196,9 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    /** Rebuilds the profile switcher when the profiles or the current one changed (a keybind, a rename, a join). */
+    /** Adds or removes the profile switcher when the second profile is added or removed (it reads the rest live). */
     private void refreshProfileSwitcher() {
-        String signature = ProfileSwitcher.signature();
-        String shown = this.profileSwitcher != null ? this.profileSwitcher.signature : null;
-        if (this.profileSwitcherRebuild || java.util.Objects.equals(signature, shown)) {
+        if (this.profileSwitcherRebuild || ProfileSwitcher.wanted() == (this.profileSwitcher != null)) {
             return;
         }
         this.profileSwitcherRebuild = true;
@@ -209,7 +207,7 @@ public class ClickGuiScreen extends Screen {
             if (this.profileSwitcher != null) {
                 this.removeChildren(this.profileSwitcher);
             }
-            this.addToList(this.profileSwitcher = ProfileSwitcher.create(this, this.getWidthA()));
+            this.addToList(this.profileSwitcher = ProfileSwitcher.create(this));
         });
     }
 
