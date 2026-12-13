@@ -81,6 +81,8 @@ public final class W2DevHarness {
     private static final boolean CHAINS = "chains".equals(System.getenv("SIGMA_W2_TEST"));
     /** Chain triggers: the When menu, an armed routine, Inventory full firing Unload (go Home, deposit, go back). */
     private static final boolean TRIGGERS = "triggers".equals(System.getenv("SIGMA_W2_TEST"));
+    /** Map polish: the mini-map with the route and an edge arrow, the full map's right-click menu, Layers and a hover card. */
+    private static final boolean MAPS = "maps".equals(System.getenv("SIGMA_W2_TEST"));
     private static boolean depositShot;
     private static @Nullable BlockPos chestPos;
     private static boolean waitShot;
@@ -186,6 +188,21 @@ public final class W2DevHarness {
                 for (Waypoint waypoint : WaypointStore.current().all()) {
                     before.add(waypoint.id());
                 }
+                if (MAPS) {
+                    BlockPos me = mc.player.blockPosition();
+                    var dim = mc.level.dimension();
+                    WaypointStore.current().add(Waypoint.create("Home", me.offset(60, 0, 34), dim, -9240708, "pin", Waypoint.Type.MANUAL));
+                    WaypointStore.current().add(Waypoint.create("Village", me.offset(-70, 0, 52), dim, 0xFFE8A33D, "pin", Waypoint.Type.MANUAL));
+                    WaypointStore.current().add(Waypoint.create("Death", me.offset(-44, 0, -66), dim, -43691, "pin", Waypoint.Type.DEATH));
+                    WaypointStore.current().add(Waypoint.create("Portal", me.offset(130, 0, -58), dim, 0xFF9B6BDB, "pin", Waypoint.Type.PORTAL));
+                    var mini = Client.getInstance().moduleManager.getModuleByName("MiniMap");
+                    mini.setEnabled(true);
+                    var handle = PathingService.get().goTo(me.offset(420, 0, 160), dim, com.mentalfrostbyte.jello.pathing.GotoOptions.defaults("Far camp"));
+                    LOGGER.info("[W2 harness] maps: goto accepted {} ({})", handle.accepted(), handle.failureReason());
+                    step = 159;
+                    next(120);
+                    return;
+                }
                 if (TRIGGERS) {
                     BlockPos me = mc.player.blockPosition();
                     Waypoint home = Waypoint.create("Home", me.offset(12, 0, 6), mc.level.dimension(), -9240708, "pin", Waypoint.Type.MANUAL);
@@ -261,6 +278,13 @@ public final class W2DevHarness {
                 next(20);
             }
             case 4 -> {
+                float[] add = mapFrame() instanceof UxMapFrame ux ? ux.menuRowForHarness(1) : null;
+                if (add != null) {
+                    shot(mc, "map-menu");
+                    click(mc, mapFrame().method13271() + add[0], mapFrame().method13272() + add[1], InputConstants.MOUSE_BUTTON_LEFT);
+                    wait = 20;
+                    return;
+                }
                 shot(mc, "create-popover");
                 clickChild(mc, "addButton");
                 next(20);
@@ -673,6 +697,78 @@ public final class W2DevHarness {
                 step = 98;
                 next(5);
             }
+            case 160 -> {
+                LOGGER.info("[W2 harness] maps: route {} goal {}", RouteOverlay.current() == null ? "none"
+                        : RouteOverlay.current().points().size() + " points, planned " + RouteOverlay.current().planned(), RouteOverlay.goal());
+                shot(mc, "minimap-route");
+                mc.gui.setScreen(new MapsHolder(Component.literal("Jello Maps")));
+                next(40);
+            }
+            case 161 -> {
+                // the whole route in view: zoomed out, centred between the player and the goal
+                UxMapFrame ux = uxFrame();
+                ux.view().zoomTo(17, 0, 0);
+                ux.view().flyTo(mc.player.getX() + 170, mc.player.getZ() + 60);
+                next(50);
+            }
+            case 162 -> {
+                MapFrame frame = mapFrame();
+                click(mc, frame.method13271() + frame.getWidthA() / 2.0 - 150, frame.method13272() + frame.getHeightA() / 2.0 + 40,
+                        InputConstants.MOUSE_BUTTON_RIGHT);
+                next(16);
+            }
+            case 163 -> {
+                shot(mc, "fullmap-route-menu");
+                clickMapEmpty(mc);
+                next(10);
+            }
+            case 164 -> {
+                UxMapFrame ux = uxFrame();
+                ux.view().zoomTo(8, 0, 0);
+                ux.recenter();
+                next(40);
+            }
+            case 165 -> {
+                clickUxButton(mc, "layers");
+                next(12);
+            }
+            case 166 -> {
+                // the first of the test waypoints that is on screen (the player walks while the map is open)
+                UxMapFrame ux = uxFrame();
+                float[] pin = null;
+                for (String name : new String[]{"Home", "Village", "Portal", "Death"}) {
+                    float[] at = ux.pinForHarness(named(name).id());
+                    if (at != null && at[0] > 40 && at[0] < ux.getWidthA() - 280 && at[1] > 40 && at[1] < ux.getHeightA() - 80) {
+                        pin = at;
+                        break;
+                    }
+                }
+                if (pin == null) {
+                    throw new IllegalStateException("No test pin drawn clear of the controls");
+                }
+                hover(mc, ux.method13271() + pin[0], ux.method13272() + pin[1]);
+                next(20);
+            }
+            case 167 -> {
+                shot(mc, "fullmap-layers-hover");
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                next(20);
+            }
+            case 168 -> {
+                var mini = Client.getInstance().moduleManager.getModuleByName("MiniMap");
+                ((com.mentalfrostbyte.jello.module.settings.impl.ModeSetting) mini.getSettingMap().get("Shape")).setModeByIndex(1);
+                for (String option : new String[]{"North", "Coordinates", "Waypoints"}) {
+                    ((com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting) mini.getSettingMap().get(option)).setCurrentValue(true);
+                }
+                ((com.mentalfrostbyte.jello.module.settings.impl.NumberSetting<?>) mini.getSettingMap().get("Zoom")).setCurrentValue(1.5F);
+                next(40);
+            }
+            case 169 -> {
+                shot(mc, "minimap-round");
+                PathingService.get().stop();
+                step = 98;
+                next(10);
+            }
             case 140 -> {
                 ChainScreen screen = (ChainScreen) root();
                 screen.dismissCoachForHarness();
@@ -896,40 +992,33 @@ public final class W2DevHarness {
 
     private static void clickUxButton(Minecraft mc, String name) {
         UxMapFrame ux = uxFrame();
-        try {
-            Method buttons = UxMapFrame.class.getDeclaredMethod("buttons");
-            buttons.setAccessible(true);
-            float[] r = ((Map<?, ?>) buttons.invoke(ux)).get(name) instanceof float[] f ? f : null;
-            if (r == null) {
-                throw new IllegalStateException("No map button '" + name + "'");
-            }
-            click(mc, ux.method13271() + r[0] + r[2] / 2.0, ux.method13272() + r[1] + r[3] / 2.0, InputConstants.MOUSE_BUTTON_LEFT);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot read the map buttons", e);
+        float[] c = ux.buttonCentreForHarness(name);
+        if (c == null) {
+            throw new IllegalStateException("No map button '" + name + "'");
         }
+        click(mc, ux.method13271() + c[0], ux.method13272() + c[1], InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static void clickPin(Minecraft mc, Waypoint waypoint) {
         UxMapFrame ux = uxFrame();
-        try {
-            Field hits = UxMapFrame.class.getDeclaredField("pinHits");
-            hits.setAccessible(true);
-            for (Object hit : (List<?>) hits.get(ux)) {
-                Method w = hit.getClass().getDeclaredMethod("waypoint");
-                Method x = hit.getClass().getDeclaredMethod("x");
-                Method y = hit.getClass().getDeclaredMethod("y");
-                w.setAccessible(true);
-                x.setAccessible(true);
-                y.setAccessible(true);
-                if (((Waypoint) w.invoke(hit)).id().equals(waypoint.id())) {
-                    click(mc, ux.method13271() + (float) x.invoke(hit), ux.method13272() + (float) y.invoke(hit), InputConstants.MOUSE_BUTTON_LEFT);
-                    return;
-                }
-            }
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot read the map pins", e);
+        float[] c = ux.pinForHarness(waypoint.id());
+        if (c == null) {
+            throw new IllegalStateException("No pin drawn for " + waypoint.name());
         }
-        throw new IllegalStateException("No pin drawn for " + waypoint.name());
+        click(mc, ux.method13271() + c[0], ux.method13272() + c[1], InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    /** Moves the cursor without a click (hover states). */
+    private static void hover(Minecraft mc, double x, double y) {
+        mc.mouseHandler.onMove(mc.getWindow().handle(), x, y, 0.0, 0.0);
+        if (mc.mouseHandler.xpos() != x || mc.mouseHandler.ypos() != y) {
+            setCursor(mc, x, y);
+        }
+    }
+
+    private static Waypoint named(String name) {
+        return WaypointStore.current().all().stream().filter(w -> w.name().equals(name)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("No " + name + " waypoint"));
     }
 
     /**
