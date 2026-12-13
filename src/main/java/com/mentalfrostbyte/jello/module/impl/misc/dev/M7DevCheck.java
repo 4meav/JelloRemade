@@ -3,8 +3,13 @@ package com.mentalfrostbyte.jello.module.impl.misc.dev;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
+import com.mentalfrostbyte.jello.hud.HudLayout;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.InfoHUD;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.InfoHudPlayerModel;
 import com.mentalfrostbyte.jello.module.impl.misc.AutoReconnect;
 import com.mentalfrostbyte.jello.module.impl.misc.ChatCleaner;
 import com.mentalfrostbyte.jello.module.impl.misc.DiscordPresence;
@@ -36,6 +41,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.DisconnectedScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -45,15 +51,20 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.BrandPayload;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.FileUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -474,6 +485,57 @@ public final class M7DevCheck {
 			}, null, 20, false);
 		}
 
+		if (wanted("PlayerModel")) {
+			// Info HUD's player model (redesign 4), screenshots only: standing with Speed II and Strength looking up-left
+			// (armour at 92/66/71/58%), sneaking with the helmet at 12% looking down-right, moved to the right edge, then
+			// faded under an open chat screen. The effects keep their icons but hide their world particles: one drifting
+			// past the first-person camera fills the screen (/effect's hideParticles would hide the icon too).
+			add("PlayerModel setup", () -> {
+				enable(InfoHUD.class);
+				cmd("effect clear @s",
+					"item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=13]",
+					"item replace entity @s armor.chest with minecraft:diamond_chestplate[minecraft:damage=180]",
+					"item replace entity @s armor.legs with minecraft:iron_leggings[minecraft:damage=65]",
+					"item replace entity @s armor.feet with minecraft:iron_boots[minecraft:damage=82]");
+				giveQuietEffect(MobEffects.SPEED, 84, 1);
+				giveQuietEffect(MobEffects.STRENGTH, 42, 0);
+			}, null, 60, false);
+			add("PlayerModel standing with Speed and Strength", () -> {
+				look(-35.0F, -25.0F);
+				clearChatAndToasts();
+			}, () -> {
+				look(-35.0F, -25.0F);
+				return stepTicks >= 40 && mc.player.getActiveEffects().size() == 2;
+			}, 100, true);
+			add("PlayerModel sneaking with a damaged helmet", () -> {
+				cmd("item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=145]");
+				mc.options.keyShift.setDown(true);
+			}, () -> {
+				if (stepTicks == 5) {
+					clearChatAndToasts();
+				}
+				look(30.0F, 30.0F);
+				return stepTicks >= 40 && mc.player.isCrouching()
+					&& mc.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getDamageValue() == 145;
+			}, 100, true);
+			add("PlayerModel stand up", () -> mc.options.keyShift.setDown(false), null, 10, false);
+			add("PlayerModel on the right edge", () -> HudLayoutStore.set(InfoHudPlayerModel.ID,
+				new HudLayout(SigmaHudElement.Anchor.MIDDLE_RIGHT, 10, 0, 0, true)), () -> {
+				look(-35.0F, -10.0F);
+				return stepTicks >= 40;
+			}, 100, true);
+			add("PlayerModel faded under a screen", () -> mc.gui.setScreen(new ChatScreen("", false)), () -> {
+				look(-35.0F, -10.0F);
+				return stepTicks >= 30 && mc.gui.screen() instanceof ChatScreen;
+			}, 100, true);
+			add("PlayerModel reset", () -> {
+				mc.gui.setScreen(null);
+				HudLayoutStore.reset(InfoHudPlayerModel.ID);
+				disable(InfoHUD.class);
+				cmd("effect clear @s", "clear @s");
+			}, null, 10, false);
+		}
+
 		if (wanted("AutoReconnect")) {
 			// AutoReconnect (last: leaves the world): a refused connection is retried after the delay, so a second
 			// disconnected screen appears without input.
@@ -508,6 +570,38 @@ public final class M7DevCheck {
 		for (String command : commands) {
 			player.connection.sendCommand(command);
 		}
+	}
+
+	/** An effect with its HUD icon but no world particles, given on the integrated server. */
+	private static void giveQuietEffect(Holder<MobEffect> effect, int seconds, int amplifier) {
+		Minecraft mc = Minecraft.getInstance();
+		MinecraftServer server = mc.getSingleplayerServer();
+		UUID id = mc.player.getUUID();
+		server.execute(() -> {
+			ServerPlayer player = server.getPlayerList().getPlayer(id);
+			if (player != null) {
+				player.addEffect(new MobEffectInstance(effect, seconds * 20, amplifier, false, false, true));
+			}
+		});
+	}
+
+	/** Clears the chat (the setup commands' replies) and the toasts, so a screenshot shows the HUD. */
+	private static void clearChatAndToasts() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.gui.hud.getChat().clearMessages(false);
+		mc.gui.toastManager().clear();
+	}
+
+	/** Turns the head {@code yaw} degrees from the body (within 50, so the body stays) and pitches it. */
+	private static void look(float yaw, float pitch) {
+		LocalPlayer player = Minecraft.getInstance().player;
+		float headYaw = player.yBodyRot + yaw;
+		player.setYRot(headYaw);
+		player.setYHeadRot(headYaw);
+		player.setXRot(pitch);
+		player.yRotO = headYaw;
+		player.yHeadRotO = headYaw;
+		player.xRotO = pitch;
 	}
 
 	private static String pos(BlockPos pos) {

@@ -74,6 +74,11 @@ public final class GL11 {
     public static final int GL_BLEND = 3042;
     public static final int GL_BLEND_DST = 3040;
     public static final int GL_BLEND_SRC = 3041;
+    /** GL14 query enums for the separate blend factors (glGetInteger only). Added by lane M7. */
+    public static final int GL_BLEND_DST_RGB = 0x80C8;
+    public static final int GL_BLEND_SRC_RGB = 0x80C9;
+    public static final int GL_BLEND_DST_ALPHA = 0x80CA;
+    public static final int GL_BLEND_SRC_ALPHA = 0x80CB;
     public static final int GL_BLUE = 6405;
     public static final int GL_BLUE_BIAS = 3355;
     public static final int GL_BLUE_BITS = 3412;
@@ -952,8 +957,10 @@ public final class GL11 {
             case GL_TEXTURE_BINDING_2D -> new int[]{GlState.boundTexture};
             case GL_MATRIX_MODE -> new int[]{GlState.matrixMode};
             case GL_ALPHA_TEST_FUNC -> new int[]{GlState.alphaFunc};
-            case GL_BLEND_SRC -> new int[]{GlState.blendSrcRgb};
-            case GL_BLEND_DST -> new int[]{GlState.blendDstRgb};
+            case GL_BLEND_SRC, GL_BLEND_SRC_RGB -> new int[]{GlState.blendSrcRgb};
+            case GL_BLEND_DST, GL_BLEND_DST_RGB -> new int[]{GlState.blendDstRgb};
+            case GL_BLEND_SRC_ALPHA -> new int[]{GlState.blendSrcAlpha};
+            case GL_BLEND_DST_ALPHA -> new int[]{GlState.blendDstAlpha};
             case GL_SHADE_MODEL -> new int[]{GlState.shadeModel};
             case GL_DEPTH_FUNC -> new int[]{GlState.depthFunc};
             case GL_UNPACK_ALIGNMENT -> new int[]{GlState.unpackAlignment};
