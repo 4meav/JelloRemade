@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.render;
 import com.mentalfrostbyte.jello.event.impl.game.EventReplaceText;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventGetLocationSkin;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.InputSetting;
@@ -15,10 +14,8 @@ import java.util.regex.Pattern;
 
 /**
  * Port of upstream render.Streaming, unchanged apart from quoting the server name (upstream used it as a regex).
- * Needs lane A: EventReplaceText from the font renderer, EventGetLocationSkin from the skin lookup (cancel = default skin).
+ * Lane A fires EventReplaceText from the text hook (TextReplacer) and EventGetLocationSkin from the skin lookup (cancel = default skin).
  */
-// @InDevelopment until lane A fires EventReplaceText and EventGetLocationSkin.
-@InDevelopment
 public class Streaming extends Module {
     public Streaming() {
         super(ModuleCategory.RENDER, "Streaming", "Useful module when recording or streaming");

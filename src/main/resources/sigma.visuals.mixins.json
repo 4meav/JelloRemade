@@ -10,6 +10,8 @@
 		"FirstPersonHandsAndItemsRendererMixin",
 		"GameRendererMixin",
 		"HudMixin",
+		"ItemEntityRendererMixin",
+		"ItemEntityRenderStateMixin",
 		"ItemStackMixin",
 		"KeyboardInputMixin",
 		"LevelExtractorMixin",
@@ -19,6 +21,7 @@
 		"MinecraftSelfTestMixin",
 		"MobEffectFogEnvironmentMixin",
 		"MouseHandlerMixin",
+		"PlayerTabOverlayMixin",
 		"RearViewGameRendererMixin",
 		"ScreenEffectRendererMixin"
 	],
