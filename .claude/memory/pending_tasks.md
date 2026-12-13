@@ -14,8 +14,6 @@
 - [ ] Merge freeze, compatibility matrix, visual report, config migration test, release jar
 
 ## Jello Legit follow-ups
-- [ ] Commit Jello Legit + ItemPhysicsState fix (waiting on the user's OK)
-- [ ] Build the PvP-client mods the user picks from the researched list (FPS, Ping, ArmorStatus, PotionStatus, ReachDisplay, ComboCounter, Crosshair, HitColor, ...)
 - [ ] Decide whether to delete the unreachable Classic code
 
 ## Backlog (day 2+)
@@ -59,6 +57,13 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - Open: UX patch 03 -> W2 (sent). W1 asks from UX: PathingService.currentPath(), ARRIVED event, map tiles (after W1 commit). UX in-world route not visible (W2 checking). Overlaps to decide in Phase 2: old Spotlight vs palette, PathingNotifier Arrived/POPS vs pill. F4 porting Snake/Bird games. Awaiting M3 seed, M4 XRay+ESPs.
 - 05:25 W1 has all 4 queued items done (processLabel grace, Baritone pool shutdown, currentPath/ARRIVED/map tiles, CR-SCHEM-1 buildSchematic) but UNCOMMITTED until user types "commit" in W1's session. DONE 14:10: W1 merged, SCHEM on buildSchematic (F3), RouteOverlay.install (W1), mapTile forwarders (W2). OPEN: W1 pill/card overlap + renderOverride + stale card; W2 build-job pill text + full-frame blur during builds; M6 MiniMap. DiscordPresence live test SKIPPED by user choice (2026-12-11); offline checks only.
 
-- Commit Legit + ItemPhysicsState fix + PvP mod set (all uncommitted in main working tree; waiting on the user's OK). Then remove the 7 agent worktrees/branches.
+- Remove the 6 app-locked PvP agent worktrees + branches once the app unlocks them (content already in 313040d).
 - In-game check of the PvP mods on a real server (combat visuals, shaders, chat hooks, Hypixel patterns, Replay record/playback).
-- Mask InputSetting for secrets (LevelHead API key).
+
+## Chain triggers (W2, dispatched 2026-12-13)
+- [x] W2 chain triggers merged 94e44b0 (only Inventory full tested in game)
+
+## After the 2026-12-13 night merges (main @993b478)
+- [ ] F2 Jello UI scale @c66894b on claude/lane-f2-4c7ef9: handed in, not reviewed or merged (shots in f2/0455-jello-ui-scale/).
+- [ ] Fix small-window (854x480) layout issues found in the 47e8f72 capture sweep (C2 Settings/Multiplayer, M6 Stats, M4 halo, M1 Mini Inventory, M1/M5 card overlap, W1 pill) — dispatched 2026-12-13 night to C2, M6, M4, M1, W1; review hand-ins (854x480 + 1080p shots) and merge on user OK.
+- [ ] Release cleanup: W2 perf/w2dev, SpotlightScreen.devTimeScale, ProfileDevHarness, DevShot helpers, F2 CompatTestScreen.

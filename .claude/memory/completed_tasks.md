@@ -23,3 +23,6 @@
 - 2026-12-13: Jello Legit (ClientMode.LEGIT) replaces Classic on the switch screen: Hypixel-safe module set, CPS + ToggleSprint modules, shared-config preservation, command whitelist, Baritone held in guide mode. Uncommitted on main.
 - 2026-12-13: Fixed ItemPhysicsState IllegalClassLoadError (moved out of the mixin package); Legit HUD and ClickGUI verified in a world capture.
 - 2026-12-13: PvP-client mod set for Jello Legit (7 Sonnet lanes + integration): HUD (13), combat info/visuals (7 + Kill Sounds), visuals (10), vanilla HUD tweaks (7 + BetterTab/Blur options), chat/Hypixel (9), QoL (10), Replay MVP. HudColumn layout, Replay Player mixin fix. Uncommitted.
+- 2026-12-13 night: merged 9 lane hand-ins on main (F3 rounder Spotlight, M3 Beacons, W2 frame times, M7 player model, C2 Jello Multiplayer/Settings, M5 ChestContents, M6 Stats, M4 HUD elements + spawn-proofing, M1 info modules) + ModuleRegistryTest Jello count 29; main @80ccfbe, clean build + mixcheck 0.
+- 2026-12-13 night: merged W1 timeline scrubber (8c5d427) and F2 compat speed-ups (47e8f72); clean build + mixcheck 0.
+- 2026-12-13 night: merged F3 crosshair hidden under Spotlight (d531892, tidy 993b478); capture sweep of merged main (9 harnesses) reviewed; small-window fixes dispatched to 5 lanes.
