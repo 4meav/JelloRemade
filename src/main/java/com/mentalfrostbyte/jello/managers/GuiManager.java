@@ -166,6 +166,9 @@ public class GuiManager {
         screenToScreenName.put(SchematicsHolder.class, "Schematics");
         replacementScreens.put(com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysHolder.class, "com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysScreen");
         screenToScreenName.put(com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysHolder.class, "Replays");
+        // M6: the Stats dashboard (session, today and all-time stats).
+        replacementScreens.put(com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsHolder.class, "com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen");
+        screenToScreenName.put(com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsHolder.class, "Stats");
     }
 
     public void useClassic() {

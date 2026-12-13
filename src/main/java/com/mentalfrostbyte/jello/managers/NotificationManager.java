@@ -91,6 +91,8 @@ public class NotificationManager extends Manager {
         } catch (RuntimeException | LinkageError e) {
             Client.logger.error("Could not hook toast clicks", e);
         }
+        // M6: session stats (they post the end-of-session toast through this manager).
+        com.mentalfrostbyte.jello.stats.StatsTracker.init();
     }
 
     // ---- routing ----
@@ -382,6 +384,30 @@ public class NotificationManager extends Manager {
     /** Chat screens forward the cursor and clicks (Fabric screen events, like the UX pill's). */
     private void registerChatMouse() {
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+            if (mc.level == null) {
+                // Menus (after leaving a world): toasts draw over the screen and take clicks, so the end-of-session
+                // card shows where you land. The in-world HUD pass does not run here.
+                ScreenEvents.afterExtract(screen).register((s, graphics, mx, my, delta) -> {
+                    if (Minecraft.getInstance().level != null || this.notifications.isEmpty()) {
+                        return;
+                    }
+                    this.mouseX = sigmaX(mc);
+                    this.mouseY = sigmaY(mc);
+                    this.tick();
+                    SigmaFrame.begin(graphics, false);
+                    try {
+                        this.render();
+                    } finally {
+                        SigmaFrame.end();
+                    }
+                });
+                ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> Minecraft.getInstance().level != null || !this.click(sigmaX(mc), sigmaY(mc)));
+                ScreenEvents.remove(screen).register(s -> {
+                    this.mouseX = -1;
+                    this.mouseY = -1;
+                });
+                return;
+            }
             if (screen instanceof ChatScreen) {
                 ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !this.click(sigmaX(mc), sigmaY(mc)));
                 ScreenEvents.afterExtract(screen).register((s, graphics, mx, my, delta) -> {

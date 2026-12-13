@@ -117,6 +117,7 @@ public class CommandManager extends Manager {
 		this.register(new com.mentalfrostbyte.jello.command.impl.Seed());
 		this.register(new com.mentalfrostbyte.jello.command.impl.Locate());
 		this.register(new Schematics());
+		this.register(new com.mentalfrostbyte.jello.command.impl.Stats());
 	}
 
 	/**
@@ -126,7 +127,7 @@ public class CommandManager extends Manager {
 	 */
 	private static final Set<String> LEGIT_COMMANDS = Set.of(
 			"bind", "help", "friend", "enemy", "toggle", "config", "panic", "clearchat", "waypoint", "hud", "server",
-			"peek", "dismount", "save-map");
+			"peek", "dismount", "save-map", "stats");
 
 	/** Adds {@code command} and registers a Brigadier literal for its name and each alias. */
 	public void register(Command command) {
