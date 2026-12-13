@@ -13,7 +13,11 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.tour.WelcomeTour;
 import com.mentalfrostbyte.jello.managers.ProfileManager;
 import com.mentalfrostbyte.jello.managers.util.profile.Profile;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
+import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.module.settings.impl.SubOptionSetting2;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
@@ -31,12 +35,21 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Builds the Spotlight's searchable items from the live managers: modules, their settings, waypoints, Sigma commands,
- * friends, profiles (while there are two or more) and a few screen actions. Other features add actions with
- * {@link #registerAction}.
+ * Builds the Spotlight's searchable items from the live managers: modules, their settings (sub-options and each mode's
+ * settings included), waypoints, Sigma commands, friends, profiles (while there are two or more) and a few screen
+ * actions. Other features add actions with {@link #registerAction}.
+ * <p>
+ * Modules and settings, the bulk of the index, are built once per module manager and reused on every open; their
+ * state (on/off, values, hidden) is read live through suppliers. The small parts (actions, waypoints, commands,
+ * friends, profiles) are rebuilt each time the Spotlight opens or a result changes them.
  */
 public final class PaletteIndex {
+    /** The open reason profile switches from the Spotlight show in their toast. */
+    public static final String SPOTLIGHT_REASON = "Spotlight";
     private static final List<Supplier<PaletteItem>> EXTRA_ACTIONS = new ArrayList<>();
+    private static Object cachedFor;
+    private static int cachedModuleCount = -1;
+    private static List<PaletteItem> cachedModules = List.of();
 
     private PaletteIndex() {
     }
@@ -51,14 +64,7 @@ public final class PaletteIndex {
         Client client = Client.getInstance();
         actions(items);
         if (client.moduleManager != null) {
-            for (Module module : client.moduleManager.getModules()) {
-                items.add(module(module));
-                for (Setting<?> setting : module.getSettingMap().values()) {
-                    if (!setting.isHidden()) {
-                        items.add(setting(module, setting));
-                    }
-                }
-            }
+            items.addAll(modules(client));
         }
         if (W2Services.inWorld()) {
             for (Waypoint waypoint : WaypointStore.current().all()) {
@@ -79,6 +85,47 @@ public final class PaletteIndex {
         return items;
     }
 
+    /** The module and setting items, built once per module manager (a mode switch makes a new one). */
+    private static List<PaletteItem> modules(Client client) {
+        int count = client.moduleManager.getModules().size();
+        if (cachedFor != client.moduleManager || cachedModuleCount != count) {
+            List<PaletteItem> items = new ArrayList<>();
+            for (Module module : client.moduleManager.getModules()) {
+                items.add(module(module));
+                String[] path = {module.getName()};
+                for (Setting<?> setting : module.getSettingMap().values()) {
+                    settings(items, module, setting, path, () -> !setting.isHidden());
+                }
+                if (module instanceof ModuleWithModuleSettings modes && modes.moduleArray != null) {
+                    // each mode's settings, searchable while that mode is the selected one (the panel shows only it)
+                    for (Module mode : modes.moduleArray) {
+                        String[] modePath = {module.getName(), mode.getName()};
+                        BooleanSupplier selected = () -> mode.getName().equals(modes.getStringSettingValueByName(modes.customModeName));
+                        for (Setting<?> setting : mode.getSettingMap().values()) {
+                            settings(items, module, setting, modePath, selected);
+                        }
+                    }
+                }
+            }
+            cachedFor = client.moduleManager;
+            cachedModuleCount = count;
+            cachedModules = items;
+        }
+        return cachedModules;
+    }
+
+    /** A setting and, for a sub-option, its children (drawn nested under it in the ClickGUI). */
+    private static void settings(List<PaletteItem> items, Module module, Setting<?> setting, String[] path, BooleanSupplier visible) {
+        items.add(setting(module, setting, path, visible));
+        if (setting instanceof SubOptionSetting2 parent) {
+            String[] childPath = java.util.Arrays.copyOf(path, path.length + 1);
+            childPath[path.length] = setting.getName();
+            for (Setting<?> child : parent.getSubSettings()) {
+                settings(items, module, child, childPath, visible);
+            }
+        }
+    }
+
     /** "Profile: Mining" actions that switch profile with a toast; none while there is only one profile. */
     private static void profiles(List<PaletteItem> items) {
         ProfileManager profiles = ProfileManager.current();
@@ -93,7 +140,7 @@ public final class PaletteIndex {
             PaletteItem item = action("profile:" + name.toLowerCase(Locale.ROOT), "Profile: " + name, subtitle, UxIcons.LIST, () -> {
                 ProfileManager live = ProfileManager.current();
                 if (live != null) {
-                    live.switchTo(name, "Command Palette");
+                    live.switchTo(name, SPOTLIGHT_REASON);
                 }
             });
             item.alt = "profile config preset " + name;
@@ -130,20 +177,20 @@ public final class PaletteIndex {
 
     public static PaletteItem action(String key, String title, String subtitle, UxIcons icon, Runnable run) {
         PaletteItem item = new PaletteItem(PaletteItem.Kind.ACTION, "action:" + key, title, subtitle, icon);
-        item.run = palette -> {
-            palette.closeQuietly();
+        item.run = host -> {
+            host.closeQuietly();
             run.run();
         };
         item.more.add(pin(item));
         return item;
     }
 
-    /** An on/off action with a switch; Return and Tab flip it and the palette stays open. */
+    /** An on/off action shown as ON / OFF; Return and Tab flip it and the Spotlight stays open. */
     public static PaletteItem toggleAction(String key, String title, String subtitle, UxIcons icon, BooleanSupplier get, Consumer<Boolean> set) {
         PaletteItem item = new PaletteItem(PaletteItem.Kind.ACTION, "action:" + key, title, subtitle, icon);
         item.state = get;
         item.tab = () -> set.accept(!get.getAsBoolean());
-        item.run = palette -> item.tab.run();
+        item.run = host -> item.tab.run();
         item.more.add(pin(item));
         return item;
     }
@@ -164,53 +211,89 @@ public final class PaletteIndex {
 
     private static PaletteItem module(Module module) {
         String category = module.getCategoryBasedOnMode() != null ? cap(module.getCategoryBasedOnMode().name()) : "";
-        String description = module.getDescription() == null || module.getDescription().isEmpty() ? category : module.getDescription();
-        PaletteItem item = new PaletteItem(PaletteItem.Kind.MODULE, "module:" + module.getName(), module.getName(), description, UxIcons.MODULE);
+        String description = module.getDescription() == null ? "" : module.getDescription();
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.MODULE, "module:" + module.getName(), module.getName(),
+                description.isEmpty() ? category : description, UxIcons.MODULE);
         item.alt = category + " " + String.join(" ", module.getLegacyNames());
+        item.description = description;
+        item.module = module;
         item.state = module::isEnabled;
         item.right = () -> keyLabel(Client.getInstance().moduleManager.getKeyManager().getKeybindFor(module));
         item.tab = module::toggle;
-        item.run = palette -> {
-            palette.closeQuietly();
+        item.run = host -> {
+            host.closeQuietly();
             module.toggle();
         };
-        item.more.add(new PaletteItem.Action("Bind", UxIcons.KEY, palette -> palette.startBind(module)));
+        item.more.add(new PaletteItem.Action("Bind", UxIcons.KEY, host -> host.startBind(module)));
         item.more.add(pin(item));
-        item.more.add(new PaletteItem.Action("Edit settings", UxIcons.EDIT, palette -> {
-            palette.closeQuietly();
+        item.more.add(new PaletteItem.Action("Edit settings", UxIcons.EDIT, host -> {
+            host.closeQuietly();
             UxScreens.openModuleSettings(module);
         }));
         return item;
     }
 
-    private static PaletteItem setting(Module module, Setting<?> setting) {
-        PaletteItem item = new PaletteItem(PaletteItem.Kind.SETTING, "setting:" + module.getName() + "/" + setting.getName(), setting.getName(),
-                module.getName() + (setting.getDescription() != null && !setting.getDescription().isEmpty() ? " · " + setting.getDescription() : ""), UxIcons.SETTING);
-        item.alt = module.getName() + " " + setting.getName();
+    @SuppressWarnings("unchecked")
+    private static PaletteItem setting(Module module, Setting<?> setting, String[] path, BooleanSupplier visible) {
+        String description = setting.getDescription() == null ? "" : setting.getDescription();
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.SETTING, "setting:" + String.join("/", path) + "/" + setting.getName(), setting.getName(),
+                description, UxIcons.SETTING);
+        item.alt = String.join(" ", path) + " " + setting.getName();
+        item.path = path;
+        item.module = module;
+        item.setting = setting;
+        item.visible = visible;
+        item.active = module::isEnabled;
+        item.parentKey = "module:" + module.getName();
         item.right = () -> valueLabel(setting);
         if (setting.getCurrentValue() instanceof Boolean) {
-            item.state = () -> Boolean.TRUE.equals(setting.getCurrentValue());
+            Setting<Boolean> toggle = (Setting<Boolean>) setting;
+            item.state = () -> Boolean.TRUE.equals(toggle.getCurrentValue());
+            item.tab = () -> toggle.setCurrentValue(!Boolean.TRUE.equals(toggle.getCurrentValue()));
         }
-        item.run = palette -> {
-            palette.closeQuietly();
-            UxScreens.openModuleSettings(module);
+        item.run = host -> {
+            host.closeQuietly();
+            openSetting(module, setting);
         };
         item.more.add(pin(item));
-        item.more.add(new PaletteItem.Action("Edit in ClickGUI", UxIcons.EDIT, palette -> {
-            palette.closeQuietly();
-            UxScreens.openModuleSettings(module);
+        item.more.add(new PaletteItem.Action("Edit in ClickGUI", UxIcons.EDIT, host -> {
+            host.closeQuietly();
+            openSetting(module, setting);
         }));
         return item;
     }
 
-    private static String valueLabel(Setting<?> setting) {
+    /**
+     * Opens the ClickGUI on {@code module}'s settings, scrolled to {@code setting} with a short highlight pulse. The
+     * settings popup is added on the ClickGUI's next frame ({@link UxScreens#openModuleSettings}); the focus is queued
+     * right after it.
+     */
+    public static void openSetting(Module module, Setting<?> setting) {
+        UxScreens.openModuleSettings(module);
+        SigmaScreenHost host = SigmaScreenHost.current();
+        if (host != null && host.getRoot() instanceof ClickGuiScreen click) {
+            click.runThisOnDimensionUpdate(() -> {
+                if (click.settingGroup != null && click.settingGroup.module == module && click.settingGroup.field20668 != null) {
+                    click.settingGroup.field20668.focusSetting(setting);
+                }
+            });
+        }
+    }
+
+    /**
+     * The value a setting row shows on the right, as the ClickGUI's slider writes it ("4.0", "0.25"), a mode's name, or
+     * null for booleans (shown as ON / OFF).
+     */
+    static String valueLabel(Setting<?> setting) {
         Object value = setting.getCurrentValue();
         if (value instanceof Boolean) {
             return null;
         }
-        if (value instanceof Float || value instanceof Double) {
-            double d = ((Number) value).doubleValue();
-            return d == Math.rint(d) ? String.valueOf((long) d) : String.format(Locale.ROOT, "%.2f", d);
+        if (value instanceof Float f) {
+            return Float.toString(f);
+        }
+        if (value instanceof Double d) {
+            return Float.toString(d.floatValue());
         }
         String text = String.valueOf(value);
         return text.length() > 24 ? text.substring(0, 24) : text;
@@ -230,22 +313,22 @@ public final class PaletteIndex {
             double d = W2Services.distanceTo(waypoint.pos(), waypoint.dim(), waypoint.yKnown());
             return d < 0 ? Double.MAX_VALUE : d;
         };
-        item.run = palette -> {
-            palette.closeQuietly();
+        item.run = host -> {
+            host.closeQuietly();
             gotoWaypoint(waypoint);
         };
-        item.more.add(new PaletteItem.Action("Go", UxIcons.GO, palette -> {
-            palette.closeQuietly();
+        item.more.add(new PaletteItem.Action("Go", UxIcons.GO, host -> {
+            host.closeQuietly();
             gotoWaypoint(waypoint);
         }));
         item.more.add(pin(item));
-        item.more.add(new PaletteItem.Action("Copy coords", UxIcons.COPY, palette -> {
+        item.more.add(new PaletteItem.Action("Copy coords", UxIcons.COPY, host -> {
             Minecraft.getInstance().keyboardHandler.setClipboard(waypoint.pos().getX() + " " + waypoint.pos().getY() + " " + waypoint.pos().getZ());
             StatusPill.post(UxIcons.COPY, "Copied", W2Services.formatCoords(waypoint.pos(), waypoint.yKnown()));
-            palette.closeQuietly();
+            host.closeQuietly();
         }));
-        item.more.add(new PaletteItem.Action("Edit", UxIcons.EDIT, palette -> {
-            palette.closeQuietly();
+        item.more.add(new PaletteItem.Action("Edit", UxIcons.EDIT, host -> {
+            host.closeQuietly();
             UxScreens.openByName(UxScreens.MAPS);
         }));
         return item;
@@ -267,7 +350,7 @@ public final class PaletteIndex {
                 command.getDescription() + (options.isEmpty() ? "" : "  " + options), UxIcons.COMMAND);
         item.alt = String.join(" ", command.getAlias());
         // Return puts the command in the search field; the "Run" result then runs it with its arguments.
-        item.run = palette -> palette.setQuery("." + command.getName() + " ");
+        item.run = host -> host.setQuery("." + command.getName() + " ");
         item.more.add(pin(item));
         return item;
     }
@@ -275,8 +358,8 @@ public final class PaletteIndex {
     /** The "Run .line" result shown while the query starts with a dot. */
     public static PaletteItem commandLine(String line) {
         PaletteItem item = new PaletteItem(PaletteItem.Kind.COMMAND, "command-line", "Run " + line.trim(), "Sigma command", UxIcons.RETURN);
-        item.run = palette -> {
-            palette.closeQuietly();
+        item.run = host -> {
+            host.closeQuietly();
             Client client = Client.getInstance();
             if (client.commandManager != null) {
                 client.commandManager.handleChatMessage(line.trim());
@@ -290,23 +373,23 @@ public final class PaletteIndex {
     private static PaletteItem friend(String name) {
         PaletteItem item = new PaletteItem(PaletteItem.Kind.FRIEND, "friend:" + name, name, "Friend", UxIcons.FRIEND);
         item.right = () -> nearby(name) != null ? "Nearby" : null;
-        item.run = palette -> {
-            palette.closeQuietly();
+        item.run = host -> {
+            host.closeQuietly();
             if (nearby(name) == null) {
                 StatusPill.post(UxIcons.FRIEND, name + " is not nearby", "Follow needs them in render distance");
             } else if (!PathingService.get().follow(entity -> entity instanceof Player player && player.getName().getString().equalsIgnoreCase(name))) {
                 StatusPill.post(UxIcons.ALERT, "Can't follow " + name, PathingService.get().unavailableReason());
             }
         };
-        item.more.add(new PaletteItem.Action("Copy name", UxIcons.COPY, palette -> {
+        item.more.add(new PaletteItem.Action("Copy name", UxIcons.COPY, host -> {
             Minecraft.getInstance().keyboardHandler.setClipboard(name);
-            palette.closeQuietly();
+            host.closeQuietly();
         }));
         item.more.add(pin(item));
-        item.more.add(new PaletteItem.Action("Remove friend", UxIcons.CROSS, palette -> {
+        item.more.add(new PaletteItem.Action("Remove friend", UxIcons.CROSS, host -> {
             Client.getInstance().friendManager.removeFriend(name);
             StatusPill.post(UxIcons.FRIEND, "Removed friend", name);
-            palette.rebuild();
+            host.rebuild();
         }));
         return item;
     }
@@ -327,10 +410,10 @@ public final class PaletteIndex {
     // ---- helpers ----
 
     private static PaletteItem.Action pin(PaletteItem item) {
-        return new PaletteItem.Action(UxStore.isPinned(item.key) ? "Unpin" : "Pin", UxIcons.PIN, palette -> {
+        return new PaletteItem.Action(UxStore.isPinned(item.key) ? "Unpin" : "Pin", UxIcons.PIN, host -> {
             boolean pinned = UxStore.togglePin(item.key);
             StatusPill.post(UxIcons.PIN, pinned ? "Pinned" : "Unpinned", item.title);
-            palette.rebuild();
+            host.rebuild();
         });
     }
 

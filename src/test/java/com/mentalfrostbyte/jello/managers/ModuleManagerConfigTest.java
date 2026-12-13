@@ -272,7 +272,7 @@ class ModuleManagerConfigTest {
         assertEquals("key.keyboard.f6", keys.getKeybindFor(manager.getModuleByName("GamePlay")));
         assertNull(keys.getKeybindFor(this.stub));
         assertEquals(KeyManager.DEFAULT_BARITONE_HUB_KEY, keys.getKeybindFor(KeyManager.BARITONE_HUB_SCREEN), "a config from before the Hub gets its key");
-        assertEquals(KeyManager.DEFAULT_COMMAND_PALETTE_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "a config from before Spotlight gets its key");
+        assertEquals(KeyManager.DEFAULT_SPOTLIGHT_KEY, keys.getKeybindFor(KeyManager.SPOTLIGHT_SCREEN), "a config from before Spotlight gets its key");
         assertEquals(KeyManager.DEFAULT_MAPS_KEY, keys.getKeybindFor(KeyManager.MAPS_SCREEN), "a config from before Maps gets M");
         assertEquals(7, keys.getBinds().size());
         assertEquals(1, keys.getBindedObjects("key.keyboard.r").size());
@@ -298,7 +298,8 @@ class ModuleManagerConfigTest {
                 """), false);
         KeyManager keys = manager.getKeyManager();
         assertEquals(KeyManager.DEFAULT_CLICK_GUI_KEY, keys.getKeybindFor(KeyManager.CLICK_GUI_SCREEN), "a config with no Click GUI entry gets Right Shift");
-        assertEquals(KeyManager.DEFAULT_COMMAND_PALETTE_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "the old Ctrl+Space default moves");
+        assertEquals(KeyManager.DEFAULT_SPOTLIGHT_KEY, keys.getKeybindFor(KeyManager.SPOTLIGHT_SCREEN), "the old Ctrl+Space default moves, onto the Spotlight");
+        assertNull(keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "the old name is folded into the Spotlight");
 
         manager.loadProfileFromJSON(json("""
                 {"mods": [], "keybinds": [{"type": "screen", "target": "Click GUI", "keyName": "key.keyboard.unknown"}]}
@@ -307,6 +308,53 @@ class ModuleManagerConfigTest {
 
         manager.loadProfileFromJSON(json("{\"mods\": []}"), false);
         assertEquals(KeyManager.DEFAULT_CLICK_GUI_KEY, manager.getKeyManager().getKeybindFor(KeyManager.CLICK_GUI_SCREEN), "a profile with no keybinds gets the defaults");
+    }
+
+    @Test
+    void commandPaletteBindsBecomeTheSpotlights() {
+        ModuleManager manager = this.manager();
+        manager.loadProfileFromJSON(json("""
+                {"mods": [], "keybinds": [{"type": "screen", "target": "Command Palette", "keyName": "key.keyboard.k"}]}
+                """), false);
+        KeyManager keys = manager.getKeyManager();
+        assertEquals("key.keyboard.k", keys.getKeybindFor(KeyManager.SPOTLIGHT_SCREEN), "a palette key opens the Spotlight");
+        assertNull(keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN));
+        assertTrue(keys.getBindedObjects(KeyManager.DEFAULT_SPOTLIGHT_KEY).isEmpty(), "no second default once the palette had a key");
+
+        JsonObject saved = new JsonObject();
+        manager.saveAll(saved);
+        manager.loadProfileFromJSON(saved, false);
+        assertEquals("key.keyboard.k", manager.getKeyManager().getKeybindFor(KeyManager.SPOTLIGHT_SCREEN), "saved and read back as the Spotlight");
+
+        manager.loadProfileFromJSON(json("""
+                {"mods": [], "keybinds": [{"type": "screen", "target": "Command Palette", "keyName": "key.keyboard.unknown"}]}
+                """), false);
+        assertNull(manager.getKeyManager().getKeybindFor(KeyManager.SPOTLIGHT_SCREEN), "an unbound palette leaves the Spotlight unbound");
+    }
+
+    @Test
+    void spotlightAndCommandPaletteKeysBothKeepWorking() {
+        ModuleManager manager = this.manager();
+        manager.loadProfileFromJSON(json("""
+                {"mods": [],
+                 "keybinds": [
+                   {"type": "screen", "target": "Spotlight", "keyName": "key.keyboard.j"},
+                   {"type": "screen", "target": "Command Palette", "keyName": "key.keyboard.grave.accent"}
+                 ]}
+                """), false);
+        KeyManager keys = manager.getKeyManager();
+        assertEquals("key.keyboard.j", keys.getKeybindFor(KeyManager.SPOTLIGHT_SCREEN));
+        assertEquals(KeyManager.DEFAULT_SPOTLIGHT_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "the palette key stays as a second bind");
+        assertEquals(KeyManager.SPOTLIGHT_SCREEN, KeyManager.canonicalScreen(KeyManager.COMMAND_PALETTE_SCREEN), "and opens the Spotlight");
+        assertEquals(KeyManager.CLICK_GUI_SCREEN, KeyManager.canonicalScreen(KeyManager.CLICK_GUI_SCREEN));
+
+        // a 1.16 config with its own Spotlight key, from before the palette: ` opens it too
+        manager.loadProfileFromJSON(json("""
+                {"mods": [], "keybinds": [{"type": "screen", "target": "Spotlight", "keyName": "key.keyboard.j"}]}
+                """), false);
+        keys = manager.getKeyManager();
+        assertEquals("key.keyboard.j", keys.getKeybindFor(KeyManager.SPOTLIGHT_SCREEN));
+        assertEquals(KeyManager.DEFAULT_SPOTLIGHT_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN));
     }
 
     @Test

@@ -36,7 +36,7 @@ import java.util.Set;
  * <p>{@link #loadProfile(String)} no longer loads the modules: {@link ModuleManager#loadProfileFromJSON} does that
  * after it.
  * <p>Quick switching (new): {@link #switchTo} is {@link #loadConfig} plus a "Profile: name" toast, for the profile
- * keybinds, the ClickGUI switcher, the Command Palette and {@link ProfileAutoSwitch}. A profile marked "modules only"
+ * keybinds, the ClickGUI switcher, the Spotlight and {@link ProfileAutoSwitch}. A profile marked "modules only"
  * loads its on/off states over the current settings. Nothing here runs for a user who sets none of it.
  */
 public class ProfileManager {

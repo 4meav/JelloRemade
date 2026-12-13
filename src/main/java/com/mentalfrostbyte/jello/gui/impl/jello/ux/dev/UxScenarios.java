@@ -5,12 +5,14 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.SpotlightScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.tour.WelcomeTour;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.CommandPalette;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteItem;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
@@ -218,54 +220,91 @@ final class UxScenarios {
         });
     }
 
-    private static CommandPalette palette() {
-        return UxDevHarness.root() instanceof CommandPalette p ? p : null;
+    private static SpotlightScreen spotlightScreen() {
+        return UxDevHarness.root() instanceof SpotlightScreen p ? p : null;
     }
 
+    private static boolean settingFocused() {
+        return UxDevHarness.root() instanceof ClickGuiScreen click && click.settingGroup != null && click.settingGroup.field20668 != null
+                && click.settingGroup.field20668.isFocusing();
+    }
+
+    /**
+     * The one search: the empty 1.16 bar, a module search with Tab, the Alt+Return menu, a settings search ("range")
+     * whose Return opens the ClickGUI scrolled to the setting with a pulse, a long list (100+ rows), commands, and the
+     * ` key through KeyManager.
+     */
     private static void spotlight(List<UxDevHarness.Step> steps) {
-        step(steps, 10, "open palette", mc -> CommandPalette.openPalette());
-        step(steps, 20, "shot empty", mc -> shot(mc, "spotlight-1-empty"));
+        step(steps, 10, "open spotlight", mc -> SpotlightScreen.open());
+        step(steps, 20, "shot empty", mc -> {
+            LOGGER.info("[UX harness] spotlight open: {} rows={}", spotlightScreen() != null, spotlightScreen() == null ? -1 : spotlightScreen().rowCount());
+            shot(mc, "spotlight-1-empty-bar");
+        });
         step(steps, 0, "type", mc -> UxDevHarness.type("kil"));
-        step(steps, 20, "shot query", mc -> shot(mc, "spotlight-2-fuzzy"));
+        step(steps, 20, "shot module search", mc -> {
+            SpotlightScreen s = spotlightScreen();
+            LOGGER.info("[UX harness] 'kil' -> {} results, first {}", s.visibleItems().size(), s.visibleItems().isEmpty() ? "-" : s.visibleItems().get(0).key);
+            shot(mc, "spotlight-2-module-search");
+        });
         step(steps, 0, "down", mc -> UxDevHarness.press(mc, InputConstants.KEY_DOWN));
-        step(steps, 2, "down", mc -> UxDevHarness.press(mc, InputConstants.KEY_DOWN));
-        step(steps, 3, "shot sliding", mc -> shot(mc, "spotlight-3-slide"));
-        step(steps, 10, "query waypoint", mc -> palette().setQuery("vill"));
-        step(steps, 10, "more", mc -> palette().openMore());
-        step(steps, 12, "shot more", mc -> shot(mc, "spotlight-4-more"));
-        step(steps, 0, "esc more", mc -> UxDevHarness.press(mc, InputConstants.KEY_ESCAPE));
-        step(steps, 5, "commands", mc -> palette().setQuery("."));
-        step(steps, 15, "shot commands", mc -> shot(mc, "spotlight-5-commands"));
-        // momentum: a wheel flick glides; flicking far past the end rubber-bands and settles back
-        step(steps, 0, "wheel", mc -> palette().voidEvent3(-3.0F));
-        step(steps, 2, "shot wheel glide", mc -> shot(mc, "spotlight-5b-wheel-glide"));
-        step(steps, 20, "wheel past end", mc -> palette().voidEvent3(-40.0F));
-        step(steps, 4, "shot rubber band", mc -> shot(mc, "spotlight-5c-rubber-band"));
-        step(steps, 25, "shot settled end", mc -> shot(mc, "spotlight-5d-settled-at-end"));
-        step(steps, 0, "sprint", mc -> palette().setQuery("sprint"));
-        step(steps, 5, "select module", mc -> palette().selectKey("module:"));
-        step(steps, 5, "tab", mc -> UxDevHarness.press(mc, InputConstants.KEY_TAB));
-        step(steps, 15, "shot toggled", mc -> shot(mc, "spotlight-6-tab-toggle"));
+        step(steps, 2, "up", mc -> UxDevHarness.press(mc, InputConstants.KEY_UP));
+        step(steps, 4, "tab", mc -> UxDevHarness.press(mc, InputConstants.KEY_TAB));
+        step(steps, 12, "shot tab toggle", mc -> {
+            Module m = UxDevHarness.module("KillAura");
+            LOGGER.info("[UX harness] Tab toggled KillAura in place: enabled={} spotlight still open={}", m != null && m.isEnabled(), spotlightScreen() != null);
+            shot(mc, "spotlight-3-tab-toggle");
+        });
         step(steps, 0, "tab back", mc -> UxDevHarness.press(mc, InputConstants.KEY_TAB));
-        step(steps, 5, "settings query", mc -> palette().setQuery("range"));
-        step(steps, 15, "shot settings", mc -> shot(mc, "spotlight-7-settings"));
+        step(steps, 4, "alt+return", mc -> spotlightScreen().openMore());
+        step(steps, 14, "shot more", mc -> shot(mc, "spotlight-4-alt-return-menu"));
+        step(steps, 0, "esc menu", mc -> UxDevHarness.press(mc, InputConstants.KEY_ESCAPE));
+        step(steps, 4, "clear", mc -> spotlightScreen().setQuery(""));
+        step(steps, 2, "type range", mc -> UxDevHarness.type("range"));
+        step(steps, 20, "shot settings", mc -> {
+            SpotlightScreen s = spotlightScreen();
+            List<PaletteItem> items = s.visibleItems();
+            LOGGER.info("[UX harness] 'range' -> {} results: {}", items.size(), items.stream().limit(8).map(i -> i.key).toList());
+            boolean found = s.selectKey("setting:KillAura/Range") || (s.expandKind(PaletteItem.Kind.SETTING) && s.selectKey("setting:KillAura/Range"));
+            LOGGER.info("[UX harness] KillAura Range selected: {} at {}", found, s.visibleItems().indexOf(s.selectedItem()));
+            shot(mc, "spotlight-5-settings-range");
+        });
+        step(steps, 6, "return on KillAura Range", mc -> UxDevHarness.press(mc, InputConstants.KEY_RETURN));
+        step(steps, 9, "shot clickgui pulse", mc -> {
+            LOGGER.info("[UX harness] after Return: root={} focusing={}", UxDevHarness.root() == null ? null : UxDevHarness.root().getClass().getSimpleName(), settingFocused());
+            shot(mc, "spotlight-6-clickgui-range-pulse");
+        });
+        step(steps, 5, "shot clickgui pulse 2", mc -> shot(mc, "spotlight-6b-clickgui-range-pulse"));
+        step(steps, 30, "shot clickgui settled", mc -> shot(mc, "spotlight-6c-clickgui-range-settled"));
+        step(steps, 0, "close clickgui", mc -> UxScreens.close());
+        step(steps, 10, "reopen", mc -> SpotlightScreen.open());
+        step(steps, 6, "long list", mc -> {
+            SpotlightScreen s = spotlightScreen();
+            long t0 = System.nanoTime();
+            s.setQuery("e");
+            long t1 = System.nanoTime();
+            s.expandKind(PaletteItem.Kind.SETTING);
+            s.expandKind(PaletteItem.Kind.MODULE);
+            LOGGER.info("[UX harness] 'e': search {} ms, {} rows after expanding", String.format("%.2f", (t1 - t0) / 1e6), s.rowCount());
+        });
+        step(steps, 0, "wheel", mc -> spotlightScreen().voidEvent3(-30.0F));
+        step(steps, 40, "shot long list", mc -> {
+            LOGGER.info("[UX harness] long list fps {}", mc.getFps());
+            shot(mc, "spotlight-7-long-list");
+        });
+        step(steps, 0, "commands", mc -> spotlightScreen().setQuery("."));
+        step(steps, 15, "shot commands", mc -> shot(mc, "spotlight-8-commands"));
         step(steps, 0, "esc", mc -> UxDevHarness.press(mc, InputConstants.KEY_ESCAPE));
-        step(steps, 15, "ctrl+space", mc -> {
-            LOGGER.info("[UX harness] before Ctrl+Space: screen={} chordBinds={} ctrlFlag={}", mc.gui.screen(),
-                    com.mentalfrostbyte.Client.getInstance().moduleManager.getKeyManager().getBindedObjects("ctrl+key.keyboard.space").size(),
-                    new net.minecraft.client.input.KeyEvent(InputConstants.KEY_SPACE, 0, UxDevHarness.CTRL).hasControlDown());
-            UxDevHarness.press(mc, InputConstants.KEY_SPACE, UxDevHarness.CTRL);
-            LOGGER.info("[UX harness] after Ctrl+Space: screen={}", mc.gui.screen());
+        step(steps, 15, "grave key", mc -> {
+            LOGGER.info("[UX harness] Spotlight key {}", com.mentalfrostbyte.Client.getInstance().moduleManager.getKeyManager().getKeybindFor(com.mentalfrostbyte.jello.gui.impl.jello.KeyManager.SPOTLIGHT_SCREEN));
+            UxDevHarness.press(mc, InputConstants.KEY_GRAVE);
         });
         step(steps, 15, "check keybind", mc -> {
-            boolean open = palette() != null;
-            LOGGER.info("[UX harness] Ctrl+Space through KeyManager opened the palette: {}", open);
+            boolean open = spotlightScreen() != null;
+            LOGGER.info("[UX harness] ` through KeyManager opened the Spotlight: {} (query '{}')", open, open ? spotlightScreen().query() : "");
             if (open) {
-                shot(mc, "spotlight-8-ctrl-space");
                 UxDevHarness.press(mc, InputConstants.KEY_ESCAPE);
             }
         });
-        step(steps, 2, "shot closing", mc -> shot(mc, "spotlight-9-closing"));
         step(steps, 10, "settle", mc -> {
         });
     }
