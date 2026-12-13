@@ -35,24 +35,44 @@ public class StatsScreen extends JelloCardScreen {
     public static final int HEIGHT = 540;
     private static Span lastSpan = Span.SESSION;
 
+    /** Room left above the card for the title (Medium 40, drawn 70 px above the card) and a margin. */
+    private static final int TITLE_ROOM = 78;
+
     public StatsScreen() {
-        super("Stats", "Stats", WIDTH, HEIGHT, 0);
+        super("Stats", "Stats", WIDTH, maxHeight(), 0);
         ServerStats current = StatsTracker.get().current();
         this.card.subtitle = current != null ? current.name : "Not in a world";
         this.card.addToList(new Dashboard(this.card, "dashboard", 0, 0, this.card.getWidthA(), this.card.getHeightA()));
     }
 
+    /** The card height cap: 540, or less so the title above the card stays inside a small window. */
+    private static int maxHeight() {
+        return Math.min(HEIGHT, Minecraft.getInstance().getWindow().getScreenHeight() - TITLE_ROOM * 2);
+    }
+
     /** Opens on {@code span} (the dev harness picks All time). */
     public static void openOn(Span span) {
+        openOn(span, 0.0F);
+    }
+
+    /** Opens on {@code span} scrolled down by {@code scroll} (clamped to the bottom); the dev harness shows the lower cards with it. */
+    public static void openOn(Span span, float scroll) {
         lastSpan = span;
+        openScroll = scroll;
         UxScreens.openByName(com.mentalfrostbyte.jello.stats.StatsPalette.SCREEN);
     }
+
+    private static float openScroll;
 
     /** Everything on the card: one element that draws the cards and hit-tests its own controls. */
     private static final class Dashboard extends Element {
         private static final int PAD = 24;
         private static final int GAP = 14;
         private static final int TOP = 70;
+        /** Header height when the card is smaller than the 1080p design (900 x 540). */
+        private static final int TOP_COMPACT = 58;
+        private static final int ROW1 = 210;
+        private static final int ROW2 = 222;
         private static final int SEG_W = 92;
         private static final int SEG_H = 30;
         private static final int ACTIVITY_DAYS = 14;
@@ -72,6 +92,15 @@ public class StatsScreen extends JelloCardScreen {
         private final List<Hit> hits = new ArrayList<>();
         private final Map<String, Object[]> blocks = new HashMap<>();
         private final Spring knob;
+        private final Spring scroll = new Spring(0.0F, Spring.SOFT_OMEGA);
+        private float maxScroll;
+        /** Header height and switch row of the last draw: smaller on a compact card. */
+        private int top = TOP;
+        private int segY = 22;
+        private int segW = SEG_W;
+        /** Vertical band where hits count: the scrolled cards are clipped to below the header. */
+        private float hitTop = Float.NEGATIVE_INFINITY;
+        private float hitBottom = Float.POSITIVE_INFINITY;
 
         private record Hit(float x, float y, float w, float h, Runnable action) {
             boolean contains(float px, float py) {
@@ -84,6 +113,8 @@ public class StatsScreen extends JelloCardScreen {
             this.knob = new Spring(StatsTracker.get().summaryOnLeave() ? 1 : 0, Spring.FAST_OMEGA);
             this.refresh();
             this.reveal.target(1.0F);
+            this.scroll.snap(openScroll);
+            openScroll = 0.0F;
             this.onClick((screen, button) -> {
                 float px = this.mouseX - this.method13271();
                 float py = this.mouseY - this.method13272();
@@ -130,6 +161,9 @@ public class StatsScreen extends JelloCardScreen {
         }
 
         private void hit(float x, float y, float w, float h, Runnable action) {
+            if (y + h < this.hitTop || y > this.hitBottom) {
+                return;
+            }
             this.hits.add(new Hit(x - this.xA, y - this.yA, w, h, action));
         }
 
@@ -145,42 +179,116 @@ public class StatsScreen extends JelloCardScreen {
             int x0 = this.xA;
             int y0 = this.yA;
 
+            boolean compact = this.widthA < 860 || this.heightA < 500;
+            this.top = compact ? TOP_COMPACT : TOP;
+            this.segY = compact ? 14 : 22;
+            this.segW = Math.min(SEG_W, (this.widthA - PAD * 2) / 3);
+            this.hitTop = Float.NEGATIVE_INFINITY;
+            this.hitBottom = Float.POSITIVE_INFINITY;
             this.drawHeader(x0, y0, a);
 
-            int colW = (this.widthA - PAD * 2 - GAP * 2) / 3;
-            int row1 = 210;
-            int row2 = this.heightA - TOP - row1 - GAP - PAD;
-            int c1 = x0 + PAD;
-            int c2 = c1 + colW + GAP;
-            int c3 = c2 + colW + GAP;
-            int r1 = y0 + TOP;
-            int r2 = r1 + row1 + GAP;
-            StatCounters d = this.data;
-            this.playtimeCard(c1, r1, colW, row1, d, ease, a);
-            this.distanceCard(c2, r1, colW, row1, d, ease, a);
-            this.combatCard(c3, r1, colW, row1, d, ease, a);
-            this.blocksCard(c1, r2, colW, row2, d, ease, a);
-            this.deathsCard(c2, r2, colW, row2, d, a);
+            // cards: three columns on the 1080p card, two or one on smaller ones; fixed heights, scrolling when taller than the card
+            int inner = this.widthA - PAD * 2;
+            int cols = this.widthA >= 860 ? 3 : inner >= 520 ? 2 : 1;
+            int colW = (inner - GAP * (cols - 1)) / cols;
+            int row2 = cols == 3 ? Math.max(ROW2, this.heightA - this.top - ROW1 - GAP - PAD) : ROW2;
             int half = (row2 - GAP) / 2;
-            this.activityCard(c3, r2, colW, half, ease, a);
-            this.serversCard(c3, r2 + half + GAP, colW, row2 - half - GAP, a);
+            // {x, y, w, h} per card relative to the cards' origin: playtime, distance, combat, blocks, deaths, activity, servers
+            int[][] r = new int[7][];
+            int contentH;
+            if (cols == 3) {
+                int x2 = colW + GAP;
+                int x3 = x2 + colW + GAP;
+                int y2 = ROW1 + GAP;
+                r[0] = new int[]{0, 0, colW, ROW1};
+                r[1] = new int[]{x2, 0, colW, ROW1};
+                r[2] = new int[]{x3, 0, colW, ROW1};
+                r[3] = new int[]{0, y2, colW, row2};
+                r[4] = new int[]{x2, y2, colW, row2};
+                r[5] = new int[]{x3, y2, colW, half};
+                r[6] = new int[]{x3, y2 + half + GAP, colW, row2 - half - GAP};
+                contentH = y2 + row2;
+            } else if (cols == 2) {
+                int x2 = colW + GAP;
+                int y2 = ROW1 + GAP;
+                int y3 = y2 + ROW2 + GAP;
+                r[0] = new int[]{0, 0, colW, ROW1};
+                r[1] = new int[]{x2, 0, colW, ROW1};
+                r[2] = new int[]{0, y2, colW, ROW2};
+                r[3] = new int[]{x2, y2, colW, ROW2};
+                r[4] = new int[]{0, y3, colW, ROW2};
+                r[5] = new int[]{x2, y3, colW, half};
+                r[6] = new int[]{x2, y3 + half + GAP, colW, ROW2 - half - GAP};
+                contentH = y3 + ROW2;
+            } else {
+                int[] heights = {ROW1, ROW1, ROW1, ROW2, ROW2, 130, 130};
+                int y = 0;
+                for (int i = 0; i < 7; i++) {
+                    r[i] = new int[]{0, y, colW, heights[i]};
+                    y += heights[i] + GAP;
+                }
+                contentH = y - GAP;
+            }
+            float view = this.heightA - this.top;
+            this.maxScroll = Math.max(0.0F, contentH + PAD - view);
+            if (this.scroll.target() > this.maxScroll) {
+                this.scroll.target(this.maxScroll);
+            }
+            float sc = this.maxScroll > 0.0F ? Math.max(0.0F, Math.min(this.maxScroll, this.scroll.get())) : 0.0F;
+            float ox = x0 + PAD;
+            float oy = y0 + this.top - sc;
+            boolean clipped = this.maxScroll > 0.0F;
+            if (clipped) {
+                float clipTop = y0 + this.top - 8;
+                UxRender.clip(x0, clipTop, this.widthA, y0 + this.heightA - clipTop);
+                this.hitTop = clipTop;
+                this.hitBottom = y0 + this.heightA;
+            }
+            StatCounters d = this.data;
+            this.playtimeCard(ox + r[0][0], oy + r[0][1], r[0][2], r[0][3], d, ease, a);
+            this.distanceCard(ox + r[1][0], oy + r[1][1], r[1][2], r[1][3], d, ease, a);
+            this.combatCard(ox + r[2][0], oy + r[2][1], r[2][2], r[2][3], d, ease, a);
+            this.blocksCard(ox + r[3][0], oy + r[3][1], r[3][2], r[3][3], d, ease, a);
+            this.deathsCard(ox + r[4][0], oy + r[4][1], r[4][2], r[4][3], d, a);
+            this.activityCard(ox + r[5][0], oy + r[5][1], r[5][2], r[5][3], ease, a);
+            this.serversCard(ox + r[6][0], oy + r[6][1], r[6][2], r[6][3], a);
+            if (clipped) {
+                UxRender.unclip();
+                this.hitTop = Float.NEGATIVE_INFINITY;
+                this.hitBottom = Float.POSITIVE_INFINITY;
+                // a thin scroll thumb along the right edge
+                float trackY = y0 + this.top;
+                float trackH = view - 10;
+                float thumbH = Math.max(24.0F, trackH * view / (contentH + PAD));
+                float thumbY = trackY + (trackH - thumbH) * (sc / this.maxScroll);
+                UxRender.round(x0 + this.widthA - 8, thumbY, 3, thumbH, 1.5F, UxRender.alpha(UxRender.TEXT, 0.16F * a));
+            }
+        }
+
+        @Override
+        public void voidEvent3(float amount) {
+            if (this.maxScroll > 0.0F) {
+                this.scroll.target(Math.max(0.0F, Math.min(this.maxScroll, this.scroll.target() - amount * 48.0F)));
+            }
         }
 
         // ---- header: span switch, leave summary, reset ----
 
         private void drawHeader(int x0, int y0, float a) {
             float sx = x0 + PAD;
-            float sy = y0 + 22;
-            UxRender.round(sx, sy, SEG_W * 3, SEG_H, SEG_H / 2.0F, UxRender.alpha(UxRender.TEXT, 0.06F * a));
-            float knobX = sx + this.segment.get() * SEG_W;
-            UxRender.shadow(knobX + 2, sy + 2, SEG_W - 4, SEG_H - 4, (SEG_H - 4) / 2.0F, 4, 1, 0.10F * a);
-            UxRender.round(knobX + 2, sy + 2, SEG_W - 4, SEG_H - 4, (SEG_H - 4) / 2.0F, UxRender.alpha(UxRender.WHITE, a));
+            float sy = y0 + this.segY;
+            int segW = this.segW;
+            float segEnd = sx + segW * 3 + 12;
+            UxRender.round(sx, sy, segW * 3, SEG_H, SEG_H / 2.0F, UxRender.alpha(UxRender.TEXT, 0.06F * a));
+            float knobX = sx + this.segment.get() * segW;
+            UxRender.shadow(knobX + 2, sy + 2, segW - 4, SEG_H - 4, (SEG_H - 4) / 2.0F, 4, 1, 0.10F * a);
+            UxRender.round(knobX + 2, sy + 2, segW - 4, SEG_H - 4, (SEG_H - 4) / 2.0F, UxRender.alpha(UxRender.WHITE, a));
             for (Span span : Span.values()) {
-                float x = sx + span.ordinal() * SEG_W;
+                float x = sx + span.ordinal() * segW;
                 boolean on = span == this.span;
-                UxRender.textCentered(UxRender.LIGHT14, x + SEG_W / 2.0F, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, span.label,
-                        UxRender.alpha(on ? UxRender.ACCENT : UxRender.TEXT, (on ? 1.0F : this.hover(x, sy, SEG_W, SEG_H) ? 0.75F : 0.5F) * a));
-                this.hit(x, sy, SEG_W, SEG_H, () -> this.select(span));
+                UxRender.textCentered(UxRender.LIGHT14, x + segW / 2.0F, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, span.label,
+                        UxRender.alpha(on ? UxRender.ACCENT : UxRender.TEXT, (on ? 1.0F : this.hover(x, sy, segW, SEG_H) ? 0.75F : 0.5F) * a));
+                this.hit(x, sy, segW, SEG_H, () -> this.select(span));
             }
 
             float right = x0 + this.widthA - PAD;
@@ -197,8 +305,13 @@ public class StatsScreen extends JelloCardScreen {
                 UxRender.round(cx, sy, cancelW, SEG_H, SEG_H / 2.0F, UxRender.alpha(UxRender.TEXT, (this.hover(cx, sy, cancelW, SEG_H) ? 0.1F : 0.06F) * ca));
                 UxRender.textCentered(UxRender.LIGHT14, cx + cancelW / 2, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Cancel", UxRender.alpha(UxRender.TEXT, 0.7F * ca));
                 String question = "Reset " + this.span.label.toLowerCase(Locale.ROOT) + " stats? This can't be undone.";
-                UxRender.text(UxRender.LIGHT14, cx - 14 - UxRender.width(UxRender.LIGHT14, question), sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, question,
-                        UxRender.alpha(UxRender.TEXT, 0.6F * ca));
+                if (cx - 14 - UxRender.width(UxRender.LIGHT14, question) < segEnd) {
+                    question = "Reset " + this.span.label.toLowerCase(Locale.ROOT) + "?";
+                }
+                if (cx - 14 - UxRender.width(UxRender.LIGHT14, question) >= segEnd) {
+                    UxRender.text(UxRender.LIGHT14, cx - 14 - UxRender.width(UxRender.LIGHT14, question), sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, question,
+                            UxRender.alpha(UxRender.TEXT, 0.6F * ca));
+                }
                 if (this.confirming) {
                     this.hit(rx, sy, resetW, SEG_H, () -> {
                         StatsTracker.get().reset(this.span);
@@ -228,8 +341,11 @@ public class StatsScreen extends JelloCardScreen {
                 UxRender.round(swX, swY, sw, 18, 9, UxRender.alpha(UxRender.mix(UxRender.mix(UxRender.WHITE, UxRender.TEXT, 0.18F), UxRender.ACCENT, k), na));
                 UxRender.shadow(swX + 2 + 12 * k, swY + 2, 14, 14, 7, 4, 1, 0.12F * na);
                 UxRender.circle(swX + 9 + 12 * k, swY + 9, 7, UxRender.alpha(UxRender.WHITE, na));
-                float labelW = UxRender.width(UxRender.LIGHT14, label);
-                UxRender.text(UxRender.LIGHT14, swX - 10 - labelW, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, label, UxRender.alpha(UxRender.TEXT, 0.55F * na));
+                // on a narrow card the label goes first, then the switch, before anything runs into the span switch
+                float labelW = swX - 10 - UxRender.width(UxRender.LIGHT14, label) >= segEnd ? UxRender.width(UxRender.LIGHT14, label) : -10;
+                if (labelW > 0) {
+                    UxRender.text(UxRender.LIGHT14, swX - 10 - labelW, sy + (SEG_H - UxRender.height(UxRender.LIGHT14)) / 2.0F, label, UxRender.alpha(UxRender.TEXT, 0.55F * na));
+                }
                 if (!this.confirming) {
                     this.hit(rx, sy, resetW, SEG_H, () -> this.confirming = true);
                     this.hit(swX - 10 - labelW, sy, labelW + 10 + sw, SEG_H, () -> StatsTracker.get().setSummaryOnLeave(!StatsTracker.get().summaryOnLeave()));
@@ -249,6 +365,26 @@ public class StatsScreen extends JelloCardScreen {
 
         private static void big(float x, float y, String text, float a) {
             UxRender.text(UxRender.LIGHT36, x, y, text, UxRender.alpha(UxRender.TEXT, 0.85F * a));
+        }
+
+        /** The big number, one size down when it is wider than {@code maxW}; returns the width drawn. */
+        private static float bigFit(float x, float y, String text, float maxW, float a) {
+            float w = UxRender.width(UxRender.LIGHT36, text);
+            if (w <= maxW) {
+                big(x, y, text, a);
+                return w;
+            }
+            UxRender.textFit(UxRender.LIGHT25, x, y + 8, text, (int) maxW, UxRender.alpha(UxRender.TEXT, 0.85F * a));
+            return Math.min(maxW, UxRender.width(UxRender.LIGHT25, text));
+        }
+
+        /** Playtime as big as it fits: "37 h 3 m", or "37 h" when the minutes don't fit. */
+        private static String fitTime(long ms, float maxW) {
+            String full = StatsTracker.formatTime(ms);
+            if (UxRender.width(UxRender.LIGHT36, full) <= maxW || ms < 3_600_000L) {
+                return full;
+            }
+            return ms / 3_600_000L + " h";
         }
 
         private static void small(float x, float y, String text, float opacity, float a) {
@@ -289,7 +425,8 @@ public class StatsScreen extends JelloCardScreen {
             UxRender.textCentered(UxRender.LIGHT25, cx, cy - 13, pct, UxRender.alpha(UxRender.TEXT, 0.8F * a));
             UxRender.textCentered(UxRender.LIGHT12, cx, cy + 10, "active", UxRender.alpha(UxRender.TEXT, 0.45F * a));
             float tx = x + 136;
-            big(tx, y + 50, StatsTracker.formatTime((long) (play * e)), a);
+            float timeW = x + w - 16 - tx;
+            bigFit(tx, y + 50, fitTime((long) (play * e), timeW), timeW, a);
             UxRender.circle(tx + 4, y + 108, 4, UxRender.alpha(UxRender.ACCENT, a));
             small(tx + 14, y + 102, "Active  " + StatsTracker.formatTime((long) (d.activeMs * e)), 0.6F, a);
             UxRender.circle(tx + 4, y + 128, 4, UxRender.alpha(UxRender.ORANGE, 0.75F * a));
@@ -311,7 +448,7 @@ public class StatsScreen extends JelloCardScreen {
                 empty(x, y, w, h, "Walk somewhere and it shows up here", a);
                 return;
             }
-            big(x + 16, y + 34, StatsTracker.formatDistance(total * e), a);
+            bigFit(x + 16, y + 34, StatsTracker.formatDistance(total * e), w - 32, a);
             String[] names = {"Walked", "Sprinted", "Flown", "Boat", "Elytra"};
             double[] values = {d.walked, d.sprinted, d.flown, d.boated, d.elytra};
             double max = 1.0;
@@ -345,8 +482,8 @@ public class StatsScreen extends JelloCardScreen {
                 return;
             }
             String kd = d.deaths == 0 ? (d.kills() == 0 ? "-" : count(d.kills() * e)) : String.format(Locale.ROOT, "%.2f", d.kills() / (double) d.deaths * e);
-            big(x + 16, y + 34, kd, a);
-            small(x + 22 + UxRender.width(UxRender.LIGHT36, kd), y + 56, "K/D", 0.45F, a);
+            float kdW = bigFit(x + 16, y + 34, kd, w - 64, a);
+            small(x + 22 + kdW, y + 56, "K/D", 0.45F, a);
             float col = (w - 32) / 3.0F;
             this.stat(x + 16, y + 96, "Mobs", count(d.mobKills * e), a);
             this.stat(x + 16 + col, y + 96, "Players", count(d.playerKills * e), a);
@@ -384,10 +521,13 @@ public class StatsScreen extends JelloCardScreen {
                 return;
             }
             String minedText = count(mined * e);
-            big(x + 16, y + 34, minedText, a);
-            small(x + 22 + UxRender.width(UxRender.LIGHT36, minedText), y + 56, "mined", 0.45F, a);
+            float minedW = bigFit(x + 16, y + 34, minedText, w - 80, a);
+            float minedEnd = x + 22 + minedW + UxRender.width(UxRender.LIGHT12, "mined");
+            small(x + 22 + minedW, y + 56, "mined", 0.45F, a);
             String placed = count(d.placed * e) + " placed";
-            small(x + w - 16 - UxRender.width(UxRender.LIGHT12, placed), y + 56, placed, 0.55F, a);
+            float placedX = x + w - 16 - UxRender.width(UxRender.LIGHT12, placed);
+            // beside "mined" when there is room, else up on the label line
+            small(placedX, placedX >= minedEnd + 12 ? y + 56 : y + 15, placed, 0.55F, a);
 
             List<Map.Entry<String, Integer>> top = new ArrayList<>(d.mined.entrySet());
             top.sort((p, q) -> Integer.compare(q.getValue(), p.getValue()));
@@ -463,7 +603,12 @@ public class StatsScreen extends JelloCardScreen {
 
         private void activityCard(float x, float y, float w, float h, float e, float a) {
             soft(x, y, w, h, a);
-            label(x, y, this.span == Span.SESSION ? "Activity per minute" : "Activity per day", a);
+            String title = this.span == Span.SESSION ? "Activity per minute" : "Activity per day";
+            float legendW = UxRender.width(UxRender.LIGHT12, "blocks") + UxRender.width(UxRender.LIGHT12, "distance") + 40;
+            if (16 + UxRender.width(UxRender.LIGHT14, title) + 12 > w - legendW) {
+                title = "Activity";
+            }
+            label(x, y, title, a);
             double[] blocks;
             double[] metres;
             if (this.span == Span.SESSION) {

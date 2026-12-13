@@ -770,13 +770,21 @@ public final class HudCapture {
         STEPS.add(new Step(67000, () -> mc.options.keyUp.setDown(false)));
         STEPS.add(new Step(69000, () -> com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen.openOn(com.mentalfrostbyte.jello.stats.StatsTracker.Span.SESSION)));
         STEPS.add(new Step(71500, () -> capture(mc, "stats_session")));
-        STEPS.add(new Step(72000, () -> {
+        STEPS.add(new Step(72000, () -> com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen.openOn(com.mentalfrostbyte.jello.stats.StatsTracker.Span.SESSION, 9999.0F)));
+        STEPS.add(new Step(74500, () -> capture(mc, "stats_session_bottom")));
+        STEPS.add(new Step(75000, () -> {
             com.mentalfrostbyte.jello.stats.StatsTracker.get().seedForCapture();
             com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen.openOn(com.mentalfrostbyte.jello.stats.StatsTracker.Span.ALL);
         }));
-        STEPS.add(new Step(74500, () -> capture(mc, "stats_alltime")));
-        STEPS.add(new Step(75000, () -> hostEscape(mc)));
-        STEPS.add(new Step(75500, () -> {
+        STEPS.add(new Step(77500, () -> capture(mc, "stats_alltime")));
+        STEPS.add(new Step(78000, () -> com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen.openOn(com.mentalfrostbyte.jello.stats.StatsTracker.Span.ALL, 9999.0F)));
+        STEPS.add(new Step(80500, () -> capture(mc, "stats_alltime_bottom")));
+        STEPS.add(new Step(81000, () -> com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen.openOn(com.mentalfrostbyte.jello.stats.StatsTracker.Span.ALL, 214.0F)));
+        STEPS.add(new Step(83500, () -> capture(mc, "stats_alltime_middle")));
+        STEPS.add(new Step(84000, () -> com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen.openOn(com.mentalfrostbyte.jello.stats.StatsTracker.Span.SESSION, 214.0F)));
+        STEPS.add(new Step(86500, () -> capture(mc, "stats_session_middle")));
+        STEPS.add(new Step(87000, () -> hostEscape(mc)));
+        STEPS.add(new Step(87500, () -> {
             command(mc, "forceload remove all");
             mc.options.renderDistance().set(4);
             mc.options.broadcastOptions();
