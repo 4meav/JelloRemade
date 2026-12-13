@@ -56,7 +56,7 @@ public class LevelHead extends Module {
 
 	public LevelHead() {
 		super(ModuleCategory.RENDER, "LevelHead", "Shows the Hypixel network level above player names");
-		this.registerSetting(new InputSetting(API_KEY, "Your Hypixel API key (developer.hypixel.net)", ""));
+		this.registerSetting(new InputSetting(API_KEY, "Your Hypixel API key (developer.hypixel.net)", "").masked());
 	}
 
 	/** The module when it is registered and enabled, else null. */
