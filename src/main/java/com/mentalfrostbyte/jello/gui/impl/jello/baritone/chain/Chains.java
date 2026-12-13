@@ -9,12 +9,14 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteItem;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 
 import java.util.List;
 
 /**
- * Chains wiring, run once when the Jello UX starts: the runner on the event bus, the Spotlight actions (new chain,
- * "Disconnect when done", stop, and one per routine) and the {@code .routine} command.
+ * Chains wiring, run once when the Jello UX starts: the runner and the trigger watcher on the event bus, the Spotlight
+ * actions (new chain, "Disconnect when done", stop, and one per routine) and the {@code .routine} command. Chains are a
+ * Jello feature: in Jello Legit (which shares the Jello UX) none of it shows and nothing runs.
  */
 public final class Chains {
     private static boolean registered;
@@ -28,17 +30,18 @@ public final class Chains {
         }
         registered = true;
         ChainRunner.get().register();
+        Triggers.get().register();
         Client client = Client.getInstance();
         if (client.commandManager != null) {
             client.commandManager.register(new RoutineCommand());
         }
-        PaletteIndex.registerAction(() -> W2Services.inWorld()
+        PaletteIndex.registerAction(() -> W2Services.inWorld() && enabled()
                 ? PaletteIndex.action("chain:new", ChainRunner.get().isRunning() ? "Open the running chain" : "New chain",
                 "Chain Baritone jobs and what happens after them", UxIcons.GO, () -> ChainScreen.open(false))
                 : null);
         PaletteIndex.registerAction(() -> {
             PathStatus status = PathingService.get().status();
-            if (!status.isActive() || ChainRunner.get().isRunning()) {
+            if (!status.isActive() || ChainRunner.get().isRunning() || !enabled()) {
                 return null;
             }
             return PaletteIndex.action("chain:disconnect", "Disconnect when done", "After " + (status.goal() == null ? "this job" : status.goal()),
@@ -46,13 +49,13 @@ public final class Chains {
         });
         PaletteIndex.registerAction(() -> {
             PathStatus status = PathingService.get().status();
-            if (!status.isActive() || ChainRunner.get().isRunning()) {
+            if (!status.isActive() || ChainRunner.get().isRunning() || !enabled()) {
                 return null;
             }
             return PaletteIndex.action("chain:then", "Then...", "Add steps after " + (status.goal() == null ? "this job" : status.goal()),
                     UxIcons.PLUS, () -> ChainScreen.open(false));
         });
-        PaletteIndex.registerAction(() -> ChainRunner.get().isRunning()
+        PaletteIndex.registerAction(() -> ChainRunner.get().isRunning() && enabled()
                 ? PaletteIndex.action("chain:stop", "Stop chain", ChainRunner.get().progressLabel(), UxIcons.STOP,
                 () -> ChainRunner.get().cancel("Stopped", true))
                 : null);
@@ -65,7 +68,7 @@ public final class Chains {
 
     private static PaletteItem routineItem(int index) {
         List<Routines.Routine> routines = Routines.all();
-        if (index >= routines.size() || !W2Services.inWorld()) {
+        if (index >= routines.size() || !W2Services.inWorld() || !enabled()) {
             return null;
         }
         Routines.Routine routine = routines.get(index);
@@ -76,6 +79,34 @@ public final class Chains {
             ChainScreen.openRoutine(routine);
         }));
         return item;
+    }
+
+    /** Chains are Jello's: off in Jello Legit (which shares the Jello UX, but holds Baritone in guide mode). */
+    public static boolean enabled() {
+        Client client = Client.getInstance();
+        return client != null && client.clientMode == ClientMode.JELLO;
+    }
+
+    /** Arms or disarms a routine's trigger and says so in the pill; false when it has no trigger. */
+    public static boolean setArmed(Routines.Routine routine, boolean armed) {
+        Routines.Routine updated = Routines.setArmed(routine.name(), armed);
+        if (updated == null) {
+            return false;
+        }
+        if (armed) {
+            StatusPill.post(routine.trigger().kind().icon(), "Armed " + routine.name(), routine.trigger().phrase(), UxRender.ACCENT, 2600L);
+        } else {
+            StatusPill.post(UxIcons.PAUSE, routine.name() + " is off", "It runs only when you start it", UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 2200L);
+        }
+        return true;
+    }
+
+    /** Runs a routine because its trigger fired; a refusal shows in the pill. */
+    static void runTriggered(Routines.Routine routine, String reason) {
+        String problem = ChainRunner.get().runTriggered(routine, reason);
+        if (problem != null) {
+            StatusPill.post(UxIcons.ALERT, reason + ": can't run " + routine.name(), problem, UxRender.RED, 3600L);
+        }
     }
 
     /** Runs a routine; a refusal shows in the pill. */

@@ -27,6 +27,22 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
+import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -45,15 +61,18 @@ import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Runs a chain: a Baritone job and the steps that follow it, in order. Gotos end on the pathing service's
  * {@link PathListener} end states (ARRIVED, FAILED, CANCELLED); mining, following and building end when their job
  * leaves {@link PathingService#status()}, and are then checked (enough items mined, schematic complete). Client steps run
- * from the client tick. Disconnect and commands get a 5 s countdown first; moving or Cancel stops the chain there.
+ * from the client tick. Disconnect and commands get a 5 s countdown first (a Disconnect may skip it); moving or Cancel
+ * stops the chain there. Deposit opens the nearest container and shift-clicks the backpack into it, one slot a tick.
  * <p>A goto CANCELLED by anyone (the Stop buttons, a death, another goto replacing it) cancels the rest of the chain.
  * Lane W2's own: nothing in the pathing core changes.
  */
@@ -64,6 +83,9 @@ public final class ChainRunner implements PathListener {
     private static final long PATH_GAP_MS = 1100L;
     private static final long CLIENT_GAP_MS = 350L;
     private static final int BUILD_LOAD_TICKS = 200;
+    /** Deposit looks for a container this far from the player's eyes. */
+    public static final int DEPOSIT_RANGE = 4;
+    private static final int DEPOSIT_OPEN_TICKS = 40;
 
     /** A step's place in a run. */
     public enum State { PENDING, RUNNING, DONE, FAILED, SKIPPED }
@@ -97,7 +119,7 @@ public final class ChainRunner implements PathListener {
 
     private enum Phase { RUN, GAP, COUNTDOWN }
 
-    private enum Track { NONE, GOTO, PROCESS, BUILD_LOAD, BUILD, TIMER, COUNTDOWN }
+    private enum Track { NONE, GOTO, PROCESS, BUILD_LOAD, BUILD, TIMER, COUNTDOWN, DEPOSIT_OPEN, DEPOSIT_MOVE }
 
     private final List<Slot> slots = new ArrayList<>();
     private @Nullable String name;
@@ -124,6 +146,13 @@ public final class ChainRunner implements PathListener {
     private boolean disconnectPending;
     private @Nullable PathingService listened;
     private boolean registered;
+    // what started the chain, when a trigger did
+    private @Nullable String triggerReason;
+    private ChainTrigger.@Nullable Kind triggerKind;
+    private long triggeredAt;
+    // deposit
+    private int depositMenu = -1;
+    private final Set<Integer> depositTried = new HashSet<>();
 
     private ChainRunner() {
     }
@@ -202,6 +231,20 @@ public final class ChainRunner implements PathListener {
         return 1.0F - Math.min(1.0F, (System.currentTimeMillis() - this.stepStartMs) / (ChainStep.COUNTDOWN_SECONDS * 1000.0F));
     }
 
+    /** Why a trigger started this chain ("Inventory full", "Notch nearby"), or null when it was started by hand. */
+    public @Nullable String triggerReason() {
+        return this.running ? this.triggerReason : null;
+    }
+
+    public ChainTrigger.@Nullable Kind triggerKind() {
+        return this.triggerKind;
+    }
+
+    /** When the trigger fired (the pill shows it for a few seconds). */
+    public long triggeredAt() {
+        return this.triggeredAt;
+    }
+
     /** "Disconnecting in 4...", "Running .say hi in 4...". */
     public String countdownTitle() {
         Slot slot = this.current();
@@ -226,6 +269,12 @@ public final class ChainRunner implements PathListener {
         }
         if (this.track == Track.BUILD_LOAD) {
             return "Loading " + slot.step.phrase().substring("Build ".length());
+        }
+        if (this.track == Track.DEPOSIT_OPEN) {
+            return "Opening the chest";
+        }
+        if (this.track == Track.DEPOSIT_MOVE) {
+            return "Depositing";
         }
         return slot.phrase();
     }
@@ -255,14 +304,26 @@ public final class ChainRunner implements PathListener {
 
     /** Starts {@code steps} from the first; returns why it cannot, or null. Replaces a running chain. */
     public @Nullable String run(@Nullable String routineName, List<ChainStep> steps) {
+        return this.run(routineName, steps, null, null);
+    }
+
+    /** Runs a routine because its trigger fired; "Go back" then returns to where that happened. */
+    public @Nullable String runTriggered(Routines.Routine routine, String reason) {
+        return this.run(routine.name(), routine.steps(), reason, routine.trigger().kind());
+    }
+
+    private @Nullable String run(@Nullable String routineName, List<ChainStep> steps, @Nullable String reason, ChainTrigger.@Nullable Kind kind) {
         String problem = check(steps);
         if (problem != null) {
             return problem;
         }
         this.reset(routineName);
+        this.triggerReason = reason;
+        this.triggerKind = kind;
+        this.triggeredAt = System.currentTimeMillis();
         steps.forEach(step -> this.slots.add(new Slot(step)));
         this.running = true;
-        LOGGER.info("Chain: running {}", Routines.sentence(steps));
+        LOGGER.info("Chain: running {}{}", Routines.sentence(steps), reason != null ? " (" + reason + ")" : "");
         this.startAt(0);
         return null;
     }
@@ -318,6 +379,9 @@ public final class ChainRunner implements PathListener {
         if (steps.isEmpty()) {
             return "Add a step first";
         }
+        if (!Chains.enabled()) {
+            return "Chains work in Jello only";
+        }
         if (!W2Services.inWorld()) {
             return "Join a world first";
         }
@@ -335,6 +399,8 @@ public final class ChainRunner implements PathListener {
         }
         this.slots.clear();
         this.name = routineName;
+        this.triggerReason = null;
+        this.triggerKind = null;
         this.index = -1;
         this.lastOk = true;
         this.lastNote = null;
@@ -468,7 +534,7 @@ public final class ChainRunner implements PathListener {
                 if (this.startPos == null || this.startDim == null) {
                     return "The start was not recorded";
                 }
-                return this.trackGoto(pathing.goTo(this.startPos, this.startDim, GotoOptions.defaults("the start")), this.startPos);
+                return this.trackGoto(pathing.goTo(this.startPos, this.startDim, GotoOptions.defaults("your last spot")), this.startPos);
             }
             case MINE -> {
                 ChainStep.MinePreset preset = Objects.requireNonNull(ChainStep.MinePreset.byId(step.target()));
@@ -497,7 +563,15 @@ public final class ChainRunner implements PathListener {
                 this.track = Track.BUILD_LOAD;
                 return null;
             }
+            case DEPOSIT -> {
+                return this.startDeposit(mc);
+            }
             case DISCONNECT, COMMAND -> {
+                if (!step.countdown()) {
+                    // a Disconnect set to go right away: the next frame leaves
+                    this.disconnectPending = true;
+                    return null;
+                }
                 this.phase = Phase.COUNTDOWN;
                 this.track = Track.COUNTDOWN;
                 return null;
@@ -525,6 +599,28 @@ public final class ChainRunner implements PathListener {
                 return null;
             }
         }
+        return null;
+    }
+
+    /** Opens the nearest chest, barrel or shulker box (the menu is waited for on the next ticks). */
+    private @Nullable String startDeposit(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player == null || mc.gameMode == null || mc.level == null) {
+            return "Join a world first";
+        }
+        if (player.isShiftKeyDown()) {
+            return "Can't open a chest while sneaking";
+        }
+        BlockPos container = nearestContainer(player);
+        if (container == null) {
+            return "No chest, barrel or shulker box within " + DEPOSIT_RANGE + " blocks";
+        }
+        Vec3 center = Vec3.atCenterOf(container);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, center);
+        this.depositMenu = -1;
+        this.depositTried.clear();
+        this.track = Track.DEPOSIT_OPEN;
+        mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, new BlockHitResult(center, Direction.UP, container, false));
         return null;
     }
 
@@ -610,6 +706,10 @@ public final class ChainRunner implements PathListener {
         if (!this.running || this.disconnectPending) {
             return;
         }
+        if (!Chains.enabled()) {
+            this.cancel("Chains work in Jello only", true);
+            return;
+        }
         try {
             this.step();
         } catch (RuntimeException e) {
@@ -629,6 +729,10 @@ public final class ChainRunner implements PathListener {
             if (now >= this.gapUntilMs) {
                 this.startAt(this.index + 1);
             }
+            return;
+        }
+        if (this.track == Track.DEPOSIT_OPEN || this.track == Track.DEPOSIT_MOVE) {
+            this.stepDeposit(Minecraft.getInstance());
             return;
         }
         PathStatus status = PathingService.get().status();
@@ -721,6 +825,54 @@ public final class ChainRunner implements PathListener {
         }
     }
 
+    /** Waits for the container to open, then shift-clicks one backpack slot a tick; closes it when done. */
+    private void stepDeposit(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player == null || mc.gameMode == null) {
+            return;
+        }
+        AbstractContainerMenu menu = player.containerMenu;
+        if (this.track == Track.DEPOSIT_OPEN) {
+            if (menu != player.inventoryMenu && (menu instanceof ChestMenu || menu instanceof ShulkerBoxMenu)) {
+                this.depositMenu = menu.containerId;
+                this.track = Track.DEPOSIT_MOVE;
+                this.ticks = 0;
+            } else if (this.ticks > DEPOSIT_OPEN_TICKS) {
+                this.complete(false, "The chest did not open");
+            }
+            return;
+        }
+        if (menu == player.inventoryMenu || menu.containerId != this.depositMenu) {
+            int left = depositLeft(player.getInventory());
+            this.complete(left == 0, left == 0 ? "Deposited" : "The chest was closed");
+            return;
+        }
+        if (this.ticks < 4) {
+            // let the container's contents arrive first
+            return;
+        }
+        for (net.minecraft.world.inventory.Slot slot : menu.slots) {
+            if (slot.container != player.getInventory() || slot.getContainerSlot() < Inventory.getSelectionSize()
+                    || slot.getContainerSlot() >= Inventory.INVENTORY_SIZE || this.depositTried.contains(slot.index)
+                    || !slot.hasItem() || keeps(slot.getItem())) {
+                continue;
+            }
+            this.depositTried.add(slot.index);
+            mc.gameMode.handleContainerInput(menu.containerId, slot.index, 0, ContainerInput.QUICK_MOVE, player);
+            return;
+        }
+        int left = depositLeft(player.getInventory());
+        int moved = Math.max(0, this.depositTried.size() - left);
+        player.closeContainer();
+        if (this.depositTried.isEmpty()) {
+            this.complete(true, "Nothing to deposit");
+        } else if (left == 0) {
+            this.complete(true, "Deposited " + moved + (moved == 1 ? " stack" : " stacks"));
+        } else {
+            this.complete(false, "The chest is full: " + left + (left == 1 ? " stack" : " stacks") + " left");
+        }
+    }
+
     /** Movement cancels a countdown (no screen open, so the pill's Cancel cannot be clicked). */
     @EventTarget
     public void onKey(EventKeyPress event) {
@@ -787,6 +939,48 @@ public final class ChainRunner implements PathListener {
         return mc.level.players().stream().filter(player -> player != self)
                 .sorted(Comparator.comparingDouble(player -> player.distanceToSqr(self)))
                 .map(player -> player.getName().getString()).toList();
+    }
+
+    /** The nearest chest, barrel or shulker box within {@link #DEPOSIT_RANGE} blocks of the eyes, or null. */
+    private static @Nullable BlockPos nearestContainer(LocalPlayer player) {
+        Vec3 eyes = player.getEyePosition();
+        BlockPos origin = BlockPos.containing(eyes);
+        BlockPos best = null;
+        double bestDist = (DEPOSIT_RANGE + 0.5) * (DEPOSIT_RANGE + 0.5);
+        for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-DEPOSIT_RANGE, -DEPOSIT_RANGE, -DEPOSIT_RANGE), origin.offset(DEPOSIT_RANGE, DEPOSIT_RANGE, DEPOSIT_RANGE))) {
+            Block block = player.level().getBlockState(pos).getBlock();
+            if (!(block instanceof ChestBlock || block instanceof BarrelBlock || block instanceof ShulkerBoxBlock)) {
+                continue;
+            }
+            double d = Vec3.atCenterOf(pos).distanceToSqr(eyes);
+            if (d < bestDist) {
+                bestDist = d;
+                best = pos.immutable();
+            }
+        }
+        return best;
+    }
+
+    /** What Deposit leaves in the backpack: tools, weapons, armour, food, and totems. */
+    public static boolean keeps(ItemStack stack) {
+        if (stack.isDamageableItem() || stack.has(DataComponents.FOOD) || stack.has(DataComponents.TOOL) || stack.has(DataComponents.WEAPON)
+                || stack.has(DataComponents.DEATH_PROTECTION)) {
+            return true;
+        }
+        Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+        return equippable != null && equippable.slot().getType() == EquipmentSlot.Type.HUMANOID_ARMOR;
+    }
+
+    /** Stacks above the hotbar that Deposit would still move. */
+    private static int depositLeft(Inventory inventory) {
+        int left = 0;
+        for (int i = Inventory.getSelectionSize(); i < Inventory.INVENTORY_SIZE; i++) {
+            ItemStack stack = inventory.getNonEquipmentItems().get(i);
+            if (!stack.isEmpty() && !keeps(stack)) {
+                left++;
+            }
+        }
+        return left;
     }
 
     /** What Baritone counts for a mine quantity: the drop and the block's own item, in the whole inventory. */

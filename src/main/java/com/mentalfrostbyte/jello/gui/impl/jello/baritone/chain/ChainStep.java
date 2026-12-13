@@ -23,7 +23,8 @@ import java.util.UUID;
  *               a schematic path, a module name, a command line or a notification message
  * @param label  the target's display name when it differs from {@code target} (waypoint, schematic, module)
  * @param amount kind-specific: quantity to mine, follow minutes, wait seconds, 1 = turn on / 0 = turn off, go-back
- *               place (0 = where the chain started, 1 = last death)
+ *               place (0 = where the chain started or its trigger fired, 1 = last death), disconnect countdown
+ *               (0 = with the countdown, 1 = right away)
  */
 public record ChainStep(Kind kind, String target, String label, int amount, When when) {
 
@@ -35,6 +36,7 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
         MINE("Mine", true),
         FOLLOW("Follow", true),
         BUILD("Build", true),
+        DEPOSIT("Deposit", false),
         DISCONNECT("Disconnect", false),
         TOGGLE("Module", false),
         COMMAND("Command", false),
@@ -74,6 +76,7 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
                 case MINE -> new ItemStack(Items.DIAMOND_PICKAXE);
                 case FOLLOW -> new ItemStack(Items.LEAD);
                 case BUILD -> new ItemStack(Items.BRICKS);
+                case DEPOSIT -> new ItemStack(Items.CHEST);
                 default -> null;
             };
         }
@@ -171,6 +174,7 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
             case MINE -> new ChainStep(kind, MinePreset.DIAMOND.name(), "", 16, when);
             case FOLLOW -> new ChainStep(kind, "", "", 5, when);
             case BUILD -> new ChainStep(kind, "", "", 0, when);
+            case DEPOSIT -> new ChainStep(kind, "", "", 0, when);
             case DISCONNECT -> new ChainStep(kind, "", "", 0, when);
             case TOGGLE -> new ChainStep(kind, "", "", 1, when);
             case COMMAND -> new ChainStep(kind, "", "", 0, when);
@@ -189,6 +193,11 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
 
     public ChainStep withAmount(int amount) {
         return new ChainStep(this.kind, this.target, this.label, amount, this.when);
+    }
+
+    /** Disconnect and commands wait out a cancellable countdown first, unless a Disconnect was set to go right away. */
+    public boolean countdown() {
+        return this.kind == Kind.COMMAND || this.kind == Kind.DISCONNECT && this.amount == 0;
     }
 
     /** The waypoint a waypoint step points at, or null when it was deleted or none is picked. */
@@ -234,14 +243,15 @@ public record ChainStep(Kind kind, String target, String label, int amount, When
                 yield "Go to " + (waypoint != null ? waypoint.name() : this.label.isEmpty() ? "..." : this.label);
             }
             case GOTO_COORDS -> "Go to " + (this.target.isEmpty() ? "..." : this.target.trim());
-            case GO_BACK -> this.amount == 1 ? "Go back to your last death" : "Go back to the start";
+            case GO_BACK -> this.amount == 1 ? "Go back to your last death" : "Go back";
             case MINE -> {
                 MinePreset preset = MinePreset.byId(this.target);
                 yield "Mine " + this.amount + " " + (preset != null ? preset.label : "...");
             }
             case FOLLOW -> "Follow " + (this.target.isEmpty() ? "the nearest player" : this.target) + " for " + this.amount + " min";
             case BUILD -> "Build " + (this.label.isEmpty() ? this.target.isEmpty() ? "..." : this.target : this.label);
-            case DISCONNECT -> "Disconnect";
+            case DEPOSIT -> "Deposit";
+            case DISCONNECT -> this.amount == 1 ? "Disconnect right away" : "Disconnect";
             case TOGGLE -> (this.amount == 1 ? "Turn on " : "Turn off ") + (this.target.isEmpty() ? "..." : this.target);
             case COMMAND -> "Run " + (this.target.isEmpty() ? "..." : command(this.target));
             case WAIT -> "Wait " + duration(this.amount);

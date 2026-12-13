@@ -5,6 +5,8 @@ import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainRunner;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainTrigger;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.Routines;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
@@ -52,7 +54,10 @@ public final class StatusPill implements SigmaHudElement {
     private static final long POPUP_MS = 2600L;
     private static final int BARS = 7;
 
-    private enum Kind {NONE, POPUP, PATH, RESULT, MUSIC, PREVIEW, CHAIN, COUNTDOWN}
+    private enum Kind {NONE, POPUP, PATH, RESULT, MUSIC, PREVIEW, CHAIN, COUNTDOWN, TRIGGER}
+
+    /** How long "Inventory full · running Unload" shows before the chain's own pills. */
+    private static final long TRIGGER_MS = 3200L;
 
     /** A short message shown in the pill. */
     public record Popup(UxIcons icon, String title, @Nullable String detail, int color, long durationMs) {
@@ -226,6 +231,10 @@ public final class StatusPill implements SigmaHudElement {
             // a Disconnect or command is about to run: nothing may hide its Cancel
             next = Kind.COUNTDOWN;
             nextKey = "countdown:" + chain.key();
+        } else if (chain.triggerReason() != null && now - chain.triggeredAt() < TRIGGER_MS) {
+            // a routine just started on its own: say why, with Stop
+            next = Kind.TRIGGER;
+            nextKey = "trigger:" + chain.triggeredAt();
         } else if (popup != null) {
             next = Kind.POPUP;
             nextKey = "popup:" + System.identityHashCode(popup);
@@ -280,6 +289,7 @@ public final class StatusPill implements SigmaHudElement {
             case PREVIEW -> new float[]{240, 40};
             case CHAIN -> new float[]{380, 60};
             case COUNTDOWN -> new float[]{400, 64};
+            case TRIGGER -> new float[]{440, 60};
             case NONE -> new float[]{160, 32};
         };
     }
@@ -402,6 +412,7 @@ public final class StatusPill implements SigmaHudElement {
             case PREVIEW -> this.drawMusic(x, w, h, a, true);
             case CHAIN -> this.drawChain(x, w, h, a);
             case COUNTDOWN -> this.drawCountdown(x, w, h, a);
+            case TRIGGER -> this.drawTrigger(x, w, h, a);
             case NONE -> {
             }
         }
@@ -521,6 +532,28 @@ public final class StatusPill implements SigmaHudElement {
         String detail = chain.progressLabel() + (next != null ? "  ·  then " + lower(next.phrase()) : "");
         UxRender.textFit(UxRender.LIGHT18, tx, cy - 18, chain.stepTitle(), maxW, alpha(UxRender.WHITE, a));
         UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, detail, maxW, alpha(UxRender.WHITE, 0.6F * a));
+        this.button(x + w - 16 - 32, cy, UxIcons.STOP, UxRender.RED, a);
+    }
+
+    /** A routine started on its own: "Inventory full  ·  running Unload", its steps, and Stop. */
+    private void drawTrigger(float x, float w, float h, float a) {
+        ChainRunner chain = ChainRunner.get();
+        String reason = chain.triggerReason();
+        if (reason == null) {
+            return;
+        }
+        float cy = h / 2.0F;
+        ChainTrigger.Kind kind = chain.triggerKind();
+        int color = kind == ChainTrigger.Kind.HEALTH_BELOW ? UxRender.RED : UxRender.ACCENT;
+        UxRender.circle(x + 30, cy, 17, alpha(color, 0.25F * a));
+        (kind != null ? kind.icon() : UxIcons.PLAY).draw(x + 30, cy, 16, alpha(UxRender.mix(color, UxRender.WHITE, 0.35F), a));
+        float tx = x + 58;
+        int maxW = (int) (w - 58 - 16 - 40);
+        String name = chain.name() != null ? chain.name() : "a routine";
+        java.util.List<com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainStep> steps = new java.util.ArrayList<>();
+        chain.slots().forEach(slot -> steps.add(slot.step));
+        UxRender.textFit(UxRender.LIGHT18, tx, cy - 18, reason + "  ·  running " + name, maxW, alpha(UxRender.WHITE, a));
+        UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, Routines.sentence(steps), maxW, alpha(UxRender.WHITE, 0.6F * a));
         this.button(x + w - 16 - 32, cy, UxIcons.STOP, UxRender.RED, a);
     }
 
@@ -649,7 +682,7 @@ public final class StatusPill implements SigmaHudElement {
             }
             return true;
         }
-        if (this.kind == Kind.CHAIN) {
+        if (this.kind == Kind.CHAIN || this.kind == Kind.TRIGGER) {
             if (this.hover(this.pillX + this.pillW - 16 - 32, this.pillH / 2.0F - 16, 32, 32)) {
                 ChainRunner.get().cancel("Stopped", true);
             }

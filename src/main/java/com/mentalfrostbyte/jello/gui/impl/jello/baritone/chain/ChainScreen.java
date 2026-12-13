@@ -36,8 +36,10 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  * The chain builder: compose what Baritone does and what happens after it, read as a sentence ("Go to Home, then
  * Mine 16 diamond ore, then Disconnect"). Steps are chips: click one to edit it, drag to reorder, add more with the
  * tiles below. Saved chains ("routines") sit in the sidebar. While a job runs, new steps are added after it; while a
- * chain runs, the chips show its progress and pending steps stay editable. Drawn like the welcome tour: springs, a white
- * card, an accent band, and a coach mark the first time.
+ * chain runs, the chips show its progress and pending steps stay editable. A "When..." chip at the head of the sentence
+ * picks what starts a saved routine on its own (inventory full, low health, a player nearby, every few minutes); the
+ * routine's switch in the sidebar arms it. Drawn like the welcome tour: springs, a white card, an accent band, and a
+ * coach mark the first time.
  */
 public class ChainScreen extends Screen {
     private static final float W = 820;
@@ -51,6 +53,8 @@ public class ChainScreen extends Screen {
     /** The draft survives closing the screen. */
     private static final List<Slot> DRAFT = new ArrayList<>();
     private static @Nullable String draftName;
+    private static ChainTrigger draftTrigger = ChainTrigger.MANUAL;
+    private static final String EXAMPLE = "when your inventory is full, go to Home, then deposit, then go back";
 
     private enum Mode { NEW, ATTACH, LIVE }
 
@@ -149,6 +153,9 @@ public class ChainScreen extends Screen {
     private final List<Hit> hits = new ArrayList<>();
     private final List<ChipHit> chipHits = new ArrayList<>();
     private @Nullable Slot selected;
+    /** The When chip is selected: the lower pane shows the trigger menu. */
+    private boolean whenSelected;
+    private float @Nullable [] whenChip;
     private int mouseX = -1;
     private int mouseY = -1;
     private boolean closed;
@@ -186,7 +193,7 @@ public class ChainScreen extends Screen {
         this.fromHub = fromHub;
         UxRender.blur();
         this.open.target(1);
-        this.coach = !Routines.coachSeen();
+        this.coach = !Routines.coachSeen() || !Routines.triggerCoachSeen();
         this.refreshMode();
     }
 
@@ -205,6 +212,13 @@ public class ChainScreen extends Screen {
         DRAFT.clear();
         routine.steps().forEach(step -> DRAFT.add(new Slot(step)));
         draftName = routine.name();
+        draftTrigger = routine.trigger();
+    }
+
+    private static void clearDraft() {
+        DRAFT.clear();
+        draftName = null;
+        draftTrigger = ChainTrigger.MANUAL;
     }
 
     // =====================================================================================================
@@ -279,8 +293,11 @@ public class ChainScreen extends Screen {
             }
         }
         draftName = ChainRunner.get().name();
+        Routines.Routine saved = draftName != null ? Routines.find(draftName) : null;
+        draftTrigger = saved != null ? saved.trigger() : ChainTrigger.MANUAL;
         this.mode = Mode.NEW;
         this.selected = null;
+        this.whenSelected = false;
     }
 
     private void remove(Slot slot) {
@@ -297,6 +314,7 @@ public class ChainScreen extends Screen {
 
     private void select(@Nullable Slot slot) {
         this.selected = slot;
+        this.whenSelected = false;
         this.focus = null;
         this.scrolls.clear();
         if (slot != null) {
@@ -308,6 +326,20 @@ public class ChainScreen extends Screen {
             if (step.kind() == ChainStep.Kind.GOTO_COORDS || step.kind() == ChainStep.Kind.COMMAND) {
                 this.focus = step.kind() == ChainStep.Kind.GOTO_COORDS ? this.coordsField : this.commandField;
             }
+        }
+    }
+
+    private void selectWhen() {
+        boolean was = this.whenSelected;
+        this.select(null);
+        this.whenSelected = !was;
+        UxRender.sound("click");
+    }
+
+    private void toggleArmed(Routines.Routine routine) {
+        if (Chains.setArmed(routine, !routine.armed())) {
+            this.say(routine.armed() ? routine.name() + " is off" : "Armed " + routine.name());
+            UxRender.sound(routine.armed() ? "click" : "activate");
         }
     }
 
@@ -356,7 +388,12 @@ public class ChainScreen extends Screen {
             this.say("Add a step first");
             return;
         }
-        Routines.put(name, steps);
+        ChainTrigger trigger = draftTrigger;
+        if (this.mode == Mode.LIVE) {
+            Routines.Routine existing = Routines.find(name);
+            trigger = existing != null ? existing.trigger() : ChainTrigger.MANUAL;
+        }
+        Routines.put(name, steps, trigger);
         draftName = name;
         this.naming = false;
         this.focus = null;
@@ -389,6 +426,11 @@ public class ChainScreen extends Screen {
             this.coach = false;
             Routines.setCoachSeen();
         }
+    }
+
+    /** The first coach mark points at Add; the second (for people who saw the first before triggers) at When. */
+    private float @Nullable [] coachTarget() {
+        return !Routines.coachSeen() ? this.addChip : this.whenChip;
     }
 
     // =====================================================================================================
@@ -564,6 +606,8 @@ public class ChainScreen extends Screen {
                     this.dismissCoach();
                 } else if (this.naming) {
                     this.naming = false;
+                } else if (this.whenSelected) {
+                    this.whenSelected = false;
                 } else if (this.selected != null) {
                     this.select(null);
                 } else {
@@ -614,6 +658,7 @@ public class ChainScreen extends Screen {
         }
         this.hits.clear();
         this.chipHits.clear();
+        this.whenChip = null;
         this.listRect = null;
         this.listId = null;
         float o = Math.max(0, Math.min(1, this.open.get()));
@@ -634,15 +679,19 @@ public class ChainScreen extends Screen {
         this.drawSentence(mx0 + 14, y + BAND_Y, W - SIDE - 28, BAND_H, a);
         float lowerY = y + BAND_Y + BAND_H + 18;
         float lowerH = H - (BAND_Y + BAND_H + 18) - 72;
-        if (this.selected != null && this.items().contains(this.selected)) {
+        if (this.whenSelected && this.mode == Mode.NEW && !this.items().isEmpty()) {
+            this.drawWhenEditor(mx0 + 28, lowerY, W - SIDE - 56, lowerH, a);
+        } else if (this.selected != null && this.items().contains(this.selected)) {
+            this.whenSelected = false;
             this.drawEditor(this.selected, mx0 + 28, lowerY, W - SIDE - 56, lowerH, a);
         } else {
+            this.whenSelected = false;
             this.selected = null;
             this.drawAddTiles(mx0 + 28, lowerY, W - SIDE - 56, lowerH, a);
         }
         this.drawFooter(mx0 + 28, y + H - 58, W - SIDE - 56, a);
         this.drawClose(x + W - 34, y + 30, a);
-        if (this.coach && this.addChip != null) {
+        if (this.coach && this.coachTarget() != null) {
             this.drawCoach(a);
         }
         GL11.glPopMatrix();
@@ -662,9 +711,11 @@ public class ChainScreen extends Screen {
             case NEW -> draftName != null ? draftName : "New chain";
         };
         String subtitle = switch (this.mode) {
-            case LIVE -> ChainRunner.get().isRunning() ? "Running  ·  " + ChainRunner.get().progressLabel() : "Finished. Add a step to run it again.";
+            case LIVE -> ChainRunner.get().isRunning()
+                    ? (ChainRunner.get().triggerReason() != null ? ChainRunner.get().triggerReason() + "  ·  " : "Running  ·  ") + ChainRunner.get().progressLabel()
+                    : "Finished. Add a step to run it again.";
             case ATTACH -> "Steps you add here run when it ends.";
-            case NEW -> "Steps run in order, like a sentence.";
+            case NEW -> draftTrigger.manual() ? "Steps run in order, like a sentence." : "Runs on its own once you arm it.";
         };
         UxRender.text(UxRender.MEDIUM25, x + 28, y + 24, title, alpha(UxRender.TEXT, 0.85F * a));
         UxRender.text(UxRender.LIGHT14, x + 28, y + 26 + UxRender.height(UxRender.MEDIUM25) + 2, subtitle, alpha(UxRender.TEXT, 0.45F * a));
@@ -690,6 +741,17 @@ public class ChainScreen extends Screen {
             cx += cw + 10;
         }
         boolean first = !showAdopted;
+        if (this.mode == Mode.NEW) {
+            float ww = this.whenWidth(draftTrigger.label(), draftTrigger.kind().item() != null);
+            this.drawWhen(cx, cy, ww, draftTrigger.label(), draftTrigger.kind().item(), draftTrigger.manual(), true, a);
+            cx += ww + 10;
+        } else if (this.mode == Mode.LIVE && ChainRunner.get().triggerReason() != null) {
+            ChainTrigger.Kind kind = ChainRunner.get().triggerKind();
+            String reason = ChainRunner.get().triggerReason();
+            float ww = this.whenWidth(reason, kind != null && kind.item() != null);
+            this.drawWhen(cx, cy, ww, reason, kind != null ? kind.item() : null, false, false, a);
+            cx += ww + 10;
+        }
         for (Slot slot : items) {
             String connector = first ? null : slot.step.when().connector();
             float connW = connector == null ? 0 : UxRender.width(UxRender.LIGHT18, connector) + 10;
@@ -760,8 +822,41 @@ public class ChainScreen extends Screen {
         UxIcons.GO.draw(x + 70, cy, 24, alpha(UxRender.ACCENT, 0.9F * a));
         UxRender.text(UxRender.LIGHT20, x + 118, cy - 26, "Start with a Baritone job", alpha(UxRender.TEXT, 0.8F * a));
         UxRender.text(UxRender.LIGHT14, x + 118, cy - 2, "Go somewhere, mine or build, then add what", alpha(UxRender.TEXT, 0.5F * a));
-        UxRender.text(UxRender.LIGHT14, x + 118, cy + 15, "happens after it: disconnect, notify, wait...", alpha(UxRender.TEXT, 0.5F * a));
+        UxRender.text(UxRender.LIGHT14, x + 118, cy + 15, "happens after it: deposit, disconnect, wait...", alpha(UxRender.TEXT, 0.5F * a));
         this.addChip = new float[]{x + 40, y + 20, 60, h - 40};
+    }
+
+    private float whenWidth(String label, boolean item) {
+        return UxRender.width(UxRender.LIGHT12, "WHEN") + 10 + UxRender.width(UxRender.LIGHT18, label) + (item ? 22 : 0) + 34;
+    }
+
+    /**
+     * The sentence's first chip: a "WHEN" badge and what starts the routine. Manually reads muted (it is the default);
+     * a live triggered chain shows what fired it, not clickable.
+     */
+    private void drawWhen(float x, float y, float w, String label, @Nullable ItemStack item, boolean muted, boolean interactive, float a) {
+        float hv = interactive ? this.hover("when", x, y, w, CHIP_H) : 0;
+        boolean sel = interactive && this.whenSelected;
+        float sa = interactive ? a : 0.6F * a;
+        UxRender.shadow(x, y, w, CHIP_H, CHIP_H / 2, 8, 2, (0.06F + 0.05F * hv) * sa);
+        UxRender.round(x, y, w, CHIP_H, CHIP_H / 2, alpha(UxRender.WHITE, sa));
+        if (sel) {
+            UxRender.roundStroke(x + 0.5F, y + 0.5F, w - 1, CHIP_H - 1, CHIP_H / 2, 2, alpha(UxRender.ACCENT, sa));
+        }
+        float bw = UxRender.width(UxRender.LIGHT12, "WHEN") + 10;
+        UxRender.round(x + 10, y + 9, bw, 16, 8, alpha(UxRender.ACCENT, 0.12F * sa));
+        UxRender.text(UxRender.LIGHT12, x + 15, y + 9 + (16 - UxRender.height(UxRender.LIGHT12)) / 2.0F, "WHEN", alpha(UxRender.ACCENT, sa));
+        float tx = x + 10 + bw + 8;
+        if (item != null && sa > 0.5F) {
+            UxRender.item(item, tx, y + CHIP_H / 2 - 8, 16);
+            tx += 22;
+        }
+        UxRender.text(UxRender.LIGHT18, tx, y + (CHIP_H - UxRender.height(UxRender.LIGHT18)) / 2.0F, label,
+                alpha(UxRender.TEXT, (muted ? 0.45F + 0.2F * hv : 0.8F) * sa));
+        if (interactive) {
+            this.hit(x, y, w, CHIP_H, this::selectWhen);
+            this.whenChip = new float[]{x, y, w, CHIP_H};
+        }
     }
 
     private float chipWidth(String phrase, boolean adopted) {
@@ -949,8 +1044,22 @@ public class ChainScreen extends Screen {
             case MINE -> this.mineEditor(x, top, w, step, a);
             case FOLLOW -> this.followEditor(x, top, w, bodyH, step, a);
             case BUILD -> this.buildList(x, top, w, bodyH, step, a);
-            case DISCONNECT -> this.infoCard(x, top, w, UxIcons.POWER, "Leaves the server",
-                    "A " + ChainStep.COUNTDOWN_SECONDS + " second countdown comes first. Move or press Cancel to stay.", a);
+            case DEPOSIT -> this.infoCard(x, top, w, UxIcons.HUD, "Fills the nearest chest",
+                    "Opens the nearest chest, barrel or shulker box within " + ChainRunner.DEPOSIT_RANGE + " blocks and shift-clicks everything above your"
+                            + " hotbar into it. Tools, weapons, armour, food and totems stay with you. Fails if nothing is in reach.", a);
+            case DISCONNECT -> {
+                boolean countdown = step.amount() == 0;
+                this.infoCard(x, top, w, UxIcons.POWER, "Leaves the server", countdown
+                        ? "A " + ChainStep.COUNTDOWN_SECONDS + " second countdown comes first. Move or press Cancel to stay."
+                        : "Leaves at once, with no countdown to cancel.", a);
+                float sy = top + 62;
+                this.toggle("countdown", x + 56, sy, countdown, a, () -> this.edit(s -> s.withAmount(countdown ? 1 : 0)));
+                UxRender.text(UxRender.LIGHT14, x + 56 + 42, sy + (18 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Countdown", alpha(UxRender.TEXT, 0.7F * a));
+                if (countdown && this.mode == Mode.NEW && draftTrigger.kind() == ChainTrigger.Kind.HEALTH_BELOW) {
+                    UxRender.textFit(UxRender.LIGHT14, x + 56 + 42 + UxRender.width(UxRender.LIGHT14, "Countdown") + 18, sy + (18 - UxRender.height(UxRender.LIGHT14)) / 2.0F,
+                            "With low health, every second counts: you may want it off.", (int) (w - 260), alpha(UxRender.ORANGE, 0.9F * a));
+                }
+            }
             case TOGGLE -> this.moduleEditor(x, top, w, bodyH, step, a);
             case COMMAND -> {
                 this.commandField.draw("command", x, top, w, a);
@@ -971,7 +1080,131 @@ public class ChainScreen extends Screen {
         UxRender.circle(x + 22, y + 22, 22, alpha(UxRender.ACCENT, 0.1F * a));
         icon.draw(x + 22, y + 22, 18, alpha(UxRender.ACCENT, a));
         UxRender.text(UxRender.LIGHT18, x + 56, y + 6, title, alpha(UxRender.TEXT, 0.8F * a));
-        UxRender.textFit(UxRender.LIGHT14, x + 56, y + 28, body, (int) (w - 60), alpha(UxRender.TEXT, 0.5F * a));
+        float ly = y + 28;
+        List<String> lines = EmptyState.wrap(body, (int) (w - 60));
+        for (int i = 0; i < Math.min(3, lines.size()); i++) {
+            UxRender.textFit(UxRender.LIGHT14, x + 56, ly, lines.get(i), (int) (w - 60), alpha(UxRender.TEXT, 0.5F * a));
+            ly += UxRender.height(UxRender.LIGHT14) + 2;
+        }
+    }
+
+    // ---- the When menu ----
+
+    /** What starts the routine: five tiles, the chosen one's setting, and how arming works. */
+    private void drawWhenEditor(float x, float y, float w, float h, float a) {
+        ChainTrigger trigger = draftTrigger;
+        UxIcons.REPEAT.draw(x + 8, y + 7, 13, alpha(UxRender.ACCENT, a));
+        UxRender.text(UxRender.LIGHT14, x + 22, y, "Starts  ·  " + (trigger.manual() ? "when you run it" : trigger.label().toLowerCase(Locale.ROOT)),
+                alpha(UxRender.TEXT, 0.5F * a));
+        float doneW = UxRender.width(UxRender.LIGHT14, "Done") + 24;
+        float bx = x + w - doneW;
+        float hd = this.hover("whendone", bx, y - 6, doneW, 26);
+        UxRender.round(bx, y - 6, doneW, 26, 13, alpha(UxRender.ACCENT, (0.1F + 0.08F * hd) * a));
+        UxRender.textCentered(UxRender.LIGHT14, bx + doneW / 2, y - 6 + (26 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Done", alpha(UxRender.ACCENT, a));
+        this.hit(bx, y - 6, doneW, 26, () -> this.whenSelected = false);
+        // the five choices
+        ChainTrigger.Kind[] kinds = ChainTrigger.Kind.values();
+        float gap = 10, top = y + 26;
+        float tw = (w - (kinds.length - 1) * gap) / kinds.length, th = 58;
+        for (int i = 0; i < kinds.length; i++) {
+            ChainTrigger.Kind kind = kinds[i];
+            float tx = x + i * (tw + gap);
+            boolean on = trigger.kind() == kind;
+            float hv = this.hover("trig:" + kind, tx, top, tw, th);
+            float lift = on ? 0 : hv * 2;
+            UxRender.shadow(tx, top - lift, tw, th, 10, 8 + 4 * hv, 2 + lift, (0.05F + 0.07F * hv) * a);
+            UxRender.round(tx, top - lift, tw, th, 10, alpha(on ? UxRender.mix(UxRender.WHITE, UxRender.ACCENT, 0.1F) : UxRender.mix(UxRender.WHITE, UxRender.ACCENT, 0.05F * hv), a));
+            if (on) {
+                UxRender.roundStroke(tx + 0.5F, top + 0.5F, tw - 1, th - 1, 10, 2, alpha(UxRender.ACCENT, a));
+            } else {
+                UxRender.roundStroke(tx + 0.5F, top - lift + 0.5F, tw - 1, th - 1, 10, 1, alpha(UxRender.TEXT, 0.07F * a));
+            }
+            ItemStack item = kind.item();
+            if (item != null) {
+                UxRender.item(item, tx + tw / 2 - 8, top - lift + 12, 16);
+            } else {
+                UxIcons.PLAY.draw(tx + tw / 2, top - lift + 20, 13, alpha(UxRender.ACCENT, a));
+            }
+            UxRender.textCentered(UxRender.LIGHT14, tx + tw / 2, top - lift + 35, kind.tile, alpha(on ? UxRender.ACCENT : UxRender.TEXT, (on ? 1.0F : 0.7F) * a));
+            this.hit(tx, top, tw, th, () -> {
+                if (draftTrigger.kind() != kind) {
+                    draftTrigger = ChainTrigger.create(kind);
+                    UxRender.sound("click");
+                }
+            });
+        }
+        // the chosen one's setting
+        float py = top + th + 14;
+        float labelY = py + (28 - UxRender.height(UxRender.LIGHT14)) / 2.0F;
+        switch (trigger.kind()) {
+            case MANUAL -> UxRender.text(UxRender.LIGHT14, x, labelY, "Runs when you press Run, from the Spotlight, or with .routine run.", alpha(UxRender.TEXT, 0.5F * a));
+            case INVENTORY_FULL -> UxRender.text(UxRender.LIGHT14, x, labelY, "When all 27 slots above your hotbar are taken. It fires again once there is room.",
+                    alpha(UxRender.TEXT, 0.5F * a));
+            case HEALTH_BELOW -> {
+                UxRender.text(UxRender.LIGHT14, x, labelY, "Below", alpha(UxRender.TEXT, 0.5F * a));
+                float sx = x + UxRender.width(UxRender.LIGHT14, "Below") + 12;
+                float sw = this.stepper("health", sx, py, trigger.amount(), ChainTrigger.MIN_HEALTH, ChainTrigger.MAX_HEALTH, a,
+                        value -> draftTrigger = draftTrigger.withAmount(value));
+                UxRender.text(UxRender.LIGHT14, sx + sw + 12, labelY, ChainTrigger.hearts(trigger.amount()) + ". It stops another chain to run.",
+                        alpha(UxRender.TEXT, 0.5F * a));
+            }
+            case PLAYER_NEARBY -> {
+                UxRender.text(UxRender.LIGHT14, x, labelY, "Within", alpha(UxRender.TEXT, 0.5F * a));
+                float cx = x + UxRender.width(UxRender.LIGHT14, "Within") + 12;
+                this.amountChips("range", cx, py, ChainTrigger.PLAYER_RANGES, trigger.amount(), String::valueOf, a,
+                        value -> draftTrigger = draftTrigger.withAmount(value));
+                float chipsW = this.chipsWidth(ChainTrigger.PLAYER_RANGES, String::valueOf);
+                UxRender.text(UxRender.LIGHT14, cx + chipsW + 4, labelY, "blocks. Friends don't count.", alpha(UxRender.TEXT, 0.5F * a));
+            }
+            case EVERY -> {
+                UxRender.text(UxRender.LIGHT14, x, labelY, "Every", alpha(UxRender.TEXT, 0.5F * a));
+                this.amountChips("every", x + UxRender.width(UxRender.LIGHT14, "Every") + 12, py, ChainTrigger.EVERY_MINUTES, trigger.amount(),
+                        m -> m + " min", a, value -> draftTrigger = draftTrigger.withAmount(value));
+            }
+        }
+        // how arming works
+        if (!trigger.manual()) {
+            Routines.Routine saved = draftName != null ? Routines.find(draftName) : null;
+            String note = saved == null ? "Save it as a routine, then switch it on in Routines to arm it."
+                    : !saved.trigger().equals(trigger) ? "Save the routine to keep this, then switch it on in Routines."
+                    : saved.armed() ? "Armed: it runs on its own. Only one chain runs at a time."
+                    : "Switch it on in Routines to arm it.";
+            boolean armed = saved != null && saved.trigger().equals(trigger) && saved.armed();
+            if (armed) {
+                UxRender.circle(x + 4, y + h - 9, 3.5F, alpha(UxRender.GREEN, a));
+            }
+            UxRender.text(UxRender.LIGHT14, x + (armed ? 14 : 0), y + h - 9 - UxRender.height(UxRender.LIGHT14) / 2.0F, note, alpha(UxRender.TEXT, 0.45F * a));
+        }
+    }
+
+    /** A minus / value / plus stepper; returns its width. */
+    private float stepper(String id, float x, float y, int value, int min, int max, float a, java.util.function.IntConsumer pick) {
+        float bw = 28, vw = 36;
+        float hm = value > min ? this.hover("step-:" + id, x, y, bw, bw) : 0;
+        UxRender.circle(x + bw / 2, y + bw / 2, bw / 2, alpha(UxRender.TEXT, (0.05F + 0.05F * hm) * a));
+        UxIcons.MINUS.draw(x + bw / 2, y + bw / 2, 11, alpha(UxRender.TEXT, (value > min ? 0.7F : 0.25F) * a));
+        UxRender.textCentered(UxRender.LIGHT18, x + bw + vw / 2, y + (bw - UxRender.height(UxRender.LIGHT18)) / 2.0F, String.valueOf(value), alpha(UxRender.TEXT, 0.85F * a));
+        float px = x + bw + vw;
+        float hp = value < max ? this.hover("step+:" + id, px, y, bw, bw) : 0;
+        UxRender.circle(px + bw / 2, y + bw / 2, bw / 2, alpha(UxRender.TEXT, (0.05F + 0.05F * hp) * a));
+        UxIcons.PLUS.draw(px + bw / 2, y + bw / 2, 11, alpha(UxRender.TEXT, (value < max ? 0.7F : 0.25F) * a));
+        if (value > min) {
+            this.hit(x, y, bw, bw, () -> pick.accept(value - 1));
+        }
+        if (value < max) {
+            this.hit(px, y, bw, bw, () -> pick.accept(value + 1));
+        }
+        return 2 * bw + vw;
+    }
+
+    /** A small on/off switch, the arm switch's look. */
+    private void toggle(String id, float x, float y, boolean on, float a, Runnable flip) {
+        float t = this.spring("switch:" + id, on ? 1 : 0, Spring.FAST_OMEGA);
+        float hv = this.hover("switch:" + id, x - 4, y - 4, 38, 26);
+        UxRender.round(x, y, 30, 18, 9, alpha(UxRender.mix(UxRender.mix(UxRender.WHITE, UxRender.TEXT, 0.18F + 0.06F * hv), UxRender.ACCENT, t), a));
+        UxRender.shadow(x + 2 + 12 * t, y + 2, 14, 14, 7, 4, 1, 0.12F * a);
+        UxRender.circle(x + 9 + 12 * t, y + 9, 7, alpha(UxRender.WHITE, a));
+        this.hit(x - 4, y - 4, 38, 26, flip);
     }
 
     private void waypointList(float x, float y, float w, float h, ChainStep step, float a) {
@@ -1179,6 +1412,15 @@ public class ChainScreen extends Screen {
         }
     }
 
+    private float chipsWidth(int[] values, java.util.function.IntFunction<String> label) {
+        float cw = 0;
+        for (int value : values) {
+            cw = Math.max(cw, UxRender.width(UxRender.LIGHT14, label.apply(value)) + 26);
+        }
+        cw = Math.max(cw, 52);
+        return values.length * (cw + 8);
+    }
+
     private void textButton(String id, float x, float y, float w, String label, float a, Runnable action) {
         float hv = this.hover("btn:" + id, x, y, w, 32);
         UxRender.round(x, y, w, 32, 16, alpha(UxRender.TEXT, (0.05F + 0.04F * hv) * a));
@@ -1192,7 +1434,8 @@ public class ChainScreen extends Screen {
         ChainRunner runner = ChainRunner.get();
         boolean live = this.mode == Mode.LIVE;
         boolean runningNow = live && runner.isRunning();
-        String label = runningNow ? "Stop chain" : live ? "Run again" : this.mode == Mode.ATTACH ? "Start after this job" : "Run";
+        String label = runningNow ? "Stop chain" : live ? "Run again" : this.mode == Mode.ATTACH ? "Start after this job"
+                : draftTrigger.manual() ? "Run" : "Run now";
         List<Slot> items = this.items();
         String problem = null;
         if (!live) {
@@ -1245,9 +1488,9 @@ public class ChainScreen extends Screen {
                 UxRender.textCentered(UxRender.LIGHT14, x + sw + 6 + cw / 2, y + 2 + (32 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Clear",
                         alpha(UxRender.TEXT, (0.4F + 0.3F * hc) * a));
                 this.hit(x + sw + 6, y + 2, cw, 32, () -> {
-                    DRAFT.clear();
-                    draftName = null;
+                    clearDraft();
                     this.selected = null;
+                    this.whenSelected = false;
                 });
             }
         }
@@ -1277,15 +1520,15 @@ public class ChainScreen extends Screen {
                 this.mode = Mode.NEW;
             }
             if (this.mode != Mode.LIVE) {
-                DRAFT.clear();
-                draftName = null;
+                clearDraft();
                 this.selected = null;
+                this.whenSelected = false;
             }
         });
         List<Routines.Routine> routines = Routines.all();
         if (routines.isEmpty()) {
-            EmptyState.draw(x, y + 70, SIDE, H - 150, UxIcons.LIST, "No routines yet", "Save a chain to run it again in one click, here or from the Spotlight.",
-                    null, 0, a);
+            EmptyState.draw(x, y + 70, SIDE, H - 150, UxIcons.LIST, "No routines yet", "Save a chain to run it in one click, or on its own. Like: "
+                    + EXAMPLE + ".", null, 0, a);
             return;
         }
         float ry = y + 68;
@@ -1303,7 +1546,8 @@ public class ChainScreen extends Screen {
             } else if (hv > 0.01F) {
                 UxRender.round(x + 10, ry, SIDE - 20, 52, 10, alpha(UxRender.TEXT, 0.04F * hv * a));
             }
-            float textW = SIDE - 20 - 24 - (hv > 0.01F ? 34 : 0);
+            boolean triggered = !routine.trigger().manual();
+            float textW = SIDE - 20 - 24 - (hv > 0.01F ? 34 : 0) - (triggered ? 40 : 0);
             UxRender.textFit(UxRender.LIGHT18, x + 22, ry + 8, routine.name(), (int) textW, alpha(UxRender.TEXT, 0.85F * a));
             UxRender.textFit(UxRender.LIGHT14, x + 22, ry + 29, routine.sentence(), (int) textW, alpha(UxRender.TEXT, 0.45F * a));
             this.hit(x + 10, ry, SIDE - 20, 52, () -> {
@@ -1311,11 +1555,15 @@ public class ChainScreen extends Screen {
                     load(routine);
                     this.mode = this.mode == Mode.ATTACH ? Mode.ATTACH : Mode.NEW;
                     this.selected = null;
+                    this.whenSelected = false;
                     this.naming = false;
                 }
             });
+            if (triggered) {
+                this.toggle("arm:" + routine.name(), x + SIDE - 22 - 30, ry + 17, routine.armed(), a, () -> this.toggleArmed(routine));
+            }
             if (hv > 0.01F) {
-                float px = x + SIDE - 48, py = ry + 12;
+                float px = x + SIDE - 48 - (triggered ? 40 : 0), py = ry + 12;
                 float hp = this.hover("play:" + routine.name(), px, py, 28, 28);
                 UxRender.circle(px + 14, py + 14, 14, alpha(UxRender.ACCENT, (0.85F + 0.15F * hp) * hv * a));
                 UxIcons.PLAY.draw(px + 15, py + 14, 11, alpha(UxRender.WHITE, hv * a));
@@ -1332,12 +1580,16 @@ public class ChainScreen extends Screen {
             return;
         }
         float c = Math.max(0, Math.min(1.1F, this.coachIn.target(1).get()));
-        float[] t = this.addChip;
+        float[] t = this.coachTarget();
+        boolean first = !Routines.coachSeen();
+        String title = first ? "Chain what happens next" : "Start it on its own";
+        String body = first ? "Add steps that run after a Baritone job, like a sentence. With When, a routine can start by itself: " + EXAMPLE + "."
+                : "Pick When to run a routine by itself, like: " + EXAMPLE + ". Then arm it in Routines.";
         float pulse = (SigmaClock.millis() % 1600L) / 1600.0F;
         UxRender.roundStroke(t[0] - 4 - 6 * pulse, t[1] - 4 - 6 * pulse, t[2] + 8 + 12 * pulse, t[3] + 8 + 12 * pulse, (t[3] + 8) / 2 + 6 * pulse, 2,
                 alpha(UxRender.ACCENT, (1 - pulse) * 0.6F * a));
         float bw = 300;
-        List<String> lines = EmptyState.wrap("Add steps that run after a Baritone job, like a sentence: go somewhere, then mine, then disconnect. Drag a step to move it.", (int) (bw - 40));
+        List<String> lines = EmptyState.wrap(body, (int) (bw - 40));
         float bh = 48 + lines.size() * (UxRender.height(UxRender.LIGHT14) + 2) + 54;
         float bx = Math.max(this.cardX() + SIDE + 20, Math.min(this.cardX() + W - bw - 20, t[0] + t[2] / 2 - 40));
         float by = t[1] + t[3] + 16;
@@ -1353,7 +1605,7 @@ public class ChainScreen extends Screen {
         UxRender.round(bx, by, bw, bh, 14, alpha(UxRender.WHITE, ca));
         UxRender.circle(bx + 26, by + 28, 12, alpha(UxRender.ACCENT, 0.12F * ca));
         UxIcons.GO.draw(bx + 26, by + 28, 12, alpha(UxRender.ACCENT, ca));
-        UxRender.text(UxRender.LIGHT18, bx + 46, by + 18, "Chain what happens next", alpha(UxRender.TEXT, 0.85F * ca));
+        UxRender.text(UxRender.LIGHT18, bx + 46, by + 18, title, alpha(UxRender.TEXT, 0.85F * ca));
         float ty = by + 48;
         for (String line : lines) {
             UxRender.text(UxRender.LIGHT14, bx + 20, ty, line, alpha(UxRender.TEXT, 0.55F * ca));
@@ -1385,9 +1637,21 @@ public class ChainScreen extends Screen {
 
     /** For the dev harness. */
     public static void setDraft(@Nullable String name, List<ChainStep> steps) {
+        setDraft(name, ChainTrigger.MANUAL, steps);
+    }
+
+    /** For the dev harness. */
+    public static void setDraft(@Nullable String name, ChainTrigger trigger, List<ChainStep> steps) {
         DRAFT.clear();
         steps.forEach(step -> DRAFT.add(new Slot(step)));
         draftName = name;
+        draftTrigger = trigger;
+    }
+
+    /** For the dev harness: the When menu. */
+    public void selectWhenForHarness() {
+        this.select(null);
+        this.whenSelected = true;
     }
 
     /** For the dev harness. */

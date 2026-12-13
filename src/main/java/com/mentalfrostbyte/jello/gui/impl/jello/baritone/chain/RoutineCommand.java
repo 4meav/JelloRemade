@@ -22,15 +22,17 @@ import java.util.Locale;
  * .routine run &lt;name&gt;
  * .routine stop
  * .routine open [name]     the chain builder, with a routine loaded
+ * .routine arm &lt;name&gt;      a routine with a trigger runs on its own
+ * .routine disarm &lt;name&gt;
  * .routine remove &lt;name&gt;
  * </pre>
  */
 public class RoutineCommand extends Command {
-    private static final List<String> SUBCOMMANDS = List.of("list", "run", "stop", "open", "remove");
+    private static final List<String> SUBCOMMANDS = List.of("list", "run", "stop", "open", "arm", "disarm", "remove");
 
     public RoutineCommand() {
         super("routine", "Run saved Baritone chains", "chain", "routines");
-        this.registerSubCommands("list/run/stop/open/remove", "name");
+        this.registerSubCommands("list/run/stop/open/arm/disarm/remove", "name");
     }
 
     @Override
@@ -46,7 +48,7 @@ public class RoutineCommand extends Command {
                 }
                 executor.send("Routines (" + routines.size() + "):");
                 for (Routines.Routine routine : routines) {
-                    executor.send("§f" + routine.name() + "§7: " + routine.sentence());
+                    executor.send("§f" + routine.name() + (routine.live() ? " §a(armed)" : "") + "§7: " + routine.sentence());
                 }
             }
             case "run" -> {
@@ -72,6 +74,16 @@ public class RoutineCommand extends Command {
                         ChainScreen.open(false);
                     }
                 });
+            }
+            case "arm", "disarm" -> {
+                Routines.Routine routine = this.need(name);
+                if (routine.trigger().manual()) {
+                    throw new CommandException(routine.name() + " has no trigger. Pick When in the chain builder (.routine open " + routine.name() + ")");
+                }
+                boolean arm = sub.equals("arm");
+                Chains.setArmed(routine, arm);
+                executor.send(arm ? "Armed " + routine.name() + ": " + routine.trigger().phrase().toLowerCase(Locale.ROOT) + ", it runs on its own"
+                        : routine.name() + " is off: it runs only when you start it");
             }
             case "remove", "delete" -> {
                 Routines.Routine routine = this.need(name);
@@ -122,7 +134,7 @@ public class RoutineCommand extends Command {
             return builder.buildFuture();
         }
         String sub = typed.substring(0, space).toLowerCase(Locale.ROOT);
-        if (!List.of("run", "open", "remove", "delete").contains(sub)) {
+        if (!List.of("run", "open", "arm", "disarm", "remove", "delete").contains(sub)) {
             return builder.buildFuture();
         }
         String partial = typed.substring(space + 1).toLowerCase(Locale.ROOT);
