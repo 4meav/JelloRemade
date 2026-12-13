@@ -322,7 +322,7 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
   - Done:
     - FastLadder: on 1.8, jump alone does not climb (upstream's check).
     - VanillaFly kick bypass: on 1.8, upstream's ground touch by packet.
-    - VanillaPhase: 0.0625 inset on 1.8 (the module is still `@InDevelopment`).
+    - VanillaPhase: 0.0625 inset on 1.8.
     - ElytraFly and BoatFly: enabling either in a world on a server older than 1.9 shows a notice and turns it off. BoatFly also stays idle after a switch to an older server.
     - BlockFly "NoSwing" on ≤26.2: sends a punch packet, which Via turns into the swing packet those servers expect.
     - Blink: the Javadoc lists the packets ViaFabricPlus sends past it (A4).
@@ -347,7 +347,7 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
 - **Harness, 55/55 twice in a row (no contract change).** Phase NoClip and NoFall Cancel had been failing because both are `@InDevelopment` on purpose, so the harness's enable did nothing and it measured vanilla. With the marks lifted they still can't work on 26.x:
   - Phase NoClip: the server sends back every move into a block (`isEntityCollidingWithAnythingNew`). The client got 0.17 into the wall; the server stayed at the face.
   - NoFall Cancel: 26.x `Entity.checkFallDamage` adds the move's own drop before its on-ground check, so the one grounded landing packet still takes the whole fall (17 damage from 20 blocks).
-  - Those checks now assert that the locked modes can't be turned on. Every scenario reset teleports on the integrated server with absolute values (zero velocity, no fall distance), then waits until the player is centred, still and on the ground. The BlockFly tower starts from its own reset.
+  - Those checks now assert that the locked modes can't be turned on. (2026-12-13: Phase itself now turns on; only its NoClip and Miniblox modes stay locked.) Every scenario reset teleports on the integrated server with absolute values (zero velocity, no fall distance), then waits until the player is centred, still and on the ground. The BlockFly tower starts from its own reset.
 ## Lane SCHEM (schematic builder & printer), 2026-12-11
 ### CR-SCHEM-1: C5 `PathingService` schematic build (SCHEM → W1), additive defaults like CR-W1-3
 - **Why:** "Build with Baritone" hands the active placement to Baritone's `IBuilderProcess`. Until C5 has a build call, SCHEM reaches Baritone the way W1 does: it calls `BaritoneProbe.check()`, then loads its own isolated `jello/schematic/baritone` package by name. That package holds `BaritoneBuilderFactory` and `BaritoneSchematicBuilder` (`build(name, ISchematic, origin)`, `pause`/`resume`/`isPaused`, `cancelEverything`). With this CR, W1 owns the only `baritone.*` builder code and SCHEM deletes that package.
