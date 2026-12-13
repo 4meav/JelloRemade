@@ -13,6 +13,9 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.RearView;
 import com.mentalfrostbyte.jello.module.impl.gui.ContainerSearch;
+import com.mentalfrostbyte.jello.module.impl.gui.ChestContents;
+import com.mentalfrostbyte.jello.containersearch.ChestCard;
+import net.minecraft.world.item.Item;
 import com.mentalfrostbyte.jello.containersearch.ContainerCache;
 import com.mentalfrostbyte.jello.containersearch.ContainerFinder;
 import com.mentalfrostbyte.jello.containersearch.SearchBar;
@@ -116,7 +119,9 @@ public final class VisualsSelfTest {
     /** {@code SIGMA_M5_TEST_MODE=quick}: straight into the world, one RearView (Mirror) shot with the new modules on, quit. */
     private static final boolean SEARCH = "search".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
     /** {@code SIGMA_M5_TEST_MODE=search}: straight into the world, the ContainerSearch shots (chest search, menu, .find), quit. */
-    private static final boolean QUICK = SEARCH || "quick".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    /** {@code SIGMA_M5_TEST_MODE=chest}: straight into the world, the ChestContents shot (card and two tags), quit. */
+    private static final boolean CHEST = "chest".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    private static final boolean QUICK = SEARCH || CHEST || "quick".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
     /** How long the title-screen check keeps every M5 module on (per-frame hooks run with no world meanwhile). */
     private static final int TITLE_HOLD_TICKS = 60;
     private static final List<Module> titleHeld = new ArrayList<>();
@@ -289,6 +294,11 @@ public final class VisualsSelfTest {
             command(mc, "item replace entity @a weapon.mainhand with air");
             mc.player.setXRot(0.0F);
         });
+        if (CHEST) {
+            buildChestShot();
+            then(20, VisualsSelfTest::finish);
+            return;
+        }
         if (SEARCH) {
             buildSearchShots();
             then(20, VisualsSelfTest::finish);
@@ -745,7 +755,8 @@ public final class VisualsSelfTest {
             int z = (int) Math.floor(mc.player.getZ());
             searchOrigin = new BlockPos(x, y, z);
             command(mc, "fill " + (x - 8) + " " + (y - 1) + " " + (z - 10) + " " + (x + 8) + " " + (y - 1) + " " + (z + 8) + " minecraft:stone");
-            command(mc, "fill " + (x - 8) + " " + y + " " + (z - 10) + " " + (x + 8) + " " + (y + 6) + " " + (z + 8) + " minecraft:air");
+            // Wide enough to also clear what the chest mode leaves in the same world.
+            command(mc, "fill " + (x - 14) + " " + y + " " + (z - 10) + " " + (x + 14) + " " + (y + 6) + " " + (z + 26) + " minecraft:air");
             command(mc, "setblock " + x + " " + y + " " + (z + 2) + " minecraft:chest[facing=north]");
             command(mc, "setblock " + (x - 3) + " " + y + " " + (z + 2) + " minecraft:chest[facing=north]");
             command(mc, "setblock " + (x + 3) + " " + y + " " + (z + 2) + " minecraft:barrel[facing=north]");
@@ -811,6 +822,70 @@ public final class VisualsSelfTest {
             module(ContainerSearch.class).setState(false);
             mc.options.chatVisibility().set(ChatVisiblity.HIDDEN);
         });
+    }
+
+    /**
+     * ChestContents: a chest with more kinds than the card shows, opened and closed (so remembered), then looked at
+     * from 3 blocks (card, leader, outline); a chest and a barrel farther away get tags (shot 20).
+     */
+    private static void buildChestShot() {
+        then(1, mc -> {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            command(mc, "tp @p ~ 200 ~ 0 0");
+        });
+        then(10, mc -> {
+            int x = (int) Math.floor(mc.player.getX());
+            int y = (int) Math.floor(mc.player.getY());
+            int z = (int) Math.floor(mc.player.getZ());
+            searchOrigin = new BlockPos(x, y, z);
+            command(mc, "fill " + (x - 12) + " " + (y - 1) + " " + (z - 4) + " " + (x + 12) + " " + (y - 1) + " " + (z + 24) + " minecraft:grass_block");
+            command(mc, "fill " + (x - 12) + " " + y + " " + (z - 4) + " " + (x + 12) + " " + (y + 8) + " " + (z + 24) + " minecraft:air");
+            command(mc, "setblock " + x + " " + y + " " + (z + 3) + " minecraft:chest[facing=north]");
+            command(mc, "setblock " + (x - 5) + " " + y + " " + (z + 12) + " minecraft:chest[facing=north]");
+            command(mc, "setblock " + (x + 6) + " " + y + " " + (z + 16) + " minecraft:barrel[facing=north]");
+            command(mc, "tp @p " + (x + 0.5) + " " + y + " " + (z + 0.5) + " 0 0");
+            resize(mc, 1280, 720, 2);
+            module(ChestContents.class).setState(true);
+            check(module(ChestContents.class).isEnabled(), "ChestContents turns on");
+        });
+        then(5, mc -> server(mc, player -> {
+            ServerLevel level = (ServerLevel) player.level();
+            BlockPos o = searchOrigin;
+            fillContainer(level, o.offset(0, 0, 3), new ItemStack(Items.DIAMOND, 5), new ItemStack(Items.IRON_INGOT, 32),
+                    new ItemStack(Items.GOLD_INGOT, 12), new ItemStack(Items.EMERALD, 9), new ItemStack(Items.REDSTONE, 48),
+                    new ItemStack(Items.COAL, 64), new ItemStack(Items.LEATHER, 21), new ItemStack(Items.BOOK, 3),
+                    new ItemStack(Items.EXPERIENCE_BOTTLE, 16), new ItemStack(Items.GOLDEN_APPLE, 4), new ItemStack(Items.ENDER_PEARL, 12),
+                    new ItemStack(Items.COOKED_BEEF, 40), new ItemStack(Items.ARROW, 64));
+            if (level.getBlockEntity(o.offset(0, 0, 3)) instanceof Container chest) {
+                Item[] extra = {Items.OAK_LOG, Items.COBBLESTONE, Items.TORCH, Items.STRING, Items.BONE, Items.WHEAT, Items.FEATHER,
+                        Items.GUNPOWDER, Items.SLIME_BALL, Items.FLINT};
+                for (int i = 0; i < extra.length; i++) {
+                    chest.setItem(1 + i * 2, new ItemStack(extra[i], 8 + i));
+                }
+            }
+            fillContainer(level, o.offset(-5, 0, 12), new ItemStack(Items.DIRT, 64), new ItemStack(Items.DIAMOND, 5), new ItemStack(Items.IRON_INGOT, 9));
+            fillContainer(level, o.offset(6, 0, 16), new ItemStack(Items.WHEAT, 40), new ItemStack(Items.GOLD_INGOT, 14));
+        }));
+        then(5, mc -> openContainer(mc, searchOrigin.offset(0, 0, 3)));
+        then(15, mc -> mc.player.closeContainer());
+        then(2, mc -> command(mc, "tp @p " + (searchOrigin.getX() - 4.5) + " " + searchOrigin.getY() + " " + (searchOrigin.getZ() + 10.5) + " 0 0"));
+        then(8, mc -> openContainer(mc, searchOrigin.offset(-5, 0, 12)));
+        then(15, mc -> mc.player.closeContainer());
+        then(2, mc -> command(mc, "tp @p " + (searchOrigin.getX() + 6.5) + " " + searchOrigin.getY() + " " + (searchOrigin.getZ() + 14.5) + " 0 0"));
+        then(8, mc -> openContainer(mc, searchOrigin.offset(6, 0, 16)));
+        then(15, mc -> mc.player.closeContainer());
+        then(2, mc -> {
+            check(ContainerCache.all().size() >= 3, "three containers remembered (" + ContainerCache.all().size() + ")");
+            command(mc, "tp @p " + (searchOrigin.getX() + 0.5) + " " + searchOrigin.getY() + " " + (searchOrigin.getZ() + 0.5) + " 0 22");
+            ChestCard.cardsDrawn = 0;
+            ChestCard.tagsDrawn = 0;
+        });
+        then(30, mc -> {
+            check(ChestCard.cardsDrawn > 0, "the card shows on the looked-at chest");
+            check(ChestCard.tagsDrawn > 0, "tags show on the farther containers");
+            shot("20-chest-card");
+        });
+        then(1, mc -> module(ChestContents.class).setState(false));
     }
 
     private static void fillContainer(ServerLevel level, BlockPos pos, ItemStack... stacks) {

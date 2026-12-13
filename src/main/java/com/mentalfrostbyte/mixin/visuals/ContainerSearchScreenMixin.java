@@ -62,7 +62,7 @@ abstract class ContainerSearchScreenMixin extends Screen {
 
     @Inject(method = "init", at = @At("TAIL"))
     private void sigmaSearch$init(CallbackInfo ci) {
-        if (ContainerSearch.remembering()) {
+        if (ContainerCache.recording()) {
             ContainerCache.onScreenInit((AbstractContainerScreen<?>) (Object) this);
         }
 

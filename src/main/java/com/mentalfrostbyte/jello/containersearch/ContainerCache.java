@@ -6,7 +6,13 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mentalfrostbyte.jello.module.impl.gui.ChestContents;
+import com.mentalfrostbyte.jello.module.impl.gui.ContainerSearch;
 import com.mentalfrostbyte.jello.preview.ContainerWatcher;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.world.InteractionResult;
 import com.mentalfrostbyte.jello.preview.EnderChestCache;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
@@ -58,8 +64,13 @@ public final class ContainerCache {
     /** A container screen must open this soon after the block was used to be tied to it. */
     private static final long LINK_MILLIS = 3000L;
 
+    /** {@code size}: the container's slot count (27 for a chest, 54 for a double chest). */
     public record Entry(ResourceKey<Level> dimension, BlockPos pos, @Nullable BlockPos otherHalf, String title, List<ItemStack> items,
-                        long seenAt) {
+                        int size, long seenAt) {
+        /** True if {@code pos} is this container or its other half. */
+        public boolean covers(BlockPos block) {
+            return this.pos.equals(block) || block.equals(this.otherHalf);
+        }
     }
 
     private record Watched(AbstractContainerScreen<?> screen, ResourceKey<Level> dimension, BlockPos pos, @Nullable BlockPos otherHalf) {
@@ -75,6 +86,47 @@ public final class ContainerCache {
     private static int ticks;
 
     private ContainerCache() {
+    }
+
+    private static boolean installed;
+
+    /** True while a module that uses this memory is on (ContainerSearch with "Remember containers", ChestContents). */
+    public static boolean recording() {
+        return ContainerSearch.remembering() || ChestContents.active() != null;
+    }
+
+    /** Registers the Fabric hooks once (from either module); each does nothing while {@link #recording()} is false. */
+    public static void install() {
+        if (installed) {
+            return;
+        }
+        installed = true;
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            if (level.isClientSide() && recording()) {
+                onUseBlock(level, hit.getBlockPos());
+            }
+            return InteractionResult.PASS;
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
+            if (recording() || watched != null || dirty) {
+                tick(minecraft);
+            }
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> reset());
+    }
+
+    /** The remembered container at {@code pos} (either half of a double chest) in the current dimension, or null. */
+    public static @Nullable Entry at(BlockPos pos) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null) {
+            return null;
+        }
+        for (Entry entry : all()) {
+            if (entry.dimension() == minecraft.level.dimension() && entry.covers(pos)) {
+                return entry;
+            }
+        }
+        return null;
     }
 
     public static Path directory() {
@@ -171,7 +223,7 @@ public final class ContainerCache {
             return;
         }
         Entry entry = new Entry(current.dimension(), current.pos(), current.otherHalf(), current.screen().getTitle().getString(), items,
-                System.currentTimeMillis());
+                slots.size(), System.currentTimeMillis());
         if (current.otherHalf() != null) {
             entries.remove(id(current.dimension(), current.otherHalf())); // the other half was opened as the "main" one before
         }
@@ -267,8 +319,9 @@ public final class ContainerCache {
                 for (JsonElement item : object.getAsJsonArray("items")) {
                     ItemStack.CODEC.parse(ops, item).result().filter(stack -> !stack.isEmpty()).ifPresent(items::add);
                 }
+                int size = object.has("size") ? object.get("size").getAsInt() : Math.max(27, items.size());
                 Entry entry = new Entry(dimension, pos, otherHalf, object.has("title") ? object.get("title").getAsString() : "Container", items,
-                        object.has("seenAt") ? object.get("seenAt").getAsLong() : 0L);
+                        size, object.has("seenAt") ? object.get("seenAt").getAsLong() : 0L);
                 entries.put(id(dimension, pos), entry);
             }
         } catch (IOException | RuntimeException exception) {
@@ -309,6 +362,7 @@ public final class ContainerCache {
                 object.add("otherHalf", writePos(Objects.requireNonNull(entry.otherHalf())));
             }
             object.addProperty("title", entry.title());
+            object.addProperty("size", entry.size());
             object.addProperty("seenAt", entry.seenAt());
             JsonArray items = new JsonArray();
             for (ItemStack stack : entry.items()) {

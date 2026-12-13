@@ -5,16 +5,12 @@ import com.mentalfrostbyte.jello.containersearch.ContainerCache;
 import com.mentalfrostbyte.jello.containersearch.ContainerFinder;
 import com.mentalfrostbyte.jello.containersearch.SearchBar;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
-import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.world.PositionUtil;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -29,8 +25,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * <p>Off by default: the bar shows above the container as soon as the module is on, which the 1.16 screens did not have.
  */
 public class ContainerSearch extends Module {
-    private static boolean hooksInstalled;
-
     public ContainerSearch() {
         super(ModuleCategory.GUI, "ContainerSearch", "Search bar in containers, and find items in chests you opened");
         this.registerSetting(new BooleanSetting("Remember containers", "Remember what is in the containers you open, for Find nearby", true));
@@ -49,39 +43,17 @@ public class ContainerSearch extends Module {
 
     @Override
     public void initialize() {
-        installHooks();
+        ContainerCache.install();
     }
 
     @Override
     public void onEnable() {
-        installHooks();
+        ContainerCache.install();
     }
 
     @Override
     public void onDisable() {
-        ContainerCache.reset();
         ContainerFinder.clearHighlight();
-    }
-
-    private static void installHooks() {
-        if (hooksInstalled) {
-            return;
-        }
-        hooksInstalled = true;
-        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            if (level.isClientSide() && remembering()) {
-                ContainerCache.onUseBlock(level, hit.getBlockPos());
-            }
-            return InteractionResult.PASS;
-        });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> ContainerCache.reset());
-    }
-
-    @EventTarget
-    public void onUpdate(EventUpdate event) {
-        if (this.getBooleanValueFromSettingName("Remember containers")) {
-            ContainerCache.tick(mc);
-        }
     }
 
     @EventTarget

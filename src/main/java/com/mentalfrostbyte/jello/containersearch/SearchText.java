@@ -60,9 +60,11 @@ public final class SearchText {
             return cached;
         }
 
-        String own = ownText(stack);
+        boolean shulker = Previews.isShulker(stack);
+        // A shulker box's tooltip lists its contents; those belong to "inside", so the box itself is only its name.
+        String own = shulker ? nameText(stack) : ownText(stack);
         StringBuilder inside = new StringBuilder();
-        if (Previews.isShulker(stack)) {
+        if (shulker) {
             for (ItemStack content : Previews.shulkerSlots(stack)) {
                 if (!content.isEmpty()) {
                     inside.append(ownText(content)).append('\n');
@@ -72,6 +74,11 @@ public final class SearchText {
         SearchText text = new SearchText(own, inside.toString());
         CACHE.put(stack, text);
         return text;
+    }
+
+    private static String nameText(ItemStack stack) {
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return (stack.getHoverName().getString() + "\n" + id + "\n" + id.replace('_', ' ')).toLowerCase(Locale.ROOT);
     }
 
     private static String ownText(ItemStack stack) {

@@ -454,3 +454,9 @@ Built on `ProfileManager`; nothing changes for a user who sets none of it (one p
 - **Read-only use of lane PREVIEW:** `Previews.isShulker`/`shulkerSlots` (search inside shulker boxes), `ContainerWatcher.containerSlots`, and `EnderChestCache.currentKey`/`current` (the per-server file key, and the ender chest line in `.find`). Nothing in `preview/` changes.
 - **New file:** `sigma5/containers/<key>.json`, one per server or world (`{"key","containers":[{"dimension","pos","otherHalf"?,"title","seenAt","items":[<ItemStack codec>]}]}`).
 - **Pathing:** "Go here" uses only `PathingService.get().goTo(pos, dimension, GotoOptions.defaults(title))`.
+
+## CR-M5-5: ChestContents, nearby chest contents (M5, 2026-12-13; the integrator's task)
+- **ModuleRegistry (frozen; one line in each of two lists, next to ContainerSearch):** `module.impl.gui.ChestContents`, off by default, in the shared list and in `createLegit`.
+- **Shared container memory:** ContainerSearch's `ContainerCache` now records while either module is on (`ContainerCache.recording()`). Its Fabric hooks (use-block, client tick, disconnect) moved into `ContainerCache.install()`, called by both modules. Entries gain `size` (slot count; older files default to 27).
+- **HUD element:** `sigma:chest_contents` after the vanilla crosshair (Fabric `HudElementRegistry`). It is drawn with lane UX's `UxRender` shapes and fonts, read-only; nothing in `ux/` changes.
+- **Read-only use of lane PREVIEW:** `EnderChestCache.current()` for the ender chest card, and `GuiItems.item` for item icons.
