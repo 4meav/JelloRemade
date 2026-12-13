@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.animations.ScrollMomentum;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -20,7 +21,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.SpotlightSearch;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.SpotlightSearch.Row;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.SpotlightSearch.RowType;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 
@@ -31,10 +31,12 @@ import java.util.Locale;
 /**
  * The Spotlight, the client's one search (` by default; old "Spotlight" and "Command Palette" binds open it too).
  * <p>
- * It looks like the 1.16 Spotlight: a centred rounded bar with the search icon and "Search...", and nothing else until
- * you type. Results then appear beneath it in a card of the same style, grouped by kind (modules, settings, actions,
- * waypoints, commands, friends, profiles), each row with a small kind icon and a right-aligned hint: its key bind,
- * ON / OFF, or its value. Down on the empty bar lists pinned and recent results and the actions.
+ * It is laid out like the 1.16 Spotlight, rounder and more fluid (macOS-like): a centred frosted bar (radius 22) with
+ * the search icon and "Search...", and nothing else until you type. Results then appear in a card of the same style 8
+ * units beneath it, grouped by kind (modules, settings, actions, waypoints, commands, friends, profiles), each row with
+ * a small kind icon and a right-aligned hint: its key bind, ON / OFF, or its value. Down on the empty bar lists pinned
+ * and recent results and the actions. It fades in and scales up from 0.96 when it opens (and back when dismissed); the
+ * card's height, the selection and "Show N more" ease instead of jumping.
  * <ul>
  *   <li>Return runs the selected result: toggles a module, opens a setting in the ClickGUI (scrolled to it, with a
  *   pulse), goes to a waypoint, completes a command, runs an action.</li>
@@ -51,8 +53,14 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     /** The 1.16 bar: 675 x 60 at a quarter of the height. */
     private static final int BAR_W = 675;
     private static final int BAR_H = 60;
+    /** The card sits this far under the bar, so the two read as one piece. */
     private static final float GAP = 8.0F;
-    private static final float RADIUS = 10.0F;
+    /** The bar's and the card's corners (macOS-like, rounder than 1.16's 10). */
+    private static final float RADIUS = SpotlightDialog.RADIUS;
+    /** The selection highlight: its corners, and how far it stays from the card's sides (inside the card's corners). */
+    private static final float HIGHLIGHT_RADIUS = 12.0F;
+    private static final float HIGHLIGHT_INSET = 8.0F;
+    private static final float MENU_RADIUS = 12.0F;
     private static final float PAD = 6.0F;
     private static final float ROW_H = 40.0F;
     private static final float HEADER_H = 26.0F;
@@ -66,6 +74,12 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     private static final float MENU_ROW = 34.0F;
     /** How often a visible row re-reads its hint (value, distance, key). */
     private static final long HINT_MS = 400L;
+    /** Open: fade in and scale from 0.96 with an ease-out; closing plays it back. */
+    private static final long OPEN_MS = 180L;
+    private static final float OPEN_SCALE = 0.96F;
+    /** The selection highlight slides between rows; the card's height and a "Show N more" reveal ease as rows change. */
+    private static final long SLIDE_MS = 90L;
+    private static final long RESIZE_MS = 180L;
     private static final String ON = "ON";
     private static final String OFF = "OFF";
 
@@ -85,9 +99,21 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     /** The Alt+Return menu's x, y and height, refreshed by {@link #menuBox()}. */
     private final float[] menuBox = new float[3];
     private final long openedAt = System.currentTimeMillis();
+    /** Animation clock times ({@link #now}): when the open started, when a close started (or -1) and how open it was. */
+    private final long openAnimAt = now();
+    private long closingAt = -1L;
+    private float closeFrom = 1.0F;
+    /**
+     * A "Show N more" reveal: the rows from {@code revealAt} to {@code revealEnd} (content y) are new, the rows after
+     * them came down by {@code revealShift}; both ease in from {@code revealStart} over {@link #RESIZE_MS}.
+     */
+    private float revealAt;
+    private float revealEnd;
+    private float revealShift;
+    private long revealStart;
 
-    private final Spring highlight = new Spring(Spring.QUICK).precision(0.25F);
-    private final Spring cardH = new Spring(Spring.GENTLE).precision(0.25F);
+    private final Tween highlight = new Tween(SLIDE_MS);
+    private final Tween cardH = new Tween(RESIZE_MS);
     private final Spring menuOpen = new Spring(Spring.SNAPPY);
     private final Spring menuHighlight = new Spring(Spring.QUICK).precision(0.25F);
     private final ScrollMomentum scroll = new ScrollMomentum();
@@ -146,6 +172,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         this.layoutRows();
         this.scroll.snapTo(0.0F);
         this.selected = 0;
+        this.revealShift = 0.0F;
         Row row = this.selectedRow();
         if (row != null) {
             this.highlight.snapTo(row.y);
@@ -198,7 +225,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         int n = this.selectable.size();
         this.selected = wrap ? Math.floorMod(index, n) : Math.max(0, Math.min(n - 1, index));
         Row row = this.selectedRow();
-        this.highlight.setTarget(row.y);
+        this.highlight.setTarget(row.y, now());
         this.ensureVisible(row);
         this.updateGhost();
     }
@@ -226,6 +253,24 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     // What results can ask (SpotlightHost)
     // =====================================================================================================
 
+    /** Closes the way it opened: fades and scales back over {@link #OPEN_MS}, then {@link #closeQuietly}. */
+    public void dismiss() {
+        if (this.closed || this.closingAt >= 0L) {
+            return;
+        }
+        long now = now();
+        this.closeFrom = this.openAmount(now);
+        this.closingAt = now;
+        this.mode = Mode.NORMAL;
+        this.menuOpen.setTarget(0.0F);
+    }
+
+    /** True from a dismiss on: the screen is on its way out and takes no more input. */
+    private boolean leaving() {
+        return this.closed || this.closingAt >= 0L;
+    }
+
+    /** Closes now (a result that opens another screen, or the end of {@link #dismiss}). */
     @Override
     public void closeQuietly() {
         if (!this.closed) {
@@ -268,11 +313,27 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     private void expand(Row more) {
         PaletteItem.Kind kind = more.kind;
         int index = this.selectable.indexOf(more);
+        float moreY = more.y;
+        float moreH = more.h;
         this.search.expand(kind);
         float keepScroll = this.scroll.getPosition();
         this.search.search(this.query(), this.all, UxStore::isPinned, UxStore.recents());
         this.layoutRows();
         this.scroll.snapTo(keepScroll);
+        // the revealed rows run from the old "more" row to the first row of another group
+        float end = this.contentH - PAD;
+        List<Row> rows = this.search.rows();
+        for (int i = 0, n = rows.size(); i < n; i++) {
+            Row row = rows.get(i);
+            if (row.y >= moreY && !(row.type == RowType.ITEM && row.kind == kind)) {
+                end = row.y;
+                break;
+            }
+        }
+        this.revealAt = moreY;
+        this.revealEnd = end;
+        this.revealShift = Math.max(0.0F, end - moreY - moreH);
+        this.revealStart = now();
         this.selected = Math.max(0, Math.min(index, this.selectable.size() - 1));
         Row row = this.selectedRow();
         if (row != null) {
@@ -335,7 +396,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
 
     @Override
     public void keyPressed(int key) {
-        if (this.closed) {
+        if (this.leaving()) {
             return;
         }
         if (this.mode == Mode.BIND) {
@@ -347,7 +408,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
             return;
         }
         switch (key) {
-            case GLFW.GLFW_KEY_ESCAPE -> this.closeQuietly();
+            case GLFW.GLFW_KEY_ESCAPE -> this.dismiss();
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
                 if (down(GLFW.GLFW_KEY_LEFT_ALT, GLFW.GLFW_KEY_RIGHT_ALT)) {
                     this.openMore();
@@ -371,12 +432,12 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
             default -> {
                 if (key == GLFW.GLFW_KEY_SPACE && down(GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL)) {
                     // the first default key, still a way to close
-                    this.closeQuietly();
+                    this.dismiss();
                     return;
                 }
                 if (this.query().isEmpty() && this.isOwnKey(key)) {
                     // the Spotlight's key on the empty bar closes it again
-                    this.closeQuietly();
+                    this.dismiss();
                     return;
                 }
                 super.keyPressed(key);
@@ -444,7 +505,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
 
     @Override
     public void charTyped(char typed) {
-        if (this.closed || this.mode != Mode.NORMAL) {
+        if (this.leaving() || this.mode != Mode.NORMAL) {
             return;
         }
         if (this.query().isEmpty() && System.currentTimeMillis() - this.openedAt < 150L) {
@@ -456,6 +517,10 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
 
     @Override
     public void updatePanelDimensions(int mouseX, int mouseY) {
+        if (this.closingAt >= 0L && !this.closed && now() - this.closingAt >= OPEN_MS) {
+            this.closeQuietly();
+            return;
+        }
         super.updatePanelDimensions(mouseX, mouseY);
         if (mouseX != this.mouseX || mouseY != this.mouseY) {
             this.mouseMoved = this.mouseX >= 0;
@@ -466,7 +531,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
 
     @Override
     public boolean onClick(int mouseX, int mouseY, int button) {
-        if (this.closed) {
+        if (this.leaving()) {
             return true;
         }
         if (this.mode == Mode.MORE) {
@@ -482,7 +547,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         Row row = this.rowAt(mouseX, mouseY);
         if (row != null) {
             this.selected = this.selectable.indexOf(row);
-            this.highlight.setTarget(row.y);
+            this.highlight.setTarget(row.y, now());
             this.updateGhost();
             if (button == 1) {
                 this.openMore();
@@ -494,13 +559,15 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         if (this.bar.method13114(mouseX, mouseY) || this.insideCard(mouseX, mouseY)) {
             return super.onClick(mouseX, mouseY, button);
         }
-        this.closeQuietly();
+        this.dismiss();
         return true;
     }
 
     @Override
     public void voidEvent3(float amount) {
-        this.scroll.fling(-amount * 60.0F);
+        if (!this.leaving()) {
+            this.scroll.fling(-amount * 60.0F);
+        }
     }
 
     // =====================================================================================================
@@ -539,7 +606,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     }
 
     private boolean insideCard(int mx, int my) {
-        float h = this.cardH.get();
+        float h = this.cardH.get(now());
         return h > 1.0F && mx >= this.cardX() && mx <= this.cardX() + this.cardW() && my >= this.cardY() && my <= this.cardY() + h;
     }
 
@@ -585,6 +652,82 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
     }
 
     // =====================================================================================================
+    // Motion
+    // =====================================================================================================
+
+    /**
+     * Harness only (TODO(release-remove)): runs the Spotlight's animations this many times slower, so a screenshot can
+     * catch a frame mid-way. The animation clock ({@link #now}) is continuous, so it can change at any time.
+     */
+    public static float devTimeScale = 1.0F;
+    private static long clockReal = System.nanoTime();
+    private static double clockMs = System.currentTimeMillis();
+
+    /** The animation clock in ms: the wall clock, slowed by {@link #devTimeScale}. Render thread. */
+    private static long now() {
+        long real = System.nanoTime();
+        clockMs += (real - clockReal) / 1.0E6 / Math.max(0.01F, devTimeScale);
+        clockReal = real;
+        return (long) clockMs;
+    }
+
+    /** Cubic ease-out: fast start, soft landing. */
+    private static float easeOut(float p) {
+        float q = 1.0F - Math.max(0.0F, Math.min(1.0F, p));
+        return 1.0F - q * q * q;
+    }
+
+    /** How open the Spotlight is (0..1): eases in from the open, and back to 0 from a {@link #dismiss}. */
+    private float openAmount(long now) {
+        float v = easeOut((now - this.openAnimAt) / (float) OPEN_MS);
+        if (this.closingAt >= 0L) {
+            // the open played backwards from where it was: slow first, then quickly gone
+            v = Math.min(v, this.closeFrom * easeOut(1.0F - (now - this.closingAt) / (float) OPEN_MS));
+        }
+        return v;
+    }
+
+    /** How far a "Show N more" reveal has come (eased); 1 when none is running. */
+    private float revealProgress(long now) {
+        return this.revealShift <= 0.0F ? 1.0F : easeOut((now - this.revealStart) / (float) RESIZE_MS);
+    }
+
+    /** A value that eases (cubic ease-out) to its target over a fixed time; a new target starts from where it is. */
+    private static final class Tween {
+        private final long duration;
+        private float from;
+        private float to;
+        private long start;
+
+        Tween(long duration) {
+            this.duration = duration;
+        }
+
+        float get(long now) {
+            long t = now - this.start;
+            return t >= this.duration ? this.to : this.from + (this.to - this.from) * easeOut(t / (float) this.duration);
+        }
+
+        float target() {
+            return this.to;
+        }
+
+        void setTarget(float target, long now) {
+            if (target != this.to) {
+                this.from = this.get(now);
+                this.to = target;
+                this.start = now;
+            }
+        }
+
+        void snapTo(float value) {
+            this.from = value;
+            this.to = value;
+            this.start = Long.MIN_VALUE / 2;
+        }
+    }
+
+    // =====================================================================================================
     // Drawing
     // =====================================================================================================
 
@@ -593,49 +736,78 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         if (this.closed) {
             return;
         }
+        long now = now();
+        if (this.closingAt >= 0L && now - this.closingAt >= OPEN_MS) {
+            // fully faded; updatePanelDimensions closes it with the input, as a click outside would
+            return;
+        }
         if (this.onW < 0) {
             this.onW = UxRender.width(UxRender.LIGHT14, ON);
             this.offW = UxRender.width(UxRender.LIGHT14, OFF);
         }
         // hover moves the selection only when the mouse really moved, so the keyboard keeps control otherwise
-        if (this.mouseMoved && this.mode == Mode.NORMAL) {
+        if (this.mouseMoved && this.mode == Mode.NORMAL && !this.leaving()) {
             Row hover = this.rowAt(this.mouseX, this.mouseY);
             if (hover != null && this.selectable.indexOf(hover) != this.selected) {
                 this.selected = this.selectable.indexOf(hover);
-                this.highlight.setTarget(hover.y);
+                this.highlight.setTarget(hover.y, now);
                 this.updateGhost();
             }
             this.mouseMoved = false;
         }
 
         float target = this.targetCardH();
-        if (this.cardH.getTarget() != target) {
-            this.cardH.setTarget(target);
+        if (this.cardH.target() != target) {
+            this.cardH.setTarget(target, now);
         }
-        float ch = this.cardH.get();
-        if (ch > 1.0F) {
-            this.drawCard(ch);
+        float ch = this.cardH.get(now);
+
+        // open and close: fade, and scale about the bar's centre (shapes, text and clips all follow the matrix)
+        float open = this.openAmount(now);
+        float a = partialTicks * open;
+        float scale = OPEN_SCALE + (1.0F - OPEN_SCALE) * open;
+        boolean scaled = scale < 0.9999F;
+        if (scaled) {
+            float cx = this.bar.getXA() + this.bar.getWidthA() / 2.0F, cy = this.bar.getYA() + BAR_H / 2.0F;
+            GL11.glPushMatrix();
+            GL11.glTranslatef(cx, cy, 0.0F);
+            GL11.glScalef(scale, scale, 1.0F);
+            GL11.glTranslatef(-cx, -cy, 0.0F);
         }
-        super.draw(partialTicks);
+
+        // both shadows first, so neither darkens the other piece
+        float cardA = ch > 1.0F ? a * Math.min(1.0F, ch / Math.max(1.0F, Math.min(target, 80.0F))) : 0.0F;
+        shadow(this.bar.getXA(), this.bar.getYA(), this.bar.getWidthA(), BAR_H, a);
+        if (cardA > 0.0F) {
+            shadow(this.cardX(), this.cardY(), this.cardW(), ch, cardA);
+            this.drawCard(ch, cardA, now);
+        }
+        super.draw(a);
         float m = Math.max(0.0F, Math.min(1.0F, this.menuOpen.get()));
         if (m > 0.01F) {
-            this.drawMenu(m);
+            this.drawMenu(m * open);
+        }
+        if (scaled) {
+            GL11.glPopMatrix();
         }
     }
 
-    /** The results card: the bar's shadow, white body and corners, then the rows clipped to its animated height. */
-    private void drawCard(float ch) {
+    /** The soft, wide shadow under the bar and under the card: a tight pass and a wide one, following the corners. */
+    private static void shadow(float x, float y, float w, float h, float a) {
+        // the spreads shrink with a short card (a shadow is inset by a third of its spread)
+        UxRender.shadow(x, y, w, h, RADIUS, Math.min(12.0F, h * 0.9F), 2.0F, 0.06F * a);
+        UxRender.shadow(x, y, w, h, RADIUS, Math.min(44.0F, h * 0.9F), 12.0F, 0.11F * a);
+    }
+
+    /** The results card: frosted body, then the rows clipped to its animated height (inside its rounded corners). */
+    private void drawCard(float ch, float a, long now) {
         float x = this.cardX(), y = this.cardY(), w = this.cardW();
-        float a = Math.min(1.0F, ch / Math.max(1.0F, Math.min(this.targetCardH(), 80.0F)));
-        // the bar's own 1.16 shadows and body
-        RenderUtil.drawRoundedRect(x + 5, y + 5, w - 10, ch - 10, 9.0F, 0.9F * a);
-        RenderUtil.drawRoundedRect(x + 5, y + 5, w - 10, ch - 10, 30.0F, 0.4F * a);
-        UxRender.round(x, y, w, ch, RADIUS, UxRender.alpha(UxRender.WHITE, a));
-        UxRender.clip(x, y, w, ch);
+        UxRender.round(x, y, w, ch, RADIUS, UxRender.alpha(SpotlightDialog.SURFACE, SpotlightDialog.SURFACE_ALPHA * a));
+        UxRender.clip(x, y + PAD, w, Math.max(0.0F, ch - 2 * PAD));
         if (this.showsMessage()) {
             this.drawMessage(x, y, w, a);
         } else {
-            this.drawRows(x, y, w, ch, a);
+            this.drawRows(x, y, w, ch, a, now);
         }
         UxRender.unclip();
     }
@@ -654,18 +826,46 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         UxRender.text(UxRender.LIGHT20, x + TEXT_X, ty, "No results", UxRender.alpha(UxRender.TEXT, 0.45F * a));
     }
 
-    private void drawRows(float x, float top, float w, float ch, float a) {
+    /**
+     * The rows and the selection highlight. During a "Show N more" reveal the rows after the group slide down into
+     * place and the new rows fade in, clipped to the gap the sliding rows leave.
+     */
+    private void drawRows(float x, float top, float w, float ch, float a, long now) {
         float s = this.scroll.update(0.0F, Math.max(0.0F, this.contentH - this.listH()));
-        Row sel = this.selectedRow();
-        if (sel != null && this.mode != Mode.BIND) {
-            float hy = top + this.highlight.get() - s;
-            UxRender.round(x + 6, hy, w - 12, sel.h, 7, UxRender.alpha(UxRender.TEXT, 0.06F * a));
+        float t = this.revealProgress(now);
+        if (t >= 1.0F) {
+            this.drawRowRange(x, top - s, w, top, ch, a, now, Float.MAX_VALUE, Float.MAX_VALUE, 0.0F);
+            return;
         }
-        long now = System.currentTimeMillis();
+        float shift = (1.0F - t) * this.revealShift;
+        // the rows outside the reveal (those after it shifted up by what is still to come), then the reveal itself
+        this.drawRowRange(x, top - s, w, top, ch, a, now, this.revealAt, this.revealEnd, shift);
+        float gapTop = top - s + this.revealAt, gapBottom = top - s + this.revealEnd - shift;
+        if (gapBottom > gapTop) {
+            UxRender.clip(x, gapTop, w, gapBottom - gapTop);
+            this.drawRowRange(x, top - s, w, top, ch, a * t, now, this.revealAt, this.revealEnd, Float.NaN);
+            UxRender.unclip();
+        }
+    }
+
+    /**
+     * Draws the rows at content offset {@code origin}. With {@code shift} NaN, only the rows in [{@code from},
+     * {@code to}); otherwise all the others, those at or after {@code to} moved up by {@code shift}.
+     */
+    private void drawRowRange(float x, float origin, float w, float top, float ch, float a, long now, float from, float to, float shift) {
+        boolean inside = Float.isNaN(shift);
+        Row sel = this.mode == Mode.BIND ? null : this.selectedRow();
+        if (sel != null && (sel.y >= from && sel.y < to) == inside) {
+            float hy = origin + this.highlight.get(now) - (!inside && sel.y >= to ? shift : 0.0F);
+            UxRender.round(x + HIGHLIGHT_INSET, hy, w - 2 * HIGHLIGHT_INSET, sel.h, HIGHLIGHT_RADIUS, UxRender.alpha(UxRender.TEXT, 0.06F * a));
+        }
         List<Row> rows = this.search.rows();
         for (int r = 0, n = rows.size(); r < n; r++) {
             Row row = rows.get(r);
-            float y = top + row.y - s;
+            if ((row.y >= from && row.y < to) != inside) {
+                continue;
+            }
+            float y = origin + row.y - (!inside && row.y >= to ? shift : 0.0F);
             if (y + row.h < top || y > top + ch) {
                 continue;
             }
@@ -855,8 +1055,8 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
             return;
         }
         float x = box[0], y = box[1] + (1 - a) * -6, h = box[2];
-        UxRender.shadow(x, y, MENU_W, h, RADIUS, 18, 5, 0.16F * a);
-        UxRender.round(x, y, MENU_W, h, RADIUS, UxRender.alpha(UxRender.WHITE, a));
+        UxRender.shadow(x, y, MENU_W, h, MENU_RADIUS, 18, 5, 0.16F * a);
+        UxRender.round(x, y, MENU_W, h, MENU_RADIUS, UxRender.alpha(UxRender.WHITE, a));
         UxRender.round(x + 6, y + 6 + this.menuHighlight.get(), MENU_W - 12, MENU_ROW, 7, UxRender.alpha(UxRender.TEXT, 0.06F * a));
         for (int i = 0; i < item.more.size(); i++) {
             PaletteItem.Action action = item.more.get(i);

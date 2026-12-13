@@ -35,6 +35,14 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
     private String field21226 = "";
     private String field21227 = "";
 
+    /**
+     * The value a number setting's slider at {@code percent} (0..1) stands for, rounded to the setting's step. The slider
+     * only reports a percent while the user drags it (see {@code SliderButton.valueAfterFrame}).
+     */
+    public static float sliderValue(NumberSetting<?> setting, float percent) {
+        return Slider.method13135(percent, setting.getMin(), setting.getMax(), setting.getStep(), setting.getDecimalPlaces());
+    }
+
     /** Spotlight jump ({@link #focusSetting}): the label to scroll to and pulse, and when the jump started. */
     private Text focusLabel;
     private long focusStart;
@@ -79,19 +87,16 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 var47.setText(Float.toString((Float) setting.getCurrentValue()));
                 var47.method13140(Slider.method13134(numbaSetting.getMin(), numbaSetting.getMax(), (Float) numbaSetting.getCurrentValue()), false);
                 var47.method13143(-1.0F);
-                int var13 = numbaSetting.getDecimalPlaces();
                 numbaSetting.addObserver(
                         var3x -> {
-                            if (Slider.method13135(var47.method13138(), numbaSetting.getMin(), numbaSetting.getMax(), numbaSetting.getStep(), var13)
-                                    != (Float) var3x.getCurrentValue()) {
+                            if (sliderValue(numbaSetting, var47.method13138()) != (Float) var3x.getCurrentValue()) {
                                 var47.setText(Float.toString((Float) var3x.getCurrentValue()));
                                 var47.method13140(Slider.method13134(numbaSetting.getMin(), numbaSetting.getMax(), (Float) var3x.getCurrentValue()), false);
                             }
                         }
                 );
                 var47.onPress(var4x -> {
-                    float var7 = ((Slider) var4x).method13138();
-                    float var8x = Slider.method13135(var7, numbaSetting.getMin(), numbaSetting.getMax(), numbaSetting.getStep(), var13);
+                    float var8x = sliderValue(numbaSetting, ((Slider) var4x).method13138());
                     if (var8x != (Float) setting.getCurrentValue()) {
                         var47.setText(Float.toString(var8x));
                         setting.setCurrentValue(var8x);

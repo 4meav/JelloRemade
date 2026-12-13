@@ -27,6 +27,16 @@ public class Slider extends Element {
         return (float) Math.round((double) var8 * Math.pow(10.0, var4)) / (float) Math.pow(10.0, var4);
     }
 
+    /** The knob's x in a slider {@code width} wide for {@code percent} (0..1), in whole pixels as it is drawn. */
+    public static int knobX(float percent, int width, int knobWidth) {
+        return (int) ((float) (width - knobWidth) * percent + 0.5F);
+    }
+
+    /** The value (0..1) a knob at {@code knobX} stands for, the inverse of {@link #knobX} up to a pixel. */
+    public static float knobPercent(int knobX, int width, int knobWidth) {
+        return (float) knobX / (float) (width - knobWidth);
+    }
+
     public Slider(CustomGuiScreen var1, String var2, int var3, int var4, int var5, int var6) {
         super(var1, var2, var3, var4, var5, var6, false);
         this.method13136();
@@ -122,7 +132,7 @@ public class Slider extends Element {
         var1 = Math.min(Math.max(var1, 0.0F), 1.0F);
         float var5 = this.field20733;
         this.field20733 = var1;
-        this.field20734.setXA((int) ((float) (this.getWidthA() - this.field20734.getWidthA()) * var1 + 0.5F));
+        this.field20734.setXA(knobX(var1, this.getWidthA(), this.field20734.getWidthA()));
         if (var2 && var5 != var1) {
             this.callUIHandlers();
         }
