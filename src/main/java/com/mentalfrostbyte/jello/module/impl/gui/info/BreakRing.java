@@ -22,7 +22,8 @@ final class BreakRing implements SigmaHudElement {
     private static final float THICKNESS = 2.0F;
     private static final float WIDTH = 170.0F;
     /** Ring, gap, two lines of text, mirrored above so the ring is the element's centre. */
-    private static final float HALF_HEIGHT = RADIUS + 10 + 20 + 2 + 14;
+    /** How far the ring and its two lines reach below (and above) the crosshair, before {@link InfoStyle#scale()}. */
+    static final float HALF_HEIGHT = RADIUS + 10 + 20 + 2 + 14;
     private static final long DONE_HOLD_MS = 450;
 
     private final LookInfo module;

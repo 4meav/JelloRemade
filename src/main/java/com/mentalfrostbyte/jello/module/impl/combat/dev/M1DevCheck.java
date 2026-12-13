@@ -94,8 +94,10 @@ public final class M1DevCheck {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = System.getenv("SIGMA_M1_TEST") != null;
     private static final @Nullable String OUT_DIR = System.getenv("SIGMA_M1_TEST_OUT");
-    /** {@code SIGMA_M1_TEST=hud}: only the round-2 HUD scene ({@link M1HudScene}), for its screenshots. */
-    private static final boolean HUD_SCENE = "hud".equals(System.getenv("SIGMA_M1_TEST"));
+    /** {@code SIGMA_M1_TEST=window}: the Mini inventory, Break ring and chest shots at 854 x 480 and 1920 x 1080. */
+    private static final boolean WINDOW_SCENE = "window".equals(System.getenv("SIGMA_M1_TEST"));
+    /** {@code SIGMA_M1_TEST=hud} (or {@code window}): only the round-2 HUD scene ({@link M1HudScene}), for its screenshots. */
+    private static final boolean HUD_SCENE = "hud".equals(System.getenv("SIGMA_M1_TEST")) || WINDOW_SCENE;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
 
     private enum Phase { START, LOADING, SETTLE, RUN, DONE }
@@ -257,6 +259,10 @@ public final class M1DevCheck {
     // Scenarios
 
     private static void plan() {
+        if (WINDOW_SCENE) {
+            M1HudScene.planWindows();
+            return;
+        }
         if (HUD_SCENE) {
             M1HudScene.plan();
             return;

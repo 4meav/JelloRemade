@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.containersearch.ChestCard;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
@@ -45,6 +46,8 @@ final class BlockInfoCard implements SigmaHudElement {
 
     private final LookInfo module;
     private final Spring shown = new Spring(0.0F, Spring.SOFT_OMEGA);
+    /** 0 while Chest Contents shows its card for the looked-at container; fades the card out quickly then. */
+    private final Spring handOver = new Spring(1.0F, Spring.FAST_OMEGA);
     private final Spring width = new Spring(0.0F, Spring.SOFT_OMEGA);
     private final Spring height = new Spring(0.0F, Spring.SOFT_OMEGA);
     private final Spring health = new Spring(0.0F);
@@ -94,6 +97,12 @@ final class BlockInfoCard implements SigmaHudElement {
     public void render(float partialTicks) {
         Minecraft mc = Minecraft.getInstance();
         View next = mc.player != null && mc.level != null ? this.look(mc, partialTicks) : null;
+        // Chest Contents' card already names the looked-at container: hand over to it (a quick cross-fade).
+        boolean yielding = next instanceof BlockView && ChestCard.showingCard();
+        this.handOver.target(yielding ? 0.0F : 1.0F);
+        if (yielding) {
+            next = null;
+        }
         boolean editing = InfoStyle.editorOpen();
         if (next == null && editing) {
             next = sample();
@@ -122,7 +131,7 @@ final class BlockInfoCard implements SigmaHudElement {
             this.shown.target(0.0F);
         }
 
-        float a = this.shown.get();
+        float a = this.shown.get() * this.handOver.get();
         View view = this.view;
         if (a < 0.01F || view == null) {
             return;

@@ -614,3 +614,14 @@ Four new modules in `module/impl/gui/info`, all off by default, in the GUI categ
 The crosshair showed through the frosted Spotlight card as a faint "+". While a `SpotlightScreen` is on screen the HUD's crosshair element is skipped; it is back on the frame the dismiss fade ends (the HUD draws before the screen, and that frame the Spotlight draws nothing and closes).
 - **Hook:** Fabric's `HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, …)`, wrapped once when the first Spotlight is built (`SpotlightScreen.installCrosshairHook`). No mixin and no edit outside the Spotlight. Because the whole element is skipped, the Crosshair module's custom crosshair (`PvpHudMixin`, inside `extractCrosshair`) and the attack indicator hide with it. Elements attached around the crosshair (`render_2d_custom`, `chest_contents`, `container_memory`) are separate layers and still draw.
 - **`SpotlightScreen.hidesCrosshair()`** (public static) says whether the Spotlight is hiding it, for anyone else who checks the crosshair.
+
+## CR-M1-10: Look Info and Chest Contents share top-centre; Mini Inventory at small windows (M1, 2026-12-13)
+- **Cross-lane edit (M5):** `containersearch.ChestCard.showingCard()` (new, public static, read-only): true while the
+  card of the looked-at container shows this frame (card projected, ChestContents on, no screen open). Nothing else in
+  M5's code changed. M1's Block info (Look Info) checks it and, when the looked-at block is that container, fades its own
+  card out quickly (Chest Contents' card already names the container); entities and other blocks are unchanged.
+- **Mini Inventory default place (M1's own code):** above the hotbar now clears the held item's name (59 GUI px above
+  the bottom + 4 px; at 1920 x 1080, GUI scale 4, that is 10 px higher than before, same size and look). When that would
+  reach the Break ring's area under the crosshair (854 x 480 at GUI scale 2), the grid goes beside the hotbar on the
+  right (past the offhand slot for left-handed players), shrunk to fit (0.9 at 854 x 480), and hides below 0.7. A place
+  the user chose in the HUD editor keeps full size. `BreakRing.HALF_HEIGHT` became package-visible for this.
