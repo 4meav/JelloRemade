@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainRunner;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainStep;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.Chains;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.Routines;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
@@ -158,11 +159,13 @@ public class BaritoneHubScreen extends JelloCardScreen {
             float cx = (float) (this.xA + this.widthA / 2);
             float cy = (float) (this.yA + 186);
             JelloDraw.ring(cx, cy, 62.0F, 7.0F, progress, countdown ? JelloDraw.RED : JelloDraw.BLUE, partialTicks);
+            // the countdown's seconds, a wait's time left ("5 s"), or how many steps are done between steps
             long done = chain.slots().stream().filter(slot -> slot.state == ChainRunner.State.DONE).count();
-            String centre = countdown ? String.valueOf(chain.countdownLeft()) : progress >= 0 ? Math.round(progress * 100.0F) + "%" : done + "/" + chain.slots().size();
+            int waitLeft = chain.stepSecondsLeft();
+            String centre = countdown ? String.valueOf(chain.countdownLeft()) : waitLeft > 0 ? ChainStep.duration(waitLeft) : done + "/" + chain.slots().size();
             RenderUtil.drawString(ResourceRegistry.JelloLightFont25, cx, cy - 4.0F, centre,
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, countdown ? "seconds" : progress >= 0 ? "this step" : "steps done",
+            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, countdown ? "seconds" : waitLeft > 0 ? "left" : "steps done",
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
             int statsY = this.yA + 266;
             int column = (this.widthA - 60) / 3;

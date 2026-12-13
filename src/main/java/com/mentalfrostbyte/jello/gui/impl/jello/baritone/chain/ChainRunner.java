@@ -222,13 +222,22 @@ public final class ChainRunner implements PathListener {
             return slot.note != null ? slot.note : slot.phrase();
         }
         if (this.track == Track.TIMER) {
-            long left = slot.step.amount() * 1000L - (System.currentTimeMillis() - this.stepStartMs);
-            return "Waiting " + ChainStep.duration((int) Math.max(1, Math.ceil(left / 1000.0)));
+            return "Waiting " + ChainStep.duration(this.stepSecondsLeft());
         }
         if (this.track == Track.BUILD_LOAD) {
             return "Loading " + slot.step.phrase().substring("Build ".length());
         }
         return slot.phrase();
+    }
+
+    /** Whole seconds left in a wait (at least 1), or -1 when the step is not a wait. */
+    public int stepSecondsLeft() {
+        Slot slot = this.current();
+        if (slot == null || this.phase != Phase.RUN || this.track != Track.TIMER) {
+            return -1;
+        }
+        long left = slot.step.amount() * 1000L - (System.currentTimeMillis() - this.stepStartMs);
+        return (int) Math.max(1, Math.ceil(left / 1000.0));
     }
 
     /** 0..1 for a wait, -1 when the step has no progress to show. */
