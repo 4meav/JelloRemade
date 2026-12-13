@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels;
 
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
+import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.*;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.colorpicker.ColorPicker;
 import com.mentalfrostbyte.jello.gui.base.interfaces.Class4342;
@@ -14,6 +15,7 @@ import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.module.settings.impl.*;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
+import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
@@ -32,6 +34,16 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
     public Animation field21225 = new Animation(114, 114);
     private String field21226 = "";
     private String field21227 = "";
+
+    /** Spotlight jump ({@link #focusSetting}): the label to scroll to and pulse, and when the jump started. */
+    private Text focusLabel;
+    private long focusStart;
+    private int focusFrames = -1;
+    private final Spring focusScroll = new Spring(Spring.GENTLE).precision(0.5F);
+    private boolean focusScrolling;
+    private int focusWritten;
+    private static final long PULSE_DELAY_MS = 200L;
+    private static final long PULSE_MS = 1300L;
 
     public SettingPanel(CustomGuiScreen var1, String var2, int var3, int var4, int var5, int var6, Module module) {
         super(var1, var2, var3, var4, var5, var6);
@@ -355,6 +367,84 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
         super.updatePanelDimensions(newHeight, newWidth);
+        this.stepFocus();
+    }
+
+    /**
+     * Scrolls to {@code setting}'s row (centred where the list allows) and pulses it twice, for the Spotlight's Return
+     * on a setting. False when this panel does not show the setting (hidden, or another mode's).
+     */
+    public boolean focusSetting(Setting<?> setting) {
+        Text label = null;
+        for (Entry<Text, Setting> entry : this.field21223.entrySet()) {
+            if (entry.getValue() == setting) {
+                label = entry.getKey();
+                break;
+            }
+        }
+        if (label == null) {
+            return false;
+        }
+        this.focusLabel = label;
+        this.focusStart = System.currentTimeMillis();
+        this.focusFrames = 0;
+        return true;
+    }
+
+    /** True while a {@link #focusSetting} scroll or pulse is running (dev harness). */
+    public boolean isFocusing() {
+        return this.focusLabel != null;
+    }
+
+    private void stepFocus() {
+        if (this.focusLabel == null) {
+            return;
+        }
+        // wait a frame so the content has its height
+        if (this.focusFrames >= 0 && ++this.focusFrames >= 2) {
+            this.focusFrames = -1;
+            int labelTop = this.focusLabel.method13272() - this.buttonList.method13272();
+            int max = Math.max(0, this.buttonList.getHeightA() - this.heightA);
+            int target = Math.max(0, Math.min(max, labelTop - (this.heightA - this.focusLabel.getHeightA()) / 2));
+            this.focusScroll.snapTo(this.scrollBar.offset);
+            this.focusScroll.setTarget(target);
+            this.focusScrolling = true;
+            this.focusWritten = this.scrollBar.offset;
+        }
+        if (this.focusScrolling) {
+            if (this.scrollBar.offset != this.focusWritten) {
+                // the wheel or the scroll bar took over
+                this.focusScrolling = false;
+            } else {
+                this.focusWritten = this.scrollBar.offset = Math.round(this.focusScroll.get());
+                if (this.focusScroll.isSettled()) {
+                    this.focusScrolling = false;
+                }
+            }
+        }
+        if (!this.focusScrolling && this.focusFrames < 0 && System.currentTimeMillis() - this.focusStart > PULSE_DELAY_MS + PULSE_MS + 400L) {
+            this.focusLabel = null;
+        }
+    }
+
+    /** Two soft accent pulses behind the focused setting's row, fading out. */
+    private void drawFocusPulse() {
+        if (this.focusLabel == null) {
+            return;
+        }
+        long t = System.currentTimeMillis() - this.focusStart - PULSE_DELAY_MS;
+        if (t < 0 || t >= PULSE_MS) {
+            return;
+        }
+        float p = t / (float) PULSE_MS;
+        float alpha = (float) (0.5 - 0.5 * Math.cos(p * Math.PI * 4.0)) * (1.0F - p * 0.6F) * 0.2F;
+        float rowY = this.yA + (this.focusLabel.method13272() - this.method13272()) - 3.0F;
+        RenderUtil.method11415(this);
+        RenderUtil.drawRoundedRect(
+                (float) (this.xA + 8), rowY, (float) (this.widthA - 16), (float) (this.focusLabel.getHeightA() + 12), 6.0F,
+                RenderUtil2.applyAlpha(ColorHelper.field27961.getPrimaryColor(), alpha)
+        );
+        RenderUtil.restoreScissor();
     }
 
     @Override
@@ -372,6 +462,7 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
             }
         }
 
+        this.drawFocusPulse();
         GL11.glPushMatrix();
         super.draw(partialTicks);
         GL11.glPopMatrix();

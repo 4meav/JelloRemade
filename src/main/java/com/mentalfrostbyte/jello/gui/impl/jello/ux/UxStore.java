@@ -21,7 +21,7 @@ import java.util.Set;
 
 /**
  * Lane UX's own small state file, {@code sigma5/ux.json} in Sigma's config dir: whether the welcome tour was seen, the
- * Spotlight pins, and the status pill's popup switches (totem pops, module toggles). Separate from config.json so UX never races the client's config writer.
+ * Spotlight pins and recent results, and the status pill's popup switches (totem pops, module toggles). Separate from config.json so UX never races the client's config writer.
  */
 public final class UxStore {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -31,6 +31,9 @@ public final class UxStore {
     private static boolean pillTotems = true;
     private static boolean pillToggles = true;
     private static final Set<String> PINS = new LinkedHashSet<>();
+    /** Keys of Spotlight results run lately, most recent first. */
+    private static final List<String> RECENTS = new ArrayList<>();
+    private static final int MAX_RECENTS = 20;
 
     private UxStore() {
     }
@@ -60,6 +63,13 @@ public final class UxStore {
                         PINS.add(pin.getAsString());
                     }
                 }
+                if (json.has("recents") && json.get("recents").isJsonArray()) {
+                    for (JsonElement recent : json.getAsJsonArray("recents")) {
+                        if (RECENTS.size() < MAX_RECENTS && !RECENTS.contains(recent.getAsString())) {
+                            RECENTS.add(recent.getAsString());
+                        }
+                    }
+                }
             }
         } catch (IOException | RuntimeException e) {
             LOGGER.warn("UX: could not read {}", file, e);
@@ -74,6 +84,9 @@ public final class UxStore {
         JsonArray pins = new JsonArray();
         PINS.forEach(pins::add);
         json.add("pins", pins);
+        JsonArray recents = new JsonArray();
+        RECENTS.forEach(recents::add);
+        json.add("recents", recents);
         Path file = file();
         try {
             Files.createDirectories(file.getParent());
@@ -113,6 +126,26 @@ public final class UxStore {
     public static List<String> pins() {
         load();
         return new ArrayList<>(PINS);
+    }
+
+    /** Spotlight results run lately, most recent first (read-only view). */
+    public static List<String> recents() {
+        load();
+        return java.util.Collections.unmodifiableList(RECENTS);
+    }
+
+    /** Moves {@code key} to the front of the recent results. */
+    public static void addRecent(String key) {
+        load();
+        if (!RECENTS.isEmpty() && RECENTS.get(0).equals(key)) {
+            return;
+        }
+        RECENTS.remove(key);
+        RECENTS.add(0, key);
+        while (RECENTS.size() > MAX_RECENTS) {
+            RECENTS.remove(RECENTS.size() - 1);
+        }
+        save();
     }
 
     /** Status pill: show totem-pop popups (default on). */

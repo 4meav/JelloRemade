@@ -48,7 +48,7 @@ public class WelcomeTour extends Screen {
         this.setListening(false);
         UxRender.blur();
         String clickGui = PaletteIndex.keyLabel(keyFor(KeyManager.CLICK_GUI_SCREEN, "key.keyboard.right.shift"));
-        String palette = PaletteIndex.keyLabel(keyFor("Command Palette", "ctrl+key.keyboard.space"));
+        String palette = PaletteIndex.keyLabel(keyFor(KeyManager.SPOTLIGHT_SCREEN, KeyManager.DEFAULT_SPOTLIGHT_KEY));
         this.pages.add(new Page("Welcome to Jello", "Press " + clickGui + " any time to open the ClickGUI. Click a module to turn it on; right-click it for its settings.", UxIcons.MODULE));
         this.pages.add(new Page("Search everything", "Press " + palette + " for the Spotlight. Type a few letters of a module, setting, waypoint, command or friend, then press Return.", UxIcons.SEARCH));
         this.pages.add(new Page("Go anywhere", "Open Jello Maps, click a waypoint and press Go. Baritone walks you there while the pill at the top shows the distance and ETA.", UxIcons.GO));

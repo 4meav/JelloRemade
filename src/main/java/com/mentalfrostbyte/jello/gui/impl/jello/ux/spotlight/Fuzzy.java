@@ -20,10 +20,17 @@ public final class Fuzzy {
             return new Match(0, new int[0]);
         }
         String q = query.toLowerCase(Locale.ROOT).trim();
-        String t = text.toLowerCase(Locale.ROOT);
         if (q.isEmpty()) {
             return new Match(0, new int[0]);
         }
+        return matchLower(q, text, text.toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * {@link #match} for a query already lower-cased and trimmed (non-empty) and a text with its lower-cased copy, so
+     * a search over the whole index lower-cases nothing per keystroke.
+     */
+    public static Match matchLower(String q, String text, String t) {
         int idx = t.indexOf(q);
         if (idx >= 0) {
             int score = 1000 - idx * 4 - (t.length() - q.length());
@@ -71,6 +78,25 @@ public final class Fuzzy {
             return null;
         }
         return new Match(score, indices);
+    }
+
+    /**
+     * Where {@code q} (lower-cased) first occurs in {@code t} (the lower-cased {@code text}) at the start of a word, or
+     * -1. For long texts such as descriptions, where a loose subsequence would match almost anything.
+     */
+    public static int wordIndex(String q, String text, String t) {
+        int from = 0;
+        while (from <= t.length() - q.length()) {
+            int idx = t.indexOf(q, from);
+            if (idx < 0) {
+                return -1;
+            }
+            if (wordStart(text, idx)) {
+                return idx;
+            }
+            from = idx + 1;
+        }
+        return -1;
     }
 
     /** True at the start of a word: after a separator, or an upper-case letter after a lower-case one (camelCase). */

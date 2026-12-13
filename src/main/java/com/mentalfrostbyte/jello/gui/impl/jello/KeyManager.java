@@ -35,7 +35,7 @@ import java.util.function.Function;
  * <module, screen or profile name>, "keyName": "key.keyboard.r", "key": 82}]}. {@code keyName} is authoritative; {@code key} is the old
  * GLFW code, still written so older clients can read the file, and read (then migrated) when {@code keyName} is
  * missing. Screen targets are the old screen names: "Click GUI", "Keybind Manager", "Jello Maps", "Snake", "Bird",
- * "Spotlight".
+ * "Spotlight" ("Command Palette", the Spotlight's old second name, still opens it; see {@link #load}).
  * <p>
  * {@code "profile"} binds (new; older clients skip the type) switch to the named profile with a toast
  * ({@link ProfileManager#switchTo(String, String)}). Profile names match case-insensitively, and a chord key works
@@ -49,13 +49,22 @@ public class KeyManager {
     public static final String DEFAULT_BARITONE_HUB_KEY = "key.keyboard.b";
     public static final String UNBOUND = "key.keyboard.unknown";
     /**
-     * Lane UX: the Spotlight command palette, ` (grave) by default; it was Ctrl+Space, which clashed with sprinting
-     * (old configs still holding that default are moved, see {@link #load}). A bind key may be a chord written
+     * The Spotlight, the client's one search, ` (grave) by default. A bind key may be a chord written
      * {@code "ctrl+<key name>"}; {@link #dispatchPress(String, boolean)} tries the chord first while Ctrl is held.
      */
+    public static final String SPOTLIGHT_SCREEN = "Spotlight";
+    public static final String DEFAULT_SPOTLIGHT_KEY = "key.keyboard.grave.accent";
+    /**
+     * The Spotlight's old second name: the newer command palette was bound as "Command Palette" before the two searches
+     * became one. Such a bind opens the Spotlight; {@link #load} moves it onto {@link #SPOTLIGHT_SCREEN}, keeping it
+     * under this name only while the config also gives the Spotlight a different key of its own (so both keys work).
+     */
     public static final String COMMAND_PALETTE_SCREEN = "Command Palette";
+    /** @deprecated the Spotlight's default key; use {@link #DEFAULT_SPOTLIGHT_KEY}. */
+    @Deprecated
+    public static final String DEFAULT_COMMAND_PALETTE_KEY = DEFAULT_SPOTLIGHT_KEY;
     public static final String CTRL_CHORD = "ctrl+";
-    public static final String DEFAULT_COMMAND_PALETTE_KEY = "key.keyboard.grave.accent";
+    /** The palette's first default, Ctrl+Space; it clashed with sprinting, so configs still holding it move to `. */
     static final String LEGACY_COMMAND_PALETTE_KEY = CTRL_CHORD + "key.keyboard.space";
     public static final String MAPS_SCREEN = "Jello Maps";
     public static final String DEFAULT_MAPS_KEY = "key.keyboard.m";
@@ -64,7 +73,7 @@ public class KeyManager {
     static {
         DEFAULT_SCREEN_KEYS.put(CLICK_GUI_SCREEN, DEFAULT_CLICK_GUI_KEY);
         DEFAULT_SCREEN_KEYS.put(BARITONE_HUB_SCREEN, DEFAULT_BARITONE_HUB_KEY);
-        DEFAULT_SCREEN_KEYS.put(COMMAND_PALETTE_SCREEN, DEFAULT_COMMAND_PALETTE_KEY);
+        DEFAULT_SCREEN_KEYS.put(SPOTLIGHT_SCREEN, DEFAULT_SPOTLIGHT_KEY);
         DEFAULT_SCREEN_KEYS.put(MAPS_SCREEN, DEFAULT_MAPS_KEY);
     }
 
@@ -209,8 +218,13 @@ public class KeyManager {
     private static void openScreen(String screenName) {
         GuiManager guiManager = Client.getInstance().guiManager;
         if (guiManager != null) {
-            guiManager.openScreenByName(screenName);
+            guiManager.openScreenByName(canonicalScreen(screenName));
         }
+    }
+
+    /** The screen a bind target opens: "Command Palette" is the Spotlight's old name; other names are their own. */
+    public static String canonicalScreen(String screenName) {
+        return COMMAND_PALETTE_SCREEN.equals(screenName) ? SPOTLIGHT_SCREEN : screenName;
     }
 
     /** Every bind on {@code keyName}, in bind order. */
@@ -291,6 +305,7 @@ public class KeyManager {
         }
 
         Set<String> notMentioned = new LinkedHashSet<>(DEFAULT_SCREEN_KEYS.keySet());
+        boolean paletteMentioned = false;
         for (JsonElement element : keybindsElement.getAsJsonArray()) {
             if (element == null || !element.isJsonObject()) {
                 continue;
@@ -302,6 +317,7 @@ public class KeyManager {
             String keyName = readKeyName(json);
             if ("screen".equals(type) && target != null) {
                 notMentioned.remove(target);
+                paletteMentioned |= COMMAND_PALETTE_SCREEN.equals(target);
             }
             if (type == null || target == null || !isBound(keyName)) {
                 continue;
@@ -321,11 +337,36 @@ public class KeyManager {
             }
         }
 
+        this.mergeCommandPalette(paletteMentioned, notMentioned);
         this.addDefaultScreenBinds(notMentioned);
-        // Ctrl+Space was the palette's first default; it fought with sprinting (Ctrl), so move it to the new default.
-        if (LEGACY_COMMAND_PALETTE_KEY.equals(this.getKeybindFor(COMMAND_PALETTE_SCREEN))
-                && this.getBindedObjects(DEFAULT_COMMAND_PALETTE_KEY).isEmpty()) {
-            this.bindScreen(DEFAULT_COMMAND_PALETTE_KEY, COMMAND_PALETTE_SCREEN);
+    }
+
+    /**
+     * Folds the old "Command Palette" bind into the Spotlight's (they are one screen now):
+     * <ul>
+     *   <li>its first default, Ctrl+Space, moves to ` (it fought with sprinting);</li>
+     *   <li>its key becomes the Spotlight's, unless the config also binds the Spotlight to a different key: then it
+     *   stays as a second bind that opens the Spotlight too;</li>
+     *   <li>a mention of it (bound or explicitly unbound) counts as a mention of the Spotlight, so an unbound palette
+     *   stays unbound;</li>
+     *   <li>a config from before the palette that binds the Spotlight to another key also gets ` (the palette's default),
+     *   as a second bind.</li>
+     * </ul>
+     */
+    private void mergeCommandPalette(boolean paletteMentioned, Set<String> notMentioned) {
+        if (LEGACY_COMMAND_PALETTE_KEY.equals(this.getKeybindFor(COMMAND_PALETTE_SCREEN)) && this.getBindedObjects(DEFAULT_SPOTLIGHT_KEY).isEmpty()) {
+            this.bindScreen(DEFAULT_SPOTLIGHT_KEY, COMMAND_PALETTE_SCREEN);
+        }
+        String palette = this.getKeybindFor(COMMAND_PALETTE_SCREEN);
+        String own = this.getKeybindFor(SPOTLIGHT_SCREEN);
+        if (palette != null && (own == null || own.equals(palette))) {
+            this.unbind(COMMAND_PALETTE_SCREEN);
+            this.bindScreen(palette, SPOTLIGHT_SCREEN);
+        }
+        if (paletteMentioned) {
+            notMentioned.remove(SPOTLIGHT_SCREEN);
+        } else if (own != null && !own.equals(DEFAULT_SPOTLIGHT_KEY) && this.getBindedObjects(DEFAULT_SPOTLIGHT_KEY).isEmpty()) {
+            this.boundables.add(new Bound(DEFAULT_SPOTLIGHT_KEY, null, COMMAND_PALETTE_SCREEN));
         }
     }
 
