@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.schematic.SchematicManager;
 import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainRunner;
 import com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -150,11 +151,17 @@ public final class W2Services {
      */
     public static @Nullable String gotoOrStop(Waypoint waypoint) {
         if (isActiveGoal(waypoint)) {
-            pathing().stop();
+            stopPathing();
             return null;
         }
         GotoHandle handle = waypoint.type() == Waypoint.Type.DEATH ? AutoWaypoints.goBack(waypoint) : gotoWaypoint(waypoint);
         return handle.accepted() ? null : handle.failureReason();
+    }
+
+    /** The Stop buttons: ends a running chain (its later steps never run), then stops pathing. */
+    public static void stopPathing() {
+        ChainRunner.get().cancel("Stopped", false);
+        pathing().stop();
     }
 
     /** An accepted handle for starts that report a boolean (follow, mine); cancel stops pathing. */

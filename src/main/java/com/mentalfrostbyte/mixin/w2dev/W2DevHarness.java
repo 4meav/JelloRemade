@@ -7,6 +7,11 @@ import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainRunner;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainStep;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.Routines;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
@@ -28,6 +33,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Difficulty;
@@ -70,6 +76,9 @@ public final class W2DevHarness {
     private static final boolean SCREENS = "screens".equals(System.getenv("SIGMA_W2_TEST"));
     /** One shot of the Hub's "Go back" row for a death waypoint (W1's AutoWaypoints.latestDeath). */
     private static final boolean GOBACK = "goback".equals(System.getenv("SIGMA_W2_TEST"));
+    /** Chains: the builder (coach mark, editing), a running chain in the pill and the Hub, the wait and the disconnect countdown. */
+    private static final boolean CHAINS = "chains".equals(System.getenv("SIGMA_W2_TEST"));
+    private static boolean waitShot;
     private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "D:/Projects/SigmaRemade-progress/w2"));
     private static final String HUT = "w2dev/hut.schem";
     private static final int TIMEOUT_TICKS = 20 * 60 * 8;
@@ -171,6 +180,24 @@ public final class W2DevHarness {
                 LOGGER.info("[W2 harness] pathing backend: {} (available {})", PathingService.get().backendName(), PathingService.get().isAvailable());
                 for (Waypoint waypoint : WaypointStore.current().all()) {
                     before.add(waypoint.id());
+                }
+                if (CHAINS) {
+                    BlockPos me = mc.player.blockPosition();
+                    Waypoint home = Waypoint.create("Home", me.offset(26, 0, 12), mc.level.dimension(), -9240708, "pin", Waypoint.Type.MANUAL);
+                    WaypointStore.current().add(home);
+                    Client.getInstance().moduleManager.getKeyManager().bindScreen("key.keyboard.b", "Baritone Hub");
+                    ChainStep goHome = ChainStep.create(ChainStep.Kind.GOTO_WAYPOINT, ChainStep.When.SUCCESS).withTarget(home.id().toString(), "Home");
+                    Routines.put("Home, then log off", List.of(goHome, ChainStep.create(ChainStep.Kind.WAIT, ChainStep.When.SUCCESS).withAmount(5),
+                            ChainStep.create(ChainStep.Kind.DISCONNECT, ChainStep.When.SUCCESS)));
+                    Routines.put("Diamond run", List.of(goHome, ChainStep.create(ChainStep.Kind.MINE, ChainStep.When.SUCCESS).withAmount(32),
+                            ChainStep.create(ChainStep.Kind.GO_BACK, ChainStep.When.ALWAYS)));
+                    ChainScreen.setDraft(null, List.of(goHome, ChainStep.create(ChainStep.Kind.MINE, ChainStep.When.SUCCESS),
+                            ChainStep.create(ChainStep.Kind.NOTIFY, ChainStep.When.FAILURE),
+                            ChainStep.create(ChainStep.Kind.DISCONNECT, ChainStep.When.ALWAYS)));
+                    ChainScreen.open(false);
+                    step = 119;
+                    next(60);
+                    return;
                 }
                 if (GOBACK) {
                     WaypointStore.current().add(Waypoint.create("Death", mc.player.blockPosition().offset(-30, 0, 18), mc.level.dimension(),
@@ -568,6 +595,56 @@ public final class W2DevHarness {
                 // SchematicManager saves placements 20 ticks after a change
                 next(40);
             }
+            case 120 -> {
+                shot(mc, "chain-builder-coach");
+                ChainScreen screen = (ChainScreen) root();
+                screen.dismissCoachForHarness();
+                screen.selectIndex(1);
+                next(40);
+            }
+            case 121 -> {
+                shot(mc, "chain-builder-edit");
+                UxScreens.close();
+                Routines.Routine routine = Routines.find("Home, then log off");
+                String problem = ChainRunner.get().run(routine.name(), routine.steps());
+                LOGGER.info("[W2 harness] chain run: {}", problem == null ? "started" : problem);
+                next(70);
+            }
+            case 122 -> {
+                shot(mc, "chain-running-pill");
+                pressKey(mc, InputConstants.KEY_B);
+                next(40);
+            }
+            case 123 -> {
+                shot(mc, "chain-running-hub");
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                next(10);
+            }
+            case 124 -> {
+                // the 5 s wait after arriving, then the countdown
+                ChainRunner chain = ChainRunner.get();
+                if (!waitShot && chain.stepFraction() > 0.35F) {
+                    waitShot = true;
+                    shot(mc, "chain-wait");
+                }
+                if (chain.inCountdown()) {
+                    next(30);
+                } else if (!chain.isRunning()) {
+                    throw new IllegalStateException("The chain ended before its countdown: " + chain.slots().stream().map(s -> s.phrase() + "=" + s.state + "/" + s.note).toList());
+                }
+            }
+            case 125 -> {
+                shot(mc, "chain-countdown");
+                ChainRunner.get().cancelCountdown();
+                LOGGER.info("[W2 harness] countdown cancelled: still in world {}", mc.level != null);
+                next(30);
+            }
+            case 126 -> {
+                shot(mc, "chain-cancelled");
+                LOGGER.info("[W2 harness] chain slots {}", ChainRunner.get().slots().stream().map(s -> s.phrase() + "=" + s.state + "/" + s.note).toList());
+                step = 98;
+                next(5);
+            }
             case 90 -> {
                 shot(mc, "goback-hub");
                 LOGGER.info("[W2 harness] latest death {}", com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints.latestDeath());
@@ -576,6 +653,7 @@ public final class W2DevHarness {
             }
             default -> {
                 LOGGER.info("[W2 harness] done, quitting");
+                Routines.deleteDevFile();
                 mc.stop();
                 step = 100;
                 wait = Integer.MAX_VALUE;

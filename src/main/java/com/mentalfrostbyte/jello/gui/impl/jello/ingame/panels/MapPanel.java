@@ -84,7 +84,7 @@ public class MapPanel extends Element {
       // Hub and Stop sit on the strip's pill row (top + 10), right-aligned; the bar and the ETA line are below them.
       this.addToList(this.stopButton = new TextButton(this, "stripStop", this.field20616 - 20 - ResourceRegistry.JelloLightFont14.getWidth("Stop"),
               this.heightA - STRIP + 10, ResourceRegistry.JelloLightFont14.getWidth("Stop"), 20, new ColorHelper(ClientColors.PALE_YELLOW.getColor()), "Stop", ResourceRegistry.JelloLightFont14));
-      this.stopButton.onClick((screen, button) -> W2Services.pathing().stop());
+      this.stopButton.onClick((screen, button) -> W2Services.stopPathing());
       this.addToList(this.hubButton = new TextButton(this, "stripHub", this.field20616 - 20 - ResourceRegistry.JelloLightFont14.getWidth("Stop") - 14 - ResourceRegistry.JelloLightFont14.getWidth("Hub »"),
               this.heightA - STRIP + 10, ResourceRegistry.JelloLightFont14.getWidth("Hub »"), 20, ColorHelper.field27961, "Hub »", ResourceRegistry.JelloLightFont14));
       this.hubButton.onClick((screen, button) -> this.onOpenHub.run());

@@ -213,7 +213,7 @@ public class MineScreen extends JelloCardScreen {
 
     private void mineOrStop() {
         if (this.mining()) {
-            W2Services.pathing().stop();
+            W2Services.stopPathing();
             return;
         }
 

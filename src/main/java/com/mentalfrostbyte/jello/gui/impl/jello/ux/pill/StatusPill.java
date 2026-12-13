@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainRunner;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
@@ -51,7 +52,7 @@ public final class StatusPill implements SigmaHudElement {
     private static final long POPUP_MS = 2600L;
     private static final int BARS = 7;
 
-    private enum Kind {NONE, POPUP, PATH, RESULT, MUSIC, PREVIEW}
+    private enum Kind {NONE, POPUP, PATH, RESULT, MUSIC, PREVIEW, CHAIN, COUNTDOWN}
 
     /** A short message shown in the pill. */
     public record Popup(UxIcons icon, String title, @Nullable String detail, int color, long durationMs) {
@@ -218,17 +219,25 @@ public final class StatusPill implements SigmaHudElement {
             }
         }
         PathStatus status = W2Services.inWorld() ? PathingService.get().status() : PathStatus.IDLE;
+        ChainRunner chain = ChainRunner.get();
         Kind next;
         String nextKey;
-        if (popup != null) {
+        if (chain.inCountdown()) {
+            // a Disconnect or command is about to run: nothing may hide its Cancel
+            next = Kind.COUNTDOWN;
+            nextKey = "countdown:" + chain.key();
+        } else if (popup != null) {
             next = Kind.POPUP;
             nextKey = "popup:" + System.identityHashCode(popup);
         } else if (status.isActive()) {
             next = Kind.PATH;
             nextKey = "path:" + status.goal() + ":" + status.state();
-        } else if (result != null && now - resultAt < RESULT_MS) {
+        } else if (result != null && now - resultAt < (chain.isRunning() ? 1500L : RESULT_MS)) {
             next = Kind.RESULT;
             nextKey = "result:" + resultAt;
+        } else if (chain.isRunning()) {
+            next = Kind.CHAIN;
+            nextKey = "chain:" + chain.key();
         } else if (NowPlayingSource.get().isPlaying()) {
             next = Kind.MUSIC;
             nextKey = "music";
@@ -269,6 +278,8 @@ public final class StatusPill implements SigmaHudElement {
             }
             case MUSIC -> new float[]{320, 44};
             case PREVIEW -> new float[]{240, 40};
+            case CHAIN -> new float[]{380, 60};
+            case COUNTDOWN -> new float[]{400, 64};
             case NONE -> new float[]{160, 32};
         };
     }
@@ -389,6 +400,8 @@ public final class StatusPill implements SigmaHudElement {
             case PATH -> this.drawPath(x, w, h, a);
             case MUSIC -> this.drawMusic(x, w, h, a, false);
             case PREVIEW -> this.drawMusic(x, w, h, a, true);
+            case CHAIN -> this.drawChain(x, w, h, a);
+            case COUNTDOWN -> this.drawCountdown(x, w, h, a);
             case NONE -> {
             }
         }
@@ -450,6 +463,9 @@ public final class StatusPill implements SigmaHudElement {
             // a build counts blocks; other jobs show the ETA when Baritone has one, else just the phrase
             String detail = build != null ? build.correct() + " of " + build.total() + " blocks"
                     : s.etaTicks() >= 0 ? W2Services.formatEta(s.etaTicks()) + " left" : null;
+            if (ChainRunner.get().isRunning()) {
+                detail = detail == null ? ChainRunner.get().progressLabel() : detail + "  ·  " + ChainRunner.get().progressLabel();
+            }
             if (detail == null) {
                 UxRender.textFit(UxRender.LIGHT18, tx, cy - UxRender.height(UxRender.LIGHT18) / 2.0F, head, maxW, alpha(UxRender.WHITE, a));
             } else {
@@ -458,6 +474,10 @@ public final class StatusPill implements SigmaHudElement {
             }
         } else {
             this.drawGotoLine(s, tx, cy, head, maxW, a);
+            if (ChainRunner.get().isRunning()) {
+                String step = ChainRunner.get().progressLabel();
+                UxRender.text(UxRender.LIGHT14, tx + maxW - UxRender.width(UxRender.LIGHT14, step), cy + 2, step, alpha(UxRender.WHITE, 0.5F * a));
+            }
         }
 
         float bx = x + w - 16 - 32;
@@ -478,6 +498,55 @@ public final class StatusPill implements SigmaHudElement {
         UxIcons.CLOCK.draw(lx + 6, cy + 11, 12, alpha(UxRender.WHITE, 0.55F * a));
         lx += 16;
         UxRender.tabular(UxRender.LIGHT14, lx, cy + 2, eta, alpha(UxRender.WHITE, 0.7F * a));
+    }
+
+    /** A chain between Baritone jobs: waiting, or about to start the next step. */
+    private void drawChain(float x, float w, float h, float a) {
+        ChainRunner chain = ChainRunner.get();
+        float cy = h / 2.0F;
+        float ringX = x + 34;
+        UxRender.arc(ringX, cy, 18, 3.5F, 0, 360, alpha(UxRender.WHITE, 0.14F * a));
+        float progress = chain.stepFraction();
+        if (progress >= 0) {
+            UxRender.arc(ringX, cy, 18, 3.5F, 0, 360 * progress, alpha(UxRender.ACCENT, a));
+            UxIcons.CLOCK.draw(ringX, cy, 14, alpha(UxRender.WHITE, 0.9F * a));
+        } else {
+            float start = (SigmaClock.millis() % 1400L) / 1400.0F * 360.0F;
+            UxRender.arc(ringX, cy, 18, 3.5F, start, start + 80, alpha(UxRender.ACCENT, a));
+            UxIcons.GO.draw(ringX, cy, 13, alpha(UxRender.WHITE, 0.9F * a));
+        }
+        float tx = x + 64;
+        int maxW = (int) (w - 64 - 16 - 40);
+        ChainRunner.Slot next = chain.next();
+        String detail = chain.progressLabel() + (next != null ? "  ·  then " + lower(next.phrase()) : "");
+        UxRender.textFit(UxRender.LIGHT18, tx, cy - 18, chain.stepTitle(), maxW, alpha(UxRender.WHITE, a));
+        UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, detail, maxW, alpha(UxRender.WHITE, 0.6F * a));
+        this.button(x + w - 16 - 32, cy, UxIcons.STOP, UxRender.RED, a);
+    }
+
+    /** "Disconnecting in 4…" with a draining ring and Cancel. */
+    private void drawCountdown(float x, float w, float h, float a) {
+        ChainRunner chain = ChainRunner.get();
+        float cy = h / 2.0F;
+        float ringX = x + 36;
+        float left = chain.countdownFraction();
+        UxRender.arc(ringX, cy, 20, 3.5F, 0, 360, alpha(UxRender.WHITE, 0.14F * a));
+        UxRender.arc(ringX, cy, 20, 3.5F, 0, 360 * left, alpha(UxRender.mix(UxRender.RED, UxRender.ORANGE, left), a));
+        String number = String.valueOf(chain.countdownLeft());
+        UxRender.textCentered(UxRender.LIGHT20, ringX, cy - UxRender.height(UxRender.LIGHT20) / 2.0F, number, alpha(UxRender.WHITE, a));
+        float cancelW = UxRender.width(UxRender.LIGHT14, "Cancel") + 30;
+        float bx = x + w - 16 - cancelW;
+        float tx = x + 68;
+        int maxW = (int) (bx - tx - 10);
+        UxRender.textFit(UxRender.LIGHT18, tx, cy - 19, chain.countdownTitle(), maxW, alpha(UxRender.WHITE, a));
+        UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, "Move or press Cancel to stay", maxW, alpha(UxRender.WHITE, 0.6F * a));
+        boolean hover = this.hover(bx, cy - 15, cancelW, 30);
+        UxRender.round(bx, cy - 15, cancelW, 30, 15, alpha(UxRender.WHITE, (hover ? 1.0F : 0.92F) * a));
+        UxRender.textCentered(UxRender.LIGHT14, bx + cancelW / 2, cy - UxRender.height(UxRender.LIGHT14) / 2.0F, "Cancel", alpha(UxRender.DARK, a));
+    }
+
+    private static String lower(String text) {
+        return text.isEmpty() ? text : Character.toLowerCase(text.charAt(0)) + text.substring(1);
     }
 
     private void button(float x, float cy, UxIcons icon, int color, float a) {
@@ -556,8 +625,11 @@ public final class StatusPill implements SigmaHudElement {
             float bx = this.pillX + this.pillW - 16 - 32;
             PathingService service = PathingService.get();
             if (this.hover(bx, cy - 16, 32, 32)) {
-                service.stop();
-                post(UxIcons.STOP, "Stopped", null, UxRender.RED, 1500L);
+                boolean chained = ChainRunner.get().isRunning();
+                W2Services.stopPathing();
+                if (!chained) {
+                    post(UxIcons.STOP, "Stopped", null, UxRender.RED, 1500L);
+                }
                 return true;
             }
             if (this.hover(bx - 40, cy - 16, 32, 32)) {
@@ -567,6 +639,19 @@ public final class StatusPill implements SigmaHudElement {
                     service.pause();
                 }
                 return true;
+            }
+            return true;
+        }
+        if (this.kind == Kind.COUNTDOWN) {
+            float cancelW = UxRender.width(UxRender.LIGHT14, "Cancel") + 30;
+            if (this.hover(this.pillX + this.pillW - 16 - cancelW, this.pillH / 2.0F - 15, cancelW, 30)) {
+                ChainRunner.get().cancelCountdown();
+            }
+            return true;
+        }
+        if (this.kind == Kind.CHAIN) {
+            if (this.hover(this.pillX + this.pillW - 16 - 32, this.pillH / 2.0F - 16, 32, 32)) {
+                ChainRunner.get().cancel("Stopped", true);
             }
             return true;
         }
