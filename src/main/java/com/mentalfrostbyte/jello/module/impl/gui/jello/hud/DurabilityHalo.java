@@ -17,7 +17,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Durability halo (new, {@code docs/HUD_ELEMENTS.md}, mockup 6): your armour and held item as a row of thin rings,
  * the percentage left inside each and its name below. It shows only while one is under the warning level (orange) or
- * the critical level (red), unless "Always Show" is on. Information only (Legit-safe).
+ * the critical level (red), unless "Always Show" is on. It sits left of the hotbar, and shrinks where the window
+ * leaves less room there than the row needs. Information only (Legit-safe).
  */
 public class DurabilityHalo extends Module {
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
@@ -76,6 +77,11 @@ public class DurabilityHalo extends Module {
         private static final float STEP = 54.0F;
         private static final float W = STEP * 5.0F;
         private static final float H = 2.0F * R + 24.0F;
+        /** Between the row and the hotbar, and between the row and the window's left edge. */
+        private static final float GAP = 8.0F;
+        private static final float EDGE = 6.0F;
+        /** The smallest the row shrinks to; under it the labels stop being readable. */
+        private static final float MIN_FIT = 0.6F;
         private final Spring[] fills = new Spring[SLOTS.length];
 
         Element(Module module) {
@@ -97,7 +103,17 @@ public class DurabilityHalo extends Module {
         /** Left of the hotbar (182 GUI pixels wide). */
         @Override
         public int defaultOffsetX() {
-            return -Math.round(91.0F * guiPixel() + 8.0F + W * JelloHud.scale() / 2.0F);
+            return -Math.round(91.0F * guiPixel() + GAP + W * JelloHud.scale() * this.fit() / 2.0F);
+        }
+
+        /**
+         * The share of the full row that fits between the window's left edge and the hotbar: under 1 in small windows
+         * (at 854x480 and GUI scale 2 that space is 231 of the row's 270 units).
+         */
+        @Override
+        protected float fit() {
+            float space = HudState.width() / 2.0F - 91.0F * guiPixel() - GAP - EDGE;
+            return Math.max(MIN_FIT, Math.min(1.0F, space / (W * JelloHud.scale())));
         }
 
         @Override

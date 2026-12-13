@@ -26,6 +26,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.LightLayer;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -43,7 +44,8 @@ import java.util.function.Consumer;
  * ({@code SIGMA_M4_TEST_WORLD}), stages a scene for each Jello HUD element of {@code docs/HUD_ELEMENTS.md}, saves one
  * screenshot per element plus the HUD editor with all of them placed, and quits. Does nothing otherwise.
  * {@code SIGMA_M4_HUD_SCENES} picks the scenes: {@code trio} (radar, card, halo, editor), {@code spawn} (spawn-proofing
- * on a field at night and a cave floor) or {@code all} (the default).
+ * on a field at night and a cave floor) or {@code all} (the default). Fullbright (on in the dev profile) is off for the
+ * whole run and restored at the end, so the scenes show the world's real light.
  */
 public final class HudShowcase {
     private static final @Nullable String OUT = System.getenv("SIGMA_M4_HUD_OUT");
@@ -116,6 +118,11 @@ public final class HudShowcase {
         // the arena: survival, noon, a grass floor, facing south, on fresh ground 48 blocks east of where the last run
         // left you (which may be inside its cave)
         then(0, mc -> {
+            fullbright = Client.getInstance().moduleManager.getModuleByName("Fullbright");
+            fullbrightWasOn = fullbright != null && fullbright.isEnabled();
+            if (fullbrightWasOn) {
+                fullbright.setState(false);
+            }
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             mc.getTutorial().setStep(TutorialSteps.NONE);
             command(mc, "gamerule send_command_feedback false");
@@ -149,6 +156,9 @@ public final class HudShowcase {
                 disable(type);
             }
             command(mc, "clear @p");
+            if (fullbrightWasOn) {
+                fullbright.setState(true);
+            }
             LOGGER.info("[M4 HUD showcase] done");
             mc.stop();
         });
@@ -179,13 +189,20 @@ public final class HudShowcase {
             command(mc, "effect give @p instant_health 1 5 true");
         });
 
+        // Control for the dark squares in the integrator's target-card shot: the radar's mobs give vanilla's death puffs
+        // 20 ticks after the kill. Nothing of M4's is on in this shot. The log has the light where the creeper stood.
+        then(26, mc -> {
+            logLight(mc, "the creeper's spot", arena.offset(2, 1, 3));
+            shot("02a-death-puffs-no-m4-module");
+        });
+
         // Target card on a mob: a hurt zombie with a sword and a chestplate, 4 blocks ahead, facing you
-        then(20, mc -> {
+        then(4, mc -> {
             command(mc, "execute as @p at @p rotated ~ 0 run summon zombie ^ ^ ^4 {NoAI:1b,Silent:1b,Health:12f,Rotation:[180f,0f],"
                     + "equipment:{mainhand:{id:\"minecraft:iron_sword\"},head:{id:\"minecraft:iron_helmet\"},chest:{id:\"minecraft:iron_chestplate\"}}}");
             enable(TargetCard.class);
         });
-        then(30, mc -> shot("02-target-card-mob"));
+        then(26, mc -> shot("02-target-card-mob"));
 
         // Target card on a player, once the zombie is gone and its card has faded
         then(1, mc -> command(mc, "kill @e[type=!player]"));
@@ -238,13 +255,8 @@ public final class HudShowcase {
     private static void spawnProofing() {
         // A field at night: grass with two steps, a tree, a slab patch and a glass strip (no spawns), carpet (none
         // either), and a torch already lit in the far right corner. The floor behind you is glass, so the suggested lights are
-        // ahead. You hold a torch and look at the ground ahead. Fullbright (on in the dev profile) is off for these.
+        // ahead. You hold a torch and look at the ground ahead.
         then(1, mc -> {
-            fullbright = Client.getInstance().moduleManager.getModuleByName("Fullbright");
-            fullbrightWasOn = fullbright != null && fullbright.isEnabled();
-            if (fullbrightWasOn) {
-                fullbright.setState(false);
-            }
             command(mc, "time set midnight");
             command(mc, "fill " + at(-16, -1, 0) + " " + at(16, -1, 16) + " grass_block");
             command(mc, "fill " + at(-16, -1, -16) + " " + at(16, -1, -1) + " glass");
@@ -282,11 +294,12 @@ public final class HudShowcase {
         then(2, mc -> command(mc, "tp @p " + (arena.getX() + 0.5) + " " + (arena.getY() + 30) + " " + (arena.getZ() - 9.5) + " 0 28"));
         then(60, mc -> enable(SpawnProofing.class));
         then(80, mc -> shot("07-spawn-cave"));
-        then(1, mc -> {
-            if (fullbrightWasOn) {
-                fullbright.setState(true);
-            }
-        });
+    }
+
+    private static void logLight(Minecraft mc, String what, net.minecraft.core.BlockPos pos) {
+        LOGGER.info("[M4 HUD showcase] light at {} ({}): sky {}, block {}, sky darken {}, gamma {}", what, pos.toShortString(),
+                mc.level.getBrightness(LightLayer.SKY, pos), mc.level.getBrightness(LightLayer.BLOCK, pos), mc.level.getSkyDarken(),
+                mc.options.gamma().get());
     }
 
     /** A client-side player for the scenes (the game has no other players offline). */
