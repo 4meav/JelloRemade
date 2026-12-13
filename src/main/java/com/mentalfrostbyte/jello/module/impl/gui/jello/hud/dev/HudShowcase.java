@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DangerRadar;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DurabilityHalo;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.hud.SpawnProofing;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.hud.TargetCard;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -41,6 +42,8 @@ import java.util.function.Consumer;
  * DEV ONLY. With {@code SIGMA_M4_HUD_OUT=<folder>} in a dev launch (without quick play), opens the m4-test world
  * ({@code SIGMA_M4_TEST_WORLD}), stages a scene for each Jello HUD element of {@code docs/HUD_ELEMENTS.md}, saves one
  * screenshot per element plus the HUD editor with all of them placed, and quits. Does nothing otherwise.
+ * {@code SIGMA_M4_HUD_SCENES} picks the scenes: {@code trio} (radar, card, halo, editor), {@code spawn} (spawn-proofing
+ * on a field at night and a cave floor) or {@code all} (the default).
  */
 public final class HudShowcase {
     private static final @Nullable String OUT = System.getenv("SIGMA_M4_HUD_OUT");
@@ -48,6 +51,7 @@ public final class HudShowcase {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String WORLD = System.getenv().getOrDefault("SIGMA_M4_TEST_WORLD", "m4-test");
     private static final int WARMUP_TICKS = 100;
+    private static final String SCENES = System.getenv().getOrDefault("SIGMA_M4_HUD_SCENES", "all");
 
     private record Step(int delay, Consumer<Minecraft> action) {
     }
@@ -56,6 +60,8 @@ public final class HudShowcase {
     private static final List<RemotePlayer> PLAYERS = new ArrayList<>();
     private static final String HELMET = "{id:\"minecraft:leather_helmet\"}";
     private static int playersMade;
+    private static @Nullable Module fullbright;
+    private static boolean fullbrightWasOn;
     private static boolean opened;
     private static boolean backupSkipped;
     private static int inWorldTicks;
@@ -107,9 +113,9 @@ public final class HudShowcase {
     }
 
     private static void buildSteps() {
-        // the arena: survival, noon, a grass floor, facing south
+        // the arena: survival, noon, a grass floor, facing south, on fresh ground 48 blocks east of where the last run
+        // left you (which may be inside its cave)
         then(0, mc -> {
-            arena = mc.player.blockPosition();
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             mc.getTutorial().setStep(TutorialSteps.NONE);
             command(mc, "gamerule send_command_feedback false");
@@ -120,14 +126,36 @@ public final class HudShowcase {
             command(mc, "kill @e[type=!player]");
             command(mc, "clear @a");
             command(mc, "effect clear @a");
+            command(mc, "execute at @p run spreadplayers ~48 ~ 0 1 false @p");
+        });
+        then(60, mc -> {
+            arena = mc.player.blockPosition();
             command(mc, "tp @a ~ ~ ~ 0 8");
         });
         then(10, mc -> {
-            command(mc, "execute as @p at @p run fill ~-14 ~-1 ~-14 ~14 ~-1 ~14 grass_block");
-            command(mc, "execute as @p at @p run fill ~-14 ~ ~-14 ~14 ~6 ~14 air");
-            command(mc, "attribute @p minecraft:max_health base set 8");
+            command(mc, "execute as @p at @p run fill ~-16 ~-1 ~-16 ~16 ~-1 ~16 grass_block");
+            command(mc, "execute as @p at @p run fill ~-16 ~ ~-16 ~16 ~8 ~16 air");
             command(mc, "effect give @p saturation 5 10 true");
         });
+        if (!SCENES.equals("spawn")) {
+            trio();
+        }
+        if (!SCENES.equals("trio")) {
+            spawnProofing();
+        }
+        then(20, mc -> {
+            mc.gui.setScreen(null);
+            for (Class<? extends Module> type : List.of(DangerRadar.class, TargetCard.class, DurabilityHalo.class, SpawnProofing.class)) {
+                disable(type);
+            }
+            command(mc, "clear @p");
+            LOGGER.info("[M4 HUD showcase] done");
+            mc.stop();
+        });
+    }
+
+    private static void trio() {
+        then(1, mc -> command(mc, "attribute @p minecraft:max_health base set 8"));
 
         // Danger Radar: a fusing creeper ahead left, a zombie behind right, a skeleton ahead, lava ahead right, a player
         // off to the side, an arrow coming from behind, and 4 hearts for the low-health glow
@@ -199,8 +227,65 @@ public final class HudShowcase {
                 disable(type);
             }
             command(mc, "clear @p");
-            LOGGER.info("[M4 HUD showcase] done");
-            mc.stop();
+        });
+    }
+
+    /** Absolute block coordinates "x y z" at an offset from the arena. */
+    private static String at(int dx, int dy, int dz) {
+        return (arena.getX() + dx) + " " + (arena.getY() + dy) + " " + (arena.getZ() + dz);
+    }
+
+    private static void spawnProofing() {
+        // A field at night: grass with two steps, a tree, a slab patch and a glass strip (no spawns), carpet (none
+        // either), and a torch already lit in the far right corner. The floor behind you is glass, so the suggested lights are
+        // ahead. You hold a torch and look at the ground ahead. Fullbright (on in the dev profile) is off for these.
+        then(1, mc -> {
+            fullbright = Client.getInstance().moduleManager.getModuleByName("Fullbright");
+            fullbrightWasOn = fullbright != null && fullbright.isEnabled();
+            if (fullbrightWasOn) {
+                fullbright.setState(false);
+            }
+            command(mc, "time set midnight");
+            command(mc, "fill " + at(-16, -1, 0) + " " + at(16, -1, 16) + " grass_block");
+            command(mc, "fill " + at(-16, -1, -16) + " " + at(16, -1, -1) + " glass");
+            command(mc, "fill " + at(-16, 0, -16) + " " + at(16, 10, 16) + " air");
+            command(mc, "fill " + at(3, 0, 5) + " " + at(9, 0, 11) + " grass_block");
+            command(mc, "fill " + at(5, 1, 7) + " " + at(9, 1, 11) + " grass_block");
+            command(mc, "fill " + at(-3, 0, 3) + " " + at(-1, 0, 5) + " oak_slab");
+            command(mc, "fill " + at(0, -1, 7) + " " + at(2, -1, 9) + " glass");
+            command(mc, "fill " + at(-2, 0, 10) + " " + at(-1, 0, 11) + " white_carpet");
+            command(mc, "place feature minecraft:oak " + at(-6, 0, 8));
+            command(mc, "setblock " + at(-13, 0, 15) + " torch");
+            command(mc, "item replace entity @p hotbar.0 with torch");
+            command(mc, "tp @p " + (arena.getX() + 0.5) + " " + arena.getY() + " " + (arena.getZ() + 0.5) + " 0 32");
+        });
+        then(40, mc -> {
+            mc.player.getInventory().setSelectedSlot(0);
+            mc.player.snapTo(arena.getX() + 0.5, arena.getY(), arena.getZ() + 0.5, 0.0F, 32.0F);
+            enable(SpawnProofing.class);
+        });
+        then(80, mc -> shot("06-spawn-field-night"));
+
+        // A cave floor: a closed stone room above the field (no sky light), an uneven floor with two steps, a cobblestone
+        // patch, a slab ledge and a pillar, and a torch on the floor in the far corner. You stand by the north wall.
+        then(1, mc -> {
+            disable(SpawnProofing.class);
+            command(mc, "fill " + at(-12, 29, -12) + " " + at(12, 38, 12) + " stone hollow");
+            command(mc, "fill " + at(2, 30, 3) + " " + at(8, 30, 10) + " stone");
+            command(mc, "fill " + at(4, 31, 5) + " " + at(8, 31, 10) + " stone");
+            command(mc, "fill " + at(-1, 29, 4) + " " + at(1, 29, 7) + " cobblestone");
+            command(mc, "fill " + at(-7, 30, 3) + " " + at(-4, 30, 5) + " cobblestone_slab");
+            command(mc, "fill " + at(-2, 30, 9) + " " + at(-2, 37, 9) + " stone");
+            command(mc, "setblock " + at(-9, 30, 10) + " torch");
+        });
+        then(10, mc -> mc.player.snapTo(arena.getX() + 0.5, arena.getY() + 30, arena.getZ() - 9.5, 0.0F, 28.0F));
+        then(2, mc -> command(mc, "tp @p " + (arena.getX() + 0.5) + " " + (arena.getY() + 30) + " " + (arena.getZ() - 9.5) + " 0 28"));
+        then(60, mc -> enable(SpawnProofing.class));
+        then(80, mc -> shot("07-spawn-cave"));
+        then(1, mc -> {
+            if (fullbrightWasOn) {
+                fullbright.setState(true);
+            }
         });
     }
 

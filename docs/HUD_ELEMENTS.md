@@ -1,8 +1,9 @@
 # Jello HUD elements (lane M4, 2026-12-13)
 
 New HUD elements in the Jello style. The user approved three from the integrator's mockups
-(`SigmaRemade-progress/integrator/hud-mockups/sheet.png`, tiles 1b, 3 and 6). Each is a module in the Gui category, off
-by default. Its element registers with M6's `HudRegistry`, so the HUD editor can move, hide and layer it. The code is in
+(`SigmaRemade-progress/integrator/hud-mockups/sheet.png`, tiles 1b, 3 and 6), then the spawn-proofing view
+(`sheet2.png`, tile 19). Each is a module, off by default (the three HUD elements in the Gui category, the spawn-proofing
+view in Render). Its element registers with M6's `HudRegistry`, so the HUD editor can move, hide and layer it. The code is in
 `module/impl/gui/jello/hud/`.
 
 | Element | Module | Element id | Default place | Mode |
@@ -10,6 +11,7 @@ by default. Its element registers with M6's `HudRegistry`, so the HUD editor can
 | Danger Radar (corner disc) | `DangerRadar` | `jello.danger-radar` | bottom right | Jello only, **not Legit-safe** |
 | Target card | `TargetCard` | `jello.target-card` | under the crosshair | Jello and Legit (Legit-safe) |
 | Durability halo | `DurabilityHalo` | `jello.durability-halo` | left of the hotbar | Jello and Legit (Legit-safe) |
+| Spawn-proofing view | `SpawnProofing` | `jello.spawn-proofing` (the chip) | in the world, chip above the hotbar | Jello and Legit (Legit-safe) |
 
 ## Family rules
 
@@ -112,6 +114,45 @@ card starts to fade.
 - Settings: Warn Below (30 %), Critical Below (15 %), Always Show (off).
 
 **Legit-safe.** It shows only your own gear.
+
+## Spawn-proofing view (Legit-safe)
+
+**What it is.** While you hold a torch or any block that gives light, the floor blocks where hostile mobs can spawn get
+a soft orange tint and an outline on their top face. They are drawn in the world, so they follow slopes, steps, cave
+floors and the ground under trees, and are hidden behind walls (depth-tested). A glass chip above the hotbar reads
+"Holding torch · 23 spawnable blocks nearby".
+
+**What counts as spawnable.** The hostile-mob rule, checked as a zombie:
+- the space has block light 0 (with Sky Light on, it is also not lit by daylight right now: sky light minus the
+  sky's darkening is 7 or less);
+- the floor below takes a spawn (`isValidSpawn`: a sturdy top, so not glass, leaves, bottom slabs or similar);
+- the space and the block above it are empty spawn spaces (`isValidEmptySpawnBlock`: no rails, fluids, redstone or
+  similar) with no collision (so not carpet: vanilla's last collision check refuses a mob there).
+
+The tint sits on the floor's real top (a path block's 15/16) or on a thin layer lying in the space, such as snow.
+
+**Live.**
+- A spot that gets lit fades out over a third of a second.
+- Preview (on by default): the spots the held light would light from where you aim dim to 40 %, and the chip adds
+  "lights N here". The preview is a flood fill from the aimed spot that loses one level per block and stops at opaque
+  blocks.
+- Suggest Lights (on by default): up to three soft ghost torches where a light would cover the most remaining spots
+  (at least 8 each).
+- The view eases out over its last 3 blocks of radius, so there is no hard edge.
+
+**How it scans.**
+- A worker thread (one, low priority) scans 16-block sections, six per tick, nearest first, within the radius around you
+  and half the radius (at least 8) up and down.
+- It re-checks only the sections the client marks dirty: block changes, light updates and chunk arrivals all end in
+  `LevelExtractor.setSectionDirty`, which `LevelExtractorSectionDirtyMixin` forwards (with the sections above and below,
+  since a spot looks one block down and one up).
+- With Sky Light on, sections also re-scan when the sky's darkening changes (dusk and dawn).
+
+**When it shows.** While you hold a light, or always with Always On. It fades in and out.
+
+**Settings.** Radius (16, 4 to 32), Always On (off), Sky Light (off), Preview (on), Suggest Lights (on).
+
+**Legit-safe.** It reads only the blocks and light the client already has, and sends nothing.
 
 ## Dropped
 

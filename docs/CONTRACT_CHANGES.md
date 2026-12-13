@@ -98,6 +98,14 @@ directly and the temporary `PendingRender` is deleted. R5 (`drawItem`) is still 
     - Suggested trigger: `ChainTrigger.Kind.DANGER` with the threat type as its amount. It would fire when
       `currentThreat(type)` becomes non-null (or urgent), like the other edge-triggered kinds.
     - The scan runs on the client thread and is updated on `EventUpdate`.
+- **CR-M4-4 (registry), 2026-12-13: the spawn-proofing view (`docs/HUD_ELEMENTS.md`).**
+  - **ModuleRegistry** (frozen; changed for the integrator's task): `gui.jello.hud.SpawnProofing` goes after
+    DurabilityHalo in the JELLO block and in `createLegit`. It is Legit-safe (it reads the client's blocks and light and
+    sends nothing) and off by default.
+  - `ModuleRegistryTest`'s Jello count goes from `shared + 24` (CR-M4-3) to `shared + 25`. M4 did not edit the test.
+  - **New mixin, in M4's own config** (`sigma.worldrender.mixins.json`): `LevelExtractorSectionDirtyMixin`, at the head
+    of the private `LevelExtractor.setSectionDirty(int, int, int, boolean)`. It only forwards the section to
+    `SpawnProofing.markDirty`, which does nothing while the view is off. No event or render-compat change.
 
 ## Lane M3 (player & inventory modules), 2026-12-11
 Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.
