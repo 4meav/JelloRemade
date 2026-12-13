@@ -3,16 +3,25 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ingame.buttons;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 
 /**
- * The 1.16 Spotlight bar: a rounded white bar with the search icon and the "Search..." field, drawn as in 1.16. The
- * results, Return and the rest live in {@code SpotlightScreen}; the bar only draws the ghost completion it is given.
+ * The Spotlight bar: the 1.16 bar's search icon and "Search..." field on a rounder, frosted white body (radius 22 instead
+ * of 10). Its shadow, the results, Return and the rest live in {@code SpotlightScreen}, which draws the shadow under the
+ * bar and the results card together; the bar only draws its body, the field and the ghost completion it is given.
+ * {@code draw}'s alpha fades all of it (the Spotlight's open and close).
  */
 public class SpotlightDialog extends Element {
+   /** Corner radius of the bar and the results card (60 high at 1080p). */
+   public static final float RADIUS = 22.0F;
+   /** The frosted white of the bar and the card. */
+   public static final int SURFACE = ClientColors.LIGHT_GREYISH_BLUE.getColor();
+   public static final float SURFACE_ALPHA = 0.97F;
+
    public TextField query;
    /** The grey completion drawn under the typed text ("KillAura - Enabled"), or null. Set by the Spotlight. */
    public String ghost;
@@ -26,38 +35,15 @@ public class SpotlightDialog extends Element {
    @Override
    public void draw(float partialTicks) {
       this.query.setFocused(true);
-      int var4 = 10;
-      RenderUtil.drawRoundedRect(
-         (float)(this.xA + var4 / 2),
-         (float)(this.yA + var4 / 2),
-         (float)(this.widthA - var4),
-         (float)(this.heightA - var4),
-         9.0F,
-         partialTicks * 0.9F
-      );
-      RenderUtil.drawRoundedRect(
-         (float)(this.xA + var4 / 2),
-         (float)(this.yA + var4 / 2),
-         (float)(this.widthA - var4),
-         (float)(this.heightA - var4),
-         30.0F,
-         partialTicks * 0.4F
-      );
-      RenderUtil.drawRoundedRect(
-         (float)this.xA,
-         (float)this.yA,
-         (float)this.widthA,
-         (float)this.heightA,
-         (float)var4,
-         RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.97F)
-      );
+      // one anti-aliased polygon: it follows the Spotlight's open scale, which RenderUtil's point-drawn corners do not
+      UxRender.round((float)this.xA, (float)this.yA, (float)this.widthA, (float)this.heightA, RADIUS, RenderUtil2.applyAlpha(SURFACE, SURFACE_ALPHA * partialTicks));
       RenderUtil.drawImage(
          (float)(this.xA + 20),
          (float)(this.yA + 20),
          20.0F,
          20.0F,
          Resources.searchPNG,
-         RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F)
+         RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F * partialTicks)
       );
       if (this.ghost != null && !this.ghost.isEmpty()) {
          RenderUtil.drawString(
@@ -65,7 +51,7 @@ public class SpotlightDialog extends Element {
             (float)(this.xA + 54),
             (float)(this.yA + 14),
             this.ghost,
-            RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.25F)
+            RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.25F * partialTicks)
          );
       }
 
