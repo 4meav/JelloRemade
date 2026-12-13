@@ -86,6 +86,25 @@ public class ModsPanel extends Element {
          });
       }
 
+      // Profiles ("profile" binds) list with the screens (updatePanelDimensions sorts the 55-high rows by label); none
+      // while there is only one profile.
+      for (String profile : com.mentalfrostbyte.jello.gui.impl.jello.ingame.KeyboardScreen.bindableProfiles()) {
+         ColorHelper profileColors = new ColorHelper(RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.02F), -986896)
+            .setTextColor(RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F))
+            .method19412(FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
+         Button profileButton;
+         this.field21308
+            .addToList(
+               profileButton = new Button(this.field21308, "profile:" + profile, 0, var11++ * 55, this.field21308.getWidthA(), 55, profileColors, "Profile: " + profile)
+            );
+         profileButton.onClick((button, mouseButton) -> {
+            if (!this.field21311) {
+               this.field21309 = Class6984.forProfile(profile);
+               this.field21311 = true;
+            }
+         });
+      }
+
       var11 += 50;
 
       for (Module var19 : Client.getInstance().moduleManager.getModuleMap().values()) {

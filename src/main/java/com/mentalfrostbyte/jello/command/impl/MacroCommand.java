@@ -220,8 +220,11 @@ public class MacroCommand extends SuggestingCommand {
 		}
 		List<String> uses = new ArrayList<>();
 		for (KeyManager.Bound bound : client.moduleManager.getKeyManager().getBindedObjects(key)) {
-			uses.add(bound.getKeybindType() == KeyManager.BindType.MODULE
-					? "toggles " + bound.module().getName() : "opens " + bound.screen());
+			uses.add(switch (bound.getKeybindType()) {
+				case MODULE -> "toggles " + bound.module().getName();
+				case SCREEN -> "opens " + bound.screen();
+				case PROFILE -> "switches to profile " + bound.profile();
+			});
 		}
 		return uses.isEmpty() ? null : String.join(", ", uses);
 	}

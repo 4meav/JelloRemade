@@ -9,8 +9,14 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.util.system.other.GsonUtil;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * A saved module configuration ({@code sigma5/profiles/<name>.profile}): {@code {"modConfig": {...}, "name": "..."}}.
+ * <p>Quick-switch extras, written only when set so an untouched profile file stays as 1.16 wrote it (1.16 ignores
+ * them): {@code "servers"}, the server addresses that switch to this profile on join ({@link ProfileRules}), and
+ * {@code "modulesOnly"}, which makes loading it turn modules on and off without changing their settings.
  * <p>Module entries live in {@code moduleConfig.mods}. An entry matches a module by its current name or, for renamed
  * modules, a legacy name (the current name wins). Upstream bugs not ported:
  * <ul>
@@ -24,6 +30,10 @@ import com.mentalfrostbyte.jello.util.system.other.GsonUtil;
 public class Profile {
 	public JsonObject moduleConfig;
 	public String profileName;
+	/** Server rules ({@link ProfileRules}): joining a matching server switches to this profile. Never null. */
+	public List<String> servers = new ArrayList<>();
+	/** Loading turns modules on and off as saved but keeps every module's current settings. */
+	public boolean modulesOnly;
 
 	public Profile() {
 	}
@@ -37,17 +47,40 @@ public class Profile {
 		this(profileName, profile.moduleConfig);
 	}
 
-	/** Reads {@code modConfig} and {@code name}; a missing or mistyped field gives an empty config or a null name. */
+	/**
+	 * Reads {@code modConfig}, {@code name}, {@code servers} and {@code modulesOnly}; a missing or mistyped field gives
+	 * an empty config, a null name, no rules or false.
+	 */
 	public Profile loadFromJson(JsonObject json) {
 		JsonObject config = GsonUtil.getJSONObjectOrNull(json, "modConfig");
 		this.moduleConfig = config != null ? config : new JsonObject();
 		this.profileName = GsonUtil.getStringOrDefault(json, "name", null);
+		this.servers = new ArrayList<>();
+		JsonElement servers = json.get("servers");
+		if (servers != null && servers.isJsonArray()) {
+			for (JsonElement server : servers.getAsJsonArray()) {
+				String rule = server.isJsonPrimitive() && server.getAsJsonPrimitive().isString() ? ProfileRules.normalizeRule(server.getAsString()) : null;
+				if (rule != null && !this.servers.contains(rule)) {
+					this.servers.add(rule);
+				}
+			}
+		}
+		JsonElement modulesOnly = json.get("modulesOnly");
+		this.modulesOnly = modulesOnly != null && modulesOnly.isJsonPrimitive() && modulesOnly.getAsJsonPrimitive().isBoolean() && modulesOnly.getAsBoolean();
 		return this;
 	}
 
 	public JsonObject saveToJson(JsonObject json) {
 		json.add("modConfig", this.moduleConfig);
 		json.addProperty("name", this.profileName);
+		if (!this.servers.isEmpty()) {
+			JsonArray servers = new JsonArray();
+			this.servers.forEach(servers::add);
+			json.add("servers", servers);
+		}
+		if (this.modulesOnly) {
+			json.addProperty("modulesOnly", true);
+		}
 		return json;
 	}
 
@@ -59,6 +92,16 @@ public class Profile {
 	/** The new profile shares this one's {@code moduleConfig} object, as upstream. */
 	public Profile cloneWithName(String newName) {
 		return new Profile(newName, this.moduleConfig);
+	}
+
+	/**
+	 * A copy named {@code newName} with its own module config and the "modules only" flag. Server rules are not
+	 * copied: two profiles with the same rule would fight over the server.
+	 */
+	public Profile duplicate(String newName) {
+		Profile copy = new Profile(newName, this.moduleConfig == null ? new JsonObject() : this.moduleConfig.deepCopy());
+		copy.modulesOnly = this.modulesOnly;
+		return copy;
 	}
 
 	/** Sets {@code "enabled": false} on every entry whose module is not a GUI or render module. */

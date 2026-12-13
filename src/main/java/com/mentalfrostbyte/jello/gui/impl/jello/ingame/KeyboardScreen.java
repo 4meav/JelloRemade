@@ -82,7 +82,30 @@ public class KeyboardScreen extends Screen {
          var2.add(new Class6984((String) var6.getValue()));
       }
 
+      for (String profile : bindableProfiles()) {
+         var2.add(Class6984.forProfile(profile));
+      }
+
       return var2;
+   }
+
+   /**
+    * Profiles offered as bind targets: none while there is only one (nothing to switch to), so a user without extra
+    * profiles sees the old list. A profile that already has a key is always listed, so its bind shows on the keyboard.
+    */
+   public static java.util.List<String> bindableProfiles() {
+      java.util.List<String> names = new ArrayList<>();
+      com.mentalfrostbyte.jello.managers.ProfileManager profiles = com.mentalfrostbyte.jello.managers.ProfileManager.current();
+      if (profiles == null) {
+         return names;
+      }
+      boolean several = profiles.getAllConfigs().size() > 1;
+      for (com.mentalfrostbyte.jello.managers.util.profile.Profile profile : profiles.getAllConfigs()) {
+         if (several || Client.getInstance().moduleManager.getKeyManager().getKeybindForProfile(profile.profileName) != null) {
+            names.add(profile.profileName);
+         }
+      }
+      return names;
    }
 
    private void method13329(Keyboard var1) {

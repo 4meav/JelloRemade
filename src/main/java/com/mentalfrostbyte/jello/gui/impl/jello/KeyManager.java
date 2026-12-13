@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.macro.MacroManager;
 import com.mentalfrostbyte.jello.managers.GuiManager;
+import com.mentalfrostbyte.jello.managers.ProfileManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 
@@ -16,24 +17,29 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Key binds: a key opens a Sigma screen or toggles a module.
+ * Key binds: a key opens a Sigma screen, toggles a module or switches to a profile.
  * <p>
  * Keys are stored by Minecraft key <b>name</b> ({@code "key.keyboard.r"}, {@code "key.mouse.middle"}); 26.3 reads
  * input through SDL, so the old GLFW int codes are not valid key values any more. Convert a name to a live key with
  * {@code InputConstants.getKey(name)}, and an input event to a name with {@code InputConstants.getKey(event).getName()}
  * (or {@code InputConstants.Type.MOUSE.getOrCreate(button).getName()}).
  * <p>
- * Config format, in {@code sigma5/config.json}: {@code "keybinds": [{"type": "mod"|"screen", "target": <module or
- * screen name>, "keyName": "key.keyboard.r", "key": 82}]}. {@code keyName} is authoritative; {@code key} is the old
+ * Config format, in {@code sigma5/config.json}: {@code "keybinds": [{"type": "mod"|"screen"|"profile", "target":
+ * <module, screen or profile name>, "keyName": "key.keyboard.r", "key": 82}]}. {@code keyName} is authoritative; {@code key} is the old
  * GLFW code, still written so older clients can read the file, and read (then migrated) when {@code keyName} is
  * missing. Screen targets are the old screen names: "Click GUI", "Keybind Manager", "Jello Maps", "Snake", "Bird",
  * "Spotlight".
+ * <p>
+ * {@code "profile"} binds (new; older clients skip the type) switch to the named profile with a toast
+ * ({@link ProfileManager#switchTo(String, String)}). Profile names match case-insensitively, and a chord key works
+ * as for any bind.
  */
 public class KeyManager {
     public static final String CLICK_GUI_SCREEN = "Click GUI";
@@ -95,7 +101,40 @@ public class KeyManager {
         }
     }
 
-    /** Removes the bind of a module or a screen name. */
+    /** Binds {@code keyName} to switch to the profile {@code profileName}, replacing that profile's previous bind. */
+    public void bindProfile(String keyName, String profileName) {
+        Objects.requireNonNull(profileName, "profileName");
+        this.unbindProfile(profileName);
+        if (isBound(keyName)) {
+            this.boundables.add(new Bound(keyName, null, null, profileName));
+        }
+    }
+
+    public void unbindProfile(String profileName) {
+        this.unbind(new ProfileTarget(profileName));
+    }
+
+    /** Moves a profile's bind to its new name (after a rename). */
+    public void renameProfile(String oldName, String newName) {
+        String key = this.getKeybindForProfile(oldName);
+        if (key != null) {
+            this.unbindProfile(oldName);
+            this.bindProfile(key, newName);
+        }
+    }
+
+    /** The key name bound to a profile, or null. */
+    public String getKeybindForProfile(String profileName) {
+        ProfileTarget target = new ProfileTarget(profileName);
+        for (Bound bound : this.boundables) {
+            if (bound.getKeybindType() == BindType.PROFILE && bound.getTarget().equals(target)) {
+                return bound.key();
+            }
+        }
+        return null;
+    }
+
+    /** Removes the bind of a module, a screen name or a {@link ProfileTarget}. */
     public void unbind(Object target) {
         this.boundables.removeIf(bound -> bound.getTarget().equals(target));
     }
@@ -130,6 +169,12 @@ public class KeyManager {
             switch (bound.getKeybindType()) {
                 case MODULE -> bound.module().toggle();
                 case SCREEN -> openScreen(bound.getScreenTarget());
+                case PROFILE -> {
+                    ProfileManager profiles = ProfileManager.current();
+                    if (profiles != null) {
+                        profiles.switchTo(bound.profile(), "Keybind");
+                    }
+                }
             }
         }
         // Lane CMD: macros bound to this key (MacroManager keeps its own key list, saved in sigma5/macros.json).
@@ -190,8 +235,16 @@ public class KeyManager {
         JsonArray keybinds = new JsonArray();
         for (Bound bound : this.boundables) {
             JsonObject obj = new JsonObject();
-            obj.addProperty("type", bound.getKeybindType() == BindType.MODULE ? "mod" : "screen");
-            obj.addProperty("target", bound.getKeybindType() == BindType.MODULE ? bound.module().getName() : bound.screen());
+            obj.addProperty("type", switch (bound.getKeybindType()) {
+                case MODULE -> "mod";
+                case SCREEN -> "screen";
+                case PROFILE -> "profile";
+            });
+            obj.addProperty("target", switch (bound.getKeybindType()) {
+                case MODULE -> bound.module().getName();
+                case SCREEN -> bound.screen();
+                case PROFILE -> bound.profile();
+            });
             obj.addProperty("keyName", bound.key());
             obj.addProperty("key", NAME_TO_GLFW.getOrDefault(bound.key(), -1));
             keybinds.add(obj);
@@ -262,6 +315,7 @@ public class KeyManager {
                     }
                 }
                 case "screen" -> this.bindScreen(keyName, target);
+                case "profile" -> this.bindProfile(keyName, target);
                 default -> {
                 }
             }
@@ -405,20 +459,42 @@ public class KeyManager {
 
     public enum BindType {
         MODULE,
-        SCREEN
+        SCREEN,
+        PROFILE
+    }
+
+    /** A profile as a bind target; equal by name, ignoring case (profile lookups ignore case). */
+    public record ProfileTarget(String name) {
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof ProfileTarget target && this.name.equalsIgnoreCase(target.name);
+        }
+
+        @Override
+        public int hashCode() {
+            return this.name.toLowerCase(Locale.ROOT).hashCode();
+        }
     }
 
     /**
-     * One bind: {@code key} toggles {@code module} or opens the screen named {@code screen} (exactly one is set).
-     * Two binds are equal when they have the same target.
+     * One bind: {@code key} toggles {@code module}, opens the screen named {@code screen} or switches to the profile
+     * named {@code profile} (exactly one is set). Two binds are equal when they have the same target.
      */
-    public record Bound(String key, Module module, String screen) {
+    public record Bound(String key, Module module, String screen, String profile) {
+        public Bound(String key, Module module, String screen) {
+            this(key, module, screen, null);
+        }
+
         public BindType getKeybindType() {
-            return this.module != null ? BindType.MODULE : BindType.SCREEN;
+            return this.module != null ? BindType.MODULE : this.screen != null ? BindType.SCREEN : BindType.PROFILE;
         }
 
         public Object getTarget() {
-            return this.module != null ? this.module : this.screen;
+            return this.module != null ? this.module : this.screen != null ? this.screen : new ProfileTarget(this.profile);
+        }
+
+        public String getProfileTarget() {
+            return this.profile;
         }
 
         public String getKeybind() {

@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -236,6 +237,37 @@ public class ModuleManager {
 
         obj.add("mods", array);
         return obj;
+    }
+
+    /**
+     * A "modules only" profile load: every module's current entry (settings as they are now) with {@code "enabled"}
+     * taken from {@code profileConfig}'s entry for that module (matched by name, then legacy name). A module the
+     * profile has no entry for is turned off.
+     */
+    public JsonObject withEnabledFrom(JsonObject profileConfig) {
+        Map<Module, Boolean> enabled = new HashMap<>();
+        JsonElement mods = profileConfig == null ? null : profileConfig.get("mods");
+        if (mods != null && mods.isJsonArray()) {
+            for (JsonElement element : mods.getAsJsonArray()) {
+                String name = entryName(element);
+                Module module = name != null ? this.getModuleByName(name) : null;
+                JsonElement value = module != null ? element.getAsJsonObject().get("enabled") : null;
+                // An entry under the current name wins over one under a legacy name.
+                if (module != null && (name.equals(module.getName()) || !enabled.containsKey(module))) {
+                    enabled.put(module, value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() && value.getAsBoolean());
+                }
+            }
+        }
+
+        JsonObject merged = new JsonObject();
+        JsonArray array = new JsonArray();
+        for (Module module : this.moduleMap.values()) {
+            JsonObject entry = module.buildUpModuleData(new JsonObject());
+            entry.addProperty("enabled", enabled.getOrDefault(module, false));
+            array.add(entry);
+        }
+        merged.add("mods", array);
+        return merged;
     }
 
     /** {@link #writeModules} into a new object that keeps {@code previous}'s entries for modules this mode lacks. */

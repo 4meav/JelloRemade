@@ -10,6 +10,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.tour.WelcomeTour;
+import com.mentalfrostbyte.jello.managers.ProfileManager;
+import com.mentalfrostbyte.jello.managers.util.profile.Profile;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
@@ -30,7 +32,8 @@ import java.util.function.Supplier;
 
 /**
  * Builds the Spotlight's searchable items from the live managers: modules, their settings, waypoints, Sigma commands,
- * friends and a few screen actions. Other features add actions with {@link #registerAction}.
+ * friends, profiles (while there are two or more) and a few screen actions. Other features add actions with
+ * {@link #registerAction}.
  */
 public final class PaletteIndex {
     private static final List<Supplier<PaletteItem>> EXTRA_ACTIONS = new ArrayList<>();
@@ -72,7 +75,31 @@ public final class PaletteIndex {
                 items.add(friend(friend));
             }
         }
+        profiles(items);
         return items;
+    }
+
+    /** "Profile: Mining" actions that switch profile with a toast; none while there is only one profile. */
+    private static void profiles(List<PaletteItem> items) {
+        ProfileManager profiles = ProfileManager.current();
+        if (profiles == null || profiles.getAllConfigs().size() < 2) {
+            return;
+        }
+        KeyManager keys = Client.getInstance().moduleManager.getKeyManager();
+        for (Profile profile : profiles.getAllConfigs()) {
+            String name = profile.profileName;
+            boolean current = profile == profiles.getCurrentConfig();
+            String subtitle = current ? "Current profile" : profile.servers.isEmpty() ? "Switch profile" : "Switch profile  ·  " + String.join(", ", profile.servers);
+            PaletteItem item = action("profile:" + name.toLowerCase(Locale.ROOT), "Profile: " + name, subtitle, UxIcons.LIST, () -> {
+                ProfileManager live = ProfileManager.current();
+                if (live != null) {
+                    live.switchTo(name, "Command Palette");
+                }
+            });
+            item.alt = "profile config preset " + name;
+            item.right = () -> keyLabel(keys.getKeybindForProfile(name));
+            items.add(item);
+        }
     }
 
     // ---- actions ----
