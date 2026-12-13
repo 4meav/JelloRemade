@@ -17,11 +17,15 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Distance-field glyphs for Sigma's Slick fonts ({@code org.newdawn.slick.TrueTypeFont}), which draw them for the chars
@@ -33,6 +37,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * GUI and world texture shaders turn the field into coverage over one framebuffer pixel (gui_common.glsl
  * {@code sigma_texel}). Code points the face lacks come from the JDK's composite Dialog font, which falls back across
  * the system fonts (CJK, symbols); its baseline is aligned with the face's.
+ * <p>
+ * Fields are computed on first use or ahead of it by {@link #warm} on a background thread; a glyph takes its atlas cell
+ * when it is first drawn, so the atlas layout does not depend on how far the warm-up got.
  */
 public final class DistanceFieldFont {
     /** Pixel size the fields are built at; draws scale them. */
@@ -43,10 +50,19 @@ public final class DistanceFieldFont {
     private static final FontRenderContext FRC = new FontRenderContext(null, true, true);
     private static final Map<String, DistanceFieldFont> FACES = new ConcurrentHashMap<>();
     private static final List<Page> PAGES = new ArrayList<>();
+    /** Printable ASCII and the ellipsis: what magnified Sigma text draws first. */
+    private static final String WARM_CHARS = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\u2026";
+    private static final ExecutorService WARMER = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "Sigma glyph fields");
+        thread.setDaemon(true);
+        thread.setPriority(Thread.MIN_PRIORITY);
+        return thread;
+    });
 
     private final Font face;
     private final Font fallback;
     private final Int2ObjectOpenHashMap<Glyph> glyphs = new Int2ObjectOpenHashMap<>();
+    private final AtomicBoolean warming = new AtomicBoolean();
 
     private DistanceFieldFont(Font font) {
         this.face = font.deriveFont(EM);
@@ -56,6 +72,24 @@ public final class DistanceFieldFont {
     /** The distance-field glyphs of {@code font}'s face (any size of it). */
     public static DistanceFieldFont of(Font font) {
         return FACES.computeIfAbsent(font.getFontName() + "/" + font.getStyle(), key -> new DistanceFieldFont(font));
+    }
+
+    /**
+     * Computes the fields of {@code font}'s face for {@link #WARM_CHARS} on a background thread (once per face), so the
+     * first magnified text does not compute them in a frame.
+     */
+    public static void warm(Font font) {
+        DistanceFieldFont face = of(font);
+        if (!face.warming.compareAndSet(false, true)) {
+            return;
+        }
+
+        WARMER.execute(() -> WARM_CHARS.codePoints().forEach(codePoint -> {
+            Glyph glyph = face.glyph(codePoint);
+            if (glyph.outline != null && glyph.page == null) {
+                field(glyph);
+            }
+        }));
     }
 
     /**
@@ -149,13 +183,48 @@ public final class DistanceFieldFont {
     private synchronized Glyph built(int codePoint) {
         Glyph glyph = this.glyph(codePoint);
         if (glyph.outline != null && glyph.page == null) {
-            build(glyph, glyph.outline);
+            build(glyph);
         }
 
         return glyph;
     }
 
-    private static void build(Glyph glyph, Shape outline) {
+    /** Puts the glyph's field in an atlas cell. Render thread. */
+    private static void build(Glyph glyph) {
+        byte[] alpha = field(glyph);
+        int width = glyph.width, height = glyph.height;
+        // White, with the field in alpha.
+        ByteBuffer rgba = MemoryUtil.memAlloc(width * height * 4);
+        try {
+            for (int i = 0; i < width * height; i++) {
+                rgba.put((byte) 0xFF).put((byte) 0xFF).put((byte) 0xFF).put(alpha[i]);
+            }
+
+            rgba.flip();
+            Page page = place(glyph, width, height);
+            page.texture.defineSub(glyph.u, glyph.v, width, height, rgba);
+        } finally {
+            MemoryUtil.memFree(rgba);
+        }
+
+        glyph.field = null;
+    }
+
+    /**
+     * The glyph's field, one alpha byte per texel, computed now unless another thread already has; sets the glyph's
+     * cell size and its offset from the pen. Any thread: the result is the same wherever it is computed.
+     */
+    private static byte[] field(Glyph glyph) {
+        byte[] field = glyph.field;
+        if (field == null) {
+            field = computeField(glyph, glyph.outline);
+            glyph.field = field;
+        }
+
+        return field;
+    }
+
+    private static byte[] computeField(Glyph glyph, Shape outline) {
         Rectangle2D bounds = outline.getBounds2D();
         int x0 = (int) Math.floor(bounds.getMinX()) - SPREAD;
         int y0 = (int) Math.floor(bounds.getMinY()) - SPREAD;
@@ -199,26 +268,19 @@ public final class DistanceFieldFont {
             }
         }
 
-        // White, with the signed distance in alpha: 0.5 on the outline, 1 at SPREAD inside, 0 at SPREAD outside.
-        ByteBuffer rgba = MemoryUtil.memAlloc(width * height * 4);
-        try {
-            for (int i = 0; i < width * height; i++) {
-                float signed = inside[i] != 0 ? distance[i] : -distance[i];
-                float value = Math.clamp(0.5F + signed / (2.0F * SPREAD), 0.0F, 1.0F);
-                rgba.put((byte) 0xFF).put((byte) 0xFF).put((byte) 0xFF).put((byte) Math.round(value * 255.0F));
-            }
-
-            rgba.flip();
-            Page page = place(glyph, width, height);
-            page.texture.defineSub(glyph.u, glyph.v, width, height, rgba);
-        } finally {
-            MemoryUtil.memFree(rgba);
+        // The signed distance as alpha: 0.5 on the outline, 1 at SPREAD inside, 0 at SPREAD outside.
+        byte[] field = new byte[width * height];
+        for (int i = 0; i < width * height; i++) {
+            float signed = inside[i] != 0 ? distance[i] : -distance[i];
+            float value = Math.clamp(0.5F + signed / (2.0F * SPREAD), 0.0F, 1.0F);
+            field[i] = (byte) Math.round(value * 255.0F);
         }
 
         glyph.left = x0;
         glyph.top = y0;
         glyph.width = width;
         glyph.height = height;
+        return field;
     }
 
     /** Lowers {@code distance} to the distance from each texel centre within SPREAD of segment a-b. */
@@ -265,6 +327,8 @@ public final class DistanceFieldFont {
         /** The outline in EM px, origin on the pen and baseline; null for blank glyphs. */
         final @Nullable Shape outline;
         @Nullable Page page;
+        /** The field until the glyph is in a page ({@link #field}); written last, so its readers see the cell size. */
+        volatile byte @Nullable [] field;
         /** The cell in the page (texels) and its top-left relative to the pen on the baseline (EM px). */
         int u, v, width, height;
         float left, top;
@@ -292,11 +356,12 @@ public final class DistanceFieldFont {
             // White with zero alpha (outside every glyph), so filtering at cell edges keeps the color.
             ByteBuffer clear = MemoryUtil.memAlloc(PAGE_SIZE * PAGE_SIZE * 4);
             try {
-                while (clear.hasRemaining()) {
-                    clear.put((byte) 0xFF).put((byte) 0xFF).put((byte) 0xFF).put((byte) 0);
+                // Bytes FF FF FF 00 per texel.
+                int texel = clear.order() == ByteOrder.LITTLE_ENDIAN ? 0x00FFFFFF : 0xFFFFFF00;
+                for (int i = 0; i < PAGE_SIZE * PAGE_SIZE * 4; i += 4) {
+                    clear.putInt(i, texel);
                 }
 
-                clear.flip();
                 this.texture.define(PAGE_SIZE, PAGE_SIZE, clear);
             } finally {
                 MemoryUtil.memFree(clear);
