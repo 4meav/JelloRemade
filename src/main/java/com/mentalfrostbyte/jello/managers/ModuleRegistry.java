@@ -12,7 +12,8 @@ import java.util.List;
  * source but never registered; research 07 lists it as the P1 "Portals") and the new parity modules of
  * research 07 §B. Fully-qualified names because several classes share a simple name (ESP, TabGUI, ActiveMods).
  * <p>Not registered (plan §2): excluded as abusive Jargon, PortalGodMode, ServerCrasher, Spammer, StaffRepealer;
- * dropped Auto32k, ChatFilter, FPSBooster, FakeLag, FastBow, GameIdler, InfiniteAura, KillAuraOG, Regen. Upstream registered GamePlay twice; it is listed once.
+ * dropped Auto32k, ChatFilter, FPSBooster, FakeLag, FastBow, GameIdler, InfiniteAura, KillAuraOG, Regen; hidden
+ * Disabler (anti-cheat bypass, never ported; class kept). Upstream registered GamePlay twice; it is listed once.
  * <p>Owners: docs/MODULE_OWNERSHIP.md. Every module is a {@code @InDevelopment} stub until its lane ports it.
  */
 public final class ModuleRegistry {
@@ -86,7 +87,6 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.AntiVanish());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Timer());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.InteractRange());
-		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Disabler());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.FastBreak());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.FastPlace());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Nuker());
