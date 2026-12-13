@@ -59,36 +59,42 @@ import java.util.Set;
  *       feet), filled to its durability, with the percentage: white, orange under 30%, red under 15%. Empty slots and
  *       pieces without durability show nothing. The bars sit on the outer side: they flip when the element is in the
  *       right half of the screen.</li>
- *   <li><b>Effects:</b> slow particles swirl around the model in each effect's colour (HUD particles, not world ones),
- *       and a compact list of icons with name and time left sits on the inner side. Nothing shows without effects.</li>
+ *   <li><b>Effects:</b> slow, soft particles (3-6 unit diamonds at 35-90% opacity) swirl around the body in each
+ *       effect's colour (HUD particles, not world ones), and a compact list of icons with name and time left sits on the
+ *       inner side, white with a soft shadow. Nothing shows without effects.</li>
  *   <li><b>Placement:</b> {@value #WIDTH} x {@value #HEIGHT} Sigma units (1080p window pixels at 100% Jello UI scale),
  *       bottom left by default, above the music player while a song plays. Draggable in the HUD editor; fades to
  *       {@value #FADED} while a screen other than the HUD editor is open (the model through {@code GuiEntityAlphaPip}).
  *       Effect names longer than the inner side overflow towards the screen centre.</li>
  * </ul>
- * Information only (Legit-safe): nothing is sent or changed.
+ * Information only (Legit-safe): nothing is sent or changed. Every GL flag the element (or a 1.16 helper it calls)
+ * changes is put back after it draws ({@link GlSnapshot}).
  */
 public final class InfoHudPlayerModel implements SigmaHudElement {
     public static final String ID = "sigma.infohud.player";
-    public static final int WIDTH = 160;
-    public static final int HEIGHT = 230;
+    public static final int WIDTH = 384;
+    public static final int HEIGHT = 440;
     private static final int DEFAULT_INSET = 10;
     private static final int MUSIC_LIFT = 105;
     private static final float FADED = 0.25F;
 
-    /** Units per block: the model is about 154 units tall. */
-    private static final float SCALE = 82.0F;
-    private static final float FLOOR_Y = 196.0F;
-    /** Model centre from the element's outer (bar) side. */
-    private static final float MODEL_X = 66.0F;
-    private static final float BAR_OFFSET = 42.0F;
-    private static final float BAR_WIDTH = 3.0F;
-    private static final float LIST_OFFSET = 47.0F;
-    private static final float LIST_TOP = 44.0F;
-    private static final float ROW_HEIGHT = 27.0F;
+    /** Units per block: the model is about 300 units tall. */
+    private static final float SCALE = 160.0F;
+    private static final float FLOOR_Y = 380.0F;
+    /** Model centre from the element's outer (bar) side: room for the bars and "100%" with an 8 unit margin. */
+    private static final float MODEL_X = 166.0F;
+    /** Bar inner edge from the model centre: clear of the armoured arm (about 85 units). */
+    private static final float BAR_OFFSET = 98.0F;
+    private static final float BAR_WIDTH = 4.0F;
+    private static final float BAR_TEXT_GAP = 8.0F;
+    /** Effect icon centre from the model centre, beside the head and clear of the shoulder. */
+    private static final float LIST_OFFSET = 118.0F;
+    private static final float LIST_TOP = 92.0F;
+    private static final float ROW_HEIGHT = 44.0F;
     private static final int MAX_ROWS = 5;
-    private static final float ICON_RADIUS = 8.5F;
-    private static final float ICON_SIZE = 12.0F;
+    private static final float ICON_RADIUS = 13.0F;
+    /** Vanilla's effect icons are 18 x 18. */
+    private static final float ICON_SIZE = 18.0F;
 
     private static final int WHITE = 0xF2FFFFFF;
     private static final int ORANGE = 0xFFFFA43A;
@@ -98,7 +104,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
     /** Per armour slot: bar bottom and top in blocks above the feet while standing, and how far a crouch lowers it. */
     private static final float[][] BAR_SPANS = {{1.46F, 1.80F, 0.37F}, {0.80F, 1.32F, 0.31F}, {0.40F, 0.70F, 0.14F}, {0.05F, 0.30F, 0.06F}};
 
-    private static final int PARTICLES_PER_EFFECT = 5;
+    private static final int PARTICLES_PER_EFFECT = 10;
     private static final int MAX_PARTICLE_EFFECTS = 4;
 
     private final InfoHUD module;
@@ -173,6 +179,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
         boolean flipped = screenX + WIDTH / 2 > HudState.width() / 2;
         float centerX = flipped ? WIDTH - MODEL_X : MODEL_X;
 
+        GlSnapshot saved = GlSnapshot.take();
         EntityRenderState state = mc.getEntityRenderDispatcher().getRenderer(player).createRenderState(player, partialTicks);
         Placement placement = this.pose(state, centerX, dt);
         List<MobEffectInstance> effects = shownEffects(player);
@@ -190,7 +197,43 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
         if (placement.crouching()) {
             this.drawSneakingChip(centerX);
         }
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        saved.restore();
+    }
+
+    /**
+     * The compat GL state the element and the 1.16 {@code RenderUtil} helpers change (they set blend, texture, cull and
+     * the blend factors and leave blend off), so the next HUD element starts from what this one found.
+     */
+    private record GlSnapshot(boolean blend, boolean texture, boolean cull, boolean alphaTest, boolean depthTest,
+                              int shadeModel, int srcRgb, int dstRgb, int srcAlpha, int dstAlpha, float[] color) {
+        static GlSnapshot take() {
+            float[] color = new float[4];
+            GL11.glGetFloatv(GL11.GL_CURRENT_COLOR, color);
+            return new GlSnapshot(GL11.glIsEnabled(GL11.GL_BLEND), GL11.glIsEnabled(GL11.GL_TEXTURE_2D),
+                    GL11.glIsEnabled(GL11.GL_CULL_FACE), GL11.glIsEnabled(GL11.GL_ALPHA_TEST),
+                    GL11.glIsEnabled(GL11.GL_DEPTH_TEST), GL11.glGetInteger(GL11.GL_SHADE_MODEL),
+                    GL11.glGetInteger(GL11.GL_BLEND_SRC_RGB), GL11.glGetInteger(GL11.GL_BLEND_DST_RGB),
+                    GL11.glGetInteger(GL11.GL_BLEND_SRC_ALPHA), GL11.glGetInteger(GL11.GL_BLEND_DST_ALPHA), color);
+        }
+
+        void restore() {
+            set(GL11.GL_BLEND, this.blend);
+            set(GL11.GL_TEXTURE_2D, this.texture);
+            set(GL11.GL_CULL_FACE, this.cull);
+            set(GL11.GL_ALPHA_TEST, this.alphaTest);
+            set(GL11.GL_DEPTH_TEST, this.depthTest);
+            GL11.glShadeModel(this.shadeModel);
+            RenderSystem116.blendFuncSeparate(this.srcRgb, this.dstRgb, this.srcAlpha, this.dstAlpha);
+            GL11.glColor4f(this.color[0], this.color[1], this.color[2], this.color[3]);
+        }
+
+        private static void set(int cap, boolean on) {
+            if (on) {
+                GL11.glEnable(cap);
+            } else {
+                GL11.glDisable(cap);
+            }
+        }
     }
 
     // -------------------------------------------------------------------------------------------------------------
@@ -272,11 +315,11 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
     }
 
     private void drawShadow(float centerX, float horizontal) {
-        // Wider than the feet, so it shows around them: about 18% darker beside the boots, fading out by 42 units.
-        float y = FLOOR_Y + 2.0F;
+        // Wider than the feet, so it shows around them: about 15% darker beside the boots, fading out by 80 units.
+        float y = FLOOR_Y + 4.0F;
         beginShapes();
-        ellipse(centerX, y, 42.0F + 24.0F * horizontal, 10.0F, this.faded(0x6B000000), this.faded(0x00000000));
-        ellipse(centerX, y, 26.0F + 16.0F * horizontal, 5.5F, this.faded(0x4D000000), this.faded(0x00000000));
+        ellipse(centerX, y, 80.0F + 48.0F * horizontal, 18.0F, this.faded(0x6B000000), this.faded(0x00000000));
+        ellipse(centerX, y, 50.0F + 32.0F * horizontal, 10.0F, this.faded(0x4D000000), this.faded(0x00000000));
         endShapes();
     }
 
@@ -284,7 +327,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
     // Armour
 
     private void drawArmorBars(LocalPlayer player, float centerX, boolean flipped, boolean crouching) {
-        TrueTypeFont font = ResourceRegistry.JelloLightFont12;
+        TrueTypeFont font = ResourceRegistry.JelloLightFont18;
         float barX = flipped ? centerX + BAR_OFFSET : centerX - BAR_OFFSET - BAR_WIDTH;
         for (int i = 0; i < ARMOR_SLOTS.length; i++) {
             ItemStack stack = player.getItemBySlot(ARMOR_SLOTS[i]);
@@ -299,17 +342,18 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
             float top = FLOOR_Y - (BAR_SPANS[i][1] - lower) * SCALE;
             float fillTop = bottom - (bottom - top) * fraction;
 
-            RenderUtil.drawRect(barX, top, barX + BAR_WIDTH, bottom, this.faded(0x2EFFFFFF));
+            // A faint dark edge keeps the white bar readable on snow, sand or sky.
+            RenderUtil.drawRect(barX - 1.0F, top - 1.0F, barX + BAR_WIDTH + 1.0F, bottom + 1.0F, this.faded(0x24000000));
+            RenderUtil.drawRect(barX, top, barX + BAR_WIDTH, bottom, this.faded(0x40FFFFFF));
             if (fraction > 0.0F) {
                 // At least a dot, so a nearly broken piece still shows its colour.
-                RenderUtil.drawRect(barX, Math.min(fillTop, bottom - 1.5F), barX + BAR_WIDTH, bottom, this.faded(color));
+                RenderUtil.drawRect(barX, Math.min(fillTop, bottom - 2.0F), barX + BAR_WIDTH, bottom, this.faded(color));
             }
 
             String percent = Math.round(fraction * 100.0F) + "%";
-            int textColor = color == WHITE ? 0xC8FFFFFF : color;
             float textY = (top + bottom) / 2.0F - font.getHeight() / 2.0F;
-            float textX = flipped ? barX + BAR_WIDTH + 4.0F : barX - 4.0F - font.getWidth(percent);
-            RenderUtil.drawString(font, textX, textY, percent, this.faded(textColor));
+            float textX = flipped ? barX + BAR_WIDTH + BAR_TEXT_GAP : barX - BAR_TEXT_GAP - font.getWidth(percent);
+            this.shadowedString(font, textX, textY, percent, color);
         }
     }
 
@@ -328,24 +372,26 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
     }
 
     /**
-     * Each effect sends a few particles up a slow spiral around the model: they fade in at the feet and out above the
-     * head, and those on the far side of the spiral are drawn behind the model. Deterministic in time, so the motion
-     * does not depend on the frame rate.
+     * Each effect sends a few particles up a slow spiral around the body: 4.5-6 unit diamonds in a soft halo of a darker
+     * shade (so they read on sky and sand too), at 35% opacity when they appear at the feet, up to 70-90% midway, back to
+     * 35% as they vanish at the shoulders. Those on the far side of the spiral are drawn behind the model. Deterministic in time, so the motion does not depend on the
+     * frame rate.
      */
     private void drawParticles(List<MobEffectInstance> effects, Placement placement, double time, boolean front) {
         if (effects.isEmpty()) {
             return;
         }
 
-        float column = (1.95F - 1.1F * placement.horizontal()) * SCALE;
-        float bottom = FLOOR_Y - 4.0F;
+        float column = (1.6F - 0.9F * placement.horizontal()) * SCALE;
+        float bottom = FLOOR_Y - 6.0F;
         beginShapes();
         int count = Math.min(effects.size(), MAX_PARTICLE_EFFECTS);
         for (int e = 0; e < count; e++) {
             int rgb = effects.get(e).getEffect().value().getColor() & 0xFFFFFF;
+            int shade = (rgb >> 16 & 0xFF) * 3 / 5 << 16 | (rgb >> 8 & 0xFF) * 3 / 5 << 8 | (rgb & 0xFF) * 3 / 5;
             for (int i = 0; i < PARTICLES_PER_EFFECT; i++) {
                 int seed = e * 31 + i * 7 + 3;
-                float speed = (0.45F + 0.25F * hash(seed, 1)) * (i % 2 == 0 ? 1.0F : -1.0F);
+                float speed = (0.35F + 0.2F * hash(seed, 1)) * (i % 2 == 0 ? 1.0F : -1.0F);
                 double theta = hash(seed, 2) * Math.PI * 2.0 + speed * time;
                 if (Math.sin(theta) > 0.0 != front) {
                     continue;
@@ -353,11 +399,14 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
 
                 float period = 3.6F + 2.2F * hash(seed, 3);
                 float life = (float) frac(time / period + hash(seed, 4));
-                float radius = 24.0F + 11.0F * hash(seed, 5) + 18.0F * placement.horizontal();
+                float radius = 44.0F + 40.0F * hash(seed, 5) + 36.0F * placement.horizontal();
                 float x = placement.midX() + radius * (float) Math.cos(theta);
-                float y = bottom - life * column + radius * 0.22F * (float) Math.sin(theta);
-                float alpha = 0.55F * (float) Math.sin(Math.PI * life);
-                float size = 1.7F + 0.9F * hash(seed, 6);
+                float y = bottom - life * column + radius * 0.2F * (float) Math.sin(theta);
+                float envelope = (float) Math.sin(Math.PI * life);
+                float peak = 0.7F + 0.2F * hash(seed, 7);
+                float alpha = 0.35F + (peak - 0.35F) * envelope;
+                float size = (2.25F + 0.75F * hash(seed, 6)) * (0.85F + 0.15F * envelope);
+                diamond(x, y, size * 2.4F, this.faded(Math.round(alpha * 0.3F * 255.0F) << 24 | shade));
                 diamond(x, y, size, this.faded(Math.round(alpha * 255.0F) << 24 | rgb));
             }
         }
@@ -369,18 +418,18 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
             return;
         }
 
-        TrueTypeFont nameFont = ResourceRegistry.JelloLightFont14;
-        TrueTypeFont timeFont = ResourceRegistry.JelloLightFont12;
+        TrueTypeFont nameFont = ResourceRegistry.JelloLightFont20;
+        TrueTypeFont timeFont = ResourceRegistry.JelloLightFont18;
         float iconX = flipped ? centerX - LIST_OFFSET : centerX + LIST_OFFSET;
         int rows = Math.min(effects.size(), MAX_ROWS);
         for (int row = 0; row < rows; row++) {
             MobEffectInstance effect = effects.get(row);
             float rowY = LIST_TOP + row * ROW_HEIGHT;
-            float iconY = rowY + 12.0F;
+            float iconY = rowY + 19.0F;
 
             int rgb = effect.getEffect().value().getColor() & 0xFFFFFF;
             beginShapes();
-            ellipse(iconX, iconY, ICON_RADIUS, ICON_RADIUS, this.faded(0x80000000 | rgb), this.faded(0x80000000 | rgb));
+            ellipse(iconX, iconY, ICON_RADIUS, ICON_RADIUS, this.faded(0x99000000 | rgb), this.faded(0x99000000 | rgb));
             endShapes();
             Texture icon = this.icon(effect);
             if (icon != null) {
@@ -389,18 +438,26 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
 
             String name = effectName(effect);
             String time = effect.isInfiniteDuration() ? "" : formatTicks(effect.getDuration());
-            float textX = flipped ? iconX - ICON_RADIUS - 5.0F : iconX + ICON_RADIUS + 5.0F;
-            RenderUtil.drawString(nameFont, flipped ? textX - nameFont.getWidth(name) : textX, rowY, name, this.faded(0xF0FFFFFF));
+            float textX = flipped ? iconX - ICON_RADIUS - 8.0F : iconX + ICON_RADIUS + 8.0F;
+            this.shadowedString(nameFont, flipped ? textX - nameFont.getWidth(name) : textX, rowY, name, 0xFFFFFFFF);
             if (!time.isEmpty()) {
-                RenderUtil.drawString(timeFont, flipped ? textX - timeFont.getWidth(time) : textX, rowY + 13.0F, time, this.faded(0x99FFFFFF));
+                this.shadowedString(timeFont, flipped ? textX - timeFont.getWidth(time) : textX, rowY + 20.0F, time, 0xBFFFFFFF);
             }
         }
 
         if (effects.size() > MAX_ROWS) {
             String more = "+" + (effects.size() - MAX_ROWS);
             float y = LIST_TOP + MAX_ROWS * ROW_HEIGHT + 2.0F;
-            RenderUtil.drawString(timeFont, iconX - timeFont.getWidth(more) / 2.0F, y, more, this.faded(0x99FFFFFF));
+            this.shadowedString(timeFont, iconX - timeFont.getWidth(more) / 2.0F, y, more, 0xBFFFFFFF);
         }
+    }
+
+    /** Text with a soft drop shadow (two faint offset copies), so light text reads on sand, snow or sky. */
+    private void shadowedString(TrueTypeFont font, float x, float y, String text, int argb) {
+        int alpha = argb >>> 24;
+        RenderUtil.drawString(font, x + 1.5F, y + 2.0F, text, this.faded(Math.round(alpha * 0.18F) << 24));
+        RenderUtil.drawString(font, x + 1.0F, y + 1.0F, text, this.faded(Math.round(alpha * 0.42F) << 24));
+        RenderUtil.drawString(font, x, y, text, this.faded(argb));
     }
 
     /** The effect's vanilla icon ({@code textures/mob_effect/...}) as a texture, or null if it has none. */
@@ -456,17 +513,17 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
     // Sneaking chip
 
     private void drawSneakingChip(float centerX) {
-        TrueTypeFont font = ResourceRegistry.JelloLightFont12;
+        TrueTypeFont font = ResourceRegistry.JelloLightFont18;
         String text = "Sneaking";
-        float width = font.getWidth(text) + 16.0F;
-        float height = 15.0F;
+        float width = font.getWidth(text) + 26.0F;
+        float height = 26.0F;
         float x = centerX - width / 2.0F;
-        float y = FLOOR_Y + 13.0F;
+        float y = FLOOR_Y + 24.0F;
         beginShapes();
-        roundedRect(x, y, width, height, height / 2.0F, this.faded(0x700E1116));
-        roundedOutline(x, y, width, height, height / 2.0F, this.faded(0x30FFFFFF));
+        roundedRect(x, y, width, height, height / 2.0F, this.faded(0x8C0E1116));
+        roundedOutline(x, y, width, height, height / 2.0F, this.faded(0x40FFFFFF));
         endShapes();
-        RenderUtil.drawString(font, centerX - font.getWidth(text) / 2.0F, y + (height - font.getHeight()) / 2.0F, text, this.faded(0xE6FFFFFF));
+        RenderUtil.drawString(font, centerX - font.getWidth(text) / 2.0F, y + (height - font.getHeight()) / 2.0F, text, this.faded(0xF2FFFFFF));
     }
 
     // -------------------------------------------------------------------------------------------------------------
@@ -478,11 +535,12 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
         return alpha << 24 | argb & 0xFFFFFF;
     }
 
-    /** Shade model before {@link #beginShapes}: the HUD normally runs flat, which would paint a gradient fan its rim colour. */
-    private static int previousShadeModel = GL11.GL_FLAT;
-
+    /**
+     * Shapes are blended, untextured and smooth-shaded (the HUD runs flat, which would paint a gradient fan its rim
+     * colour); {@link #endShapes} goes back to textured, flat drawing for the text, and {@link GlSnapshot} restores the
+     * rest after the element.
+     */
     private static void beginShapes() {
-        previousShadeModel = GL11.glGetInteger(GL11.GL_SHADE_MODEL);
         GL11.glShadeModel(GL11.GL_SMOOTH);
         RenderSystem116.enableBlend();
         RenderSystem116.disableTexture();
@@ -490,7 +548,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
     }
 
     private static void endShapes() {
-        GL11.glShadeModel(previousShadeModel);
+        GL11.glShadeModel(GL11.GL_FLAT);
         RenderSystem116.enableTexture();
         RenderSystem116.disableBlend();
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);

@@ -456,10 +456,11 @@ The 1.16 Spotlight (modules only, no key) and the newer Command Palette (` key) 
 
 ## CR-M7-1: Info HUD player model redesign, `GuiBridge.drawEntityState` with an alpha (M7, 2026-12-13)
 - **Bridge (lane B's `compat.gl`, additive):** `GuiBridge.drawEntityState(x, y, scale, state, boxHeight, extraRotation, float alpha)`. At alpha 1 it is the existing call (the old overload now delegates to it). Below 1 it submits a `compat.gl.GuiEntityAlphaPip.State`. That new picture-in-picture renderer draws the model as vanilla's `GuiEntityRenderer` does, then blits it with a premultiplied colour of that alpha. Nothing else in the package changed.
+- **Bridge queries (lane B's `GL11`, additive):** `glGetInteger` answers the GL14 enums `GL_BLEND_SRC_RGB`, `GL_BLEND_DST_RGB`, `GL_BLEND_SRC_ALPHA` and `GL_BLEND_DST_ALPHA` (new constants in `GL11`). This lets a HUD element save the separate blend factors and restore them after drawing.
 - **Mixins (`sigma.misc`):**
   - `PictureInPictureRendererAccessor` (`textureView`) lets the renderer blit its own texture.
   - `GameRendererPlayerModelMixin` registers the renderer at the point where `render.GameRendererMixin` registers `GuiItemPip`.
 - **Info HUD (M6's module, by the integrator's task):**
   - The name and the four settings are unchanged, and so is the `sigma.infohud` block (the coordinates).
-  - The player model is a new HUD element, `sigma.infohud.player` ("Player Model", 160 x 230, bottom left), described in `InfoHudPlayerModel`'s javadoc.
+  - The player model is a new HUD element, `sigma.infohud.player` ("Player Model", 384 x 440, bottom left), described in `InfoHudPlayerModel`'s javadoc.
   - Its default HUD look differs from 1.16, so lane V's jello-world static shots (Info HUD is a default module there) change.
