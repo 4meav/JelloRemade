@@ -94,6 +94,8 @@ public final class M1DevCheck {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = System.getenv("SIGMA_M1_TEST") != null;
     private static final @Nullable String OUT_DIR = System.getenv("SIGMA_M1_TEST_OUT");
+    /** {@code SIGMA_M1_TEST=hud}: only the round-2 HUD scene ({@link M1HudScene}), for its screenshots. */
+    private static final boolean HUD_SCENE = "hud".equals(System.getenv("SIGMA_M1_TEST"));
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
 
     private enum Phase { START, LOADING, SETTLE, RUN, DONE }
@@ -143,11 +145,13 @@ public final class M1DevCheck {
                 }
                 case SETTLE -> {
                     if (++phaseTicks >= 60) {
-                        for (Class<? extends Module> type : M1_MODULES) {
-                            Client.getInstance().getModule(type).setEnabled(false);
+                        if (!HUD_SCENE) {
+                            for (Class<? extends Module> type : M1_MODULES) {
+                                Client.getInstance().getModule(type).setEnabled(false);
+                            }
+                            record(mc, listenerErrors.isEmpty(), "No world: M1 modules turned on at the title screen stay on through the"
+                                    + " world load and 60 ticks in it" + listenerErrorText());
                         }
-                        record(mc, listenerErrors.isEmpty(), "No world: M1 modules turned on at the title screen stay on through the"
-                                + " world load and 60 ticks in it" + listenerErrorText());
                         listenerErrors.clear();
                         EventBus.register(new PacketLog());
                         plan();
@@ -182,11 +186,13 @@ public final class M1DevCheck {
         }
 
         watchListenerErrors();
-        noWorldCheck(mc);
-        // Then leave every M1 module on (default modes) through the world load, as after turning them on in the
-        // main-menu ClickGUI: login packets arrive before there is a player.
-        for (Class<? extends Module> type : M1_MODULES) {
-            Client.getInstance().getModule(type).setEnabled(true);
+        if (!HUD_SCENE) {
+            noWorldCheck(mc);
+            // Then leave every M1 module on (default modes) through the world load, as after turning them on in the
+            // main-menu ClickGUI: login packets arrive before there is a player.
+            for (Class<? extends Module> type : M1_MODULES) {
+                Client.getInstance().getModule(type).setEnabled(true);
+            }
         }
 
         LevelSettings settings = new LevelSettings("M1 test", GameType.SURVIVAL,
@@ -251,6 +257,10 @@ public final class M1DevCheck {
     // Scenarios
 
     private static void plan() {
+        if (HUD_SCENE) {
+            M1HudScene.plan();
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         add("setup", () -> cmd("time set day", "weather clear", "kill @e[type=!player]", "clear @s", "tp @s ~ ~ ~ 0 0"), null, 30, false);
 
@@ -641,7 +651,7 @@ public final class M1DevCheck {
             BowAimbot.class, AntiBot.class, Teams.class, AutoLog.class);
 
     /** Exceptions the event bus logged (and swallowed) from M1 listeners. */
-    private static final List<String> listenerErrors = new CopyOnWriteArrayList<>();
+    static final List<String> listenerErrors = new CopyOnWriteArrayList<>();
 
     private static void watchListenerErrors() {
         LoggerContext context = (LoggerContext) LogManager.getContext(false);
@@ -668,7 +678,7 @@ public final class M1DevCheck {
 
     private static boolean errorWatchWorks;
 
-    private static String listenerErrorText() {
+    static String listenerErrorText() {
         return listenerErrors.isEmpty() ? "" : " (listeners threw: " + String.join("; ", listenerErrors) + ")";
     }
 
@@ -755,7 +765,7 @@ public final class M1DevCheck {
         }
     }
 
-    private static void add(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report) {
+    static void add(String name, Runnable action, @Nullable BooleanSupplier until, int ticks, boolean report) {
         steps.add(new Step(name, action, until, ticks, report));
     }
 
@@ -764,7 +774,7 @@ public final class M1DevCheck {
         };
     }
 
-    private static void cmd(String... commands) {
+    static void cmd(String... commands) {
         LocalPlayer player = Minecraft.getInstance().player;
         for (String command : commands) {
             player.connection.sendCommand(command);
@@ -913,7 +923,7 @@ public final class M1DevCheck {
         return -1;
     }
 
-    private static void enable(Class<? extends Module> type) {
+    static void enable(Class<? extends Module> type) {
         Module module = Client.getInstance().getModule(type);
         module.setEnabled(true);
         if (!module.isEnabled()) {
@@ -925,7 +935,7 @@ public final class M1DevCheck {
         return Client.getInstance().getModule(type).isEnabled();
     }
 
-    private static void disable(Class<? extends Module> type) {
+    static void disable(Class<? extends Module> type) {
         Client.getInstance().getModule(type).setEnabled(false);
     }
 
@@ -952,7 +962,7 @@ public final class M1DevCheck {
         }
     }
 
-    private static void record(Minecraft mc, boolean pass, String what) {
+    static void record(Minecraft mc, boolean pass, String what) {
         String line = (pass ? "PASS " : "FAIL ") + what;
         results.add(line);
         LOGGER.info("[M1TEST] {}", line);
