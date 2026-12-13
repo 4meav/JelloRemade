@@ -71,6 +71,33 @@ directly and the temporary `PendingRender` is deleted. R5 (`drawItem`) is still 
     - Never cull lines or points, including the quads `GlWorld.line` makes for wide lines.
     - `glDisable(GL_CULL_FACE)` turns culling off as in 1.16, and `RenderSystem116` already tracks it.
   - **Also affected,** since they use the same boxes: Search, Projectiles' hit box, StorageESP and Box Outline, and the new M4 boxes (HoleESP, VoidESP, LightOverlay, TunnelESP, ItemESP, LogoutSpots, BlockSelection, BreakIndicators). Their fills get lighter, matching the 1.16 ChestESP fill they were styled after. M4 re-verifies after it lands; no M4 code change is needed.
+- **CR-M4-3 (registry + a note for lane W2), 2026-12-13: the Jello HUD elements (`docs/HUD_ELEMENTS.md`).**
+  - **ModuleRegistry** (frozen; changed for the integrator's task):
+    - The JELLO block gets three modules after AntiCrash, from `gui.jello.hud.`: DangerRadar, TargetCard and
+      DurabilityHalo.
+    - `createLegit` gets the two Legit-safe ones after TabGUI: TargetCard and DurabilityHalo. DangerRadar is left out
+      because it shows mobs and players through walls.
+    - All three are off by default, so the HUD's static shots are unchanged. Lane V's capture filter keeps the ClickGUI
+      and TabGUI rows to the 1.16 ones.
+    - `ModuleRegistryTest`'s Jello count goes from `shared + 21` to `shared + 24`. M4 did not edit the test, since it is
+      frozen.
+  - **HUD.**
+    - Each module registers its own C8 element in its constructor. The ids are `jello.danger-radar`,
+      `jello.target-card` and `jello.durability-halo`.
+    - Sizes are design units times `JelloHud.scale()`, which returns 1 today. **F2's Jello UI scale plugs in there**
+      (one method).
+  - **For W2 (chain triggers).** No chain code was changed.
+    - `DangerRadar.currentThreats()` returns this tick's threats, most urgent first. It is empty while Danger Radar is
+      off.
+    - `DangerRadar.currentThreat(ThreatType)` returns the most urgent threat of one type.
+    - A `Threat` has:
+      - `type()`: MOB, CREEPER, PLAYER, PROJECTILE, LAVA, DROP or LOW_HEALTH;
+      - `urgency()`, from 0 to 1 (0.85 and up is urgent);
+      - `urgent()`, which is true for a fusing creeper or a projectile on its way (drawn red);
+      - `distance()`, `position()` (null for LOW_HEALTH) and `name()`.
+    - Suggested trigger: `ChainTrigger.Kind.DANGER` with the threat type as its amount. It would fire when
+      `currentThreat(type)` becomes non-null (or urgent), like the other edge-triggered kinds.
+    - The scan runs on the client thread and is updated on `EventUpdate`.
 
 ## Lane M3 (player & inventory modules), 2026-12-11
 Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.

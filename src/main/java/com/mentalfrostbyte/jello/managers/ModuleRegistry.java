@@ -50,6 +50,10 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.protect.SoundBlocker());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.protect.PacketCanceller());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.protect.AntiCrash());
+			// Jello HUD elements (lane M4, docs/HUD_ELEMENTS.md; CR-M4-3)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DangerRadar());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.TargetCard());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DurabilityHalo());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -244,6 +248,10 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.InventoryPreview());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.ItemHighlight());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.TabGUI());
+		// Jello HUD elements that are information only (lane M4, docs/HUD_ELEMENTS.md; Danger Radar is left out: it shows
+		// mobs and players through walls)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.TargetCard());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DurabilityHalo());
 
 		// PvP feel.
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.HitSounds());
