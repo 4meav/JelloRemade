@@ -4,7 +4,10 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.managers.FriendManager;
-import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.managers.util.notifs.Notice;
+import com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.EspTargets;
@@ -46,8 +49,8 @@ public class VisualRange extends Module {
         super(ModuleCategory.MISC, "VisualRange", "Tells you when players enter or leave render distance");
         this.registerSetting(this.players = new ModeSetting("Players", "Which players to report", "All", "All", "No friends", "Friends only"));
         this.registerSetting(this.leave = new BooleanSetting("Leave", "Also report players leaving", true));
-        this.registerSetting(this.chat = new BooleanSetting("Chat", "Write it in chat", true));
-        this.registerSetting(this.notification = new BooleanSetting("Notification", "Show a Jello notification", true));
+        this.registerSetting(this.chat = new BooleanSetting("Chat", "Also write it in chat", false));
+        this.registerSetting(this.notification = new BooleanSetting("Notification", "Report it (where: Notifier's Visual range setting)", true));
         this.registerSetting(this.sound = new BooleanSetting("Sound", "Play a ping", false));
     }
 
@@ -116,12 +119,15 @@ public class VisualRange extends Module {
     }
 
     private void report(String name, String verb, String colour) {
-        if (this.chat.getCurrentValue()) {
-            MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " §f" + name + " " + colour + verb + "§7 your render distance");
-        }
+        // One notice (kind RANGE): toast by default, per Notifier's settings; chat when asked for here or there.
+        String chatLine = "§f" + name + " " + colour + verb + "§7 your render distance";
         if (this.notification.getCurrentValue() && Client.getInstance().notificationManager != null) {
-            Client.getInstance().notificationManager.send(new Notification(name,
-                    (verb.equals("entered") ? "Entered" : "Left") + " render distance"));
+            Client.getInstance().notificationManager.post(Notice.of(NoticeKind.RANGE, name,
+                            (verb.equals("entered") ? "Entered" : "Left") + " render distance")
+                    .pill(UxIcons.FRIEND, verb.equals("entered") ? UxRender.ACCENT : UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 2200L)
+                    .chat(chatLine, this.chat.getCurrentValue()));
+        } else if (this.chat.getCurrentValue()) {
+            MinecraftUtil.addChatMessage(CommandManager.CHAT_PREFIX + " " + chatLine);
         }
         if (this.sound.getCurrentValue()) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING,

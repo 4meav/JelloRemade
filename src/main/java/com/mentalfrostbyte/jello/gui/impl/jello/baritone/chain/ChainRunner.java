@@ -440,7 +440,7 @@ public final class ChainRunner implements PathListener {
             PathingService.get().stop();
         }
         LOGGER.info("Chain: stopped ({})", reason);
-        StatusPill.post(UxIcons.STOP, "Chain stopped", reason, UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 2600L);
+        notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, "Chain stopped", reason).pill(UxIcons.STOP, UxRender.mix(UxRender.WHITE, 0xFF000000, 0.35F), 2600L));
     }
 
     /** The countdown's Cancel. */
@@ -591,9 +591,7 @@ public final class ChainRunner implements PathListener {
             }
             case NOTIFY -> {
                 String message = step.target().isBlank() ? "Your chain is done" : step.target();
-                if (Client.getInstance().notificationManager != null) {
-                    Client.getInstance().notificationManager.send(new Notification(this.name != null ? this.name : "Chain", message));
-                }
+                notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, this.name != null ? this.name : "Chain", message).pill(UxIcons.INFO, UxRender.ACCENT, 3200L));
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.2F));
                 this.complete(true, "Notified");
                 return null;
@@ -662,9 +660,10 @@ public final class ChainRunner implements PathListener {
         this.track = Track.NONE;
         String title = this.name != null ? this.name : "Chain";
         if (this.lastOk) {
-            StatusPill.post(UxIcons.CHECK, title + " finished", this.slots.size() + " step" + (this.slots.size() == 1 ? "" : "s") + " done", UxRender.GREEN, 3200L);
+            notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, title + " finished", this.slots.size() + " step" + (this.slots.size() == 1 ? "" : "s") + " done")
+                    .pill(UxIcons.CHECK, UxRender.GREEN, 3200L));
         } else {
-            StatusPill.post(UxIcons.ALERT, title + " ended early", this.lastNote, UxRender.RED, 4200L);
+            notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice.of(com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind.CHAIN, title + " ended early", this.lastNote).pill(UxIcons.ALERT, UxRender.RED, 4200L));
         }
         LOGGER.info("Chain: finished ({})", this.lastOk ? "ok" : this.lastNote);
     }
@@ -1013,5 +1012,19 @@ public final class ChainRunner implements PathListener {
             }
         }
         return null;
+    }
+
+    /**
+     * A chain notice through M6's NotificationManager (kind CHAIN: toast by default, per Notifier's settings); a click
+     * on the toast opens the chain screen.
+     */
+    private static void notice(com.mentalfrostbyte.jello.managers.util.notifs.Notice notice) {
+        notice.onClick(() -> ChainScreen.open(false));
+        com.mentalfrostbyte.jello.managers.NotificationManager notifications = Client.getInstance().notificationManager;
+        if (notifications != null) {
+            notifications.post(notice);
+        } else {
+            StatusPill.post(notice.pillIcon, notice.title, notice.detail.isEmpty() ? null : notice.detail, notice.pillColor, notice.pillMs);
+        }
     }
 }
