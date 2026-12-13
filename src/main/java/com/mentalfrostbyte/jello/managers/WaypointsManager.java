@@ -153,6 +153,34 @@ public class WaypointsManager extends Manager {
 		return this.mapTiles.revision();
 	}
 
+	/**
+	 * Lane W2: chunks whose map image changed after revision {@code since}, into {@code out}; -1 when a whole image
+	 * must be fetched instead. See {@link MapTiles#changesSince}.
+	 */
+	public int getMapChangesSince(int since, long[] out) {
+		return this.mapTiles.changesSince(since, out);
+	}
+
+	/** Lane W2: one chunk's map image in the current dimension (16x16 RGB, rows along X), or null if not sampled. */
+	public byte @Nullable [] getMapChunk(long chunkKey) {
+		if (MinecraftUtil.mc.level == null) {
+			return null;
+		}
+		return this.mapTiles.tile(MinecraftUtil.mc.level.dimension(), chunkKey);
+	}
+
+	/**
+	 * Lane W2: the chunk images of a {@link #getMapImage} window, for {@link MapTiles#assemble} on another thread.
+	 * False when no world is loaded.
+	 */
+	public boolean collectMapWindow(ChunkPos centre, int sizeChunks, byte[][] out) {
+		if (MinecraftUtil.mc.level == null) {
+			return false;
+		}
+		this.mapTiles.collect(MinecraftUtil.mc.level.dimension(), centre, sizeChunks, out);
+		return true;
+	}
+
 	/** Samples the loaded chunks again over the next ticks (after terrain changed). */
 	public void refreshMap() {
 		this.mapTiles.refresh();

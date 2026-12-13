@@ -27,6 +27,7 @@ import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
+import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -83,12 +84,25 @@ public final class W2DevHarness {
     private static final boolean TRIGGERS = "triggers".equals(System.getenv("SIGMA_W2_TEST"));
     /** Map polish: the mini-map with the route and an edge arrow, the full map's right-click menu, Layers and a hover card. */
     private static final boolean MAPS = "maps".equals(System.getenv("SIGMA_W2_TEST"));
+    /** Frame-time profiling (W2Perf): join, fresh chunks, Jello Maps, the mini-map; without and with the render modules. */
+    private static final boolean PERF = W2Perf.ENABLED;
+    private static final Path PERF_OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_PERF_OUT", "run/w2dev-perf"));
+    /** The main render, HUD and chunk-scanning modules, on for the second perf pass. */
+    private static final String[] PERF_MODULES = {"ChestESP", "ItemESP", "HoleESP", "Tracers", "NameTags", "Search", "XRay", "Blur",
+            "TunnelESP", "TrailFinder", "StashFinder", "NewChunks", "Breadcrumbs", "Waypoints", "ActiveMods", "TabGUI", "Coords",
+            "Info HUD", "Compass", "KeyStrokes", "MiniMap"};
+    private static int perfPass;
+    private static String perfWorld = "";
+    private static boolean perfDragging;
+    private static boolean perfFinished;
+    /** The PERF_MODULES (and MiniMap) states before the run, put back at the end: the dev profile is saved on quit. */
+    private static final java.util.Map<String, Boolean> perfInitial = new java.util.LinkedHashMap<>();
     private static boolean depositShot;
     private static @Nullable BlockPos chestPos;
     private static boolean waitShot;
     private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "D:/Projects/SigmaRemade-progress/w2"));
     private static final String HUT = "w2dev/hut.schem";
-    private static final int TIMEOUT_TICKS = 20 * 60 * 8;
+    private static final int TIMEOUT_TICKS = 20 * 60 * (W2Perf.ENABLED ? 16 : 8);
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HHmm");
     /** Optional suffix for the PNG names, e.g. the window size of this run. */
     private static final String TAG = System.getenv().getOrDefault("SIGMA_W2_TEST_TAG", "");
@@ -172,10 +186,11 @@ public final class W2DevHarness {
             case 1 -> {
                 deleteOldWorlds(mc);
                 String name = "w2dev-" + LocalTime.now().format(DateTimeFormatter.ofPattern("HHmmss"));
+                perfWorld = name;
                 LevelSettings settings = new LevelSettings(name, GameType.SURVIVAL,
                         new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
                 mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(20261211L, false, false),
-                        provider -> provider.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+                        provider -> provider.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(PERF ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(),
                         new TitleScreen());
                 next(20);
             }
@@ -187,6 +202,11 @@ public final class W2DevHarness {
                 LOGGER.info("[W2 harness] pathing backend: {} (available {})", PathingService.get().backendName(), PathingService.get().isAvailable());
                 for (Waypoint waypoint : WaypointStore.current().all()) {
                     before.add(waypoint.id());
+                }
+                if (PERF) {
+                    step = 199;
+                    next(0);
+                    return;
                 }
                 if (MAPS) {
                     BlockPos me = mc.player.blockPosition();
@@ -697,6 +717,106 @@ public final class W2DevHarness {
                 step = 98;
                 next(5);
             }
+            // ---- perf (TODO(release-remove)): each pass rejoins, flies into fresh chunks, uses Jello Maps, then the mini-map ----
+            case 200 -> {
+                if (perfPass == 0) {
+                    // uncapped, so frame times show the cost (the dev options cap at 120 with vsync); not saved
+                    mc.options.framerateLimit().set(260);
+                    mc.options.enableVsync().set(false);
+                    mc.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
+                    LOGGER.info("[W2 perf] render distance {}, simulation distance {}, heap max {} MB", mc.options.getEffectiveRenderDistance(),
+                            mc.options.simulationDistance().get(), Runtime.getRuntime().maxMemory() >> 20);
+                    // the "off" pass: every measured module off, whatever the dev profile has on
+                    for (String name : PERF_MODULES) {
+                        var module = Client.getInstance().moduleManager.getModuleByName(name);
+                        if (module != null) {
+                            perfInitial.put(name, module.isEnabled());
+                            module.setEnabled(false);
+                        }
+                    }
+                    W2Perf.startRecording();
+                    next(200); // warm-up: the spawn area, the JIT
+                } else {
+                    next(0);
+                }
+            }
+            case 201 -> {
+                mc.disconnectFromWorld(Component.literal("W2 perf"));
+                next(20);
+            }
+            case 202 -> {
+                if (mc.level != null || mc.getSingleplayerServer() != null) {
+                    return;
+                }
+                LOGGER.info("[W2 perf] rejoining {}", perfWorld);
+                mc.createWorldOpenFlows().openWorld(perfWorld, () -> {
+                });
+                next(0);
+            }
+            case 203 -> {
+                if (mc.player == null || mc.level == null) {
+                    return;
+                }
+                W2Perf.begin(perfLabel("join"));
+                next(300);
+            }
+            case 204 -> {
+                W2Perf.end();
+                cmd(mc, "gamemode creative");
+                W2Perf.begin(perfLabel("teleport+fly"));
+                int far = perfPass == 0 ? 40000 : -40000;
+                cmd(mc, "tp @s " + far + " 200 " + far);
+                next(10);
+            }
+            case 205 -> {
+                perfFly(mc, 1.6, 0.0);
+                if (stepTicks >= 500) {
+                    W2Perf.end();
+                    mc.gui.setScreen(new MapsHolder(Component.literal("Jello Maps")));
+                    W2Perf.begin(perfLabel("map"));
+                    next(0);
+                }
+            }
+            case 206 -> {
+                // the player keeps flying (chunks stream in); every second: zoom out, jump far, zoom in, or a mouse drag
+                perfFly(mc, 1.6, 0.0);
+                perfMap(mc, stepTicks);
+                if (stepTicks >= 480) {
+                    W2Perf.end();
+                    mc.gui.setScreen(null);
+                    var mini = Client.getInstance().moduleManager.getModuleByName("MiniMap");
+                    mini.setEnabled(true);
+                    W2Perf.begin(perfLabel("minimap"));
+                    next(0);
+                }
+            }
+            case 207 -> {
+                perfFly(mc, 0.0, 3.0);
+                if (stepTicks >= 400) {
+                    W2Perf.end();
+                    if (perfPass == 0) {
+                        Client.getInstance().moduleManager.getModuleByName("MiniMap").setEnabled(false);
+                        StringBuilder on = new StringBuilder();
+                        for (String name : PERF_MODULES) {
+                            var module = Client.getInstance().moduleManager.getModuleByName(name);
+                            if (module != null) {
+                                module.setEnabled(true);
+                                on.append(name).append(' ');
+                            }
+                        }
+                        LOGGER.info("[W2 perf] modules on: {}", on.toString().trim());
+                        perfPass = 1;
+                        step = 199;
+                        next(40);
+                    } else {
+                        W2Perf.finish(PERF_OUT, TAG.isEmpty() ? "run" : TAG.replace("-", ""));
+                        perfFinished = true;
+                        perfRestoreModules();
+                        step = 98;
+                        next(10);
+                    }
+                }
+            }
             case 160 -> {
                 LOGGER.info("[W2 harness] maps: route {} goal {}", RouteOverlay.current() == null ? "none"
                         : RouteOverlay.current().points().size() + " points, planned " + RouteOverlay.current().planned(), RouteOverlay.goal());
@@ -852,11 +972,87 @@ public final class W2DevHarness {
                 next(5);
             }
             default -> {
+                if (PERF && step == 99 && !perfFinished) {
+                    perfRestoreModules();
+                    W2Perf.end();
+                    W2Perf.finish(PERF_OUT, "failed");
+                }
                 LOGGER.info("[W2 harness] done, quitting");
                 Routines.deleteDevFile();
                 mc.stop();
                 step = 100;
                 wait = Integer.MAX_VALUE;
+            }
+        }
+    }
+
+    private static void perfRestoreModules() {
+        perfInitial.forEach((name, enabled) -> {
+            var module = Client.getInstance().moduleManager.getModuleByName(name);
+            if (module != null && module.isEnabled() != enabled) {
+                module.setEnabled(enabled);
+            }
+        });
+    }
+
+    private static String perfLabel(String what) {
+        return (perfPass == 0 ? "off " : "on  ") + what;
+    }
+
+    /** Flies at a fixed speed in blocks per tick (creative, no collisions), at y 200. */
+    private static void perfFly(Minecraft mc, double dx, double dz) {
+        var player = mc.player;
+        if (player == null) {
+            return;
+        }
+        player.getAbilities().flying = true;
+        player.setDeltaMovement(0.0, 0.0, 0.0);
+        player.setPos(player.getX() + dx, 200.0, player.getZ() + dz);
+    }
+
+    /** One second of map use per phase: zoom out fully, jump 300 blocks away, zoom in, a mouse drag across the map. */
+    private static void perfMap(Minecraft mc, int t) {
+        if (!(mc.gui.screen() instanceof MapsHolder) || !(root() instanceof MapsScreen)) {
+            return;
+        }
+        UxMapFrame ux = uxFrame();
+        MapFrame frame = mapFrame();
+        double cx = frame.method13271() + frame.getWidthA() / 2.0, cy = frame.method13272() + frame.getHeightA() / 2.0;
+        int phase = t / 20 % 4, at = t % 20;
+        long handle = mc.getWindow().handle();
+        MouseButtonInfo left = new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0);
+        switch (phase) {
+            case 0 -> {
+                if (at == 0) {
+                    ux.view().zoomTo(33, 0, 0);
+                }
+            }
+            case 1 -> {
+                if (at == 0) {
+                    double angle = t * 0.7;
+                    ux.view().flyTo(mc.player.getX() + Math.cos(angle) * 300, mc.player.getZ() + Math.sin(angle) * 300);
+                }
+            }
+            case 2 -> {
+                if (at == 0) {
+                    ux.view().zoomTo(8, 0, 0);
+                }
+            }
+            default -> {
+                if (at == 0) {
+                    mc.mouseHandler.onMove(handle, cx, cy, 0.0, 0.0);
+                    mc.mouseHandler.onButton(handle, left, 1);
+                    perfDragging = true;
+                } else if (at < 15 && perfDragging) {
+                    double x = cx - at * 24, y = cy - at * 10;
+                    mc.mouseHandler.onMove(handle, x, y, 0.0, 0.0);
+                    if (mc.mouseHandler.xpos() != x || mc.mouseHandler.ypos() != y) {
+                        setCursor(mc, x, y);
+                    }
+                } else if (perfDragging) {
+                    mc.mouseHandler.onButton(handle, left, 0);
+                    perfDragging = false;
+                }
             }
         }
     }

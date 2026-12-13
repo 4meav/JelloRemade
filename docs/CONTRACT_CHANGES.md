@@ -467,3 +467,28 @@ By the user's request the Spotlight leaves the exact 1.16 bar for a rounder, mac
 - **`RenderUtil.drawRoundedRect(x, y, w, h, radius, int color)`: unchanged.** Checked: the compat draws its corner points as smooth discs (a 1 px coverage ramp, about 170 segments at radius 22, no point-size limit), clipped by scissors in framebuffer pixels, so it is smooth at rest at radius 22 and 12 at any GUI scale. The Spotlight no longer uses it, because a GL point's size ignores the modelview: under the open scale its corners would not shrink with the body. The bar and card draw with `UxRender.round` (one anti-aliased polygon that follows the matrix).
 - **`SpotlightDialog`** no longer draws the shadows (the screen draws them under the bar and the card together); `draw`'s alpha now fades its body, icon and ghost too.
 - **Harness:** `SpotlightScreen.devTimeScale` slows the Spotlight's animations for screenshots (TODO(release-remove)); the spotlight scenario captures a frame mid-open and mid-"Show N more".
+## Lane W2: map and module frame times, 2026-12-13
+Measured with JFR before changing anything. Visuals and behaviour stay the same. All changes are additive or internal.
+- **W1 `waypoint/impl/MapTiles` (internal plus additive):**
+  - `revision()` now changes only when a chunk's image really changed (a new tile, or different bytes). Resampling the same pixels no longer bumps it. This matters because `refresh()` runs every frame while the map is pressed.
+  - The changes are logged: `changesSince(int since, long[] out)` returns the changed chunk keys, or -1 when a whole image is needed (log overrun, before a reset, or `out` too small).
+  - New: `tile(dim, key)`, `collect(dim, centre, size, byte[][])` and a static `assemble(byte[][], size, ByteBuffer)`. `image()` is built from these and its output is unchanged (`MapTilesTest` passes).
+  - Sampling is allocation-free: a mutable position, and the colour/shade arithmetic is bit-identical to `new Color(...)` and `RenderUtil2.blendColor`. Sets use fastutil.
+  - The ring loop visits only each ring's border, in the same order.
+- **W1 `WaypointsManager` (additive):** `getMapChangesSince`, `getMapChunk` and `collectMapWindow`, forwarding to the above.
+- **`W2Services` (additive):** `mapChangesSince`, `mapChunk` and `mapWindow`.
+- **M4 `NewChunks`:** boxes outside the view are skipped using a conservative frustum test (new `worldrender/ViewCull`, which reads the world-pass matrices through `glGetFloatv`). Such boxes draw no pixel. When every box in range is skipped, the GL state a drawn box leaves is set anyway.
+- **M4 `worldrender/BlockEntityTracker.loaded()`:** skips chunks with no block entities and copies entry by entry (no `addAll` temporary array). The result is the same list.
+- **M4 `TunnelESP` scan (same results):**
+  - An open block whose floor is not a wall is passed over with one lookup instead of four run tests.
+  - The run tests use one mutable position (no `BlockPos.relative` garbage).
+  - No new chunk is started after 2 ms of scanning in a tick (the first chunk always runs).
+- **UX `UxMapFrame` / `MapTexture` (W2-owned since the map polish):**
+  - Chunks sampled while the map is open are patched in with `glTexSubImage2D`, 16x16 each, up to 32 per frame (new `MapTexture.uploadRegion`). Before, the whole image was refetched and re-uploaded every 10 frames.
+  - At the margin's edge the next image is assembled on a worker and swapped in when ready.
+  - Image buffers are reused.
+  - The image is still fetched on the spot whenever the one on the GPU would not cover the view.
+- **Harness only (TODO(release-remove)):**
+  - `mixin/w2dev/W2Perf` adds frame timing, a stall watchdog and JFR. A `runTick` HEAD hook in `MinecraftW2DevMixin` drives it.
+  - `SIGMA_W2_TEST=perf` scenarios are in `W2DevHarness`.
+  - It is inert unless `SIGMA_W2_TEST=perf`.

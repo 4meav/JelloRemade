@@ -93,6 +93,24 @@ public final class W2Services {
         return manager == null ? 0 : manager.getMapRevision();
     }
 
+    /** Chunks whose map image changed after revision {@code since}, into {@code out}; -1 means fetch a whole image. */
+    public static int mapChangesSince(int since, long[] out) {
+        var manager = Client.getInstance().waypointsManager;
+        return manager == null ? -1 : manager.getMapChangesSince(since, out);
+    }
+
+    /** One chunk's map image (16x16 RGB, rows along X), or null if not sampled. */
+    public static byte @Nullable [] mapChunk(long chunkKey) {
+        var manager = Client.getInstance().waypointsManager;
+        return manager == null ? null : manager.getMapChunk(chunkKey);
+    }
+
+    /** The chunk images of a {@link #mapTile} window (for building the image on another thread); false without a world. */
+    public static boolean mapWindow(ChunkPos centre, int size, byte[][] out) {
+        var manager = Client.getInstance().waypointsManager;
+        return manager != null && manager.collectMapWindow(centre, size, out);
+    }
+
     /** Samples the loaded chunks again so the map re-renders (upstream {@code waypointsManager.field36375.clear()}). */
     public static void refreshMap() {
         var manager = Client.getInstance().waypointsManager;
