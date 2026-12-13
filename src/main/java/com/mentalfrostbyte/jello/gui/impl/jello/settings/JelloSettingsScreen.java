@@ -54,6 +54,9 @@ import org.newdawn.slick.TrueTypeFont;
  * Not shown, because the setting does not exist: a "Main menu" category (the menu has no background or particle
  * options), an Alt Manager toggle (vanilla has no screen to fall back to), "Animate screens" and a blur level (blur is
  * on or off). Lane F2's Jello UI scale row stays hidden ({@link #UI_SCALE_READY}) until the setting is on main.
+ * <p>
+ * Every size and font runs from a compact layout at Minecraft's default 854x480 window to the design at 1920x1080 and
+ * up ({@link #m}); text too long for its row is cut with "...", and the content scrolls if it is taller than the card.
  */
 public class JelloSettingsScreen extends Screen {
     /** Lane F2's Jello UI scale setting: the row stays hidden until it lands on main. */
@@ -68,35 +71,17 @@ public class JelloSettingsScreen extends Screen {
     private static final int HAIRLINE = 0xFFEDEEF0;
     private static final int KEYCAP = 0xFFF2F3F5;
 
-    private static final TrueTypeFont TITLE = ResourceRegistry.JelloMediumFont50;
-    private static final TrueTypeFont SUBTITLE = ResourceRegistry.JelloLightFont20;
-    private static final TrueTypeFont CATEGORY = ResourceRegistry.JelloLightFont25;
-    private static final TrueTypeFont FOOTER = ResourceRegistry.JelloLightFont18;
-    private static final TrueTypeFont HEADING = ResourceRegistry.JelloLightFont36;
-    private static final TrueTypeFont DESCRIPTION = ResourceRegistry.JelloLightFont20;
-    private static final TrueTypeFont LABEL = ResourceRegistry.JelloLightFont25;
-    private static final TrueTypeFont SUBLINE = ResourceRegistry.JelloLightFont18;
-    private static final TrueTypeFont LINK = ResourceRegistry.JelloLightFont20;
+    private static final int[] LIGHT_SIZES = {12, 14, 18, 20, 24, 25, 28, 36, 40, 50};
+    private static final TrueTypeFont[] LIGHT = {ResourceRegistry.JelloLightFont12, ResourceRegistry.JelloLightFont14,
+            ResourceRegistry.JelloLightFont18, ResourceRegistry.JelloLightFont20, ResourceRegistry.JelloLightFont24, ResourceRegistry.JelloLightFont25,
+            ResourceRegistry.JelloLightFont28, ResourceRegistry.JelloLightFont36, ResourceRegistry.JelloLightFont40, ResourceRegistry.JelloLightFont50};
+    private static final int[] MEDIUM_SIZES = {20, 25, 40, 50};
+    private static final TrueTypeFont[] MEDIUM = {ResourceRegistry.JelloMediumFont20, ResourceRegistry.JelloMediumFont25,
+            ResourceRegistry.JelloMediumFont40, ResourceRegistry.JelloMediumFont50};
 
-    private static final int CARD_W = 1320;
-    private static final int CARD_H = 794;
-    private static final int CARD_R = 14;
-    private static final int COLUMN_W = 300;
-    private static final int CATEGORY_TOP = 30;
-    private static final int CATEGORY_H = 60;
-    private static final int CATEGORY_STEP = 61;
-    private static final int CONTENT_LEFT = 52;
-    private static final int CONTENT_RIGHT = 50;
-    private static final int ROWS_TOP = 146;
-    private static final int THUMB_W = 144;
-    private static final int THUMB_R = 7;
-    private static final int THUMB_ROW = 100;
-    private static final int ROW = 82;
-    private static final int HEADER_ROW = 44;
-    private static final int NOTE_ROW = 56;
-    private static final int CHECK = 34;
+    /** The compact sizes of {@link #m} are for Minecraft's default window, 854x480; the full ones for 1920x1080. */
+    private static final float SMALL = 480.0F / 1080.0F;
     private static final int FADE_MS = 220;
-    private static final int FADE_RISE = 10;
 
     private static final int THUMB_NONE = 0;
     private static final int THUMB_MULTIPLAYER = 1;
@@ -140,6 +125,8 @@ public class JelloSettingsScreen extends Screen {
         final String description;
         final List<Row> rows = new ArrayList<>();
         boolean resettable;
+        /** Where the rows end, from the card's top. */
+        int bottom;
 
         Category(String name, String description) {
             this.name = name;
@@ -153,13 +140,6 @@ public class JelloSettingsScreen extends Screen {
     private final List<Category> categories = new ArrayList<>();
     private int current;
     private long switchedAt;
-    private final int cardX;
-    private final int cardY;
-    private final int cardW;
-    private final int cardH;
-    private final int contentX;
-    private final int contentRight;
-    private final int thumbH;
     private final String footerVersion;
     private String spotlightKey = "";
     private int mouseX;
@@ -174,6 +154,71 @@ public class JelloSettingsScreen extends Screen {
     private @Nullable JelloCheck mainMenuBox;
     private @Nullable JelloMultiplayerScreen multiplayerPreview;
     private @Nullable MainMenuScreen menuPreview;
+    private float scroll;
+    private float scrollTarget;
+
+    // Sizes for this window (measure()): 0 <= k <= 1 from 854x480 to 1920x1080.
+    private float k;
+    private TrueTypeFont titleFont;
+    private TrueTypeFont subtitleFont;
+    private TrueTypeFont categoryFont;
+    private TrueTypeFont footerFont;
+    private TrueTypeFont headingFont;
+    private TrueTypeFont descriptionFont;
+    private TrueTypeFont labelFont;
+    private TrueTypeFont sublineFont;
+    private TrueTypeFont linkFont;
+    private int cardX;
+    private int cardY;
+    private int cardW;
+    private int cardH;
+    private int cardR;
+    private int titleUp;
+    private int escUp;
+    private int subtitleUp;
+    private int columnW;
+    private int categoryTop;
+    private int categoryH;
+    private int categoryStep;
+    private int categoryTextX;
+    private int footerUp1;
+    private int footerUp2;
+    private int contentX;
+    private int contentRight;
+    private int headingY;
+    private int descriptionY;
+    private int rowsTop;
+    private int thumbW;
+    private int thumbH;
+    private int thumbR;
+    private int thumbRow;
+    private int thumbGap;
+    private int thumbLabelY;
+    private int thumbSubY;
+    private int rowH;
+    private int labelY;
+    private int subY;
+    private int headerRow;
+    private int headerGap;
+    private int headerTextY;
+    private int noteRow;
+    private int noteTextY;
+    private int hairlineUp;
+    private int check;
+    private int checkVisual;
+    private int sideY;
+    private int resetUp;
+    private int textGap;
+    private int capPad;
+    private int capGap;
+    private int capY;
+    private int capH;
+    private int capR;
+    private int capTextX;
+    private int capTextY;
+    private int rise;
+    private int hitUp;
+    private int hitDown;
 
     public JelloSettingsScreen() {
         super("Jello Settings");
@@ -188,15 +233,7 @@ public class JelloSettingsScreen extends Screen {
             ClientTickEvents.END_CLIENT_TICK.register(JelloSettingsScreen::tickActive);
         }
 
-        int w = this.getWidthA();
-        int h = this.getHeightA();
-        this.cardW = Math.min(CARD_W, w - 160);
-        this.cardH = Math.max(420, Math.min(CARD_H, h - 274));
-        this.cardX = (w - this.cardW) / 2;
-        this.cardY = Math.max(150, (h - this.cardH) / 2 + 71);
-        this.contentX = this.cardX + COLUMN_W + CONTENT_LEFT;
-        this.contentRight = this.cardX + this.cardW - CONTENT_RIGHT;
-        this.thumbH = Math.round(THUMB_W * (float) h / (float) Math.max(1, w));
+        this.measure(this.getWidthA(), this.getHeightA());
         this.footerVersion = "Jello for Sigma " + Client.FULL_VERSION;
 
         GuiManager gui = Client.getInstance().guiManager;
@@ -273,6 +310,126 @@ public class JelloSettingsScreen extends Screen {
     }
 
     // =====================================================================================================
+    // Sizes
+    // =====================================================================================================
+
+    /** A size between its compact value (854x480 window) and its full one (1920x1080 and up). */
+    private int m(int compact, int full) {
+        return Math.round(compact + (full - compact) * this.k);
+    }
+
+    private TrueTypeFont light(int compact, int full) {
+        return nearest(LIGHT_SIZES, LIGHT, compact + (full - compact) * this.k);
+    }
+
+    private TrueTypeFont medium(int compact, int full) {
+        return nearest(MEDIUM_SIZES, MEDIUM, compact + (full - compact) * this.k);
+    }
+
+    private static TrueTypeFont nearest(int[] sizes, TrueTypeFont[] fonts, float size) {
+        int best = 0;
+        for (int i = 1; i < sizes.length; i++) {
+            if (Math.abs(sizes[i] - size) < Math.abs(sizes[best] - size)) {
+                best = i;
+            }
+        }
+        return fonts[best];
+    }
+
+    /** Sizes the card and everything in it to the window; at 1920x1080 and up it is the design as drawn. */
+    private void measure(int w, int h) {
+        float scale = Math.min(w / 1920.0F, h / 1080.0F);
+        this.k = Math.max(0.0F, Math.min(1.0F, (scale - SMALL) / (1.0F - SMALL)));
+        this.titleFont = this.medium(25, 50);
+        this.subtitleFont = this.light(14, 20);
+        this.categoryFont = this.light(18, 25);
+        this.footerFont = this.light(12, 18);
+        this.headingFont = this.light(24, 36);
+        this.descriptionFont = this.light(14, 20);
+        this.labelFont = this.light(18, 25);
+        this.sublineFont = this.light(14, 18);
+        this.linkFont = this.light(14, 20);
+
+        int top = this.m(78, 150);
+        int bottom = this.m(14, 24);
+        this.cardW = Math.max(320, Math.min(this.m(806, 1320), w - 2 * this.m(24, 80)));
+        this.cardH = Math.max(200, Math.min(this.m(388, 794), h - top - this.m(14, 40)));
+        this.cardX = (w - this.cardW) / 2;
+        this.cardY = Math.max(top, Math.min((h - this.cardH) / 2 + this.m(30, 71), h - bottom - this.cardH));
+        this.cardR = this.m(10, 14);
+        this.titleUp = this.m(62, 128);
+        this.escUp = this.m(48, 92);
+        this.subtitleUp = this.m(28, 56);
+
+        this.columnW = this.m(190, 300);
+        this.categoryTop = this.m(16, 30);
+        this.categoryH = this.m(38, 60);
+        this.categoryStep = this.categoryH + 1;
+        this.categoryTextX = this.m(24, 40);
+        this.footerUp1 = this.m(42, 66);
+        this.footerUp2 = this.m(26, 44);
+
+        this.contentX = this.cardX + this.columnW + this.m(32, 52);
+        this.contentRight = this.cardX + this.cardW - this.m(28, 50);
+        this.headingY = this.m(18, 38);
+        this.descriptionY = this.m(54, 96);
+        this.rowsTop = this.m(88, 146);
+        this.thumbW = this.m(96, 144);
+        this.thumbH = Math.round(this.thumbW * (float) h / (float) Math.max(1, w));
+        this.thumbR = this.m(5, 7);
+        this.thumbRow = Math.max(this.m(66, 100), this.thumbH + this.m(10, 19));
+        this.thumbGap = this.m(18, 26);
+        this.thumbLabelY = this.m(8, 14);
+        this.thumbSubY = this.m(30, 48);
+        this.rowH = this.m(54, 82);
+        this.labelY = this.m(1, 2);
+        this.subY = this.m(24, 34);
+        this.headerRow = this.m(30, 44);
+        this.headerGap = this.m(14, 22);
+        this.headerTextY = this.m(8, 12);
+        this.noteRow = this.m(40, 56);
+        this.noteTextY = this.m(12, 18);
+        this.hairlineUp = this.m(8, 10);
+        this.check = this.m(24, 34);
+        this.checkVisual = this.m(38, 56);
+        this.sideY = this.m(10, 16);
+        this.resetUp = this.m(34, 52);
+        this.textGap = this.m(14, 20);
+        this.capPad = this.m(16, 22);
+        this.capGap = this.m(12, 18);
+        this.capY = this.m(8, 13);
+        this.capH = this.m(24, 30);
+        this.capR = this.m(5, 7);
+        this.capTextX = this.m(8, 11);
+        this.capTextY = this.m(12, 18);
+        this.rise = this.m(6, 10);
+        this.hitUp = this.m(3, 4);
+        this.hitDown = this.m(20, 28);
+    }
+
+    /** {@code text} cut to {@code width} with "..."; the same string when it fits. */
+    private static String fit(TrueTypeFont font, String text, int width) {
+        if (font.getWidth(text) <= width) {
+            return text;
+        }
+        int dots = font.getWidth("...");
+        int end = text.length();
+        while (end > 0 && font.getWidth(text.substring(0, end)) + dots > width) {
+            end--;
+        }
+        return text.substring(0, end).stripTrailing() + "...";
+    }
+
+    /** The bottom of the scrolling content's window, from the card's top: above "Reset to defaults" when it is shown. */
+    private int viewBottom(Category category) {
+        return category.resettable ? this.cardH - this.resetUp - this.m(4, 8) : this.cardH - this.m(10, 16);
+    }
+
+    private int maxScroll(Category category) {
+        return Math.max(0, category.bottom - this.viewBottom(category));
+    }
+
+    // =====================================================================================================
     // Building
     // =====================================================================================================
 
@@ -303,25 +460,26 @@ public class JelloSettingsScreen extends Screen {
 
     /** Places a category's rows and makes the checks of its toggles (shown only while it is the current one). */
     private void layout(Category category) {
-        int y = ROWS_TOP;
+        int y = this.rowsTop;
         List<Row> rows = category.rows;
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
             if (row.kind == Kind.HEADER && i > 0) {
-                y += 22;
+                y += this.headerGap;
             }
             row.y = y;
             row.height = switch (row.kind) {
-                case HEADER -> HEADER_ROW;
-                case NOTE -> NOTE_ROW;
-                default -> row.thumb != THUMB_NONE ? THUMB_ROW : ROW;
+                case HEADER -> this.headerRow;
+                case NOTE -> this.noteRow;
+                default -> row.thumb != THUMB_NONE ? this.thumbRow : this.rowH;
             };
             Row next = i + 1 < rows.size() ? rows.get(i + 1) : null;
             row.hairline = row.kind != Kind.HEADER && row.kind != Kind.NOTE && next != null && next.kind != Kind.HEADER && next.kind != Kind.NOTE;
-            int visual = row.thumb != THUMB_NONE ? this.thumbH : 56;
-            row.checkY = row.y + (visual - CHECK) / 2;
+            int visual = row.thumb != THUMB_NONE ? this.thumbH : this.checkVisual;
+            row.checkY = row.y + (visual - this.check) / 2;
             if (row.kind == Kind.TOGGLE && row.get != null && row.set != null) {
-                JelloCheck box = new JelloCheck(this, "setting " + category.name + " " + i, this.contentRight - CHECK, this.cardY + row.checkY, CHECK);
+                JelloCheck box = new JelloCheck(this, "setting " + category.name + " " + i, this.contentRight - this.check, this.cardY + row.checkY,
+                        this.check);
                 box.method13705(row.get.getAsBoolean(), false);
                 Consumer<Boolean> set = row.set;
                 box.onPress(element -> {
@@ -333,6 +491,7 @@ public class JelloSettingsScreen extends Screen {
             }
             y += row.height;
         }
+        category.bottom = y;
     }
 
     // =====================================================================================================
@@ -431,6 +590,8 @@ public class JelloSettingsScreen extends Screen {
         }
         if (index != this.current) {
             this.switchedAt = Util.getMillis();
+            this.scroll = 0.0F;
+            this.scrollTarget = 0.0F;
         }
         this.current = index;
         for (int c = 0; c < this.categories.size(); c++) {
@@ -466,10 +627,10 @@ public class JelloSettingsScreen extends Screen {
             return false;
         }
         // Categories.
-        if (mouseX >= this.cardX && mouseX < this.cardX + COLUMN_W) {
+        if (mouseX >= this.cardX && mouseX < this.cardX + this.columnW) {
             for (int i = 0; i < this.categories.size(); i++) {
-                int top = this.cardY + CATEGORY_TOP + i * CATEGORY_STEP;
-                if (mouseY >= top && mouseY < top + CATEGORY_H) {
+                int top = this.cardY + this.categoryTop + i * this.categoryStep;
+                if (mouseY >= top && mouseY < top + this.categoryH) {
                     if (i != this.current) {
                         UxRender.sound("clicksound");
                         this.select(i);
@@ -482,25 +643,44 @@ public class JelloSettingsScreen extends Screen {
         if (this.fade() < 1.0F) {
             return false;
         }
-        if (this.resetY >= 0 && this.categories.get(this.current).resettable && mouseY >= this.resetY - 4 && mouseY <= this.resetY + 26
+        Category category = this.categories.get(this.current);
+        if (this.resetY >= 0 && category.resettable && mouseY >= this.resetY - this.hitUp && mouseY <= this.resetY + this.hitDown
                 && mouseX >= this.resetX1 && mouseX <= this.resetX2) {
             this.resetCategory();
             return true;
         }
-        for (Row row : this.categories.get(this.current).rows) {
-            if (row.action != null && row.linkY >= 0 && mouseY >= row.linkY - 4 && mouseY <= row.linkY + 28 && mouseX >= row.linkX1
-                    && mouseX <= row.linkX2) {
+        if (mouseY < this.cardY || mouseY >= this.cardY + this.viewBottom(category)) {
+            return false;
+        }
+        int scrolled = Math.round(this.scroll);
+        for (Row row : category.rows) {
+            if (row.action != null && row.linkY >= 0 && mouseY >= row.linkY - this.hitUp && mouseY <= row.linkY + this.hitDown
+                    && mouseX >= row.linkX1 && mouseX <= row.linkX2) {
                 row.action.run();
                 return true;
             }
             // A click anywhere on a toggle's row flips it, as on its check.
-            int top = this.cardY + row.y;
-            if (row.box != null && mouseX >= this.contentX && mouseX < this.contentRight && mouseY >= top && mouseY < top + row.height - 12) {
+            int top = this.cardY + row.y - scrolled;
+            if (row.box != null && mouseX >= this.contentX && mouseX < this.contentRight && mouseY >= top
+                    && mouseY < top + row.height - this.hairlineUp - 2) {
                 row.box.method13704(!row.box.method13703());
                 return true;
             }
         }
         return false;
+    }
+
+    @Override
+    public void voidEvent3(float amount) {
+        super.voidEvent3(amount);
+        if (this.vanillaMenuAlert.isHovered()) {
+            return;
+        }
+        if (this.mouseX >= this.cardX + this.columnW && this.mouseX < this.cardX + this.cardW && this.mouseY >= this.cardY
+                && this.mouseY < this.cardY + this.cardH) {
+            int max = this.maxScroll(this.categories.get(this.current));
+            this.scrollTarget = Math.max(0.0F, Math.min(max, this.scrollTarget - amount * this.m(40, 60)));
+        }
     }
 
     @Override
@@ -536,35 +716,56 @@ public class JelloSettingsScreen extends Screen {
     @Override
     public void draw(float partialTicks) {
         this.drawBackground();
-        int titleY = this.cardY - 128;
-        RenderUtil.drawString(TITLE, this.cardX, titleY, "Jello Settings", WHITE);
-        RenderUtil.drawString(SUBTITLE, this.cardX + 3, this.cardY - 56, "How the client looks and behaves. Modules stay in the Click GUI.",
-                UxRender.alpha(WHITE, 0.9F));
         String esc = "Esc to close";
-        RenderUtil.drawString(SUBTITLE, this.cardX + this.cardW - SUBTITLE.getWidth(esc), this.cardY - 92, esc, UxRender.alpha(WHITE, 0.8F));
+        int escW = this.subtitleFont.getWidth(esc);
+        RenderUtil.drawString(this.titleFont, this.cardX, this.cardY - this.titleUp,
+                fit(this.titleFont, "Jello Settings", this.cardW - escW - this.textGap), WHITE);
+        RenderUtil.drawString(this.subtitleFont, this.cardX + this.m(2, 3), this.cardY - this.subtitleUp,
+                fit(this.subtitleFont, "How the client looks and behaves. Modules stay in the Click GUI.", this.cardW), UxRender.alpha(WHITE, 0.9F));
+        RenderUtil.drawString(this.subtitleFont, this.cardX + this.cardW - escW, this.cardY - this.escUp, esc, UxRender.alpha(WHITE, 0.8F));
 
         // The card: grey column on the left, white content on the right.
-        UxRender.shadow(this.cardX, this.cardY, this.cardW, this.cardH, CARD_R, 30.0F, 8.0F, 0.16F);
-        UxRender.round(this.cardX, this.cardY, this.cardW, this.cardH, CARD_R, COLUMN);
-        UxRender.round(this.cardX + COLUMN_W, this.cardY, this.cardW - COLUMN_W, this.cardH, CARD_R, WHITE);
-        UxRender.rect(this.cardX + COLUMN_W, this.cardY, CARD_R, this.cardH, WHITE);
+        UxRender.shadow(this.cardX, this.cardY, this.cardW, this.cardH, this.cardR, this.m(18, 30), this.m(5, 8), 0.16F);
+        UxRender.round(this.cardX, this.cardY, this.cardW, this.cardH, this.cardR, COLUMN);
+        UxRender.round(this.cardX + this.columnW, this.cardY, this.cardW - this.columnW, this.cardH, this.cardR, WHITE);
+        UxRender.rect(this.cardX + this.columnW, this.cardY, this.cardR, this.cardH, WHITE);
         this.drawCategories();
 
-        float alpha = this.fade();
-        int dy = Math.round((1.0F - alpha) * FADE_RISE);
         Category category = this.categories.get(this.current);
-        RenderUtil.drawString(HEADING, this.contentX, this.cardY + 38 + dy, category.name, UxRender.alpha(INK, alpha));
-        RenderUtil.drawString(DESCRIPTION, this.contentX, this.cardY + 96 + dy, category.description, UxRender.alpha(SUB, alpha));
+        int viewBottom = this.viewBottom(category);
+        int max = this.maxScroll(category);
+        this.scrollTarget = Math.max(0.0F, Math.min(max, this.scrollTarget));
+        this.scroll += (this.scrollTarget - this.scroll) * 0.35F;
+        if (Math.abs(this.scrollTarget - this.scroll) < 0.5F) {
+            this.scroll = this.scrollTarget;
+        }
+        int scrolled = Math.round(this.scroll);
+        boolean clipped = max > 0;
+        float alpha = this.fade();
+        int dy = Math.round((1.0F - alpha) * this.rise) - scrolled;
+        int width = this.contentRight - this.contentX;
+        if (clipped) {
+            UxRender.clip(this.cardX + this.columnW, this.cardY, this.cardW - this.columnW, viewBottom);
+        }
+        RenderUtil.drawString(this.headingFont, this.contentX, this.cardY + this.headingY + dy, fit(this.headingFont, category.name, width),
+                UxRender.alpha(INK, alpha));
+        RenderUtil.drawString(this.descriptionFont, this.contentX, this.cardY + this.descriptionY + dy,
+                fit(this.descriptionFont, category.description, width), UxRender.alpha(SUB, alpha));
         List<Row> rows = category.rows;
         for (int i = 0; i < rows.size(); i++) {
-            this.drawRow(rows.get(i), dy, alpha);
+            this.drawRow(rows.get(i), dy, alpha, viewBottom, clipped);
+        }
+        if (clipped) {
+            UxRender.unclip();
+            this.drawScrollbar(category, viewBottom, max, alpha);
         }
         if (category.resettable) {
             String reset = "Reset to defaults";
             this.resetX2 = this.contentRight;
-            this.resetX1 = this.contentRight - LINK.getWidth(reset);
-            this.resetY = this.cardY + this.cardH - 52;
-            RenderUtil.drawString(LINK, this.resetX1, this.resetY, reset, UxRender.alpha(this.linkColor(this.resetX1, this.resetX2, this.resetY), alpha));
+            this.resetX1 = this.contentRight - this.linkFont.getWidth(reset);
+            this.resetY = this.cardY + this.cardH - this.resetUp;
+            RenderUtil.drawString(this.linkFont, this.resetX1, this.resetY, reset,
+                    UxRender.alpha(this.linkColor(this.resetX1, this.resetX2, this.resetY), alpha));
         } else {
             this.resetY = -1;
         }
@@ -572,77 +773,113 @@ public class JelloSettingsScreen extends Screen {
     }
 
     private void drawCategories() {
+        int textWidth = this.columnW - this.categoryTextX - this.m(10, 16);
         for (int i = 0; i < this.categories.size(); i++) {
-            int top = this.cardY + CATEGORY_TOP + i * CATEGORY_STEP;
+            int top = this.cardY + this.categoryTop + i * this.categoryStep;
             boolean selected = i == this.current;
-            boolean over = !selected && !this.vanillaMenuAlert.isHovered() && this.mouseX >= this.cardX && this.mouseX < this.cardX + COLUMN_W
-                    && this.mouseY >= top && this.mouseY < top + CATEGORY_H;
+            boolean over = !selected && !this.vanillaMenuAlert.isHovered() && this.mouseX >= this.cardX && this.mouseX < this.cardX + this.columnW
+                    && this.mouseY >= top && this.mouseY < top + this.categoryH;
             if (selected) {
-                UxRender.rect(this.cardX, top, COLUMN_W, CATEGORY_H, ACCENT);
+                UxRender.rect(this.cardX, top, this.columnW, this.categoryH, ACCENT);
             } else if (over) {
-                UxRender.rect(this.cardX, top, COLUMN_W, CATEGORY_H, 0x0A000000);
+                UxRender.rect(this.cardX, top, this.columnW, this.categoryH, 0x0A000000);
             }
-            RenderUtil.drawString(CATEGORY, this.cardX + 40, top + (CATEGORY_H - CATEGORY.getHeight()) / 2.0F, this.categories.get(i).name,
-                    selected ? WHITE : CATEGORY_INK);
+            RenderUtil.drawString(this.categoryFont, this.cardX + this.categoryTextX, top + (this.categoryH - this.categoryFont.getHeight()) / 2.0F,
+                    fit(this.categoryFont, this.categories.get(i).name, textWidth), selected ? WHITE : CATEGORY_INK);
         }
         int bottom = this.cardY + this.cardH;
-        RenderUtil.drawString(FOOTER, this.cardX + 40, bottom - 66, this.footerVersion, SUB);
-        RenderUtil.drawString(FOOTER, this.cardX + 40, bottom - 44, "Saved automatically", SUB);
+        RenderUtil.drawString(this.footerFont, this.cardX + this.categoryTextX, bottom - this.footerUp1,
+                fit(this.footerFont, this.footerVersion, textWidth), SUB);
+        RenderUtil.drawString(this.footerFont, this.cardX + this.categoryTextX, bottom - this.footerUp2, "Saved automatically", SUB);
     }
 
-    private void drawRow(Row row, int dy, float alpha) {
+    /**
+     * One row, {@code dy} below its place (the fade's rise less the scroll). With {@code clipped}, only what is inside the
+     * content's window (from the card's top to {@code viewBottom}) shows or takes clicks.
+     */
+    private void drawRow(Row row, int dy, float alpha, int viewBottom, boolean clipped) {
         int top = this.cardY + row.y + dy;
         int x = this.contentX;
+        int width = this.contentRight - x;
         switch (row.kind) {
-            case HEADER -> RenderUtil.drawString(SUBLINE, x, top + 12, row.label, UxRender.alpha(SUB, alpha));
-            case NOTE -> RenderUtil.drawString(SUBLINE, x, top + 18, row.label, UxRender.alpha(SUB, alpha));
+            case HEADER -> RenderUtil.drawString(this.sublineFont, x, top + this.headerTextY, fit(this.sublineFont, row.label, width),
+                    UxRender.alpha(SUB, alpha));
+            case NOTE -> RenderUtil.drawString(this.sublineFont, x, top + this.noteTextY, fit(this.sublineFont, row.label, width),
+                    UxRender.alpha(SUB, alpha));
             default -> {
                 boolean on = row.box == null || row.box.method13703();
+                int sideTop = top + this.sideY;
+                boolean sideInView = sideTop + this.linkFont.getHeight() / 2 >= this.cardY && sideTop + this.linkFont.getHeight() / 2 <= this.cardY + viewBottom;
+                // The text ends before whatever sits at the row's right: the check, a link, a key cap or a value.
+                int right = this.contentRight;
+                if (row.box != null) {
+                    right = this.contentRight - this.check - this.textGap;
+                } else if (row.kind == Kind.KEY) {
+                    right = this.drawKeyRow(row, top, alpha, sideInView) - this.textGap;
+                } else if (row.kind == Kind.LINK) {
+                    this.drawLink(row, this.contentRight, sideTop, alpha, sideInView);
+                    right = row.linkX1 - this.textGap;
+                } else if (row.kind == Kind.INFO) {
+                    int valueX = this.contentRight - this.linkFont.getWidth(row.value);
+                    RenderUtil.drawString(this.linkFont, valueX, sideTop, row.value, UxRender.alpha(SUB, alpha));
+                    right = valueX - this.textGap;
+                }
+                int textX = x;
+                int labelTop = top + this.labelY;
+                int subTop = top + this.subY;
                 if (row.thumb != THUMB_NONE) {
                     this.drawThumb(row.thumb, x, top, on, alpha);
-                    x += THUMB_W + 26;
-                    RenderUtil.drawString(LABEL, x, top + 14, row.label, UxRender.alpha(INK, alpha));
-                    RenderUtil.drawString(SUBLINE, x, top + 48, on ? row.sub : OFF_SUB, UxRender.alpha(SUB, alpha));
-                } else {
-                    RenderUtil.drawString(LABEL, x, top + 2, row.label, UxRender.alpha(INK, alpha));
-                    RenderUtil.drawString(SUBLINE, x, top + 34, row.sub, UxRender.alpha(SUB, alpha));
+                    textX = x + this.thumbW + this.thumbGap;
+                    labelTop = top + this.thumbLabelY;
+                    subTop = top + this.thumbSubY;
                 }
-                if (row.kind == Kind.KEY) {
-                    this.drawKeyRow(row, top, alpha);
-                } else if (row.kind == Kind.LINK) {
-                    this.drawLink(row, this.contentRight, top + 16, alpha);
-                } else if (row.kind == Kind.INFO) {
-                    RenderUtil.drawString(LINK, this.contentRight - LINK.getWidth(row.value), top + 16, row.value, UxRender.alpha(SUB, alpha));
-                }
+                RenderUtil.drawString(this.labelFont, textX, labelTop, fit(this.labelFont, row.label, right - textX), UxRender.alpha(INK, alpha));
+                RenderUtil.drawString(this.sublineFont, textX, subTop, fit(this.sublineFont, on ? row.sub : OFF_SUB, right - textX),
+                        UxRender.alpha(SUB, alpha));
                 if (row.box != null) {
-                    row.box.setYA(this.cardY + row.checkY + dy);
+                    int checkTop = this.cardY + row.checkY + dy;
+                    int middle = checkTop + this.check / 2;
+                    row.box.setYA(checkTop);
+                    row.box.setSelfVisible(middle >= this.cardY && middle <= this.cardY + viewBottom);
+                    row.box.clipTo(clipped ? this.cardY : 0, clipped ? this.cardY + viewBottom : -1);
                 }
             }
         }
         if (row.hairline) {
-            UxRender.hairline(this.contentX, top + row.height - 10, this.contentRight - this.contentX, UxRender.alpha(HAIRLINE, alpha));
+            UxRender.hairline(this.contentX, top + row.height - this.hairlineUp, width, UxRender.alpha(HAIRLINE, alpha));
         }
     }
 
-    /** The Spotlight key as a key cap, then "Change" (opens the Keybind Manager). */
-    private void drawKeyRow(Row row, int top, float alpha) {
-        this.drawLink(row, this.contentRight, top + 16, alpha);
-        int capW = SUBLINE.getWidth(this.spotlightKey) + 22;
-        int capX = row.linkX1 - 18 - capW;
-        UxRender.round(capX, top + 13, capW, 30, 7, UxRender.alpha(KEYCAP, alpha));
-        RenderUtil.drawString(SUBLINE, capX + 11, top + 18, this.spotlightKey, UxRender.alpha(INK, alpha));
+    /** The Spotlight key as a key cap, then "Change" (opens the Keybind Manager); returns the cap's left edge. */
+    private int drawKeyRow(Row row, int top, float alpha, boolean inView) {
+        this.drawLink(row, this.contentRight, top + this.sideY, alpha, inView);
+        int capW = this.sublineFont.getWidth(this.spotlightKey) + this.capPad;
+        int capX = row.linkX1 - this.capGap - capW;
+        UxRender.round(capX, top + this.capY, capW, this.capH, this.capR, UxRender.alpha(KEYCAP, alpha));
+        RenderUtil.drawString(this.sublineFont, capX + this.capTextX, top + this.capTextY, this.spotlightKey, UxRender.alpha(INK, alpha));
+        return capX;
     }
 
-    private void drawLink(Row row, int right, int y, float alpha) {
+    private void drawLink(Row row, int right, int y, float alpha, boolean inView) {
         row.linkX2 = right;
-        row.linkX1 = right - LINK.getWidth(row.link);
-        row.linkY = y;
-        RenderUtil.drawString(LINK, row.linkX1, y, row.link, UxRender.alpha(this.linkColor(row.linkX1, row.linkX2, y), alpha));
+        row.linkX1 = right - this.linkFont.getWidth(row.link);
+        row.linkY = inView ? y : -1;
+        RenderUtil.drawString(this.linkFont, row.linkX1, y, row.link, UxRender.alpha(this.linkColor(row.linkX1, row.linkX2, y), alpha));
     }
 
     private int linkColor(int x1, int x2, int y) {
-        boolean over = !this.vanillaMenuAlert.isHovered() && this.mouseX >= x1 && this.mouseX <= x2 && this.mouseY >= y - 4 && this.mouseY <= y + 28;
+        boolean over = !this.vanillaMenuAlert.isHovered() && this.mouseX >= x1 && this.mouseX <= x2 && this.mouseY >= y - this.hitUp
+                && this.mouseY <= y + this.hitDown;
         return over ? UxRender.mix(ACCENT, 0xFF000000, 0.12F) : ACCENT;
+    }
+
+    /** A thin bar at the card's right edge while the content is taller than the card. */
+    private void drawScrollbar(Category category, int viewBottom, int max, float alpha) {
+        int trackTop = this.cardY + this.m(10, 16);
+        int trackH = this.cardY + viewBottom - trackTop;
+        int barH = Math.max(this.m(20, 30), Math.round(trackH * (float) viewBottom / (float) category.bottom));
+        int barY = trackTop + Math.round((trackH - barH) * this.scroll / max);
+        UxRender.round(this.cardX + this.cardW - this.m(9, 12), barY, 3.0F, barH, 1.5F, UxRender.alpha(0x2E000000, alpha));
     }
 
     /**
@@ -650,13 +887,14 @@ public class JelloSettingsScreen extends Screen {
      * a white veil greys it out.
      */
     private void drawThumb(int thumb, int x, int y, boolean on, float alpha) {
+        int w = this.thumbW;
         int h = this.thumbH;
-        UxRender.shadow(x, y, THUMB_W, h, THUMB_R, 12.0F, 3.0F, 0.12F * alpha);
-        UxRender.rect(x, y, THUMB_W, h, 0xFFF2F3F5);
+        UxRender.shadow(x, y, w, h, this.thumbR, this.m(8, 12), this.m(2, 3), 0.12F * alpha);
+        UxRender.rect(x, y, w, h, 0xFFF2F3F5);
         CustomGuiScreen screen = thumb == THUMB_MULTIPLAYER ? this.multiplayerPreview : this.menuPreview;
         if (screen != null) {
-            float scale = THUMB_W / (float) this.getWidthA();
-            RenderUtil.startScissor((float) x, (float) y, (float) THUMB_W, (float) h);
+            float scale = w / (float) this.getWidthA();
+            RenderUtil.startScissor((float) x, (float) y, (float) w, (float) h);
             GL11.glPushMatrix();
             GL11.glTranslatef(x, y, 0.0F);
             GL11.glScalef(scale, scale, 1.0F);
@@ -666,10 +904,10 @@ public class JelloSettingsScreen extends Screen {
         }
         float veil = (on ? 0.0F : 0.62F) + (1.0F - alpha) * (on ? 1.0F : 0.38F);
         if (veil > 0.0F) {
-            UxRender.rect(x, y, THUMB_W, h, UxRender.alpha(WHITE, veil));
+            UxRender.rect(x, y, w, h, UxRender.alpha(WHITE, veil));
         }
-        float k = THUMB_R * 0.4F + 1.0F;
-        UxRender.roundStroke(x - k, y - k, THUMB_W + 2 * k, h + 2 * k, THUMB_R + k, 2 * k, WHITE);
+        float k = this.thumbR * 0.4F + 1.0F;
+        UxRender.roundStroke(x - k, y - k, w + 2 * k, h + 2 * k, this.thumbR + k, 2 * k, WHITE);
     }
 
     /** The blurred panorama (as behind the Alt Manager, without its white veil), drifting with the mouse. */

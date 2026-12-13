@@ -16,12 +16,31 @@ final class JelloCheck extends Checkbox {
     private static final int RING = 0xFFC9CCD1;
     private static final int RING_HOVER = 0xFFA9AEB5;
 
+    private float clipTop;
+    private float clipBottom = -1.0F;
+
     JelloCheck(CustomGuiScreen parent, String name, int x, int y, int size) {
         super(parent, name, x, y, size, size);
     }
 
+    /** Draws only between {@code top} and {@code bottom} (window pixels), as the scrolled rows; a negative bottom clips nothing. */
+    void clipTo(float top, float bottom) {
+        this.clipTop = top;
+        this.clipBottom = bottom;
+    }
+
     @Override
     public void draw(float alpha) {
+        if (this.clipBottom < 0.0F) {
+            this.drawCheck(alpha);
+        } else if (this.clipBottom > this.clipTop) {
+            UxRender.clip(this.xA - 2.0F, this.clipTop, this.widthA + 4.0F, this.clipBottom - this.clipTop);
+            this.drawCheck(alpha);
+            UxRender.unclip();
+        }
+    }
+
+    private void drawCheck(float alpha) {
         float on = 1.0F - this.field21370.calcPercent();
         boolean hover = this.method13212();
         float size = this.widthA;

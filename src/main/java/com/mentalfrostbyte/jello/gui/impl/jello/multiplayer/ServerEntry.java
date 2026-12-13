@@ -77,6 +77,12 @@ final class ServerEntry {
     @Nullable String lastPlayedText;
     @Nullable String positionText;
     @Nullable String offlineDetail;
+    // The same strings cut to the room they have on the card and in the panel (refresh), so nothing runs into its neighbour.
+    String cardDetail = "";
+    String panelName = "";
+    String panelDetail = "";
+    private int cardDetailRoom = Integer.MAX_VALUE;
+    private int panelDetailRoom = Integer.MAX_VALUE;
 
     ServerEntry(ServerData data, boolean saved) {
         this.data = data;
@@ -135,25 +141,25 @@ final class ServerEntry {
     }
 
     /**
-     * Rebuilds every drawn string. {@code cardMotdWidth} and {@code panelTextWidth} are the room the screen's layout
-     * gives the card's MOTD line and the detail panel's MOTD box.
+     * Rebuilds every drawn string. {@code cardTextWidth} is the card's text room (name and count, MOTD and status share
+     * it); {@code cardNameWidth} and {@code cardMotdWidth} cap the name and the MOTD line; {@code panelTextWidth} is the
+     * detail panel's MOTD box and {@code panelHeadWidth} the room beside the panel's icon.
      */
-    void refresh(int cardNameWidth, int cardMotdWidth, int panelTextWidth) {
+    void refresh(int cardTextWidth, int cardNameWidth, int cardMotdWidth, int panelTextWidth, int panelHeadWidth) {
         this.name = UxRender.safe(this.data.name == null || this.data.name.isBlank() ? this.data.ip : this.data.name);
         this.address = UxRender.safe(this.data.ip);
-        this.cardName = fit(Fonts.CARD_NAME, this.name, cardNameWidth);
 
         String motd = this.isOnline() ? plain(this.data.motd != null ? this.data.motd.getString() : "") : "";
         String[] lines = motd.split("\n", -1);
         String first = lines.length > 0 ? lines[0].trim() : "";
         String second = lines.length > 1 ? lines[1].trim() : "";
-        this.cardMotd = fit(Fonts.BODY, second.isEmpty() ? first : first + "  " + second, cardMotdWidth);
         String[] wrapped = wrap(Fonts.BODY, second.isEmpty() ? first : first + " " + second, panelTextWidth);
         this.motd1 = wrapped[0];
         this.motd2 = wrapped[1];
 
         String versionName = this.isOnline() && this.data.version != null ? plain(this.data.version.getString()) : "";
-        this.subtitle = versionName.isEmpty() ? this.address : this.address + "  ·  " + versionName;
+        this.panelName = fit(Fonts.PANEL_NAME, this.name, panelHeadWidth);
+        this.subtitle = fit(Fonts.PANEL_SUB, versionName.isEmpty() ? this.address : this.address + "  ·  " + versionName, panelHeadWidth);
 
         switch (this.status) {
             case ONLINE, INCOMPATIBLE -> {
@@ -179,6 +185,14 @@ final class ServerEntry {
         this.playersValue = this.online >= 0 ? String.format(Locale.ROOT, "%,d", this.online) : "-";
         this.playersUnit = this.max >= 0 ? String.format(Locale.ROOT, " / %,d", this.max) : "";
         this.pingValue = this.isOnline() ? Long.toString(this.ping) : "-";
+
+        // The name ends before the player count, the MOTD (or the offline reason) before the status line and its dot.
+        int countW = this.countText.isEmpty() ? 0 : Fonts.COUNT.getWidth(this.countText) + Fonts.BODY.getWidth(this.countUnit);
+        int statusW = Fonts.BODY.getWidth(this.statusText) + 15 + (this.status == Status.OFFLINE ? Fonts.BODY.getWidth("Retry") : 0);
+        this.cardName = fit(Fonts.CARD_NAME, this.name, Math.max(1, Math.min(cardNameWidth, cardTextWidth - countW - 20)));
+        this.cardMotd = fit(Fonts.BODY, second.isEmpty() ? first : first + "  " + second, Math.max(1, Math.min(cardMotdWidth, cardTextWidth - statusW - 20)));
+        this.cardDetailRoom = Math.max(1, cardTextWidth - statusW - 20);
+        this.panelDetailRoom = Math.max(1, panelTextWidth + 30);
 
         this.refreshProfile();
         this.refreshHistory();
@@ -227,6 +241,8 @@ final class ServerEntry {
                 ? String.format(Locale.ROOT, "X %,d  ·  Z %,d", record.x, record.z) + dimensionSuffix(record.dimension)
                 : null;
         this.offlineDetail = this.lastPlayedText != null ? "Can't reach server  ·  last played " + this.lastPlayedText : this.failure;
+        this.cardDetail = this.offlineDetail == null ? "" : fit(Fonts.BODY, this.offlineDetail, this.cardDetailRoom);
+        this.panelDetail = this.offlineDetail == null ? "" : fit(Fonts.BODY, this.offlineDetail, this.panelDetailRoom);
     }
 
     private static String dimensionSuffix(@Nullable String dimension) {

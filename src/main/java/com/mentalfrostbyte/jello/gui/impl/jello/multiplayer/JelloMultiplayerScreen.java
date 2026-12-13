@@ -94,6 +94,9 @@ public class JelloMultiplayerScreen extends Screen {
     private static final int TAB_SAVED = 0;
     private static final int TAB_LAN = 1;
     private static final int TAB_RECENT = 2;
+    /** The direct-connect hint, longest first: the first that fits the field is shown. */
+    private static final String[] DIRECT_HINTS = {"Type an address and press Enter to join without saving",
+            "Type an address and press Enter to join", "Type an address and press Enter", "Address, then Enter to join", "Address"};
     private static final int ACCENT = ColorHelper.field27961.getPrimaryColor();
     private static final int WHITE = ClientColors.LIGHT_GREYISH_BLUE.getColor();
     private static final int INK = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.85F);
@@ -136,6 +139,7 @@ public class JelloMultiplayerScreen extends Screen {
     private final int cardNameWidth;
     private final int cardMotdWidth;
     private final int panelTextWidth;
+    private final int panelHeadWidth;
 
     private final Dropdown sortDropdown;
     private final TextField search;
@@ -238,6 +242,8 @@ public class JelloMultiplayerScreen extends Screen {
         this.cardNameWidth = this.listW - 107 - 230;
         this.cardMotdWidth = this.listW - 107 - 210;
         this.panelTextWidth = this.panelW - 70 - 30;
+        // Beside the panel's icon; a narrow panel (854x480) lets the name run closer to its edge.
+        this.panelHeadWidth = this.panelW - 162 - (this.panelW < 420 ? 16 : 35);
 
         this.servers = new ServerList(this.mc);
         this.servers.load();
@@ -248,15 +254,21 @@ public class JelloMultiplayerScreen extends Screen {
         this.sort = JelloUiPrefs.multiplayerSort();
 
         int listRight = this.listX + this.listW;
-        this.addToList(this.search = new TextField(this, "search", listRight - 190, 50, 190, 32, TextField.field20741, "", "Search...",
+        // The search and the sort sit right of the title; when the list is too narrow for both (Minecraft's default
+        // 854x480 window), the sort moves down to the tabs' line.
+        int titleRight = this.listX + 87 + Fonts.SUBTITLE.getWidth("Multiplayer") + 40;
+        boolean narrow = listRight - titleRight < 190 + 40 + 170;
+        int searchW = narrow ? Math.max(120, Math.min(190, listRight - titleRight)) : 190;
+        this.addToList(this.search = new TextField(this, "search", listRight - searchW, 50, searchW, 32, TextField.field20741, "", "Search...",
                 Fonts.BODY));
         this.search.setFont(Fonts.BODY);
         this.search.addChangeListener(field -> {
             this.query = field.getText() == null ? "" : field.getText();
             this.rebuildVisible();
         });
-        this.addToList(this.sortDropdown = new Dropdown(this, "sort", listRight - 190 - 40 - 170, 50, 170, 32,
-                new ArrayList<>(Arrays.asList(JelloUiPrefs.SORTS)), this.sort));
+        this.addToList(this.sortDropdown = narrow
+                ? new Dropdown(this, "sort", listRight - 150, TABS_Y - 5, 150, 32, new ArrayList<>(Arrays.asList(JelloUiPrefs.SORTS)), this.sort)
+                : new Dropdown(this, "sort", listRight - 190 - 40 - 170, 50, 170, 32, new ArrayList<>(Arrays.asList(JelloUiPrefs.SORTS)), this.sort));
         this.sortDropdown.onPress(element -> {
             this.sort = this.sortDropdown.getIndex();
             JelloUiPrefs.setMultiplayerSort(this.sort);
@@ -266,8 +278,15 @@ public class JelloMultiplayerScreen extends Screen {
         this.addToList(add = new TextButton(this, "add", w - PAD - 90, 46, 90, 40, ColorHelper.field27961, "Add +",
                 com.mentalfrostbyte.jello.util.client.render.ResourceRegistry.JelloLightFont28));
         add.onClick((screen, button) -> this.showAdd());
+        String hint = DIRECT_HINTS[DIRECT_HINTS.length - 1];
+        for (String candidate : DIRECT_HINTS) {
+            if (Fonts.TAB.getWidth(candidate) <= this.listW - 200 - 12) {
+                hint = candidate;
+                break;
+            }
+        }
         this.addToList(this.direct = new TextField(this, "direct", this.listX + 14, this.directY + 9, this.listW - 200, 32,
-                TextField.field20741, "", "Type an address and press Enter to join without saving", Fonts.TAB));
+                TextField.field20741, "", hint, Fonts.TAB));
         this.direct.setFont(Fonts.TAB);
         this.direct.setRoundedThingy(false);
 
@@ -641,7 +660,7 @@ public class JelloMultiplayerScreen extends Screen {
     }
 
     private void refresh(ServerEntry entry) {
-        entry.refresh(this.cardNameWidth, this.cardMotdWidth, this.panelTextWidth);
+        entry.refresh(this.listW - 130, this.cardNameWidth, this.cardMotdWidth, this.panelTextWidth, this.panelHeadWidth);
     }
 
     private void refreshAll() {
@@ -1362,14 +1381,18 @@ public class JelloMultiplayerScreen extends Screen {
 
         float ink = offline ? 0.55F : 1.0F;
         RenderUtil.drawString(Fonts.CARD_NAME, x + 107, y + 20, e.cardName, RenderUtil2.applyAlpha(INK, ink));
+        int countLeft = x + w - 23 - (e.countText.isEmpty() ? 0 : Fonts.COUNT.getWidth(e.countText) + Fonts.BODY.getWidth(e.countUnit));
         if (e.chip != null) {
             int chipX = x + 107 + Fonts.CARD_NAME.getWidth(e.cardName) + 16;
             int chipW = Fonts.SMALL.getWidth(e.chip) + 16;
-            UxRender.round(chipX, y + 27, chipW, 21, 6, CHIP);
-            RenderUtil.drawString(Fonts.SMALL, chipX + 8, y + 29, e.chip, ACCENT);
+            // The profile chip shows only where it clears the player count (not on a narrow card).
+            if (chipX + chipW <= countLeft - 16) {
+                UxRender.round(chipX, y + 27, chipW, 21, 6, CHIP);
+                RenderUtil.drawString(Fonts.SMALL, chipX + 8, y + 29, e.chip, ACCENT);
+            }
         }
         if (offline) {
-            RenderUtil.drawString(Fonts.BODY, x + 107, y + 60, e.offlineDetail, RenderUtil2.applyAlpha(UxRender.RED, 0.85F));
+            RenderUtil.drawString(Fonts.BODY, x + 107, y + 60, e.cardDetail, RenderUtil2.applyAlpha(UxRender.RED, 0.85F));
         } else {
             RenderUtil.drawString(Fonts.BODY, x + 107, y + 60, e.cardMotd, GREY);
         }
@@ -1518,12 +1541,12 @@ public class JelloMultiplayerScreen extends Screen {
         }
         boolean offline = e.status == ServerEntry.Status.OFFLINE;
         this.drawIcon(e, inner, y + 32, 105, 12, WHITE, offline ? 0.45F : 1.0F, Fonts.PANEL_NAME);
-        RenderUtil.drawString(Fonts.PANEL_NAME, inner + 127, y + 48, e.name, INK);
+        RenderUtil.drawString(Fonts.PANEL_NAME, inner + 127, y + 48, e.panelName, INK);
         RenderUtil.drawString(Fonts.PANEL_SUB, inner + 127, y + 96, e.subtitle, GREY);
 
         int cy = y + 160;
         if (offline) {
-            RenderUtil.drawString(Fonts.BODY, inner, cy, e.offlineDetail, RenderUtil2.applyAlpha(UxRender.RED, 0.85F));
+            RenderUtil.drawString(Fonts.BODY, inner, cy, e.panelDetail, RenderUtil2.applyAlpha(UxRender.RED, 0.85F));
             cy += 40;
         } else if (!e.motd1.isEmpty()) {
             int boxH = e.motd2.isEmpty() ? 51 : 77;
@@ -1541,13 +1564,13 @@ public class JelloMultiplayerScreen extends Screen {
             int col = innerW / 3;
             int sx = inner;
             if (e.isOnline()) {
-                this.drawStat(sx, cy, "Players", e.playersValue, e.playersUnit);
+                this.drawStat(sx, cy, "Players", e.playersValue, e.playersUnit, col - 12);
                 sx += col;
-                this.drawStat(sx, cy, "Ping", e.pingValue, " ms");
+                this.drawStat(sx, cy, "Ping", e.pingValue, " ms", col - 12);
                 sx += col;
             }
             if (e.hasTime) {
-                this.drawStat(sx, cy, "Your time", e.timeValue, e.timeUnit);
+                this.drawStat(sx, cy, "Your time", e.timeValue, e.timeUnit, inner + innerW - sx);
             }
             cy += 70;
         }
@@ -1607,10 +1630,14 @@ public class JelloMultiplayerScreen extends Screen {
         return over ? ACCENT : GREY;
     }
 
-    private void drawStat(int x, int y, String label, String value, String unit) {
+    /** A stat column; its unit (" / 200,000", " ms") is left out when the column is too narrow for it. */
+    private void drawStat(int x, int y, String label, String value, String unit, int room) {
         RenderUtil.drawString(Fonts.SMALL, x, y, label, GREY);
         RenderUtil.drawString(Fonts.STAT, x, y + 16, value, INK);
-        RenderUtil.drawString(Fonts.BODY, x + Fonts.STAT.getWidth(value) + 2, y + 26, unit, GREY);
+        int valueW = Fonts.STAT.getWidth(value);
+        if (valueW + 2 + Fonts.BODY.getWidth(unit) <= room) {
+            RenderUtil.drawString(Fonts.BODY, x + valueW + 2, y + 26, unit, GREY);
+        }
     }
 
     private void drawSparkline(ServerEntry e, int x, int y, int w, int h) {
