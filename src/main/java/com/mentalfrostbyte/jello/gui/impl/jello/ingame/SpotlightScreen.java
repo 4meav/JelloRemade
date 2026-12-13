@@ -268,7 +268,6 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
         this.menuOpen.setTarget(0.0F);
     }
 
-    /** True from a dismiss on: the screen is on its way out and takes no more input. */
     // ---- the crosshair: hidden while the Spotlight is up (it showed through the frosted card as a faint "+")
 
     private static boolean crosshairHook;
@@ -299,6 +298,7 @@ public class SpotlightScreen extends Screen implements SpotlightHost {
                 && !(spotlight.closingAt >= 0L && now() - spotlight.closingAt >= OPEN_MS);
     }
 
+    /** True from a dismiss on: the screen is on its way out and takes no more input. */
     private boolean leaving() {
         return this.closed || this.closingAt >= 0L;
     }
