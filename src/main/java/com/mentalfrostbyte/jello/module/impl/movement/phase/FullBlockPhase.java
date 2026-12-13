@@ -4,7 +4,6 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventPushBlock;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.jello.util.game.player.PlayerUtil;
@@ -15,7 +14,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * 0.617 and reports the player as moving so a position packet goes out every tick. The pushes replace the motion,
  * so they take effect from the next tick, as upstream (CR-M2-8).
  */
-@InDevelopment
 public class FullBlockPhase extends Module {
     public FullBlockPhase() {
         super(ModuleCategory.MOVEMENT, "FullBlock", "Basic phase");

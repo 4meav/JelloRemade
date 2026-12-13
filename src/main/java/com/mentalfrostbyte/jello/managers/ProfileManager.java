@@ -6,10 +6,14 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
+import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.managers.util.profile.Profile;
+import com.mentalfrostbyte.jello.managers.util.profile.ProfileRules;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.system.FileUtil;
 import net.fabricmc.loader.api.FabricLoader;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +35,9 @@ import java.util.Set;
  * only the files of removed profiles. Profile names that are not valid file names are rejected.
  * <p>{@link #loadProfile(String)} no longer loads the modules: {@link ModuleManager#loadProfileFromJSON} does that
  * after it.
+ * <p>Quick switching (new): {@link #switchTo} is {@link #loadConfig} plus a "Profile: name" toast, for the profile
+ * keybinds, the ClickGUI switcher, the Command Palette and {@link ProfileAutoSwitch}. A profile marked "modules only"
+ * loads its on/off states over the current settings. Nothing here runs for a user who sets none of it.
  */
 public class ProfileManager {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Sigma/Profiles");
@@ -43,6 +50,13 @@ public class ProfileManager {
 
 	public ProfileManager() {
 		this(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("profiles"));
+		ProfileAutoSwitch.install();
+	}
+
+	/** The live profile manager, or null before a mode is picked. */
+	public static @Nullable ProfileManager current() {
+		ModuleManager modules = Client.getInstance().moduleManager;
+		return modules != null ? modules.getConfigurationManager() : null;
 	}
 
 	public ProfileManager(Path directory) {
@@ -85,6 +99,10 @@ public class ProfileManager {
 			return false;
 		}
 		this.savedConfigs.remove(config);
+		KeyManager keys = keyManager();
+		if (keys != null && this.getConfigByName(config.profileName) == null) {
+			keys.unbindProfile(config.profileName);
+		}
 		if (config == this.currentConfigs) {
 			this.loadConfig(this.savedConfigs.getFirst());
 		}
@@ -152,7 +170,7 @@ public class ProfileManager {
 	public void saveAndReplaceConfigs() throws IOException {
 		ModuleManager modules = Client.getInstance().moduleManager;
 		if (modules != null && this.currentConfigs != null) {
-			this.currentConfigs.moduleConfig = modules.writeModules(new JsonObject());
+			this.currentConfigs.moduleConfig = modules.writeModulesOver(this.currentConfigs.moduleConfig);
 		}
 		Files.createDirectories(this.directory);
 		Set<String> kept = new HashSet<>();
@@ -193,9 +211,123 @@ public class ProfileManager {
 		}
 
 		if (client.moduleManager != null) {
-			client.moduleManager.load(config.moduleConfig);
+			client.moduleManager.load(config.modulesOnly ? client.moduleManager.withEnabledFrom(config.moduleConfig) : config.moduleConfig);
 		}
 		client.saveClientData();
+	}
+
+	/**
+	 * Quick switch: {@link #loadConfig} and a "Profile: name" toast saying why ({@code reason}: "Keybind", "Joined
+	 * mc.hypixel.net", ...). Switching to the current profile only shows the toast.
+	 */
+	public void switchTo(Profile profile, String reason) {
+		if (profile != this.currentConfigs) {
+			this.loadConfig(profile);
+		} else {
+			reason = "Already active";
+		}
+		toast(profile, reason);
+	}
+
+	/** The "Profile: name" toast, {@code reason} as its message. */
+	public static void toast(Profile profile, String reason) {
+		NotificationManager notifications = Client.getInstance().notificationManager;
+		if (notifications != null) {
+			notifications.send(new Notification("Profile: " + profile.profileName, reason));
+		}
+	}
+
+	/** {@link #switchTo} by name; false when there is no such profile. */
+	public boolean switchTo(String name, String reason) {
+		Profile profile = this.getConfigByName(name);
+		if (profile == null) {
+			return false;
+		}
+		this.switchTo(profile, reason);
+		return true;
+	}
+
+	/**
+	 * Renames {@code profile}: its file, its keybind and, when it is current, the config's {@code "profile"} key.
+	 * Returns why it was refused (invalid name, name taken), or null when renamed.
+	 */
+	public @Nullable String renameConfig(Profile profile, String newName) {
+		String name = newName == null ? "" : newName.trim();
+		if (!isValidName(name)) {
+			return "Not a valid profile name";
+		}
+		Profile existing = this.getConfigByName(name);
+		if (existing != null && existing != profile) {
+			return "A profile named " + existing.profileName + " already exists";
+		}
+		String oldName = profile.profileName;
+		profile.profileName = name;
+		KeyManager keys = keyManager();
+		if (keys != null) {
+			keys.renameProfile(oldName, name);
+		}
+		if (profile == this.currentConfigs && Client.getInstance().config != null && Client.getInstance().clientMode != ClientMode.CLASSIC) {
+			Client.getInstance().config.addProperty("profile", name);
+		}
+		try {
+			this.saveAndReplaceConfigs();
+		} catch (IOException | RuntimeException exception) {
+			LOGGER.warn("Could not save the renamed profile {}", name, exception);
+		}
+		return null;
+	}
+
+	/** Adds a copy of {@code profile} named "name Copy n" right after it and writes it ({@link Profile#duplicate}). */
+	public Profile duplicateConfig(Profile profile) {
+		int n = 1;
+		while (this.getConfigByName(profile.profileName + " Copy " + n) != null) {
+			n++;
+		}
+		ModuleManager modules = Client.getInstance().moduleManager;
+		if (profile == this.currentConfigs && modules != null) {
+			// The current profile's saved config lags behind the live modules until the next save.
+			profile.moduleConfig = modules.writeModulesOver(profile.moduleConfig);
+		}
+		Profile copy = profile.duplicate(profile.profileName + " Copy " + n);
+		int index = this.savedConfigs.indexOf(profile);
+		this.savedConfigs.add(index < 0 ? this.savedConfigs.size() : index + 1, copy);
+		this.writeQuietly(copy);
+		return copy;
+	}
+
+	/** Writes one profile's file (after changing its rules or flags). */
+	public void saveConfigFile(Profile profile) {
+		this.writeQuietly(profile);
+	}
+
+	/**
+	 * The profile whose server rules best match {@code target} (a server address or {@link ProfileRules#SINGLEPLAYER}),
+	 * or null when none does. Ties go to the profile listed first.
+	 */
+	public @Nullable Profile findForServer(String target) {
+		Profile best = null;
+		int bestScore = -1;
+		for (Profile profile : this.savedConfigs) {
+			String rule = ProfileRules.bestMatch(profile.servers, target);
+			if (rule != null && ProfileRules.specificity(rule) > bestScore) {
+				best = profile;
+				bestScore = ProfileRules.specificity(rule);
+			}
+		}
+		return best;
+	}
+
+	private void writeQuietly(Profile profile) {
+		try {
+			this.write(profile);
+		} catch (IOException exception) {
+			LOGGER.warn("Could not save profile {}", profile.profileName, exception);
+		}
+	}
+
+	private static @Nullable KeyManager keyManager() {
+		ModuleManager modules = Client.getInstance().moduleManager;
+		return modules != null ? modules.getKeyManager() : null;
 	}
 
 	public List<Profile> getAllConfigs() {

@@ -81,7 +81,8 @@ Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.
 - **CR-M3-3: FastPlace into FastUse (registry; decided by the integrator 2026-12-11; no registry change).** FastUse
   (class `player/FastEat`, legacy name "FastEat") gains FastPlace's "Reduce Delay". Old FastPlace configs do not map 1:1:
   its enabled state and keybind would also turn on fast eating. So FastUse does not take the legacy name "FastPlace", and
-  `world/FastPlace` stays registered as an `@InDevelopment` stub (now M3's).
+  `world/FastPlace` stays registered as an `@InDevelopment` stub (now M3's). Update 2026-12-13: FastPlace is ported;
+  FastEat's "Fast Place" calls `FastPlace.placeFaster`, which changes the delay once per tick when both are on.
 - **CR-M3-4: tests that build modules must bootstrap Minecraft (test harness; owner F3/A).** `ItemListSetting` (and the
   block/entity variants) read `BuiltInRegistries` in a module's constructor, so `ModuleRegistryTest` throws
   `ExceptionInInitializerError` ("Not bootstrapped") for the first module with registry-list defaults (M3: AutoEat's
@@ -283,6 +284,27 @@ default List<BlockPos> currentPath() { return List.of(); }
 - **Why:** the user's feature batch asks for ping/TPS as its own module, off by default.
 - **Effect:** none on anything else. The module is off by default, so the HUD's static shots are unchanged.
 
+### CR-M6-8: one notification system (NotificationManager.post with a kind)
+
+- **API (M6):** `NotificationManager.post(Notice)`; `Notice.of(NoticeKind, title, detail)` with priority, toast icon, pill
+  look, chat line, `pillShowsItself`, `onClick`. Kinds: MODULE, PATHING, BARITONE, CHAIN, TOTEM, RANGE, PLAYERS,
+  GENERAL. `send(...)` keeps working and routes as GENERAL. Routes and "in chat" switches per kind, plus Do Not
+  Disturb, are Notifier's settings. The same event within 1 s collapses: ×N on the toast, dropped on the pill.
+  Toasts: at most 3, newest at the bottom; with chat open, hover pauses and a click runs `onClick`.
+- **Call sites changed in other lanes' files (no visual change):**
+  - UX `ux/pill/StatusPill.pollModules`: module toggles go through `post` (kind MODULE, route Pill by default,
+    the same popup as before). Nothing else in the pill changed.
+  - UX `ux/pill/PillEvents`: totem pops and deaths go through `post` (kind TOTEM); quiet while TotemPopNotify is
+    on, so each pop shows once. The `pillTotems` switch still gates it.
+  - W2 `chain/ChainRunner`: "finished", "ended early", "stopped" and the Notify step go through `post`
+    (kind CHAIN, toast by default; a click opens the chain screen). The countdown and live chain stay on the pill.
+  - W1 `pathing/impl/PathingNotifier`: its one send goes through `post` (kind PATHING, BARITONE for Baritone's
+    messages; a click opens the Hub). Arrival and goto failure are marked `pillShowsItself`, because the pill's
+    own result shows them. PathingNotifier is named in the task brief; the pathing service is untouched.
+- **Defaults:** module toggles and pathing on the pill (unchanged); chains, totem pops, visual range, joins/leaves,
+  Baritone messages and everything else as toasts. Chat off everywhere; VisualRange and TotemPopNotify "Chat" now
+  default off. A single toast looks and moves exactly as in 1.16.
+
 ## Lane M2 (movement)
 CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
 - **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.
@@ -322,7 +344,7 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
   - Done:
     - FastLadder: on 1.8, jump alone does not climb (upstream's check).
     - VanillaFly kick bypass: on 1.8, upstream's ground touch by packet.
-    - VanillaPhase: 0.0625 inset on 1.8 (the module is still `@InDevelopment`).
+    - VanillaPhase: 0.0625 inset on 1.8.
     - ElytraFly and BoatFly: enabling either in a world on a server older than 1.9 shows a notice and turns it off. BoatFly also stays idle after a switch to an older server.
     - BlockFly "NoSwing" on ≤26.2: sends a punch packet, which Via turns into the swing packet those servers expect.
     - Blink: the Javadoc lists the packets ViaFabricPlus sends past it (A4).
@@ -347,7 +369,7 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
 - **Harness, 55/55 twice in a row (no contract change).** Phase NoClip and NoFall Cancel had been failing because both are `@InDevelopment` on purpose, so the harness's enable did nothing and it measured vanilla. With the marks lifted they still can't work on 26.x:
   - Phase NoClip: the server sends back every move into a block (`isEntityCollidingWithAnythingNew`). The client got 0.17 into the wall; the server stayed at the face.
   - NoFall Cancel: 26.x `Entity.checkFallDamage` adds the move's own drop before its on-ground check, so the one grounded landing packet still takes the whole fall (17 damage from 20 blocks).
-  - Those checks now assert that the locked modes can't be turned on. Every scenario reset teleports on the integrated server with absolute values (zero velocity, no fall distance), then waits until the player is centred, still and on the ground. The BlockFly tower starts from its own reset.
+  - Those checks now assert that the locked modes can't be turned on. (2026-12-13: Phase itself now turns on; only its NoClip and Miniblox modes stay locked.) Every scenario reset teleports on the integrated server with absolute values (zero velocity, no fall distance), then waits until the player is centred, still and on the ground. The BlockFly tower starts from its own reset.
 ## Lane SCHEM (schematic builder & printer), 2026-12-11
 ### CR-SCHEM-1: C5 `PathingService` schematic build (SCHEM → W1), additive defaults like CR-W1-3
 - **Why:** "Build with Baritone" hands the active placement to Baritone's `IBuilderProcess`. Until C5 has a build call, SCHEM reaches Baritone the way W1 does: it calls `BaritoneProbe.check()`, then loads its own isolated `jello/schematic/baritone` package by name. That package holds `BaritoneBuilderFactory` and `BaritoneSchematicBuilder` (`build(name, ISchematic, origin)`, `pause`/`resume`/`isPaused`, `cancelEverything`). With this CR, W1 owns the only `baritone.*` builder code and SCHEM deletes that package.
@@ -409,3 +431,18 @@ Every call goes through `SchematicManager.get()` (`files()`, `refresh()`, `selec
 - `module/impl/render/Breadcrumbs` (lane M4's upstream port) is replaced in place: same class and name, now in World and off by default. It keeps the "Fade Out" and "Color" settings and adds "Trail length". It draws `jello.waypoint.trail.BreadcrumbTrail` in-world through `UxRender.onWorldPass`/`worldStrip`. ModuleRegistry, the profiles and M4's WorldRenderSelfTest are unchanged.
 - Lane UX's `UxMapFrame.draw` gets one line before `RouteOverlay.drawOnMap`: `Breadcrumbs.drawOnMap(this.view, ox, oy, a);`. The integrator approved this; UX has no live session.
 - New API for W2's screens: `AutoWaypoints.latestDeath()` and `AutoWaypoints.goBack(Waypoint)`. The death screen gets a "Go back" button (Fabric ScreenEvents, no mixin).
+
+## CR-M5-3: RearView to M5, `compat.gl.TextureQuads` (M5, 2026-12-12; accepted by the integrator)
+- **Ownership:** RearView (`module/impl/gui/jello/RearView.java`) moves from M6 to M5; MODULE_OWNERSHIP notes it on the row.
+- **New file in lane B's package, no change to lane B's files:** `compat/gl/TextureQuads.drawRenderTarget(GpuTextureView view, float x, float y, float width, float height, boolean linear[, boolean mirror])` draws a render target's colour texture scaled into a rectangle of the Sigma 2D frame (Sigma units, opaque, current scissor; nearest or linear sampling; `mirror` flips it left to right). It uses GlState's package-private `emitExternalQuad`, which is why it lives in `compat.gl`. RearView is its only user.
+- **New visuals mixins (M5's config):** `RearViewGameRendererMixin` and `LevelRendererAccessor` (the rear camera's level pass), `ItemEntityRendererMixin` and `ItemEntityRenderStateMixin` (ItemPhysics), `PlayerTabOverlayMixin` (BetterTab).
+
+## Lane D (F3): module presets on profiles, 2026-12-13
+Built on `ProfileManager`; nothing changes for a user who sets none of it (one profile: no switcher, no palette entries, no profile rows in the Keybind Manager; untouched `.profile` files are written exactly as before).
+- **KeyManager (additive):** bind type `"profile"` in `config.json` (`{"type":"profile","target":<profile name>,"keyName",...}`); older clients skip unknown types. `BindType.PROFILE`; `Bound` gains a fourth component `profile` (the 3-argument constructor stays); `bindProfile`, `unbindProfile`, `renameProfile`, `getKeybindForProfile`. Profile targets match case-insensitively (`KeyManager.ProfileTarget`). Chord keys (`ctrl+`) work as for any bind. A `switch` over `BindType` needs the new case (only `MacroCommand` had one; updated).
+- **Profile JSON (additive, optional):** `"servers": [...]` (rules: host, `*.host` wildcards, `host:port`, `singleplayer`; see `ProfileRules`) and `"modulesOnly": true` (load toggles modules, keeps current settings; `ModuleManager.withEnabledFrom`). Written only when set.
+- **ProfileManager (additive):** `switchTo(profile|name, reason)` = `loadConfig` plus a "Profile: name" toast (keybind, ClickGUI switcher, Command Palette, auto-switch; the old profiles popover and `.config load` stay silent, as in 1.16); `renameConfig` (moves the key and the config's `"profile"`), `duplicateConfig` (own settings, no server rules), `findForServer`, `saveConfigFile`, `current()`.
+- **Auto-switch:** `ProfileAutoSwitch` (Fabric `ClientPlayConnectionEvents`), Jello flavours only, never touches `ClientMode`. Join: best-matching profile; leave: back to the profile from before the join (also after a manual switch on the server); the join's toast waits until the loading screen is gone.
+- **UI (other lanes' files, by the integrator's task):** `ClickGuiScreen` gets `profileSwitcher` (new `clickgui/ProfileSwitcher`, drawn with `UxRender` shapes: a rounded pill with a rotating chevron, a popover that springs open from the pill's corner, rows with hover, a check on the current profile and its key in grey; it reads the profiles live and is added or removed only when the second profile comes or goes; top right, 10 from the edge, and below the watermark's and the status pill's boxes when the window is too narrow for both, read from `HudLayoutStore`/`StatusPill.size()` without changing them); `ProfileGroup` rows: Rename/Copy/Delete, a grey line with the key, server rules and "Modules only", rename through `renameConfig`; Keybind Manager (`KeyboardScreen.method13328`, `ModsPanel`, `Class6984.forProfile`) lists profiles as targets; `PaletteIndex` adds "Profile: name" actions (entries only).
+- **`.config` / `.profile`:** adds `rename`, `copy`, `bind`, `server <name> [add|remove <address|here>]`, `modulesonly`, with tab completion. Fix: `save` over an existing profile updates it in place (it removed it first, switching away when it was current).
+- **C2's stale-editor note (CR-C2-2 problem list):** checked in game, a profile switch with KillAura's settings open updates the editors (lane A's observer fix covers it); no further change.

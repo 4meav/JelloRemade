@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -222,8 +223,60 @@ public class ModuleManager {
             array.add(module.buildUpModuleData(new JsonObject()));
         }
 
+        // Entries for modules this mode does not have are kept: Jello Legit registers a subset of Jello's modules
+        // and saves into the same config and profiles, which must not wipe the full client's settings.
+        JsonElement previous = obj.get("mods");
+        if (previous != null && previous.isJsonArray()) {
+            for (JsonElement element : previous.getAsJsonArray()) {
+                String name = entryName(element);
+                if (name != null && this.getModuleByName(name) == null) {
+                    array.add(element.deepCopy());
+                }
+            }
+        }
+
         obj.add("mods", array);
         return obj;
+    }
+
+    /**
+     * A "modules only" profile load: every module's current entry (settings as they are now) with {@code "enabled"}
+     * taken from {@code profileConfig}'s entry for that module (matched by name, then legacy name). A module the
+     * profile has no entry for is turned off.
+     */
+    public JsonObject withEnabledFrom(JsonObject profileConfig) {
+        Map<Module, Boolean> enabled = new HashMap<>();
+        JsonElement mods = profileConfig == null ? null : profileConfig.get("mods");
+        if (mods != null && mods.isJsonArray()) {
+            for (JsonElement element : mods.getAsJsonArray()) {
+                String name = entryName(element);
+                Module module = name != null ? this.getModuleByName(name) : null;
+                JsonElement value = module != null ? element.getAsJsonObject().get("enabled") : null;
+                // An entry under the current name wins over one under a legacy name.
+                if (module != null && (name.equals(module.getName()) || !enabled.containsKey(module))) {
+                    enabled.put(module, value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() && value.getAsBoolean());
+                }
+            }
+        }
+
+        JsonObject merged = new JsonObject();
+        JsonArray array = new JsonArray();
+        for (Module module : this.moduleMap.values()) {
+            JsonObject entry = module.buildUpModuleData(new JsonObject());
+            entry.addProperty("enabled", enabled.getOrDefault(module, false));
+            array.add(entry);
+        }
+        merged.add("mods", array);
+        return merged;
+    }
+
+    /** {@link #writeModules} into a new object that keeps {@code previous}'s entries for modules this mode lacks. */
+    public JsonObject writeModulesOver(JsonObject previous) {
+        JsonObject obj = new JsonObject();
+        if (previous != null && previous.has("mods")) {
+            obj.add("mods", previous.get("mods"));
+        }
+        return this.writeModules(obj);
     }
 
     /**
@@ -264,7 +317,7 @@ public class ModuleManager {
         Profile current = profiles != null ? profiles.getCurrentConfig() : null;
         if (current != null) {
             json.addProperty("profile", current.profileName);
-            current.moduleConfig = this.writeModules(new JsonObject());
+            current.moduleConfig = this.writeModulesOver(current.moduleConfig);
             try {
                 profiles.saveAndReplaceConfigs();
             } catch (IOException | RuntimeException exception) {
@@ -272,7 +325,40 @@ public class ModuleManager {
             }
         }
 
+        JsonElement previousBinds = json.get("keybinds");
         this.keyManager.getKeybindsJSONObject(json);
+        this.keepForeignModuleBinds(previousBinds, json.getAsJsonArray("keybinds"));
+    }
+
+    /**
+     * Keeps binds of modules this mode does not have (Jello's KillAura while in Jello Legit), so switching flavours
+     * does not drop them, unless their key is now bound to something else.
+     */
+    private void keepForeignModuleBinds(JsonElement previous, JsonArray keybinds) {
+        if (previous == null || !previous.isJsonArray() || keybinds == null) {
+            return;
+        }
+
+        Set<String> usedKeys = new HashSet<>();
+        for (JsonElement element : keybinds) {
+            if (element.isJsonObject() && element.getAsJsonObject().has("keyName")) {
+                usedKeys.add(element.getAsJsonObject().get("keyName").getAsString());
+            }
+        }
+
+        for (JsonElement element : previous.getAsJsonArray()) {
+            if (!element.isJsonObject()) {
+                continue;
+            }
+            JsonObject bind = element.getAsJsonObject();
+            JsonElement type = bind.get("type");
+            JsonElement target = bind.get("target");
+            JsonElement key = bind.get("keyName");
+            if (type != null && "mod".equals(type.getAsString()) && target != null && key != null
+                    && this.getModuleByName(target.getAsString()) == null && usedKeys.add(key.getAsString())) {
+                keybinds.add(bind.deepCopy());
+            }
+        }
     }
 
     /** The profile manager; null until {@link #loadProfileFromJSON(JsonObject, boolean)}. */

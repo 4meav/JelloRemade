@@ -7,6 +7,12 @@ import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainRunner;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainStep;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainTrigger;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.Routines;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
@@ -28,6 +34,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Difficulty;
@@ -70,6 +77,15 @@ public final class W2DevHarness {
     private static final boolean SCREENS = "screens".equals(System.getenv("SIGMA_W2_TEST"));
     /** One shot of the Hub's "Go back" row for a death waypoint (W1's AutoWaypoints.latestDeath). */
     private static final boolean GOBACK = "goback".equals(System.getenv("SIGMA_W2_TEST"));
+    /** Chains: the builder (coach mark, editing), a running chain in the pill and the Hub, the wait and the disconnect countdown. */
+    private static final boolean CHAINS = "chains".equals(System.getenv("SIGMA_W2_TEST"));
+    /** Chain triggers: the When menu, an armed routine, Inventory full firing Unload (go Home, deposit, go back). */
+    private static final boolean TRIGGERS = "triggers".equals(System.getenv("SIGMA_W2_TEST"));
+    /** Map polish: the mini-map with the route and an edge arrow, the full map's right-click menu, Layers and a hover card. */
+    private static final boolean MAPS = "maps".equals(System.getenv("SIGMA_W2_TEST"));
+    private static boolean depositShot;
+    private static @Nullable BlockPos chestPos;
+    private static boolean waitShot;
     private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "D:/Projects/SigmaRemade-progress/w2"));
     private static final String HUT = "w2dev/hut.schem";
     private static final int TIMEOUT_TICKS = 20 * 60 * 8;
@@ -172,6 +188,62 @@ public final class W2DevHarness {
                 for (Waypoint waypoint : WaypointStore.current().all()) {
                     before.add(waypoint.id());
                 }
+                if (MAPS) {
+                    BlockPos me = mc.player.blockPosition();
+                    var dim = mc.level.dimension();
+                    WaypointStore.current().add(Waypoint.create("Home", me.offset(60, 0, 34), dim, -9240708, "pin", Waypoint.Type.MANUAL));
+                    WaypointStore.current().add(Waypoint.create("Village", me.offset(-70, 0, 52), dim, 0xFFE8A33D, "pin", Waypoint.Type.MANUAL));
+                    WaypointStore.current().add(Waypoint.create("Death", me.offset(-44, 0, -66), dim, -43691, "pin", Waypoint.Type.DEATH));
+                    WaypointStore.current().add(Waypoint.create("Portal", me.offset(130, 0, -58), dim, 0xFF9B6BDB, "pin", Waypoint.Type.PORTAL));
+                    var mini = Client.getInstance().moduleManager.getModuleByName("MiniMap");
+                    mini.setEnabled(true);
+                    var handle = PathingService.get().goTo(me.offset(420, 0, 160), dim, com.mentalfrostbyte.jello.pathing.GotoOptions.defaults("Far camp"));
+                    LOGGER.info("[W2 harness] maps: goto accepted {} ({})", handle.accepted(), handle.failureReason());
+                    step = 159;
+                    next(120);
+                    return;
+                }
+                if (TRIGGERS) {
+                    BlockPos me = mc.player.blockPosition();
+                    Waypoint home = Waypoint.create("Home", me.offset(12, 0, 6), mc.level.dimension(), -9240708, "pin", Waypoint.Type.MANUAL);
+                    WaypointStore.current().add(home);
+                    chestPos = home.pos().offset(2, 0, 1);
+                    cmd(mc, "setblock " + chestPos.getX() + " " + chestPos.getY() + " " + chestPos.getZ() + " chest");
+                    Client.getInstance().moduleManager.getKeyManager().bindScreen("key.keyboard.b", "Baritone Hub");
+                    ChainStep goHome = ChainStep.create(ChainStep.Kind.GOTO_WAYPOINT, ChainStep.When.SUCCESS).withTarget(home.id().toString(), "Home");
+                    List<ChainStep> unload = List.of(goHome, ChainStep.create(ChainStep.Kind.DEPOSIT, ChainStep.When.SUCCESS),
+                            ChainStep.create(ChainStep.Kind.GO_BACK, ChainStep.When.ALWAYS));
+                    ChainTrigger full = ChainTrigger.create(ChainTrigger.Kind.INVENTORY_FULL);
+                    Routines.put("Unload", unload, full);
+                    Routines.put("Low health", List.of(ChainStep.create(ChainStep.Kind.DISCONNECT, ChainStep.When.SUCCESS).withAmount(1)),
+                            ChainTrigger.create(ChainTrigger.Kind.HEALTH_BELOW));
+                    Routines.put("Diamond run", List.of(goHome, ChainStep.create(ChainStep.Kind.MINE, ChainStep.When.SUCCESS).withAmount(32),
+                            ChainStep.create(ChainStep.Kind.GO_BACK, ChainStep.When.ALWAYS)));
+                    Routines.setArmed("Unload", true);
+                    ChainScreen.setDraft("Unload", full, unload);
+                    ChainScreen.open(false);
+                    step = 139;
+                    next(60);
+                    return;
+                }
+                if (CHAINS) {
+                    BlockPos me = mc.player.blockPosition();
+                    Waypoint home = Waypoint.create("Home", me.offset(26, 0, 12), mc.level.dimension(), -9240708, "pin", Waypoint.Type.MANUAL);
+                    WaypointStore.current().add(home);
+                    Client.getInstance().moduleManager.getKeyManager().bindScreen("key.keyboard.b", "Baritone Hub");
+                    ChainStep goHome = ChainStep.create(ChainStep.Kind.GOTO_WAYPOINT, ChainStep.When.SUCCESS).withTarget(home.id().toString(), "Home");
+                    Routines.put("Home, then log off", List.of(goHome, ChainStep.create(ChainStep.Kind.WAIT, ChainStep.When.SUCCESS).withAmount(5),
+                            ChainStep.create(ChainStep.Kind.DISCONNECT, ChainStep.When.SUCCESS)));
+                    Routines.put("Diamond run", List.of(goHome, ChainStep.create(ChainStep.Kind.MINE, ChainStep.When.SUCCESS).withAmount(32),
+                            ChainStep.create(ChainStep.Kind.GO_BACK, ChainStep.When.ALWAYS)));
+                    ChainScreen.setDraft(null, List.of(goHome, ChainStep.create(ChainStep.Kind.MINE, ChainStep.When.SUCCESS),
+                            ChainStep.create(ChainStep.Kind.NOTIFY, ChainStep.When.FAILURE),
+                            ChainStep.create(ChainStep.Kind.DISCONNECT, ChainStep.When.ALWAYS)));
+                    ChainScreen.open(false);
+                    step = 119;
+                    next(60);
+                    return;
+                }
                 if (GOBACK) {
                     WaypointStore.current().add(Waypoint.create("Death", mc.player.blockPosition().offset(-30, 0, 18), mc.level.dimension(),
                             -43691, "pin", Waypoint.Type.DEATH));
@@ -206,6 +278,13 @@ public final class W2DevHarness {
                 next(20);
             }
             case 4 -> {
+                float[] add = mapFrame() instanceof UxMapFrame ux ? ux.menuRowForHarness(1) : null;
+                if (add != null) {
+                    shot(mc, "map-menu");
+                    click(mc, mapFrame().method13271() + add[0], mapFrame().method13272() + add[1], InputConstants.MOUSE_BUTTON_LEFT);
+                    wait = 20;
+                    return;
+                }
                 shot(mc, "create-popover");
                 clickChild(mc, "addButton");
                 next(20);
@@ -568,6 +647,204 @@ public final class W2DevHarness {
                 // SchematicManager saves placements 20 ticks after a change
                 next(40);
             }
+            case 120 -> {
+                shot(mc, "chain-builder-coach");
+                ChainScreen screen = (ChainScreen) root();
+                screen.dismissCoachForHarness();
+                screen.selectIndex(1);
+                next(40);
+            }
+            case 121 -> {
+                shot(mc, "chain-builder-edit");
+                UxScreens.close();
+                Routines.Routine routine = Routines.find("Home, then log off");
+                String problem = ChainRunner.get().run(routine.name(), routine.steps());
+                LOGGER.info("[W2 harness] chain run: {}", problem == null ? "started" : problem);
+                next(70);
+            }
+            case 122 -> {
+                shot(mc, "chain-running-pill");
+                pressKey(mc, InputConstants.KEY_B);
+                next(40);
+            }
+            case 123 -> {
+                shot(mc, "chain-running-hub");
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                next(10);
+            }
+            case 124 -> {
+                // the 5 s wait after arriving, then the countdown
+                ChainRunner chain = ChainRunner.get();
+                if (!waitShot && chain.stepFraction() > 0.35F) {
+                    waitShot = true;
+                    shot(mc, "chain-wait");
+                }
+                if (chain.inCountdown()) {
+                    next(30);
+                } else if (!chain.isRunning()) {
+                    throw new IllegalStateException("The chain ended before its countdown: " + chain.slots().stream().map(s -> s.phrase() + "=" + s.state + "/" + s.note).toList());
+                }
+            }
+            case 125 -> {
+                shot(mc, "chain-countdown");
+                ChainRunner.get().cancelCountdown();
+                LOGGER.info("[W2 harness] countdown cancelled: still in world {}", mc.level != null);
+                next(30);
+            }
+            case 126 -> {
+                shot(mc, "chain-cancelled");
+                LOGGER.info("[W2 harness] chain slots {}", ChainRunner.get().slots().stream().map(s -> s.phrase() + "=" + s.state + "/" + s.note).toList());
+                step = 98;
+                next(5);
+            }
+            case 160 -> {
+                LOGGER.info("[W2 harness] maps: route {} goal {}", RouteOverlay.current() == null ? "none"
+                        : RouteOverlay.current().points().size() + " points, planned " + RouteOverlay.current().planned(), RouteOverlay.goal());
+                shot(mc, "minimap-route");
+                mc.gui.setScreen(new MapsHolder(Component.literal("Jello Maps")));
+                next(40);
+            }
+            case 161 -> {
+                // the whole route in view: zoomed out, centred between the player and the goal
+                UxMapFrame ux = uxFrame();
+                ux.view().zoomTo(17, 0, 0);
+                ux.view().flyTo(mc.player.getX() + 170, mc.player.getZ() + 60);
+                next(50);
+            }
+            case 162 -> {
+                MapFrame frame = mapFrame();
+                click(mc, frame.method13271() + frame.getWidthA() / 2.0 - 150, frame.method13272() + frame.getHeightA() / 2.0 + 40,
+                        InputConstants.MOUSE_BUTTON_RIGHT);
+                next(16);
+            }
+            case 163 -> {
+                shot(mc, "fullmap-route-menu");
+                clickMapEmpty(mc);
+                next(10);
+            }
+            case 164 -> {
+                UxMapFrame ux = uxFrame();
+                ux.view().zoomTo(8, 0, 0);
+                ux.recenter();
+                next(40);
+            }
+            case 165 -> {
+                clickUxButton(mc, "layers");
+                next(12);
+            }
+            case 166 -> {
+                // the first of the test waypoints that is on screen (the player walks while the map is open)
+                UxMapFrame ux = uxFrame();
+                float[] pin = null;
+                for (String name : new String[]{"Home", "Village", "Portal", "Death"}) {
+                    float[] at = ux.pinForHarness(named(name).id());
+                    if (at != null && at[0] > 40 && at[0] < ux.getWidthA() - 280 && at[1] > 40 && at[1] < ux.getHeightA() - 80) {
+                        pin = at;
+                        break;
+                    }
+                }
+                if (pin == null) {
+                    throw new IllegalStateException("No test pin drawn clear of the controls");
+                }
+                hover(mc, ux.method13271() + pin[0], ux.method13272() + pin[1]);
+                next(20);
+            }
+            case 167 -> {
+                shot(mc, "fullmap-layers-hover");
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                next(20);
+            }
+            case 168 -> {
+                var mini = Client.getInstance().moduleManager.getModuleByName("MiniMap");
+                ((com.mentalfrostbyte.jello.module.settings.impl.ModeSetting) mini.getSettingMap().get("Shape")).setModeByIndex(1);
+                for (String option : new String[]{"North", "Coordinates", "Waypoints"}) {
+                    ((com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting) mini.getSettingMap().get(option)).setCurrentValue(true);
+                }
+                ((com.mentalfrostbyte.jello.module.settings.impl.NumberSetting<?>) mini.getSettingMap().get("Zoom")).setCurrentValue(1.5F);
+                next(40);
+            }
+            case 169 -> {
+                shot(mc, "minimap-round");
+                PathingService.get().stop();
+                step = 98;
+                next(10);
+            }
+            case 140 -> {
+                ChainScreen screen = (ChainScreen) root();
+                screen.dismissCoachForHarness();
+                screen.selectWhenForHarness();
+                next(40);
+            }
+            case 141 -> {
+                shot(mc, "trigger-when-menu");
+                UxScreens.close();
+                next(30);
+            }
+            case 142 -> {
+                // fill the inventory: a pickaxe (kept by Deposit), then 35 stacks of blocks
+                LOGGER.info("[W2 harness] backpack full before: {}", backpackFull(mc));
+                String[] blocks = {"cobblestone", "dirt", "gravel", "andesite", "diorite", "granite", "cobbled_deepslate"};
+                cmd(mc, "give @s diamond_pickaxe");
+                for (int i = 0; i < 35; i++) {
+                    cmd(mc, "give @s " + blocks[i % blocks.length] + " 64");
+                }
+                next(5);
+            }
+            case 143 -> {
+                // wait for the trigger, then let the pill settle in
+                if (ChainRunner.get().triggerReason() != null) {
+                    LOGGER.info("[W2 harness] trigger fired: {} running {}", ChainRunner.get().triggerReason(), ChainRunner.get().name());
+                    next(18);
+                } else if (stepTicks > 200) {
+                    throw new IllegalStateException("Inventory full did not fire (backpack full " + backpackFull(mc) + ")");
+                }
+            }
+            case 144 -> {
+                shot(mc, "trigger-fired-pill");
+                next(5);
+            }
+            case 145 -> {
+                // the chest open mid-deposit, then the chain to its end
+                ChainRunner chain = ChainRunner.get();
+                if (!depositShot && "Depositing".equals(chain.stepTitle()) && stepTicks > 0) {
+                    depositShot = true;
+                    wait = 8;
+                    shot(mc, "trigger-deposit");
+                    return;
+                }
+                if (!chain.isRunning()) {
+                    LOGGER.info("[W2 harness] chain slots {}", chain.slots().stream().map(s -> s.phrase() + "=" + s.state + "/" + s.note).toList());
+                    LOGGER.info("[W2 harness] backpack full after: {}; chest {}", backpackFull(mc), chestCount(mc));
+                    next(20);
+                } else if (stepTicks > 20 * 90) {
+                    throw new IllegalStateException("Unload did not finish: " + chain.slots().stream().map(s -> s.phrase() + "=" + s.state + "/" + s.note).toList());
+                }
+            }
+            case 146 -> {
+                shot(mc, "trigger-finished");
+                pressKey(mc, InputConstants.KEY_B);
+                next(30);
+            }
+            case 147 -> {
+                // the Hub's Routines tab, with Unload's switch on
+                CustomGuiScreen recent = findDeep(root(), "recent");
+                if (recent != null) {
+                    try {
+                        Field tab = recent.getClass().getDeclaredField("routines");
+                        tab.setAccessible(true);
+                        tab.setBoolean(recent, true);
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+                next(20);
+            }
+            case 148 -> {
+                shot(mc, "trigger-hub-routines");
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                step = 98;
+                next(10);
+            }
             case 90 -> {
                 shot(mc, "goback-hub");
                 LOGGER.info("[W2 harness] latest death {}", com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints.latestDeath());
@@ -576,11 +853,54 @@ public final class W2DevHarness {
             }
             default -> {
                 LOGGER.info("[W2 harness] done, quitting");
+                Routines.deleteDevFile();
                 mc.stop();
                 step = 100;
                 wait = Integer.MAX_VALUE;
             }
         }
+    }
+
+    private static boolean backpackFull(Minecraft mc) {
+        var inventory = mc.player.getInventory();
+        for (int i = 9; i < 36; i++) {
+            if (inventory.getNonEquipmentItems().get(i).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Stacks in the test chest, read on the integrated server (dev harness only). */
+    private static String chestCount(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || chestPos == null) {
+            return "?";
+        }
+        var level = server.getLevel(mc.level.dimension());
+        if (level == null || !(level.getBlockEntity(chestPos) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest)) {
+            return "no chest";
+        }
+        int stacks = 0;
+        for (int i = 0; i < chest.getContainerSize(); i++) {
+            if (!chest.getItem(i).isEmpty()) {
+                stacks++;
+            }
+        }
+        return stacks + " stacks";
+    }
+
+    private static @Nullable CustomGuiScreen findDeep(CustomGuiScreen parent, String name) {
+        for (CustomGuiScreen child : parent.getChildren()) {
+            if (name.equals(child.getName())) {
+                return child;
+            }
+            CustomGuiScreen found = findDeep(child, name);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     // ---- input ----
@@ -672,40 +992,33 @@ public final class W2DevHarness {
 
     private static void clickUxButton(Minecraft mc, String name) {
         UxMapFrame ux = uxFrame();
-        try {
-            Method buttons = UxMapFrame.class.getDeclaredMethod("buttons");
-            buttons.setAccessible(true);
-            float[] r = ((Map<?, ?>) buttons.invoke(ux)).get(name) instanceof float[] f ? f : null;
-            if (r == null) {
-                throw new IllegalStateException("No map button '" + name + "'");
-            }
-            click(mc, ux.method13271() + r[0] + r[2] / 2.0, ux.method13272() + r[1] + r[3] / 2.0, InputConstants.MOUSE_BUTTON_LEFT);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot read the map buttons", e);
+        float[] c = ux.buttonCentreForHarness(name);
+        if (c == null) {
+            throw new IllegalStateException("No map button '" + name + "'");
         }
+        click(mc, ux.method13271() + c[0], ux.method13272() + c[1], InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static void clickPin(Minecraft mc, Waypoint waypoint) {
         UxMapFrame ux = uxFrame();
-        try {
-            Field hits = UxMapFrame.class.getDeclaredField("pinHits");
-            hits.setAccessible(true);
-            for (Object hit : (List<?>) hits.get(ux)) {
-                Method w = hit.getClass().getDeclaredMethod("waypoint");
-                Method x = hit.getClass().getDeclaredMethod("x");
-                Method y = hit.getClass().getDeclaredMethod("y");
-                w.setAccessible(true);
-                x.setAccessible(true);
-                y.setAccessible(true);
-                if (((Waypoint) w.invoke(hit)).id().equals(waypoint.id())) {
-                    click(mc, ux.method13271() + (float) x.invoke(hit), ux.method13272() + (float) y.invoke(hit), InputConstants.MOUSE_BUTTON_LEFT);
-                    return;
-                }
-            }
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot read the map pins", e);
+        float[] c = ux.pinForHarness(waypoint.id());
+        if (c == null) {
+            throw new IllegalStateException("No pin drawn for " + waypoint.name());
         }
-        throw new IllegalStateException("No pin drawn for " + waypoint.name());
+        click(mc, ux.method13271() + c[0], ux.method13272() + c[1], InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    /** Moves the cursor without a click (hover states). */
+    private static void hover(Minecraft mc, double x, double y) {
+        mc.mouseHandler.onMove(mc.getWindow().handle(), x, y, 0.0, 0.0);
+        if (mc.mouseHandler.xpos() != x || mc.mouseHandler.ypos() != y) {
+            setCursor(mc, x, y);
+        }
+    }
+
+    private static Waypoint named(String name) {
+        return WaypointStore.current().all().stream().filter(w -> w.name().equals(name)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("No " + name + " waypoint"));
     }
 
     /**

@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.BuildSpec;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -60,6 +61,10 @@ public final class SigmaPathingService implements PathingService {
     private final PathingConfig config;
     private final BaritoneProbe.Result probe;
     private @Nullable PathingBackend backend;
+    /** The other flavour's backend, kept while Jello Legit is on (Baritone cannot be restarted once shut down). */
+    private @Nullable PathingBackend otherBackend;
+    /** True while {@link #backend} is Jello Legit's: guide mode, no auto-walk, Baritone's # commands off. */
+    private boolean backendLegit;
     private @Nullable GotoSession session;
     /** Label of a non-goto process (mine, follow...) started through this service; null when none. */
     private @Nullable String processLabel;
@@ -90,6 +95,9 @@ public final class SigmaPathingService implements PathingService {
             if (this.backend != null) {
                 this.backend.shutdown();
             }
+            if (this.otherBackend != null) {
+                this.otherBackend.shutdown();
+            }
         });
     }
 
@@ -103,9 +111,10 @@ public final class SigmaPathingService implements PathingService {
 
     /** Creates the backend on first use. */
     PathingBackend backend() {
+        this.syncFlavour();
         if (this.backend == null) {
             PathingBackend created = null;
-            if (this.probe.usable()) {
+            if (!this.backendLegit && this.probe.usable()) {
                 try {
                     // Reflective, so this always-loaded class never links against baritone.* (plan D10).
                     created = (PathingBackend) Class.forName("com.mentalfrostbyte.jello.pathing.baritone.BaritoneFactory")
@@ -116,8 +125,9 @@ public final class SigmaPathingService implements PathingService {
                 }
             }
             if (created == null) {
-                String reason = this.probe.usable() ? "Baritone failed to start; see the log. Goto uses guide mode." : this.probe.reason();
-                created = new FallbackPathing(reason, this.config);
+                String reason = this.backendLegit ? LEGIT_REASON
+                        : this.probe.usable() ? "Baritone failed to start; see the log. Goto uses guide mode." : this.probe.reason();
+                created = new FallbackPathing(reason, this.config, !this.backendLegit);
             }
             created.setEvents(new BackendEvents());
             this.backend = created;
@@ -133,7 +143,8 @@ public final class SigmaPathingService implements PathingService {
 
     @Override
     public boolean isAvailable() {
-        return this.backend != null ? this.backend.isAvailable() : this.probe.usable();
+        this.syncFlavour();
+        return this.backend != null ? this.backend.isAvailable() : !this.backendLegit && this.probe.usable();
     }
 
     @Override
@@ -141,12 +152,52 @@ public final class SigmaPathingService implements PathingService {
         if (this.backend != null) {
             return this.backend.name();
         }
-        return this.probe.usable() ? "Baritone " + this.probe.version() : "Guide";
+        return !this.backendLegit && this.probe.usable() ? "Baritone " + this.probe.version() : "Guide";
     }
 
     @Override
     public @Nullable String unavailableReason() {
-        return this.backend != null ? this.backend.unavailableReason() : this.probe.reason();
+        if (this.backend != null) {
+            return this.backend.unavailableReason();
+        }
+        return this.backendLegit ? LEGIT_REASON : this.probe.reason();
+    }
+
+    private static final String LEGIT_REASON = "Jello Legit keeps Baritone off: follow the arrow.";
+
+    /**
+     * Follows the client mode: Jello Legit ({@link ClientMode#LEGIT}, picked on the mode-select screen, so never
+     * mid-world) gets guide mode without auto-walk, and Baritone's own {@code #} chat commands are switched off in
+     * memory (restored on the way back, never saved). The other flavour's backend is kept for when it comes back.
+     */
+    private void syncFlavour() {
+        Client client = Client.getInstance();
+        boolean legit = client != null && client.clientMode == ClientMode.LEGIT;
+        if (legit == this.backendLegit) {
+            return;
+        }
+
+        this.backendLegit = legit;
+        if (this.session != null) {
+            this.cancelSession(this.session, "Client mode changed");
+        }
+        if (this.backend != null) {
+            this.backend.forceCancel();
+        }
+        PathingBackend previous = this.backend;
+        this.backend = this.otherBackend;
+        this.otherBackend = previous;
+
+        if (this.probe.usable()) {
+            try {
+                Class.forName("com.mentalfrostbyte.jello.pathing.baritone.BaritoneFactory")
+                        .getMethod("lockChatCommands", boolean.class)
+                        .invoke(null, legit);
+            } catch (ReflectiveOperationException | LinkageError e) {
+                Client.logger.warn("Could not switch Baritone's # commands for Jello Legit", e);
+            }
+        }
+        this.publish(true);
     }
 
     @Override

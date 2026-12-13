@@ -61,9 +61,17 @@ public final class FallbackPathing implements PathingBackend {
     private final Deque<Double> speeds = new ArrayDeque<>();
     private @Nullable Vec3 lastPosition;
 
+    /** False in Jello Legit: the arrow only, whatever {@code guideAutoWalk} says. */
+    private final boolean allowAutoWalk;
+
     public FallbackPathing(String reason, PathingConfig config) {
+        this(reason, config, true);
+    }
+
+    public FallbackPathing(String reason, PathingConfig config, boolean allowAutoWalk) {
         this.reason = reason;
         this.config = config;
+        this.allowAutoWalk = allowAutoWalk;
     }
 
     @Override
@@ -95,7 +103,7 @@ public final class FallbackPathing implements PathingBackend {
     public void pathTo(GoalSpec goal, boolean walkOnly) {
         this.goal = goal;
         this.stopReason = null;
-        this.walking = this.config.guideAutoWalk();
+        this.walking = this.allowAutoWalk && this.config.guideAutoWalk();
         this.events.onPathStarted();
     }
 

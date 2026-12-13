@@ -379,7 +379,7 @@ public class Module {
             return;
         }
 
-        if (client.clientMode == ClientMode.JELLO) {
+        if (client.clientMode.isJello()) {
             if (client.soundManager != null) {
                 client.soundManager.play(enabled ? "activate" : "deactivate");
             }

@@ -38,7 +38,7 @@ public class JelloOptionsButton extends PauseScreen {
 
     @Override
     protected void init() {
-        if (Client.getInstance().clientMode == ClientMode.JELLO) {
+        if (Client.getInstance().clientMode.isJello()) {
             this.addRenderableWidget(
                     Button.builder(
                                     Component.literal("Jello for Sigma Options"),

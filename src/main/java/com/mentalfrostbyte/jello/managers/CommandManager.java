@@ -43,6 +43,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
@@ -118,23 +119,39 @@ public class CommandManager extends Manager {
 		this.register(new Schematics());
 	}
 
+	/**
+	 * The commands Jello Legit ({@link ClientMode#LEGIT}) keeps: client settings and harmless info. VClip, HClip,
+	 * Damage, EntityDesync, Enchant, Spectate, Inventory, Macro, Seed, Locate, Baritone and Schematics are cheats or
+	 * automation a server like Hypixel does not allow.
+	 */
+	private static final Set<String> LEGIT_COMMANDS = Set.of(
+			"bind", "help", "friend", "enemy", "toggle", "config", "panic", "clearchat", "waypoint", "hud", "server",
+			"peek", "dismount", "save-map");
+
 	/** Adds {@code command} and registers a Brigadier literal for its name and each alias. */
 	public void register(Command command) {
 		this.commands.add(command);
-		this.dispatcher.register(command.build(LiteralArgumentBuilder.literal(command.getName())));
+		this.dispatcher.register(command.build(LiteralArgumentBuilder.<SigmaCommandSource>literal(command.getName())
+				.requires(source -> isAvailable(command))));
 		for (String alias : command.getAlias()) {
-			this.dispatcher.register(command.build(LiteralArgumentBuilder.literal(alias)));
+			this.dispatcher.register(command.build(LiteralArgumentBuilder.<SigmaCommandSource>literal(alias)
+					.requires(source -> isAvailable(command))));
 		}
 	}
 
-	/** Looks a command up by name, then by alias. */
+	/** False for a command the current mode leaves out (Jello Legit keeps only {@link #LEGIT_COMMANDS}). */
+	public static boolean isAvailable(Command command) {
+		return Client.getInstance().clientMode != ClientMode.LEGIT || LEGIT_COMMANDS.contains(command.getName());
+	}
+
+	/** Looks a command available in this mode up by name, then by alias. */
 	public Command getCommandByName(String name) {
-		for (Command command : this.commands) {
+		for (Command command : this.getCommands()) {
 			if (command.getName().equals(name)) {
 				return command;
 			}
 		}
-		for (Command command : this.commands) {
+		for (Command command : this.getCommands()) {
 			for (String alias : command.getAlias()) {
 				if (alias.equals(name)) {
 					return command;
@@ -144,8 +161,9 @@ public class CommandManager extends Manager {
 		return null;
 	}
 
+	/** The commands available in the current mode. */
 	public List<Command> getCommands() {
-		return this.commands;
+		return this.commands.stream().filter(CommandManager::isAvailable).toList();
 	}
 
 	public CommandDispatcher<SigmaCommandSource> getDispatcher() {

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.maps;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.Chunk;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.MapFrame;
@@ -8,17 +9,24 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
-import com.mentalfrostbyte.jello.module.impl.render.Breadcrumbs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
+import com.mentalfrostbyte.jello.module.impl.render.Breadcrumbs;
+import com.mentalfrostbyte.jello.pathing.GotoHandle;
+import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.Heightmap;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,12 +40,61 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  * docs/ux-patches): inertial drag, smooth zoom at the cursor, spring "fly to" for {@link #focus} and recenter,
  * vector pins that scale with zoom, a callout card on click (distance, ETA, Go, More), zoom and recenter buttons,
  * the cursor's coordinates and the Baritone route. MapFrame's public fields stay in step every frame, so W2's
- * screen (right-click menu, editor popover anchoring, {@code selected}) works unchanged.
+ * screen (editor popover anchoring, {@code selected}) works unchanged.
+ * <p>
+ * Polish: a right-click menu (Go here, or Guide here without Baritone; Add waypoint, which opens W2's editor as
+ * right-click used to; Copy coordinates), a hover card on pins, a Layers panel that filters waypoint types and shows
+ * other players (friends in green; off by default, as in 1.16), and tooltips on the buttons. The map image is fetched
+ * with a two-chunk margin, so a drag does not refetch at every chunk border, and kept on the GPU ({@link MapTexture})
+ * instead of being uploaded every frame. Nothing here allocates per frame except text that changed.
  */
 public class UxMapFrame extends MapFrame {
     private static final float BUTTON = 36;
     private static final float CARD_W = 236;
     private static final float CARD_H = 108;
+    private static final float MENU_W = 196;
+    private static final float MENU_ROW = 32;
+    private static final float MENU_HEAD = 34;
+    private static final float LAYERS_W = 206;
+    private static final float LAYERS_ROW = 32;
+    private static final float LAYERS_HEAD = 34;
+    /** Chunks fetched beyond the view on each side: the centre may drift this far before the image is fetched again. */
+    private static final int MARGIN = 2;
+    /** One map is open at a time; its image stays on the GPU between frames and between openings. */
+    private static final MapTexture TEXTURE = new MapTexture();
+
+    /** The Layers panel's rows: what they show, in order. */
+    private enum Layer {
+        WAYPOINTS("Waypoints", UxIcons.PIN),
+        DEATHS("Deaths", UxIcons.ALERT),
+        PORTALS("Portals", UxIcons.RETURN),
+        LOGOUTS("Logouts", UxIcons.POWER),
+        PLAYERS("Players", UxIcons.FRIEND);
+
+        final String label;
+        final UxIcons icon;
+
+        Layer(String label, UxIcons icon) {
+            this.label = label;
+            this.icon = icon;
+        }
+
+        static Layer of(Waypoint.Type type) {
+            return switch (type) {
+                case DEATH -> DEATHS;
+                case PORTAL -> PORTALS;
+                case LOGOUT -> LOGOUTS;
+                case MANUAL, STASH -> WAYPOINTS;
+            };
+        }
+    }
+
+    private static final String[] MENU_KEYS = {"menu0", "menu1", "menu2"};
+    private static final String[] LAYER_KEYS = {"layer0", "layer1", "layer2", "layer3", "layer4"};
+    private static final String[] SWITCH_KEYS = {"switch0", "switch1", "switch2", "switch3", "switch4"};
+
+    /** Hidden layers, for the session. Players start hidden: 1.16's map showed none. */
+    private static final EnumSet<Layer> HIDDEN = EnumSet.of(Layer.PLAYERS);
 
     /** "More" on a pin's card; MapsScreen sets it to open its editor popover. Default: copy the coordinates. */
     public Consumer<Waypoint> onMore = waypoint -> {
@@ -56,22 +113,59 @@ public class UxMapFrame extends MapFrame {
     private int mouseY = -1;
 
     // map image
-    private Chunk tile;
-    private ChunkPos tileCentre;
+    private @Nullable Chunk tile;
+    private @Nullable Chunk uploaded;
+    private int tileX;
+    private int tileZ;
     private int tileSize;
     private int tileRevision = Integer.MIN_VALUE;
     private int framesSinceFetch;
 
     // pins and card
-    private record PinHit(Waypoint waypoint, float x, float y, float r) {
+    private static final class PinHit {
+        Waypoint waypoint;
+        float x;
+        float y;
+        float r;
     }
 
-    private final List<PinHit> pinHits = new ArrayList<>();
+    private final List<PinHit> pinPool = new ArrayList<>();
+    private int pinCount;
+    private final List<Waypoint> pinScratch = new ArrayList<>();
     private final Map<UUID, Spring> pinHover = new HashMap<>();
-    private Waypoint card;
+    private final int[] layerCounts = new int[Layer.values().length];
+    private @Nullable Waypoint card;
     private final Spring cardOpen = new Spring(0, Spring.BOUNCY_OMEGA);
     private final Map<String, Spring> hovers = new HashMap<>();
-    private float[] cardRect;
+    private float @Nullable [] cardRect;
+
+    // buttons, laid out once a frame (frame coordinates: x, y, w, h)
+    private final float[] inRect = new float[4];
+    private final float[] outRect = new float[4];
+    private final float[] centreRect = new float[4];
+    private final float[] layersRect = new float[4];
+    private final float[] goRect = new float[4];
+    private final float[] moreRect = new float[4];
+
+    // right-click menu
+    private boolean menuOpen;
+    private float menuX;
+    private float menuY;
+    private int menuBlockX;
+    private int menuBlockZ;
+    private int menuScreenX;
+    private int menuScreenY;
+    private final Spring menuPop = new Spring(0, Spring.BOUNCY_OMEGA);
+    private String menuHead = "";
+
+    // layers panel
+    private boolean layersOpen;
+    private final Spring layersPop = new Spring(0, Spring.BOUNCY_OMEGA);
+
+    // the coordinates readout, rebuilt when the block changes
+    private int coordsX = Integer.MIN_VALUE;
+    private int coordsZ = Integer.MIN_VALUE;
+    private String coordsText = "";
 
     public UxMapFrame(CustomGuiScreen parent, String name, int x, int y, int width, int height) {
         super(parent, name, x, y, width, height);
@@ -99,9 +193,12 @@ public class UxMapFrame extends MapFrame {
 
     private void writeFields() {
         double x = this.view.centerX(), z = this.view.centerZ();
-        this.chunkPos = new ChunkPos((int) Math.floor(x / 16.0), (int) Math.floor(z / 16.0));
-        this.field20651 = (float) (this.chunkPos.x() - x / 16.0);
-        this.field20650 = (float) (this.chunkPos.z() - z / 16.0);
+        int cx = (int) Math.floor(x / 16.0), cz = (int) Math.floor(z / 16.0);
+        if (this.chunkPos == null || this.chunkPos.x() != cx || this.chunkPos.z() != cz) {
+            this.chunkPos = new ChunkPos(cx, cz);
+        }
+        this.field20651 = (float) (cx - x / 16.0);
+        this.field20650 = (float) (cz - z / 16.0);
         this.field20649 = Math.round(this.view.zoom());
         this.writtenX = this.fieldsX();
         this.writtenZ = this.fieldsZ();
@@ -138,6 +235,7 @@ public class UxMapFrame extends MapFrame {
     @Override
     public int[] focus(int x, int z, int tipFromTop) {
         this.closeCard();
+        this.menuOpen = false;
         float ppb = MapView.pixelsPerBlock(this.size(), this.view.targetZoom());
         double cz = z + 0.5 - (tipFromTop - this.heightA / 2.0F) / ppb;
         this.view.flyTo(x + 0.5, cz);
@@ -171,6 +269,7 @@ public class UxMapFrame extends MapFrame {
     @Override
     public void voidEvent3(float scroll) {
         if (this.method13298()) {
+            this.menuOpen = false;
             this.view.zoomAt(scroll, this.mouseX - this.widthA / 2.0F, this.mouseY - this.heightA / 2.0F);
             this.method13083();
         }
@@ -181,13 +280,38 @@ public class UxMapFrame extends MapFrame {
         float lx = mouseX - this.method13271(), ly = mouseY - this.method13272();
         this.mouseX = (int) lx;
         this.mouseY = (int) ly;
+        this.layoutButtons();
         if (mouseButton == 1 && this.method13298()) {
-            double wx = this.view.worldX(lx - this.widthA / 2.0F), wz = this.view.worldZ(ly - this.heightA / 2.0F);
-            this.method13081(mouseX, mouseY, new Vec3i((int) Math.floor(wx), 0, (int) Math.floor(wz)));
+            this.openMenu(lx, ly, mouseX, mouseY);
             return false;
         }
         if (mouseButton != 0) {
             return super.onClick(mouseX, mouseY, mouseButton);
+        }
+        if (this.menuOpen) {
+            // any left click answers the menu: a row runs, anywhere else just closes it
+            int row = this.menuRowAt(lx, ly);
+            this.menuOpen = false;
+            if (row >= 0) {
+                UxRender.sound("click");
+                this.runMenu(row);
+            }
+            return true;
+        }
+        if (this.layersOpen) {
+            int row = this.layerRowAt(lx, ly);
+            if (row >= 0) {
+                Layer layer = Layer.values()[row];
+                if (!HIDDEN.remove(layer)) {
+                    HIDDEN.add(layer);
+                }
+                UxRender.sound("click");
+                return true;
+            }
+            if (!inRect(this.layersRect, lx, ly)) {
+                this.layersOpen = false;
+                return true;
+            }
         }
         String button = this.buttonAt(lx, ly);
         if (button != null) {
@@ -196,11 +320,20 @@ public class UxMapFrame extends MapFrame {
                 case "in" -> this.method13076(true);
                 case "out" -> this.method13076(false);
                 case "recenter" -> this.recenter();
+                case "layers" -> {
+                    this.layersOpen = !this.layersOpen;
+                    if (this.layersOpen) {
+                        this.closeCard();
+                        this.layersPop.snap(0).target(1);
+                    }
+                }
                 case "go" -> this.go(this.card);
                 case "more" -> {
                     Waypoint w = this.card;
                     this.closeCard();
-                    this.onMore.accept(w);
+                    if (w != null) {
+                        this.onMore.accept(w);
+                    }
                 }
                 default -> {
                 }
@@ -213,7 +346,7 @@ public class UxMapFrame extends MapFrame {
         PinHit pin = this.pinAt(lx, ly);
         if (pin != null) {
             this.method13083();
-            this.openCard(pin.waypoint());
+            this.openCard(pin.waypoint);
             return true;
         }
         this.closeCard();
@@ -229,6 +362,8 @@ public class UxMapFrame extends MapFrame {
 
     public void openCard(Waypoint waypoint) {
         UxRender.sound("pop");
+        this.menuOpen = false;
+        this.layersOpen = false;
         this.selected = waypoint.id();
         this.card = waypoint;
         this.cardOpen.snap(0).target(1);
@@ -242,7 +377,7 @@ public class UxMapFrame extends MapFrame {
     }
 
     /** Go (or Stop) on a waypoint, as the card's button does. */
-    public void go(Waypoint waypoint) {
+    public void go(@Nullable Waypoint waypoint) {
         if (waypoint == null) {
             return;
         }
@@ -252,48 +387,174 @@ public class UxMapFrame extends MapFrame {
         }
     }
 
-    private PinHit pinAt(float x, float y) {
-        for (int i = this.pinHits.size() - 1; i >= 0; i--) {
-            PinHit p = this.pinHits.get(i);
-            float dx = x - p.x(), dy = y - p.y();
-            if (dx * dx + dy * dy <= p.r() * p.r()) {
+    // ---- the right-click menu ----
+
+    /** Opens the menu for the block under {@code (lx, ly)}; {@code screenX, screenY} anchor W2's editor for Add. */
+    public void openMenu(float lx, float ly, int screenX, int screenY) {
+        double wx = this.view.worldX(lx - this.widthA / 2.0F), wz = this.view.worldZ(ly - this.heightA / 2.0F);
+        this.menuBlockX = (int) Math.floor(wx);
+        this.menuBlockZ = (int) Math.floor(wz);
+        this.menuScreenX = screenX;
+        this.menuScreenY = screenY;
+        float h = MENU_HEAD + 3 * MENU_ROW + 8;
+        // beside the cursor, flipped to stay inside the map
+        this.menuX = lx + 8 + MENU_W <= this.widthA - 8 ? lx + 8 : Math.max(8, lx - 8 - MENU_W);
+        this.menuY = ly + 8 + h <= this.heightA - 8 ? ly + 8 : Math.max(8, ly - 8 - h);
+        this.menuHead = "X " + this.menuBlockX + "   Z " + this.menuBlockZ;
+        this.closeCard();
+        this.layersOpen = false;
+        this.menuOpen = true;
+        this.menuPop.snap(0).target(1);
+        UxRender.sound("pop");
+    }
+
+    private String menuLabel(int row) {
+        return switch (row) {
+            case 0 -> W2Services.hasBaritone() ? "Go here" : "Guide me here";
+            case 1 -> "Add waypoint";
+            default -> "Copy coordinates";
+        };
+    }
+
+    private int menuRowAt(float x, float y) {
+        if (!this.menuOpen) {
+            return -1;
+        }
+        for (int i = 0; i < 3; i++) {
+            float ry = this.menuY + MENU_HEAD + i * MENU_ROW;
+            if (x >= this.menuX + 6 && x <= this.menuX + MENU_W - 6 && y >= ry && y < ry + MENU_ROW) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void runMenu(int row) {
+        int x = this.menuBlockX, z = this.menuBlockZ;
+        switch (row) {
+            case 0 -> this.goHere(x, z);
+            // W2's editor, as right-click opened it before
+            case 1 -> this.method13081(this.menuScreenX, this.menuScreenY, new Vec3i(x, 0, z));
+            default -> {
+                String text = W2Services.formatCoords(new BlockPos(x, this.surfaceY(x, z), z), false);
+                W2Services.copyToClipboard(text);
+                StatusPill.post(UxIcons.COPY, "Coordinates copied", text);
+            }
+        }
+    }
+
+    /** Goto a map spot (X and Z only); in guide mode W1's guide shows the way instead. */
+    private void goHere(int x, int z) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        String label = x + ", " + z;
+        GotoHandle handle = W2Services.pathing().goTo(new BlockPos(x, this.surfaceY(x, z), z), mc.level.dimension(),
+                new GotoOptions(GotoOptions.Precision.XZ_ONLY, 2, false, false, label));
+        if (!handle.accepted()) {
+            StatusPill.post(UxIcons.ALERT, "Can't go to " + label, handle.failureReason(), UxRender.RED, 3200L);
+        }
+    }
+
+    /** The surface at a map spot when its chunk is loaded, else the player's height. */
+    private int surfaceY(int x, int z) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.hasChunk(x >> 4, z >> 4)) {
+            return mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        }
+        return mc.player != null ? (int) Math.floor(mc.player.getY()) : 64;
+    }
+
+    // ---- hit tests ----
+
+    private @Nullable PinHit pinAt(float x, float y) {
+        for (int i = this.pinCount - 1; i >= 0; i--) {
+            PinHit p = this.pinPool.get(i);
+            float dx = x - p.x, dy = y - p.y;
+            if (dx * dx + dy * dy <= p.r * p.r) {
                 return p;
             }
         }
         return null;
     }
 
-    private static boolean inRect(float[] r, float x, float y) {
+    private static boolean inRect(float @Nullable [] r, float x, float y) {
         return r != null && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
     }
 
-    /** The control rectangles in frame coordinates: name to x, y, w, h. */
-    private Map<String, float[]> buttons() {
-        Map<String, float[]> b = new HashMap<>();
+    private static void set(float[] r, float x, float y, float w, float h) {
+        r[0] = x;
+        r[1] = y;
+        r[2] = w;
+        r[3] = h;
+    }
+
+    /** The control rectangles in frame coordinates. */
+    private void layoutButtons() {
         float x = this.widthA - 16 - BUTTON, y = this.heightA - 16 - BUTTON * 2;
-        b.put("in", new float[]{x, y, BUTTON, BUTTON});
-        b.put("out", new float[]{x, y + BUTTON, BUTTON, BUTTON});
-        b.put("recenter", new float[]{x, y - 10 - BUTTON, BUTTON, BUTTON});
+        set(this.inRect, x, y, BUTTON, BUTTON);
+        set(this.outRect, x, y + BUTTON, BUTTON, BUTTON);
+        set(this.centreRect, x, y - 10 - BUTTON, BUTTON, BUTTON);
+        set(this.layersRect, x, y - 20 - BUTTON * 2, BUTTON, BUTTON);
         if (this.card != null && this.cardRect != null) {
             float[] c = this.cardRect;
             float gw = this.goLabelWidth() + 40;
-            b.put("go", new float[]{c[0] + 14, c[1] + c[3] - 40, gw, 28});
-            b.put("more", new float[]{c[0] + 14 + gw + 8, c[1] + c[3] - 40, 36, 28});
+            set(this.goRect, c[0] + 14, c[1] + c[3] - 40, gw, 28);
+            set(this.moreRect, c[0] + 14 + gw + 8, c[1] + c[3] - 40, 36, 28);
         }
-        return b;
     }
 
-    private String buttonAt(float x, float y) {
-        for (Map.Entry<String, float[]> e : this.buttons().entrySet()) {
-            if (inRect(e.getValue(), x, y)) {
-                return e.getKey();
+    private @Nullable String buttonAt(float x, float y) {
+        if (this.card != null && this.cardRect != null) {
+            if (inRect(this.goRect, x, y)) {
+                return "go";
+            }
+            if (inRect(this.moreRect, x, y)) {
+                return "more";
             }
         }
-        return null;
+        if (inRect(this.inRect, x, y)) {
+            return "in";
+        }
+        if (inRect(this.outRect, x, y)) {
+            return "out";
+        }
+        if (inRect(this.centreRect, x, y)) {
+            return "recenter";
+        }
+        return inRect(this.layersRect, x, y) ? "layers" : null;
+    }
+
+    private float layersPanelX() {
+        return this.layersRect[0] - 10 - LAYERS_W;
+    }
+
+    private float layersPanelY() {
+        float h = LAYERS_HEAD + Layer.values().length * LAYERS_ROW + 8;
+        return Math.min(this.layersRect[1], this.heightA - 16 - h);
+    }
+
+    private int layerRowAt(float x, float y) {
+        float px = this.layersPanelX(), py = this.layersPanelY();
+        for (int i = 0; i < Layer.values().length; i++) {
+            float ry = py + LAYERS_HEAD + i * LAYERS_ROW;
+            if (x >= px + 6 && x <= px + LAYERS_W - 6 && y >= ry && y < ry + LAYERS_ROW) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private float hover(String key, boolean on) {
         return this.hovers.computeIfAbsent(key, k -> new Spring(0, Spring.FAST_OMEGA)).target(on ? 1 : 0).get();
+    }
+
+    private boolean overlayAt(float x, float y) {
+        return (this.menuOpen && x >= this.menuX && x <= this.menuX + MENU_W && y >= this.menuY && y <= this.menuY + MENU_HEAD + 3 * MENU_ROW + 8)
+                || (this.layersOpen && x >= this.layersPanelX() && x <= this.layersPanelX() + LAYERS_W && y >= this.layersPanelY()
+                && y <= this.layersPanelY() + LAYERS_HEAD + Layer.values().length * LAYERS_ROW + 8)
+                || this.buttonAt(x, y) != null;
     }
 
     // ---- drawing ----
@@ -304,6 +565,7 @@ public class UxMapFrame extends MapFrame {
         this.readExternal();
         this.view.update(this.size());
         this.writeFields();
+        this.layoutButtons();
         float ox = this.xA + this.widthA / 2.0F, oy = this.yA + this.heightA / 2.0F;
 
         RenderUtil.startScissor(this.xA, this.yA, this.xA + this.widthA, this.yA + this.heightA, true);
@@ -311,41 +573,53 @@ public class UxMapFrame extends MapFrame {
         Breadcrumbs.drawOnMap(this.view, ox, oy, a); // W1: the breadcrumb trail, under the route
         RouteOverlay.drawOnMap(this.view, ox, oy, a);
         this.drawPins(ox, oy, a);
+        this.drawPlayers(ox, oy, a);
         this.drawPlayer(ox, oy, a);
+        this.drawMenuSpot(ox, oy, a);
         RenderUtil.restoreScissor();
 
         this.drawControls(a);
         this.drawCoords(a);
         this.drawCard(ox, oy, a);
+        this.drawLayers(a);
+        this.drawMenu(a);
     }
 
     /** The map image when W1 provides one; otherwise a soft chunk grid so the map still reads as a surface. */
     private void drawGround(float a) {
-        ChunkPos centre = new ChunkPos((int) (this.chunkPos.x() - Math.floor(this.field20651)), (int) (this.chunkPos.z() - Math.floor(this.field20650)));
-        int n = 2 * (int) Math.ceil(this.view.zoom());
+        int cx = (int) (this.chunkPos.x() - Math.floor(this.field20651)), cz = (int) (this.chunkPos.z() - Math.floor(this.field20650));
+        int need = 2 * (int) Math.ceil(this.view.zoom());
         this.framesSinceFetch++;
         int revision = W2Services.mapRevision();
-        if (!centre.equals(this.tileCentre) || n != this.tileSize || (revision != this.tileRevision && this.framesSinceFetch >= 10)) {
-            Chunk fresh = W2Services.mapTile(centre, n);
+        boolean drifted = this.tile == null || Math.abs(cx - this.tileX) > MARGIN || Math.abs(cz - this.tileZ) > MARGIN;
+        boolean resized = this.tileSize < need + 2 * MARGIN || this.tileSize > need + 2 * MARGIN + 8;
+        if (drifted || resized || (revision != this.tileRevision && this.framesSinceFetch >= 10)) {
+            int size = need + 2 * MARGIN;
+            Chunk fresh = W2Services.mapTile(new ChunkPos(cx, cz), size);
             if (fresh != null) {
                 this.tile = fresh;
-                this.tileCentre = centre;
-                this.tileSize = n;
+                this.tileX = cx;
+                this.tileZ = cz;
+                this.tileSize = size;
             }
             this.tileRevision = revision;
             this.framesSinceFetch = 0;
         }
         float ppc = this.view.pixelsPerBlock() * 16.0F;
-        if (this.tile != null && this.tileCentre != null) {
+        Chunk tile = this.tile;
+        if (tile != null) {
+            if (tile != this.uploaded) {
+                TEXTURE.upload(tile.field30546, tile.field30544, tile.field30545);
+                this.uploaded = tile;
+            }
             // MapFrame's placement, with a fractional zoom: the image is tileSize chunks wide around its centre chunk
-            double dx = (this.tileCentre.x() - centre.x()) * ppc, dz = (this.tileCentre.z() - centre.z()) * ppc;
+            double dx = (this.tileX - cx) * ppc, dz = (this.tileZ - cz) * ppc;
             float d = this.tileSize * ppc;
             GL11.glPushMatrix();
             GL11.glTranslatef((float) (this.xA + this.widthA / 2.0F + dx), (float) (this.yA + this.heightA / 2.0F + dz), 0);
             GL11.glRotatef(-90.0F, 0.0F, 0.0F, 1.0F);
             GL11.glTranslated(-(this.field20650 - Math.floor(this.field20650)) * ppc, (this.field20651 - Math.floor(this.field20651)) * ppc, 0.0);
-            RenderUtil.method11453(-d / 2, -d / 2, d, d, this.tile.field30546, alpha(UxRender.WHITE, a), 0, 0,
-                    this.tile.field30544, this.tile.field30545, true, false);
+            TEXTURE.draw(-d / 2, -d / 2, d, d, alpha(UxRender.WHITE, a), true, false);
             GL11.glPopMatrix();
             return;
         }
@@ -355,11 +629,11 @@ public class UxMapFrame extends MapFrame {
         while (step * every < 14) {
             every *= 2;
         }
-        double cx = this.view.centerX(), cz = this.view.centerZ();
+        double vx = this.view.centerX(), vz = this.view.centerZ();
         float spacing = step * every;
         double blocks = 16.0 * every;
-        float x0 = (float) (this.xA + this.widthA / 2.0 - ((cx % blocks + blocks) % blocks) * this.view.pixelsPerBlock());
-        float y0 = (float) (this.yA + this.heightA / 2.0 - ((cz % blocks + blocks) % blocks) * this.view.pixelsPerBlock());
+        float x0 = (float) (this.xA + this.widthA / 2.0 - ((vx % blocks + blocks) % blocks) * this.view.pixelsPerBlock());
+        float y0 = (float) (this.yA + this.heightA / 2.0 - ((vz % blocks + blocks) % blocks) * this.view.pixelsPerBlock());
         while (x0 > this.xA) {
             x0 -= spacing;
         }
@@ -380,33 +654,80 @@ public class UxMapFrame extends MapFrame {
         return Math.max(0.62F, Math.min(1.15F, 0.62F + 0.2F * (float) (Math.log(Math.max(0.01, ppb)) / Math.log(2) + 1)));
     }
 
+    private PinHit nextHit() {
+        if (this.pinCount == this.pinPool.size()) {
+            this.pinPool.add(new PinHit());
+        }
+        return this.pinPool.get(this.pinCount++);
+    }
+
     private void drawPins(float ox, float oy, float a) {
-        this.pinHits.clear();
+        PinHit hovered = this.overlayAt(this.mouseX, this.mouseY) ? null : this.pinAt(this.mouseX, this.mouseY);
+        Waypoint hoveredPin = hovered != null ? hovered.waypoint : null;
+        this.pinCount = 0;
+        java.util.Arrays.fill(this.layerCounts, 0);
         WaypointStore store = W2Services.waypoints();
+        this.pinScratch.clear();
+        this.pinScratch.addAll(store.inDimension(store.currentDimension()));
         float s = this.pinScale();
-        List<Waypoint> pins = new ArrayList<>(store.inDimension(store.currentDimension()));
-        pins.removeIf(w -> !w.visible());
-        pins.sort((p, q) -> Boolean.compare(p.id().equals(this.selected), q.id().equals(this.selected)));
         boolean labels = this.view.pixelsPerBlock() >= 1.5F;
-        PinHit hovered = this.pinAt(this.mouseX, this.mouseY);
-        for (Waypoint w : pins) {
-            float tx = ox + this.view.screenX(w.pos().getX() + 0.5), ty = oy + this.view.screenY(w.pos().getZ() + 0.5);
-            if (tx < this.xA - 60 || tx > this.xA + this.widthA + 60 || ty < this.yA - 20 || ty > this.yA + this.heightA + 80) {
-                continue;
-            }
-            boolean sel = w.id().equals(this.selected);
-            boolean hover = hovered != null && hovered.waypoint().id().equals(w.id());
-            float h = this.pinHover.computeIfAbsent(w.id(), k -> new Spring(0, Spring.FAST_OMEGA)).target(hover || sel ? 1 : 0).get();
-            float ps = s * (1 + 0.18F * h);
-            drawPin(tx, ty, ps, w.color() | 0xFF000000, sel, a);
-            this.pinHits.add(new PinHit(w, tx - this.xA, ty - this.yA - 22 * ps, 15 * ps + 4));
-            if (labels || hover || sel) {
-                float lw = UxRender.width(UxRender.LIGHT14, w.name()) + 14;
-                float lx = tx - lw / 2, ly = ty + 5;
-                UxRender.round(lx, ly, lw, 18, 9, alpha(UxRender.WHITE, 0.9F * a));
-                UxRender.textCentered(UxRender.LIGHT14, tx, ly + (18 - UxRender.height(UxRender.LIGHT14)) / 2.0F, w.name(), alpha(UxRender.TEXT, 0.75F * a));
+        Waypoint hoverCard = null;
+        float hoverX = 0, hoverY = 0;
+        // the selected pin last, so it draws on top
+        for (int pass = 0; pass < 2; pass++) {
+            for (Waypoint w : this.pinScratch) {
+                boolean sel = w.id().equals(this.selected);
+                if (sel != (pass == 1) || !w.visible()) {
+                    continue;
+                }
+                Layer layer = Layer.of(w.type());
+                this.layerCounts[layer.ordinal()]++;
+                if (HIDDEN.contains(layer) && !sel) {
+                    continue;
+                }
+                float tx = ox + this.view.screenX(w.pos().getX() + 0.5), ty = oy + this.view.screenY(w.pos().getZ() + 0.5);
+                if (tx < this.xA - 60 || tx > this.xA + this.widthA + 60 || ty < this.yA - 20 || ty > this.yA + this.heightA + 80) {
+                    continue;
+                }
+                boolean hover = hoveredPin != null && hoveredPin.id().equals(w.id());
+                float h = this.pinHover.computeIfAbsent(w.id(), k -> new Spring(0, Spring.FAST_OMEGA)).target(hover || sel ? 1 : 0).get();
+                float ps = s * (1 + 0.18F * h);
+                drawPin(tx, ty, ps, w.color() | 0xFF000000, sel, a);
+                PinHit hit = this.nextHit();
+                hit.waypoint = w;
+                hit.x = tx - this.xA;
+                hit.y = ty - this.yA - 22 * ps;
+                hit.r = 15 * ps + 4;
+                if (hover && !sel && this.card == null) {
+                    // drawn after the other pins, as a small card
+                    hoverCard = w;
+                    hoverX = tx;
+                    hoverY = ty;
+                } else if (labels || hover || sel) {
+                    float lw = UxRender.width(UxRender.LIGHT14, w.name()) + 14;
+                    float lx = tx - lw / 2, ly = ty + 5;
+                    UxRender.round(lx, ly, lw, 18, 9, alpha(UxRender.WHITE, 0.9F * a));
+                    UxRender.textCentered(UxRender.LIGHT14, tx, ly + (18 - UxRender.height(UxRender.LIGHT14)) / 2.0F, w.name(), alpha(UxRender.TEXT, 0.75F * a));
+                }
             }
         }
+        if (hoverCard != null) {
+            this.drawHoverCard(hoverCard, hoverX, hoverY, a);
+        }
+    }
+
+    /** Under a hovered pin: its name, and how far it is and where. */
+    private void drawHoverCard(Waypoint w, float tx, float ty, float a) {
+        double dist = W2Services.distanceTo(w.pos(), w.dim(), w.yKnown());
+        String info = (dist >= 0 ? W2Services.formatDistance(dist) + "   " : "") + W2Services.formatCoords(w.pos(), w.yKnown());
+        float cw = Math.max(UxRender.width(UxRender.LIGHT14, w.name()), UxRender.tabularWidth(UxRender.LIGHT12, info)) + 22;
+        float ch = 38;
+        float cx = Math.max(this.xA + 6, Math.min(this.xA + this.widthA - 6 - cw, tx - cw / 2)), cy = ty + 6;
+        UxRender.shadow(cx, cy, cw, ch, 10, 10, 2, 0.14F * a);
+        UxRender.round(cx, cy, cw, ch, 10, alpha(UxRender.WHITE, 0.97F * a));
+        UxRender.circle(cx + 12, cy + 12, 3.5F, alpha(w.color() | 0xFF000000, a));
+        UxRender.text(UxRender.LIGHT14, cx + 20, cy + 5, w.name(), alpha(UxRender.TEXT, 0.85F * a));
+        UxRender.tabular(UxRender.LIGHT12, cx + 11, cy + 21, info, alpha(UxRender.TEXT, 0.5F * a));
     }
 
     /** A vector pin with its tip at (tx, ty): white-rimmed teardrop in the waypoint's colour. */
@@ -421,6 +742,41 @@ public class UxMapFrame extends MapFrame {
         UxRender.circle(tx, hy, r, alpha(color, a));
         UxRender.convex(new float[]{tx - 8 * s, hy + 5 * s, tx + 8 * s, hy + 5 * s, tx, ty - 1 * s}, alpha(color, a));
         UxRender.circle(tx, hy, 4.2F * s, alpha(UxRender.WHITE, a));
+    }
+
+    /** Other players (Layers > Players): white dots, friends green, the name on hover. */
+    private void drawPlayers(float ox, float oy, float a) {
+        Minecraft mc = Minecraft.getInstance();
+        if (HIDDEN.contains(Layer.PLAYERS) || mc.level == null || mc.player == null) {
+            return;
+        }
+        var friends = Client.getInstance().friendManager;
+        for (Player other : mc.level.players()) {
+            if (other == mc.player || other.isSpectator()) {
+                continue;
+            }
+            float px = ox + this.view.screenX(other.getX()), py = oy + this.view.screenY(other.getZ());
+            if (px < this.xA - 10 || px > this.xA + this.widthA + 10 || py < this.yA - 10 || py > this.yA + this.heightA + 10) {
+                continue;
+            }
+            boolean friend = friends != null && friends.isFriend(other);
+            drawPlayerDot(px, py, friend ? UxRender.GREEN : UxRender.TEXT, 1, a);
+            float dx = this.xA + this.mouseX - px, dy = this.yA + this.mouseY - py;
+            if (dx * dx + dy * dy <= 64) {
+                String name = other.getGameProfile().name();
+                float lw = UxRender.width(UxRender.LIGHT14, name) + 14;
+                UxRender.round(px - lw / 2, py + 8, lw, 18, 9, alpha(UxRender.WHITE, 0.92F * a));
+                UxRender.textCentered(UxRender.LIGHT14, px, py + 8 + (18 - UxRender.height(UxRender.LIGHT14)) / 2.0F, name,
+                        alpha(friend ? UxRender.GREEN : UxRender.TEXT, 0.85F * a));
+            }
+        }
+    }
+
+    /** Another player's dot: white rim, filled with {@code color}; shared with the mini-map. */
+    public static void drawPlayerDot(float x, float y, int color, float scale, float a) {
+        UxRender.shadow(x - 5 * scale, y - 5 * scale, 10 * scale, 10 * scale, 5 * scale, 4, 1, 0.2F * a);
+        UxRender.circle(x, y, 5.5F * scale, alpha(UxRender.WHITE, a));
+        UxRender.circle(x, y, 3.8F * scale, alpha(color, a));
     }
 
     private void drawPlayer(float ox, float oy, float a) {
@@ -439,13 +795,34 @@ public class UxMapFrame extends MapFrame {
         UxRender.circle(px, py, 6.5F, alpha(UxRender.ACCENT, a));
     }
 
+    /** While the menu is open: a ring on the block it is about. */
+    private void drawMenuSpot(float ox, float oy, float a) {
+        if (!this.menuOpen) {
+            return;
+        }
+        float px = ox + this.view.screenX(this.menuBlockX + 0.5), py = oy + this.view.screenY(this.menuBlockZ + 0.5);
+        float o = Math.max(0, Math.min(1, this.menuPop.get()));
+        UxRender.glow(px, py, 22, alpha(UxRender.ACCENT, 0.3F * a * o));
+        UxRender.circle(px, py, 7, alpha(UxRender.WHITE, a));
+        UxRender.circle(px, py, 4.5F, alpha(UxRender.ACCENT, a));
+    }
+
+    private void drawButton(float[] r, String key, UxIcons icon, int iconColor, boolean active, float a) {
+        float rx = this.xA + r[0], ry = this.yA + r[1];
+        float hv = this.hover(key, inRect(r, this.mouseX, this.mouseY));
+        UxRender.shadow(rx, ry, BUTTON, BUTTON, 10, 10, 2, 0.12F * a);
+        UxRender.round(rx, ry, BUTTON, BUTTON, 10, alpha(active ? UxRender.mix(UxRender.WHITE, UxRender.ACCENT, 0.12F) : UxRender.WHITE, 0.96F * a));
+        if (hv > 0.01F) {
+            UxRender.round(rx + 3, ry + 3, BUTTON - 6, BUTTON - 6, 8, alpha(UxRender.TEXT, 0.05F * hv * a));
+        }
+        icon.draw(rx + BUTTON / 2, ry + BUTTON / 2, 17, alpha(iconColor, a));
+    }
+
     private void drawControls(float a) {
-        Map<String, float[]> b = this.buttons();
-        float[] in = b.get("in"), out = b.get("out"), rc = b.get("recenter");
-        float x = this.xA + in[0], y = this.yA + in[1];
+        float x = this.xA + this.inRect[0], y = this.yA + this.inRect[1];
         UxRender.shadow(x, y, BUTTON, BUTTON * 2, 10, 10, 2, 0.12F * a);
         UxRender.round(x, y, BUTTON, BUTTON * 2, 10, alpha(UxRender.WHITE, 0.96F * a));
-        float hi = this.hover("in", inRect(in, this.mouseX, this.mouseY)), ho = this.hover("out", inRect(out, this.mouseX, this.mouseY));
+        float hi = this.hover("in", inRect(this.inRect, this.mouseX, this.mouseY)), ho = this.hover("out", inRect(this.outRect, this.mouseX, this.mouseY));
         if (hi > 0.01F) {
             UxRender.round(x + 3, y + 3, BUTTON - 6, BUTTON - 6, 8, alpha(UxRender.TEXT, 0.05F * hi * a));
         }
@@ -457,14 +834,25 @@ public class UxMapFrame extends MapFrame {
         UxIcons.PLUS.draw(x + BUTTON / 2, y + BUTTON / 2, 16, alpha(UxRender.TEXT, (canIn ? 0.7F : 0.25F) * a));
         UxIcons.MINUS.draw(x + BUTTON / 2, y + BUTTON * 1.5F, 16, alpha(UxRender.TEXT, (canOut ? 0.7F : 0.25F) * a));
 
-        float rx = this.xA + rc[0], ry = this.yA + rc[1];
-        float hr = this.hover("recenter", inRect(rc, this.mouseX, this.mouseY));
-        UxRender.shadow(rx, ry, BUTTON, BUTTON, 10, 10, 2, 0.12F * a);
-        UxRender.round(rx, ry, BUTTON, BUTTON, 10, alpha(UxRender.WHITE, 0.96F * a));
-        if (hr > 0.01F) {
-            UxRender.round(rx + 3, ry + 3, BUTTON - 6, BUTTON - 6, 8, alpha(UxRender.TEXT, 0.05F * hr * a));
+        this.drawButton(this.centreRect, "recenter", UxIcons.RECENTER, UxRender.ACCENT, false, a);
+        this.drawButton(this.layersRect, "layers", UxIcons.LIST, this.layersOpen ? UxRender.ACCENT : UxRender.TEXT, this.layersOpen, a);
+        if (!this.menuOpen && !this.layersOpen) {
+            this.tooltip(this.centreRect, "recenter", "Centre on me", a);
+            this.tooltip(this.layersRect, "layers", "Layers", a);
         }
-        UxIcons.RECENTER.draw(rx + BUTTON / 2, ry + BUTTON / 2, 17, alpha(UxRender.ACCENT, a));
+    }
+
+    /** A small label left of a button while it is hovered. */
+    private void tooltip(float[] r, String key, String text, float a) {
+        float t = this.hover(text, inRect(r, this.mouseX, this.mouseY));
+        if (t < 0.02F) {
+            return;
+        }
+        float w = UxRender.width(UxRender.LIGHT14, text) + 18;
+        float x = this.xA + r[0] - 8 - w + (1 - t) * 6, y = this.yA + r[1] + (BUTTON - 24) / 2;
+        UxRender.shadow(x, y, w, 24, 12, 8, 2, 0.12F * a * t);
+        UxRender.round(x, y, w, 24, 12, alpha(UxRender.WHITE, 0.96F * a * t));
+        UxRender.text(UxRender.LIGHT14, x + 9, y + (24 - UxRender.height(UxRender.LIGHT14)) / 2.0F, text, alpha(UxRender.TEXT, 0.75F * a * t));
     }
 
     /** The cursor's block (or the centre's), bottom left, in tabular digits. */
@@ -472,7 +860,13 @@ public class UxMapFrame extends MapFrame {
         boolean over = this.mouseX >= 0 && this.mouseX < this.widthA && this.mouseY >= 0 && this.mouseY < this.heightA;
         double wx = over ? this.view.worldX(this.mouseX - this.widthA / 2.0F) : this.view.centerX();
         double wz = over ? this.view.worldZ(this.mouseY - this.heightA / 2.0F) : this.view.centerZ();
-        String text = "X " + (int) Math.floor(wx) + "   Z " + (int) Math.floor(wz);
+        int bx = (int) Math.floor(wx), bz = (int) Math.floor(wz);
+        if (bx != this.coordsX || bz != this.coordsZ) {
+            this.coordsX = bx;
+            this.coordsZ = bz;
+            this.coordsText = "X " + bx + "   Z " + bz;
+        }
+        String text = this.coordsText;
         float w = UxRender.tabularWidth(UxRender.LIGHT14, text) + 20;
         float x = this.xA + 16, y = this.yA + this.heightA - 16 - 26;
         UxRender.round(x, y, w, 26, 13, alpha(UxRender.WHITE, 0.9F * a));
@@ -492,7 +886,13 @@ public class UxMapFrame extends MapFrame {
         if (w == null) {
             return;
         }
-        Waypoint live = W2Services.waypoints().all().stream().filter(p -> p.id().equals(w.id())).findFirst().orElse(null);
+        Waypoint live = null;
+        for (Waypoint p : W2Services.waypoints().all()) {
+            if (p.id().equals(w.id())) {
+                live = p;
+                break;
+            }
+        }
         if (live == null || !live.dim().equals(W2Services.waypoints().currentDimension())) {
             this.closeCard();
             return;
@@ -503,7 +903,11 @@ public class UxMapFrame extends MapFrame {
         float cx = Math.max(this.xA + 10, Math.min(this.xA + this.widthA - 10 - CARD_W, tx - CARD_W / 2));
         boolean above = ty - 30 * s - 12 - CARD_H >= this.yA + 8;
         float cy = above ? ty - 30 * s - 12 - CARD_H : ty + 12;
-        this.cardRect = new float[]{cx - this.xA, cy - this.yA, CARD_W, CARD_H};
+        if (this.cardRect == null) {
+            this.cardRect = new float[4];
+        }
+        set(this.cardRect, cx - this.xA, cy - this.yA, CARD_W, CARD_H);
+        this.layoutButtons();
         float o = this.cardOpen.get();
         float ca = a * Math.max(0, Math.min(1, o * 1.6F));
         GL11.glPushMatrix();
@@ -532,8 +936,7 @@ public class UxMapFrame extends MapFrame {
         UxIcons.CLOCK.draw(ex + 6, iy + 7, 12, alpha(UxRender.TEXT, 0.4F * ca));
         UxRender.tabular(UxRender.LIGHT14, ex + 16, iy, etaText, alpha(UxRender.TEXT, 0.65F * ca));
 
-        Map<String, float[]> b = this.buttons();
-        float[] go = b.get("go"), more = b.get("more");
+        float[] go = this.goRect, more = this.moreRect;
         String coords = W2Services.formatCoords(live.pos(), live.yKnown());
         float coordsLeft = this.xA + more[0] + more[2] + 10;
         if (cx + CARD_W - 14 - UxRender.tabularWidth(UxRender.LIGHT14, coords) >= coordsLeft) {
@@ -551,6 +954,125 @@ public class UxMapFrame extends MapFrame {
         float hm = this.hover("more", inRect(more, this.mouseX, this.mouseY));
         UxRender.round(mx, my, more[2], more[3], 14, alpha(UxRender.TEXT, (0.06F + 0.05F * hm) * ca));
         UxIcons.MORE.draw(mx + more[2] / 2, my + 14, 16, alpha(UxRender.TEXT, 0.6F * ca));
+        GL11.glPopMatrix();
+    }
+
+    // ---- for the dev harness ----
+
+    /** For the dev harness: a control's centre in frame coordinates ("in", "out", "recenter", "layers", "go", "more"), or null. */
+    public float @Nullable [] buttonCentreForHarness(String name) {
+        this.layoutButtons();
+        float[] r = switch (name) {
+            case "in" -> this.inRect;
+            case "out" -> this.outRect;
+            case "recenter" -> this.centreRect;
+            case "layers" -> this.layersRect;
+            case "go" -> this.card != null ? this.goRect : null;
+            case "more" -> this.card != null ? this.moreRect : null;
+            default -> null;
+        };
+        return r == null ? null : new float[]{r[0] + r[2] / 2, r[1] + r[3] / 2};
+    }
+
+    /** For the dev harness: where a pin's head was drawn last frame, in frame coordinates, or null. */
+    public float @Nullable [] pinForHarness(UUID id) {
+        for (int i = 0; i < this.pinCount; i++) {
+            PinHit hit = this.pinPool.get(i);
+            if (hit.waypoint.id().equals(id)) {
+                return new float[]{hit.x, hit.y};
+            }
+        }
+        return null;
+    }
+
+    /** For the dev harness: the right-click menu's row centre in frame coordinates, or null when it is closed. */
+    public float @Nullable [] menuRowForHarness(int row) {
+        return this.menuOpen ? new float[]{this.menuX + MENU_W / 2, this.menuY + MENU_HEAD + row * MENU_ROW + MENU_ROW / 2} : null;
+    }
+
+    /** Pops out of a corner on a spring, like the pin card. */
+    private void pop(float o, float px, float py) {
+        float sc = 0.88F + 0.12F * o;
+        GL11.glTranslatef(px, py, 0);
+        GL11.glScalef(sc, sc, 1);
+        GL11.glTranslatef(-px, -py, 0);
+    }
+
+    /** The right-click menu: the block's coordinates, then Go here, Add waypoint and Copy coordinates. */
+    private void drawMenu(float a) {
+        if (!this.menuOpen) {
+            return;
+        }
+        float o = this.menuPop.get();
+        float ma = a * Math.max(0, Math.min(1, o * 1.6F));
+        float x = this.xA + this.menuX, y = this.yA + this.menuY, h = MENU_HEAD + 3 * MENU_ROW + 8;
+        GL11.glPushMatrix();
+        this.pop(o, x, y);
+        UxRender.shadow(x, y, MENU_W, h, 12, 16, 4, 0.16F * ma);
+        UxRender.round(x, y, MENU_W, h, 12, alpha(UxRender.WHITE, 0.97F * ma));
+        UxIcons.WAYPOINT.draw(x + 18, y + 18, 12, alpha(UxRender.TEXT, 0.4F * ma));
+        UxRender.tabular(UxRender.LIGHT14, x + 30, y + 18 - UxRender.height(UxRender.LIGHT14) / 2.0F, this.menuHead, alpha(UxRender.TEXT, 0.55F * ma));
+        UxRender.hairline(x + 12, y + MENU_HEAD - 3, MENU_W - 24, alpha(UxRender.TEXT, 0.08F * ma));
+        for (int i = 0; i < 3; i++) {
+            float ry = y + MENU_HEAD + i * MENU_ROW;
+            boolean over = this.menuRowAt(this.mouseX, this.mouseY) == i;
+            float hv = this.hover(MENU_KEYS[i], over);
+            if (hv > 0.01F) {
+                UxRender.round(x + 6, ry + 1, MENU_W - 12, MENU_ROW - 2, 8, alpha(i == 0 ? UxRender.ACCENT : UxRender.TEXT, (i == 0 ? 0.1F : 0.05F) * hv * ma));
+            }
+            UxIcons icon = i == 0 ? UxIcons.GO : i == 1 ? UxIcons.PIN : UxIcons.COPY;
+            int color = i == 0 ? UxRender.ACCENT : UxRender.TEXT;
+            icon.draw(x + 22, ry + MENU_ROW / 2, 14, alpha(color, (i == 0 ? 1.0F : 0.55F) * ma));
+            UxRender.text(UxRender.LIGHT14, x + 38, ry + (MENU_ROW - UxRender.height(UxRender.LIGHT14)) / 2.0F, this.menuLabel(i),
+                    alpha(i == 0 ? UxRender.ACCENT : UxRender.TEXT, (i == 0 ? 1.0F : 0.8F) * ma));
+        }
+        GL11.glPopMatrix();
+    }
+
+    /** Layers: what the map shows, with a count and a switch per row. The rows double as the legend. */
+    private void drawLayers(float a) {
+        if (!this.layersOpen) {
+            return;
+        }
+        float o = this.layersPop.get();
+        float la = a * Math.max(0, Math.min(1, o * 1.6F));
+        float x = this.xA + this.layersPanelX(), y = this.yA + this.layersPanelY();
+        float h = LAYERS_HEAD + Layer.values().length * LAYERS_ROW + 8;
+        GL11.glPushMatrix();
+        this.pop(o, x + LAYERS_W, y);
+        UxRender.shadow(x, y, LAYERS_W, h, 12, 16, 4, 0.16F * la);
+        UxRender.round(x, y, LAYERS_W, h, 12, alpha(UxRender.WHITE, 0.97F * la));
+        UxRender.text(UxRender.LIGHT14, x + 16, y + 18 - UxRender.height(UxRender.LIGHT14) / 2.0F, "Show on the map", alpha(UxRender.TEXT, 0.5F * la));
+        UxRender.hairline(x + 12, y + LAYERS_HEAD - 3, LAYERS_W - 24, alpha(UxRender.TEXT, 0.08F * la));
+        Minecraft mc = Minecraft.getInstance();
+        int players = 0;
+        if (mc.level != null) {
+            for (Player other : mc.level.players()) {
+                if (other != mc.player && !other.isSpectator()) {
+                    players++;
+                }
+            }
+        }
+        for (Layer layer : Layer.values()) {
+            float ry = y + LAYERS_HEAD + layer.ordinal() * LAYERS_ROW;
+            boolean on = !HIDDEN.contains(layer);
+            float hv = this.hover(LAYER_KEYS[layer.ordinal()], this.layerRowAt(this.mouseX, this.mouseY) == layer.ordinal());
+            if (hv > 0.01F) {
+                UxRender.round(x + 6, ry + 1, LAYERS_W - 12, LAYERS_ROW - 2, 8, alpha(UxRender.TEXT, 0.05F * hv * la));
+            }
+            int color = layer == Layer.PLAYERS ? UxRender.GREEN : layer == Layer.DEATHS ? UxRender.RED : UxRender.ACCENT;
+            layer.icon.draw(x + 22, ry + LAYERS_ROW / 2, 14, alpha(on ? color : UxRender.TEXT, (on ? 1.0F : 0.3F) * la));
+            float ty = ry + (LAYERS_ROW - UxRender.height(UxRender.LIGHT14)) / 2.0F;
+            UxRender.text(UxRender.LIGHT14, x + 38, ty, layer.label, alpha(UxRender.TEXT, (on ? 0.8F : 0.45F) * la));
+            int count = layer == Layer.PLAYERS ? players : this.layerCounts[layer.ordinal()];
+            float sx = x + LAYERS_W - 16 - 30;
+            UxRender.tabularRight(UxRender.LIGHT14, sx - 10, ty, Integer.toString(count), alpha(UxRender.TEXT, 0.35F * la));
+            float t = this.hovers.computeIfAbsent(SWITCH_KEYS[layer.ordinal()], k -> new Spring(0, Spring.FAST_OMEGA)).target(on ? 1 : 0).get();
+            float swy = ry + (LAYERS_ROW - 18) / 2;
+            UxRender.round(sx, swy, 30, 18, 9, alpha(UxRender.mix(UxRender.mix(UxRender.WHITE, UxRender.TEXT, 0.18F), UxRender.ACCENT, t), la));
+            UxRender.shadow(sx + 2 + 12 * t, swy + 2, 14, 14, 7, 4, 1, 0.12F * la);
+            UxRender.circle(sx + 9 + 12 * t, swy + 9, 7, alpha(UxRender.WHITE, la));
+        }
         GL11.glPopMatrix();
     }
 }

@@ -34,7 +34,7 @@ public final class Watermark {
             var3 = HudState.width() / 2 - var5 / 2;
         }
 
-        if (Client.getInstance().clientMode != ClientMode.JELLO) {
+        if (!Client.getInstance().clientMode.isJello()) {
             float var7 = 0.5F + TabGUI.animationProgress.calcPercent() * 0.5F;
             GL11.glAlphaFunc(516, 0.1F);
             RenderUtil.drawRoundedRect2(4.0F, 2.0F, 106.0F, 28.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.6F * var7));

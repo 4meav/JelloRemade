@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.system.math.SmoothInterpolator;
@@ -33,6 +34,10 @@ import java.util.List;
  * looked at the player from in front); "Smart Visibility" works (1.16 shipped its check commented out, so the view
  * never appeared with it on) and uses 1.16's own rule: a player within 12 blocks, more than 90 degrees off where you
  * look, not a bot, keeps the view up for 5 more ticks.
+ * <p>
+ * New camera settings after 1.16's three, with defaults that keep 1.16's look: "FOV" (114), "Mirror" (flip left to
+ * right like a car mirror, off) and "Position" (a corner, Bottom Right; the frame slides in from the nearest top or
+ * bottom edge and keeps the 10-unit margin).
  */
 public class RearView extends Module {
     private static final int OFFSET = 10;
@@ -45,6 +50,10 @@ public class RearView extends Module {
         this.registerSetting(new BooleanSetting("Show in GUI", "Makes the Rear View visible in guis", false));
         this.registerSetting(new BooleanSetting("Smart Visibility", "Only pops up when a player is behind you", false));
         this.registerSetting(new NumberSetting<Integer>("Size", "The rear view width", 400.0F, 120.0F, 1000.0F, 1.0F));
+        this.registerSetting(new NumberSetting<Integer>("FOV", "The rear camera's field of view", 114.0F, 30.0F, 140.0F, 1.0F));
+        this.registerSetting(new BooleanSetting("Mirror", "Flips the view left to right, like a car mirror", false));
+        this.registerSetting(new ModeSetting("Position", "Which corner the rear view sits in", 0,
+                "Bottom Right", "Bottom Left", "Top Right", "Top Left"));
         this.setAvailableOnClassic(false);
     }
 
@@ -112,6 +121,7 @@ public class RearView extends Module {
             return;
         }
 
+        RearViewRenderer.fov = this.getNumberValueBySettingName("FOV");
         GpuTextureView view = RearViewRenderer.prepare();
         if (view == null) {
             return;
@@ -134,9 +144,14 @@ public class RearView extends Module {
             positionY = (int) ((float) positionY * SmoothInterpolator.interpolate(percent, 0.3, 0.88, 0.47, 1.0));
         }
 
-        float x = (float) (windowWidth - OFFSET - width);
-        float y = (float) (windowHeight + positionY);
+        String position = this.getStringSettingValueByName("Position");
+        boolean left = position.endsWith("Left");
+        boolean top = position.startsWith("Top");
+        float x = (float) (left ? OFFSET : windowWidth - OFFSET - width);
+        // positionY runs from 0 (hidden past the edge) to -(margin + height) (fully in).
+        float y = (float) (top ? -height - positionY : windowHeight + positionY);
         RenderUtil.drawRoundedRect(x, y, (float) width, (float) (height - 1), 14.0F, percent);
-        TextureQuads.drawRenderTarget(view, x, y, (float) width, (float) height, false);
+        TextureQuads.drawRenderTarget(view, x, y, (float) width, (float) height, false,
+                this.getBooleanValueFromSettingName("Mirror"));
     }
 }

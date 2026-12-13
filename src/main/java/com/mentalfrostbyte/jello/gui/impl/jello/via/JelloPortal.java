@@ -56,7 +56,7 @@ public final class JelloPortal {
     /** Jello mode with ViaFabricPlus present. */
     public static boolean shouldShow() {
         Client client = Client.getInstance();
-        return client != null && client.clientMode == ClientMode.JELLO && ViaCompat.isPresent();
+        return client != null && client.clientMode.isJello() && ViaCompat.isPresent();
     }
 
     /** Creates the portal and adds its widgets through {@code adder} (the screen's addRenderableWidget), or null. */

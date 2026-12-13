@@ -1,0 +1,22 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.pvpvisuals",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"PvpFogRendererMixin",
+		"PvpGameRendererMixin",
+		"PvpHudMixin",
+		"PvpItemClusterRenderStateMixin",
+		"PvpItemEntityRendererMixin",
+		"PvpItemStackMixin",
+		"PvpParticleEngineMixin",
+		"PvpSingleQuadParticleMixin",
+		"PvpTextureTransformMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

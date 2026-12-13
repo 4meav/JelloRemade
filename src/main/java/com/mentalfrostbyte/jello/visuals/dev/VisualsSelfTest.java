@@ -14,6 +14,8 @@ import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.RearView;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.ShulkerInfo;
 import com.mentalfrostbyte.jello.module.impl.player.OldHitting;
+import com.mentalfrostbyte.jello.module.impl.render.BetterTab;
+import com.mentalfrostbyte.jello.module.impl.render.Blur;
 import com.mentalfrostbyte.jello.module.impl.render.CameraNoClip;
 import com.mentalfrostbyte.jello.module.impl.render.Cape;
 import com.mentalfrostbyte.jello.module.impl.render.FreeLook;
@@ -86,16 +88,19 @@ public final class VisualsSelfTest {
     private static final List<Class<? extends Module>> TESTED = List.of(
             Zoom.class, Freecam.class, FreeLook.class, CameraNoClip.class, Cape.class, Fullbright.class,
             Weather.class, TimeChanger.class, NoRender.class, NoHurtCam.class, AntiBlind.class, LowFire.class,
-            NoServerInfo.class, OldHitting.class, ShulkerInfo.class, RearView.class);
+            NoServerInfo.class, OldHitting.class, ShulkerInfo.class, RearView.class, ItemPhysics.class, NameProtect.class,
+            Streaming.class, BetterTab.class, Blur.class);
 
     /** Every M5 module, for the title-screen toggle check (the in-development ones refuse to turn on). */
     private static final List<Class<? extends Module>> ALL_M5 = List.of(
             Zoom.class, Freecam.class, FreeLook.class, CameraNoClip.class, Cape.class, Fullbright.class, Weather.class,
             NoRender.class, NoHurtCam.class, AntiBlind.class, LowFire.class, NoServerInfo.class, OldHitting.class,
-            ShulkerInfo.class, NameProtect.class, Streaming.class, ItemPhysics.class, RearView.class);
+            ShulkerInfo.class, NameProtect.class, Streaming.class, ItemPhysics.class, RearView.class, BetterTab.class, Blur.class);
 
     /** {@code SIGMA_M5_TEST_MODE=classic}: only the title-screen checks, in the Classic mode, then quit. */
     private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    /** {@code SIGMA_M5_TEST_MODE=quick}: straight into the world, one RearView (Mirror) shot with the new modules on, quit. */
+    private static final boolean QUICK = "quick".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
     /** How long the title-screen check keeps every M5 module on (per-frame hooks run with no world meanwhile). */
     private static final int TITLE_HOLD_TICKS = 60;
     private static final List<Module> titleHeld = new ArrayList<>();
@@ -209,6 +214,11 @@ public final class VisualsSelfTest {
 
         if (menuTicks == 40) {
             shot("00-menu");
+        } else if (menuTicks == 50 && QUICK) {
+            worldRequested = true;
+            Client.getInstance().setupClient(ClientMode.JELLO);
+            watchListenerErrors();
+            mc.createWorldOpenFlows().openWorld(WORLD, () -> LOGGER.error("[M5 self-test] opening {} was cancelled", WORLD));
         } else if (menuTicks == 50) {
             ClientMode mode = CLASSIC ? ClientMode.CLASSIC : ClientMode.JELLO;
             if (Client.getInstance().clientMode != mode) {
@@ -263,6 +273,11 @@ public final class VisualsSelfTest {
             command(mc, "item replace entity @a weapon.mainhand with air");
             mc.player.setXRot(0.0F);
         });
+        if (QUICK) {
+            buildMirrorShot();
+            then(20, VisualsSelfTest::finish);
+            return;
+        }
         then(40, mc -> shot("01-baseline"));
 
         // Base FOV (for the custom-FOV module) replaces the FOV option; Zoom divides the result.
@@ -638,6 +653,55 @@ public final class VisualsSelfTest {
             command(mc, "execute at @p run fill ~-12 ~-6 ~-3 ~12 ~8 ~4 minecraft:air");
             command(mc, "tp @p " + rearStart.x + " " + rearStart.y + " " + rearStart.z);
             resize(mc, windowBefore[0], windowBefore[1], windowBefore[2]);
+        });
+    }
+
+    /**
+     * One shot for the hand-in: RearView with Mirror on over a scene that is different left and right (red behind on the
+     * left, green behind on the right, so the mirrored frame shows red on its left like a car mirror), with dropped
+     * items in front (ItemPhysics lies them flat) and the other new modules on, so their mixins load and run.
+     */
+    private static void buildMirrorShot() {
+        then(1, mc -> {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            command(mc, "tp @p ~ 200 ~ 0 0");
+        });
+        then(10, mc -> {
+            int x = (int) Math.floor(mc.player.getX());
+            int y = (int) Math.floor(mc.player.getY());
+            int z = (int) Math.floor(mc.player.getZ());
+            // Facing south (+Z): behind is -Z, the player's left is +X.
+            command(mc, "fill " + (x - 6) + " " + (y - 1) + " " + (z - 6) + " " + (x + 6) + " " + (y - 1) + " " + (z + 6) + " minecraft:stone");
+            command(mc, "fill " + x + " " + (y - 4) + " " + (z - 4) + " " + (x + 14) + " " + (y + 8) + " " + (z - 4) + " minecraft:red_concrete");
+            command(mc, "fill " + (x - 14) + " " + (y - 4) + " " + (z - 4) + " " + (x - 1) + " " + (y + 8) + " " + (z - 4) + " minecraft:lime_concrete");
+            for (int i = -2; i <= 2; i++) {
+                command(mc, "summon item " + (x + 0.5 + i) + " " + y + " " + (z + 3.5) + " {Item:{id:\"minecraft:"
+                        + (i % 2 == 0 ? "diamond_sword" : "oak_planks") + "\",count:1},PickupDelay:32767}");
+            }
+            command(mc, "tp @p " + (x + 0.5) + " " + y + " " + (z + 0.5) + " 0 0");
+            resize(mc, 1280, 720, 2);
+            for (Class<? extends Module> type : List.of(ItemPhysics.class, NameProtect.class, Streaming.class,
+                    BetterTab.class, Blur.class)) {
+                module(type).setState(true);
+                check(module(type).isEnabled(), type.getSimpleName() + " turns on");
+            }
+            setValue(RearView.class, "Mirror", true);
+            module(RearView.class).setState(true);
+            check(module(RearView.class).isEnabled(), "RearView turns on, Mirror on");
+        });
+        then(40, mc -> shot("17-rearview-mirror"));
+        then(1, mc -> {
+            setValue(RearView.class, "Mirror", false);
+            setValue(RearView.class, "Position", "Top Left");
+        });
+        then(30, mc -> shot("17b-rearview-top-left"));
+        then(1, mc -> {
+            setValue(RearView.class, "Position", "Bottom Right");
+            for (Class<? extends Module> type : List.of(RearView.class, ItemPhysics.class, NameProtect.class, Streaming.class,
+                    BetterTab.class, Blur.class)) {
+                module(type).setState(false);
+            }
+            command(mc, "kill @e[type=minecraft:item]");
         });
     }
 

@@ -164,6 +164,8 @@ public class GuiManager {
         screenToScreenName.put(SpotlightHolder.class, "Spotlight");
         replacementScreens.put(SchematicsHolder.class, JELLO + "schematic.SchematicsScreen");
         screenToScreenName.put(SchematicsHolder.class, "Schematics");
+        replacementScreens.put(com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysHolder.class, "com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysScreen");
+        screenToScreenName.put(com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysHolder.class, "Replays");
     }
 
     public void useClassic() {

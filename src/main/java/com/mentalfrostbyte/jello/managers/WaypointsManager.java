@@ -129,7 +129,7 @@ public class WaypointsManager extends Manager {
 		this.mapTiles.tick(MinecraftUtil.mc);
 		if (this.pathing != null) {
 			// Draw the planned path once: Sigma's route in Jello, Baritone's own lines otherwise. Runtime only, never saved.
-			this.pathing.setOwnRendering(this.routeInstalled && Client.getInstance().clientMode == ClientMode.JELLO);
+			this.pathing.setOwnRendering(this.routeInstalled && Client.getInstance().clientMode.isJello());
 		}
 	}
 

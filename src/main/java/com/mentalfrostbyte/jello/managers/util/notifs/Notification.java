@@ -26,6 +26,14 @@ public class Notification {
     public Color[] bottomColors = new Color[COLOR_SAMPLES];
     /** Upstream {@code field43610}: how many times a same-title notification refreshed this one. */
     public int repeatCount = 0;
+    /** What a click opens (chat open), or null. */
+    public Runnable onClick;
+    /** {@code SigmaClock} millis of the last identical send, for the 1 s collapse into a ×N counter. */
+    public long lastSendAt = com.mentalfrostbyte.jello.gui.host.SigmaClock.millis();
+    /** Where the toast was drawn last frame (Sigma units), for hover and clicks; width 0 before its first frame. */
+    public int drawnX, drawnY, drawnW, drawnH;
+    /** Elapsed time the clock is held at while hovered, or -1. */
+    public long heldAt = -1L;
 
     public Notification(String title, String desc, int showTime, Texture icon) {
         this.title = title;

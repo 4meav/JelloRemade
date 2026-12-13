@@ -13,6 +13,11 @@
 
 - [ ] Merge freeze, compatibility matrix, visual report, config migration test, release jar
 
+## Jello Legit follow-ups
+- [ ] Commit Jello Legit + ItemPhysicsState fix (waiting on the user's OK)
+- [ ] Build the PvP-client mods the user picks from the researched list (FPS, Ping, ArmorStatus, PotionStatus, ReachDisplay, ComboCounter, Crosshair, HitColor, ...)
+- [ ] Decide whether to delete the unreachable Classic code
+
 ## Backlog (day 2+)
 - [ ] P1 leftovers
 - [ ] P2 modules
@@ -53,3 +58,7 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - 05:15 merged: CMD, D .schematic, B (lastBind/AA/stencil/cull/rounded, then SDF fonts+tabular()), C1 motion + hi-DPI, C2 protect, M5 weather, M2 VIA + omni, A VIA gates, M6 ActiveMods + HUD Esc, CRAFT (registered), UX (patches 01/02/04 applied; test bumped to 6 binds), MU instant play. Main boots clean @cd7ee29.
 - Open: UX patch 03 -> W2 (sent). W1 asks from UX: PathingService.currentPath(), ARRIVED event, map tiles (after W1 commit). UX in-world route not visible (W2 checking). Overlaps to decide in Phase 2: old Spotlight vs palette, PathingNotifier Arrived/POPS vs pill. F4 porting Snake/Bird games. Awaiting M3 seed, M4 XRay+ESPs.
 - 05:25 W1 has all 4 queued items done (processLabel grace, Baritone pool shutdown, currentPath/ARRIVED/map tiles, CR-SCHEM-1 buildSchematic) but UNCOMMITTED until user types "commit" in W1's session. DONE 14:10: W1 merged, SCHEM on buildSchematic (F3), RouteOverlay.install (W1), mapTile forwarders (W2). OPEN: W1 pill/card overlap + renderOverride + stale card; W2 build-job pill text + full-frame blur during builds; M6 MiniMap. DiscordPresence live test SKIPPED by user choice (2026-12-11); offline checks only.
+
+- Commit Legit + ItemPhysicsState fix + PvP mod set (all uncommitted in main working tree; waiting on the user's OK). Then remove the 7 agent worktrees/branches.
+- In-game check of the PvP mods on a real server (combat visuals, shaders, chat hooks, Hypixel patterns, Replay record/playback).
+- Mask InputSetting for secrets (LevelHead API key).

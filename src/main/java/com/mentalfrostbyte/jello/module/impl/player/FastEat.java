@@ -4,25 +4,23 @@ import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
+import com.mentalfrostbyte.jello.module.impl.world.FastPlace;
 import com.mentalfrostbyte.jello.module.settings.impl.*;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
-import com.mentalfrostbyte.mixin.player.MinecraftRightClickDelayAccessor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
-import net.minecraft.world.phys.HitResult;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
  * FastEat: faster eating and, with "Fast Place", faster block placing (upstream FastPlace's "Reduce Delay", folded in
  * by CR-M3-3). It keeps its 1.16 name and ClickGUI row (parity decision); "FastUse", its name in earlier builds of this
  * client, is a config alias. 1.16's settings come first, then the new ones.
- * <p>Fast Place: while holding a block and aiming at a block, the right-click delay counts down twice as fast with
- * "Reduce Delay" on (a block every 2 ticks instead of 4), or is cleared with it off (a block every tick).
+ * <p>Fast Place runs FastPlace's code ({@link FastPlace#placeFaster}) with this module's "Reduce Delay", so the two
+ * behave the same and, with both on, change the delay once per tick (the faster one wins).
  * <p>Eating, once the item has less than "Speed" × 32 ticks left (as upstream):
  * <ul>
  *   <li>Basic: sends one ground-status packet per remaining tick, plus two.</li>
@@ -62,19 +60,9 @@ public class FastEat extends Module {
         }
 
         if (this.getBooleanValueFromSettingName("Fast Place")) {
-            this.fastPlace(player);
+            FastPlace.placeFaster(event, player, this.getBooleanValueFromSettingName("Reduce Delay"));
         }
         this.fastEat(player);
-    }
-
-    private void fastPlace(LocalPlayer player) {
-        if (!(player.getMainHandItem().getItem() instanceof BlockItem) || mc.hitResult == null
-                || mc.hitResult.getType() != HitResult.Type.BLOCK) {
-            return;
-        }
-        MinecraftRightClickDelayAccessor delay = (MinecraftRightClickDelayAccessor) mc;
-        delay.sigmaPlayer$setRightClickDelay(this.getBooleanValueFromSettingName("Reduce Delay")
-                ? Math.max(0, delay.sigmaPlayer$getRightClickDelay() - 1) : 0);
     }
 
     private void fastEat(LocalPlayer player) {

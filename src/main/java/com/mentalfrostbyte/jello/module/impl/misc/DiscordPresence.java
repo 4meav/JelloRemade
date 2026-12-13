@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.misc.discord.DiscordIpc;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -24,8 +23,9 @@ import java.util.function.Supplier;
  * <p>All IPC runs on one daemon thread: it reads the game state on the client thread, sends only when the text
  * changed (Discord rate-limits activity updates), and reconnects every {@link #RETRY_MS} while Discord is closed.
  * Disabling (or quitting) closes the connection, which makes Discord clear the activity.
+ * <p>Tested offline only: the handshake was checked once against a running Discord; a live activity test was skipped
+ * at the user's choice (it would set their real status), and the dev harness never enables this module.
  */
-@InDevelopment
 public class DiscordPresence extends Module {
 	/** Upstream Sigma's Discord application (its "jello" art asset lives there). */
 	private static final String CLIENT_ID = "693493612754763907";

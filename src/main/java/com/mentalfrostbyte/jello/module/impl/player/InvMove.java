@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -27,10 +26,10 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *       26.x {@link Screen#isInputCaptured()} covers all of them.</li>
  *   <li>Upstream AACP toggle logic flipped every tick (its open check was always true). Here it sends STOP_SPRINTING
  *       once when a screen opens, cancels START_SPRINTING while open and resends it on close.</li>
- *   <li>New: "Sigma GUIs" also allows moving in the ClickGUI and other Sigma screens.</li>
+ *   <li>New, off by default: "Sigma GUIs" also allows moving in the ClickGUI and other Sigma screens (upstream moved
+ *       only in container screens).</li>
  * </ul>
  */
-@InDevelopment
 public class InvMove extends Module {
     private boolean sprintSuppressed;
 
@@ -39,7 +38,7 @@ public class InvMove extends Module {
         this.addLegacyName("GUIMove");
         this.registerSetting(new BooleanSetting("AACP", "Bypass for AACP", true));
         this.registerSetting(new BooleanSetting("Hypixel", "Bypass for Hypixel", false));
-        this.registerSetting(new BooleanSetting("Sigma GUIs", "Also move in the ClickGUI and other Sigma screens", true));
+        this.registerSetting(new BooleanSetting("Sigma GUIs", "Also move in the ClickGUI and other Sigma screens", false));
         this.registerSetting(new BooleanSetting("Sneak", "Also sneak while a screen is open", false));
     }
 

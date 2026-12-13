@@ -39,7 +39,7 @@ public final class MenuBlur {
         }
 
         Minecraft mc = Minecraft.getInstance();
-        return GuiManager.getClientMode() == ClientMode.JELLO
+        return GuiManager.getClientMode().isJello()
                 && GuiManager.get().getMenuBlur()
                 && RenderUtil2.guiBlurSetting.getAsBoolean()
                 && mc.level != null

@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.render.tweaks.OverlaysTweaks;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
@@ -109,6 +110,9 @@ public class NoRender extends Module {
         VisualsHooks.noTotemAnimation = option(noRender, "Totem animation");
         VisualsHooks.noBossBar = noServerInfo || option(noRender, "Boss bar");
         VisualsHooks.noScoreboard = noServerInfo || option(noRender, "Scoreboard");
+
+        // The legit Overlays module adds its own choices (it has no blindness, darkness or nausea option).
+        OverlaysTweaks.merge(disabling);
     }
 
     private static <T extends Module> @Nullable T on(@Nullable T module, @Nullable Module disabling) {
