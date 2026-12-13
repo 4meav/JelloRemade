@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.timeline.TimelineScrubber;
 import com.mentalfrostbyte.jello.module.impl.render.Breadcrumbs;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
@@ -110,6 +111,8 @@ public class UxMapFrame extends MapFrame {
     private int lastMouseX;
     private int lastMouseY;
     private int mouseX = -1;
+    /** W1: the timeline scrubber along the bottom (CR-W1-6). */
+    private final TimelineScrubber timeline = new TimelineScrubber();
     private int mouseY = -1;
 
     // map image
@@ -264,6 +267,7 @@ public class UxMapFrame extends MapFrame {
         this.lastMouseY = mouseY;
         this.mouseX = mouseX - this.method13271();
         this.mouseY = mouseY - this.method13272();
+        this.timeline.mouse(this.mouseX, this.mouseY);
     }
 
     @Override
@@ -312,6 +316,9 @@ public class UxMapFrame extends MapFrame {
                 this.layersOpen = false;
                 return true;
             }
+        }
+        if (this.timeline.click(lx, ly)) {
+            return true;
         }
         String button = this.buttonAt(lx, ly);
         if (button != null) {
@@ -551,7 +558,7 @@ public class UxMapFrame extends MapFrame {
     }
 
     private boolean overlayAt(float x, float y) {
-        return (this.menuOpen && x >= this.menuX && x <= this.menuX + MENU_W && y >= this.menuY && y <= this.menuY + MENU_HEAD + 3 * MENU_ROW + 8)
+        return this.timeline.contains(x, y) || (this.menuOpen && x >= this.menuX && x <= this.menuX + MENU_W && y >= this.menuY && y <= this.menuY + MENU_HEAD + 3 * MENU_ROW + 8)
                 || (this.layersOpen && x >= this.layersPanelX() && x <= this.layersPanelX() + LAYERS_W && y >= this.layersPanelY()
                 && y <= this.layersPanelY() + LAYERS_HEAD + Layer.values().length * LAYERS_ROW + 8)
                 || this.buttonAt(x, y) != null;
@@ -571,6 +578,7 @@ public class UxMapFrame extends MapFrame {
         RenderUtil.startScissor(this.xA, this.yA, this.xA + this.widthA, this.yA + this.heightA, true);
         this.drawGround(a);
         Breadcrumbs.drawOnMap(this.view, ox, oy, a); // W1: the breadcrumb trail, under the route
+        this.timeline.drawOnMap(this.view, ox, oy, a);
         RouteOverlay.drawOnMap(this.view, ox, oy, a);
         this.drawPins(ox, oy, a);
         this.drawPlayers(ox, oy, a);
@@ -583,6 +591,7 @@ public class UxMapFrame extends MapFrame {
         this.drawCard(ox, oy, a);
         this.drawLayers(a);
         this.drawMenu(a);
+        this.timeline.drawBar(this.xA, this.yA, this.widthA, this.heightA, a);
     }
 
     /** The map image when W1 provides one; otherwise a soft chunk grid so the map still reads as a surface. */

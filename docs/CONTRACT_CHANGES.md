@@ -446,3 +446,17 @@ Built on `ProfileManager`; nothing changes for a user who sets none of it (one p
 - **UI (other lanes' files, by the integrator's task):** `ClickGuiScreen` gets `profileSwitcher` (new `clickgui/ProfileSwitcher`, drawn with `UxRender` shapes: a rounded pill with a rotating chevron, a popover that springs open from the pill's corner, rows with hover, a check on the current profile and its key in grey; it reads the profiles live and is added or removed only when the second profile comes or goes; top right, 10 from the edge, and below the watermark's and the status pill's boxes when the window is too narrow for both, read from `HudLayoutStore`/`StatusPill.size()` without changing them); `ProfileGroup` rows: Rename/Copy/Delete, a grey line with the key, server rules and "Modules only", rename through `renameConfig`; Keybind Manager (`KeyboardScreen.method13328`, `ModsPanel`, `Class6984.forProfile`) lists profiles as targets; `PaletteIndex` adds "Profile: name" actions (entries only).
 - **`.config` / `.profile`:** adds `rename`, `copy`, `bind`, `server <name> [add|remove <address|here>]`, `modulesonly`, with tab completion. Fix: `save` over an existing profile updates it in place (it removed it first, switching away when it was current).
 - **C2's stale-editor note (CR-C2-2 problem list):** checked in game, a profile switch with KillAura's settings open updates the editors (lane A's observer fix covers it); no further change.
+
+## CR-W1-6: Timeline scrubber on Jello Maps (W1, 2026-12-13)
+- New: `jello.waypoint.timeline.*` (TimelineRecorder, TimelineEvent, TimelineFile) records to `sigma5/timeline/<world>/<dimension>.jsonl`, plus `sigma5/timeline/off.txt` (servers switched off) and `sigma5/timeline/offered`. New module `module.impl.world.Timeline` (World, off by default; Keep hours 1–72, Mini-map trail, Trail minutes), registered in both ModuleRegistry lists.
+- New UI: `gui.impl.jello.ux.maps.timeline.TimelineScrubber`.
+- **W2 / UX, `UxMapFrame` hooks (5 lines):**
+  - a `timeline` field;
+  - `this.timeline.mouse(...)` at the end of updatePanelDimensions;
+  - `if (this.timeline.click(lx, ly)) return true;` before the button hit test in onClick;
+  - `this.timeline.contains(x, y) ||` at the head of overlayAt;
+  - `this.timeline.drawOnMap(view, ox, oy, a)` before RouteOverlay.drawOnMap, and `this.timeline.drawBar(xA, yA, widthA, heightA, a)` after drawMenu.
+
+  The bar sits at the bottom, above the coordinates box and left of the zoom/recenter column. Keep that space free, or move the hooks with your perf work.
+- **MiniMap:** one line at the head of drawInside: `TimelineScrubber.drawOnMiniMap(this.projection)`. It draws nothing unless the Timeline module's "Mini-map trail" is on.
+- Reads M5's `ContainerMemory.get` for container contents when the timeline didn't save them, and W2's `ChainRunner.get().isRunning()/name()` once a second.

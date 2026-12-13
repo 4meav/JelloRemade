@@ -10,6 +10,13 @@ import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
 import com.mentalfrostbyte.jello.module.impl.render.Breadcrumbs;
+import com.mentalfrostbyte.jello.module.impl.world.Timeline;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.timeline.TimelineScrubber;
+import com.mentalfrostbyte.jello.waypoint.timeline.TimelineEvent;
+import com.mentalfrostbyte.jello.waypoint.timeline.TimelineRecorder;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
@@ -70,6 +77,8 @@ public final class PathingDevHarness {
     private int trailStep;
     private int stepTicks;
     private BlockPos deathPos;
+    private Waypoint timelineWaypoint;
+    private BlockPos startPos;
     private Phase phase = Phase.BOOT;
     private int ticks;
     private int phaseTicks;
@@ -122,7 +131,7 @@ public final class PathingDevHarness {
             ClientMode mode = ClientMode.valueOf(System.getenv("SIGMA_W1_TEST_MODE"));
             Client.getInstance().setupClient(mode);
             log("client mode " + mode);
-        } else if ((this.scenario.equals("render") || this.scenario.equals("trail"))
+        } else if ((this.scenario.equals("render") || this.scenario.equals("trail") || this.scenario.equals("timeline"))
                 && Client.getInstance().clientMode == ClientMode.INDETERMINATE) {
             Client.getInstance().setupClient(ClientMode.JELLO); // the route overlay and the status pill are Jello's
             log("client mode Jello");
@@ -179,6 +188,18 @@ public final class PathingDevHarness {
             mc.player.connection.sendCommand("spawnpoint @s ~ ~ ~"); // respawn where the walk starts
             log("Breadcrumbs on, spawn point set at " + feet.toShortString());
         }
+        if (this.scenario.equals("timeline")) {
+            Client.getInstance().moduleManager.getModuleByClass(Timeline.class).setState(true);
+            TimelineRecorder.markOffered();
+            this.timelineWaypoint = waypoint;
+            this.startPos = feet;
+            mc.player.connection.sendCommand("spawnpoint @s ~ ~ ~");
+            mc.player.connection.sendCommand("setblock ~ ~ ~2 chest");
+            mc.player.connection.sendCommand("item replace block ~ ~ ~2 container.0 with iron_ingot 12");
+            mc.player.connection.sendCommand("item replace block ~ ~ ~2 container.1 with bread 5");
+            mc.player.connection.sendCommand("item replace block ~ ~ ~2 container.2 with diamond 3");
+            log("Timeline on, chest placed at " + feet.offset(0, 0, 2).toShortString());
+        }
         log("backend="+ service.backendName() + " available=" + service.isAvailable() + " reason=" + service.unavailableReason());
         log("start " + feet.toShortString() + " -> " + target.getX() + " ~ " + target.getZ());
         boolean accepted;
@@ -204,6 +225,8 @@ public final class PathingDevHarness {
             };
             accepted = service.buildSchematic("W1 test pad", spec, false);
             log("buildSchematic -> " + accepted + " isBuilding=" + service.isBuilding() + " at " + min.toShortString());
+        } else if (this.scenario.equals("timeline")) {
+            accepted = true; // timelineSteps opens the chest, then starts the walk
         } else if (this.scenario.equals("cmd")) {
             // A job started outside goTo (D's .b): status() must still report it.
             String command = System.getenv("SIGMA_W1_TEST_CMD") != null ? System.getenv("SIGMA_W1_TEST_CMD") : "goto ~60 ~ ~";
@@ -247,6 +270,10 @@ public final class PathingDevHarness {
             this.renderChecks(mc);
         }
         if (this.scenario.equals("trail") && this.trailSteps(mc)) {
+            return;
+        }
+        if (this.scenario.equals("timeline")) {
+            this.timelineSteps(mc);
             return;
         }
         if (this.buildMin != null && this.phaseTicks == 100) {
@@ -451,6 +478,102 @@ public final class PathingDevHarness {
             }
         }
         return true;
+    }
+
+    /**
+     * Timeline scrubber shots: open a chest, walk to the waypoint, die there, respawn, then Maps with the scrubber held
+     * at the death (its card), the chest's card, and a ×10 replay. The bar uses a 5-minute dev span (devSpan).
+     */
+    private void timelineSteps(Minecraft mc) {
+        this.stepTicks++;
+        switch (this.trailStep) {
+            case 0 -> {
+                if (this.stepTicks == 20) {
+                    mc.player.setYRot(0.0F); // south, at the chest
+                    mc.player.setXRot(25.0F);
+                } else if (this.stepTicks == 30) {
+                    if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+                        mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+                        log("opening " + mc.level.getBlockState(hit.getBlockPos()).getBlock().getName().getString() + " at " + hit.getBlockPos().toShortString());
+                    } else {
+                        log("not looking at the chest");
+                    }
+                } else if (this.stepTicks == 60) {
+                    log("screen: " + (mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName()));
+                    mc.player.closeContainer();
+                } else if (this.stepTicks == 80) {
+                    GotoHandle handle = PathingService.get().goTo(this.timelineWaypoint, GotoOptions.defaults(this.timelineWaypoint.name()));
+                    log("goto accepted=" + handle.accepted());
+                    this.next2(1);
+                }
+            }
+            case 1 -> {
+                if (this.finalState != null || this.stepTicks > 20 * 120) {
+                    log("walk finished: " + this.finalState + " at " + mc.player.blockPosition().toShortString());
+                    mc.player.connection.sendCommand("kill @s");
+                    this.next2(2);
+                }
+            }
+            case 2 -> {
+                if (this.stepTicks == 60 && mc.player.isDeadOrDying()) {
+                    mc.player.respawn();
+                    log("respawned");
+                } else if (this.stepTicks > 60 && !mc.player.isDeadOrDying() && this.stepTicks > 140) {
+                    log("timeline: " + TimelineRecorder.points().size() + " points, " + TimelineRecorder.events().size() + " events");
+                    for (TimelineEvent event : TimelineRecorder.events()) {
+                        log("  event " + event.kind() + " '" + event.label() + "' " + event.detail());
+                    }
+                    Client.getInstance().guiManager.handleScreen(new MapsScreen());
+                    this.next2(3);
+                }
+            }
+            case 3 -> {
+                TimelineScrubber scrubber = TimelineScrubber.devLast();
+                if (scrubber == null) {
+                    if (this.stepTicks > 100) {
+                        log("no scrubber");
+                        this.next(Phase.ENDING);
+                    }
+                    return;
+                }
+                TimelineEvent death = null, chest = null;
+                for (TimelineEvent event : TimelineRecorder.events()) {
+                    if (event.kind() == TimelineEvent.Kind.DEATH) {
+                        death = event;
+                    } else if (event.kind() == TimelineEvent.Kind.CONTAINER) {
+                        chest = event;
+                    }
+                }
+                long first = chest != null ? chest.t() : System.currentTimeMillis() - 60_000; // this run's walk
+                switch (this.stepTicks) {
+                    case 20 -> scrubber.devSpan(5 * 60_000L);
+                    case 30 -> {
+                        if (death != null) {
+                            scrubber.devSelect(death);
+                        }
+                    }
+                    case 50 -> {
+                        if (death != null) {
+                            scrubber.devDrag(death.t() - 4_000);
+                        }
+                    }
+                    case 70 -> this.screenshot(mc, "scrub-death-card");
+                    case 80 -> {
+                        if (chest != null) {
+                            scrubber.devSelect(chest);
+                        }
+                    }
+                    case 110 -> this.screenshot(mc, "chest-card");
+                    case 120 -> scrubber.devPlay(first, 1);
+                    case 170 -> this.screenshot(mc, "replay-x10");
+                    case 200 -> this.next(Phase.ENDING);
+                    default -> {
+                    }
+                }
+            }
+            default -> {
+            }
+        }
     }
 
     private void next2(int step) {

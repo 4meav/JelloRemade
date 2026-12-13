@@ -88,6 +88,7 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.ChestESP());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.Cape());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Weather());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Timeline());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.AntiVanish());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Timer());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.InteractRange());
@@ -269,6 +270,7 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.BossBarStack());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Weather());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.Timeline());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.Breadcrumbs());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.AutoReconnect());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.DiscordPresence());

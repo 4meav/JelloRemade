@@ -36,6 +36,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.BufferUtils;
 import org.newdawn.slick.TrueTypeFont;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.timeline.TimelineScrubber;
 import team.sdhq.eventBus.annotations.EventTarget;
 import team.sdhq.eventBus.annotations.priority.HigherPriority;
 
@@ -450,6 +451,7 @@ public class MiniMap extends Module {
     }
 
     private void drawInside(double px, double pz) {
+        TimelineScrubber.drawOnMiniMap(this.projection); // W1: the timeline's recent trail, when on (CR-W1-6)
         if (this.route.getCurrentValue()) {
             RouteOverlay.draw(this.projection, 1.0F, 0.6F);
         }
