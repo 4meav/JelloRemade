@@ -5,6 +5,7 @@
 	"client": [
 		"EntityRendererMixin",
 		"LevelExtractorBlockOutlineMixin",
+		"LevelExtractorSectionDirtyMixin",
 		"LevelRendererEntityOutlineMixin",
 		"LivingEntityRendererInvoker",
 		"MinecraftWorldRenderSelfTestMixin"
