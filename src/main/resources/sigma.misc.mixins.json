@@ -6,8 +6,10 @@
 		"ClientHandshakePacketListenerImplMixin",
 		"ConnectScreenMixin",
 		"DisconnectedScreenAccessor",
+		"GameRendererPlayerModelMixin",
 		"MinecraftMixin",
 		"MultiPlayerGameModeAccessor",
+		"PictureInPictureRendererAccessor",
 		"dev.MinecraftM7DevMixin"
 	],
 	"injectors": {

@@ -1,9 +1,9 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
-import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderChat;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
@@ -24,9 +24,10 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * <ul>
  *   <li>{@code armorInventory} (boots first) → {@code getItemBySlot(FEET, LEGS, CHEST, HEAD)}; {@code AirItem} →
  *       {@code isEmpty()}; {@code getDamage()} → {@code getDamageValue()}.</li>
- *   <li>The player model: 1.16 rendered {@code renderEntityStatic} inline with the player's own rotation and no
- *       camera rotation. 26.3 entities in the GUI are picture-in-picture elements, so this calls lane B's bridge
- *       {@code RenderUtil.drawEntityOnScreen} (CR-M6-4; vanilla-owned pixels, masked in visual diffs).</li>
+ *   <li>The player model is its own HUD element now, {@link InfoHudPlayerModel} (redesign 4, approved by the user):
+ *       the model with armour bars beside it and active effects. "Show Player" shows it and "Show Armor" its bars.
+ *       While it sits at its default place the coordinates are drawn to its right, as 1.16 drew them right of the
+ *       model; with "Show Player" off and "Show Armor" on, the 1.16 armour column comes back in front of them.</li>
  *   <li>Items: {@code RenderUtil.renderItem} (lane B's exact-size item bridge). {@code glDisable(GL_LIGHTING)} is a
  *       no-op on the compat layer and is kept for diff readability.</li>
  *   <li>{@code IngameMenuScreen} → {@code PauseScreen}; the bottom-left block is one HUD-editor element.</li>
@@ -35,6 +36,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  */
 public class InfoHUD extends Module {
     private final ModuleHudElement hudElement = new ModuleHudElement(this, "sigma.infohud");
+    private final InfoHudPlayerModel playerModel = new InfoHudPlayerModel(this);
 
     public InfoHUD() {
         super(ModuleCategory.GUI, "Info HUD", "Shows a bunch of usefull stuff");
@@ -44,6 +46,7 @@ public class InfoHUD extends Module {
         this.registerSetting(new BooleanSetting("Move chat up", "Moves the chat gui up", true));
         this.setAvailableOnClassic(false);
         HudRegistry.register(this.hudElement);
+        HudRegistry.register(this.playerModel);
     }
 
     @EventTarget
@@ -55,43 +58,50 @@ public class InfoHUD extends Module {
 
     @EventTarget
     public void onRender2D(EventRender2DOffset event) {
-        if (this.isEnabled() && mc.player != null) {
-            if (!HudState.isHudHidden() && this.hudElement.isShown()) {
-                if (!(mc.gui.screen() instanceof PauseScreen)) {
-                    int xOffset = 14;
-                    boolean musicPlaying = Client.getInstance().musicManager != null && Client.getInstance().musicManager.isPlayingSong();
-                    int bottom = HudState.height() - (musicPlaying ? 105 : 0);
-                    // Bounding box of the 1.16 block: player model (114 tall), armor column, coordinates.
-                    this.hudElement.track(0, bottom - 22 - 114, 114 + 32 + 10 + 150, 114 + 22);
-                    this.hudElement.pushPlacement();
+        if (!this.isEnabled() || mc.player == null || HudState.isHudHidden() || !this.hudElement.isShown()
+                || mc.gui.screen() instanceof PauseScreen) {
+            return;
+        }
 
-                    if (this.getBooleanValueFromSettingName("Show Player")) {
-                        int y = HudState.height() - 22;
-                        if (musicPlaying)
-                            y -= 105;
+        int lift = InfoHudPlayerModel.musicPlaying() ? 105 : 0;
+        int bottom = HudState.height() - lift;
+        boolean showPlayer = this.getBooleanValueFromSettingName("Show Player");
+        boolean modelBeside = showPlayer && this.playerModel.isAtDefaultPlace()
+                && HudLayoutStore.get(this.playerModel).shown();
+        int left = modelBeside ? InfoHudPlayerModel.WIDTH + 2 * 10 : 14;
+        int armorCount = !showPlayer && this.getBooleanValueFromSettingName("Show Armor") ? this.countArmor() : 0;
+        boolean coords = !this.getStringSettingValueByName("Cords").equals("None");
 
-                        xOffset += this.renderPlayerModel(0, y, 114);
-                    }
+        // Bounding box of the block: the 1.16 armour column (if drawn) and the coordinates.
+        int width = (armorCount > 0 ? 32 + 10 : 0) + (coords ? this.coordinatesWidth() : 0);
+        int top = armorCount > 0 ? bottom - 14 - 32 * armorCount : bottom - 42;
+        this.hudElement.track(left, top, Math.max(width, 1), bottom - 14 + 6 - top);
+        this.hudElement.pushPlacement();
 
-                    if (this.getBooleanValueFromSettingName("Show Armor")) {
-                        int y = HudState.height() - 14;
-                        if (musicPlaying)
-                            y -= 105;
+        int x = left;
+        if (armorCount > 0) {
+            x += this.renderArmorStatus(x, bottom - 14) + 10;
+        }
+        if (coords) {
+            this.renderCoordinates(x, 42 + lift);
+        }
 
-                        xOffset += this.renderArmorStatus(xOffset, y) + 10;
-                    }
+        this.hudElement.popPlacement();
+    }
 
-                    if (!this.getStringSettingValueByName("Cords").equals("None")) {
-                        int y = 42;
-                        if (musicPlaying)
-                            y += 105;
-                        xOffset += this.renderCoordinates(xOffset, y) + 10;
-                    }
-
-                    this.hudElement.popPlacement();
-                }
+    private int countArmor() {
+        int count = 0;
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            if (!mc.player.getItemBySlot(slot).isEmpty()) {
+                count++;
             }
         }
+        return count;
+    }
+
+    private int coordinatesWidth() {
+        String coordinates = this.getFormattedCoordinates(this.getStringSettingValueByName("Cords").equals("Precise"));
+        return Math.max(ResourceRegistry.JelloLightFont20.getWidth("Facing South"), ResourceRegistry.JelloMediumFont20.getWidth(coordinates));
     }
 
     public String getFormattedCoordinates(boolean precise) {
@@ -145,10 +155,5 @@ public class InfoHUD extends Module {
             }
         }
         return armorCount != 0 ? 32 : -7;
-    }
-
-    public int renderPlayerModel(int x, int y, int height) {
-        RenderUtil.drawEntityOnScreen(x + height / 2, y, height / 2, mc.player);
-        return height - 24;
     }
 }

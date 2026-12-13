@@ -72,6 +72,18 @@ public final class GuiBridge {
      */
     public static void drawEntityState(float x, float y, float scale, EntityRenderState state, float boxHeight,
                                        Quaternionfc extraRotation) {
+        drawEntityState(x, y, scale, state, boxHeight, extraRotation, 1.0F);
+    }
+
+    /**
+     * As {@link #drawEntityState(float, float, float, EntityRenderState, float, Quaternionfc)}, at an opacity: below 1 the
+     * model is blitted by {@link GuiEntityAlphaPip}, at 1 by vanilla's renderer. Added by lane M7 (Info HUD player model).
+     */
+    public static void drawEntityState(float x, float y, float scale, EntityRenderState state, float boxHeight,
+                                       Quaternionfc extraRotation, float alpha) {
+        if (!(alpha > 0.004F)) {
+            return;
+        }
         if (GlState.target == null) {
             GlState.warnOnce("entity-outside-frame", "drawEntityOnScreen outside a Sigma 2D frame dropped");
             return;
@@ -101,8 +113,14 @@ public final class GuiBridge {
         // the model upright, as 1.16's scale(1, 1, -1) + ZP 180.
         Vector3f translation = new Vector3f((feet.x - centerX) / size, (feet.y - centerY) / size, 0.0F);
         Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI).mul(extraRotation);
-        GlState.target.addPicturesInPictureState(
-                new GuiEntityRenderState(state, translation, rotation, null, x0, y0, x1, y1, size, scissor()));
+        if (alpha >= 0.999F) {
+            GlState.target.addPicturesInPictureState(
+                    new GuiEntityRenderState(state, translation, rotation, null, x0, y0, x1, y1, size, scissor()));
+        } else {
+            ScreenRectangle scissor = scissor();
+            GlState.target.addPicturesInPictureState(new GuiEntityAlphaPip.State(state, translation, rotation, x0, y0, x1, y1,
+                    size, alpha, scissor, PictureInPictureRenderState.getBounds(x0, y0, x1, y1, scissor)));
+        }
     }
 
     /**
