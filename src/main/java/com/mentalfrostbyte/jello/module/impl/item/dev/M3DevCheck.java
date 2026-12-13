@@ -136,6 +136,7 @@ public final class M3DevCheck {
             AutoMend.class, AutoRespawn.class, Derp.class, FakePlayer.class, FastEat.class, FlagDetector.class,
             GhostHand.class, MiddleClickExtra.class, NoInteract.class, NoViewReset.class, XCarry.class,
             com.mentalfrostbyte.jello.module.impl.world.FastPlace.class,
+            com.mentalfrostbyte.jello.module.impl.render.beacons.Beacons.class,
             com.mentalfrostbyte.jello.module.impl.world.seed.OreSim.class,
             com.mentalfrostbyte.jello.module.impl.world.seed.SlimeChunks.class);
     /** Title-screen ticks every M3 module stays on, per container mode. */
@@ -170,6 +171,10 @@ public final class M3DevCheck {
     public static void tick(Minecraft mc) {
         if (M3SeedCheck.ACTIVE) {
             M3SeedCheck.tick(mc);
+            return;
+        }
+        if (M3BeaconsCheck.ACTIVE) {
+            M3BeaconsCheck.tick(mc);
             return;
         }
         if (!ENABLED || phase == Phase.DONE || !FabricLoader.getInstance().isDevelopmentEnvironment()) {
