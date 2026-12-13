@@ -64,6 +64,8 @@ public final class HudCapture {
     private static final boolean CLASSIC = "classic".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
     /** {@code stats} plays a short session (mine, place, fight, travel, a totem and a death) and captures the Stats dashboard. */
     private static final boolean STATS = "stats".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
+    /** SIGMA_HUD_CAPTURE_MODE=resize: the HUD editor's resizing and its "Reset to Jello defaults" confirm. */
+    private static final boolean RESIZE = "resize".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
     private static final String WORLD = "m6-hud-capture";
     private static final String[] JELLO_MODULES = {
             "TabGUI", "ActiveMods", "MiniMap", "KeyStrokes", "Compass", "Coords", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
@@ -165,6 +167,8 @@ public final class HudCapture {
                 } else if (worldTicks == 80) {
                     if (STATS) {
                         buildStatsScenario(mc);
+                    } else if (RESIZE) {
+                        buildResizeScenario(mc);
                     } else {
                         buildScenario(mc);
                     }
@@ -923,6 +927,74 @@ public final class HudCapture {
         } catch (ReflectiveOperationException e) {
             Client.logger.error("HUD capture: could not fake the music player", e);
         }
+    }
+
+    private static void buildResizeScenario(Minecraft mc) {
+        STEPS.add(new Step(200, () -> {
+            HudLayoutStore.resetAll();
+            for (String name : JELLO_MODULES) {
+                forceEnable(name);
+            }
+        }));
+        STEPS.add(new Step(3000, HudEditorScreen::open));
+        // a few elements at different sizes, by wheel steps
+        STEPS.add(new Step(3600, () -> {
+            HudEditorScreen editor = editor();
+            if (editor != null) {
+                editor.wheel(HudRegistry.get("sigma.tabgui"), -2, false);
+                editor.wheel(HudRegistry.get("sigma.coords"), 5, false);
+                editor.wheel(HudRegistry.get("sigma.compass"), -5, true);
+                editor.wheel(HudRegistry.get("sigma.activemods"), 2, false);
+            }
+        }));
+        STEPS.add(new Step(5200, () -> capture(mc, "hud_sizes")));
+        // drag KeyStrokes' corner handle (select, press, move, release in one tick so the real mouse cannot interfere);
+        // the size label stays up for a moment after the drag
+        STEPS.add(new Step(5600, () -> {
+            HudEditorScreen editor = editor();
+            SigmaHudElement info = HudRegistry.get("sigma.keystrokes");
+            if (editor == null || info == null) {
+                Client.logger.error("HUD capture: no editor or KeyStrokes");
+                return;
+            }
+            editor.wheel(info, 0, false); // selects it, so its handle shows
+            int[] handle = editor.handleOf(info);
+            if (handle == null) {
+                Client.logger.error("HUD capture: no KeyStrokes handle");
+                return;
+            }
+            int toX = handle[0] + handle[2] * 40;
+            int toY = handle[1] + handle[3] * 30;
+            editor.onClick(handle[0], handle[1], 0);
+            editor.updatePanelDimensions(toX, toY);
+            editor.onClick2(toX, toY, 0);
+            Client.logger.info("HUD capture: KeyStrokes resized to {}", HudLayoutStore.get(info).scale());
+        }));
+        STEPS.add(new Step(5900, () -> capture(mc, "hud_resize")));
+        STEPS.add(new Step(7400, () -> {
+            HudEditorScreen editor = editor();
+            if (editor != null) {
+                editor.openResetConfirm();
+            }
+        }));
+        STEPS.add(new Step(8100, () -> capture(mc, "hud_reset_confirm")));
+        STEPS.add(new Step(8400, () -> {
+            HudEditorScreen editor = editor();
+            if (editor != null) {
+                editor.keyPressed(GLFW.GLFW_KEY_ENTER);
+            }
+        }));
+        STEPS.add(new Step(9200, () -> capture(mc, "hud_reset_done")));
+        STEPS.add(new Step(9400, () -> {
+            int moved = 0;
+            for (SigmaHudElement element : HudRegistry.all()) {
+                if (HudLayoutStore.getOverride(element.id()) != null) {
+                    moved++;
+                }
+            }
+            report("Reset to Jello defaults left every element at its default", moved == 0 ? List.of() : List.of(moved + " element(s) still have a saved layout"));
+        }));
+        STEPS.add(new Step(9600, () -> hostEscape(mc)));
     }
 
     private static void hostEscape(Minecraft mc) {

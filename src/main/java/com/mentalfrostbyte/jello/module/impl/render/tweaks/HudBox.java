@@ -19,12 +19,21 @@ final class HudBox {
     }
 
     /**
-     * Pushes the user's placement and the scale about (pivotX, pivotY). Pair with {@code graphics.pose().popMatrix()}.
+     * Pushes the user's placement and size from the HUD editor, then the module's own scale about (pivotX, pivotY).
+     * The two multiply: the module's Scale sets the part's size, and the editor's size scales that as a whole (the
+     * tracked rectangle already includes the module's scale). Pair with {@code graphics.pose().popMatrix()}.
      */
     static void push(GuiGraphicsExtractor graphics, ModuleHudElement element, float scale, float pivotX, float pivotY) {
         float ratio = ratio(graphics);
+        float userScale = element.scale();
         graphics.pose().pushMatrix();
-        graphics.pose().translate(element.shiftX() / ratio, element.shiftY() / ratio);
+        if (userScale == 1.0F) {
+            graphics.pose().translate(element.shiftX() / ratio, element.shiftY() / ratio);
+        } else {
+            graphics.pose().translate(element.currentX() / ratio, element.currentY() / ratio);
+            graphics.pose().scale(userScale, userScale);
+            graphics.pose().translate(-element.defaultX() / ratio, -element.defaultY() / ratio);
+        }
         graphics.pose().translate(pivotX, pivotY);
         graphics.pose().scale(scale, scale);
         graphics.pose().translate(-pivotX, -pivotY);

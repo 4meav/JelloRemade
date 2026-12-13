@@ -66,7 +66,10 @@ public final class HudColumn {
             if (HudLayoutStore.getOverride(element.id()) != null) {
                 continue; // moved, hidden or re-layered in the editor: it sits at its saved place
             }
-            SigmaHudElement.Size size = element.size();
+            SigmaHudElement.Size raw = element.size();
+            float scale = HudLayoutStore.scaleOf(element.id());
+            // a resized member keeps its slot, at its size on screen
+            SigmaHudElement.Size size = scale == 1.0F ? raw : new SigmaHudElement.Size(Math.round(raw.width() * scale), Math.round(raw.height() * scale));
             if (y + size.height() > bottom && y > WRAP_TOP) {
                 x += columnWidth + GAP;
                 y = WRAP_TOP;

@@ -38,6 +38,12 @@ public final class SigmaHudPass {
     }
 
     private static boolean initialized;
+    /** The module stack's event while it is being called, for {@link ModuleHudElement} (resized stack members). */
+    private static EventRender2DOffset currentOffset;
+
+    static EventRender2DOffset currentOffset() {
+        return currentOffset;
+    }
 
     /**
      * Loads {@code hud.json} and registers the pass. Idempotent: {@code NotificationManager.init()} calls it, and
@@ -66,7 +72,12 @@ public final class SigmaHudPass {
         try {
             Watermark.draw();
             EventRender2DOffset offset = new EventRender2DOffset();
-            EventBus.call(offset);
+            currentOffset = offset;
+            try {
+                EventBus.call(offset);
+            } finally {
+                currentOffset = null;
+            }
             HudColumn.layout(offset.getYOffset());
             drawElements(partialTicks);
             NotificationManager notifications = Client.getInstance().notificationManager;
@@ -109,6 +120,10 @@ public final class SigmaHudPass {
             int y = layout.resolveY(screenHeight, height);
             GL11.glPushMatrix();
             GL11.glTranslatef((float) x, (float) y, 0.0F);
+            if (layout.scale() != 1.0F) {
+                // the editor's size, about the element's top-left; resolveX/Y already placed the scaled box inside the window
+                GL11.glScalef(layout.scale(), layout.scale(), 1.0F);
+            }
             try {
                 element.render(partialTicks);
             } catch (RuntimeException e) {

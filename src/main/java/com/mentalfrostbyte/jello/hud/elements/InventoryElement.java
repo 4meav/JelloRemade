@@ -79,8 +79,10 @@ public final class InventoryElement implements SigmaHudElement {
             HudLayout layout = HudLayoutStore.get(this);
             int screenX = layout.resolveX(HudState.width(), WIDTH);
             int screenY = layout.resolveY(HudState.height(), HEIGHT);
-            RenderUtil.drawBlurredBackground(screenX, screenY, screenX + WIDTH, screenY + HEIGHT);
-            BlurEngine.drawBlur(screenX, screenY, WIDTH, HEIGHT);
+            int width = layout.scaled(WIDTH);
+            int height = layout.scaled(HEIGHT);
+            RenderUtil.drawBlurredBackground(screenX, screenY, screenX + width, screenY + height);
+            BlurEngine.drawBlur(screenX, screenY, width, height);
             HudBlur.endBlur();
             RenderUtil.restoreScissor();
         }
