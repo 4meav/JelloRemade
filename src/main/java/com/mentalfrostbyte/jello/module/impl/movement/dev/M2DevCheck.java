@@ -551,9 +551,9 @@ public final class M2DevCheck {
             return Math.hypot(player.getX() - mc.player.getX(), player.getZ() - mc.player.getZ()) < 0.5;
         }, 40, M2DevCheck::serverGap);
 
-        // Phase stays @InDevelopment: a 26.x server sends back every move into a block the player was not already in
-        // (ServerGamePacketListenerImpl.isEntityCollidingWithAnythingNew); with the mark lifted, NoClip got the client
-        // 0.17 into a 3-thick wall and the server kept it at the face. So: the ClickGUI cannot turn it on.
+        // Phase's NoClip mode stays @InDevelopment: a 26.x server sends back every move into a block the player was not
+        // already in (ServerGamePacketListenerImpl.isEntityCollidingWithAnythingNew); with the mark lifted, NoClip got
+        // the client 0.17 into a 3-thick wall and the server kept it at the face. So: Phase turns on, NoClip does not.
         reset("Phase");
         add("Phase NoClip try", () -> {
             setting(Phase.class, "Type", "NoClip");
@@ -561,9 +561,9 @@ public final class M2DevCheck {
         }, null, 1, false);
         Supplier<String> phaseDetail = () -> "Phase on " + Client.getInstance().getModule(Phase.class).isEnabled() + ", mode "
                 + modeOf(Phase.class).getName() + " on " + modeOf(Phase.class).isEnabled();
-        check("Phase stays locked (@InDevelopment: 26.x servers reject moves into blocks)",
-                () -> !Client.getInstance().getModule(Phase.class).isEnabled(), 2, phaseDetail);
-        check("Phase NoClip mode stays locked (@InDevelopment)", () -> !modeOf(Phase.class).isEnabled(), 2, phaseDetail);
+        check("Phase turns on", () -> Client.getInstance().getModule(Phase.class).isEnabled(), 2, phaseDetail);
+        check("Phase NoClip mode stays locked (@InDevelopment: 26.x servers reject moves into blocks)",
+                () -> modeOf(Phase.class).getName().equals("NoClip") && !modeOf(Phase.class).isEnabled(), 2, phaseDetail);
         add("Phase clear", () -> disable(Phase.class), null, 1, false);
 
         // Fly (Vanilla, speed 4): rises with jump, hovers with no keys, flies forward fast.
