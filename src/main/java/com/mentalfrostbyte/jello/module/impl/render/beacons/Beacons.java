@@ -190,7 +190,8 @@ public class Beacons extends Module {
 
     @EventTarget
     public void onRender2D(EventRender2DCustom event) {
-        if (this.isEnabled()) {
+        // the HUD keeps drawing under open screens; tags and edge arrows would show through see-through panels (Jello Maps)
+        if (this.isEnabled() && (mc.gui.screen() == null || mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
             BeaconHud.draw(this);
         }
     }
