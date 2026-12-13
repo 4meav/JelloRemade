@@ -212,6 +212,8 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.BossBarStack());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.CustomFOV());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.ContainerSearch());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.ChestContents());
 
 		return modules;
 	}
@@ -266,6 +268,8 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.DVDSimulator());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.Blur());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BetterTab());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.ContainerSearch());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.ChestContents());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.BlockSelection());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.BossBarStack());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger());

@@ -22,6 +22,7 @@
 		"MobEffectFogEnvironmentMixin",
 		"MouseHandlerMixin",
 		"PlayerTabOverlayMixin",
+		"ContainerSearchScreenMixin",
 		"RearViewGameRendererMixin",
 		"ScreenEffectRendererMixin"
 	],

@@ -117,6 +117,7 @@ public class CommandManager extends Manager {
 		this.register(new com.mentalfrostbyte.jello.command.impl.Seed());
 		this.register(new com.mentalfrostbyte.jello.command.impl.Locate());
 		this.register(new Schematics());
+		this.register(new com.mentalfrostbyte.jello.command.impl.Find());
 	}
 
 	/**

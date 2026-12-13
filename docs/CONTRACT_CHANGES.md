@@ -521,3 +521,16 @@ Measured with JFR before changing anything. Visuals and behaviour stay the same.
   - The Jello main menu row has a sixth round button, "Jello Settings" (new icon `assets/sigma/gui/jello/icons/settings.png`, sliders, drawn in the style of the other icons). The row starts at `width/2 - 366` instead of `- 305`, so it stays centred.
   - The jello-menus `mainmenu` reference shot from 1.16 no longer matches (intentional).
 - **DevShot:** new screen names `jsettings` (plus `jsettings-interface`, `-notifications`, `-about`) and `multiplayer-edit` (the Edit dialog on the selected server). `multiplayer` now shows the Jello Multiplayer screen in Jello mode.
+## CR-M5-4: ContainerSearch (M5, 2026-12-13; the integrator's task)
+- **ModuleRegistry (frozen; one line in each of two lists):** `module.impl.gui.ContainerSearch` goes at the end of the shared list, so it is in every mode and `ModuleRegistryTest`'s per-mode differences stay as they are, and into `createLegit` after BetterTab. Classic and No Addons get the module but no bar: the bar and the world outline check `ClientMode`.
+- **CommandManager (one line):** `register(new command.impl.Find())`, giving `.find <item>`, `.find goto <n>` and `.find clear`.
+- **New visuals mixin (M5's config):** `ContainerSearchScreenMixin` on `AbstractContainerScreen` (`init`/`keyPressed`/`mouseClicked` HEAD and `extractSlots` TAIL). It runs next to lane PVP-QOL's `pvpqol.AbstractContainerScreenMixin` and changes nothing in it. When Legit's InventorySearch is on, ContainerSearch's bar hides, so its box stays the only one.
+- **Read-only use of lane PREVIEW:** `Previews.isShulker`/`shulkerSlots` (search inside shulker boxes), `ContainerWatcher.containerSlots`, and `EnderChestCache.currentKey`/`current` (the per-server file key, and the ender chest line in `.find`). Nothing in `preview/` changes.
+- **New file:** `sigma5/containers/<key>.json`, one per server or world (`{"key","containers":[{"dimension","pos","otherHalf"?,"title","seenAt","items":[<ItemStack codec>]}]}`).
+- **Pathing:** "Go here" uses only `PathingService.get().goTo(pos, dimension, GotoOptions.defaults(title))`.
+
+## CR-M5-5: ChestContents, nearby chest contents (M5, 2026-12-13; the integrator's task)
+- **ModuleRegistry (frozen; one line in each of two lists, next to ContainerSearch):** `module.impl.gui.ChestContents`, off by default, in the shared list and in `createLegit`.
+- **Shared container memory:** ContainerSearch's `ContainerCache` now records while either module is on (`ContainerCache.recording()`). Its Fabric hooks (use-block, client tick, disconnect) moved into `ContainerCache.install()`, called by both modules. Entries gain `size` (slot count; older files default to 27).
+- **HUD element:** `sigma:chest_contents` after the vanilla crosshair (Fabric `HudElementRegistry`). It is drawn with lane UX's `UxRender` shapes and fonts, read-only; nothing in `ux/` changes.
+- **Read-only use of lane PREVIEW:** `EnderChestCache.current()` for the ender chest card, and `GuiItems.item` for item icons.
