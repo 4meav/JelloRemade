@@ -20,7 +20,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Saved chains ("routines") and whether the chain builder's coach mark was seen, in {@code sigma5/routines.json}.
+ * Saved chains ("routines"), their triggers and whether each is armed, and whether the chain builder's coach marks
+ * were seen, in {@code sigma5/routines.json}.
  * Lane W2's own file, so it never races the client's config writer. Under the W2 harness it is
  * {@code sigma5/w2dev-routines.json}, deleted when the harness quits.
  */
@@ -30,12 +31,28 @@ public final class Routines {
     private static final List<Routine> ROUTINES = new ArrayList<>();
     private static boolean loaded;
     private static boolean coachSeen;
+    private static boolean triggerCoachSeen;
 
-    /** A named chain. */
-    public record Routine(String name, List<ChainStep> steps) {
-        /** The chain as one sentence: "Go to Home, then Mine 16 diamond ore, then Disconnect". */
+    /**
+     * A named chain.
+     *
+     * @param trigger what starts it on its own ({@link ChainTrigger#MANUAL} when nothing does)
+     * @param armed   the user's switch: the trigger fires only while it is on (kept across restarts; {@link Triggers}
+     *                still waits for a fresh change after joining a world)
+     */
+    public record Routine(String name, List<ChainStep> steps, ChainTrigger trigger, boolean armed) {
+        /** The chain as one sentence: "When your inventory is full: go to Home, then deposit, then go back". */
         public String sentence() {
-            return Routines.sentence(this.steps);
+            String steps = Routines.sentence(this.steps);
+            if (this.trigger.manual() || steps.isEmpty()) {
+                return steps;
+            }
+            return this.trigger.phrase() + ": " + Character.toLowerCase(steps.charAt(0)) + steps.substring(1);
+        }
+
+        /** True when it has a trigger and its switch is on. */
+        public boolean live() {
+            return this.armed && !this.trigger.manual();
         }
     }
 
@@ -77,6 +94,7 @@ public final class Routines {
             }
             JsonObject json = root.getAsJsonObject();
             coachSeen = json.has("coachSeen") && json.get("coachSeen").getAsBoolean();
+            triggerCoachSeen = json.has("triggerCoachSeen") && json.get("triggerCoachSeen").getAsBoolean();
             if (json.has("routines") && json.get("routines").isJsonArray()) {
                 for (JsonElement element : json.getAsJsonArray("routines")) {
                     JsonObject routine = element.getAsJsonObject();
@@ -88,7 +106,10 @@ public final class Routines {
                         }
                     }
                     if (!steps.isEmpty()) {
-                        ROUTINES.add(new Routine(routine.get("name").getAsString(), List.copyOf(steps)));
+                        ChainTrigger trigger = ChainTrigger.fromJson(routine.has("trigger") && routine.get("trigger").isJsonObject()
+                                ? routine.getAsJsonObject("trigger") : null);
+                        boolean armed = !trigger.manual() && routine.has("armed") && routine.get("armed").getAsBoolean();
+                        ROUTINES.add(new Routine(routine.get("name").getAsString(), List.copyOf(steps), trigger, armed));
                     }
                 }
             }
@@ -100,6 +121,7 @@ public final class Routines {
     private static void save() {
         JsonObject json = new JsonObject();
         json.addProperty("coachSeen", coachSeen);
+        json.addProperty("triggerCoachSeen", triggerCoachSeen);
         JsonArray routines = new JsonArray();
         for (Routine routine : ROUTINES) {
             JsonObject entry = new JsonObject();
@@ -107,6 +129,10 @@ public final class Routines {
             JsonArray steps = new JsonArray();
             routine.steps().forEach(step -> steps.add(step.toJson()));
             entry.add("steps", steps);
+            if (!routine.trigger().manual()) {
+                entry.add("trigger", routine.trigger().toJson());
+                entry.addProperty("armed", routine.armed());
+            }
             routines.add(entry);
         }
         json.add("routines", routines);
@@ -135,20 +161,52 @@ public final class Routines {
         return null;
     }
 
-    /** Saves {@code steps} under {@code name}, replacing a routine of that name (it keeps its place). */
+    /** Saves a manual routine (no trigger). */
     public static Routine put(String name, List<ChainStep> steps) {
+        return put(name, steps, ChainTrigger.MANUAL);
+    }
+
+    /**
+     * Saves {@code steps} under {@code name}, replacing a routine of that name (it keeps its place). A replaced routine
+     * stays armed only when its trigger did not change; a new one starts disarmed.
+     */
+    public static Routine put(String name, List<ChainStep> steps, ChainTrigger trigger) {
         load();
-        Routine routine = new Routine(name.trim(), List.copyOf(steps));
+        String trimmed = name.trim();
         for (int i = 0; i < ROUTINES.size(); i++) {
-            if (ROUTINES.get(i).name().equalsIgnoreCase(routine.name())) {
+            Routine old = ROUTINES.get(i);
+            if (old.name().equalsIgnoreCase(trimmed)) {
+                Routine routine = new Routine(trimmed, List.copyOf(steps), trigger, old.armed() && old.trigger().equals(trigger) && !trigger.manual());
                 ROUTINES.set(i, routine);
                 save();
                 return routine;
             }
         }
+        Routine routine = new Routine(trimmed, List.copyOf(steps), trigger, false);
         ROUTINES.add(routine);
         save();
         return routine;
+    }
+
+    /** Turns a routine's trigger on or off; null when there is no such routine or it has no trigger. */
+    public static @Nullable Routine setArmed(String name, boolean armed) {
+        load();
+        for (int i = 0; i < ROUTINES.size(); i++) {
+            Routine old = ROUTINES.get(i);
+            if (old.name().equalsIgnoreCase(name.trim())) {
+                if (old.trigger().manual()) {
+                    return null;
+                }
+                Routine routine = new Routine(old.name(), old.steps(), old.trigger(), armed);
+                ROUTINES.set(i, routine);
+                save();
+                if (armed) {
+                    Triggers.get().armed(routine);
+                }
+                return routine;
+            }
+        }
+        return null;
     }
 
     public static boolean remove(String name) {
@@ -181,10 +239,18 @@ public final class Routines {
 
     public static void setCoachSeen() {
         load();
-        if (!coachSeen) {
+        if (!coachSeen || !triggerCoachSeen) {
+            // the first coach mark already shows the When chip's example, so the second one is not needed after it
             coachSeen = true;
+            triggerCoachSeen = true;
             save();
         }
+    }
+
+    /** The When chip's coach mark, for people who saw the first one before triggers existed. */
+    public static boolean triggerCoachSeen() {
+        load();
+        return triggerCoachSeen;
     }
 
     /** TODO(release-remove): the W2 harness's quit. */

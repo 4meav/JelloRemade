@@ -267,7 +267,11 @@ public class BaritoneHubScreen extends JelloCardScreen {
 
         ChainButton(CustomGuiScreen parent, String name, int x, int y, int width, int height) {
             super(parent, name, x, y, width, height, false);
-            this.onClick((screen, button) -> ChainScreen.open(true));
+            this.onClick((screen, button) -> {
+                if (Chains.enabled()) {
+                    ChainScreen.open(true);
+                }
+            });
         }
 
         private String label() {
@@ -284,6 +288,10 @@ public class BaritoneHubScreen extends JelloCardScreen {
 
         @Override
         public void draw(float partialTicks) {
+            if (!Chains.enabled()) {
+                // Jello Legit: chains are Jello's
+                return;
+            }
             float w = this.pillWidth();
             float x = this.xA + this.widthA - w;
             float y = this.yA;
@@ -308,21 +316,36 @@ public class BaritoneHubScreen extends JelloCardScreen {
         private int mouseY;
         /** The second tab: saved chains, run in one click. */
         private boolean routines;
+        private final java.util.Map<String, Spring> knobs = new java.util.HashMap<>();
 
-        /** One row: label, coordinates, the right-hand note, and what a click does. */
-        private record Row(String label, String coords, String note, boolean death, Runnable action) {
+        /** One row: label, coordinates, the right-hand note, what a click does, and the routine it runs (Routines tab). */
+        private record Row(String label, String coords, String note, boolean death, Runnable action, Routines.@Nullable Routine routine) {
+            Row(String label, String coords, String note, boolean death, Runnable action) {
+                this(label, coords, note, death, action, null);
+            }
+
+            /** A routine with a trigger shows its arm switch at the right. */
+            boolean armable() {
+                return this.routine != null && !this.routine.trigger().manual();
+            }
         }
+
+        private static final int SWITCH_W = 30;
 
         RecentGoals(CustomGuiScreen parent, String name, int x, int y, int width, int height) {
             super(parent, name, x, y, width, height, false);
             this.onClick((screen, button) -> {
                 if (this.mouseY - this.method13272() < HEAD) {
                     float tab = this.mouseX - this.method13271() - 10 - ResourceRegistry.JelloLightFont25.getWidth("Recent") - 8;
-                    this.routines = tab >= 0;
+                    this.routines = tab >= 0 && Chains.enabled();
                     return;
                 }
                 Row row = this.rowAt(this.mouseY);
                 if (row != null) {
+                    if (row.armable() && this.mouseX >= this.method13271() + this.widthA - 10 - SWITCH_W - 6) {
+                        Chains.setArmed(row.routine(), !row.routine().armed());
+                        return;
+                    }
                     row.action().run();
                 }
             });
@@ -331,11 +354,14 @@ public class BaritoneHubScreen extends JelloCardScreen {
         private List<Row> rows() {
             int capacity = Math.max(0, (this.heightA - HEAD) / ROW);
             List<Row> rows = new ArrayList<>();
+            if (this.routines && !Chains.enabled()) {
+                this.routines = false;
+            }
             if (this.routines) {
                 for (Routines.Routine routine : Routines.all()) {
                     int steps = routine.steps().size();
-                    rows.add(new Row(routine.name(), "", steps + " step" + (steps == 1 ? "" : "s"), false,
-                            () -> Chains.run(routine)));
+                    String note = routine.trigger().manual() ? steps + " step" + (steps == 1 ? "" : "s") : routine.trigger().label();
+                    rows.add(new Row(routine.name(), "", note, false, () -> Chains.run(routine), routine));
                 }
                 return rows.size() > capacity ? rows.subList(0, capacity) : rows;
             }
@@ -378,11 +404,16 @@ public class BaritoneHubScreen extends JelloCardScreen {
 
         @Override
         public void draw(float partialTicks) {
-            int recentW = ResourceRegistry.JelloLightFont25.getWidth("Recent");
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont25, this.xA + 10, this.yA, "Recent",
-                    RenderUtil2.applyAlpha(JelloDraw.TEXT, (this.routines ? 0.25F : 0.6F) * partialTicks));
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont25, this.xA + 10 + recentW + 16, this.yA, "Routines",
-                    RenderUtil2.applyAlpha(JelloDraw.TEXT, (this.routines ? 0.6F : 0.25F) * partialTicks));
+            if (Chains.enabled()) {
+                int recentW = ResourceRegistry.JelloLightFont25.getWidth("Recent");
+                RenderUtil.drawString(ResourceRegistry.JelloLightFont25, this.xA + 10, this.yA, "Recent",
+                        RenderUtil2.applyAlpha(JelloDraw.TEXT, (this.routines ? 0.25F : 0.6F) * partialTicks));
+                RenderUtil.drawString(ResourceRegistry.JelloLightFont25, this.xA + 10 + recentW + 16, this.yA, "Routines",
+                        RenderUtil2.applyAlpha(JelloDraw.TEXT, (this.routines ? 0.6F : 0.25F) * partialTicks));
+            } else {
+                // Jello Legit: no chains, so the heading is the plain "Recent" it always was
+                JelloDraw.heading(this.xA + 10, this.yA, "Recent", partialTicks);
+            }
             List<Row> rows = this.rows();
             if (rows.isEmpty()) {
                 JelloDraw.note(this.xA + 10, this.yA + HEAD + 6, this.routines ? "Save a chain from Chains to run it here" : "Goals you go to show up here", partialTicks);
@@ -399,17 +430,32 @@ public class BaritoneHubScreen extends JelloCardScreen {
                 }
                 int noteWidth = ResourceRegistry.JelloLightFont14.getWidth(row.note());
                 int coordsWidth = ResourceRegistry.JelloLightFont14.getWidth(row.coords());
+                // a triggered routine: its arm switch at the right, the trigger beside it
+                int switchSpace = row.armable() ? SWITCH_W + 10 : 0;
+                if (row.armable()) {
+                    this.drawSwitch(this.xA + this.widthA - 10 - SWITCH_W, rowY + (ROW - 18) / 2.0F, row.routine().armed(), partialTicks);
+                }
                 // the death row reads as an action, in the Go blue
                 int labelColor = row.death() ? RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks)
                         : RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks);
                 RenderUtil.drawString(ResourceRegistry.JelloLightFont18, this.xA + 10, rowY + ROW / 2,
-                        JelloDraw.fit(ResourceRegistry.JelloLightFont18, row.label(), Math.max(40, this.widthA - noteWidth - coordsWidth - 50)),
+                        JelloDraw.fit(ResourceRegistry.JelloLightFont18, row.label(), Math.max(40, this.widthA - noteWidth - coordsWidth - 50 - switchSpace)),
                         labelColor, FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
                 RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - noteWidth - 20, rowY + ROW / 2, row.coords(),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.4F * partialTicks), FontSizeAdjust.WIDTH_NEGATE, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - 10, rowY + ROW / 2, row.note(),
-                        RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.4F * partialTicks), FontSizeAdjust.WIDTH_NEGATE, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
+                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - 10 - switchSpace, rowY + ROW / 2, row.note(),
+                        RenderUtil2.applyAlpha(row.armable() && row.routine().armed() ? JelloDraw.BLUE : JelloDraw.TEXT, (row.armable() && row.routine().armed() ? 0.9F : 0.4F) * partialTicks),
+                        FontSizeAdjust.WIDTH_NEGATE, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
             }
+        }
+
+        /** The builder's arm switch, drawn the same way here. */
+        private void drawSwitch(float x, float y, boolean on, float partialTicks) {
+            Spring knob = this.knobs.computeIfAbsent(x + ":" + y, k -> new Spring(on ? 1 : 0, Spring.FAST_OMEGA));
+            float t = knob.target(on ? 1 : 0).get();
+            UxRender.round(x, y, SWITCH_W, 18, 9, UxRender.alpha(UxRender.mix(UxRender.mix(UxRender.WHITE, UxRender.TEXT, 0.18F), UxRender.ACCENT, t), partialTicks));
+            UxRender.shadow(x + 2 + 12 * t, y + 2, 14, 14, 7, 4, 1, 0.12F * partialTicks);
+            UxRender.circle(x + 9 + 12 * t, y + 9, 7, UxRender.alpha(UxRender.WHITE, partialTicks));
         }
     }
 }

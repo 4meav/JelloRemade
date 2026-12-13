@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainRunner;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainStep;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainTrigger;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.Routines;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
@@ -78,6 +79,10 @@ public final class W2DevHarness {
     private static final boolean GOBACK = "goback".equals(System.getenv("SIGMA_W2_TEST"));
     /** Chains: the builder (coach mark, editing), a running chain in the pill and the Hub, the wait and the disconnect countdown. */
     private static final boolean CHAINS = "chains".equals(System.getenv("SIGMA_W2_TEST"));
+    /** Chain triggers: the When menu, an armed routine, Inventory full firing Unload (go Home, deposit, go back). */
+    private static final boolean TRIGGERS = "triggers".equals(System.getenv("SIGMA_W2_TEST"));
+    private static boolean depositShot;
+    private static @Nullable BlockPos chestPos;
     private static boolean waitShot;
     private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "D:/Projects/SigmaRemade-progress/w2"));
     private static final String HUT = "w2dev/hut.schem";
@@ -180,6 +185,29 @@ public final class W2DevHarness {
                 LOGGER.info("[W2 harness] pathing backend: {} (available {})", PathingService.get().backendName(), PathingService.get().isAvailable());
                 for (Waypoint waypoint : WaypointStore.current().all()) {
                     before.add(waypoint.id());
+                }
+                if (TRIGGERS) {
+                    BlockPos me = mc.player.blockPosition();
+                    Waypoint home = Waypoint.create("Home", me.offset(12, 0, 6), mc.level.dimension(), -9240708, "pin", Waypoint.Type.MANUAL);
+                    WaypointStore.current().add(home);
+                    chestPos = home.pos().offset(2, 0, 1);
+                    cmd(mc, "setblock " + chestPos.getX() + " " + chestPos.getY() + " " + chestPos.getZ() + " chest");
+                    Client.getInstance().moduleManager.getKeyManager().bindScreen("key.keyboard.b", "Baritone Hub");
+                    ChainStep goHome = ChainStep.create(ChainStep.Kind.GOTO_WAYPOINT, ChainStep.When.SUCCESS).withTarget(home.id().toString(), "Home");
+                    List<ChainStep> unload = List.of(goHome, ChainStep.create(ChainStep.Kind.DEPOSIT, ChainStep.When.SUCCESS),
+                            ChainStep.create(ChainStep.Kind.GO_BACK, ChainStep.When.ALWAYS));
+                    ChainTrigger full = ChainTrigger.create(ChainTrigger.Kind.INVENTORY_FULL);
+                    Routines.put("Unload", unload, full);
+                    Routines.put("Low health", List.of(ChainStep.create(ChainStep.Kind.DISCONNECT, ChainStep.When.SUCCESS).withAmount(1)),
+                            ChainTrigger.create(ChainTrigger.Kind.HEALTH_BELOW));
+                    Routines.put("Diamond run", List.of(goHome, ChainStep.create(ChainStep.Kind.MINE, ChainStep.When.SUCCESS).withAmount(32),
+                            ChainStep.create(ChainStep.Kind.GO_BACK, ChainStep.When.ALWAYS)));
+                    Routines.setArmed("Unload", true);
+                    ChainScreen.setDraft("Unload", full, unload);
+                    ChainScreen.open(false);
+                    step = 139;
+                    next(60);
+                    return;
                 }
                 if (CHAINS) {
                     BlockPos me = mc.player.blockPosition();
@@ -645,6 +673,82 @@ public final class W2DevHarness {
                 step = 98;
                 next(5);
             }
+            case 140 -> {
+                ChainScreen screen = (ChainScreen) root();
+                screen.dismissCoachForHarness();
+                screen.selectWhenForHarness();
+                next(40);
+            }
+            case 141 -> {
+                shot(mc, "trigger-when-menu");
+                UxScreens.close();
+                next(30);
+            }
+            case 142 -> {
+                // fill the inventory: a pickaxe (kept by Deposit), then 35 stacks of blocks
+                LOGGER.info("[W2 harness] backpack full before: {}", backpackFull(mc));
+                String[] blocks = {"cobblestone", "dirt", "gravel", "andesite", "diorite", "granite", "cobbled_deepslate"};
+                cmd(mc, "give @s diamond_pickaxe");
+                for (int i = 0; i < 35; i++) {
+                    cmd(mc, "give @s " + blocks[i % blocks.length] + " 64");
+                }
+                next(5);
+            }
+            case 143 -> {
+                // wait for the trigger, then let the pill settle in
+                if (ChainRunner.get().triggerReason() != null) {
+                    LOGGER.info("[W2 harness] trigger fired: {} running {}", ChainRunner.get().triggerReason(), ChainRunner.get().name());
+                    next(18);
+                } else if (stepTicks > 200) {
+                    throw new IllegalStateException("Inventory full did not fire (backpack full " + backpackFull(mc) + ")");
+                }
+            }
+            case 144 -> {
+                shot(mc, "trigger-fired-pill");
+                next(5);
+            }
+            case 145 -> {
+                // the chest open mid-deposit, then the chain to its end
+                ChainRunner chain = ChainRunner.get();
+                if (!depositShot && "Depositing".equals(chain.stepTitle()) && stepTicks > 0) {
+                    depositShot = true;
+                    wait = 8;
+                    shot(mc, "trigger-deposit");
+                    return;
+                }
+                if (!chain.isRunning()) {
+                    LOGGER.info("[W2 harness] chain slots {}", chain.slots().stream().map(s -> s.phrase() + "=" + s.state + "/" + s.note).toList());
+                    LOGGER.info("[W2 harness] backpack full after: {}; chest {}", backpackFull(mc), chestCount(mc));
+                    next(20);
+                } else if (stepTicks > 20 * 90) {
+                    throw new IllegalStateException("Unload did not finish: " + chain.slots().stream().map(s -> s.phrase() + "=" + s.state + "/" + s.note).toList());
+                }
+            }
+            case 146 -> {
+                shot(mc, "trigger-finished");
+                pressKey(mc, InputConstants.KEY_B);
+                next(30);
+            }
+            case 147 -> {
+                // the Hub's Routines tab, with Unload's switch on
+                CustomGuiScreen recent = findDeep(root(), "recent");
+                if (recent != null) {
+                    try {
+                        Field tab = recent.getClass().getDeclaredField("routines");
+                        tab.setAccessible(true);
+                        tab.setBoolean(recent, true);
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+                next(20);
+            }
+            case 148 -> {
+                shot(mc, "trigger-hub-routines");
+                pressKey(mc, InputConstants.KEY_ESCAPE);
+                step = 98;
+                next(10);
+            }
             case 90 -> {
                 shot(mc, "goback-hub");
                 LOGGER.info("[W2 harness] latest death {}", com.mentalfrostbyte.jello.waypoint.impl.AutoWaypoints.latestDeath());
@@ -659,6 +763,48 @@ public final class W2DevHarness {
                 wait = Integer.MAX_VALUE;
             }
         }
+    }
+
+    private static boolean backpackFull(Minecraft mc) {
+        var inventory = mc.player.getInventory();
+        for (int i = 9; i < 36; i++) {
+            if (inventory.getNonEquipmentItems().get(i).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Stacks in the test chest, read on the integrated server (dev harness only). */
+    private static String chestCount(Minecraft mc) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || chestPos == null) {
+            return "?";
+        }
+        var level = server.getLevel(mc.level.dimension());
+        if (level == null || !(level.getBlockEntity(chestPos) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest)) {
+            return "no chest";
+        }
+        int stacks = 0;
+        for (int i = 0; i < chest.getContainerSize(); i++) {
+            if (!chest.getItem(i).isEmpty()) {
+                stacks++;
+            }
+        }
+        return stacks + " stacks";
+    }
+
+    private static @Nullable CustomGuiScreen findDeep(CustomGuiScreen parent, String name) {
+        for (CustomGuiScreen child : parent.getChildren()) {
+            if (name.equals(child.getName())) {
+                return child;
+            }
+            CustomGuiScreen found = findDeep(child, name);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     // ---- input ----
