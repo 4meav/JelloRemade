@@ -23,15 +23,23 @@ public class SliderButton extends Button {
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
         super.updatePanelDimensions(newHeight, newWidth);
-        float var5 = this.field20600.method13138();
-        float var6 = (float) this.getXA() / (float) (this.parent.getWidthA() - this.getWidthA());
         if (!this.method13212() && !this.method13298() && !this.method13216()) {
             this.field20601.changeDirection(Animation.Direction.BACKWARDS);
         } else {
             this.field20601.changeDirection(Animation.Direction.FORWARDS);
         }
 
-        this.field20600.method13139(var6);
+        this.field20600.method13139(valueAfterFrame(this.field20600.method13138(), this.getXA(), this.parent.getWidthA(), this.getWidthA(), this.method13216()));
+    }
+
+    /**
+     * The slider's value after a frame: where the knob is while the user drags it (pressing the knob or the track starts
+     * a drag; releasing ends it), otherwise unchanged. Layout and resizing never write: reading the whole-pixel knob back
+     * every frame rounded the value and fired the slider's handler, so just opening a module's settings changed them
+     * (KillAura Range 4.0 became 4.02).
+     */
+    public static float valueAfterFrame(float value, int knobX, int width, int knobWidth, boolean dragging) {
+        return dragging ? Slider.knobPercent(knobX, width, knobWidth) : value;
     }
 
     @Override
