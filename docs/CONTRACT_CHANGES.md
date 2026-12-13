@@ -81,7 +81,8 @@ Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.
 - **CR-M3-3: FastPlace into FastUse (registry; decided by the integrator 2026-12-11; no registry change).** FastUse
   (class `player/FastEat`, legacy name "FastEat") gains FastPlace's "Reduce Delay". Old FastPlace configs do not map 1:1:
   its enabled state and keybind would also turn on fast eating. So FastUse does not take the legacy name "FastPlace", and
-  `world/FastPlace` stays registered as an `@InDevelopment` stub (now M3's).
+  `world/FastPlace` stays registered as an `@InDevelopment` stub (now M3's). Update 2026-12-13: FastPlace is ported;
+  FastEat's "Fast Place" calls `FastPlace.placeFaster`, which changes the delay once per tick when both are on.
 - **CR-M3-4: tests that build modules must bootstrap Minecraft (test harness; owner F3/A).** `ItemListSetting` (and the
   block/entity variants) read `BuiltInRegistries` in a module's constructor, so `ModuleRegistryTest` throws
   `ExceptionInInitializerError` ("Not bootstrapped") for the first module with registry-list defaults (M3: AutoEat's
@@ -322,7 +323,7 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
   - Done:
     - FastLadder: on 1.8, jump alone does not climb (upstream's check).
     - VanillaFly kick bypass: on 1.8, upstream's ground touch by packet.
-    - VanillaPhase: 0.0625 inset on 1.8 (the module is still `@InDevelopment`).
+    - VanillaPhase: 0.0625 inset on 1.8.
     - ElytraFly and BoatFly: enabling either in a world on a server older than 1.9 shows a notice and turns it off. BoatFly also stays idle after a switch to an older server.
     - BlockFly "NoSwing" on ≤26.2: sends a punch packet, which Via turns into the swing packet those servers expect.
     - Blink: the Javadoc lists the packets ViaFabricPlus sends past it (A4).
@@ -347,7 +348,7 @@ CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR
 - **Harness, 55/55 twice in a row (no contract change).** Phase NoClip and NoFall Cancel had been failing because both are `@InDevelopment` on purpose, so the harness's enable did nothing and it measured vanilla. With the marks lifted they still can't work on 26.x:
   - Phase NoClip: the server sends back every move into a block (`isEntityCollidingWithAnythingNew`). The client got 0.17 into the wall; the server stayed at the face.
   - NoFall Cancel: 26.x `Entity.checkFallDamage` adds the move's own drop before its on-ground check, so the one grounded landing packet still takes the whole fall (17 damage from 20 blocks).
-  - Those checks now assert that the locked modes can't be turned on. Every scenario reset teleports on the integrated server with absolute values (zero velocity, no fall distance), then waits until the player is centred, still and on the ground. The BlockFly tower starts from its own reset.
+  - Those checks now assert that the locked modes can't be turned on. (2026-12-13: Phase itself now turns on; only its NoClip and Miniblox modes stay locked.) Every scenario reset teleports on the integrated server with absolute values (zero velocity, no fall distance), then waits until the player is centred, still and on the ground. The BlockFly tower starts from its own reset.
 ## Lane SCHEM (schematic builder & printer), 2026-12-11
 ### CR-SCHEM-1: C5 `PathingService` schematic build (SCHEM → W1), additive defaults like CR-W1-3
 - **Why:** "Build with Baritone" hands the active placement to Baritone's `IBuilderProcess`. Until C5 has a build call, SCHEM reaches Baritone the way W1 does: it calls `BaritoneProbe.check()`, then loads its own isolated `jello/schematic/baritone` package by name. That package holds `BaritoneBuilderFactory` and `BaritoneSchematicBuilder` (`build(name, ISchematic, origin)`, `pause`/`resume`/`isPaused`, `cancelEverything`). With this CR, W1 owns the only `baritone.*` builder code and SCHEM deletes that package.
@@ -409,3 +410,8 @@ Every call goes through `SchematicManager.get()` (`files()`, `refresh()`, `selec
 - `module/impl/render/Breadcrumbs` (lane M4's upstream port) is replaced in place: same class and name, now in World and off by default. It keeps the "Fade Out" and "Color" settings and adds "Trail length". It draws `jello.waypoint.trail.BreadcrumbTrail` in-world through `UxRender.onWorldPass`/`worldStrip`. ModuleRegistry, the profiles and M4's WorldRenderSelfTest are unchanged.
 - Lane UX's `UxMapFrame.draw` gets one line before `RouteOverlay.drawOnMap`: `Breadcrumbs.drawOnMap(this.view, ox, oy, a);`. The integrator approved this; UX has no live session.
 - New API for W2's screens: `AutoWaypoints.latestDeath()` and `AutoWaypoints.goBack(Waypoint)`. The death screen gets a "Go back" button (Fabric ScreenEvents, no mixin).
+
+## CR-M5-3: RearView to M5, `compat.gl.TextureQuads` (M5, 2026-12-12; accepted by the integrator)
+- **Ownership:** RearView (`module/impl/gui/jello/RearView.java`) moves from M6 to M5; MODULE_OWNERSHIP notes it on the row.
+- **New file in lane B's package, no change to lane B's files:** `compat/gl/TextureQuads.drawRenderTarget(GpuTextureView view, float x, float y, float width, float height, boolean linear[, boolean mirror])` draws a render target's colour texture scaled into a rectangle of the Sigma 2D frame (Sigma units, opaque, current scissor; nearest or linear sampling; `mirror` flips it left to right). It uses GlState's package-private `emitExternalQuad`, which is why it lives in `compat.gl`. RearView is its only user.
+- **New visuals mixins (M5's config):** `RearViewGameRendererMixin` and `LevelRendererAccessor` (the rear camera's level pass), `ItemEntityRendererMixin` and `ItemEntityRenderStateMixin` (ItemPhysics), `PlayerTabOverlayMixin` (BetterTab).

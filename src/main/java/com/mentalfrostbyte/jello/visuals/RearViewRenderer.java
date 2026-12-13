@@ -37,8 +37,11 @@ import org.slf4j.Logger;
  * level render state is shared, but the main frame has finished with it when the pass runs.
  */
 public final class RearViewRenderer {
-    /** 1.16 RearView set {@code gameSettings.fov} to 114 for its render (sprint and fluid FOV effects still apply). */
-    public static final float FOV = 114.0F;
+    /**
+     * The rear camera's FOV: RearView's "FOV" setting, 114 by default as 1.16 set {@code gameSettings.fov} for its
+     * render (sprint and fluid FOV effects still apply).
+     */
+    public static volatile float fov = 114.0F;
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Camera CAMERA = new Camera();
 

@@ -6,7 +6,6 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
@@ -23,7 +22,6 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>The teleport counter is shared with the netty thread, so it is atomic; the air check there reads the player as
  * upstream did.
  */
-@InDevelopment
 public class Unstuck extends Module {
     private final AtomicInteger flags = new AtomicInteger();
     private int holdTicks;
@@ -41,7 +39,7 @@ public class Unstuck extends Module {
 
     @EventTarget
     public void onMove(EventMove event) {
-        if (this.flags.get() >= this.maxFlags()) {
+        if (mc.player != null && this.flags.get() >= this.maxFlags()) {
             MovementUtil.setMotion(event, 0.0);
             event.setY(0.0);
             mc.player.setDeltaMovement(Vec3.ZERO);
@@ -55,7 +53,7 @@ public class Unstuck extends Module {
 
     @EventTarget
     public void onMotion(EventMotion event) {
-        if (!event.isPre()) {
+        if (!event.isPre() || mc.player == null) {
             return;
         }
 

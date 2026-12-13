@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.module.impl.movement.phase;
 
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
@@ -14,7 +13,6 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * 500 ms. Upstream fed the client a fake server teleport (which also answered it with a made-up teleport id); here
  * the client moves and sends the new position directly, which is what that teleport amounted to.
  */
-@InDevelopment
 public class VClipPhase extends Module {
     private final NumberSetting<Double> blocksToClip;
     private long lastClipTime;

@@ -140,7 +140,7 @@ public abstract class CameraMixin {
         }
 
         if (this.sigma$isRearView()) {
-            return fov * RearViewRenderer.FOV / this.minecraft.options.fov().get();
+            return fov * RearViewRenderer.fov / this.minecraft.options.fov().get();
         }
 
         float base = VisualsHooks.baseFov;

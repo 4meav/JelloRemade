@@ -5,7 +5,6 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -40,8 +39,10 @@ import java.util.concurrent.ConcurrentHashMap;
  *     <li>The lists are concurrent (packets arrive on the network thread, rendering reads them on the client thread)
  *     and are cleared on world change.</li>
  * </ul>
+ * TrailFinder uses the same rule ("Use New Chunks"); the M4 self-test checks it on freshly generated terrain (old
+ * chunks are told apart from the new chunks around them). A chunk sent again without being forgotten keeps its first
+ * arrival time, so a re-send does not reopen the window.
  */
-@InDevelopment // not verified in game yet: needs a server that sends new chunks with flowing fluid
 public class NewChunks extends Module {
     private static final long NEW_WINDOW_MS = 10_000L;
     private static final int KEEP_RANGE = 30;
@@ -69,7 +70,7 @@ public class NewChunks extends Module {
     @EventTarget
     public void onReceivePacket(EventReceivePacket event) {
         if (event.getPacket() instanceof ClientboundLevelChunkWithLightPacket packet) {
-            this.receivedAt.put(ChunkPos.pack(packet.x(), packet.z()), System.currentTimeMillis());
+            this.receivedAt.putIfAbsent(ChunkPos.pack(packet.x(), packet.z()), System.currentTimeMillis());
         } else if (event.getPacket() instanceof ClientboundForgetLevelChunkPacket packet) {
             this.receivedAt.remove(packet.pos().pack());
         } else if (event.getPacket() instanceof ClientboundBlockUpdatePacket packet) {
