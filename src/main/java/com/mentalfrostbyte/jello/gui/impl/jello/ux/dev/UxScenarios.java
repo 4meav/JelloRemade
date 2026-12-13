@@ -243,7 +243,8 @@ final class UxScenarios {
         step(steps, 7, "shot opening", mc -> shot(mc, "spotlight-0-opening-mid"));
         step(steps, 30, "normal speed", mc -> SpotlightScreen.devTimeScale = 1.0F);
         step(steps, 4, "shot empty", mc -> {
-            LOGGER.info("[UX harness] spotlight open: {} rows={}", spotlightScreen() != null, spotlightScreen() == null ? -1 : spotlightScreen().rowCount());
+            LOGGER.info("[UX harness] spotlight open: {} rows={} crosshair hidden: {}", spotlightScreen() != null,
+                    spotlightScreen() == null ? -1 : spotlightScreen().rowCount(), SpotlightScreen.hidesCrosshair());
             shot(mc, "spotlight-1-empty-bar");
         });
         step(steps, 0, "type", mc -> UxDevHarness.type("kil"));
@@ -312,7 +313,12 @@ final class UxScenarios {
         step(steps, 0, "commands", mc -> spotlightScreen().setQuery("."));
         step(steps, 15, "shot commands", mc -> shot(mc, "spotlight-8-commands"));
         step(steps, 0, "esc", mc -> UxDevHarness.press(mc, InputConstants.KEY_ESCAPE));
-        step(steps, 15, "grave key", mc -> {
+        // the dismiss fade is 180 ms; then the crosshair is back
+        step(steps, 15, "shot closed", mc -> {
+            LOGGER.info("[UX harness] after Esc: spotlight open {} crosshair hidden: {}", spotlightScreen() != null, SpotlightScreen.hidesCrosshair());
+            shot(mc, "spotlight-9-closed-crosshair-back");
+        });
+        step(steps, 2, "grave key", mc -> {
             LOGGER.info("[UX harness] Spotlight key {}", com.mentalfrostbyte.Client.getInstance().moduleManager.getKeyManager().getKeybindFor(com.mentalfrostbyte.jello.gui.impl.jello.KeyManager.SPOTLIGHT_SCREEN));
             UxDevHarness.press(mc, InputConstants.KEY_GRAVE);
         });
