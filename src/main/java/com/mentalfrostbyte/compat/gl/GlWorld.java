@@ -62,27 +62,56 @@ final class GlWorld {
     private GlWorld() {
     }
 
+    /** Draws of earlier frames, reused with their arrays' capacity; the first {@link #drawsUsed} are this frame's. */
+    private static final List<Draw> drawPool = new ArrayList<>();
+    private static int drawsUsed;
+    /** Clip coordinates of one submit, 4 floats per vertex. */
+    private static float[] clipScratch = new float[4 * 64];
+    private static final float[] lineP = new float[4], lineQ = new float[4];
+
     private static final class Draw {
-        final @Nullable RenderPipeline pipeline;
-        final @Nullable GpuTextureView view;
-        final @Nullable GpuSampler sampler;
-        final int maskKind;
+        @Nullable RenderPipeline pipeline;
+        @Nullable GpuTextureView view;
+        @Nullable GpuSampler sampler;
+        int maskKind;
         /** For mask tests: test against the entity silhouettes instead of the stencil mask. */
-        final boolean entityMask;
+        boolean entityMask;
         /** A mask clear instead of geometry: the value to clear to, or -1. */
-        final int clearValue;
+        int clearValue;
         float[] data = new float[STRIDE * 96];
         int[] colors = new int[96];
         int count;
+    }
 
-        Draw(@Nullable RenderPipeline pipeline, @Nullable GpuTextureView view, @Nullable GpuSampler sampler, int maskKind, boolean entityMask, int clearValue) {
-            this.pipeline = pipeline;
-            this.view = view;
-            this.sampler = sampler;
-            this.maskKind = maskKind;
-            this.entityMask = entityMask;
-            this.clearValue = clearValue;
+    /** A draw from the pool, appended to this frame's. */
+    private static Draw newDraw(@Nullable RenderPipeline pipeline, @Nullable GpuTextureView view, @Nullable GpuSampler sampler,
+                                int maskKind, boolean entityMask, int clearValue) {
+        if (drawsUsed == drawPool.size()) {
+            drawPool.add(new Draw());
         }
+
+        Draw draw = drawPool.get(drawsUsed++);
+        draw.pipeline = pipeline;
+        draw.view = view;
+        draw.sampler = sampler;
+        draw.maskKind = maskKind;
+        draw.entityMask = entityMask;
+        draw.clearValue = clearValue;
+        draw.count = 0;
+        draws.add(draw);
+        return draw;
+    }
+
+    /** Forgets this frame's draws; their pool entries are reused. */
+    private static void clearDraws() {
+        for (Draw draw : draws) {
+            draw.pipeline = null;
+            draw.view = null;
+            draw.sampler = null;
+        }
+
+        draws.clear();
+        drawsUsed = 0;
     }
 
     // ---------------------------------------------------------------- stencil emulation
@@ -132,7 +161,7 @@ final class GlWorld {
         toRenderClip.set(toGlClip).invert();
         framebufferWidth = Math.max(1, fbWidth);
         framebufferHeight = Math.max(1, fbHeight);
-        draws.clear();
+        clearDraws();
         current = null;
         entityMaskSource = false;
         active = true;
@@ -148,7 +177,7 @@ final class GlWorld {
                 execute();
             }
         } finally {
-            draws.clear();
+            clearDraws();
             worldFrame++;
         }
     }
@@ -253,7 +282,11 @@ final class GlWorld {
 
     static void submit(int mode, float[] pos, float[] uv, int[] colors, int count) {
         clipMatrix.set(toRenderClip).mul(GlState.projection).mul(GlState.modelview);
-        float[] clip = new float[count * 4];
+        if (clipScratch.length < count * 4) {
+            clipScratch = new float[Math.max(count * 4, clipScratch.length * 2)];
+        }
+
+        float[] clip = clipScratch;
         for (int i = 0; i < count; i++) {
             scratch.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], 1.0F);
             clipMatrix.transform(scratch);
@@ -397,7 +430,7 @@ final class GlWorld {
             return;
         }
 
-        draws.add(new Draw(null, null, null, SigmaPipelines.MASK_WRITE, false, clearStencil & 1));
+        newDraw(null, null, null, SigmaPipelines.MASK_WRITE, false, clearStencil & 1);
         current = null;
     }
 
@@ -581,11 +614,15 @@ final class GlWorld {
 
         Draw draw = prepare(SigmaPipelines.world(textured, GlState.blend, depthCompare(), maskKind(mask)), view, sampler, maskKind(mask));
         float alpha = packedState(mask) + textureFlags;
-        for (int i : new int[]{a, b, c}) {
-            int color = provoking >= 0 ? colors[provoking] : colors[i];
-            push(draw, clip[i * 4], clip[i * 4 + 1], clip[i * 4 + 2], clip[i * 4 + 3],
-                    textured ? uv[i * 2] : 0.0F, textured ? uv[i * 2 + 1] : 0.0F, color, alpha);
-        }
+        vertex(draw, clip, uv, colors, a, provoking, textured, alpha);
+        vertex(draw, clip, uv, colors, b, provoking, textured, alpha);
+        vertex(draw, clip, uv, colors, c, provoking, textured, alpha);
+    }
+
+    private static void vertex(Draw draw, float[] clip, float[] uv, int[] colors, int i, int provoking, boolean textured, float alpha) {
+        int color = provoking >= 0 ? colors[provoking] : colors[i];
+        push(draw, clip[i * 4], clip[i * 4 + 1], clip[i * 4 + 2], clip[i * 4 + 3],
+                textured ? uv[i * 2] : 0.0F, textured ? uv[i * 2 + 1] : 0.0F, color, alpha);
     }
 
     /**
@@ -607,8 +644,9 @@ final class GlWorld {
      * line 1 px wider without.
      */
     private static void line(float[] clip, int[] colors, int a, int b, boolean flat) {
-        float[] p = Arrays.copyOfRange(clip, a * 4, a * 4 + 4);
-        float[] q = Arrays.copyOfRange(clip, b * 4, b * 4 + 4);
+        float[] p = lineP, q = lineQ;
+        System.arraycopy(clip, a * 4, p, 0, 4);
+        System.arraycopy(clip, b * 4, q, 0, 4);
         int colorP = flat ? colors[b] : colors[a];
         int colorQ = colors[b];
         if (p[3] < MIN_W && q[3] < MIN_W) {
@@ -709,10 +747,10 @@ final class GlWorld {
         float ix = sx / radius * inner, iy = sy / radius * inner;
         int clear = color & 0x00FFFFFF;
         int segments = Math.max(12, Math.min(256, (int) Math.ceil(Math.PI * Math.sqrt(outer * 128.0F))));
+        float[] cos = GlState.pointCos(segments), sin = GlState.pointSin(segments);
         float pcos = 1.0F, psin = 0.0F;
         for (int s = 1; s <= segments; s++) {
-            double ang = Math.PI * 2.0 * s / segments;
-            float qcos = (float) Math.cos(ang), qsin = (float) Math.sin(ang);
+            float qcos = cos[s], qsin = sin[s];
             if (inner > 0.0F) {
                 push(draw, x, y, z, w, 0.0F, 0.0F, color, alpha);
                 push(draw, x + pcos * ix, y + psin * iy, z, w, 0.0F, 0.0F, color, alpha);
@@ -755,8 +793,7 @@ final class GlWorld {
         Draw draw = current;
         boolean entityMask = maskKind == SigmaPipelines.MASK_TEST && entityMaskSource;
         if (draw == null || draw.pipeline != pipeline || draw.view != view || draw.sampler != sampler || draw.entityMask != entityMask) {
-            draw = new Draw(pipeline, view, sampler, maskKind, entityMask, -1);
-            draws.add(draw);
+            draw = newDraw(pipeline, view, sampler, maskKind, entityMask, -1);
             current = draw;
         }
 

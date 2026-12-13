@@ -65,13 +65,17 @@ public final class CompatTexture {
         }
 
         int size = Math.max(1, width) * Math.max(1, height) * 4;
-        ByteBuffer copy = MemoryUtil.memCalloc(size);
+        ByteBuffer copy;
         if (rgba != null) {
+            copy = MemoryUtil.memAlloc(size);
             ByteBuffer src = rgba.duplicate();
             src.limit(Math.min(src.limit(), src.position() + size));
             copy.put(src);
-            copy.flip();
-            copy.limit(size);
+            // Zero what the source did not cover.
+            MemoryUtil.memSet(MemoryUtil.memAddress(copy), 0, copy.remaining());
+            copy.clear();
+        } else {
+            copy = MemoryUtil.memCalloc(size);
         }
 
         this.pending = copy;
@@ -105,13 +109,16 @@ public final class CompatTexture {
             return;
         }
 
+        // Row by row, the bytes that land inside the image and come from inside the source (a row past the image's
+        // right edge runs on into the next row, as before).
+        int capacity = this.pending.capacity();
         for (int row = 0; row < h; row++) {
-            for (int col = 0; col < w * 4; col++) {
-                int dst = ((y + row) * this.width + x) * 4 + col;
-                int srcIndex = rgba.position() + row * w * 4 + col;
-                if (dst >= 0 && dst < this.pending.capacity() && srcIndex < rgba.limit()) {
-                    this.pending.put(dst, rgba.get(srcIndex));
-                }
+            int dst = ((y + row) * this.width + x) * 4;
+            int src = rgba.position() + row * w * 4;
+            int from = Math.max(0, -dst);
+            int to = Math.min(w * 4, Math.min(capacity - dst, rgba.limit() - src));
+            if (to > from) {
+                this.pending.put(dst + from, rgba, src + from, to - from);
             }
         }
 

@@ -105,6 +105,10 @@ public class TrueTypeFont implements Font {
         }
 
         this.createSet(additionalChars);
+        if (size == 0) {
+            // Text of this font can be drawn magnified, from distance fields: compute the common ones ahead.
+            DistanceFieldFont.warm(font);
+        }
     }
 
     /**

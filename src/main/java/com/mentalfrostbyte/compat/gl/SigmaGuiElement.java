@@ -16,14 +16,17 @@ import org.jspecify.annotations.Nullable;
  * order.
  *
  * @param data   {@link #STRIDE} floats per vertex: guiX, guiY, u, v, scissor x0, y0, x1, y1 (framebuffer px,
- *               top-left origin), fbX, fbY, packed alpha test
+ *               top-left origin), fbX, fbY, packed alpha test; shared storage, the element's vertices start at
+ *               {@code first}
  * @param colors one ARGB color per vertex
+ * @param first  index of the element's first vertex in {@code data} and {@code colors}
  */
 public record SigmaGuiElement(
         RenderPipeline pipeline,
         TextureSetup textureSetup,
         float[] data,
         int[] colors,
+        int first,
         int vertexCount,
         @Nullable ScreenRectangle bounds
 ) implements GuiElementRenderState {
@@ -32,9 +35,10 @@ public record SigmaGuiElement(
     @Override
     public void buildVertices(final VertexConsumer consumer) {
         float[] d = this.data;
-        for (int i = 0, o = 0; i < this.vertexCount; i++, o += STRIDE) {
+        int[] c = this.colors;
+        for (int i = this.first, end = this.first + this.vertexCount, o = this.first * STRIDE; i < end; i++, o += STRIDE) {
             consumer.addVertex(d[o], d[o + 1], 0.0F)
-                    .setColor(this.colors[i])
+                    .setColor(c[i])
                     .setUv(d[o + 2], d[o + 3])
                     .setUv1((int) d[o + 4], (int) d[o + 5])
                     .setUv2((int) d[o + 6], (int) d[o + 7])

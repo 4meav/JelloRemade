@@ -121,6 +121,24 @@ public final class GlState {
     private static int boundsX0, boundsY0, boundsX1, boundsY1;
     static int droppedOutsideFrame;
 
+    // Scratch for one submit (render thread; every consumer reads or copies the values before the next primitive).
+    private static float[] guiScratch = new float[2 * 64];
+    private static final Vector4f vecScratch = new Vector4f();
+    private static final float[] triX = new float[3], triY = new float[3], triU = new float[3], triV = new float[3];
+    private static final int[] triColor = new int[3];
+    private static final int[] scissorScratch = new int[4];
+    private static final float[] panelX = new float[4], panelY = new float[4], panelOffset = new float[4];
+    private static final float[] panelGx = new float[16], panelGy = new float[16];
+    /**
+     * The texture state of the current submit, looked up at its first triangle (GL state cannot change within a
+     * submit): {@link #submitTextured} false when untextured or the texture is unusable.
+     */
+    private static boolean submitTextureResolved;
+    private static boolean submitTextured;
+    private static @Nullable GpuTextureView submitView;
+    private static @Nullable GpuSampler submitSampler;
+    private static float submitTextureFlags;
+
     private GlState() {
     }
 
@@ -741,8 +759,13 @@ public final class GlState {
         }
 
         // Transform to GUI units once.
-        float[] gui = new float[count * 2];
-        Vector4f v = new Vector4f();
+        if (guiScratch.length < count * 2) {
+            guiScratch = new float[Math.max(count * 2, guiScratch.length * 2)];
+        }
+
+        float[] gui = guiScratch;
+        Vector4f v = vecScratch;
+        submitTextureResolved = false;
         for (int i = 0; i < count; i++) {
             v.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], 1.0F);
             modelview.transform(v);
@@ -834,17 +857,29 @@ public final class GlState {
         return func * 4.0F + Math.max(0.0F, Math.min(1.0F, alphaRef));
     }
 
-    /** Scissor rect in framebuffer px, top-left origin: x0, y0, x1, y1. */
+    /**
+     * Scissor rect in framebuffer px, top-left origin: x0, y0, x1, y1. A shared array, overwritten by the next call: read
+     * it before then.
+     */
     static int[] scissorRect() {
+        int[] r = scissorScratch;
         if (!scissorTest) {
-            return new int[]{-32768, -32768, 32767, 32767};
+            r[0] = -32768;
+            r[1] = -32768;
+            r[2] = 32767;
+            r[3] = 32767;
+            return r;
         }
 
         int x0 = scissorX;
         int x1 = scissorX + Math.max(0, scissorW);
         int y0 = framebufferHeight - (scissorY + Math.max(0, scissorH));
         int y1 = framebufferHeight - scissorY;
-        return new int[]{clampShort(x0), clampShort(y0), clampShort(x1), clampShort(y1)};
+        r[0] = clampShort(x0);
+        r[1] = clampShort(y0);
+        r[2] = clampShort(x1);
+        r[3] = clampShort(y1);
+        return r;
     }
 
     private static int clampShort(int v) {
@@ -852,12 +887,45 @@ public final class GlState {
     }
 
     private static void emitTriangle(float[] gui, float[] uv, int[] colors, int a, int b, int c, int provoking) {
-        float[] xs = {gui[a * 2], gui[b * 2], gui[c * 2]};
-        float[] ys = {gui[a * 2 + 1], gui[b * 2 + 1], gui[c * 2 + 1]};
+        float[] xs = triX, ys = triY;
+        xs[0] = gui[a * 2];
+        xs[1] = gui[b * 2];
+        xs[2] = gui[c * 2];
+        ys[0] = gui[a * 2 + 1];
+        ys[1] = gui[b * 2 + 1];
+        ys[2] = gui[c * 2 + 1];
         if (cullFace && backFacing(xs, ys)) {
             return;
         }
 
+        if (!submitTextureResolved) {
+            resolveSubmitTexture();
+        }
+
+        boolean textured = submitTextured;
+        float textureFlags = submitTextureFlags;
+        GpuTextureView view = submitView;
+        GpuSampler sampler = submitSampler;
+        float[] us = ZERO3, vs = ZERO3;
+        if (textured) {
+            us = triU;
+            vs = triV;
+            us[0] = uv[a * 2];
+            us[1] = uv[b * 2];
+            us[2] = uv[c * 2];
+            vs[0] = uv[a * 2 + 1];
+            vs[1] = uv[b * 2 + 1];
+            vs[2] = uv[c * 2 + 1];
+        }
+
+        int[] cs = triColor;
+        cs[0] = colors[provoking >= 0 ? provoking : a];
+        cs[1] = colors[provoking >= 0 ? provoking : b];
+        cs[2] = colors[provoking >= 0 ? provoking : c];
+        routeTriangle(textured, view, sampler, xs, ys, us, vs, cs, scissorRect(), packedAlphaTest(), textureFlags);
+    }
+
+    private static void resolveSubmitTexture() {
         boolean textured = texture2D && boundTexture != 0;
         float textureFlags = 0.0F;
         GpuTextureView view = null;
@@ -873,12 +941,11 @@ public final class GlState {
             }
         }
 
-        float[] us = textured ? new float[]{uv[a * 2], uv[b * 2], uv[c * 2]} : ZERO3;
-        float[] vs = textured ? new float[]{uv[a * 2 + 1], uv[b * 2 + 1], uv[c * 2 + 1]} : ZERO3;
-        int[] cs = provoking >= 0
-                ? new int[]{colors[provoking], colors[provoking], colors[provoking]}
-                : new int[]{colors[a], colors[b], colors[c]};
-        routeTriangle(textured, view, sampler, xs, ys, us, vs, cs, scissorRect(), packedAlphaTest(), textureFlags);
+        submitTextured = textured;
+        submitView = view;
+        submitSampler = sampler;
+        submitTextureFlags = textureFlags;
+        submitTextureResolved = true;
     }
 
     /** Added to the packed alpha-test value of a distance-field texture's vertices (CompatTexture#stateFlags). */
@@ -930,9 +997,19 @@ public final class GlState {
     static void emitExternalQuad(RenderPipeline pipeline, GpuTextureView view, GpuSampler sampler,
                                  float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, float alpha) {
         int[] sc = scissorRect();
-        if (!acceptBounds(new float[]{x0, x1, x1}, new float[]{y0, y0, y1}, sc)
-                && !acceptBounds(new float[]{x0, x1, x0}, new float[]{y0, y1, y1}, sc)) {
-            return;
+        float[] xs = triX, ys = triY;
+        xs[0] = x0;
+        xs[1] = x1;
+        xs[2] = x1;
+        ys[0] = y0;
+        ys[1] = y0;
+        ys[2] = y1;
+        if (!acceptBounds(xs, ys, sc)) {
+            xs[2] = x0;
+            ys[1] = y1;
+            if (!acceptBounds(xs, ys, sc)) {
+                return;
+            }
         }
 
         prepareBatch(pipeline, view, sampler, null);
@@ -951,8 +1028,18 @@ public final class GlState {
     /** Untextured triangle given directly in GUI units (lines and points), one color per vertex. */
     private static void emitSolidTriangle(float x0, float y0, int c0, float x1, float y1, int c1, float x2, float y2, int c2,
                                           int[] sc, float alpha) {
-        routeTriangle(false, null, null, new float[]{x0, x1, x2}, new float[]{y0, y1, y2}, ZERO3, ZERO3,
-                new int[]{c0, c1, c2}, sc, alpha, 0.0F);
+        float[] xs = triX, ys = triY;
+        int[] cs = triColor;
+        xs[0] = x0;
+        xs[1] = x1;
+        xs[2] = x2;
+        ys[0] = y0;
+        ys[1] = y1;
+        ys[2] = y2;
+        cs[0] = c0;
+        cs[1] = c1;
+        cs[2] = c2;
+        routeTriangle(false, null, null, xs, ys, ZERO3, ZERO3, cs, sc, alpha, 0.0F);
     }
 
     private static void emitSolidTriangle(float x0, float y0, float x1, float y1, float x2, float y2, int color, int[] sc, float alpha) {
@@ -1058,6 +1145,9 @@ public final class GlState {
         float radius = Math.max(1.0F, pointSize) / 2.0F;
         int[] sc = scissorRect();
         float alpha = packedAlphaTest();
+        // Mask writes ignore the scissor here (the shader applies it); other triangles outside it are dropped by
+        // acceptBounds, so a disc segment wholly outside it can be skipped at once.
+        boolean scissorCull = GlWorld.maskState() != GlWorld.WRITE;
         for (int i = 0; i < count; i++) {
             float cx = gui[i * 2] * gs, cy = gui[i * 2 + 1] * gs;
             int color = colors[i];
@@ -1075,27 +1165,83 @@ public final class GlState {
             // Chords at most 1/256 px inside the circle (sagitta r * (1 - cos(pi / n)) ~ r * pi^2 / (2 n^2)): coarser
             // polygons shave up to 0.03 px off the edge pixels between their vertices, in 1/32-px-centred corners too.
             int segments = Math.max(12, Math.min(256, (int) Math.ceil(Math.PI * Math.sqrt(outer * 128.0F))));
+            float[] cos = pointCos(segments), sin = POINT_SIN[segments];
             float pcos = 1.0F, psin = 0.0F;
             for (int s = 1; s <= segments; s++) {
-                double ang = Math.PI * 2.0 * s / segments;
-                float qcos = (float) Math.cos(ang), qsin = (float) Math.sin(ang);
+                float qcos = cos[s], qsin = sin[s];
                 float pix = (cx + pcos * inner) / gs, piy = (cy + psin * inner) / gs;
                 float qix = (cx + qcos * inner) / gs, qiy = (cy + qsin * inner) / gs;
-                if (inner > 0.0F) {
-                    emitSolidTriangle(cx / gs, cy / gs, pix, piy, qix, qiy, color, sc, alpha);
-                }
+                float pox = (cx + pcos * outer) / gs, poy = (cy + psin * outer) / gs;
+                float qox = (cx + qcos * outer) / gs, qoy = (cy + qsin * outer) / gs;
+                if (!scissorCull || !outsideScissor(cx / gs, cy / gs, inner > 0.0F, pix, piy, qix, qiy, outer > inner, pox, poy, qox, qoy, sc)) {
+                    if (inner > 0.0F) {
+                        emitSolidTriangle(cx / gs, cy / gs, pix, piy, qix, qiy, color, sc, alpha);
+                    }
 
-                if (outer > inner) {
-                    float pox = (cx + pcos * outer) / gs, poy = (cy + psin * outer) / gs;
-                    float qox = (cx + qcos * outer) / gs, qoy = (cy + qsin * outer) / gs;
-                    emitSolidTriangle(pix, piy, color, pox, poy, clear(color), qox, qoy, clear(color), sc, alpha);
-                    emitSolidTriangle(pix, piy, color, qox, qoy, clear(color), qix, qiy, color, sc, alpha);
+                    if (outer > inner) {
+                        emitSolidTriangle(pix, piy, color, pox, poy, clear(color), qox, qoy, clear(color), sc, alpha);
+                        emitSolidTriangle(pix, piy, color, qox, qoy, clear(color), qix, qiy, color, sc, alpha);
+                    }
                 }
 
                 pcos = qcos;
                 psin = qsin;
             }
         }
+    }
+
+    /** {@code (float) cos} and {@code sin} of {@code 2 pi s / n}, {@code s = 0..n}, by segment count {@code n} (12 to 256). */
+    private static final float[][] POINT_COS = new float[257][], POINT_SIN = new float[257][];
+
+    /** The sin table for {@code n} segments, after {@link #pointCos} built it. */
+    static float[] pointSin(int n) {
+        return POINT_SIN[n];
+    }
+
+    /** The cos table for {@code n} segments (and {@link #POINT_SIN}'s), built on first use. */
+    static float[] pointCos(int n) {
+        float[] cos = POINT_COS[n];
+        if (cos == null) {
+            cos = new float[n + 1];
+            float[] sin = new float[n + 1];
+            for (int s = 1; s <= n; s++) {
+                double ang = Math.PI * 2.0 * s / n;
+                cos[s] = (float) Math.cos(ang);
+                sin[s] = (float) Math.sin(ang);
+            }
+
+            POINT_SIN[n] = sin;
+            POINT_COS[n] = cos;
+        }
+
+        return cos;
+    }
+
+    /**
+     * True when {@link #acceptBounds} would drop every triangle of a disc segment: the box around its vertices (the
+     * centre when {@code fan}, the inner pair, the outer pair when {@code ring}; GUI units) clipped to the scissor is
+     * empty. Each triangle's box lies inside it, so its clipped box is empty too.
+     */
+    private static boolean outsideScissor(float cx, float cy, boolean fan, float pix, float piy, float qix, float qiy,
+                                          boolean ring, float pox, float poy, float qox, float qoy, int[] sc) {
+        float minX = Math.min(pix, qix), maxX = Math.max(pix, qix);
+        float minY = Math.min(piy, qiy), maxY = Math.max(piy, qiy);
+        if (fan) {
+            minX = Math.min(minX, cx);
+            maxX = Math.max(maxX, cx);
+            minY = Math.min(minY, cy);
+            maxY = Math.max(maxY, cy);
+        }
+
+        if (ring) {
+            minX = Math.min(minX, Math.min(pox, qox));
+            maxX = Math.max(maxX, Math.max(pox, qox));
+            minY = Math.min(minY, Math.min(poy, qoy));
+            maxY = Math.max(maxY, Math.max(poy, qoy));
+        }
+
+        float gs = guiScale;
+        return !(Math.min(maxX * gs, sc[2]) > Math.max(minX * gs, sc[0])) || !(Math.min(maxY * gs, sc[3]) > Math.max(minY * gs, sc[1]));
     }
 
     /** Width of the floating panel's drop shadow in corner radii (1.16 textures: radius 10, shadow 26 texels). */
@@ -1115,11 +1261,21 @@ public final class GlState {
         float extent = radius * (1.0F + PANEL_SHADOW_RADII);
         float ix0 = x0 + radius, iy0 = y0 + radius;
         float ix1 = Math.max(ix0, x1 - radius), iy1 = Math.max(iy0, y1 - radius);
-        float[] xs = {ix0 - extent, ix0, ix1, ix1 + extent};
-        float[] ys = {iy0 - extent, iy0, iy1, iy1 + extent};
-        float[] offsets = {extent / radius, 0.0F, 0.0F, extent / radius};
-        float[] gx = new float[16], gy = new float[16];
-        Vector4f v = new Vector4f();
+        float[] xs = panelX, ys = panelY, offsets = panelOffset;
+        xs[0] = ix0 - extent;
+        xs[1] = ix0;
+        xs[2] = ix1;
+        xs[3] = ix1 + extent;
+        ys[0] = iy0 - extent;
+        ys[1] = iy0;
+        ys[2] = iy1;
+        ys[3] = iy1 + extent;
+        offsets[0] = extent / radius;
+        offsets[1] = 0.0F;
+        offsets[2] = 0.0F;
+        offsets[3] = extent / radius;
+        float[] gx = panelGx, gy = panelGy;
+        Vector4f v = vecScratch;
         for (int j = 0; j < 4; j++) {
             for (int i = 0; i < 4; i++) {
                 v.set(xs[i], ys[j], 0.0F, 1.0F);
@@ -1135,19 +1291,24 @@ public final class GlState {
         for (int j = 0; j < 3; j++) {
             for (int i = 0; i < 3; i++) {
                 int a = j * 4 + i;
-                int[] tri1 = {a, a + 1, a + 5};
-                int[] tri2 = {a, a + 5, a + 4};
-                for (int[] tri : new int[][]{tri1, tri2}) {
-                    float[] txs = {gx[tri[0]], gx[tri[1]], gx[tri[2]]};
-                    float[] tys = {gy[tri[0]], gy[tri[1]], gy[tri[2]]};
+                // Triangles (a, a + 1, a + 5) and (a, a + 5, a + 4).
+                for (int t = 0; t < 2; t++) {
+                    int k1 = t == 0 ? a + 1 : a + 5, k2 = t == 0 ? a + 5 : a + 4;
+                    float[] txs = triX, tys = triY;
+                    txs[0] = gx[a];
+                    txs[1] = gx[k1];
+                    txs[2] = gx[k2];
+                    tys[0] = gy[a];
+                    tys[1] = gy[k1];
+                    tys[2] = gy[k2];
                     if (!acceptBounds(txs, tys, sc)) {
                         continue;
                     }
 
                     prepareBatch(SigmaPipelines.GUI_ROUNDED, null, null, null);
-                    for (int k : tri) {
-                        pushVertex(gx[k], gy[k], offsets[k % 4], offsets[k / 4], color, sc, alpha);
-                    }
+                    pushVertex(gx[a], gy[a], offsets[a % 4], offsets[a / 4], color, sc, alpha);
+                    pushVertex(gx[k1], gy[k1], offsets[k1 % 4], offsets[k1 / 4], color, sc, alpha);
+                    pushVertex(gx[k2], gy[k2], offsets[k2 % 4], offsets[k2 / 4], color, sc, alpha);
                 }
             }
         }
@@ -1245,18 +1406,59 @@ public final class GlState {
                     : TextureSetup.noTexture();
         }
         ScreenRectangle bounds = new ScreenRectangle(boundsX0, boundsY0, Math.max(1, boundsX1 - boundsX0), Math.max(1, boundsY1 - boundsY0));
-        target.addGuiElement(new SigmaGuiElement(
-                batchPipeline,
-                setup,
-                java.util.Arrays.copyOf(batchData, batchCount * SigmaGuiElement.STRIDE),
-                java.util.Arrays.copyOf(batchColors, batchCount),
-                batchCount,
-                bounds));
+        BatchArena a = arena;
+        int n = batchCount;
+        while (a.chunk < a.colors.size() && a.colors.get(a.chunk).length - a.used < n) {
+            a.chunk++;
+            a.used = 0;
+        }
+
+        if (a.chunk == a.colors.size()) {
+            int capacity = Math.max(ARENA_CHUNK, n);
+            a.data.add(new float[capacity * SigmaGuiElement.STRIDE]);
+            a.colors.add(new int[capacity]);
+            a.used = 0;
+        }
+
+        float[] data = a.data.get(a.chunk);
+        int[] colors = a.colors.get(a.chunk);
+        int first = a.used;
+        System.arraycopy(batchData, 0, data, first * SigmaGuiElement.STRIDE, n * SigmaGuiElement.STRIDE);
+        System.arraycopy(batchColors, 0, colors, first, n);
+        a.used += n;
+        target.addGuiElement(new SigmaGuiElement(batchPipeline, setup, data, colors, first, n, bounds));
         batchCount = 0;
         batchPipeline = null;
         batchView = null;
         batchSampler = null;
         batchMask = null;
+    }
+
+    /** Vertices per {@link BatchArena} chunk (360 KiB of vertex data, under G1's humongous size for small heaps). */
+    private static final int ARENA_CHUNK = 8192;
+
+    /**
+     * Storage for the vertices of flushed batches, which vanilla's {@code GuiRenderer} reads when it draws the GUI later
+     * in the frame: chunks filled in order, reused. Two arenas alternate by frame ({@link #recycleBatchStorage}), so
+     * one is refilled only after the GUI it fed has been drawn.
+     */
+    private static final class BatchArena {
+        final List<float[]> data = new ArrayList<>();
+        final List<int[]> colors = new ArrayList<>();
+        int chunk;
+        int used;
+    }
+
+    private static BatchArena arena = new BatchArena();
+    private static BatchArena drawnArena = new BatchArena();
+
+    /** After vanilla drew the GUI: the arena of the frame before this one is free again. */
+    static void recycleBatchStorage() {
+        BatchArena free = drawnArena;
+        drawnArena = arena;
+        arena = free;
+        arena.chunk = 0;
+        arena.used = 0;
     }
 
     // ================================================================ queries
