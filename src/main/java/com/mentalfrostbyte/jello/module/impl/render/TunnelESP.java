@@ -41,13 +41,18 @@ import java.util.concurrent.ConcurrentHashMap;
  * collision, no fluid: air, torches, rails) and walled on every side by full solid blocks (stone, deepslate,
  * netherrack, ores). Natural caves are irregular, so they rarely keep those exact walls for several blocks.
  * <p>
- * Scanned on the client thread like Search: a few chunks per tick, skipping sections with only air or with no open
- * block, cached per chunk and rescanned when a chunk or block packet touches it or a neighbour. A run belongs to the
+ * Scanned on the client thread like Search: a few chunks per tick (at most {@link #TICK_BUDGET_NS} of scanning after the
+ * first), skipping sections with only air or with no open block, cached per chunk and rescanned when a chunk or block
+ * packet touches it or a neighbour. An open block over a floor that is not a wall cannot start a run, so it is passed
+ * over with one lookup instead of four run tests; the tests use one mutable position. A run belongs to the
  * chunk it starts in and may extend into the next one. Drawn through walls as "Box" (α .14 fill and .6 wire) or
  * "Outline" (wire only), one box per run.
  */
 public class TunnelESP extends Module {
     private static final int CHUNKS_PER_TICK = 2;
+    /** Scanning time after which no further chunk is started this tick (the first always runs). */
+    private static final long TICK_BUDGET_NS = 2_000_000L;
+    private static final Direction[] ALONG = {Direction.EAST, Direction.SOUTH};
 
     /** Cross-sections as (width across the run, height). */
     private static final int[][] SECTIONS = {{1, 2}, {2, 1}};
@@ -125,6 +130,7 @@ public class TunnelESP extends Module {
         });
 
         int budget = CHUNKS_PER_TICK;
+        long start = System.nanoTime();
         for (int dx = -range; dx <= range && budget > 0; dx++) {
             for (int dz = -range; dz <= range && budget > 0; dz++) {
                 long key = ChunkPos.pack(center.x() + dx, center.z() + dz);
@@ -138,6 +144,9 @@ public class TunnelESP extends Module {
                 this.dirtyChunks.remove(key);
                 this.tunnels.put(key, this.scan(chunk));
                 budget--;
+                if (System.nanoTime() - start > TICK_BUDGET_NS) {
+                    budget = 0;
+                }
             }
         }
     }
@@ -151,6 +160,7 @@ public class TunnelESP extends Module {
         int baseX = chunk.getPos().getMinBlockX();
         int baseZ = chunk.getPos().getMinBlockZ();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos probe = new BlockPos.MutableBlockPos();
         for (int index = 0; index < sections.length; index++) {
             LevelChunkSection section = sections[index];
             if (section.hasOnlyAir() || !section.maybeHas(TunnelESP::isOpen)) {
@@ -163,10 +173,15 @@ public class TunnelESP extends Module {
                         if (!isOpen(section.getBlockState(x, y, z))) {
                             continue;
                         }
+                        // every run test starts with the floor under this block: no wall there, no run from here
+                        BlockState floor = y > 0 ? section.getBlockState(x, y - 1, z) : level.getBlockState(probe.set(baseX + x, baseY - 1, baseZ + z));
+                        if (!floor.isSolidRender()) {
+                            continue;
+                        }
                         pos.set(baseX + x, baseY + y, baseZ + z);
-                        for (Direction along : new Direction[]{Direction.EAST, Direction.SOUTH}) {
+                        for (Direction along : ALONG) {
                             for (int[] cross : SECTIONS) {
-                                AABB run = runFrom(level, pos, along, cross[0], cross[1], min);
+                                AABB run = runFrom(level, probe, pos.getX(), pos.getY(), pos.getZ(), along, cross[0], cross[1], min);
                                 if (run != null) {
                                     found.add(run);
                                 }
@@ -183,42 +198,45 @@ public class TunnelESP extends Module {
      * The run starting at {@code start} (the low corner of its cross-section) going {@code along}, or null when no
      * run of at least {@code min} starts there.
      */
-    private static AABB runFrom(Level level, BlockPos start, Direction along, int width, int height, int min) {
-        if (!isSlice(level, start, along, width, height) || isSlice(level, start.relative(along.getOpposite()), along, width, height)) {
+    private static AABB runFrom(Level level, BlockPos.MutableBlockPos probe, int sx, int sy, int sz, Direction along, int width, int height, int min) {
+        int lx = along.getStepX(), lz = along.getStepZ();
+        if (!isSlice(level, probe, sx, sy, sz, along, width, height) || isSlice(level, probe, sx - lx, sy, sz - lz, along, width, height)) {
             return null;
         }
         int length = 1;
-        while (length < 256 && isSlice(level, start.relative(along, length), along, width, height)) {
+        while (length < 256 && isSlice(level, probe, sx + lx * length, sy, sz + lz * length, along, width, height)) {
             length++;
         }
         if (length < min) {
             return null;
         }
         Direction across = along.getClockWise();
+        BlockPos start = new BlockPos(sx, sy, sz);
         BlockPos far = start.relative(along, length - 1).relative(across, width - 1).above(height - 1);
         return AABB.encapsulatingFullBlocks(start, far);
     }
 
-    /** Whether the {@code width x height} cross-section at {@code origin} is open and walled on all four sides. */
-    private static boolean isSlice(Level level, BlockPos origin, Direction along, int width, int height) {
-        if (!isWall(level, origin.below())) {
+    /** Whether the {@code width x height} cross-section at {@code (ox, oy, oz)} is open and walled on all four sides. */
+    private static boolean isSlice(Level level, BlockPos.MutableBlockPos probe, int ox, int oy, int oz, Direction along, int width, int height) {
+        if (!isWall(level, probe, ox, oy - 1, oz)) {
             return false; // cheapest reject first: open air above ground has no floor
         }
         Direction across = along.getClockWise();
+        int ax = across.getStepX(), az = across.getStepZ();
         for (int w = 0; w < width; w++) {
             for (int h = 0; h < height; h++) {
-                if (!isOpen(level.getBlockState(origin.relative(across, w).above(h)))) {
+                if (!isOpen(level.getBlockState(probe.set(ox + ax * w, oy + h, oz + az * w)))) {
                     return false;
                 }
             }
         }
         for (int h = 0; h < height; h++) {
-            if (!isWall(level, origin.relative(across, -1).above(h)) || !isWall(level, origin.relative(across, width).above(h))) {
+            if (!isWall(level, probe, ox - ax, oy + h, oz - az) || !isWall(level, probe, ox + ax * width, oy + h, oz + az * width)) {
                 return false;
             }
         }
         for (int w = 0; w < width; w++) {
-            if (!isWall(level, origin.relative(across, w).below()) || !isWall(level, origin.relative(across, w).above(height))) {
+            if (!isWall(level, probe, ox + ax * w, oy - 1, oz + az * w) || !isWall(level, probe, ox + ax * w, oy + height, oz + az * w)) {
                 return false;
             }
         }
@@ -230,8 +248,8 @@ public class TunnelESP extends Module {
         return state.getFluidState().isEmpty() && state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
     }
 
-    private static boolean isWall(Level level, BlockPos pos) {
-        return level.getBlockState(pos).isSolidRender();
+    private static boolean isWall(Level level, BlockPos.MutableBlockPos probe, int x, int y, int z) {
+        return level.getBlockState(probe.set(x, y, z)).isSolidRender();
     }
 
     @EventTarget

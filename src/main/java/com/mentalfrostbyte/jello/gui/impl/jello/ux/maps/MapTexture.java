@@ -8,8 +8,9 @@ import java.nio.ByteBuffer;
 /**
  * A map image kept on the GPU. {@code RenderUtil.method11453} (the 1.16 way both maps drew) uploads its RGB buffer
  * with {@code glTexImage2D} on every draw, into whatever texture happens to be bound: here the image is uploaded only
- * when it changes ({@link #upload}) and each frame just binds it. {@link #draw} keeps method11453's look: the same
- * blend, the colour as a tint, nearest filtering and the same texture-coordinate flips.
+ * when it changes ({@link #upload}), or patched where it changed ({@link #uploadRegion}), and each frame just binds
+ * it. {@link #draw} keeps method11453's look: the same blend, the colour as a tint, nearest filtering and the same
+ * texture-coordinate flips.
  */
 public final class MapTexture {
     private int id;
@@ -30,6 +31,22 @@ public final class MapTexture {
         GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGB, width, height, 0, GL11.GL_RGB, GL11.GL_UNSIGNED_BYTE, rgb);
         this.width = width;
         this.height = height;
+    }
+
+    /**
+     * Replaces a {@code width x height} block of the image at ({@code x}, {@code y}) (texture pixels) with the RGB
+     * pixels in {@code rgb}, after {@link #upload}.
+     */
+    public void uploadRegion(int x, int y, int width, int height, ByteBuffer rgb) {
+        if (!this.ready()) {
+            return;
+        }
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, this.id);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, width, height, GL11.GL_RGB, GL11.GL_UNSIGNED_BYTE, rgb);
     }
 
     public boolean ready() {

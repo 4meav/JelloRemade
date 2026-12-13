@@ -446,3 +446,29 @@ Built on `ProfileManager`; nothing changes for a user who sets none of it (one p
 - **UI (other lanes' files, by the integrator's task):** `ClickGuiScreen` gets `profileSwitcher` (new `clickgui/ProfileSwitcher`, drawn with `UxRender` shapes: a rounded pill with a rotating chevron, a popover that springs open from the pill's corner, rows with hover, a check on the current profile and its key in grey; it reads the profiles live and is added or removed only when the second profile comes or goes; top right, 10 from the edge, and below the watermark's and the status pill's boxes when the window is too narrow for both, read from `HudLayoutStore`/`StatusPill.size()` without changing them); `ProfileGroup` rows: Rename/Copy/Delete, a grey line with the key, server rules and "Modules only", rename through `renameConfig`; Keybind Manager (`KeyboardScreen.method13328`, `ModsPanel`, `Class6984.forProfile`) lists profiles as targets; `PaletteIndex` adds "Profile: name" actions (entries only).
 - **`.config` / `.profile`:** adds `rename`, `copy`, `bind`, `server <name> [add|remove <address|here>]`, `modulesonly`, with tab completion. Fix: `save` over an existing profile updates it in place (it removed it first, switching away when it was current).
 - **C2's stale-editor note (CR-C2-2 problem list):** checked in game, a profile switch with KillAura's settings open updates the editors (lane A's observer fix covers it); no further change.
+
+## Lane W2: map and module frame times, 2026-12-13
+Measured with JFR before changing anything. Visuals and behaviour stay the same. All changes are additive or internal.
+- **W1 `waypoint/impl/MapTiles` (internal plus additive):**
+  - `revision()` now changes only when a chunk's image really changed (a new tile, or different bytes). Resampling the same pixels no longer bumps it. This matters because `refresh()` runs every frame while the map is pressed.
+  - The changes are logged: `changesSince(int since, long[] out)` returns the changed chunk keys, or -1 when a whole image is needed (log overrun, before a reset, or `out` too small).
+  - New: `tile(dim, key)`, `collect(dim, centre, size, byte[][])` and a static `assemble(byte[][], size, ByteBuffer)`. `image()` is built from these and its output is unchanged (`MapTilesTest` passes).
+  - Sampling is allocation-free: a mutable position, and the colour/shade arithmetic is bit-identical to `new Color(...)` and `RenderUtil2.blendColor`. Sets use fastutil.
+  - The ring loop visits only each ring's border, in the same order.
+- **W1 `WaypointsManager` (additive):** `getMapChangesSince`, `getMapChunk` and `collectMapWindow`, forwarding to the above.
+- **`W2Services` (additive):** `mapChangesSince`, `mapChunk` and `mapWindow`.
+- **M4 `NewChunks`:** boxes outside the view are skipped using a conservative frustum test (new `worldrender/ViewCull`, which reads the world-pass matrices through `glGetFloatv`). Such boxes draw no pixel. When every box in range is skipped, the GL state a drawn box leaves is set anyway.
+- **M4 `worldrender/BlockEntityTracker.loaded()`:** skips chunks with no block entities and copies entry by entry (no `addAll` temporary array). The result is the same list.
+- **M4 `TunnelESP` scan (same results):**
+  - An open block whose floor is not a wall is passed over with one lookup instead of four run tests.
+  - The run tests use one mutable position (no `BlockPos.relative` garbage).
+  - No new chunk is started after 2 ms of scanning in a tick (the first chunk always runs).
+- **UX `UxMapFrame` / `MapTexture` (W2-owned since the map polish):**
+  - Chunks sampled while the map is open are patched in with `glTexSubImage2D`, 16x16 each, up to 32 per frame (new `MapTexture.uploadRegion`). Before, the whole image was refetched and re-uploaded every 10 frames.
+  - At the margin's edge the next image is assembled on a worker and swapped in when ready.
+  - Image buffers are reused.
+  - The image is still fetched on the spot whenever the one on the GPU would not cover the view.
+- **Harness only (TODO(release-remove)):**
+  - `mixin/w2dev/W2Perf` adds frame timing, a stall watchdog and JFR. A `runTick` HEAD hook in `MinecraftW2DevMixin` drives it.
+  - `SIGMA_W2_TEST=perf` scenarios are in `W2DevHarness`.
+  - It is inert unless `SIGMA_W2_TEST=perf`.

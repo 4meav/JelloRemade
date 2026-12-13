@@ -17,6 +17,8 @@ import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import com.mentalfrostbyte.jello.waypoint.impl.MapTiles;
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -24,13 +26,18 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.BufferUtils;
 
+import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
@@ -47,6 +54,12 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  * other players (friends in green; off by default, as in 1.16), and tooltips on the buttons. The map image is fetched
  * with a two-chunk margin, so a drag does not refetch at every chunk border, and kept on the GPU ({@link MapTexture})
  * instead of being uploaded every frame. Nothing here allocates per frame except text that changed.
+ * <p>
+ * Frame times (lane W2): chunks sampled while the map is open are patched into the texture 16x16 at a time
+ * ({@link #PATCHES_PER_FRAME} a frame) instead of fetching and uploading the whole image every 10 frames. When a drag
+ * reaches the margin's edge the next image is assembled on a worker and swapped in when ready; the image is still
+ * fetched on the spot whenever the one on the GPU would no longer cover the view, so what is drawn never changes.
+ * Image buffers are reused.
  */
 public class UxMapFrame extends MapFrame {
     private static final float BUTTON = 36;
@@ -62,6 +75,19 @@ public class UxMapFrame extends MapFrame {
     private static final int MARGIN = 2;
     /** One map is open at a time; its image stays on the GPU between frames and between openings. */
     private static final MapTexture TEXTURE = new MapTexture();
+    /** Changed chunks written into the texture per frame; the rest wait for the next frames. */
+    private static final int PATCHES_PER_FRAME = 32;
+    /** Pending changes past which the whole image is fetched instead. */
+    private static final int MAX_PENDING = 2048;
+    /** Assembles map images off the client thread (one at a time). */
+    private static final Executor BUILDER = runnable -> {
+        Thread thread = new Thread(runnable, "Sigma map image");
+        thread.setDaemon(true);
+        thread.start();
+    };
+    /** Image buffers not in use, reused for the next image (client thread). */
+    private static final ArrayDeque<ByteBuffer> SPARE = new ArrayDeque<>();
+    private static final ByteBuffer PATCH = BufferUtils.createByteBuffer(16 * 16 * 3);
 
     /** The Layers panel's rows: what they show, in order. */
     private enum Layer {
@@ -120,6 +146,16 @@ public class UxMapFrame extends MapFrame {
     private int tileSize;
     private int tileRevision = Integer.MIN_VALUE;
     private int framesSinceFetch;
+    private final long[] changes = new long[1024];
+    private final LongArrayFIFOQueue pending = new LongArrayFIFOQueue();
+    private byte[][] window = new byte[0][];
+    private @Nullable CompletableFuture<Build> building;
+    /** Counts {@link #fetch}es: a worker image started before the last one is not used. */
+    private int fetches;
+
+    /** An image assembled on the worker: {@code size} chunks around ({@code x}, {@code z}), complete at {@code revision}. */
+    private record Build(int x, int z, int size, int revision, int fetches, ByteBuffer pixels) {
+    }
 
     // pins and card
     private static final class PinHit {
@@ -585,6 +621,114 @@ public class UxMapFrame extends MapFrame {
         this.drawMenu(a);
     }
 
+    /** Fetches the image around ({@code cx}, {@code cz}) now, as the map always did (into a reused buffer). */
+    private void fetch(int cx, int cz, int size, int revision) {
+        if (this.window.length < size * size) {
+            this.window = new byte[size * size][];
+        }
+        if (W2Services.mapWindow(new ChunkPos(cx, cz), size, this.window)) {
+            ByteBuffer pixels = spare(size);
+            MapTiles.assemble(this.window, size, pixels);
+            java.util.Arrays.fill(this.window, 0, size * size, null);
+            this.replaceTile(new Chunk(pixels, 16 * size, 16 * size), cx, cz, size);
+        }
+        this.tileRevision = revision;
+        this.framesSinceFetch = 0;
+        this.pending.clear();
+        this.fetches++;
+    }
+
+    /** Collects the chunk images now and assembles them on the worker; {@link #adoptBuild} takes the result. */
+    private void startBuild(int cx, int cz, int size, int revision) {
+        byte[][] refs = new byte[size * size][];
+        if (!W2Services.mapWindow(new ChunkPos(cx, cz), size, refs)) {
+            return;
+        }
+        ByteBuffer pixels = spare(size);
+        int fetches = this.fetches;
+        this.building = CompletableFuture.supplyAsync(() -> {
+            MapTiles.assemble(refs, size, pixels);
+            return new Build(cx, cz, size, revision, fetches, pixels);
+        }, BUILDER);
+    }
+
+    /**
+     * Swaps in a finished worker image if it covers the view at the size the view needs and no fetch came after it;
+     * otherwise its buffer is kept for later.
+     */
+    private void adoptBuild(int cx, int cz, int need) {
+        CompletableFuture<Build> future = this.building;
+        if (future == null || !future.isDone()) {
+            return;
+        }
+        this.building = null;
+        Build build = future.exceptionally(error -> null).join();
+        if (build == null) {
+            return;
+        }
+        boolean covers = Math.abs(cx - build.x()) <= MARGIN && Math.abs(cz - build.z()) <= MARGIN;
+        boolean sized = build.size() >= need + 2 * MARGIN && build.size() <= need + 2 * MARGIN + 8;
+        if (!covers || !sized || build.fetches() != this.fetches) {
+            if (SPARE.size() < 3) {
+                SPARE.push(build.pixels());
+            }
+            return;
+        }
+        this.replaceTile(new Chunk(build.pixels(), 16 * build.size(), 16 * build.size()), build.x(), build.z(), build.size());
+        // changes after the snapshot are patched in by the revision check that follows
+        this.tileRevision = build.revision();
+        this.pending.clear();
+    }
+
+    private void replaceTile(Chunk fresh, int cx, int cz, int size) {
+        Chunk old = this.tile;
+        this.tile = fresh;
+        this.tileX = cx;
+        this.tileZ = cz;
+        this.tileSize = size;
+        if (old != null && old.field30546 != fresh.field30546 && SPARE.size() < 3) {
+            SPARE.push(old.field30546);
+        }
+    }
+
+    /** A free image buffer for {@code size} chunks a side. Client thread. */
+    private static ByteBuffer spare(int size) {
+        int bytes = 16 * size * 16 * size * 3;
+        while (!SPARE.isEmpty()) {
+            ByteBuffer buffer = SPARE.pop();
+            if (buffer.capacity() >= bytes) {
+                return buffer;
+            }
+        }
+        return BufferUtils.createByteBuffer(bytes);
+    }
+
+    /** Writes up to {@link #PATCHES_PER_FRAME} changed chunks into the image and the texture. */
+    private void applyPatches(Chunk tile) {
+        int half = this.tileSize / 2;
+        int pixels = tile.field30544;
+        for (int done = 0; done < PATCHES_PER_FRAME && !this.pending.isEmpty(); ) {
+            long key = this.pending.dequeueLong();
+            int relX = ChunkPos.getX(key) - this.tileX, relZ = ChunkPos.getZ(key) - this.tileZ;
+            if (relX < -half || relX >= half || relZ < -half || relZ >= half) {
+                continue;
+            }
+            byte[] rgb = W2Services.mapChunk(key);
+            if (rgb == null) {
+                continue;
+            }
+            int row0 = (relX + half) * 16, col0 = (relZ + half) * 16;
+            ByteBuffer image = tile.field30546;
+            for (int localX = 0; localX < 16; localX++) {
+                image.put(((row0 + localX) * pixels + col0) * 3, rgb, localX * 48, 48);
+            }
+            PATCH.clear();
+            PATCH.put(0, rgb, 0, rgb.length);
+            TEXTURE.uploadRegion(col0, row0, 16, 16, PATCH);
+            done++;
+        }
+    }
+
     /** The map image when W1 provides one; otherwise a soft chunk grid so the map still reads as a surface. */
     private void drawGround(float a) {
         int cx = (int) (this.chunkPos.x() - Math.floor(this.field20651)), cz = (int) (this.chunkPos.z() - Math.floor(this.field20650));
@@ -593,17 +737,26 @@ public class UxMapFrame extends MapFrame {
         int revision = W2Services.mapRevision();
         boolean drifted = this.tile == null || Math.abs(cx - this.tileX) > MARGIN || Math.abs(cz - this.tileZ) > MARGIN;
         boolean resized = this.tileSize < need + 2 * MARGIN || this.tileSize > need + 2 * MARGIN + 8;
-        if (drifted || resized || (revision != this.tileRevision && this.framesSinceFetch >= 10)) {
-            int size = need + 2 * MARGIN;
-            Chunk fresh = W2Services.mapTile(new ChunkPos(cx, cz), size);
-            if (fresh != null) {
-                this.tile = fresh;
-                this.tileX = cx;
-                this.tileZ = cz;
-                this.tileSize = size;
+        if (!drifted && !resized) {
+            this.adoptBuild(cx, cz, need);
+        }
+        boolean stale = false;
+        if (!drifted && !resized && revision != this.tileRevision) {
+            int count = W2Services.mapChangesSince(this.tileRevision, this.changes);
+            if (count >= 0 && this.pending.size() + count <= MAX_PENDING) {
+                for (int i = 0; i < count; i++) {
+                    this.pending.enqueue(this.changes[i]);
+                }
+                this.tileRevision = revision;
+            } else {
+                stale = this.framesSinceFetch >= 10;
             }
-            this.tileRevision = revision;
-            this.framesSinceFetch = 0;
+        }
+        if (drifted || resized || stale) {
+            this.fetch(cx, cz, need + 2 * MARGIN, revision);
+        } else if (this.building == null && this.tile != null
+                && (Math.abs(cx - this.tileX) >= MARGIN || Math.abs(cz - this.tileZ) >= MARGIN)) {
+            this.startBuild(cx, cz, this.tileSize, revision); // at the margin's edge: have the next image ready
         }
         float ppc = this.view.pixelsPerBlock() * 16.0F;
         Chunk tile = this.tile;
@@ -612,6 +765,7 @@ public class UxMapFrame extends MapFrame {
                 TEXTURE.upload(tile.field30546, tile.field30544, tile.field30545);
                 this.uploaded = tile;
             }
+            this.applyPatches(tile);
             // MapFrame's placement, with a fractional zoom: the image is tileSize chunks wide around its centre chunk
             double dx = (this.tileX - cx) * ppc, dz = (this.tileZ - cz) * ppc;
             float d = this.tileSize * ppc;
