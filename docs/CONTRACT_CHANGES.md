@@ -81,7 +81,8 @@ Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.
 - **CR-M3-3: FastPlace into FastUse (registry; decided by the integrator 2026-12-11; no registry change).** FastUse
   (class `player/FastEat`, legacy name "FastEat") gains FastPlace's "Reduce Delay". Old FastPlace configs do not map 1:1:
   its enabled state and keybind would also turn on fast eating. So FastUse does not take the legacy name "FastPlace", and
-  `world/FastPlace` stays registered as an `@InDevelopment` stub (now M3's).
+  `world/FastPlace` stays registered as an `@InDevelopment` stub (now M3's). Update 2026-12-13: FastPlace is ported;
+  FastEat's "Fast Place" calls `FastPlace.placeFaster`, which changes the delay once per tick when both are on.
 - **CR-M3-4: tests that build modules must bootstrap Minecraft (test harness; owner F3/A).** `ItemListSetting` (and the
   block/entity variants) read `BuiltInRegistries` in a module's constructor, so `ModuleRegistryTest` throws
   `ExceptionInInitializerError` ("Not bootstrapped") for the first module with registry-list defaults (M3: AutoEat's
