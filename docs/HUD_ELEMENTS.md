@@ -43,6 +43,10 @@ These come from ActiveMods, the watermark, TabGUI, the Compass, the UX status pi
   - Elements draw in design units multiplied by `JelloHud.scale()`, the one place F2's Jello UI scale plugs in. It is
     1 until that lands.
   - `size()` reports the scaled size, so the editor box always matches.
+  - An element can also shrink itself where its full size does not fit (`fit()`, 1 by default). The halo does.
+- **On screen.** Every element draws wholly inside the window. M6's HUD pass places elements without a bounds check
+  (the editor's drag does clamp), so a placement made in a larger window would hang off the edge of a smaller one.
+  `JelloHudElement` moves the drawing back inside. It reads M6's `HudLayoutStore` for that, read-only.
 - **Defaults.**
   - All off.
   - The 1.16 static shots do not change: no module is on, and lane V's capture filter keeps the ClickGUI and TabGUI
@@ -102,7 +106,9 @@ card starts to fade.
 
 ## Durability halo (Legit-safe)
 
-**What it is.** A row of thin rings left of the hotbar, 54 units apart.
+**What it is.** A row of thin rings left of the hotbar, 54 units apart. Where the window leaves less room between its
+left edge and the hotbar than the row's 270 units, the row shrinks to fit, down to 60 %. At 854x480 (GUI scale 2) it
+draws at about 86 %. Below 60 % it keeps that size and is clamped to the window's edge, beside or over the hotbar.
 
 **What it shows.**
 - One ring each for helmet, chest, legs, boots and the held item, for slots holding something that wears.

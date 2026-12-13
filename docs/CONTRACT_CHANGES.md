@@ -106,6 +106,11 @@ directly and the temporary `PendingRender` is deleted. R5 (`drawItem`) is still 
   - **New mixin, in M4's own config** (`sigma.worldrender.mixins.json`): `LevelExtractorSectionDirtyMixin`, at the head
     of the private `LevelExtractor.setSectionDirty(int, int, int, boolean)`. It only forwards the section to
     `SpawnProofing.markDirty`, which does nothing while the view is off. No event or render-compat change.
+- **Note for lane M6 (no contract change), 2026-12-13: M4's Jello HUD elements read `HudLayoutStore`.** `JelloHudElement`
+  calls `HudLayoutStore.get(this).resolveX/resolveY` with `HudState.width/height`, as the HUD pass does. It uses this to
+  move its drawing back on screen when a layout made in a larger window would hang off a smaller one. That is the
+  durability halo bug from the integrator's 854x480 pass. It only reads M6's classes, edits none, and is the one place
+  M4 uses M6-internal API. Clamping in `SigmaHudPass` itself would fix every element and make this unnecessary.
 
 ## Lane M3 (player & inventory modules), 2026-12-11
 Details: `prep/m3/NEEDS.md` on branch `claude/lane-m3-4d42d0`.

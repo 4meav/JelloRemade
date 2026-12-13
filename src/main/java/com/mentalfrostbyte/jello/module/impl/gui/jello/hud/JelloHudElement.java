@@ -1,14 +1,18 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
 import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.hud.HudLayout;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.module.Module;
 import net.minecraft.client.Minecraft;
 
 /**
  * A Jello HUD element owned by a module: shown while the module is on, drawn in design units times
- * {@link JelloHud#scale()}, faded in and out by {@link JelloHud.Presence}. In the HUD editor it always draws, with
- * sample data when it has nothing live to show.
+ * {@link JelloHud#scale()} and its own {@link #fit()}, faded in and out by {@link JelloHud.Presence}. In the HUD editor
+ * it always draws, with sample data when it has nothing live to show. It always draws wholly on screen: a placement made
+ * in a larger window that would hang off the edge of a smaller one is moved back inside.
  */
 public abstract class JelloHudElement implements SigmaHudElement {
     protected final Module module;
@@ -39,6 +43,15 @@ public abstract class JelloHudElement implements SigmaHudElement {
      */
     protected abstract void draw(float alpha, boolean preview, float partialTicks);
 
+    /** Under 1 shrinks the element where its full size would not fit (small windows). 1 by default. */
+    protected float fit() {
+        return 1.0F;
+    }
+
+    private float scale() {
+        return JelloHud.scale() * this.fit();
+    }
+
     @Override
     public String id() {
         return this.id;
@@ -61,7 +74,7 @@ public abstract class JelloHudElement implements SigmaHudElement {
 
     @Override
     public Size size() {
-        float scale = JelloHud.scale();
+        float scale = this.scale();
         return new Size((int) Math.ceil(this.designWidth() * scale), (int) Math.ceil(this.designHeight() * scale));
     }
 
@@ -86,9 +99,22 @@ public abstract class JelloHudElement implements SigmaHudElement {
     }
 
     private void scaled(float alpha, boolean preview, float partialTicks) {
-        float scale = JelloHud.scale();
+        float scale = this.scale();
+        // the HUD pass places elements where their layout says, without a bounds check (the editor's drag clamps, but
+        // a window made smaller afterwards does not), so keep the drawing inside the window here
+        Size size = this.size();
+        HudLayout layout = HudLayoutStore.get(this);
+        int screenWidth = HudState.width();
+        int screenHeight = HudState.height();
+        int x = layout.resolveX(screenWidth, size.width());
+        int y = layout.resolveY(screenHeight, size.height());
+        int dx = Math.max(0, Math.min(screenWidth - size.width(), x)) - x;
+        int dy = Math.max(0, Math.min(screenHeight - size.height(), y)) - y;
         GL11.glPushMatrix();
         try {
+            if (dx != 0 || dy != 0) {
+                GL11.glTranslatef((float) dx, (float) dy, 0.0F);
+            }
             if (scale != 1.0F) {
                 GL11.glScalef(scale, scale, 1.0F);
             }
