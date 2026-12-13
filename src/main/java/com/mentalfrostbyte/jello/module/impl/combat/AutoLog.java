@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.combat;
 import com.mentalfrostbyte.jello.event.impl.player.EventRunLoop;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.InDevelopment;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
@@ -29,11 +28,12 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *     <li>Its condition used OR, so with "No Totems" a totem in the inventory skipped the low-health logout.
  *     It now re-enables only when neither logout condition holds.</li>
  *     <li>The disconnect runs at the next frame, outside the entity tick (upstream unloaded the world from inside
- *     the player's tick).</li>
+ *     the player's tick). It uses {@code Minecraft.disconnectFromWorld}, as the pause screen's Disconnect button
+ *     does, then shows upstream's disconnected screen.</li>
  * </ul>
+ * Not run against a real server yet: the integrated server cannot exercise it (it acts in multiplayer only, as
+ * upstream).
  */
-// Ported; acts in multiplayer only (as upstream). Remove once verified on a server.
-@InDevelopment
 public class AutoLog extends Module {
     private boolean logoutPending;
     /** True after "One Time Use" turned the module off; "Smart Enable" only turns it back on then. */
