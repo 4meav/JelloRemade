@@ -27,7 +27,7 @@ public final class LitematicParser {
     public static Schematic parse(CompoundTag root, String fallbackName) {
         int version = root.getIntOr("Version", 0);
         if (version > 7) {
-            throw new SchematicException("Litematica format version " + version + " is newer than Sigma supports (7)");
+            throw new SchematicException("Litematica format version " + version + " is newer than Jello supports (7)");
         }
         CompoundTag metadata = root.getCompoundOrEmpty("Metadata");
         BlockStateReader reader = new BlockStateReader(root.getIntOr("MinecraftDataVersion", BlockStateReader.DEFAULT_MODERN_VERSION));

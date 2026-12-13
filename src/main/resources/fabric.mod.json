@@ -2,8 +2,8 @@
 	"schemaVersion": 1,
 	"id": "sigma",
 	"version": "${version}",
-	"name": "Sigma",
-	"description": "Sigma Jello utility client, ported to Fabric.",
+	"name": "Jello",
+	"description": "Jello utility client, ported to Fabric.",
 	"authors": [
 		"SigmaRemade contributors"
 	],

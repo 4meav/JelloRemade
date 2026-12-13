@@ -46,8 +46,8 @@ public class JelloMainMenu extends CustomGuiScreen {
         this.setListening(false);
         TrueTypeFont font = ResourceRegistry.JelloLightFont20;
         int var17 = 0;
-        String prod = "© Sigma Prod";
-        StringBuilder clientInfo = new StringBuilder().append("Jello for Sigma ");
+        String prod = "© Jello";
+        StringBuilder clientInfo = new StringBuilder().append("Jello ");
         this.addToList(
                 this.singleplayerButton = new MainMenuButton(
                         this,

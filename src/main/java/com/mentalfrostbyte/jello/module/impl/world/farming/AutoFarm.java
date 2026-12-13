@@ -119,7 +119,7 @@ public class AutoFarm extends Module {
 
     public AutoFarm() {
         super(ModuleCategory.WORLD, "AutoFarm", "Harvests and replants crops around you");
-        this.registerSetting(this.mode = new ModeSetting("Mode", "Sigma farms within reach; Baritone walks the whole farm", 0, "Sigma", "Baritone"));
+        this.registerSetting(this.mode = new ModeSetting("Mode", "Jello farms within reach; Baritone walks the whole farm", 0, "Jello", "Baritone"));
         this.registerSetting(this.range = new NumberSetting<>("Range", "Reach for harvesting and planting", 4.5F, 1.0F, 6.0F, 0.5F));
         this.registerSetting(this.actionsPerTick = new NumberSetting<>("Actions per tick", "Blocks handled each tick", 2.0F, 1.0F, 8.0F, 1.0F));
         this.registerSetting(this.rotate = new BooleanSetting("Rotate", "Faces each block server-side before using it", true));
@@ -565,7 +565,7 @@ public class AutoFarm extends Module {
         if (!this.baritoneFarming) {
             String reason = pathing.unavailableReason();
             Client.getInstance().notificationManager.send("AutoFarm", reason != null ? reason : "Baritone could not start farming");
-            this.mode.setCurrentValue("Sigma");
+            this.mode.setCurrentValue("Jello");
         }
     }
 

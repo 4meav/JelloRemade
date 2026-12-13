@@ -35,7 +35,7 @@ public final class BaritoneProbe {
         String mc = loader.getModContainer("minecraft").map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?");
         if (loader.isModLoaded("baritone-meteor")) {
             // Our nested `baritone` and Meteor's fork both load and duplicate baritone.* (07 §D.2 (1)).
-            return new Result(false, "", "Two copies of Baritone are installed (Sigma's and Meteor's). Remove baritone-meteor from mods to use pathing.");
+            return new Result(false, "", "Two copies of Baritone are installed (Jello's and Meteor's). Remove baritone-meteor from mods to use pathing.");
         }
         Optional<ModContainer> container = loader.getModContainer("baritone");
         if (container.isEmpty()) {
@@ -44,7 +44,7 @@ public final class BaritoneProbe {
         Version version = container.get().getMetadata().getVersion();
         String versionText = version.getFriendlyString();
         if (!atLeast(version, MIN_VERSION)) {
-            return new Result(false, versionText, "Baritone " + versionText + " is too old (Sigma needs " + MIN_VERSION + "+). Goto uses guide mode.");
+            return new Result(false, versionText, "Baritone " + versionText + " is too old (Jello needs " + MIN_VERSION + "+). Goto uses guide mode.");
         }
         try {
             ClassLoader classLoader = BaritoneProbe.class.getClassLoader();

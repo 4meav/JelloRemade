@@ -1063,7 +1063,7 @@ public class ChainScreen extends Screen {
             case TOGGLE -> this.moduleEditor(x, top, w, bodyH, step, a);
             case COMMAND -> {
                 this.commandField.draw("command", x, top, w, a);
-                UxRender.text(UxRender.LIGHT14, x + 2, top + 42, "A Sigma command. A " + ChainStep.COUNTDOWN_SECONDS
+                UxRender.text(UxRender.LIGHT14, x + 2, top + 42, "A Jello command. A " + ChainStep.COUNTDOWN_SECONDS
                         + " second countdown comes first, so you can cancel it.", alpha(UxRender.TEXT, 0.5F * a));
             }
             case WAIT -> this.amountChips("wait", x, top, ChainStep.WAIT_SECONDS, step.amount(), ChainStep::duration, a,

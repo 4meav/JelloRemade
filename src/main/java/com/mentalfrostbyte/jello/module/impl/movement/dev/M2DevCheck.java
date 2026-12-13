@@ -955,16 +955,16 @@ public final class M2DevCheck {
         check("ElytraFly Packet flies forward", () -> (good = speed() > 1.2 ? good + 1 : 0) >= 3, 40, M2DevCheck::speeds);
         elytraLand();
         // Sigma (upstream): auto take-off, then a fast flat glide with forward held.
-        add("ElytraFly Sigma up", () -> {
+        add("ElytraFly Jello up", () -> {
             setting(ElytraFly.class, "Mode", "Sigma");
             cmd(tp(0, 40, 0));
         }, null, 10, false);
-        add("ElytraFly Sigma enable", () -> {
+        add("ElytraFly Jello enable", () -> {
             mark();
             enable(ElytraFly.class);
             keys(mc.options.keyUp);
         }, null, 1, false);
-        check("ElytraFly Sigma glides fast", () -> mc.player.isFallFlying() && (good = speed() > 1.0 ? good + 1 : 0) >= 3, 80,
+        check("ElytraFly Jello glides fast", () -> mc.player.isFallFlying() && (good = speed() > 1.0 ? good + 1 : 0) >= 3, 80,
                 M2DevCheck::speeds);
         elytraLand();
         // Bounce: from the ground, holding forward, gains speed beyond a sprint jump.

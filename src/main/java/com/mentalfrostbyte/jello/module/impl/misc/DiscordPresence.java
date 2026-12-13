@@ -29,7 +29,7 @@ import java.util.function.Supplier;
 public class DiscordPresence extends Module {
 	/** Upstream Sigma's Discord application (its "jello" art asset lives there). */
 	private static final String CLIENT_ID = "693493612754763907";
-	private static final String DETAILS = "Jello for Sigma";
+	private static final String DETAILS = "Jello";
 	private static final long UPDATE_SECONDS = 15L;
 	private static final long RETRY_MS = 30_000L;
 
@@ -46,7 +46,7 @@ public class DiscordPresence extends Module {
 	private boolean warned;
 
 	public DiscordPresence() {
-		super(ModuleCategory.MISC, "DiscordPresence", "Shows Sigma in your Discord status");
+		super(ModuleCategory.MISC, "DiscordPresence", "Shows Jello in your Discord status");
 		this.registerSetting(this.showActivity = new BooleanSetting("Show activity", "Menus, singleplayer or multiplayer", true));
 		this.registerSetting(this.showServer = new BooleanSetting("Show server", "Server address while in multiplayer", false));
 	}

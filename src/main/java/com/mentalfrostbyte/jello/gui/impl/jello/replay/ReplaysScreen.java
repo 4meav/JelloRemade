@@ -206,7 +206,7 @@ public class ReplaysScreen extends JelloCardScreen {
                     JelloDraw.fit(ResourceRegistry.JelloLightFont25, info.name(), width - 20),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks));
             if (header == null) {
-                JelloDraw.note(x, y + 62, "This file is not a readable Sigma replay.", partialTicks);
+                JelloDraw.note(x, y + 62, "This file is not a readable Jello replay.", partialTicks);
             } else {
                 JelloDraw.stat(x, y + 80, "Server", header.server(), partialTicks);
                 JelloDraw.stat(x + width / 2, y + 80, "Recorded by", header.playerName(), partialTicks);

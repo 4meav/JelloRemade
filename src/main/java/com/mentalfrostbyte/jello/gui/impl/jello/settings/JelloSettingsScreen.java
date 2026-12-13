@@ -234,7 +234,7 @@ public class JelloSettingsScreen extends Screen {
         }
 
         this.measure(this.getWidthA(), this.getHeightA());
-        this.footerVersion = "Jello for Sigma " + Client.FULL_VERSION;
+        this.footerVersion = "Jello " + Client.FULL_VERSION;
 
         GuiManager gui = Client.getInstance().guiManager;
         Category screens = this.category("Screens", "Turn a Jello screen off to use Minecraft's own instead.");
@@ -268,7 +268,7 @@ public class JelloSettingsScreen extends Screen {
         notifications.rows.add(new Row(Kind.NOTE, "Toasts, chat lines and Do Not Disturb are in the Notifier module.", ""));
 
         Category about = this.category("About", "This client, and where its settings live.");
-        Row client = new Row(Kind.INFO, "Jello for Sigma", "Client version");
+        Row client = new Row(Kind.INFO, "Jello", "Client version");
         client.value = Client.FULL_VERSION;
         about.rows.add(client);
         Row game = new Row(Kind.INFO, "Minecraft", "Fabric, Java " + Runtime.version().feature());
@@ -278,7 +278,7 @@ public class JelloSettingsScreen extends Screen {
         folder.link = "Open folder";
         folder.action = () -> Blaze3D.openPath(Client.getInstance().file.toPath().toAbsolutePath());
         about.rows.add(folder);
-        Row credits = new Row(Kind.LINK, "Credits", "The people behind Sigma Jello");
+        Row credits = new Row(Kind.LINK, "Credits", "The people behind Jello");
         credits.link = "Open";
         credits.action = () -> Minecraft.getInstance().gui.setScreen(new CreditsHolder(Component.literal("Credits")));
         about.rows.add(credits);

@@ -303,7 +303,7 @@ public final class StructureLocator {
         BlockPos pos = new BlockPos(tag.getIntOr("x", 0), WaypointStore.LEGACY_Y, tag.getIntOr("z", 0));
         Waypoint waypoint = Waypoint.create(name, pos, dim, WaypointColors.GRAY.color, WaypointIcons.PIN, Waypoint.Type.MANUAL).withPos(pos, false);
         WaypointStore.current().add(waypoint);
-        MinecraftUtil.addChatMessage("§f[§6Sigma§f]§7 Added waypoint \"" + name + "\" at " + pos.getX() + " ~ " + pos.getZ());
+        MinecraftUtil.addChatMessage("§f[§6Jello§f]§7 Added waypoint \"" + name + "\" at " + pos.getX() + " ~ " + pos.getZ());
         return true;
     }
 

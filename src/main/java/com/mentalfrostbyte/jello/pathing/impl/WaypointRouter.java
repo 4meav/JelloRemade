@@ -66,7 +66,7 @@ public final class WaypointRouter {
         if (portal.isEmpty()) {
             BlockPos converted = DimensionMath.convert(destination.pos(), destination.dimension(), currentDim).orElseThrow();
             return Plan.fail("No known portal to the " + DimensionMath.displayName(destination.dimension())
-                    + ". Use one once (Sigma remembers it), or build one near " + converted.getX() + " " + converted.getZ() + ".");
+                    + ". Use one once (Jello remembers it), or build one near " + converted.getX() + " " + converted.getZ() + ".");
         }
         List<Leg> legs = new ArrayList<>(2);
         legs.add(new Leg(LegKind.PORTAL, currentDim, new GoalSpec(portal.get(), GoalSpec.Kind.PORTAL, 0), "portal"));

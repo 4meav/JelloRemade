@@ -29,7 +29,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
 /**
  * Port of upstream {@code movement/ElytraFly}, extended for Meteor parity (07 §B.3).
  * <ul>
- *   <li><b>Sigma</b> (default, upstream behavior): auto take-off when falling, flat glide at 6.3x walk speed after 7
+ *   <li><b>Jello</b> (default, upstream behavior; named "Sigma" until the Jello rename, saved values fall back to it): auto take-off when falling, flat glide at 6.3x walk speed after 7
  *       flying ticks, sneak descends (NCP) / jump and sneak climb and descend (non-NCP), holding jump fires a rocket
  *       straight up every 65 ticks.</li>
  *   <li><b>Control</b>: hover in place, fly along the input at "Speed", jump/sneak for "Vertical speed".</li>
@@ -43,7 +43,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * </ul>
  * 26.x changes: take-off is {@code ServerboundPlayerCommandPacket.START_FALL_FLYING} + {@code startFallFlying()};
  * upstream accumulated firework boost from {@code SEntityVelocityPacket}s that 26.x no longer sends for attached
- * rockets (the client simulates the boost), so Sigma/Control simply yield to vanilla while a rocket is attached.
+ * rockets (the client simulates the boost), so Jello/Control simply yield to vanilla while a rocket is attached.
  * Upstream non-NCP sneak climbed (an inverted branch); it descends here.
  * <p>Elytra exist from 1.9: enabling it in a world on an older server (ViaFabricPlus) says so and turns it off.
  */
@@ -63,7 +63,7 @@ public class ElytraFly extends Module {
     public ElytraFly() {
         super(ModuleCategory.MOVEMENT, "ElytraFly", "Better elytra flying");
         this.registerSetting(new BooleanSetting("NCP", "Bypass NCP", true));
-        this.registerSetting(this.mode = new ModeSetting("Mode", "How to fly", 0, "Sigma", "Control", "Pitch40", "Packet", "Bounce"));
+        this.registerSetting(this.mode = new ModeSetting("Mode", "How to fly", 0, "Jello", "Control", "Pitch40", "Packet", "Bounce"));
         this.registerSetting(new NumberSetting<>("Speed", "Control: horizontal speed", 1.8F, 0.1F, 5.0F, 0.1F)
                 .setHidden(() -> !this.isControlled()));
         this.registerSetting(new NumberSetting<>("Vertical speed", "Control: climb and descend speed", 1.0F, 0.1F, 3.0F, 0.1F)
@@ -89,7 +89,7 @@ public class ElytraFly extends Module {
         this.packetGliding = false;
         this.packetCooldown = 0;
         this.bouncing = false;
-        if (mc.player != null && mc.player.onGround() && "Sigma".equals(this.mode.getCurrentValue())) {
+        if (mc.player != null && mc.player.onGround() && "Jello".equals(this.mode.getCurrentValue())) {
             Vec3 motion = mc.player.getDeltaMovement();
             mc.player.setDeltaMovement(motion.x, 0.3994F, motion.z);
         }
@@ -135,7 +135,7 @@ public class ElytraFly extends Module {
         }
 
         switch (this.mode.getCurrentValue()) {
-            case "Sigma" -> {
+            case "Jello" -> {
             }
             case "Packet" -> {
                 this.packetTick(chest);
@@ -185,16 +185,16 @@ public class ElytraFly extends Module {
                     this.moveControl(event);
                 }
             }
-            case "Sigma" -> this.moveSigma(event);
+            case "Jello" -> this.moveSigma(event);
             default -> {
             }
         }
     }
 
-    /** Holding jump fires a rocket straight up every {@link #ROCKET_INTERVAL} ticks (Sigma mode). */
+    /** Holding jump fires a rocket straight up every {@link #ROCKET_INTERVAL} ticks (Jello mode). */
     @EventTarget
     public void onMotion(EventMotion event) {
-        if (!event.isPre() || mc.player == null || !"Sigma".equals(this.mode.getCurrentValue())) {
+        if (!event.isPre() || mc.player == null || !"Jello".equals(this.mode.getCurrentValue())) {
             return;
         }
 

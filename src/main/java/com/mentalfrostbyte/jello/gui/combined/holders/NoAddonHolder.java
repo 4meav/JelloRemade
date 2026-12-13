@@ -5,12 +5,12 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.TitleScreen;
 
-/** The vanilla title screen used in NOADDONS mode, with Sigma's corner label. */
+/** The vanilla title screen used in NOADDONS mode, with Jello's corner label. */
 public class NoAddonHolder extends TitleScreen {
    @Override
    public void extractRenderState(GuiGraphicsExtractor graphics, int var2, int var3, float delta) {
       super.extractRenderState(graphics, var2, var3, delta);
-      graphics.text(this.font, "No Addons - SIGMA", 87, this.height - 10, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F));
+      graphics.text(this.font, "No Addons - JELLO", 87, this.height - 10, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F));
       // PORT: the old GL11 push/translate/scale wrapped a vanilla drawString, so it moves to the
       // vanilla pose stack.
       graphics.pose().pushMatrix();

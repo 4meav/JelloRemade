@@ -784,7 +784,7 @@ public final class ChainRunner implements PathListener {
                     } else {
                         Client client = Client.getInstance();
                         boolean handled = client.commandManager != null && client.commandManager.handleChatMessage(ChainStep.command(slot.step.target()));
-                        this.complete(handled, handled ? "Ran " + ChainStep.command(slot.step.target()) : "Not a Sigma command");
+                        this.complete(handled, handled ? "Ran " + ChainStep.command(slot.step.target()) : "Not a Jello command");
                     }
                 }
             }

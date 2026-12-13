@@ -60,7 +60,7 @@ public class LoadingScreen extends LoadingOverlay {
      */
     public static void loadTextures() {
         if (sigmaLogo == null) {
-            sigmaLogo = Resources.loadTexture("com/mentalfrostbyte/gui/resources/sigma/logo.png");
+            sigmaLogo = Resources.loadTexture("com/mentalfrostbyte/gui/resources/jello/logo_wide.png");
             back = Resources.loadTexture("com/mentalfrostbyte/gui/resources/loading/back.png");
             background = Resources.createScaledAndProcessedTexture2("com/mentalfrostbyte/gui/resources/loading/back.png", 0.25F, 25);
         }

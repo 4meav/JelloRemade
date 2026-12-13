@@ -24,7 +24,7 @@ public class PlaceholderScreen extends Screen {
     private final String title;
 
     public PlaceholderScreen() {
-        this("Sigma");
+        this("Jello");
     }
 
     public PlaceholderScreen(String title) {

@@ -20,7 +20,7 @@ final class GameMacroExecutor implements MacroExecutor {
             case MacroStep.SigmaCommand command -> {
                 CommandManager commands = Client.getInstance().commandManager;
                 if (commands == null || !commands.handleChatMessage(normalize(command.text()))) {
-                    throw new MacroException("Sigma commands are not available");
+                    throw new MacroException("Jello commands are not available");
                 }
             }
             case MacroStep.ServerCommand command -> connection().sendCommand(normalize(command.command()));

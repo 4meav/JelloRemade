@@ -65,7 +65,7 @@ public class SlimeChunks extends Module {
         if (seed.isEmpty()) {
             if (!this.warnedNoSeed) {
                 this.warnedNoSeed = true;
-                MinecraftUtil.addChatMessage("§f[§6Sigma§f]§7 SlimeChunks needs this server's seed: .seed <seed>");
+                MinecraftUtil.addChatMessage("§f[§6Jello§f]§7 SlimeChunks needs this server's seed: .seed <seed>");
             }
             return;
         }
