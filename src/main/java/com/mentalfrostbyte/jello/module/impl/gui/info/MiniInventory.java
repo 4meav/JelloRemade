@@ -1,0 +1,139 @@
+package com.mentalfrostbyte.jello.module.impl.gui.info;
+
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Your 27 backpack slots (not the hotbar) as a small glass 9 x 3 grid with the items and their counts, so you can
+ * check supplies without opening the inventory. View only: it never moves an item. "Only while sneaking" shows it
+ * while you hold sneak. Legit-safe. M6's "Inventory" HUD element is the 1.16-styled sibling; this is the Jello glass
+ * one, as a module.
+ */
+public class MiniInventory extends Module {
+    static final String ONLY_SNEAKING = "Only while sneaking";
+
+    public MiniInventory() {
+        super(ModuleCategory.GUI, "Mini Inventory", "Shows your backpack slots as a small grid");
+        this.registerSetting(new BooleanSetting(ONLY_SNEAKING, "Shows the grid only while you sneak", false));
+        HudRegistry.register(new Grid(this));
+    }
+
+    /** The grid, a movable HUD element. */
+    static final class Grid implements SigmaHudElement {
+        private static final int COLUMNS = 9;
+        private static final int ROWS = 3;
+        private static final float PAD = 7.0F;
+        private static final float SLOT = 24.0F;
+        private static final float GAP = 3.0F;
+        private static final float ITEM = 18.0F;
+        private static final float WIDTH = PAD * 2 + COLUMNS * SLOT + (COLUMNS - 1) * GAP;
+        private static final float HEIGHT = PAD * 2 + ROWS * SLOT + (ROWS - 1) * GAP;
+
+        private final MiniInventory module;
+        private final Spring shown = new Spring(0.0F, Spring.SOFT_OMEGA);
+
+        Grid(MiniInventory module) {
+            this.module = module;
+        }
+
+        @Override
+        public String id() {
+            return "sigma.inventory.mini";
+        }
+
+        @Override
+        public String displayName() {
+            return "Mini inventory";
+        }
+
+        @Override
+        public Anchor defaultAnchor() {
+            return Anchor.BOTTOM_CENTER;
+        }
+
+        /**
+         * Just above the hotbar, the XP bar and two rows of hearts and armour (about 56 GUI pixels), whatever the GUI
+         * scale.
+         */
+        @Override
+        public int defaultOffsetY() {
+            return (int) Math.ceil(56 * HudState.guiScale()) + 6;
+        }
+
+        @Override
+        public boolean isVisible() {
+            return InfoStyle.live(this.module);
+        }
+
+        @Override
+        public boolean hideInDebug() {
+            return true;
+        }
+
+        @Override
+        public Size size() {
+            float s = InfoStyle.scale();
+            return new Size((int) Math.ceil(WIDTH * s), (int) Math.ceil(HEIGHT * s));
+        }
+
+        @Override
+        public void render(float partialTicks) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null) {
+                return;
+            }
+            boolean editing = InfoStyle.editorOpen();
+            boolean wanted = editing || !this.module.getBooleanValueFromSettingName(ONLY_SNEAKING) || mc.player.isShiftKeyDown();
+            this.shown.target(wanted ? 1.0F : 0.0F);
+            float a = this.shown.get();
+            if (a < 0.01F) {
+                return;
+            }
+
+            float s = InfoStyle.scale();
+            InfoStyle.push(s);
+            try {
+                this.draw(mc, a);
+            } finally {
+                InfoStyle.pop();
+            }
+        }
+
+        private void draw(Minecraft mc, float a) {
+            InfoStyle.glass(0, 0, WIDTH, HEIGHT, 10.0F, a);
+            boolean items = a > 0.5F;
+            for (int row = 0; row < ROWS; row++) {
+                for (int column = 0; column < COLUMNS; column++) {
+                    float x = PAD + column * (SLOT + GAP);
+                    float y = PAD + row * (SLOT + GAP);
+                    UxRender.round(x, y, SLOT, SLOT, 5.0F, UxRender.alpha(0xFFFFFFFF, 0.06F * a));
+                    ItemStack stack = mc.player.getInventory().getItem(COLUMNS + row * COLUMNS + column);
+                    if (stack.isEmpty() || !items) {
+                        continue;
+                    }
+
+                    float inset = (SLOT - ITEM) / 2.0F;
+                    UxRender.item(stack, x + inset, y + inset, ITEM);
+                    if (stack.isDamageableItem() && stack.getDamageValue() > 0) {
+                        float left = 1.0F - (float) stack.getDamageValue() / stack.getMaxDamage();
+                        int color = left < 0.15F ? UxRender.RED : left < 0.3F ? UxRender.ORANGE : 0xFFFFFFFF;
+                        UxRender.round(x + 4, y + SLOT - 3.5F, (SLOT - 8) * left, 1.5F, 0.75F, UxRender.alpha(color, 0.9F * a));
+                    }
+                    if (stack.getCount() > 1) {
+                        String count = String.valueOf(stack.getCount());
+                        UxRender.text(UxRender.LIGHT12, x + SLOT - 1.5F - UxRender.width(UxRender.LIGHT12, count),
+                                y + SLOT - UxRender.height(UxRender.LIGHT12) + 1.0F, count, UxRender.alpha(0xFFFFFFFF, 0.95F * a));
+                    }
+                }
+            }
+        }
+    }
+}

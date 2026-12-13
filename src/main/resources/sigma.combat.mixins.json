@@ -3,6 +3,8 @@
 	"package": "com.mentalfrostbyte.mixin.combat",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"HudRestyleMixin",
+		"HudTitleAccessor",
 		"KeyMappingAccessor",
 		"MinecraftInvoker",
 		"dev.MinecraftM1DevMixin"

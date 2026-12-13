@@ -55,6 +55,11 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.TargetCard());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DurabilityHalo());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.SpawnProofing());
+			// Round-2 HUD (M1): Look info, Mini Inventory, Scoreboard/Titles restyles. Also in Jello Legit.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.LookInfo());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.MiniInventory());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.ScoreboardRestyle());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.TitlesRestyle());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -257,6 +262,10 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.TargetCard());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DurabilityHalo());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.hud.SpawnProofing());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.LookInfo());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.MiniInventory());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.ScoreboardRestyle());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.TitlesRestyle());
 
 		// PvP feel.
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.HitSounds());
