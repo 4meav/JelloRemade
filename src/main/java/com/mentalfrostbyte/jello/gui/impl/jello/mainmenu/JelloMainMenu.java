@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.impl.SwitchScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.altmanager.AltManagerScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Text;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
 import com.mentalfrostbyte.jello.managers.GuiManager;
@@ -30,6 +31,9 @@ public class JelloMainMenu extends CustomGuiScreen {
     private final Button realmsButton;
     private final Button optionsButton;
     private final Button altManagerButton;
+    /** C2: Jello Settings (client UI preferences); Jello only, Classic keeps its own menu. */
+    private final Button settingsButton;
+    private static final Texture SETTINGS_ICON = Resources.loadTexture("com/mentalfrostbyte/gui/resources/jello/icons/settings.png");
     private final Text version;
     private final Text copyright;
     private final TextButton switchButton;
@@ -95,6 +99,7 @@ public class JelloMainMenu extends CustomGuiScreen {
                 )
         );
         this.addToList(this.altManagerButton = new MainMenuButton(this, "Alt Manager", this.method13447(var17++), this.method13448(), 128, 128, Resources.altPNG, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())));
+        this.addToList(this.settingsButton = new MainMenuButton(this, "Jello Settings", this.method13447(var17++), this.method13448(), 128, 128, SETTINGS_ICON, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())));
         this.addToList(this.copyright = new Text(this, "Copyright", 10, this.getHeightA() - 31, font.getWidth(prod), 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), prod, font));
         this.addToList(this.version = new Text(this, "Version", this.getWidthA() - font.getWidth(version) - 9, this.getHeightA() - 31, 128, 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), version, font));
         this.copyright.shadow = true;
@@ -116,10 +121,12 @@ public class JelloMainMenu extends CustomGuiScreen {
         this.changelogButton.onClick((var1x, var2x) -> ((MainMenuScreen) this.getParent()).animateIn());
         this.switchButton.onClick((var1x, var2x) -> this.displayScreen(new SwitchScreen()));
         this.singleplayerButton.onClick((var1x, var2x) -> this.displayGUI(new SelectWorldScreen(Minecraft.getInstance().gui.screen())));
-        // PORT: vanilla server list (JelloPortalScreen and its version slider are dropped); mixin.menus adds the Sigma buttons.
+        // C2: GuiManager shows the Jello Multiplayer screen in place of vanilla's list unless Jello Settings turns it off
+        // (then vanilla's list, with the Jello Portal and mixin.menus' Sigma buttons).
         this.multiplayerButton.onClick((var1x, var2x) -> this.displayGUI(new JoinMultiplayerScreen(Minecraft.getInstance().gui.screen())));
         this.optionsButton.onClick((var1x, var2x) -> this.displayGUI(new OptionsScreen(Minecraft.getInstance().gui.screen(), Minecraft.getInstance().options)));
         this.altManagerButton.onClick((var1x, var2x) -> this.displayScreen(new AltManagerScreen()));
+        this.settingsButton.onClick((var1x, var2x) -> this.displayScreen(new JelloSettingsScreen()));
         this.realmsButton.onClick((var1x, var2x) -> this.method13443());
     }
 
@@ -173,7 +180,8 @@ public class JelloMainMenu extends CustomGuiScreen {
     }
 
     private int method13447(int var1) {
-        return this.getWidthA() / 2 - 305 + var1 * 128 + var1 * -6;
+        // C2: six buttons now (Jello Settings added): the row stays centred, 3 px right as 1.16's five-button row.
+        return this.getWidthA() / 2 - 366 + var1 * 128 + var1 * -6;
     }
 
     private int method13448() {

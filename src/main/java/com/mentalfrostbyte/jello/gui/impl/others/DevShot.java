@@ -239,6 +239,26 @@ public final class DevShot {
             }
             case "multiplayer" -> mc.gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new TitleScreen()));
             case "options" -> mc.gui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(new TitleScreen(), mc.options));
+            case "multiplayer-edit" -> {
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new TitleScreen()));
+                later(() -> {
+                    var screen = com.mentalfrostbyte.jello.gui.impl.jello.multiplayer.JelloMultiplayerScreen.instance();
+                    if (screen != null) {
+                        screen.editSelected();
+                    }
+                });
+            }
+            case "jsettings", "jsettings-interface", "jsettings-notifications", "jsettings-about" -> {
+                mc.gui.setScreen(new TitleScreen());
+                var settings = new com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen();
+                settings.showCategory(switch (name) {
+                    case "jsettings-interface" -> 1;
+                    case "jsettings-notifications" -> 2;
+                    case "jsettings-about" -> 3;
+                    default -> 0;
+                });
+                Client.getInstance().guiManager.handleScreen(settings);
+            }
             case "disconnected" -> mc.gui.setScreen(new net.minecraft.client.gui.screens.DisconnectedScreen(new TitleScreen(),
                     Component.translatable("connect.failed"), Component.literal("Connection refused: no further information")));
             default -> LOGGER.warn("Unknown screen {}", name);

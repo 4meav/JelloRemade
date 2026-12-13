@@ -502,3 +502,22 @@ Measured with JFR before changing anything. Visuals and behaviour stay the same.
   - The name and the four settings are unchanged, and so is the `sigma.infohud` block (the coordinates).
   - The player model is a new HUD element, `sigma.infohud.player` ("Player Model", 384 x 440, bottom left), described in `InfoHudPlayerModel`'s javadoc.
   - Its default HUD look differs from 1.16, so lane V's jello-world static shots (Info HUD is a default module there) change.
+## Lane C2: Jello Multiplayer screen and Jello Settings, 2026-12-13
+- **GuiManager (lane C1's file, two small additions):** `registerJello` maps vanilla's `JoinMultiplayerScreen` to `gui.impl.jello.multiplayer.JelloMultiplayerScreen` (display name "Jello Multiplayer"). `replacementFactory` returns null for `JoinMultiplayerScreen` while `JelloUiPrefs.customMultiplayer()` is off, so vanilla's list shows. Classic mode registers nothing new and keeps vanilla's list.
+- **Effects on the Via lane:**
+  - The Jello Multiplayer screen has no Jello Portal version slider, and no ViaFabricPlus per-server pin in its Edit dialog. A ViaFabricPlus user gets both back by turning "Jello Multiplayer" off in Jello Settings (vanilla's list then shows with the portal).
+  - `ViaDevCheck` flows that open `JoinMultiplayerScreen` in Jello mode and expect `mc.gui.screen() instanceof JoinMultiplayerScreen` now get the Sigma host, unless the switch is off. Not changed here (Via lane's file).
+- **Config (C2 keys):**
+  - `sigma5/config.json` gains `"jelloUi": {"customMultiplayer": bool, "multiplayerSort": int}` (`JelloUiPrefs`).
+  - New file `sigma5/server-history.json`: per server, the time played, when it was last left, and the last position and dimension. Recorded from this version on by `ServerHistory`, which is installed from `AccountManager.init` and uses Fabric `ClientPlayConnectionEvents`, `END_CLIENT_TICK` and `CLIENT_STOPPING`. A server with no record shows none of these fields.
+- **Read-only use of other lanes' APIs (no edits):**
+  - `ProfileManager.current().findForServer(ip)`, for the "Profile · X" chip and the "On join" line.
+  - `FriendManager.isFriend`, for the green rings on friends' heads.
+  - `KeyManager.getKeybindFor(SPOTLIGHT_SCREEN)` and `PaletteIndex.keyLabel`, for the Spotlight key row.
+  - `UxStore.pillTotems/pillToggles` and their setters, for the status pill rows.
+  - The `GuiManager` blur getters and setters, and `isVanillaTitleScreen/setVanillaTitleScreen`.
+  - `UxRender` shapes.
+- **Main menu (C2):**
+  - The Jello main menu row has a sixth round button, "Jello Settings" (new icon `assets/sigma/gui/jello/icons/settings.png`, sliders, drawn in the style of the other icons). The row starts at `width/2 - 366` instead of `- 305`, so it stays centred.
+  - The jello-menus `mainmenu` reference shot from 1.16 no longer matches (intentional).
+- **DevShot:** new screen names `jsettings` (plus `jsettings-interface`, `-notifications`, `-about`) and `multiplayer-edit` (the Edit dialog on the selected server). `multiplayer` now shows the Jello Multiplayer screen in Jello mode.
