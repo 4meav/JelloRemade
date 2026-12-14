@@ -1,6 +1,6 @@
 # Mods bundled with Jello
 
-Jello's jar carries the four mods below. Each is nested as its own jar (Fabric jar-in-jar under `META-INF/jars/`), **unmodified**, exactly as its authors published it on Modrinth.
+Jello's jar carries the four performance mods below. (The Visuals page's mods, Continuity, Entity Texture Features, Nuit and Nuit Interop, are bundled the same way; their licences are next to this file.) Each performance mod is nested as its own jar (Fabric jar-in-jar under `META-INF/jars/`), **unmodified**, exactly as its authors published it on Modrinth.
 - Jello does not change, shade, rename or rebuild any of them.
 - A copy you install in your `mods` folder always loads in place of the bundled one.
 - They are listed in Jello Settings › Performance. That page drives each mod's own config switches where the mod has them.

@@ -60,6 +60,11 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.MiniInventory());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.ScoreboardRestyle());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.TitlesRestyle());
+			// Small HUD items (M1): Speedometer, Day Counter, Direction, Toggle Sneak. Also in Jello Legit.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.Speedometer());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.DayCounter());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.Direction());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.ToggleSneak());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -267,6 +272,10 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.MiniInventory());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.ScoreboardRestyle());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.TitlesRestyle());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.Speedometer());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.DayCounter());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.Direction());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.ToggleSneak());
 
 		// PvP feel.
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.HitSounds());

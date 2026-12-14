@@ -42,7 +42,8 @@ import java.nio.file.Path;
  *   <li>{@code -Dsigma.c2.shotSeq=mainmenu,altmanager,...}: one screenshot per screen in one run; {@code shot} is then a
  *   directory and the files are {@code <mode>-<W>x<H>-s<guiScale>-<screen>.png}. Screens: {@code mainmenu changelog
  *   altmanager altmanager-add multiplayer options disconnected directlogin jsettings jsettings-interface
- *   jsettings-notifications jsettings-performance jsettings-performance-off jsettings-performance-on jsettings-about}. {@code -Dsigma.c2.shotStep=<ms>} per screen
+ *   jsettings-notifications jsettings-performance jsettings-performance-off jsettings-performance-on jsettings-visuals
+ *   jsettings-about}. {@code -Dsigma.c2.shotStep=<ms>} per screen
  *   (default 3000).</li>
  * </ul>
  * Called every client tick from {@code mixin.menus.MinecraftDevShotMixin}. Remove once lane V's capture runner is on main.
@@ -250,7 +251,7 @@ public final class DevShot {
                 });
             }
             case "jsettings", "jsettings-interface", "jsettings-notifications", "jsettings-performance", "jsettings-performance-off",
-                 "jsettings-performance-on", "jsettings-about" -> {
+                 "jsettings-performance-on", "jsettings-visuals", "jsettings-about" -> {
                 // -off / -on turn every bundled mod's own switches off or back on for the next launch (as unticking them
                 // does), then show the Performance page: "After restart" and the restart bar, then back to how it launched.
                 if (name.startsWith("jsettings-performance-")) {
@@ -263,8 +264,9 @@ public final class DevShot {
                 settings.showCategory(switch (name) {
                     case "jsettings-interface" -> 1;
                     case "jsettings-notifications" -> 2;
-                    case "jsettings-performance", "jsettings-performance-off", "jsettings-performance-on" -> 3;
-                    case "jsettings-about" -> 4;
+                    case "jsettings-performance", "jsettings-performance-off", "jsettings-performance-on" -> settings.categoryIndex("Performance");
+                    case "jsettings-visuals" -> settings.categoryIndex("Visuals");
+                    case "jsettings-about" -> settings.categoryIndex("About");
                     default -> 0;
                 });
                 Client.getInstance().guiManager.handleScreen(settings);

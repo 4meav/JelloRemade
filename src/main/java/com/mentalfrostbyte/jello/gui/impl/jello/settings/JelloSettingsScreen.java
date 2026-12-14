@@ -52,6 +52,7 @@ import org.newdawn.slick.TrueTypeFont;
  *   <li>Performance (lane F2): the speed-up mods bundled in Jello's jar ({@link PerformanceMods}), with FPS, memory and
  *   how long the launch took. Each mod's check drives its own config switches for the next launch; Sodium has none and
  *   is always on. A bar offers to close the game when a change waits for a restart.</li>
+ *   <li>Visuals (lane M3): OptiFine-style options, drawn by {@link VisualsPage}.</li>
  *   <li>About: the versions, the settings folder and the credits.</li>
  * </ul>
  * Not shown, because the setting does not exist: a "Main menu" category (the menu has no background or particle
@@ -138,6 +139,8 @@ public class JelloSettingsScreen extends Screen {
         boolean resettable;
         /** Height kept free at the card's bottom while a restart is pending (Performance's restart bar); 0 for none. */
         int footer;
+        /** A page that draws its own content instead of rows (Visuals). */
+        @Nullable VisualsPage page;
         /** Where the rows end, from the card's top. */
         int bottom;
 
@@ -319,6 +322,9 @@ public class JelloSettingsScreen extends Screen {
         }
         performance.rows.add(new Row(Kind.NOTE, "Bundled unmodified. A copy in your mods folder loads instead.", ""));
         performance.footer = this.barUp + this.m(4, 8);
+
+        Category visuals = this.category("Visuals", "OptiFine-style options. Resource packs made for OptiFine work too.");
+        visuals.page = new VisualsPage();
 
         Category about = this.category("About", "This client, and where its settings live.");
         Row client = new Row(Kind.INFO, "Jello", "Client version");
@@ -562,6 +568,10 @@ public class JelloSettingsScreen extends Screen {
 
     /** Places a category's rows and makes the checks of its toggles (shown only while it is the current one). */
     private void layout(Category category) {
+        if (category.page != null) {
+            category.bottom = this.rowsTop + category.page.measure(this.k, this.contentRight - this.contentX);
+            return;
+        }
         int y = this.rowsTop;
         List<Row> rows = category.rows;
         for (int i = 0; i < rows.size(); i++) {
@@ -687,6 +697,16 @@ public class JelloSettingsScreen extends Screen {
         this.menuPreview = null;
     }
 
+    /** The index of the category called {@code name}, or -1 (for {@code DevShot} and the dev checks). */
+    public int categoryIndex(String name) {
+        for (int i = 0; i < this.categories.size(); i++) {
+            if (this.categories.get(i).name.equals(name)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /** Shows the category at {@code index} without the fade; also used by {@code DevShot}. */
     public void showCategory(int index) {
         this.select(index);
@@ -766,6 +786,9 @@ public class JelloSettingsScreen extends Screen {
         }
         if (mouseY < this.cardY || mouseY >= this.cardY + this.viewBottom(category)) {
             return false;
+        }
+        if (category.page != null) {
+            return category.page.click(mouseX, mouseY);
         }
         int scrolled = Math.round(this.scroll);
         for (Row row : category.rows) {
@@ -874,6 +897,9 @@ public class JelloSettingsScreen extends Screen {
                 fit(this.descriptionFont, category.description, headWidth), UxRender.alpha(SUB, alpha));
         if (stats) {
             this.drawStats(this.contentRight - this.statsWidth(), this.cardY + this.headingY + dy, alpha);
+        }
+        if (category.page != null) {
+            category.page.draw(this.contentX, this.cardY + this.rowsTop + dy, alpha, this.mouseX, this.mouseY, !this.alertOpen());
         }
         List<Row> rows = category.rows;
         for (int i = 0; i < rows.size(); i++) {

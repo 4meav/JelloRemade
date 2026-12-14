@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
@@ -22,10 +23,22 @@ import net.minecraft.world.item.ItemStack;
 public class MiniInventory extends Module {
     static final String ONLY_SNEAKING = "Only while sneaking";
 
+    private final Grid grid = new Grid(this);
+
     public MiniInventory() {
         super(ModuleCategory.GUI, "Mini Inventory", "Shows your backpack slots as a small grid");
         this.registerSetting(new BooleanSetting(ONLY_SNEAKING, "Shows the grid only while you sneak", false));
-        HudRegistry.register(new Grid(this));
+        HudRegistry.register(this.grid);
+    }
+
+    /**
+     * The height, with a gap, that the grid takes above the hotbar: while it is on, unmoved and in that default place
+     * (not beside the hotbar). 0 otherwise. The Speedometer starts above it.
+     */
+    static int heightAboveHotbar() {
+        Client client = Client.getInstance();
+        MiniInventory module = client == null ? null : client.getModule(MiniInventory.class);
+        return module == null || !module.grid.isVisible() ? 0 : module.grid.heightAboveHotbar();
     }
 
     /**
@@ -112,6 +125,15 @@ public class MiniInventory extends Module {
             float fit = Math.min(1.0F, (screenW - MARGIN - left) / (WIDTH * s));
             int width = (int) Math.ceil(WIDTH * s * fit);
             return new Place(Math.round(left) - (screenW - width) / 2, 6, fit, fit < MIN_FIT);
+        }
+
+        int heightAboveHotbar() {
+            Place place = this.place();
+            int aboveHotbar = (int) Math.ceil(ITEM_NAME_GUI * HudState.guiScale()) + 4;
+            if (HudLayoutStore.getOverride(this.id()) != null || place.hidden() || place.offsetY() != aboveHotbar) {
+                return 0;
+            }
+            return (int) Math.ceil(HEIGHT * InfoStyle.scale()) + 6;
         }
 
         @Override

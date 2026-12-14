@@ -96,8 +96,10 @@ public final class M1DevCheck {
     private static final @Nullable String OUT_DIR = System.getenv("SIGMA_M1_TEST_OUT");
     /** {@code SIGMA_M1_TEST=window}: the Mini inventory, Break ring and chest shots at 854 x 480 and 1920 x 1080. */
     private static final boolean WINDOW_SCENE = "window".equals(System.getenv("SIGMA_M1_TEST"));
-    /** {@code SIGMA_M1_TEST=hud} (or {@code window}): only the round-2 HUD scene ({@link M1HudScene}), for its screenshots. */
-    private static final boolean HUD_SCENE = "hud".equals(System.getenv("SIGMA_M1_TEST")) || WINDOW_SCENE;
+    /** {@code SIGMA_M1_TEST=small}: Speedometer, Day Counter, Direction and Toggle Sneak, on the HUD and in the editor. */
+    private static final boolean SMALL_SCENE = "small".equals(System.getenv("SIGMA_M1_TEST"));
+    /** {@code SIGMA_M1_TEST=hud} (or {@code window}, {@code small}): only an HUD scene ({@link M1HudScene}), for its screenshots. */
+    private static final boolean HUD_SCENE = "hud".equals(System.getenv("SIGMA_M1_TEST")) || WINDOW_SCENE || SMALL_SCENE;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
 
     private enum Phase { START, LOADING, SETTLE, RUN, DONE }
@@ -261,6 +263,10 @@ public final class M1DevCheck {
     private static void plan() {
         if (WINDOW_SCENE) {
             M1HudScene.planWindows();
+            return;
+        }
+        if (SMALL_SCENE) {
+            M1HudScene.planSmallItems();
             return;
         }
         if (HUD_SCENE) {
@@ -927,6 +933,10 @@ public final class M1DevCheck {
             }
         }
         return -1;
+    }
+
+    static <T extends Module> T module(Class<T> type) {
+        return Client.getInstance().getModule(type);
     }
 
     static void enable(Class<? extends Module> type) {

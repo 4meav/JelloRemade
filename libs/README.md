@@ -50,3 +50,16 @@ Each jar's SHA-512 matched Modrinth's at download time. The `.sha256` files hold
 - **Dev runs:** `-PwithPerfMods` (or `=all`) adds all four to `runClient`; `-PwithPerfMods=lithium,immediatelyfast` adds only those. `-PwithSodium` still adds Sodium alone. Without the flag, `runClient` runs without them (as before), so other lanes' captures don't change.
 - **A user's own copy wins:** a mod in `mods/` is a root mod and loads instead of the nested one (Fabric Loader picks root mods first), so each can be updated or replaced, which the LGPL asks for.
 - **One setting changed, not the jar:** `fabric.mod.json` sets `custom."lithium:options"."mixin.entity.collisions.movement": false`. Lithium's movement collision code replaces `Entity.collideBoundingBox` and skips our `EventBlockCollision` hook, which Jesus, AntiCactus and the Phase modes use.
+
+## OptiFine-style visuals mods (lane M3), approved 2026-12-13
+Bundling approved by the integrator; the download approved by the user in M3's session. Each jar was checked against Modrinth's published SHA-512 at download; `verifyVendoredLibs` re-checks the `.sha256` files on every build. All four are **shipped unmodified**, nested jar-in-jar (`include`), and `localRuntime` so `runClient` has them (`-PnoVisualsMods` runs without). A copy the player puts in `mods/` wins over the nested one (root mods first). The Visuals page in Jello Settings drives their own config files (`com.mentalfrostbyte.jello.optivisuals.VisualsMods`); on the first start with a bundled copy their features are turned off once, as vanilla looks.
+
+| File | Size | Licence | Modrinth (project / version) | Source of this exact version |
+|---|---|---|---|---|
+| `continuity-3.0.1+26.3.jar` | 1,002,033 B | LGPL-3.0-only (`licenses/continuity-LGPL-3.0.txt`, the jar's own `LICENSE_continuity`) | `1IjD5062` / `Jt2sCWTQ` | <https://github.com/PepperCode1/Continuity/tree/fe34da420aa188c92a5d3e325b12742d56c88474> (branch `26.3/dev`, "Port to 26.3"; there is no tag for this version) |
+| `entity_texture_features-7.2.9-26.3-fabric.jar` | 808,641 B | LGPL-3.0 (`licenses/entity_texture_features-LGPL-3.0.txt`, the repo's LICENSE at `v7.2.9`; the jar has none) | `BVzZfTc1` / `vkh5x5qi` | <https://github.com/Traben-0/Entity_Texture_Features/tree/v7.2.9> |
+| `nuit-fabric-1.0.0+mc26.3.jar` | 797,705 B | MIT (`licenses/nuit-MIT.txt`, the repo's LICENSE at the tag) | `YBz7DOs8` / `HWRWbb4u` | <https://github.com/FlashyReese/nuit/tree/mc26.3-1.0.0> |
+| `nuit-interop-fabric-1.0.0+mc26.3.jar` | 771,911 B | MIT (`licenses/nuit-interop-MIT.txt`) | `HpdHOPOp` / `Dda2CG1t` | <https://github.com/FlashyReese/nuit-interop/tree/mc26.3-1.0.0> |
+
+- **LGPL-3.0 (Continuity, ETF), as for Baritone above:** ship the jars unmodified as separate nested jars (never shade or edit them); keep the licence texts plus `licenses/GPL-3.0.txt` in `META-INF/licenses/`; publish the corresponding source (the commit/tag above, as an archive) next to each release.
+- **Not bundled:** CIT Resewn (Continuation is a beta fork) and Polytone (its licence forbids it). The page drives a CIT Resewn the player installed (`citresewn`) and shows "Using Polytone" when Polytone is there; otherwise both say "Needs ... / install it yourself".
