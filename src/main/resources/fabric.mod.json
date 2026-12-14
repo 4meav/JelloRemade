@@ -12,7 +12,8 @@
 		"client": [
 			"com.mentalfrostbyte.SigmaMod",
 			"com.mentalfrostbyte.jello.gui.impl.jello.ux.UxClient",
-			"com.mentalfrostbyte.jello.cosmetics.CosmeticsClient"
+			"com.mentalfrostbyte.jello.cosmetics.CosmeticsClient",
+			"com.mentalfrostbyte.jello.gui.impl.jello.settings.PerformanceMods"
 		]
 	},
 	"mixins": [
@@ -58,5 +59,10 @@
 	},
 	"conflicts": {
 		"baritone-meteor": "*"
+	},
+	"custom": {
+		"lithium:options": {
+			"mixin.entity.collisions.movement": false
+		}
 	}
 }

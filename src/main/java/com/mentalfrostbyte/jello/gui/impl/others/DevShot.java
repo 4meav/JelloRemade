@@ -41,7 +41,9 @@ import java.nio.file.Path;
  *   <li>{@code -Dsigma.c2.shotConnect=host:port}: connects there first (a refused port shows the disconnected screen).</li>
  *   <li>{@code -Dsigma.c2.shotSeq=mainmenu,altmanager,...}: one screenshot per screen in one run; {@code shot} is then a
  *   directory and the files are {@code <mode>-<W>x<H>-s<guiScale>-<screen>.png}. Screens: {@code mainmenu changelog
- *   altmanager altmanager-add multiplayer options disconnected directlogin}. {@code -Dsigma.c2.shotStep=<ms>} per screen
+ *   altmanager altmanager-add multiplayer options disconnected directlogin jsettings jsettings-interface
+ *   jsettings-notifications jsettings-performance jsettings-performance-off jsettings-performance-on jsettings-visuals
+ *   jsettings-about}. {@code -Dsigma.c2.shotStep=<ms>} per screen
  *   (default 3000).</li>
  * </ul>
  * Called every client tick from {@code mixin.menus.MinecraftDevShotMixin}. Remove once lane V's capture runner is on main.
@@ -248,12 +250,21 @@ public final class DevShot {
                     }
                 });
             }
-            case "jsettings", "jsettings-interface", "jsettings-notifications", "jsettings-visuals", "jsettings-about" -> {
+            case "jsettings", "jsettings-interface", "jsettings-notifications", "jsettings-performance", "jsettings-performance-off",
+                 "jsettings-performance-on", "jsettings-visuals", "jsettings-about" -> {
+                // -off / -on turn every bundled mod's own switches off or back on for the next launch (as unticking them
+                // does), then show the Performance page: "After restart" and the restart bar, then back to how it launched.
+                if (name.startsWith("jsettings-performance-")) {
+                    for (var mod : com.mentalfrostbyte.jello.gui.impl.jello.settings.PerformanceMods.Mod.values()) {
+                        com.mentalfrostbyte.jello.gui.impl.jello.settings.PerformanceMods.set(mod, name.endsWith("-on"));
+                    }
+                }
                 mc.gui.setScreen(new TitleScreen());
                 var settings = new com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen();
                 settings.showCategory(switch (name) {
                     case "jsettings-interface" -> 1;
                     case "jsettings-notifications" -> 2;
+                    case "jsettings-performance", "jsettings-performance-off", "jsettings-performance-on" -> settings.categoryIndex("Performance");
                     case "jsettings-visuals" -> settings.categoryIndex("Visuals");
                     case "jsettings-about" -> settings.categoryIndex("About");
                     default -> 0;

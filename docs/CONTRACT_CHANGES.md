@@ -708,6 +708,20 @@ By the user's request ("We are now only Jello client"). Player-visible text and 
 - **Bundled profiles** (`assets/sigma/profiles`, 7 of 8): Spammer's unused message "Use Sigma Client, it's free ! %r" is deleted. Spammer is not registered, so nothing reads its entry; no replacement line is needed. Old LibreCraft's Spammer message ("/ping") never mentioned Sigma and is unchanged. Intave, Old Hypixel and Old Minemenclub picked GamePlay's AutoL Mode "Sigmeme" and now pick "Basic". All eight still parse.
 - **GamePlay** (M7): AutoL mode "Sigmeme" is removed, along with its list (Sigma ads, puns and Sigma community plugs) and the Jello-only BlockFly line. A saved "Sigmeme" loads as "Basic", the default (`ModeSetting` falls back for an unknown value). The Miniblox list loses its 8 Sigma Rebase lines (developer credits, GitHub link, plugs) and keeps the other 18. The Cubecraft rewrite of "sigma" to full-width "ＳＩＧＭＡ" is gone; only the Sigma lines needed it. "Penshen" is unchanged.
 
+## Lane F2: bundled performance mods and Jello Settings › Performance, 2026-12-13
+- **build.gradle (frozen contract file):**
+  - `vendoredJars` gains `lithium-fabric-0.26.6+mc26.3.jar`, `ferritecore-9.0.0-fabric.jar` and `ImmediatelyFast-Fabric-1.17.1+26.3.jar` (each with a `.sha256`; `verifyVendoredLibs` checks them).
+  - Sodium, Lithium, FerriteCore and ImmediatelyFast are `include`d (jar-in-jar, unmodified). Sodium stays `compileOnly` for the `@Pseudo` compat hook. The release jar now nests them under `META-INF/jars/`.
+  - New property `-PwithPerfMods[=all|id,id]` adds them to `runClient` (`localRuntime`). Without it, dev runs load none of them, as before; `-PwithSodium` still adds Sodium alone.
+  - The existing `jar { from('libs/licenses') }` ships the new licence files and `BUNDLED-MODS.md` in `META-INF/licenses/`.
+- **fabric.mod.json (frozen contract file):**
+  - New `"custom": {"lithium:options": {"mixin.entity.collisions.movement": false}}`. Lithium reads it at launch and leaves `Entity.collideBoundingBox` alone, so E15 `EventBlockCollision` (`core/BlockCollisionsMixin`) keeps firing for the player's moves. Jesus, AntiCactus and the Phase modes depend on it. Any lane adding Lithium-sensitive hooks: check them with `-PwithPerfMods=lithium`.
+  - A third `client` entrypoint, `jello.gui.impl.jello.settings.PerformanceMods`: notes which bundled mods Jello turned off at launch and the launch time (JVM start to the first screen after the loading overlay), via `ClientTickEvents.END_CLIENT_TICK`.
+- **Load order and replacement:** a copy of any of the four in `mods/` loads instead of the nested one (root mods win in Fabric Loader). Nested mods cannot be unloaded from inside the game; real on/off is left for the Jello Launcher (`-Dfabric.debug.disableModIds`).
+- **Config files Jello may write (only when the player unticks a mod):** `config/lithium.properties` (every top-level `mixin.*` group false), `config/ferritecore.mixin.properties` (every option false), `config/immediatelyfast.json` (the 8 regular features false). The previous values are kept in the new `sigma5/performance-mods.json` and put back when the mod is ticked again. Sodium has no off switch and shows "Always on".
+- **Jello Settings (C2's screen):** new category "Performance" between Notifications and About (M3's Visuals goes after it; the integrator merges). Row kinds `STATS` and `MOD` added; a category can keep a footer free (`Category.footer`) for the restart bar. "Restart now" asks, then closes the game (`Minecraft.stop()`), since the game cannot start itself again.
+- **DevShot:** new name `jsettings-performance`; `jsettings-about` is now category index 4.
+- **Effects on other lanes:** with the mods loaded, ImmediatelyFast batches HUD and GUI drawing and Sodium replaces terrain rendering. Lane F2's parity run (Click GUI, Jello Settings, main menu, Spotlight, blur) is reported in the F2 hand-in.
 ## CR-M1-11: four small HUD items (M1, 2026-12-13)
 - **Registry (frozen contract):** `ModuleRegistry` registers `gui.info.Speedometer`, `DayCounter`, `Direction` and
   `ToggleSneak` in the Jello list (after Titles Restyle) and in the Jello Legit list (after Titles Restyle, in "HUD and
@@ -756,3 +770,24 @@ The integrator's task, from the approved mockup (Jello Settings: Visuals). New M
   covered M1's Speedometer at 854x480 (Armor, Saturation, Cooldowns and the Speedometer crowd that spot). Saved
   `hud.json` layouts keep where the user put it.
 - `HudCapture` gains `SIGMA_HUD_CAPTURE_MODE=clickgui` (dev only).
+
+## Lane F2: merge of main c0ead9d (M1, M7, M3) into the performance-mods branch, 2026-12-13
+- **fabric.mod.json:** the `client` entrypoints keep M7's `jello.cosmetics.CosmeticsClient` and add F2's `jello.gui.impl.jello.settings.PerformanceMods` after it. The `custom."lithium:options"` block is unchanged. M3 and M7 added no other keys there.
+- **build.gradle** (merged by git; checked):
+  - `vendoredJars` has both lists: F2's Lithium, FerriteCore and ImmediatelyFast, and M3's Continuity, ETF, Nuit and Nuit Interop.
+  - Both dependency blocks are present, with both switches: `-PwithPerfMods` (F2's four are off in dev runs unless asked for) and `-PnoVisualsMods` (M3's four are on in dev runs unless turned off).
+  - A normal `./gradlew build` nests all eight under `META-INF/jars/`, each byte-identical to `libs/`, and their licences under `META-INF/licenses/`.
+- **libs/README.md:** both sections kept, F2's "Bundled performance mods", then M3's "OptiFine-style visuals mods".
+- **JelloSettingsScreen:**
+  - The category order is Screens, Interface, Notifications, Performance, Visuals, About.
+  - `Category` keeps both `footer` (F2's restart bar) and `page` (M3's `VisualsPage`), and M3's `categoryIndex(String)` is kept.
+  - M3's page now gets `!alertOpen()` (no hover while either the vanilla-menu or the restart alert is open) in place of `!vanillaMenuAlert.isHovered()`.
+- **DevShot:**
+  - `jsettings-visuals` and M3's lookup of About by name are kept.
+  - `jsettings-performance` (and `-off`/`-on`) now finds its page with `categoryIndex("Performance")` too, so no index is hard-coded.
+- **libs/licenses/BUNDLED-MODS.md** says it lists the four performance mods and points to the visuals mods' licences beside it.
+- **Checked after the merge:**
+  - `./gradlew build -x test` passes.
+  - The Performance and Visuals pages were shot at 1920x1080 and 854x480 with all eight mods loaded; all six categories fit the sidebar at 854x480.
+  - With `-PwithPerfMods` and M3's mods, the M2 in-world check (Jesus, AntiCactus, Phase) passes 4/4, and Lithium still force-disables its movement collision mixin.
+  - No mixin errors. The only mixin line is a WARN: ETF's optional Iris mixin cannot load `net.irisshaders.iris.layer.OuterWrappedRenderType`, because Iris is not installed. It is not new with F2's mods: it was absent from F2's pre-merge runs with all four performance mods.

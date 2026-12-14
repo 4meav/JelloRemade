@@ -33,9 +33,23 @@ Each jar was checked against its source's published SHA-512 at download time. `v
 
 | File | Source | Use | Shipped? |
 |---|---|---|---|
-| `sodium-fabric-0.9.4+mc26.3.jar` (1,918,734 B) | Modrinth, project `AANobbMI`, version `WpLMZKBh` | `compileOnly` for lane A's `@Pseudo` Sodium XRay hook; `-PwithSodium` adds it to `runClient` | No |
+| `sodium-fabric-0.9.4+mc26.3.jar` (1,918,734 B) | Modrinth, project `AANobbMI`, version `WpLMZKBh` | `compileOnly` for lane A's `@Pseudo` Sodium XRay hook; `-PwithSodium` adds it to `runClient` | Yes since lane F2 (below), nested via `include` |
 | `dev/ViaFabricPlus-5.1.4.jar` (10,420,655 B) | Modrinth, project `rIC2XJV4`, version `SEqOLZ4C` | `-PwithVia` adds it to `runClient` to test the reflective Via integration | No |
 | `net.raphimc:MinecraftAuth:5.0.2` + `net.lenni0451.commons:{httpclient,gson}:1.9.2` | Maven Central (resolved by Gradle, not vendored) | Microsoft login in the alt manager (lane C2) | Yes, nested via `include` (LGPL-3.0 / MIT) |
+
+## Bundled performance mods (lane F2), downloads approved by the user, 2026-12-13
+Each jar's SHA-512 matched Modrinth's at download time. The `.sha256` files hold the SHA-256 that `verifyVendoredLibs` checks on every build. The jars are nested **unmodified** (jar-in-jar, `include`): the nested copies in `build/libs/sigma-*.jar` are byte-identical to these files. Licences, authors and source links: `licenses/BUNDLED-MODS.md`. Jello Settings › Performance lists them.
+
+| File | Modrinth project / version | SHA-256 | Licence |
+|---|---|---|---|
+| `sodium-fabric-0.9.4+mc26.3.jar` (1,918,734 B) | `AANobbMI` / `WpLMZKBh` (mc26.3-0.9.4-fabric) | `eaabe835d00c45d27fecdaeb41f4a1d8b2152882619f8732b0f4a8c79667462f` | PolyForm Shield 1.0.0 (`licenses/sodium-PolyForm-Shield-1.0.0.md`) |
+| `lithium-fabric-0.26.6+mc26.3.jar` (924,614 B) | `gvQqBUqZ` / `W9og9eYF` (mc26.3-0.26.6-fabric) | `1105ac94bed633f32e5d79de00139dd2425dca322ba6da74550aceaa889695af` | LGPL-3.0 (`licenses/lithium-LGPL-3.0.txt`) |
+| `ferritecore-9.0.0-fabric.jar` (72,677 B) | `uXXizFIs` / `d5ddUdiB` (9.0.0-fabric) | `213966c72ed967acc7392beb28a866fba301ff56b9976c2e7801c2db7de6bf22` | MIT (`licenses/ferritecore-MIT.txt`) |
+| `ImmediatelyFast-Fabric-1.17.1+26.3.jar` (99,586 B) | `5ZwdcRci` / `3MP9UR23` (1.17.1+26.3-fabric) | `4b346661cd0811d98a6df8c9faeb8fafd9326ab88248430e8bec845ef1ff6dca` | LGPL-3.0 (`licenses/immediatelyfast-LGPL-3.0.txt`) |
+
+- **Dev runs:** `-PwithPerfMods` (or `=all`) adds all four to `runClient`; `-PwithPerfMods=lithium,immediatelyfast` adds only those. `-PwithSodium` still adds Sodium alone. Without the flag, `runClient` runs without them (as before), so other lanes' captures don't change.
+- **A user's own copy wins:** a mod in `mods/` is a root mod and loads instead of the nested one (Fabric Loader picks root mods first), so each can be updated or replaced, which the LGPL asks for.
+- **One setting changed, not the jar:** `fabric.mod.json` sets `custom."lithium:options"."mixin.entity.collisions.movement": false`. Lithium's movement collision code replaces `Entity.collideBoundingBox` and skips our `EventBlockCollision` hook, which Jesus, AntiCactus and the Phase modes use.
 
 ## OptiFine-style visuals mods (lane M3), approved 2026-12-13
 Bundling approved by the integrator; the download approved by the user in M3's session. Each jar was checked against Modrinth's published SHA-512 at download; `verifyVendoredLibs` re-checks the `.sha256` files on every build. All four are **shipped unmodified**, nested jar-in-jar (`include`), and `localRuntime` so `runClient` has them (`-PnoVisualsMods` runs without). A copy the player puts in `mods/` wins over the nested one (root mods first). The Visuals page in Jello Settings drives their own config files (`com.mentalfrostbyte.jello.optivisuals.VisualsMods`); on the first start with a bundled copy their features are turned off once, as vanilla looks.

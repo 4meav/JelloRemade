@@ -49,6 +49,9 @@ import org.newdawn.slick.TrueTypeFont;
  *   ({@code GuiManager.vanillaTitleScreen}), each with a live thumbnail of the screen itself, plus GUI blur.</li>
  *   <li>Interface: GPU-accelerated blur and menu blur ({@code GuiManager}), and the Spotlight key.</li>
  *   <li>Notifications: the status pill's totem pops and module toggles ({@code UxStore}).</li>
+ *   <li>Performance (lane F2): the speed-up mods bundled in Jello's jar ({@link PerformanceMods}), with FPS, memory and
+ *   how long the launch took. Each mod's check drives its own config switches for the next launch; Sodium has none and
+ *   is always on. A bar offers to close the game when a change waits for a restart.</li>
  *   <li>Visuals (lane M3): OptiFine-style options, drawn by {@link VisualsPage}.</li>
  *   <li>About: the versions, the settings folder and the credits.</li>
  * </ul>
@@ -90,7 +93,13 @@ public class JelloSettingsScreen extends Screen {
 
     private static final String OFF_SUB = "Off  ·  using Minecraft's screen";
 
-    private enum Kind { TOGGLE, HEADER, KEY, INFO, LINK, NOTE }
+    private static final int RUNNING = 0xFF2F9E5B;
+    private static final int WAITING = 0xFFB26A00;
+    private static final int STATS_FILL = 0xFFF4F8FE;
+    private static final int BAR_FILL = 0xFFFFF6E8;
+    private static final int BAR_INK = 0xFF7A4A00;
+
+    private enum Kind { TOGGLE, HEADER, KEY, INFO, LINK, NOTE, STATS, MOD }
 
     /** One row of a category; positions are relative to the card's top. */
     private static final class Row {
@@ -104,6 +113,8 @@ public class JelloSettingsScreen extends Screen {
         String value = "";
         String link = "";
         @Nullable Runnable action;
+        /** A Performance row's mod. */
+        PerformanceMods.@Nullable Mod mod;
         int y;
         int height;
         int checkY;
@@ -126,6 +137,8 @@ public class JelloSettingsScreen extends Screen {
         final String description;
         final List<Row> rows = new ArrayList<>();
         boolean resettable;
+        /** Height kept free at the card's bottom while a restart is pending (Performance's restart bar); 0 for none. */
+        int footer;
         /** A page that draws its own content instead of rows (Visuals). */
         @Nullable VisualsPage page;
         /** Where the rows end, from the card's top. */
@@ -154,6 +167,13 @@ public class JelloSettingsScreen extends Screen {
     private int resetX2;
     private int resetY = -1;
     private final Alert vanillaMenuAlert;
+    private final Alert restartAlert;
+    private @Nullable Category performance;
+    /** Whether the FPS, memory and launch strip fits beside Performance's heading; otherwise it is the first row. */
+    private boolean statsBeside;
+    private int restartX1;
+    private int restartX2;
+    private int restartY = -1;
     private @Nullable JelloCheck mainMenuBox;
     private @Nullable JelloMultiplayerScreen multiplayerPreview;
     private @Nullable MainMenuScreen menuPreview;
@@ -222,6 +242,18 @@ public class JelloSettingsScreen extends Screen {
     private int rise;
     private int hitUp;
     private int hitDown;
+    private TrueTypeFont statsFont;
+    private int statsPadX;
+    private int statsPadY;
+    private int statsGap;
+    private int statsCaptionY;
+    private int statsH;
+    private int statsRowGap;
+    private int versionGap;
+    private int barH;
+    private int barUp;
+    private int barPadX;
+    private int barR;
 
     public JelloSettingsScreen() {
         super("Jello Settings");
@@ -270,6 +302,27 @@ public class JelloSettingsScreen extends Screen {
                 UxStore::setPillToggles);
         notifications.rows.add(new Row(Kind.NOTE, "Toasts, chat lines and Do Not Disturb are in the Notifier module.", ""));
 
+        Category performance = this.category("Performance", "Speed-up mods built into Jello. Changes need a restart.");
+        this.performance = performance;
+        int besideRoom = this.contentRight - this.contentX - this.statsWidth() - this.textGap;
+        this.statsBeside = this.descriptionFont.getWidth(performance.description) <= besideRoom
+                && this.headingFont.getWidth(performance.name) <= besideRoom;
+        if (!this.statsBeside) {
+            performance.rows.add(new Row(Kind.STATS, "", ""));
+        }
+        for (PerformanceMods.Mod mod : PerformanceMods.Mod.values()) {
+            Row row = new Row(Kind.MOD, mod.title, PerformanceMods.switchable(mod) ? mod.description : mod.description + ". It has no off switch.");
+            row.mod = mod;
+            if (PerformanceMods.switchable(mod)) {
+                row.get = () -> PerformanceMods.wanted(mod);
+                row.set = on -> PerformanceMods.set(mod, on);
+                row.byDefault = true;
+            }
+            performance.rows.add(row);
+        }
+        performance.rows.add(new Row(Kind.NOTE, "Bundled unmodified. A copy in your mods folder loads instead.", ""));
+        performance.footer = this.barUp + this.m(4, 8);
+
         Category visuals = this.category("Visuals", "OptiFine-style options. Resource packs made for OptiFine work too.");
         visuals.page = new VisualsPage();
 
@@ -307,6 +360,17 @@ public class JelloSettingsScreen extends Screen {
                 this.mainMenuBox.method13705(false, false);
             }
             save();
+        });
+        // Minecraft cannot start itself again (the launcher does), so "Restart now" closes the game after asking.
+        this.addToList(this.restartAlert = new Alert(this, "restart", true, "Restart",
+                new AlertComponent(ComponentType.HEADER, "Restart Minecraft?", 50),
+                new AlertComponent(ComponentType.FIRST_LINE, "Jello closes the game so the", 15),
+                new AlertComponent(ComponentType.FIRST_LINE, "change can take effect. Start", 15),
+                new AlertComponent(ComponentType.FIRST_LINE, "it again from your launcher.", 40),
+                new AlertComponent(ComponentType.BUTTON, "Close game", 50)));
+        this.restartAlert.onPress(element -> {
+            save();
+            Minecraft.getInstance().stop();
         });
 
         this.multiplayerPreview = JelloMultiplayerScreen.preview();
@@ -411,6 +475,19 @@ public class JelloSettingsScreen extends Screen {
         this.rise = this.m(6, 10);
         this.hitUp = this.m(3, 4);
         this.hitDown = this.m(20, 28);
+
+        this.statsFont = this.light(18, 28);
+        this.statsPadX = this.m(12, 20);
+        this.statsPadY = this.m(6, 10);
+        this.statsGap = this.m(16, 30);
+        this.statsCaptionY = this.statsFont.getHeight() + this.m(1, 2);
+        this.statsH = this.statsPadY * 2 + this.statsCaptionY + this.sublineFont.getHeight();
+        this.statsRowGap = this.m(10, 16);
+        this.versionGap = this.m(6, 10);
+        this.barH = this.m(34, 50);
+        this.barUp = this.barH + this.m(12, 20);
+        this.barPadX = this.m(12, 18);
+        this.barR = this.m(7, 10);
     }
 
     /** {@code text} cut to {@code width} with "..."; the same string when it fits. */
@@ -428,7 +505,32 @@ public class JelloSettingsScreen extends Screen {
 
     /** The bottom of the scrolling content's window, from the card's top: above "Reset to defaults" when it is shown. */
     private int viewBottom(Category category) {
-        return category.resettable ? this.cardH - this.resetUp - this.m(4, 8) : this.cardH - this.m(10, 16);
+        if (category.resettable) {
+            return this.cardH - this.resetUp - this.m(4, 8);
+        }
+        // Performance keeps room for its restart bar only while a change waits for a restart.
+        return category.footer > 0 && PerformanceMods.anyPending() ? this.cardH - category.footer : this.cardH - this.m(10, 16);
+    }
+
+    private static final String[] STATS_CAPTIONS = {"FPS now", "Memory", "Last launch"};
+    /** The widest each value gets, so the strip keeps its size as the numbers change. */
+    private static final String[] STATS_WIDEST = {"999", "9,999 MB", "99.9 s"};
+
+    private int statsColumn(int i) {
+        return Math.max(this.statsFont.getWidth(STATS_WIDEST[i]), this.sublineFont.getWidth(STATS_CAPTIONS[i]));
+    }
+
+    private int statsWidth() {
+        int width = 2 * this.statsPadX + 2 * this.statsGap;
+        for (int i = 0; i < STATS_CAPTIONS.length; i++) {
+            width += this.statsColumn(i);
+        }
+        return width;
+    }
+
+    /** An alert is open: it takes the input. */
+    private boolean alertOpen() {
+        return this.vanillaMenuAlert.isHovered() || this.restartAlert.isHovered();
     }
 
     private int maxScroll(Category category) {
@@ -481,19 +583,26 @@ public class JelloSettingsScreen extends Screen {
             row.height = switch (row.kind) {
                 case HEADER -> this.headerRow;
                 case NOTE -> this.noteRow;
+                case STATS -> this.statsH + this.statsRowGap;
                 default -> row.thumb != THUMB_NONE ? this.thumbRow : this.rowH;
             };
             Row next = i + 1 < rows.size() ? rows.get(i + 1) : null;
-            row.hairline = row.kind != Kind.HEADER && row.kind != Kind.NOTE && next != null && next.kind != Kind.HEADER && next.kind != Kind.NOTE;
+            row.hairline = row.kind != Kind.HEADER && row.kind != Kind.NOTE && row.kind != Kind.STATS && next != null && next.kind != Kind.HEADER
+                    && next.kind != Kind.NOTE;
             int visual = row.thumb != THUMB_NONE ? this.thumbH : this.checkVisual;
             row.checkY = row.y + (visual - this.check) / 2;
-            if (row.kind == Kind.TOGGLE && row.get != null && row.set != null) {
+            if ((row.kind == Kind.TOGGLE || row.kind == Kind.MOD) && row.get != null && row.set != null) {
                 JelloCheck box = new JelloCheck(this, "setting " + category.name + " " + i, this.contentRight - this.check, this.cardY + row.checkY,
                         this.check);
                 box.method13705(row.get.getAsBoolean(), false);
                 Consumer<Boolean> set = row.set;
+                BooleanSupplier get = row.get;
                 box.onPress(element -> {
                     set.accept(box.method13703());
+                    if (get.getAsBoolean() != box.method13703()) {
+                        // Not applied (a mod's config could not be written): the check shows what is in effect.
+                        box.method13705(get.getAsBoolean(), false);
+                    }
                     save();
                 });
                 this.addToList(box);
@@ -643,7 +752,7 @@ public class JelloSettingsScreen extends Screen {
         if (super.onClick(mouseX, mouseY, mouseButton)) {
             return true;
         }
-        if (mouseButton != 0 || this.vanillaMenuAlert.isHovered()) {
+        if (mouseButton != 0 || this.alertOpen()) {
             return false;
         }
         // Categories.
@@ -667,6 +776,12 @@ public class JelloSettingsScreen extends Screen {
         if (this.resetY >= 0 && category.resettable && mouseY >= this.resetY - this.hitUp && mouseY <= this.resetY + this.hitDown
                 && mouseX >= this.resetX1 && mouseX <= this.resetX2) {
             this.resetCategory();
+            return true;
+        }
+        if (this.restartY >= 0 && category == this.performance && mouseY >= this.restartY - this.hitUp && mouseY <= this.restartY + this.hitDown
+                && mouseX >= this.restartX1 && mouseX <= this.restartX2) {
+            this.restartAlert.setFocused(true);
+            this.restartAlert.method13603(true);
             return true;
         }
         if (mouseY < this.cardY || mouseY >= this.cardY + this.viewBottom(category)) {
@@ -696,7 +811,7 @@ public class JelloSettingsScreen extends Screen {
     @Override
     public void voidEvent3(float amount) {
         super.voidEvent3(amount);
-        if (this.vanillaMenuAlert.isHovered()) {
+        if (this.alertOpen()) {
             return;
         }
         if (this.mouseX >= this.cardX + this.columnW && this.mouseX < this.cardX + this.cardW && this.mouseY >= this.cardY
@@ -714,9 +829,13 @@ public class JelloSettingsScreen extends Screen {
                 this.vanillaMenuAlert.method13603(false);
                 return;
             }
+            if (this.restartAlert.isHovered()) {
+                this.restartAlert.method13603(false);
+                return;
+            }
             save();
             Minecraft.getInstance().gui.setScreen(new TitleScreen());
-        } else if (!this.vanillaMenuAlert.isHovered() && (keyCode == 264 || keyCode == 265)) {
+        } else if (!this.alertOpen() && (keyCode == 264 || keyCode == 265)) {
             this.select(this.current + (keyCode == 264 ? 1 : -1));
         }
     }
@@ -770,12 +889,17 @@ public class JelloSettingsScreen extends Screen {
         if (clipped) {
             UxRender.clip(this.cardX + this.columnW, this.cardY, this.cardW - this.columnW, viewBottom);
         }
-        RenderUtil.drawString(this.headingFont, this.contentX, this.cardY + this.headingY + dy, fit(this.headingFont, category.name, width),
+        boolean stats = category == this.performance && this.statsBeside;
+        int headWidth = stats ? width - this.statsWidth() - this.textGap : width;
+        RenderUtil.drawString(this.headingFont, this.contentX, this.cardY + this.headingY + dy, fit(this.headingFont, category.name, headWidth),
                 UxRender.alpha(INK, alpha));
         RenderUtil.drawString(this.descriptionFont, this.contentX, this.cardY + this.descriptionY + dy,
-                fit(this.descriptionFont, category.description, width), UxRender.alpha(SUB, alpha));
+                fit(this.descriptionFont, category.description, headWidth), UxRender.alpha(SUB, alpha));
+        if (stats) {
+            this.drawStats(this.contentRight - this.statsWidth(), this.cardY + this.headingY + dy, alpha);
+        }
         if (category.page != null) {
-            category.page.draw(this.contentX, this.cardY + this.rowsTop + dy, alpha, this.mouseX, this.mouseY, !this.vanillaMenuAlert.isHovered());
+            category.page.draw(this.contentX, this.cardY + this.rowsTop + dy, alpha, this.mouseX, this.mouseY, !this.alertOpen());
         }
         List<Row> rows = category.rows;
         for (int i = 0; i < rows.size(); i++) {
@@ -795,7 +919,94 @@ public class JelloSettingsScreen extends Screen {
         } else {
             this.resetY = -1;
         }
+        if (category == this.performance) {
+            this.drawRestartBar(alpha);
+        } else {
+            this.restartY = -1;
+        }
         super.draw(alpha);
+    }
+
+    /** FPS now, memory in use and how long this launch took, in a tinted strip at {@code x, y}. */
+    private void drawStats(int x, int y, float alpha) {
+        UxRender.round(x, y, this.statsWidth(), this.statsH, this.barR, UxRender.alpha(STATS_FILL, alpha));
+        Runtime runtime = Runtime.getRuntime();
+        long usedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024L * 1024L);
+        long launch = PerformanceMods.launchMillis();
+        String[] values = {Integer.toString(Minecraft.getInstance().getFps()), String.format(Locale.ROOT, "%,d MB", usedMb),
+                launch < 0L ? "-" : String.format(Locale.ROOT, "%.1f s", launch / 1000.0)};
+        int cx = x + this.statsPadX;
+        for (int i = 0; i < values.length; i++) {
+            RenderUtil.drawString(this.statsFont, cx, y + this.statsPadY, values[i], UxRender.alpha(i == 0 ? ACCENT : INK, alpha));
+            RenderUtil.drawString(this.sublineFont, cx, y + this.statsPadY + this.statsCaptionY, STATS_CAPTIONS[i], UxRender.alpha(SUB, alpha));
+            cx += this.statsColumn(i) + this.statsGap;
+        }
+    }
+
+    /** While a mod's change waits for a restart: what changes, and "Restart now" (asks, then closes the game). */
+    private void drawRestartBar(float alpha) {
+        List<PerformanceMods.Mod> pending = PerformanceMods.pending();
+        if (pending.isEmpty()) {
+            this.restartY = -1;
+            return;
+        }
+        int x = this.contentX;
+        int top = this.cardY + this.cardH - this.barUp;
+        UxRender.round(x, top, this.contentRight - x, this.barH, this.barR, UxRender.alpha(BAR_FILL, alpha));
+        String link = "Restart now";
+        int textY = top + (this.barH - this.linkFont.getHeight()) / 2;
+        this.restartX2 = this.contentRight - this.barPadX;
+        this.restartX1 = this.restartX2 - this.linkFont.getWidth(link);
+        this.restartY = textY;
+        RenderUtil.drawString(this.linkFont, this.restartX1, textY, link, UxRender.alpha(this.linkColor(this.restartX1, this.restartX2, textY), alpha));
+        String message;
+        if (pending.size() == 1) {
+            PerformanceMods.Mod mod = pending.getFirst();
+            message = mod.title + (PerformanceMods.wanted(mod) ? " turns on" : " turns off") + " after a restart.";
+        } else {
+            StringBuilder names = new StringBuilder();
+            for (int i = 0; i < pending.size(); i++) {
+                names.append(i == 0 ? "" : i == pending.size() - 1 ? " and " : ", ").append(pending.get(i).title);
+            }
+            message = names + " change after a restart.";
+        }
+        RenderUtil.drawString(this.linkFont, x + this.barPadX, textY, fit(this.linkFont, message, this.restartX1 - this.textGap - x - this.barPadX),
+                UxRender.alpha(BAR_INK, alpha));
+    }
+
+    /**
+     * A Performance row's right side: its status, then its check or "Always on" for a mod without an off switch. Returns
+     * the status's left edge.
+     */
+    private int drawModSide(Row row, int sideTop, float alpha) {
+        PerformanceMods.Mod mod = row.mod;
+        int right = this.contentRight;
+        if (row.box != null) {
+            right -= this.check + this.textGap;
+        } else if (mod != null && PerformanceMods.loaded(mod)) {
+            String always = "Always on";
+            right -= this.linkFont.getWidth(always);
+            RenderUtil.drawString(this.linkFont, right, sideTop, always, UxRender.alpha(SUB, alpha));
+            right -= this.textGap;
+        }
+        String status;
+        int color;
+        if (mod == null || !PerformanceMods.loaded(mod)) {
+            status = "Not loaded";
+            color = SUB;
+        } else if (PerformanceMods.pending(mod)) {
+            status = "After restart";
+            color = WAITING;
+        } else if (PerformanceMods.running(mod)) {
+            status = "Running";
+            color = RUNNING;
+        } else {
+            status = "Off";
+            color = SUB;
+        }
+        int statusX = right - this.linkFont.getWidth(status);
+        RenderUtil.drawString(this.linkFont, statusX, sideTop, status, UxRender.alpha(color, alpha));
+        return statusX;
     }
 
     private void drawCategories() {
@@ -803,7 +1014,7 @@ public class JelloSettingsScreen extends Screen {
         for (int i = 0; i < this.categories.size(); i++) {
             int top = this.cardY + this.categoryTop + i * this.categoryStep;
             boolean selected = i == this.current;
-            boolean over = !selected && !this.vanillaMenuAlert.isHovered() && this.mouseX >= this.cardX && this.mouseX < this.cardX + this.columnW
+            boolean over = !selected && !this.alertOpen() && this.mouseX >= this.cardX && this.mouseX < this.cardX + this.columnW
                     && this.mouseY >= top && this.mouseY < top + this.categoryH;
             if (selected) {
                 UxRender.rect(this.cardX, top, this.columnW, this.categoryH, ACCENT);
@@ -832,13 +1043,16 @@ public class JelloSettingsScreen extends Screen {
                     UxRender.alpha(SUB, alpha));
             case NOTE -> RenderUtil.drawString(this.sublineFont, x, top + this.noteTextY, fit(this.sublineFont, row.label, width),
                     UxRender.alpha(SUB, alpha));
+            case STATS -> this.drawStats(x, top, alpha);
             default -> {
                 boolean on = row.box == null || row.box.method13703();
                 int sideTop = top + this.sideY;
                 boolean sideInView = sideTop + this.linkFont.getHeight() / 2 >= this.cardY && sideTop + this.linkFont.getHeight() / 2 <= this.cardY + viewBottom;
                 // The text ends before whatever sits at the row's right: the check, a link, a key cap or a value.
                 int right = this.contentRight;
-                if (row.box != null) {
+                if (row.kind == Kind.MOD) {
+                    right = this.drawModSide(row, sideTop, alpha) - this.textGap;
+                } else if (row.box != null) {
                     right = this.contentRight - this.check - this.textGap;
                 } else if (row.kind == Kind.KEY) {
                     right = this.drawKeyRow(row, top, alpha, sideInView) - this.textGap;
@@ -859,9 +1073,21 @@ public class JelloSettingsScreen extends Screen {
                     labelTop = top + this.thumbLabelY;
                     subTop = top + this.thumbSubY;
                 }
-                RenderUtil.drawString(this.labelFont, textX, labelTop, fit(this.labelFont, row.label, right - textX), UxRender.alpha(INK, alpha));
-                RenderUtil.drawString(this.sublineFont, textX, subTop, fit(this.sublineFont, on ? row.sub : OFF_SUB, right - textX),
-                        UxRender.alpha(SUB, alpha));
+                String label = fit(this.labelFont, row.label, right - textX);
+                RenderUtil.drawString(this.labelFont, textX, labelTop, label, UxRender.alpha(INK, alpha));
+                if (row.mod != null) {
+                    // The version and authors of the copy that runs, small and grey after the name.
+                    PerformanceMods.Mod mod = row.mod;
+                    int versionX = textX + this.labelFont.getWidth(label) + this.versionGap;
+                    String version = PerformanceMods.version(mod) + " by " + PerformanceMods.authors(mod)
+                            + (PerformanceMods.userCopy(mod) ? "  ·  your copy" : "");
+                    if (versionX < right) {
+                        RenderUtil.drawString(this.sublineFont, versionX, labelTop + (this.labelFont.getHeight() - this.sublineFont.getHeight()) * 0.7F,
+                                fit(this.sublineFont, version, right - versionX), UxRender.alpha(SUB, alpha));
+                    }
+                }
+                String sub = on || row.kind == Kind.MOD ? row.sub : OFF_SUB;
+                RenderUtil.drawString(this.sublineFont, textX, subTop, fit(this.sublineFont, sub, right - textX), UxRender.alpha(SUB, alpha));
                 if (row.box != null) {
                     int checkTop = this.cardY + row.checkY + dy;
                     int middle = checkTop + this.check / 2;
@@ -894,7 +1120,7 @@ public class JelloSettingsScreen extends Screen {
     }
 
     private int linkColor(int x1, int x2, int y) {
-        boolean over = !this.vanillaMenuAlert.isHovered() && this.mouseX >= x1 && this.mouseX <= x2 && this.mouseY >= y - this.hitUp
+        boolean over = !this.alertOpen() && this.mouseX >= x1 && this.mouseX <= x2 && this.mouseY >= y - this.hitUp
                 && this.mouseY <= y + this.hitDown;
         return over ? UxRender.mix(ACCENT, 0xFF000000, 0.12F) : ACCENT;
     }
