@@ -34,6 +34,8 @@ import java.util.List;
  * on the main thread.
  * <p>Fixes vs upstream: messages are sanitised before sending (see {@link GamePlayChat#send}); the AutoL queue can no
  * longer be read while empty; a kill line with too few words no longer throws.
+ * <p>Jello rename: the "Sigmeme" AutoL mode is gone (a saved "Sigmeme" loads as Basic, the default), and with it the
+ * Cubecraft rewrite of "Sigma" to full-width letters that only its lines needed.
  */
 public class GamePlay extends ModuleWithModuleSettings {
 	private final List<String> autoLQueue = new ArrayList<>();
@@ -45,7 +47,7 @@ public class GamePlay extends ModuleWithModuleSettings {
 	public GamePlay() {
 		super(ModuleCategory.MISC, "GamePlay", "Manage your gameplay experience just for you.", new HypixelGamePlay(), new CubecraftGamePlay(), new MineplexGamePlay(), new MinibloxGamePlay(), new FuncraftGameplay(), new JartexGamePlay());
 		this.registerSetting(new BooleanSetting("AutoL", "Automatically says L when you kill a player", true));
-		this.registerSetting(new ModeSetting("AutoL Mode", "AutoL Mode", 0, "Basic", "Miniblox", "Sigmeme", "Penshen")
+		this.registerSetting(new ModeSetting("AutoL Mode", "AutoL Mode", 0, "Basic", "Miniblox", "Penshen")
 			.addObserver(setting -> this.autoLQueue.clear()));
 		this.registerSetting(new InputSetting("First character", "The characters your sentences will start with.", ""));
 		this.registerSetting(new BooleanSetting("AutoGG", "Automatically say gg at the end of the game", true));
@@ -150,7 +152,6 @@ public class GamePlay extends ModuleWithModuleSettings {
 
 		if (this.autoLQueue.isEmpty()) {
 			switch (mode) {
-				case "Sigmeme" -> this.autoLQueue.addAll(AutoLData.SIGMEME_QUOTES);
 				case "Miniblox" -> this.autoLQueue.addAll(AutoLData.MINIBLOX_QUOTES);
 				default -> {
 					return;
@@ -160,9 +161,6 @@ public class GamePlay extends ModuleWithModuleSettings {
 		}
 
 		String message = this.autoLQueue.remove(0);
-		if ("Cubecraft".equals(serverType)) {
-			message = message.replaceAll("sigma", "ＳＩＧＭＡ").replaceAll("Sigma", "ＳＩＧＭＡ");
-		}
 		if ("Miniblox".equals(serverType)) {
 			message = message.replaceAll("suck", "s​uck");
 		}

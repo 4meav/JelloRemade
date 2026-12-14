@@ -122,7 +122,8 @@ public class ModuleWithModuleSettings extends Module {
                     continue;
                 }
 
-                for (JsonElement element : modeOptions.getAsJsonArray()) {
+                JsonArray modeOptionArray = modeOptions.getAsJsonArray();
+                for (JsonElement element : modeOptionArray) {
                     if (element == null || !element.isJsonObject()) {
                         continue;
                     }
@@ -130,7 +131,7 @@ public class ModuleWithModuleSettings extends Module {
                     JsonObject settingCfg = element.getAsJsonObject();
                     JsonElement settingName = settingCfg.get("name");
                     Setting<?> setting = settingName != null && settingName.isJsonPrimitive()
-                            ? module.settingMap.get(settingName.getAsString())
+                            ? module.getSettingForSavedName(settingName.getAsString(), modeOptionArray)
                             : null;
                     if (setting != null) {
                         try {
