@@ -147,6 +147,10 @@ public final class M7DevCheck {
 	private static final List<String> chat = Collections.synchronizedList(new ArrayList<>());
 	private static volatile @Nullable String sentBrand;
 	private static final Set<Screen> disconnectedScreens = Collections.newSetFromMap(new IdentityHashMap<>());
+	/** The Wardrobe scenario shows the pause menu: {@link #run} leaves it open meanwhile. */
+	private static boolean keepPause;
+	/** The cosmetics file as it was before the Wardrobe scenario (null: there was none). */
+	private static byte @Nullable [] cosmeticsBackup;
 
 	private M7DevCheck() {
 	}
@@ -233,7 +237,7 @@ public final class M7DevCheck {
 	}
 
 	private static void run(Minecraft mc) {
-		if (mc.gui.screen() instanceof PauseScreen) {
+		if (mc.gui.screen() instanceof PauseScreen && !keepPause) {
 			mc.gui.setScreen(null);
 		}
 		if (mc.gui.screen() instanceof DisconnectedScreen screen) {
@@ -536,6 +540,10 @@ public final class M7DevCheck {
 			}, null, 10, false);
 		}
 
+		if (wanted("Wardrobe")) {
+			wardrobeScenario(mc);
+		}
+
 		if (wanted("AutoReconnect")) {
 			// AutoReconnect (last: leaves the world): a refused connection is retried after the delay, so a second
 			// disconnected screen appears without input.
@@ -551,6 +559,158 @@ public final class M7DevCheck {
 			add("AutoReconnect retries", () -> {
 			}, () -> disconnectedScreens.size() >= 2, 400, true);
 			add("AutoReconnect off", () -> disable(AutoReconnect.class), null, 5, false);
+		}
+	}
+
+	/**
+	 * Lane M7 cosmetics and emotes: a few cosmetics worn in third person (wings open while falling), the pause menu's
+	 * Wardrobe button, every Wardrobe category, both wheel pages and an emote (the camera's swing, the emote itself,
+	 * the swing back to first person). The cosmetics file is put back as it was afterwards.
+	 */
+	private static void wardrobeScenario(Minecraft mc) {
+		add("Wardrobe setup", () -> {
+			cosmeticsBackup = readCosmetics();
+			for (com.mentalfrostbyte.jello.cosmetics.CosmeticCategory category : com.mentalfrostbyte.jello.cosmetics.CosmeticCategory.values()) {
+				com.mentalfrostbyte.jello.cosmetics.CosmeticStore.unequip(category);
+			}
+			wear(com.mentalfrostbyte.jello.cosmetics.CosmeticCategory.CAPES, "sunset");
+			wear(com.mentalfrostbyte.jello.cosmetics.CosmeticCategory.WINGS, "feather");
+			wear(com.mentalfrostbyte.jello.cosmetics.CosmeticCategory.HATS, "crown");
+			wear(com.mentalfrostbyte.jello.cosmetics.CosmeticCategory.HALOS, "gold");
+			wear(com.mentalfrostbyte.jello.cosmetics.CosmeticCategory.PETS, "bee");
+			com.mentalfrostbyte.jello.cosmetics.CosmeticStore.setWheel(List.of(com.mentalfrostbyte.jello.cosmetics.Emote.values()));
+			cmd("effect clear @s", "clear @s", "time set day");
+			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+			clearChatAndToasts();
+		}, null, 40, false);
+		add("Wardrobe cosmetics from behind", () -> {
+			look(-30.0F, 12.0F);
+			clearChatAndToasts();
+		}, () -> {
+			look(-30.0F, 12.0F);
+			return stepTicks >= 30 && com.mentalfrostbyte.jello.visuals.VisualsHooks.wardrobeCapeTexture != null;
+		}, 80, true);
+		add("Wardrobe cosmetics from the front", () -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), () -> {
+			look(-30.0F, 8.0F);
+			return stepTicks >= 30;
+		}, 80, true);
+		add("Wardrobe wings open while falling", () -> {
+			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+			giveQuietEffect(MobEffects.SLOW_FALLING, 10, 0);
+			cmd("tp @s ~ ~5 ~");
+		}, () -> {
+			if (stepTicks == 3) {
+				clearChatAndToasts();
+			}
+			look(-30.0F, 20.0F);
+			return stepTicks >= 14 && !mc.player.onGround();
+		}, 60, true);
+		add("Wardrobe land", () -> {
+		}, () -> mc.player.onGround() && stepTicks >= 10, 200, false);
+		add("Wardrobe clear chat", M7DevCheck::clearChatAndToasts, null, 2, false);
+		add("Wardrobe cosmetics in the inventory", () -> mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)),
+			() -> stepTicks >= 15 && mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen, 40, true);
+		add("Wardrobe pause menu button", () -> {
+			keepPause = true;
+			mc.gui.setScreen(new com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.buttons.JelloOptionsButton());
+		}, () -> stepTicks >= 10, 40, true);
+		add("Wardrobe open", () -> {
+			keepPause = false;
+			mc.gui.setScreen(null);
+			com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open();
+		}, () -> wardrobe() != null, 20, false);
+		for (com.mentalfrostbyte.jello.cosmetics.CosmeticCategory category : com.mentalfrostbyte.jello.cosmetics.CosmeticCategory.values()) {
+			add("Wardrobe " + category.title, () -> {
+				com.mentalfrostbyte.jello.cosmetics.WardrobeScreen screen = wardrobe();
+				screen.showCategory(category);
+				if (category == com.mentalfrostbyte.jello.cosmetics.CosmeticCategory.EMOTES) {
+					screen.previewEmote(com.mentalfrostbyte.jello.cosmetics.Emote.DAB);
+				}
+			}, () -> stepTicks >= 16 && wardrobe() != null, 40, true);
+		}
+		add("Emote wheel page 1", () -> {
+			com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens.close();
+			mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+			com.mentalfrostbyte.jello.cosmetics.EmoteWheel.open();
+		}, () -> {
+			com.mentalfrostbyte.jello.cosmetics.EmoteWheelScreen wheel = wheel();
+			if (wheel != null) {
+				wheel.demo(0, 0);
+			}
+			return stepTicks >= 12 && wheel != null;
+		}, 40, true);
+		add("Emote wheel page 2", () -> {
+		}, () -> {
+			com.mentalfrostbyte.jello.cosmetics.EmoteWheelScreen wheel = wheel();
+			if (wheel != null) {
+				wheel.demo(1, 3);
+			}
+			return stepTicks >= 8 && wheel != null;
+		}, 40, true);
+		add("Emote camera swing", () -> {
+			com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens.close();
+			look(-30.0F, 5.0F);
+			com.mentalfrostbyte.jello.cosmetics.EmotePlayer.play(com.mentalfrostbyte.jello.cosmetics.Emote.WAVE);
+		}, () -> stepTicks >= 5 && com.mentalfrostbyte.jello.cosmetics.EmotePlayer.cameraSwing() > 0.0F, 20, true);
+		add("Emote wave mid-animation", () -> {
+		}, () -> stepTicks >= 18 && com.mentalfrostbyte.jello.cosmetics.EmotePlayer.playing()
+			&& mc.options.getCameraType() == net.minecraft.client.CameraType.THIRD_PERSON_FRONT, 40, true);
+		add("Emote dab", () -> com.mentalfrostbyte.jello.cosmetics.EmotePlayer.play(com.mentalfrostbyte.jello.cosmetics.Emote.DAB),
+			() -> stepTicks >= 16 && com.mentalfrostbyte.jello.cosmetics.EmotePlayer.playing(), 40, true);
+		add("Emote stops on a key and swings back", () -> com.mentalfrostbyte.jello.cosmetics.EmotePlayer.keyPressed("key.keyboard.w"),
+			() -> com.mentalfrostbyte.jello.cosmetics.EmotePlayer.current() == null
+				&& mc.options.getCameraType() == net.minecraft.client.CameraType.FIRST_PERSON && stepTicks >= 25, 80, true);
+		add("Wardrobe cleanup", () -> {
+			for (com.mentalfrostbyte.jello.cosmetics.CosmeticCategory category : com.mentalfrostbyte.jello.cosmetics.CosmeticCategory.values()) {
+				com.mentalfrostbyte.jello.cosmetics.CosmeticStore.unequip(category);
+			}
+			com.mentalfrostbyte.jello.cosmetics.CosmeticStore.setWheel(List.of());
+			restoreCosmetics(cosmeticsBackup);
+			mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+		}, null, 5, false);
+	}
+
+	private static void wear(com.mentalfrostbyte.jello.cosmetics.CosmeticCategory category, String id) {
+		com.mentalfrostbyte.jello.cosmetics.Cosmetic cosmetic = com.mentalfrostbyte.jello.cosmetics.Cosmetic.byId(category, id);
+		if (cosmetic != null && !com.mentalfrostbyte.jello.cosmetics.CosmeticStore.isEquipped(cosmetic)) {
+			com.mentalfrostbyte.jello.cosmetics.CosmeticStore.toggle(cosmetic);
+		}
+	}
+
+	private static @Nullable com.mentalfrostbyte.jello.cosmetics.WardrobeScreen wardrobe() {
+		com.mentalfrostbyte.jello.gui.host.SigmaScreenHost host = com.mentalfrostbyte.jello.gui.host.SigmaScreenHost.current();
+		return host != null && host.getRoot() instanceof com.mentalfrostbyte.jello.cosmetics.WardrobeScreen screen ? screen : null;
+	}
+
+	private static @Nullable com.mentalfrostbyte.jello.cosmetics.EmoteWheelScreen wheel() {
+		com.mentalfrostbyte.jello.gui.host.SigmaScreenHost host = com.mentalfrostbyte.jello.gui.host.SigmaScreenHost.current();
+		return host != null && host.getRoot() instanceof com.mentalfrostbyte.jello.cosmetics.EmoteWheelScreen screen ? screen : null;
+	}
+
+	private static Path cosmeticsFile() {
+		return Client.getInstance().file.toPath().resolve(com.mentalfrostbyte.jello.cosmetics.CosmeticStore.FILE_NAME);
+	}
+
+	private static byte @Nullable [] readCosmetics() {
+		try {
+			Path file = cosmeticsFile();
+			return Files.isRegularFile(file) ? Files.readAllBytes(file) : null;
+		} catch (IOException e) {
+			LOGGER.warn("[M7TEST] could not read the cosmetics file", e);
+			return null;
+		}
+	}
+
+	private static void restoreCosmetics(byte @Nullable [] bytes) {
+		try {
+			Path file = cosmeticsFile();
+			if (bytes == null) {
+				Files.deleteIfExists(file);
+			} else {
+				Files.write(file, bytes);
+			}
+		} catch (IOException e) {
+			LOGGER.warn("[M7TEST] could not restore the cosmetics file", e);
 		}
 	}
 

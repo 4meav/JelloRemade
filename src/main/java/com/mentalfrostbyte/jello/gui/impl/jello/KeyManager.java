@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 
 /**
@@ -194,6 +195,12 @@ public class KeyManager {
      * Input-hook entry point: {@link #press(String)} on the current module manager's binds, except in "No addons"
      * mode and before a mode is picked.
      */
+    /**
+     * Lane M7: sees every press {@link #dispatchPress(String, boolean)} gets (key name, Ctrl held) before the binds do;
+     * true holds it back. Set by the emote wheel, which shares B with the Baritone Hub's default bind.
+     */
+    public static volatile BiPredicate<String, Boolean> pressInterceptor;
+
     public static void dispatchPress(String keyName) {
         dispatchPress(keyName, false);
     }
@@ -203,6 +210,11 @@ public class KeyManager {
      * instead of the key's own binds when there are any (Ctrl+key chords set by the user).
      */
     public static void dispatchPress(String keyName, boolean ctrl) {
+        // Lane M7 (emote wheel): may hold the press back from the binds to tell a tap from a hold; it replays taps.
+        BiPredicate<String, Boolean> interceptor = pressInterceptor;
+        if (interceptor != null && interceptor.test(keyName, ctrl)) {
+            return;
+        }
         Client client = Client.getInstance();
         if (client.clientMode != ClientMode.NOADDONS && client.moduleManager != null) {
             KeyManager keys = client.moduleManager.getKeyManager();

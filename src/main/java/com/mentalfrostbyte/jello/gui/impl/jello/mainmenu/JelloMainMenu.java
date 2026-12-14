@@ -39,6 +39,8 @@ public class JelloMainMenu extends CustomGuiScreen {
     private final TextButton switchButton;
     private final TextButton changelogButton;
     private final TextButton quitButton;
+    /** Lane M7: the Wardrobe, after "Switch" in the top-left text links. */
+    private final TextButton wardrobeButton;
     public int field21134 = 0;
 
     public JelloMainMenu(CustomGuiScreen var1, String var2, int var3, int var4, int var5, int var6) {
@@ -106,6 +108,7 @@ public class JelloMainMenu extends CustomGuiScreen {
         this.version.shadow = true;
         this.addToList(this.switchButton = new TextButton(this, "switch", 220, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Switch", ResourceRegistry.JelloLightFont20));
         this.addToList(this.changelogButton = new TextButton(this, "changelog", 432, 24, 110, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Changelog", ResourceRegistry.JelloLightFont20));
+        this.addToList(this.wardrobeButton = new TextButton(this, "wardrobe", 296, 24, 90, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Wardrobe", ResourceRegistry.JelloLightFont20));
         this.addToList(this.quitButton = new TextButton(this, "quit", 30, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F)), "Exit", ResourceRegistry.JelloLightFont20));
         this.quitButton.onClick((var1x, var2x) -> {
             ((MainMenuScreen) this.getParent()).method13341();
@@ -120,6 +123,7 @@ public class JelloMainMenu extends CustomGuiScreen {
         });
         this.changelogButton.onClick((var1x, var2x) -> ((MainMenuScreen) this.getParent()).animateIn());
         this.switchButton.onClick((var1x, var2x) -> this.displayScreen(new SwitchScreen()));
+        this.wardrobeButton.onClick((var1x, var2x) -> this.displayScreen(new com.mentalfrostbyte.jello.cosmetics.WardrobeScreen()));
         this.singleplayerButton.onClick((var1x, var2x) -> this.displayGUI(new SelectWorldScreen(Minecraft.getInstance().gui.screen())));
         // C2: GuiManager shows the Jello Multiplayer screen in place of vanilla's list unless Jello Settings turns it off
         // (then vanilla's list, with the Jello Portal and mixin.menus' Sigma buttons).

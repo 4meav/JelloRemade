@@ -18,7 +18,8 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class AbstractClientPlayerMixin {
     @ModifyReturnValue(method = "getSkin", at = @At("RETURN"))
     private PlayerSkin sigmaVisuals$cape(PlayerSkin skin) {
-        Identifier cape = VisualsHooks.capeTexture;
+        // Lane M7: the Wardrobe's cape when the Cape module sets none.
+        Identifier cape = VisualsHooks.capeTexture != null ? VisualsHooks.capeTexture : VisualsHooks.wardrobeCapeTexture;
         if (cape == null || (Object) this != Minecraft.getInstance().player) {
             return skin;
         }

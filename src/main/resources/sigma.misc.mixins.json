@@ -3,10 +3,13 @@
 	"package": "com.mentalfrostbyte.mixin.misc",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"CameraEmoteMixin",
 		"ClientHandshakePacketListenerImplMixin",
 		"ConnectScreenMixin",
 		"DisconnectedScreenAccessor",
 		"GameRendererPlayerModelMixin",
+		"HumanoidModelEmoteMixin",
+		"KeyboardHandlerEmoteMixin",
 		"MinecraftMixin",
 		"MultiPlayerGameModeAccessor",
 		"PictureInPictureRendererAccessor",
