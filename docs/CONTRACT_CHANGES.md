@@ -696,3 +696,17 @@ By the user's request ("We are now only Jello client"). Player-visible text and 
 - **InvMove** (M2): the setting "Sigma GUIs" is now "Jello GUIs", with "Sigma GUIs" as its legacy setting name, so saved values carry over. `M2ParityNamesTest` expects "Jello GUIs" (the line at "1.16 names (parity decision)" above still says "Sigma GUIs"; that is history).
 - **Bundled profiles** (`assets/sigma/profiles`, 7 of 8): Spammer's unused message "Use Sigma Client, it's free ! %r" is deleted. Spammer is not registered, so nothing reads its entry; no replacement line is needed. Old LibreCraft's Spammer message ("/ping") never mentioned Sigma and is unchanged. Intave, Old Hypixel and Old Minemenclub picked GamePlay's AutoL Mode "Sigmeme" and now pick "Basic". All eight still parse.
 - **GamePlay** (M7): AutoL mode "Sigmeme" is removed, along with its list (Sigma ads, puns and Sigma community plugs) and the Jello-only BlockFly line. A saved "Sigmeme" loads as "Basic", the default (`ModeSetting` falls back for an unknown value). The Miniblox list loses its 8 Sigma Rebase lines (developer credits, GitHub link, plugs) and keeps the other 18. The Cubecraft rewrite of "sigma" to full-width "ＳＩＧＭＡ" is gone; only the Sigma lines needed it. "Penshen" is unchanged.
+
+## CR-M1-11: four small HUD items (M1, 2026-12-13)
+- **Registry (frozen contract):** `ModuleRegistry` registers `gui.info.Speedometer`, `DayCounter`, `Direction` and
+  `ToggleSneak` in the Jello list (after Titles Restyle) and in the Jello Legit list (after Titles Restyle, in "HUD and
+  GUI"). All category Gui, off by default. `ModuleRegistryTest`'s Jello count goes from `shared + 29` to `shared + 33`
+  (the brief asked M1 to make that edit; nothing else in the test changed).
+- **HUD ids** (saved in `hud.json`): `sigma.speedometer` (BOTTOM_CENTER, above the held item's name; above Mini
+  Inventory when that sits over the hotbar), `sigma.daycounter` and `sigma.direction` (left module column, `HudColumn.Member`),
+  `sigma.togglesneak` (BOTTOM_LEFT, 10 px in). All move and resize in the HUD editor; hidden while F3 is open.
+- **Toggle Sneak** holds the sneak key the way ToggleSprint holds sprint (`MovementKeys.setDown`, no packets). It lets go
+  while riding, flying or in a liquid, ignores taps while a screen is open, turns off on world change or death, and
+  leaves the key alone when Minecraft's own "Sneak: Toggle" option is on.
+- **M1's own code:** `MiniInventory.heightAboveHotbar()` (package-private) tells the Speedometer how much room the grid
+  takes above the hotbar.
