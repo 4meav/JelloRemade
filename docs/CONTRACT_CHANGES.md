@@ -362,6 +362,51 @@ default List<BlockPos> currentPath() { return List.of(); }
     world is loaded, so the end-of-session card shows where you land after leaving.
 - **Defaults:** the end-of-session card is off (switch "Summary on leave" on the dashboard). `Playtime` is unchanged.
 
+### CR-M6-10: HUD element size in the HUD editor, a central bounds check, "Reset to Jello defaults" (2026-12-13)
+- **HudLayout** (M6-internal) gains `scale`, 0.5 to 2.0, with 1 as the default. `hud.json` writes `"scale"` only when
+  it is not 1. Entries without it load at 100 %, so existing layouts do not change. The old 5-argument constructor
+  still builds a 100 % layout.
+- **Resizing does not move an element.** For an element that was never moved, `hud.json` saves only `{"scale": ...}`
+  (`HudLayoutStore.setScale/scaleOf`), and the element keeps its default place.
+  - A module in the left-column stack keeps its slot. It grows from its top-left, and the modules below it move down
+    by the extra height (`ModuleHudElement.track` adds it to the `EventRender2DOffset` that `SigmaHudPass` is
+    calling).
+  - TabGUI now advances the stack with `addOffset` (the same 99 + height + 10) so that extra height is kept.
+  - Registry column members (`HudColumn`) keep their slot at their scaled size.
+- **`resolveX`/`resolveY` now use the scaled size and clamp the box inside the window.** This is the central bounds
+  check M4 asked for (see the M4 note above). M4's `JelloHudElement` shift is now always 0. M4 can drop it, but nothing
+  breaks if it stays.
+- **SigmaHudPass** scales registry elements about their top-left after translating. Because the anchor maths uses the
+  scaled size, a top-right element grows toward the middle of the screen.
+- **ModuleHudElement** (the modules that draw themselves):
+  - `pushPlacement` now scales too.
+  - New methods `scale()`, `screenX/screenY/screenLen`, `defaultX/defaultY` and `scalable()`.
+  - Code that works in screen coordinates (blur, scissor, colour sampling) should map through
+    `screenX/screenY/screenLen`. `shiftX/shiftY` stay as they were.
+- **Edits outside M6's own HUD files:**
+  - `render/tweaks/HudBox.push` (Scoreboard and BossBar tweaks) applies the editor scale.
+  - `KeyStrokes` and `TabGUI` blur through `screenX/screenLen`. TabGUI's stack update is relative (see above).
+  - M6's own `InventoryElement` blur uses the scaled size.
+- **Lane W2 (MiniMap): no edit.** `sigma.minimap` is fixed-size in the editor (`ModuleHudElement.FIXED_SIZE`) because
+  its square clip uses `shiftX/shiftY`. To make it resizable, switch `beginClip` to `screenX/screenY/screenLen` and
+  remove the id from the set.
+- **Modules with their own size setting:**
+  - Scoreboard (Tweaks) and BossBar (Tweaks) `Scale`, and M4's Jello HUD scale, stay the element's base size.
+  - The editor % multiplies that base and is shown relative to it. Example: Scoreboard Scale 1.5 at 120 % in the
+    editor draws at 1.8.
+  - Neither setting is rewritten, so there is no double scaling and no fight between the two.
+  - Rear View (`Size`) and Boss Bar Stack (`Scale`) are not HUD-editor elements. They keep only their own setting,
+    and the editor never scales them.
+- **HudEditorScreen:**
+  - The mouse wheel over an element changes its size in 10 % steps (5 % with Shift).
+  - A handle on the selected element's free corner (the one away from its anchor) can be dragged to resize.
+  - A white label shows the % while scaling.
+  - Middle-click / R also resets the size.
+  - The hint line lists the new controls and wraps onto two lines in small windows.
+  - A "Reset to Jello defaults" button opens a Jello confirm (Cancel / Reset, Enter / Esc) that calls
+    `HudLayoutStore.resetAll()`. The Text element keeps its text.
+- **Dev:** `SIGMA_HUD_CAPTURE_MODE=resize` captures the new editor features.
+
 ## Lane M2 (movement)
 CR-M2-1 (legacy names) is done (`Module.addLegacyName`, @a4d2ab1). CR-M2-2 to CR-M2-5 went to lane A by message:
 - **CR-M2-2 (A):** a packet send that skips `EventSendPacket`, for Blink, NoFall "Cancel" and AntiVoid replays. M2 uses `module/impl/movement/util/NoEventSend.send(Packet)` (plain send for now) and switches when A names the call.

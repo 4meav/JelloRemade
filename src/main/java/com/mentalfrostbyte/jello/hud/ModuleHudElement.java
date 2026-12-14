@@ -23,6 +23,8 @@ public final class ModuleHudElement implements SigmaHudElement {
     private int width;
     private int height;
     private boolean pushed;
+    /** True when this frame's 1.16 place was the next slot of the left-column stack. */
+    private boolean stacked;
 
     public ModuleHudElement(Module module, String id) {
         this.module = module;
@@ -40,7 +42,15 @@ public final class ModuleHudElement implements SigmaHudElement {
         this.defaultY = y;
         this.width = width;
         this.height = height;
-        return this.isMoved();
+        com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset offset = SigmaHudPass.currentOffset();
+        this.stacked = offset != null && y == offset.getYOffset();
+        boolean moved = this.isMoved();
+        float scale = this.scale();
+        if (!moved && this.stacked && scale != 1.0F) {
+            // resized in its stack slot: the modules below move by the extra height (the module then adds its own)
+            offset.addOffset(Math.round(height * scale) - height);
+        }
+        return moved;
     }
 
     public boolean isMoved() {
@@ -53,15 +63,76 @@ public final class ModuleHudElement implements SigmaHudElement {
         return layout == null || layout.shown();
     }
 
+    /**
+     * Moves (and, when the user resized it, scales) the 1.16 drawing to the saved place: the 1.16 top-left lands on the
+     * saved top-left and the drawing is scaled about it.
+     */
     public void pushPlacement() {
-        HudLayout layout = HudLayoutStore.getOverride(this.id);
-        this.pushed = layout != null;
+        float scale = this.scale();
+        this.pushed = this.isMoved() || scale != 1.0F;
         if (this.pushed) {
-            int x = layout.resolveX(HudState.width(), this.width);
-            int y = layout.resolveY(HudState.height(), this.height);
+            int x = this.currentX();
+            int y = this.currentY();
             GL11.glPushMatrix();
-            GL11.glTranslatef((float) (x - this.defaultX), (float) (y - this.defaultY), 0.0F);
+            if (scale == 1.0F) {
+                GL11.glTranslatef((float) (x - this.defaultX), (float) (y - this.defaultY), 0.0F);
+            } else {
+                GL11.glTranslatef((float) x, (float) y, 0.0F);
+                GL11.glScalef(scale, scale, 1.0F);
+                GL11.glTranslatef((float) -this.defaultX, (float) -this.defaultY, 0.0F);
+            }
         }
+    }
+
+    /**
+     * Ids whose drawing clips in screen space with only {@link #shiftX()}/{@link #shiftY()}, so they cannot be scaled
+     * yet: the MiniMap's square clip (lane W2; switching it to {@link #screenX}/{@link #screenLen} lifts this).
+     */
+    private static final java.util.Set<String> FIXED_SIZE = java.util.Set.of("sigma.minimap");
+
+    /** False when the HUD editor must not resize this element. */
+    public boolean scalable() {
+        return !FIXED_SIZE.contains(this.id);
+    }
+
+    /** The user's size from the HUD editor (1 when never resized). */
+    public float scale() {
+        return this.scalable() ? HudLayoutStore.scaleOf(this.id) : 1.0F;
+    }
+
+    /**
+     * The corner a resize grows from: the saved anchor once moved; the top-left in the left-column stack; otherwise the
+     * anchor nearest the 1.16 place, so a top-right module grows toward the screen.
+     */
+    public Anchor growsFrom() {
+        HudLayout layout = HudLayoutStore.getOverride(this.id);
+        if (layout != null) {
+            return layout.anchor();
+        }
+        return this.stacked ? Anchor.TOP_LEFT : this.defaultLayout().anchor();
+    }
+
+    /** Where a 1.16 screen x of this element's drawing lands on screen after the user's move and resize. */
+    public int screenX(int x) {
+        return this.currentX() + Math.round((x - this.defaultX) * this.scale());
+    }
+
+    public int screenY(int y) {
+        return this.currentY() + Math.round((y - this.defaultY) * this.scale());
+    }
+
+    /** A 1.16 length of this element's drawing, on screen. */
+    public int screenLen(int length) {
+        return Math.round(length * this.scale());
+    }
+
+    /** The 1.16 top-left this frame (before the user's move), Sigma units. */
+    public int defaultX() {
+        return this.defaultX;
+    }
+
+    public int defaultY() {
+        return this.defaultY;
     }
 
     public void popPlacement() {
@@ -73,18 +144,35 @@ public final class ModuleHudElement implements SigmaHudElement {
 
     /** Top-left on screen this frame: the saved place, or the 1.16 place. */
     public int currentX() {
-        HudLayout layout = HudLayoutStore.getOverride(this.id);
+        HudLayout layout = this.unmovedLayout();
         return layout != null ? layout.resolveX(HudState.width(), this.width) : this.defaultX;
     }
 
     public int currentY() {
-        HudLayout layout = HudLayoutStore.getOverride(this.id);
+        HudLayout layout = this.unmovedLayout();
         return layout != null ? layout.resolveY(HudState.height(), this.height) : this.defaultY;
+    }
+
+    /** The saved placement; for a resized, unmoved element its 1.16 place grown from {@link #growsFrom()}; else null. */
+    private HudLayout unmovedLayout() {
+        HudLayout layout = HudLayoutStore.getOverride(this.id);
+        if (layout != null) {
+            return layout;
+        }
+        float scale = this.scale();
+        if (scale == 1.0F) {
+            return null;
+        }
+        HudLayout place = this.stacked
+                ? new HudLayout(Anchor.TOP_LEFT, this.defaultX, this.defaultY, 0, true)
+                : this.defaultLayout();
+        return place.withScale(scale);
     }
 
     /**
      * Screen-space shift from the 1.16 place to the saved place this frame (0 when unmoved). For code that passes
-     * screen coordinates outside the matrix: {@code BlurEngine.drawBlur}, colour sampling.
+     * screen coordinates outside the matrix: {@code BlurEngine.drawBlur}, colour sampling. Ignores the user's size:
+     * scalable elements use {@link #screenX}/{@link #screenY}/{@link #screenLen} instead.
      */
     public int shiftX() {
         return this.currentX() - this.defaultX;

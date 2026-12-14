@@ -80,16 +80,13 @@ public class KeyStrokes extends Module {
                         for (Keystroke keystroke : Keystroke.values()) {
                             KeyPosition topLeftKey = keystroke.getTopLeftPosition();
                             KeyPosition bottomRightKey = keystroke.getBottomRightPosition();
-                            // This scissor and drawBlur take screen coordinates (outside the matrix): add the editor shift.
-                            int dx = this.hudElement.shiftX();
-                            int dy = this.hudElement.shiftY();
-                            RenderUtil.drawBlurredBackground(
-                                    this.xBase + topLeftKey.x + dx,
-                                    this.yBase + topLeftKey.y + dy,
-                                    this.xBase + topLeftKey.x + bottomRightKey.x + dx,
-                                    this.yBase + topLeftKey.y + bottomRightKey.y + dy
-                            );
-                            BlurEngine.drawBlur(this.xBase + topLeftKey.x + dx, this.yBase + topLeftKey.y + dy, bottomRightKey.x, bottomRightKey.y);
+                            // This scissor and drawBlur take screen coordinates (outside the matrix): map through the editor's move and size.
+                            int bx = this.hudElement.screenX(this.xBase + topLeftKey.x);
+                            int by = this.hudElement.screenY(this.yBase + topLeftKey.y);
+                            int bw = this.hudElement.screenLen(bottomRightKey.x);
+                            int bh = this.hudElement.screenLen(bottomRightKey.y);
+                            RenderUtil.drawBlurredBackground(bx, by, bx + bw, by + bh);
+                            BlurEngine.drawBlur(bx, by, bw, bh);
                             HudBlur.endBlur();
                             RenderUtil.restoreScissor();
                         }

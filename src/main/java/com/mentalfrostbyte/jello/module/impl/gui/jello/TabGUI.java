@@ -93,11 +93,10 @@ public class TabGUI extends Module {
             if (GuiManager.get().getHqIngameBlur()) {
                 if (!HudState.isDebugOpen()) {
                     if (!HudState.isHudHidden() && this.hudElement.isShown()) {
-                        int dx = this.hudElement.shiftX();
-                        int dy = this.hudElement.shiftY();
-                        BlurEngine.drawBlur(this.field23768 + dx, this.yOffset + dy, this.field23770, this.field23771);
+                        ModuleHudElement e = this.hudElement;
+                        BlurEngine.drawBlur(e.screenX(this.field23768), e.screenY(this.yOffset), e.screenLen(this.field23770), e.screenLen(this.field23771));
                         if (this.field23781) {
-                            BlurEngine.drawBlur(170 + dx, this.yOffset + dy, this.field23786, this.field23783);
+                            BlurEngine.drawBlur(e.screenX(170), e.screenY(this.yOffset), e.screenLen(this.field23786), e.screenLen(this.field23783));
                         }
                     }
                 }
@@ -147,7 +146,8 @@ public class TabGUI extends Module {
 
                     this.hudElement.popPlacement();
                     if (!moved) {
-                        event.setYOffset(this.field23771 + 10 + 99);
+                        // relative, so a resize in the stack (added by the HUD element) is kept; the same as setting 99 + height + 10
+                        event.addOffset(this.field23771 + 10 + 99 - this.yOffset);
                     }
                 }
             }
@@ -471,7 +471,7 @@ public class TabGUI extends Module {
 
     public Color method16602(int var1, int var2, Color var3) {
         // Screen coordinates: add the editor shift (0 when unmoved).
-        Color var6 = RenderUtil.getColorFromScreen(var1 + this.hudElement.shiftX(), var2 + this.hudElement.shiftY(), var3);
+        Color var6 = RenderUtil.getColorFromScreen(this.hudElement.screenX(var1), this.hudElement.screenY(var2), var3);
         if (var3 != null) {
             var6 = RenderUtil.method17681(var6, var3, 0.08F * this.field23780);
         }
