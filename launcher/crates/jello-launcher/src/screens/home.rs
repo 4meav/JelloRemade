@@ -113,20 +113,29 @@ fn notice(l: &mut Launcher, ui: &mut Ui, area: Rect) {
     let Some(n) = &l.notice else { return };
     let w = (area.w - 80.0).clamp(300.0, 620.0);
     let ts = TextStyle::new(13.0, Color::white(0.95)).wrap().top().line(18.0);
-    let th = ui.text_height(&n.text, &ts, w - 40.0).1.max(18.0);
-    let r = Rect::new((area.x + (area.w - w) * 0.5).round(), area.y, w, th + 24.0);
+    // a "Sign in" button takes the right end of the box
+    let btn_w = if n.sign_in { widgets::button_width(ui, "Sign in", 18.0) + 12.0 } else { 0.0 };
+    let th = ui.text_height(&n.text, &ts, w - 40.0 - btn_w).1.max(18.0);
+    let r = Rect::new((area.x + (area.w - w) * 0.5).round(), area.y, w, (th + 24.0).max(if n.sign_in { 58.0 } else { 0.0 }));
     let xf = ui.rise(14.0, 0.0, 0.5, Ease::SPRING);
-    let (text, error) = (n.text.clone(), n.error);
+    let (text, error, sign_in) = (n.text.clone(), n.error, n.sign_in);
     let mut dismiss = false;
+    let mut open_sign_in = false;
     ui.with_xf(xf, |ui| {
         let tint = if error { Color::rgba(255, 95, 87, 0.30) } else { Color::rgba(61, 153, 246, 0.30) };
         let mut st = style::glass(16.0);
         st.fill = [tint; 3];
         ui.rect(r, &st);
-        ui.text(Rect::new(r.x + 20.0, r.y + 12.0, w - 40.0, th), &text, &ts);
+        ui.text(Rect::new(r.x + 20.0, r.y + 12.0, w - 40.0 - btn_w, th), &text, &ts);
         dismiss = ui.interact(Id::new("notice"), r).clicked;
+        if sign_in {
+            let bw = btn_w - 12.0;
+            open_sign_in = widgets::button(ui, Id::new("notice.signin"), Rect::new(r.right() - 16.0 - bw, r.y + (r.h - 32.0) * 0.5, bw, 32.0), "Sign in", ButtonKind::Soft).clicked;
+        }
     });
-    if dismiss {
+    if open_sign_in {
+        l.enter_sign_in(Screen::Home);
+    } else if dismiss {
         l.notice = None;
     }
 }
