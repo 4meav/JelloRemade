@@ -123,7 +123,9 @@ public final class VisualsSelfTest {
     private static final boolean CHEST = "chest".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
     /** {@code SIGMA_M5_TEST_MODE=shots}: straight into the world, F2 shots, the toast, the Screenshots manager and a mock upload, quit. */
     private static final boolean SHOTS = "shots".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
-    private static final boolean QUICK = SEARCH || CHEST || SHOTS || "quick".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    /** {@code SIGMA_M5_TEST_MODE=freecam-pathing}: straight into the world, Baritone walks while Freecam flies, quit. */
+    private static final boolean FREECAM_PATHING = "freecam-pathing".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    private static final boolean QUICK = SEARCH || CHEST || SHOTS || FREECAM_PATHING || "quick".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
     /** How long the title-screen check keeps every M5 module on (per-frame hooks run with no world meanwhile). */
     private static final int TITLE_HOLD_TICKS = 60;
     private static final List<Module> titleHeld = new ArrayList<>();
@@ -308,6 +310,11 @@ public final class VisualsSelfTest {
         }
         if (SEARCH) {
             buildSearchShots();
+            then(20, VisualsSelfTest::finish);
+            return;
+        }
+        if (FREECAM_PATHING) {
+            buildFreecamPathing();
             then(20, VisualsSelfTest::finish);
             return;
         }
@@ -1255,6 +1262,49 @@ public final class VisualsSelfTest {
     private static void setValue(Class<? extends Module> type, String setting, Object value) {
         Setting raw = module(type).getSettingMap().get(setting);
         raw.setCurrentValue(value);
+    }
+
+    private static Vec3 cameraMark = Vec3.ZERO;
+
+    /** Freecam while Baritone paths: Baritone swaps the player's input, so LocalPlayerFreecamMixin flies the camera. */
+    private static void buildFreecamPathing() {
+        then(20, mc -> {
+            BlockPos at = mc.player.blockPosition();
+            int x = at.getX(), y = at.getY(), z = at.getZ();
+            command(mc, "fill " + (x - 3) + " " + (y - 1) + " " + (z - 3) + " " + (x + 34) + " " + (y - 1) + " " + (z + 3) + " minecraft:stone");
+            command(mc, "fill " + (x - 3) + " " + y + " " + (z - 3) + " " + (x + 34) + " " + (y + 4) + " " + (z + 3) + " minecraft:air");
+        });
+        then(20, mc -> {
+            playerStart = mc.player.position();
+            BlockPos target = mc.player.blockPosition().offset(30, 0, 0);
+            var handle = com.mentalfrostbyte.jello.pathing.PathingService.get()
+                    .goTo(target, mc.level.dimension(), com.mentalfrostbyte.jello.pathing.GotoOptions.defaults("freecam-test"));
+            check(handle.accepted(), "Baritone accepted a goto 30 blocks east (" + handle.failureReason() + ")");
+            module(Freecam.class).setState(true);
+            check(VisualsHooks.camera != null && VisualsHooks.camera.kind() == CameraController.Kind.FREECAM, "freecam installs a camera while pathing");
+        });
+        then(20, mc -> {
+            check(!(mc.player.input instanceof net.minecraft.client.player.KeyboardInput),
+                    "Baritone drives the player (input is " + mc.player.input.getClass().getName() + ")");
+            CameraController camera = VisualsHooks.camera;
+            cameraMark = camera == null ? Vec3.ZERO : camera.position(1.0F);
+            mc.options.keyJump.setDown(true);
+            mc.options.keyLeft.setDown(true);
+        });
+        then(30, mc -> {
+            mc.options.keyJump.setDown(false);
+            mc.options.keyLeft.setDown(false);
+            CameraController camera = VisualsHooks.camera;
+            Vec3 flown = camera == null ? Vec3.ZERO : camera.position(1.0F).subtract(cameraMark);
+            check(flown.length() > 3.0, "freecam flew " + String.format("%.1f", flown.length()) + " blocks with the keys while Baritone paths");
+            Vec3 walked = mc.player.position().subtract(playerStart);
+            check(walked.length() > 2.0, "Baritone kept walking the player (" + String.format("%.1f", walked.length()) + " blocks)");
+            shot("fp-01-freecam-while-pathing");
+        });
+        then(10, mc -> {
+            com.mentalfrostbyte.jello.pathing.PathingService.get().forceStop();
+            module(Freecam.class).setState(false);
+        });
     }
 
     private static void command(Minecraft mc, String command) {

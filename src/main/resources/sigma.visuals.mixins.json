@@ -14,6 +14,7 @@
 		"ItemEntityRenderStateMixin",
 		"ItemStackMixin",
 		"KeyboardInputMixin",
+		"LocalPlayerFreecamMixin",
 		"LevelExtractorMixin",
 		"LevelMixin",
 		"LevelRendererAccessor",
