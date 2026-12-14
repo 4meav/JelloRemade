@@ -1,0 +1,32 @@
+[package]
+name = "jello-game"
+version = "0.1.0"
+edition = "2024"
+description = "Jello launcher: install and launch Minecraft + Fabric + Jello"
+
+[features]
+# In-process HTTP mock used by tests and examples/mock_install.rs.
+mock = []
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "process", "io-util", "io-std", "sync", "time", "net"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+sha1 = "0.10"
+futures-util = "0.3"
+# Reads fabric.mod.json out of mod jars (crash cause -> mod id) and builds the mock client jar.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+dirs = "6"
+
+[dev-dependencies]
+tempfile = "3"
+anyhow = "1"
+
+[[example]]
+name = "mock_install"
+required-features = ["mock"]
+
+[[example]]
+name = "real_install"
