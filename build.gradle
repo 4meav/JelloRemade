@@ -15,10 +15,14 @@ repositories {
 }
 
 // Vendored jars (user-approved downloads), each checked against its .sha256 before compiling.
-// W1: Baritone (shipped). A: Sodium (compile-only, never shipped). VIA: ViaFabricPlus (dev runtime only, never shipped).
+// W1: Baritone (shipped). VIA: ViaFabricPlus (dev runtime only, never shipped).
+// F2: the bundled performance mods (shipped, unmodified): Sodium, Lithium, FerriteCore, ImmediatelyFast.
 def vendoredJars = [
 	file('libs/baritone-api-fabric-1.20.0.jar'),
 	file('libs/sodium-fabric-0.9.4+mc26.3.jar'),
+	file('libs/lithium-fabric-0.26.6+mc26.3.jar'),
+	file('libs/ferritecore-9.0.0-fabric.jar'),
+	file('libs/ImmediatelyFast-Fabric-1.17.1+26.3.jar'),
 	file('libs/dev/ViaFabricPlus-5.1.4.jar'),
 ]
 def vendoredChecks = vendoredJars.collect { [it, file("${it.path}.sha256")] }   // resolved at configuration time
@@ -63,10 +67,29 @@ dependencies {
 		localRuntime ':baritone-api-fabric:1.20.0'   // dev runClient only; `-PnoBaritone` tests the fallback
 	}
 
-	// A: Sodium 0.9.4+mc26.3 for the @Pseudo XRay/RenderBlocks hook. Compile-only, never shipped; `-PwithSodium` runs it.
-	compileOnly files('libs/sodium-fabric-0.9.4+mc26.3.jar')
+	// F2: performance mods bundled unmodified as jar-in-jar (licences and sources: libs/licenses/BUNDLED-MODS.md).
+	// A user-installed copy in mods/ always loads instead (Fabric Loader force-loads root mods over nested ones).
+	// Sodium is also compile-only for lane A's @Pseudo XRay/RenderBlocks hook.
+	// Dev runClient loads none of them by default (V's parity shots stay vanilla); `-PwithPerfMods` loads all four,
+	// `-PwithPerfMods=lithium,immediatelyfast` some; `-PwithSodium` still loads Sodium alone.
+	def perfMods = [
+		sodium         : ':sodium-fabric:0.9.4+mc26.3',
+		lithium        : ':lithium-fabric:0.26.6+mc26.3',
+		ferritecore    : ':ferritecore:9.0.0-fabric',
+		immediatelyfast: ':ImmediatelyFast-Fabric:1.17.1+26.3',
+	]
+	compileOnly perfMods.sodium
+	def perfModsWanted = project.findProperty('withPerfMods')
+	def perfModsInDev = perfModsWanted == null ? [] : (perfModsWanted.toString() in ['', 'true', 'all'] ? perfMods.keySet()
+			: perfModsWanted.toString().split(',').collect { it.trim().toLowerCase() })
 	if (project.hasProperty('withSodium')) {
-		localRuntime files('libs/sodium-fabric-0.9.4+mc26.3.jar')
+		perfModsInDev += 'sodium'
+	}
+	perfMods.each { id, notation ->
+		include notation
+		if (id in perfModsInDev) {
+			localRuntime notation
+		}
 	}
 
 	// VIA: ViaFabricPlus 5.1.4 for runtime testing of the reflective integration. Never shipped; `-PwithVia` runs it.
@@ -106,7 +129,7 @@ java {
 	targetCompatibility = JavaVersion.VERSION_25
 }
 
-// W1: LGPL-3.0 notice for the nested Baritone jar (research 07 §C.5.1).
+// W1: LGPL-3.0 notice for the nested Baritone jar (research 07 §C.5.1). F2: the bundled mods' licences and notice.
 jar {
 	from('libs/licenses') { into 'META-INF/licenses' }
 }
