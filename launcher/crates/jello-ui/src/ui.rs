@@ -141,7 +141,8 @@ pub(crate) struct FrameData {
 }
 
 /// Texture ids at or above this are not textures but off-screen models (`FrameData::models`).
-pub(crate) const MODEL_TEX_BASE: Tex = 1 << 30;
+// Above the virtual image range (`TEX_VIRTUAL`, 0x4000_0000 up) that `Ui::upload_image` hands out.
+pub(crate) const MODEL_TEX_BASE: Tex = 0x6000_0000;
 
 pub(crate) struct ModelJob {
     pub key: u64,
