@@ -13,6 +13,8 @@ pub enum Wall {
     Parallax(f32),
     /// The same layers centred, with the flat shade the Settings and Logs mocks use.
     Flat,
+    /// Like `Flat` with a different shade strength (the Updates mock uses 0.45).
+    Shade(f32),
 }
 
 /// Draw the wallpaper into the backdrop (the thing glass panels blur).
@@ -33,6 +35,7 @@ pub fn wallpaper(ui: &mut Ui, a: &Assets, wall: Wall) {
         match wall {
             Wall::Parallax(_) => ui.rect(full, &BoxStyle::gradient3(180.0, Color::rgba(0, 20, 30, 0.10), 0.45, Color::rgba(0, 20, 30, 0.0), Color::rgba(0, 18, 30, 0.45))),
             Wall::Flat => ui.rect(full, &BoxStyle::solid(Color::rgba(4, 22, 32, 0.3))),
+            Wall::Shade(a) => ui.rect(full, &BoxStyle::solid(Color::rgba(4, 22, 32, a))),
         }
     });
 }

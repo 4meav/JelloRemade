@@ -2,7 +2,7 @@
 use crate::assets::{self, Assets, Jobs};
 use crate::backend::{self, Backend, Cmd, Ev, PlayHandle, PlayJob, Who};
 use crate::icons::Icons;
-use crate::screens::{home, launching, logs, settings};
+use crate::screens::{home, launching, logs, settings, shots, updates};
 use crate::shell::{self, SidebarClick, SidebarData, SidebarProfile, ToolbarClick};
 use jello_auth::{AccountStore, MemorySecretStore, SecretStore};
 use jello_core::{Client, Paths, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
@@ -17,6 +17,8 @@ pub enum Screen {
     Launching,
     Settings,
     Logs,
+    Shots,
+    Updates,
 }
 
 impl Screen {
@@ -26,6 +28,8 @@ impl Screen {
             "launching" => Some(Screen::Launching),
             "settings" => Some(Screen::Settings),
             "logs" => Some(Screen::Logs),
+            "shots" | "screenshots" => Some(Screen::Shots),
+            "updates" => Some(Screen::Updates),
             _ => None,
         }
     }
@@ -114,12 +118,17 @@ pub struct Launcher {
     pub notice: Option<Notice>,
     pub settings_ui: settings::SettingsState,
     pub logs: logs::LogsState,
+    pub shots: shots::ShotsState,
+    pub updates: crate::updater::UpdateState,
+    pub updates_ui: updates::UpdatesUi,
     hidden_by_us: bool,
     motion_applied: bool,
     /// `--autoplay`: press Play once on the first frame.
     pub autoplay: bool,
     /// `--autokill <secs>`: Force quit the game that long after it started.
     pub autokill: Option<f32>,
+    /// `--autoupdate`: check for an update, then download it, without clicking (dev, demo source).
+    pub autoupdate: bool,
     running_since: Option<std::time::Instant>,
 }
 
@@ -153,6 +162,7 @@ impl Launcher {
         });
         let secrets: Arc<dyn SecretStore> = if snapshot { Arc::new(MemorySecretStore::new()) } else { real_secrets() };
         let accounts = AccountStore::open(paths.accounts_file(), secrets.clone()).map_err(|e| eprintln!("accounts: {e}")).ok();
+        let shots = shots::ShotsState::new(&paths, snapshot);
         let mut l = Launcher {
             screen,
             shown: None,
@@ -173,10 +183,14 @@ impl Launcher {
             notice: None,
             settings_ui: settings::SettingsState::new(),
             logs: logs::LogsState::new(),
+            shots,
+            updates: crate::updater::UpdateState::new(),
+            updates_ui: updates::UpdatesUi::new(),
             hidden_by_us: false,
             motion_applied: false,
             autoplay: false,
             autokill: None,
+            autoupdate: false,
             running_since: None,
         };
         l.logs.dirty = true;
@@ -339,6 +353,7 @@ impl Launcher {
     pub fn nav_target(&self, i: usize) -> Option<Screen> {
         match i {
             0 => Some(if self.play.as_ref().is_some_and(|p| p.preparing()) { Screen::Launching } else { Screen::Home }),
+            3 => Some(Screen::Shots),
             5 => Some(Screen::Logs),
             _ => None,
         }
@@ -380,7 +395,12 @@ impl Launcher {
     pub fn toolbar(&mut self, ui: &mut Ui, animate: bool) -> (Rect, Option<Screen>) {
         let label = format!("Jello {}", self.profiles.selected().version);
         let (r, click) = shell::toolbar(ui, &self.icons, animate, &label);
-        (r, if let ToolbarClick::Settings = click { Some(Screen::Settings) } else { None })
+        let go = match click {
+            ToolbarClick::Settings => Some(Screen::Settings),
+            ToolbarClick::News => Some(Screen::Updates),
+            ToolbarClick::None => None,
+        };
+        (r, go)
     }
 }
 
@@ -390,10 +410,13 @@ impl App for Launcher {
     }
 
     fn set_waker(&mut self, w: Waker) {
+        self.shots.set_waker(w.clone());
+        self.updates.set_waker(w.clone());
         self.backend.set_waker(w);
     }
 
     fn background(&mut self) -> Vec<WindowCmd> {
+        self.updates.pump(crate::timefmt::now_ms());
         self.pump()
     }
 
@@ -404,6 +427,15 @@ impl App for Launcher {
         }
         if std::mem::take(&mut self.autoplay) {
             self.start_play();
+        }
+        if self.autoupdate {
+            use crate::updater::Phase;
+            match self.updates.phase.clone() {
+                Phase::Idle => self.updates.check(self.settings.updates.channel),
+                Phase::Available(r) => self.updates.download(r, self.paths.root().join("updates")),
+                Phase::Downloaded { .. } | Phase::Failed { .. } | Phase::UpToDate => self.autoupdate = false,
+                Phase::Checking | Phase::Downloading { .. } => {}
+            }
         }
         for c in self.pump() {
             ui.window_cmd(c);
@@ -424,12 +456,20 @@ impl App for Launcher {
             if self.screen == Screen::Logs {
                 self.logs.dirty = true;
             }
+            if self.screen == Screen::Shots {
+                self.shots.enter();
+            }
+            if self.screen == Screen::Updates {
+                updates::enter(self);
+            }
         }
         let go = match self.screen {
             Screen::Home => home::draw(self, ui),
             Screen::Launching => launching::draw(self, ui),
             Screen::Settings => settings::draw(self, ui),
             Screen::Logs => logs::draw(self, ui),
+            Screen::Shots => shots::draw(self, ui),
+            Screen::Updates => updates::draw(self, ui),
         };
         if let Some(s) = go {
             self.screen = s;
