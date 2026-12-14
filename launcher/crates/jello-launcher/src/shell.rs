@@ -14,6 +14,7 @@ pub enum Wall {
     /// The same layers centred, with the flat shade the Settings and Logs mocks use.
     Flat,
     /// Centred layers under a plain dark shade of this alpha (the Sign-in mock uses 0.18).
+    /// (S4: the Updates mock uses 0.45.)
     Shade(f32),
 }
 

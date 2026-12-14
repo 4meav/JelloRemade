@@ -76,6 +76,12 @@ Rules of the road:
 | `ui.icon(&Icon, rect, size, color)` | Vector icon from SVG path data (`Icon::stroke(24.0, 1.8, &["M.."])` or `Icon::fill`), rasterised once into an atlas |
 | `ui.image(img, dst, uv, tint, radius)`, `ui.image_fit` | Textures. Load them in `App::init(&mut Gfx)` with `gfx.load_image(rgba, w, h, mips)` |
 
+Images that arrive while the app runs (screenshot thumbnails, skins): decode on a worker thread, then call
+`ui.upload_image(rgba, w, h) -> Image` from inside a frame. It can be drawn in the same frame; the pixels are
+uploaded when that frame renders. `ui.free_image(img)` releases it (nothing frees it for you; keep a cap, as
+`screens/shots.rs` does). `jello_ui::platform::clipboard_set_image(rgba, w, h)` puts a picture on the Windows
+clipboard.
+
 Fonts: Segoe UI Variable, then Segoe UI, then Arial. Mono: Cascadia Mono, then Consolas.
 
 ## Widgets (`jello_ui::widgets`)

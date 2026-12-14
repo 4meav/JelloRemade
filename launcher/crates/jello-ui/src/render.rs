@@ -88,6 +88,10 @@ pub struct Gfx {
     insts: wgpu::Buffer,
     insts_cap: usize,
     textures: Vec<GpuTex>,
+    /// Virtual handle (from `Ui::upload_image`) -> index into `textures`.
+    remap: HashMap<Tex, Tex>,
+    /// Slots of `textures` whose image was freed, reused by the next upload.
+    free_slots: Vec<Tex>,
     targets: Option<Targets>,
     model_pipe: wgpu::RenderPipeline,
     model_layout: wgpu::BindGroupLayout,
@@ -268,6 +272,8 @@ impl Gfx {
             insts,
             insts_cap,
             textures: Vec::new(),
+            remap: HashMap::new(),
+            free_slots: Vec::new(),
             targets: None,
             model_pipe,
             model_layout,
@@ -331,6 +337,10 @@ impl Gfx {
         }
         let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
         let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.layout1, entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }] });
+        if let Some(slot) = self.free_slots.pop() {
+            self.textures[slot as usize] = GpuTex { tex, bind };
+            return slot;
+        }
         self.textures.push(GpuTex { tex, bind });
         (self.textures.len() - 1) as Tex
     }
@@ -412,7 +422,9 @@ impl Gfx {
                 let key = self.frame_models[(c.tex - MODEL_TEX_BASE) as usize];
                 &self.model_targets[&key].bind
             } else {
-                &self.textures[c.tex as usize].bind
+                // an image freed earlier in the frame (or never uploaded) draws as the white texture
+                let real = self.remap.get(&c.tex).copied().unwrap_or(c.tex);
+                &self.textures.get(real as usize).unwrap_or(&self.textures[0]).bind
             };
             pass.set_bind_group(1, bind, &[]);
             pass.draw(0..4, base + c.start..base + c.start + c.count);
@@ -497,6 +509,17 @@ impl Gfx {
     pub fn render(&mut self, ui: &mut Ui, view: &wgpu::TextureView, size: (u32, u32)) {
         let frame: FrameData = ui.take_frame();
         self.ensure_targets(size);
+
+        // images queued with Ui::upload_image / free_image
+        for tex in ui.image_frees.drain(..) {
+            if let Some(real) = self.remap.remove(&tex) {
+                self.free_slots.push(real);
+            }
+        }
+        for up in std::mem::take(&mut ui.image_uploads) {
+            let real = self.create_texture(&up.rgba, up.w, up.h, wgpu::TextureFormat::Rgba8Unorm, 1);
+            self.remap.insert(up.tex, real);
+        }
 
         // icon atlas uploads
         for up in ui.icons.pending.drain(..) {

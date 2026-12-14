@@ -24,7 +24,8 @@ fn parts(ms: i64) -> (i64, u32, u32, u32, u32) {
     (y, m, d, (rem / 3600) as u32, (rem % 3600 / 60) as u32)
 }
 
-fn day_number(ms: i64) -> i64 {
+/// Local calendar day number of a unix time in ms (for grouping and Today / Yesterday).
+pub fn day_number(ms: i64) -> i64 {
     (ms.div_euclid(1000) + platform::local_utc_offset_secs()).div_euclid(86400)
 }
 
@@ -52,5 +53,20 @@ pub fn duration(ms: i64) -> String {
         format!("{} min", s / 60)
     } else {
         format!("{} h {} min", s / 3600, s % 3600 / 60)
+    }
+}
+
+/// Section heading for a day: "TODAY", "YESTERDAY", "DECEMBER 11" (with the year when it is not this one).
+pub fn day_heading(ms: i64, now: i64) -> String {
+    let age = day_number(now) - day_number(ms);
+    match age {
+        i64::MIN..=0 => "TODAY".into(),
+        1 => "YESTERDAY".into(),
+        _ => {
+            const MONTHS: [&str; 12] = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+            let (y, m, d, _, _) = parts(ms);
+            let (ny, ..) = parts(now);
+            if y == ny { format!("{} {d}", MONTHS[(m - 1) as usize % 12]) } else { format!("{} {d}, {y}", MONTHS[(m - 1) as usize % 12]) }
+        }
     }
 }

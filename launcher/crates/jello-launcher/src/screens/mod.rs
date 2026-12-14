@@ -8,3 +8,5 @@ pub mod mods;
 pub mod profiles;
 pub mod skins;
 pub mod wardrobe;
+pub mod shots;
+pub mod updates;

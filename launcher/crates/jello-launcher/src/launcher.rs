@@ -2,7 +2,7 @@
 use crate::assets::{self, Assets, Jobs};
 use crate::backend::{self, Backend, Cmd, Ev, PlayHandle, PlayJob, Who};
 use crate::icons::Icons;
-use crate::screens::{accounts, home, launching, logs, mods, profiles, settings, signin, skins, wardrobe};
+use crate::screens::{accounts, home, launching, logs, mods, profiles, settings, shots, signin, skins, updates, wardrobe};
 use crate::shell::{self, SidebarClick, SidebarData, SidebarProfile, ToolbarClick};
 use jello_auth::{AccountStore, MemorySecretStore, SecretStore};
 use jello_core::{Client, Paths, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
@@ -22,6 +22,8 @@ pub enum Screen {
     Mods,
     Wardrobe,
     Skins,
+    Shots,
+    Updates,
 }
 
 impl Screen {
@@ -36,6 +38,8 @@ impl Screen {
             "mods" => Some(Screen::Mods),
             "wardrobe" => Some(Screen::Wardrobe),
             "skins" => Some(Screen::Skins),
+            "shots" | "screenshots" => Some(Screen::Shots),
+            "updates" => Some(Screen::Updates),
             _ => None,
         }
     }
@@ -138,12 +142,17 @@ pub struct Launcher {
     pub mods_ui: mods::ModsState,
     pub skins: skins::SkinsState,
     pub wardrobe: wardrobe::WardrobeState,
+    pub shots: shots::ShotsState,
+    pub updates: crate::updater::UpdateState,
+    pub updates_ui: updates::UpdatesUi,
     hidden_by_us: bool,
     motion_applied: bool,
     /// `--autoplay`: press Play once on the first frame.
     pub autoplay: bool,
     /// `--autokill <secs>`: Force quit the game that long after it started.
     pub autokill: Option<f32>,
+    /// `--autoupdate`: check for an update, then download it, without clicking (dev, demo source).
+    pub autoupdate: bool,
     running_since: Option<std::time::Instant>,
 }
 
@@ -179,6 +188,7 @@ impl Launcher {
         // snapshots and the mock never touch the Windows Credential Manager
         let secrets: Arc<dyn SecretStore> = if snapshot || mock_auth.is_some() { Arc::new(MemorySecretStore::new()) } else { real_secrets() };
         let accounts = AccountStore::open(paths.accounts_file(), secrets.clone()).map_err(|e| eprintln!("accounts: {e}")).ok();
+        let shots = shots::ShotsState::new(&paths, snapshot);
         let mut l = Launcher {
             screen,
             shown: None,
@@ -207,10 +217,14 @@ impl Launcher {
             mods_ui: mods::ModsState::new(),
             skins: skins::SkinsState::new(),
             wardrobe: wardrobe::WardrobeState::new(),
+            shots,
+            updates: crate::updater::UpdateState::new(snapshot),
+            updates_ui: updates::UpdatesUi::new(),
             hidden_by_us: false,
             motion_applied: false,
             autoplay: false,
             autokill: None,
+            autoupdate: false,
             running_since: None,
         };
         l.logs.dirty = true;
@@ -345,6 +359,10 @@ impl Launcher {
                             t.push_str(" A crash report was saved; open Logs to find it.");
                         }
                         self.notice = Some(Notice { text: t, error: true, sign_in: false });
+                        // Show the crash card; stay put when the user is already reading the live log.
+                        if self.screen != Screen::Logs {
+                            self.screen = Screen::Updates;
+                        }
                     }
                     p.phase = Phase::Finished;
                     self.logs.dirty = true;
@@ -388,6 +406,7 @@ impl Launcher {
             0 => Some(if self.play.as_ref().is_some_and(|p| p.preparing()) { Screen::Launching } else { Screen::Home }),
             1 => Some(Screen::Wardrobe),
             2 => Some(Screen::Skins),
+            3 => Some(Screen::Shots),
             4 => Some(Screen::Mods),
             5 => Some(Screen::Logs),
             _ => None,
@@ -440,7 +459,12 @@ impl Launcher {
     pub fn toolbar(&mut self, ui: &mut Ui, animate: bool) -> (Rect, Option<Screen>) {
         let label = format!("Jello {}", self.profiles.selected().version);
         let (r, click) = shell::toolbar(ui, &self.icons, animate, &label);
-        (r, if let ToolbarClick::Settings = click { Some(Screen::Settings) } else { None })
+        let go = match click {
+            ToolbarClick::Settings => Some(Screen::Settings),
+            ToolbarClick::News => Some(Screen::Updates),
+            ToolbarClick::None => None,
+        };
+        (r, go)
     }
 }
 
@@ -450,10 +474,13 @@ impl App for Launcher {
     }
 
     fn set_waker(&mut self, w: Waker) {
+        self.shots.set_waker(w.clone());
+        self.updates.set_waker(w.clone());
         self.backend.set_waker(w);
     }
 
     fn background(&mut self) -> Vec<WindowCmd> {
+        self.updates.pump(crate::timefmt::now_ms());
         self.pump()
     }
 
@@ -471,6 +498,15 @@ impl App for Launcher {
         }
         if std::mem::take(&mut self.autoplay) {
             self.start_play();
+        }
+        if self.autoupdate {
+            use crate::updater::Phase;
+            match self.updates.phase.clone() {
+                Phase::Idle => self.updates.check(self.settings.updates.channel),
+                Phase::Available(r) => self.updates.download(r, self.paths.root().join("updates")),
+                Phase::Downloaded { .. } | Phase::Failed { .. } | Phase::UpToDate => self.autoupdate = false,
+                Phase::Checking | Phase::Downloading { .. } => {}
+            }
         }
         for c in self.pump() {
             ui.window_cmd(c);
@@ -495,6 +531,12 @@ impl App for Launcher {
             if self.screen == Screen::Mods {
                 self.mods_ui.dirty = true;
             }
+            if self.screen == Screen::Shots {
+                self.shots.enter();
+            }
+            if self.screen == Screen::Updates {
+                updates::enter(self);
+            }
         }
         let go = match self.screen {
             Screen::Home => home::draw(self, ui),
@@ -506,6 +548,8 @@ impl App for Launcher {
             Screen::Mods => mods::draw(self, ui),
             Screen::Wardrobe => wardrobe::draw(self, ui),
             Screen::Skins => skins::draw(self, ui),
+            Screen::Shots => shots::draw(self, ui),
+            Screen::Updates => updates::draw(self, ui),
         };
         if let Some(s) = go {
             self.screen = s;
