@@ -1,0 +1,30 @@
+//! Microsoft account sign-in for the Jello launcher.
+//!
+//! ```text
+//! let auth = Authenticator::new(AuthConfig::from_env(), secrets.clone());
+//! let code = auth.start_device_code().await?;        // show code.user_code + code.verification_uri
+//! let session = auth.poll_device_code(&code).await?;  // waits for the user, runs the whole chain
+//! accounts.add(Account::from_session(&session))?;     // later: auth.refresh(&account).await?
+//! ```
+//!
+//! Refresh tokens are only ever handed to a [`SecretStore`]; `accounts.json` has none.
+//! Nothing in this crate logs or prints tokens, and `Debug` output hides them.
+
+mod accounts;
+mod auth;
+mod b64;
+mod config;
+mod error;
+mod secrets;
+mod types;
+
+pub use accounts::AccountStore;
+pub use auth::Authenticator;
+pub use config::{
+    AuthConfig, CLIENT_ID_ENV, Endpoints, MSA_SCOPE, PLACEHOLDER_CLIENT_ID, jello_home,
+};
+pub use error::{AuthError, Result};
+#[cfg(any(windows, target_os = "macos"))]
+pub use secrets::KeyringSecretStore;
+pub use secrets::{MemorySecretStore, SecretStore};
+pub use types::{Account, AccountKind, DeviceCode, Session};
