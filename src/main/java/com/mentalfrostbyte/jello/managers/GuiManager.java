@@ -174,6 +174,9 @@ public class GuiManager {
         // M6: the Stats dashboard (session, today and all-time stats).
         replacementScreens.put(com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsHolder.class, "com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen");
         screenToScreenName.put(com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsHolder.class, "Stats");
+        // M5: the Screenshots manager (bindable, unbound by default).
+        replacementScreens.put(com.mentalfrostbyte.jello.gui.impl.jello.screenshots.ScreenshotsHolder.class, "com.mentalfrostbyte.jello.gui.impl.jello.screenshots.ScreenshotsScreen");
+        screenToScreenName.put(com.mentalfrostbyte.jello.gui.impl.jello.screenshots.ScreenshotsHolder.class, "Screenshots");
     }
 
     public void useClassic() {

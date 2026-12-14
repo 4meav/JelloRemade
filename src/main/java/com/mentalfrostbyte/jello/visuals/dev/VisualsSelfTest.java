@@ -121,7 +121,9 @@ public final class VisualsSelfTest {
     /** {@code SIGMA_M5_TEST_MODE=search}: straight into the world, the ContainerSearch shots (chest search, menu, .find), quit. */
     /** {@code SIGMA_M5_TEST_MODE=chest}: straight into the world, the ChestContents shot (card and two tags), quit. */
     private static final boolean CHEST = "chest".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
-    private static final boolean QUICK = SEARCH || CHEST || "quick".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    /** {@code SIGMA_M5_TEST_MODE=shots}: straight into the world, F2 shots, the toast, the Screenshots manager and a mock upload, quit. */
+    private static final boolean SHOTS = "shots".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
+    private static final boolean QUICK = SEARCH || CHEST || SHOTS || "quick".equalsIgnoreCase(System.getenv("SIGMA_M5_TEST_MODE"));
     /** How long the title-screen check keeps every M5 module on (per-frame hooks run with no world meanwhile). */
     private static final int TITLE_HOLD_TICKS = 60;
     private static final List<Module> titleHeld = new ArrayList<>();
@@ -294,6 +296,11 @@ public final class VisualsSelfTest {
             command(mc, "item replace entity @a weapon.mainhand with air");
             mc.player.setXRot(0.0F);
         });
+        if (SHOTS) {
+            ScreenshotsSelfTest.build(VisualsSelfTest::then, VisualsSelfTest::check, VisualsSelfTest::shot);
+            then(20, VisualsSelfTest::finish);
+            return;
+        }
         if (CHEST) {
             buildChestShot();
             then(20, VisualsSelfTest::finish);
