@@ -2,7 +2,7 @@
 use crate::assets::{self, Assets, Jobs};
 use crate::backend::{self, Backend, Cmd, Ev, PlayHandle, PlayJob, Who};
 use crate::icons::Icons;
-use crate::screens::{home, launching, logs, settings};
+use crate::screens::{home, launching, logs, settings, skins, wardrobe};
 use crate::shell::{self, SidebarClick, SidebarData, SidebarProfile, ToolbarClick};
 use jello_auth::{AccountStore, MemorySecretStore, SecretStore};
 use jello_core::{Client, Paths, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
@@ -17,6 +17,8 @@ pub enum Screen {
     Launching,
     Settings,
     Logs,
+    Wardrobe,
+    Skins,
 }
 
 impl Screen {
@@ -26,6 +28,8 @@ impl Screen {
             "launching" => Some(Screen::Launching),
             "settings" => Some(Screen::Settings),
             "logs" => Some(Screen::Logs),
+            "wardrobe" => Some(Screen::Wardrobe),
+            "skins" => Some(Screen::Skins),
             _ => None,
         }
     }
@@ -114,6 +118,8 @@ pub struct Launcher {
     pub notice: Option<Notice>,
     pub settings_ui: settings::SettingsState,
     pub logs: logs::LogsState,
+    pub skins: skins::SkinsState,
+    pub wardrobe: wardrobe::WardrobeState,
     hidden_by_us: bool,
     motion_applied: bool,
     /// `--autoplay`: press Play once on the first frame.
@@ -173,6 +179,8 @@ impl Launcher {
             notice: None,
             settings_ui: settings::SettingsState::new(),
             logs: logs::LogsState::new(),
+            skins: skins::SkinsState::new(),
+            wardrobe: wardrobe::WardrobeState::new(),
             hidden_by_us: false,
             motion_applied: false,
             autoplay: false,
@@ -329,6 +337,11 @@ impl Launcher {
         cmds
     }
 
+    /// "Copy a player's skin": the lookup runs only because the user pressed the button in the dialog.
+    pub fn lookup_skin(&self, name: String) -> std::sync::mpsc::Receiver<Result<crate::mojang::Fetched, String>> {
+        self.backend.lookup_skin(name)
+    }
+
     pub fn select_profile(&mut self, id: &str) {
         if self.profiles.select(id).is_ok() {
             self.logs.reset_for_profile();
@@ -339,6 +352,8 @@ impl Launcher {
     pub fn nav_target(&self, i: usize) -> Option<Screen> {
         match i {
             0 => Some(if self.play.as_ref().is_some_and(|p| p.preparing()) { Screen::Launching } else { Screen::Home }),
+            1 => Some(Screen::Wardrobe),
+            2 => Some(Screen::Skins),
             5 => Some(Screen::Logs),
             _ => None,
         }
@@ -397,6 +412,13 @@ impl App for Launcher {
         self.pump()
     }
 
+    fn file_dropped(&mut self, path: PathBuf) {
+        if self.screen == Screen::Skins {
+            self.skins.ensure(&self.paths);
+            self.skins.import_path(&path);
+        }
+    }
+
     fn frame(&mut self, ui: &mut Ui) {
         if !self.motion_applied {
             self.motion_applied = true;
@@ -430,6 +452,8 @@ impl App for Launcher {
             Screen::Launching => launching::draw(self, ui),
             Screen::Settings => settings::draw(self, ui),
             Screen::Logs => logs::draw(self, ui),
+            Screen::Wardrobe => wardrobe::draw(self, ui),
+            Screen::Skins => skins::draw(self, ui),
         };
         if let Some(s) = go {
             self.screen = s;
