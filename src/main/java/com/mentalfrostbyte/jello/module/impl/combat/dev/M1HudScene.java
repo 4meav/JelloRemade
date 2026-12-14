@@ -2,11 +2,22 @@ package com.mentalfrostbyte.jello.module.impl.combat.dev;
 
 import com.mentalfrostbyte.jello.containersearch.ChestCard;
 import com.mentalfrostbyte.jello.hooks.BreakHold;
+import com.mentalfrostbyte.jello.hud.HudLayout;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.gui.ChestContents;
+import com.mentalfrostbyte.jello.module.impl.gui.info.DayCounter;
 import com.mentalfrostbyte.jello.module.impl.gui.info.LookInfo;
 import com.mentalfrostbyte.jello.module.impl.gui.info.MiniInventory;
 import com.mentalfrostbyte.jello.module.impl.gui.info.ScoreboardRestyle;
+import com.mentalfrostbyte.jello.module.impl.gui.info.Speedometer;
 import com.mentalfrostbyte.jello.module.impl.gui.info.TitlesRestyle;
+import com.mentalfrostbyte.jello.module.impl.gui.info.ToggleSneak;
+import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
 import com.mentalfrostbyte.mixin.misc.MultiPlayerGameModeAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -16,6 +27,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+
+import java.awt.Rectangle;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The round-2 HUD screenshot scene ({@code SIGMA_M1_TEST=hud}, run by {@link M1DevCheck}): Block info on an ore and on
@@ -143,6 +158,88 @@ final class M1HudScene {
 
         M1DevCheck.add("end", () -> M1DevCheck.record(mc, M1DevCheck.listenerErrors.isEmpty(),
                 "No event listener threw during the window scene" + M1DevCheck.listenerErrorText()), null, 40, false);
+    }
+
+    /** HUD ids of the small items, in the order of {@link #planSmallItems}. */
+    private static final List<String> SMALL_ITEMS = List.of("sigma.speedometer", "sigma.daycounter", "sigma.direction", "sigma.togglesneak");
+    private static BlockPos start = BlockPos.ZERO;
+
+    /**
+     * The small HUD items ({@code SIGMA_M1_TEST=small}): at 854 x 480 and 1920 x 1080 (GUI scale auto), Speedometer, Day
+     * Counter (day 142), Direction and Toggle Sneak (toggled on) on the HUD while sneak-walking north, then the HUD
+     * editor with them. The check: each item's box is inside the window and the four do not overlap.
+     */
+    static void planSmallItems() {
+        Minecraft mc = Minecraft.getInstance();
+        M1DevCheck.add("small items setup", () -> {
+            start = mc.player.blockPosition();
+            M1DevCheck.cmd("time set 3414000", "weather clear", "kill @e[type=!player]", "clear @s", "gamemode survival", "effect clear @s",
+                    "item replace entity @s hotbar.0 with diamond_pickaxe", "item replace entity @s hotbar.1 with cobblestone 64",
+                    "item replace entity @s hotbar.2 with bread 12");
+            mc.player.getInventory().setSelectedSlot(0);
+            for (Class<? extends Module> type : List.of(Speedometer.class, DayCounter.class,
+                    com.mentalfrostbyte.jello.module.impl.gui.info.Direction.class, ToggleSneak.class)) {
+                M1DevCheck.enable(type);
+            }
+        }, null, 20, false);
+        // A tap the harness cannot press: set the module's state as a tap would (after its first tick saw the world).
+        M1DevCheck.add("toggle sneak on", () -> setField(M1DevCheck.module(ToggleSneak.class), "toggled", true), null, 20, false);
+
+        for (int[] size : new int[][]{{854, 480}, {1920, 1080}}) {
+            String label = size[0] + "x" + size[1];
+            M1DevCheck.add("window " + label, () -> {
+                mc.getWindow().setWindowed(size[0], size[1]);
+                mc.options.guiScale().set(0);
+                mc.resizeGui();
+                M1DevCheck.cmd("tp @s " + (start.getX() + 0.5) + " " + start.getY() + " " + (start.getZ() + 0.5) + " 180 0");
+            }, null, 30, false);
+            M1DevCheck.add("walk north " + label, () -> MovementKeys.setDown(mc.options.keyUp, true), null, 30, false);
+            shot(label + " small HUD items", () -> mc.getWindow().getWidth() == size[0] && mc.player.isShiftKeyDown() && smallItemsFit());
+            M1DevCheck.add("stop " + label, () -> MovementKeys.release(mc.options.keyUp), null, 10, false);
+            M1DevCheck.add("open HUD editor " + label, HudEditorScreen::open, null, 30, false);
+            shot(label + " HUD editor with the small items", () -> mc.gui.screen() != null && smallItemsFit());
+            M1DevCheck.add("close HUD editor " + label, () -> mc.gui.setScreen(null), null, 20, false);
+        }
+
+        M1DevCheck.add("end", () -> M1DevCheck.record(mc, M1DevCheck.listenerErrors.isEmpty(),
+                "No event listener threw during the small items scene" + M1DevCheck.listenerErrorText()), null, 40, false);
+    }
+
+    /** Each small item is on, inside the window, and clear of the other three (where the HUD pass draws them). */
+    private static boolean smallItemsFit() {
+        int width = HudState.width();
+        int height = HudState.height();
+        List<Rectangle> boxes = new ArrayList<>();
+        for (String id : SMALL_ITEMS) {
+            SigmaHudElement element = HudRegistry.get(id);
+            if (element == null || !element.isVisible()) {
+                return false;
+            }
+            HudLayout layout = HudLayoutStore.get(element);
+            SigmaHudElement.Size size = element.size();
+            Rectangle box = new Rectangle(layout.resolveX(width, size.width()), layout.resolveY(height, size.height()),
+                    Math.round(size.width() * layout.scale()), Math.round(size.height() * layout.scale()));
+            if (box.x < 0 || box.y < 0 || box.x + box.width > width || box.y + box.height > height) {
+                return false;
+            }
+            for (Rectangle other : boxes) {
+                if (other.intersects(box)) {
+                    return false;
+                }
+            }
+            boxes.add(box);
+        }
+        return true;
+    }
+
+    private static void setField(Object target, String name, boolean value) {
+        try {
+            java.lang.reflect.Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.setBoolean(target, value);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Back on the start block's centre (the setup's), facing the scene at {@code pitch}. */
