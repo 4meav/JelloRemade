@@ -437,33 +437,35 @@ impl Gfx {
         let now = self.frame_no;
         self.frame_models = models.iter().map(|m| m.key).collect();
         for job in models {
-            // skin texture, shared by every model that uses the same pixels
-            let skin = self.skins.entry(job.model.skin.key).or_insert_with(|| {
-                let tex = self.device.create_texture(&wgpu::TextureDescriptor {
-                    label: Some("skin"),
-                    size: wgpu::Extent3d { width: 64, height: 64, depth_or_array_layers: 1 },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: wgpu::TextureFormat::Rgba8Unorm,
-                    usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                    view_formats: &[],
+            // skin (and cape) textures, shared by every model that uses the same pixels
+            for tex in std::iter::once(&job.model.skin).chain(job.model.cape.as_ref()) {
+                let skin = self.skins.entry(tex.key).or_insert_with(|| {
+                    let gpu = self.device.create_texture(&wgpu::TextureDescriptor {
+                        label: Some("skin"),
+                        size: wgpu::Extent3d { width: tex.w, height: tex.h, depth_or_array_layers: 1 },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: wgpu::TextureFormat::Rgba8Unorm,
+                        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                        view_formats: &[],
+                    });
+                    self.queue.write_texture(
+                        wgpu::TexelCopyTextureInfo { texture: &gpu, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                        &tex.rgba,
+                        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(tex.w * 4), rows_per_image: Some(tex.h) },
+                        wgpu::Extent3d { width: tex.w, height: tex.h, depth_or_array_layers: 1 },
+                    );
+                    let view = gpu.create_view(&Default::default());
+                    let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: None,
+                        layout: &self.model_layout,
+                        entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.model_sampler) }],
+                    });
+                    SkinGpu { bind, _tex: gpu, last_used: now }
                 });
-                self.queue.write_texture(
-                    wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-                    &job.model.skin.rgba,
-                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(256), rows_per_image: Some(64) },
-                    wgpu::Extent3d { width: 64, height: 64, depth_or_array_layers: 1 },
-                );
-                let view = tex.create_view(&Default::default());
-                let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: None,
-                    layout: &self.model_layout,
-                    entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.model_sampler) }],
-                });
-                SkinGpu { bind, _tex: tex, last_used: now }
-            });
-            skin.last_used = now;
+                skin.last_used = now;
+            }
 
             let fresh = !self.model_targets.get(&job.key).is_some_and(|t| t.w == job.w && t.h == job.h);
             if fresh {
@@ -484,8 +486,9 @@ impl Gfx {
                 continue;
             }
             target.hash = job.hash;
-            let verts = model3d::build(&job.model, job.w as f32 / job.h as f32);
-            let vbuf = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&verts), usage: wgpu::BufferUsages::VERTEX });
+            let built = model3d::build(&job.model, job.w as f32 / job.h as f32);
+            let vbuf = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&built.body), usage: wgpu::BufferUsages::VERTEX });
+            let cbuf = (!built.cape.is_empty()).then(|| self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&built.cape), usage: wgpu::BufferUsages::VERTEX }));
             let target = &self.model_targets[&job.key];
             let skin = &self.skins[&job.model.skin.key];
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -499,7 +502,12 @@ impl Gfx {
             pass.set_pipeline(&self.model_pipe);
             pass.set_bind_group(0, &skin.bind, &[]);
             pass.set_vertex_buffer(0, vbuf.slice(..));
-            pass.draw(0..verts.len() as u32, 0..1);
+            pass.draw(0..built.body.len() as u32, 0..1);
+            if let (Some(cbuf), Some(cape)) = (&cbuf, &job.model.cape) {
+                pass.set_bind_group(0, &self.skins[&cape.key].bind, &[]);
+                pass.set_vertex_buffer(0, cbuf.slice(..));
+                pass.draw(0..built.cape.len() as u32, 0..1);
+            }
         }
         self.model_targets.retain(|_, t| now - t.last_used < MODEL_KEEP);
         self.skins.retain(|_, s| now - s.last_used < MODEL_KEEP);

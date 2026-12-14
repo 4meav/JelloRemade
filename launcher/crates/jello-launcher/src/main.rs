@@ -3,6 +3,7 @@
 //! renders a screen off-screen to a PNG.
 mod assets;
 mod backend;
+mod cape_tex;
 mod cosmetics;
 mod data;
 #[cfg(feature = "mock")]
