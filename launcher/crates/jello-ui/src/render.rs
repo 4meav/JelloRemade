@@ -1,10 +1,12 @@
 //! The wgpu renderer. One instanced pipeline draws every box / image / icon; glass panels sample a
 //! pre-blurred copy of the wallpaper; text goes through glyphon, one text pass per layer.
 use crate::icons::ATLAS_SIZE;
-use crate::ui::{FrameData, Image, Inst, Tex, Ui};
+use crate::model3d::{self, Vertex};
+use crate::ui::{FrameData, Image, Inst, MODEL_TEX_BASE, Tex, Ui};
 use bytemuck::{Pod, Zeroable};
 use glyphon::{Cache, ColorMode, Resolution, TextArea, TextAtlas, TextBounds, TextRenderer, Viewport};
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use wgpu::util::DeviceExt;
 
@@ -32,6 +34,29 @@ struct BlurU {
 struct GpuTex {
     tex: wgpu::Texture,
     bind: wgpu::BindGroup,
+}
+
+const MSAA: u32 = 4;
+const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// Frames a model target or skin texture may go unused before it is freed.
+const MODEL_KEEP: u64 = 600;
+
+/// The off-screen target of one 3D model on screen.
+struct ModelTarget {
+    w: u32,
+    h: u32,
+    hash: u64,
+    msaa: wgpu::TextureView,
+    depth: wgpu::TextureView,
+    resolve: wgpu::TextureView,
+    bind: wgpu::BindGroup,
+    last_used: u64,
+}
+
+struct SkinGpu {
+    bind: wgpu::BindGroup,
+    _tex: wgpu::Texture,
+    last_used: u64,
 }
 
 struct Targets {
@@ -63,7 +88,19 @@ pub struct Gfx {
     insts: wgpu::Buffer,
     insts_cap: usize,
     textures: Vec<GpuTex>,
+    /// Virtual handle (from `Ui::upload_image`) -> index into `textures`.
+    remap: HashMap<Tex, Tex>,
+    /// Slots of `textures` whose image was freed, reused by the next upload.
+    free_slots: Vec<Tex>,
     targets: Option<Targets>,
+    model_pipe: wgpu::RenderPipeline,
+    model_layout: wgpu::BindGroupLayout,
+    model_sampler: wgpu::Sampler,
+    model_targets: HashMap<u64, ModelTarget>,
+    skins: HashMap<u64, SkinGpu>,
+    /// Target keys of this frame's models, in `FrameData::models` order.
+    frame_models: Vec<u64>,
+    frame_no: u64,
     offscreen: Option<(wgpu::Texture, (u32, u32))>,
     // text
     viewport: Viewport,
@@ -178,6 +215,41 @@ impl Gfx {
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
+        let model_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("model"), source: wgpu::ShaderSource::Wgsl(Cow::Borrowed(include_str!("model.wgsl"))) });
+        let model_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("model"),
+            entries: &[
+                tex_entry(0),
+                wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering), count: None },
+            ],
+        });
+        let model_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("model"), bind_group_layouts: &[Some(&model_layout)], immediate_size: 0 });
+        let model_pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("model"),
+            layout: Some(&model_pl),
+            vertex: wgpu::VertexState {
+                module: &model_mod,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x2, 2 => Float32x4, 3 => Float32],
+                })],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &model_mod,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState { format: FORMAT, blend: None, write_mask: wgpu::ColorWrites::ALL })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState { format: DEPTH, depth_write_enabled: Some(true), depth_compare: Some(wgpu::CompareFunction::Less), stencil: Default::default(), bias: Default::default() }),
+            multisample: wgpu::MultisampleState { count: MSAA, mask: !0, alpha_to_coverage_enabled: false },
+            multiview_mask: None,
+            cache: None,
+        });
+        let model_sampler = device.create_sampler(&wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Nearest, min_filter: wgpu::FilterMode::Nearest, ..Default::default() });
         let globals = device.create_buffer(&wgpu::BufferDescriptor { label: Some("globals"), size: 16, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         let insts_cap = 1024;
         let insts = device.create_buffer(&wgpu::BufferDescriptor { label: Some("insts"), size: (insts_cap * size_of::<Inst>()) as u64, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
@@ -200,7 +272,16 @@ impl Gfx {
             insts,
             insts_cap,
             textures: Vec::new(),
+            remap: HashMap::new(),
+            free_slots: Vec::new(),
             targets: None,
+            model_pipe,
+            model_layout,
+            model_sampler,
+            model_targets: HashMap::new(),
+            skins: HashMap::new(),
+            frame_models: Vec::new(),
+            frame_no: 0,
             offscreen: None,
             viewport,
             atlas,
@@ -256,6 +337,10 @@ impl Gfx {
         }
         let view = tex.create_view(&wgpu::TextureViewDescriptor::default());
         let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.layout1, entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }] });
+        if let Some(slot) = self.free_slots.pop() {
+            self.textures[slot as usize] = GpuTex { tex, bind };
+            return slot;
+        }
         self.textures.push(GpuTex { tex, bind });
         (self.textures.len() - 1) as Tex
     }
@@ -333,15 +418,116 @@ impl Gfx {
 
     fn draw_cmds<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, layer: &crate::ui::Layer, base: u32) {
         for c in &layer.cmds {
-            pass.set_bind_group(1, &self.textures[c.tex as usize].bind, &[]);
+            let bind = if c.tex >= MODEL_TEX_BASE {
+                let key = self.frame_models[(c.tex - MODEL_TEX_BASE) as usize];
+                &self.model_targets[&key].bind
+            } else {
+                // an image freed earlier in the frame (or never uploaded) draws as the white texture
+                let real = self.remap.get(&c.tex).copied().unwrap_or(c.tex);
+                &self.textures.get(real as usize).unwrap_or(&self.textures[0]).bind
+            };
+            pass.set_bind_group(1, bind, &[]);
             pass.draw(0..4, base + c.start..base + c.start + c.count);
         }
+    }
+
+    /// Draw this frame's 3D models into their own targets (each only when it changed).
+    fn render_models(&mut self, enc: &mut wgpu::CommandEncoder, models: &[crate::ui::ModelJob]) {
+        self.frame_no += 1;
+        let now = self.frame_no;
+        self.frame_models = models.iter().map(|m| m.key).collect();
+        for job in models {
+            // skin (and cape) textures, shared by every model that uses the same pixels
+            for tex in std::iter::once(&job.model.skin).chain(job.model.cape.as_ref()) {
+                let skin = self.skins.entry(tex.key).or_insert_with(|| {
+                    let gpu = self.device.create_texture(&wgpu::TextureDescriptor {
+                        label: Some("skin"),
+                        size: wgpu::Extent3d { width: tex.w, height: tex.h, depth_or_array_layers: 1 },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: wgpu::TextureFormat::Rgba8Unorm,
+                        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                        view_formats: &[],
+                    });
+                    self.queue.write_texture(
+                        wgpu::TexelCopyTextureInfo { texture: &gpu, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                        &tex.rgba,
+                        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(tex.w * 4), rows_per_image: Some(tex.h) },
+                        wgpu::Extent3d { width: tex.w, height: tex.h, depth_or_array_layers: 1 },
+                    );
+                    let view = gpu.create_view(&Default::default());
+                    let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: None,
+                        layout: &self.model_layout,
+                        entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.model_sampler) }],
+                    });
+                    SkinGpu { bind, _tex: gpu, last_used: now }
+                });
+                skin.last_used = now;
+            }
+
+            let fresh = !self.model_targets.get(&job.key).is_some_and(|t| t.w == job.w && t.h == job.h);
+            if fresh {
+                let mk = |format, samples, usage| {
+                    self.device
+                        .create_texture(&wgpu::TextureDescriptor { label: Some("model"), size: wgpu::Extent3d { width: job.w, height: job.h, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: samples, dimension: wgpu::TextureDimension::D2, format, usage, view_formats: &[] })
+                        .create_view(&Default::default())
+                };
+                let resolve = mk(FORMAT, 1, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING);
+                let msaa = mk(FORMAT, MSAA, wgpu::TextureUsages::RENDER_ATTACHMENT);
+                let depth = mk(DEPTH, MSAA, wgpu::TextureUsages::RENDER_ATTACHMENT);
+                let bind = self.device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &self.layout1, entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&resolve) }] });
+                self.model_targets.insert(job.key, ModelTarget { w: job.w, h: job.h, hash: 0, msaa, depth, resolve, bind, last_used: now });
+            }
+            let target = self.model_targets.get_mut(&job.key).unwrap();
+            target.last_used = now;
+            if target.hash == job.hash && !fresh {
+                continue;
+            }
+            target.hash = job.hash;
+            let built = model3d::build(&job.model, job.w as f32 / job.h as f32);
+            let vbuf = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&built.body), usage: wgpu::BufferUsages::VERTEX });
+            let cbuf = (!built.cape.is_empty()).then(|| self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&built.cape), usage: wgpu::BufferUsages::VERTEX }));
+            let target = &self.model_targets[&job.key];
+            let skin = &self.skins[&job.model.skin.key];
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("model"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &target.msaa, depth_slice: None, resolve_target: Some(&target.resolve), ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Discard } })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &target.depth, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }), stencil_ops: None }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.model_pipe);
+            pass.set_bind_group(0, &skin.bind, &[]);
+            pass.set_vertex_buffer(0, vbuf.slice(..));
+            pass.draw(0..built.body.len() as u32, 0..1);
+            if let (Some(cbuf), Some(cape)) = (&cbuf, &job.model.cape) {
+                pass.set_bind_group(0, &self.skins[&cape.key].bind, &[]);
+                pass.set_vertex_buffer(0, cbuf.slice(..));
+                pass.draw(0..built.cape.len() as u32, 0..1);
+            }
+        }
+        self.model_targets.retain(|_, t| now - t.last_used < MODEL_KEEP);
+        self.skins.retain(|_, s| now - s.last_used < MODEL_KEEP);
     }
 
     /// Render the frame recorded in `ui` into `view` (`size` physical px).
     pub fn render(&mut self, ui: &mut Ui, view: &wgpu::TextureView, size: (u32, u32)) {
         let frame: FrameData = ui.take_frame();
         self.ensure_targets(size);
+
+        // images queued with Ui::upload_image / free_image
+        for tex in ui.image_frees.drain(..) {
+            if let Some(real) = self.remap.remove(&tex) {
+                self.free_slots.push(real);
+            }
+        }
+        for up in std::mem::take(&mut ui.image_uploads) {
+            let real = self.create_texture(&up.rgba, up.w, up.h, wgpu::TextureFormat::Rgba8Unorm, 1);
+            self.remap.insert(up.tex, real);
+        }
 
         // icon atlas uploads
         for up in ui.icons.pending.drain(..) {
@@ -435,6 +621,9 @@ impl Gfx {
         };
         let group0 = g0(&t.q1_view);
         let mut enc = self.device.create_command_encoder(&Default::default());
+        let _ = &t;
+        self.render_models(&mut enc, &frame.models);
+        let t = self.targets.as_ref().unwrap();
 
         if backdrop_dirty {
             // 1. wallpaper into `bg`

@@ -4,6 +4,7 @@ use crate::anim::{Ease, Tween};
 use crate::geom::{Color, Rect, Vec2, vec2};
 use crate::icons::{ATLAS_SIZE, Icon, IconCache};
 use crate::input::Input;
+use crate::model3d::PlayerModel;
 use crate::style::BoxStyle;
 use crate::text::{Align, TextStyle, TextSys, VAlign};
 use bytemuck::{Pod, Zeroable};
@@ -14,6 +15,17 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 pub type Tex = u32;
 pub const TEX_WHITE: Tex = 0;
 pub const TEX_ICONS: Tex = 1;
+/// Handles at or above this are "virtual": made by [`Ui::upload_image`] and mapped to a real texture
+/// when the frame is rendered.
+pub const TEX_VIRTUAL: Tex = 0x4000_0000;
+
+/// An image queued by [`Ui::upload_image`], created on the GPU at the start of the next render.
+pub(crate) struct ImageUpload {
+    pub tex: Tex,
+    pub rgba: Vec<u8>,
+    pub w: u32,
+    pub h: u32,
+}
 
 /// A decoded image living on the GPU. `w`/`h` are source pixels.
 #[derive(Clone, Copy, Debug)]
@@ -124,6 +136,20 @@ impl Layer {
 pub(crate) struct FrameData {
     pub backdrop: Layer,
     pub layers: Vec<Layer>,
+    /// 3D player models to draw off-screen before the main pass; the layers refer to them by `MODEL_TEX_BASE + index`.
+    pub models: Vec<ModelJob>,
+}
+
+/// Texture ids at or above this are not textures but off-screen models (`FrameData::models`).
+// Above the virtual image range (`TEX_VIRTUAL`, 0x4000_0000 up) that `Ui::upload_image` hands out.
+pub(crate) const MODEL_TEX_BASE: Tex = 0x6000_0000;
+
+pub(crate) struct ModelJob {
+    pub key: u64,
+    pub w: u32,
+    pub h: u32,
+    pub hash: u64,
+    pub model: PlayerModel,
 }
 
 /// A transform applied to everything drawn inside `Ui::with_xf`: scale about `origin`, then move by
@@ -199,6 +225,9 @@ pub struct Ui {
     pub(crate) cursor: Cursor,
     pub(crate) cmds: Vec<WindowCmd>,
     pub(crate) clipboard_req: Option<String>,
+    pub(crate) image_uploads: Vec<ImageUpload>,
+    pub(crate) image_frees: Vec<Tex>,
+    next_virtual: Tex,
     last_time: f32,
 }
 
@@ -232,6 +261,9 @@ impl Ui {
             cursor: Cursor::Default,
             cmds: Vec::new(),
             clipboard_req: None,
+            image_uploads: Vec::new(),
+            image_frees: Vec::new(),
+            next_virtual: TEX_VIRTUAL,
             last_time: 0.0,
         }
     }
@@ -249,7 +281,7 @@ impl Ui {
         if !self.input.down && !self.input.released {
             self.active = None;
         }
-        self.frame = FrameData { backdrop: Layer::default(), layers: vec![Layer::default()] };
+        self.frame = FrameData { backdrop: Layer::default(), layers: vec![Layer::default()], models: Vec::new() };
         self.cur = 0;
         self.in_backdrop = false;
         self.aff = Aff { s: 1.0, tx: 0.0, ty: 0.0, a: 1.0 };
@@ -327,6 +359,23 @@ impl Ui {
     }
     pub fn copy_to_clipboard(&mut self, s: String) {
         self.clipboard_req = Some(s);
+    }
+
+    /// Hand the renderer an RGBA8 image (straight alpha, no mips) from inside a frame. The returned
+    /// handle can be drawn right away, in this same frame; the pixels reach the GPU when it renders.
+    /// Use [`Ui::free_image`] when it is no longer needed (nothing frees it by itself).
+    pub fn upload_image(&mut self, rgba: Vec<u8>, w: u32, h: u32) -> Image {
+        let tex = self.next_virtual;
+        self.next_virtual += 1;
+        self.image_uploads.push(ImageUpload { tex, rgba, w, h });
+        Image { tex, w: w as f32, h: h as f32 }
+    }
+
+    /// Release an image made by [`Ui::upload_image`]. Drawing it afterwards shows a blank box.
+    pub fn free_image(&mut self, img: Image) {
+        if img.tex >= TEX_VIRTUAL {
+            self.image_frees.push(img.tex);
+        }
     }
 
     // ---- animation -----------------------------------------------------------------------------
@@ -531,6 +580,23 @@ impl Ui {
             ..Default::default()
         };
         self.target().push(inst, img.tex);
+    }
+
+    /// Draw a 3D player model into `rect`. `id` names the off-screen target (one per model on screen), which is
+    /// only drawn again when the model, its size or the skin changes.
+    pub fn player(&mut self, id: Id, rect: Rect, m: &PlayerModel) {
+        let (pr, a) = self.map_rect(rect, true);
+        if a <= 0.001 || self.in_backdrop {
+            return;
+        }
+        let (w, h) = (pr.w.round() as u32, pr.h.round() as u32);
+        if w < 4 || h < 4 {
+            return;
+        }
+        let tex = MODEL_TEX_BASE + self.frame.models.len() as Tex;
+        self.frame.models.push(ModelJob { key: id.0, w, h, hash: m.hash(w, h), model: m.clone() });
+        let inst = Inst { rect: [pr.x.round(), pr.y.round(), w as f32, h as f32], clip: self.clip_now(), c0: Color::WHITE.0, uv: [0.0, 0.0, 1.0, 1.0], p0: [0.0, 0.0, 3.0, a], ..Default::default() };
+        self.target().push(inst, tex);
     }
 
     /// Draw the whole image stretched into `dst`.

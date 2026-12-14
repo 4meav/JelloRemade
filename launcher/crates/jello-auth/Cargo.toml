@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 description = "Microsoft account sign-in for the Jello launcher (device code, Xbox Live, XSTS, Minecraft services)"
 
+[features]
+# The local mock of every Microsoft/Xbox/Minecraft service (tests/common/mod.rs), for driving sign-in UIs without a real account.
+mock = ["tokio/net", "tokio/io-util", "tokio/rt", "tokio/sync"]
+
 [dependencies]
 jello-core = { path = "../jello-core" }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }

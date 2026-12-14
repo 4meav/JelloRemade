@@ -27,6 +27,8 @@ pub trait App {
     fn background(&mut self) -> Vec<WindowCmd> {
         Vec::new()
     }
+    /// A file was dropped on the window (real window), or `SnapEvent::Drop` in a snapshot.
+    fn file_dropped(&mut self, _path: std::path::PathBuf) {}
 }
 
 /// Wakes the window loop from another thread.
@@ -281,6 +283,10 @@ impl<A: App> ApplicationHandler<()> for Runner<A> {
                     }
                 s.window.request_redraw();
             }
+            WindowEvent::DroppedFile(path) => {
+                self.app.file_dropped(path);
+                s.window.request_redraw();
+            }
             WindowEvent::RedrawRequested => self.redraw(el),
             _ => {}
         }
@@ -398,6 +404,10 @@ pub enum SnapEvent {
     Wheel(f32),
     /// Let `secs` of animation time pass.
     Wait(f32),
+    /// A file dropped on the window.
+    Drop(std::path::PathBuf),
+    /// Press at the first point, move to the second, release.
+    Drag(f32, f32, f32, f32),
 }
 
 /// Render `app` off-screen at `size` physical px and write a PNG. No window is created.
@@ -463,6 +473,26 @@ pub fn snapshot<A: App>(cfg: &Config, app: &mut A, size: (u32, u32), scale: f32,
                 advance(&mut ui, app, &mut gfx, &mut input, &mut t, 0.02, &mut step);
             }
             SnapEvent::Wait(s) => advance(&mut ui, app, &mut gfx, &mut input, &mut t, *s, &mut step),
+            SnapEvent::Drop(p) => {
+                app.file_dropped(p.clone());
+                advance(&mut ui, app, &mut gfx, &mut input, &mut t, 0.02, &mut step);
+            }
+            SnapEvent::Drag(x0, y0, x1, y1) => {
+                input.mouse = vec2(*x0, *y0);
+                input.mouse_inside = true;
+                advance(&mut ui, app, &mut gfx, &mut input, &mut t, 0.02, &mut step);
+                input.pressed = true;
+                input.down = true;
+                advance(&mut ui, app, &mut gfx, &mut input, &mut t, 0.02, &mut step);
+                for i in 1..=6 {
+                    let k = i as f32 / 6.0;
+                    input.mouse = vec2(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
+                    advance(&mut ui, app, &mut gfx, &mut input, &mut t, 0.02, &mut step);
+                }
+                input.released = true;
+                input.down = false;
+                advance(&mut ui, app, &mut gfx, &mut input, &mut t, 0.02, &mut step);
+            }
         }
     }
     let remaining = (settle - t).max(0.0);

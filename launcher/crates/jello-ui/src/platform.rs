@@ -7,7 +7,7 @@ mod imp {
     use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
     use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData};
     use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
-    use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
+    use windows_sys::Win32::System::Ole::{CF_DIB, CF_UNICODETEXT};
     use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemTime, GetSystemTimeAsFileTime};
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 
@@ -58,6 +58,47 @@ mod imp {
                 }
             }
             CloseClipboard();
+        }
+    }
+
+    /// Put an image on the clipboard as a device-independent bitmap (what Paint, Discord and Word paste).
+    /// `rgba` is `w * h * 4` bytes, top row first. Alpha is dropped (screenshots are opaque).
+    pub fn clipboard_set_image(rgba: &[u8], w: u32, h: u32) -> bool {
+        let (wu, hu) = (w as usize, h as usize);
+        if w == 0 || h == 0 || rgba.len() < wu * hu * 4 {
+            return false;
+        }
+        let mut dib = Vec::with_capacity(40 + wu * hu * 4);
+        for v in [40u32, w, h] {
+            dib.extend_from_slice(&v.to_le_bytes()); // biSize, biWidth, biHeight (positive = bottom-up)
+        }
+        dib.extend_from_slice(&1u16.to_le_bytes()); // planes
+        dib.extend_from_slice(&32u16.to_le_bytes()); // bit count
+        dib.extend_from_slice(&0u32.to_le_bytes()); // BI_RGB
+        dib.extend_from_slice(&((wu * hu * 4) as u32).to_le_bytes());
+        dib.extend_from_slice(&[0u8; 16]); // pixels per metre x/y, colours used / important
+        for y in (0..hu).rev() {
+            for px in rgba[y * wu * 4..(y + 1) * wu * 4].as_chunks::<4>().0 {
+                dib.extend_from_slice(&[px[2], px[1], px[0], 255]);
+            }
+        }
+        unsafe {
+            if OpenClipboard(std::ptr::null_mut()) == 0 {
+                return false;
+            }
+            EmptyClipboard();
+            let mut ok = false;
+            let hmem = GlobalAlloc(GMEM_MOVEABLE, dib.len());
+            if !hmem.is_null() {
+                let p = GlobalLock(hmem) as *mut u8;
+                if !p.is_null() {
+                    std::ptr::copy_nonoverlapping(dib.as_ptr(), p, dib.len());
+                    GlobalUnlock(hmem);
+                    ok = !SetClipboardData(CF_DIB as u32, hmem).is_null();
+                }
+            }
+            CloseClipboard();
+            ok
         }
     }
 
@@ -112,6 +153,9 @@ mod imp {
         None
     }
     pub fn clipboard_set(_s: &str) {}
+    pub fn clipboard_set_image(_rgba: &[u8], _w: u32, _h: u32) -> bool {
+        false
+    }
     pub fn round_corners(_hwnd: isize) {}
     pub fn since_process_start_ms() -> Option<f64> {
         None

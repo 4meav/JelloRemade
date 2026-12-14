@@ -5,12 +5,20 @@ edition = "2024"
 publish = false
 description = "Jello Launcher app: screens built on jello-ui"
 
+[features]
+# JELLO_DEV_MOCK_AUTH=<scenario>: sign in against a local mock instead of Microsoft (see devmock.rs).
+mock = ["jello-auth/mock"]
+
 [dependencies]
 jello-ui = { path = "../jello-ui" }
 anyhow = "1"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
 jello-core = { path = "../jello-core" }
 jello-auth = { path = "../jello-auth" }
 jello-game = { path = "../jello-game" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+# native "Add a mod file" dialog (approved by the user for lane S2)
+rfd = "0.18"
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }

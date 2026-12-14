@@ -1,22 +1,31 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-//! Jello Launcher: native app. `jello-launcher --snapshot <home|launching|settings|logs> <out.png> [--size 1280x800]`
+//! Jello Launcher: native app. `jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|shots|updates> <out.png> [--size 1280x800]`
 //! renders a screen off-screen to a PNG.
 mod assets;
 mod backend;
+mod cape_tex;
+mod cosmetics;
 mod data;
+#[cfg(feature = "mock")]
+mod devmock;
 mod icons;
 mod launcher;
+mod mojang;
 mod screens;
 mod shell;
+mod skin_view;
+mod shotload;
 mod timefmt;
+mod updater;
 
 use anyhow::{Context, Result, bail};
 use jello_ui::{Config, Key, Platform, SnapEvent};
 use launcher::{Launcher, Screen};
 
-const HELP: &str = "jello-launcher [--screen home|launching|settings|logs] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs]
-jello-launcher --snapshot <home|launching|settings|logs> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
-  extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right  --wait secs";
+const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|shots|updates] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs] [--demo name] [--autoupdate]
+jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|shots|updates> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
+  extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right|esc|escape  --wait secs  --drop file.png  --drag x0,y0,x1,y1
+  --demo update-available|update-current|update-checking|update-downloading|update-downloaded|update-error|update-download-error (Updates screen state)";
 
 fn xy(v: &str) -> Result<(f32, f32)> {
     let (x, y) = v.split_once(',').context("expected x,y")?;
@@ -32,8 +41,12 @@ fn main() -> Result<()> {
     let (mut timing, mut dev_nav) = (false, None);
     let mut events = Vec::new();
     let mut start = Screen::Home;
+    let mut screen_given = false;
     let mut autoplay = false;
     let mut autokill: Option<f32> = None;
+    let mut lookup: Option<String> = None;
+    let mut demo: Option<String> = None;
+    let mut autoupdate = false;
     while let Some(a) = args.next() {
         let mut val = || args.next().context("missing value");
         match a.as_str() {
@@ -57,7 +70,23 @@ fn main() -> Result<()> {
             "--autoplay" => autoplay = true,
             // development: Force quit the game this many seconds after it started
             "--autokill" => autokill = Some(val()?.parse()?),
-            "--screen" => start = Screen::parse(&val()?).context("--screen home|launching|settings|logs")?,
+            "--screen" => {
+                start = Screen::parse(&val()?).context("--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|shots|updates")?;
+                screen_given = true;
+            }
+            // development: one Mojang skin lookup, printed, then exit (this is the only way a lookup runs outside the dialog)
+            "--dev-lookup" => lookup = Some(val()?),
+            "--drop" => events.push(SnapEvent::Drop(val()?.into())),
+            "--drag" => {
+                let v = val()?;
+                let n: Vec<f32> = v.split(',').map(|p| p.parse()).collect::<Result<_, _>>().context("--drag x0,y0,x1,y1")?;
+                let [x0, y0, x1, y1] = n[..] else { bail!("--drag x0,y0,x1,y1") };
+                events.push(SnapEvent::Drag(x0, y0, x1, y1));
+            }
+            // development: start the Updates screen in a given state (update-available, update-error, ...)
+            "--demo" => demo = Some(val()?),
+            // development: check for an update, then download it, by itself (demo update source)
+            "--autoupdate" => autoupdate = true,
             "--click" => {
                 let (x, y) = xy(&val()?)?;
                 events.push(SnapEvent::Click(x, y));
@@ -71,9 +100,11 @@ fn main() -> Result<()> {
             "--wait" => events.push(SnapEvent::Wait(val()?.parse()?)),
             "--key" => events.push(SnapEvent::Key(match val()?.as_str() {
                 "backspace" => Key::Backspace,
+                "esc" => Key::Escape,
                 "enter" => Key::Enter,
                 "left" => Key::Left,
                 "right" => Key::Right,
+                "escape" => Key::Escape,
                 k => bail!("unknown key {k}"),
             })),
             "--help" | "-h" => {
@@ -83,16 +114,39 @@ fn main() -> Result<()> {
             other => bail!("unknown argument {other}\n{HELP}"),
         }
     }
+    if let Some(name) = lookup {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        match rt.block_on(mojang::fetch_skin(&name)) {
+            Ok(f) => println!("ok: {} slim={} png={} bytes", f.name, f.slim, f.png.len()),
+            Err(e) => println!("error: {e}"),
+        }
+        return Ok(());
+    }
     let cfg = Config { title: "Jello Launcher".into(), size: (1280.0, 800.0), min_size: (960.0, 600.0), platform, report_timing: timing };
     if let Some((screen, out)) = snapshot {
         let s = Screen::parse(&screen).with_context(|| format!("unknown screen {screen}"))?;
         let mut l = Launcher::new(s, dev_nav.unwrap_or(false), true);
+        if let Some(d) = &demo
+            && !l.updates.demo(d)
+        {
+            bail!("unknown --demo {d}");
+        }
         jello_ui::snapshot(&cfg, &mut l, size, scale, &events, 2.0, std::path::Path::new(&out))?;
         println!("wrote {out}");
         return Ok(());
     }
     let mut l = Launcher::new(start, dev_nav.unwrap_or(true), false);
+    if !screen_given && l.needs_sign_in() {
+        // first run: no account and no development account
+        l.enter_sign_in(Screen::Home);
+    }
+    if let Some(d) = &demo
+        && !l.updates.demo(d)
+    {
+        bail!("unknown --demo {d}");
+    }
     l.autoplay = autoplay;
+    l.autoupdate = autoupdate;
     l.autokill = autokill;
     jello_ui::run(cfg, l)
 }

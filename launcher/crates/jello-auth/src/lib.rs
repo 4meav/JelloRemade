@@ -10,6 +10,13 @@
 //! Refresh tokens are only ever handed to a [`SecretStore`]; `accounts.json` has none.
 //! Nothing in this crate logs or prints tokens, and `Debug` output hides them.
 
+#[cfg(feature = "mock")]
+extern crate self as jello_auth;
+/// Local mock of every service in the chain; the same file the tests use. Never talks to Microsoft.
+#[cfg(feature = "mock")]
+#[path = "../tests/common/mod.rs"]
+pub mod mock;
+
 mod accounts;
 mod auth;
 mod b64;

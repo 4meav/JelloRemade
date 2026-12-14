@@ -1,4 +1,12 @@
+pub mod accounts;
 pub mod home;
 pub mod launching;
 pub mod logs;
 pub mod settings;
+pub mod signin;
+pub mod mods;
+pub mod profiles;
+pub mod skins;
+pub mod wardrobe;
+pub mod shots;
+pub mod updates;

@@ -26,6 +26,8 @@ enum Kind {
     /// Value with - and + buttons.
     Stepper(String),
     Button(&'static str),
+    /// A signed-in account: Use (unless it is the selected one) and Sign out.
+    Account(bool),
 }
 
 struct Row {
@@ -76,14 +78,16 @@ fn rows(l: &Launcher, tab: usize, downloaded: Option<u64>) -> Vec<Row> {
             }
             if let Some(a) = &l.accounts {
                 for acc in a.list() {
-                    let hint = if a.selected().is_some_and(|x| x.id == acc.id) { "Microsoft account · selected" } else { "Microsoft account" };
-                    v.push(row(&format!("signout:{}", acc.id), &acc.name, hint, Kind::Button("Sign out")));
+                    let selected = l.dev_offline.is_none() && a.selected().is_some_and(|x| x.id == acc.id);
+                    let hint = if selected { "Microsoft account · playing" } else { "Microsoft account" };
+                    v.push(row(&format!("acc:{}", acc.id), &acc.name, hint, Kind::Account(selected)));
                 }
             }
-            if v.is_empty() {
-                v.push(row("none", "Not signed in", "Microsoft account", Kind::Text("—".into())));
+            if v.iter().all(|r| r.key == "dev") {
+                v.push(row("add", "Not signed in", "Microsoft account", Kind::Button("Sign in")));
+            } else {
+                v.push(row("add", "Add another account", "Switch between them from the sidebar", Kind::Button("Add account")));
             }
-            v.push(row("add", "Add another account", "Switch between them from the sidebar", Kind::Text("Coming soon".into())));
             v
         }
         4 => vec![
@@ -124,9 +128,15 @@ fn apply(l: &mut Launcher, ui: &mut Ui, key: &str, c: Change) {
         ("channel", Change::Seg(i)) => s.updates.channel = [UpdateChannel::Stable, UpdateChannel::Beta][i],
         ("background", Change::Toggle(on)) => s.updates.background = on,
         (k, Change::Click) if k.starts_with("signout:") => {
-            if let Some(a) = l.accounts.as_mut() {
-                let _ = a.remove(&k["signout:".len()..]);
-            }
+            l.remove_account(&k["signout:".len()..]);
+            return;
+        }
+        (k, Change::Click) if k.starts_with("use:") => {
+            l.select_account(&k["use:".len()..]);
+            return;
+        }
+        ("add", Change::Click) => {
+            l.enter_sign_in(Screen::Settings);
             return;
         }
         _ => return,
@@ -195,6 +205,20 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     ui.text(Rect::new(minus.right(), r.y, 80.0, r.h), v, &TextStyle::new(14.0, Color::white(0.9)).align(Align::Center));
                     if widgets::button(ui, id.with("plus"), plus, "+", ButtonKind::Soft).clicked {
                         changes.push((row.key.clone(), Change::Step(1)));
+                    }
+                }
+                Kind::Account(selected) => {
+                    let id_part = row.key.trim_start_matches("acc:");
+                    let w = widgets::button_width(ui, "Sign out", 18.0);
+                    let out = Rect::new(right - w, cy - 17.0, w, 34.0);
+                    if widgets::button(ui, id.with("out"), out, "Sign out", ButtonKind::Soft).clicked {
+                        changes.push((format!("signout:{id_part}"), Change::Click));
+                    }
+                    if !selected {
+                        let uw = widgets::button_width(ui, "Use", 18.0);
+                        if widgets::button(ui, id.with("use"), Rect::new(out.x - 8.0 - uw, cy - 17.0, uw, 34.0), "Use", ButtonKind::Glass).clicked {
+                            changes.push((format!("use:{id_part}"), Change::Click));
+                        }
                     }
                 }
                 Kind::Button(label) => {
