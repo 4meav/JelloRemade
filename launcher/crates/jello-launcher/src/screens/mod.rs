@@ -6,3 +6,5 @@ pub mod settings;
 pub mod signin;
 pub mod mods;
 pub mod profiles;
+pub mod skins;
+pub mod wardrobe;

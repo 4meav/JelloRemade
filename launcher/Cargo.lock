@@ -1131,7 +1131,9 @@ dependencies = [
  "jello-core",
  "jello-game",
  "jello-ui",
+ "reqwest",
  "rfd",
+ "serde_json",
  "tokio",
 ]
 

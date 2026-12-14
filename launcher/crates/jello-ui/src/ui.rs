@@ -4,6 +4,7 @@ use crate::anim::{Ease, Tween};
 use crate::geom::{Color, Rect, Vec2, vec2};
 use crate::icons::{ATLAS_SIZE, Icon, IconCache};
 use crate::input::Input;
+use crate::model3d::PlayerModel;
 use crate::style::BoxStyle;
 use crate::text::{Align, TextStyle, TextSys, VAlign};
 use bytemuck::{Pod, Zeroable};
@@ -124,6 +125,19 @@ impl Layer {
 pub(crate) struct FrameData {
     pub backdrop: Layer,
     pub layers: Vec<Layer>,
+    /// 3D player models to draw off-screen before the main pass; the layers refer to them by `MODEL_TEX_BASE + index`.
+    pub models: Vec<ModelJob>,
+}
+
+/// Texture ids at or above this are not textures but off-screen models (`FrameData::models`).
+pub(crate) const MODEL_TEX_BASE: Tex = 1 << 30;
+
+pub(crate) struct ModelJob {
+    pub key: u64,
+    pub w: u32,
+    pub h: u32,
+    pub hash: u64,
+    pub model: PlayerModel,
 }
 
 /// A transform applied to everything drawn inside `Ui::with_xf`: scale about `origin`, then move by
@@ -249,7 +263,7 @@ impl Ui {
         if !self.input.down && !self.input.released {
             self.active = None;
         }
-        self.frame = FrameData { backdrop: Layer::default(), layers: vec![Layer::default()] };
+        self.frame = FrameData { backdrop: Layer::default(), layers: vec![Layer::default()], models: Vec::new() };
         self.cur = 0;
         self.in_backdrop = false;
         self.aff = Aff { s: 1.0, tx: 0.0, ty: 0.0, a: 1.0 };
@@ -531,6 +545,23 @@ impl Ui {
             ..Default::default()
         };
         self.target().push(inst, img.tex);
+    }
+
+    /// Draw a 3D player model into `rect`. `id` names the off-screen target (one per model on screen), which is
+    /// only drawn again when the model, its size or the skin changes.
+    pub fn player(&mut self, id: Id, rect: Rect, m: &PlayerModel) {
+        let (pr, a) = self.map_rect(rect, true);
+        if a <= 0.001 || self.in_backdrop {
+            return;
+        }
+        let (w, h) = (pr.w.round() as u32, pr.h.round() as u32);
+        if w < 4 || h < 4 {
+            return;
+        }
+        let tex = MODEL_TEX_BASE + self.frame.models.len() as Tex;
+        self.frame.models.push(ModelJob { key: id.0, w, h, hash: m.hash(w, h), model: m.clone() });
+        let inst = Inst { rect: [pr.x.round(), pr.y.round(), w as f32, h as f32], clip: self.clip_now(), c0: Color::WHITE.0, uv: [0.0, 0.0, 1.0, 1.0], p0: [0.0, 0.0, 3.0, a], ..Default::default() };
+        self.target().push(inst, tex);
     }
 
     /// Draw the whole image stretched into `dst`.

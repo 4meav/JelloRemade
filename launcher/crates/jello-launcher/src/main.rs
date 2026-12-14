@@ -1,24 +1,27 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-//! Jello Launcher: native app. `jello-launcher --snapshot <home|launching|settings|logs|profiles|mods> <out.png> [--size 1280x800]`
+//! Jello Launcher: native app. `jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins> <out.png> [--size 1280x800]`
 //! renders a screen off-screen to a PNG.
 mod assets;
 mod backend;
+mod cosmetics;
 mod data;
 #[cfg(feature = "mock")]
 mod devmock;
 mod icons;
 mod launcher;
+mod mojang;
 mod screens;
 mod shell;
+mod skin_view;
 mod timefmt;
 
 use anyhow::{Context, Result, bail};
 use jello_ui::{Config, Key, Platform, SnapEvent};
 use launcher::{Launcher, Screen};
 
-const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin|profiles|mods] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs]
-jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
-  extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right|escape  --wait secs";
+const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs]
+jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
+  extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right|escape  --wait secs  --drop file.png  --drag x0,y0,x1,y1";
 
 fn xy(v: &str) -> Result<(f32, f32)> {
     let (x, y) = v.split_once(',').context("expected x,y")?;
@@ -37,6 +40,7 @@ fn main() -> Result<()> {
     let mut screen_given = false;
     let mut autoplay = false;
     let mut autokill: Option<f32> = None;
+    let mut lookup: Option<String> = None;
     while let Some(a) = args.next() {
         let mut val = || args.next().context("missing value");
         match a.as_str() {
@@ -61,8 +65,17 @@ fn main() -> Result<()> {
             // development: Force quit the game this many seconds after it started
             "--autokill" => autokill = Some(val()?.parse()?),
             "--screen" => {
-                start = Screen::parse(&val()?).context("--screen home|launching|settings|logs|signin|profiles|mods")?;
+                start = Screen::parse(&val()?).context("--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins")?;
                 screen_given = true;
+            }
+            // development: one Mojang skin lookup, printed, then exit (this is the only way a lookup runs outside the dialog)
+            "--dev-lookup" => lookup = Some(val()?),
+            "--drop" => events.push(SnapEvent::Drop(val()?.into())),
+            "--drag" => {
+                let v = val()?;
+                let n: Vec<f32> = v.split(',').map(|p| p.parse()).collect::<Result<_, _>>().context("--drag x0,y0,x1,y1")?;
+                let [x0, y0, x1, y1] = n[..] else { bail!("--drag x0,y0,x1,y1") };
+                events.push(SnapEvent::Drag(x0, y0, x1, y1));
             }
             "--click" => {
                 let (x, y) = xy(&val()?)?;
@@ -89,6 +102,14 @@ fn main() -> Result<()> {
             }
             other => bail!("unknown argument {other}\n{HELP}"),
         }
+    }
+    if let Some(name) = lookup {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        match rt.block_on(mojang::fetch_skin(&name)) {
+            Ok(f) => println!("ok: {} slim={} png={} bytes", f.name, f.slim, f.png.len()),
+            Err(e) => println!("error: {e}"),
+        }
+        return Ok(());
     }
     let cfg = Config { title: "Jello Launcher".into(), size: (1280.0, 800.0), min_size: (960.0, 600.0), platform, report_timing: timing };
     if let Some((screen, out)) = snapshot {

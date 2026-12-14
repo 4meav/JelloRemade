@@ -108,6 +108,19 @@ impl Backend {
         rx
     }
 
+    /// One Mojang skin lookup (see `mojang.rs`). The caller decides whether to ask; nothing here starts one by itself.
+    pub fn lookup_skin(&self, name: String) -> mpsc::Receiver<Result<crate::mojang::Fetched, String>> {
+        let (tx, rx) = mpsc::channel();
+        let waker = self.waker.clone();
+        self.rt.spawn(async move {
+            let _ = tx.send(crate::mojang::fetch_skin(&name).await);
+            if let Some(w) = waker {
+                w.wake();
+            }
+        });
+        rx
+    }
+
     pub fn play(&self, job: PlayJob) -> PlayHandle {
         let (tx, rx) = mpsc::channel();
         let (ctx, crx) = tokio::sync::mpsc::unbounded_channel();
