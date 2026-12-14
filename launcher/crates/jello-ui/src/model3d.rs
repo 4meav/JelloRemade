@@ -1,5 +1,5 @@
 //! A small 3D widget: the Minecraft player model, drawn with real boxes, the standard 64x64 skin layout on all six
-//! faces, an inflated second layer, a perspective camera, a depth buffer and the game's GUI lighting.
+//! faces, an inflated second layer, a perspective camera, a depth buffer and soft lighting.
 //!
 //! The CPU builds the vertices of one model already in clip space (rotation, camera and projection are done here), so
 //! the GPU side (`render.rs`) is one pipeline with a skin texture and nothing else. `Ui::player` records a
@@ -80,7 +80,7 @@ pub struct PlayerModel {
 
 impl PlayerModel {
     pub fn new(skin: Arc<SkinTexture>) -> PlayerModel {
-        PlayerModel { skin, slim: false, yaw: 0.0, pitch: 0.0, sway: 0.0, boxes: Vec::new(), frame: [-1.0, 33.0, 11.0] }
+        PlayerModel { skin, slim: false, yaw: 0.0, pitch: 0.0, sway: 0.0, boxes: Vec::new(), frame: [-0.5, 32.6, 11.0] }
     }
 
     pub(crate) fn hash(&self, w: u32, h: u32) -> u64 {
@@ -170,7 +170,7 @@ impl Cam {
     fn new(m: &PlayerModel, aspect: f32) -> Cam {
         let [y0, y1, half_w] = m.frame;
         let t = (FOV_Y * 0.5).tan();
-        let dist = ((y1 - y0) * 0.5 / t).max(half_w / (t * aspect)) * 1.06;
+        let dist = ((y1 - y0) * 0.5 / t).max(half_w / (t * aspect)) * 1.03;
         Cam { view: mul(&rot_x(m.pitch), &rot_y(m.yaw)), centre: [0.0, (y0 + y1) * 0.5, 0.0], dist, f: 1.0 / t, aspect }
     }
     /// Model space -> eye space (camera at the origin looking down -z).
@@ -184,17 +184,13 @@ impl Cam {
     }
 }
 
-/// The game's GUI light: two directional lights and an ambient floor (`Lighting.setupFor3DItems`).
+/// Soft key light from the upper left in front, plus a strong ambient floor, so faces keep close to the skin's own
+/// colours (front about 0.97, top 1, sides 0.7 to 0.85, underside 0.7) the way skin viewers show them.
 fn shade(n_eye: V3) -> f32 {
-    let norm = |v: V3| {
-        let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-        [v[0] / l, v[1] / l, v[2] / l]
-    };
-    let dot = |a: V3, b: V3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    // the game's vectors point away from the viewer in z; flip z so the front is lit from the upper left
-    let l0 = norm([0.2, 1.0, 0.7]);
-    let l1 = norm([-0.2, 1.0, -0.7]);
-    (0.4 + 0.6 * (dot(n_eye, l0).max(0.0) + dot(n_eye, l1).max(0.0))).min(1.0)
+    let l = [-0.3f32, 0.78, 0.55];
+    let len = (l[0] * l[0] + l[1] * l[1] + l[2] * l[2]).sqrt();
+    let d = (n_eye[0] * l[0] + n_eye[1] * l[1] + n_eye[2] * l[2]) / len;
+    (0.70 + 0.45 * d.max(0.0)).min(1.0)
 }
 
 struct Builder<'a> {
@@ -273,8 +269,8 @@ pub(crate) fn build(m: &PlayerModel, aspect: f32) -> Vec<Vertex> {
     let aw = if m.slim { 3.0 } else { 4.0 };
     let s = m.sway;
     // the game's idle sway: arms hang a little away from the body and breathe
-    let breathe = (s * 1.8).cos() * 0.05 + 0.05;
-    let swing = (s * 1.34).sin() * 0.05;
+    let breathe = ((s * 1.8).cos() * 0.05 + 0.05) * 0.6;
+    let swing = (s * 1.34).sin() * 0.05 * 0.6;
     let r_arm_pose = [swing, 0.0, breathe];
     let l_arm_pose = [-swing, 0.0, -breathe];
     let skin = |u: f32, v: f32, w: f32, h: f32, d: f32| Paint::Skin { u, v, w, h, d };

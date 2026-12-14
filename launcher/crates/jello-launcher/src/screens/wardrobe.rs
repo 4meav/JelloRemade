@@ -134,7 +134,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             model.frame[1] = 28.0 + 15.0;
         }
         let rect = Rect::new(card.x + 10.0, card.y + 44.0, card.w - 20.0, 330.0);
-        ui.rect(Rect::new(cx - 55.0, rect.bottom() - 26.0, 110.0, 16.0), &BoxStyle::solid(Color::black(0.25)).radius(8.0));
+        ui.rect(Rect::new(cx - 46.0, rect.bottom() - 28.0, 92.0, 8.0), &BoxStyle::solid(Color::black(0.18)).radius(4.0).shadow(0.0, 18.0, Color::black(0.4)));
         ui.player(Id::new("wd-player"), rect, &model);
 
         // what the current tab is wearing
