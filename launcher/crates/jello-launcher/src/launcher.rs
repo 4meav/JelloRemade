@@ -2,12 +2,12 @@
 use crate::assets::{self, Assets, Jobs};
 use crate::backend::{self, Backend, Cmd, Ev, PlayHandle, PlayJob, Who};
 use crate::icons::Icons;
-use crate::screens::{home, launching, logs, settings};
+use crate::screens::{accounts, home, launching, logs, settings, signin};
 use crate::shell::{self, SidebarClick, SidebarData, SidebarProfile, ToolbarClick};
 use jello_auth::{AccountStore, MemorySecretStore, SecretStore};
 use jello_core::{Client, Paths, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
 use jello_game::Step;
-use jello_ui::{App, Gfx, Rect, Ui, Waker, WindowCmd};
+use jello_ui::{App, Ease, Gfx, Id, Rect, Ui, Waker, WindowCmd};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -17,6 +17,7 @@ pub enum Screen {
     Launching,
     Settings,
     Logs,
+    SignIn,
 }
 
 impl Screen {
@@ -26,6 +27,7 @@ impl Screen {
             "launching" => Some(Screen::Launching),
             "settings" => Some(Screen::Settings),
             "logs" => Some(Screen::Logs),
+            "signin" => Some(Screen::SignIn),
             _ => None,
         }
     }
@@ -35,6 +37,8 @@ impl Screen {
 pub struct Notice {
     pub text: String,
     pub error: bool,
+    /// Show a "Sign in" button that opens the Sign-in screen.
+    pub sign_in: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -103,17 +107,25 @@ pub struct Launcher {
     pub settings: Settings,
     pub profiles: ProfileStore,
     pub accounts: Option<AccountStore>,
-    secrets: Arc<dyn SecretStore>,
+    pub(crate) secrets: Arc<dyn SecretStore>,
     pub runlogs: RunLogStore,
     /// `JELLO_DEV_OFFLINE=<name>`: play offline as this name.
     pub dev_offline: Option<String>,
     /// `JELLO_DEV_JAR`: Jello mod jar to copy into the mods folder.
     dev_jar: Option<PathBuf>,
-    backend: Backend,
+    pub(crate) backend: Backend,
     pub play: Option<Play>,
     pub notice: Option<Notice>,
     pub settings_ui: settings::SettingsState,
     pub logs: logs::LogsState,
+    // --- S1: sign-in and accounts
+    pub signin: signin::SignInState,
+    /// The accounts popup above the sidebar's account card is open.
+    pub accounts_open: bool,
+    /// `--snapshot`: no browser, no clipboard, and frames wait for the background sign-in task.
+    pub snapshot: bool,
+    /// `JELLO_DEV_MOCK_AUTH` (needs `--features mock`): scenario for the local mock server.
+    pub mock_auth: Option<String>,
     hidden_by_us: bool,
     motion_applied: bool,
     /// `--autoplay`: press Play once on the first frame.
@@ -151,7 +163,9 @@ impl Launcher {
             let tmp = Paths::new(std::env::temp_dir().join("jello-launcher-fallback"));
             ProfileStore::open(&tmp).expect("profile store in the temp folder")
         });
-        let secrets: Arc<dyn SecretStore> = if snapshot { Arc::new(MemorySecretStore::new()) } else { real_secrets() };
+        let mock_auth = if cfg!(feature = "mock") { env_nonempty("JELLO_DEV_MOCK_AUTH") } else { None };
+        // snapshots and the mock never touch the Windows Credential Manager
+        let secrets: Arc<dyn SecretStore> = if snapshot || mock_auth.is_some() { Arc::new(MemorySecretStore::new()) } else { real_secrets() };
         let accounts = AccountStore::open(paths.accounts_file(), secrets.clone()).map_err(|e| eprintln!("accounts: {e}")).ok();
         let mut l = Launcher {
             screen,
@@ -173,6 +187,10 @@ impl Launcher {
             notice: None,
             settings_ui: settings::SettingsState::new(),
             logs: logs::LogsState::new(),
+            signin: signin::SignInState::new(),
+            accounts_open: false,
+            snapshot,
+            mock_auth,
             hidden_by_us: false,
             motion_applied: false,
             autoplay: false,
@@ -192,7 +210,7 @@ impl Launcher {
 
     pub fn save_settings(&mut self) {
         if let Err(e) = self.settings.save(&self.paths) {
-            self.notice = Some(Notice { text: format!("Could not save settings: {e}"), error: true });
+            self.notice = Some(Notice { text: format!("Could not save settings: {e}"), error: true, sign_in: false });
         }
     }
 
@@ -254,12 +272,14 @@ impl Launcher {
     /// Apply whatever the play task reported. Returns window commands (hide, restore, close).
     pub fn pump(&mut self) -> Vec<WindowCmd> {
         let mut cmds = Vec::new();
+        self.pump_sign_in();
         let evs: Vec<Ev> = match self.play.as_ref().and_then(|p| p.handle.as_ref()) {
             Some(h) => h.events.try_iter().collect(),
             None => return cmds,
         };
         for ev in evs {
             let Some(p) = self.play.as_mut() else { break };
+            let sign_in_needed = matches!(ev, Ev::SignIn(_));
             match ev {
                 Ev::Progress(pr) => {
                     let i = STEPS.iter().position(|s| *s == pr.step).unwrap_or(0);
@@ -303,7 +323,7 @@ impl Launcher {
                         if f.crash_report.is_some() {
                             t.push_str(" A crash report was saved; open Logs to find it.");
                         }
-                        self.notice = Some(Notice { text: t, error: true });
+                        self.notice = Some(Notice { text: t, error: true, sign_in: false });
                     }
                     p.phase = Phase::Finished;
                     self.logs.dirty = true;
@@ -311,8 +331,8 @@ impl Launcher {
                         cmds.push(WindowCmd::Restore);
                     }
                 }
-                Ev::Failed(m) => {
-                    self.notice = Some(Notice { text: m, error: true });
+                Ev::Failed(m) | Ev::SignIn(m) => {
+                    self.notice = Some(Notice { text: m, error: true, sign_in: sign_in_needed });
                     self.play = None;
                     if self.screen == Screen::Launching {
                         self.screen = Screen::Home;
@@ -368,7 +388,10 @@ impl Launcher {
     pub fn sidebar(&mut self, ui: &mut Ui, active: Option<usize>, animate: bool, new_profile: bool) -> Option<Screen> {
         let data = self.sidebar_data();
         let opts = shell::SidebarOpts { active, animate, new_profile, dev_nav: self.dev_nav, data: &data };
-        let SidebarClick { nav, profile } = shell::sidebar(ui, &self.icons, &opts);
+        let SidebarClick { nav, profile, account } = shell::sidebar(ui, &self.icons, &opts);
+        if account {
+            self.accounts_open = !self.accounts_open;
+        }
         if let Some(i) = profile {
             let id = self.profiles.list()[i].id.clone();
             self.select_profile(&id);
@@ -420,6 +443,7 @@ impl App for Launcher {
         if self.shown != Some(self.screen) {
             self.shown = Some(self.screen);
             ui.restart_entrance();
+            self.accounts_open = false;
             self.logs.list_t0 = ui.time();
             if self.screen == Screen::Logs {
                 self.logs.dirty = true;
@@ -430,9 +454,21 @@ impl App for Launcher {
             Screen::Launching => launching::draw(self, ui),
             Screen::Settings => settings::draw(self, ui),
             Screen::Logs => logs::draw(self, ui),
+            Screen::SignIn => signin::draw(self, ui),
         };
         if let Some(s) = go {
             self.screen = s;
+        }
+        let go = if self.accounts_open { accounts::overlay(self, ui) } else {
+            ui.tween(Id::new("accountspop"), 0.0, 0.0, Ease::Linear);
+            None
+        };
+        if let Some(s) = go {
+            self.screen = s;
+        }
+        // snapshots run frames faster than real time; give the sign-in task time to answer
+        if self.snapshot && self.signin.busy() {
+            std::thread::sleep(std::time::Duration::from_millis(12));
         }
     }
 }

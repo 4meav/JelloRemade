@@ -4,6 +4,8 @@
 mod assets;
 mod backend;
 mod data;
+#[cfg(feature = "mock")]
+mod devmock;
 mod icons;
 mod launcher;
 mod screens;
@@ -14,8 +16,8 @@ use anyhow::{Context, Result, bail};
 use jello_ui::{Config, Key, Platform, SnapEvent};
 use launcher::{Launcher, Screen};
 
-const HELP: &str = "jello-launcher [--screen home|launching|settings|logs] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs]
-jello-launcher --snapshot <home|launching|settings|logs> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
+const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs]
+jello-launcher --snapshot <home|launching|settings|logs|signin> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
   extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right  --wait secs";
 
 fn xy(v: &str) -> Result<(f32, f32)> {
@@ -32,6 +34,7 @@ fn main() -> Result<()> {
     let (mut timing, mut dev_nav) = (false, None);
     let mut events = Vec::new();
     let mut start = Screen::Home;
+    let mut screen_given = false;
     let mut autoplay = false;
     let mut autokill: Option<f32> = None;
     while let Some(a) = args.next() {
@@ -57,7 +60,10 @@ fn main() -> Result<()> {
             "--autoplay" => autoplay = true,
             // development: Force quit the game this many seconds after it started
             "--autokill" => autokill = Some(val()?.parse()?),
-            "--screen" => start = Screen::parse(&val()?).context("--screen home|launching|settings|logs")?,
+            "--screen" => {
+                start = Screen::parse(&val()?).context("--screen home|launching|settings|logs|signin")?;
+                screen_given = true;
+            }
             "--click" => {
                 let (x, y) = xy(&val()?)?;
                 events.push(SnapEvent::Click(x, y));
@@ -92,6 +98,10 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let mut l = Launcher::new(start, dev_nav.unwrap_or(true), false);
+    if !screen_given && l.needs_sign_in() {
+        // first run: no account and no development account
+        l.enter_sign_in(Screen::Home);
+    }
     l.autoplay = autoplay;
     l.autokill = autokill;
     jello_ui::run(cfg, l)

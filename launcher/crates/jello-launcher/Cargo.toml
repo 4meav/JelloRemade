@@ -5,6 +5,10 @@ edition = "2024"
 publish = false
 description = "Jello Launcher app: screens built on jello-ui"
 
+[features]
+# JELLO_DEV_MOCK_AUTH=<scenario>: sign in against a local mock instead of Microsoft (see devmock.rs).
+mock = ["jello-auth/mock"]
+
 [dependencies]
 jello-ui = { path = "../jello-ui" }
 anyhow = "1"

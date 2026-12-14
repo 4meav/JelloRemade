@@ -13,6 +13,8 @@ pub enum Wall {
     Parallax(f32),
     /// The same layers centred, with the flat shade the Settings and Logs mocks use.
     Flat,
+    /// Centred layers under a plain dark shade of this alpha (the Sign-in mock uses 0.18).
+    Shade(f32),
 }
 
 /// Draw the wallpaper into the backdrop (the thing glass panels blur).
@@ -33,6 +35,7 @@ pub fn wallpaper(ui: &mut Ui, a: &Assets, wall: Wall) {
         match wall {
             Wall::Parallax(_) => ui.rect(full, &BoxStyle::gradient3(180.0, Color::rgba(0, 20, 30, 0.10), 0.45, Color::rgba(0, 20, 30, 0.0), Color::rgba(0, 18, 30, 0.45))),
             Wall::Flat => ui.rect(full, &BoxStyle::solid(Color::rgba(4, 22, 32, 0.3))),
+            Wall::Shade(a) => ui.rect(full, &BoxStyle::solid(Color::rgba(4, 22, 32, a))),
         }
     });
 }
@@ -57,6 +60,8 @@ pub struct SidebarClick {
     pub nav: Option<usize>,
     /// Profile row clicked (index into `SidebarData::profiles`).
     pub profile: Option<usize>,
+    /// The account card at the bottom was clicked (opens the accounts popup).
+    pub account: bool,
 }
 
 pub struct SidebarOpts<'a> {
@@ -124,7 +129,10 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts) -> SidebarClick {
         }
         // account card
         let card = Rect::new(x, rect.bottom() - 17.0 - 55.0, w, 55.0);
-        ui.rect(card, &BoxStyle::solid(Color::white(0.10)).radius(14.0));
+        let card_resp = ui.interact(Id::new("accountcard"), card);
+        let card_h = ui.hover_t(Id::new("accountcard"), card_resp.hovered);
+        ui.rect(card, &BoxStyle::solid(Color::white(0.10 + 0.05 * card_h)).radius(14.0));
+        clicked.account = card_resp.clicked;
         let av = Rect::new(card.x + 10.0, card.y + 11.5, 32.0, 32.0);
         ui.rect(av, &BoxStyle::solid(Color::hex(0xc99a74)).radius(8.0));
         ui.with_clip(Rect::new(av.x, av.y, 32.0, 9.0), |ui| ui.rect(av, &BoxStyle::solid(Color::hex(0x4a3222)).radius(8.0)));

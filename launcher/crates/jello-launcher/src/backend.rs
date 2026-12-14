@@ -3,7 +3,7 @@
 //!
 //! The UI owns a [`PlayHandle`]; it drains [`Ev`]s each frame (and whenever the task calls the
 //! window [`Waker`]) and sends [`Cmd`]s to cancel or force quit.
-use jello_auth::{AuthConfig, AuthError, Authenticator, SecretStore};
+use jello_auth::{Account, AuthConfig, AuthError, Authenticator, SecretStore};
 use jello_core::{Paths, Profile, RunLine, RunLogStore, RunOutcome, Settings, WindowMode};
 use jello_game::{Auth, ExitInfo, InstallSpec, Installer, JavaChoice, LaunchSpec, LogLine, Progress, launch};
 use jello_ui::Waker;
@@ -49,6 +49,8 @@ pub enum Ev {
     Exited(Finished),
     /// Nothing was started: a message for Home.
     Failed(String),
+    /// Nothing was started because there is no usable sign-in: a message for Home with a "Sign in" button.
+    SignIn(String),
     Cancelled,
 }
 
@@ -85,6 +87,12 @@ impl Backend {
         self.waker = Some(w);
     }
 
+    pub fn sign_in(&self, job: SignInJob) -> SignInHandle {
+        let (tx, rx) = mpsc::channel();
+        let task = self.rt.spawn(sign_in(job, tx, self.waker.clone()));
+        SignInHandle { events: rx, task }
+    }
+
     pub fn play(&self, job: PlayJob) -> PlayHandle {
         let (tx, rx) = mpsc::channel();
         let (ctx, crx) = tokio::sync::mpsc::unbounded_channel();
@@ -94,9 +102,71 @@ impl Backend {
                 Ok(()) => {}
                 Err(Stop::Cancelled) => out.send(Ev::Cancelled),
                 Err(Stop::Failed(m)) => out.send(Ev::Failed(m)),
+                Err(Stop::SignIn(m)) => out.send(Ev::SignIn(m)),
             }
         });
         PlayHandle { events: rx, cmds: ctx }
+    }
+}
+
+// ---- sign in ---------------------------------------------------------------------------------
+
+/// What the Sign-in screen needs to know. Tokens never leave the task: the refresh token goes straight
+/// into the secret store, and only the [`Account`] (name and uuid) comes back.
+pub enum SignEv {
+    Code { user_code: String, uri: String, expires_in: u64 },
+    Done(Account),
+    /// An `AuthError::user_message()`, safe to show as it is.
+    Failed(String),
+}
+
+pub struct SignInJob {
+    pub secrets: Arc<dyn SecretStore>,
+    /// `JELLO_DEV_MOCK_AUTH` (only with the `mock` feature): the scenario for the local mock server.
+    #[cfg_attr(not(feature = "mock"), allow(dead_code))]
+    pub mock: Option<String>,
+}
+
+/// A running sign-in. Dropping it aborts the task, which is what Cancel does.
+pub struct SignInHandle {
+    pub events: mpsc::Receiver<SignEv>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for SignInHandle {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+type Guard = Option<Box<dyn std::any::Any + Send>>;
+
+async fn auth_config(job: &SignInJob) -> (AuthConfig, Guard) {
+    #[cfg(feature = "mock")]
+    if let Some(name) = &job.mock {
+        return crate::devmock::config(name).await;
+    }
+    let _ = job;
+    (AuthConfig::from_env(), None)
+}
+
+async fn sign_in(job: SignInJob, tx: mpsc::Sender<SignEv>, waker: Option<Waker>) {
+    let send = |e: SignEv| {
+        let _ = tx.send(e);
+        if let Some(w) = &waker {
+            w.wake();
+        }
+    };
+    let (config, _server) = auth_config(&job).await;
+    let auth = Authenticator::new(config, job.secrets);
+    let code = match auth.start_device_code().await {
+        Ok(c) => c,
+        Err(e) => return send(SignEv::Failed(e.user_message())),
+    };
+    send(SignEv::Code { user_code: code.user_code.clone(), uri: code.verification_uri.clone(), expires_in: code.expires_in });
+    match auth.poll_device_code(&code).await {
+        Ok(session) => send(SignEv::Done(Account::from_session(&session))),
+        Err(e) => send(SignEv::Failed(e.user_message())),
     }
 }
 
@@ -118,6 +188,7 @@ impl Out {
 enum Stop {
     Cancelled,
     Failed(String),
+    SignIn(String),
 }
 
 fn fail<E: std::fmt::Display>(prefix: &str) -> impl Fn(E) -> Stop + '_ {
@@ -136,10 +207,13 @@ fn auth_message(e: &AuthError) -> String {
 async fn session_auth(job: &PlayJob) -> Result<Auth, Stop> {
     match &job.who {
         Who::Offline(name) => Ok(Auth::offline(name)),
-        Who::None => Err(Stop::Failed("Sign in with a Microsoft account to play. (Sign-in is not built yet; for development start with JELLO_DEV_OFFLINE=<name>.)".into())),
+        Who::None => Err(Stop::SignIn("Sign in with a Microsoft account to play.".into())),
         Who::Account(a) => {
             let auth = Authenticator::new(AuthConfig::from_env(), job.secrets.clone());
-            let s = auth.refresh(a).await.map_err(|e| Stop::Failed(auth_message(&e)))?;
+            let s = auth.refresh(a).await.map_err(|e| match e {
+                AuthError::SignInRequired => Stop::SignIn(auth_message(&e)),
+                e => Stop::Failed(auth_message(&e)),
+            })?;
             Ok(Auth {
                 name: s.name.clone(),
                 uuid: s.uuid.clone(),
@@ -244,6 +318,25 @@ async fn run(job: PlayJob, out: &Out, mut cmds: UnboundedReceiver<Cmd>) -> Resul
     let _ = writer.finish(outcome(&exit));
     out.send(Ev::Exited(Finished { crashed: exit.crashed, crash_report: exit.crash_report, likely_cause: exit.likely_cause }));
     Ok(())
+}
+
+/// Open an `https://` link in the default browser. Anything else is ignored.
+pub fn open_url(url: &str) {
+    if !url.starts_with("https://") || url.chars().any(|c| c.is_whitespace() || c == '"') {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(url).spawn();
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+    }
 }
 
 /// Open the platform file manager with `path` selected (a file) or shown (a folder).
