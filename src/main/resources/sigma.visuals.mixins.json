@@ -24,7 +24,9 @@
 		"PlayerTabOverlayMixin",
 		"ContainerSearchScreenMixin",
 		"RearViewGameRendererMixin",
-		"ScreenEffectRendererMixin"
+		"ScreenEffectRendererMixin",
+		"ScreenshotMixin",
+		"ScreenshotsInstallMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
