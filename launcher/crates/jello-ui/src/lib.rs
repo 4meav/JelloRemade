@@ -17,11 +17,11 @@ pub mod ui;
 pub mod widgets;
 
 pub use anim::Ease;
-pub use app::{App, Config, SnapEvent, run, snapshot};
+pub use app::{App, Config, SnapEvent, Waker, run, snapshot};
 pub use geom::{Color, Rect, Vec2, vec2};
 pub use icons::Icon;
 pub use input::{Input, Key};
 pub use render::Gfx;
 pub use style::BoxStyle;
 pub use text::{Align, TextStyle};
-pub use ui::{Id, Image, Platform, Response, Ui, Xf};
+pub use ui::{Id, Image, Platform, Response, Ui, WindowCmd, Xf};

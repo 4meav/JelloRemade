@@ -1,0 +1,56 @@
+//! Small local-time helpers for run labels (no date/time crate): unix ms -> "Today 21:14".
+use jello_ui::platform;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub fn now_ms() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+/// (year, month 1-12, day, hour, minute) in local time.
+fn parts(ms: i64) -> (i64, u32, u32, u32, u32) {
+    let secs = ms.div_euclid(1000) + platform::local_utc_offset_secs();
+    let days = secs.div_euclid(86400);
+    let rem = secs.rem_euclid(86400);
+    // civil-from-days (Howard Hinnant)
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    (y, m, d, (rem / 3600) as u32, (rem % 3600 / 60) as u32)
+}
+
+fn day_number(ms: i64) -> i64 {
+    (ms.div_euclid(1000) + platform::local_utc_offset_secs()).div_euclid(86400)
+}
+
+/// "Today 21:14", "Yesterday 18:02", "Dec 11 16:40".
+pub fn run_label(started_ms: i64, now: i64) -> String {
+    let (_, m, d, hh, mm) = parts(started_ms);
+    let age = day_number(now) - day_number(started_ms);
+    let hm = format!("{hh:02}:{mm:02}");
+    match age {
+        0 => format!("Today {hm}"),
+        1 => format!("Yesterday {hm}"),
+        _ => {
+            const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            format!("{} {d} {hm}", MONTHS[(m - 1) as usize % 12])
+        }
+    }
+}
+
+/// "13 s", "4 min", "1 h 1 min".
+pub fn duration(ms: i64) -> String {
+    let s = (ms / 1000).max(0);
+    if s < 60 {
+        format!("{s} s")
+    } else if s < 3600 {
+        format!("{} min", s / 60)
+    } else {
+        format!("{} h {} min", s / 3600, s % 3600 / 60)
+    }
+}

@@ -1,19 +1,21 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-//! Jello Launcher: native app. `jello-launcher --snapshot <home|settings|logs> <out.png> [--size 1280x800]`
+//! Jello Launcher: native app. `jello-launcher --snapshot <home|launching|settings|logs> <out.png> [--size 1280x800]`
 //! renders a screen off-screen to a PNG.
 mod assets;
+mod backend;
 mod data;
 mod icons;
 mod launcher;
 mod screens;
 mod shell;
+mod timefmt;
 
 use anyhow::{Context, Result, bail};
 use jello_ui::{Config, Key, Platform, SnapEvent};
 use launcher::{Launcher, Screen};
 
-const HELP: &str = "jello-launcher [--screen home|settings|logs] [--timing] [--platform windows|mac]
-jello-launcher --snapshot <home|settings|logs> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
+const HELP: &str = "jello-launcher [--screen home|launching|settings|logs] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs]
+jello-launcher --snapshot <home|launching|settings|logs> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
   extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right  --wait secs";
 
 fn xy(v: &str) -> Result<(f32, f32)> {
@@ -30,6 +32,8 @@ fn main() -> Result<()> {
     let (mut timing, mut dev_nav) = (false, None);
     let mut events = Vec::new();
     let mut start = Screen::Home;
+    let mut autoplay = false;
+    let mut autokill: Option<f32> = None;
     while let Some(a) = args.next() {
         let mut val = || args.next().context("missing value");
         match a.as_str() {
@@ -49,7 +53,11 @@ fn main() -> Result<()> {
             }
             "--timing" => timing = true,
             "--dev-nav" => dev_nav = Some(true),
-            "--screen" => start = Screen::parse(&val()?).context("--screen home|settings|logs")?,
+            // development: press Play by itself on the first frame (for end-to-end checks without a mouse)
+            "--autoplay" => autoplay = true,
+            // development: Force quit the game this many seconds after it started
+            "--autokill" => autokill = Some(val()?.parse()?),
+            "--screen" => start = Screen::parse(&val()?).context("--screen home|launching|settings|logs")?,
             "--click" => {
                 let (x, y) = xy(&val()?)?;
                 events.push(SnapEvent::Click(x, y));
@@ -78,10 +86,13 @@ fn main() -> Result<()> {
     let cfg = Config { title: "Jello Launcher".into(), size: (1280.0, 800.0), min_size: (960.0, 600.0), platform, report_timing: timing };
     if let Some((screen, out)) = snapshot {
         let s = Screen::parse(&screen).with_context(|| format!("unknown screen {screen}"))?;
-        let mut l = Launcher::new(s, dev_nav.unwrap_or(false));
+        let mut l = Launcher::new(s, dev_nav.unwrap_or(false), true);
         jello_ui::snapshot(&cfg, &mut l, size, scale, &events, 2.0, std::path::Path::new(&out))?;
         println!("wrote {out}");
         return Ok(());
     }
-    jello_ui::run(cfg, Launcher::new(start, dev_nav.unwrap_or(true)))
+    let mut l = Launcher::new(start, dev_nav.unwrap_or(true), false);
+    l.autoplay = autoplay;
+    l.autokill = autokill;
+    jello_ui::run(cfg, l)
 }

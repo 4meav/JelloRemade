@@ -10,3 +10,7 @@ jello-ui = { path = "../jello-ui" }
 anyhow = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 
+jello-core = { path = "../jello-core" }
+jello-auth = { path = "../jello-auth" }
+jello-game = { path = "../jello-game" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }

@@ -1,12 +1,20 @@
-//! App state and screen switching.
+//! App state, screen switching, and the glue between the UI and the three library crates.
 use crate::assets::{self, Assets, Jobs};
+use crate::backend::{self, Backend, Cmd, Ev, PlayHandle, PlayJob, Who};
 use crate::icons::Icons;
-use crate::screens::{home, logs, settings};
-use jello_ui::{App, Gfx, Ui};
+use crate::screens::{home, launching, logs, settings};
+use crate::shell::{self, SidebarClick, SidebarData, SidebarProfile, ToolbarClick};
+use jello_auth::{AccountStore, MemorySecretStore, SecretStore};
+use jello_core::{Client, Paths, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
+use jello_game::Step;
+use jello_ui::{App, Gfx, Rect, Ui, Waker, WindowCmd};
+use std::path::PathBuf;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
     Home,
+    Launching,
     Settings,
     Logs,
 }
@@ -15,12 +23,73 @@ impl Screen {
     pub fn parse(s: &str) -> Option<Screen> {
         match s {
             "home" => Some(Screen::Home),
+            "launching" => Some(Screen::Launching),
             "settings" => Some(Screen::Settings),
             "logs" => Some(Screen::Logs),
             _ => None,
         }
     }
 }
+
+/// A message under the Play button.
+pub struct Notice {
+    pub text: String,
+    pub error: bool,
+}
+
+#[derive(Clone, Debug)]
+pub enum Phase {
+    /// Refreshing the account and installing; the Launching screen.
+    Preparing,
+    /// The game process is running.
+    Running,
+    Finished,
+}
+
+/// The four rows of the Launching screen, in the order `jello-game` reports them.
+pub const STEPS: [Step; 4] = [Step::CheckingFiles, Step::Java, Step::GameFiles, Step::Starting];
+
+/// One press of Play, from install to the game's exit.
+pub struct Play {
+    pub phase: Phase,
+    /// Index into [`STEPS`] of the step in progress.
+    pub cur: usize,
+    /// (done, total) per step as last reported.
+    pub steps: [(u64, u64); 4],
+    pub run_id: Option<String>,
+    pub started_ms: Option<i64>,
+    pub lines: Vec<RunLine>,
+    handle: Option<PlayHandle>,
+}
+
+impl Play {
+    fn new(handle: Option<PlayHandle>) -> Play {
+        Play {
+            phase: Phase::Preparing,
+            cur: 0,
+            steps: [(0, 0); 4],
+            run_id: None,
+            started_ms: None,
+            lines: Vec::new(),
+            handle,
+        }
+    }
+    /// Mid-install with made-up numbers, for `--snapshot launching`.
+    pub fn demo() -> Play {
+        let mut p = Play::new(None);
+        p.cur = 2;
+        p.steps = [(5642, 5642), (0, 0), (412 << 20, 592 << 20), (0, 0)];
+        p
+    }
+    pub fn preparing(&self) -> bool {
+        matches!(self.phase, Phase::Preparing)
+    }
+    pub fn running(&self) -> bool {
+        matches!(self.phase, Phase::Running)
+    }
+}
+
+const MAX_LIVE_LINES: usize = 100_000;
 
 pub struct Launcher {
     pub screen: Screen,
@@ -30,33 +99,288 @@ pub struct Launcher {
     pub icons: Icons,
     /// Show the extra "Logs" nav row (not in the mocks); snapshots turn it off.
     pub dev_nav: bool,
-    pub settings: settings::SettingsState,
+    pub paths: Paths,
+    pub settings: Settings,
+    pub profiles: ProfileStore,
+    pub accounts: Option<AccountStore>,
+    secrets: Arc<dyn SecretStore>,
+    pub runlogs: RunLogStore,
+    /// `JELLO_DEV_OFFLINE=<name>`: play offline as this name.
+    pub dev_offline: Option<String>,
+    /// `JELLO_DEV_JAR`: Jello mod jar to copy into the mods folder.
+    dev_jar: Option<PathBuf>,
+    backend: Backend,
+    pub play: Option<Play>,
+    pub notice: Option<Notice>,
+    pub settings_ui: settings::SettingsState,
     pub logs: logs::LogsState,
-    pub last_play: Option<f32>,
+    hidden_by_us: bool,
+    motion_applied: bool,
+    /// `--autoplay`: press Play once on the first frame.
+    pub autoplay: bool,
+    /// `--autokill <secs>`: Force quit the game that long after it started.
+    pub autokill: Option<f32>,
+    running_since: Option<std::time::Instant>,
+}
+
+fn env_nonempty(k: &str) -> Option<String> {
+    std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+fn real_secrets() -> Arc<dyn SecretStore> {
+    Arc::new(jello_auth::KeyringSecretStore::new())
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn real_secrets() -> Arc<dyn SecretStore> {
+    Arc::new(MemorySecretStore::new())
 }
 
 impl Launcher {
-    pub fn new(screen: Screen, dev_nav: bool) -> Launcher {
-        Launcher {
+    /// `snapshot`: never touch the Credential Manager, and use a temp data folder if `JELLO_HOME` is unset.
+    pub fn new(screen: Screen, dev_nav: bool, snapshot: bool) -> Launcher {
+        let base = match Paths::from_env() {
+            Ok(p) if !snapshot || std::env::var_os("JELLO_HOME").is_some_and(|v| !v.is_empty()) => p,
+            _ => Paths::new(std::env::temp_dir().join("jello-launcher-snapshot")),
+        };
+        let settings = Settings::load(&base);
+        let paths = settings.apply_to(&base);
+        let _ = paths.ensure_layout();
+        let profiles = ProfileStore::open(&paths).unwrap_or_else(|e| {
+            eprintln!("could not open profiles.json: {e}");
+            let tmp = Paths::new(std::env::temp_dir().join("jello-launcher-fallback"));
+            ProfileStore::open(&tmp).expect("profile store in the temp folder")
+        });
+        let secrets: Arc<dyn SecretStore> = if snapshot { Arc::new(MemorySecretStore::new()) } else { real_secrets() };
+        let accounts = AccountStore::open(paths.accounts_file(), secrets.clone()).map_err(|e| eprintln!("accounts: {e}")).ok();
+        let mut l = Launcher {
             screen,
             shown: None,
             jobs: Some(assets::spawn_decoders()),
             assets: None,
             icons: Icons::new(),
             dev_nav,
-            settings: settings::SettingsState::new(),
+            runlogs: RunLogStore::new(&paths),
+            paths,
+            settings,
+            profiles,
+            accounts,
+            secrets,
+            dev_offline: env_nonempty("JELLO_DEV_OFFLINE"),
+            dev_jar: env_nonempty("JELLO_DEV_JAR").map(PathBuf::from),
+            backend: Backend::new(),
+            play: None,
+            notice: None,
+            settings_ui: settings::SettingsState::new(),
             logs: logs::LogsState::new(),
-            last_play: None,
+            hidden_by_us: false,
+            motion_applied: false,
+            autoplay: false,
+            autokill: None,
+            running_since: None,
+        };
+        l.logs.dirty = true;
+        if screen == Screen::Launching && snapshot {
+            l.play = Some(Play::demo());
+        }
+        l
+    }
+
+    pub fn selected_profile(&self) -> &Profile {
+        self.profiles.selected()
+    }
+
+    pub fn save_settings(&mut self) {
+        if let Err(e) = self.settings.save(&self.paths) {
+            self.notice = Some(Notice { text: format!("Could not save settings: {e}"), error: true });
         }
     }
 
-    /// Where a sidebar nav click goes. Only Play and Logs exist so far.
+    fn who(&self) -> Who {
+        if let Some(n) = &self.dev_offline {
+            return Who::Offline(n.clone());
+        }
+        match self.accounts.as_ref().and_then(|a| a.selected()) {
+            Some(a) => Who::Account(a.clone()),
+            None => Who::None,
+        }
+    }
+
+    /// Name and subtitle for the sidebar's account card.
+    pub fn account_card(&self) -> (String, String) {
+        match self.who() {
+            Who::Offline(n) => (n, "Offline (development)".into()),
+            Who::Account(a) => (a.name, "Microsoft account".into()),
+            Who::None => ("Not signed in".into(), "Sign in to play".into()),
+        }
+    }
+
+    /// Press Play: start the flow and show the Launching screen.
+    pub fn start_play(&mut self) {
+        if self.play.as_ref().is_some_and(|p| !matches!(p.phase, Phase::Finished)) {
+            return;
+        }
+        let profile = self.profiles.selected().clone();
+        let job = PlayJob {
+            paths: self.paths.clone(),
+            settings: self.settings.clone(),
+            profile: profile.clone(),
+            who: self.who(),
+            secrets: self.secrets.clone(),
+            jello_jar: self.dev_jar.clone(),
+        };
+        let handle = self.backend.play(job);
+        self.play = Some(Play::new(Some(handle)));
+        self.notice = None;
+        self.screen = Screen::Launching;
+    }
+
+    /// Stop installing. Dropping the handle ends the task too; nothing more is reported.
+    pub fn cancel_play(&mut self) {
+        if self.play.as_ref().is_some_and(|p| p.preparing()) {
+            if let Some(h) = self.play.as_ref().and_then(|p| p.handle.as_ref()) {
+                h.send(Cmd::Cancel);
+            }
+            self.play = None;
+        }
+    }
+
+    pub fn force_quit(&mut self) {
+        if let Some(h) = self.play.as_ref().filter(|p| p.running()).and_then(|p| p.handle.as_ref()) {
+            h.send(Cmd::Kill);
+        }
+    }
+
+    /// Apply whatever the play task reported. Returns window commands (hide, restore, close).
+    pub fn pump(&mut self) -> Vec<WindowCmd> {
+        let mut cmds = Vec::new();
+        let evs: Vec<Ev> = match self.play.as_ref().and_then(|p| p.handle.as_ref()) {
+            Some(h) => h.events.try_iter().collect(),
+            None => return cmds,
+        };
+        for ev in evs {
+            let Some(p) = self.play.as_mut() else { break };
+            match ev {
+                Ev::Progress(pr) => {
+                    let i = STEPS.iter().position(|s| *s == pr.step).unwrap_or(0);
+                    p.cur = p.cur.max(i);
+                    p.steps[i] = (pr.done, pr.total);
+                }
+                Ev::Started { run_id, started_ms } => {
+                    p.phase = Phase::Running;
+                    self.running_since = Some(std::time::Instant::now());
+                    p.cur = 3;
+                    p.run_id = Some(run_id.clone());
+                    p.started_ms = Some(started_ms);
+                    p.lines.clear();
+                    self.logs.select_live(run_id);
+                    let open_logs = self.settings.game.open_logs_on_start;
+                    if open_logs {
+                        self.screen = Screen::Logs;
+                    } else if self.screen == Screen::Launching {
+                        self.screen = Screen::Home;
+                    }
+                    match self.settings.general.while_playing {
+                        WhilePlaying::Hide => {
+                            self.hidden_by_us = true;
+                            cmds.push(WindowCmd::Minimize);
+                        }
+                        WhilePlaying::Close => cmds.push(WindowCmd::Close),
+                        WhilePlaying::StayOpen => {}
+                    }
+                }
+                Ev::Line(l) => {
+                    if p.lines.len() < MAX_LIVE_LINES {
+                        p.lines.push(l);
+                    }
+                }
+                Ev::Exited(f) => {
+                    if f.crashed {
+                        let mut t = String::from("Minecraft closed unexpectedly.");
+                        if let Some(c) = &f.likely_cause {
+                            t.push_str(&format!(" Most likely cause: {c}."));
+                        }
+                        if f.crash_report.is_some() {
+                            t.push_str(" A crash report was saved; open Logs to find it.");
+                        }
+                        self.notice = Some(Notice { text: t, error: true });
+                    }
+                    p.phase = Phase::Finished;
+                    self.logs.dirty = true;
+                    if std::mem::take(&mut self.hidden_by_us) {
+                        cmds.push(WindowCmd::Restore);
+                    }
+                }
+                Ev::Failed(m) => {
+                    self.notice = Some(Notice { text: m, error: true });
+                    self.play = None;
+                    if self.screen == Screen::Launching {
+                        self.screen = Screen::Home;
+                    }
+                }
+                Ev::Cancelled => {
+                    self.play = None;
+                    if self.screen == Screen::Launching {
+                        self.screen = Screen::Home;
+                    }
+                }
+            }
+        }
+        cmds
+    }
+
+    pub fn select_profile(&mut self, id: &str) {
+        if self.profiles.select(id).is_ok() {
+            self.logs.reset_for_profile();
+        }
+    }
+
+    /// Where a sidebar nav click goes. Play, and Logs when the dev row is shown.
     pub fn nav_target(&self, i: usize) -> Option<Screen> {
         match i {
-            0 => Some(Screen::Home),
+            0 => Some(if self.play.as_ref().is_some_and(|p| p.preparing()) { Screen::Launching } else { Screen::Home }),
             5 => Some(Screen::Logs),
             _ => None,
         }
+    }
+
+    fn sidebar_data(&self) -> SidebarData {
+        let sel = &self.profiles.selected().id;
+        let (account, account_sub) = self.account_card();
+        SidebarData {
+            profiles: self
+                .profiles
+                .list()
+                .iter()
+                .map(|p| SidebarProfile {
+                    name: p.name.clone(),
+                    mode: if p.client == Client::JelloLegit { "Legit" } else { "Jello" },
+                    dot: u32::from_str_radix(p.colour.trim_start_matches('#'), 16).unwrap_or(0x5aa9ff),
+                    selected: &p.id == sel,
+                })
+                .collect(),
+            account,
+            account_sub,
+        }
+    }
+
+    /// The shared sidebar. Handles profile selection; returns the screen a nav click asks for.
+    pub fn sidebar(&mut self, ui: &mut Ui, active: Option<usize>, animate: bool, new_profile: bool) -> Option<Screen> {
+        let data = self.sidebar_data();
+        let opts = shell::SidebarOpts { active, animate, new_profile, dev_nav: self.dev_nav, data: &data };
+        let SidebarClick { nav, profile } = shell::sidebar(ui, &self.icons, &opts);
+        if let Some(i) = profile {
+            let id = self.profiles.list()[i].id.clone();
+            self.select_profile(&id);
+        }
+        nav.and_then(|i| self.nav_target(i))
+    }
+
+    /// The version pill and bell / gear. Returns its rect and the screen a click asks for.
+    pub fn toolbar(&mut self, ui: &mut Ui, animate: bool) -> (Rect, Option<Screen>) {
+        let label = format!("Jello {}", self.profiles.selected().version);
+        let (r, click) = shell::toolbar(ui, &self.icons, animate, &label);
+        (r, if let ToolbarClick::Settings = click { Some(Screen::Settings) } else { None })
     }
 }
 
@@ -65,14 +389,45 @@ impl App for Launcher {
         self.assets = Some(self.jobs.take().expect("init once").upload(gfx));
     }
 
+    fn set_waker(&mut self, w: Waker) {
+        self.backend.set_waker(w);
+    }
+
+    fn background(&mut self) -> Vec<WindowCmd> {
+        self.pump()
+    }
+
     fn frame(&mut self, ui: &mut Ui) {
+        if !self.motion_applied {
+            self.motion_applied = true;
+            ui.set_reduced_motion(self.settings.general.motion == jello_core::Motion::Reduced);
+        }
+        if std::mem::take(&mut self.autoplay) {
+            self.start_play();
+        }
+        for c in self.pump() {
+            ui.window_cmd(c);
+        }
+        if let (Some(secs), Some(t0)) = (self.autokill, self.running_since)
+            && t0.elapsed().as_secs_f32() >= secs
+        {
+            self.autokill = None;
+            self.force_quit();
+        }
+        if self.autokill.is_some() && self.running_since.is_some() {
+            ui.request_frame_in(1.0);
+        }
         if self.shown != Some(self.screen) {
             self.shown = Some(self.screen);
             ui.restart_entrance();
             self.logs.list_t0 = ui.time();
+            if self.screen == Screen::Logs {
+                self.logs.dirty = true;
+            }
         }
         let go = match self.screen {
             Screen::Home => home::draw(self, ui),
+            Screen::Launching => launching::draw(self, ui),
             Screen::Settings => settings::draw(self, ui),
             Screen::Logs => logs::draw(self, ui),
         };
@@ -80,4 +435,8 @@ impl App for Launcher {
             self.screen = s;
         }
     }
+}
+
+pub fn show_in_folder(p: &std::path::Path) {
+    backend::show_in_folder(p);
 }

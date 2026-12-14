@@ -8,7 +8,7 @@ mod imp {
     use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData};
     use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
     use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
-    use windows_sys::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
+    use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemTime, GetSystemTimeAsFileTime};
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 
     /// Let a GUI-subsystem build print to the console it was started from.
@@ -71,6 +71,24 @@ mod imp {
         }
     }
 
+    /// Local time minus UTC, in seconds, right now (so DST is as of today).
+    pub fn local_utc_offset_secs() -> i64 {
+        unsafe {
+            let (mut l, mut u) = (std::mem::zeroed(), std::mem::zeroed());
+            GetLocalTime(&mut l);
+            GetSystemTime(&mut u);
+            let secs = |t: &windows_sys::Win32::Foundation::SYSTEMTIME| t.wHour as i64 * 3600 + t.wMinute as i64 * 60 + t.wSecond as i64;
+            let mut d = secs(&l) - secs(&u);
+            // the two clocks can be on different calendar days
+            if d > 12 * 3600 {
+                d -= 86400;
+            } else if d < -12 * 3600 {
+                d += 86400;
+            }
+            d
+        }
+    }
+
     /// Milliseconds since this process was created.
     pub fn since_process_start_ms() -> Option<f64> {
         unsafe {
@@ -97,6 +115,9 @@ mod imp {
     pub fn round_corners(_hwnd: isize) {}
     pub fn since_process_start_ms() -> Option<f64> {
         None
+    }
+    pub fn local_utc_offset_secs() -> i64 {
+        0
     }
 }
 
