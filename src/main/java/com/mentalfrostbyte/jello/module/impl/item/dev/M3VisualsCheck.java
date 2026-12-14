@@ -71,6 +71,7 @@ public final class M3VisualsCheck {
     private static final List<String> results = new ArrayList<>();
     /** Luminance grids of the shots taken, by shot name. */
     private static final Map<String, float[]> grids = new HashMap<>();
+    private static final Map<String, Integer> dirtCounts = new HashMap<>();
     private static int particlesBefore = -1;
 
     private M3VisualsCheck() {
@@ -261,7 +262,7 @@ public final class M3VisualsCheck {
         pair(mc, "connected-textures", "tp @s 0.5 -58 -33 180 8", () -> VisualsMods.set(Feature.CONNECTED, true),
                 () -> VisualsMods.set(Feature.CONNECTED, false), Check.CHANGED);
         pair(mc, "better-grass", "tp @s -8 -57 2 -30 12", () -> VisualsPrefs.setBetterGrass(VisualsPrefs.FANCY),
-                () -> VisualsPrefs.setBetterGrass(VisualsPrefs.OFF), Check.CHANGED);
+                () -> VisualsPrefs.setBetterGrass(VisualsPrefs.OFF), Check.LESS_DIRT);
         pair(mc, "natural-textures", "tp @s 30 -52 0 0 55", () -> VisualsPrefs.setNaturalTextures(true),
                 () -> VisualsPrefs.setNaturalTextures(false), Check.CHANGED);
         pair(mc, "clear-water", "tp @s -30 -56 4 0 40", () -> VisualsPrefs.setClearWater(true),
@@ -284,7 +285,7 @@ public final class M3VisualsCheck {
         add("end", () -> mc.getWindow().setWindowed(854, 480), null, 40, false);
     }
 
-    private enum Check { CHANGED, BRIGHTER, NO_PARTICLES }
+    private enum Check { CHANGED, BRIGHTER, NO_PARTICLES, LESS_DIRT }
 
     /** Before at both sizes, the change, a wait for the chunks to rebuild, after at both sizes, then back. */
     private static void pair(Minecraft mc, String name, String tp, Runnable on, Runnable off, Check check) {
@@ -317,15 +318,18 @@ public final class M3VisualsCheck {
             case CHANGED -> "the picture changes";
             case BRIGHTER -> "the room gets lighter";
             case NO_PARTICLES -> "no particles once the chips are off";
+            case LESS_DIRT -> "dirt sides turn green";
         }, () -> {
         }, () -> switch (check) {
             case CHANGED -> difference(name, "after") > Math.max(1.0F, 2.0F * difference(name, "noise") + 0.5F);
             case BRIGHTER -> brightness(name, "after") - brightness(name, "before") > 8.0F;
             case NO_PARTICLES -> particlesBefore > 0 && particles(mc) == 0;
+            // The pyramid's sides are about 75 of the sample points; the arm (also "dirt") stays in view.
+            case LESS_DIRT -> dirt(name, "after") >= 0 && dirt(name, "before") - dirt(name, "after") >= 40;
         }, 20, true);
         add(name + ": back off", () -> {
-            LOGGER.info("[M3TEST] {}: difference {} (noise {}), brightness {} -> {}, particles {} -> {}", name,
-                    difference(name, "after"), difference(name, "noise"),
+            LOGGER.info("[M3TEST] {}: difference {} (noise {}), dirt {} -> {}, brightness {} -> {}, particles {} -> {}", name,
+                    difference(name, "after"), difference(name, "noise"), dirt(name, "before"), dirt(name, "after"),
                     brightness(name, "before"), brightness(name, "after"), particlesBefore, particles(mc));
             off.run();
         }, null, 40, false);
@@ -349,6 +353,11 @@ public final class M3VisualsCheck {
             sum += Math.abs(a[i] - b[i]);
         }
         return sum / a.length;
+    }
+
+    /** Sample points of a pair's 1080p shot that are dirt brown (red over green). */
+    private static int dirt(String name, String when) {
+        return dirtCounts.getOrDefault(name + "-" + when + "-1920x1080", -1);
     }
 
     private static float brightness(String name, String when) {
@@ -386,7 +395,7 @@ public final class M3VisualsCheck {
         File file = OUT_DIR != null && save ? new File(OUT_DIR, LocalTime.now().format(TIME) + "-" + name + ".png") : null;
         Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
             try (image) {
-                grids.put(name, grid(image));
+                grids.put(name, grid(image, name));
                 if (file != null) {
                     Files.createDirectories(file.getAbsoluteFile().getParentFile().toPath());
                     image.writeToFile(file);
@@ -397,8 +406,9 @@ public final class M3VisualsCheck {
         });
     }
 
-    private static float[] grid(NativeImage image) {
+    private static float[] grid(NativeImage image, String name) {
         float[] grid = new float[GRID_W * GRID_H];
+        int dirt = 0;
         int w = image.getWidth();
         int h = image.getHeight();
         for (int gy = 0; gy < GRID_H; gy++) {
@@ -408,8 +418,12 @@ public final class M3VisualsCheck {
                 int g = (argb >> 8) & 0xFF;
                 int b = argb & 0xFF;
                 grid[gy * GRID_W + gx] = 0.299F * r + 0.587F * g + 0.114F * b;
+                if (r > g + 12 && r > b + 12) {
+                    dirt++;
+                }
             }
         }
+        dirtCounts.put(name, dirt);
         return grid;
     }
 
