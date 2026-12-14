@@ -1,0 +1,87 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+//! Jello Launcher: native app. `jello-launcher --snapshot <home|settings|logs> <out.png> [--size 1280x800]`
+//! renders a screen off-screen to a PNG.
+mod assets;
+mod data;
+mod icons;
+mod launcher;
+mod screens;
+mod shell;
+
+use anyhow::{Context, Result, bail};
+use jello_ui::{Config, Key, Platform, SnapEvent};
+use launcher::{Launcher, Screen};
+
+const HELP: &str = "jello-launcher [--screen home|settings|logs] [--timing] [--platform windows|mac]
+jello-launcher --snapshot <home|settings|logs> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
+  extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right  --wait secs";
+
+fn xy(v: &str) -> Result<(f32, f32)> {
+    let (x, y) = v.split_once(',').context("expected x,y")?;
+    Ok((x.parse()?, y.parse()?))
+}
+
+fn main() -> Result<()> {
+    jello_ui::platform::attach_parent_console();
+    let mut args = std::env::args().skip(1);
+    let mut snapshot: Option<(String, String)> = None;
+    let (mut size, mut scale) = ((1280u32, 800u32), 1.0f32);
+    let mut platform = jello_ui::app::default_platform();
+    let (mut timing, mut dev_nav) = (false, None);
+    let mut events = Vec::new();
+    let mut start = Screen::Home;
+    while let Some(a) = args.next() {
+        let mut val = || args.next().context("missing value");
+        match a.as_str() {
+            "--snapshot" => snapshot = Some((val()?, val()?)),
+            "--size" => {
+                let v = val()?;
+                let (w, h) = v.split_once('x').context("--size WxH")?;
+                size = (w.parse()?, h.parse()?);
+            }
+            "--scale" => scale = val()?.parse()?,
+            "--platform" => {
+                platform = match val()?.as_str() {
+                    "mac" => Platform::Mac,
+                    "windows" => Platform::Windows,
+                    p => bail!("unknown platform {p}"),
+                }
+            }
+            "--timing" => timing = true,
+            "--dev-nav" => dev_nav = Some(true),
+            "--screen" => start = Screen::parse(&val()?).context("--screen home|settings|logs")?,
+            "--click" => {
+                let (x, y) = xy(&val()?)?;
+                events.push(SnapEvent::Click(x, y));
+            }
+            "--move" => {
+                let (x, y) = xy(&val()?)?;
+                events.push(SnapEvent::Move(x, y));
+            }
+            "--wheel" => events.push(SnapEvent::Wheel(val()?.parse()?)),
+            "--type" => events.push(SnapEvent::Type(val()?)),
+            "--wait" => events.push(SnapEvent::Wait(val()?.parse()?)),
+            "--key" => events.push(SnapEvent::Key(match val()?.as_str() {
+                "backspace" => Key::Backspace,
+                "enter" => Key::Enter,
+                "left" => Key::Left,
+                "right" => Key::Right,
+                k => bail!("unknown key {k}"),
+            })),
+            "--help" | "-h" => {
+                println!("{HELP}");
+                return Ok(());
+            }
+            other => bail!("unknown argument {other}\n{HELP}"),
+        }
+    }
+    let cfg = Config { title: "Jello Launcher".into(), size: (1280.0, 800.0), min_size: (960.0, 600.0), platform, report_timing: timing };
+    if let Some((screen, out)) = snapshot {
+        let s = Screen::parse(&screen).with_context(|| format!("unknown screen {screen}"))?;
+        let mut l = Launcher::new(s, dev_nav.unwrap_or(false));
+        jello_ui::snapshot(&cfg, &mut l, size, scale, &events, 2.0, std::path::Path::new(&out))?;
+        println!("wrote {out}");
+        return Ok(());
+    }
+    jello_ui::run(cfg, Launcher::new(start, dev_nav.unwrap_or(true)))
+}

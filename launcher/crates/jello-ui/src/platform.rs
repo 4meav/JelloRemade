@@ -1,0 +1,103 @@
+//! Small OS-specific helpers: clipboard, rounded window corners, process start time.
+
+#[cfg(windows)]
+mod imp {
+    use std::ffi::c_void;
+    use windows_sys::Win32::Foundation::{FILETIME, HWND};
+    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+    use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData};
+    use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+    use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
+    use windows_sys::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+
+    /// Let a GUI-subsystem build print to the console it was started from.
+    pub fn attach_parent_console() {
+        unsafe {
+            windows_sys::Win32::System::Console::AttachConsole(u32::MAX);
+        }
+    }
+
+    pub fn clipboard_get() -> Option<String> {
+        unsafe {
+            if OpenClipboard(std::ptr::null_mut()) == 0 {
+                return None;
+            }
+            let mut out = None;
+            let h = GetClipboardData(CF_UNICODETEXT as u32);
+            if !h.is_null() {
+                let p = GlobalLock(h) as *const u16;
+                if !p.is_null() {
+                    let mut n = 0;
+                    while *p.add(n) != 0 {
+                        n += 1;
+                    }
+                    out = Some(String::from_utf16_lossy(std::slice::from_raw_parts(p, n)));
+                    GlobalUnlock(h);
+                }
+            }
+            CloseClipboard();
+            out
+        }
+    }
+
+    pub fn clipboard_set(s: &str) {
+        let wide: Vec<u16> = s.encode_utf16().chain(std::iter::once(0)).collect();
+        unsafe {
+            if OpenClipboard(std::ptr::null_mut()) == 0 {
+                return;
+            }
+            EmptyClipboard();
+            let h = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2);
+            if !h.is_null() {
+                let p = GlobalLock(h) as *mut u16;
+                if !p.is_null() {
+                    std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
+                    GlobalUnlock(h);
+                    SetClipboardData(CF_UNICODETEXT as u32, h);
+                }
+            }
+            CloseClipboard();
+        }
+    }
+
+    /// Ask DWM for rounded window corners (Windows 11; ignored elsewhere).
+    pub fn round_corners(hwnd: isize) {
+        const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+        const DWMWCP_ROUND: u32 = 2;
+        let pref = DWMWCP_ROUND;
+        unsafe {
+            DwmSetWindowAttribute(hwnd as HWND, DWMWA_WINDOW_CORNER_PREFERENCE, &pref as *const u32 as *const c_void, 4);
+        }
+    }
+
+    /// Milliseconds since this process was created.
+    pub fn since_process_start_ms() -> Option<f64> {
+        unsafe {
+            let z = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+            let (mut c, mut e, mut k, mut u) = (z, z, z, z);
+            if GetProcessTimes(GetCurrentProcess(), &mut c, &mut e, &mut k, &mut u) == 0 {
+                return None;
+            }
+            let mut now = z;
+            GetSystemTimeAsFileTime(&mut now);
+            let t = |f: FILETIME| ((f.dwHighDateTime as u64) << 32 | f.dwLowDateTime as u64) as f64;
+            Some((t(now) - t(c)) / 10_000.0)
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod imp {
+    pub fn attach_parent_console() {}
+    pub fn clipboard_get() -> Option<String> {
+        None
+    }
+    pub fn clipboard_set(_s: &str) {}
+    pub fn round_corners(_hwnd: isize) {}
+    pub fn since_process_start_ms() -> Option<f64> {
+        None
+    }
+}
+
+pub use imp::*;

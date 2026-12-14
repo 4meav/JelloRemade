@@ -1,0 +1,19 @@
+[package]
+name = "jello-ui"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "GPU UI engine for the Jello launcher: glass panels, text, icons, animation and widgets"
+
+[dependencies]
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "wgsl"] }
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
+glyphon = "0.12"
+image = { version = "0.25", default-features = false, features = ["png"] }
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "0.4"
+raw-window-handle = "0.6"
+anyhow = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Console", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_System_SystemInformation"] }

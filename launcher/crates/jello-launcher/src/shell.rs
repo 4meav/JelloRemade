@@ -1,0 +1,161 @@
+//! What every screen shares: wallpaper, sidebar, toolbar pill and window chrome.
+use crate::assets::Assets;
+use crate::data;
+use crate::icons::Icons;
+use jello_ui::style::{self, BoxStyle};
+use jello_ui::widgets;
+use jello_ui::{Align, Color, Ease, Id, Platform, Rect, TextStyle, Ui, Xf, chrome};
+
+const WHITE: Color = Color::WHITE;
+
+pub enum Wall {
+    /// Three layers following the mouse; `d` is the pointer offset from the window centre (-0.5..0.5).
+    Parallax(f32),
+    /// The same layers centred, with the flat shade the Settings and Logs mocks use.
+    Flat,
+}
+
+/// Draw the wallpaper into the backdrop (the thing glass panels blur).
+pub fn wallpaper(ui: &mut Ui, a: &Assets, wall: Wall) {
+    let s = ui.size();
+    // wide enough that the foreground layer can shift 230 px either way without showing an edge
+    let ih = s.y.max((s.x + 460.0) * 1080.0 / 3840.0);
+    let iw = ih * 3840.0 / 1080.0;
+    let center = -(iw - s.x) / 2.0;
+    let ks = [120.0, 260.0, 460.0];
+    let d = if let Wall::Parallax(d) = wall { d } else { 0.0 };
+    ui.backdrop(|ui| {
+        for (i, img) in a.layers.iter().enumerate() {
+            let x = (center - d * ks[i]).round();
+            ui.image_fit(*img, Rect::new(x, ((s.y - ih) * 0.5).round(), iw, ih));
+        }
+        let full = Rect::new(0.0, 0.0, s.x, s.y);
+        match wall {
+            Wall::Parallax(_) => ui.rect(full, &BoxStyle::gradient3(180.0, Color::rgba(0, 20, 30, 0.10), 0.45, Color::rgba(0, 20, 30, 0.0), Color::rgba(0, 18, 30, 0.45))),
+            Wall::Flat => ui.rect(full, &BoxStyle::solid(Color::rgba(4, 22, 32, 0.3))),
+        }
+    });
+}
+
+pub struct SidebarOpts {
+    /// Highlighted nav row.
+    pub active: Option<usize>,
+    pub animate: bool,
+    /// Show the "+ New profile" row (the shared shell has it, the Play mock does not).
+    pub new_profile: bool,
+    pub dev_nav: bool,
+}
+
+/// The glass sidebar. Returns the nav row that was clicked, if any.
+pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts) -> Option<usize> {
+    let sz = ui.size();
+    let rect = Rect::new(10.0, 10.0, 232.0, sz.y - 20.0);
+    let xf = if o.animate { ui.side(24.0, 0.05, 0.6, Ease::OUT) } else { Xf::IDENTITY };
+    let mut clicked = None;
+    let mac = ui.platform == Platform::Mac;
+    ui.with_xf(xf, |ui| {
+        ui.rect(rect, &style::glass(24.0));
+        let (x, w) = (rect.x + 13.0, 206.0);
+        let mut y = rect.y + 17.0;
+        if mac {
+            y += 28.0; // room for the traffic lights, which live in the window chrome layer
+        } else {
+            ui.rect(Rect::new(x + 8.0, y, 16.0, 16.0), &BoxStyle::gradient(135.0, Color::hex(0x7cc0ff), Color::hex(0x2f6fd6)).radius(4.0).highlight(0.5, 0.0));
+            ui.text(Rect::new(x + 32.0, y, w, 16.0), "Jello Launcher", &TextStyle::new(12.0, Color::white(0.78)));
+            y += 36.0;
+        }
+        let n = if o.dev_nav { 6 } else { 5 };
+        let names: Vec<&str> = data::NAV.iter().copied().chain(std::iter::once("Logs")).collect();
+        for i in 0..n {
+            let r = Rect::new(x, y + i as f32 * 38.0, w, 38.0);
+            if widgets::nav_item(ui, Id::new("nav").with(i), r, &ic.nav[i], names[i], o.active == Some(i)) {
+                clicked = Some(i);
+            }
+        }
+        y += n as f32 * 38.0;
+        ui.text(Rect::new(x + 12.0, y + 22.0, w, 15.0), "PROFILES", &TextStyle::new(11.0, Color::white(0.62)).weight(600).spacing(0.6));
+        y += 22.0 + 15.0 + 8.0;
+        for (i, p) in data::PROFILES.iter().enumerate() {
+            let r = Rect::new(x, y + i as f32 * 34.0, w, 34.0);
+            if i == 0 {
+                ui.rect(r, &BoxStyle::solid(Color::white(0.12)).radius(11.0));
+            }
+            ui.rect(Rect::new(r.x + 12.0, r.y + 12.5, 9.0, 9.0), &BoxStyle::solid(Color::hex(p.dot)).radius(4.5));
+            ui.text(Rect::new(r.x + 32.0, r.y, w - 60.0, r.h), p.name, &TextStyle::new(14.0, WHITE));
+            ui.text(Rect::new(r.x, r.y, w - 12.0, r.h), p.mode, &TextStyle::new(12.0, Color::white(0.62)).align(Align::Right));
+        }
+        if o.new_profile {
+            let r = Rect::new(x, y + 3.0 * 34.0, w, 34.0);
+            ui.text(Rect::new(r.x + 12.0, r.y, w, r.h), "+ New profile", &TextStyle::new(14.0, Color::white(0.75)));
+        }
+        // account card
+        let card = Rect::new(x, rect.bottom() - 17.0 - 55.0, w, 55.0);
+        ui.rect(card, &BoxStyle::solid(Color::white(0.10)).radius(14.0));
+        let av = Rect::new(card.x + 10.0, card.y + 11.5, 32.0, 32.0);
+        ui.rect(av, &BoxStyle::solid(Color::hex(0xc99a74)).radius(8.0));
+        ui.with_clip(Rect::new(av.x, av.y, 32.0, 9.0), |ui| ui.rect(av, &BoxStyle::solid(Color::hex(0x4a3222)).radius(8.0)));
+        ui.text(Rect::new(card.x + 52.0, card.y + 10.0, 120.0, 19.0), data::ACCOUNT_NAME, &TextStyle::new(14.0, WHITE).weight(500));
+        ui.text(Rect::new(card.x + 52.0, card.y + 29.0, 120.0, 16.0), "Microsoft account", &TextStyle::new(12.0, Color::white(0.7)));
+        ui.icon(&ic.chevron_updown, Rect::new(card.right() - 10.0 - 14.0, card.y, 14.0, card.h), 14.0, Color::white(0.75));
+    });
+    clicked
+}
+
+pub enum ToolbarClick {
+    None,
+    News,
+    Settings,
+}
+
+/// The "Jello 26.3 | bell | gear" pill. Returns its rect so the window chrome can leave it clickable.
+pub fn toolbar(ui: &mut Ui, ic: &Icons, animate: bool) -> (Rect, ToolbarClick) {
+    let sz = ui.size();
+    let ts = TextStyle::new(14.0, WHITE).weight(500);
+    let tw = ui.measure("Jello 26.3", &ts).ceil();
+    let (top, right) = if ui.platform == Platform::Mac { (18.0, 20.0) } else { (10.0, 152.0) };
+    let w = 2.0 + 16.0 + tw + 4.0 + 12.0 + 4.0 + 17.0 + 4.0 + 30.0 + 4.0 + 30.0 + 6.0;
+    let r = Rect::new(sz.x - right - w, top, w, 40.0);
+    let xf = if animate { ui.pop(r.center(), 0.15, 0.65) } else { Xf::IDENTITY };
+    let mut click = ToolbarClick::None;
+    ui.with_xf(xf, |ui| {
+        ui.rect(r, &style::glass(20.0));
+        let mut x = r.x + 17.0;
+        ui.text(Rect::new(x, r.y, tw + 2.0, r.h), "Jello 26.3", &ts);
+        x += tw + 4.0;
+        ui.icon(&ic.chevron_down, Rect::new(x, r.y, 12.0, r.h), 12.0, WHITE);
+        x += 12.0 + 4.0 + 8.0;
+        ui.rect(Rect::new(x, r.y + 10.0, 1.0, 20.0), &BoxStyle::solid(Color::white(0.3)));
+        x += 1.0 + 8.0 + 4.0;
+        for (i, icon) in [&ic.bell, &ic.cog].into_iter().enumerate() {
+            let b = Rect::new(x + i as f32 * 34.0, r.y + 5.0, 30.0, 30.0);
+            let id = Id::new("toolbar").with(i);
+            let resp = ui.interact(id, b);
+            let h = ui.hover_t(id, resp.hovered);
+            ui.rect(b, &BoxStyle::solid(Color::white(0.14 * h)).radius(15.0));
+            ui.icon(icon, b, 17.0, WHITE);
+            if resp.clicked {
+                click = if i == 0 { ToolbarClick::News } else { ToolbarClick::Settings };
+            }
+        }
+    });
+    (r, click)
+}
+
+/// Caption buttons / traffic lights and the draggable title areas. Call last, after the screen.
+pub fn window_chrome(ui: &mut Ui, toolbar: Rect) {
+    let sz = ui.size();
+    ui.layer();
+    match ui.platform {
+        Platform::Windows => chrome::caption_buttons(ui),
+        Platform::Mac => chrome::traffic_lights(ui, 30.0, 28.0),
+    }
+    chrome::drag_region(ui, Rect::new(0.0, 0.0, sz.x - 138.0, 10.0));
+    chrome::drag_region(ui, Rect::new(10.0, 10.0, 232.0, 52.0));
+    chrome::drag_region(ui, Rect::new(242.0, 10.0, (toolbar.x - 242.0).max(0.0), 40.0));
+}
+
+/// Page title block used by Settings and Logs (30 px title with a 14 px subtitle).
+pub fn page_title(ui: &mut Ui, title: &str, sub: &str) {
+    ui.text(Rect::new(266.0, 20.0, 700.0, 40.0), title, &TextStyle::new(30.0, WHITE).weight(600));
+    ui.text(Rect::new(266.0, 62.0, 900.0, 19.0), sub, &TextStyle::new(14.0, Color::white(0.8)));
+}
