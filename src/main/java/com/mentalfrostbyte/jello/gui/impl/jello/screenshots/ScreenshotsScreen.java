@@ -526,6 +526,9 @@ public class ScreenshotsScreen extends Screen {
 
     private void uploaded(ShotLibrary.Shot shot, ShotLibrary.@Nullable Upload upload, boolean bulk) {
         if (upload == null) {
+            if (!bulk) {
+                return; // the upload box shows the error line
+            }
             Uploader.Status status = Uploader.status(shot.name());
             this.say("Upload failed, kept on this computer" + (status == null ? "" : ": " + status.message()), RED, 5000);
             return;
@@ -605,7 +608,7 @@ public class ScreenshotsScreen extends Screen {
         float a = clamp(o, 0, 1);
         this.buttons.clear();
 
-        UxRender.rect(0, 0, this.widthA, this.heightA, alpha(0xFF05090C, 0.35F * a));
+        UxRender.rect(0, 0, this.widthA, this.heightA, alpha(0xFF05090C, 0.6F * a));
         float m = this.margin();
         UxRender.text(this.titleFont(), m, this.titleY(), "Screenshots", alpha(PAPER, a));
         UxRender.text(this.subFont(), m, this.subY(), "Press F2 in game. Every shot stays in your screenshots folder.", alpha(PAPER, 0.82F * a));
@@ -922,7 +925,7 @@ public class ScreenshotsScreen extends Screen {
 
     /** The one-time question before the first upload: the host line, a link to the host, Upload and Cancel. */
     private void drawConfirm(float px, float py, float pw, float ph, float a) {
-        UxRender.round(px, py, pw, ph, 14, alpha(0xFF000000, 0.28F * a));
+        UxRender.round(px, py, pw, ph, 14, alpha(0xFF000000, 0.35F * a));
         float w = Math.min(440, pw - 40);
         List<String> lines = EmptyState.wrap(hostLine(), (int) (w - 48));
         float lh = UxRender.height(UxRender.LIGHT14) + 3;
