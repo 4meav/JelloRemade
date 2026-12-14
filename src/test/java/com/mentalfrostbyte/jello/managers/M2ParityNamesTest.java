@@ -51,7 +51,7 @@ class M2ParityNamesTest {
         assertEquals("InvMove", invMove.getName());
         assertEquals(ModuleCategory.PLAYER, invMove.getCategoryBasedOnMode());
         assertEquals(List.of("GUIMove"), invMove.getLegacyNames());
-        assertEquals(List.of("AACP", "Hypixel", "Sigma GUIs", "Sneak"), new ArrayList<>(invMove.getSettingMap().keySet()));
+        assertEquals(List.of("AACP", "Hypixel", "Jello GUIs", "Sneak"), new ArrayList<>(invMove.getSettingMap().keySet()));
     }
 
     @Test

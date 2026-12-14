@@ -43,6 +43,7 @@ public class Module {
 
     public Map<String, Setting> settingMap = new LinkedHashMap<>();
     private final List<String> legacyNames = new ArrayList<>();
+    private final Map<String, String> legacySettingNames = new LinkedHashMap<>();
     private int randomAssOffset = 0;
     /** False from a quiet reset ({@link #resetModuleState(boolean)}) until the setting observers ran again. */
     private boolean settingObserversNotified = true;
@@ -195,7 +196,7 @@ public class Module {
                     continue;
                 }
 
-                Setting<?> setting = this.settingMap.get(optName.getAsString());
+                Setting<?> setting = this.getSettingForSavedName(optName.getAsString(), options);
                 if (setting != null) {
                     try {
                         setting.loadCurrentValueFromJSONObject(settingCfg);
@@ -265,6 +266,50 @@ public class Module {
     /** Older names of this module, oldest first; empty for a module that was never renamed. */
     public List<String> getLegacyNames() {
         return Collections.unmodifiableList(this.legacyNames);
+    }
+
+    /**
+     * Records a name one of this module's settings had in an older client (for a renamed setting:
+     * {@code addLegacySettingName("Sigma GUIs", "Jello GUIs")} on InvMove). Config and profile entries saved under that
+     * name then load into the setting, so a rename keeps everyone's value; an entry under the current name wins. Call it
+     * from the constructor.
+     */
+    public void addLegacySettingName(String legacyName, String currentName) {
+        if (legacyName != null && !legacyName.isBlank() && !legacyName.equals(currentName)) {
+            this.legacySettingNames.put(legacyName, currentName);
+        }
+    }
+
+    /**
+     * The setting a saved option entry loads into: the one with that name, else the one that had it as an older name
+     * ({@link #addLegacySettingName}), unless {@code savedOptions} also has an entry under the current name. Null when
+     * no setting matches.
+     */
+    public Setting<?> getSettingForSavedName(String savedName, JsonArray savedOptions) {
+        Setting<?> setting = this.settingMap.get(savedName);
+        if (setting != null) {
+            return setting;
+        }
+
+        String currentName = this.legacySettingNames.get(savedName);
+        if (currentName == null || hasOptionNamed(savedOptions, currentName)) {
+            return null;
+        }
+
+        return this.settingMap.get(currentName);
+    }
+
+    private static boolean hasOptionNamed(JsonArray options, String name) {
+        for (JsonElement option : options) {
+            if (option != null && option.isJsonObject()) {
+                JsonElement optName = option.getAsJsonObject().get("name");
+                if (optName != null && optName.isJsonPrimitive() && name.equals(optName.getAsString())) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public void onEnable() {

@@ -26,7 +26,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *       26.x {@link Screen#isInputCaptured()} covers all of them.</li>
  *   <li>Upstream AACP toggle logic flipped every tick (its open check was always true). Here it sends STOP_SPRINTING
  *       once when a screen opens, cancels START_SPRINTING while open and resends it on close.</li>
- *   <li>New, off by default: "Sigma GUIs" also allows moving in the ClickGUI and other Sigma screens (upstream moved
+ *   <li>New, off by default: "Jello GUIs" also allows moving in the ClickGUI and other Jello screens (upstream moved
  *       only in container screens).</li>
  * </ul>
  */
@@ -38,7 +38,8 @@ public class InvMove extends Module {
         this.addLegacyName("GUIMove");
         this.registerSetting(new BooleanSetting("AACP", "Bypass for AACP", true));
         this.registerSetting(new BooleanSetting("Hypixel", "Bypass for Hypixel", false));
-        this.registerSetting(new BooleanSetting("Sigma GUIs", "Also move in the ClickGUI and other Jello screens", false));
+        this.registerSetting(new BooleanSetting("Jello GUIs", "Also move in the ClickGUI and other Jello screens", false));
+        this.addLegacySettingName("Sigma GUIs", "Jello GUIs"); // its name until the Jello rename
         this.registerSetting(new BooleanSetting("Sneak", "Also sneak while a screen is open", false));
     }
 
@@ -110,7 +111,7 @@ public class InvMove extends Module {
             return true;
         }
 
-        return screen instanceof SigmaScreenHost && this.getBooleanValueFromSettingName("Sigma GUIs");
+        return screen instanceof SigmaScreenHost && this.getBooleanValueFromSettingName("Jello GUIs");
     }
 
     private void restoreSprint() {

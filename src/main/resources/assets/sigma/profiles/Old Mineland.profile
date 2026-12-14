@@ -1812,10 +1812,6 @@
         "name": "Spammer",
         "options": [
           {
-            "name": "Message",
-            "value": "Use Sigma Client, it's free ! %r"
-          },
-          {
             "name": "Messages delay",
             "value": 3
           }

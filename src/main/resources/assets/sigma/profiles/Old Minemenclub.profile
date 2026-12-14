@@ -1158,7 +1158,7 @@
           },
           {
             "name": "AutoL Mode",
-            "value": "Sigmeme"
+            "value": "Basic"
           },
           {
             "name": "First character",
@@ -1811,10 +1811,6 @@
         "allowed": true,
         "name": "Spammer",
         "options": [
-          {
-            "name": "Message",
-            "value": "Use Sigma Client, it's free ! %r"
-          },
           {
             "name": "Messages delay",
             "value": 3
