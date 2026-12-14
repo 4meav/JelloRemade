@@ -73,7 +73,7 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
         add(this.card, new TextButton(this.card, "back", SIDEBAR - 24 - ResourceRegistry.JelloLightFont14.getWidth(back), 30,
                 ResourceRegistry.JelloLightFont14.getWidth(back), 20, ColorHelper.field27961, back, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
-        String reset = "Reset to Sigma defaults";
+        String reset = "Reset to Jello defaults";
         this.card.addToList(this.resetAll = new TextButton(this.card, "resetAll", w - 30 - ResourceRegistry.JelloLightFont18.getWidth(reset) - 40, h - 44,
                 ResourceRegistry.JelloLightFont18.getWidth(reset) + 40, 24, new ColorHelper(JelloDraw.RED), reset, ResourceRegistry.JelloLightFont18));
         this.resetAll.onClick((screen, button) -> this.onResetAll());
@@ -128,7 +128,7 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
         super.updatePanelDimensions(newHeight, newWidth);
-        this.resetAll.setText(System.currentTimeMillis() - this.resetArmedAt < CONFIRM_MS ? "Click again to reset all" : "Reset to Sigma defaults");
+        this.resetAll.setText(System.currentTimeMillis() - this.resetArmedAt < CONFIRM_MS ? "Click again to reset all" : "Reset to Jello defaults");
         if (this.settings == null) {
             return;
         }

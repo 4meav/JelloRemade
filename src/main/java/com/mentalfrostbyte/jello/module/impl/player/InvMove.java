@@ -38,7 +38,7 @@ public class InvMove extends Module {
         this.addLegacyName("GUIMove");
         this.registerSetting(new BooleanSetting("AACP", "Bypass for AACP", true));
         this.registerSetting(new BooleanSetting("Hypixel", "Bypass for Hypixel", false));
-        this.registerSetting(new BooleanSetting("Sigma GUIs", "Also move in the ClickGUI and other Sigma screens", false));
+        this.registerSetting(new BooleanSetting("Sigma GUIs", "Also move in the ClickGUI and other Jello screens", false));
         this.registerSetting(new BooleanSetting("Sneak", "Also sneak while a screen is open", false));
     }
 

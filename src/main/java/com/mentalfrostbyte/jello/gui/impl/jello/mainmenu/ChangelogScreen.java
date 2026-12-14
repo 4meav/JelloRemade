@@ -72,7 +72,7 @@ public class ChangelogScreen extends CustomGuiScreen {
         this.method13225();
         RenderUtil.drawString(ResourceRegistry.JelloLightFont36, 100.0F, 100.0F, "Changelog", RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks));
         TrueTypeFont jelloLightFont25 = ResourceRegistry.JelloLightFont25;
-        String versionText = "You're currently using Sigma " + Client.FULL_VERSION;
+        String versionText = "You're currently using Jello " + Client.FULL_VERSION;
         RenderUtil.drawString(
                 jelloLightFont25,
                 100.0f, 150.0f,

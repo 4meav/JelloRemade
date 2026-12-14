@@ -27,6 +27,6 @@ public final class SigmaMod implements ClientModInitializer {
 				LOGGER.info("Mixin audit finished");
 			});
 		}
-		LOGGER.info("Sigma {} loaded", Client.FULL_VERSION);
+		LOGGER.info("Jello {} loaded", Client.FULL_VERSION);
 	}
 }

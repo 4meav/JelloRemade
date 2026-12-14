@@ -71,7 +71,7 @@ public final class ReplayFile {
 		byte[] magic = new byte[MAGIC.length];
 		in.readFully(magic);
 		if (!java.util.Arrays.equals(magic, MAGIC)) {
-			throw new IOException("Not a Sigma replay");
+			throw new IOException("Not a Jello replay");
 		}
 		int version = in.readInt();
 		if (version != FORMAT_VERSION) {

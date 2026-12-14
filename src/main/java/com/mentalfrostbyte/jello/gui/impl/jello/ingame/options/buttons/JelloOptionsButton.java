@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
 
-/** The pause menu with the "Jello for Sigma Options" button (GuiManager swaps vanilla's PauseScreen for this). */
+/** The pause menu with the "Jello Options" button (GuiManager swaps vanilla's PauseScreen for this). */
 public class JelloOptionsButton extends PauseScreen {
     public static Date field4622 = new Date(0L);
 
@@ -41,7 +41,7 @@ public class JelloOptionsButton extends PauseScreen {
         if (Client.getInstance().clientMode.isJello()) {
             this.addRenderableWidget(
                     Button.builder(
-                                    Component.literal("Jello for Sigma Options"),
+                                    Component.literal("Jello Options"),
                                     var1 -> this.minecraft.gui.setScreen(new JelloOptionsHolder())
                             )
                             .bounds(this.width / 2 - 102, this.height - 45, 204, 20)

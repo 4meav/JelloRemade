@@ -75,8 +75,8 @@ public class JelloOptionsGroup extends CustomGuiScreen {
 
    @Override
    public void draw(float partialTicks) {
-      this.method13463(this.xA + (this.getWidthA() - 202) / 2, this.yA + 10, partialTicks);
-      StringBuilder var10000 = new StringBuilder().append("You're currently using Sigma ");
+      this.method13463(this.xA + (this.getWidthA() - ResourceRegistry.JelloMediumFont40.getWidth("Jello")) / 2, this.yA + 10, partialTicks);
+      StringBuilder var10000 = new StringBuilder().append("You're currently using Jello ");
       Client.getInstance();
       String var4 = var10000.append(Client.FULL_VERSION).toString();
       RenderUtil.drawString(
@@ -117,9 +117,7 @@ public class JelloOptionsGroup extends CustomGuiScreen {
    }
 
    private void method13463(int var1, int var2, float var3) {
+      // just "Jello" (1.16 drew "for Sigma" after it), centred by the caller
       RenderUtil.drawString(ResourceRegistry.JelloMediumFont40, (float)var1, (float)(var2 + 1), "Jello", RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var3));
-      RenderUtil.drawString(
-         ResourceRegistry.JelloLightFont25, (float)(var1 + 95), (float)(var2 + 14), "for Sigma", RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.86F * var3)
-      );
    }
 }

@@ -57,7 +57,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  */
 public class CommandManager extends Manager {
 	public static final String CHAT_COMMAND_CHAR = ".";
-	public static final String CHAT_PREFIX = "§f[§6Sigma§f]§7";
+	public static final String CHAT_PREFIX = "§f[§6Jello§f]§7";
 
 	private static final ConcurrentLinkedQueue<Runnable> QUEUED = new ConcurrentLinkedQueue<>();
 	private static boolean chatHookInstalled;

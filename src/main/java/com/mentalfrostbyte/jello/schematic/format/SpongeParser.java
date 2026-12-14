@@ -33,7 +33,7 @@ public final class SpongeParser {
         CompoundTag body = body(root);
         int version = body.getIntOr("Version", 1);
         if (version > 3) {
-            throw new SchematicException("Sponge schematic version " + version + " is newer than Sigma supports (3)");
+            throw new SchematicException("Sponge schematic version " + version + " is newer than Jello supports (3)");
         }
         int width = unsignedShort(body, "Width");
         int height = unsignedShort(body, "Height");

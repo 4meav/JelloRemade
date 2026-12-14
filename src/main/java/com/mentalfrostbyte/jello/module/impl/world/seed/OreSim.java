@@ -94,7 +94,7 @@ public class OreSim extends Module {
         if (seed.isEmpty()) {
             if (!this.warnedNoSeed) {
                 this.warnedNoSeed = true;
-                MinecraftUtil.addChatMessage("§f[§6Sigma§f]§7 OreSim needs this server's seed: .seed <seed>");
+                MinecraftUtil.addChatMessage("§f[§6Jello§f]§7 OreSim needs this server's seed: .seed <seed>");
             }
             return;
         }

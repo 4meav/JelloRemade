@@ -357,7 +357,7 @@ public final class PaletteIndex {
 
     /** The "Run .line" result shown while the query starts with a dot. */
     public static PaletteItem commandLine(String line) {
-        PaletteItem item = new PaletteItem(PaletteItem.Kind.COMMAND, "command-line", "Run " + line.trim(), "Sigma command", UxIcons.RETURN);
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.COMMAND, "command-line", "Run " + line.trim(), "Jello command", UxIcons.RETURN);
         item.run = host -> {
             host.closeQuietly();
             Client client = Client.getInstance();

@@ -360,7 +360,7 @@ public final class FarmDevCheck {
                 () -> PathingService.get().status().state() != PathStatus.State.PATHING
                         && PathingService.get().status().state() != PathStatus.State.PLANNING, 40, true);
         add("baritone: reset", () -> {
-            setting(AutoFarm.class, "Mode", "Sigma");
+            setting(AutoFarm.class, "Mode", "Jello");
             cmd(home());
         }, null, 10, false);
     }

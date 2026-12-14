@@ -83,7 +83,7 @@ public sealed interface MacroStep {
         }
         if (text.startsWith(".")) {
             if (text.length() == 1 || Character.isWhitespace(text.charAt(1))) {
-                throw new IllegalArgumentException("Missing Sigma command after \".\"");
+                throw new IllegalArgumentException("Missing Jello command after \".\"");
             }
             return new SigmaCommand(text);
         }
