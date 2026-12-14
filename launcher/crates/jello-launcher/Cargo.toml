@@ -1,0 +1,12 @@
+[package]
+name = "jello-launcher"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Jello Launcher app: screens built on jello-ui"
+
+[dependencies]
+jello-ui = { path = "../jello-ui" }
+anyhow = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
