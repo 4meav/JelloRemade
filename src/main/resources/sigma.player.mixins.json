@@ -9,7 +9,17 @@
 		"MinecraftRightClickDelayAccessor",
 		"PlayerFakePlayerAttackMixin",
 		"dev.ChatScreenClickInvoker",
-		"dev.MinecraftM3DevMixin"
+		"dev.MinecraftM3DevMixin",
+		"visuals.AnimationStateVisualsMixin",
+		"visuals.BaseSpawnerVisualsMixin",
+		"visuals.EntityRendererVisualsMixin",
+		"visuals.FluidRendererVisualsMixin",
+		"visuals.LightCoordsUtilVisualsMixin",
+		"visuals.ModelManagerVisualsMixin",
+		"visuals.ParticleEngineVisualsMixin",
+		"visuals.SpriteContentsVisualsMixin",
+		"visuals.SodiumFluidVisualsMixin",
+		"visuals.WaterFogEnvironmentVisualsMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

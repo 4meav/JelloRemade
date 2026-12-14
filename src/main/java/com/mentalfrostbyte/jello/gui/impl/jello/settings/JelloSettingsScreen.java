@@ -49,6 +49,7 @@ import org.newdawn.slick.TrueTypeFont;
  *   ({@code GuiManager.vanillaTitleScreen}), each with a live thumbnail of the screen itself, plus GUI blur.</li>
  *   <li>Interface: GPU-accelerated blur and menu blur ({@code GuiManager}), and the Spotlight key.</li>
  *   <li>Notifications: the status pill's totem pops and module toggles ({@code UxStore}).</li>
+ *   <li>Visuals (lane M3): OptiFine-style options, drawn by {@link VisualsPage}.</li>
  *   <li>About: the versions, the settings folder and the credits.</li>
  * </ul>
  * Not shown, because the setting does not exist: a "Main menu" category (the menu has no background or particle
@@ -125,6 +126,8 @@ public class JelloSettingsScreen extends Screen {
         final String description;
         final List<Row> rows = new ArrayList<>();
         boolean resettable;
+        /** A page that draws its own content instead of rows (Visuals). */
+        @Nullable VisualsPage page;
         /** Where the rows end, from the card's top. */
         int bottom;
 
@@ -266,6 +269,9 @@ public class JelloSettingsScreen extends Screen {
         this.toggle(notifications, "Module toggles", "Show modules turning on and off in the status pill", true, UxStore::pillToggles,
                 UxStore::setPillToggles);
         notifications.rows.add(new Row(Kind.NOTE, "Toasts, chat lines and Do Not Disturb are in the Notifier module.", ""));
+
+        Category visuals = this.category("Visuals", "OptiFine-style options. Resource packs made for OptiFine work too.");
+        visuals.page = new VisualsPage();
 
         Category about = this.category("About", "This client, and where its settings live.");
         Row client = new Row(Kind.INFO, "Jello", "Client version");
@@ -460,6 +466,10 @@ public class JelloSettingsScreen extends Screen {
 
     /** Places a category's rows and makes the checks of its toggles (shown only while it is the current one). */
     private void layout(Category category) {
+        if (category.page != null) {
+            category.bottom = this.rowsTop + category.page.measure(this.k, this.contentRight - this.contentX);
+            return;
+        }
         int y = this.rowsTop;
         List<Row> rows = category.rows;
         for (int i = 0; i < rows.size(); i++) {
@@ -578,6 +588,16 @@ public class JelloSettingsScreen extends Screen {
         this.menuPreview = null;
     }
 
+    /** The index of the category called {@code name}, or -1 (for {@code DevShot} and the dev checks). */
+    public int categoryIndex(String name) {
+        for (int i = 0; i < this.categories.size(); i++) {
+            if (this.categories.get(i).name.equals(name)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /** Shows the category at {@code index} without the fade; also used by {@code DevShot}. */
     public void showCategory(int index) {
         this.select(index);
@@ -651,6 +671,9 @@ public class JelloSettingsScreen extends Screen {
         }
         if (mouseY < this.cardY || mouseY >= this.cardY + this.viewBottom(category)) {
             return false;
+        }
+        if (category.page != null) {
+            return category.page.click(mouseX, mouseY);
         }
         int scrolled = Math.round(this.scroll);
         for (Row row : category.rows) {
@@ -751,6 +774,9 @@ public class JelloSettingsScreen extends Screen {
                 UxRender.alpha(INK, alpha));
         RenderUtil.drawString(this.descriptionFont, this.contentX, this.cardY + this.descriptionY + dy,
                 fit(this.descriptionFont, category.description, width), UxRender.alpha(SUB, alpha));
+        if (category.page != null) {
+            category.page.draw(this.contentX, this.cardY + this.rowsTop + dy, alpha, this.mouseX, this.mouseY, !this.vanillaMenuAlert.isHovered());
+        }
         List<Row> rows = category.rows;
         for (int i = 0; i < rows.size(); i++) {
             this.drawRow(rows.get(i), dy, alpha, viewBottom, clipped);

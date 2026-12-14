@@ -177,6 +177,10 @@ public final class M3DevCheck {
             M3BeaconsCheck.tick(mc);
             return;
         }
+        if (M3VisualsCheck.ACTIVE) {
+            M3VisualsCheck.tick(mc);
+            return;
+        }
         if (!ENABLED || phase == Phase.DONE || !FabricLoader.getInstance().isDevelopmentEnvironment()) {
             return;
         }

@@ -20,6 +20,11 @@ def vendoredJars = [
 	file('libs/baritone-api-fabric-1.20.0.jar'),
 	file('libs/sodium-fabric-0.9.4+mc26.3.jar'),
 	file('libs/dev/ViaFabricPlus-5.1.4.jar'),
+	// M3: OptiFine-style visuals mods (shipped), see the M3 block in dependencies.
+	file('libs/continuity-3.0.1+26.3.jar'),
+	file('libs/entity_texture_features-7.2.9-26.3-fabric.jar'),
+	file('libs/nuit-fabric-1.0.0+mc26.3.jar'),
+	file('libs/nuit-interop-fabric-1.0.0+mc26.3.jar'),
 ]
 def vendoredChecks = vendoredJars.collect { [it, file("${it.path}.sha256")] }   // resolved at configuration time
 def verifyVendoredLibs = tasks.register('verifyVendoredLibs') {
@@ -73,6 +78,22 @@ dependencies {
 	if (project.hasProperty('withVia')) {
 		localRuntime files('libs/dev/ViaFabricPlus-5.1.4.jar')
 	}
+
+	// ---- M3: OptiFine-style visuals mods (integrator-approved 2026-12-13; downloads user-approved, sha512 checked) ----
+	// Continuity 3.0.1+26.3 (LGPL-3.0): connected + emissive block textures. Entity Texture Features 7.2.9 (LGPL-3.0):
+	// random mob + emissive entity textures. Nuit + Nuit Interop 1.0.0+mc26.3 (MIT): custom skies, OptiFine sky packs.
+	// Unmodified Modrinth jars nested jar-in-jar; a user-installed copy in mods/ wins (root mods first). compileOnly for
+	// the Visuals page's bridges (loaded only when the mod is present); localRuntime so runClient has them.
+	// `-PnoVisualsMods` runs without them (the page then says "Needs ...").
+	[':continuity:3.0.1+26.3', ':entity_texture_features:7.2.9-26.3-fabric', ':nuit-fabric:1.0.0+mc26.3',
+			':nuit-interop-fabric:1.0.0+mc26.3'].each { mod ->
+		compileOnly mod
+		include mod
+		if (!project.hasProperty('noVisualsMods')) {
+			localRuntime mod
+		}
+	}
+	// ---- end M3 ----
 
 	// C2: MinecraftAuth 5.0.2 (LGPL-3.0) for Microsoft login in the alt manager, nested with its lenni0451 commons deps.
 	// Gson comes from Minecraft at runtime.

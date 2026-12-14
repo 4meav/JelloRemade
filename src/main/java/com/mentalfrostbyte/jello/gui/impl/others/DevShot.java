@@ -248,13 +248,14 @@ public final class DevShot {
                     }
                 });
             }
-            case "jsettings", "jsettings-interface", "jsettings-notifications", "jsettings-about" -> {
+            case "jsettings", "jsettings-interface", "jsettings-notifications", "jsettings-visuals", "jsettings-about" -> {
                 mc.gui.setScreen(new TitleScreen());
                 var settings = new com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen();
                 settings.showCategory(switch (name) {
                     case "jsettings-interface" -> 1;
                     case "jsettings-notifications" -> 2;
-                    case "jsettings-about" -> 3;
+                    case "jsettings-visuals" -> settings.categoryIndex("Visuals");
+                    case "jsettings-about" -> settings.categoryIndex("About");
                     default -> 0;
                 });
                 Client.getInstance().guiManager.handleScreen(settings);
