@@ -55,8 +55,9 @@ public class FakeGame {
 
 fn jdk() -> PathBuf {
     std::env::var_os("JELLO_TEST_JDK")
+        .or_else(|| std::env::var_os("JAVA_HOME"))
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(r"%USERPROFILE%\.jdks\jdk-25.0.5.1+2"))
+        .expect("set JELLO_TEST_JDK or JAVA_HOME to a JDK")
 }
 
 fn exe(dir: &Path, name: &str) -> PathBuf {

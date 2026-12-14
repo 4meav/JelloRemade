@@ -2,7 +2,7 @@ Source: upstream origin/main f07acc6b
 
 # 01 — Vanilla hooks & event system (SigmaRebase → Fabric 26.x port)
 
-Snapshot date 2025-07-31, read-only export at `%USERPROFILE%\AppData\Local\Temp\claude\s\086600246483\scratchpad\SigmaRebase-upstream`. Line numbers below are from that snapshot (`src/main/java/...`). Deltas against the older local checkout `D:\Projects\SigmaRebase` are in §6.
+Snapshot date 2025-07-31, read-only export kept in a local scratch folder. Line numbers below are from that snapshot (`src/main/java/...`). Deltas against the older local checkout `D:\Projects\SigmaRebase` are in §6.
 
 How this was found:
 - The hook set comes from grepping `net/`, `de/` and `org/` for `com.mentalfrostbyte|team.sdhq|EventBus.call|Client.getInstance`. That matches 34 `net/` files plus 2 third-party files (`ViaLoadingBase`, slick `TrueTypeFont`, which only log or use utilities).
