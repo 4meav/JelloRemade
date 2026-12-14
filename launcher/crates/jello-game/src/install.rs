@@ -20,6 +20,8 @@ pub struct Endpoints {
     pub assets_base: String,
     pub libraries_base: String,
     pub fabric_meta: String,
+    /// Fabric Maven (loader libraries, Fabric API).
+    pub fabric_maven: String,
 }
 
 impl Default for Endpoints {
@@ -30,6 +32,7 @@ impl Default for Endpoints {
             assets_base: "https://resources.download.minecraft.net/".into(),
             libraries_base: "https://libraries.minecraft.net/".into(),
             fabric_meta: "https://meta.fabricmc.net".into(),
+            fabric_maven: "https://maven.fabricmc.net/".into(),
         }
     }
 }
@@ -40,6 +43,17 @@ pub enum JavaChoice {
     Managed,
     /// A Java the user already has: a `java(.exe)` or a Java home directory.
     Custom(PathBuf),
+}
+
+/// Fabric API, which Jello depends on, is installed into the profile's `mods/`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FabricApi {
+    /// Newest build for the Minecraft version.
+    Latest,
+    /// An exact build, e.g. `0.169.0+26.3`.
+    Version(String),
+    /// Don't install it.
+    Skip,
 }
 
 #[derive(Debug, Clone)]
@@ -54,6 +68,7 @@ pub struct InstallSpec {
     pub profile_dir: PathBuf,
     /// Jello mod jar to copy to `<profile_dir>/mods/jello.jar` (dev: `build/libs/sigma-0.1.0.jar`).
     pub jello_jar: Option<PathBuf>,
+    pub fabric_api: FabricApi,
     pub endpoints: Endpoints,
     pub os: OsInfo,
     /// Simultaneous downloads.
@@ -71,6 +86,7 @@ impl InstallSpec {
             java: JavaChoice::Managed,
             profile_dir: profile_dir.into(),
             jello_jar: None,
+            fabric_api: FabricApi::Latest,
             endpoints: Endpoints::default(),
             os: OsInfo::detect(),
             concurrency: 16,
@@ -124,6 +140,9 @@ impl Installer {
 
         // What the game needs.
         let mut game_items = game_items(spec, &paths, &version, &meta.vanilla.id, &index)?;
+        if let Some(item) = fabric_api_item(spec, &paths, &dl).await? {
+            game_items.push(item);
+        }
         fill_missing_meta(&dl, &mut game_items).await;
 
         // Java.
@@ -182,6 +201,7 @@ impl Installer {
         }
         sink.emit(Step::GameFiles, game_total, game_total, true);
 
+        remove_stale_fabric_api(spec);
         install_jello(spec).await?;
 
         let prepared = assemble(spec, &paths, &meta.vanilla, &meta.fabric, java.exe)?;
@@ -570,6 +590,79 @@ async fn plan_java(spec: &InstallSpec, paths: &GamePaths, v: &VersionJson, dl: &
     Ok(JavaPlan { items, exe, marker: Some((marker_path, version_name)), links })
 }
 
+// ---------------------------------------------------------------- Fabric API
+
+fn fabric_api_file(version: &str) -> String {
+    format!("fabric-api-{version}.jar")
+}
+
+async fn fabric_api_item(spec: &InstallSpec, paths: &GamePaths, dl: &Downloader) -> Result<Option<DownloadItem>> {
+    let base = spec.endpoints.fabric_maven.trim_end_matches('/');
+    let version = match &spec.fabric_api {
+        FabricApi::Skip => return Ok(None),
+        FabricApi::Version(v) => v.clone(),
+        FabricApi::Latest => {
+            let url = format!("{base}/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml");
+            let cache = paths.cache("fabric_api_metadata.xml");
+            let fetched = if cache.exists() { dl.get_bytes_quick(&url).await } else { dl.get_bytes(&url).await };
+            let xml = match fetched {
+                Ok(b) => {
+                    write_atomic(&cache, &b).await?;
+                    String::from_utf8_lossy(&b).into_owned()
+                }
+                Err(e) => std::fs::read_to_string(&cache).map_err(|_| e)?,
+            };
+            let suffix = format!("+{}", spec.mc_version);
+            xml.split("<version>")
+                .skip(1)
+                .filter_map(|c| c.split_once("</version>").map(|(v, _)| v))
+                .filter(|v| v.ends_with(&suffix))
+                .last()
+                .ok_or_else(|| Error::NotFound(format!("Fabric API for {}", spec.mc_version)))?
+                .to_string()
+        }
+    };
+    let url_version = version.replace('+', "%2B");
+    Ok(Some(DownloadItem {
+        url: format!("{base}/net/fabricmc/fabric-api/fabric-api/{url_version}/fabric-api-{url_version}.jar"),
+        dest: spec.profile_dir.join("mods").join(fabric_api_file(&version)),
+        sha1: None,
+        size: None,
+        executable: false,
+    }))
+}
+
+/// A different Fabric API jar left from an earlier build would clash with the new one.
+fn remove_stale_fabric_api(spec: &InstallSpec) {
+    let keep = match &spec.fabric_api {
+        FabricApi::Skip => return,
+        FabricApi::Version(v) => fabric_api_file(v),
+        FabricApi::Latest => {
+            // Keep only the newest by name when several are present (the one just fetched sorts last).
+            let mut names: Vec<String> = std::fs::read_dir(spec.profile_dir.join("mods"))
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|n| n.starts_with("fabric-api-") && n.ends_with(".jar"))
+                .collect();
+            names.sort();
+            match names.pop() {
+                Some(n) => n,
+                None => return,
+            }
+        }
+    };
+    if let Ok(rd) = std::fs::read_dir(spec.profile_dir.join("mods")) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            if n.starts_with("fabric-api-") && n.ends_with(".jar") && n != keep {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- Jello jar
 
 async fn install_jello(spec: &InstallSpec) -> Result<()> {
@@ -675,6 +768,7 @@ mod tests {
         assert!(p.classpath.last().unwrap().ends_with("26.3.jar"));
         assert_eq!(p.classpath.len(), w.library_count + 1);
         assert_eq!(std::fs::read(s.profile_dir.join("mods/jello.jar")).unwrap(), b"jello-jar");
+        assert_eq!(std::fs::read(s.profile_dir.join("mods/fabric-api-0.3.0+26.3.jar")).unwrap(), b"fabric-api 0.3.0");
         // No linux native was fetched.
         assert_eq!(srv.hits("/libs/com/example/native/1.0/native-1.0-natives-linux.jar"), 0);
 
@@ -707,6 +801,7 @@ mod tests {
             assets_base: "http://127.0.0.1:1/a/".into(),
             libraries_base: "http://127.0.0.1:1/l/".into(),
             fabric_meta: "http://127.0.0.1:1/f".into(),
+            fabric_maven: "http://127.0.0.1:1/m/".into(),
         };
         let p = Installer::prepare(&s, |_| {}).await.expect("offline relaunch should work from cache");
         assert!(p.java_exe.exists());
@@ -757,6 +852,28 @@ mod tests {
         assert_eq!(srv.hits("/libs/com/example/liba/1.0/liba-1.0.jar"), 1);
         assert_eq!(std::fs::read(&lib).unwrap(), vec![1u8; 70_000]);
         assert_eq!(srv.hits("/client.jar"), 0, "only the damaged file is refetched");
+    }
+
+    #[tokio::test]
+    async fn fabric_api_versions_and_stale_cleanup() {
+        let (srv, _) = world().await;
+        let dir = tempfile::tempdir().unwrap();
+        let mut s = spec(dir.path(), &srv);
+        let mods = s.profile_dir.join("mods");
+        s.fabric_api = FabricApi::Version("0.2.0+26.3".into());
+        Installer::prepare(&s, |_| {}).await.unwrap();
+        assert!(mods.join("fabric-api-0.2.0+26.3.jar").exists());
+        assert_eq!(srv.hits("/fabricmaven/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml"), 0);
+        s.fabric_api = FabricApi::Latest; // newer build replaces the old jar, but other mods stay
+        std::fs::write(mods.join("other.jar"), b"x").unwrap();
+        Installer::prepare(&s, |_| {}).await.unwrap();
+        assert!(mods.join("fabric-api-0.3.0+26.3.jar").exists());
+        assert!(!mods.join("fabric-api-0.2.0+26.3.jar").exists());
+        assert!(mods.join("other.jar").exists());
+        s.fabric_api = FabricApi::Skip;
+        s.profile_dir = dir.path().join("profiles/p2");
+        Installer::prepare(&s, |_| {}).await.unwrap();
+        assert!(!s.profile_dir.join("mods").exists() || std::fs::read_dir(s.profile_dir.join("mods")).unwrap().count() == 0);
     }
 
     #[tokio::test]

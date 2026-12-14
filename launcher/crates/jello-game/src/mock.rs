@@ -84,6 +84,7 @@ impl MockServer {
             assets_base: self.url("/assets/"),
             libraries_base: self.url("/libs/"),
             fabric_meta: self.url("/fabric"),
+            fabric_maven: self.url("/fabricmaven/"),
         }
     }
 }
@@ -280,6 +281,15 @@ pub fn build_world(srv: &MockServer, mc_version: &str, client_jar: Vec<u8>, main
     let asm = vec![6u8; 4_000];
     srv.add("/fabricmaven/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar", asm.clone());
     total_game += (loader_jar.len() + asm.len()) as u64;
+    // Fabric API builds for two Minecraft versions.
+    srv.add("/fabricmaven/net/fabricmc/fabric-api/fabric-api/maven-metadata.xml", format!("<metadata><versioning><versions><version>0.1.0+1.0</version><version>0.2.0+{mc_version}</version><version>0.3.0+{mc_version}</version><version>0.4.0+9.9</version></versions></versioning></metadata>"));
+    for v in ["0.2.0", "0.3.0"] {
+        let jar: Vec<u8> = format!("fabric-api {v}").into_bytes();
+        let p = format!("/fabricmaven/net/fabricmc/fabric-api/fabric-api/{v}%2B{mc_version}/fabric-api-{v}%2B{mc_version}.jar");
+        srv.add(&format!("{p}.sha1"), sha1_bytes(&jar).into_bytes());
+        srv.add(&p, jar);
+    }
+    total_game += "fabric-api 0.3.0".len() as u64; // the default (Latest) install fetches this one
     let profile = json!({
         "id": format!("fabric-loader-0.20.1-{mc_version}"), "inheritsFrom": mc_version, "type": "release",
         "mainClass": main_class,

@@ -4,12 +4,12 @@
 //!   JELLO_HOME=<dir> cargo run -p jello-game --example real_install -- launch [seconds-to-keep-it-open]
 //!
 //! Optional: JELLO_JAVA (use this Java instead of Mojang's runtime), JELLO_JAR (the Jello mod jar),
-//! JELLO_MC (default 26.3), JELLO_MEM (MB, default 4096).
+//! JELLO_FABRIC_API (exact build, else the newest for the version), JELLO_MC (default 26.3), JELLO_MEM (MB, default 4096).
 use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{Result, bail};
-use jello_game::{Auth, InstallSpec, Installer, JavaChoice, LaunchSpec, Progress, Step, launch};
+use jello_game::{Auth, FabricApi, InstallSpec, Installer, JavaChoice, LaunchSpec, Progress, Step, launch};
 
 fn main_spec() -> Result<InstallSpec> {
     let Some(root) = std::env::var_os("JELLO_HOME").map(PathBuf::from) else {
@@ -21,6 +21,9 @@ fn main_spec() -> Result<InstallSpec> {
         spec.java = JavaChoice::Custom(PathBuf::from(j));
     }
     spec.jello_jar = std::env::var_os("JELLO_JAR").map(PathBuf::from);
+    if let Ok(v) = std::env::var("JELLO_FABRIC_API") {
+        spec.fabric_api = FabricApi::Version(v);
+    }
     Ok(spec)
 }
 

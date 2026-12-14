@@ -20,7 +20,7 @@ mod paths;
 mod rules;
 
 pub use error::{Error, Result};
-pub use install::{Endpoints, InstallSpec, Installer, JavaChoice, Prepared};
+pub use install::{Endpoints, FabricApi, InstallSpec, Installer, JavaChoice, Prepared};
 pub use launch::{Auth, ExitInfo, GameProcess, LaunchSpec, build_args, launch};
 pub use log::{Level, LogLine, LogParser, parse_log_line};
 pub use paths::{GamePaths, default_root};
