@@ -18,6 +18,7 @@
 		"visuals.ModelManagerVisualsMixin",
 		"visuals.ParticleEngineVisualsMixin",
 		"visuals.SpriteContentsVisualsMixin",
+		"visuals.SodiumFluidVisualsMixin",
 		"visuals.WaterFogEnvironmentVisualsMixin"
 	],
 	"injectors": {

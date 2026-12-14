@@ -4,6 +4,8 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen;
 import com.mentalfrostbyte.jello.optivisuals.OptiVisuals;
+import com.mentalfrostbyte.jello.optivisuals.VisualsMods;
+import com.mentalfrostbyte.jello.optivisuals.VisualsMods.Feature;
 import com.mentalfrostbyte.jello.optivisuals.VisualsPrefs;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -183,11 +185,20 @@ public final class M3VisualsCheck {
                 settings.showCategory(settings.categoryIndex("Visuals"));
                 Client.getInstance().guiManager.handleScreen(settings);
             }, null, 25, false);
-            add("Visuals page " + tag, () -> shot(mc, "visuals-page-" + tag), () -> {
+            add("Visuals page " + tag, () -> shot(mc, "visuals-page-" + tag, true), () -> {
                 SigmaScreenHost host = SigmaScreenHost.current();
                 return stepTicks > 3 && host != null && host.getRoot() instanceof JelloSettingsScreen;
             }, 40, true);
         }
+        add("bundled mods: switches on the page, off by default", () -> {
+        }, () -> {
+            for (Feature feature : new Feature[]{Feature.CONNECTED, Feature.RANDOM, Feature.EMISSIVE, Feature.SKY}) {
+                if (!VisualsMods.switchable(feature) || VisualsMods.get(feature)) {
+                    return false;
+                }
+            }
+            return true;
+        }, 20, true);
         add("back to the title screen", () -> mc.gui.setScreen(new TitleScreen()), null, 10, false);
     }
 
@@ -213,6 +224,8 @@ public final class M3VisualsCheck {
     private static void planWorld(Minecraft mc) {
         add("build the scenes", () -> {
             mc.getTutorial().setStep(TutorialSteps.NONE);
+            // No drifting clouds, so a before/after difference is the option's.
+            mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
             cmd("time set noon", "weather clear",
                     // Better grass: a three-step grass pyramid.
                     "fill -6 -60 10 6 -60 22 grass_block", "fill -4 -59 12 4 -59 20 grass_block", "fill -2 -58 14 2 -58 18 grass_block",
@@ -224,8 +237,10 @@ public final class M3VisualsCheck {
                     // Dynamic lights: a closed stone room.
                     "fill 40 -61 -50 50 -55 -40 stone hollow",
                     // Animated textures: a spawner, a campfire, a redstone torch and some lava.
-                    "setblock 62 -60 16 spawner{SpawnData:{entity:{id:\"minecraft:pig\"}}}", "setblock 58 -60 16 campfire", "setblock 66 -60 16 redstone_torch",
-                    "setblock 70 -61 16 lava");
+                    "setblock 62 -60 16 spawner{SpawnData:{entity:{id:\"minecraft:pig\"}},Delay:32000s,MinSpawnDelay:32000s,MaxSpawnDelay:32000s}", "setblock 58 -60 16 campfire", "setblock 66 -60 16 redstone_torch",
+                    "setblock 70 -61 16 lava",
+                    // Connected textures (Continuity's built-in pack): a glass wall over a bookshelf row.
+                    "fill -6 -60 -40 6 -60 -40 bookshelf", "fill -6 -59 -40 6 -55 -40 glass");
             VisualsPrefs.setNaturalTextures(false);
             VisualsPrefs.setBetterGrass(VisualsPrefs.OFF);
             VisualsPrefs.setClearWater(false);
@@ -235,6 +250,16 @@ public final class M3VisualsCheck {
         }, () -> OptiVisuals.changes(mc.getModelManager().getBlockStateModelSet().get(Blocks.GRASS_BLOCK.defaultBlockState()))
                 && OptiVisuals.changes(mc.getModelManager().getBlockStateModelSet().get(Blocks.SAND.defaultBlockState())), 20, true);
 
+        add("Continuity's default pack", () -> {
+            String id = mc.getResourcePackRepository().getAvailableIds().stream()
+                    .filter(pack -> pack.startsWith("continuity") && pack.endsWith("default")).findFirst().orElse(null);
+            LOGGER.info("[M3TEST] Continuity pack {} of {}", id, mc.getResourcePackRepository().getAvailableIds());
+            if (id != null && mc.getResourcePackRepository().addPack(id)) {
+                mc.reloadResourcePacks();
+            }
+        }, () -> stepTicks > 20 && mc.gui.overlay() == null, 600, false);
+        pair(mc, "connected-textures", "tp @s 0.5 -58 -33 180 8", () -> VisualsMods.set(Feature.CONNECTED, true),
+                () -> VisualsMods.set(Feature.CONNECTED, false), Check.CHANGED);
         pair(mc, "better-grass", "tp @s -8 -57 2 -30 12", () -> VisualsPrefs.setBetterGrass(VisualsPrefs.FANCY),
                 () -> VisualsPrefs.setBetterGrass(VisualsPrefs.OFF), Check.CHANGED);
         pair(mc, "natural-textures", "tp @s 30 -52 0 0 55", () -> VisualsPrefs.setNaturalTextures(true),
@@ -265,6 +290,9 @@ public final class M3VisualsCheck {
     private static void pair(Minecraft mc, String name, String tp, Runnable on, Runnable off, Check check) {
         add(name + ": go there", () -> {
             cmd(tp);
+            // Creative flight, so the player stays where the shot is framed.
+            mc.player.getAbilities().flying = true;
+            mc.player.onUpdateAbilities();
             mc.gui.hud.getChat().clearMessages(false);
         }, null, 40, false);
         for (String when : new String[]{"before", "after"}) {
@@ -277,8 +305,12 @@ public final class M3VisualsCheck {
                 add(name + ": " + tag, () -> mc.getWindow().setWindowed(size[0], size[1]), null, 12, false);
                 add(name + " " + when + " " + tag, () -> {
                     mc.gui.hud.getChat().clearMessages(false);
-                    shot(mc, name + "-" + when + "-" + tag);
+                    shot(mc, name + "-" + when + "-" + tag, true);
                 }, null, 8, false);
+                if (when.equals("before") && size[0] == 1920) {
+                    // The same view again (not saved): how much water, smoke and the sky change on their own.
+                    add(name + " noise", () -> shot(mc, name + "-noise-" + tag, false), null, 8, false);
+                }
             }
         }
         add(name + ": " + switch (check) {
@@ -287,12 +319,13 @@ public final class M3VisualsCheck {
             case NO_PARTICLES -> "no particles once the chips are off";
         }, () -> {
         }, () -> switch (check) {
-            case CHANGED -> difference(name) > 1.0F;
+            case CHANGED -> difference(name, "after") > Math.max(1.0F, 2.0F * difference(name, "noise") + 0.5F);
             case BRIGHTER -> brightness(name, "after") - brightness(name, "before") > 8.0F;
             case NO_PARTICLES -> particlesBefore > 0 && particles(mc) == 0;
         }, 20, true);
         add(name + ": back off", () -> {
-            LOGGER.info("[M3TEST] {}: difference {}, brightness {} -> {}, particles {} -> {}", name, difference(name),
+            LOGGER.info("[M3TEST] {}: difference {} (noise {}), brightness {} -> {}, particles {} -> {}", name,
+                    difference(name, "after"), difference(name, "noise"),
                     brightness(name, "before"), brightness(name, "after"), particlesBefore, particles(mc));
             off.run();
         }, null, 40, false);
@@ -304,10 +337,10 @@ public final class M3VisualsCheck {
         return total.find() ? Integer.parseInt(total.group(1)) : -1;
     }
 
-    /** Mean absolute luminance difference (0-255) between a pair's 1080p shots. */
-    private static float difference(String name) {
+    /** Mean absolute luminance difference (0-255) between a pair's 1080p "before" shot and another of its shots. */
+    private static float difference(String name, String other) {
         float[] a = grids.get(name + "-before-1920x1080");
-        float[] b = grids.get(name + "-after-1920x1080");
+        float[] b = grids.get(name + "-" + other + "-1920x1080");
         if (a == null || b == null) {
             return -1.0F;
         }
@@ -349,8 +382,8 @@ public final class M3VisualsCheck {
     }
 
     /** A screenshot to {@code OUT_DIR}, and its luminance grid for the checks. */
-    private static void shot(Minecraft mc, String name) {
-        File file = OUT_DIR != null ? new File(OUT_DIR, LocalTime.now().format(TIME) + "-" + name + ".png") : null;
+    private static void shot(Minecraft mc, String name, boolean save) {
+        File file = OUT_DIR != null && save ? new File(OUT_DIR, LocalTime.now().format(TIME) + "-" + name + ".png") : null;
         Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
             try (image) {
                 grids.put(name, grid(image));

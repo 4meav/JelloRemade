@@ -1,8 +1,11 @@
 package com.mentalfrostbyte.jello.optivisuals;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -10,6 +13,8 @@ import net.minecraft.client.Minecraft;
  * as vanilla has it: the OptiFine-style extras off, every animation on.
  * <p>The values the chunk builder reads (Natural textures, Better grass, Clear water, Dynamic lights) are volatile,
  * since meshes are built on worker threads. Changing one of those rebuilds the loaded chunks.
+ * <p>The options of the bundled mods (Continuity, ETF, Nuit) live in those mods' own config files; this only remembers
+ * which of them already had their features turned off once, as vanilla has them ({@link VisualsMods}).
  */
 public final class VisualsPrefs {
     public static final String KEY = "visuals";
@@ -36,6 +41,8 @@ public final class VisualsPrefs {
     static volatile boolean clearWater;
     static volatile int dynamicLights = OFF;
     static volatile int animations = ANIM_ALL;
+    /** Bundled mods whose features were turned off once, on the first start with them. */
+    private static final Set<String> modDefaults = new LinkedHashSet<>();
 
     private VisualsPrefs() {
     }
@@ -145,6 +152,11 @@ public final class VisualsPrefs {
             if (json.has("animations")) {
                 animations = json.get("animations").getAsInt() & ANIM_ALL;
             }
+            if (json.has("modDefaults")) {
+                for (JsonElement id : json.getAsJsonArray("modDefaults")) {
+                    modDefaults.add(id.getAsString());
+                }
+            }
         } catch (RuntimeException ignored) {
             // A hand-edited value of the wrong type: keep the defaults.
         }
@@ -161,7 +173,28 @@ public final class VisualsPrefs {
         json.addProperty("clearWater", clearWater);
         json.addProperty("dynamicLights", dynamicLights);
         json.addProperty("animations", animations);
+        JsonArray ids = new JsonArray();
+        modDefaults.forEach(ids::add);
+        json.add("modDefaults", ids);
         client.config.add(KEY, json);
+    }
+
+    /** True once the config is read (the bundled mods' defaults wait for it). */
+    static boolean loaded() {
+        load();
+        return loaded;
+    }
+
+    /** Whether a bundled mod's features were already turned off once. */
+    static boolean modDefaultsDone(String modId) {
+        load();
+        return modDefaults.contains(modId);
+    }
+
+    static void markModDefaultsDone(String modId) {
+        if (modDefaults.add(modId)) {
+            store();
+        }
     }
 
     private static int clampMode(int mode) {
@@ -169,7 +202,7 @@ public final class VisualsPrefs {
     }
 
     /** The meshes keep the old look until rebuilt: rebuilds every loaded section. */
-    private static void rebuildChunks() {
+    static void rebuildChunks() {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.level != null && mc.levelExtractor != null) {
             mc.levelExtractor.allChanged();

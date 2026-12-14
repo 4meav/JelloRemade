@@ -28,6 +28,7 @@ public final class OptiVisuals {
         });
         ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
             VisualsPrefs.load();
+            VisualsMods.tick();
             DynamicLights.tick(minecraft);
         });
     }

@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.optivisuals.VisualsMods;
 import com.mentalfrostbyte.jello.optivisuals.VisualsPrefs;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -9,15 +10,16 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
-import net.fabricmc.loader.api.FabricLoader;
 import org.jspecify.annotations.Nullable;
 import org.newdawn.slick.TrueTypeFont;
 
 /**
  * Jello Settings' Visuals page (lane M3), as the approved mockup draws it: two columns of one-line rows (Textures; Sky
  * and light), each with an Off/Fast/Fancy switch or a toggle at its right, then the Animated textures chips and a note.
- * <p>Rows of the options written for this client ({@link VisualsPrefs}) work; rows that need a mod say which ("Needs
- * Continuity") until that mod ships with the client, and "Using ..." when the player installed it themselves.
+ * <p>Rows of the options written for this client ({@link VisualsPrefs}) always work. Rows a mod does ({@link VisualsMods})
+ * are switches while that mod is there: Continuity, ETF and Nuit ship inside Jello; CIT Resewn and Polytone say "Needs
+ * ... / install it yourself" until the player adds them. A mod there without a switch (Polytone, or a version whose
+ * options Jello does not know) says "Using ...".
  * <p>Sizes run from Minecraft's default 854x480 window ({@code k} = 0) to 1920x1080 and up ({@code k} = 1), as the
  * rest of the screen; the screen gives the page its place, its fade and the mouse.
  */
@@ -32,25 +34,28 @@ final class VisualsPage {
     private static final int CHIP_ON = 0xFFEAF3FE;
     private static final int CHIP_ON_TEXT = 0xFF2F78C4;
     private static final int CHIP_OFF_TEXT = 0xFF8A8A92;
+    private static final int HINT = 0xFFA8A8B0;
 
     private static final String[] MODES = {"Off", "Fast", "Fancy"};
     private static final String NOTE = "Turning animations off saves FPS on slow PCs.";
+    private static final String INSTALL = "install it yourself";
 
     private static final int[] LIGHT_SIZES = {12, 14, 18, 20, 24, 25, 28, 36, 40, 50};
     private static final TrueTypeFont[] LIGHT = {ResourceRegistry.JelloLightFont12, ResourceRegistry.JelloLightFont14,
             ResourceRegistry.JelloLightFont18, ResourceRegistry.JelloLightFont20, ResourceRegistry.JelloLightFont24, ResourceRegistry.JelloLightFont25,
             ResourceRegistry.JelloLightFont28, ResourceRegistry.JelloLightFont36, ResourceRegistry.JelloLightFont40, ResourceRegistry.JelloLightFont50};
 
-    private enum Kind { MODES, TOGGLE, NEEDS }
+    private enum Kind { MODES, TOGGLE, MOD }
 
     private static final class Row {
         final String label;
         final Kind kind;
         @Nullable IntSupplier get;
         @Nullable IntConsumer set;
-        /** The mods the option needs (mod ids and the names shown), for {@link Kind#NEEDS}. */
-        String[] modIds = {};
+        /** For {@link Kind#MOD}: the feature, the mods' names and, for one Jello does not ship, the install hint. */
+        VisualsMods.@Nullable Feature feature;
         String needs = "";
+        @Nullable String hint;
         /** The toggle's knob, 0 off to 1 on, eased toward the setting. */
         float knob = -1.0F;
         // Hit areas, written while drawing (screen coordinates); x1 < 0 when not shown.
@@ -119,17 +124,17 @@ final class VisualsPage {
 
     VisualsPage() {
         this.left = new Row[] {
-                needs("Connected textures", "Continuity", "continuity"),
-                needs("Custom item textures", "CIT Resewn", "citresewn"),
+                mod("Connected textures", VisualsMods.Feature.CONNECTED, "Continuity", null),
+                mod("Custom item textures", VisualsMods.Feature.ITEMS, "CIT Resewn", INSTALL),
                 toggle("Natural textures", () -> VisualsPrefs.naturalTextures() ? 1 : 0, on -> VisualsPrefs.setNaturalTextures(on != 0)),
-                needs("Random mob textures", "ETF", "entity_texture_features"),
-                needs("Emissive textures", "Continuity, ETF", "continuity", "entity_texture_features")};
+                mod("Random mob textures", VisualsMods.Feature.RANDOM, "ETF", null),
+                mod("Emissive textures", VisualsMods.Feature.EMISSIVE, "Continuity, ETF", null)};
         this.right = new Row[] {
                 modes("Dynamic lights", VisualsPrefs::dynamicLights, VisualsPrefs::setDynamicLights),
-                needs("Custom sky", "Nuit", "nuit"),
+                mod("Custom sky", VisualsMods.Feature.SKY, "Nuit", null),
                 modes("Better grass", VisualsPrefs::betterGrass, VisualsPrefs::setBetterGrass),
                 toggle("Clear water", () -> VisualsPrefs.clearWater() ? 1 : 0, on -> VisualsPrefs.setClearWater(on != 0)),
-                needs("Custom colours", "Polytone", "polytone")};
+                mod("Custom colours", VisualsMods.Feature.COLOURS, "Polytone", INSTALL)};
     }
 
     private static Row modes(String label, IntSupplier get, IntConsumer set) {
@@ -146,10 +151,13 @@ final class VisualsPage {
         return row;
     }
 
-    private static Row needs(String label, String names, String... modIds) {
-        Row row = new Row(label, Kind.NEEDS);
-        row.modIds = modIds;
+    private static Row mod(String label, VisualsMods.Feature feature, String names, @Nullable String hint) {
+        Row row = new Row(label, Kind.MOD);
+        row.feature = feature;
         row.needs = names;
+        row.hint = hint;
+        row.get = () -> VisualsMods.get(feature) ? 1 : 0;
+        row.set = on -> VisualsMods.set(feature, on != 0);
         return row;
     }
 
@@ -256,7 +264,9 @@ final class VisualsPage {
             int controlLeft = switch (row.kind) {
                 case MODES -> this.drawModes(row, right, y, alpha, mouseX, mouseY, hover);
                 case TOGGLE -> this.drawToggle(row, right, y, alpha);
-                case NEEDS -> this.drawNeeds(row, right, y, w, alpha);
+                case MOD -> row.feature != null && VisualsMods.switchable(row.feature)
+                        ? this.drawToggle(row, right, y, alpha)
+                        : this.drawNeeds(row, right, y, w, alpha);
             };
             float labelY = y + (this.rowH - this.labelFont.getHeight()) / 2.0F;
             RenderUtil.drawString(this.labelFont, x, labelY, fit(this.labelFont, row.label, controlLeft - this.textGap - x), UxRender.alpha(INK, alpha));
@@ -317,24 +327,27 @@ final class VisualsPage {
         return x;
     }
 
-    /** "Needs Continuity" (or "Using Continuity" when it is installed) at the row's right; returns its left edge. */
+    /**
+     * "Needs Continuity" at the row's right ("Using Polytone" when the mod is there but has no switch), with the install
+     * hint under it for a mod Jello does not ship; returns its left edge.
+     */
     private int drawNeeds(Row row, int right, int y, int w, float alpha) {
-        String text = (installed(row.modIds) ? "Using " : "Needs ") + row.needs;
-        text = fit(this.needsFont, text, w / 2);
+        boolean installed = row.feature != null && VisualsMods.installed(row.feature);
+        String text = fit(this.needsFont, (installed ? "Using " : "Needs ") + row.needs, w / 2);
+        String hint = installed || row.hint == null ? null : fit(this.needsFont, row.hint, w / 2);
+        int lineH = this.needsFont.getHeight();
+        int pull = -this.m(0, 2);
+        int blockH = hint == null ? lineH : 2 * lineH - pull;
+        float top = y + (this.rowH - blockH) / 2.0F;
         int x = right - this.needsFont.getWidth(text);
-        RenderUtil.drawString(this.needsFont, x, y + (this.rowH - this.needsFont.getHeight()) / 2.0F, text, UxRender.alpha(SUB, alpha));
+        RenderUtil.drawString(this.needsFont, x, top, text, UxRender.alpha(SUB, alpha));
+        if (hint != null) {
+            int hx = right - this.needsFont.getWidth(hint);
+            RenderUtil.drawString(this.needsFont, hx, top + lineH - pull, hint, UxRender.alpha(HINT, alpha));
+            x = Math.min(x, hx);
+        }
         row.x1 = -1;
         return x;
-    }
-
-    private static boolean installed(String[] modIds) {
-        FabricLoader loader = FabricLoader.getInstance();
-        for (String id : modIds) {
-            if (!loader.isModLoaded(id)) {
-                return false;
-            }
-        }
-        return modIds.length > 0;
     }
 
     private static String fit(TrueTypeFont font, String text, int width) {
@@ -385,7 +398,7 @@ final class VisualsPage {
             if (mouseY < row.top || mouseY >= row.top + this.rowH || row.set == null) {
                 continue;
             }
-            if (row.kind == Kind.TOGGLE) {
+            if (row.kind == Kind.TOGGLE || row.kind == Kind.MOD && row.feature != null && VisualsMods.switchable(row.feature)) {
                 // Anywhere on a toggle's row flips it, as on the screen's other pages.
                 row.set.accept(row.get != null && row.get.getAsInt() != 0 ? 0 : 1);
                 changed();
