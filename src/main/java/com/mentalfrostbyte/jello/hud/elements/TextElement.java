@@ -37,15 +37,18 @@ public final class TextElement extends TextListElement {
         return "Text";
     }
 
-    /** Above the Armor element's place. */
+    /**
+     * Middle of the right edge, a place no other element takes by default. It sat above the hotbar centre, which the
+     * Armor, Saturation, Cooldowns and Speedometer elements crowd, and at 854x480 it covered the Speedometer.
+     */
     @Override
     public Anchor defaultAnchor() {
-        return Anchor.BOTTOM_CENTER;
+        return Anchor.MIDDLE_RIGHT;
     }
 
     @Override
     public int defaultOffsetY() {
-        return 150;
+        return 0;
     }
 
     public String format() {

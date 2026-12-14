@@ -696,3 +696,19 @@ By the user's request ("We are now only Jello client"). Player-visible text and 
 - **InvMove** (M2): the setting "Sigma GUIs" is now "Jello GUIs", with "Sigma GUIs" as its legacy setting name, so saved values carry over. `M2ParityNamesTest` expects "Jello GUIs" (the line at "1.16 names (parity decision)" above still says "Sigma GUIs"; that is history).
 - **Bundled profiles** (`assets/sigma/profiles`, 7 of 8): Spammer's unused message "Use Sigma Client, it's free ! %r" is deleted. Spammer is not registered, so nothing reads its entry; no replacement line is needed. Old LibreCraft's Spammer message ("/ping") never mentioned Sigma and is unchanged. Intave, Old Hypixel and Old Minemenclub picked GamePlay's AutoL Mode "Sigmeme" and now pick "Basic". All eight still parse.
 - **GamePlay** (M7): AutoL mode "Sigmeme" is removed, along with its list (Sigma ads, puns and Sigma community plugs) and the Jello-only BlockFly line. A saved "Sigmeme" loads as "Basic", the default (`ModeSetting` falls back for an unknown value). The Miniblox list loses its 8 Sigma Rebase lines (developer credits, GitHub link, plugs) and keeps the other 18. The Cubecraft rewrite of "sigma" to full-width "ＳＩＧＭＡ" is gone; only the Sigma lines needed it. "Penshen" is unchanged.
+
+## CR-M6-11: the Jello Click GUI fits small windows; Text element's default place (M6, 2026-12-13; the integrator's task)
+
+- **Click GUI (C1's files, `ClickGuiScreen`, `PanelGroup`).** A window smaller than the 1.16 grid of 200x320 panels
+  (right edge 860, bottom 680; Minecraft's default 854x480 cut the second row off under its title bars) now gets a
+  compact grid: the panels are laid out again, centred with a 12 px margin and 10 px gaps, at most 200x320 and shorter
+  to fit (223 px at 854x480: the title bar and about five module rows, the rest scrolling inside the panel as before).
+  Four columns while a panel can stay 150 wide, else two. `ClickGuiScreen.layoutCompactGrid` sets
+  `PanelGroup.compactSlot` each frame; a panel with a slot sits in it and cannot be dragged, and keeps saving its own
+  (dragged) place, which it takes back once the window is large enough again. Windows that hold the 1.16 grid
+  (1280x720 and up) have no slot: same sizes, positions and dragging as before, pixel for pixel. The settings popup
+  grows from the compact panel the same way.
+- **`TextElement` (M6)** defaults to the middle of the right edge instead of 150 px above the hotbar centre, where it
+  covered M1's Speedometer at 854x480 (Armor, Saturation, Cooldowns and the Speedometer crowd that spot). Saved
+  `hud.json` layouts keep where the user put it.
+- `HudCapture` gains `SIGMA_HUD_CAPTURE_MODE=clickgui` (dev only).
