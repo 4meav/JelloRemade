@@ -14,6 +14,17 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 pub type Tex = u32;
 pub const TEX_WHITE: Tex = 0;
 pub const TEX_ICONS: Tex = 1;
+/// Handles at or above this are "virtual": made by [`Ui::upload_image`] and mapped to a real texture
+/// when the frame is rendered.
+pub const TEX_VIRTUAL: Tex = 0x4000_0000;
+
+/// An image queued by [`Ui::upload_image`], created on the GPU at the start of the next render.
+pub(crate) struct ImageUpload {
+    pub tex: Tex,
+    pub rgba: Vec<u8>,
+    pub w: u32,
+    pub h: u32,
+}
 
 /// A decoded image living on the GPU. `w`/`h` are source pixels.
 #[derive(Clone, Copy, Debug)]
@@ -199,6 +210,9 @@ pub struct Ui {
     pub(crate) cursor: Cursor,
     pub(crate) cmds: Vec<WindowCmd>,
     pub(crate) clipboard_req: Option<String>,
+    pub(crate) image_uploads: Vec<ImageUpload>,
+    pub(crate) image_frees: Vec<Tex>,
+    next_virtual: Tex,
     last_time: f32,
 }
 
@@ -232,6 +246,9 @@ impl Ui {
             cursor: Cursor::Default,
             cmds: Vec::new(),
             clipboard_req: None,
+            image_uploads: Vec::new(),
+            image_frees: Vec::new(),
+            next_virtual: TEX_VIRTUAL,
             last_time: 0.0,
         }
     }
@@ -327,6 +344,23 @@ impl Ui {
     }
     pub fn copy_to_clipboard(&mut self, s: String) {
         self.clipboard_req = Some(s);
+    }
+
+    /// Hand the renderer an RGBA8 image (straight alpha, no mips) from inside a frame. The returned
+    /// handle can be drawn right away, in this same frame; the pixels reach the GPU when it renders.
+    /// Use [`Ui::free_image`] when it is no longer needed (nothing frees it by itself).
+    pub fn upload_image(&mut self, rgba: Vec<u8>, w: u32, h: u32) -> Image {
+        let tex = self.next_virtual;
+        self.next_virtual += 1;
+        self.image_uploads.push(ImageUpload { tex, rgba, w, h });
+        Image { tex, w: w as f32, h: h as f32 }
+    }
+
+    /// Release an image made by [`Ui::upload_image`]. Drawing it afterwards shows a blank box.
+    pub fn free_image(&mut self, img: Image) {
+        if img.tex >= TEX_VIRTUAL {
+            self.image_frees.push(img.tex);
+        }
     }
 
     // ---- animation -----------------------------------------------------------------------------
