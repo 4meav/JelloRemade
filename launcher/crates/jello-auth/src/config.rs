@@ -1,7 +1,5 @@
 //! Client ID, scope and service URLs.
 
-use std::path::PathBuf;
-
 /// Environment variable that overrides the Azure app (client) ID.
 pub const CLIENT_ID_ENV: &str = "JELLO_MSA_CLIENT_ID";
 
@@ -93,13 +91,5 @@ impl AuthConfig {
 impl Default for AuthConfig {
     fn default() -> Self {
         Self::from_env()
-    }
-}
-
-/// The Jello data root: `JELLO_HOME`, else `<data dir>/Jello`.
-pub fn jello_home() -> PathBuf {
-    match std::env::var_os("JELLO_HOME") {
-        Some(p) if !p.is_empty() => PathBuf::from(p),
-        _ => dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("Jello"),
     }
 }

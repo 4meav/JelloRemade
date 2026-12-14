@@ -1,7 +1,9 @@
-//! Logs: run picker, level filter with counts, search, Follow / Wrap, coloured lines.
-use crate::data::{self, Level, LogLine};
-use crate::launcher::{Launcher, Screen};
-use crate::shell::{self, SidebarOpts, ToolbarClick, Wall};
+//! Logs: run picker, level filter with counts, search, Follow / Wrap, coloured lines. Shows the live
+//! run while the game runs and earlier runs from the run log index.
+use crate::launcher::{self, Launcher, Screen};
+use crate::timefmt;
+use crate::shell::{self, Wall};
+use jello_core::{Level, LevelCounts, RunLine, RunRecord};
 use jello_ui::style;
 use jello_ui::widgets::{self, ButtonKind, Tab, TabsLook};
 use jello_ui::{Align, BoxStyle, Color, Ease, Id, Rect, TextStyle, Ui, vec2};
@@ -9,69 +11,151 @@ use jello_ui::{Align, BoxStyle, Color, Ease, Id, Rect, TextStyle, Ui, vec2};
 const WHITE: Color = Color::WHITE;
 
 pub struct LogsState {
-    pub run: usize,
+    /// Runs of the selected profile, newest first (from the index).
+    pub runs: Vec<RunRecord>,
+    /// Selected run id; `None` picks the newest.
+    sel: Option<String>,
+    /// First run shown in the picker (the picker pages when the runs do not fit).
+    page: usize,
     pub level: usize,
     pub query: String,
     pub follow: bool,
     pub wrap: bool,
     /// When the visible list was last rebuilt (run / filter change), for the per-line entrance.
     pub list_t0: f32,
-    lines: Vec<LogLine>,
+    /// Lines of a finished run, read from disk: (run id, lines).
+    loaded: (String, Vec<RunLine>),
+    /// Reload `runs` from the index at the next frame.
+    pub dirty: bool,
 }
 
 impl LogsState {
     pub fn new() -> Self {
-        LogsState { run: 0, level: 0, query: String::new(), follow: true, wrap: false, list_t0: 0.0, lines: data::run_lines(0) }
+        LogsState { runs: Vec::new(), sel: None, page: 0, level: 0, query: String::new(), follow: true, wrap: false, list_t0: 0.0, loaded: (String::new(), Vec::new()), dirty: true }
     }
-    fn set_run(&mut self, run: usize, now: f32) {
-        self.run = run;
+    /// A run just started: show it, following new lines.
+    pub fn select_live(&mut self, run_id: String) {
+        self.sel = Some(run_id);
+        self.page = 0;
         self.level = 0;
         self.query.clear();
-        self.lines = data::run_lines(run);
+        self.follow = true;
+        self.dirty = true;
+    }
+    pub fn reset_for_profile(&mut self) {
+        self.sel = None;
+        self.page = 0;
+        self.level = 0;
+        self.query.clear();
+        self.dirty = true;
+    }
+    fn select(&mut self, id: &str, now: f32) {
+        self.sel = Some(id.to_string());
+        self.level = 0;
+        self.query.clear();
         self.list_t0 = now;
+    }
+    fn selected_index(&self) -> Option<usize> {
+        if self.runs.is_empty() {
+            return None;
+        }
+        Some(self.sel.as_ref().and_then(|id| self.runs.iter().position(|r| &r.id == id)).unwrap_or(0))
     }
 }
 
 fn level_color(l: Level) -> Color {
     match l {
-        Level::Info => Color::rgba(120, 230, 190, 0.9),
+        Level::Info | Level::Debug => Color::rgba(120, 230, 190, 0.9),
         Level::Warn => Color::hex(0xffd08a),
         Level::Error => Color::hex(0xff8a80),
     }
 }
 
 fn level_name(l: Level) -> &'static str {
-    match l {
-        Level::Info => "INFO",
-        Level::Warn => "WARN",
-        Level::Error => "ERROR",
+    l.as_str()
+}
+
+fn refresh(l: &mut Launcher) {
+    l.logs.dirty = false;
+    let pid = l.profiles.selected().id.clone();
+    l.logs.runs = l.runlogs.list(&pid);
+    ensure_loaded(l);
+}
+
+/// Read the selected run from disk unless it is the one in memory.
+fn ensure_loaded(l: &mut Launcher) {
+    let Some(i) = l.logs.selected_index() else { return };
+    let rec = &l.logs.runs[i];
+    let mine = l.play.as_ref().is_some_and(|p| p.run_id.as_deref() == Some(rec.id.as_str()));
+    if !mine && l.logs.loaded.0 != rec.id {
+        let lines = l.runlogs.read(&rec.profile_id, &rec.id).unwrap_or_default();
+        l.logs.loaded = (rec.id.clone(), lines);
+    }
+}
+
+fn footer(rec: Option<&RunRecord>, live: bool, n: usize, follow: bool, now_ms: i64) -> String {
+    let Some(r) = rec else { return "No runs yet".into() };
+    if live {
+        let t = timefmt::duration(now_ms - r.started_ms);
+        return format!("{n} lines · running for {t}{}", if follow { " · following new lines" } else { "" });
+    }
+    let Some(ended) = r.ended_ms else { return format!("{n} lines · did not finish cleanly") };
+    let t = timefmt::duration(ended - r.started_ms);
+    if r.crashed {
+        let mut s = format!("Crashed after {t}");
+        if r.crash_report.is_some() {
+            s.push_str(" · crash report saved");
+        }
+        if let Some(c) = &r.likely_cause {
+            s.push_str(&format!(" · likely cause: {c}"));
+        }
+        s
+    } else if r.exit_code == Some(0) {
+        format!("Closed normally after {t}")
+    } else {
+        format!("Stopped after {t}")
     }
 }
 
 pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
+    if l.logs.dirty {
+        refresh(l);
+    }
     shell::wallpaper(ui, l.assets.as_ref().unwrap(), Wall::Flat);
-    let mut go = None;
     let active = Some(if l.dev_nav { 5 } else { 0 });
-    if let Some(i) = shell::sidebar(ui, &l.icons, &SidebarOpts { active, animate: false, new_profile: true, dev_nav: l.dev_nav }) {
-        go = l.nav_target(i);
-    }
-    let (tb, click) = shell::toolbar(ui, &l.icons, false);
-    if let ToolbarClick::Settings = click {
-        go = Some(Screen::Settings);
-    }
-    shell::page_title(ui, "Logs", "What the game prints while it runs · Default · Jello 26.3");
+    let mut go = l.sidebar(ui, active, false, true);
+    let (tb, to) = l.toolbar(ui, false);
+    go = to.or(go);
+    let sub = format!("What the game prints while it runs · {} · Jello {}", l.selected_profile().name, l.selected_profile().version);
+    shell::page_title(ui, "Logs", &sub);
 
     let sz = ui.size();
     let now = ui.time();
-    let st = &mut l.logs;
-    let running = st.run == 0;
+    let now_ms = timefmt::now_ms();
+    let play_run = l.play.as_ref().and_then(|p| p.run_id.clone());
+    let play_running = l.play.as_ref().is_some_and(|p| p.running());
+    let pid = l.selected_profile().id.clone();
 
     // ---- row 1: run picker + actions --------------------------------------------------------
-    let dots = [(Color::hex(0x28c840), true), (Color::hex(0xff8a80), false), (Color::white(0.5), false)];
-    let tabs: Vec<Tab> = data::RUN_LABELS.iter().zip(dots).map(|(n, d)| Tab { label: n, dot: Some(d), badge: None }).collect();
-    if let Some(i) = widgets::pill_tabs(ui, Id::new("runs"), vec2(262.0, 96.0), &tabs, st.run, TabsLook::COMPACT) {
-        st.set_run(i, now);
-    }
+    let sel_i = l.logs.selected_index();
+    let labels: Vec<String> = l.logs.runs.iter().map(|r| if play_run.as_deref() == Some(r.id.as_str()) { "This run".to_string() } else { timefmt::run_label(r.started_ms, now_ms) }).collect();
+    let dot_of = |r: &RunRecord| -> (Color, bool) {
+        if play_running && play_run.as_deref() == Some(r.id.as_str()) {
+            (Color::hex(0x28c840), true)
+        } else if r.crashed {
+            (Color::hex(0xff8a80), false)
+        } else {
+            (Color::white(0.5), false)
+        }
+    };
+    let sel_live = sel_i.is_some_and(|i| play_running && play_run.as_deref() == Some(l.logs.runs[i].id.as_str()));
+    let sel_path = sel_i.map(|i| {
+        let r = &l.logs.runs[i];
+        match (&r.crash_report, r.crashed) {
+            (Some(p), true) if p.exists() => p.clone(),
+            _ => l.runlogs.file_of(&r.profile_id, &r.id),
+        }
+    });
     let mut x = sz.x - 20.0;
     let mut chip = |ui: &mut Ui, label: &str, kind: ButtonKind, id: &str| {
         let w = widgets::button_width(ui, label, 16.0);
@@ -80,29 +164,87 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         x -= 8.0;
         resp.clicked
     };
-    if running {
-        chip(ui, "Force quit", ButtonKind::Danger, "force");
+    if sel_live && chip(ui, "Force quit", ButtonKind::Danger, "force") {
+        l.force_quit();
     }
-    chip(ui, "Show in folder", ButtonKind::Glass, "folder");
+    if chip(ui, "Show in folder", ButtonKind::Glass, "folder")
+        && let Some(p) = &sel_path
+    {
+        launcher::show_in_folder(p);
+    }
     let copy = chip(ui, "Copy all", ButtonKind::Glass, "copy");
+    let avail = (x - 262.0 - 4.0).max(100.0);
 
-    // ---- filtering ------------------------------------------------------------------------------
+    let look = TabsLook::COMPACT;
+    let page = l.logs.page.min(labels.len().saturating_sub(1));
+    let dots: Vec<(Color, bool)> = l.logs.runs.iter().map(dot_of).collect();
+    let all_tabs: Vec<Tab> = labels.iter().zip(&dots).map(|(n, d)| Tab { label: n, dot: Some(*d), badge: None }).collect();
+    // as many tabs as fit, leaving room for the pager when the runs do not all fit
+    let mut n = all_tabs.len() - page.min(all_tabs.len());
+    let pager_w = 2.0 * 34.0;
+    while n > 1 {
+        let w = widgets::pill_tabs_width(ui, &all_tabs[page..page + n], usize::MAX, look);
+        let need = if n < all_tabs.len() - page || page > 0 { pager_w } else { 0.0 };
+        if w + need <= avail {
+            break;
+        }
+        n -= 1;
+    }
+    let mut picked = None;
+    if !all_tabs.is_empty() {
+        let view = &all_tabs[page..page + n];
+        let local = sel_i.and_then(|i| i.checked_sub(page)).filter(|i| *i < n).unwrap_or(usize::MAX);
+        picked = widgets::pill_tabs(ui, Id::new("runs"), vec2(262.0, 96.0), view, local, look).map(|i| i + page);
+        let w = widgets::pill_tabs_width(ui, view, local, look);
+        let mut px = 262.0 + w + 8.0;
+        let can_back = page > 0;
+        let can_fwd = page + n < all_tabs.len();
+        if can_back || can_fwd {
+            for (k, (glyph, on)) in [("‹", can_back), ("›", can_fwd)].into_iter().enumerate() {
+                let r = Rect::new(px + k as f32 * 34.0, 101.0, 30.0, 30.0);
+                if on && widgets::button(ui, Id::new("runpage").with(k), r, glyph, ButtonKind::Glass).clicked {
+                    l.logs.page = if k == 0 { page.saturating_sub(1) } else { page + 1 };
+                }
+                if !on {
+                    ui.text(r, glyph, &TextStyle::new(16.0, Color::white(0.3)).align(Align::Center));
+                }
+            }
+            px += pager_w;
+        }
+        let _ = px;
+    }
+    if let Some(i) = picked {
+        let id = l.logs.runs[i].id.clone();
+        l.logs.select(&id, now);
+        ensure_loaded(l);
+    }
+    if play_running {
+        ui.request_frame_in(1.0);
+    }
+
+    // ---- which lines ------------------------------------------------------------------------------
+    let sel_i = l.logs.selected_index();
+    let st = &mut l.logs;
+    let rec = sel_i.map(|i| &st.runs[i]);
+    let live_run = rec.is_some_and(|r| play_run.as_deref() == Some(r.id.as_str()));
+    let lines: &[RunLine] = match (&l.play, rec) {
+        (Some(p), Some(r)) if p.run_id.as_deref() == Some(r.id.as_str()) => &p.lines,
+        (_, Some(r)) if st.loaded.0 == r.id => &st.loaded.1,
+        _ => &[],
+    };
+    let counts = LevelCounts::of(lines);
     let q = st.query.trim().to_lowercase();
-    let count = |lv: Level| st.lines.iter().filter(|ln| ln.level == lv && !ln.cont).count();
-    let total = st.lines.iter().filter(|ln| !ln.cont).count();
-    let (warns, errs) = (count(Level::Warn), count(Level::Error));
-    let shown: Vec<&LogLine> = st
-        .lines
+    let shown: Vec<&RunLine> = lines
         .iter()
         .filter(|ln| match st.level {
             0 => true,
             1 => ln.level == Level::Warn,
             _ => ln.level == Level::Error,
         })
-        .filter(|ln| q.is_empty() || format!("{} {}", ln.src, ln.msg).to_lowercase().contains(&q))
+        .filter(|ln| q.is_empty() || ln.matches(&q))
         .collect();
     if copy {
-        let text: String = st.lines.iter().map(|ln| format!("{} {:5} {} {}\n", ln.time, if ln.cont { "" } else { level_name(ln.level) }, ln.src, ln.msg)).collect();
+        let text: String = lines.iter().map(|ln| ln.to_text() + "\n").collect();
         ui.copy_to_clipboard(text);
     }
 
@@ -113,9 +255,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         _ => Color::white(0.18),
     };
     let lv_tabs = [
-        Tab { label: "All", dot: None, badge: Some((total.to_string(), badge(total, None))) },
-        Tab { label: "Warnings", dot: None, badge: Some((warns.to_string(), badge(warns, Some(Level::Warn)))) },
-        Tab { label: "Errors", dot: None, badge: Some((errs.to_string(), badge(errs, Some(Level::Error)))) },
+        Tab { label: "All", dot: None, badge: Some((counts.all.to_string(), badge(counts.all, None))) },
+        Tab { label: "Warnings", dot: None, badge: Some((counts.warnings.to_string(), badge(counts.warnings, Some(Level::Warn)))) },
+        Tab { label: "Errors", dot: None, badge: Some((counts.errors.to_string(), badge(counts.errors, Some(Level::Error)))) },
     ];
     let look = TabsLook { pad_x: 12.0, ..TabsLook::COMPACT };
     let lv_w = widgets::pill_tabs_width(ui, &lv_tabs, st.level, look);
@@ -152,10 +294,12 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     // ---- the log panel --------------------------------------------------------------------------
     let panel = Rect::new(262.0, 200.0, sz.x - 262.0 - 20.0, sz.y - 200.0 - 20.0);
     let xf = ui.rise(10.0, 0.0, 0.5, Ease::SPRING);
-    let footer = data::run_footer(st.run, st.lines.len(), st.follow);
-    let (list_t0, wrap, follow) = (st.list_t0, st.wrap, st.follow);
+    let foot = footer(rec, live_run && play_running, lines.len(), st.follow, now_ms);
+    let (list_t0, wrap, follow) = (st.list_t0, st.wrap, st.follow && live_run && play_running);
     let query = st.query.trim().to_string();
+    let no_runs = rec.is_none();
     let mono = |c: Color| TextStyle::new(12.5, c).mono();
+    let scroll_id = Id::new("logscroll").with(rec.map(|r| r.id.as_str()).unwrap_or(""));
     ui.with_xf(xf, |ui| {
         ui.rect(panel, &style::dark_panel(24.0));
         let view = Rect::new(panel.x + 1.0, panel.y + 1.0, panel.w - 2.0, panel.h - 2.0 - 37.0);
@@ -167,19 +311,18 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             .iter()
             .map(|ln| {
                 if wrap {
-                    let indent = if ln.cont { 24.0 } else { 0.0 };
-                    ui.text_height(ln.msg, &mono(WHITE).wrap().top().line(20.0), msg_w - indent).1.max(20.0)
+                    let indent = if ln.continuation { 24.0 } else { 0.0 };
+                    ui.text_height(&ln.message, &mono(WHITE).wrap().top().line(20.0), msg_w - indent).1.max(20.0)
                 } else {
                     20.0
                 }
             })
             .collect();
         let content_h = 24.0 + heights.iter().sum::<f32>();
-        let sid = Id::new("logscroll");
         if follow {
-            widgets::scroll_to_end(ui, sid);
+            widgets::scroll_to_end(ui, scroll_id);
         }
-        widgets::scroll_view(ui, sid, view, content_h, |ui, off| {
+        widgets::scroll_view(ui, scroll_id, view, content_h, |ui, off| {
             let mut y = view.y + 12.0 - off;
             for (i, ln) in shown.iter().enumerate() {
                 let h = heights[i];
@@ -193,7 +336,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     let (bg, edge) = match ln.level {
                         Level::Error => (Color::rgba(255, 80, 70, 0.12), Some(Color::hex(0xff5f57))),
                         Level::Warn => (Color::rgba(254, 188, 46, 0.07), Some(Color::hex(0xfebc2e))),
-                        Level::Info => (Color::TRANSPARENT, None),
+                        _ => (Color::TRANSPARENT, None),
                     };
                     if bg.0[3] > 0.0 {
                         ui.rect(row, &BoxStyle::solid(bg));
@@ -204,39 +347,50 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     // columns start after the 2 px left border + 18 px padding... the mock pads inside the border
                     let mut cx = row.x + 2.0 + 18.0 - 2.0;
                     let line = |cx: f32, w: f32| Rect::new(cx, y, w, 20.0);
-                    ui.text(line(cx, time_w + 2.0), ln.time, &mono(Color::white(0.42)));
+                    ui.text(line(cx, time_w + 2.0), &ln.time, &mono(Color::white(0.42)));
                     cx += time_w + 12.0;
-                    if !ln.cont {
+                    if !ln.continuation {
                         ui.text(line(cx, lv_w), level_name(ln.level), &mono(level_color(ln.level)).weight(600));
                     }
                     cx += lv_w + 12.0;
-                    ui.text(line(cx, src_w), ln.src, &mono(Color::rgba(140, 200, 255, 0.8)).ellipsis());
+                    ui.text(line(cx, src_w), &ln.source, &mono(Color::rgba(140, 200, 255, 0.8)).ellipsis());
                     cx += src_w + 12.0;
                     let fg = match ln.level {
                         Level::Error => Color::hex(0xffb3ad),
                         Level::Warn => Color::hex(0xffe2b0),
-                        Level::Info => Color::white(0.9),
+                        _ => Color::white(0.9),
                     };
-                    let indent = if ln.cont { 24.0 } else { 0.0 };
+                    let indent = if ln.continuation { 24.0 } else { 0.0 };
                     let mr = Rect::new(cx + indent, y, msg_w - indent, h);
                     if wrap {
-                        ui.text(mr, ln.msg, &mono(fg).wrap().top().line(20.0));
+                        ui.text(mr, &ln.message, &mono(fg).wrap().top().line(20.0));
                     } else {
-                        ui.text(mr, ln.msg, &mono(fg).ellipsis());
+                        ui.text(mr, &ln.message, &mono(fg).ellipsis());
                     }
                 });
                 y += h;
             }
             if shown.is_empty() {
                 let r = Rect::new(view.x, view.y + 12.0, view.w, 100.0);
-                ui.text(r, &format!("Nothing matches “{query}”."), &TextStyle::new(14.0, Color::white(0.7)).align(Align::Center));
+                let msg = if no_runs {
+                    "No runs yet. Press Play, and what the game prints shows up here.".to_string()
+                } else if query.is_empty() {
+                    "Nothing to show here.".to_string()
+                } else {
+                    format!("Nothing matches “{query}”.")
+                };
+                ui.text(r, &msg, &TextStyle::new(14.0, Color::white(0.7)).align(Align::Center));
             }
         });
         let fy = panel.bottom() - 1.0 - 37.0;
         ui.rect(Rect::new(panel.x + 1.0, fy, panel.w - 2.0, 1.0), &BoxStyle::solid(Color::white(0.1)));
-        ui.text(Rect::new(panel.x + 19.0, fy + 1.0, panel.w * 0.5, 36.0), &footer, &TextStyle::new(12.0, Color::white(0.72)));
-        ui.text(Rect::new(panel.x + 19.0, fy + 1.0, panel.w - 38.0, 36.0), "Jello keeps the logs of your last 10 runs on this computer. Nothing is sent anywhere.", &TextStyle::new(12.0, Color::white(0.72)).align(Align::Right));
+        let note = "Jello keeps the logs of your last 10 runs on this computer. Nothing is sent anywhere.";
+        let fs = TextStyle::new(12.0, Color::white(0.72));
+        let nw = ui.measure(note, &fs).ceil();
+        ui.text(Rect::new(panel.x + 19.0, fy + 1.0, (panel.w - 38.0 - nw - 24.0).max(120.0), 36.0), &foot, &fs.ellipsis());
+        ui.text(Rect::new(panel.x + 19.0, fy + 1.0, panel.w - 38.0, 36.0), note, &fs.align(Align::Right));
     });
+    let _ = pid;
     shell::window_chrome(ui, tb);
     go
 }

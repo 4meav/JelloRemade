@@ -1,6 +1,6 @@
 //! Play: logo, the big Play button and three cards.
-use crate::launcher::{Launcher, Screen};
-use crate::shell::{self, SidebarOpts, ToolbarClick, Wall};
+use crate::launcher::{Launcher, Phase, Screen};
+use crate::shell::{self, Wall};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets::{self, ButtonKind};
 use jello_ui::{Align, Color, Ease, Id, Rect, TextStyle, Ui, Xf};
@@ -14,15 +14,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let d = ui.tween(Id::new("parallax"), mx - 0.5, 0.35, Ease::OUT);
     shell::wallpaper(ui, l.assets.as_ref().unwrap(), Wall::Parallax(d));
 
-    let mut go = None;
-    let nav = shell::sidebar(ui, &l.icons, &SidebarOpts { active: Some(0), animate: true, new_profile: false, dev_nav: l.dev_nav });
-    if let Some(i) = nav {
-        go = l.nav_target(i);
-    }
-    let (tb, click) = shell::toolbar(ui, &l.icons, true);
-    if let ToolbarClick::Settings = click {
-        go = Some(Screen::Settings);
-    }
+    let mut go = l.sidebar(ui, Some(0), true, false);
+    let (tb, to) = l.toolbar(ui, true);
+    go = to.or(go);
 
     // centre column
     let cx = 252.0 + (sz.x - 252.0) * 0.5;
@@ -33,21 +27,33 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let xf = ui.pop(logo_r.center(), 0.1, 0.65);
     ui.with_xf(xf, |ui| ui.image_fit(logo, logo_r));
 
+    let label = match l.play.as_ref().map(|p| &p.phase) {
+        Some(Phase::Preparing) => "Starting…",
+        Some(Phase::Running) => "Playing",
+        _ => "Play",
+    };
     let btn = Rect::new((cx - 118.0).round(), logo_r.bottom() + 26.0, 236.0, 60.0);
     let xf = ui.pop(btn.center(), 0.25, 0.65);
     ui.with_xf(xf, |ui| {
-        if widgets::primary_button(ui, Id::new("play"), btn, Some(&l.icons.play), "Play").clicked {
-            l.last_play = Some(ui.time());
+        if widgets::primary_button(ui, Id::new("play"), btn, Some(&l.icons.play), label).clicked {
+            match l.play.as_ref().map(|p| &p.phase) {
+                Some(Phase::Preparing) => go = Some(Screen::Launching),
+                Some(Phase::Running) => go = Some(Screen::Logs),
+                _ => l.start_play(),
+            }
         }
     });
     let cap = Rect::new(252.0, btn.bottom() + 26.0, sz.x - 252.0, 17.0);
+    let profile = l.selected_profile().name.clone();
+    let running = l.play.as_ref().is_some_and(|p| p.running());
     let xf = ui.rise(28.0, 0.35, 0.7, Ease::OUT);
     ui.with_xf(xf, |ui| {
         // text-shadow: 0 1px 6px rgba(0,0,0,.25), approximated with a soft dark copy
-        let s = "Default profile · Update installs when you press Play";
-        ui.text(cap.translate(0.0, 1.0), s, &TextStyle::new(13.0, Color::black(0.12)).align(Align::Center));
-        ui.text(cap, s, &TextStyle::new(13.0, Color::white(0.86)).align(Align::Center));
+        let s = if running { format!("{profile} profile · Minecraft is running") } else { format!("{profile} profile · Update installs when you press Play") };
+        ui.text(cap.translate(0.0, 1.0), &s, &TextStyle::new(13.0, Color::black(0.12)).align(Align::Center));
+        ui.text(cap, &s, &TextStyle::new(13.0, Color::white(0.86)).align(Align::Center));
     });
+    notice(l, ui, Rect::new(252.0, cap.bottom() + 14.0, sz.x - 252.0, 0.0));
 
     // cards
     let gx = 262.0;
@@ -100,4 +106,27 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
     shell::window_chrome(ui, tb);
     go
+}
+
+/// The message under the caption (an error from the last Play, a crash). Click to dismiss.
+fn notice(l: &mut Launcher, ui: &mut Ui, area: Rect) {
+    let Some(n) = &l.notice else { return };
+    let w = (area.w - 80.0).clamp(300.0, 620.0);
+    let ts = TextStyle::new(13.0, Color::white(0.95)).wrap().top().line(18.0);
+    let th = ui.text_height(&n.text, &ts, w - 40.0).1.max(18.0);
+    let r = Rect::new((area.x + (area.w - w) * 0.5).round(), area.y, w, th + 24.0);
+    let xf = ui.rise(14.0, 0.0, 0.5, Ease::SPRING);
+    let (text, error) = (n.text.clone(), n.error);
+    let mut dismiss = false;
+    ui.with_xf(xf, |ui| {
+        let tint = if error { Color::rgba(255, 95, 87, 0.30) } else { Color::rgba(61, 153, 246, 0.30) };
+        let mut st = style::glass(16.0);
+        st.fill = [tint; 3];
+        ui.rect(r, &st);
+        ui.text(Rect::new(r.x + 20.0, r.y + 12.0, w - 40.0, th), &text, &ts);
+        dismiss = ui.interact(Id::new("notice"), r).clicked;
+    });
+    if dismiss {
+        l.notice = None;
+    }
 }

@@ -12,6 +12,7 @@ pub struct Icons {
     pub cog: Icon,
     pub search: Icon,
     pub follow: Icon,
+    pub check: Icon,
 }
 
 impl Icons {
@@ -40,6 +41,7 @@ impl Icons {
             ),
             search: Icon::stroke(24.0, 2.2, &[&circle(11.0, 11.0, 7.0), "M20 20l-4-4"]),
             follow: Icon::stroke(24.0, 2.4, &["M12 4v15M6 13l6 6 6-6"]),
+            check: Icon::stroke(24.0, 3.0, &["M5 12.5l4.5 4.5L19 7.5"]),
         }
     }
 }

@@ -42,6 +42,8 @@ pub enum WindowCmd {
     ToggleMaximize,
     Close,
     DragMove,
+    /// Un-minimise, show and focus the window (used when the game ends and the launcher was hidden).
+    Restore,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

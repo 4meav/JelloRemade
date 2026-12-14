@@ -66,7 +66,10 @@ pub struct InstallSpec {
     pub java: JavaChoice,
     /// The profile's game folder (`profiles/<id>`): working dir, `mods/`, `crash-reports/`.
     pub profile_dir: PathBuf,
-    /// Jello mod jar to copy to `<profile_dir>/mods/jello.jar` (dev: `build/libs/sigma-0.1.0.jar`).
+    /// The folder Fabric Loader loads mods from (passed as `-Dfabric.modsFolder`). `None` = `<profile_dir>/mods`.
+    /// Jello's jar and Fabric API are installed here.
+    pub mods_dir: Option<PathBuf>,
+    /// Jello mod jar to copy to `<mods_dir>/jello.jar` (dev: `build/libs/sigma-0.1.0.jar`).
     pub jello_jar: Option<PathBuf>,
     pub fabric_api: FabricApi,
     pub endpoints: Endpoints,
@@ -78,6 +81,11 @@ pub struct InstallSpec {
 }
 
 impl InstallSpec {
+    /// Where Fabric loads mods from.
+    pub fn mods_folder(&self) -> PathBuf {
+        self.mods_dir.clone().unwrap_or_else(|| self.profile_dir.join("mods"))
+    }
+
     pub fn new(root: impl Into<PathBuf>, mc_version: impl Into<String>, profile_dir: impl Into<PathBuf>) -> Self {
         Self {
             root: root.into(),
@@ -85,6 +93,7 @@ impl InstallSpec {
             fabric_loader: None,
             java: JavaChoice::Managed,
             profile_dir: profile_dir.into(),
+            mods_dir: None,
             jello_jar: None,
             fabric_api: FabricApi::Latest,
             endpoints: Endpoints::default(),
@@ -108,6 +117,8 @@ pub struct Prepared {
     pub java_exe: PathBuf,
     pub java_major: Option<u32>,
     pub profile_dir: PathBuf,
+    /// Passed to the game as `-Dfabric.modsFolder`.
+    pub mods_dir: PathBuf,
     pub classpath: Vec<PathBuf>,
     pub asset_index_id: String,
 }
@@ -271,6 +282,7 @@ fn assemble(spec: &InstallSpec, paths: &GamePaths, vanilla: &VersionJson, fabric
         version,
         java_exe,
         profile_dir: spec.profile_dir.clone(),
+        mods_dir: spec.mods_folder(),
         classpath,
         asset_index_id,
     })
@@ -625,7 +637,7 @@ async fn fabric_api_item(spec: &InstallSpec, paths: &GamePaths, dl: &Downloader)
     let url_version = version.replace('+', "%2B");
     Ok(Some(DownloadItem {
         url: format!("{base}/net/fabricmc/fabric-api/fabric-api/{url_version}/fabric-api-{url_version}.jar"),
-        dest: spec.profile_dir.join("mods").join(fabric_api_file(&version)),
+        dest: spec.mods_folder().join(fabric_api_file(&version)),
         sha1: None,
         size: None,
         executable: false,
@@ -639,7 +651,7 @@ fn remove_stale_fabric_api(spec: &InstallSpec) {
         FabricApi::Version(v) => fabric_api_file(v),
         FabricApi::Latest => {
             // Keep only the newest by name when several are present (the one just fetched sorts last).
-            let mut names: Vec<String> = std::fs::read_dir(spec.profile_dir.join("mods"))
+            let mut names: Vec<String> = std::fs::read_dir(spec.mods_folder())
                 .into_iter()
                 .flatten()
                 .flatten()
@@ -653,7 +665,7 @@ fn remove_stale_fabric_api(spec: &InstallSpec) {
             }
         }
     };
-    if let Ok(rd) = std::fs::read_dir(spec.profile_dir.join("mods")) {
+    if let Ok(rd) = std::fs::read_dir(spec.mods_folder()) {
         for e in rd.flatten() {
             let n = e.file_name().to_string_lossy().into_owned();
             if n.starts_with("fabric-api-") && n.ends_with(".jar") && n != keep {
@@ -667,7 +679,7 @@ fn remove_stale_fabric_api(spec: &InstallSpec) {
 
 async fn install_jello(spec: &InstallSpec) -> Result<()> {
     let Some(src) = &spec.jello_jar else { return Ok(()) };
-    let mods = spec.profile_dir.join("mods");
+    let mods = spec.mods_folder();
     tokio::fs::create_dir_all(&mods).await?;
     let dest = mods.join("jello.jar");
     let (s, d) = (src.clone(), dest.clone());

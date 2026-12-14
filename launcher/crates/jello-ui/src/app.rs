@@ -3,6 +3,7 @@ use crate::geom::{Vec2, vec2};
 use crate::input::{Input, Key};
 use crate::render::Gfx;
 use crate::ui::{Cursor, Platform, Ui, WindowCmd};
+use winit::event_loop::EventLoopProxy;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -18,6 +19,24 @@ pub trait App {
     /// Called once with the GPU context, before the first frame: load images here.
     fn init(&mut self, _gfx: &mut Gfx) {}
     fn frame(&mut self, ui: &mut Ui);
+    /// Called once before the window opens (real window only). Keep the `Waker` and call
+    /// [`Waker::wake`] from any thread when there is something for the app to look at.
+    fn set_waker(&mut self, _waker: Waker) {}
+    /// Called on the UI thread each time a `Waker` fires, also while the window is minimised or
+    /// hidden and no frame is drawn. Returns window commands to run now. A frame is requested after.
+    fn background(&mut self) -> Vec<WindowCmd> {
+        Vec::new()
+    }
+}
+
+/// Wakes the window loop from another thread.
+#[derive(Clone)]
+pub struct Waker(EventLoopProxy<()>);
+
+impl Waker {
+    pub fn wake(&self) {
+        let _ = self.0.send_event(());
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -65,9 +84,10 @@ struct Runner<A: App> {
     t0: Instant,
 }
 
-pub fn run<A: App + 'static>(cfg: Config, app: A) -> anyhow::Result<()> {
-    let el = EventLoop::new()?;
+pub fn run<A: App + 'static>(cfg: Config, mut app: A) -> anyhow::Result<()> {
+    let el = EventLoop::<()>::with_user_event().build()?;
     el.set_control_flow(ControlFlow::Wait);
+    app.set_waker(Waker(el.create_proxy()));
     let mut r = Runner { cfg, app, state: None, t0: Instant::now() };
     el.run_app(&mut r)?;
     Ok(())
@@ -102,7 +122,19 @@ fn resize_cursor(d: ResizeDirection) -> CursorIcon {
     }
 }
 
-impl<A: App> ApplicationHandler for Runner<A> {
+impl<A: App> ApplicationHandler<()> for Runner<A> {
+    fn user_event(&mut self, el: &ActiveEventLoop, _: ()) {
+        let cmds = self.app.background();
+        if let Some(s) = self.state.as_ref() {
+            for c in cmds {
+                if exec_cmd(el, &s.window, c) {
+                    return;
+                }
+            }
+            s.window.request_redraw();
+        }
+    }
+
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if self.state.is_some() {
             return;
@@ -255,6 +287,27 @@ impl<A: App> ApplicationHandler for Runner<A> {
     }
 }
 
+/// Run one window command; true if the loop is exiting.
+fn exec_cmd(el: &ActiveEventLoop, window: &Window, c: WindowCmd) -> bool {
+    match c {
+        WindowCmd::Close => {
+            el.exit();
+            return true;
+        }
+        WindowCmd::Minimize => window.set_minimized(true),
+        WindowCmd::ToggleMaximize => window.set_maximized(!window.is_maximized()),
+        WindowCmd::DragMove => {
+            let _ = window.drag_window();
+        }
+        WindowCmd::Restore => {
+            window.set_visible(true);
+            window.set_minimized(false);
+            window.focus_window();
+        }
+    }
+    false
+}
+
 impl<A: App> Runner<A> {
     fn redraw(&mut self, el: &ActiveEventLoop) {
         let Some(s) = self.state.as_mut() else { return };
@@ -302,16 +355,8 @@ impl<A: App> Runner<A> {
         }
 
         for c in s.ui.take_window_cmds() {
-            match c {
-                WindowCmd::Close => {
-                    el.exit();
-                    return;
-                }
-                WindowCmd::Minimize => s.window.set_minimized(true),
-                WindowCmd::ToggleMaximize => s.window.set_maximized(!s.window.is_maximized()),
-                WindowCmd::DragMove => {
-                    let _ = s.window.drag_window();
-                }
+            if exec_cmd(el, &s.window, c) {
+                return;
             }
         }
         if let Some(t) = s.ui.take_clipboard_request() {

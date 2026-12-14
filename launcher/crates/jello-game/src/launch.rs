@@ -24,6 +24,7 @@ pub struct Auth {
     /// Dashless or dashed UUID.
     pub uuid: String,
     pub access_token: String,
+    /// Empty = the session has no Xbox user id; `--xuid` is then left out.
     pub xuid: String,
     /// `msa` for a Microsoft account, `legacy` for offline.
     pub user_type: String,
@@ -155,12 +156,23 @@ pub fn build_args(spec: &LaunchSpec) -> Vec<String> {
             .filter(|a| !a.starts_with("-Xms") && !a.starts_with("-Xmx")),
     );
     jvm.extend(expand_args(&p.version.arguments.jvm, &p.os, &features));
+    // Fabric Loader 0.20 reads this system property in FabricLoaderImpl.getModsDirectory0().
+    jvm.push(format!("-Dfabric.modsFolder={}", p.mods_dir.display()));
     jvm.extend(spec.extra_jvm_args.iter().cloned());
 
     let mut args: Vec<String> = jvm.iter().map(|a| substitute(a, &vars)).collect();
     args.push(p.version.main_class.clone());
     args.extend(expand_args(&p.version.arguments.game, &p.os, &features).iter().map(|a| substitute(a, &vars)));
     args.extend(spec.extra_game_args.iter().cloned());
+    // A Microsoft session without an Xbox user id (`Auth::xuid` empty) passes no `--xuid` at all.
+    let mut i = 0;
+    while i + 1 < args.len() {
+        if args[i] == "--xuid" && args[i + 1].is_empty() {
+            args.drain(i..i + 2);
+        } else {
+            i += 1;
+        }
+    }
     args
 }
 
@@ -184,6 +196,7 @@ pub struct GameProcess {
     tail: Arc<Mutex<VecDeque<String>>>,
     started: SystemTime,
     profile_dir: PathBuf,
+    mods_dir: PathBuf,
     killed: bool,
 }
 
@@ -222,6 +235,7 @@ pub fn launch(spec: &LaunchSpec) -> Result<GameProcess> {
         tail,
         started,
         profile_dir: p.profile_dir.clone(),
+        mods_dir: p.mods_dir.clone(),
         killed: false,
     })
 }
@@ -293,7 +307,7 @@ impl GameProcess {
         let crashed = !self.killed && (code != Some(0) || crash_report.is_some());
         let likely_cause = if crashed {
             let tail: Vec<String> = self.tail.lock().unwrap().iter().cloned().collect();
-            let (report, mods) = (crash_report.clone(), self.profile_dir.join("mods"));
+            let (report, mods) = (crash_report.clone(), self.mods_dir.clone());
             tokio::task::spawn_blocking(move || crash::likely_cause(report.as_deref(), &tail, &mods))
                 .await
                 .map_err(|e| Error::Other(e.to_string()))?
@@ -333,6 +347,7 @@ mod tests {
             java_exe: "java".into(),
             java_major: Some(25),
             profile_dir: "P".into(),
+            mods_dir: "P/mods".into(),
             classpath: vec!["a.jar".into(), "b.jar".into()],
             asset_index_id: "34".into(),
         }

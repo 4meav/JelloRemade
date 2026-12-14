@@ -9,7 +9,6 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::jello_home;
 use crate::error::{AuthError, Result};
 use crate::secrets::SecretStore;
 use crate::types::Account;
@@ -29,9 +28,10 @@ pub struct AccountStore {
 }
 
 impl AccountStore {
-    /// `<JELLO_HOME>/accounts.json`.
+    /// `accounts.json` under the launcher data root (`JELLO_HOME`, see [`jello_core::Paths`]).
     pub fn open_default(secrets: Arc<dyn SecretStore>) -> Result<Self> {
-        Self::open(jello_home().join("accounts.json"), secrets)
+        let paths = jello_core::Paths::from_env().map_err(|e| AuthError::Store(e.to_string()))?;
+        Self::open(paths.accounts_file(), secrets)
     }
 
     /// Loads the file, or starts empty if it doesn't exist. A file that exists but
