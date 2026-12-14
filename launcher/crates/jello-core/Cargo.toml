@@ -1,0 +1,17 @@
+[package]
+name = "jello-core"
+version = "0.1.0"
+edition = "2024"
+description = "Jello Launcher data layer: paths, settings, profiles, run logs, skins, screenshots, mods"
+publish = false
+
+[dependencies]
+dirs = "7.0.0"
+png = "0.18.1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
