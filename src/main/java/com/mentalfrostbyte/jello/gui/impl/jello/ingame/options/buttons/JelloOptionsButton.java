@@ -44,7 +44,13 @@ public class JelloOptionsButton extends PauseScreen {
                                     Component.literal("Jello Options"),
                                     var1 -> this.minecraft.gui.setScreen(new JelloOptionsHolder())
                             )
-                            .bounds(this.width / 2 - 102, this.height - 45, 204, 20)
+                            .bounds(this.width / 2 - 102, this.height - 45, 100, 20)
+                            .build()
+            );
+            // Lane M7: the Wardrobe shares the row, half each.
+            this.addRenderableWidget(
+                    Button.builder(Component.literal("Wardrobe"), var1 -> com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open())
+                            .bounds(this.width / 2 + 2, this.height - 45, 100, 20)
                             .build()
             );
         }

@@ -141,6 +141,12 @@ public final class VisualsHooks {
     /** The local player's cape texture (a full texture path), or null for the account's own cape. */
     public static @Nullable Identifier capeTexture;
 
+    /**
+     * Lane M7: the Wardrobe's cape (a generated texture), or null. Used when {@link #capeTexture} is null, so the Cape
+     * module wins while it is on. Not cleared with the module state: it follows {@code sigma5/cosmetics.json}.
+     */
+    public static @Nullable Identifier wardrobeCapeTexture;
+
     /** Clamps and stores the zoom target; values below 1 mean no zoom. */
     public static void setZoom(float divisor) {
         zoomTarget = Mth.clamp(divisor, 1.0F, 100.0F);
