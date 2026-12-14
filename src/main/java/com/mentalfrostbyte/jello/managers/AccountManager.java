@@ -59,6 +59,7 @@ public class AccountManager extends Manager {
 		EventBus.register(this.banListener);
 		// The Jello Multiplayer screen's play history (time played, last position) is recorded from startup on.
 		com.mentalfrostbyte.jello.gui.impl.jello.multiplayer.ServerHistory.install();
+		com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinLibrary.install();
 	}
 
 	public void updateAccount(Account account) {

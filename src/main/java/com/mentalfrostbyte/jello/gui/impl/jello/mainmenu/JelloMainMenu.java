@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.impl.SwitchScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.altmanager.AltManagerScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinsScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Text;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
 import com.mentalfrostbyte.jello.managers.GuiManager;
@@ -39,6 +40,8 @@ public class JelloMainMenu extends CustomGuiScreen {
     private final TextButton switchButton;
     private final TextButton changelogButton;
     private final TextButton quitButton;
+    /** C2: the Skins library, after Switch in the top row (the six round buttons already fill an 854 px window). */
+    private final TextButton skinsButton;
     /** Lane M7: the Wardrobe, after "Switch" in the top-left text links. */
     private final TextButton wardrobeButton;
     public int field21134 = 0;
@@ -108,7 +111,8 @@ public class JelloMainMenu extends CustomGuiScreen {
         this.version.shadow = true;
         this.addToList(this.switchButton = new TextButton(this, "switch", 220, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Switch", ResourceRegistry.JelloLightFont20));
         this.addToList(this.changelogButton = new TextButton(this, "changelog", 432, 24, 110, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Changelog", ResourceRegistry.JelloLightFont20));
-        this.addToList(this.wardrobeButton = new TextButton(this, "wardrobe", 296, 24, 90, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Wardrobe", ResourceRegistry.JelloLightFont20));
+        this.addToList(this.skinsButton = new TextButton(this, "skins", 296, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Skins", ResourceRegistry.JelloLightFont20));
+        this.addToList(this.wardrobeButton = new TextButton(this, "wardrobe", 366, 24, 90, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Wardrobe", ResourceRegistry.JelloLightFont20));
         this.addToList(this.quitButton = new TextButton(this, "quit", 30, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F)), "Exit", ResourceRegistry.JelloLightFont20));
         this.quitButton.onClick((var1x, var2x) -> {
             ((MainMenuScreen) this.getParent()).method13341();
@@ -123,6 +127,7 @@ public class JelloMainMenu extends CustomGuiScreen {
         });
         this.changelogButton.onClick((var1x, var2x) -> ((MainMenuScreen) this.getParent()).animateIn());
         this.switchButton.onClick((var1x, var2x) -> this.displayScreen(new SwitchScreen()));
+        this.skinsButton.onClick((var1x, var2x) -> this.displayScreen(new SkinsScreen()));
         this.wardrobeButton.onClick((var1x, var2x) -> this.displayScreen(new com.mentalfrostbyte.jello.cosmetics.WardrobeScreen()));
         this.singleplayerButton.onClick((var1x, var2x) -> this.displayGUI(new SelectWorldScreen(Minecraft.getInstance().gui.screen())));
         // C2: GuiManager shows the Jello Multiplayer screen in place of vanilla's list unless Jello Settings turns it off
