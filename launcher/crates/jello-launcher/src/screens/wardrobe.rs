@@ -3,13 +3,16 @@
 //!
 //! The preview is the 3D player widget wearing the skin from the Skins library, with each cosmetic as boxes in its
 //! colours; the game draws its own models, so the shapes here are close, not identical.
+use crate::cape_tex;
 use crate::cosmetics::{self, CATEGORIES, Category, Item, Wardrobe, WHEEL_SIZE};
 use crate::launcher::{Launcher, Screen};
 use crate::shell::{self, Wall};
 use crate::skin_view::Turn;
+use std::collections::HashMap;
+use std::sync::Arc;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets::{self, ButtonKind};
-use jello_ui::{Align, Attach, Color, ColorBox, Ease, Id, Rect, TextStyle, Ui, Xf};
+use jello_ui::{SkinTexture, Align, Attach, Color, ColorBox, Ease, Id, Rect, TextStyle, Ui, Xf};
 
 const WHITE: Color = Color::WHITE;
 
@@ -23,11 +26,13 @@ pub struct WardrobeState {
     playing: Option<(&'static str, f32)>,
     /// Emote last clicked (what "Play an emote" plays).
     picked: Option<&'static str>,
+    /// Drawn cape textures by item id.
+    capes: HashMap<&'static str, Arc<SkinTexture>>,
 }
 
 impl WardrobeState {
     pub fn new() -> WardrobeState {
-        WardrobeState { cat: 0, store: None, turn: Turn::default(), msg: None, playing: None, picked: None }
+        WardrobeState { cat: 0, store: None, turn: Turn::default(), msg: None, playing: None, picked: None, capes: HashMap::new() }
     }
 }
 
@@ -125,6 +130,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         }
         let mut model = l.skins.model(worn.as_ref().map(|s| s.id.as_str()), yaw, pitch, now);
         model.boxes = cosmetic_boxes(store);
+        model.cape = store.equipped(Category::Capes).map(|c| ws.capes.entry(c.id).or_insert_with(|| cape_tex::cape_texture(c)).clone());
         if store.equipped(Category::Pets).is_some() {
             model.frame[2] = 16.0;
         }
@@ -339,13 +345,6 @@ fn halo_height(hat: Option<&Item>) -> f32 {
 /// the same colours, blockier).
 fn cosmetic_boxes(store: &Wardrobe) -> Vec<ColorBox> {
     let mut v = Vec::new();
-    if let Some(c) = store.equipped(Category::Capes) {
-        // 10 x 16 x 1, hanging from the shoulders, swung out a little at the bottom
-        let swing = [0.12, 0.0, 0.0];
-        let pivot = [0.0, 6.0, -2.7];
-        v.push(tone(Attach::Body, [0.0, -2.0, -2.7], [10.0, 16.0, 1.0], c).rotated(swing, pivot));
-        v.push(accent(Attach::Body, [0.0, -9.4, -2.7], [10.1, 1.4, 1.1], c).rotated(swing, pivot));
-    }
     if let Some(w) = store.equipped(Category::Wings) {
         for side in [-1.0f32, 1.0] {
             for (i, len) in [12.0f32, 10.0, 8.0, 6.0].into_iter().enumerate() {

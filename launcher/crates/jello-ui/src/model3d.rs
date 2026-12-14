@@ -11,9 +11,12 @@ use bytemuck::{Pod, Zeroable};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-/// A 64x64 RGBA8 skin (straight alpha). Old 64x32 skins must be converted first (the launcher does).
+/// An RGBA8 texture for the model: a 64x64 skin (straight alpha; old 64x32 skins must be converted first, the
+/// launcher does) or, for a cape, an image in the 64x32 cape layout at any whole multiple of that size.
 pub struct SkinTexture {
     pub(crate) key: u64,
+    pub(crate) w: u32,
+    pub(crate) h: u32,
     pub(crate) rgba: Vec<u8>,
 }
 
@@ -21,9 +24,16 @@ impl SkinTexture {
     /// `rgba` must be exactly 64 * 64 * 4 bytes.
     pub fn new(rgba: Vec<u8>) -> Arc<SkinTexture> {
         assert_eq!(rgba.len(), 64 * 64 * 4, "a skin texture is 64x64 RGBA");
-        let mut h = DefaultHasher::new();
-        rgba.hash(&mut h);
-        Arc::new(SkinTexture { key: h.finish(), rgba })
+        SkinTexture::image(64, 64, rgba)
+    }
+
+    /// Any size, e.g. a cape drawn at 256 x 128.
+    pub fn image(w: u32, h: u32, rgba: Vec<u8>) -> Arc<SkinTexture> {
+        assert_eq!(rgba.len(), (w * h * 4) as usize, "texture size does not match its pixels");
+        let mut hs = DefaultHasher::new();
+        (w, h).hash(&mut hs);
+        rgba.hash(&mut hs);
+        Arc::new(SkinTexture { key: hs.finish(), w, h, rgba })
     }
 }
 
@@ -65,6 +75,8 @@ impl ColorBox {
 #[derive(Clone)]
 pub struct PlayerModel {
     pub skin: Arc<SkinTexture>,
+    /// A cape, hanging from the shoulders like the game's (a box textured in the 64x32 cape layout).
+    pub cape: Option<Arc<SkinTexture>>,
     /// 3 px arms instead of 4.
     pub slim: bool,
     /// Radians. 0 faces the camera, positive turns the front toward the viewer's right.
@@ -80,12 +92,12 @@ pub struct PlayerModel {
 
 impl PlayerModel {
     pub fn new(skin: Arc<SkinTexture>) -> PlayerModel {
-        PlayerModel { skin, slim: false, yaw: 0.0, pitch: 0.0, sway: 0.0, boxes: Vec::new(), frame: [-0.5, 32.6, 11.0] }
+        PlayerModel { skin, cape: None, slim: false, yaw: 0.0, pitch: 0.0, sway: 0.0, boxes: Vec::new(), frame: [-0.5, 32.6, 11.0] }
     }
 
     pub(crate) fn hash(&self, w: u32, h: u32) -> u64 {
         let mut s = DefaultHasher::new();
-        (self.skin.key, self.slim, w, h).hash(&mut s);
+        (self.skin.key, self.cape.as_ref().map(|c| c.key), self.slim, w, h).hash(&mut s);
         for f in [self.yaw, self.pitch, self.sway, self.frame[0], self.frame[1], self.frame[2]] {
             f.to_bits().hash(&mut s);
         }
@@ -201,7 +213,7 @@ struct Builder<'a> {
 /// How one box is coloured.
 enum Paint {
     /// Skin layout: origin `(u, v)` and the box size `w x h x d` in texels.
-    Skin { u: f32, v: f32, w: f32, h: f32, d: f32 },
+    Skin { u: f32, v: f32, w: f32, h: f32, d: f32, tex: [f32; 2] },
     Gradient { top: [u8; 3], bottom: [u8; 3] },
 }
 
@@ -228,7 +240,7 @@ impl Builder<'_> {
         ];
         for (i, (corners, n)) in faces.iter().enumerate() {
             let uv: [[f32; 2]; 4] = match paint {
-                Paint::Skin { u, v, w, h, d } => {
+                Paint::Skin { u, v, w, h, d, tex } => {
                     // texture rect of this face: x, y, width, height
                     let (fx, fy, fw, fh) = match i {
                         0 => (u + d, v + d, *w, *h),
@@ -239,7 +251,7 @@ impl Builder<'_> {
                         _ => (u + d + w, *v, *w, *d),
                     };
                     let e = 0.01;
-                    let (u0, u1, v0, v1) = ((fx + e) / 64.0, (fx + fw - e) / 64.0, (fy + e) / 64.0, (fy + fh - e) / 64.0);
+                    let (u0, u1, v0, v1) = ((fx + e) / tex[0], (fx + fw - e) / tex[0], (fy + e) / tex[1], (fy + fh - e) / tex[1]);
                     [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]
                 }
                 Paint::Gradient { .. } => [[0.0; 2]; 4],
@@ -263,7 +275,13 @@ impl Builder<'_> {
 }
 
 /// All triangles of a player (and its extra boxes) for a target of `aspect` = width / height.
-pub(crate) fn build(m: &PlayerModel, aspect: f32) -> Vec<Vertex> {
+/// Triangles of the player (and extra boxes) and of the cape, which has its own texture.
+pub(crate) struct Built {
+    pub body: Vec<Vertex>,
+    pub cape: Vec<Vertex>,
+}
+
+pub(crate) fn build(m: &PlayerModel, aspect: f32) -> Built {
     let cam = Cam::new(m, aspect);
     let mut b = Builder { cam: &cam, out: Vec::with_capacity(36 * 24) };
     let aw = if m.slim { 3.0 } else { 4.0 };
@@ -273,7 +291,7 @@ pub(crate) fn build(m: &PlayerModel, aspect: f32) -> Vec<Vertex> {
     let swing = (s * 1.34).sin() * 0.05 * 0.6;
     let r_arm_pose = [swing, 0.0, breathe];
     let l_arm_pose = [-swing, 0.0, -breathe];
-    let skin = |u: f32, v: f32, w: f32, h: f32, d: f32| Paint::Skin { u, v, w, h, d };
+    let skin = |u: f32, v: f32, w: f32, h: f32, d: f32| Paint::Skin { u, v, w, h, d, tex: [64.0, 64.0] };
     // (min, max, rot, pivot, base layer origin (u, v), outer layer origin, width)
     struct P {
         min: V3,
@@ -313,5 +331,13 @@ pub(crate) fn build(m: &PlayerModel, aspect: f32) -> Vec<Vertex> {
         let ctr = add(origin, c.center);
         b.cuboid(sub(ctr, h), add(ctr, h), c.rot, add(origin, c.pivot), &Paint::Gradient { top: c.top, bottom: c.bottom });
     }
-    b.out
+    let body = b.out;
+    let mut cape = Builder { cam: &cam, out: Vec::new() };
+    if m.cape.is_some() {
+        // vanilla: a 10 x 16 x 1 box hanging from the shoulders against the back, leaning out 6 degrees, with a little
+        // flutter from the same clock as the arm sway
+        let lean = 6.0f32.to_radians() + (s * 1.1).sin() * 0.02;
+        cape.cuboid([-5.0, 8.0, -3.0], [5.0, 24.0, -2.0], [lean, 0.0, 0.0], [0.0, 24.0, -2.0], &Paint::Skin { u: 0.0, v: 0.0, w: 10.0, h: 16.0, d: 1.0, tex: [64.0, 32.0] });
+    }
+    Built { body, cape: cape.out }
 }
