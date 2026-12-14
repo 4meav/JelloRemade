@@ -5,18 +5,16 @@
 use crate::launcher::{Launcher, Screen};
 use crate::mojang;
 use crate::shell::{self, Wall};
-use crate::skin_view::{self, Figure, SkinPixels, Turn, View};
+use crate::skin_view::{SkinPixels, Turn};
 use jello_core::{Paths, Skin, SkinLibrary, SkinModel};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets::{self, ButtonKind};
-use jello_ui::{Align, Color, Ease, Id, Key, Rect, TextStyle, Ui, Xf};
+use jello_ui::{Align, Color, Ease, Id, Key, PlayerModel, Rect, TextStyle, Ui, Xf};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::mpsc;
 
 const WHITE: Color = Color::WHITE;
-/// Pixels per skin pixel in the big preview (the mock's 72 px head is 8 x 9).
-pub const PREVIEW_TEXEL: f32 = 9.0;
 
 struct Msg {
     text: String,
@@ -40,7 +38,6 @@ pub struct SkinsState {
     lib: Option<SkinLibrary>,
     opened: bool,
     pixels: HashMap<String, Option<SkinPixels>>,
-    figs: HashMap<(String, bool, Option<View>), Figure>,
     placeholder: SkinPixels,
     /// The skin shown in the preview (not always the worn one).
     sel: Option<String>,
@@ -57,7 +54,6 @@ impl SkinsState {
             lib: None,
             opened: false,
             pixels: HashMap::new(),
-            figs: HashMap::new(),
             placeholder: SkinPixels::placeholder(),
             sel: None,
             turn: Turn::default(),
@@ -100,27 +96,18 @@ impl SkinsState {
         self.msg = Some(Msg { text, error, since: None });
     }
 
-    /// A figure for a skin (or the stand-in for `None`): the whole player from `view`, or just the head for `None`.
-    pub fn figure(&mut self, id: Option<&str>, view: Option<View>) -> &Figure {
+    /// The 3D model for a skin (or the stand-in when `id` is `None` or unreadable) at the given angle.
+    pub fn model(&mut self, id: Option<&str>, yaw: f32, pitch: f32, sway: f32) -> PlayerModel {
         let (key_id, slim) = match id.and_then(|i| self.lib.as_ref().and_then(|l| l.get(i))) {
             Some(s) => (s.id.clone(), s.model == SkinModel::Slim),
             None => (String::new(), false),
         };
-        let key = (key_id.clone(), slim, view);
-        if !self.figs.contains_key(&key) {
-            if !key_id.is_empty() && !self.pixels.contains_key(&key_id) {
-                let loaded = self.lib.as_ref().and_then(|l| SkinPixels::load(&l.png_path(&key_id)));
-                self.pixels.insert(key_id.clone(), loaded);
-            }
-            let px = self.pixels.get(&key_id).and_then(|p| p.as_ref()).unwrap_or(&self.placeholder);
-            let model = if slim { SkinModel::Slim } else { SkinModel::Classic };
-            let f = match view {
-                Some(v) => skin_view::figure(px, model, v),
-                None => skin_view::head(px),
-            };
-            self.figs.insert(key.clone(), f);
+        if !key_id.is_empty() && !self.pixels.contains_key(&key_id) {
+            let loaded = self.lib.as_ref().and_then(|l| SkinPixels::load(&l.png_path(&key_id)));
+            self.pixels.insert(key_id.clone(), loaded);
         }
-        &self.figs[&key]
+        let px = self.pixels.get(&key_id).and_then(|p| p.as_ref()).unwrap_or(&self.placeholder);
+        px.model(slim, yaw, pitch, sway)
     }
 
     /// A file was dropped on the window.
@@ -279,11 +266,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         // the player: drag to turn
         let area = Rect::new(card.x, card.y + 94.0, card.w, 330.0);
         let turn = ui.interact(Id::new("sk-turn"), area);
-        let view = st.turn.update(ui, turn.held);
-        let fig = st.figure(sel.as_ref().map(|s| s.id.as_str()), Some(view));
-        let (fw, top) = (fig.w as f32 * PREVIEW_TEXEL, card.y + 94.0);
-        ui.rect(Rect::new(cx - 54.0, top + 296.0, 108.0, 14.0), &BoxStyle::solid(Color::black(0.25)).radius(7.0));
-        fig.draw(ui, (cx - fw * 0.5).round(), top, PREVIEW_TEXEL);
+        let (yaw, pitch) = st.turn.update(ui, turn.held);
+        let model = st.model(sel.as_ref().map(|s| s.id.as_str()), yaw, pitch, ui.time());
+        let top = card.y + 94.0;
+        ui.rect(Rect::new(cx - 60.0, top + 292.0, 120.0, 16.0), &BoxStyle::solid(Color::black(0.25)).radius(8.0));
+        ui.player(Id::new("sk-player"), Rect::new(cx - 130.0, top, 260.0, 310.0), &model);
 
         // name (or the rename box), and the hint
         let name_r = Rect::new(card.x + 20.0, top + 342.0, card.w - 40.0, 24.0);
@@ -388,10 +375,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     if sel.as_ref().is_some_and(|x| x.id == s.id) {
                         ui.rect(r.inset(-2.0), &BoxStyle::solid(Color::TRANSPARENT).radius(22.0).border(2.0, WHITE));
                     }
-                    let head = st.figure(Some(&s.id), None);
-                    ui.rect(Rect::new(r.x + (r.w - 48.0) * 0.5, r.y + 26.0 + 3.0, 48.0, 48.0), &BoxStyle::solid(Color::TRANSPARENT).radius(4.0).shadow(6.0, 14.0, Color::black(0.25)));
-                    head.draw(ui, (r.x + (r.w - 48.0) * 0.5).round(), r.y + 29.0, 6.0);
-                    ui.text(Rect::new(r.x + 8.0, r.y + 29.0 + 48.0 + 10.0, r.w - 16.0, 19.0), &s.name, &TextStyle::new(14.0, WHITE).weight(500).align(Align::Center).ellipsis());
+                    let thumb = st.model(Some(&s.id), crate::skin_view::REST_YAW, crate::skin_view::REST_PITCH, 0.0);
+                    ui.player(id.with("player"), Rect::new(r.x + (r.w - 70.0) * 0.5, r.y + 6.0, 70.0, 92.0), &thumb);
+                    ui.text(Rect::new(r.x + 8.0, r.y + 100.0, r.w - 16.0, 19.0), &s.name, &TextStyle::new(14.0, WHITE).weight(500).align(Align::Center).ellipsis());
                     if worn_id.as_deref() == Some(s.id.as_str()) {
                         let ts = TextStyle::new(10.0, WHITE).weight(600).align(Align::Center);
                         let bw = ui.measure("Worn", &ts).ceil() + 14.0;
@@ -584,7 +570,6 @@ fn apply(l: &mut Launcher, ui: &mut Ui, a: Act) {
                 let name = lib.get(&id).map(|s| s.name.clone()).unwrap_or_default();
                 let r = lib.delete(&id);
                 st.pixels.remove(&id);
-                st.figs.retain(|k, _| k.0 != id);
                 st.sel = None;
                 result(st, r, format!("Deleted {name}. The file is in the bin folder."));
             }

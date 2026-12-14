@@ -90,8 +90,11 @@ fn fs(in: VOut) -> @location(0) vec4<f32> {
         var c: vec4<f32>;
         if (kind < 1.5) {
             c = vec4<f32>(s.rgb * I.c0.rgb * s.a * I.c0.a, s.a * I.c0.a);
-        } else {
+        } else if (kind < 2.5) {
             c = vec4<f32>(I.c0.rgb * I.c0.a * s.r, I.c0.a * s.r);
+        } else {
+            // already premultiplied (an off-screen 3D model)
+            c = s * I.c0.a;
         }
         return c * cov * alpha;
     }

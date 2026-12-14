@@ -1,19 +1,17 @@
 //! Wardrobe: capes, wings, hats, halos, pets and emotes. Reads and writes the same `sigma5/cosmetics.json` the game
 //! does, for the selected profile (see `cosmetics.rs`), so what you pick here is what the game shows next time it starts.
 //!
-//! The preview wears the skin from the Skins library and draws each cosmetic as flat shapes in its colours; the game
-//! draws the real 3D models, so shapes here are a sketch, not a copy.
+//! The preview is the 3D player widget wearing the skin from the Skins library, with each cosmetic as boxes in its
+//! colours; the game draws its own models, so the shapes here are close, not identical.
 use crate::cosmetics::{self, CATEGORIES, Category, Item, Wardrobe, WHEEL_SIZE};
 use crate::launcher::{Launcher, Screen};
 use crate::shell::{self, Wall};
-use crate::skin_view::{Turn, View};
+use crate::skin_view::Turn;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets::{self, ButtonKind};
-use jello_ui::{Align, Color, Ease, Id, Rect, TextStyle, Ui, Xf};
+use jello_ui::{Align, Attach, Color, ColorBox, Ease, Id, Rect, TextStyle, Ui, Xf};
 
 const WHITE: Color = Color::WHITE;
-/// Pixels per skin pixel in the preview (the mock's 64 px head is 8 x 8).
-const TEXEL: f32 = 8.0;
 
 pub struct WardrobeState {
     cat: usize,
@@ -118,40 +116,26 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     }
     ui.with_xf(xf, |ui| {
         ui.rect(card, &style::glass(24.0));
-        let area = Rect::new(card.x, card.y + 40.0, card.w, 320.0);
+        let area = Rect::new(card.x, card.y + 40.0, card.w, 340.0);
         let grabbed = ui.interact(Id::new("wd-turn"), area).held;
-        let view = ws.turn.update(ui, grabbed);
-        // hop while an emote plays on the preview
-        let hop = playing.map_or(0.0, |(_, t0)| -((now - t0) * 9.0).sin().abs() * 9.0);
-        let fig = l.skins.figure(worn.as_ref().map(|s| s.id.as_str()), Some(view));
-        let (fw, fh) = (fig.w as f32 * TEXEL, fig.h as f32 * TEXEL);
-        let fx = (cx - fw * 0.5).round();
-        let fy = card.y + 70.0 + 8.0;
-        ui.rect(Rect::new(cx - 50.0, fy + fh + 8.0, 100.0, 14.0), &BoxStyle::solid(Color::black(0.25)).radius(7.0));
-        ui.with_xf(Xf::offset(0.0, hop), |ui| {
-            let body = if matches!(view, View::Front | View::Back) { (fx + 4.0 * TEXEL, fx + 12.0 * TEXEL) } else { (fx + 2.0 * TEXEL, fx + 6.0 * TEXEL) };
-            let head = (fx + (if matches!(view, View::Front | View::Back) { 4.0 } else { 0.0 }) * TEXEL, 8.0 * TEXEL);
-            let g = Geo { view, body_x0: body.0, body_x1: body.1, body_top: fy + 8.0 * TEXEL, head_x: head.0, head_w: head.1, head_y: fy };
-            if let Some(w) = store.equipped(Category::Wings) {
-                draw_wings(ui, w, &g);
-            }
-            if let Some(c) = store.equipped(Category::Capes) {
-                draw_cape(ui, c, &g, false);
-            }
-            l.skins.figure(worn.as_ref().map(|s| s.id.as_str()), Some(view)).draw(ui, fx, fy, TEXEL);
-            if let Some(c) = store.equipped(Category::Capes) {
-                draw_cape(ui, c, &g, true);
-            }
-            if let Some(h) = store.equipped(Category::Hats) {
-                draw_hat(ui, h, &g);
-            }
-            if let Some(h) = store.equipped(Category::Halos) {
-                draw_halo(ui, h, &g, store.equipped(Category::Hats).is_some());
-            }
-            if let Some(p) = store.equipped(Category::Pets) {
-                draw_pet(ui, p, cx + 62.0, fy + fh);
-            }
-        });
+        let (mut yaw, pitch) = ws.turn.update(ui, grabbed);
+        // a little shuffle while an emote plays on the preview
+        if let Some((_, t0)) = playing {
+            yaw += ((now - t0) * 7.0).sin() * 0.3;
+        }
+        let mut model = l.skins.model(worn.as_ref().map(|s| s.id.as_str()), yaw, pitch, now);
+        model.boxes = cosmetic_boxes(store);
+        if store.equipped(Category::Pets).is_some() {
+            model.frame[2] = 16.0;
+        }
+        if store.equipped(Category::Halos).is_some() {
+            model.frame[1] = 28.0 + halo_height(store.equipped(Category::Hats)) + 2.0;
+        } else if store.equipped(Category::Hats).is_some_and(|h| matches!(h.id, "top_hat" | "party")) {
+            model.frame[1] = 28.0 + 15.0;
+        }
+        let rect = Rect::new(card.x + 10.0, card.y + 44.0, card.w - 20.0, 330.0);
+        ui.rect(Rect::new(cx - 55.0, rect.bottom() - 26.0, 110.0, 16.0), &BoxStyle::solid(Color::black(0.25)).radius(8.0));
+        ui.player(Id::new("wd-player"), rect, &model);
 
         // what the current tab is wearing
         let eq_line = match cat {
@@ -326,151 +310,136 @@ fn apply(l: &mut Launcher, ui: &mut Ui, a: Act, cat: Category, pname: &str) {
     }
 }
 
-// ---- drawing the cosmetics --------------------------------------------------------------------------------
+// ---- the cosmetics as 3D boxes ----------------------------------------------------------------------------------
 
-/// Where the parts of the player are on screen (the figure's canvas was placed by the caller).
-struct Geo {
-    view: View,
-    body_x0: f32,
-    body_x1: f32,
-    body_top: f32,
-    head_x: f32,
-    head_w: f32,
-    head_y: f32,
+fn rgb(c: u32) -> [u8; 3] {
+    [(c >> 16) as u8, (c >> 8) as u8, c as u8]
 }
 
-impl Geo {
-    /// Is the player's back toward the viewer?
-    fn back(&self) -> bool {
-        self.view == View::Back
+/// A box in the item's colours, light on top to dark below.
+fn tone(at: Attach, centre: [f32; 3], size: [f32; 3], it: &Item) -> ColorBox {
+    ColorBox::new(at, centre, size, rgb(it.light), rgb(it.dark))
+}
+
+/// A box in the item's accent colour.
+fn accent(at: Attach, centre: [f32; 3], size: [f32; 3], it: &Item) -> ColorBox {
+    ColorBox::new(at, centre, size, rgb(it.accent), rgb(it.accent))
+}
+
+/// How high above the head's centre the halo floats: over the top of whatever hat is worn.
+fn halo_height(hat: Option<&Item>) -> f32 {
+    match hat.map(|h| h.id) {
+        None => 8.2,
+        Some("top_hat" | "party") => 15.6,
+        Some(_) => 10.8,
     }
 }
 
-/// A cape hangs from the shoulders. Behind the body from the front and the sides, over the back from behind.
-fn draw_cape(ui: &mut Ui, c: &Item, g: &Geo, over: bool) {
-    if over != g.back() {
-        return;
+/// Everything equipped, as boxes around the player (the game draws its own models; these are the same shapes in
+/// the same colours, blockier).
+fn cosmetic_boxes(store: &Wardrobe) -> Vec<ColorBox> {
+    let mut v = Vec::new();
+    if let Some(c) = store.equipped(Category::Capes) {
+        // 10 x 16 x 1, hanging from the shoulders, swung out a little at the bottom
+        let swing = [0.12, 0.0, 0.0];
+        let pivot = [0.0, 6.0, -2.7];
+        v.push(tone(Attach::Body, [0.0, -2.0, -2.7], [10.0, 16.0, 1.0], c).rotated(swing, pivot));
+        v.push(accent(Attach::Body, [0.0, -9.4, -2.7], [10.1, 1.4, 1.1], c).rotated(swing, pivot));
     }
-    let h = 150.0;
-    let r = match g.view {
-        View::Front => Rect::new(g.body_x0 - 6.0, g.body_top + 4.0, g.body_x1 - g.body_x0 + 12.0, h),
-        View::Back => Rect::new(g.body_x0 - 2.0, g.body_top, g.body_x1 - g.body_x0 + 4.0, h),
-        // the back is on the viewer's left when seen from the right, on the right when seen from the left
-        View::Right => Rect::new(g.body_x0 - 12.0, g.body_top + 2.0, 14.0, h),
-        View::Left => Rect::new(g.body_x1 - 2.0, g.body_top + 2.0, 14.0, h),
-    };
-    ui.rect(r, &grad(c.light, c.dark).radius(3.0).shadow(4.0, 10.0, Color::black(0.2)));
-    ui.rect(Rect::new(r.x, r.bottom() - 6.0, r.w, 6.0), &BoxStyle::solid(hex(c.accent).with_alpha(0.85)).radius(2.0));
-}
-
-fn draw_wings(ui: &mut Ui, w: &Item, g: &Geo) {
-    // three feather bars per wing, longest on top, root at the shoulder
-    let top = g.body_top - 14.0;
-    let bar = |ui: &mut Ui, x: f32, y: f32, len: f32, left: bool| {
-        let st = BoxStyle::gradient(if left { 270.0 } else { 90.0 }, hex(w.light), hex(w.dark)).radius(15.0).border(1.5, hex(w.accent).with_alpha(0.75)).shadow(3.0, 8.0, Color::black(0.18));
-        ui.rect(Rect::new(if left { x - len } else { x }, y, len, 30.0), &st);
-    };
-    let bars = [(0.0, 78.0), (26.0, 66.0), (52.0, 50.0), (78.0, 34.0)];
-    match g.view {
-        View::Front | View::Back => {
-            for (dy, len) in bars {
-                bar(ui, g.body_x0 - 6.0, top + dy, len, true);
-                bar(ui, g.body_x1 + 6.0, top + dy, len, false);
-            }
-        }
-        View::Right => {
-            for (dy, len) in bars {
-                bar(ui, g.body_x0 + 4.0, top + dy, len * 0.45, true);
-            }
-        }
-        View::Left => {
-            for (dy, len) in bars {
-                bar(ui, g.body_x1 - 4.0, top + dy, len * 0.45, false);
+    if let Some(w) = store.equipped(Category::Wings) {
+        for side in [-1.0f32, 1.0] {
+            for (i, len) in [12.0f32, 10.0, 8.0, 6.0].into_iter().enumerate() {
+                let y = 6.0 - i as f32 * 2.7;
+                let root = [side * 1.8, y, -4.0];
+                let lift = side * (0.5 - i as f32 * 0.14);
+                v.push(tone(Attach::Body, [side * (1.8 + len * 0.5), y, -4.0], [len, 2.5, 0.8], w).rotated([0.0, 0.0, lift], root));
+                v.push(accent(Attach::Body, [side * (1.8 + len * 0.5), y - 1.2, -4.0], [len, 0.5, 0.9], w).rotated([0.0, 0.0, lift], root));
             }
         }
     }
-}
-
-fn draw_hat(ui: &mut Ui, h: &Item, g: &Geo) {
-    let (x, y, w) = (g.head_x, g.head_y, g.head_w);
-    let dome = |ui: &mut Ui, r: Rect, rad: f32| ui.rect(r, &grad(h.light, h.dark).radius(rad).highlight(0.35, 0.0));
-    let accent = hex(h.accent);
-    match h.id {
-        "beanie" => {
-            dome(ui, Rect::new(x - 3.0, y - 16.0, w + 6.0, 28.0), 14.0);
-            ui.rect(Rect::new(x - 3.0, y + 2.0, w + 6.0, 10.0), &BoxStyle::solid(accent.with_alpha(0.9)).radius(3.0));
-        }
-        "top_hat" => {
-            ui.rect(Rect::new(x - 9.0, y - 4.0, w + 18.0, 9.0), &grad(h.dark, h.dark).radius(4.0));
-            dome(ui, Rect::new(x + 9.0, y - 46.0, w - 18.0, 44.0), 4.0);
-            ui.rect(Rect::new(x + 9.0, y - 13.0, w - 18.0, 8.0), &BoxStyle::solid(accent));
-        }
-        "crown" => {
-            dome(ui, Rect::new(x, y - 14.0, w, 16.0), 3.0);
-            for (dx, hh) in [(2.0, 14.0), (w * 0.5 - 6.0, 20.0), (w - 14.0, 14.0)] {
-                dome(ui, Rect::new(x + dx, y - 14.0 - hh, 12.0, hh + 4.0), 3.0);
+    let hat = store.equipped(Category::Hats);
+    if let Some(h) = hat {
+        let a = Attach::Head;
+        match h.id {
+            "beanie" => {
+                v.push(accent(a, [0.0, 2.6, 0.0], [9.4, 2.4, 9.4], h));
+                v.push(tone(a, [0.0, 4.8, 0.0], [8.8, 2.4, 8.8], h));
+                v.push(accent(a, [0.0, 6.4, 0.0], [2.0, 1.2, 2.0], h));
             }
-            for dx in [10.0, w * 0.5 - 4.0, w - 18.0] {
-                ui.rect(Rect::new(x + dx, y - 10.0, 8.0, 8.0), &BoxStyle::solid(accent).radius(4.0));
+            "top_hat" => {
+                v.push(tone(a, [0.0, 4.4, 0.0], [13.0, 0.8, 13.0], h));
+                v.push(tone(a, [0.0, 9.0, 0.0], [8.0, 8.4, 8.0], h));
+                v.push(accent(a, [0.0, 5.9, 0.0], [8.2, 1.6, 8.2], h));
             }
-        }
-        "cap" => {
-            dome(ui, Rect::new(x - 3.0, y - 14.0, w + 6.0, 24.0), 12.0);
-            ui.rect(Rect::new(x - 7.0, y + 6.0, w + 14.0, 7.0), &grad(h.dark, h.dark).radius(3.0));
-            ui.rect(Rect::new(x + w * 0.5 - 5.0, y - 14.0, 10.0, 6.0), &BoxStyle::solid(accent).radius(3.0));
-        }
-        "party" => {
-            for (i, ww) in [(0.0, 52.0), (1.0, 40.0), (2.0, 28.0), (3.0, 16.0)] {
-                dome(ui, Rect::new(x + (w - ww) * 0.5, y - 10.0 - (i + 1.0) * 12.0 + 12.0, ww, 13.0), 3.0);
+            "crown" => {
+                v.push(tone(a, [0.0, 4.9, 0.0], [9.4, 2.2, 9.4], h));
+                for (x, z) in [(-3.7, -3.7), (3.7, -3.7), (-3.7, 3.7), (3.7, 3.7), (0.0, 3.9)] {
+                    v.push(tone(a, [x, 7.0, z], [1.8, 3.2, 1.8], h));
+                }
+                v.push(accent(a, [0.0, 4.9, 4.8], [1.8, 1.8, 0.5], h));
             }
-            ui.rect(Rect::new(x + w * 0.5 - 6.0, y - 56.0, 12.0, 12.0), &BoxStyle::solid(accent).radius(6.0));
-        }
-        "headphones" => {
-            ui.rect(Rect::new(x - 4.0, y - 10.0, w + 8.0, 9.0), &grad(h.light, h.dark).radius(4.5));
-            for dx in [-12.0, w - 4.0] {
-                ui.rect(Rect::new(x + dx, y + 10.0, 16.0, 30.0), &grad(h.light, h.dark).radius(7.0));
-                ui.rect(Rect::new(x + dx + 4.0, y + 17.0, 8.0, 16.0), &BoxStyle::solid(accent).radius(4.0));
+            "cap" => {
+                v.push(tone(a, [0.0, 4.4, 0.0], [9.2, 3.2, 9.2], h));
+                v.push(ColorBox::new(a, [0.0, 3.2, 6.2], [8.0, 0.6, 4.6], rgb(h.dark), rgb(h.dark)));
+                v.push(accent(a, [0.0, 6.2, 0.0], [1.6, 0.8, 1.6], h));
             }
-        }
-        _ => dome(ui, Rect::new(x, y - 14.0, w, 16.0), 4.0),
-    }
-}
-
-fn draw_halo(ui: &mut Ui, h: &Item, g: &Geo, over_hat: bool) {
-    let r = Rect::new(g.head_x + 4.0, g.head_y - 30.0 - if over_hat { 34.0 } else { 0.0 }, g.head_w - 8.0, 15.0);
-    ui.rect(r, &BoxStyle::solid(Color::TRANSPARENT).radius(7.5).border(4.0, hex(h.light)).shadow(0.0, 18.0, hex(h.dark).with_alpha(0.7)));
-}
-
-fn draw_pet(ui: &mut Ui, p: &Item, x: f32, ground: f32) {
-    let (w, h) = match p.id {
-        "bee" => (36.0, 28.0),
-        "axolotl" => (44.0, 26.0),
-        _ => (36.0, 32.0),
-    };
-    let r = Rect::new(x, ground - h, w, h);
-    ui.rect(Rect::new(x + 2.0, ground - 3.0, w - 4.0, 8.0), &BoxStyle::solid(Color::black(0.22)).radius(4.0));
-    ui.rect(r, &grad(p.light, p.dark).radius(if p.id == "bee" { 14.0 } else { 11.0 }).highlight(0.4, 0.0));
-    let eye = BoxStyle::solid(hex(p.accent)).radius(2.0);
-    match p.id {
-        "bee" => {
-            for dx in [12.0, 22.0] {
-                ui.rect(Rect::new(r.x + dx, r.y + 2.0, 5.0, h - 4.0), &BoxStyle::solid(hex(p.accent)));
+            "party" => {
+                for (i, w) in [6.4f32, 5.0, 3.6, 2.2].into_iter().enumerate() {
+                    v.push(tone(a, [0.0, 5.0 + i as f32 * 2.0, 0.0], [w, 2.0, w], h));
+                }
+                v.push(accent(a, [0.0, 13.3, 0.0], [1.8, 1.8, 1.8], h));
             }
-            ui.rect(Rect::new(r.x + 8.0, r.y - 8.0, 14.0, 10.0), &BoxStyle::solid(Color::white(0.6)).radius(5.0));
-        }
-        "axolotl" => {
-            for dy in [4.0, 11.0] {
-                ui.rect(Rect::new(r.x - 5.0, r.y + dy, 7.0, 4.0), &BoxStyle::solid(hex(p.accent)).radius(2.0));
-                ui.rect(Rect::new(r.right() - 2.0, r.y + dy, 7.0, 4.0), &BoxStyle::solid(hex(p.accent)).radius(2.0));
+            "headphones" => {
+                v.push(tone(a, [0.0, 4.9, 0.0], [9.8, 1.0, 1.8], h));
+                for s in [-1.0f32, 1.0] {
+                    v.push(tone(a, [s * 4.9, 2.6, 0.0], [1.0, 5.0, 1.8], h));
+                    v.push(tone(a, [s * 5.3, 0.0, 0.0], [2.2, 5.0, 4.4], h));
+                    v.push(accent(a, [s * 4.1, 0.0, 0.0], [0.6, 3.4, 3.0], h));
+                }
             }
-            ui.rect(Rect::new(r.x + 12.0, r.y + 9.0, 4.0, 4.0), &BoxStyle::solid(Color::hex(0x26262B)).radius(2.0));
-            ui.rect(Rect::new(r.right() - 16.0, r.y + 9.0, 4.0, 4.0), &BoxStyle::solid(Color::hex(0x26262B)).radius(2.0));
-        }
-        _ => {
-            ui.rect(Rect::new(r.x + 8.0, r.y + 9.0, 5.0, 6.0), &eye);
-            ui.rect(Rect::new(r.right() - 13.0, r.y + 9.0, 5.0, 6.0), &eye);
+            _ => v.push(tone(a, [0.0, 4.6, 0.0], [9.2, 2.4, 9.2], h)),
         }
     }
+    if let Some(h) = store.equipped(Category::Halos) {
+        // a ring of twelve short bars above the head (higher when a hat is worn)
+        let y = halo_height(hat);
+        for k in 0..12 {
+            let phi = k as f32 * std::f32::consts::TAU / 12.0;
+            let r = 5.3;
+            let at = [r * phi.sin(), y, r * phi.cos()];
+            v.push(ColorBox::new(Attach::Head, at, [2.9, 0.8, 1.0], rgb(h.light), rgb(h.light)).rotated([0.0, phi, 0.0], at));
+        }
+    }
+    if let Some(p) = store.equipped(Category::Pets) {
+        let w = Attach::World;
+        match p.id {
+            "bee" => {
+                v.push(tone(w, [10.0, 8.0, 2.0], [3.4, 3.4, 4.6], p));
+                for dz in [-0.6, 1.0] {
+                    v.push(accent(w, [10.0, 8.0, 2.0 + dz], [3.5, 3.5, 0.8], p));
+                }
+                v.push(ColorBox::new(w, [10.0, 10.2, 2.0], [0.4, 0.2, 3.0], [235, 240, 248], [235, 240, 248]));
+                v.push(ColorBox::new(w, [12.0, 10.2, 2.0], [0.4, 0.2, 3.0], [235, 240, 248], [235, 240, 248]));
+            }
+            "axolotl" => {
+                v.push(tone(w, [10.0, 1.4, 2.0], [4.4, 2.8, 7.0], p));
+                v.push(tone(w, [10.0, 2.4, 6.0], [5.0, 3.6, 3.6], p));
+                for s in [-1.0f32, 1.0] {
+                    for dy in [0.6, 1.6, 2.6] {
+                        v.push(accent(w, [10.0 + s * 3.0, 2.0 + dy, 5.6], [1.6, 0.5, 0.5], p));
+                    }
+                    v.push(ColorBox::new(w, [10.0 + s * 1.2, 3.2, 7.9], [0.7, 0.7, 0.3], [38, 38, 43], [38, 38, 43]));
+                }
+            }
+            _ => {
+                v.push(tone(w, [10.0, 2.5, 2.0], [5.0, 5.0, 5.0], p));
+                for s in [-1.0f32, 1.0] {
+                    v.push(accent(w, [10.0 + s * 1.2, 3.3, 4.55], [0.9, 1.1, 0.2], p));
+                }
+            }
+        }
+    }
+    v
 }
 
 /// The tile picture (the mock shows a gradient chip; each category gets a matching outline).
