@@ -66,6 +66,20 @@ public final class ShotActions {
         });
     }
 
+    /** Opens {@code url} (a fixed http(s) link of ours) in the default browser. */
+    public static void openLink(String url, Consumer<Boolean> done) {
+        if (!url.startsWith("https://") && !url.startsWith("http://")) {
+            done.accept(false);
+            return;
+        }
+        Path none = Path.of(".");
+        run(done, () -> switch (Util.getPlatform()) {
+            case WINDOWS -> exec(none, "rundll32.exe", "url.dll,FileProtocolHandler", url);
+            case OSX -> exec(none, "open", url);
+            default -> exec(none, "xdg-open", url);
+        });
+    }
+
     /** Moves {@code file} to the trash; {@code done} gets true only when the file is gone from the folder. */
     public static void moveToTrash(Path file, Consumer<Boolean> done) {
         run(done, () -> {

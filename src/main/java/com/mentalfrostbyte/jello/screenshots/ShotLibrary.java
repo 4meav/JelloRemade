@@ -61,6 +61,8 @@ public final class ShotLibrary {
     private static final Map<String, String> worlds = new LinkedHashMap<>();
     private static final Map<String, Upload> uploads = new LinkedHashMap<>();
     private static boolean loaded;
+    /** The user agreed once to uploads going to the image host (asked before the first upload ever). */
+    private static boolean uploadsConfirmed;
     private static List<Shot> shots = List.of();
 
     private ShotLibrary() {
@@ -184,6 +186,19 @@ public final class ShotLibrary {
         save();
     }
 
+    public static boolean uploadsConfirmed() {
+        load();
+        return uploadsConfirmed;
+    }
+
+    public static void setUploadsConfirmed(boolean confirmed) {
+        load();
+        if (uploadsConfirmed != confirmed) {
+            uploadsConfirmed = confirmed;
+            save();
+        }
+    }
+
     // ---- file ----
 
     private static void load() {
@@ -197,6 +212,7 @@ public final class ShotLibrary {
         }
         try {
             JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            uploadsConfirmed = root.has("uploadsConfirmed") && root.get("uploadsConfirmed").getAsBoolean();
             if (root.get("favourites") instanceof JsonArray list) {
                 for (JsonElement e : list) {
                     favourites.add(e.getAsString());
@@ -221,6 +237,7 @@ public final class ShotLibrary {
 
     private static void save() {
         JsonObject root = new JsonObject();
+        root.addProperty("uploadsConfirmed", uploadsConfirmed);
         JsonArray favs = new JsonArray();
         favourites.forEach(favs::add);
         root.add("favourites", favs);

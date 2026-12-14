@@ -192,6 +192,12 @@ public final class Screenshots {
             notice("Link copied", existing.url());
             return;
         }
+        if (!ShotLibrary.uploadsConfirmed()) {
+            // The first upload ever asks once, in the manager.
+            ScreenshotsScreen.openOn(shot.name());
+            ScreenshotsScreen.askToUpload(java.util.List.of(shot.name()));
+            return;
+        }
         notice("Uploading screenshot", "To " + Uploader.host().displayName());
         Uploader.upload(shot, upload -> {
             if (upload != null) {
@@ -199,7 +205,7 @@ public final class Screenshots {
                 notice("Uploaded · link copied", upload.url());
             } else {
                 Uploader.Status status = Uploader.status(shot.name());
-                notice("Upload failed", status == null ? "" : status.message());
+                notice("Upload failed, kept on this computer", status == null ? "" : status.message());
             }
         });
     }

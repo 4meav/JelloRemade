@@ -636,6 +636,17 @@ Measured with JFR before changing anything. Visuals and behaviour stay the same.
 - **Shared container memory:** ContainerSearch's `ContainerCache` now records while either module is on (`ContainerCache.recording()`). Its Fabric hooks (use-block, client tick, disconnect) moved into `ContainerCache.install()`, called by both modules. Entries gain `size` (slot count; older files default to 27).
 - **HUD element:** `sigma:chest_contents` after the vanilla crosshair (Fabric `HudElementRegistry`). It is drawn with lane UX's `UxRender` shapes and fonts, read-only; nothing in `ux/` changes.
 - **Read-only use of lane PREVIEW:** `EnderChestCache.current()` for the ender chest card, and `GuiItems.item` for item icons.
+## CR-M5-6: Screenshots manager and uploader (M5, 2026-12-13; the integrator's task)
+- **GuiManager (frozen; two lines in `registerJello`, after Stats):** `gui.impl.jello.screenshots.ScreenshotsHolder` maps to `ScreenshotsScreen`, screen name "Screenshots". It can be bound in the Keybind Manager and is unbound by default (it is not in `KeyManager`'s default screen keys). The holder pauses the game.
+- **New, M5-owned:** `jello.screenshots.*` holds `ShotLibrary` (lists `<gameDir>/screenshots`; favourites, worlds and uploads are kept in `sigma5/screenshots.json`), `Thumbnails`, `Uploader`, `ImageHost`, `ZeroXZeroHost`, `ShotActions` and `Screenshots` (the ways in and the toast).
+- **New mixins, in M5's own `sigma.visuals.mixins.json`:**
+  - `ScreenshotMixin`: `@ModifyArg` on F2's `Screenshot.grab(Minecraft, boolean)` wraps the save callback. Vanilla's chat line still shows. The panorama and other grabs are untouched.
+  - `ScreenshotsInstallMixin`: `Minecraft.tick` HEAD, once. It registers the Spotlight actions and the pause-menu button.
+- **Read-only use of other lanes:**
+  - M6's toast: `NotificationManager.post` with `NoticeKind.GENERAL` and `onClick`. The toast's word hit test reads `NotificationManager.HEIGHT/PADDING` and `Notification.drawn*`; nothing in M6's files changes.
+  - Spotlight: `PaletteIndex.registerAction` (UX).
+- **Pause menu:** a vanilla "Screenshots" button at the top left of `PauseScreen`, added through Fabric `ScreenEvents.AFTER_INIT` (Jello and Legit only; F3+Esc shows none). The Jello main menu is not changed, to keep the 1.16 look.
+- **Network:** uploads go only to the current `ImageHost`, 0x0.st by default, and only when the user asks. While a dev self-test runs, `Uploader` refuses any host that is not on this machine.
 ## CR-M1-9: round-2 HUD elements (M1, 2026-12-13)
 Four new modules in `module/impl/gui/info`, all off by default, in the GUI category, drawn with `UxRender` from M6's HUD registry (C8). Every element springs in and out and draws a sample while the HUD editor is open, so it can be placed.
 - **`LookInfo` ("Look Info")**: its toggles "Block info" (with "Entities") and "Break ring". Elements `sigma.look.blockinfo` (TOP_CENTER) and `sigma.look.breakring` (CENTER, round the crosshair). The break ring reads lane misc's `MultiPlayerGameModeAccessor` (read only, no change).

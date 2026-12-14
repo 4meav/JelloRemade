@@ -74,6 +74,9 @@ public class ScreenshotsScreen extends Screen {
     /** "Uploaded · link copied" shows for this shot until {@link #justUploadedUntil}. */
     private static @Nullable String justUploaded;
     private static long justUploadedUntil;
+    /** The first upload ever: these shots wait for the one-time confirmation dialog. */
+    private static @Nullable List<String> confirming;
+    private static final String HOST_LINK = "https://0x0.st";
 
     private final Spring open = new Spring(0, Spring.DEFAULT_OMEGA);
     private final Spring scrollSpring = new Spring(0, Spring.FAST_OMEGA);
@@ -121,6 +124,15 @@ public class ScreenshotsScreen extends Screen {
         if (!UxScreens.openByName(Screenshots.SCREEN)) {
             UxScreens.open(ScreenshotsScreen::new);
         }
+    }
+
+    /** Shows the one-time "uploads go to …" confirmation for {@code names} (the first upload ever). */
+    public static void askToUpload(List<String> names) {
+        confirming = new ArrayList<>(names);
+    }
+
+    private static String hostLine() {
+        return "Uploads go to " + Uploader.host().displayName() + " only when you press Upload. Remove takes the image down again.";
     }
 
     // ---- data ----
@@ -271,7 +283,13 @@ public class ScreenshotsScreen extends Screen {
         }
         boolean ctrl = down(GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL);
         switch (key) {
-            case GLFW.GLFW_KEY_ESCAPE -> this.close();
+            case GLFW.GLFW_KEY_ESCAPE -> {
+                if (confirming != null) {
+                    confirming = null;
+                } else {
+                    this.close();
+                }
+            }
             case GLFW.GLFW_KEY_DELETE -> this.press("delete");
             case GLFW.GLFW_KEY_RIGHT -> this.move(1);
             case GLFW.GLFW_KEY_LEFT -> this.move(-1);
@@ -338,13 +356,16 @@ public class ScreenshotsScreen extends Screen {
             return true;
         }
         for (Map.Entry<String, float[]> e : this.buttons.entrySet()) {
+            if (confirming != null && !e.getKey().startsWith("confirm:")) {
+                continue;
+            }
             if (in(e.getValue(), mouseX, mouseY)) {
                 this.press(e.getKey());
                 return true;
             }
         }
         float[] g = this.gridBox();
-        if (in(g, mouseX, mouseY)) {
+        if (confirming == null && in(g, mouseX, mouseY)) {
             for (Placed p : this.placed) {
                 if (mouseX >= p.x() && mouseX <= p.x() + p.w() && mouseY >= p.y() && mouseY <= p.y() + p.h()) {
                     this.pick(p.shot().name());
@@ -406,6 +427,26 @@ public class ScreenshotsScreen extends Screen {
             this.confirmDeleteUntil = 0;
         }
         switch (name) {
+            case "confirm:upload" -> {
+                List<String> names = confirming;
+                confirming = null;
+                ShotLibrary.setUploadsConfirmed(true);
+                if (names != null) {
+                    for (ShotLibrary.Shot shot : ShotLibrary.shots()) {
+                        if (names.contains(shot.name()) && ShotLibrary.upload(shot.name()) == null) {
+                            Uploader.clearFailure(shot.name());
+                            Uploader.upload(shot, upload -> this.uploaded(shot, upload, names.size() > 1));
+                        }
+                    }
+                }
+            }
+            case "confirm:cancel" -> confirming = null;
+            case "confirm:link" -> ShotActions.openLink(HOST_LINK, ok -> {
+                if (!ok) {
+                    ShotActions.copyText(HOST_LINK);
+                    this.say("Link copied (no browser found)", INK, 3000);
+                }
+            });
             case "copy" -> {
                 if (one != null) {
                     this.say("Copying…", GREY, 4000);
@@ -414,6 +455,10 @@ public class ScreenshotsScreen extends Screen {
                 }
             }
             case "upload" -> {
+                if (!ShotLibrary.uploadsConfirmed() && shots.stream().anyMatch(s -> ShotLibrary.upload(s.name()) == null)) {
+                    askToUpload(shots.stream().map(ShotLibrary.Shot::name).toList());
+                    return;
+                }
                 for (ShotLibrary.Shot shot : shots) {
                     ShotLibrary.Upload existing = ShotLibrary.upload(shot.name());
                     if (existing != null) {
@@ -482,7 +527,7 @@ public class ScreenshotsScreen extends Screen {
     private void uploaded(ShotLibrary.Shot shot, ShotLibrary.@Nullable Upload upload, boolean bulk) {
         if (upload == null) {
             Uploader.Status status = Uploader.status(shot.name());
-            this.say("Upload failed" + (status == null ? "" : ": " + status.message()), RED, 4000);
+            this.say("Upload failed, kept on this computer" + (status == null ? "" : ": " + status.message()), RED, 5000);
             return;
         }
         if (!bulk) {
@@ -583,6 +628,9 @@ public class ScreenshotsScreen extends Screen {
         this.drawPills(a);
         this.drawGrid(a);
         this.drawSide(sx, py, sw, ph, a);
+        if (confirming != null) {
+            this.drawConfirm(px, py, pw, ph, a);
+        }
         GL11.glPopMatrix();
     }
 
@@ -724,7 +772,7 @@ public class ScreenshotsScreen extends Screen {
         float bottom = y + h - sp;
 
         // footer note, wrapped, from the bottom up
-        String note = "Uploads go to " + Uploader.host().displayName() + " only when you press Upload. Remove takes the image down again.";
+        String note = hostLine();
         List<String> lines = EmptyState.wrap(note, (int) iw);
         float lineH = UxRender.height(UxRender.LIGHT12) + 3;
         if (!this.small() || shots.size() != 1) {
@@ -802,7 +850,7 @@ public class ScreenshotsScreen extends Screen {
             UxRender.round(ix, cy, iw, bh, 10, alpha(PAPER, a));
             float tx = ix + boxPad, tw = iw - 2 * boxPad;
             if (status != null && status.state() == Uploader.State.FAILED) {
-                UxRender.textFit(UxRender.LIGHT14, tx, cy + boxPad, "Couldn't finish", (int) tw, alpha(RED, a));
+                UxRender.textFit(UxRender.LIGHT14, tx, cy + boxPad, "Upload failed \u00b7 kept on this computer", (int) tw, alpha(RED, a));
                 UxRender.textFit(UxRender.LIGHT14, tx, cy + boxPad + lh + 6, status.message(), (int) tw, alpha(GREY, a));
                 return;
             }
@@ -870,6 +918,41 @@ public class ScreenshotsScreen extends Screen {
                 {"upload", toUpload > 0 ? "Upload " + toUpload : "All uploaded"}, {"links", "Copy links"},
                 {"favourite", allFav ? "Unfavourite" : "Favourite"},
                 {"delete", SigmaClock.millis() < this.confirmDeleteUntil ? "Press again" : "Delete " + shots.size()}});
+    }
+
+    /** The one-time question before the first upload: the host line, a link to the host, Upload and Cancel. */
+    private void drawConfirm(float px, float py, float pw, float ph, float a) {
+        UxRender.round(px, py, pw, ph, 14, alpha(0xFF000000, 0.28F * a));
+        float w = Math.min(440, pw - 40);
+        List<String> lines = EmptyState.wrap(hostLine(), (int) (w - 48));
+        float lh = UxRender.height(UxRender.LIGHT14) + 3;
+        float bh = this.small() ? 28 : 34;
+        float h = 24 + UxRender.height(UxRender.LIGHT20) + 12 + lines.size() * lh + 8 + lh + 18 + bh + 22;
+        float x = px + (pw - w) / 2, y = py + (ph - h) / 2;
+        UxRender.shadow(x, y, w, h, 14, 24, 6, 0.25F * a);
+        UxRender.round(x, y, w, h, 14, alpha(PAPER, a));
+        float cy = y + 24;
+        UxRender.text(UxRender.LIGHT20, x + 24, cy, "Upload to " + Uploader.host().displayName() + "?", alpha(INK, a));
+        cy += UxRender.height(UxRender.LIGHT20) + 12;
+        for (String line : lines) {
+            UxRender.text(UxRender.LIGHT14, x + 24, cy, line, alpha(GREY, a));
+            cy += lh;
+        }
+        cy += 8;
+        float lw = UxRender.width(UxRender.LIGHT14, HOST_LINK);
+        float[] link = {x + 22, cy - 3, lw + 4, lh + 4};
+        UxRender.text(UxRender.LIGHT14, x + 24, cy, HOST_LINK, alpha(in(link, this.mouseX, this.mouseY) ? UxRender.mix(BLUE, 0xFF000000, 0.2F) : BLUE, a));
+        UxRender.rect(x + 24, cy + UxRender.height(UxRender.LIGHT14), lw, 1, alpha(BLUE, 0.6F * a));
+        this.buttons.put("confirm:link", link);
+        cy += lh + 18;
+        float bw = 110;
+        float[] cancel = {x + w - 24 - 2 * bw - 8, cy, bw, bh}, ok = {x + w - 24 - bw, cy, bw, bh};
+        UxRender.round(cancel[0], cy, bw, bh, bh / 2, alpha(in(cancel, this.mouseX, this.mouseY) ? 0xFFE9EBEF : SIDE, a));
+        UxRender.textCentered(UxRender.LIGHT14, cancel[0] + bw / 2, cy + (bh - UxRender.height(UxRender.LIGHT14)) / 2, "Cancel", alpha(INK, a));
+        UxRender.round(ok[0], cy, bw, bh, bh / 2, alpha(in(ok, this.mouseX, this.mouseY) ? UxRender.mix(BLUE, 0xFF000000, 0.08F) : BLUE, a));
+        UxRender.textCentered(UxRender.LIGHT14, ok[0] + bw / 2, cy + (bh - UxRender.height(UxRender.LIGHT14)) / 2, "Upload", alpha(PAPER, a));
+        this.buttons.put("confirm:cancel", cancel);
+        this.buttons.put("confirm:upload", ok);
     }
 
     /** Two columns of pill buttons; returns the y below them. Upload is blue, Delete red. */
@@ -974,6 +1057,10 @@ public class ScreenshotsScreen extends Screen {
         selected.clear();
         selected.addAll(names);
         anchor = names.isEmpty() ? null : names.get(names.size() - 1);
+    }
+
+    public static boolean asking() {
+        return confirming != null;
     }
 
     public static Set<String> picked() {

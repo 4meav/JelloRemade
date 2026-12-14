@@ -51,10 +51,14 @@ final class ScreenshotsSelfTest {
 
     private static HttpServer server;
     private static final List<String> uploads = new CopyOnWriteArrayList<>();
+    private static volatile int refusals;
     private static final List<String> deletes = new CopyOnWriteArrayList<>();
     private static final List<Path> made = new ArrayList<>();
     private static String clipboardBefore = "";
     private static String uploadedName = "";
+    private static String refusedName = "";
+    /** The mock answers the next upload with 403, as 0x0.st does when it blocks a client. */
+    private static volatile boolean refuseNext;
 
     private ScreenshotsSelfTest() {
     }
@@ -70,6 +74,7 @@ final class ScreenshotsSelfTest {
             Uploader.use(new ZeroXZeroHost(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/")));
             check.accept(true, "mock image host on 127.0.0.1:" + server.getAddress().getPort());
             clipboardBefore = mc.keyboardHandler.getClipboard();
+            ShotLibrary.setUploadsConfirmed(false);
             mc.player.setYRot(30);
             mc.player.setXRot(10);
         });
@@ -129,6 +134,14 @@ final class ScreenshotsSelfTest {
                 screen.press("upload");
             }
         });
+        then.then(30, mc -> {
+            check.accept(ScreenshotsScreen.asking() && uploads.isEmpty(), "the first upload asks once and uploads nothing yet");
+            shot.accept("22b-confirm");
+            ScreenshotsScreen screen = screen();
+            if (screen != null) {
+                screen.press("confirm:upload");
+            }
+        });
         then.then(60, mc -> {
             ShotLibrary.Upload upload = ShotLibrary.upload(uploadedName);
             check.accept(uploads.size() == 1, "one upload reached the mock host (" + uploads.size() + ")");
@@ -137,6 +150,26 @@ final class ScreenshotsSelfTest {
             check.accept(upload != null && upload.url().equals(mc.keyboardHandler.getClipboard()), "the link is on the clipboard");
             check.accept(Files.isRegularFile(ShotLibrary.store()), "uploads are saved in " + ShotLibrary.store());
             shot.accept("23-uploaded");
+            // A refused upload: an error line, nothing saved, no retry.
+            refuseNext = true;
+            for (ShotLibrary.Shot s : ShotLibrary.shots()) {
+                if (!s.name().equals(uploadedName) && refusedName.isEmpty()) {
+                    refusedName = s.name();
+                }
+            }
+            ScreenshotsScreen.pickForTest(List.of(refusedName));
+            ScreenshotsScreen screen = screen();
+            if (screen != null) {
+                screen.press("upload");
+            }
+        });
+        then.then(60, mc -> {
+            Uploader.Status status = Uploader.status(refusedName);
+            check.accept(!ScreenshotsScreen.asking(), "no second confirmation after the first");
+            check.accept(status != null && status.state() == Uploader.State.FAILED && ShotLibrary.upload(refusedName) == null,
+                    "a refused upload shows its error and keeps the shot local: " + (status == null ? "no status" : status.message()));
+            check.accept(refusals == 1, "the refused upload was tried once, not retried (" + refusals + ")");
+            shot.accept("23b-upload-refused");
         });
         then.then(10, mc -> {
             List<String> names = new ArrayList<>();
@@ -195,6 +228,10 @@ final class ScreenshotsSelfTest {
                 String path = exchange.getRequestURI().getPath();
                 if (!"POST".equals(exchange.getRequestMethod())) {
                     reply(exchange, 405, "");
+                } else if ("/".equals(path) && refuseNext) {
+                    refuseNext = false;
+                    refusals++;
+                    reply(exchange, 403, "Your client is blocked.");
                 } else if ("/".equals(path)) {
                     String text = new String(body, StandardCharsets.ISO_8859_1);
                     if (!text.contains("name=\"file\"") || !text.contains("\u0089PNG")) {
