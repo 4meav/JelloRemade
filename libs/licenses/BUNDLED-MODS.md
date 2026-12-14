@@ -1,8 +1,8 @@
 # Mods bundled with Jello
 
-Jello's jar carries the four performance mods below. (The Visuals page's mods, Continuity, Entity Texture Features, Nuit and Nuit Interop, are bundled the same way; their licences are next to this file.) Each performance mod is nested as its own jar (Fabric jar-in-jar under `META-INF/jars/`), **unmodified**, exactly as its authors published it on Modrinth.
+Jello ships the four performance mods below as separate jars next to its own jar (`build/libs/mods/`, listed in `bundled-mods.json`). (The Visuals page's mods, Continuity, Entity Texture Features, Nuit and Nuit Interop, and Baritone are shipped the same way; their licences are next to this file.) Each jar is **unmodified**, exactly as its authors published it on Modrinth. The launcher chooses which of them are loaded.
 - Jello does not change, shade, rename or rebuild any of them.
-- A copy you install in your `mods` folder always loads in place of the bundled one.
+- They are ordinary jars: you can replace one with another build of the same mod.
 - They are listed in Jello Settings › Performance. That page drives each mod's own config switches where the mod has them.
 
 | Mod | Version | Authors | Licence (full text here) | Source of this exact version |
@@ -20,7 +20,7 @@ Downloads: Modrinth, projects `AANobbMI` (Sodium), `gvQqBUqZ` (Lithium), `uXXizF
 - Sodium's licence (PolyForm Shield 1.0.0) is in `sodium-PolyForm-Shield-1.0.0.md`. Get Sodium itself from <https://modrinth.com/mod/sodium>.
 
 ## Lithium and ImmediatelyFast (LGPL-3.0)
-- You may swap in any other build of these libraries: put it in your `mods` folder and it loads in place of the bundled copy.
+- You may swap in any other build of these libraries: use it in place of the shipped jar.
 - The corresponding source of each bundled version is at the links above.
 
 ## Changed settings

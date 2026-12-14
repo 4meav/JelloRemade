@@ -1,16 +1,16 @@
 package com.mentalfrostbyte.jello.optivisuals;
 
+import com.mentalfrostbyte.jello.hooks.BundledMods;
 import com.mojang.logging.LogUtils;
 import java.util.HashSet;
 import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 
 /**
  * The Visuals page's rows that a mod does (lane M3). Continuity, Entity Texture Features and Nuit (with Nuit Interop)
- * ship inside Jello; CIT Resewn and Polytone do not, and work when the player installs them. Each row reads and writes
+ * ship with Jello as separate jars; CIT Resewn and Polytone do not, and work when the player installs them. Each row reads and writes
  * the mod's own config, so the mod's own screens (Sodium's video settings show Continuity's) stay in step.
  * <p>On the first start with a bundled copy, its features are turned off once, as vanilla looks; a copy the player
  * installed keeps its config. A mod whose config does not look as expected (another version) shows as "Using ..."
@@ -112,14 +112,9 @@ public final class VisualsMods {
         LOGGER.info("[Visuals] {}: first start with the bundled copy, its features start off", modId);
     }
 
-    /** Nested in Jello's jar (or a dev run, where the bundled mods are on the classpath instead). */
+    /** The copy Jello ships (a jar from the launcher's bundled mods, or a dev run, where they are on the classpath). */
     private static boolean bundled(String modId) {
-        FabricLoader loader = FabricLoader.getInstance();
-        if (loader.isDevelopmentEnvironment()) {
-            return true;
-        }
-        return loader.getModContainer(modId).flatMap(ModContainer::getContainingMod)
-                .map(container -> container.getMetadata().getId()).filter("sigma"::equals).isPresent();
+        return FabricLoader.getInstance().isDevelopmentEnvironment() || BundledMods.provided(modId);
     }
 
     // CIT Resewn (not bundled): its public config object, by name.

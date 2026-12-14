@@ -302,7 +302,7 @@ public class JelloSettingsScreen extends Screen {
                 UxStore::setPillToggles);
         notifications.rows.add(new Row(Kind.NOTE, "Toasts, chat lines and Do Not Disturb are in the Notifier module.", ""));
 
-        Category performance = this.category("Performance", "Speed-up mods built into Jello. Changes need a restart.");
+        Category performance = this.category("Performance", "Speed-up mods that come with Jello. Changes need a restart.");
         this.performance = performance;
         int besideRoom = this.contentRight - this.contentX - this.statsWidth() - this.textGap;
         this.statsBeside = this.descriptionFont.getWidth(performance.description) <= besideRoom
@@ -320,7 +320,7 @@ public class JelloSettingsScreen extends Screen {
             }
             performance.rows.add(row);
         }
-        performance.rows.add(new Row(Kind.NOTE, "Bundled unmodified. A copy in your mods folder loads instead.", ""));
+        performance.rows.add(new Row(Kind.NOTE, "Shipped unmodified. The launcher chooses which of them load.", ""));
         performance.footer = this.barUp + this.m(4, 8);
 
         Category visuals = this.category("Visuals", "OptiFine-style options. Resource packs made for OptiFine work too.");

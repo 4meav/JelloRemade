@@ -18,12 +18,12 @@
 - **Downloaded:** 2026-12-11, with the user's approval.
 
 ### How it is used
-- `compileOnly` + `include` (Fabric jar-in-jar, nested under `META-INF/jars/`), plus `localRuntime` so `runClient` loads it. `gradlew runClient -PnoBaritone` runs without it to test the fallback.
+- `compileOnly` plus `localRuntime` so `runClient` loads it. Since G1 it is not nested in the Jello jar: `gradlew bundledMods` copies it, unmodified, to `build/libs/mods/` (see "Separate jars (G1)" below). `gradlew runClient -PnoBaritone` runs without it to test the fallback.
 - Every `baritone.*` import lives in `com.mentalfrostbyte.jello.pathing.baritone`, which is class-loaded only after a runtime probe passes.
-- Nested mods load `IF_POSSIBLE`: on a Minecraft version Baritone doesn't support, the nested jar is skipped quietly and Sigma uses `FallbackPathing`. A `baritone` jar the user puts in `mods/` wins over ours (root mods first), which keeps the library replaceable.
+- Without Baritone loaded (switched off by the launcher, or the wrong Minecraft version) Sigma uses `FallbackPathing` (guide mode).
 
 ### LGPL-3.0 obligations for releases (MIGRATION_PLAN D10, research 07 §C.5.1)
-1. Ship this jar **unmodified** as a separate nested jar. Never shade, relocate or edit it, including its `fabric.mod.json`.
+1. Ship this jar **unmodified** as a separate jar. Never shade, relocate or edit it, including its `fabric.mod.json`.
 2. Put a prominent notice that Sigma uses Baritone under LGPL-3.0, plus `licenses/baritone-LGPL-3.0.txt` and `licenses/GPL-3.0.txt`, into the release jar (`META-INF/licenses/`) and on the download page.
 3. If the credits screen shows copyright notices, include Baritone's.
 4. Publish the corresponding source next to each release: the v1.20.0 tag's source archive (`baritone-1.20.0-sources.zip`), not only a link. Rebuild instructions: the reproducible Docker build in Baritone's `SETUP.md`.
@@ -33,12 +33,12 @@ Each jar was checked against its source's published SHA-512 at download time. `v
 
 | File | Source | Use | Shipped? |
 |---|---|---|---|
-| `sodium-fabric-0.9.4+mc26.3.jar` (1,918,734 B) | Modrinth, project `AANobbMI`, version `WpLMZKBh` | `compileOnly` for lane A's `@Pseudo` Sodium XRay hook; `-PwithSodium` adds it to `runClient` | Yes since lane F2 (below), nested via `include` |
+| `sodium-fabric-0.9.4+mc26.3.jar` (1,918,734 B) | Modrinth, project `AANobbMI`, version `WpLMZKBh` | `compileOnly` for lane A's `@Pseudo` Sodium XRay hook; `-PwithSodium` adds it to `runClient` | Yes since lane F2 (below), as a separate jar (G1) |
 | `dev/ViaFabricPlus-5.1.4.jar` (10,420,655 B) | Modrinth, project `rIC2XJV4`, version `SEqOLZ4C` | `-PwithVia` adds it to `runClient` to test the reflective Via integration | No |
 | `net.raphimc:MinecraftAuth:5.0.2` + `net.lenni0451.commons:{httpclient,gson}:1.9.2` | Maven Central (resolved by Gradle, not vendored) | Microsoft login in the alt manager (lane C2) | Yes, nested via `include` (LGPL-3.0 / MIT) |
 
 ## Bundled performance mods (lane F2), downloads approved by the user, 2026-12-13
-Each jar's SHA-512 matched Modrinth's at download time. The `.sha256` files hold the SHA-256 that `verifyVendoredLibs` checks on every build. The jars are nested **unmodified** (jar-in-jar, `include`): the nested copies in `build/libs/sigma-*.jar` are byte-identical to these files. Licences, authors and source links: `licenses/BUNDLED-MODS.md`. Jello Settings › Performance lists them.
+Each jar's SHA-512 matched Modrinth's at download time. The `.sha256` files hold the SHA-256 that `verifyVendoredLibs` checks on every build. The jars are shipped **unmodified** as separate jars (G1): the copies in `build/libs/mods/` are byte-identical to these files. Licences, authors and source links: `licenses/BUNDLED-MODS.md`. Jello Settings › Performance lists them.
 
 | File | Modrinth project / version | SHA-256 | Licence |
 |---|---|---|---|
@@ -48,11 +48,11 @@ Each jar's SHA-512 matched Modrinth's at download time. The `.sha256` files hold
 | `ImmediatelyFast-Fabric-1.17.1+26.3.jar` (99,586 B) | `5ZwdcRci` / `3MP9UR23` (1.17.1+26.3-fabric) | `4b346661cd0811d98a6df8c9faeb8fafd9326ab88248430e8bec845ef1ff6dca` | LGPL-3.0 (`licenses/immediatelyfast-LGPL-3.0.txt`) |
 
 - **Dev runs:** `-PwithPerfMods` (or `=all`) adds all four to `runClient`; `-PwithPerfMods=lithium,immediatelyfast` adds only those. `-PwithSodium` still adds Sodium alone. Without the flag, `runClient` runs without them (as before), so other lanes' captures don't change.
-- **A user's own copy wins:** a mod in `mods/` is a root mod and loads instead of the nested one (Fabric Loader picks root mods first), so each can be updated or replaced, which the LGPL asks for.
+- **Replaceable:** the jars are plain files, so each can be updated or replaced, which the LGPL asks for.
 - **One setting changed, not the jar:** `fabric.mod.json` sets `custom."lithium:options"."mixin.entity.collisions.movement": false`. Lithium's movement collision code replaces `Entity.collideBoundingBox` and skips our `EventBlockCollision` hook, which Jesus, AntiCactus and the Phase modes use.
 
 ## OptiFine-style visuals mods (lane M3), approved 2026-12-13
-Bundling approved by the integrator; the download approved by the user in M3's session. Each jar was checked against Modrinth's published SHA-512 at download; `verifyVendoredLibs` re-checks the `.sha256` files on every build. All four are **shipped unmodified**, nested jar-in-jar (`include`), and `localRuntime` so `runClient` has them (`-PnoVisualsMods` runs without). A copy the player puts in `mods/` wins over the nested one (root mods first). The Visuals page in Jello Settings drives their own config files (`com.mentalfrostbyte.jello.optivisuals.VisualsMods`); on the first start with a bundled copy their features are turned off once, as vanilla looks.
+Bundling approved by the integrator; the download approved by the user in M3's session. Each jar was checked against Modrinth's published SHA-512 at download; `verifyVendoredLibs` re-checks the `.sha256` files on every build. All four are **shipped unmodified**, as separate jars (G1), and `localRuntime` so `runClient` has them (`-PnoVisualsMods` runs without). The Visuals page in Jello Settings drives their own config files (`com.mentalfrostbyte.jello.optivisuals.VisualsMods`); on the first start with a bundled copy their features are turned off once, as vanilla looks.
 
 | File | Size | Licence | Modrinth (project / version) | Source of this exact version |
 |---|---|---|---|---|
@@ -61,5 +61,11 @@ Bundling approved by the integrator; the download approved by the user in M3's s
 | `nuit-fabric-1.0.0+mc26.3.jar` | 797,705 B | MIT (`licenses/nuit-MIT.txt`, the repo's LICENSE at the tag) | `YBz7DOs8` / `HWRWbb4u` | <https://github.com/FlashyReese/nuit/tree/mc26.3-1.0.0> |
 | `nuit-interop-fabric-1.0.0+mc26.3.jar` | 771,911 B | MIT (`licenses/nuit-interop-MIT.txt`) | `HpdHOPOp` / `Dda2CG1t` | <https://github.com/FlashyReese/nuit-interop/tree/mc26.3-1.0.0> |
 
-- **LGPL-3.0 (Continuity, ETF), as for Baritone above:** ship the jars unmodified as separate nested jars (never shade or edit them); keep the licence texts plus `licenses/GPL-3.0.txt` in `META-INF/licenses/`; publish the corresponding source (the commit/tag above, as an archive) next to each release.
+- **LGPL-3.0 (Continuity, ETF), as for Baritone above:** ship the jars unmodified as separate jars (never shade or edit them); keep the licence texts plus `licenses/GPL-3.0.txt` in `META-INF/licenses/`; publish the corresponding source (the commit/tag above, as an archive) next to each release.
 - **Not bundled:** CIT Resewn (Continuation is a beta fork) and Polytone (its licence forbids it). The page drives a CIT Resewn the player installed (`citresewn`) and shows "Using Polytone" when Polytone is there; otherwise both say "Needs ... / install it yourself".
+
+## Separate jars (G1)
+
+- The mods above (Baritone, the four performance mods, the four visuals mods) are **not** nested in the Jello jar. `gradlew bundledMods` (also part of `assemble` and `build`) copies the jars from `libs/` byte for byte to `build/libs/mods/` and writes `build/libs/mods/bundled-mods.json` (schema 1: id, file, version, sha256, size, license, licenseFile, category, title, description, homepage, defaultOn, requires). The same manifest is inside the Jello jar at `META-INF/jello/bundled-mods.json`.
+- Still nested: MinecraftAuth and the lenni0451 libraries (a hard dependency of the alt manager).
+- Jello runs with any of them absent. The launcher (or the player) puts the wanted jars in the mods folder, or passes them with `-Dfabric.addMods`.

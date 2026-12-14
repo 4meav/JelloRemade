@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.hooks.BundledMods;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
@@ -34,10 +35,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The performance mods bundled in Jello's jar (lane F2), for Jello Settings › Performance.
+ * The performance mods Jello ships (lane F2), for Jello Settings › Performance.
  * <p>
- * They are nested jar-in-jar, unmodified ({@code libs/licenses/BUNDLED-MODS.md}). Fabric Loader cannot skip a nested
- * mod from inside the game, so "off" is each mod's own config switches, written now for the next launch:
+ * They are separate jars next to the Jello jar, unmodified ({@code libs/licenses/BUNDLED-MODS.md}); the launcher decides
+ * which load, and a mod that is not loaded shows as "Not loaded". Fabric Loader cannot unload a mod from inside the
+ * game, so "off" here is each mod's own config switches, written now for the next launch:
  * <ul>
  *   <li>Lithium: every top-level {@code mixin.*} option off in {@code config/lithium.properties}.</li>
  *   <li>FerriteCore: every option off in {@code config/ferritecore.mixin.properties}.</li>
@@ -131,12 +133,12 @@ public final class PerformanceMods implements ClientModInitializer {
                 .collect(Collectors.joining(", "))).filter(s -> !s.isEmpty()).orElse(mod.bundledAuthors);
     }
 
-    /** True when the loaded copy is the user's own (from the mods folder), not the one nested in Jello. Release builds only. */
+    /** True when the loaded copy is the user's own (from the mods folder), not one of the jars Jello ships ({@link BundledMods}). Release builds only. */
     public static boolean userCopy(Mod mod) {
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
             return false;
         }
-        return container(mod).map(c -> c.getContainingMod().map(p -> !p.getMetadata().getId().equals("sigma")).orElse(true)).orElse(false);
+        return container(mod).isPresent() && !BundledMods.provided(mod.id);
     }
 
     public static boolean switchable(Mod mod) {
