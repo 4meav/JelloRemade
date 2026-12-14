@@ -2,7 +2,7 @@
 use crate::assets::{self, Assets, Jobs};
 use crate::backend::{self, Backend, Cmd, Ev, PlayHandle, PlayJob, Who};
 use crate::icons::Icons;
-use crate::screens::{accounts, home, launching, logs, settings, signin};
+use crate::screens::{accounts, home, launching, logs, mods, profiles, settings, signin};
 use crate::shell::{self, SidebarClick, SidebarData, SidebarProfile, ToolbarClick};
 use jello_auth::{AccountStore, MemorySecretStore, SecretStore};
 use jello_core::{Client, Paths, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
@@ -18,6 +18,8 @@ pub enum Screen {
     Settings,
     Logs,
     SignIn,
+    Profiles,
+    Mods,
 }
 
 impl Screen {
@@ -28,6 +30,8 @@ impl Screen {
             "settings" => Some(Screen::Settings),
             "logs" => Some(Screen::Logs),
             "signin" => Some(Screen::SignIn),
+            "profiles" => Some(Screen::Profiles),
+            "mods" => Some(Screen::Mods),
             _ => None,
         }
     }
@@ -126,6 +130,8 @@ pub struct Launcher {
     pub snapshot: bool,
     /// `JELLO_DEV_MOCK_AUTH` (needs `--features mock`): scenario for the local mock server.
     pub mock_auth: Option<String>,
+    pub profiles_ui: profiles::ProfilesState,
+    pub mods_ui: mods::ModsState,
     hidden_by_us: bool,
     motion_applied: bool,
     /// `--autoplay`: press Play once on the first frame.
@@ -191,6 +197,8 @@ impl Launcher {
             accounts_open: false,
             snapshot,
             mock_auth,
+            profiles_ui: profiles::ProfilesState::new(),
+            mods_ui: mods::ModsState::new(),
             hidden_by_us: false,
             motion_applied: false,
             autoplay: false,
@@ -231,6 +239,11 @@ impl Launcher {
             Who::Account(a) => (a.name, "Microsoft account".into()),
             Who::None => ("Not signed in".into(), "Sign in to play".into()),
         }
+    }
+
+    /// The native "pick a mod .jar" dialog, off the UI thread (see `Backend::pick_mod_file`).
+    pub fn pick_mod_file(&self) -> std::sync::mpsc::Receiver<Option<PathBuf>> {
+        self.backend.pick_mod_file()
     }
 
     /// Press Play: start the flow and show the Launching screen.
@@ -352,13 +365,15 @@ impl Launcher {
     pub fn select_profile(&mut self, id: &str) {
         if self.profiles.select(id).is_ok() {
             self.logs.reset_for_profile();
+            self.profiles_ui.open_edit();
         }
     }
 
-    /// Where a sidebar nav click goes. Play, and Logs when the dev row is shown.
+    /// Where a sidebar nav click goes. Play, Mods, and Logs when the dev row is shown.
     pub fn nav_target(&self, i: usize) -> Option<Screen> {
         match i {
             0 => Some(if self.play.as_ref().is_some_and(|p| p.preparing()) { Screen::Launching } else { Screen::Home }),
+            4 => Some(Screen::Mods),
             5 => Some(Screen::Logs),
             _ => None,
         }
@@ -388,13 +403,20 @@ impl Launcher {
     pub fn sidebar(&mut self, ui: &mut Ui, active: Option<usize>, animate: bool, new_profile: bool) -> Option<Screen> {
         let data = self.sidebar_data();
         let opts = shell::SidebarOpts { active, animate, new_profile, dev_nav: self.dev_nav, data: &data };
-        let SidebarClick { nav, profile, account } = shell::sidebar(ui, &self.icons, &opts);
+        let SidebarClick { nav, profile, edit, new_profile: new_clicked, account } = shell::sidebar(ui, &self.icons, &opts);
         if account {
             self.accounts_open = !self.accounts_open;
         }
-        if let Some(i) = profile {
+        if let Some(i) = profile.or(edit) {
             let id = self.profiles.list()[i].id.clone();
             self.select_profile(&id);
+        }
+        if new_clicked {
+            self.profiles_ui.open_new(self.profiles.list().len());
+            return Some(Screen::Profiles);
+        }
+        if edit.is_some() {
+            return Some(Screen::Profiles);
         }
         nav.and_then(|i| self.nav_target(i))
     }
@@ -448,6 +470,9 @@ impl App for Launcher {
             if self.screen == Screen::Logs {
                 self.logs.dirty = true;
             }
+            if self.screen == Screen::Mods {
+                self.mods_ui.dirty = true;
+            }
         }
         let go = match self.screen {
             Screen::Home => home::draw(self, ui),
@@ -455,6 +480,8 @@ impl App for Launcher {
             Screen::Settings => settings::draw(self, ui),
             Screen::Logs => logs::draw(self, ui),
             Screen::SignIn => signin::draw(self, ui),
+            Screen::Profiles => profiles::draw(self, ui),
+            Screen::Mods => mods::draw(self, ui),
         };
         if let Some(s) = go {
             self.screen = s;

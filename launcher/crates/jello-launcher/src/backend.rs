@@ -93,6 +93,21 @@ impl Backend {
         SignInHandle { events: rx, task }
     }
 
+    /// Run the native "pick a mod jar" dialog on its own thread (it blocks until the user answers).
+    /// The answer comes back on the channel; the window loop is woken so it gets read.
+    pub fn pick_mod_file(&self) -> mpsc::Receiver<Option<std::path::PathBuf>> {
+        let (tx, rx) = mpsc::channel();
+        let waker = self.waker.clone();
+        std::thread::spawn(move || {
+            let picked = rfd::FileDialog::new().set_title("Add a mod file").add_filter("Mod (.jar)", &["jar"]).pick_file();
+            let _ = tx.send(picked);
+            if let Some(w) = waker {
+                w.wake();
+            }
+        });
+        rx
+    }
+
     pub fn play(&self, job: PlayJob) -> PlayHandle {
         let (tx, rx) = mpsc::channel();
         let (ctx, crx) = tokio::sync::mpsc::unbounded_channel();

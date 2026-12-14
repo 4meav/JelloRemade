@@ -62,6 +62,10 @@ pub struct SidebarClick {
     pub profile: Option<usize>,
     /// The account card at the bottom was clicked (opens the accounts popup).
     pub account: bool,
+    /// The pencil on a profile row was clicked (index into `SidebarData::profiles`).
+    pub edit: Option<usize>,
+    /// "+ New profile" was clicked.
+    pub new_profile: bool,
 }
 
 pub struct SidebarOpts<'a> {
@@ -118,14 +122,33 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts) -> SidebarClick {
             }
             ui.rect(Rect::new(r.x + 12.0, r.y + 12.5, 9.0, 9.0), &BoxStyle::solid(Color::hex(p.dot)).radius(4.5));
             ui.text(Rect::new(r.x + 32.0, r.y, w - 60.0 - 28.0, r.h), &p.name, &TextStyle::new(14.0, WHITE).ellipsis());
-            ui.text(Rect::new(r.x, r.y, w - 12.0, r.h), p.mode, &TextStyle::new(12.0, Color::white(0.62)).align(Align::Right));
+            if resp.hovered {
+                // the mode label gives way to a pencil that opens the profile editor
+                let b = Rect::new(r.right() - 12.0 - 24.0, r.y + 5.0, 24.0, 24.0);
+                let pid = id.with("edit");
+                let pr = ui.interact(pid, b);
+                let ph = ui.hover_t(pid, pr.hovered);
+                ui.rect(b, &BoxStyle::solid(Color::white(0.16 * ph)).radius(12.0));
+                ui.icon(&ic.pencil, b, 14.0, Color::white(0.7 + 0.3 * ph));
+                if pr.clicked {
+                    clicked.edit = Some(i);
+                    continue;
+                }
+            } else {
+                ui.text(Rect::new(r.x, r.y, w - 12.0, r.h), p.mode, &TextStyle::new(12.0, Color::white(0.62)).align(Align::Right));
+            }
             if resp.clicked {
                 clicked.profile = Some(i);
             }
         }
         if o.new_profile && fit > o.data.profiles.len() {
             let r = Rect::new(x, y + o.data.profiles.len() as f32 * 34.0, w, 34.0);
-            ui.text(Rect::new(r.x + 12.0, r.y, w, r.h), "+ New profile", &TextStyle::new(14.0, Color::white(0.75)));
+            let id = Id::new("new-profile");
+            let resp = ui.interact(id, r);
+            let h = ui.hover_t(id, resp.hovered);
+            ui.rect(r, &BoxStyle::solid(Color::white(0.07 * h)).radius(11.0));
+            ui.text(Rect::new(r.x + 12.0, r.y, w, r.h), "+ New profile", &TextStyle::new(14.0, Color::white(0.75 + 0.2 * h)));
+            clicked.new_profile = resp.clicked;
         }
         // account card
         let card = Rect::new(x, rect.bottom() - 17.0 - 55.0, w, 55.0);
