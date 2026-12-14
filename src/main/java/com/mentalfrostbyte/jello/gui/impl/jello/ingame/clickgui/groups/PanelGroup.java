@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups;
 
+import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels.ModListView;
@@ -25,6 +26,14 @@ public class PanelGroup extends AnimatedIconPanel {
     public int field21198;
     private int field21199;
     private final List<Class9476> field21200 = new ArrayList<>();
+    /**
+     * The panel's slot {x, y, width, height} while the window is too small for the 200x320 grid (ClickGuiScreen sets
+     * it each frame), or null. The panel then sits in that slot and cannot be dragged; its own place is kept and saved.
+     */
+    public int[] compactSlot;
+    private int homeX;
+    private int homeY;
+    private boolean homeKept;
 
     public PanelGroup(CustomGuiScreen var1, String var2, int var3, int var4, ModuleCategory category) {
         super(var1, var2, var3, var4, 200, 350, true);
@@ -52,24 +61,56 @@ public class PanelGroup extends AnimatedIconPanel {
     }
 
     @Override
+    public JsonObject toConfigWithExtra(JsonObject config) {
+        JsonObject saved = super.toConfigWithExtra(config);
+        if (this.homeKept && saved.has("x")) {
+            saved.addProperty("x", this.homeX);
+            saved.addProperty("y", this.homeY);
+        }
+        return saved;
+    }
+
+    @Override
+    public void loadConfig(JsonObject config) {
+        super.loadConfig(config);
+        this.homeKept = false;
+    }
+
+    @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
+        int[] slot = this.compactSlot;
+        if (slot == null && this.homeKept) {
+            this.homeKept = false;
+            this.setXA(this.homeX);
+            this.setYA(this.homeY);
+            this.field21197 = this.homeX;
+            this.field21198 = this.homeY;
+        }
+
         if (!(this.field21195 >= 1.0F)) {
             this.method13215(false);
             this.field20909 = false;
+        } else if (slot != null) {
+            if (!this.homeKept) {
+                this.homeX = this.getXA();
+                this.homeY = this.getYA();
+                this.homeKept = true;
+            }
+            this.field21197 = slot[0];
+            this.field21198 = slot[1];
+            this.method13215(false);
         } else {
             this.field21197 = this.getXA();
             this.field21198 = this.getYA();
             this.method13215(true);
         }
 
-        float var5 = 200.0F;
-        float var6 = 320.0F;
-        float var7 = 0.7F;
-        float var8 = 0.1F;
-        int var9 = (int) (200.0F + 140.0F * (1.0F - this.field21195));
-        int var10 = (int) (320.0F + 320.0F * 0.1F * (1.0F - this.field21195));
+        float baseW = slot != null ? slot[2] : 200.0F;
+        float baseH = slot != null ? slot[3] : 320.0F;
+        int var9 = (int) (baseW + 140.0F * (1.0F - this.field21195));
+        int var10 = (int) (baseH + 320.0F * 0.1F * (1.0F - this.field21195));
         int var11 = this.field21198;
-        int var12 = (int) ((float) this.field21197 - ((float) var9 - 200.0F) / 2.0F + 0.5F);
+        int var12 = (int) ((float) this.field21197 - ((float) var9 - baseW) / 2.0F + 0.5F);
         if (this.field21195 < 1.0F) {
             if (var12 < 0) {
                 var12 = 0;

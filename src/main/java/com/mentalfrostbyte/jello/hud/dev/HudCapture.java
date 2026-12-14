@@ -66,6 +66,8 @@ public final class HudCapture {
     private static final boolean STATS = "stats".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
     /** SIGMA_HUD_CAPTURE_MODE=resize: the HUD editor's resizing and its "Reset to Jello defaults" confirm. */
     private static final boolean RESIZE = "resize".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
+    /** SIGMA_HUD_CAPTURE_MODE=clickgui: the Click GUI (fitting small windows) and the Text element's default place. */
+    private static final boolean CLICKGUI = "clickgui".equalsIgnoreCase(System.getenv("SIGMA_HUD_CAPTURE_MODE"));
     private static final String WORLD = "m6-hud-capture";
     private static final String[] JELLO_MODULES = {
             "TabGUI", "ActiveMods", "MiniMap", "KeyStrokes", "Compass", "Coords", "Info HUD", "AutoRespawn", "ChatCleaner", "NoHurtCam"};
@@ -169,6 +171,8 @@ public final class HudCapture {
                         buildStatsScenario(mc);
                     } else if (RESIZE) {
                         buildResizeScenario(mc);
+                    } else if (CLICKGUI) {
+                        buildClickGuiScenario(mc);
                     } else {
                         buildScenario(mc);
                     }
@@ -995,6 +999,68 @@ public final class HudCapture {
             report("Reset to Jello defaults left every element at its default", moved == 0 ? List.of() : List.of(moved + " element(s) still have a saved layout"));
         }));
         STEPS.add(new Step(9600, () -> hostEscape(mc)));
+    }
+
+    private static List<com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.PanelGroup> clickGuiPanels() {
+        List<com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.PanelGroup> panels = new java.util.ArrayList<>();
+        if (SigmaScreenHost.current() != null
+                && SigmaScreenHost.current().getRoot() instanceof com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen root) {
+            for (com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen child : root.getChildren()) {
+                if (child instanceof com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.PanelGroup panel) {
+                    panels.add(panel);
+                }
+            }
+        }
+        return panels;
+    }
+
+    private static void buildClickGuiScenario(Minecraft mc) {
+        STEPS.add(new Step(200, HudLayoutStore::resetAll));
+        STEPS.add(new Step(1000, () -> mc.gui.setScreen(new com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder(
+                net.minecraft.network.chat.Component.literal("Click GUI")))));
+        STEPS.add(new Step(3500, () -> {
+            List<String> outside = new java.util.ArrayList<>();
+            List<com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.PanelGroup> panels = clickGuiPanels();
+            int w = mc.getWindow().getScreenWidth();
+            int h = mc.getWindow().getScreenHeight();
+            for (var panel : panels) {
+                Client.logger.info("HUD capture: panel {} at {},{} size {}x{} in {}x{}", panel.getCategory(),
+                        panel.getXA(), panel.getYA(), panel.getWidthA(), panel.getHeightA(), w, h);
+                if (panel.getXA() < 0 || panel.getYA() < 0 || panel.getXA() + panel.getWidthA() > w || panel.getYA() + panel.getHeightA() > h) {
+                    outside.add(panel.getCategory().name());
+                }
+            }
+            if (panels.isEmpty()) {
+                outside.add("no Click GUI panels found");
+            }
+            report("Every Click GUI panel is inside the window", outside);
+        }));
+        STEPS.add(new Step(3600, () -> capture(mc, "clickgui")));
+        // each list scrolled to its end, to show the rest of every category is reachable
+        STEPS.add(new Step(3900, () -> {
+            for (var panel : clickGuiPanels()) {
+                panel.modListView.method13512(9999);
+            }
+        }));
+        STEPS.add(new Step(4900, () -> capture(mc, "clickgui_scrolled")));
+        STEPS.add(new Step(5100, () -> {
+            for (var panel : clickGuiPanels()) {
+                panel.modListView.method13512(0);
+                if (panel.getCategory() == com.mentalfrostbyte.jello.module.data.ModuleCategory.MOVEMENT) {
+                    for (Module module : Client.getInstance().moduleManager.getModuleMap().values()) {
+                        if (module.getCategoryBasedOnMode() == panel.getCategory()) {
+                            panel.method13508(module);
+                            break;
+                        }
+                    }
+                }
+            }
+        }));
+        STEPS.add(new Step(6600, () -> capture(mc, "clickgui_settings")));
+        STEPS.add(new Step(7000, () -> mc.gui.setScreen(null)));
+        STEPS.add(new Step(7600, HudEditorScreen::open));
+        STEPS.add(new Step(9000, () -> capture(mc, "hud_editor_text")));
+        STEPS.add(new Step(9400, () -> hostEscape(mc)));
     }
 
     private static void hostEscape(Minecraft mc) {

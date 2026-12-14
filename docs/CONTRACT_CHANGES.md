@@ -741,3 +741,18 @@ The integrator's task, from the approved mockup (Jello Settings: Visuals). New M
 - **Bundled mods, `build.gradle` (integrator's file; integrator-approved, downloads user-approved):** a separate, commented "M3" block in `dependencies` nests Continuity 3.0.1+26.3, Entity Texture Features 7.2.9 and Nuit + Nuit Interop 1.0.0+mc26.3 (`compileOnly` + `include` + `localRuntime`, `-PnoVisualsMods` runs without them), and the four jars join `vendoredJars` for the SHA-256 check. Jars, `.sha256`, licence texts and sources are in `libs/` (see `libs/README.md`). F2's Sodium/Lithium/FerriteCore/ImmediatelyFast block is separate; the integrator merges the two.
 - **Visuals rows driven by mods:** Connected textures (Continuity; a switch now, not Off/Fast/Fancy, since Continuity has no levels), Random mob textures (ETF), Emissive textures (Continuity and ETF), Custom sky (Nuit). Each reads and writes the mod's own config, so its own screens agree. On the first start with a bundled copy, its features are turned off once (parity); a copy the player installed keeps its config. CIT Resewn (player-installed) is driven by reflection on its public config; Polytone shows "Using Polytone" only. Otherwise these rows say "Needs CIT Resewn / install it yourself" and "Needs Polytone / install it yourself".
 - **With Sodium 0.9.4 (`-PwithSodium`), checked in-game:** Continuity, ETF, Nuit and Nuit Interop load with no mixin errors; Continuity also lists its two options in Sodium's video settings (same config, so they agree with the page). Connected textures, Natural textures, Better grass and Dynamic lights work unchanged (Sodium meshes through FRAPI and its light cache calls vanilla `LightCoordsUtil.getLightCoords`, which M3 hooks). Clear water needed one more hook: `visuals.SodiumFluidVisualsMixin` (`@Pseudo`, skipped without Sodium) wraps `ColorARGB.toABGR` in Sodium's `DefaultFluidRenderer.updateQuad`.
+## CR-M6-11: the Jello Click GUI fits small windows; Text element's default place (M6, 2026-12-13; the integrator's task)
+
+- **Click GUI (C1's files, `ClickGuiScreen`, `PanelGroup`).** A window smaller than the 1.16 grid of 200x320 panels
+  (right edge 860, bottom 680; Minecraft's default 854x480 cut the second row off under its title bars) now gets a
+  compact grid: the panels are laid out again, centred with a 12 px margin and 10 px gaps, at most 200x320 and shorter
+  to fit (223 px at 854x480: the title bar and about five module rows, the rest scrolling inside the panel as before).
+  Four columns while a panel can stay 150 wide, else two. `ClickGuiScreen.layoutCompactGrid` sets
+  `PanelGroup.compactSlot` each frame; a panel with a slot sits in it and cannot be dragged, and keeps saving its own
+  (dragged) place, which it takes back once the window is large enough again. Windows that hold the 1.16 grid
+  (1280x720 and up) have no slot: same sizes, positions and dragging as before, pixel for pixel. The settings popup
+  grows from the compact panel the same way.
+- **`TextElement` (M6)** defaults to the middle of the right edge instead of 150 px above the hotbar centre, where it
+  covered M1's Speedometer at 854x480 (Armor, Saturation, Cooldowns and the Speedometer crowd that spot). Saved
+  `hud.json` layouts keep where the user put it.
+- `HudCapture` gains `SIGMA_HUD_CAPTURE_MODE=clickgui` (dev only).

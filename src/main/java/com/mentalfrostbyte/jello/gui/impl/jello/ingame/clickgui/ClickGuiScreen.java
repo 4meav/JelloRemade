@@ -40,6 +40,8 @@ public class ClickGuiScreen extends Screen {
     private static boolean animationStarted;
     private static boolean animationCompleted;
     private final Map<ModuleCategory, PanelGroup> categoryPanels = new HashMap<>();
+    /** The panels in grid order (left to right, then the second row). */
+    private final List<PanelGroup> gridPanels = new ArrayList<>();
     public MusicPlayer musicPlayer;
     public BrainFreezeOverlay brainFreeze;
     public ConfigScreen configButton;
@@ -61,6 +63,7 @@ public class ClickGuiScreen extends Screen {
             if (!this.categoryPanels.containsKey(category)) {
                 PanelGroup clickGUIPanels = new PanelGroup(this, category.name(), x, y, category);
                 this.categoryPanels.put(category, clickGUIPanels);
+                this.gridPanels.add(clickGUIPanels);
                 this.addToList(clickGUIPanels);
 
                 x += clickGUIPanels.getWidthA() + 10;
@@ -211,9 +214,51 @@ public class ClickGuiScreen extends Screen {
         });
     }
 
+    /** Right and bottom edge of the 1.16 grid of 200x320 panels (four columns from x 30, the second row at y 360). */
+    private static final int GRID_RIGHT = 860;
+    private static final int GRID_BOTTOM = 680;
+    private static final int COMPACT_MARGIN = 12;
+    private static final int COMPACT_GAP = 10;
+    /** A panel's title bar plus two module rows: the shortest a compact panel gets. */
+    private static final int COMPACT_MIN_HEIGHT = 120;
+
+    /**
+     * Fits the panels into windows smaller than the 1.16 grid (Minecraft's default 854x480 cut the second row off
+     * below its title bars): the grid is laid out again, centred, with panels at most 200x320 and shorter to fit, each
+     * list scrolling inside its panel. Four columns while panels can stay at least 150 wide, else two. Windows that
+     * hold the 1.16 grid keep it, with the panels where the user dragged them.
+     */
+    private void layoutCompactGrid() {
+        int count = this.gridPanels.size();
+        boolean fits = this.getWidthA() >= GRID_RIGHT && this.getHeightA() >= GRID_BOTTOM;
+        if (fits || count == 0) {
+            for (PanelGroup panel : this.gridPanels) {
+                panel.compactSlot = null;
+            }
+            return;
+        }
+
+        int cols = Math.min(count, 4);
+        if ((this.getWidthA() - COMPACT_MARGIN * 2 - COMPACT_GAP * (cols - 1)) / cols < 150) {
+            cols = Math.min(count, 2);
+        }
+        int rows = (count + cols - 1) / cols;
+        int width = Math.min(200, (this.getWidthA() - COMPACT_MARGIN * 2 - COMPACT_GAP * (cols - 1)) / cols);
+        int height = Math.max(COMPACT_MIN_HEIGHT, Math.min(320, (this.getHeightA() - COMPACT_MARGIN * 2 - COMPACT_GAP * (rows - 1)) / rows));
+        int left = (this.getWidthA() - (width * cols + COMPACT_GAP * (cols - 1))) / 2;
+        int top = Math.max(0, (this.getHeightA() - (height * rows + COMPACT_GAP * (rows - 1))) / 2);
+        for (int i = 0; i < count; i++) {
+            int col = i % cols;
+            int row = i / cols;
+            this.gridPanels.get(i).compactSlot = new int[]{
+                    left + col * (width + COMPACT_GAP), top + row * (height + COMPACT_GAP), width, height};
+        }
+    }
+
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
         this.refreshProfileSwitcher();
+        this.layoutCompactGrid();
         this.musicPlayer.setSelfVisible(this.musicPlayer.getWidthA() < this.getWidthA() && this.musicPlayer.getHeightA() < this.getHeightA());
         super.updatePanelDimensions(newHeight, newWidth);
         // The blur ramps in over the first half of the open (the old code reached full blur at 25% of the curve).
