@@ -17,7 +17,7 @@ import org.newdawn.slick.TrueTypeFont;
  * Jello Settings' Visuals page (lane M3), as the approved mockup draws it: two columns of one-line rows (Textures; Sky
  * and light), each with an Off/Fast/Fancy switch or a toggle at its right, then the Animated textures chips and a note.
  * <p>Rows of the options written for this client ({@link VisualsPrefs}) always work. Rows a mod does ({@link VisualsMods})
- * are switches while that mod is there: Continuity, ETF and Nuit ship inside Jello; CIT Resewn and Polytone say "Needs
+ * are switches while that mod is there: Continuity, ETF and Nuit ship with Jello (separate jars); CIT Resewn and Polytone say "Needs
  * ... / install it yourself" until the player adds them. A mod there without a switch (Polytone, or a version whose
  * options Jello does not know) says "Using ...".
  * <p>Sizes run from Minecraft's default 854x480 window ({@code k} = 0) to 1920x1080 and up ({@code k} = 1), as the

@@ -4,7 +4,8 @@
 	"plugin": "com.mentalfrostbyte.jello.hooks.CompatMixinPlugin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"sodium.SodiumBlockRenderContextMixin"
+		"sodium.SodiumBlockRenderContextMixin",
+		"sodium.SodiumFluidVisualsMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

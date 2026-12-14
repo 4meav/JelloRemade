@@ -64,16 +64,15 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// W1: vendored official Baritone (LGPL-3.0, unmodified). API compile-time only; nested as jar-in-jar.
-	// A user-installed `baritone` jar in mods/ wins over the nested one (Fabric Loader root-mod priority).
+	// W1: vendored official Baritone (LGPL-3.0, unmodified). API compile-time only. G1: shipped as a separate jar
+	// (task `bundledMods`), not nested: the launcher decides whether it loads, and Jello falls back to guide mode without it.
 	compileOnly ':baritone-api-fabric:1.20.0'
-	include ':baritone-api-fabric:1.20.0'
 	if (!project.hasProperty('noBaritone')) {
 		localRuntime ':baritone-api-fabric:1.20.0'   // dev runClient only; `-PnoBaritone` tests the fallback
 	}
 
-	// F2: performance mods bundled unmodified as jar-in-jar (licences and sources: libs/licenses/BUNDLED-MODS.md).
-	// A user-installed copy in mods/ always loads instead (Fabric Loader force-loads root mods over nested ones).
+	// F2: performance mods, shipped unmodified (licences and sources: libs/licenses/BUNDLED-MODS.md). G1: as separate jars
+	// next to the Jello jar (task `bundledMods`), not nested; Jello runs with any of them absent.
 	// Sodium is also compile-only for lane A's @Pseudo XRay/RenderBlocks hook.
 	// Dev runClient loads none of them by default (V's parity shots stay vanilla); `-PwithPerfMods` loads all four,
 	// `-PwithPerfMods=lithium,immediatelyfast` some; `-PwithSodium` still loads Sodium alone.
@@ -91,7 +90,6 @@ dependencies {
 		perfModsInDev += 'sodium'
 	}
 	perfMods.each { id, notation ->
-		include notation
 		if (id in perfModsInDev) {
 			localRuntime notation
 		}
@@ -105,13 +103,12 @@ dependencies {
 	// ---- M3: OptiFine-style visuals mods (integrator-approved 2026-12-13; downloads user-approved, sha512 checked) ----
 	// Continuity 3.0.1+26.3 (LGPL-3.0): connected + emissive block textures. Entity Texture Features 7.2.9 (LGPL-3.0):
 	// random mob + emissive entity textures. Nuit + Nuit Interop 1.0.0+mc26.3 (MIT): custom skies, OptiFine sky packs.
-	// Unmodified Modrinth jars nested jar-in-jar; a user-installed copy in mods/ wins (root mods first). compileOnly for
-	// the Visuals page's bridges (loaded only when the mod is present); localRuntime so runClient has them.
+	// Unmodified Modrinth jars, shipped as separate jars (G1, task `bundledMods`). compileOnly for the Visuals page's
+	// bridges (loaded only when the mod is present); localRuntime so runClient has them.
 	// `-PnoVisualsMods` runs without them (the page then says "Needs ...").
 	[':continuity:3.0.1+26.3', ':entity_texture_features:7.2.9-26.3-fabric', ':nuit-fabric:1.0.0+mc26.3',
 			':nuit-interop-fabric:1.0.0+mc26.3'].each { mod ->
 		compileOnly mod
-		include mod
 		if (!project.hasProperty('noVisualsMods')) {
 			localRuntime mod
 		}
@@ -150,9 +147,82 @@ java {
 	targetCompatibility = JavaVersion.VERSION_25
 }
 
-// W1: LGPL-3.0 notice for the nested Baritone jar (research 07 §C.5.1). F2: the bundled mods' licences and notice.
+// ---- G1: bundled mods as separate jars ----
+// The third-party mods Jello ships are NOT nested in the Jello jar (Fabric cannot switch a nested mod off). `bundledMods`
+// copies the unmodified jars from libs/ (byte for byte, SHA-256 checked) to build/libs/mods/ and writes
+// build/libs/mods/bundled-mods.json, which the launcher reads to list its per-profile switches and to pick the files to
+// put in a profile's mods folder (or pass to -Dfabric.addMods). The same manifest is inside the Jello jar at
+// META-INF/jello/bundled-mods.json so Jello can tell its own copies from ones the player installed.
+// Not listed here (still nested): MinecraftAuth and its lenni0451 deps, which Jello's alt manager needs.
+// Fields: id (Fabric mod id, checked against the jar's fabric.mod.json), file (name in build/libs/mods/), version (from the
+// jar), sha256, size, license (SPDX), licenseFile (in the Jello jar under META-INF/licenses/), category, title,
+// description, homepage, defaultOn (what Jello shipped before: loaded), requires (mod ids that must be loaded with it).
+def bundledModList = [
+	[id: 'sodium', file: 'sodium-fabric-0.9.4+mc26.3.jar', title: 'Sodium', category: 'performance', license: 'LicenseRef-PolyForm-Shield-1.0.0',
+		licenseFile: 'sodium-PolyForm-Shield-1.0.0.md', description: 'Draws the world much faster', homepage: 'https://modrinth.com/mod/sodium'],
+	[id: 'lithium', file: 'lithium-fabric-0.26.6+mc26.3.jar', title: 'Lithium', category: 'performance', license: 'LGPL-3.0-only',
+		licenseFile: 'lithium-LGPL-3.0.txt', description: 'Faster game logic in singleplayer', homepage: 'https://modrinth.com/mod/lithium'],
+	[id: 'ferritecore', file: 'ferritecore-9.0.0-fabric.jar', title: 'FerriteCore', category: 'performance', license: 'MIT',
+		licenseFile: 'ferritecore-MIT.txt', description: 'Uses less memory', homepage: 'https://modrinth.com/mod/ferrite-core'],
+	[id: 'immediatelyfast', file: 'ImmediatelyFast-Fabric-1.17.1+26.3.jar', title: 'ImmediatelyFast', category: 'performance',
+		license: 'LGPL-3.0-or-later', licenseFile: 'immediatelyfast-LGPL-3.0.txt', description: 'Faster HUD, text and map drawing',
+		homepage: 'https://modrinth.com/mod/immediatelyfast'],
+	[id: 'baritone', file: 'baritone-api-fabric-1.20.0.jar', title: 'Baritone', category: 'pathing', license: 'LGPL-3.0-only',
+		licenseFile: 'baritone-LGPL-3.0.txt', description: 'Automatic pathfinding for Goto; without it Goto only shows a guide arrow',
+		homepage: 'https://github.com/cabaletta/baritone'],
+	[id: 'continuity', file: 'continuity-3.0.1+26.3.jar', title: 'Continuity', category: 'visuals', license: 'LGPL-3.0-only',
+		licenseFile: 'continuity-LGPL-3.0.txt', description: 'Connected and emissive block textures', homepage: 'https://modrinth.com/mod/continuity'],
+	[id: 'entity_texture_features', file: 'entity_texture_features-7.2.9-26.3-fabric.jar', title: 'Entity Texture Features', category: 'visuals',
+		license: 'LGPL-3.0-only', licenseFile: 'entity_texture_features-LGPL-3.0.txt', description: 'Random and emissive mob textures',
+		homepage: 'https://modrinth.com/mod/entitytexturefeatures'],
+	[id: 'nuit', file: 'nuit-fabric-1.0.0+mc26.3.jar', title: 'Nuit', category: 'visuals', license: 'MIT',
+		licenseFile: 'nuit-MIT.txt', description: 'Custom skies', homepage: 'https://modrinth.com/mod/nuit'],
+	[id: 'nuit_interop', file: 'nuit-interop-fabric-1.0.0+mc26.3.jar', title: 'Nuit Interop', category: 'visuals', license: 'MIT',
+		licenseFile: 'nuit-interop-MIT.txt', description: 'Lets Nuit read OptiFine and MCPatcher sky packs', homepage: 'https://modrinth.com/mod/nuit-interop',
+		requires: ['nuit']],
+]
+def bundledModsDir = layout.buildDirectory.dir('libs/mods')
+def bundledModsFiles = bundledModList.collect { file("libs/${it.file}") }
+def bundledMods = tasks.register('bundledMods') {
+	group = 'build'
+	description = 'Copies the unmodified bundled mod jars to build/libs/mods/ with bundled-mods.json (G1).'
+	dependsOn verifyVendoredLibs
+	inputs.files(bundledModsFiles)
+	inputs.property('bundledModList', bundledModList.toString())
+	outputs.dir(bundledModsDir)
+	doLast {
+		def out = bundledModsDir.get().asFile
+		if (out.exists()) {
+			out.deleteDir()
+		}
+		out.mkdirs()
+		def entries = bundledModList.collect { mod ->
+			def src = bundledModsFiles[bundledModList.indexOf(mod)]
+			def dest = new File(out, mod.file)
+			java.nio.file.Files.copy(src.toPath(), dest.toPath())
+			def sha = java.security.MessageDigest.getInstance('SHA-256').digest(dest.bytes).encodeHex().toString()
+			def meta
+			new java.util.zip.ZipFile(dest).withCloseable { zip ->
+				meta = new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('fabric.mod.json')), 'UTF-8')
+			}
+			if (meta.id != mod.id) {
+				throw new GradleException("${mod.file} has mod id '${meta.id}', expected '${mod.id}'")
+			}
+			[id: mod.id, file: mod.file, version: meta.version, sha256: sha, size: dest.length(), license: mod.license, licenseFile: mod.licenseFile,
+				category: mod.category, title: mod.title, description: mod.description, homepage: mod.homepage, defaultOn: true,
+				requires: mod.requires ?: []]
+		}
+		new File(out, 'bundled-mods.json').setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(
+				[schema: 1, mods: entries])) + '\n', 'UTF-8')
+	}
+}
+tasks.named('assemble') { dependsOn bundledMods }
+
+// W1: LGPL-3.0 notice for the Baritone jar (research 07 §C.5.1). F2: the bundled mods' licences and notice.
 jar {
+	dependsOn bundledMods
 	from('libs/licenses') { into 'META-INF/licenses' }
+	from(bundledModsDir.map { it.file('bundled-mods.json') }) { into 'META-INF/jello' }
 }
 
 test {

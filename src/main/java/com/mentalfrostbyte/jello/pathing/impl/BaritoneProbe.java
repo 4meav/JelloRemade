@@ -39,7 +39,7 @@ public final class BaritoneProbe {
         }
         Optional<ModContainer> container = loader.getModContainer("baritone");
         if (container.isEmpty()) {
-            return new Result(false, "", "Baritone isn't available for Minecraft " + mc + ". Goto uses guide mode.");
+            return new Result(false, "", "Baritone isn't loaded (switched off, or not available for Minecraft " + mc + "). Goto uses guide mode.");
         }
         Version version = container.get().getMetadata().getVersion();
         String versionText = version.getFriendlyString();

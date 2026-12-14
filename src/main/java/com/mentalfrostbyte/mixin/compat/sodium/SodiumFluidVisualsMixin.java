@@ -1,4 +1,4 @@
-package com.mentalfrostbyte.mixin.player.visuals;
+package com.mentalfrostbyte.mixin.compat.sodium;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Visuals, Clear water, on Sodium's fluid meshing, which never calls vanilla's {@code FluidRenderer}: each corner's
- * colour gets water's lower alpha before Sodium packs it. Skipped when Sodium is not loaded ({@code @Pseudo}); checked
+ * colour gets water's lower alpha before Sodium packs it. Applied only when Sodium is loaded ({@code CompatMixinPlugin}, plus {@code @Pseudo}); checked
  * against Sodium 0.9.4+mc26.3. Runs on the chunk builder's threads.
  */
 @Pseudo
