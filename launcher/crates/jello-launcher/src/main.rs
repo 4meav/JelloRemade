@@ -1,5 +1,5 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-//! Jello Launcher: native app. `jello-launcher --snapshot <home|launching|settings|logs> <out.png> [--size 1280x800]`
+//! Jello Launcher: native app. `jello-launcher --snapshot <home|launching|settings|logs|profiles|mods> <out.png> [--size 1280x800]`
 //! renders a screen off-screen to a PNG.
 mod assets;
 mod backend;
@@ -14,9 +14,9 @@ use anyhow::{Context, Result, bail};
 use jello_ui::{Config, Key, Platform, SnapEvent};
 use launcher::{Launcher, Screen};
 
-const HELP: &str = "jello-launcher [--screen home|launching|settings|logs] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs]
-jello-launcher --snapshot <home|launching|settings|logs> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
-  extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right  --wait secs";
+const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|profiles|mods] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs]
+jello-launcher --snapshot <home|launching|settings|logs|profiles|mods> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
+  extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right|escape  --wait secs";
 
 fn xy(v: &str) -> Result<(f32, f32)> {
     let (x, y) = v.split_once(',').context("expected x,y")?;
@@ -57,7 +57,7 @@ fn main() -> Result<()> {
             "--autoplay" => autoplay = true,
             // development: Force quit the game this many seconds after it started
             "--autokill" => autokill = Some(val()?.parse()?),
-            "--screen" => start = Screen::parse(&val()?).context("--screen home|launching|settings|logs")?,
+            "--screen" => start = Screen::parse(&val()?).context("--screen home|launching|settings|logs|profiles|mods")?,
             "--click" => {
                 let (x, y) = xy(&val()?)?;
                 events.push(SnapEvent::Click(x, y));
@@ -74,6 +74,7 @@ fn main() -> Result<()> {
                 "enter" => Key::Enter,
                 "left" => Key::Left,
                 "right" => Key::Right,
+                "escape" => Key::Escape,
                 k => bail!("unknown key {k}"),
             })),
             "--help" | "-h" => {

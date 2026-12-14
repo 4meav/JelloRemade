@@ -7,12 +7,14 @@ pub struct Icons {
     pub nav: Vec<Icon>,
     pub play: Icon,
     pub chevron_down: Icon,
+    pub chevron_right: Icon,
     pub chevron_updown: Icon,
     pub bell: Icon,
     pub cog: Icon,
     pub search: Icon,
     pub follow: Icon,
     pub check: Icon,
+    pub pencil: Icon,
 }
 
 impl Icons {
@@ -29,6 +31,7 @@ impl Icons {
             ],
             play: Icon::stroke(24.0, 1.8, &["M7 4.5v15l13-7.5z"]),
             chevron_down: Icon::stroke(24.0, 2.2, &["M6 9l6 6 6-6"]),
+            chevron_right: Icon::stroke(24.0, 2.4, &["M9 6l6 6-6 6"]),
             chevron_updown: Icon::stroke(24.0, 2.0, &["M8 9l4-4 4 4M8 15l4 4 4-4"]),
             bell: Icon::stroke(24.0, 1.8, &["M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"]),
             cog: Icon::stroke(
@@ -42,6 +45,7 @@ impl Icons {
             search: Icon::stroke(24.0, 2.2, &[&circle(11.0, 11.0, 7.0), "M20 20l-4-4"]),
             follow: Icon::stroke(24.0, 2.4, &["M12 4v15M6 13l6 6 6-6"]),
             check: Icon::stroke(24.0, 3.0, &["M5 12.5l4.5 4.5L19 7.5"]),
+            pencil: Icon::stroke(24.0, 2.0, &["M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"]),
         }
     }
 }

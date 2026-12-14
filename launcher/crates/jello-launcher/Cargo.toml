@@ -14,3 +14,5 @@ jello-core = { path = "../jello-core" }
 jello-auth = { path = "../jello-auth" }
 jello-game = { path = "../jello-game" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+# native "Add a mod file" dialog (approved by the user for lane S2)
+rfd = "0.18"
