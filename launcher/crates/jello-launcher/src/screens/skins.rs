@@ -269,8 +269,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let (yaw, pitch) = st.turn.update(ui, turn.held);
         let model = st.model(sel.as_ref().map(|s| s.id.as_str()), yaw, pitch, ui.time());
         let top = card.y + 94.0;
-        ui.rect(Rect::new(cx - 60.0, top + 292.0, 120.0, 16.0), &BoxStyle::solid(Color::black(0.25)).radius(8.0));
-        ui.player(Id::new("sk-player"), Rect::new(cx - 130.0, top, 260.0, 310.0), &model);
+        ui.rect(Rect::new(cx - 46.0, top + 302.0, 92.0, 8.0), &BoxStyle::solid(Color::black(0.18)).radius(4.0).shadow(0.0, 18.0, Color::black(0.4)));
+        ui.player(Id::new("sk-player"), Rect::new(cx - 140.0, top - 6.0, 280.0, 330.0), &model);
 
         // name (or the rename box), and the hint
         let name_r = Rect::new(card.x + 20.0, top + 342.0, card.w - 40.0, 24.0);
