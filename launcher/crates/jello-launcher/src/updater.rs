@@ -1,7 +1,6 @@
-//! Looking for launcher updates. There is no update server yet, so everything goes through the
-//! [`UpdateSource`] trait: [`FakeSource`] (snapshots, development) and [`GithubReleases`] (`4meav/JelloRemade`).
-//! The GitHub source is written but **nothing selects it** unless `JELLO_UPDATE_SOURCE=github` is set, so the
-//! launcher never makes a request on its own; flip the default in [`source_from_env`] once network use is approved.
+//! Looking for launcher updates, through the [`UpdateSource`] trait: [`GithubReleases`] (`4meav/JelloRemade`, the
+//! default) and [`FakeSource`] (snapshots and development: `JELLO_UPDATE_SOURCE=demo` or `JELLO_FAKE_UPDATE=...`).
+//! A request is only made when the user presses "Check for updates" (or "Update now"); snapshots never use GitHub.
 //!
 //! Not built: replacing the running exe. The plan is in `S4.md`; today a finished download is only kept in
 //! `<JELLO_HOME>/updates/`.
@@ -306,8 +305,10 @@ impl UpdateSource for GithubReleases {
 /// `JELLO_UPDATE_SOURCE=github` picks GitHub Releases; `JELLO_FAKE_UPDATE=available|current|offline|baddownload`
 /// tunes the demo source. With neither set the demo source answers "available", so nothing ever touches the network
 /// until the default here is changed on purpose.
-pub fn source_from_env(current: &str) -> Arc<dyn UpdateSource> {
-    if std::env::var("JELLO_UPDATE_SOURCE").is_ok_and(|v| v.eq_ignore_ascii_case("github")) {
+pub fn source_from_env(current: &str, snapshot: bool) -> Arc<dyn UpdateSource> {
+    // GitHub Releases is the default; `JELLO_UPDATE_SOURCE=demo` (or any `JELLO_FAKE_UPDATE`) selects the fake one.
+    let demo = snapshot || std::env::var("JELLO_UPDATE_SOURCE").is_ok_and(|v| v.eq_ignore_ascii_case("demo")) || std::env::var("JELLO_FAKE_UPDATE").is_ok();
+    if !demo {
         return Arc::new(GithubReleases::new("4meav/JelloRemade"));
     }
     let mode = match std::env::var("JELLO_FAKE_UPDATE").unwrap_or_default().to_ascii_lowercase().as_str() {
@@ -357,10 +358,10 @@ pub struct UpdateState {
 }
 
 impl UpdateState {
-    pub fn new() -> UpdateState {
+    pub fn new(snapshot: bool) -> UpdateState {
         let current = env!("CARGO_PKG_VERSION").to_string();
         let (tx, rx) = channel();
-        UpdateState { phase: Phase::Idle, checked_ms: None, source: source_from_env(&current), current, client_version: None, rx, tx, waker: None, rt: None, task: None }
+        UpdateState { phase: Phase::Idle, checked_ms: None, source: source_from_env(&current, snapshot), current, client_version: None, rx, tx, waker: None, rt: None, task: None }
     }
 
     pub fn set_waker(&mut self, w: Waker) {

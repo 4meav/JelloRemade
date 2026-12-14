@@ -184,7 +184,7 @@ impl Launcher {
             settings_ui: settings::SettingsState::new(),
             logs: logs::LogsState::new(),
             shots,
-            updates: crate::updater::UpdateState::new(),
+            updates: crate::updater::UpdateState::new(snapshot),
             updates_ui: updates::UpdatesUi::new(),
             hidden_by_us: false,
             motion_applied: false,
@@ -318,6 +318,10 @@ impl Launcher {
                             t.push_str(" A crash report was saved; open Logs to find it.");
                         }
                         self.notice = Some(Notice { text: t, error: true });
+                        // Show the crash card; stay put when the user is already reading the live log.
+                        if self.screen != Screen::Logs {
+                            self.screen = Screen::Updates;
+                        }
                     }
                     p.phase = Phase::Finished;
                     self.logs.dirty = true;
