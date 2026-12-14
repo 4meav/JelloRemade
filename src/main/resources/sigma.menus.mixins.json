@@ -5,7 +5,8 @@
 	"client": [
 		"DisconnectedScreenMixin",
 		"MinecraftDevShotMixin",
-		"MouseHandlerAccessor"
+		"MouseHandlerAccessor",
+		"PlayerInfoAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

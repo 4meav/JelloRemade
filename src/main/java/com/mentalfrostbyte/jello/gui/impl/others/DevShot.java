@@ -259,10 +259,55 @@ public final class DevShot {
                 });
                 Client.getInstance().guiManager.handleScreen(settings);
             }
+            case "skins" -> skins(mc, screen -> screen.devSelect(1));
+            case "skins-slim" -> skins(mc, screen -> {
+                screen.devSelect(4);
+                screen.devSlim(true);
+                screen.devYaw(30.0F);
+            });
+            case "skins-menu" -> skins(mc, screen -> {
+                screen.devSelect(2);
+                screen.devMenu();
+            });
+            case "skins-copy" -> skins(mc, screen -> {
+                screen.devSelect(1);
+                screen.devCopy("jeb_", false);
+            });
+            case "skins-copied" -> skins(mc, screen -> screen.devCopy("jeb_", true));
+            case "skins-picker" -> skins(mc, com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinsScreen::devPick);
+            case "skins-add" -> skins(mc, screen -> screen.devAdd(Path.of(System.getProperty("sigma.c2.shotSkinFile", "missing.png"))));
+            case "skins-add-bad" -> skins(mc, screen -> screen.devAdd(Path.of(System.getProperty("sigma.c2.shotSkinBad", "missing.png"))));
+            // Wear against the local mock (-Dsigma.skins.api=http://127.0.0.1:<port>) with a made-up token; refused without it.
+            case "skins-wear", "skins-wear-again" -> skins(mc, screen -> {
+                screen.devSelect("skins-wear".equals(name) ? 1 : 3);
+                if (System.getProperty("sigma.skins.api") != null) {
+                    screen.wearWith("mock-token-not-a-real-one");
+                } else {
+                    LOGGER.warn("skins-wear needs -Dsigma.skins.api (a local mock); not uploading");
+                }
+            });
+            case "skins-offline" -> skins(mc, screen -> {
+                screen.devSelect(2);
+                screen.devWear();
+            });
             case "disconnected" -> mc.gui.setScreen(new net.minecraft.client.gui.screens.DisconnectedScreen(new TitleScreen(),
                     Component.translatable("connect.failed"), Component.literal("Connection refused: no further information")));
             default -> LOGGER.warn("Unknown screen {}", name);
         }
+    }
+
+    /** Opens the Skins screen from the main menu, then runs {@code action} on it half a step later. */
+    private static void skins(Minecraft mc, java.util.function.Consumer<com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinsScreen> action) {
+        mc.gui.setScreen(new TitleScreen());
+        Client.getInstance().guiManager.handleScreen(new com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinsScreen());
+        later(() -> {
+            var host = com.mentalfrostbyte.jello.gui.host.SigmaScreenHost.current();
+            if (host != null && host.getRoot() instanceof com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinsScreen screen) {
+                action.accept(screen);
+            } else {
+                LOGGER.warn("Skins screen not open");
+            }
+        });
     }
 
     private static void later(Runnable action) {
