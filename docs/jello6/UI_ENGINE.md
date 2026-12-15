@@ -265,17 +265,18 @@ Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alph
   pulled into a readable range; a colourless cover gives the token accent. This is the hook for "accent from the playing song's
   artwork": `Ui6Theme.setAccent(Ui6Theme.accentFromImage(cover))`. The sample screen's *Accent from image* button demonstrates it.
 - **Glass Tinted:** `Ui6Theme.glassTinted()` is the `glass.tinted` token with the live accent as the tint;
-  `Ui6Theme.glass()` is the clear glass. Wiring the old "Glass Tinted" setting is `setting ? Ui6Theme.glassTinted() : Ui6Theme.glass()`
-  at the call site of `canvas.glass(...)`; it needs no engine change.
+  `Ui6Theme.glass()` is the clear glass. The player picks with the "Glass Tinted" box on the Jello options screen
+  (`JelloUi.isGlassTinted()`); **draw UI 6 surfaces with `JelloUi.glass()`**, which returns the right one.
 
 ## 9. How old and new UI coexist
 
 - The old UI keeps drawing through the compat layer exactly as before. UI 6 draws through its own pipelines into the same
   `GuiRenderState`, so both can appear in one frame in the order they are extracted.
-- **No global switch.** Each UI 6 screen or HUD element is opt-in behind its own flag. Today: the HUD proof is `Ui6Hud.isEnabled()`
-  (off by default); the sample screen opens only by dev key.
-- While the HUD proof is on, `Watermark.draw` (Jello branch) and `Coords.onRender2D` skip drawing (one condition each), so the
-  old and new watermark never overlap. Everything else in the old HUD (the stack of modules under the coordinates) keeps
+- **One switch: Jello UI 5 / UI 6** (`JelloUi`, row on the Jello options screen, saved under `"jello6"` in
+  `sigma5/config.json`, default **UI 5**, live). `JelloUi.isUi6()` is what each feature's entry point gates on. UI 5 is the
+  port exactly as before; UI 6 turns on the UI 6 HUD and the Jello 6 screens. `F9` still overrides the HUD in a dev launch.
+- While the UI 6 HUD is on, `Watermark.draw` (Jello branch) and `Coords.onRender2D` skip drawing (one condition each), so the
+  old and new watermark never overlap. The UI 6 coordinates line shows only while the Coords module is on, as before. Everything else in the old HUD (the stack of modules under the coordinates) keeps
   drawing in the old units. Known limit: those old modules are stacked by `EventRender2DOffset` in raw pixels, so with UI 6's scale
   they will not move with it until they are migrated (section 12).
 - UI 6 screens are plain `net.minecraft.client.gui.screens.Screen` subclasses, not `SigmaScreenHost` holders; they use the vanilla input
@@ -285,9 +286,9 @@ Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alph
 ## 10. The proof
 
 - **HUD:** watermark (the 2x PNG at 170 x 104, top left, centred when the debug overlay is open) and the coordinates line
-  (Helvetica Neue Light 18, centred at x = 85, vertical centre y = 99, 80% white with a soft shadow, comes to full strength and
+  (Helvetica Neue Light 18, centred at x = 85, vertical centre y = 109, 80% white with a soft shadow, comes to full strength and
   size while the player moves and fades back over about a second, shrinks to fit 150 wide), as `Watermark` and `Coords` draw them.
-  Off by default.
+  On in UI 6.
 - **Sample screen:** a glass card (tinted with the live accent) over the world with a title, text at 12 / 14 / 18 / 28, a rounded
   cover-fit image, live scale numbers (UI scale, GUI scale, framebuffer, logical size, accent), the primitives (circle, ring,
   pill, line, rounded square) and five buttons with spring hover and press (primary, glass, ghost, *Accent from image*, *Reset*).
@@ -300,13 +301,14 @@ Dev launch (`gradlew runClient`) or any launch with `-Dsigma.devKeys=true`:
 
 | Key | Action |
 |---|---|
-| **F9** | toggle the UI 6 HUD (watermark + coordinates). `-Dsigma.ui6.hud=true` starts it on. In a world. |
+| **F9** | override the UI 6 HUD (watermark + coordinates) on or off. `-Dsigma.ui6.hud=true\|false` does it at start. In a world. |
 | **F10** | open the sample screen; F10 or Esc closes it. From the world or the title screen. |
 
 Scripted capture (no manual play, Minecraft's own screenshot read-back, dev only): `tests/visual/new-client-run.sh
 tests/visual/scenarios/ui6-proof.txt <width> <height> <guiScale> <out-dir>` creates a normal overworld (seed 4242), stands at a fixed
 spot and writes `hud-old.png` (UI 6 off), `hud-ui6.png` and `sample.png`. The capture runner gained `ui6 hud on|off`, `ui6 sample
-open|close`, `ui6 scale <n>` and `world <name> normal [seed=n] [creative]` for it.
+open|close`, open|close`, `ui6 scale <n>` and `world <name> normal [seed=n] [creative]` for it. `ui6-toggle.txt` clicks the real
+options row and shoots the HUD and glass both ways (`ui6 ui 5|6`, `ui6 glass clear|tinted`).
 
 Screenshot recipe, same layout at both sizes (both give the same on-screen size, the 4K one has four times the pixels):
 
@@ -386,8 +388,8 @@ The Rust launcher's `jello-ui` crate defines the same look in code: `style.rs` (
 - Glass: blur of the drawn UI as well as the world (glass over glass), a captured backdrop for menus without a world, depth-aware blur.
 - Input: drag, scroll with inertia, wheel, right click, hover capture while dragging, gamepad focus.
 - Layout: wrap, scroll containers, aspect ratios, min/max sizes, animated layout.
-- Integration: a "Jello UI scale" setting driving `Ui6Scale`, the Glass Tinted option wired to `glassTinted()`, `Ui6Hud` registered with
-  `HudRegistry` so the HUD editor can place it, `EventRender2DOffset` in logical units.
+- Integration: a "Jello UI scale" setting driving `Ui6Scale`, `Ui6Hud` registered with `HudRegistry` so the HUD editor can
+  place it (it ignores the editor placement of Coords today), `EventRender2DOffset` in logical units.
 - Performance: retained element caching for static UI (a settled card could be one cached element), a per-frame element budget.
 - Stubbed or simplified in M1: glass saturation and tint are cheap approximations of the launcher's CSS glass; the focus ring is
   a plain outline; the sample screen has no scrolling; the HUD coordinates' soft shadow is one offset copy, not a blurred glow.

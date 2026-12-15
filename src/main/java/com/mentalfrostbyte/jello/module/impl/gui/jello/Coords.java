@@ -35,6 +35,11 @@ public class Coords extends Module {
         HudRegistry.register(this.hudElement);
     }
 
+    /** Whether the coordinates line shows: the module is on and its HUD element is visible (the UI 6 HUD draws it then). */
+    public boolean isLineShown() {
+        return this.isEnabled() && this.hudElement.isShown();
+    }
+
     @EventTarget
     public void onPlayerTick(EventUpdate event) {
         if (this.isEnabled()) {

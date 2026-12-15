@@ -145,7 +145,7 @@ public final class Ui6SampleScreen extends Screen {
         c.push();
         c.opacity(Math.min(1.0F, o * 1.6F));
         c.scaleAbout(0.94F + 0.06F * o, cx, cy);
-        c.glass(root.x(), root.y(), root.w(), root.h(), Ui6Tokens.glassRadius("tinted"), Ui6Theme.glassTinted());
+        c.glass(root.x(), root.y(), root.w(), root.h(), Ui6Tokens.glassRadius("tinted"), com.mentalfrostbyte.jello.ui6.JelloUi.glass());
 
         int white = 0xFFFFFFFF;
         int soft = Ui6Color.withAlpha(white, 0.78F);

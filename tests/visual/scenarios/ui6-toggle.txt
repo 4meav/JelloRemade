@@ -1,0 +1,51 @@
+# Jello UI 5 / UI 6 toggle proof: clicks the real options row, then the HUD and the glass both ways.
+mode jello
+mouse 0 0
+open options
+run 1500
+frames 3
+capture options-ui5
+point jelloUi6
+click
+frames 3
+mouse 0 0
+frames 3
+capture options-ui6
+point glassTintedCheckBox
+click
+run 600
+mouse 0 0
+frames 3
+capture options-ui6-tinted
+point glassTintedCheckBox
+click
+run 600
+open none
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+enable Coords
+cmd /tp @s 6.5 66 -7.5 135 8
+sleep-real 3000
+run 6000
+frames 2
+capture hud-ui6
+ui6 ui 5
+run 1500
+frames 2
+capture hud-ui5
+ui6 ui 6
+ui6 sample open
+run 1800
+frames 2
+capture glass-clear
+ui6 sample close
+ui6 glass tinted
+ui6 sample open
+run 1800
+frames 2
+capture glass-tinted
+ui6 sample close
+quit

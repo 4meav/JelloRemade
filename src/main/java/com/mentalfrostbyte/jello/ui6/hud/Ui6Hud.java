@@ -1,7 +1,10 @@
 package com.mentalfrostbyte.jello.ui6.hud;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.Coords;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
@@ -25,9 +28,10 @@ import java.io.InputStream;
  * The proof HUD element on UI 6: Jello's watermark and the coordinates line, as {@code Watermark} and the {@code Coords} module
  * draw them today, but in logical units (so they follow the GUI scale) and at the physical resolution (so they are sharp).
  *
- * <p>Off by default. {@code F9} in a dev environment toggles it (see {@code Ui6Dev}); {@code -Dsigma.ui6.hud=true} starts it on.
- * While it is on, the old watermark and coordinates are not drawn ({@code Watermark.draw} and {@code Coords.onRender2D} check
- * {@link #isEnabled()}), so the two never overlap.
+ * <p>On while the player chose Jello UI 6 ({@link JelloUi#isUi6()}, default UI 5). {@code F9} in a dev environment flips it
+ * (see {@code Ui6Dev}); {@code -Dsigma.ui6.hud=true|false} forces it at start. While it is on, the old watermark and
+ * coordinates are not drawn ({@code Watermark.draw} and {@code Coords.onRender2D} check {@link #isEnabled()}), so the two
+ * never overlap.
  *
  * <p>Same numbers as the old code: the watermark is 170 x 104 at the top left (centred when the debug overlay is open); the
  * coordinates are Helvetica Neue Light 18, centred at x = 85, the line's glyph centre at y = 110, 80% white with a soft shadow; while the
@@ -39,7 +43,8 @@ public final class Ui6Hud {
     private static final Spring.Params FADE_OUT = new Spring.Params(0.7F, 1.0F);
     private static final Spring.Params FADE_IN = new Spring.Params(0.18F, 1.0F);
 
-    private static volatile boolean enabled = Boolean.getBoolean("sigma.ui6.hud");
+    /** The dev override ({@code F9}, the capture runner, {@code -Dsigma.ui6.hud}); null follows the player's UI choice. */
+    private static volatile @Nullable Boolean override = System.getProperty("sigma.ui6.hud") == null ? null : Boolean.getBoolean("sigma.ui6.hud");
     private static boolean registered;
     private static final Ui6Anim ANIM = new Ui6Anim();
     private static double lastX;
@@ -89,22 +94,36 @@ public final class Ui6Hud {
         }
     }
 
+    /** True when this HUD draws: the player chose UI 6 (in a Jello mode), or the dev override says so. */
     public static boolean isEnabled() {
-        return enabled;
+        Boolean forced = override;
+        if (forced != null) {
+            return forced;
+        }
+
+        Client client = Client.getInstance();
+        return client != null && client.clientMode != null && client.clientMode.isJello() && JelloUi.isUi6();
     }
 
+    /** Sets the dev override. */
     public static void setEnabled(boolean value) {
-        enabled = value;
+        override = value;
     }
 
+    /** Flips the HUD as a dev override ({@code F9}). */
     public static void toggle() {
-        enabled = !enabled;
+        override = !isEnabled();
+    }
+
+    /** Goes back to following the player's UI choice. */
+    public static void clearOverride() {
+        override = null;
     }
 
     private static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (!enabled || mc.level == null || player == null) {
+        if (!isEnabled() || mc.level == null || player == null) {
             return;
         }
 
@@ -120,12 +139,18 @@ public final class Ui6Hud {
                 c.image(watermark, watermarkX, 0.0F, 170.0F, 104.0F, 0.0F, Ui6Canvas.Fit.STRETCH, 0xFFFFFFFF);
             }
 
-            if (debug) {
+            if (debug || !coordinatesShown()) {
                 return;
             }
 
             drawCoordinates(c, player);
         }
+    }
+
+    /** As on the old HUD: only while the Coords module is on and its HUD element is shown. */
+    private static boolean coordinatesShown() {
+        Coords coords = Client.getInstance().moduleManager.getModuleByClass(Coords.class);
+        return coords != null && coords.isLineShown();
     }
 
     /** The coordinates line of {@code Coords}: centred at x = 85; the old line's digits span y = 104 to 116 at rest. */
