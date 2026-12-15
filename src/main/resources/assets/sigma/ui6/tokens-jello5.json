@@ -30,7 +30,7 @@
     "warning": "#FFAA55",
     "tooltip": "#242424ED",
     "tooltipInk": "#FEFEFE",
-    "atlas": { "party": "#72C95C", "mapVignette": "#00000047", "switchOff": "#CCCCCC" },
+    "atlas": { "party": "#72C95C", "mapVignette": "#00000047", "switchOff": "#CCCCCC", "portal": "#8E3FE0", "pink": "#E8508F", "teal": "#14998A", "yellow": "#D9A21B", "void": "#1C1C1C", "skyTop": "#3A3A3A", "skyMiddle": "#242424", "skyBottom": "#141414", "stageTop": "#2A2A2A", "stageBottom": "#1A1A1A" },
     "avatar": ["#3B99FD", "#999999", "#444444", "#FFAA55", "#72C95C", "#29B8FF", "#FF5555", "#6F6FB0"]
   },
   "palette": {
