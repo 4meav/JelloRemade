@@ -102,6 +102,7 @@ public final class NetworkClient {
     private int ticks;
     private int uploadedRevision = -1;
     private long presenceSentAt;
+    private long emoteSentAt;
     private @Nullable String presenceSent;
     private @Nullable Position positionSent;
     private List<UUID> watched = List.of();
@@ -1201,7 +1202,9 @@ public final class NetworkClient {
     /** Tells players who are watching that an emote started. */
     public void emotePlayed(Emote emote) {
         NetworkSocket current = this.socket;
-        if (current != null && this.choices.showCosmetics() && !this.choices.appearOffline()) {
+        long now = System.currentTimeMillis();
+        if (current != null && this.choices.showCosmetics() && !this.choices.appearOffline() && now - this.emoteSentAt >= 3_000) {
+            this.emoteSentAt = now;
             current.send(NetJson.of("type", "emote.play", "emote", emote.key()));
         }
     }

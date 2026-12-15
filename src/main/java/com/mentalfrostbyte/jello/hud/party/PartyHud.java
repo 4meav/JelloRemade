@@ -138,8 +138,8 @@ public final class PartyHud implements HudColumn.Member {
         Avatars.draw(c, member.uuid(), x + 14.0F, y + 7.0F, 30.0F);
         String here = mc.level.dimension().identifier().toString();
         Position position = client.positionOf(member.uuid());
-        double distance = client.distanceTo(member.uuid());
-        String dimension = distance >= 0 ? here : position == null ? null : position.dimension();
+        Double distance = client.distanceTo(member.uuid());
+        String dimension = distance != null ? here : position == null ? null : position.dimension();
         String where = !member.online() ? "Offline" : dimension == null ? "Position hidden"
                 : dimension.equals(here) ? Describe.dimension(dimension) : "Other dimension";
         NetStyle.line(c, NetStyle.medium(), NetStyle.medium().fit(member.name(), 14.0F, 120.0F), x + 54.0F, y + 14.0F, 14.0F,
@@ -148,7 +148,7 @@ public final class PartyHud implements HudColumn.Member {
 
         float right = x + WIDTH - 14.0F;
         float middle = y + ROW / 2.0F;
-        if (distance >= 0) {
+        if (distance != null) {
             float width = NetStyle.line(c, NetStyle.medium(), Describe.distance(distance), right, middle, 14.0F,
                     NetStyle.WHITE, Ui6Canvas.Align.RIGHT);
             Float bearing = bearing(client, member, position);

@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.network.NetModels.State;
 import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
 import com.mentalfrostbyte.jello.network.ServerRules;
+import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
@@ -29,6 +30,7 @@ import java.util.stream.Collectors;
  * search, the In game / Online / Offline groups, messages, adding a friend, and "Appear offline".
  */
 public final class FriendsScreen extends NetScreen {
+    private static final GlassStyle BACKDROP = new GlassStyle(0xFF060A14, 0.26F, 1.2F, 0.0F, 0.0F, null);
     private static final float PANEL_WIDTH = 420.0F;
     private static final float ROW = 52.0F;
     private static final float GROUP = 28.0F;
@@ -157,7 +159,8 @@ public final class FriendsScreen extends NetScreen {
     @Override
     protected void draw(NetStyle.Ui ui, float width, float height) {
         Ui6Canvas c = ui.c();
-        c.rect(0.0F, 0.0F, width, height, 0x38060A14);
+        // The world behind, blurred and a little darker.
+        c.glass(0.0F, 0.0F, width, height, 0.0F, BACKDROP);
         drawMyCard(ui);
         drawHints(c, height);
 
