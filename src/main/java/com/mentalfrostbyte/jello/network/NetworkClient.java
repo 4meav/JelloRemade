@@ -361,7 +361,7 @@ public final class NetworkClient {
 
     // ------------------------------------------------------------------------------------------------ the client's tick
 
-    /** Called every client tick while UI 6 is on. */
+    /** Called every client tick; {@code active} is false outside Jello mode. */
     void tick(Minecraft mc, boolean active) {
         this.enabled = active;
         if (this.ticks++ % 20 == 0) {

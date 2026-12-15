@@ -12,6 +12,8 @@ import com.mentalfrostbyte.compat.gl.GuiBridge;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mojang.authlib.GameProfile;
+import com.mentalfrostbyte.jello.ui6.Ui6Color;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -740,20 +742,21 @@ public final class WardrobeScreen extends Screen {
         int y = this.visibleTop + rise;
         int width = this.gridW - 2 * this.pad;
         float radius = this.m(8, 14);
-        UxRender.round(x, y, width, this.visibleH, radius, 0xFFEAF3FE);
-        UxRender.roundStroke(x, y, width, this.visibleH, radius, 1.0F, 0xFFCFE3FB);
+        int accent = Ui6Theme.accent();
+        UxRender.round(x, y, width, this.visibleH, radius, Ui6Color.lerp(Ui6Theme.card(), accent, 0.1F));
+        UxRender.roundStroke(x, y, width, this.visibleH, radius, 1.0F, Ui6Color.lerp(Ui6Theme.card(), accent, 0.26F));
 
         int square = this.m(28, 56);
         int left = x + this.m(10, 22);
         int squareY = y + (this.visibleH - square) / 2;
-        UxRender.round(left, squareY, square, square, this.m(7, 14), 0xFFFFFFFF);
+        UxRender.round(left, squareY, square, square, this.m(7, 14), Ui6Theme.card());
         int badge = this.m(18, 36);
         int badgeX = left + (square - badge) / 2;
         int badgeY = squareY + (square - badge) / 2;
-        UxRender.round(badgeX, badgeY, badge, badge, badge * 0.31F, 0xFF3D99F6);
+        UxRender.round(badgeX, badgeY, badge, badge, badge * 0.31F, accent);
         TrueTypeFont letter = WardrobeFonts.medium(this.mf(14, 25));
         RenderUtil.drawString(letter, badgeX + (badge - letter.getWidth("J")) / 2.0F, badgeY + (badge - letter.getHeight()) / 2.0F,
-                "J", 0xFFFFFFFF);
+                "J", Ui6Theme.onAccent());
 
         int textX = left + square + this.m(10, 18);
         int textW = this.switchX() - this.m(8, 18) - textX;
@@ -764,7 +767,7 @@ public final class WardrobeScreen extends Screen {
         RenderUtil.drawString(heading, textX, textY, WardrobeFonts.fit(heading, "Visible to Jello users", textW), INK);
         int lineY = textY + heading.getHeight() + this.m(2, 4);
         for (String line : lines) {
-            RenderUtil.drawString(this.smallFont, textX, lineY, line, 0xFF3A3A40);
+            RenderUtil.drawString(this.smallFont, textX, lineY, line, Ui6Color.lerp(Ui6Theme.card(), Ui6Theme.ink(), 0.77F));
             lineY += lineH;
         }
 
@@ -772,11 +775,12 @@ public final class WardrobeScreen extends Screen {
         this.visibleKnob = this.visibleKnob < 0.0F ? target : this.visibleKnob + (target - this.visibleKnob) * 0.3F;
         float h = this.switchH();
         int sy = this.switchY() + rise;
-        UxRender.round(this.switchX(), sy, this.switchW(), h, h / 2.0F, on ? 0xFF2F86E4 : 0xFF8A909C);
+        UxRender.round(this.switchX(), sy, this.switchW(), h, h / 2.0F,
+                on ? Ui6Theme.accentPressed() : Ui6Color.lerp(Ui6Theme.card(), Ui6Theme.ink(), 0.48F));
         float knob = h - this.m(4, 6);
         float inset = (h - knob) / 2.0F;
         UxRender.round(this.switchX() + inset + (this.switchW() - knob - 2.0F * inset) * this.visibleKnob, sy + inset, knob, knob,
-                knob / 2.0F, 0xFFFFFFFF);
+                knob / 2.0F, Ui6Theme.card());
     }
 
     private void drawSearch() {

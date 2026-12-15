@@ -20,14 +20,9 @@ public final class NetworkEntry {
     private NetworkEntry() {
     }
 
-    /** True with Jello's UI 6, the only UI the Network is part of. */
-    public static boolean ui6() {
-        return !"5".equals(System.getProperty("jello.ui"));
-    }
-
-    /** UI 6, in Jello mode. */
+    /** Jello mode, in either style: the style only changes how the Network looks. Nothing is sent before joining. */
     public static boolean active() {
-        return ui6() && CosmeticsClient.active();
+        return CosmeticsClient.active();
     }
 
     public static void init() {

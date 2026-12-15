@@ -147,42 +147,42 @@ public final class PlayerTags {
 
     private static void partyTag(Ui6Canvas c, NetworkClient client, Member member, double distance, float x, float y) {
         String meters = Describe.distance(distance);
-        float name = NetStyle.medium().width(member.name(), 13.0F);
-        float away = NetStyle.body().width(meters, 13.0F);
+        float name = NetStyle.width(NetStyle.medium(), member.name(), 13.0F);
+        float away = NetStyle.width(NetStyle.body(), meters, 13.0F);
         float width = 4.0F + 22.0F + 7.0F + name + 8.0F + away + 12.0F;
         float left = Math.round(x - width / 2.0F);
         float top = Math.round(y - 84.0F);
-        c.glass(left, top, width, 30.0F, 15.0F, NetStyle.DARK_GLASS);
-        Avatars.draw(c, member.uuid(), left + 4.0F, top + 4.0F, 22.0F, 11.0F, -1);
-        NetStyle.line(c, NetStyle.medium(), member.name(), left + 33.0F, top + 15.0F, 13.0F, NetStyle.WHITE);
-        NetStyle.line(c, NetStyle.body(), meters, left + 41.0F + name, top + 15.0F, 13.0F, NetStyle.WHITE_SOFT);
+        c.glass(left, top, width, 30.0F, NetStyle.chipRadius(30.0F), NetStyle.darkGlass());
+        Avatars.draw(c, member.uuid(), left + 4.0F, top + 4.0F, 22.0F, NetStyle.chipRadius(22.0F), -1);
+        NetStyle.line(c, NetStyle.medium(), member.name(), left + 33.0F, top + 15.0F, 13.0F, NetStyle.onDark());
+        NetStyle.line(c, NetStyle.body(), meters, left + 41.0F + name, top + 15.0F, 13.0F, NetStyle.onDark(0.82F));
         // The stem fades towards the head.
         for (int i = 0; i < 6; i++) {
-            c.rect(x - 1.0F, top + 30.0F + i * 9.0F, 2.0F, 9.0F, Ui6Color.mulAlpha(NetStyle.WHITE, 0.85F - i * 0.14F));
+            c.rect(x - 1.0F, top + 30.0F + i * 9.0F, 2.0F, 9.0F, Ui6Color.mulAlpha(NetStyle.onDark(), 0.85F - i * 0.14F));
         }
     }
 
     private static void userTag(Ui6Canvas c, NetworkClient client, UUID uuid, String name, float x, float y) {
         boolean friend = client.friend(uuid) != null;
-        float text = NetStyle.medium().width(name, 14.0F);
+        float text = NetStyle.width(NetStyle.medium(), name, 14.0F);
         float width = 8.0F + 16.0F + 7.0F + text + (friend ? 7.0F + 14.0F : 0.0F) + 12.0F;
         float left = Math.round(x - width / 2.0F);
         float top = Math.round(y - 28.0F);
-        c.glass(left, top, width, 28.0F, 14.0F, NetStyle.DARK_GLASS);
+        c.glass(left, top, width, 28.0F, NetStyle.chipRadius(28.0F), NetStyle.darkGlass());
         NetStyle.badge(c, left + 8.0F, top + 6.0F, 16.0F);
-        NetStyle.line(c, NetStyle.medium(), name, left + 31.0F, top + 14.0F, 14.0F, NetStyle.WHITE);
+        NetStyle.line(c, NetStyle.medium(), name, left + 31.0F, top + 14.0F, 14.0F, NetStyle.onDark());
         if (friend) {
-            NetIcons.USERS.draw(c, left + 38.0F + text, top + 7.0F, 14.0F, 0xFF9ED0FF);
+            NetIcons.USERS.draw(c, left + 38.0F + text, top + 7.0F, 14.0F, NetStyle.accentBright(0.5F));
         }
 
         Emote emote = playing(client, uuid);
         if (emote != null) {
-            float label = NetStyle.medium().width(emote.title, 13.5F);
+            float label = NetStyle.width(NetStyle.medium(), emote.title, 13.5F);
             float chip = 8.0F + 12.0F + 8.0F + label + 14.0F;
             float chipLeft = Math.round(x - chip / 2.0F);
-            c.roundRect(chipLeft, top - 36.0F, chip, 30.0F, 15.0F, NetStyle.BLUE);
-            NetIcons.PLAY.draw(c, chipLeft + 10.0F, top - 27.0F, 12.0F, NetStyle.WHITE);
-            NetStyle.line(c, NetStyle.medium(), emote.title, chipLeft + 28.0F, top - 21.0F, 13.5F, NetStyle.WHITE);
+            c.roundRect(chipLeft, top - 36.0F, chip, 30.0F, NetStyle.chipRadius(30.0F), NetStyle.primary());
+            NetIcons.PLAY.draw(c, chipLeft + 10.0F, top - 27.0F, 12.0F, NetStyle.onDark());
+            NetStyle.line(c, NetStyle.medium(), emote.title, chipLeft + 28.0F, top - 21.0F, 13.5F, NetStyle.onDark());
         }
     }
 
@@ -212,14 +212,14 @@ public final class PlayerTags {
 
     private static void hoverCard(Ui6Canvas c, NetworkClient client, UUID uuid, String name, Projection screen) {
         Map<CosmeticCategory, Cosmetic> worn = NetworkCosmetics.worn(client.loadoutOf(uuid));
-        float chip = 4.0F + 12.0F + 5.0F + NetStyle.medium().width("Jello user", 12.0F) + 8.0F;
-        float width = Math.max(200.0F, 14.0F + NetStyle.medium().width(name, 14.0F) + 8.0F + chip + 14.0F);
+        float chip = 4.0F + 12.0F + 5.0F + NetStyle.width(NetStyle.medium(), "Jello user", 12.0F) + 8.0F;
+        float width = Math.max(200.0F, 14.0F + NetStyle.width(NetStyle.medium(), name, 14.0F) + 8.0F + chip + 14.0F);
         float height = 12.0F + 20.0F + worn.size() * 24.0F + 12.0F;
         float left = Math.round(screen.width / 2.0F - 80.0F);
         float top = Math.round(screen.height / 2.0F + 50.0F);
-        c.glass(left, top, width, height, 14.0F, NetStyle.DARK_GLASS);
-        float nameWidth = NetStyle.line(c, NetStyle.medium(), name, left + 14.0F, top + 22.0F, 14.0F, NetStyle.WHITE);
-        NetStyle.userChip(c, left + 22.0F + nameWidth, top + 12.0F, 0x29FFFFFF, NetStyle.WHITE);
+        c.glass(left, top, width, height, NetStyle.toastRadius(), NetStyle.darkGlass());
+        float nameWidth = NetStyle.line(c, NetStyle.medium(), name, left + 14.0F, top + 22.0F, 14.0F, NetStyle.onDark());
+        NetStyle.userChip(c, left + 22.0F + nameWidth, top + 12.0F, NetStyle.onDark(0.16F), NetStyle.onDark());
         float row = top + 47.0F;
         for (Map.Entry<CosmeticCategory, Cosmetic> entry : worn.entrySet()) {
             String kind = switch (entry.getKey()) {
@@ -230,8 +230,8 @@ public final class PlayerTags {
                 case PETS -> "Pet";
                 case EMOTES -> "Emote";
             };
-            NetStyle.line(c, NetStyle.body(), kind, left + 14.0F, row, 13.0F, NetStyle.WHITE_SOFT);
-            NetStyle.line(c, NetStyle.medium(), entry.getValue().name(), left + width - 14.0F, row, 13.0F, NetStyle.WHITE,
+            NetStyle.line(c, NetStyle.body(), kind, left + 14.0F, row, 13.0F, NetStyle.onDark(0.82F));
+            NetStyle.line(c, NetStyle.medium(), entry.getValue().name(), left + width - 14.0F, row, 13.0F, NetStyle.onDark(),
                     Ui6Canvas.Align.RIGHT);
             row += 24.0F;
         }

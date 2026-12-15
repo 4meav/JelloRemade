@@ -158,14 +158,14 @@ public final class Toasts {
         Ui6Canvas c = ui.c();
         float h = toast.height();
         if (toast.type == Type.NOTICE) {
-            c.glass(x, y, WIDTH, h, 14.0F, NetStyle.DARK_GLASS);
+            c.glass(x, y, WIDTH, h, NetStyle.toastRadius(), NetStyle.darkGlass());
             NetStyle.badge(c, x + 14.0F, y + 12.0F, 20.0F);
             String text = NetStyle.medium().fit((String) toast.data, 13.0F, WIDTH - 58.0F);
-            NetStyle.line(c, NetStyle.medium(), text, x + 44.0F, y + h / 2.0F, 13.0F, NetStyle.WHITE);
+            NetStyle.line(c, NetStyle.medium(), text, x + 44.0F, y + h / 2.0F, 13.0F, NetStyle.onDark());
             return false;
         }
 
-        c.glass(x, y, WIDTH, h, 14.0F, NetStyle.DARK_GLASS);
+        c.glass(x, y, WIDTH, h, NetStyle.toastRadius(), NetStyle.darkGlass());
         NetworkClient client = NetworkClient.get();
         return switch (toast.type) {
             case FRIEND_ONLINE -> friendCard(ui, client, (Friend) toast.data, x, y);
@@ -184,16 +184,16 @@ public final class Toasts {
         if (face != null) {
             Avatars.draw(c, face, x + 14.0F, top + 4.0F, 44.0F);
             NetStyle.statusDot(c, x + 14.0F + 40.0F, top + 4.0F + 40.0F, 13.0F,
-                    com.mentalfrostbyte.jello.network.NetModels.State.IN_GAME, 0xF20E141E);
+                    com.mentalfrostbyte.jello.network.NetModels.State.IN_GAME, NetStyle.darkTint(0.95F));
         }
 
         float tx = x + 70.0F;
-        icon.draw(c, tx, top + 1.0F, 12.0F, 0xC7FFFFFF);
-        NetStyle.line(c, NetStyle.medium(), header, tx + 18.0F, top + 7.0F, 11.0F, 0xC7FFFFFF);
+        icon.draw(c, tx, top + 1.0F, 12.0F, NetStyle.onDark(0.78F));
+        NetStyle.line(c, NetStyle.medium(), header, tx + 18.0F, top + 7.0F, 11.0F, NetStyle.onDark(0.78F));
         NetStyle.line(c, NetStyle.medium(), NetStyle.medium().fit(title, 15.0F, textWidth), tx, top + 25.0F, 15.0F,
-                NetStyle.WHITE);
+                NetStyle.onDark());
         NetStyle.line(c, NetStyle.body(), NetStyle.body().fit(detail, 13.0F, textWidth), tx, top + 44.0F, 13.0F,
-                NetStyle.WHITE_SOFT);
+                NetStyle.onDark(0.82F));
     }
 
     private static boolean friendCard(NetStyle.Ui ui, NetworkClient client, Friend friend, float x, float y) {
@@ -233,7 +233,7 @@ public final class Toasts {
                 invite.from().name() + " invited you", server + profile, 266.0F);
         float button = twoButtons(WIDTH);
         float left = 1.0F - (System.currentTimeMillis() - toast.created) / (float) (toast.expires - toast.created);
-        ui.c().rect(x, y + toast.height() - 3.0F, WIDTH * Math.clamp(left, 0.0F, 1.0F), 3.0F, NetStyle.ACCENT);
+        ui.c().rect(x, y + toast.height() - 3.0F, WIDTH * Math.clamp(left, 0.0F, 1.0F), 3.0F, NetStyle.accent());
         if (NetStyle.pill(ui, "toast.accept." + invite.partyId(), x + 14.0F, y + 78.0F, button, 34.0F, "Accept", 14.0F,
                 NetStyle.Kind.PRIMARY, null)) {
             client.acceptInvite(invite);
@@ -271,8 +271,8 @@ public final class Toasts {
 
     private static boolean waypointCard(NetStyle.Ui ui, SharedWaypoint waypoint, float x, float y) {
         Ui6Canvas c = ui.c();
-        c.roundRect(x + 14.0F, y + 16.0F, 44.0F, 44.0F, 12.0F, Ui6Color.withAlpha(NetStyle.BLUE, 1.0F));
-        NetIcons.PIN.draw(c, x + 25.0F, y + 27.0F, 22.0F, NetStyle.WHITE);
+        c.roundRect(x + 14.0F, y + 16.0F, 44.0F, 44.0F, NetStyle.avatarRadius(44.0F), NetStyle.primary());
+        NetIcons.PIN.draw(c, x + 25.0F, y + 27.0F, 22.0F, NetStyle.onDark());
         heading(ui, null, x, y + 12.0F, NetIcons.PIN, "WAYPOINT SHARED", waypoint.name(),
                 "From " + waypoint.owner().name() + distance(waypoint), 266.0F);
         float button = twoButtons(WIDTH);

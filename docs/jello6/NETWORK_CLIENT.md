@@ -31,7 +31,7 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
 - Position: only to a party of two or more, only with `sharePosition`, never while appearing offline, never in a Jello
   Legit profile, and not on the large servers in `ServerRules` unless turned on for that server.
 - Loadout and emotes: only with `showCosmetics`.
-- UI 5 (`-Djello.ui=5`) and non-Jello modes: nothing.
+- Non-Jello modes: nothing. Both client styles have the Network; the style only changes its look.
 
 ## Tags
 

@@ -41,7 +41,7 @@ public final class NetworkCosmetics {
     }
 
     private static RemoteCosmetics.@Nullable Outfit outfit(NetworkClient client, UUID player) {
-        if (!NetworkEntry.ui6() || client.status() == NetworkClient.Status.OFF) {
+        if (!NetworkEntry.active() || client.status() == NetworkClient.Status.OFF) {
             return null;
         }
 

@@ -10,7 +10,6 @@ import com.mentalfrostbyte.jello.network.NetModels.State;
 import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
 import com.mentalfrostbyte.jello.network.ServerRules;
-import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
@@ -30,7 +29,6 @@ import java.util.stream.Collectors;
  * search, the In game / Online / Offline groups, messages, adding a friend, and "Appear offline".
  */
 public final class FriendsScreen extends NetScreen {
-    private static final GlassStyle BACKDROP = new GlassStyle(0xFF060A14, 0.26F, 1.2F, 0.0F, 0.0F, null);
     private static final float PANEL_WIDTH = 420.0F;
     private static final float ROW = 52.0F;
     private static final float GROUP = 28.0F;
@@ -160,15 +158,15 @@ public final class FriendsScreen extends NetScreen {
     protected void draw(NetStyle.Ui ui, float width, float height) {
         Ui6Canvas c = ui.c();
         // The world behind, blurred and a little darker.
-        c.glass(0.0F, 0.0F, width, height, 0.0F, BACKDROP);
+        c.glass(0.0F, 0.0F, width, height, 0.0F, NetStyle.backdrop(false));
         drawMyCard(ui);
         drawHints(c, height);
 
         float x = width - 24.0F - PANEL_WIDTH;
         float y = 24.0F;
         float h = height - 48.0F;
-        c.shadow(x, y, PANEL_WIDTH, h, 14.0F, NetStyle.PANEL_SHADOW);
-        c.roundRect(x, y, PANEL_WIDTH, h, 14.0F, 0xF2FFFFFF);
+        c.shadow(x, y, PANEL_WIDTH, h, NetStyle.cardRadius(), NetStyle.panelShadow());
+        c.roundRect(x, y, PANEL_WIDTH, h, NetStyle.cardRadius(), Ui6Color.withAlpha(NetStyle.white(), 0.95F));
         ui.widget("panel", x, y, PANEL_WIDTH, h);
         switch (this.view) {
             case LIST -> drawList(ui, x, y, h);
@@ -186,7 +184,7 @@ public final class FriendsScreen extends NetScreen {
     private void drawMyCard(NetStyle.Ui ui) {
         Ui6Canvas c = ui.c();
         boolean on = this.client.status() != NetworkClient.Status.OFF;
-        c.glass(24.0F, 24.0F, 300.0F, 100.0F, 14.0F, NetStyle.DARK_GLASS);
+        c.glass(24.0F, 24.0F, 300.0F, 100.0F, NetStyle.toastRadius(), NetStyle.darkGlass());
         UUID self = Minecraft.getInstance().getUser().getProfileId();
         String name = Minecraft.getInstance().getUser().getName();
         if (this.client.me() != null) {
@@ -194,27 +192,28 @@ public final class FriendsScreen extends NetScreen {
             name = this.client.me().name();
         }
 
-        Avatars.draw(c, self, 38.0F, 38.0F, 42.0F, 11.0F, -1);
+        Avatars.draw(c, self, 38.0F, 38.0F, 42.0F, NetStyle.avatarRadius(42.0F), -1);
         State state = !on || this.client.choices().appearOffline() ? State.OFFLINE
                 : Minecraft.getInstance().level == null ? State.ONLINE : State.IN_GAME;
-        NetStyle.statusDot(c, 76.0F, 76.0F, 13.0F, state, 0xE60E141E);
-        NetStyle.line(c, NetStyle.medium(), name, 92.0F, 49.0F, 16.0F, NetStyle.WHITE);
+        NetStyle.statusDot(c, 76.0F, 76.0F, 13.0F, state, NetStyle.darkTint(0.9F));
+        NetStyle.line(c, NetStyle.medium(), name, 92.0F, 49.0F, 16.0F, NetStyle.onDark());
         NetStyle.line(c, NetStyle.body(), NetStyle.body().fit(myPlace(), 13.0F, 218.0F), 92.0F, 69.0F, 13.0F,
-                NetStyle.WHITE_SOFT);
+                NetStyle.onDark(0.82F));
 
-        NetStyle.line(c, NetStyle.body(), "Party", 38.0F, 101.0F, 13.0F, NetStyle.WHITE_SOFT);
+        NetStyle.line(c, NetStyle.body(), "Party", 38.0F, 101.0F, 13.0F, NetStyle.onDark(0.82F));
         Party party = this.client.party();
         if (party == null) {
             NetStyle.line(c, NetStyle.body(), on ? "None · invite from the list" : "Join Jello Network first", 310.0F,
-                    101.0F, 13.0F, NetStyle.WHITE, Ui6Canvas.Align.RIGHT);
+                    101.0F, 13.0F, NetStyle.onDark(), Ui6Canvas.Align.RIGHT);
             return;
         }
 
         Ui6Input.State leave = ui.widget("party.leave", 268.0F, 90.0F, 44.0F, 22.0F);
         float hover = ui.hover("party.leave", leave.hovered());
-        c.roundRect(268.0F, 90.0F, 44.0F, 22.0F, 11.0F, Ui6Color.lerp(0x2EFFFFFF, 0x52FFFFFF, hover));
-        NetStyle.line(c, NetStyle.medium(), "Leave", 290.0F, 101.0F, 12.0F, NetStyle.WHITE, Ui6Canvas.Align.CENTER);
-        NetStyle.line(c, NetStyle.body(), party.members().size() + " of 8", 260.0F, 101.0F, 13.0F, NetStyle.WHITE,
+        c.roundRect(268.0F, 90.0F, 44.0F, 22.0F, NetStyle.buttonRadius(22.0F),
+                    Ui6Color.lerp(NetStyle.onDark(0.18F), NetStyle.onDark(0.32F), hover));
+        NetStyle.line(c, NetStyle.medium(), "Leave", 290.0F, 101.0F, 12.0F, NetStyle.onDark(), Ui6Canvas.Align.CENTER);
+        NetStyle.line(c, NetStyle.body(), party.members().size() + " of 8", 260.0F, 101.0F, 13.0F, NetStyle.onDark(),
                 Ui6Canvas.Align.RIGHT);
         if (leave.clicked()) {
             this.client.leaveParty();
@@ -241,18 +240,18 @@ public final class FriendsScreen extends NetScreen {
         float y = height - 24.0F - 44.0F;
         Ui6Font font = NetStyle.body();
         String key = NetworkEntry.friendsKeyLabel();
-        float keyWidth = Math.max(24.0F, NetStyle.medium().width(key, 12.0F) + 14.0F);
-        float escWidth = Math.max(24.0F, NetStyle.medium().width("Esc", 12.0F) + 14.0F);
-        float width = 10.0F + keyWidth + 10.0F + font.width("Friends", 13.0F) + 10.0F + 1.0F + 10.0F + escWidth + 10.0F
-                + font.width("Close", 13.0F) + 16.0F;
-        c.glass(24.0F, y, width, 44.0F, 22.0F, NetStyle.DARK_GLASS);
+        float keyWidth = Math.max(24.0F, NetStyle.width(NetStyle.medium(), key, 12.0F) + 14.0F);
+        float escWidth = Math.max(24.0F, NetStyle.width(NetStyle.medium(), "Esc", 12.0F) + 14.0F);
+        float width = 10.0F + keyWidth + 10.0F + NetStyle.width(font, "Friends", 13.0F) + 10.0F + 1.0F + 10.0F + escWidth + 10.0F
+                + NetStyle.width(font, "Close", 13.0F) + 16.0F;
+        c.glass(24.0F, y, width, 44.0F, NetStyle.chipRadius(44.0F), NetStyle.darkGlass());
         float x = 34.0F;
         x += NetStyle.keycap(c, x, y + 10.0F, key) + 10.0F;
-        x += NetStyle.line(c, font, "Friends", x, y + 22.0F, 13.0F, NetStyle.WHITE) + 10.0F;
-        c.rect(x, y + 13.0F, 1.0F, 18.0F, 0x4DFFFFFF);
+        x += NetStyle.line(c, font, "Friends", x, y + 22.0F, 13.0F, NetStyle.onDark()) + 10.0F;
+        c.rect(x, y + 13.0F, 1.0F, 18.0F, NetStyle.onDark(0.3F));
         x += 11.0F;
         x += NetStyle.keycap(c, x, y + 10.0F, "Esc") + 10.0F;
-        NetStyle.line(c, font, "Close", x, y + 22.0F, 13.0F, NetStyle.WHITE);
+        NetStyle.line(c, font, "Close", x, y + 22.0F, 13.0F, NetStyle.onDark());
     }
 
     // ------------------------------------------------------------------------------------------------ the list
@@ -264,28 +263,28 @@ public final class FriendsScreen extends NetScreen {
         long online = friends.stream().filter(friend -> friend.presence().state() != State.OFFLINE).count();
         long inGame = friends.stream().filter(friend -> friend.presence().state() == State.IN_GAME).count();
 
-        c.text(NetStyle.body(), "Friends", x + 22.0F, y + 18.0F, 28.0F, NetStyle.TEXT);
+        c.text(NetStyle.body(), "Friends", x + 22.0F, y + 18.0F, NetStyle.size(28.0F), NetStyle.text());
         String summary = joined ? online + " online · " + inGame + " in game" : "On this computer";
-        NetStyle.line(c, NetStyle.body(), summary, x + 22.0F, y + 64.0F, 14.0F, NetStyle.SUB);
+        NetStyle.line(c, NetStyle.body(), summary, x + 22.0F, y + 64.0F, 14.0F, NetStyle.sub());
         if (joined) {
             if (NetStyle.roundButton(ui, "header.add", x + PANEL_WIDTH - 108.0F, y + 18.0F, 40.0F, NetIcons.USER_PLUS,
-                    18.0F, NetStyle.FIELD, NetStyle.TEXT)) {
+                    18.0F, NetStyle.field(), NetStyle.text())) {
                 showAdd();
                 return;
             }
 
             if (NetStyle.roundButton(ui, "header.settings", x + PANEL_WIDTH - 60.0F, y + 18.0F, 40.0F, NetIcons.GEAR,
-                    18.0F, NetStyle.FIELD, NetStyle.TEXT)) {
+                    18.0F, NetStyle.field(), NetStyle.text())) {
                 this.settingsOpen = !this.settingsOpen;
             }
         }
 
         float searchY = y + 84.0F;
-        c.roundRect(x + 22.0F, searchY, PANEL_WIDTH - 44.0F, 38.0F, 19.0F, NetStyle.FIELD, 1.0F,
-                this.search.focused() ? NetStyle.ACCENT : NetStyle.FIELD);
-        NetIcons.SEARCH.draw(c, x + 36.0F, searchY + 11.5F, 15.0F, NetStyle.SUB);
-        this.search.draw(c, NetStyle.body(), x + 59.0F, searchY + 19.0F, PANEL_WIDTH - 96.0F, 14.0F, NetStyle.TEXT,
-                NetStyle.SUB, "Search friends");
+        c.roundRect(x + 22.0F, searchY, PANEL_WIDTH - 44.0F, 38.0F, NetStyle.buttonRadius(38.0F), NetStyle.field(), 1.0F,
+                this.search.focused() ? NetStyle.accent() : NetStyle.field());
+        NetIcons.SEARCH.draw(c, x + 36.0F, searchY + 11.5F, 15.0F, NetStyle.sub());
+        this.search.draw(c, NetStyle.body(), x + 59.0F, searchY + 19.0F, PANEL_WIDTH - 96.0F, NetStyle.size(14.0F), NetStyle.text(),
+                NetStyle.sub(), "Search friends");
         if (ui.widget("search", x + 22.0F, searchY, PANEL_WIDTH - 44.0F, 38.0F).clicked()) {
             this.search.focus(true);
         }
@@ -376,23 +375,23 @@ public final class FriendsScreen extends NetScreen {
         switch (item) {
             case Group group -> {
                 float text = NetStyle.line(c, NetStyle.medium(), group.title(), x + 10.0F, y + GROUP / 2.0F, 12.0F,
-                        NetStyle.SUB);
-                c.rect(x + 18.0F + text, y + GROUP / 2.0F, w - text - 28.0F, 1.0F, NetStyle.DIVIDER);
+                        NetStyle.sub());
+                c.rect(x + 18.0F + text, y + GROUP / 2.0F, w - text - 28.0F, 1.0F, NetStyle.divider());
             }
             case FriendItem row -> drawFriend(ui, row.friend(), x, y, w);
             case RequestItem row -> drawRequest(ui, row.request(), x, y, w);
             case LocalItem row -> drawLocal(ui, row.name(), x, y, w);
             case Note note -> {
-                NetStyle.line(c, NetStyle.body(), note.first(), x + 10.0F, y + 18.0F, 14.0F, NetStyle.SUB);
-                NetStyle.line(c, NetStyle.body(), note.second(), x + 10.0F, y + 37.0F, 14.0F, NetStyle.SUB);
+                NetStyle.line(c, NetStyle.body(), note.first(), x + 10.0F, y + 18.0F, 14.0F, NetStyle.sub());
+                NetStyle.line(c, NetStyle.body(), note.second(), x + 10.0F, y + 37.0F, 14.0F, NetStyle.sub());
             }
         }
     }
 
     /** The row's background and hover; returns the colour behind the avatar's status dot. */
     private static int rowBackground(NetStyle.Ui ui, Object id, float x, float y, float w, boolean hovered) {
-        int fill = Ui6Color.lerp(NetStyle.WHITE, NetStyle.HOVER, ui.hover(id, hovered));
-        ui.c().roundRect(x, y, w, ROW, 12.0F, fill);
+        int fill = Ui6Color.lerp(NetStyle.white(), NetStyle.hoverRow(), ui.hover(id, hovered));
+        ui.c().roundRect(x, y, w, ROW, NetStyle.rowRadius(), fill);
         return fill;
     }
 
@@ -404,7 +403,7 @@ public final class FriendsScreen extends NetScreen {
                 && ui.in().pointerY() >= y && ui.in().pointerY() < y + ROW;
         int behind = rowBackground(ui, key, x, y, w, inside);
         State state = friend.presence().state();
-        Avatars.draw(c, friend.uuid(), x + 10.0F, y + 7.0F, 38.0F, 10.0F, state == State.OFFLINE ? 0xC7FFFFFF : -1);
+        Avatars.draw(c, friend.uuid(), x + 10.0F, y + 7.0F, 38.0F, NetStyle.avatarRadius(38.0F), state == State.OFFLINE ? NetStyle.onDark(0.78F) : -1);
         NetStyle.statusDot(c, x + 45.0F, y + 42.0F, 11.0F, state, behind);
 
         ServerRef server = friend.presence().server();
@@ -429,8 +428,8 @@ public final class FriendsScreen extends NetScreen {
             unreadMark(c, friend, right + width - 3.0F, buttonY + 3.0F);
         } else {
             right -= 34.0F;
-            if (NetStyle.roundButton(ui, key + ".message", right, buttonY, 34.0F, NetIcons.CHAT, 16.0F, NetStyle.SOFT,
-                    NetStyle.TEXT)) {
+            if (NetStyle.roundButton(ui, key + ".message", right, buttonY, 34.0F, NetIcons.CHAT, 16.0F, NetStyle.soft(),
+                    NetStyle.text())) {
                 showThread(friend.uuid());
                 acted = true;
             }
@@ -458,11 +457,11 @@ public final class FriendsScreen extends NetScreen {
 
         float textWidth = right - (x + 60.0F) - 8.0F;
         NetStyle.line(c, NetStyle.medium(), NetStyle.medium().fit(friend.name(), 16.0F, textWidth), x + 60.0F, y + 17.0F,
-                16.0F, NetStyle.TEXT);
+                16.0F, NetStyle.text());
         String status = distance != null && server != null ? server.name() + " · " + Describe.distance(distance)
                 + " from you" : Describe.place(friend.presence());
         NetStyle.line(c, NetStyle.body(), NetStyle.body().fit(status, 13.0F, textWidth), x + 60.0F, y + 35.5F, 13.0F,
-                NetStyle.SUB);
+                NetStyle.sub());
         if (!acted && row.clicked()) {
             this.minecraft.gui.setScreen(new ProfileScreen(friend.uuid(), this));
         }
@@ -470,18 +469,18 @@ public final class FriendsScreen extends NetScreen {
 
     private static void unreadMark(Ui6Canvas c, Friend friend, float x, float y) {
         if (friend.unread() > 0) {
-            c.circle(x, y, 6.0F, NetStyle.WHITE);
-            c.circle(x, y, 4.5F, NetStyle.BLUE);
+            c.circle(x, y, 6.0F, NetStyle.white());
+            c.circle(x, y, 4.5F, NetStyle.primary());
         }
     }
 
     private void drawRequest(NetStyle.Ui ui, FriendRequest request, float x, float y, float w) {
         Ui6Canvas c = ui.c();
-        Avatars.draw(c, request.from().uuid(), x + 10.0F, y + 7.0F, 38.0F, 10.0F, -1);
-        NetStyle.line(c, NetStyle.medium(), request.from().name(), x + 60.0F, y + 17.0F, 16.0F, NetStyle.TEXT);
-        NetStyle.line(c, NetStyle.body(), "Wants to be your friend", x + 60.0F, y + 35.5F, 13.0F, NetStyle.SUB);
+        Avatars.draw(c, request.from().uuid(), x + 10.0F, y + 7.0F, 38.0F, NetStyle.avatarRadius(38.0F), -1);
+        NetStyle.line(c, NetStyle.medium(), request.from().name(), x + 60.0F, y + 17.0F, 16.0F, NetStyle.text());
+        NetStyle.line(c, NetStyle.body(), "Wants to be your friend", x + 60.0F, y + 35.5F, 13.0F, NetStyle.sub());
         if (NetStyle.roundButton(ui, "request.no." + request.id(), x + w - 44.0F, y + 9.0F, 34.0F, NetIcons.CLOSE, 14.0F,
-                NetStyle.SOFT, NetStyle.TEXT)) {
+                NetStyle.soft(), NetStyle.text())) {
             this.client.declineRequest(request);
         }
 
@@ -495,9 +494,9 @@ public final class FriendsScreen extends NetScreen {
     private void drawLocal(NetStyle.Ui ui, String name, float x, float y, float w) {
         Ui6Canvas c = ui.c();
         UUID placeholder = UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        Avatars.draw(c, placeholder, x + 10.0F, y + 7.0F, 38.0F, 10.0F, -1);
-        NetStyle.line(c, NetStyle.medium(), name, x + 60.0F, y + 17.0F, 16.0F, NetStyle.TEXT);
-        NetStyle.line(c, NetStyle.body(), "Friend on this computer", x + 60.0F, y + 35.5F, 13.0F, NetStyle.SUB);
+        Avatars.draw(c, placeholder, x + 10.0F, y + 7.0F, 38.0F, NetStyle.avatarRadius(38.0F), -1);
+        NetStyle.line(c, NetStyle.medium(), name, x + 60.0F, y + 17.0F, 16.0F, NetStyle.text());
+        NetStyle.line(c, NetStyle.body(), "Friend on this computer", x + 60.0F, y + 35.5F, 13.0F, NetStyle.sub());
         if (this.client.status() == NetworkClient.Status.ONLINE && NetStyle.pill(ui, "local." + name, x + w - 78.0F,
                 y + 9.0F, 68.0F, 34.0F, "Add", 14.0F, NetStyle.Kind.OUTLINE, null)) {
             this.client.addFriend(name);
@@ -506,9 +505,9 @@ public final class FriendsScreen extends NetScreen {
 
     private void drawFooter(NetStyle.Ui ui, float x, float y, boolean joined) {
         Ui6Canvas c = ui.c();
-        c.rect(x, y, PANEL_WIDTH, 1.0F, NetStyle.DIVIDER);
+        c.rect(x, y, PANEL_WIDTH, 1.0F, NetStyle.divider());
         if (!joined) {
-            NetStyle.line(c, NetStyle.body(), "Jello Network is off", x + 20.0F, y + 28.0F, 13.0F, NetStyle.SUB);
+            NetStyle.line(c, NetStyle.body(), "Jello Network is off", x + 20.0F, y + 28.0F, 13.0F, NetStyle.sub());
             return;
         }
 
@@ -517,18 +516,18 @@ public final class FriendsScreen extends NetScreen {
             this.client.setAppearOffline(!offline);
         }
 
-        NetStyle.line(c, NetStyle.body(), "Appear offline", x + 76.0F, y + 28.0F, 14.0F, NetStyle.TEXT);
+        NetStyle.line(c, NetStyle.body(), "Appear offline", x + 76.0F, y + 28.0F, 14.0F, NetStyle.text());
         String status = switch (this.client.status()) {
             case ONLINE -> this.client.latency() < 0 ? "Connected" : "Connected · " + this.client.latency() + " ms";
             case CONNECTING -> "Connecting…";
             default -> "Network is offline";
         };
         int dot = switch (this.client.status()) {
-            case ONLINE -> NetStyle.ONLINE;
-            case CONNECTING -> 0xFFE7A33E;
-            default -> NetStyle.OFFLINE_RING;
+            case ONLINE -> NetStyle.online();
+            case CONNECTING -> NetStyle.warning();
+            default -> NetStyle.offlineRing();
         };
-        float text = NetStyle.line(c, NetStyle.body(), status, x + PANEL_WIDTH - 20.0F, y + 28.0F, 13.0F, NetStyle.SUB,
+        float text = NetStyle.line(c, NetStyle.body(), status, x + PANEL_WIDTH - 20.0F, y + 28.0F, 13.0F, NetStyle.sub(),
                 Ui6Canvas.Align.RIGHT);
         c.circle(x + PANEL_WIDTH - 31.0F - text, y + 28.0F, 4.0F, dot);
     }
@@ -539,14 +538,14 @@ public final class FriendsScreen extends NetScreen {
         ServerRef server = NetworkClient.currentServer();
         boolean here = server != null && !server.address().isEmpty() && this.client.choices().sharePosition();
         float h = here ? 154.0F : 96.0F;
-        c.shadow(x, y, 292.0F, h, 14.0F, NetStyle.PANEL_SHADOW);
-        c.roundRect(x, y, 292.0F, h, 14.0F, NetStyle.WHITE, 1.0F, NetStyle.DIVIDER);
+        c.shadow(x, y, 292.0F, h, NetStyle.cardRadius(), NetStyle.panelShadow());
+        c.roundRect(x, y, 292.0F, h, NetStyle.cardRadius(), NetStyle.white(), 1.0F, NetStyle.divider());
         ui.widget("settings", x, y, 292.0F, h);
         float row = y + 12.0F;
         if (here) {
-            NetStyle.line(c, NetStyle.medium(), "Share my position here", x + 16.0F, row + 9.0F, 14.0F, NetStyle.TEXT);
+            NetStyle.line(c, NetStyle.medium(), "Share my position here", x + 16.0F, row + 9.0F, 14.0F, NetStyle.text());
             NetStyle.line(c, NetStyle.body(), "With your party, on this server", x + 16.0F, row + 28.0F, 12.0F,
-                    NetStyle.SUB);
+                    NetStyle.sub());
             boolean allowed = ServerRules.allowsPosition(server.address());
             if (NetStyle.toggle(ui, "settings.position", x + 230.0F, row + 5.0F, allowed)) {
                 ServerRules.setAllowsPosition(server.address(), !allowed);
@@ -555,15 +554,15 @@ public final class FriendsScreen extends NetScreen {
             row += 58.0F;
         }
 
-        NetStyle.line(c, NetStyle.medium(), "Show my cosmetics", x + 16.0F, row + 9.0F, 14.0F, NetStyle.TEXT);
-        NetStyle.line(c, NetStyle.body(), "To other Jello users", x + 16.0F, row + 28.0F, 12.0F, NetStyle.SUB);
+        NetStyle.line(c, NetStyle.medium(), "Show my cosmetics", x + 16.0F, row + 9.0F, 14.0F, NetStyle.text());
+        NetStyle.line(c, NetStyle.body(), "To other Jello users", x + 16.0F, row + 28.0F, 12.0F, NetStyle.sub());
         boolean cosmetics = this.client.choices().showCosmetics();
         if (NetStyle.toggle(ui, "settings.cosmetics", x + 230.0F, row + 5.0F, cosmetics)) {
             this.client.setShowCosmetics(!cosmetics);
         }
 
         NetStyle.line(c, NetStyle.body(), "Other privacy choices are in the launcher.", x + 16.0F, row + 56.0F, 12.0F,
-                NetStyle.SUB);
+                NetStyle.sub());
     }
 
     // ------------------------------------------------------------------------------------------------ messages
@@ -577,41 +576,41 @@ public final class FriendsScreen extends NetScreen {
             return;
         }
 
-        if (NetStyle.roundButton(ui, "thread.back", x + 14.0F, y + 20.0F, 34.0F, NetIcons.BACK, 16.0F, NetStyle.FIELD,
-                NetStyle.TEXT)) {
+        if (NetStyle.roundButton(ui, "thread.back", x + 14.0F, y + 20.0F, 34.0F, NetIcons.BACK, 16.0F, NetStyle.field(),
+                NetStyle.text())) {
             back();
             return;
         }
 
-        Avatars.draw(c, friend.uuid(), x + 58.0F, y + 18.0F, 38.0F, 10.0F, -1);
-        NetStyle.statusDot(c, x + 93.0F, y + 53.0F, 11.0F, friend.presence().state(), NetStyle.WHITE);
-        NetStyle.line(c, NetStyle.medium(), friend.name(), x + 108.0F, y + 28.0F, 16.0F, NetStyle.TEXT);
+        Avatars.draw(c, friend.uuid(), x + 58.0F, y + 18.0F, 38.0F, NetStyle.avatarRadius(38.0F), -1);
+        NetStyle.statusDot(c, x + 93.0F, y + 53.0F, 11.0F, friend.presence().state(), NetStyle.white());
+        NetStyle.line(c, NetStyle.medium(), friend.name(), x + 108.0F, y + 28.0F, 16.0F, NetStyle.text());
         NetStyle.line(c, NetStyle.body(), NetStyle.body().fit(Describe.place(friend.presence()), 13.0F, 160.0F),
-                x + 108.0F, y + 47.0F, 13.0F, NetStyle.SUB);
+                x + 108.0F, y + 47.0F, 13.0F, NetStyle.sub());
         if (NetStyle.roundButton(ui, "thread.report", x + PANEL_WIDTH - 48.0F, y + 20.0F, 34.0F, NetIcons.FLAG, 16.0F,
-                NetStyle.FIELD, NetStyle.DANGER)) {
+                NetStyle.field(), NetStyle.danger())) {
             this.confirm = "report";
         }
 
         if (NetStyle.roundButton(ui, "thread.block", x + PANEL_WIDTH - 90.0F, y + 20.0F, 34.0F, NetIcons.BLOCK, 16.0F,
-                NetStyle.FIELD, NetStyle.DANGER)) {
+                NetStyle.field(), NetStyle.danger())) {
             this.confirm = "block";
         }
 
-        c.rect(x, y + 72.0F, PANEL_WIDTH, 1.0F, NetStyle.DIVIDER);
+        c.rect(x, y + 72.0F, PANEL_WIDTH, 1.0F, NetStyle.divider());
         float fieldY = y + h - 52.0F;
         drawBubbles(ui, uuid, x, y + 73.0F, fieldY - (y + 73.0F) - 10.0F);
 
-        c.roundRect(x + 14.0F, fieldY, PANEL_WIDTH - 72.0F, 38.0F, 19.0F, NetStyle.FIELD, 1.0F,
-                this.message.focused() ? NetStyle.ACCENT : NetStyle.FIELD);
-        this.message.draw(c, NetStyle.body(), x + 30.0F, fieldY + 19.0F, PANEL_WIDTH - 104.0F, 14.0F, NetStyle.TEXT,
-                NetStyle.SUB, "Message " + friend.name());
+        c.roundRect(x + 14.0F, fieldY, PANEL_WIDTH - 72.0F, 38.0F, NetStyle.buttonRadius(38.0F), NetStyle.field(), 1.0F,
+                this.message.focused() ? NetStyle.accent() : NetStyle.field());
+        this.message.draw(c, NetStyle.body(), x + 30.0F, fieldY + 19.0F, PANEL_WIDTH - 104.0F, NetStyle.size(14.0F), NetStyle.text(),
+                NetStyle.sub(), "Message " + friend.name());
         if (ui.widget("message", x + 14.0F, fieldY, PANEL_WIDTH - 72.0F, 38.0F).clicked()) {
             this.message.focus(true);
         }
 
         if (NetStyle.roundButton(ui, "message.send", x + PANEL_WIDTH - 52.0F, fieldY, 38.0F, NetIcons.SEND, 18.0F,
-                NetStyle.BLUE, NetStyle.WHITE)) {
+                NetStyle.primary(), NetStyle.white())) {
             submit(this.message);
             this.message.focus(true);
         }
@@ -627,7 +626,7 @@ public final class FriendsScreen extends NetScreen {
 
         if (thread.isEmpty()) {
             NetStyle.line(c, NetStyle.body(), "No messages yet.", x + PANEL_WIDTH / 2.0F, top + 34.0F, 14.0F,
-                    NetStyle.SUB, Ui6Canvas.Align.CENTER);
+                    NetStyle.sub(), Ui6Canvas.Align.CENTER);
             this.maxScroll = 0.0F;
             return;
         }
@@ -651,7 +650,7 @@ public final class FriendsScreen extends NetScreen {
             List<String> lines = wrapped.get(i);
             float textWidth = 0.0F;
             for (String text : lines) {
-                textWidth = Math.max(textWidth, font.width(text, 14.0F));
+                textWidth = Math.max(textWidth, NetStyle.width(font, text, 14.0F));
             }
 
             float w = textWidth + 28.0F;
@@ -659,10 +658,10 @@ public final class FriendsScreen extends NetScreen {
             boolean mine = this.client.isMe(entry.from());
             float left = mine ? x + PANEL_WIDTH - 14.0F - w : x + 14.0F;
             bottom -= h + 8.0F;
-            c.roundRect(left, bottom, w, h, 17.0F, mine ? NetStyle.BLUE : NetStyle.SOFT);
+            c.roundRect(left, bottom, w, h, Math.min(17.0F, NetStyle.buttonRadius(h)), mine ? NetStyle.primary() : NetStyle.soft());
             for (int line = 0; line < lines.size(); line++) {
                 NetStyle.line(c, font, lines.get(line), left + 14.0F, bottom + 16.5F + line * 19.0F, 14.0F,
-                        mine ? NetStyle.WHITE : NetStyle.TEXT);
+                        mine ? NetStyle.white() : NetStyle.text());
             }
         }
 
@@ -675,7 +674,7 @@ public final class FriendsScreen extends NetScreen {
         StringBuilder line = new StringBuilder();
         for (String word : text.split(" ")) {
             String candidate = line.isEmpty() ? word : line + " " + word;
-            if (font.width(candidate, size) <= width) {
+            if (NetStyle.width(font, candidate, size) <= width) {
                 line.setLength(0);
                 line.append(candidate);
                 continue;
@@ -687,9 +686,9 @@ public final class FriendsScreen extends NetScreen {
             }
 
             String rest = word;
-            while (!rest.isEmpty() && font.width(rest, size) > width) {
+            while (!rest.isEmpty() && NetStyle.width(font, rest, size) > width) {
                 int cut = rest.length();
-                while (cut > 1 && font.width(rest.substring(0, cut), size) > width) {
+                while (cut > 1 && NetStyle.width(font, rest.substring(0, cut), size) > width) {
                     cut--;
                 }
 
@@ -721,14 +720,14 @@ public final class FriendsScreen extends NetScreen {
         float left = x + 16.0F;
         float top = y + 80.0F;
         float w = PANEL_WIDTH - 32.0F;
-        c.shadow(left, top, w, height, 14.0F, NetStyle.PANEL_SHADOW);
-        c.roundRect(left, top, w, height, 14.0F, NetStyle.WHITE, 1.0F, NetStyle.DIVIDER);
+        c.shadow(left, top, w, height, NetStyle.cardRadius(), NetStyle.panelShadow());
+        c.roundRect(left, top, w, height, NetStyle.cardRadius(), NetStyle.white(), 1.0F, NetStyle.divider());
         ui.widget("confirm", left, top, w, height);
         NetStyle.line(c, NetStyle.medium(), (report ? "Report " : "Block ") + friend.name() + "?", left + 18.0F,
-                top + 24.0F, 16.0F, NetStyle.TEXT);
+                top + 24.0F, 16.0F, NetStyle.text());
         NetStyle.line(c, NetStyle.body(), report ? "Your recent messages with them are sent to the moderators."
                 : "Blocked players can't see you, invite you or message you.", left + 18.0F, top + 48.0F, 13.0F,
-                NetStyle.SUB);
+                NetStyle.sub());
         if (report) {
             String[][] reasons = {{"harassment", "Harassment"}, {"spam", "Spam"}, {"offensive_name", "Offensive name"},
                     {"other", "Something else"}};
@@ -766,20 +765,20 @@ public final class FriendsScreen extends NetScreen {
 
     private void drawAdd(NetStyle.Ui ui, float x, float y, float h) {
         Ui6Canvas c = ui.c();
-        if (NetStyle.roundButton(ui, "add.back", x + 14.0F, y + 20.0F, 34.0F, NetIcons.BACK, 16.0F, NetStyle.FIELD,
-                NetStyle.TEXT)) {
+        if (NetStyle.roundButton(ui, "add.back", x + 14.0F, y + 20.0F, 34.0F, NetIcons.BACK, 16.0F, NetStyle.field(),
+                NetStyle.text())) {
             back();
             return;
         }
 
-        NetStyle.line(c, NetStyle.body(), "Add a friend", x + 60.0F, y + 37.0F, 24.0F, NetStyle.TEXT);
+        NetStyle.line(c, NetStyle.body(), "Add a friend", x + 60.0F, y + 37.0F, 24.0F, NetStyle.text());
         NetStyle.line(c, NetStyle.body(), "They need to have joined Jello Network too.", x + 22.0F, y + 84.0F, 14.0F,
-                NetStyle.SUB);
+                NetStyle.sub());
         float fieldY = y + 104.0F;
-        c.roundRect(x + 22.0F, fieldY, PANEL_WIDTH - 44.0F, 38.0F, 19.0F, NetStyle.FIELD, 1.0F,
-                this.newName.focused() ? NetStyle.ACCENT : NetStyle.FIELD);
-        this.newName.draw(c, NetStyle.body(), x + 38.0F, fieldY + 19.0F, PANEL_WIDTH - 76.0F, 14.0F, NetStyle.TEXT,
-                NetStyle.SUB, "Minecraft name");
+        c.roundRect(x + 22.0F, fieldY, PANEL_WIDTH - 44.0F, 38.0F, NetStyle.buttonRadius(38.0F), NetStyle.field(), 1.0F,
+                this.newName.focused() ? NetStyle.accent() : NetStyle.field());
+        this.newName.draw(c, NetStyle.body(), x + 38.0F, fieldY + 19.0F, PANEL_WIDTH - 76.0F, NetStyle.size(14.0F), NetStyle.text(),
+                NetStyle.sub(), "Minecraft name");
         if (ui.widget("add.name", x + 22.0F, fieldY, PANEL_WIDTH - 44.0F, 38.0F).clicked()) {
             this.newName.focus(true);
         }
@@ -791,16 +790,16 @@ public final class FriendsScreen extends NetScreen {
 
         List<FriendRequest> sent = this.client.outgoing();
         if (!sent.isEmpty()) {
-            NetStyle.line(c, NetStyle.medium(), "SENT · " + sent.size(), x + 22.0F, fieldY + 116.0F, 12.0F, NetStyle.SUB);
+            NetStyle.line(c, NetStyle.medium(), "SENT · " + sent.size(), x + 22.0F, fieldY + 116.0F, 12.0F, NetStyle.sub());
             float row = fieldY + 130.0F;
             for (FriendRequest request : sent) {
                 if (row + ROW > y + h) {
                     break;
                 }
 
-                Avatars.draw(c, request.to().uuid(), x + 22.0F, row + 7.0F, 38.0F, 10.0F, -1);
-                NetStyle.line(c, NetStyle.medium(), request.to().name(), x + 72.0F, row + 17.0F, 16.0F, NetStyle.TEXT);
-                NetStyle.line(c, NetStyle.body(), "Waiting for them", x + 72.0F, row + 35.5F, 13.0F, NetStyle.SUB);
+                Avatars.draw(c, request.to().uuid(), x + 22.0F, row + 7.0F, 38.0F, NetStyle.avatarRadius(38.0F), -1);
+                NetStyle.line(c, NetStyle.medium(), request.to().name(), x + 72.0F, row + 17.0F, 16.0F, NetStyle.text());
+                NetStyle.line(c, NetStyle.body(), "Waiting for them", x + 72.0F, row + 35.5F, 13.0F, NetStyle.sub());
                 if (NetStyle.pill(ui, "sent." + request.id(), x + PANEL_WIDTH - 102.0F, row + 9.0F, 80.0F, 34.0F, "Cancel",
                         14.0F, NetStyle.Kind.OUTLINE, null)) {
                     this.client.declineRequest(request);

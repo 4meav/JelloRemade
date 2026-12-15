@@ -34,7 +34,6 @@ public final class PartyHud implements HudColumn.Member {
     private static final float WIDTH = 252.0F;
     private static final float HEADER = 26.0F;
     private static final float ROW = 44.0F;
-    private static final int ORANGE = 0xFFFFB27A;
     private final Ui6Anim anim = new Ui6Anim();
 
     private PartyHud() {
@@ -114,16 +113,16 @@ public final class PartyHud implements HudColumn.Member {
         NetworkClient client = NetworkClient.get();
         Party party = client.party();
         float height = 10.0F + HEADER + ROW * members.size() + 8.0F;
-        c.glass(x, y, WIDTH, height, 14.0F, NetStyle.DARK_GLASS);
+        c.glass(x, y, WIDTH, height, NetStyle.toastRadius(), NetStyle.darkGlass());
         float middle = y + 10.0F + HEADER / 2.0F;
         NetStyle.line(c, NetStyle.medium(), "PARTY · " + party.members().size() + " OF 8", x + 14.0F, middle, 12.0F,
-                0xD1FFFFFF);
+                NetStyle.onDark(0.82F));
         Member leader = party.member(party.leader());
         if (leader != null) {
             String name = client.isMe(leader.uuid()) ? "You" : leader.name();
-            float width = NetStyle.line(c, NetStyle.body(), name, x + WIDTH - 14.0F, middle, 12.0F, NetStyle.WHITE_SOFT,
+            float width = NetStyle.line(c, NetStyle.body(), name, x + WIDTH - 14.0F, middle, 12.0F, NetStyle.onDark(0.82F),
                     Ui6Canvas.Align.RIGHT);
-            NetIcons.CROWN.draw(c, x + WIDTH - 14.0F - width - 18.0F, middle - 6.5F, 13.0F, 0xFFFFD36A);
+            NetIcons.CROWN.draw(c, x + WIDTH - 14.0F - width - 18.0F, middle - 6.5F, 13.0F, NetStyle.warningBright(0.35F));
         }
 
         float row = y + 10.0F + HEADER;
@@ -143,25 +142,25 @@ public final class PartyHud implements HudColumn.Member {
         String where = !member.online() ? "Offline" : dimension == null ? "Position hidden"
                 : dimension.equals(here) ? Describe.dimension(dimension) : "Other dimension";
         NetStyle.line(c, NetStyle.medium(), NetStyle.medium().fit(member.name(), 14.0F, 120.0F), x + 54.0F, y + 14.0F, 14.0F,
-                NetStyle.WHITE);
-        NetStyle.line(c, NetStyle.body(), where, x + 54.0F, y + 31.0F, 12.0F, 0xC7FFFFFF);
+                NetStyle.onDark());
+        NetStyle.line(c, NetStyle.body(), where, x + 54.0F, y + 31.0F, 12.0F, NetStyle.onDark(0.78F));
 
         float right = x + WIDTH - 14.0F;
         float middle = y + ROW / 2.0F;
         if (distance != null) {
             float width = NetStyle.line(c, NetStyle.medium(), Describe.distance(distance), right, middle, 14.0F,
-                    NetStyle.WHITE, Ui6Canvas.Align.RIGHT);
+                    NetStyle.onDark(), Ui6Canvas.Align.RIGHT);
             Float bearing = bearing(client, member, position);
             if (bearing != null) {
                 // The icon points up and to the right; take that 45 degrees off.
                 float turn = this.anim.value01(member.uuid(), 0, 1.0F, com.mentalfrostbyte.jello.ui6.Ui6Tokens.spring("quick"));
-                NetIcons.ARROW.drawRotated(c, right - width - 26.0F, middle - 9.0F, 18.0F, 0xFF7CC0FF,
+                NetIcons.ARROW.drawRotated(c, right - width - 26.0F, middle - 9.0F, 18.0F, NetStyle.accentBright(0.3F),
                         (bearing - 45.0F) * turn);
             }
         } else if (dimension != null && !dimension.equals(here)) {
             String name = Describe.dimension(dimension);
-            float width = NetStyle.line(c, NetStyle.medium(), name, right, middle, 13.0F, ORANGE, Ui6Canvas.Align.RIGHT);
-            NetIcons.LOGIN.draw(c, right - width - 23.0F, middle - 8.0F, 16.0F, ORANGE);
+            float width = NetStyle.line(c, NetStyle.medium(), name, right, middle, 13.0F, NetStyle.warningBright(0.25F), Ui6Canvas.Align.RIGHT);
+            NetIcons.LOGIN.draw(c, right - width - 23.0F, middle - 8.0F, 16.0F, NetStyle.warningBright(0.25F));
         }
     }
 
