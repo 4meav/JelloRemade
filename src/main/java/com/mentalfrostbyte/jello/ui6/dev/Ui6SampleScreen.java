@@ -162,7 +162,7 @@ public final class Ui6SampleScreen extends Screen {
         }
 
         String[] info = {
-                String.format(Locale.ROOT, "UI scale %.2f  (GUI scale %d)", Ui6Scale.get(), Ui6Scale.guiScale()),
+                String.format(Locale.ROOT, "UI scale %.2f  (GUI scale %s%d)", Ui6Scale.get(), Ui6Scale.guiScaleIsAuto() ? "Auto " : "", Ui6Scale.guiScale()),
                 String.format(Locale.ROOT, "Framebuffer %d x %d px", Ui6Scale.framebufferWidth(), Ui6Scale.framebufferHeight()),
                 String.format(Locale.ROOT, "Logical %.0f x %.0f units", rootW, rootH),
                 String.format(Locale.ROOT, "Accent #%06X", Ui6Theme.accent() & 0xFFFFFF)};

@@ -12,7 +12,7 @@ Shaders: `assets/sigma/shaders/core/ui6*.{vsh,fsh}`, `shaders/include/ui6_*.glsl
 
 | Piece | State |
 |---|---|
-| Scale model (`Ui6Scale`) | Done. GUI-scale following, `-Dsigma.ui6.scale` override, logical pointer position. |
+| Scale model (`Ui6Scale`) | Done. Keeps the old Jello size on GUI scale Auto, follows an explicit GUI scale, `-Dsigma.ui6.scale` override, logical pointer position. |
 | SDF primitives (`Ui6Canvas`): rounded rect with border, circle, ring, line, soft shadow, rounded image | Done. Drawn at physical resolution through 26.3 render pipelines. |
 | Text (`Ui6Font`) | Done. The bundled TTFs, rasterised per physical pixel size into atlas pages, kerning, ellipsis fitting. No MSDF yet. |
 | Backdrop blur and glass (`Ui6Backdrop`, `Canvas.glass`) | Done. Dual Kawase on the world, tint + saturation + lit edge. World only; see 6.3. |
@@ -74,14 +74,28 @@ No mixin was added: the glass capture uses the existing `SigmaFrame` world-pass 
 - **Logical unit** (what you write in code): 1 unit is 1 pixel of a 1920 x 1080 window at **GUI scale 2**. That is the size the
   old Jello UI was designed in (1.16 sized its own layout from GUI scale 2), so old pixel constants carry over 1:1.
 - **Physical pixel** (what the GPU draws): `Ui6Scale.get()` physical pixels per logical unit.
-- `Ui6Scale.get() = override > 0 ? override : guiScale / 2.0`.
+- `Ui6Scale.get()`, in order:
+  1. the override, if set: `Ui6Scale.setOverride(x)` or `-Dsigma.ui6.scale=1.25`;
+  2. GUI scale setting **Auto**: `pixelRatio x autoUiScale(windowW, windowH)`, which keeps the old Jello size (below);
+  3. an explicit GUI scale: `guiScale / 2.0`.
 
-| Window | GUI scale | Unit | Meaning |
+| Window | GUI scale setting | Unit | Meaning |
 |---|---|---|---|
-| 1920 x 1080 | 2 | 1.0 | the reference |
-| 3840 x 2160 | 4 | 2.0 | **same size on screen as 1080p, four times the pixels** |
-| 1920 x 1080 | 3 | 1.5 | follows the setting |
-| 2560 x 1440 | 3 | 1.5 | |
+| 1920 x 1080 | Auto (vanilla picks 4) | 1.0 | the old Jello size |
+| 2560 x 1440 | Auto | 1.25 | |
+| 2880 x 1800 | Auto | 1.5 | |
+| 3840 x 2160 | Auto (vanilla picks 9) | 2.0 | **same size on screen as 1080p, four times the pixels** |
+| 1440 x 900 window on a Retina display (2880 x 1800 px) | Auto | 2.0 | stays 1.0x of the window, times the pixel ratio 2 |
+| 1920 x 1080 | 2 | 1.0 | explicit: the reference |
+| 3840 x 2160 | 4 | 2.0 | explicit: the same size as 1080p at 2 |
+| 1920 x 1080 / 2560 x 1440 | 3 | 1.5 | explicit: follows the setting |
+
+**Auto** (`Ui6Scale.autoUiScale`): `pixelRatio` is framebuffer pixels over window pixels (the larger axis; 1 on Windows, 2 on
+a Retina display). `fit = min(windowW / 1920, windowH / 1080)` in **window** pixels (`getScreenWidth/Height`); start at 1.0
+and take each of 1.25, 1.5, 2.0 when `fit >= step x 0.93` (7% slack: a maximised window loses its title and task bars). Never
+below 1. This is the same rule as `SigmaFrame.autoUiScale` in the unmerged old-UI scale lane (F2, c66894b7); it is copied, not
+shared, so the two can use one helper if that lane merges. Minecraft's own Auto GUI scale (the largest scale leaving at least
+320 x 240 units: 4 on 1080p, 9 on 4K) is deliberately **not** followed, since it would make the UI twice the old size at 1080p.
 
 Rules:
 
@@ -89,12 +103,7 @@ Rules:
   that matters (text origin); shapes are sampled at physical resolution, so a fractional scale (1.25, 1.5) is fine.
 - Vertex positions go to the GPU in vanilla's GUI units (`px / (framebuffer / guiScaledWidth)`), which is exact even when the
   window size does not divide the GUI scale.
-- Override: `Ui6Scale.setOverride(x)` or `-Dsigma.ui6.scale=1.25` (absolute physical pixels per logical unit; 0 follows the GUI
-  scale again). A per-user "Jello UI scale" setting should drive this; see section 13.
-- **Open decision.** Minecraft's own *Auto* GUI scale is the largest scale that leaves at least 320 x 240 units, which is 4 on 1080p and 9 on 4K, so on Auto the UI is 2.0x / 4.5x the reference.
-  Following the GUI scale is what was asked; if Auto should map back to the reference size, the setting should offer a
-  window-based Auto like the one in the unmerged old-UI scale lane (1080p = 100%, 4K = 200%) and feed it into the override.
-  For screenshots, set the GUI scale explicitly (section 11).
+- A per-user "Jello UI scale" setting should drive the override; see section 13.
 
 ## 5. Rendering
 
@@ -303,11 +312,11 @@ Screenshot recipe, same layout at both sizes (both give the same on-screen size,
 
 | Shot | Window | Options > Video Settings > GUI Scale | Unit |
 |---|---|---|---|
-| 1080p | 1920 x 1080 | **2** | 1.0 |
-| 4K | 3840 x 2160 | **4** | 2.0 |
+| 1080p | 1920 x 1080 | **Auto** (or 2) | 1.0 |
+| 4K | 3840 x 2160 | **Auto** (or 4) | 2.0 |
 
-Set the GUI scale explicitly: *Auto* gives about 4 at 1080p and 9 at 4K (see the open decision in section 4). Or keep any GUI scale and
-force `-Dsigma.ui6.scale=1.0` / `2.0`. Compare the sample card's 720-unit width, the text edges and the coordinates line: at 4K
+The scripted run takes the GUI scale as its last-but-one argument; `0` is Auto. Or keep any GUI scale and force
+`-Dsigma.ui6.scale=1.0` / `2.0`. Compare the sample card's 720-unit width, the text edges and the coordinates line: at 4K
 they must be the same size and visibly sharper.
 
 ## 12. Migration plan, screen by screen (HUD first)
