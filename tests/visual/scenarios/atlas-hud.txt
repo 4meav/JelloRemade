@@ -1,0 +1,73 @@
+# Jello Atlas HUD (lane atlas-hud): MiniMap 2, compass, in-world markers, party markers and the options card.
+# Run with tests/visual/new-client-run.sh at 1920x1080 GUI scale 2, with SIGMA_ATLASHUD_DEMO=1 (demo party and
+# waypoints). Normal overworld (seed 4242), creative.
+mode jello
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+enable MiniMap
+enable Compass
+enable Beacons
+enable ActiveMods
+cmd /tp @s 6.5 66 -7.5 -55 10
+sleep-real 6000
+run 6000
+clear-chat
+frames 4
+capture hud-noon
+cmd /time set 12700
+sleep-real 2500
+run 1500
+frames 4
+capture hud-dusk
+ui6 minimap
+run 1500
+frames 4
+capture options-card
+open none
+# look straight at the Home beam, for its card
+cmd /tp @s 6.5 66 -7.5 -47 -25
+sleep-real 1500
+run 2000
+frames 4
+capture look-card
+setting MiniMap|Shape|Square
+setting MiniMap|Rotate|false
+setting MiniMap|Zoom|1.0
+cmd /tp @s 6.5 66 -7.5 112 12
+sleep-real 2000
+run 2500
+frames 4
+capture hud-square-north
+# the route line: round and turning again, then Go to a waypoint
+setting MiniMap|Shape|Round
+setting MiniMap|Rotate|true
+setting MiniMap|Zoom|1.5
+cmd /time set 6000
+cmd /tp @s 6.5 66 -7.5 -47 12
+sleep-real 2500
+ui6 atlas-go Outpost
+sleep-real 1200
+run 1200
+clear-chat
+frames 4
+capture hud-route
+ui6 atlas-go Outpost
+# a status effect icon: left of MiniMap 2, and back in its vanilla place with the map off (look up, so the
+# effect's particles stay out of view)
+cmd /tp @s 6.5 66 -7.5 -47 -55
+cmd /effect give @s minecraft:speed 600
+sleep-real 1200
+run 1200
+clear-chat
+frames 4
+capture effects-map
+disable MiniMap
+sleep-real 800
+run 800
+frames 4
+capture effects-no-map
+quit

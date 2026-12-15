@@ -72,3 +72,9 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] First in-game run of the UI 6 proof (F9 HUD, F10 sample screen) at 1080p GUI scale 2 and 4K GUI scale 4; fix any visual faults (nothing was run in game by the lane).
 - [ ] Decide the UI scale default (GUI scale following gives 2x on Auto at 1080p) and wire a Jello UI scale setting plus Glass Tinted to Ui6Scale / Ui6Theme.glassTinted().
 - [ ] M2 engine items listed in docs/jello6/UI_ENGINE.md section 14 (MSDF text, scroll/drag, gradients, arcs, glass over UI).
+
+## Jello Atlas HUD (after merging claude/j6-atlas-hud-091f41)
+- [ ] Remove the unsubscribed old drawing in MiniMap, Compass, Waypoints and Beacons (BeaconWorld/BeaconHud); M3BeaconsCheck still expects the old Beacons tags and card.
+- [ ] Add the HUD's missing tokens (color.atlas.*, shadow.marker, glass.panel) to both style token sets; swap the options card's switches/slider for the widget kit.
+- [ ] Shots of the HUD in the Jello 5 style once the style switch is merged.
+- [ ] Connect party markers to Jello Network's live positions (PartySource / atlas-map's AtlasPartyFeed).
