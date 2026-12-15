@@ -1,12 +1,10 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderGUI;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
@@ -16,18 +14,15 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.client.render.Resources;
-import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.hud.ui6.ActiveModsView;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
 import org.jetbrains.annotations.NotNull;
-import org.newdawn.slick.TrueTypeFont;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
@@ -55,13 +50,15 @@ import java.util.Objects;
  *       {@link Spring}, so the list moves like the UX screens. A row that is switched on gives a 300 ms accent glow,
  *       started on the frame the activate sound plays. At rest every row sits exactly on its 1.16 slot, so a still
  *       list draws exactly as in 1.16. With Animations off rows appear, vanish and reorder at once, as in 1.16.</li>
+ *   <li>Drawn on UI 6 ({@link ActiveModsView}), following the style switch; this class keeps the list's state.</li>
  * </ul>
  */
 public class ActiveMods extends Module {
     /** Length of the glow a row gives when its module is switched on. */
     private static final long PULSE_MS = 300L;
     private int totalHeight;
-    public TrueTypeFont font = ResourceRegistry.JelloLightFont20;
+    /** The "Size" setting as a font size: 20, 18 or 14. */
+    private int fontSize = 20;
     private final List<Module> activeModules = new ArrayList<>();
     /** Enabled modules and their suffixes at the last sort; a change re-sorts. */
     private int sortedState;
@@ -99,16 +96,11 @@ public class ActiveMods extends Module {
     }
 
     private void setFontSize() {
-        switch (getStringSettingValueByName("Size")) {
-            case "Normal":
-                this.font = ResourceRegistry.JelloLightFont20;
-                break;
-            case "Small":
-                this.font = ResourceRegistry.JelloLightFont18;
-                break;
-            default:
-                this.font = ResourceRegistry.JelloLightFont14;
-        }
+        this.fontSize = switch (getStringSettingValueByName("Size")) {
+            case "Normal" -> 20;
+            case "Small" -> 18;
+            default -> 14;
+        };
     }
 
     @Override
@@ -129,7 +121,8 @@ public class ActiveMods extends Module {
 
     /** Order-independent: which modules are on and what their suffixes say. */
     private int enabledState() {
-        int state = 0;
+        // A style switch changes the font, so the widest-first order is worked out again.
+        int state = JelloUi.style().ordinal();
         for (Module module : this.activeModules) {
             if (module.isEnabled()) {
                 state += 31 * System.identityHashCode(module) + Objects.hashCode(module.getSuffix());
@@ -155,7 +148,7 @@ public class ActiveMods extends Module {
                     }
                 }
 
-                int y = 23 + offset * (this.font.getHeight() + 1);
+                int y = HudCanvas.sigma(23 + offset * (ActiveModsView.rowHeight(this.fontSize) + 1));
                 int totalScores = scores.size();
 
                 // 1.16 read the framebuffer height (= window height at scaleFactor 1).
@@ -223,34 +216,31 @@ public class ActiveMods extends Module {
             }
 
             if (!HudState.isHudHidden() && this.hudElement.isShown()) {
-                int margin = 10;
-                float scale = 1;
+                int size = this.fontSize;
+                float k = HudCanvas.k();
+                float margin = size == 14 ? 7.0F : 10.0F;
+                float pitch = ActiveModsView.rowHeight(size) + 1.0F;
                 int screenWidth = HudState.width();
-                int screenHeight = margin - 4;
-
-                if (this.font == ResourceRegistry.JelloLightFont14) {
-                    margin -= 3;
-                }
+                int screenHeight = HudCanvas.sigma(6.0F);
 
                 if (HudState.isDebugOpen()) {
                     screenHeight = (int) ((double) (DebugOverlayLines.rightLineCount() * 9) * HudState.guiScale() + 7.0);
                 }
 
                 int startY = screenHeight;
-                int maxWidth = 0;
+                float maxWidth = 0.0F;
                 float listHeight = 0.0F;
                 for (Module module : this.activeModules) {
                     float shown = shownOf(this.row(module));
                     if (shown > 0.0F) {
-                        maxWidth = Math.max(maxWidth, this.font.getWidth(lineOf(module)));
-                        listHeight += (this.font.getHeight() + scale) * room(shown);
+                        maxWidth = Math.max(maxWidth, ActiveModsView.width(lineOf(module), size));
+                        listHeight += pitch * room(shown);
                     }
                 }
-                this.hudElement.track(screenWidth - margin - maxWidth, startY, maxWidth, Math.max(1, Math.round(listHeight)));
-                this.hudElement.pushPlacement();
+                this.hudElement.track(screenWidth - HudCanvas.sigma(margin + maxWidth), startY, HudCanvas.sigma(maxWidth),
+                        Math.max(1, HudCanvas.sigma(listHeight)));
 
-                int color = RenderUtil2.applyAlpha(-1, 0.95F);
-
+                List<ActiveModsView.Row> drawn = new ArrayList<>();
                 for (Module module : this.activeModules) {
                     Row row = this.row(module);
                     float transparency = shownOf(row);
@@ -268,60 +258,17 @@ public class ActiveMods extends Module {
                         row.y.target((float) screenHeight);
                     }
                     row.placed = true;
-                    int rowY = Math.round(row.y.get());
 
-                    String moduleName = lineOf(module);
-                    int lineWidth = this.font.getWidth(moduleName);
-                    // Slides in from the right edge: a hidden row sits one line width plus the margin to the right.
-                    float slide = (1.0F - transparency) * (float) (lineWidth + margin);
-                    GL11.glAlphaFunc(519, 0.0F);
-                    float pulse = animated ? pulseOf(row, now) : 0.0F;
-                    if (pulse > 0.0F) {
-                        // Soft accent pill on the row's slot (it does not slide), feathered by three nested layers,
-                        // fading out over PULSE_MS.
-                        float left = (float) (screenWidth - margin - lineWidth);
-                        float right = (float) (screenWidth - margin);
-                        for (int layer = 0; layer < 3; layer++) {
-                            float grow = 6.0F - 2.5F * layer;
-                            RenderUtil.drawRoundedRect(left - grow, (float) rowY - grow / 2.0F, right - left + grow * 2.0F,
-                                    (float) this.font.getHeight() + grow, Math.min(6.0F, grow + 2.0F),
-                                    RenderUtil2.applyAlpha(UxRender.ACCENT, 0.16F * pulse));
-                        }
-                    }
-                    GL11.glPushMatrix();
-                    GL11.glTranslatef(slide, 0.0F, 0.0F);
-
-                    float scaleFactor = (float) Math.sqrt(Math.min(1.2F, (float) lineWidth / 63.0F));
-                    float shadowX = (float) screenWidth - (float) lineWidth * 1.5F - (float) margin - 20.0F;
-                    RenderUtil.drawImage(
-                            shadowX,
-                            (float) (rowY - 20),
-                            (float) lineWidth * 3.0F,
-                            this.font.getHeight() + scale + 40,
-                            Resources.shadowPNG,
-                            RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.36F * transparency * scaleFactor)
-                    );
                     String suffix = module.getSuffix();
-                    boolean hasSuffix = suffix != null && !suffix.isEmpty();
-                    RenderUtil.drawString(
-                            this.font, (float) (screenWidth - margin - lineWidth), (float) rowY,
-                            hasSuffix ? module.getFormattedName() : moduleName, transparency != 1.0F ? RenderUtil2.applyAlpha(-1, transparency * 0.95F) : color
-                    );
-                    if (hasSuffix) {
-                        // CR-A-1: the module's suffix, right-aligned after the name, dimmer.
-                        RenderUtil.drawString(
-                                this.font, (float) (screenWidth - margin - this.font.getWidth(suffix)), (float) rowY, suffix, RenderUtil2.applyAlpha(-1, transparency * 0.5F)
-                        );
-                    }
-                    if (pulse > 0.0F) {
-                        // The text takes the accent tint too, fading back to white.
-                        RenderUtil.drawString(this.font, (float) (screenWidth - margin - lineWidth), (float) rowY, moduleName,
-                                RenderUtil2.applyAlpha(UxRender.ACCENT, 0.7F * pulse * transparency));
-                    }
-                    GL11.glPopMatrix();
-                    screenHeight = (int) ((float) screenHeight + (this.font.getHeight() + scale) * room(transparency));
+                    drawn.add(new ActiveModsView.Row(Math.round(row.y.get()) / k, module.getFormattedName(),
+                            suffix == null ? "" : suffix, lineOf(module), transparency,
+                            animated ? pulseOf(row, now) : 0.0F));
+                    screenHeight = (int) ((float) screenHeight + pitch * k * room(transparency));
                 }
 
+                float right = screenWidth / k - margin;
+                this.hudElement.pushPlacement();
+                HudCanvas.draw(c -> drawn.forEach(row -> ActiveModsView.row(c, row, right, margin, size)));
                 this.hudElement.popPlacement();
             }
         }
@@ -360,9 +307,9 @@ public class ActiveMods extends Module {
     }
 
     /**
-     * Widest line first (1.16's {@code ModuleNameLengthComparator} compared the names' JelloLightFont20 widths; the
-     * line now includes the suffix). Stable, so equal widths keep their order.
+     * Widest line first (1.16's {@code ModuleNameLengthComparator} compared the names' widths; the line now includes the
+     * suffix). Stable, so equal widths keep their order.
      */
-    private static final Comparator<Module> LINE_WIDTH = (module1, module2) -> Integer.compare(
-            ResourceRegistry.JelloLightFont20.getWidth(lineOf(module2)), ResourceRegistry.JelloLightFont20.getWidth(lineOf(module1)));
+    private static final Comparator<Module> LINE_WIDTH = (module1, module2) -> Float.compare(
+            ActiveModsView.width(lineOf(module2), 20), ActiveModsView.width(lineOf(module1), 20));
 }
