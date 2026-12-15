@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.host;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.ClickGuiHolder;
+import com.mentalfrostbyte.jello.ui6.dev.Ui6Dev;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -25,6 +26,11 @@ public final class DevKeys {
 
     /** @return true when the key was used here and vanilla should not see it */
     public static boolean onKey(long handle, int action, KeyEvent event) {
+        // Jello UI 6 dev keys (F9 HUD proof, F10 sample screen).
+        if (Ui6Dev.onKey(handle, action, event)) {
+            return true;
+        }
+
         if (!ENABLED || action != InputConstants.PRESS || event.key() != InputConstants.KEY_RSHIFT) {
             return false;
         }

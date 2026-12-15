@@ -1,0 +1,27 @@
+# Jello UI 6 proof (lane ui6-engine): the same in-world view with the old watermark + Coords, with the UI 6 HUD, and with the
+# UI 6 sample screen (glass card over the world). Run with tests/visual/new-client-run.sh at 1920x1080 GUI scale 2 and at
+# 3840x2160 GUI scale 4 (and GUI scale 0 = Auto at 1080p). A normal overworld (seed 4242), creative, noon, clear.
+mode jello
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+enable Coords
+cmd /tp @s 6.5 66 -7.5 135 8
+sleep-real 3000
+run 6000
+frames 2
+capture hud-old
+ui6 hud on
+run 1500
+frames 2
+capture hud-ui6
+ui6 hud off
+ui6 sample open
+run 1800
+frames 2
+capture sample
+ui6 sample close
+quit
