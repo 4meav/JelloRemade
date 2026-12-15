@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.ui6;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Backdrop;
 import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toasts;
 
 /**
  * Entry point of Jello UI 6, the vector, GUI-scale-aware UI engine that sits next to the old Jello UI. See
@@ -25,6 +26,7 @@ public final class Ui6 {
 
         initialized = true;
         Ui6Hud.register();
+        Ui6Toasts.register();
         // End of every world pass, while glass has asked for a backdrop recently: blur a copy of the world for it.
         SigmaFrame.addWorldPassListener(() -> {
             if (Ui6Backdrop.wanted()) {

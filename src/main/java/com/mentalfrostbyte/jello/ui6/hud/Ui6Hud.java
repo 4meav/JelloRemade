@@ -1,13 +1,23 @@
 package com.mentalfrostbyte.jello.ui6.hud;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.Watermark;
+import com.mentalfrostbyte.jello.hud.WatermarkHudElement;
+import com.mentalfrostbyte.jello.ui6.GlassStyle;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
+import com.mentalfrostbyte.jello.ui6.Ui6Scale;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -25,21 +35,27 @@ import java.io.InputStream;
  * The proof HUD element on UI 6: Jello's watermark and the coordinates line, as {@code Watermark} and the {@code Coords} module
  * draw them today, but in logical units (so they follow the GUI scale) and at the physical resolution (so they are sharp).
  *
- * <p>Off by default. {@code F9} in a dev environment toggles it (see {@code Ui6Dev}); {@code -Dsigma.ui6.hud=true} starts it on.
- * While it is on, the old watermark and coordinates are not drawn ({@code Watermark.draw} and {@code Coords.onRender2D} check
- * {@link #isEnabled()}), so the two never overlap.
+ * <p>Always on in a Jello mode, in both styles; its look is the active style's {@code hud} tokens. While it is on, the old
+ * watermark and coordinates are not drawn ({@code Watermark.draw} and {@code Coords.onRender2D} check {@link #isEnabled()}).
+ * {@code F9} in a dev environment flips it off to compare with them (see {@code Ui6Dev}), and
+ * {@code -Dsigma.ui6.hud=true|false} forces it at start.
  *
- * <p>Same numbers as the old code: the watermark is 170 x 104 at the top left (centred when the debug overlay is open); the
- * coordinates are Helvetica Neue Light 18, centred at x = 85, the line's glyph centre at y = 110, 80% white with a soft shadow; while the
- * player moves they come up to full strength and size, and they fade back over about a second when the player stands still.
+ * <p>Placement follows the HUD editor. The watermark is where {@link Watermark#place} says. For the coordinates, the
+ * {@code Coords} module works out the place each frame (its slot in the module stack, or where the user put it) from
+ * {@link #coordsBox} and hands it to {@link #showCoords}. Both are in Sigma units (window pixels), which is what the HUD
+ * editor works in; {@link #windowPxPerUnit} converts.
  */
 public final class Ui6Hud {
     private static final String WATERMARK = "assets/sigma/gui/sigma/jello_watermark_2x.png";
     private static final Identifier ID = Identifier.fromNamespaceAndPath("sigma", "ui6_hud");
     private static final Spring.Params FADE_OUT = new Spring.Params(0.7F, 1.0F);
     private static final Spring.Params FADE_IN = new Spring.Params(0.18F, 1.0F);
+    /** Where the module stack starts ({@code EventRender2DOffset}). */
+    private static final float STACK_TOP = 99.0F;
+    private static volatile @Nullable Place coordsPlace;
 
-    private static volatile boolean enabled = Boolean.getBoolean("sigma.ui6.hud");
+    /** The dev override ({@code F9}, the capture runner, {@code -Dsigma.ui6.hud}); null is the normal state: on. */
+    private static volatile @Nullable Boolean override = System.getProperty("sigma.ui6.hud") == null ? null : Boolean.getBoolean("sigma.ui6.hud");
     private static boolean registered;
     private static final Ui6Anim ANIM = new Ui6Anim();
     private static double lastX;
@@ -89,22 +105,93 @@ public final class Ui6Hud {
         }
     }
 
+    /** True when this HUD draws: in a Jello mode, unless the dev override says otherwise. */
     public static boolean isEnabled() {
-        return enabled;
+        Boolean forced = override;
+        if (forced != null) {
+            return forced;
+        }
+
+        Client client = Client.getInstance();
+        return client != null && client.clientMode != null && client.clientMode.isJello();
     }
 
+    /** Sets the dev override. */
     public static void setEnabled(boolean value) {
-        enabled = value;
+        override = value;
     }
 
+    /** Flips the HUD as a dev override ({@code F9}). */
     public static void toggle() {
-        enabled = !enabled;
+        override = !isEnabled();
+    }
+
+    /** A box in Sigma units (window pixels). */
+    public record Box(int x, int y, int width, int height) {
+    }
+
+    /** Where Coords last said the line goes. */
+    private record Place(int x, int y, float scale, long millis) {
+    }
+
+    /** The coordinates line as the active style shows it, in logical units. */
+    private record Line(String text, Ui6Font font, float size, float width, float height, boolean pill) {
+        static Line of(LocalPlayer player) {
+            boolean pill = "pill".equals(Ui6Tokens.string("hud.coords.look", "text"));
+            String text = Ui6Tokens.string("hud.coords.format", "{x} {y} {z}")
+                    .replace("{x}", String.format("%.0f", player.getX()))
+                    .replace("{y}", String.format("%.0f", player.getY()))
+                    .replace("{z}", String.format("%.0f", player.getZ()));
+            Ui6Font font = Ui6Font.get(Ui6Tokens.string("hud.coords.font", "body"));
+            float size = Ui6Tokens.number("hud.coords.size", 18.0F);
+            float natural = font.width(text, size);
+            float fit = Math.min(1.0F, Ui6Tokens.number("hud.coords.maxWidth", 150.0F) / Math.max(natural, 1.0F));
+            float padding = Ui6Tokens.number("hud.coords.padding", 0.0F);
+            float height = pill ? Ui6Tokens.number("hud.coords.height", 28.0F) : font.lineHeight(size);
+            return new Line(text, font, size * fit, natural * fit + padding * 2.0F, height, pill);
+        }
+    }
+
+    /** Sigma units (window pixels) per logical unit: 1 at 1920x1080 with GUI scale 2 or Auto. */
+    public static float windowPxPerUnit() {
+        return Ui6Scale.get() / Ui6Scale.pixelRatio();
+    }
+
+    /** The watermark's size in Sigma units at HUD editor size 1. */
+    public static SigmaHudElement.Size watermarkSize() {
+        float k = windowPxPerUnit();
+        return new SigmaHudElement.Size(Math.round(Ui6Tokens.number("hud.watermark.width", 170.0F) * k),
+                Math.round(Ui6Tokens.number("hud.watermark.height", 104.0F) * k));
+    }
+
+    /**
+     * The box of the coordinates line when the user has not moved it. {@code stackY} is its slot in the module stack
+     * ({@code EventRender2DOffset}, 99 when nothing is above it); {@code hud.coords.centerY} is the line's middle for that
+     * first slot.
+     */
+    public static Box coordsBox(LocalPlayer player, int stackY) {
+        float k = windowPxPerUnit();
+        Line line = Line.of(player);
+        int width = Math.round(line.width() * k);
+        int height = Math.round(line.height() * k);
+        int x = Math.round(Ui6Tokens.number("hud.coords.centerX", 85.0F) * k - width * 0.5F);
+        if (line.pill()) {
+            x = Math.max(Math.round(8.0F * k), x); // a long pill grows to the right, not off the screen
+        }
+
+        float centerY = stackY + Ui6Tokens.number("hud.coords.centerY", 109.0F) - STACK_TOP;
+        return new Box(x, Math.round(centerY * k - height * 0.5F), width, height);
+    }
+
+    /** Coords: draw the line with its top left here (Sigma units), at the HUD editor's size. Call every frame it shows. */
+    public static void showCoords(int x, int y, float scale) {
+        coordsPlace = new Place(x, y, scale, SigmaClock.millis());
     }
 
     private static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (!enabled || mc.level == null || player == null) {
+        if (!isEnabled() || mc.level == null || player == null) {
             return;
         }
 
@@ -113,23 +200,31 @@ public final class Ui6Hud {
                 return;
             }
 
-            boolean debug = HudState.isDebugOpen();
-            float watermarkX = debug ? c.rootWidth() * 0.5F - 85.0F : 0.0F;
-            Ui6Texture watermark = watermark();
-            if (watermark != null) {
-                c.image(watermark, watermarkX, 0.0F, 170.0F, 104.0F, 0.0F, Ui6Canvas.Fit.STRETCH, 0xFFFFFFFF);
+            float k = windowPxPerUnit();
+            drawWatermark(c, k);
+            Place place = coordsPlace;
+            // Coords stops reporting when the line is off, hidden in the editor, or the debug overlay is open.
+            if (place != null && SigmaClock.millis() - place.millis() < 250L && !HudState.isDebugOpen()) {
+                drawCoordinates(c, player, place, k);
             }
-
-            if (debug) {
-                return;
-            }
-
-            drawCoordinates(c, player);
         }
     }
 
-    /** The coordinates line of {@code Coords}: centred at x = 85; the old line's digits span y = 104 to 116 at rest. */
-    private static void drawCoordinates(Ui6Canvas c, LocalPlayer player) {
+    private static void drawWatermark(Ui6Canvas c, float k) {
+        float width = Ui6Tokens.number("hud.watermark.width", 170.0F);
+        float height = Ui6Tokens.number("hud.watermark.height", 104.0F);
+        SigmaHudElement.Size size = watermarkSize();
+        int[] at = Watermark.place(size.width(), size.height(), Math.round(Ui6Tokens.number("hud.watermark.x", 0.0F) * k),
+                Math.round(Ui6Tokens.number("hud.watermark.y", 0.0F) * k));
+        Ui6Texture watermark = watermark();
+        if (at != null && watermark != null) {
+            float scale = HudLayoutStore.scaleOf(WatermarkHudElement.ID);
+            c.image(watermark, at[0] / k, at[1] / k, width * scale, height * scale, 0.0F, Ui6Canvas.Fit.STRETCH,
+                    Ui6Color.withAlpha(0xFFFFFFFF, Ui6Tokens.number("hud.watermark.alpha", 1.0F)));
+        }
+    }
+
+    private static void drawCoordinates(Ui6Canvas c, LocalPlayer player, Place place, float k) {
         double x = player.getX();
         double y = player.getY();
         double z = player.getZ();
@@ -145,23 +240,34 @@ public final class Ui6Hud {
         float strength = 0.6F + 0.4F * Math.min(1.0F, p * 5.0F);
         float sizeScale = 0.9F + 0.1F * Math.min(1.0F, p * 7.0F);
 
-        String text = String.format("%.0f %.0f %.0f", x, y, z);
-        Ui6Tokens.TypeStyle style = Ui6Tokens.type("bodyLarge");
-        Ui6Font font = Ui6Font.of(style);
-        float width = font.width(text, style.size());
-        float fit = Math.min(1.0F, 150.0F / Math.max(width, 1.0F));
-        float centerX = 85.0F;
-        float centerY = 109.0F;
-        float top = centerY - font.lineHeight(style.size()) * 0.5F;
+        Line line = Line.of(player);
+        float left = place.x() / k;
+        float top = place.y() / k;
+        float centerX = left + line.width() * 0.5F;
+        float centerY = top + line.height() * 0.5F;
+        float textTop = centerY - line.font().lineHeight(line.size()) * 0.5F;
+        // On a pill the text stays strong at rest (the glass dims what is behind it); bare text fades as it always did.
+        float textStrength = line.pill() ? 0.9F + 0.1F * Math.min(1.0F, p * 5.0F) : strength;
+        int color = Ui6Color.mulAlpha(Ui6Tokens.color("hud.coords.color", 0xCCFEFEFE), textStrength);
 
         c.push();
-        c.scaleAbout(fit * sizeScale, centerX, centerY);
-        // The old text carries a blurred dark glow; there is no GPU text blur yet, so one faint offset copy stands in for it
-        // (a full-strength hard copy makes thin light text look grey).
-        c.text(font, text, centerX, top + 1.0F, style.size(), Ui6Color.withAlpha(0xFF000000, 0.15F * strength),
-                Ui6Canvas.Align.CENTER);
-        c.text(font, text, centerX, top, style.size(), Ui6Color.withAlpha(0xFFFEFEFE, 0.8F * strength),
-                Ui6Canvas.Align.CENTER);
+        c.scaleAbout(place.scale(), left, top);
+        c.scaleAbout(sizeScale, centerX, centerY);
+        if (line.pill()) {
+            String name = Ui6Tokens.string("hud.coords.glass", "dark");
+            GlassStyle glass = JelloUi.isGlassTinted() ? Ui6Theme.glassTinted() : Ui6Tokens.glass(name);
+            c.glass(left, top, line.width(), line.height(), line.height() * 0.5F, glass);
+        }
+
+        int shadow = Ui6Color.mulAlpha(Ui6Tokens.color("hud.coords.shadow", 0x26000000), strength);
+        float blur = Ui6Tokens.number("hud.coords.shadowBlur", 0.0F);
+        if (blur > 0.0F) {
+            c.textGlow(line.font(), line.text(), centerX, textTop, line.size(), shadow, blur, Ui6Canvas.Align.CENTER);
+        } else if (Ui6Color.alpha(shadow) > 0) {
+            c.text(line.font(), line.text(), centerX, textTop + 1.0F, line.size(), shadow, Ui6Canvas.Align.CENTER);
+        }
+
+        c.text(line.font(), line.text(), centerX, textTop, line.size(), color, Ui6Canvas.Align.CENTER);
         c.pop();
     }
 }
