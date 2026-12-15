@@ -8,14 +8,14 @@ import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
-import org.newdawn.slick.TrueTypeFont;
 import team.sdhq.eventBus.annotations.EventTarget;
 import team.sdhq.eventBus.annotations.priority.LowestPriority;
 
@@ -114,22 +114,29 @@ public class ServerInfoHUD extends Module {
         String gap = "   ";
         String tpsText = (Float.isNaN(tps) ? "-" : String.format(Locale.ROOT, "%.1f", tps)) + " TPS";
 
-        TrueTypeFont font = ResourceRegistry.JelloLightFont18;
-        TrueTypeFont shadow = ResourceRegistry.JelloLightFont18_1;
-        // Centred on x = 85 like Coords, one line below it.
-        int centreX = 85;
-        int y = event.getYOffset() + 24;
-        int width = font.getWidth(pingText + gap + tpsText);
-        int height = font.getHeight();
-        int x = centreX - width / 2;
-        this.hudElement.track(x, y, width, height);
+        Ui6Font font = HudLook.text();
+        // Centred on x = 85 like Coords, one line below it (logical units; track() takes Sigma).
+        float k = HudCanvas.k();
+        float centreX = 85.0F;
+        float y = event.getYOffset() / k + 24.0F;
+        float width = font.width(pingText + gap + tpsText, 18);
+        float height = font.lineHeight(18);
+        float x = centreX - width / 2.0F;
+        this.hudElement.track(HudCanvas.sigma(x), HudCanvas.sigma(y), HudCanvas.sigma(width), HudCanvas.sigma(height));
         this.hudElement.pushPlacement();
 
-        int tpsX = x + font.getWidth(pingText + gap);
-        RenderUtil.drawString(shadow, (float) x, (float) y, pingText, RenderUtil2.applyAlpha(-16777216, 0.5F));
-        RenderUtil.drawString(shadow, (float) tpsX, (float) y, tpsText, RenderUtil2.applyAlpha(-16777216, 0.5F));
-        RenderUtil.drawString(font, (float) x, (float) y, pingText, RenderUtil2.applyAlpha(pingColour(ping), 0.9F));
-        RenderUtil.drawString(font, (float) tpsX, (float) y, tpsText, RenderUtil2.applyAlpha(tpsColour(tps), 0.9F));
+        float tpsX = x + font.width(pingText + gap, 18);
+        HudCanvas.draw(c -> {
+            if (HudLook.six()) {
+                HudLook.card(c, x - 10.0F, y - 2.0F, width + 20.0F, height + 4.0F);
+            } else {
+                int glow = HudLook.alpha(0x000000, 0.5F);
+                c.textGlow(font, pingText, x, y, 18, glow, 4.0F, Ui6Canvas.Align.LEFT);
+                c.textGlow(font, tpsText, tpsX, y, 18, glow, 4.0F, Ui6Canvas.Align.LEFT);
+            }
+            c.text(font, pingText, x, y, 18, HudLook.alpha(pingColour(ping), 0.9F));
+            c.text(font, tpsText, tpsX, y, 18, HudLook.alpha(tpsColour(tps), 0.9F));
+        });
 
         this.hudElement.popPlacement();
     }

@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderChat;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
@@ -11,9 +10,10 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -28,8 +28,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *       the model with armour bars beside it and active effects. "Show Player" shows it and "Show Armor" its bars.
  *       While it sits at its default place the coordinates are drawn to its right, as 1.16 drew them right of the
  *       model; with "Show Player" off and "Show Armor" on, the 1.16 armour column comes back in front of them.</li>
- *   <li>Items: {@code RenderUtil.renderItem} (lane B's exact-size item bridge). {@code glDisable(GL_LIGHTING)} is a
- *       no-op on the compat layer and is kept for diff readability.</li>
+ *   <li>Drawn on UI 6 in logical units, following the style switch (Jello 6: coordinates in a glass pill).</li>
  *   <li>{@code IngameMenuScreen} → {@code PauseScreen}; the bottom-left block is one HUD-editor element.</li>
  * </ul>
  * "Move chat up" has no {@code isEnabled} check because handlers only run while the module is enabled.
@@ -64,7 +63,9 @@ public class InfoHUD extends Module {
         }
 
         int lift = InfoHudPlayerModel.musicPlaying() ? 105 : 0;
-        int bottom = HudState.height() - lift;
+        // Logical units from here; track() takes Sigma units.
+        float screenHeight = HudState.height() / HudCanvas.k();
+        int bottom = Math.round(screenHeight) - lift;
         boolean showPlayer = this.getBooleanValueFromSettingName("Show Player");
         boolean modelBeside = showPlayer && this.playerModel.isAtDefaultPlace()
                 && HudLayoutStore.get(this.playerModel).shown();
@@ -73,18 +74,21 @@ public class InfoHUD extends Module {
         boolean coords = !this.getStringSettingValueByName("Cords").equals("None");
 
         // Bounding box of the block: the 1.16 armour column (if drawn) and the coordinates.
-        int width = (armorCount > 0 ? 32 + 10 : 0) + (coords ? this.coordinatesWidth() : 0);
+        float width = (armorCount > 0 ? 32 + 10 : 0) + (coords ? this.coordinatesWidth() : 0);
         int top = armorCount > 0 ? bottom - 14 - 32 * armorCount : bottom - 42;
-        this.hudElement.track(left, top, Math.max(width, 1), bottom - 14 + 6 - top);
+        this.hudElement.track(HudCanvas.sigma(left), HudCanvas.sigma(top), Math.max(HudCanvas.sigma(width), 1),
+                HudCanvas.sigma(bottom - 14 + 6 - top));
         this.hudElement.pushPlacement();
 
-        int x = left;
-        if (armorCount > 0) {
-            x += this.renderArmorStatus(x, bottom - 14) + 10;
-        }
-        if (coords) {
-            this.renderCoordinates(x, 42 + lift);
-        }
+        HudCanvas.draw(c -> {
+            int x = left;
+            if (armorCount > 0) {
+                x += this.renderArmorStatus(c, x, bottom - 14) + 10;
+            }
+            if (coords) {
+                this.renderCoordinates(c, x, screenHeight - (42 + lift));
+            }
+        });
 
         this.hudElement.popPlacement();
     }
@@ -99,9 +103,9 @@ public class InfoHUD extends Module {
         return count;
     }
 
-    private int coordinatesWidth() {
+    private float coordinatesWidth() {
         String coordinates = this.getFormattedCoordinates(this.getStringSettingValueByName("Cords").equals("Precise"));
-        return Math.max(ResourceRegistry.JelloLightFont20.getWidth("Facing South"), ResourceRegistry.JelloMediumFont20.getWidth(coordinates));
+        return Math.max(HudLook.text().width("Facing South", 20), HudLook.strong().width(coordinates, 20));
     }
 
     public String getFormattedCoordinates(boolean precise) {
@@ -114,23 +118,22 @@ public class InfoHUD extends Module {
                 (float) Math.round(mc.player.getZ() * 10.0) / 10.0F;
     }
 
-    public int renderCoordinates(int x, int yOffset) {
-        String direction = "Facing South";
+    private void renderCoordinates(Ui6Canvas c, float x, float y) {
         String coordinates = this.getFormattedCoordinates(this.getStringSettingValueByName("Cords").equals("Precise"));
-        RenderUtil.drawString(
-                ResourceRegistry.JelloMediumFont20,
-                (float) x,
-                (float) (HudState.height() - yOffset),
-                coordinates,
-                RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.8F));
-        return Math.max(ResourceRegistry.JelloLightFont20.getWidth(direction),
-                ResourceRegistry.JelloMediumFont20.getWidth(coordinates));
+        if (HudLook.six()) {
+            // the Jello 6 coordinates pill
+            float width = HudLook.strong().width(coordinates, 16) + 24.0F;
+            HudLook.card(c, x - 2.0F, y - 1.0F, width, 28.0F);
+            c.text(HudLook.strong(), coordinates, x + 10.0F, y + 13.0F - HudLook.strong().lineHeight(16) / 2.0F, 16, 0xFFFFFFFF);
+            return;
+        }
+        c.text(HudLook.strong(), coordinates, x, y, 20, HudLook.alpha(0xFEFEFE, 0.8F));
     }
 
     /** 1.16 {@code armorInventory} order: boots, leggings, chestplate, helmet (drawn bottom to top). */
     private static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
 
-    public int renderArmorStatus(int x, int y) {
+    private int renderArmorStatus(Ui6Canvas c, int x, int y) {
         int armorCount = 0;
 
         for (EquipmentSlot slot : ARMOR_SLOTS) {
@@ -138,19 +141,17 @@ public class InfoHUD extends Module {
             if (!armorPiece.isEmpty()) {
                 armorCount++;
                 int armorY = y - 32 * armorCount;
-                RenderUtil.renderItem(armorPiece, x, armorY, 32, 32);
-                GL11.glDisable(GL11.GL_LIGHTING);
+                // An undamaged copy, so vanilla's durability bar does not sit under the Jello one.
+                ItemStack icon = armorPiece.copy();
+                if (icon.isDamageableItem()) {
+                    icon.setDamageValue(0);
+                }
+                c.item(icon, x, armorY, 32, false);
                 float durability = 1.0F - (float) armorPiece.getDamageValue() / (float) armorPiece.getMaxDamage();
                 if (durability != 1.0F) {
-                    RenderUtil.drawRect2((float) (x + 2), (float) (armorY + 28), 28.0F, 5.0F,
-                            RenderUtil.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
-                    RenderUtil.drawRect2(
-                            (float) (x + 2),
-                            (float) (armorY + 28),
-                            28.0F * durability,
-                            3.0F,
-                            RenderUtil.applyAlpha(durability > 0.2 ? ClientColors.DARK_SLATE_GREY.getColor()
-                                    : ClientColors.PALE_YELLOW.getColor(), 0.9F));
+                    c.rect(x + 2, armorY + 28, 28.0F, 5.0F, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
+                    c.rect(x + 2, armorY + 28, 28.0F * durability, 3.0F, HudLook.alpha(durability > 0.2
+                            ? ClientColors.DARK_SLATE_GREY.getColor() : ClientColors.PALE_YELLOW.getColor(), 0.9F));
                 }
             }
         }
