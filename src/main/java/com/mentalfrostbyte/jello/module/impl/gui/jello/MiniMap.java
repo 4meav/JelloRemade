@@ -40,6 +40,7 @@ import org.lwjgl.BufferUtils;
 import org.newdawn.slick.TrueTypeFont;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.timeline.TimelineScrubber;
 import team.sdhq.eventBus.annotations.EventTarget;
+import team.sdhq.eventBus.annotations.priority.HigherPriority;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -103,7 +104,7 @@ public class MiniMap extends Module {
     private final BooleanSetting waypoints = new BooleanSetting("Waypoints", "Arrows on the edge for the nearest waypoints off the map", true);
     private final BooleanSetting players = new BooleanSetting("Players", "Other players; friends in green", false);
     private final BooleanSetting north = new BooleanSetting("North", "Marks north on the edge", true);
-    private final BooleanSetting coordinates = new BooleanSetting("Coordinates", "Your coordinates under the map", true);
+    private final BooleanSetting coordinates = new BooleanSetting("Coordinates", "Your coordinates under the map", false);
 
     /** These settings as MiniMap 2 reads them, plus the two it adds. */
     private final HudSettings atlas = new HudSettings(this.shape, this.rotate, this.zoom, this.route, this.waypoints,
@@ -147,6 +148,40 @@ public class MiniMap extends Module {
         this.registerSetting(this.coordinates);
         this.atlas.added().forEach(this::registerSetting);
         HudRegistry.register(this.hudElement);
+    }
+
+    /** MiniMap 2's place this frame {x, y}, Sigma units; {@link #slotAt} is when it was reserved. */
+    private final int[] slot = new int[2];
+    private long slotAt;
+
+    /**
+     * Takes the 1.16 minimap's slot in the left module column (after TabGUI, before Coords) at its size, so MiniMap 2
+     * sits where the old map did and nothing below it moves. {@code jello.atlas.hud} draws there.
+     */
+    @EventTarget
+    @HigherPriority
+    public void onPlace(EventRender2DOffset event) {
+        if (this.isEnabled() && mc.player != null && mc.level != null && !HudState.isDebugOpen()
+                && !HudState.isHudHidden() && this.hudElement.isShown()) {
+            int height = SIZE + (this.coordinates.getCurrentValue() ? COORDS_H : 0);
+            boolean moved = this.hudElement.track(X, event.getYOffset(), SIZE, height);
+            this.slot[0] = this.hudElement.currentX();
+            this.slot[1] = this.hudElement.currentY();
+            this.slotAt = System.currentTimeMillis();
+            if (!moved) {
+                event.addOffset(height + 10);
+            }
+        }
+    }
+
+    /** Where MiniMap 2 draws {x, y} in Sigma units, or null when it has no place this frame. */
+    public int[] hudSlot() {
+        return System.currentTimeMillis() - this.slotAt < 250L ? this.slot : null;
+    }
+
+    /** The map's side in Sigma units, as in 1.16. */
+    public int hudSize() {
+        return SIZE;
     }
 
     public HudSettings atlas() {

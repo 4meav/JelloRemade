@@ -75,6 +75,4 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 
 ## Jello Atlas HUD (after merging claude/j6-atlas-hud-091f41)
 - [ ] Remove the unsubscribed old drawing in MiniMap, Compass, Waypoints and Beacons (BeaconWorld/BeaconHud); M3BeaconsCheck still expects the old Beacons tags and card.
-- [ ] The HUD's tokens (color.atlas.*, shadow.marker, glass.panel) are in both sets on claude/jello6-ui-engine-2bbef5 (5f1304b0): check the HUD there, drop the scale workaround in `HudPainter.text` (the canvas now does it), and swap the options card's switches/slider for the widget kit.
-- [ ] Shots of the HUD in the Jello 5 style once the style switch is merged.
 - [ ] Connect party markers to Jello Network's live positions (PartySource / atlas-map's AtlasPartyFeed).

@@ -1,0 +1,31 @@
+# The HUD with every element on, to check that MiniMap 2 and the compass strip sit where the 1.16 minimap and compass
+# did and nothing else moved. Jello 6 style; 1920x1080 at GUI scale 2, with SIGMA_ATLASHUD_DEMO=1.
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /item replace entity @s armor.head with minecraft:iron_helmet
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate
+cmd /item replace entity @s weapon.mainhand with minecraft:diamond_sword
+enable TabGUI
+enable ActiveMods
+enable KeyStrokes
+enable MiniMap
+enable Compass
+enable Coords
+enable Info HUD
+enable ServerInfo HUD
+enable CPS
+enable Beacons
+enable AutoRespawn
+cmd /tp @s 6.5 66 -7.5 -55 10
+sleep-real 5000
+run 9000
+clear-chat
+frames 4
+capture layout-all
+quit

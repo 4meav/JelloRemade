@@ -10,8 +10,6 @@ import com.mentalfrostbyte.jello.atlas.hud.party.Heads;
 import com.mentalfrostbyte.jello.atlas.hud.party.PartySource;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
-import com.mentalfrostbyte.jello.hud.HudLayoutStore;
-import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.MiniMap;
 import com.mentalfrostbyte.jello.module.impl.world.Timeline;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
@@ -30,17 +28,17 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * MiniMap 2 as on the Hud board: a 176 board px map turned with the view, round or square, with a white ring, the route,
- * waypoints and party heads on it, arrows on the edge to what is off it, a north marker, the view cone and player
- * arrow, and the coordinates pill under it. The Timeline module's trail shows on it too, as on the old minimap.
+ * MiniMap 2 as on the Hud board: a map turned with the view, round or square, with a white ring, the route, waypoints
+ * and party heads on it, arrows on the edge to what is off it, a north marker, the view cone and player arrow, and the
+ * coordinates pill under it. The Timeline module's trail shows on it too, as on the old minimap.
+ *
+ * <p>Drawn in 176 units (the board's) scaled into the old minimap's place and size in the left module column.
  */
 final class MiniMapView {
     static final float SIZE = 176.0F;
     private static final float HALF = SIZE / 2.0F;
-    private static final float RIGHT = 28.0F;
-    private static final float TOP = 20.0F;
-    private static final float COORDS_TOP = 188.0F;
-    private static final float COORDS_HEIGHT = 26.0F;
+    private static final float COORDS_TOP = 181.0F;
+    private static final float COORDS_HEIGHT = 22.0F;
     private static final int MAX_ARROWS = 4;
 
     private static final HudMapTexture MAP = new HudMapTexture();
@@ -57,8 +55,6 @@ final class MiniMapView {
     /** Where the map was last drawn, in board pixels (x, y, size). */
     private static final float[] PLACE = new float[3];
     private static long drawnAt;
-    /** Window pixels of the top right corner the map takes while it is in its default place; 0 when moved. */
-    private static int reserved;
 
     private MiniMapView() {
     }
@@ -72,54 +68,28 @@ final class MiniMapView {
         return drawn() && x >= PLACE[0] && y >= PLACE[1] && x <= PLACE[0] + PLACE[2] && y <= PLACE[1] + PLACE[2];
     }
 
-    /** Height in window pixels that other top right HUD parts move down by to stay clear of the map. */
-    static int reservedHeight() {
-        return drawn() ? reserved : 0;
-    }
-
-    /** Width in board pixels that the vanilla effect icons move left by to stay clear of the map. */
-    static float reservedWidth() {
-        return drawn() && reserved > 0 ? RIGHT + SIZE + 8.0F : 0.0F;
-    }
-
     static void draw(HudPainter painter, MiniMap module, float partial) {
-        Minecraft mc = Minecraft.getInstance();
-        ModuleHudElement element = module.hudElement();
-        if (!element.isShown()) {
+        int[] slot = module.hudSlot();
+        if (slot == null) {
             return;
         }
-        HudSettings settings = module.atlas();
-        float unit = painter.unit();
+        Minecraft mc = Minecraft.getInstance();
         float ratio = (float) mc.getWindow().getWidth() / Math.max(1, SigmaFrame.getWindowWidth());
-        float logicalWidth = mc.getWindow().getWidth() / unit;
-        float defaultX = logicalWidth - RIGHT - SIZE;
-        float height = settings.coordinates.getCurrentValue() ? COORDS_TOP + COORDS_HEIGHT : SIZE;
-
-        // the HUD editor works in Sigma units (window pixels)
-        float toSigma = unit / ratio;
-        element.track(Math.round(defaultX * toSigma), Math.round(TOP * toSigma), Math.round(SIZE * toSigma),
-                Math.round(height * toSigma));
-        float x = defaultX;
-        float y = TOP;
-        boolean moved = element.isMoved();
-        if (moved) {
-            x = element.currentX() / toSigma;
-            y = element.currentY() / toSigma;
-        }
-        float scale = HudLayoutStore.scaleOf(element.id());
+        // the column is laid out in Sigma units (window pixels)
+        float toSigma = painter.unit() / ratio;
+        float x = slot[0] / toSigma;
+        float y = slot[1] / toSigma;
+        float scale = module.hudSize() / (SIZE * toSigma);
 
         painter.push();
         painter.translate(x, y);
-        if (scale != 1.0F) {
-            painter.scale(scale, 0.0F, 0.0F);
-        }
-        render(painter, module, settings, partial);
+        painter.scale(scale, 0.0F, 0.0F);
+        render(painter, module, module.atlas(), partial);
         painter.pop();
 
         PLACE[0] = x;
         PLACE[1] = y;
         PLACE[2] = SIZE * scale;
-        reserved = moved ? 0 : Math.round((TOP + height + 4.0F) * toSigma);
         drawnAt = System.currentTimeMillis();
     }
 
@@ -462,7 +432,7 @@ final class MiniMapView {
         Ui6Canvas c = p.canvas();
         c.glass(8, COORDS_TOP, SIZE - 16, COORDS_HEIGHT, HudStyle.pillRadius(COORDS_HEIGHT), HudStyle.dark());
         String text = "X " + number(x) + "  Y " + number(y) + "  Z " + number(z);
-        float size = HudStyle.caption();
+        float size = HudStyle.caption() + 3.0F;
         float width = HudStyle.light().width(text, size);
         if (width > SIZE - 26) {
             size *= (SIZE - 26) / width;

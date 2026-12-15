@@ -176,5 +176,5 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 
 ## Jello Atlas HUD (branch claude/j6-atlas-hud-091f41, 2026-12-15, not merged)
 - `jello/atlas/hud/`: MiniMap 2, compass strip, in-world markers, look card, party markers (demo with env `SIGMA_ATLASHUD_DEMO=1`), options card. It draws for the MiniMap, Compass, Beacons and Waypoints modules for every player; their old draw handlers are unsubscribed, not deleted.
-- All style comes from Ui6Theme / tokens (`HudStyle`). Shots: `tests/visual/scenarios/atlas-hud.txt`.
-- Sizes are the boards' pixels times `HudPainter.boardScale()` (1280x720 fit to the window, 1.5 at 1080p, as atlas-map's screens), not the GUI scale. `Ui6Canvas.text` stretches glyphs under `scaleAbout`, so HUD text goes through `HudPainter.text`.
+- All style comes from Ui6Theme / tokens (`HudStyle`), dark glass follows "Glass Tinted". The options card is a `Ui6Screen` with the widget kit. Shots in both styles, with real clicks on the card: `tests/visual/scenarios/atlas-hud.txt`. The compass slides under the status pill while it shows (`StatusPill.shownBox()`).
+- Sizes are the boards' pixels times `HudPainter.boardScale()` (1280x720 fit to the window, 1.5 at 1080p, as atlas-map's screens), not the GUI scale. `Ui6Canvas.text` only re-rasterises above scale 1.1, so HUD text goes through `HudPainter.text` to stay sharp at any board scale.

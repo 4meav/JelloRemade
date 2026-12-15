@@ -13,7 +13,6 @@ import com.mentalfrostbyte.jello.module.impl.gui.jello.Compass;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.MiniMap;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -52,9 +51,6 @@ public final class AtlasHudEntry {
                 Identifier.fromNamespaceAndPath("sigma", "atlas_markers"), AtlasHudEntry::markers);
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sigma", "atlas_hud"), AtlasHudEntry::hud);
         EventBus.register(new Keys());
-        // the status effect icons sit where MiniMap 2 does: move them left of it
-        HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS,
-                effects -> (graphics, delta) -> effects(effects, graphics, delta));
         // with chat open (the mouse is free), a click on the minimap opens its options
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (screen instanceof ChatScreen) {
@@ -87,23 +83,6 @@ public final class AtlasHudEntry {
         }
     }
 
-    /**
-     * Window pixels that the top right of the HUD is taken by MiniMap 2, for the module list to start under it; 0 when
-     * the map is off or the player moved it.
-     */
-    public static int topRightReserved() {
-        return MiniMapView.reservedHeight();
-    }
-
-    private static void effects(HudElement effects, GuiGraphicsExtractor graphics, DeltaTracker delta) {
-        float shift = MiniMapView.reservedWidth() * HudPainter.boardScale() * Ui6Scale.get()
-                / (float) Minecraft.getInstance().getWindow().getGuiScale();
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(-shift, 0.0F);
-        effects.extractRenderState(graphics, delta);
-        graphics.pose().popMatrix();
-    }
-
     /** For capture scenarios: Go to (or stop going to) a waypoint of this dimension, so a shot can show the route. */
     public static void devGo(String waypointName) {
         for (Waypoint waypoint : HudWaypoints.visible(Minecraft.getInstance().level)) {
@@ -133,6 +112,10 @@ public final class AtlasHudEntry {
     private static void markers(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         if (!active() || failed) {
             return;
+        }
+        var beacons = HudWaypoints.beacons();
+        if (beacons != null) {
+            LookCard.INSTANCE.place(beacons);
         }
         PartySource party = PartySource.current();
         if (!HudWaypoints.anyWorldMarkers() && party.members().isEmpty() && party.pings().isEmpty()) {

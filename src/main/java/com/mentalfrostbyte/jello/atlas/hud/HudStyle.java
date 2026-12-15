@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.atlas.hud;
 
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.ui6.GlassStyle;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
@@ -11,25 +12,14 @@ import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 
 /**
  * Every colour, font, text size, radius, shadow and glass value of the Atlas HUD, read from {@link Ui6Theme} and the
- * UI 6 tokens each time it is asked for, so a change of style restyles the HUD on the next frame.
- *
- * <p>The tokens do not have everything the HUD boards use. Those values are the constants below; each is looked up in
- * the tokens first under the path named beside it, so adding it to {@code tokens.json} overrides it with no code
- * change. Colours that are map content (terrain, waypoint colours) are data and are not here.
+ * UI 6 tokens each time it is asked for, so a change of style restyles the HUD on the next frame. Colours that are map
+ * content (terrain, waypoint colours) are data and are not here.
  */
 final class HudStyle {
-    /** {@code color.atlas.party}: party members' marks on the map and in the world. */
+    // only used if a token file cannot be read
     private static final int PARTY = 0xFF1FA463;
-    /** {@code color.atlas.mapVignette}: the shade toward the minimap's edge. */
     private static final int VIGNETTE = 0x47080E1C;
-    /** {@code color.atlas.switchOff}: the track of a switch that is off. */
     private static final int SWITCH_OFF = 0xFFC9CCD3;
-    /** {@code shadow.marker}: the small shadow under a marker, an arrow or a knob. */
-    private static final float MARKER_SHADOW_DY = 2.0F;
-    private static final float MARKER_SHADOW_BLUR = 5.0F;
-    private static final int MARKER_SHADOW_COLOR = 0x73000000;
-    /** {@code glass.panel.tintStrength}: how solid a card of ink text over the world is (tint: the card colour). */
-    private static final float PANEL_TINT = 0.7F;
 
     private HudStyle() {
     }
@@ -159,27 +149,17 @@ final class HudStyle {
     }
 
     static ShadowStyle markerShadow() {
-        return new ShadowStyle(Ui6Tokens.number("shadow.marker.dx", 0.0F),
-                Ui6Tokens.number("shadow.marker.dy", MARKER_SHADOW_DY),
-                Ui6Tokens.number("shadow.marker.blur", MARKER_SHADOW_BLUR),
-                Ui6Tokens.number("shadow.marker.spread", 0.0F),
-                Ui6Tokens.color("shadow.marker.color", MARKER_SHADOW_COLOR));
+        return Ui6Tokens.shadow("marker");
     }
 
-    /** Dark glass: the compass, pills, coordinates and the look card. */
+    /** Dark glass: the compass, pills, coordinates and the look card; accent glass when "Glass Tinted" is on. */
     static GlassStyle dark() {
-        return Ui6Theme.glassDark();
+        return JelloUi.isGlassTinted() ? Ui6Theme.glassTinted() : Ui6Theme.glassDark();
     }
 
     /** The light glass of a card with ink text on it (the options card). */
     static GlassStyle panel() {
-        // the whole entry (border, saturation and all) once the style's token set has one
-        if (Ui6Tokens.number("glass.panel.tintStrength", -1.0F) >= 0.0F) {
-            return Ui6Tokens.glass("panel");
-        }
-        return Ui6Theme.glass()
-                .withTint(Ui6Tokens.color("glass.panel.tint", surface()))
-                .withTintStrength(Ui6Tokens.number("glass.panel.tintStrength", PANEL_TINT));
+        return Ui6Tokens.glass("panel");
     }
 
     // ---- drawing

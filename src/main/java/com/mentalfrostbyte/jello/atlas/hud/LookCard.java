@@ -1,10 +1,14 @@
 package com.mentalfrostbyte.jello.atlas.hud;
 
+import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.AtlasIcons;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.module.impl.render.beacons.Beacons;
+import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -24,6 +28,7 @@ final class LookCard {
     private static final long GRACE_MS = 250L;
     private static final long MESSAGE_MS = 2500L;
     private static final double WALK_PER_SECOND = 4.317;
+    private static final float HEIGHT = 124.0F;
 
     private @Nullable UUID lookedId;
     private long lookSince;
@@ -35,8 +40,37 @@ final class LookCard {
     private @Nullable String message;
     private boolean messageError;
     private long messageUntil;
+    /** The card's HUD editor element, made once the Beacons module is there. */
+    private @Nullable ModuleHudElement element;
+    /** The last card's width, board pixels: the size of the editor's box. */
+    private float width = 330.0F;
+    /** Where the card goes this frame: left and top in board pixels, and the editor's size. */
+    private final float[] spot = new float[3];
 
     private LookCard() {
+    }
+
+    /**
+     * Works out where the card goes: right of the crosshair, clear of the 1.16 HUD around the edges, or where the HUD
+     * editor put it. Keeps the editor's box up to date, so call it every frame Beacons is on.
+     */
+    void place(Beacons module) {
+        if (this.element == null) {
+            this.element = new ModuleHudElement(module, "atlas.look-card");
+            HudRegistry.register(this.element);
+        }
+        Minecraft mc = Minecraft.getInstance();
+        float unit = Ui6Scale.get() * HudPainter.boardScale();
+        // the HUD editor works in Sigma units (window pixels)
+        float toSigma = unit * Math.max(1, SigmaFrame.getWindowWidth()) / mc.getWindow().getWidth();
+        float x = mc.getWindow().getWidth() / unit / 2.0F + 36.0F;
+        float y = mc.getWindow().getHeight() / unit / 2.0F - 62.0F;
+        this.element.track(Math.round(x * toSigma), Math.round(y * toSigma), Math.round(this.width * toSigma),
+                Math.round(HEIGHT * toSigma));
+        boolean moved = this.element.isMoved() || this.element.scale() != 1.0F;
+        this.spot[0] = moved ? this.element.currentX() / toSigma : x;
+        this.spot[1] = moved ? this.element.currentY() / toSigma : y;
+        this.spot[2] = this.element.scale();
     }
 
     /** Once a frame with the marker under the crosshair, or null. */
@@ -96,7 +130,12 @@ final class LookCard {
                     this.messageError ? HudStyle.danger() : HudStyle.onDark(), Ui6Canvas.Align.CENTER);
         }
         Waypoint waypoint = this.card;
-        if (waypoint == null) {
+        if (waypoint == null || this.element == null) {
+            return;
+        }
+        if (!this.element.isShown()) {
+            // hidden in the HUD editor: its keys go back to the game too
+            this.card = null;
             return;
         }
         double distance = -1.0;
@@ -124,14 +163,18 @@ final class LookCard {
         float hideWidth = 14 + light.width("Backspace", key) + 8 + medium.width("Hide", size) + 14;
         float width = Math.max(Math.max(50 + medium.width(waypoint.name(), large), light.width(time, size) + 32),
                 Math.max(goWidth + hideWidth + 40, light.width(coordinates, size) + 32));
-        float x = cx + 36;
-        float y = cy - 62;
+        this.width = width;
+        float x = this.spot[0];
+        float y = this.spot[1];
 
         p.push();
         p.opacity(this.alpha);
         p.translate((1.0F - this.alpha) * -8.0F, 0.0F);
+        if (this.spot[2] != 1.0F) {
+            p.scale(this.spot[2], x, y);
+        }
         Ui6Canvas c = p.canvas();
-        c.glass(x, y, width, 124, HudStyle.cardRadius(), HudStyle.dark());
+        c.glass(x, y, width, HEIGHT, HudStyle.cardRadius(), HudStyle.dark());
         c.circle(x + 16 + 10, y + 23, 10, waypoint.color() | 0xFF000000);
         AtlasIcons.draw(c, p.pixels(), AtlasIcons.of(waypoint), x + 26, y + 23, 11, HudStyle.onDark());
         p.text(medium, waypoint.name(), x + 42, y + 23 - medium.lineHeight(large) / 2.0F, large, HudStyle.onDark());

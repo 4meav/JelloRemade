@@ -5,9 +5,12 @@ import com.mentalfrostbyte.jello.atlas.hud.gfx.AtlasIcons;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.atlas.hud.party.Heads;
 import com.mentalfrostbyte.jello.atlas.hud.party.PartySource;
+import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
+import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.Compass;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
@@ -29,7 +32,11 @@ import java.util.List;
 final class CompassStrip {
     private static final float WIDTH = 520.0F;
     private static final float HEIGHT = 64.0F;
-    private static final float TOP = 14.0F;
+    /** The strip with the heading pill under it. */
+    private static final float WHOLE = 94.0F;
+    /** The 1.16 compass's place, Sigma units: 600 wide at the top centre, 30 down (90 with the debug screen). */
+    private static final int OLD_WIDTH = 600;
+    private static final int OLD_TOP = 30;
     private static final float PER_DEGREE = 3.25F;
     private static final float FADE = WIDTH * 0.13F;
     private static final String[] NAMES = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
@@ -37,6 +44,8 @@ final class CompassStrip {
     /** Where the strip and its heading pill were last drawn, in board pixels: left, right, bottom. */
     private static final float[] PLACE = new float[3];
     private static long drawnAt;
+    /** How far the strip has slid down to make room for the status pill, in board pixels. */
+    private static final HudStyle.Smooth DROP = new HudStyle.Smooth(12.0F);
 
     private CompassStrip() {
     }
@@ -57,17 +66,24 @@ final class CompassStrip {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        float unit = painter.unit();
         float ratio = (float) mc.getWindow().getWidth() / Math.max(1, SigmaFrame.getWindowWidth());
-        float toSigma = unit / ratio;
-        float x = mc.getWindow().getWidth() / unit / 2.0F - WIDTH / 2.0F;
-        float y = TOP + (HudState.isDebugOpen() ? 60.0F : 0.0F);
-        element.track(Math.round(x * toSigma), Math.round(y * toSigma), Math.round(WIDTH * toSigma), Math.round(108 * toSigma));
-        if (element.isMoved()) {
+        float toSigma = painter.unit() / ratio;
+        // as wide as the old strip, where it was
+        float fit = OLD_WIDTH / (WIDTH * toSigma);
+        int left = HudState.width() / 2 - OLD_WIDTH / 2;
+        int top = OLD_TOP + (HudState.isDebugOpen() ? 60 : 0);
+        element.track(left, top, OLD_WIDTH, Math.round(WHOLE * fit * toSigma));
+        float x = left / toSigma;
+        float y = top / toSigma;
+        if (element.isMoved() || element.scale() != 1.0F) {
             x = element.currentX() / toSigma;
             y = element.currentY() / toSigma;
         }
-        float scale = element.scale();
+        float scale = fit * element.scale();
+        // the HUD editor shows the pill's preview: the strip stays where its box is
+        SigmaScreenHost host = SigmaScreenHost.current();
+        boolean editing = host != null && host.getRoot() instanceof HudEditorScreen;
+        y += DROP.to(editing ? 0.0F : underPill(x, y, scale, toSigma));
 
         painter.push();
         painter.translate(x, y);
@@ -79,8 +95,18 @@ final class CompassStrip {
 
         PLACE[0] = x;
         PLACE[1] = x + WIDTH * scale;
-        PLACE[2] = y + 94.0F * scale;
+        PLACE[2] = y + WHOLE * scale;
         drawnAt = System.currentTimeMillis();
+    }
+
+    /** How far down the strip at x, y has to go so that the client's status pill, while it shows, stays readable. */
+    private static float underPill(float x, float y, float scale, float toSigma) {
+        float[] pill = StatusPill.INSTANCE.shownBox();
+        if (pill == null || pill[2] <= x * toSigma || pill[0] >= (x + WIDTH * scale) * toSigma
+                || pill[3] <= y * toSigma || pill[1] >= (y + WHOLE * scale) * toSigma) {
+            return 0.0F;
+        }
+        return pill[3] / toSigma + 6.0F - y;
     }
 
     private static void render(HudPainter p, float partial) {

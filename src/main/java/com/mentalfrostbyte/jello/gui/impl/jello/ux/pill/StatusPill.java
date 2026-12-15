@@ -414,6 +414,17 @@ public final class StatusPill implements SigmaHudElement {
         this.pillH = h;
     }
 
+    /** The pill's box {left, top, right, bottom} in Sigma units while it shows, else null. The compass keeps clear of it. */
+    public float @Nullable [] shownBox() {
+        var layout = HudLayoutStore.get(this);
+        if (this.drawX < 0 || !layout.shown()) {
+            return null;
+        }
+        float s = layout.scale();
+        return new float[]{this.drawX + this.pillX * s, this.drawY, this.drawX + (this.pillX + this.pillW) * s,
+                this.drawY + this.pillH * s};
+    }
+
     private void drawContent(Kind kind, Popup p, float x, float w, float h, float a) {
         if (a < 0.01F) {
             return;

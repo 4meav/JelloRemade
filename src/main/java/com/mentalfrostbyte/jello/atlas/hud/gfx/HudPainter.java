@@ -184,8 +184,9 @@ public final class HudPainter implements AutoCloseable {
     }
 
     /**
-     * Text on a canvas that is scaled by {@code scale}. The canvas rasterises glyphs for scale 1 and stretches them, so
-     * the scale is undone around the text and put into its size instead. Returns the width in the caller's units.
+     * Text on a canvas that is scaled by {@code scale}. The canvas only re-rasterises glyphs for scales above 1.1, in
+     * quarter steps, so the scale is undone around the text and put into its size instead: sharp and measured exactly at
+     * any board scale. Returns the width in the caller's units.
      */
     public static float text(Ui6Canvas canvas, float scale, Ui6Font font, String text, float x, float y, float size,
                              int color, Ui6Canvas.Align align) {
