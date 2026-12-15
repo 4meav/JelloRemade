@@ -631,6 +631,13 @@ public final class CaptureRunner {
                 }
                 return false;
             }
+            case "atlas" -> {
+                if (!com.mentalfrostbyte.jello.atlas.ui.AtlasDev.run(mc, arg)) {
+                    pc--;
+                    return true;
+                }
+                return false;
+            }
             case "quit" -> {
                 pc = lines.size();
                 return false;

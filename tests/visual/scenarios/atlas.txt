@@ -1,0 +1,176 @@
+# Jello Atlas (lane atlas-map): one shot per board. A normal world (seed 4242) is explored by teleporting, a few things
+# are built for the timeline, then each board is shown. Run with tests/visual/new-client-run.sh at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+world capture normal seed=4242 creative
+atlas hold-snapshots
+cmd /weather clear
+cmd /time set 6000
+sleep-real 8000
+frames 30
+cmd /tp @s 6.5 140 -7.5
+sleep-real 10000
+cmd /tp @s 390 140 -7.5
+sleep-real 11000
+cmd /tp @s -390 140 -7.5
+sleep-real 11000
+cmd /tp @s 6.5 140 300
+sleep-real 10000
+cmd /tp @s 6.5 140 -300
+sleep-real 10000
+cmd /execute in minecraft:the_nether run tp @s 0 100 0
+sleep-real 16000
+cmd /execute in minecraft:overworld run tp @s 6.5 100 -7.5
+sleep-real 9000
+cmd /tp @s 6.5 90 -7.5 135 8
+sleep-real 5000
+atlas waypoint-clear
+atlas waypoint Home 6 66 -8 3d99f6 home
+# the base, built up over four snapshots
+cmd /fill 14 72 -18 20 72 -12 oak_planks
+sleep-real 7000
+atlas snapshot 3
+atlas snapshot-wait
+cmd /tp @s 300 140 -250
+sleep-real 9000
+cmd /tp @s 6.5 90 -7.5 135 8
+sleep-real 5000
+cmd /fill -24 72 -6 -14 72 2 farmland
+cmd /fill -24 73 -6 -14 73 2 wheat[age=7]
+cmd /fill 6 72 -10 6 72 20 dirt_path
+cmd /fill -20 72 -2 6 72 -2 dirt_path
+sleep-real 7000
+atlas snapshot 12
+atlas snapshot-wait
+cmd /tp @s -300 140 -250
+sleep-real 9000
+cmd /tp @s -300 140 250
+sleep-real 9000
+cmd /tp @s 6.5 90 -7.5 135 8
+sleep-real 5000
+cmd /fill 16 72 4 28 72 14 spruce_planks
+cmd /fill -28 72 10 -14 72 20 farmland
+cmd /fill -28 73 10 -14 73 20 carrots[age=7]
+cmd /fill -6 72 -26 4 72 -18 cobblestone
+sleep-real 7000
+atlas snapshot 27
+atlas snapshot-wait
+cmd /tp @s 300 140 250
+sleep-real 9000
+cmd /tp @s 6.5 90 -7.5 135 8
+sleep-real 5000
+cmd /fill -4 72 24 0 82 28 stone_bricks
+cmd /fill 22 72 -10 26 72 -6 smooth_stone
+cmd /setblock 23 73 -9 anvil
+cmd /setblock 24 73 -9 blast_furnace
+cmd /setblock 25 73 -9 smithing_table
+cmd /fill 8 72 18 18 72 26 oak_fence outline
+cmd /time set 966000
+sleep-real 7000
+atlas waypoint Village 170 66 90 d9a21b flag
+atlas waypoint Old_Mine -160 72 -100 ef8a1d star
+atlas waypoint Lake_Camp 60 64 -140 14998a pin
+atlas waypoint Cherry_Plateau -240 95 70 e8528f flag
+atlas waypoint Frostpeak 220 140 -170 7ba6e8 flag
+atlas waypoint Death_14:05 46 66 34 e0524f death death
+atlas portal -48 66 40 -6 70 5
+atlas waypoint Fortress 70 70 -60 e0524f star manual nether
+atlas demo
+atlas open home
+run 1500
+atlas wait
+run 800
+frames 3
+capture atlas-home
+atlas select Old_Mine
+run 800
+frames 3
+capture atlas-home-pin
+atlas board relief
+run 2000
+atlas wait
+run 1500
+frames 3
+capture atlas-relief
+atlas board layers
+atlas layer biomes on
+atlas layer grid on
+run 1200
+atlas wait
+run 800
+frames 3
+capture atlas-layers
+atlas layer biomes off
+atlas layer grid off
+atlas slice 40
+run 1200
+atlas wait
+run 800
+frames 3
+capture atlas-layers-slice
+atlas slice off
+atlas route Fortress 70 70 -60 nether
+atlas route-wait
+atlas board nether
+run 1500
+atlas wait
+run 800
+frames 3
+capture atlas-nether
+atlas route-clear
+atlas board timeline
+run 1500
+atlas wait
+run 1200
+frames 3
+capture atlas-timeline
+atlas route Village 170 66 90
+atlas route-wait
+atlas route Old_Mine -160 72 -100
+atlas route-wait
+atlas board route
+run 1500
+atlas wait
+run 800
+frames 3
+capture atlas-route
+atlas board party
+atlas member-ping 70 -40
+run 1200
+atlas wait
+atlas menu -20 -50
+run 600
+frames 3
+capture atlas-party
+atlas menu-close
+atlas ping -40 40
+run 700
+frames 3
+capture atlas-party-ping
+atlas board poster
+run 1500
+atlas wait
+run 1500
+frames 3
+capture atlas-poster
+atlas style paper
+run 600
+atlas wait
+run 800
+frames 3
+capture atlas-poster-paper
+atlas style blueprint
+run 600
+atlas wait
+run 800
+frames 3
+capture atlas-poster-blueprint
+atlas style night
+atlas save-poster
+sleep-real 6000
+run 800
+atlas wait
+run 800
+frames 3
+capture atlas-poster-night
+quit
