@@ -2,7 +2,9 @@
 use crate::assets::{self, Assets, Jobs};
 use crate::backend::{self, Backend, Cmd, Ev, PlayHandle, PlayJob, Who};
 use crate::icons::Icons;
-use crate::screens::{accounts, home, launching, logs, mods, profiles, settings, shots, signin, skins, updates, wardrobe};
+use crate::network::types::{LaunchProfile, Party};
+use crate::network::{self, Network, UiEv};
+use crate::screens::{accounts, faces, friends, home, join, launching, logs, mods, party, profiles, settings, signin, skins, sync, updates, wardrobe, media};
 use crate::shell::{self, SidebarClick, SidebarData, SidebarProfile, ToolbarClick};
 use jello_auth::{AccountStore, MemorySecretStore, SecretStore};
 use jello_core::{Client, Paths, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
@@ -24,6 +26,11 @@ pub enum Screen {
     Skins,
     Shots,
     Updates,
+    /// The Jello Network opt-in sheet.
+    Join,
+    Friends,
+    Party,
+    Sync,
 }
 
 impl Screen {
@@ -38,8 +45,12 @@ impl Screen {
             "mods" => Some(Screen::Mods),
             "wardrobe" => Some(Screen::Wardrobe),
             "skins" => Some(Screen::Skins),
-            "shots" | "screenshots" => Some(Screen::Shots),
+            "shots" | "screenshots" | "media" => Some(Screen::Shots),
             "updates" => Some(Screen::Updates),
+            "join" => Some(Screen::Join),
+            "friends" => Some(Screen::Friends),
+            "party" => Some(Screen::Party),
+            "sync" => Some(Screen::Sync),
             _ => None,
         }
     }
@@ -142,9 +153,17 @@ pub struct Launcher {
     pub mods_ui: mods::ModsState,
     pub skins: skins::SkinsState,
     pub wardrobe: wardrobe::WardrobeState,
-    pub shots: shots::ShotsState,
+    pub media: media::MediaState,
     pub updates: crate::updater::UpdateState,
     pub updates_ui: updates::UpdatesUi,
+    // --- Jello Network
+    pub net: Network,
+    pub faces: faces::Faces,
+    pub friends_ui: friends::FriendsState,
+    pub party_ui: party::PartyUi,
+    pub sync_ui: sync::SyncUi,
+    /// A short message at the bottom of the window.
+    toast: Option<(String, std::time::Instant)>,
     hidden_by_us: bool,
     motion_applied: bool,
     /// `--autoplay`: press Play once on the first frame.
@@ -188,7 +207,10 @@ impl Launcher {
         // snapshots and the mock never touch the Windows Credential Manager
         let secrets: Arc<dyn SecretStore> = if snapshot || mock_auth.is_some() { Arc::new(MemorySecretStore::new()) } else { real_secrets() };
         let accounts = AccountStore::open(paths.accounts_file(), secrets.clone()).map_err(|e| eprintln!("accounts: {e}")).ok();
-        let shots = shots::ShotsState::new(&paths, snapshot);
+        let media = media::MediaState::new(&paths, snapshot);
+        let backend = Backend::new();
+        // screenshots never talk to the network (the mock does not either)
+        let net = Network::new(&paths, secrets.clone(), (!snapshot).then(|| backend.runtime()));
         let mut l = Launcher {
             screen,
             shown: None,
@@ -204,7 +226,7 @@ impl Launcher {
             secrets,
             dev_offline: env_nonempty("JELLO_DEV_OFFLINE"),
             dev_jar: env_nonempty("JELLO_DEV_JAR").map(PathBuf::from),
-            backend: Backend::new(),
+            backend,
             play: None,
             notice: None,
             settings_ui: settings::SettingsState::new(),
@@ -217,9 +239,15 @@ impl Launcher {
             mods_ui: mods::ModsState::new(),
             skins: skins::SkinsState::new(),
             wardrobe: wardrobe::WardrobeState::new(),
-            shots,
+            media,
             updates: crate::updater::UpdateState::new(snapshot),
             updates_ui: updates::UpdatesUi::new(),
+            net,
+            faces: faces::Faces::default(),
+            friends_ui: friends::FriendsState::default(),
+            party_ui: party::PartyUi::default(),
+            sync_ui: sync::SyncUi::default(),
+            toast: None,
             hidden_by_us: false,
             motion_applied: false,
             autoplay: false,
@@ -228,6 +256,7 @@ impl Launcher {
             running_since: None,
         };
         l.logs.dirty = true;
+        l.network_account();
         if screen == Screen::Launching && snapshot {
             l.play = Some(Play::demo());
         }
@@ -258,9 +287,118 @@ impl Launcher {
     pub fn account_card(&self) -> (String, String) {
         match self.who() {
             Who::Offline(n) => (n, "Offline (development)".into()),
-            Who::Account(a) => (a.name, "Microsoft account".into()),
+            Who::Account(a) => (a.name, self.network_line().unwrap_or_else(|| "Microsoft account".into())),
+            Who::None if self.net.is_mock() => (self.net.state.name.clone(), self.network_line().unwrap_or_else(|| "Microsoft account".into())),
             Who::None => ("Not signed in".into(), "Sign in to play".into()),
         }
+    }
+
+    /// "Jello Network · online", once this account has joined.
+    fn network_line(&self) -> Option<String> {
+        if !self.net.joined() {
+            return None;
+        }
+        let s = &self.net.state;
+        Some(match s.link {
+            network::Link::Online { .. } if s.cfg.privacy.appear_offline => "Jello Network · hidden".into(),
+            network::Link::Online { .. } => "Jello Network · online".into(),
+            network::Link::Connecting => "Jello Network · connecting".into(),
+            _ => "Jello Network · offline".into(),
+        })
+    }
+
+    /// Tell Jello Network which account is selected (call after the selection changes).
+    pub fn network_account(&mut self) {
+        let account = self.accounts.as_ref().and_then(|a| a.selected()).cloned();
+        self.net.send(network::Cmd::Account(account));
+    }
+
+    pub fn show_toast(&mut self, text: impl Into<String>) {
+        self.toast = Some((text.into(), std::time::Instant::now()));
+    }
+
+    pub fn game_running(&self) -> bool {
+        self.play.as_ref().is_some_and(|p| !matches!(p.phase, Phase::Finished))
+    }
+
+    /// A profile as a party sees it.
+    pub fn launch_profile_of(p: &Profile) -> LaunchProfile {
+        LaunchProfile { name: p.name.clone(), version: p.version.clone(), client: if p.client == Client::JelloLegit { "jello_legit" } else { "jello" }.into() }
+    }
+
+    pub fn launch_profile(&self) -> LaunchProfile {
+        Self::launch_profile_of(self.profiles.selected())
+    }
+
+    /// This player's closest profile to the party's: same name, client and version, else the same
+    /// client and version, else the selected profile set to the party's client and version.
+    fn party_profile(&self, q: &LaunchProfile) -> Profile {
+        let client = if q.client == "jello_legit" { Client::JelloLegit } else { Client::Jello };
+        let same = |p: &&Profile| p.client == client && p.version == q.version;
+        let selected = self.profiles.selected();
+        let list = self.profiles.list();
+        list.iter()
+            .find(|p| same(p) && p.name == q.name)
+            .or_else(|| Some(selected).filter(same))
+            .or_else(|| list.iter().find(same))
+            .cloned()
+            .unwrap_or_else(|| {
+                let mut p = selected.clone();
+                p.client = client;
+                if network::safe_version(&q.version) {
+                    p.version = q.version.clone();
+                }
+                p
+            })
+    }
+
+    pub fn party_profile_name(&self, q: &LaunchProfile) -> String {
+        self.party_profile(q).name
+    }
+
+    /// Start the party's game: our closest profile, joining the party's server.
+    pub fn launch_party(&mut self, p: &Party) {
+        if self.game_running() {
+            return self.show_toast("Close the game first, then join your party.");
+        }
+        let profile = match &p.profile {
+            Some(q) => self.party_profile(q),
+            None => self.profiles.selected().clone(),
+        };
+        let server = p.server.as_ref().map(|s| s.address.clone()).filter(|a| network::safe_address(a));
+        self.start_play_with(profile, server);
+    }
+
+    /// "Open in Studio": leave Studio a note (`jello/studio/open.json`) and start that profile.
+    pub fn open_in_studio(&mut self, profile_id: &str, id: &str) -> Option<Screen> {
+        if self.media.is_mock() {
+            self.show_toast("Sample data: nothing to open.");
+            return None;
+        }
+        if self.game_running() {
+            self.show_toast("Close the game first, then open it in Studio.");
+            return None;
+        }
+        let profile = self.profiles.get(profile_id)?.clone();
+        let dir = self.paths.profile_dir(&profile.id).join("jello").join("studio");
+        let note = serde_json::json!({ "id": id }).to_string();
+        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join("open.json"), note)) {
+            self.show_toast(format!("Could not open it: {e}"));
+            return None;
+        }
+        self.start_play_with(profile, None);
+        Some(self.screen)
+    }
+
+    /// One-click join: the selected profile, straight onto a friend's server.
+    pub fn join_server(&mut self, address: &str) {
+        if self.game_running() {
+            return self.show_toast("Close the game first, then join.");
+        }
+        if !network::safe_address(address) {
+            return self.show_toast("That server address did not look right.");
+        }
+        self.start_play_with(self.profiles.selected().clone(), Some(address.to_string()));
     }
 
     /// The native "pick a mod .jar" dialog, off the UI thread (see `Backend::pick_mod_file`).
@@ -270,10 +408,17 @@ impl Launcher {
 
     /// Press Play: start the flow and show the Launching screen.
     pub fn start_play(&mut self) {
-        if self.play.as_ref().is_some_and(|p| !matches!(p.phase, Phase::Finished)) {
+        let profile = self.profiles.selected().clone();
+        self.start_play_with(profile, None);
+    }
+
+    fn start_play_with(&mut self, profile: Profile, server: Option<String>) {
+        if self.game_running() {
             return;
         }
-        let profile = self.profiles.selected().clone();
+        // cloud sync pulls while the game is being checked; the launch waits for it, briefly
+        let (synced_tx, synced) = tokio::sync::oneshot::channel();
+        self.net.send(network::Cmd::BeforePlay(synced_tx));
         let job = PlayJob {
             paths: self.paths.clone(),
             settings: self.settings.clone(),
@@ -281,6 +426,9 @@ impl Launcher {
             who: self.who(),
             secrets: self.secrets.clone(),
             jello_jar: self.dev_jar.clone(),
+            server,
+            jvm_args: network::game_args(&self.paths),
+            synced: Some(synced),
         };
         let handle = self.backend.play(job);
         self.play = Some(Play::new(Some(handle)));
@@ -295,6 +443,7 @@ impl Launcher {
                 h.send(Cmd::Cancel);
             }
             self.play = None;
+            self.net.send(network::Cmd::Playing(false));
         }
     }
 
@@ -308,6 +457,7 @@ impl Launcher {
     pub fn pump(&mut self) -> Vec<WindowCmd> {
         let mut cmds = Vec::new();
         self.pump_sign_in();
+        self.pump_network();
         let evs: Vec<Ev> = match self.play.as_ref().and_then(|p| p.handle.as_ref()) {
             Some(h) => h.events.try_iter().collect(),
             None => return cmds,
@@ -366,6 +516,7 @@ impl Launcher {
                     }
                     p.phase = Phase::Finished;
                     self.logs.dirty = true;
+                    self.net.send(network::Cmd::Playing(false));
                     if std::mem::take(&mut self.hidden_by_us) {
                         cmds.push(WindowCmd::Restore);
                     }
@@ -373,12 +524,14 @@ impl Launcher {
                 Ev::Failed(m) | Ev::SignIn(m) => {
                     self.notice = Some(Notice { text: m, error: true, sign_in: sign_in_needed });
                     self.play = None;
+                    self.net.send(network::Cmd::Playing(false));
                     if self.screen == Screen::Launching {
                         self.screen = Screen::Home;
                     }
                 }
                 Ev::Cancelled => {
                     self.play = None;
+                    self.net.send(network::Cmd::Playing(false));
                     if self.screen == Screen::Launching {
                         self.screen = Screen::Home;
                     }
@@ -386,6 +539,62 @@ impl Launcher {
             }
         }
         cmds
+    }
+
+    fn pump_network(&mut self) {
+        for ev in self.net.poll() {
+            match ev {
+                UiEv::State(_) => {}
+                UiEv::Toast(m) => self.show_toast(m),
+                UiEv::Launch(p) => self.launch_party(&p),
+                UiEv::ProfilesChanged => match ProfileStore::open(&self.paths) {
+                    Ok(p) => self.profiles = p,
+                    Err(e) => eprintln!("could not read the synced profiles.json: {e}"),
+                },
+                UiEv::Exported(path) => {
+                    self.show_toast("Your cloud data is saved.");
+                    backend::show_in_folder(&path);
+                }
+            }
+        }
+        // real heads for the people Jello Network showed us
+        if !self.net.is_mock() && !self.snapshot {
+            let s = &self.net.state;
+            if let Some(a) = &s.account {
+                self.faces.want(a, &s.name);
+            }
+            for f in &s.friends.friends {
+                self.faces.want(&f.uuid, &f.name);
+            }
+            for r in &s.friends.incoming {
+                self.faces.want(&r.from.uuid, &r.from.name);
+            }
+            for m in s.party.iter().flat_map(|p| &p.members) {
+                self.faces.want(&m.uuid, &m.name);
+            }
+        }
+        self.faces.pump(&self.backend);
+    }
+
+    /// The toast, on top of whatever screen is showing.
+    fn draw_toast(&mut self, ui: &mut Ui) {
+        const SHOW: f32 = 4.5;
+        let Some((text, at)) = &self.toast else { return };
+        // a screenshot has no clock to speak of
+        let left = SHOW - if self.snapshot { 0.0 } else { at.elapsed().as_secs_f32() };
+        if left <= 0.0 {
+            self.toast = None;
+            return;
+        }
+        let text = text.clone();
+        ui.layer();
+        let sz = ui.size();
+        let ts = jello_ui::TextStyle::new(14.0, jello_ui::Color::WHITE);
+        let w = (ui.measure(&text, &ts).ceil() + 40.0).min(sz.x - 40.0);
+        let r = Rect::new(((sz.x - w) * 0.5).round(), sz.y - 68.0, w, 40.0);
+        ui.rect(r, &jello_ui::style::BoxStyle::solid(jello_ui::Color::rgba(12, 24, 38, 0.94)).radius(20.0).shadow(8.0, 24.0, jello_ui::Color::black(0.35)));
+        ui.text(Rect::new(r.x + 20.0, r.y, w - 40.0, r.h), &text, &ts.ellipsis());
+        ui.request_frame_in(left.min(1.0));
     }
 
     /// "Copy a player's skin": the lookup runs only because the user pressed the button in the dialog.
@@ -409,6 +618,9 @@ impl Launcher {
             3 => Some(Screen::Shots),
             4 => Some(Screen::Mods),
             5 => Some(Screen::Logs),
+            friends::NAV => Some(Screen::Friends),
+            party::NAV => Some(Screen::Party),
+            sync::NAV => Some(Screen::Sync),
             _ => None,
         }
     }
@@ -430,6 +642,11 @@ impl Launcher {
                 .collect(),
             account,
             account_sub,
+            friends_badge: match self.net.state.playing_friends() {
+                _ if !self.net.joined() => 0,
+                0 => self.net.state.friends.incoming.len(),
+                n => n,
+            },
         }
     }
 
@@ -437,7 +654,15 @@ impl Launcher {
     pub fn sidebar(&mut self, ui: &mut Ui, active: Option<usize>, animate: bool, new_profile: bool) -> Option<Screen> {
         let data = self.sidebar_data();
         let opts = shell::SidebarOpts { active, animate, new_profile, dev_nav: self.dev_nav, data: &data };
-        let SidebarClick { nav, profile, edit, new_profile: new_clicked, account } = shell::sidebar(ui, &self.icons, &opts);
+        // the account card's head is the real one once it is known
+        let head = self.net.state.account.clone().map(|a| (a, self.net.state.name.clone()));
+        let faces = &mut self.faces;
+        let SidebarClick { nav, profile, edit, new_profile: new_clicked, account } = shell::sidebar(ui, &self.icons, &opts, |ui, r| {
+            head.as_ref().is_some_and(|(uuid, name)| {
+                faces.draw(ui, r, 8.0, uuid, name);
+                true
+            })
+        });
         if account {
             self.accounts_open = !self.accounts_open;
         }
@@ -474,7 +699,8 @@ impl App for Launcher {
     }
 
     fn set_waker(&mut self, w: Waker) {
-        self.shots.set_waker(w.clone());
+        self.net.set_waker(w.clone());
+        self.media.set_waker(w.clone());
         self.updates.set_waker(w.clone());
         self.backend.set_waker(w);
     }
@@ -532,10 +758,13 @@ impl App for Launcher {
                 self.mods_ui.dirty = true;
             }
             if self.screen == Screen::Shots {
-                self.shots.enter();
+                self.media.enter();
             }
             if self.screen == Screen::Updates {
                 updates::enter(self);
+            }
+            if matches!(self.screen, Screen::Home | Screen::Friends | Screen::Party | Screen::Sync | Screen::Settings) {
+                self.net.send(network::Cmd::Refresh);
             }
         }
         let go = match self.screen {
@@ -548,8 +777,12 @@ impl App for Launcher {
             Screen::Mods => mods::draw(self, ui),
             Screen::Wardrobe => wardrobe::draw(self, ui),
             Screen::Skins => skins::draw(self, ui),
-            Screen::Shots => shots::draw(self, ui),
+            Screen::Shots => media::draw(self, ui),
             Screen::Updates => updates::draw(self, ui),
+            Screen::Join => join::draw(self, ui, friends::NAV),
+            Screen::Friends => friends::draw(self, ui),
+            Screen::Party => party::draw(self, ui),
+            Screen::Sync => sync::draw(self, ui),
         };
         if let Some(s) = go {
             self.screen = s;
@@ -561,6 +794,7 @@ impl App for Launcher {
         if let Some(s) = go {
             self.screen = s;
         }
+        self.draw_toast(ui);
         // snapshots run frames faster than real time; give the sign-in task time to answer
         if self.snapshot && self.signin.busy() {
             std::thread::sleep(std::time::Duration::from_millis(12));

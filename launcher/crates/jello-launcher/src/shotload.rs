@@ -31,7 +31,33 @@ pub struct Upload {
     pub at: i64,
 }
 
+/// One replay, clip, project or video from Jello Studio's index (`<game dir>/jello/studio/media.json`).
+#[derive(Clone, Debug)]
+pub struct StudioItem {
+    pub profile_id: String,
+    pub profile_name: String,
+    /// Studio's key: the path relative to `jello/studio`, or absolute for a video saved elsewhere.
+    pub id: String,
+    /// "replay", "clip", "project" or "export".
+    pub kind: String,
+    pub title: String,
+    pub file: PathBuf,
+    pub poster: Option<PathBuf>,
+    pub created_ms: i64,
+    pub duration_ms: u64,
+    pub size: u64,
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+    pub server: String,
+    pub tags: Vec<String>,
+    pub favourite: bool,
+    /// The project an export was made from (its Studio project id).
+    pub project: Option<String>,
+}
+
 pub struct Scan {
+    pub studio: Vec<StudioItem>,
     pub shots: Vec<Screenshot>,
     /// (profile id, file name) -> state from the client.
     pub client: HashMap<(String, String), ClientInfo>,
@@ -264,7 +290,78 @@ fn do_scan(j: &ScanJob) -> Msg {
             client.insert((p.id.clone(), name), info);
         }
     }
-    Msg::Scan(Scan { shots, client })
+    let studio = j.profiles.iter().flat_map(|p| read_studio_index(&j.paths.profile_dir(&p.id), &p.id, &p.name)).collect();
+    Msg::Scan(Scan { studio, shots, client })
+}
+
+/// The index Studio rewrites whenever it looks at its library. Entries whose file is gone (binned
+/// since) are left out, as is anything that is not one of Studio's kinds of file.
+pub fn read_studio_index(game_dir: &Path, profile_id: &str, profile_name: &str) -> Vec<StudioItem> {
+    let root = game_dir.join("jello").join("studio");
+    let index = root.join("media.json");
+    if std::fs::metadata(&index).map_or(true, |m| m.len() > 16 << 20) {
+        return Vec::new();
+    }
+    let Ok(text) = std::fs::read_to_string(&index) else { return Vec::new() };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')) else { return Vec::new() };
+    let Some(items) = v.get("items").and_then(|i| i.as_array()) else { return Vec::new() };
+    items
+        .iter()
+        .filter_map(|o| {
+            let text = |k: &str| o.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_string();
+            let number = |k: &str| o.get(k).and_then(|x| x.as_u64()).unwrap_or(0);
+            let (id, kind) = (text("id"), text("kind"));
+            if !matches!(kind.as_str(), "replay" | "clip" | "project" | "export") {
+                return None;
+            }
+            let file = studio_path(&root, &text("file"))?;
+            if !studio_file(&file) || !file.exists() {
+                return None;
+            }
+            // posters are PNGs inside Studio's own folder
+            let poster = Some(text("poster"))
+                .filter(|p| !p.is_empty() && !p.contains("..") && !Path::new(p).is_absolute() && p.ends_with(".png"))
+                .map(|p| root.join(p))
+                .filter(|p| p.is_file());
+            Some(StudioItem {
+                profile_id: profile_id.into(),
+                profile_name: profile_name.into(),
+                title: text("title"),
+                server: text("server"),
+                created_ms: o.get("createdAt").and_then(|x| x.as_i64()).unwrap_or(0),
+                duration_ms: number("durationMs"),
+                size: number("sizeBytes"),
+                width: number("width") as u32,
+                height: number("height") as u32,
+                fps: number("fps") as u32,
+                tags: o.get("tags").and_then(|t| t.as_array()).map(|a| a.iter().filter_map(|t| t.as_str()).map(String::from).take(16).collect()).unwrap_or_default(),
+                favourite: o.get("favourite").and_then(|x| x.as_bool()).unwrap_or(false),
+                project: o.get("project").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(String::from),
+                id,
+                kind,
+                file,
+                poster,
+            })
+        })
+        .collect()
+}
+
+/// An id from the index as a path: relative ones stay inside `root`.
+fn studio_path(root: &Path, id: &str) -> Option<PathBuf> {
+    if id.is_empty() {
+        return None;
+    }
+    let p = Path::new(id);
+    if p.is_absolute() {
+        return Some(p.to_path_buf());
+    }
+    p.components().all(|c| matches!(c, std::path::Component::Normal(_))).then(|| root.join(p))
+}
+
+/// The kinds of file Studio lists: replays, projects, videos and folders of frames.
+pub fn studio_file(p: &Path) -> bool {
+    let name = p.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    [".sreplay", ".json", ".mp4", ".mov", ".webm", ".mkv", "-frames"].iter().any(|e| name.ends_with(e))
 }
 
 /// Read `<game dir>/sigma5/screenshots.json` as written by the client's `ShotLibrary`:
