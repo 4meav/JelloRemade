@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.Atlas;
 import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
@@ -10,6 +11,7 @@ import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
@@ -50,7 +52,9 @@ public final class AtlasScreen extends Screen {
 
     final Atlas atlas = Atlas.get();
     final Hits hits = new Hits();
-    final Widgets widgets = new Widgets(this.hits);
+    /** The UI 6 widget kit's state: its own input, springs and focus. */
+    final Ui6Context kit = new Ui6Context();
+    final Widgets widgets = new Widgets(this.hits, this.kit);
     final MapCamera camera = new MapCamera();
     final Ui6Anim anim = new Ui6Anim();
     final MapPane map = new MapPane(this);
@@ -74,10 +78,10 @@ public final class AtlasScreen extends Screen {
     @Nullable MapTextures textures;
     private @Nullable TerrainStore texturesStore;
 
-    private @Nullable TextInput focused;
+    private boolean textInput;
     private @Nullable Menu menu;
     private @Nullable UUID renaming;
-    private final TextInput nameInput = new TextInput("Name", 32);
+    private final TextInput nameInput = new TextInput("atlas-rename", "Name", 32, null);
     private @Nullable String toast;
     private long toastAt;
     private long openedAt = System.currentTimeMillis();
@@ -105,7 +109,7 @@ public final class AtlasScreen extends Screen {
         if (next != this.board) {
             this.board = next;
             this.menu = null;
-            this.focused = null;
+            this.kit.input.clearFocus();
             if (next != Board.LAYERS) {
                 this.sliceY = null;
             }
@@ -362,13 +366,14 @@ public final class AtlasScreen extends Screen {
         this.menu = null;
         this.renaming = waypoint.id();
         this.nameInput.set(waypoint.name());
-        this.focused = this.nameInput;
+        this.nameInput.model.selectAll();
+        this.focus(this.nameInput);
     }
 
     private void finishRename(boolean keep) {
         UUID id = this.renaming;
         this.renaming = null;
-        this.focused = null;
+        this.focus(null);
         String name = this.nameInput.text().strip();
         if (!keep || id == null || name.isEmpty()) {
             return;
@@ -410,11 +415,15 @@ public final class AtlasScreen extends Screen {
     // ------------------------------------------------------------------------------------------------ focus
 
     void focus(@Nullable TextInput input) {
-        this.focused = input;
+        if (input == null) {
+            this.kit.input.clearFocus();
+        } else {
+            this.kit.input.focus(input.id());
+        }
     }
 
     boolean isFocused(TextInput input) {
-        return this.focused == input;
+        return input.id().equals(this.kit.input.focus());
     }
 
     // ------------------------------------------------------------------------------------------------ drawing
@@ -433,11 +442,14 @@ public final class AtlasScreen extends Screen {
             this.textures.beginFrame();
         }
         this.camera.update();
+        this.kit.begin(graphics, Paint.factor(), Paint.mouseX(), Paint.mouseY());
         try (Paint p = new Paint(graphics)) {
             this.hits.beginFrame(Paint.mouseX(), Paint.mouseY());
             this.draw(p);
             this.hits.endFrame();
         }
+        this.kit.end();
+        this.syncTextInput(this.kit.input.isCapturingText());
     }
 
     @Override
@@ -521,17 +533,22 @@ public final class AtlasScreen extends Screen {
         float w = 300;
         float x = (p.width - w) / 2;
         float y = p.height / 2 - 70;
-        this.hits.block("rename-scrim", 0, 0, p.width, p.height).click(() -> this.finishRename(true));
+        this.hits.block("rename-scrim", 0, 0, p.width, p.height);
         p.rect(0, 0, p.width, p.height, com.mentalfrostbyte.jello.ui6.Ui6Tokens.color("scrim"));
+        // the kit's widgets under the card must not react: cover them, then the card's own go on top
+        boolean outside = this.kit.input.block("rename-scrim", 0, 0, p.width, p.height).clicked();
+        this.kit.input.block("rename-card", x, y, w, 136);
         this.hits.block("rename-card", x, y, w, 136);
         p.shadow(x, y, w, 136, 16, Style.Elevation.WINDOW);
         p.round(x, y, w, 136, 16, Style.card(0.98F));
         p.mid("Waypoint name", x + 20, y + 26, 18, Style.ink(), Paint.Weight.LIGHT);
-        p.round(x + 20, y + 48, w - 40, 34, 17, Style.wash(0.055F), 1, Style.accent(0.2F));
-        this.nameInput.draw(p, x + 34, y + 65, w - 68, 14, this.isFocused(this.nameInput));
-        this.widgets.button(p, "rename-ok", x + w - 100, y + 94, 80, 30, null, "Save", Style.accent(), Style.onAccent(),
+        this.nameInput.draw(p, this.kit, x + 20, y + 48, w - 40, 34);
+        if (outside || this.nameInput.submitted()) {
+            this.finishRename(true);
+        }
+        this.widgets.button(p, "rename-ok", x + w - 100, y + 94, 80, 30, null, "Save", Ui6Widgets.ButtonKind.PRIMARY,
                 () -> this.finishRename(true));
-        this.widgets.button(p, "rename-cancel", x + w - 188, y + 94, 80, 30, null, "Cancel", Style.wash(0.07F), Style.ink(),
+        this.widgets.button(p, "rename-cancel", x + w - 188, y + 94, 80, 30, null, "Cancel", Ui6Widgets.ButtonKind.TONAL,
                 () -> this.finishRename(false));
     }
 
@@ -599,48 +616,54 @@ public final class AtlasScreen extends Screen {
 
     // ------------------------------------------------------------------------------------------------ input
 
-    private float boardX(double guiX) {
-        var window = this.minecraft.getWindow();
-        double physical = guiX * window.getWidth() / Math.max(1, window.getGuiScaledWidth());
-        return (float) (physical / com.mentalfrostbyte.jello.ui6.Ui6Scale.get() / Paint.factor());
+    /** SDL only delivers typed characters while text input is on. */
+    private void syncTextInput(boolean wanted) {
+        if (wanted && !this.textInput) {
+            this.minecraft.textInputManager().startTextInput(this);
+        } else if (!wanted && this.textInput) {
+            this.minecraft.textInputManager().stopTextInput(this);
+        }
+        this.textInput = wanted;
     }
 
-    private float boardY(double guiY) {
-        var window = this.minecraft.getWindow();
-        double physical = guiY * window.getHeight() / Math.max(1, window.getGuiScaledHeight());
-        return (float) (physical / com.mentalfrostbyte.jello.ui6.Ui6Scale.get() / Paint.factor());
-    }
+    // The kit's widgets get the pointer first; what is not on one of them is for the map and the boards' own controls.
+    // An open menu lies over everything, so the kit hears nothing then.
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        this.hits.press(this.boardX(event.x()), this.boardY(event.y()), event.button() == InputConstants.MOUSE_BUTTON_RIGHT);
+        boolean right = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
+        boolean taken = this.menu == null && (right ? this.kit.input.rightDown() : this.kit.input.mouseDown(doubleClick));
+        if (!taken) {
+            this.hits.press(Paint.mouseX(), Paint.mouseY(), right);
+        }
         return true;
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        this.hits.drag(this.boardX(event.x()), this.boardY(event.y()));
+        this.hits.drag(Paint.mouseX(), Paint.mouseY());
         return true;
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        this.hits.release(this.boardX(event.x()), this.boardY(event.y()));
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+            this.kit.input.rightUp();
+        } else {
+            this.kit.input.mouseUp();
+        }
+        this.hits.release(Paint.mouseX(), Paint.mouseY());
         return true;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        return this.hits.scroll(this.boardX(mouseX), this.boardY(mouseY), scrollY);
+        return this.hits.scroll(Paint.mouseX(), Paint.mouseY(), scrollY);
     }
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (this.focused != null) {
-            this.focused.type(event.codepoint());
-            return true;
-        }
-        return false;
+        return this.kit.input.charTyped(event);
     }
 
     @Override
@@ -651,23 +674,16 @@ public final class AtlasScreen extends Screen {
                 this.finishRename(false);
             } else if (this.menu != null) {
                 this.menu = null;
-            } else if (this.focused != null) {
-                this.focused = null;
+            } else if (this.kit.input.isCapturingText()) {
+                this.kit.input.clearFocus();
             } else {
                 this.onClose();
             }
             return true;
         }
-        if (this.focused != null) {
-            if (key == InputConstants.KEY_RETURN) {
-                if (this.renaming != null) {
-                    this.finishRename(true);
-                } else {
-                    this.focused = null;
-                }
-            } else {
-                this.focused.key(key, event.hasControlDown());
-            }
+        // a field being typed in takes every key; a focused switch or button only Enter, Space and the arrows
+        boolean typing = this.kit.input.isCapturingText();
+        if (this.kit.input.keyPressed(event) || typing) {
             return true;
         }
         if (this.view().key(key)) {
@@ -735,6 +751,7 @@ public final class AtlasScreen extends Screen {
 
     @Override
     public void removed() {
+        this.syncTextInput(false);
         this.atlas.saveSettings();
         if (this.textures != null) {
             this.textures.close();

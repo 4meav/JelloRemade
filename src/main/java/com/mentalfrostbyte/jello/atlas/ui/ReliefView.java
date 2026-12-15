@@ -231,7 +231,7 @@ final class ReliefView extends View {
     }
 
     private void check(Paint p, String key, float x, float cy, String label, boolean on, Runnable flip) {
-        this.screen.widgets.toggle(p, "relief:" + key, x + 34, cy, on);
+        this.screen.widgets.toggle(p, "relief:" + key, x + 34, cy, on, flip);
         p.mid(label, x + 43, cy, 13, Style.ink(), Paint.Weight.LIGHT);
         this.screen.hits.add("relief:" + key, x, cy - 12, 43 + p.textWidth(label, 13, Paint.Weight.LIGHT), 24).click(flip);
     }

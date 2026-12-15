@@ -8,11 +8,8 @@ import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 
 /**
  * Every style value of the Atlas screens, read from the UI 6 tokens on each call, so a style switch restyles them while
- * they are open.
- *
- * <p>Token names the files do not have yet ({@code color.atlas.*}, {@code color.onDark}, {@code radius.button},
- * {@code shadow.knob}) are asked for with a fallback; those fallbacks are the only literal style values, and they live
- * here. Map content (terrain, relief, waypoint and member colours, poster styles) is data and stays where it is drawn.
+ * they are open. Map content (terrain, relief, waypoint and member colours, poster styles) is data and stays where it is
+ * drawn.
  */
 public final class Style {
     /** How high something floats, for its shadow. */
@@ -93,7 +90,7 @@ public final class Style {
     }
 
     public static int knob() {
-        return Ui6Tokens.color("color.knob", card());
+        return Ui6Tokens.color("knob");
     }
 
     public static int onAccent() {
@@ -101,7 +98,7 @@ public final class Style {
     }
 
     public static int onDark() {
-        return Ui6Tokens.color("color.onDark", Ui6Tokens.color("inkOnAccent"));
+        return Ui6Tokens.color("onDark");
     }
 
     public static int onDark(float alpha) {
@@ -128,8 +125,9 @@ public final class Style {
         return Ui6Color.withAlpha(danger(), alpha);
     }
 
+    /** The boards' one green: the party, saved states, live marks. */
     public static int success() {
-        return Ui6Tokens.color("success");
+        return Ui6Tokens.color("atlas.party");
     }
 
     public static int success(float alpha) {
@@ -145,7 +143,7 @@ public final class Style {
     }
 
     public static int portal() {
-        return Ui6Tokens.color("color.atlas.portal", 0xFF8E3FE0);
+        return Ui6Tokens.color("atlas.portal");
     }
 
     public static int portal(float alpha) {
@@ -157,42 +155,47 @@ public final class Style {
     }
 
     public static int pink() {
-        return Ui6Tokens.color("color.atlas.pink", 0xFFE8508F);
+        return Ui6Tokens.color("atlas.pink");
     }
 
     public static int teal() {
-        return Ui6Tokens.color("color.atlas.teal", 0xFF14998A);
+        return Ui6Tokens.color("atlas.teal");
     }
 
     public static int yellow() {
-        return Ui6Tokens.color("color.atlas.yellow", 0xFFD9A21B);
+        return Ui6Tokens.color("atlas.yellow");
     }
 
     // ------------------------------------------------------------------------------------------------ map stage
 
+    /** The boards' soft shade along the foot of the map. */
+    public static int mapVignette() {
+        return Ui6Tokens.color("atlas.mapVignette");
+    }
+
     /** Behind the map where nothing has been explored. */
     public static int voidColor() {
-        return Ui6Tokens.color("color.atlas.void", 0xFF101A2C);
+        return Ui6Tokens.color("atlas.void");
     }
 
     public static int skyTop() {
-        return Ui6Tokens.color("color.atlas.skyTop", 0xFF26406A);
+        return Ui6Tokens.color("atlas.skyTop");
     }
 
     public static int skyMiddle() {
-        return Ui6Tokens.color("color.atlas.skyMiddle", 0xFF14233D);
+        return Ui6Tokens.color("atlas.skyMiddle");
     }
 
     public static int skyBottom() {
-        return Ui6Tokens.color("color.atlas.skyBottom", 0xFF0B1424);
+        return Ui6Tokens.color("atlas.skyBottom");
     }
 
     public static int stageTop() {
-        return Ui6Tokens.color("color.atlas.stageTop", 0xFF1F2431);
+        return Ui6Tokens.color("atlas.stageTop");
     }
 
     public static int stageBottom() {
-        return Ui6Tokens.color("color.atlas.stageBottom", 0xFF12141B);
+        return Ui6Tokens.color("atlas.stageBottom");
     }
 
     // ------------------------------------------------------------------------------------------------ shape
@@ -206,7 +209,7 @@ public final class Style {
             return 0;
         }
         if (r >= Math.min(w, h) / 2 - 0.5F) {
-            return Math.abs(w - h) < 1 ? r : Math.min(r, Ui6Tokens.number("radius.button", Ui6Tokens.radius("pill")));
+            return Math.abs(w - h) < 1 ? r : Math.min(r, Ui6Tokens.radius("button"));
         }
         return r >= 12 ? r * Ui6Tokens.radius("card") / 14 : r * Ui6Tokens.radius("control") / 10;
     }
@@ -217,8 +220,7 @@ public final class Style {
             case POPOVER -> Ui6Tokens.shadow("popover");
             case WINDOW -> Ui6Tokens.shadow("glass");
             case ACCENT -> Ui6Tokens.shadow("accent");
-            case KNOB -> Ui6Tokens.number("shadow.knob.blur", -1) >= 0 ? Ui6Tokens.shadow("knob")
-                    : new ShadowStyle(0, 1, 5, 0, Ui6Tokens.shadow("popover").color());
+            case KNOB -> Ui6Tokens.shadow("knob");
         };
     }
 

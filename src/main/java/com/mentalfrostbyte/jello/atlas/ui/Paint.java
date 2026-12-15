@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mojang.blaze3d.platform.Window;
@@ -17,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.function.Supplier;
 
 /**
  * Drawing in the Atlas boards' own pixels (1280×720 design space) over {@link Ui6Canvas}, plus free-form meshes. The
@@ -44,7 +46,8 @@ public final class Paint implements AutoCloseable {
         }
     }
 
-    private record State(float tx, float ty, float scale, float alpha, @Nullable ScreenRectangle scissor) {
+    private record State(float tx, float ty, float scale, float alpha, @Nullable ScreenRectangle scissor,
+                         float @Nullable [] clip) {
     }
 
     private final GuiGraphicsExtractor graphics;
@@ -62,6 +65,8 @@ public final class Paint implements AutoCloseable {
     private float scale = 1;
     private float alpha = 1;
     private @Nullable ScreenRectangle scissor;
+    /** The clip in board pixels of the untransformed window: left, top, right, bottom. */
+    private float @Nullable [] clip;
 
     public Paint(GuiGraphicsExtractor graphics) {
         this.graphics = graphics;
@@ -99,7 +104,7 @@ public final class Paint implements AutoCloseable {
     // ------------------------------------------------------------------------------------------------ state
 
     public void push() {
-        this.stack.push(new State(this.tx, this.ty, this.scale, this.alpha, this.scissor));
+        this.stack.push(new State(this.tx, this.ty, this.scale, this.alpha, this.scissor, this.clip));
         this.canvas.push();
     }
 
@@ -110,6 +115,7 @@ public final class Paint implements AutoCloseable {
         this.scale = state.scale();
         this.alpha = state.alpha();
         this.scissor = state.scissor();
+        this.clip = state.clip();
         this.canvas.pop();
     }
 
@@ -133,6 +139,13 @@ public final class Paint implements AutoCloseable {
 
     public void clip(float x, float y, float w, float h) {
         this.canvas.clip(x * this.k, y * this.k, w * this.k, h * this.k);
+        float[] next = {x * this.scale + this.tx, y * this.scale + this.ty,
+                (x + w) * this.scale + this.tx, (y + h) * this.scale + this.ty};
+        if (this.clip != null) {
+            next = new float[] {Math.max(next[0], this.clip[0]), Math.max(next[1], this.clip[1]),
+                    Math.min(next[2], this.clip[2]), Math.min(next[3], this.clip[3])};
+        }
+        this.clip = next;
         int x0 = (int) Math.floor(this.guiX(x));
         int y0 = (int) Math.floor(this.guiY(y));
         ScreenRectangle rect = new ScreenRectangle(x0, y0, Math.max(0, (int) Math.ceil(this.guiX(x + w)) - x0),
@@ -142,6 +155,31 @@ public final class Paint implements AutoCloseable {
             rect = inner == null ? new ScreenRectangle(x0, y0, 0, 0) : inner;
         }
         this.scissor = rect;
+    }
+
+    /**
+     * Draws widgets of the UI 6 kit in this painter's space, with its transform, opacity and clip, and in paint order.
+     * The kit's context must have been begun with a density of {@link #factor()}.
+     */
+    public <T> T kit(Ui6Context ui, Supplier<T> draw) {
+        this.canvas.end(); // what has been painted so far stays underneath
+        Ui6Canvas c = ui.canvas();
+        c.push();
+        if (this.clip != null) {
+            c.clip(this.clip[0], this.clip[1], Math.max(0, this.clip[2] - this.clip[0]), Math.max(0, this.clip[3] - this.clip[1]));
+            ui.input.pushClip((this.clip[0] - this.tx) / this.scale, (this.clip[1] - this.ty) / this.scale,
+                    Math.max(0, this.clip[2] - this.clip[0]) / this.scale, Math.max(0, this.clip[3] - this.clip[1]) / this.scale);
+        }
+        c.translate(this.tx, this.ty);
+        c.scaleAbout(this.scale, 0, 0);
+        c.opacity(this.alpha);
+        T out = draw.get();
+        if (this.clip != null) {
+            ui.input.popClip();
+        }
+        c.pop();
+        c.end();
+        return out;
     }
 
     /** The GUI-unit x of a board x, for meshes. */

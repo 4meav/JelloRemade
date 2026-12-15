@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
 import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -78,7 +79,7 @@ final class PartyView extends View {
             p.mid("Atlas, share pins and ping places.", x + 20, y + 121, 13, Style.ink3(), Paint.Weight.LIGHT);
             AtlasPartyFeed idle = AtlasParty.current();
             if (idle != null) {
-                this.screen.widgets.button(p, "party-invite", x + 20, y + 140, 34, "plus", "Invite", Style.accent(), Style.onAccent(),
+                this.screen.widgets.button(p, "party-invite", x + 20, y + 140, 34, "plus", "Invite", Ui6Widgets.ButtonKind.PRIMARY,
                         idle::invite);
             }
             SideParts.footer(this.screen, p, x, y, w, h);
@@ -86,7 +87,7 @@ final class PartyView extends View {
         }
         List<AtlasPartyFeed.Member> members = online(feed);
         SideParts.title(p, x, y, "Party", members.size() + " online", Style.success(0.14F), Style.successText());
-        this.screen.widgets.button(p, "party-invite", x + w - 100, y + 23, 79, 30, "plus", "Invite", Style.accent(), Style.onAccent(),
+        this.screen.widgets.button(p, "party-invite", x + w - 100, y + 23, 79, 30, "plus", "Invite", Ui6Widgets.ButtonKind.PRIMARY,
                 feed::invite);
 
         int overworld = (int) members.stream().filter(m -> m.dimension().equals(Level.OVERWORLD)).count();
@@ -342,7 +343,7 @@ final class PartyView extends View {
         float at = x + (w - total) / 2;
         this.screen.widgets.pill(p, at, y + 58, total, 36);
         p.mid(text, at + 15, y + 76, 13, Style.ink(), Paint.Weight.LIGHT);
-        this.screen.widgets.button(p, "party-undo", at + total - 66, y + 62, 58, 28, null, "Undo", Style.accent(0.12F), Style.accentText(),
+        this.screen.widgets.tinted(p, "party-undo", at + total - 66, y + 62, 58, 28, null, "Undo", Style.accent(0.12F), Style.accentText(),
                 () -> {
                     feed.undoPing(id);
                     this.mine = null;
@@ -354,7 +355,7 @@ final class PartyView extends View {
         this.screen.widgets.pill(p, x, y, 382, 46);
         p.mid("Right-click the map to ping.", x + 19, y + 15, 12.5F, Style.ink(), Paint.Weight.LIGHT);
         p.mid("Party members see it for 10 s.", x + 19, y + 31, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
-        this.screen.widgets.button(p, "party-ping", x + 258, y + 6, 121, 34, "ping", "Ping here", Style.accent(), Style.onAccent(), () -> {
+        this.screen.widgets.tinted(p, "party-ping", x + 258, y + 6, 121, 34, "ping", "Ping here", Style.accent(), Style.onAccent(), () -> {
             BlockPos at = this.target != null ? this.target
                     : BlockPos.containing(this.screen.camera.x, this.screen.surfaceY((int) this.screen.camera.x,
                             (int) this.screen.camera.z, this.screen.dim), this.screen.camera.z);

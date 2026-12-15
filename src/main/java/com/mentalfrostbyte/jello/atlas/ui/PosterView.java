@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.Atlas;
 import com.mentalfrostbyte.jello.atlas.data.AtlasSettings;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
@@ -288,12 +289,16 @@ final class PosterView extends View {
         String about = (settings.print ? "PNG · 300 dpi" : "PNG") + " · about " + Math.max(1, Math.round(pw * (long) ph * 0.75 / 1.0E6)) + " MB";
         p.mid(about, x + 33 + lead, foot + 21.5F, 13, Style.ink3(), Paint.Weight.LIGHT);
 
-        this.screen.widgets.button(p, "poster-copy", x + 20, foot + 38, 88, 38, "copy", "Copy", Style.wash(0.08F), Style.ink(), this::copy);
+        this.screen.widgets.button(p, "poster-copy", x + 20, foot + 38, 88, 38, "copy", "Copy", Ui6Widgets.ButtonKind.TONAL, this::copy);
         String key = this.exportKey();
         boolean done = this.saved != null && key.equals(this.savedKey);
         String label = this.exporting ? "Drawing…" : done ? "Saved · show file" : "Save poster";
+        p.push();
+        if (this.exporting) {
+            p.alpha(0.6F);
+        }
         this.screen.widgets.button(p, "poster-save", x + 116, foot + 38, w - 137, 38, done ? "folder" : "download", label,
-                this.exporting ? Style.accentMuted() : Style.accent(), Style.onAccent(), () -> {
+                Ui6Widgets.ButtonKind.PRIMARY, () -> {
                     Path file = this.saved;
                     if (done && file != null) {
                         ShotActions.showInFolder(file, ok -> {
@@ -305,14 +310,15 @@ final class PosterView extends View {
                         this.save();
                     }
                 });
+        p.pop();
     }
 
     private void show(Paint p, String key, float x, float y, String label, boolean on, Runnable flip) {
         String id = "poster-show:" + key;
         p.round(x, y, 164, 36, 11, this.screen.hits.hover(id) ? Style.wash(0.08F) : Style.wash(0.05F));
         p.mid(label, x + 12, y + 18, 14, Style.ink(), Paint.Weight.LIGHT);
-        this.screen.widgets.toggle(p, id, x + 153, y + 18, on);
         this.screen.hits.add(id, x, y, 164, 36).click(flip);
+        this.screen.widgets.toggle(p, id, x + 153, y + 18, on, flip);
     }
 
     // ------------------------------------------------------------------------------------------------ pane

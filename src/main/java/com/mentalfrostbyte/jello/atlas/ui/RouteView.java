@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
 import com.mentalfrostbyte.jello.atlas.route.RoutePlanner;
 import com.mentalfrostbyte.jello.atlas.route.RouteSession;
@@ -102,7 +103,7 @@ final class RouteView extends View {
                 : AtlasScreen.meters(distance) + " from you";
         p.mid(away + " · your", x + 54, y + 36, 11.5F, Style.ink2(), Paint.Weight.LIGHT);
         p.mid("items are there", x + 54, y + 51, 11.5F, Style.ink2(), Paint.Weight.LIGHT);
-        this.screen.widgets.button(p, "route-back", x + w - 90, y + 20, 77, 30, null, "Go back", Style.danger(), Style.onAccent(), () -> {
+        this.screen.widgets.button(p, "route-back", x + w - 90, y + 20, 77, 30, null, "Go back", Ui6Widgets.ButtonKind.DANGER, () -> {
             GotoHandle handle = AutoWaypoints.goBack(death);
             this.screen.toast(handle.accepted() ? (W2Services.hasBaritone() ? "Going back" : "Guiding back")
                     : String.valueOf(handle.failureReason()));
@@ -140,15 +141,20 @@ final class RouteView extends View {
             this.stopRow(p, route, this.dragging, x, row, w, top, height);
         }
         float buttons = at + (stops.isEmpty() ? 0 : stops.size() * ROW + (stops.size() - 1) * LEG) + 6;
-        float bw = this.screen.widgets.button(p, "route-add", x + 20, buttons, 26, "plus", "Add stop", Style.wash(0.08F), Style.ink(),
+        float bw = this.screen.widgets.button(p, "route-add", x + 20, buttons, 26, "plus", "Add stop", Ui6Widgets.ButtonKind.TONAL,
                 () -> this.addMenu(x + 20, buttons + 30));
-        this.screen.widgets.button(p, "route-best", x + 28 + bw, buttons, 26, "route", "Best order", Style.wash(0.08F),
-                route.stops().size() - route.next() >= 2 ? Style.ink() : Style.ink3(), () -> {
+        p.push();
+        if (route.stops().size() - route.next() < 2) {
+            p.alpha(0.55F); // nothing to put in order yet
+        }
+        this.screen.widgets.button(p, "route-best", x + 28 + bw, buttons, 26, "sync", "Best order", Ui6Widgets.ButtonKind.TONAL,
+                () -> {
                     TerrainStore store = this.screen.store();
                     if (store != null) {
                         route.bestOrder(store);
                     }
                 });
+        p.pop();
         p.pop();
     }
 
@@ -306,12 +312,12 @@ final class RouteView extends View {
         p.mid("Total " + AtlasScreen.meters(route.totalDistance()) + " · " + AtlasScreen.clock(route.totalSeconds()), x + 14, y + 103,
                 12, Style.ink3(), Paint.Weight.LIGHT);
         float hubX = x + w - 74;
-        this.screen.widgets.button(p, "route-hub", hubX, y + 89, 60, 28, null, "Hub »", Style.wash(0.08F), Style.ink(),
+        this.screen.widgets.button(p, "route-hub", hubX, y + 89, 60, 28, null, "Hub »", Ui6Widgets.ButtonKind.TONAL,
                 () -> Client.getInstance().guiManager.handleScreen(new BaritoneHubScreen()));
         if (route.isGoing()) {
-            this.screen.widgets.button(p, "route-stop", hubX - 79, y + 89, 71, 28, "stop", "Stop", Style.danger(0.13F), Style.danger(), route::stop);
+            this.screen.widgets.button(p, "route-stop", hubX - 79, y + 89, 71, 28, "stop", "Stop", Ui6Widgets.ButtonKind.DANGER, route::stop);
         } else {
-            this.screen.widgets.button(p, "route-go", hubX - 79, y + 89, 71, 28, "play", "Go", Style.accent(), Style.onAccent(), () -> {
+            this.screen.widgets.button(p, "route-go", hubX - 79, y + 89, 71, 28, "play", "Go", Ui6Widgets.ButtonKind.PRIMARY, () -> {
                 if (!route.go() && route.problem() != null) {
                     this.screen.toast(route.problem());
                 }

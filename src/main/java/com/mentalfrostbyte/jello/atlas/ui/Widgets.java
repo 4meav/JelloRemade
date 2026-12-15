@@ -3,18 +3,29 @@ package com.mentalfrostbyte.jello.atlas.ui;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Controls;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Icon;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets.ButtonKind;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 
 import java.util.function.DoubleConsumer;
 
 
-/** The boards' controls: round buttons, pill labels, chips, switches, segmented controls and sliders. */
+/**
+ * The boards' controls. Pill buttons, switches, segmented controls and sliders are the UI 6 kit's widgets; what the kit
+ * does not have (round map buttons, map labels, the boards' larger chips, buttons with the ping icon or a tinted
+ * fill) is drawn here from the same tokens.
+ */
 public final class Widgets {
     private final Ui6Anim anim = new Ui6Anim();
     private final Hits hits;
+    private final Ui6Context ui;
 
-    public Widgets(Hits hits) {
+    public Widgets(Hits hits, Ui6Context ui) {
         this.hits = hits;
+        this.ui = ui;
     }
 
     public Ui6Anim anim() {
@@ -71,53 +82,71 @@ public final class Widgets {
         return w;
     }
 
-    /** The 34×20 switch with its right edge at {@code right}. */
-    public void toggle(Paint p, Object id, float right, float cy, boolean on) {
-        float t = this.ease(id, "toggle", on ? 1 : 0);
-        float x = right - 34;
-        p.round(x, cy - 10, 34, 20, 10, Ui6Color.lerp(Style.wash(0.2F), Style.accent(), t));
-        p.circle(x + 10 + 14 * t, cy, 8, Style.card());
-    }
-
-    /** A segmented control of equal parts; returns nothing, calls {@code pick} with the index. */
-    public void segmented(Paint p, String id, float x, float y, float w, float h, String[] labels, int selected,
-                          java.util.function.IntConsumer pick) {
-        p.round(x, y, w, h, h / 2, Style.wash(0.063F));
-        float part = (w - 4) / labels.length;
-        float at = this.ease(id, "seg", selected);
-        p.shadow(x + 2 + at * part, y + 2, part, h - 4, (h - 4) / 2, Style.Elevation.KNOB);
-        p.round(x + 2 + at * part, y + 2, part, h - 4, (h - 4) / 2, Style.card());
-        for (int i = 0; i < labels.length; i++) {
-            p.mid(labels[i], x + 2 + part * (i + 0.5F), y + h / 2, 12, i == selected ? Style.ink() : Style.ink2(),
-                    i == selected ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
-            int index = i;
-            this.hits.add(id + i, x + 2 + part * i, y, part, h).click(() -> pick.accept(index));
+    /** The kit's switch with its right edge at {@code right}. */
+    public void toggle(Paint p, Object id, float right, float cy, boolean on, Runnable flip) {
+        boolean now = p.kit(this.ui, () -> Ui6Controls.toggle(this.ui, id, on, right - Ui6Controls.toggleWidth(),
+                cy - Ui6Controls.toggleHeight() / 2));
+        if (now != on) {
+            flip.run();
         }
     }
 
-    /** A horizontal slider: a 4 px track, filled to the knob. */
-    public void slider(Paint p, String id, float x, float cy, float w, float value, DoubleConsumer change) {
-        float v = Math.max(0, Math.min(1, value));
-        p.round(x, cy - 2, w, 4, 2, Style.wash(0.12F));
-        p.round(x, cy - 2, w * v, 4, 2, Style.accent());
-        p.shadow(x + w * v - 8, cy - 8, 16, 16, 8, Style.Elevation.KNOB);
-        p.circle(x + w * v, cy, 8, Style.card());
-        this.hits.add(id, x - 8, cy - 11, w + 16, 22).drag((mx, my) -> change.accept(Math.max(0, Math.min(1, (mx - x) / w))));
+    /** The kit's segmented control; {@code pick} hears the new index. */
+    public void segmented(Paint p, String id, float x, float y, float w, float h, String[] labels, int selected,
+                          java.util.function.IntConsumer pick) {
+        int chosen = p.kit(this.ui, () -> Ui6Controls.segmented(this.ui, id, labels, selected, x, y, w, h));
+        if (chosen != selected) {
+            pick.accept(chosen);
+        }
     }
 
-    /** A filled button with an optional icon; returns its width. */
-    public float button(Paint p, Object id, float x, float y, float h, String icon, String label, int fill, int color, Runnable click) {
-        float w = p.textWidth(label, 13, Paint.Weight.MEDIUM) + (icon == null ? 28 : 44);
-        this.button(p, id, x, y, w, h, icon, label, fill, color, click);
+    /** The kit's horizontal slider, centred on cy; values run 0 to 1. */
+    public void slider(Paint p, String id, float x, float cy, float w, float value, DoubleConsumer change) {
+        float from = Math.max(0, Math.min(1, value));
+        float to = p.kit(this.ui, () -> Ui6Controls.slider(this.ui, id, from, 0, 1, x, cy - 10, w));
+        if (Math.abs(to - from) > 1.0E-4F) {
+            change.accept(to);
+        }
+    }
+
+    /** The kit's button; {@code icon} is one of play, stop, plus, copy, folder, download, sync, or null. */
+    public void button(Paint p, Object id, float x, float y, float w, float h, String icon, String label, ButtonKind kind,
+                       Runnable click) {
+        Ui6Icon glyph = glyph(icon);
+        if (p.kit(this.ui, () -> Ui6Widgets.button(this.ui, id, glyph, label, x, y, w, h, kind))) {
+            click.run();
+        }
+    }
+
+    /** The same at the width the kit gives its label; returns that width. */
+    public float button(Paint p, Object id, float x, float y, float h, String icon, String label, ButtonKind kind,
+                        Runnable click) {
+        float w = Ui6Widgets.buttonWidth(this.ui, glyph(icon), label, h);
+        this.button(p, id, x, y, w, h, icon, label, kind, click);
         return w;
     }
 
-    public void button(Paint p, Object id, float x, float y, float w, float h, String icon, String label, int fill, int color, Runnable click) {
+    private static Ui6Icon glyph(String icon) {
+        return icon == null ? null : switch (icon) {
+            case "play" -> Ui6Icon.PLAY;
+            case "stop" -> Ui6Icon.STOP;
+            case "plus" -> Ui6Icon.PLUS;
+            case "copy" -> Ui6Icon.COPY;
+            case "folder" -> Ui6Icon.FOLDER;
+            case "download" -> Ui6Icon.DOWNLOAD;
+            case "sync" -> Ui6Icon.SYNC;
+            default -> throw new IllegalArgumentException("no kit icon for " + icon);
+        };
+    }
+
+    /** A pill button the kit has none for: a tinted accent fill, or the ping icon. */
+    public void tinted(Paint p, Object id, float x, float y, float w, float h, String icon, String label, int fill, int color,
+                       Runnable click) {
         boolean hover = this.hits.hover(id);
         float press = this.ease(id, "press", this.hits.pressed(id) ? 0.96F : 1);
         p.push();
         p.scaleAbout(press, x + w / 2, y + h / 2);
-        if ((fill >>> 24) == 0xFF && fill != Style.card()) {
+        if ((fill >>> 24) == 0xFF) {
             p.shadow(x, y, w, h, h / 2, Style.Elevation.ACCENT);
         }
         p.round(x, y, w, h, h / 2, hover ? Ui6Color.lerp(fill, fill | 0xFF000000, 0.15F) : fill);

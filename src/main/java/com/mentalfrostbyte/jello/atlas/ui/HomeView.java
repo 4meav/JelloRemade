@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Icon;
 import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
 import com.mentalfrostbyte.jello.atlas.Atlas;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
@@ -16,12 +17,13 @@ import java.util.Locale;
 
 /** The Atlas's home board: the waypoint list beside the map. */
 final class HomeView extends View {
-    private final TextInput search = new TextInput("Search waypoints", 40);
+    private final TextInput search = new TextInput("atlas-search", "Search waypoints", 40, Ui6Icon.SEARCH);
     private float scroll;
     private float content;
 
     HomeView(AtlasScreen screen) {
         super(screen);
+        this.search.model.keyHint("/");
     }
 
     void focusSearch() {
@@ -47,15 +49,10 @@ final class HomeView extends View {
         this.screen.hits.add("add", plus - 15, y + 23, 30, 30).click(this::addHere);
 
         float searchY = y + 66;
-        boolean focused = this.screen.isFocused(this.search);
-        p.round(x + 20, searchY, w - 41, 34, 17, Style.wash(0.055F), focused ? 1.2F : 0, focused ? Style.accent(0.6F) : 0);
-        p.icon("search", x + 33, searchY + 10.5F, 13, Style.ink3(), 2);
-        this.search.draw(p, x + 55, searchY + 17, w - 120, 14, focused);
-        if (!focused) {
-            p.round(x + w - 47, searchY + 8, 17, 18, 5, Style.card(0F), 1, Style.wash(0.2F));
-            p.mid("/", x + w - 38.5F, searchY + 17, 11, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
+        this.search.draw(p, this.screen.kit, x + 20, searchY, w - 41, 34);
+        if (this.search.submitted()) {
+            this.screen.focus(null);
         }
-        this.screen.hits.add("search", x + 20, searchY, w - 41, 34).click(() -> this.screen.focus(this.search));
 
         SideParts.dimensionChips(this.screen, p, x, y + 110);
         this.list(p, x, y + 144, w, h - 144 - 55);

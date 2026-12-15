@@ -178,4 +178,82 @@ atlas wait
 run 800
 frames 3
 capture atlas-poster-night
+# the Jello 5 style: home, route planner and poster
+ui6 style 5
+atlas board home
+run 1500
+atlas wait
+run 800
+frames 3
+capture atlas-jello5-home
+atlas board route
+run 1500
+atlas wait
+run 800
+frames 3
+capture atlas-jello5-route
+atlas style classic
+atlas board poster
+run 1500
+atlas wait
+run 1500
+frames 3
+capture atlas-jello5-poster
+ui6 style 6
+# real clicks and typing (pointer in window px; one board px is 1.5 window px at 1920x1080)
+# the search field: click, type, the list filters
+atlas close
+atlas open home
+run 1500
+atlas wait
+mouse 326 274
+frames 3
+ui6 click
+frames 3
+ui6 type vil
+frames 6
+mouse 0 0
+frames 3
+capture atlas-input-search
+# a switch (Layers, Grid) and a segment (Poster, On screen)
+atlas close
+atlas open layers
+run 1500
+atlas wait
+mouse 511 688
+frames 3
+ui6 click
+run 600
+mouse 0 0
+frames 3
+capture atlas-input-toggle
+atlas board poster
+run 1500
+atlas wait
+mouse 375 500
+frames 3
+ui6 click
+run 900
+mouse 0 0
+atlas wait
+frames 3
+capture atlas-input-segment
+# rename: the + button, type a name, Enter
+atlas close
+atlas open home
+run 1500
+atlas wait
+mouse 511 207
+frames 3
+ui6 click
+frames 6
+ui6 type Base
+frames 6
+mouse 0 0
+frames 3
+capture atlas-input-rename
+ui6 key 40
+run 800
+frames 3
+capture atlas-input-renamed
 quit

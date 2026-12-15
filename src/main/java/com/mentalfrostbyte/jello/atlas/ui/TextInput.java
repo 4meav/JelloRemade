@@ -1,61 +1,43 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Icon;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextField;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
+import org.jspecify.annotations.Nullable;
 
-/** A one-line text being typed: the screen feeds it characters while it has focus. */
+/** A one-line field of the Atlas: the UI 6 kit's text field, with its id and text kept here. */
 public final class TextInput {
-    private final StringBuilder text = new StringBuilder();
+    final Ui6TextModel model = new Ui6TextModel();
+    private final String id;
     private final String placeholder;
-    private final int limit;
+    private final @Nullable Ui6Icon icon;
 
-    public TextInput(String placeholder, int limit) {
+    public TextInput(String id, String placeholder, int limit, @Nullable Ui6Icon icon) {
+        this.id = id;
         this.placeholder = placeholder;
-        this.limit = limit;
+        this.icon = icon;
+        this.model.maxLength(limit);
+    }
+
+    Object id() {
+        return this.id;
     }
 
     public String text() {
-        return this.text.toString();
+        return this.model.text();
     }
 
     public void set(String value) {
-        this.text.setLength(0);
-        this.text.append(value, 0, Math.min(value.length(), this.limit));
+        this.model.setText(value);
     }
 
-    public void type(int codepoint) {
-        if (!Character.isISOControl(codepoint) && this.text.length() < this.limit) {
-            this.text.appendCodePoint(codepoint);
-        }
+    /** Draws the field; {@link #submitted} then says whether Enter was pressed in it. */
+    public void draw(Paint p, Ui6Context ui, float x, float y, float w, float h) {
+        p.kit(ui, () -> Ui6TextField.draw(ui, this.id, this.model, x, y, w, h, this.placeholder, this.icon));
     }
 
-    /** Backspace; true when the key was used. */
-    public boolean key(int key, boolean control) {
-        if (key == InputConstants.KEY_BACKSPACE) {
-            if (control) {
-                this.text.setLength(0);
-            } else if (this.text.length() > 0) {
-                this.text.setLength(this.text.length() - Character.charCount(this.text.codePointBefore(this.text.length())));
-            }
-            return true;
-        }
-        return false;
-    }
-
-    /** The text (or its placeholder) with a blinking caret when focused, vertically centred on cy. */
-    public void draw(Paint p, float x, float cy, float maxWidth, float size, boolean focused) {
-        boolean empty = this.text.length() == 0;
-        String shown = empty ? this.placeholder : this.text.toString();
-        while (!empty && shown.length() > 1 && p.textWidth(shown, size, Paint.Weight.LIGHT) > maxWidth) {
-            shown = shown.substring(1);
-        }
-        float width = 0;
-        if (empty) {
-            p.mid(shown, x, cy, size, Style.ink3(), Paint.Weight.LIGHT);
-        } else {
-            width = p.mid(shown, x, cy, size, Style.ink(), Paint.Weight.LIGHT);
-        }
-        if (focused && System.currentTimeMillis() / 500 % 2 == 0) {
-            p.rect(x + width + 1, cy - size * 0.6F, 1.2F, size * 1.2F, Style.accent());
-        }
+    boolean submitted() {
+        return this.model.submitted();
     }
 }

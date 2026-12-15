@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.data.TerrainSampler;
 import com.mentalfrostbyte.jello.atlas.render.AtlasRaster;
 import com.mentalfrostbyte.jello.atlas.render.MapTextures;
@@ -142,7 +143,7 @@ final class NetherView extends View {
         p.mid(text, x + 37, y + 17, 13, baritone ? Style.successText() : Style.ink2(), Paint.Weight.LIGHT);
         if (!route.isEmpty()) {
             this.screen.widgets.button(p, "nether-go", x + w - 89, y, 75, 34, route.isGoing() ? "stop" : "play",
-                    route.isGoing() ? "Stop" : "Go", route.isGoing() ? Style.danger() : Style.accent(), Style.onAccent(), () -> {
+                    route.isGoing() ? "Stop" : "Go", route.isGoing() ? Ui6Widgets.ButtonKind.DANGER : Ui6Widgets.ButtonKind.PRIMARY, () -> {
                         if (route.isGoing()) {
                             route.stop();
                         } else if (!route.go() && route.problem() != null) {

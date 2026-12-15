@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.ui;
 
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
 import com.mentalfrostbyte.jello.atlas.data.AtlasSettings;
 import com.mentalfrostbyte.jello.atlas.data.ChunkData;
@@ -111,6 +112,8 @@ final class MapPane {
         this.h = h;
         AtlasSettings settings = this.screen.atlas.settings();
         this.terrain(p, settings);
+        float shade = h * 0.38F;
+        p.gradient(x, y + h - shade, w, shade, Ui6Color.withAlpha(Style.mapVignette(), 0), Style.mapVignette());
         if (options.interactive) {
             this.input(options);
         }
@@ -129,11 +132,12 @@ final class MapPane {
             this.players(p, settings);
         }
         this.me(p);
-        if (options.pins) {
-            this.pins(p, settings, options.callout);
-        }
+        Waypoint open = options.pins ? this.pins(p, settings) : null;
         if (options.players) {
             this.pings(p); // over the pins: a ping has to be read
+        }
+        if (open != null && options.callout) {
+            this.callout(p, open); // its card lies over everything on the map
         }
         this.controls(p, options);
     }
@@ -522,7 +526,8 @@ final class MapPane {
         return waypoint.type() == Waypoint.Type.DEATH ? "death" : waypoint.type() == Waypoint.Type.PORTAL ? "portal" : waypoint.icon();
     }
 
-    private void pins(Paint p, AtlasSettings settings, boolean callout) {
+    /** Draws the pins and returns the selected waypoint, if it is one of them. */
+    private Waypoint pins(Paint p, AtlasSettings settings) {
         List<Waypoint> list = new ArrayList<>(this.screen.waypoints(this.screen.dim));
         AtlasPartyFeed feed = AtlasParty.current();
         if (feed != null && feed.connected() && settings.waypoints) {
@@ -556,10 +561,8 @@ final class MapPane {
         }
         if (selected != null) {
             this.pin(p, selected, true, labels);
-            if (callout) {
-                this.callout(p, selected);
-            }
         }
+        return selected;
     }
 
     private void pin(Paint p, Waypoint waypoint, boolean selected, List<Rect> labels) {
@@ -644,7 +647,7 @@ final class MapPane {
         boolean going = W2Services.isActiveGoal(waypoint);
         float bw = this.screen.widgets.button(p, "callout-go", left + 14, top + 70, 30, going ? "stop" : "play",
                 going ? "Stop" : waypoint.type() == Waypoint.Type.DEATH ? "Go back" : "Go here",
-                going ? Style.danger() : Style.accent(), Style.card(), () -> this.screen.goTo(waypoint));
+                going ? Ui6Widgets.ButtonKind.DANGER : Ui6Widgets.ButtonKind.PRIMARY, () -> this.screen.goTo(waypoint));
         float mx = left + 14 + bw + 8;
         boolean hover = this.screen.hits.hover("callout-more");
         p.circle(mx + 15, top + 85, 15, hover ? Style.wash(0.13F) : Style.wash(0.07F));

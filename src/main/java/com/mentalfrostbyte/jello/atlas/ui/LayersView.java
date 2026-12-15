@@ -81,8 +81,8 @@ final class LayersView extends View {
             p.mid("New", x + 61 + nw + cw / 2, y + 18.5F, 10, Style.accentText(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         }
         p.mid(count, x + w - 64, y + 18.5F, 13, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
-        this.screen.widgets.toggle(p, id, x + w - 18, y + 18.5F, on);
         this.screen.hits.add(id, x, y, w, 37).click(flip);
+        this.screen.widgets.toggle(p, id, x + w - 18, y + 18.5F, on, flip);
         return y + 37;
     }
 
