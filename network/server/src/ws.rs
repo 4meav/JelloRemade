@@ -338,10 +338,15 @@ async fn handle(state: &Shared, conn: ConnId, account: &Account, message: Client
         }
         ClientMessage::EmotePlay { emote } => {
             state.flags.require(Feature::Cosmetics)?;
-            if !catalog::EMOTES.contains(&emote.as_str()) {
-                return Err(Error::bad("Unknown emote"));
+            if let Some(name) = &emote {
+                if !catalog::EMOTES.contains(&name.as_str()) {
+                    return Err(Error::bad("Unknown emote"));
+                }
+                state.limiter.check(rules::EMOTE, me)?;
+            } else {
+                // Counted apart, so a stop right after a start is not lost.
+                state.limiter.check(rules::EMOTE_STOP, me)?;
             }
-            state.limiter.check(rules::EMOTE, me)?;
             state.hub.emote(
                 me,
                 &ServerMessage::EmotePlay {

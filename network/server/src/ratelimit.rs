@@ -43,6 +43,7 @@ pub mod rules {
     pub const PING_BURST: Rule = rule("ping", 1, 2);
     pub const PING_MINUTE: Rule = rule("pingm", 20, 60);
     pub const EMOTE: Rule = rule("emote", 1, 3);
+    pub const EMOTE_STOP: Rule = rule("emotestop", 1, 3);
     pub const WATCH: Rule = rule("watch", 2, 10);
 }
 

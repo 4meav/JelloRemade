@@ -351,7 +351,7 @@ The server answers:
 outlives the access token; it is closed if the session is revoked.
 
 **Heartbeat:** send `{ "type": "heartbeat" }` every 25 s; the server answers `{ "type": "heartbeat_ack" }` and
-closes after 60 s of silence. Reconnect with backoff (1 s doubling to 60 s, with jitter).
+closes after 60 s of silence (a WebSocket ping frame counts as a sign of life too). Reconnect with backoff (1 s doubling to 60 s, with jitter).
 
 ### Client to server
 
@@ -361,7 +361,7 @@ closes after 60 s of silence. Reconnect with backoff (1 s doubling to 60 s, with
 | `party.event` | `event: "ready"`, `ready` | On change. Invite, join and leave use REST. |
 | `party.pos` | `dim`, `x`, `y`, `z` (numbers), `yaw`?, `server`? (string address) | 1 per s. Send only after a 2-block move or a dimension change, at most 1 per 2 s when still. |
 | `ping` | `dim`, `x`, `y`, `z`, `server`? | 1 per 2 s and 20 per minute |
-| `emote.play` | `emote` | 1 per 3 s |
+| `emote.play` | `emote` (`null` stops a looping one) | 1 per 3 s; stops are counted apart |
 | `watch.cosmetics` | `uuids` (up to 64; **replaces** the previous list) | 1 per 5 s |
 
 ### Server to client
@@ -375,7 +375,7 @@ closes after 60 s of silence. Reconnect with backoff (1 s doubling to 60 s, with
 | `party.event` | `event`: `invite` (`invite`), `invite_cancelled` (`party_id`, `uuid`), `join`, `leave`, `ready`, `updated`, `launch` (all with `party`, and `uuid` of who), `removed` (`party_id`: you are no longer in it) | |
 | `party.pos` | `from`, `dim`, `x`, `y`, `z`, `yaw`?, `server`?, `at` | Party members only, `mod` connections only. A member who stops sharing gets `party.pos_clear` `{ "from" }`. |
 | `ping` | `from`, `dim`, `x`, `y`, `z`, `server`?, `at` | Party members, `mod` connections only |
-| `emote.play` | `from`, `emote`, `at` | To clients watching `from` |
+| `emote.play` | `from`, `emote` (`null`: stop), `at` | To clients watching `from` |
 | `cosmetics.update` | `players`: `{ "<uuid>": PublicLoadout or null }` | After `watch.cosmetics`, and when a watched player changes |
 | `waypoint.event` | `event`: `added` (`waypoint`), `removed` (`folder_id`, `waypoint_id`), `folder` (`folder`), `folder_removed` (`folder_id`) | |
 | `me.updated` | `user` | Settings changed on another client |
@@ -428,5 +428,6 @@ Additions the plan's table did not spell out:
 6. **WebSocket:** extra server messages `ready`, `friend.event`, `message.new`, `message.read`,
    `cosmetics.update`, `waypoint.event`, `me.updated`, `sync.updated`, `features`, `party.pos_clear`, `error`.
    From the client, `party.event` carries only `ready`.
-7. **Emote wheel** entries: up to 16 (the client's wheel has two pages of eight), not 8.
+7. **Emotes:** up to 16 wheel entries (the client's wheel has two pages of eight), not 8, and
+   `emote.play` with `null` stops a looping emote.
 8. **Waypoints** have a `server` field, and folders keep their members after a party ends.

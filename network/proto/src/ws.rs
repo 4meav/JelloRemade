@@ -99,8 +99,12 @@ pub enum ClientMessage {
     PartyPos(Position),
     #[serde(rename = "ping")]
     Ping(Position),
+    /// `None` stops a looping emote.
     #[serde(rename = "emote.play")]
-    EmotePlay { emote: String },
+    EmotePlay {
+        #[serde(default)]
+        emote: Option<String>,
+    },
     #[serde(rename = "watch.cosmetics")]
     WatchCosmetics { uuids: Vec<Uuid> },
 }
@@ -232,7 +236,7 @@ pub enum ServerMessage {
     #[serde(rename = "ping")]
     Ping(MemberPosition),
     #[serde(rename = "emote.play")]
-    EmotePlay { from: Uuid, emote: String, at: Millis },
+    EmotePlay { from: Uuid, emote: Option<String>, at: Millis },
     #[serde(rename = "cosmetics.update")]
     CosmeticsUpdate { players: HashMap<Uuid, Option<PublicLoadout>> },
     #[serde(rename = "waypoint.event")]
