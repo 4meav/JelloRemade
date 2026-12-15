@@ -96,13 +96,20 @@ public final class Ui6Font {
 
     /** Width of {@code text} in logical units at {@code size}, at the current UI scale. No GPU work. */
     public float width(String text, float size) {
-        float unit = Ui6Scale.get();
+        return this.width(text, size, Ui6Scale.get());
+    }
+
+    /** {@link #width(String, float)} at {@code unit} physical px per unit (a canvas with a density). */
+    public float width(String text, float size, float unit) {
         return this.atlas(pixelSize(size, unit)).widthPx(text) / unit;
     }
 
     /** Height of one line in logical units (ascent plus descent, whole pixels). */
     public float lineHeight(float size) {
-        float unit = Ui6Scale.get();
+        return this.lineHeight(size, Ui6Scale.get());
+    }
+
+    public float lineHeight(float size, float unit) {
         return this.atlas(pixelSize(size, unit)).lineHeight / unit;
     }
 
@@ -114,17 +121,55 @@ public final class Ui6Font {
 
     /** {@code text}, cut short with an ellipsis when wider than {@code maxWidth} logical units. */
     public String fit(String text, float size, float maxWidth) {
-        if (this.width(text, size) <= maxWidth) {
+        return this.fit(text, size, maxWidth, Ui6Scale.get());
+    }
+
+    public String fit(String text, float size, float maxWidth, float unit) {
+        if (this.width(text, size, unit) <= maxWidth) {
             return text;
         }
 
         String ellipsis = "…";
         int end = text.length();
-        while (end > 0 && this.width(text.substring(0, end) + ellipsis, size) > maxWidth) {
+        while (end > 0 && this.width(text.substring(0, end) + ellipsis, size, unit) > maxWidth) {
             end--;
         }
 
         return end == 0 ? "" : text.substring(0, end).stripTrailing() + ellipsis;
+    }
+
+    /**
+     * {@code text} broken into lines of at most {@code maxWidth} units, at spaces and at {@code \n}. A word wider than a
+     * line is cut. With more than {@code maxLines} lines (0: no limit), the last one kept ends in an ellipsis.
+     */
+    public List<String> wrap(String text, float size, float maxWidth, int maxLines, float unit) {
+        List<String> lines = new ArrayList<>();
+        for (String paragraph : text.split("\n", -1)) {
+            String line = "";
+            for (String word : paragraph.split(" ")) {
+                String longer = line.isEmpty() ? word : line + " " + word;
+                if (this.width(longer, size, unit) <= maxWidth) {
+                    line = longer;
+                    continue;
+                }
+
+                if (!line.isEmpty()) {
+                    lines.add(line);
+                }
+
+                line = this.width(word, size, unit) <= maxWidth ? word : this.fit(word, size, maxWidth, unit);
+            }
+
+            lines.add(line);
+        }
+
+        if (maxLines > 0 && lines.size() > maxLines) {
+            String last = lines.get(maxLines - 1) + " " + lines.get(maxLines);
+            lines = new ArrayList<>(lines.subList(0, maxLines));
+            lines.set(maxLines - 1, this.fit(last, size, maxWidth, unit));
+        }
+
+        return lines;
     }
 
     // ------------------------------------------------------------------------------------------------ drawing support

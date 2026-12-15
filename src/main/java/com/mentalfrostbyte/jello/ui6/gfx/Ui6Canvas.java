@@ -63,6 +63,8 @@ public final class Ui6Canvas implements AutoCloseable {
     private float clipY1 = Float.POSITIVE_INFINITY;
     private final float[] stack = new float[STACK_DEPTH * STATE_FLOATS];
     private int depth;
+    /** True after {@link #beginGlassLayer}: glass samples the backdrop that includes the UI drawn before it. */
+    private boolean glassLayer;
 
     // Shape attributes of the quads being emitted (see ui6_common.glsl).
     private int shapeHalfX;
@@ -85,10 +87,19 @@ public final class Ui6Canvas implements AutoCloseable {
     private int boundsY1;
 
     public Ui6Canvas(GuiGraphicsExtractor graphics) {
+        this(graphics, 1.0F);
+    }
+
+    /**
+     * A canvas whose unit is {@code density} logical units: with 1.5, a 1280 x 720 design (the Jello 6 boards) fills a
+     * 1080p screen, shapes and text still rasterised at the framebuffer's resolution. Everything drawn and
+     * {@link #rootWidth()} are then in these design units; divide the pointer by {@code density} too.
+     */
+    public Ui6Canvas(GuiGraphicsExtractor graphics, float density) {
         this.graphics = graphics;
         Ui6Gc.tick();
         this.enabled = Ui6Pipelines.ready();
-        this.unit = Ui6Scale.get();
+        this.unit = Ui6Scale.get() * density;
         Window window = Minecraft.getInstance().getWindow();
         // The GUI projection spans getGuiScaledWidth units over the framebuffer, which is the GUI scale only when it divides evenly.
         this.guiX = (float) window.getWidth() / Math.max(1, window.getGuiScaledWidth());
@@ -246,6 +257,135 @@ public final class Ui6Canvas implements AutoCloseable {
         this.roundRect(cx - radius, cy - radius, radius * 2.0F, radius * 2.0F, radius, 0, width, color);
     }
 
+    // ------------------------------------------------------------------------------------------------ gradients
+
+    /** A rounded box with a colour per corner (top left, top right, bottom right, bottom left), blended bilinearly. */
+    public void gradient(float x, float y, float w, float h, float radius, int topLeft, int topRight, int bottomRight,
+                         int bottomLeft) {
+        if (!this.enabled) {
+            return;
+        }
+
+        float w0 = this.len(w);
+        float h0 = this.len(h);
+        if (!(w0 > 0.0F) || !(h0 > 0.0F)) {
+            return;
+        }
+
+        float x0 = this.px(x);
+        float y0 = this.py(y);
+        float hx = w0 * 0.5F;
+        float hy = h0 * 0.5F;
+        this.setShape(hx, hy, Math.min(this.len(radius), Math.min(hx, hy)), 0.0F, 1.0F);
+        this.quad4(Ui6Pipelines.SHAPE, null, null, x0 - MARGIN, y0 - MARGIN, x0 + w0 + MARGIN, y0 + h0 + MARGIN,
+                -hx - MARGIN, hx + MARGIN, -hy - MARGIN, hy + MARGIN, 0.0F, 0.0F, 0.0F, 0.0F,
+                this.withOpacity(topLeft), this.withOpacity(topRight), this.withOpacity(bottomRight),
+                this.withOpacity(bottomLeft));
+    }
+
+    /** Top to bottom. Fade with the same colour at alpha 0, not with 0. */
+    public void gradientV(float x, float y, float w, float h, float radius, int top, int bottom) {
+        this.gradient(x, y, w, h, radius, top, top, bottom, bottom);
+    }
+
+    /** Left to right. */
+    public void gradientH(float x, float y, float w, float h, float radius, int left, int right) {
+        this.gradient(x, y, w, h, radius, left, right, right, left);
+    }
+
+    // ------------------------------------------------------------------------------------------------ arcs, triangles, lines
+
+    /**
+     * A ring segment with round caps, drawn inside {@code radius}. Angles are degrees, clockwise from 12 o'clock.
+     *
+     * @param sweep the arc's length in degrees; 360 or more is the whole ring
+     */
+    public void arc(float cx, float cy, float radius, float width, float start, float sweep, int color) {
+        if (!this.enabled || !(sweep > 0.0F)) {
+            return;
+        }
+
+        int c = this.withOpacity(color);
+        float r = this.len(radius);
+        float thick = Math.min(this.len(width), r);
+        if (Ui6Color.alpha(c) == 0 || !(r > 0.0F) || !(thick > 0.0F)) {
+            return;
+        }
+
+        float half = (float) Math.toRadians(Math.min(sweep, 360.0F) * 0.5F);
+        float middle = (float) Math.toRadians(start) + half;
+        float x0 = this.px(cx);
+        float y0 = this.py(cy);
+        this.setShape(r, r, r - thick * 0.5F, thick * 0.5F, 0.0F);
+        this.quad(Ui6Pipelines.ARC, null, null, x0 - r - MARGIN, y0 - r - MARGIN, x0 + r + MARGIN, y0 + r + MARGIN,
+                -r - MARGIN, r + MARGIN, -r - MARGIN, r + MARGIN, middle, middle, half, half, c);
+    }
+
+    /**
+     * A filled triangle with smooth edges. A {@code round} above 0 grows it by that much with rounded corners.
+     * The three corners may be in either winding.
+     */
+    public void triangle(float x0, float y0, float x1, float y1, float x2, float y2, float round, int color) {
+        if (!this.enabled) {
+            return;
+        }
+
+        int c = this.withOpacity(color);
+        if (Ui6Color.alpha(c) == 0) {
+            return;
+        }
+
+        float ax = this.px(x0);
+        float ay = this.py(y0);
+        float bx = this.px(x1);
+        float by = this.py(y1);
+        float qx = this.px(x2);
+        float qy = this.py(y2);
+        float minX = Math.min(ax, Math.min(bx, qx));
+        float maxX = Math.max(ax, Math.max(bx, qx));
+        float minY = Math.min(ay, Math.min(by, qy));
+        float maxY = Math.max(ay, Math.max(by, qy));
+        float mx = (minX + maxX) * 0.5F;
+        float my = (minY + maxY) * 0.5F;
+        float grow = Math.max(0.0F, this.len(round));
+        float ex = (maxX - minX) * 0.5F + grow + MARGIN;
+        float ey = (maxY - minY) * 0.5F + grow + MARGIN;
+        this.setShape(ax - mx, ay - my, bx - mx, by - my, grow);
+        this.quad(Ui6Pipelines.TRIANGLE, null, null, mx - ex, my - ey, mx + ex, my + ey, -ex, ex, -ey, ey,
+                qx - mx, qx - mx, qy - my, qy - my, c);
+    }
+
+    /**
+     * A connected line through {@code points} ({@code x0, y0, x1, y1, ...}) with round joints, or a dashed one when
+     * {@code dash} is above 0 ({@code dash} drawn, {@code gap} skipped, running on across the joints).
+     */
+    public void polyline(float[] points, float width, float dash, float gap, int color) {
+        float phase = 0.0F;
+        for (int i = 0; i + 3 < points.length; i += 2) {
+            float ax = points[i];
+            float ay = points[i + 1];
+            float bx = points[i + 2];
+            float by = points[i + 3];
+            if (!(dash > 0.0F)) {
+                this.line(ax, ay, bx, by, width, color);
+                continue;
+            }
+
+            float length = (float) Math.hypot(bx - ax, by - ay);
+            float period = dash + Math.max(gap, 0.0F);
+            for (float at = -phase; at < length; at += period) {
+                float from = Math.max(at, 0.0F);
+                float to = Math.min(at + dash, length);
+                if (to > from) {
+                    this.line(ax + (bx - ax) * from / length, ay + (by - ay) * from / length,
+                            ax + (bx - ax) * to / length, ay + (by - ay) * to / length, width, color);
+                }
+            }
+
+            phase = (phase + length) % period;
+        }
+    }
+
     /** A line with round caps. */
     public void line(float x0, float y0, float x1, float y1, float width, int color) {
         if (!this.enabled) {
@@ -282,10 +422,8 @@ public final class Ui6Canvas implements AutoCloseable {
         float cy = (ay + by) * 0.5F;
         this.setShape(hx, hy, hy, 0.0F, 1.0F);
 
-        // A rotated quad cannot be clipped exactly on the CPU, so it gets its own element with a scissor (whole GUI units).
-        this.flush();
-        this.batchScissor = this.clipAsScissor();
-        this.begin(Ui6Pipelines.SHAPE, null, null);
+        // A rotated quad cannot be clipped exactly on the CPU, so lines are batched apart with a scissor (whole GUI units).
+        this.begin(Ui6Pipelines.SHAPE, null, null, this.clipAsScissor());
         float[] px = new float[4];
         float[] py = new float[4];
         float[] lx = new float[4];
@@ -303,9 +441,6 @@ public final class Ui6Canvas implements AutoCloseable {
         for (int i : new int[]{0, 1, 2, 0, 2, 3}) {
             this.vertex(px[i], py[i], lx[i], ly[i], 0.0F, 0.0F, c);
         }
-
-        this.flush();
-        this.batchScissor = null;
     }
 
     /** A soft drop shadow of the rounded box (x, y, w, h, radius), cut away inside the box itself like CSS box-shadow. */
@@ -389,14 +524,70 @@ public final class Ui6Canvas implements AutoCloseable {
             return;
         }
 
-        float x0 = this.px(dx);
-        float y0 = this.py(dy);
+        this.textureQuad(view, Ui6Texture.sampler(), this.px(dx), this.py(dy), w0, h0, this.len(radius), cropX, cropY,
+                0.0F, 0.0F, color);
+    }
+
+    /**
+     * Draws the part {@code (u0, v0)-(u1, v1)} (0 to 1 of the texture) of any texture, clipped to a rounded box: map tiles,
+     * player skins, render targets. {@code u1 > u0} and {@code v1 > v0}.
+     *
+     * @param sampler linear or nearest ({@code RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)} for pixel art)
+     */
+    public void texture(GpuTextureView view, GpuSampler sampler, float u0, float v0, float u1, float v1,
+                        float x, float y, float w, float h, float radius, int tint) {
+        if (!this.enabled) {
+            return;
+        }
+
+        float w0 = this.len(w);
+        float h0 = this.len(h);
+        int color = this.withOpacity(tint);
+        if (!(w0 > 0.0F) || !(h0 > 0.0F) || Ui6Color.alpha(color) == 0) {
+            return;
+        }
+
+        this.textureQuad(view, sampler, this.px(x), this.py(y), w0, h0, this.len(radius), u1 - u0, v1 - v0,
+                (u0 + u1) * 0.5F - 0.5F, (v0 + v1) * 0.5F - 0.5F, color);
+    }
+
+    /** The image quad: {@code crop} is the visible fraction of the texture per axis, {@code off} moves its centre. */
+    private void textureQuad(GpuTextureView view, GpuSampler sampler, float x0, float y0, float w0, float h0, float radius,
+                             float cropX, float cropY, float offX, float offY, int color) {
         float hx = w0 * 0.5F;
         float hy = h0 * 0.5F;
-        this.setShape(hx, hy, Math.min(this.len(radius), Math.min(hx, hy)), 0.0F,
-                Math.round(cropX * 1023.0F) * 1024.0F + Math.round(cropY * 1023.0F));
-        this.quad(Ui6Pipelines.IMAGE, view, Ui6Texture.sampler(), x0 - MARGIN, y0 - MARGIN, x0 + w0 + MARGIN, y0 + h0 + MARGIN,
-                -hx - MARGIN, hx + MARGIN, -hy - MARGIN, hy + MARGIN, 0.0F, 0.0F, 0.0F, 0.0F, color);
+        float packed = Math.round(Math.max(0.0F, Math.min(1.0F, cropX)) * 4095.0F) * 4096.0F
+                + Math.round(Math.max(0.0F, Math.min(1.0F, cropY)) * 4095.0F);
+        this.setShape(hx, hy, Math.min(radius, Math.min(hx, hy)), 0.0F, packed);
+        this.quad(Ui6Pipelines.IMAGE, view, sampler, x0 - MARGIN, y0 - MARGIN, x0 + w0 + MARGIN, y0 + h0 + MARGIN,
+                -hx - MARGIN, hx + MARGIN, -hy - MARGIN, hy + MARGIN, offX, offX, offY, offY, color);
+    }
+
+    // ------------------------------------------------------------------------------------------------ glass
+
+    /**
+     * Starts the second layer of this frame: glass drawn after this call blurs what was drawn before it, UI included
+     * (a dialog or side sheet over a screen), not only the world. Can happen once per frame, and only a {@code Screen}
+     * may call it (vanilla blurs one layer of its own menus through the same hook).
+     *
+     * @return false when the frame already has a blurred layer; glass then shows the blurred world as before
+     */
+    public boolean beginGlassLayer() {
+        if (!this.enabled) {
+            return false;
+        }
+
+        this.flush();
+        this.graphics.nextStratum();
+        try {
+            this.graphics.blurBeforeThisStratum();
+        } catch (IllegalStateException alreadyBlurred) {
+            return false;
+        }
+
+        Ui6Backdrop.requestUiLayer();
+        this.glassLayer = true;
+        return true;
     }
 
     /**
@@ -413,10 +604,10 @@ public final class Ui6Canvas implements AutoCloseable {
         }
 
         Ui6Backdrop.request();
-        GpuTextureView view = Ui6Backdrop.view();
+        GpuTextureView view = this.glassLayer ? Ui6Backdrop.uiView() : Ui6Backdrop.view();
         float w0 = this.len(w);
         float h0 = this.len(h);
-        if (view == null || Ui6Backdrop.width() <= 0 || !(w0 > 0.0F) || !(h0 > 0.0F)) {
+        if (view == null || !(w0 > 0.0F) || !(h0 > 0.0F)) {
             int frosted = Ui6Color.withAlpha(style.tint(), Math.min(0.92F, 0.45F + style.tintStrength()));
             this.roundRect(x, y, w, h, radius, frosted, style.borderWidth(), Ui6Color.withAlpha(0xFFFFFFFF, style.borderAlpha()));
             return;
@@ -432,8 +623,8 @@ public final class Ui6Canvas implements AutoCloseable {
         int saturation8 = Math.max(0, Math.min(255, Math.round(style.saturation() * 128.0F)));
         this.setShape(hx, hy, Math.min(this.len(radius), Math.min(hx, hy)), border, tint8 + 256.0F * border8 + 65536.0F * saturation8);
 
-        float bw = Ui6Backdrop.width();
-        float bh = Ui6Backdrop.height();
+        float bw = this.glassLayer ? Ui6Backdrop.uiWidth() : Ui6Backdrop.width();
+        float bh = this.glassLayer ? Ui6Backdrop.uiHeight() : Ui6Backdrop.height();
         float qx0 = x0 - MARGIN;
         float qy0 = y0 - MARGIN;
         float qx1 = x0 + w0 + MARGIN;
@@ -522,6 +713,24 @@ public final class Ui6Canvas implements AutoCloseable {
         return this.text(style, text, x, y, color, Align.LEFT);
     }
 
+    /** Width of a line as this canvas draws it (use these rather than {@code Ui6Font}'s, which ignore the density). */
+    public float textWidth(Ui6Font font, String text, float size) {
+        return font.width(text, size, this.unit);
+    }
+
+    public float lineHeight(Ui6Font font, float size) {
+        return font.lineHeight(size, this.unit);
+    }
+
+    /** {@code text} cut to {@code maxWidth} with an ellipsis. */
+    public String fit(Ui6Font font, String text, float size, float maxWidth) {
+        return font.fit(text, size, maxWidth, this.unit);
+    }
+
+    public java.util.List<String> wrap(Ui6Font font, String text, float size, float maxWidth, int maxLines) {
+        return font.wrap(text, size, maxWidth, maxLines, this.unit);
+    }
+
     // ------------------------------------------------------------------------------------------------ emission
 
     private void setShape(float halfX, float halfY, float radius, float border, float param) {
@@ -540,6 +749,14 @@ public final class Ui6Canvas implements AutoCloseable {
                       float x0, float y0, float x1, float y1,
                       float uL, float uR, float vT, float vB,
                       float u3L, float u3R, float v3T, float v3B, int color) {
+        this.quad4(pipeline, view, sampler, x0, y0, x1, y1, uL, uR, vT, vB, u3L, u3R, v3T, v3B, color, color, color, color);
+    }
+
+    /** {@link #quad} with a colour per corner: top left, top right, bottom right, bottom left. */
+    private void quad4(RenderPipeline pipeline, @Nullable GpuTextureView view, @Nullable GpuSampler sampler,
+                       float x0, float y0, float x1, float y1,
+                       float uL, float uR, float vT, float vB,
+                       float u3L, float u3R, float v3T, float v3B, int tl, int tr, int br, int bl) {
         float w = x1 - x0;
         float h = y1 - y0;
         if (!(w > 0.0F) || !(h > 0.0F)) {
@@ -575,25 +792,38 @@ public final class Ui6Canvas implements AutoCloseable {
             u3R = nu3R;
             v3T = nv3T;
             v3B = nv3B;
+            if (tl != tr || tl != br || tl != bl) {
+                int left0 = Ui6Color.lerp(tl, bl, c);
+                int right0 = Ui6Color.lerp(tr, br, c);
+                int left1 = Ui6Color.lerp(tl, bl, d);
+                int right1 = Ui6Color.lerp(tr, br, d);
+                tl = Ui6Color.lerp(left0, right0, a);
+                tr = Ui6Color.lerp(left0, right0, b);
+                bl = Ui6Color.lerp(left1, right1, a);
+                br = Ui6Color.lerp(left1, right1, b);
+            }
+
             x0 = nx0;
             y0 = ny0;
             x1 = nx1;
             y1 = ny1;
         }
 
-        this.begin(pipeline, view, sampler);
+        this.begin(pipeline, view, sampler, null);
         this.growBounds(x0, y0, x1, y1);
-        this.vertex(x0, y0, uL, vT, u3L, v3T, color);
-        this.vertex(x1, y0, uR, vT, u3R, v3T, color);
-        this.vertex(x1, y1, uR, vB, u3R, v3B, color);
-        this.vertex(x0, y0, uL, vT, u3L, v3T, color);
-        this.vertex(x1, y1, uR, vB, u3R, v3B, color);
-        this.vertex(x0, y1, uL, vB, u3L, v3B, color);
+        this.vertex(x0, y0, uL, vT, u3L, v3T, tl);
+        this.vertex(x1, y0, uR, vT, u3R, v3T, tr);
+        this.vertex(x1, y1, uR, vB, u3R, v3B, br);
+        this.vertex(x0, y0, uL, vT, u3L, v3T, tl);
+        this.vertex(x1, y1, uR, vB, u3R, v3B, br);
+        this.vertex(x0, y1, uL, vB, u3L, v3B, bl);
     }
 
-    /** Starts (or continues) the batch for this pipeline and texture. */
-    private void begin(RenderPipeline pipeline, @Nullable GpuTextureView view, @Nullable GpuSampler sampler) {
-        if (this.count > 0 && (pipeline != this.batchPipeline || view != this.batchView || sampler != this.batchSampler)) {
+    /** Starts (or continues) the batch for this pipeline, texture and scissor. */
+    private void begin(RenderPipeline pipeline, @Nullable GpuTextureView view, @Nullable GpuSampler sampler,
+                       @Nullable ScreenRectangle scissor) {
+        if (this.count > 0 && (pipeline != this.batchPipeline || view != this.batchView || sampler != this.batchSampler
+                || !java.util.Objects.equals(scissor, this.batchScissor))) {
             this.flush();
         }
 
@@ -601,6 +831,7 @@ public final class Ui6Canvas implements AutoCloseable {
             this.batchPipeline = pipeline;
             this.batchView = view;
             this.batchSampler = sampler;
+            this.batchScissor = scissor;
             this.boundsX0 = Integer.MAX_VALUE;
             this.boundsY0 = Integer.MAX_VALUE;
             this.boundsX1 = Integer.MIN_VALUE;
@@ -669,6 +900,7 @@ public final class Ui6Canvas implements AutoCloseable {
         this.batchPipeline = null;
         this.batchView = null;
         this.batchSampler = null;
+        this.batchScissor = null;
     }
 
     /** Submits everything drawn so far. Call once when done with the canvas. */
