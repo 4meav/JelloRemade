@@ -4,6 +4,8 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
+import com.mentalfrostbyte.jello.network.NetworkClient;
+import com.mentalfrostbyte.jello.network.NetworkEntry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.compat.gl.GuiBridge;
@@ -59,6 +61,10 @@ public final class WardrobeScreen extends Screen {
     private static final int FADE_MS = 220;
     private static final String FOOTER = "Only you see Jello cosmetics: they show in third person, the inventory and here. "
             + "Other players see your normal skin.";
+    private static final String NETWORK_FOOTER = "Jello Network is on. Turn the switch off and your cosmetics show only to "
+            + "you, in third person and here.";
+    private static final String VISIBLE_TEXT = "Friends and other Jello players see your cosmetics and emotes. "
+            + "Everyone else sees your normal skin.";
     /** How long a looping emote plays on the preview. */
     private static final float PREVIEW_LOOP_SECONDS = 4.0F;
 
@@ -120,6 +126,10 @@ public final class WardrobeScreen extends Screen {
     private int searchH;
     private int buttonsY;
     private int buttonH;
+    /** The "Visible to Jello users" box; no height while the Network is off. */
+    private int visibleTop;
+    private int visibleH;
+    private float visibleKnob = -1.0F;
     private final int[] buttonX = new int[3];
     private final int[] buttonW = new int[3];
 
@@ -193,7 +203,12 @@ public final class WardrobeScreen extends Screen {
         this.tilesTop = this.cardY + this.m(78, 142);
         this.tileW = (this.gridW - 2 * this.pad - 2 * this.gap) / 3;
         this.tileH = this.m(84, 186);
-        List<String> footer = WardrobeFonts.wrap(this.smallFont, FOOTER, this.gridW - 2 * this.pad);
+        this.visibleH = networkOn() ? this.m(52, 112) : 0;
+        this.visibleTop = this.cardY + this.m(72, 128);
+        if (this.visibleH > 0) {
+            this.tilesTop = this.visibleTop + this.visibleH + this.gap;
+        }
+        List<String> footer = WardrobeFonts.wrap(this.smallFont, footerText(), this.gridW - 2 * this.pad);
         this.footerTop = this.cardY + this.cardH - this.m(10, 20) - footer.size() * (this.smallFont.getHeight() + this.m(1, 3));
         this.searchW = this.m(116, 236);
         this.searchH = this.m(24, 40);
@@ -335,6 +350,12 @@ public final class WardrobeScreen extends Screen {
             this.dragX = mouseX;
             return true;
         }
+        if (this.visibleH > 0 && this.inside(this.switchX(), this.switchY(), this.switchW(), this.switchH())) {
+            UxRender.sound("clicksound");
+            NetworkClient client = NetworkClient.get();
+            client.setShowCosmetics(!client.choices().showCosmetics());
+            return true;
+        }
         // Tiles.
         if (this.fade() < 1.0F || mouseY < this.tilesTop || mouseY >= this.footerTop) {
             return false;
@@ -436,7 +457,7 @@ public final class WardrobeScreen extends Screen {
         int escW = this.subtitleFont.getWidth(esc);
         RenderUtil.drawString(this.titleFont, this.cardX, this.cardY - this.m(62, 128), WardrobeFonts.fit(this.titleFont, "Wardrobe", this.cardW - escW - 20), WHITE);
         RenderUtil.drawString(this.subtitleFont, this.cardX + this.m(2, 3), this.cardY - this.m(28, 56),
-                WardrobeFonts.fit(this.subtitleFont, "Every cosmetic and emote is free and saved on this computer.", this.cardW - escW - 20),
+                WardrobeFonts.fit(this.subtitleFont, subtitle(), this.cardW - escW - 20),
                 UxRender.alpha(WHITE, 0.9F));
         RenderUtil.drawString(this.subtitleFont, this.cardX + this.cardW - escW, this.cardY - this.m(48, 92), esc, UxRender.alpha(WHITE, 0.8F));
 
@@ -674,10 +695,88 @@ public final class WardrobeScreen extends Screen {
 
         int lineH = this.smallFont.getHeight() + this.m(1, 3);
         int ly = this.footerTop;
-        for (String line : WardrobeFonts.wrap(this.smallFont, FOOTER, this.gridW - 2 * this.pad)) {
+        if (this.visibleH > 0) {
+            this.drawVisible(x, rise);
+        }
+        for (String line : WardrobeFonts.wrap(this.smallFont, footerText(), this.gridW - 2 * this.pad)) {
             RenderUtil.drawString(this.smallFont, x, ly, line, GREY);
             ly += lineH;
         }
+    }
+
+    // ---- Jello Network ----
+
+    private static boolean networkOn() {
+        return NetworkEntry.active() && NetworkClient.get().joined();
+    }
+
+    private static String footerText() {
+        return networkOn() && NetworkClient.get().choices().showCosmetics() ? NETWORK_FOOTER : FOOTER;
+    }
+
+    private static String subtitle() {
+        return networkOn() ? "Every cosmetic and emote is free. Saved on this computer, and in your account if cloud sync is on."
+                : "Every cosmetic and emote is free and saved on this computer.";
+    }
+
+    private int switchW() {
+        return this.m(30, 60);
+    }
+
+    private int switchH() {
+        return this.m(18, 36);
+    }
+
+    private int switchX() {
+        return this.gridX + this.gridW - this.pad - this.m(12, 24) - this.switchW();
+    }
+
+    private int switchY() {
+        return this.visibleTop + (this.visibleH - this.switchH()) / 2;
+    }
+
+    private void drawVisible(int x, int rise) {
+        boolean on = NetworkClient.get().choices().showCosmetics();
+        int y = this.visibleTop + rise;
+        int width = this.gridW - 2 * this.pad;
+        float radius = this.m(8, 14);
+        UxRender.round(x, y, width, this.visibleH, radius, 0xFFEAF3FE);
+        UxRender.roundStroke(x, y, width, this.visibleH, radius, 1.0F, 0xFFCFE3FB);
+
+        int square = this.m(28, 56);
+        int left = x + this.m(10, 22);
+        int squareY = y + (this.visibleH - square) / 2;
+        UxRender.round(left, squareY, square, square, this.m(7, 14), 0xFFFFFFFF);
+        int badge = this.m(18, 36);
+        int badgeX = left + (square - badge) / 2;
+        int badgeY = squareY + (square - badge) / 2;
+        UxRender.round(badgeX, badgeY, badge, badge, badge * 0.31F, 0xFF3D99F6);
+        TrueTypeFont letter = WardrobeFonts.medium(this.mf(14, 25));
+        RenderUtil.drawString(letter, badgeX + (badge - letter.getWidth("J")) / 2.0F, badgeY + (badge - letter.getHeight()) / 2.0F,
+                "J", 0xFFFFFFFF);
+
+        int textX = left + square + this.m(10, 18);
+        int textW = this.switchX() - this.m(8, 18) - textX;
+        List<String> lines = WardrobeFonts.wrap(this.smallFont, VISIBLE_TEXT, textW);
+        int lineH = this.smallFont.getHeight() + this.m(0, 1);
+        TrueTypeFont heading = WardrobeFonts.medium(this.mf(14, 20));
+        int textY = y + (this.visibleH - heading.getHeight() - this.m(2, 4) - lines.size() * lineH) / 2;
+        RenderUtil.drawString(heading, textX, textY, WardrobeFonts.fit(heading, "Visible to Jello users", textW), INK);
+        int lineY = textY + heading.getHeight() + this.m(2, 4);
+        for (String line : lines) {
+            RenderUtil.drawString(this.smallFont, textX, lineY, line, 0xFF3A3A40);
+            lineY += lineH;
+        }
+
+        float target = on ? 1.0F : 0.0F;
+        this.visibleKnob = this.visibleKnob < 0.0F ? target : this.visibleKnob + (target - this.visibleKnob) * 0.3F;
+        float h = this.switchH();
+        int sy = this.switchY() + rise;
+        UxRender.round(this.switchX(), sy, this.switchW(), h, h / 2.0F, on ? 0xFF2F86E4 : 0xFF8A909C);
+        float knob = h - this.m(4, 6);
+        float inset = (h - knob) / 2.0F;
+        UxRender.round(this.switchX() + inset + (this.switchW() - knob - 2.0F * inset) * this.visibleKnob, sy + inset, knob, knob,
+                knob / 2.0F, 0xFFFFFFFF);
     }
 
     private void drawSearch() {
