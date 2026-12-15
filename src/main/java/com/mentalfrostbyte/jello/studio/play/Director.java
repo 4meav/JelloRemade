@@ -53,6 +53,8 @@ public final class Director {
 	private @Nullable List<StudioProject.CameraKey> draft;
 	/** Set while an export runs: the exporter owns the replay clock. */
 	private boolean exporting;
+	/** The replay has to be (re)started: done on the next tick, never in the middle of a frame. */
+	private boolean reloadPending;
 
 	private Director(StudioProject project, Screen screen) {
 		this.project = project;
@@ -64,6 +66,10 @@ public final class Director {
 			installed = true;
 			ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 				Director d = active;
+				if (d != null) {
+					d.startPending();
+				}
+				d = active;
 				if (d != null) {
 					d.keepScreen(mc);
 				}
@@ -185,7 +191,8 @@ public final class Director {
 	public boolean ready() {
 		Minecraft mc = Minecraft.getInstance();
 		ReplayPlayback.Session s = ReplayPlayback.current();
-		return s != null && s.studio() && !s.seeking() && mc.level != null && mc.player != null && this.error == null;
+		return !this.reloadPending && s != null && s.studio() && !s.seeking() && mc.level != null && mc.player != null
+				&& this.error == null;
 	}
 
 	/** True while the replay is being built or wound to the wanted time. */
@@ -209,9 +216,33 @@ public final class Director {
 		return index < 0 ? null : this.project.clips.get(index).replay;
 	}
 
-	/** (Re)starts the replay of the clip at {@code t}. */
+	/** Asks for the replay of the clip at {@code t} to be (re)started. */
 	public void load(double t) {
 		this.time = Math.max(0.0, Math.min(this.project.duration(), t));
+		this.error = null;
+		this.reloadPending = true;
+	}
+
+	/**
+	 * Winds the running clip's replay to output time {@code t}. Forward is immediate; going back rebuilds the world,
+	 * which waits for the tick.
+	 */
+	public void windTo(double t) {
+		ReplayPlayback.Session s = ReplayPlayback.current();
+		int ms = (int) this.project.replayMsAt(Math.min(t, Math.max(0.0, this.project.duration() - 0.001)));
+		if (s == null || ms < s.reachedMs()) {
+			this.load(t);
+		} else {
+			ReplayPlayback.seekTo(ms);
+		}
+	}
+
+	/** Starting a replay leaves a world and builds another, which only works outside rendering. */
+	private void startPending() {
+		if (!this.reloadPending) {
+			return;
+		}
+		this.reloadPending = false;
 		String replay = this.replayAt(this.time);
 		if (replay == null) {
 			this.error = "This project has no clips";
@@ -228,7 +259,7 @@ public final class Director {
 
 	/** Once a rendered frame: advances playback and keeps the replay with the output time. */
 	public void frame(double dt) {
-		if (this.exporting || this.error != null) {
+		if (this.exporting || this.reloadPending || this.error != null) {
 			return;
 		}
 		ReplayPlayback.Session s = ReplayPlayback.current();
@@ -271,7 +302,7 @@ public final class Director {
 		}
 		double ahead = wanted - s.reachedMs();
 		if (ahead > (this.playing ? SEEK_AHEAD_MS : 60.0)) {
-			ReplayPlayback.seekTo((int) wanted);
+			this.windTo(this.time);
 			return;
 		}
 		boolean run = this.playing && !this.scrubbing && ahead > -150.0;

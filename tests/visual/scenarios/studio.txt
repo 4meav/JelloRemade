@@ -1,0 +1,85 @@
+# Jello Studio: records an instant replay in a normal world and walks boards 1a to 6b, ending in a real export.
+# Run with tests/visual/new-client-run.sh tests/visual/scenarios/studio.txt 1920 1080 2 <out>. The run folder's jello/
+# state is wiped first, so everything Studio shows is made here (the test song included).
+mode jello
+mouse 0 0
+studio music
+studio prefs
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /tp @s 6.5 72 -7.5 135 18
+sleep-real 12000
+run 6000
+frames 5
+# walk about, so the replay has something to show
+cmd /tp @s 8.5 72 -9.5 150 16
+sleep-real 3000
+cmd /tp @s 10.5 72 -11.5 165 14
+sleep-real 3000
+cmd /tp @s 10.5 72 -13.5 180 14
+sleep-real 3000
+cmd /tp @s 8.5 72 -13.5 200 16
+sleep-real 3000
+cmd /tp @s 6.5 72 -11.5 225 18
+sleep-real 6000
+frames 2
+capture 1a-pill
+studio save
+sleep-real 600
+frames 2
+capture 1a-instant-replay
+studio settings
+sleep-real 1500
+frames 3
+capture 1b-settings
+studio close
+studio state
+studio library
+sleep-real 2500
+frames 3
+capture 2-library
+studio project 8.5 66 -11.5
+sleep-real 500
+studio wait
+sleep-real 8000
+studio seek 6
+sleep-real 3000
+studio wait
+studio select key 2
+sleep-real 3000
+frames 3
+capture 3-editor
+studio state
+studio mode path
+studio preset orbit
+sleep-real 5000
+frames 3
+capture 4-camera-path
+studio mode edit
+studio plane clickgui Click_GUI 2
+sleep-real 500
+studio wait
+studio mode planes
+studio select plane
+studio seek 4
+sleep-real 3000
+studio wait
+sleep-real 2000
+frames 3
+capture 5-planes
+studio mode edit
+studio export
+sleep-real 2500
+frames 3
+capture 6a-export
+studio render 1080p 60
+studio wait-export 0.6
+frames 2
+capture 6b-progress
+studio wait-export
+sleep-real 1500
+frames 3
+capture 6b-done
+studio state
+quit

@@ -88,7 +88,7 @@ public final class EditorScreen extends StudioScreen {
 	private boolean dirty;
 	private int version;
 	/** False until the player agrees to leave the world they are in. */
-	private boolean leaveAgreed;
+	boolean leaveAgreed;
 	private boolean closing;
 
 	final Pictures pictures = new Pictures();

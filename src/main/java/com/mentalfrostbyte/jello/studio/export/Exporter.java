@@ -441,7 +441,7 @@ public final class Exporter {
 			if (this.director.needsReload(next)) {
 				this.director.load(next);
 			} else {
-				ReplayPlayback.seekTo((int) this.project.replayMsAt(next));
+				this.director.windTo(next);
 			}
 			return;
 		}

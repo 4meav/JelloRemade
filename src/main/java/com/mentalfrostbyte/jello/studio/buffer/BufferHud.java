@@ -112,7 +112,7 @@ public final class BufferHud {
 		float x = (width - w) / 2.0F;
 		float y = 16.0F;
 		ui.box(x, y, w, 34.0F, 17.0F, 0x9E0C121A, 1.0F, 0x38FFFFFF);
-		ui.icon(Icons.RING, x + 14.0F, y + 9.0F, 16.0F, InstantReplay.isBuffering() ? Ui.WHITE : 0x80FFFFFF);
+		ui.icon(Icons.RING, x + 14.0F, y + 9.0F, 16.0F, InstantReplay.isBuffering() ? Ui.accent() : 0x80FFFFFF);
 		ui.mid(label, x + 38.0F, y + 17.0F, 14.0F, Ui.WHITE, Ui.Weight.MEDIUM);
 		float kx = x + 38.0F + text + 10.0F;
 		ui.box(kx, y + 7.0F, keyW, 20.0F, 5.0F, 0x1FFFFFFF, 1.0F, 0x52FFFFFF);
@@ -161,10 +161,11 @@ public final class BufferHud {
 
 			openX = cx;
 			openY = ty + 46.0F;
-			openW = ui.width("Open in Studio", 13.0F, Ui.Weight.MEDIUM) + 28.0F;
+			openW = ui.width("Open in Studio", 13.0F, Ui.Weight.MEDIUM) + 48.0F;
 			boolean overOpen = inside(mx, my, openX, openY, openW);
 			ui.round(openX, openY, openW, 30.0F, 15.0F, overOpen ? Ui.mix(Ui.accent(), Ui.WHITE, 0.2F) : Ui.accent());
-			ui.center("Open in Studio", openX + openW / 2.0F, openY + 15.0F, 13.0F, Ui.ON_ACCENT_DARK, Ui.Weight.MEDIUM);
+			ui.icon(Icons.FILM, openX + 15.0F, openY + 8.0F, 14.0F, Ui.ON_ACCENT_DARK);
+			ui.center("Open in Studio", openX + openW / 2.0F + 9.0F, openY + 15.0F, 13.0F, Ui.ON_ACCENT_DARK, Ui.Weight.MEDIUM);
 			dismissX = openX + openW + 6.0F;
 			dismissW = ui.width("Dismiss", 13.0F, Ui.Weight.MEDIUM) + 24.0F;
 			if (inside(mx, my, dismissX, openY, dismissW)) {

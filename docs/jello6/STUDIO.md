@@ -1,0 +1,86 @@
+# Jello Studio
+
+Instant replay, the replay library, the timeline editor and video export. Code: `jello/studio/**`, on the replay
+system (`module/impl/misc/replay/**`, `mixin/replay/**`). Jello 6 only: every entry point goes through
+`StudioEntry.ui6()`, so Jello 5 keeps today's Replays screens. **At merge, point `ui6()` at `JelloUi.isUi6()`.**
+
+## Entry points
+
+- F8 saves the last seconds (rebindable in Studio's settings). An unbound second key opens the library.
+- "Jello Studio" in the pause menu, the instant replay pill and toast, and the Replays screen (swapped for the library).
+- The launcher's "Open in Studio" (`open.json`, below).
+
+## Files
+
+Everything is under `<game dir>/jello/studio/`:
+
+| Path | What |
+|---|---|
+| `replays/`, `clips/` | `.sreplay` recordings (instant replays, clips) |
+| `projects/<id>.json` | editor projects (`jello-studio-project/1`) |
+| `exports/` | finished videos, unless another folder is set |
+| `thumbs/` | posters and preview strips |
+| `music/` | songs for the timeline |
+| `planes/` | pictures of Jello screens used as UI planes |
+| `library.json` | titles, tags, favourites, shared |
+| `settings.json` | Studio's settings |
+| `media.json` | index for the launcher |
+| `open.json` | the launcher's request |
+
+Recordings made by the old recorder stay in `sigma5/replays` and show in the library.
+
+## The launcher's Media tab (agreed with launcher-j6)
+
+The launcher only **reads** `media.json` and **writes** `open.json`.
+
+`media.json`, rewritten after every scan:
+
+```json
+{ "schema": "jello-media/1", "updated": 0, "items": [ {
+  "id": "exports/x.mp4", "kind": "export", "title": "...", "file": "exports/x.mp4", "poster": "thumbs/x.png",
+  "createdAt": 0, "durationMs": 0, "sizeBytes": 0, "width": 1920, "height": 1080, "fps": 60,
+  "server": "...", "tags": [], "favourite": false, "shared": true, "project": "a1b2c3d4" } ] }
+```
+
+`id`, `file` and `poster` are relative to `jello/studio` (absolute for a video saved elsewhere). `kind` is `replay`,
+`clip`, `project` or `export`.
+
+`open.json`: `{ "schema": "jello-studio-open/1", "id": "<item id>" }`. The launcher writes it and starts the game; Studio
+takes it once the game is outside a world, deletes it and opens the item.
+
+## ffmpeg
+
+Video is encoded by piping raw frames to ffmpeg: the path in Studio's settings, else `ffmpeg` on PATH. Jello neither
+downloads nor bundles it. Without it an export writes a folder of numbered PNG pictures (no sound), and music shows no
+waveform or beats.
+
+**A release has to decide how players get ffmpeg.** The options are to tell them to install it, or to have the launcher
+offer a download with their consent. Bundling a build brings that build's licence with it (builds with x264 are GPL),
+so it needs a decision first.
+
+## How the export works
+
+The game's tick clock follows the video. For each frame the replay is advanced to that frame's time, the world is drawn
+off screen at the video's size, titles, planes and the visualizer are composited on the CPU, and the pixels go to a
+writer thread. A slow frame only makes the export slower; nothing is dropped.
+
+## Differences from the boards
+
+- **No "keep playing" while exporting.** The render uses the game's own world and renderer, so the player cannot play at
+  the same time. The export screen says so and offers Cancel.
+- **UI planes are pictures** of the real Jello screen, taken when the plane is added ("Retake picture" refreshes it),
+  not a live render.
+- **Waypoint follow is not live:** a move is built around the waypoint when applied; moving the waypoint later does not
+  move existing keys.
+- "Replay & Studio" is not a row in Jello's settings screen (not this lane's file).
+
+## Limits
+
+- Instant replay starts with the next world or server joined after it is turned on.
+- The preview is a crop of the game window: on a window that is not 16:9 its field of view differs slightly from the
+  export.
+
+## Screenshots and checks
+
+`tests/visual/new-client-run.sh tests/visual/scenarios/studio.txt 1920 1080 2 <out>`; the `studio ...` commands are in
+`jello/studio/screen/StudioCapture`.

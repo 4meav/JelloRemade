@@ -422,6 +422,7 @@ public final class Library {
 			JsonArray tags = new JsonArray();
 			item.tags.forEach(tags::add);
 			o.add("tags", tags);
+			o.addProperty("favourite", item.favourite);
 			o.addProperty("shared", item.shared);
 			o.addProperty("project", item.projectId);
 			array.add(o);

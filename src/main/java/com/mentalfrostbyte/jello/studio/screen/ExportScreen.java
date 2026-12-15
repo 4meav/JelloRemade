@@ -164,7 +164,7 @@ final class ExportScreen extends StudioScreen {
 		return (long) (megabits * 1.0E6 / 8.0 * seconds);
 	}
 
-	private void start() {
+	void start() {
 		Director director = this.editor.director;
 		if (director == null || !director.ready()) {
 			this.problem = "Wait for the replay to load";

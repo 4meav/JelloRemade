@@ -631,6 +631,10 @@ public final class CaptureRunner {
                 }
                 return false;
             }
+            case "studio" -> {
+                pc -= com.mentalfrostbyte.jello.studio.screen.StudioCapture.run(mc, arg) ? 0 : 1; // false: ask again next frame
+                return true;
+            }
             case "quit" -> {
                 pc = lines.size();
                 return false;
