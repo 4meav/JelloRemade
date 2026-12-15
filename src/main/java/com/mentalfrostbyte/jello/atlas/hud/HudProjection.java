@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.hud;
 
+import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -10,7 +11,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
 /**
- * World to screen (logical units) for this frame's camera, view bobbing included. Built while the HUD is extracted:
+ * World to screen (board pixels) for this frame's camera, view bobbing included. Built while the HUD is extracted:
  * the camera has been updated by then and the world is drawn with it later in the same frame.
  */
 final class HudProjection {
@@ -18,7 +19,7 @@ final class HudProjection {
     private final Vector4f clip = new Vector4f();
     private final float width;
     private final float height;
-    /** Logical units a length of one block covers at one block's depth. */
+    /** Board pixels a length of one block covers at one block's depth. */
     private final float focal;
     final Vec3 camera;
 
@@ -46,7 +47,7 @@ final class HudProjection {
             projection.rotateZ(Mth.sin(walk * Mth.PI) * bob * 3.0F * Mth.DEG_TO_RAD);
             projection.rotateX(Math.abs(Mth.cos(walk * Mth.PI - 0.2F) * bob) * 5.0F * Mth.DEG_TO_RAD);
         }
-        float unit = Ui6Scale.get();
+        float unit = Ui6Scale.get() * HudPainter.boardScale();
         float width = mc.getWindow().getWidth() / unit;
         float height = mc.getWindow().getHeight() / unit;
         return new HudProjection(projection.mul(view), camera.position(), width, height, focalY * height / 2.0F);
@@ -60,7 +61,7 @@ final class HudProjection {
         return this.height;
     }
 
-    /** Logical units one block covers at {@code distance} blocks. */
+    /** Board pixels one block covers at {@code distance} blocks. */
     float unitsPerBlock(double distance) {
         return (float) (this.focal / Math.max(0.25, distance));
     }

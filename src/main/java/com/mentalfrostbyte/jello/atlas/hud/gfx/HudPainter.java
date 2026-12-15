@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Element;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -17,8 +18,8 @@ import java.util.Arrays;
 
 /**
  * Draws what {@link Ui6Canvas} cannot yet: filled and stroked polygons with anti-aliased edges, per-vertex gradients,
- * rotated textured quads, and a rounded-box mask for the round minimap. Coordinates are UI 6 logical units, like the
- * canvas's, and both follow the same {@link #push}/{@link #translate}/{@link #scale} transform.
+ * rotated textured quads, and a rounded-box mask for the round minimap. Coordinates are the boards' pixels (see
+ * {@link #boardScale}), for the painter and its canvas alike, and both follow the same {@link #push}/{@link #translate}/{@link #scale} transform.
  * <p>
  * Order: {@link #canvas()} submits what the painter holds, and every painter shape first submits what the canvas holds,
  * so later drawing is always on top. Use the canvas only through {@link #canvas()}.
@@ -32,6 +33,7 @@ public final class HudPainter implements AutoCloseable {
     private final float unit;
     private final float guiX;
     private final float guiY;
+    private final float board;
 
     // transform, mirrored in the canvas: logical p -> (p * ts + t) logical, * unit physical
     private float tx;
@@ -60,6 +62,16 @@ public final class HudPainter implements AutoCloseable {
     private int bx1;
     private int by1;
 
+    /**
+     * Logical units per board pixel: the 1280x720 boards fit the window (1.5 on a 16:9 screen at GUI scale 2), as the
+     * Atlas screens do.
+     */
+    public static float boardScale() {
+        float unit = Ui6Scale.get();
+        return Math.max(0.2F, Math.min(Ui6Scale.framebufferWidth() / unit / 1280.0F,
+                Ui6Scale.framebufferHeight() / unit / 720.0F));
+    }
+
     public HudPainter(GuiGraphicsExtractor graphics) {
         this.graphics = graphics;
         this.canvas = new Ui6Canvas(graphics);
@@ -68,6 +80,9 @@ public final class HudPainter implements AutoCloseable {
         Window window = Minecraft.getInstance().getWindow();
         this.guiX = (float) window.getWidth() / Math.max(1, window.getGuiScaledWidth());
         this.guiY = (float) window.getHeight() / Math.max(1, window.getGuiScaledHeight());
+        this.board = boardScale();
+        this.ts = this.board;
+        this.canvas.scaleAbout(this.board, 0.0F, 0.0F);
     }
 
     public boolean enabled() {
@@ -80,12 +95,12 @@ public final class HudPainter implements AutoCloseable {
         return this.canvas;
     }
 
-    /** Physical pixels per logical unit at the root. */
+    /** Physical pixels per board pixel at the root. */
     public float unit() {
-        return this.unit;
+        return this.unit * this.board;
     }
 
-    /** Physical pixels per logical unit under the current transform. */
+    /** Physical pixels per board pixel under the current transform. */
     public float pixels() {
         return this.unit * this.ts;
     }
@@ -155,6 +170,34 @@ public final class HudPainter implements AutoCloseable {
 
     private float len(float l) {
         return l * this.ts * this.unit;
+    }
+
+    // ------------------------------------------------------------------------------------------------ text
+
+    /** {@link Ui6Canvas#text} under the current transform, rasterised at the size it shows at. */
+    public float text(Ui6Font font, String text, float x, float y, float size, int color, Ui6Canvas.Align align) {
+        return text(this.canvas(), this.ts, font, text, x, y, size, color, align);
+    }
+
+    public float text(Ui6Font font, String text, float x, float y, float size, int color) {
+        return this.text(font, text, x, y, size, color, Ui6Canvas.Align.LEFT);
+    }
+
+    /**
+     * Text on a canvas that is scaled by {@code scale}. The canvas rasterises glyphs for scale 1 and stretches them, so
+     * the scale is undone around the text and put into its size instead. Returns the width in the caller's units.
+     */
+    public static float text(Ui6Canvas canvas, float scale, Ui6Font font, String text, float x, float y, float size,
+                             int color, Ui6Canvas.Align align) {
+        if (Math.abs(scale - 1.0F) < 1.0E-3F) {
+            return canvas.text(font, text, x, y, size, color, align);
+        }
+        canvas.push();
+        canvas.translate(x, y);
+        canvas.scaleAbout(1.0F / scale, 0.0F, 0.0F);
+        float width = canvas.text(font, text, 0.0F, 0.0F, size * scale, color, align);
+        canvas.pop();
+        return width / scale;
     }
 
     // ------------------------------------------------------------------------------------------------ shapes

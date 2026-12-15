@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.jello;
 
 import com.mentalfrostbyte.compat.gl.GL11;
-import com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -41,6 +40,9 @@ import java.util.UUID;
  * unknown (legacy Maps import) eases toward the world surface, as in 1.16. "Unspawn Positions" adds an in-memory
  * "&lt;name&gt; Unspawn" marker where a player despawned; it goes when they spawn again, on world load and on disable.
  * Drawn with the compat GL layer in EventRender3D (camera-relative).
+ *
+ * <p>Jello Atlas's markers ({@code jello.atlas.hud}) now draw for this module; {@link #onRender3D} is no longer
+ * subscribed and stays until it is removed.
  */
 public class Waypoints extends Module {
     private static final double RANGE = 300.0;
@@ -87,7 +89,7 @@ public class Waypoints extends Module {
         }
     }
 
-    /** The "Unspawn Positions" markers as waypoints (of the current world), for the UI 6 markers. */
+    /** The "Unspawn Positions" markers as waypoints (of the current world), for the Atlas markers. */
     public List<Waypoint> unspawnWaypoints(ResourceKey<Level> dimension) {
         List<Waypoint> waypoints = new ArrayList<>();
         if (this.getBooleanValueFromSettingName("Unspawn Positions")) {
@@ -117,10 +119,8 @@ public class Waypoints extends Module {
         return markers;
     }
 
-    @EventTarget
     public void onRender3D(EventRender3D event) {
-        // UI 6: the Atlas HUD draws the markers
-        if (AtlasHudEntry.ui6() || mc.player == null || mc.level == null) {
+        if (mc.player == null || mc.level == null) {
             return;
         }
         Vec3 camera = WorldRender.cameraPos();

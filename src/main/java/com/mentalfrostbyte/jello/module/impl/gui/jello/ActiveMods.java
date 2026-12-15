@@ -155,7 +155,7 @@ public class ActiveMods extends Module {
                     }
                 }
 
-                int y = 23 + offset * (this.font.getHeight() + 1);
+                int y = 23 + offset * (this.font.getHeight() + 1) + com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry.topRightReserved();
                 int totalScores = scores.size();
 
                 // 1.16 read the framebuffer height (= window height at scaleFactor 1).
@@ -236,6 +236,7 @@ public class ActiveMods extends Module {
                     screenHeight = (int) ((double) (DebugOverlayLines.rightLineCount() * 9) * HudState.guiScale() + 7.0);
                 }
 
+                screenHeight += com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry.topRightReserved(); // under MiniMap 2
                 int startY = screenHeight;
                 int maxWidth = 0;
                 float listHeight = 0.0F;

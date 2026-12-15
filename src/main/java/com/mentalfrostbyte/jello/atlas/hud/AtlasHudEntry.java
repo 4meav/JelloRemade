@@ -5,12 +5,15 @@ import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.atlas.hud.party.DemoParty;
 import com.mentalfrostbyte.jello.atlas.hud.party.PartySource;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.Compass;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.MiniMap;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -28,8 +31,9 @@ import team.sdhq.eventBus.EventBus;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * Entry point of the Atlas HUD (MiniMap 2, compass, in-world markers): registers its HUD elements and decides, through
- * {@link #ui6()}, whether it or the old minimap, compass and markers draw.
+ * Entry point of the Atlas HUD: MiniMap 2, the compass strip and the in-world markers, which draw for the MiniMap,
+ * Compass, Beacons and Waypoints modules. They look like whichever style is on because they take their colours, fonts,
+ * radii, shadows and glass from the UI 6 tokens (see {@link HudStyle}).
  */
 public final class AtlasHudEntry {
     private static final Logger LOGGER = LoggerFactory.getLogger("Sigma");
@@ -37,11 +41,6 @@ public final class AtlasHudEntry {
     private static boolean failed;
 
     private AtlasHudEntry() {
-    }
-
-    /** UI 6 on: the one gate every Atlas HUD entry point goes through. */
-    public static boolean ui6() {
-        return !"5".equals(System.getProperty("jello.ui"));
     }
 
     public static void init() {
@@ -53,11 +52,16 @@ public final class AtlasHudEntry {
                 Identifier.fromNamespaceAndPath("sigma", "atlas_markers"), AtlasHudEntry::markers);
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sigma", "atlas_hud"), AtlasHudEntry::hud);
         EventBus.register(new Keys());
+        // the status effect icons sit where MiniMap 2 does: move them left of it
+        HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS,
+                effects -> (graphics, delta) -> effects(effects, graphics, delta));
         // with chat open (the mouse is free), a click on the minimap opens its options
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (screen instanceof ChatScreen) {
                 ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
-                    if (event.button() == 0 && active() && MiniMapView.contains(Ui6Scale.mouseX(), Ui6Scale.mouseY())) {
+                    float k = HudPainter.boardScale();
+                    if (event.button() == 0 && active()
+                            && MiniMapView.contains(Ui6Scale.mouseX() / k, Ui6Scale.mouseY() / k)) {
                         AtlasHudPanelScreen.open(null);
                         return false;
                     }
@@ -74,13 +78,41 @@ public final class AtlasHudEntry {
         @EventTarget
         public void onKey(EventKeyPress event) {
             // isPressed() is a key repeat
-            if (!ui6() || event.isPressed() || event.getBlockPos() != null) {
+            if (event.isPressed() || event.getBlockPos() != null) {
                 return;
             }
             if (LookCard.INSTANCE.key(event.getKey())) {
                 event.setCancelled(true);
             }
         }
+    }
+
+    /**
+     * Window pixels that the top right of the HUD is taken by MiniMap 2, for the module list to start under it; 0 when
+     * the map is off or the player moved it.
+     */
+    public static int topRightReserved() {
+        return MiniMapView.reservedHeight();
+    }
+
+    private static void effects(HudElement effects, GuiGraphicsExtractor graphics, DeltaTracker delta) {
+        float shift = MiniMapView.reservedWidth() * HudPainter.boardScale() * Ui6Scale.get()
+                / (float) Minecraft.getInstance().getWindow().getGuiScale();
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(-shift, 0.0F);
+        effects.extractRenderState(graphics, delta);
+        graphics.pose().popMatrix();
+    }
+
+    /** For capture scenarios: Go to (or stop going to) a waypoint of this dimension, so a shot can show the route. */
+    public static void devGo(String waypointName) {
+        for (Waypoint waypoint : HudWaypoints.visible(Minecraft.getInstance().level)) {
+            if (waypoint.name().equals(waypointName)) {
+                W2Services.gotoOrStop(waypoint);
+                return;
+            }
+        }
+        throw new IllegalArgumentException("no waypoint named " + waypointName);
     }
 
     static <T extends Module> @Nullable T module(Class<T> type) {
@@ -94,7 +126,7 @@ public final class AtlasHudEntry {
 
     private static boolean active() {
         Minecraft mc = Minecraft.getInstance();
-        return ui6() && mc.level != null && mc.player != null && !HudState.isHudHidden()
+        return mc.level != null && mc.player != null && !HudState.isHudHidden()
                 && Client.getInstance().moduleManager != null && Client.getInstance().clientMode.isJello();
     }
 

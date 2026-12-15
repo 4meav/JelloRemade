@@ -9,8 +9,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.Compass;
-import com.mentalfrostbyte.jello.ui6.ShadowStyle;
-import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -36,7 +34,17 @@ final class CompassStrip {
     private static final float FADE = WIDTH * 0.13F;
     private static final String[] NAMES = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
+    /** Where the strip and its heading pill were last drawn, in board pixels: left, right, bottom. */
+    private static final float[] PLACE = new float[3];
+    private static long drawnAt;
+
     private CompassStrip() {
+    }
+
+    /** The highest y a world label spanning x0..x1 may start at: below the strip when it is over those columns. */
+    static float clearBelow(float x0, float x1) {
+        boolean under = System.currentTimeMillis() - drawnAt < 250L && x1 > PLACE[0] && x0 < PLACE[1];
+        return under ? PLACE[2] + 4.0F : 4.0F;
     }
 
     /** One thing marked on the strip. */
@@ -68,6 +76,11 @@ final class CompassStrip {
         }
         render(painter, partial);
         painter.pop();
+
+        PLACE[0] = x;
+        PLACE[1] = x + WIDTH * scale;
+        PLACE[2] = y + 94.0F * scale;
+        drawnAt = System.currentTimeMillis();
     }
 
     private static void render(HudPainter p, float partial) {
@@ -77,7 +90,7 @@ final class CompassStrip {
         float bearing = Mth.positiveModulo(player.getViewYRot(partial) + 180.0F, 360.0F);
         Vec3 at = player.getPosition(partial);
         Ui6Canvas c = p.canvas();
-        c.glass(0, 0, WIDTH, HEIGHT, 16, HudStyle.DARK);
+        c.glass(0, 0, WIDTH, HEIGHT, HudStyle.cardRadius(), HudStyle.dark());
 
         // ticks and letters, faded toward both ends
         float half = WIDTH / 2.0F / PER_DEGREE;
@@ -92,19 +105,19 @@ final class CompassStrip {
             float tall = eighth ? 9 : wrapped % 15 == 0 ? 7 : 4;
             float wide = eighth ? 1.5F : 1.0F;
             float alpha = eighth ? 1.0F : wrapped % 15 == 0 ? 0.75F : 0.45F;
-            c.rect(x - wide / 2.0F, HEIGHT - 4 - tall, wide, tall, HudStyle.white(alpha * fade));
+            c.rect(x - wide / 2.0F, HEIGHT - 4 - tall, wide, tall, HudStyle.onDark(alpha * fade));
             if (eighth) {
                 int index = wrapped / 45;
                 boolean cardinal = index % 2 == 0;
                 Ui6Font font = cardinal ? HudStyle.medium() : HudStyle.light();
-                float size = cardinal ? 15 : 12;
-                c.text(font, NAMES[index], x, 39 + (17 - font.lineHeight(size)) / 2.0F, size,
-                        HudStyle.white((cardinal ? 1.0F : 0.82F) * fade), Ui6Canvas.Align.CENTER);
+                float size = cardinal ? HudStyle.body() + 1.0F : HudStyle.caption();
+                p.text(font, NAMES[index], x, 39 + (17 - font.lineHeight(size)) / 2.0F, size,
+                        HudStyle.onDark((cardinal ? 1.0F : 0.82F) * fade), Ui6Canvas.Align.CENTER);
             }
         }
         marks(p, level, at, bearing);
         // the caret under the middle
-        p.polygon(new float[]{WIDTH / 2.0F, HEIGHT - 7, WIDTH / 2.0F + 6, HEIGHT, WIDTH / 2.0F - 6, HEIGHT}, 3, HudStyle.WHITE);
+        p.polygon(new float[]{WIDTH / 2.0F, HEIGHT - 7, WIDTH / 2.0F + 6, HEIGHT, WIDTH / 2.0F - 6, HEIGHT}, 3, HudStyle.onDark());
 
         heading(p, bearing);
     }
@@ -157,32 +170,33 @@ final class CompassStrip {
         p.opacity(fade);
         Ui6Canvas c = p.canvas();
         if (mark.waypoint() != null) {
-            c.shadow(x - 11, 4, 22, 22, 11, new ShadowStyle(0, 2, 6, 0, 0x66000000));
-            c.circle(x, 15, 11, HudStyle.WHITE);
+            c.shadow(x - 11, 4, 22, 22, 11, HudStyle.markerShadow());
+            c.circle(x, 15, 11, HudStyle.surface());
             c.circle(x, 15, 9, mark.waypoint().color() | 0xFF000000);
-            AtlasIcons.draw(c, p.pixels(), AtlasIcons.of(mark.waypoint()), x, 15, 11, HudStyle.WHITE);
+            AtlasIcons.draw(c, p.pixels(), AtlasIcons.of(mark.waypoint()), x, 15, 11, HudStyle.onDark());
         } else {
-            c.shadow(x - 11, 4, 22, 22, 7, new ShadowStyle(0, 2, 6, 0, 0x66000000));
-            c.roundRect(x - 11, 4, 22, 22, 7, HudStyle.PARTY);
-            Heads.draw(p, mark.member().uuid(), x - 9, 6, 18, 5);
+            c.shadow(x - 11, 4, 22, 22, HudStyle.headRadius(22), HudStyle.markerShadow());
+            c.roundRect(x - 11, 4, 22, 22, HudStyle.headRadius(22), HudStyle.party());
+            Heads.draw(p, mark.member().uuid(), x - 9, 6, 18, HudStyle.headRadius(16));
             c = p.canvas();
         }
-        HudStyle.shadowText(c, HudStyle.light(), W2Services.formatDistance((int) Math.round(mark.distance())), x, 27, 10.5F,
-                Ui6Color.withAlpha(HudStyle.WHITE, 1.0F));
+        HudStyle.shadowText(p, HudStyle.light(), W2Services.formatDistance((int) Math.round(mark.distance())), x, 27,
+                HudStyle.caption() - 1.5F, HudStyle.onDark());
         p.pop();
     }
 
     private static void heading(HudPainter p, float bearing) {
         Ui6Canvas c = p.canvas();
         float x = WIDTH / 2.0F - 40;
-        c.glass(x, 70, 80, 24, 12, HudStyle.DARK);
+        c.glass(x, 70, 80, 24, HudStyle.pillRadius(24), HudStyle.dark());
         String degrees = Math.round(bearing) % 360 + "°";
         String name = " " + NAMES[Math.floorMod(Math.round(bearing / 45.0F), 8)];
-        float first = HudStyle.medium().width(degrees, 13);
-        float second = HudStyle.light().width(name, 13);
+        float size = HudStyle.text();
+        float first = HudStyle.medium().width(degrees, size);
+        float second = HudStyle.light().width(name, size);
         float left = WIDTH / 2.0F - (first + second) / 2.0F;
-        float y = 82 - HudStyle.light().lineHeight(13) / 2.0F;
-        c.text(HudStyle.medium(), degrees, left, y, 13, HudStyle.WHITE);
-        c.text(HudStyle.light(), name, left + first, y, 13, HudStyle.WHITE);
+        float y = 82 - HudStyle.light().lineHeight(size) / 2.0F;
+        p.text(HudStyle.medium(), degrees, left, y, size, HudStyle.onDark());
+        p.text(HudStyle.light(), name, left + first, y, size, HudStyle.onDark());
     }
 }

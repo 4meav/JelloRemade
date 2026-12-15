@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -69,7 +70,7 @@ final class WorldMarkers {
             }
         }
         for (PartySource.Ping ping : PartySource.current().pings()) {
-            ping(p, projection, ping, level, labels);
+            ping(p, projection, ping, level);
         }
 
         Beacons beacons = HudWaypoints.beacons();
@@ -91,9 +92,21 @@ final class WorldMarkers {
                 edgeArrow(p, projection, s);
             }
         }
-        party(p, projection, level, partial);
+        party(p, projection, level, partial, shown);
+        // after the pills, so that none of them covers a ping's label
+        for (PartySource.Ping ping : PartySource.current().pings()) {
+            pingLabel(p, projection, ping, level, shown);
+        }
         card.update(beacons == null || looked == null ? null : looked.marked.waypoint());
         card.draw(p, projection, marked);
+    }
+
+    private static float nameSize() {
+        return HudStyle.title() - 2.0F;
+    }
+
+    private static float distanceSize() {
+        return HudStyle.body() + 1.0F;
     }
 
     // ------------------------------------------------------------------------------------------------ geometry
@@ -119,33 +132,47 @@ final class WorldMarkers {
             }
         }
         s.pillScale = (float) Math.max(0.72, Math.min(1.0, Math.pow(38.0 / reach, 0.16)));
-        float name = HudStyle.light().width(marked.waypoint().name(), 20);
-        float distance = HudStyle.light().width(s.distance, 15);
+        float name = HudStyle.light().width(marked.waypoint().name(), nameSize());
+        float distance = HudStyle.light().width(s.distance, distanceSize());
         s.pillWidth = 10 + 26 + 10 + name + 10 + distance + 18;
         s.pillX = s.topX;
         s.pillBottom = s.topY - 10.0F * s.k;
-        // a pill stays readable when the beam top leaves the top of the screen
-        s.pillBottom = Math.max(s.pillBottom, Math.min(s.baseY - 60.0F, (PILL_HEIGHT + 12.0F) * s.pillScale + 90.0F));
+        // a pill stays readable when the beam top leaves the top of the screen, and never goes under the compass
+        s.pillBottom = Math.max(s.pillBottom, Math.min(s.baseY - 60.0F, tall(s) + 90.0F));
+        s.pillBottom = Math.max(s.pillBottom, ceiling(s) + tall(s));
         return s;
     }
 
-    /** Nearer pills keep their place; farther ones that would cover them move up. */
+    /** A pill's height with its stem, at its scale. */
+    private static float tall(Shown s) {
+        return (PILL_HEIGHT + 12.0F) * s.pillScale;
+    }
+
+    private static float ceiling(Shown s) {
+        float half = s.pillWidth * s.pillScale / 2.0F;
+        return CompassStrip.clearBelow(s.pillX - half, s.pillX + half);
+    }
+
+    /** Nearer pills keep their place; farther ones that would cover them move up, or down when there is no room. */
     private static void stack(List<Shown> shown) {
         for (int i = shown.size() - 2; i >= 0; i--) {
             Shown s = shown.get(i);
             if (!s.onScreen) {
                 continue;
             }
+            float ceiling = ceiling(s);
+            boolean down = false;
             boolean moved = true;
             for (int guard = 0; moved && guard < 8; guard++) {
                 moved = false;
                 for (int j = i + 1; j < shown.size(); j++) {
                     Shown near = shown.get(j);
-                    float height = (PILL_HEIGHT + 12.0F) * near.pillScale;
                     if (near.onScreen && Math.abs(near.pillX - s.pillX) < (near.pillWidth * near.pillScale + s.pillWidth * s.pillScale) / 2.0F
-                            && s.pillBottom > near.pillBottom - height
-                            && s.pillBottom - (PILL_HEIGHT + 12.0F) * s.pillScale < near.pillBottom) {
-                        s.pillBottom = near.pillBottom - height - 4.0F;
+                            && s.pillBottom > near.pillBottom - tall(near)
+                            && s.pillBottom - tall(s) < near.pillBottom) {
+                        float above = near.pillBottom - tall(near) - 4.0F;
+                        down |= above - tall(s) < ceiling;
+                        s.pillBottom = down ? near.pillBottom + tall(s) + 4.0F : above;
                         moved = true;
                     }
                 }
@@ -163,7 +190,7 @@ final class WorldMarkers {
         softStrip(p, s.baseX, s.baseY, midX, midY, wide, Ui6Color.withAlpha(color, 0.816F), Ui6Color.withAlpha(color, 0.4F));
         softStrip(p, midX, midY, s.topX, s.topY, wide, Ui6Color.withAlpha(color, 0.4F), Ui6Color.withAlpha(color, 0.0F));
         float coreX = s.baseX + (s.topX - s.baseX) * 0.89F, coreY = s.baseY + (s.topY - s.baseY) * 0.89F;
-        softStrip(p, s.baseX, s.baseY, coreX, coreY, 6.0F * s.k, HudStyle.white(0.85F), HudStyle.white(0.0F));
+        softStrip(p, s.baseX, s.baseY, coreX, coreY, 6.0F * s.k, HudStyle.surface(0.85F), HudStyle.surface(0.0F));
     }
 
     /** A vertical-ish band from (x0, y0) to (x1, y1), {@code half} wide each side, fading out sideways. */
@@ -226,7 +253,7 @@ final class WorldMarkers {
         band(p, middle, mid, Ui6Color.withAlpha(color, 0.8F), Ui6Color.withAlpha(color, 0.47F));
         band(p, mid, edge, Ui6Color.withAlpha(color, 0.47F), Ui6Color.withAlpha(color, 0.13F));
         band(p, edge, glow, Ui6Color.withAlpha(color, 0.5F), Ui6Color.withAlpha(color, 0.0F));
-        ringStroke(p, edge, Math.max(1.0F, 2.0F * s.k), HudStyle.white(0.9F));
+        ringStroke(p, edge, Math.max(1.0F, 2.0F * s.k), HudStyle.surface(0.9F));
 
         // the dashed circle, one turn every 8 s
         double turn = (System.currentTimeMillis() % 8000L) / 8000.0 * Math.PI * 2;
@@ -240,7 +267,7 @@ final class WorldMarkers {
                 double u = from + step * i, v = from + step * (i + 1);
                 if (ground(projection, base, dashed - thick / 2, u, a) && ground(projection, base, dashed + thick / 2, u, b)
                         && ground(projection, base, dashed + thick / 2, v, c) && ground(projection, base, dashed - thick / 2, v, d)) {
-                    int white = HudStyle.white(0.97F);
+                    int white = HudStyle.surface(0.97F);
                     p.gradient(a[0], a[1], white, b[0], b[1], white, c[0], c[1], white, d[0], d[1], white);
                 }
             }
@@ -260,7 +287,7 @@ final class WorldMarkers {
                 float tall = (pair == 0 ? 34.0F : 46.0F) * s.k;
                 float half = 8.0F * s.k;
                 float[] spike = {foot[0], foot[1] - tall - bob, foot[0] + half, foot[1] - bob, foot[0] - half, foot[1] - bob};
-                p.polygon(spike, 3, HudStyle.white(0.9F));
+                p.polygon(spike, 3, HudStyle.surface(0.9F));
                 p.stroke(spike, 3, Math.max(1.0F, 2.4F * s.k), color, true);
             }
         }
@@ -298,17 +325,18 @@ final class WorldMarkers {
         Ui6Canvas c = p.canvas();
         float left = -s.pillWidth / 2.0F;
         float top = -12.0F - PILL_HEIGHT;
-        c.glass(left, top, s.pillWidth, PILL_HEIGHT, PILL_HEIGHT / 2.0F, HudStyle.PILL);
-        c.rect(-1.0F, -12.0F, 2.0F, 12.0F, HudStyle.white(0.75F));
+        c.glass(left, top, s.pillWidth, PILL_HEIGHT, HudStyle.pillRadius(PILL_HEIGHT), HudStyle.dark());
+        c.rect(-1.0F, -12.0F, 2.0F, 12.0F, HudStyle.onDark(0.75F));
         float middle = top + PILL_HEIGHT / 2.0F;
         float iconX = left + 10 + 13;
         c.circle(iconX, middle, 13, waypoint.color() | 0xFF000000);
-        AtlasIcons.draw(c, p.pixels(), AtlasIcons.of(waypoint), iconX, middle, 14, HudStyle.WHITE);
+        AtlasIcons.draw(c, p.pixels(), AtlasIcons.of(waypoint), iconX, middle, 14, HudStyle.onDark());
         float textX = iconX + 13 + 10;
-        float name = c.text(HudStyle.light(), waypoint.name(), textX, middle - HudStyle.light().lineHeight(20) / 2.0F, 20,
-                HudStyle.WHITE);
-        c.text(HudStyle.light(), s.distance, textX + name + 10, middle - HudStyle.light().lineHeight(15) / 2.0F + 1, 15,
-                HudStyle.white(0.85F));
+        float nameSize = nameSize(), distanceSize = distanceSize();
+        float name = p.text(HudStyle.light(), waypoint.name(), textX,
+                middle - HudStyle.light().lineHeight(nameSize) / 2.0F, nameSize, HudStyle.onDark());
+        p.text(HudStyle.light(), s.distance, textX + name + 10,
+                middle - HudStyle.light().lineHeight(distanceSize) / 2.0F + 1, distanceSize, HudStyle.onDark(0.85F));
         p.pop();
     }
 
@@ -322,7 +350,7 @@ final class WorldMarkers {
             return true;
         }
         float half = s.pillWidth * s.pillScale / 2.0F;
-        float top = s.pillBottom - (PILL_HEIGHT + 12.0F) * s.pillScale;
+        float top = s.pillBottom - tall(s);
         return cx > s.pillX - half && cx < s.pillX + half && cy > top && cy < s.pillBottom;
     }
 
@@ -340,19 +368,44 @@ final class WorldMarkers {
         p.opacity(s.marked.alpha());
         float ux = direction[0], uy = direction[1];
         p.polygon(new float[]{x + ux * 24, y + uy * 24, x + ux * 15 - uy * 8, y + uy * 15 + ux * 8,
-                x + ux * 15 + uy * 8, y + uy * 15 - ux * 8}, 3, HudStyle.WHITE);
-        HudStyle.discShadow(p, x, y, 14, 2, 8, 0.4F);
-        p.disc(x, y, 14, HudStyle.WHITE);
+                x + ux * 15 + uy * 8, y + uy * 15 - ux * 8}, 3, HudStyle.surface());
+        HudStyle.discShadow(p, x, y, 14);
+        p.disc(x, y, 14, HudStyle.surface());
         p.disc(x, y, 12, color);
         Ui6Canvas c = p.canvas();
-        AtlasIcons.draw(c, p.pixels(), AtlasIcons.of(s.marked.waypoint()), x, y, 13, HudStyle.WHITE);
-        HudStyle.shadowText(c, HudStyle.light(), s.distance, x - ux * 6, y + (uy > 0.5F ? -32 : 17), 12, HudStyle.WHITE);
+        AtlasIcons.draw(c, p.pixels(), AtlasIcons.of(s.marked.waypoint()), x, y, 13, HudStyle.onDark());
+        HudStyle.shadowText(p, HudStyle.light(), s.distance, x - ux * 6, y + (uy > 0.5F ? -32 : 17), HudStyle.caption(),
+                HudStyle.onDark());
         p.pop();
     }
 
     // ------------------------------------------------------------------------------------------------ party
 
-    private static void party(HudPainter p, HudProjection projection, ClientLevel level, float partial) {
+    /** Where a party pill or ping label starts: clear of the compass and of the waypoint pills, above them when there is room. */
+    private static float partyTop(List<Shown> shown, float left, float width, float wanted) {
+        float ceiling = CompassStrip.clearBelow(left, left + width);
+        float top = Math.max(wanted, ceiling);
+        boolean down = false;
+        boolean moved = true;
+        for (int guard = 0; moved && guard < 8; guard++) {
+            moved = false;
+            for (Shown s : shown) {
+                float half = s.pillWidth * s.pillScale / 2.0F;
+                float pillTop = s.pillBottom - tall(s), pillEnd = s.pillBottom - 12.0F * s.pillScale;
+                if (s.onScreen && left < s.pillX + half && left + width > s.pillX - half
+                        && top < pillEnd && top + 30.0F > pillTop) {
+                    float above = pillTop - 34.0F;
+                    down |= above < ceiling;
+                    top = down ? pillEnd + 4.0F : above;
+                    moved = true;
+                }
+            }
+        }
+        return top;
+    }
+
+    private static void party(HudPainter p, HudProjection projection, ClientLevel level, float partial,
+                              List<Shown> shown) {
         List<PartySource.Member> members = new ArrayList<>(PartySource.current().members());
         members.removeIf(member -> !member.dimension().equals(level.dimension()));
         members.sort(Comparator.comparingDouble((PartySource.Member m) -> m.pos().distanceToSqr(projection.camera)).reversed());
@@ -366,38 +419,54 @@ final class WorldMarkers {
             }
             String name = member.name();
             String distance = W2Services.formatDistance((int) Math.round(feet.distanceTo(projection.camera)));
-            float nameWidth = HudStyle.medium().width(name, 13);
-            float width = 4 + 22 + 8 + nameWidth + 8 + HudStyle.light().width(distance, 13) + 12;
+            float size = HudStyle.text();
+            float nameWidth = HudStyle.medium().width(name, size);
+            float width = 4 + 22 + 8 + nameWidth + 8 + HudStyle.light().width(distance, size) + 12;
             float left = point[0] - width / 2.0F;
-            float top = point[1] - 30 - 30;
+            float top = partyTop(shown, left, width, point[1] - 30 - 30);
             Ui6Canvas c = p.canvas();
-            c.glass(left, top, width, 30, 15, HudStyle.PILL);
-            c.rect(point[0] - 1, top + 30, 2, 30, HudStyle.white(0.6F));
-            c.roundRect(left + 4, top + 4, 22, 22, 7, HudStyle.PARTY);
-            Heads.draw(p, member.uuid(), left + 6, top + 6, 18, 5);
+            c.glass(left, top, width, 30, HudStyle.pillRadius(30), HudStyle.dark());
+            // the stem, down to just above the head while the pill is over it
+            float stem = point[1] - (top + 30);
+            if (stem > 0.0F) {
+                c.rect(point[0] - 1, top + 30, 2, Math.min(30.0F, stem), HudStyle.onDark(0.6F));
+            }
+            c.roundRect(left + 4, top + 4, 22, 22, HudStyle.headRadius(22), HudStyle.party());
+            Heads.draw(p, member.uuid(), left + 6, top + 6, 18, HudStyle.headRadius(16));
             c = p.canvas();
             float textX = left + 4 + 22 + 8;
-            c.text(HudStyle.medium(), name, textX, top + 15 - HudStyle.medium().lineHeight(13) / 2.0F, 13, HudStyle.WHITE);
-            c.text(HudStyle.light(), distance, textX + nameWidth + 8, top + 15 - HudStyle.light().lineHeight(13) / 2.0F, 13,
-                    HudStyle.white(0.82F));
+            p.text(HudStyle.medium(), name, textX, top + 15 - HudStyle.medium().lineHeight(size) / 2.0F, size,
+                    HudStyle.onDark());
+            p.text(HudStyle.light(), distance, textX + nameWidth + 8,
+                    top + 15 - HudStyle.light().lineHeight(size) / 2.0F, size, HudStyle.onDark(0.82F));
         }
     }
 
-    private static void ping(HudPainter p, HudProjection projection, PartySource.Ping ping, ClientLevel level, boolean labels) {
-        long age = System.currentTimeMillis() - ping.at();
-        if (age >= PartySource.Ping.SHOW_MS || !ping.dimension().equals(level.dimension())) {
-            return;
+    /** Where a live ping of this dimension is on screen, or null. */
+    private static float @Nullable [] pingPoint(HudProjection projection, PartySource.Ping ping, ClientLevel level) {
+        if (System.currentTimeMillis() - ping.at() >= PartySource.Ping.SHOW_MS || !ping.dimension().equals(level.dimension())) {
+            return null;
         }
         float[] point = new float[2];
         Vec3 pos = ping.pos();
-        if (!projection.project(pos.x, pos.y + 0.1, pos.z, point)) {
+        return projection.project(pos.x, pos.y + 0.1, pos.z, point) ? point : null;
+    }
+
+    private static float pingFade(long age) {
+        return Math.min(1.0F, (PartySource.Ping.SHOW_MS - age) / 600.0F);
+    }
+
+    private static void ping(HudPainter p, HudProjection projection, PartySource.Ping ping, ClientLevel level) {
+        float[] point = pingPoint(projection, ping, level);
+        if (point == null) {
             return;
         }
+        long age = System.currentTimeMillis() - ping.at();
+        Vec3 pos = ping.pos();
         double reach = Math.max(1.0, pos.distanceTo(projection.camera));
         float k = (float) Math.max(0.45, Math.min(1.1, Math.pow(25.0 / reach, 0.4)));
-        float fade = Math.min(1.0F, (PartySource.Ping.SHOW_MS - age) / 600.0F);
         p.push();
-        p.opacity(fade);
+        p.opacity(pingFade(age));
         // .pulse: a 150 px circle growing from .15 while it fades, three of them .7 s apart
         for (int i = 0; i < 3; i++) {
             long since = age - i * 700L;
@@ -408,23 +477,34 @@ final class WorldMarkers {
             float eased = 1.0F - (1.0F - t) * (1.0F - t);
             float radius = 75.0F * k * (0.15F + 0.85F * eased);
             float alpha = 0.9F * (1.0F - eased);
-            int fill = Ui6Color.withAlpha(HudStyle.BLUE, 0.18F * alpha);
+            int fill = Ui6Color.withAlpha(HudStyle.accent(), 0.18F * alpha);
             p.ring(point[0], point[1], 0, radius, fill, fill, false);
-            int rim = Ui6Color.withAlpha(HudStyle.BLUE, alpha);
+            int rim = Ui6Color.withAlpha(HudStyle.accent(), alpha);
             p.ring(point[0], point[1], radius - 4.0F * k, radius, rim, rim, true);
-            int line = HudStyle.white(alpha);
+            int line = HudStyle.surface(alpha);
             p.ring(point[0], point[1], radius, radius + 1.5F, line, line, true);
         }
-        p.disc(point[0], point[1], 6, HudStyle.WHITE);
-        p.disc(point[0], point[1], 4, HudStyle.PARTY);
-        if (labels) {
-            String text = ping.name() + " pinged here";
-            float width = HudStyle.medium().width(text, 13) + 24;
-            Ui6Canvas c = p.canvas();
-            c.roundRect(point[0] - width / 2.0F, point[1] - 48, width, 26, 13, HudStyle.PARTY);
-            c.text(HudStyle.medium(), text, point[0], point[1] - 35 - HudStyle.medium().lineHeight(13) / 2.0F, 13,
-                    HudStyle.WHITE, Ui6Canvas.Align.CENTER);
+        p.disc(point[0], point[1], 6, HudStyle.surface());
+        p.disc(point[0], point[1], 4, HudStyle.party());
+        p.pop();
+    }
+
+    private static void pingLabel(HudPainter p, HudProjection projection, PartySource.Ping ping, ClientLevel level,
+                                  List<Shown> shown) {
+        float[] point = pingPoint(projection, ping, level);
+        if (point == null) {
+            return;
         }
+        String text = ping.name() + " pinged here";
+        float size = HudStyle.text();
+        float width = HudStyle.medium().width(text, size) + 24;
+        float left = point[0] - width / 2.0F;
+        float top = partyTop(shown, left, width, point[1] - 48);
+        p.push();
+        p.opacity(pingFade(System.currentTimeMillis() - ping.at()));
+        p.canvas().roundRect(left, top, width, 26, HudStyle.pillRadius(26), HudStyle.party());
+        p.text(HudStyle.medium(), text, point[0], top + 13 - HudStyle.medium().lineHeight(size) / 2.0F, size,
+                HudStyle.onDark(), Ui6Canvas.Align.CENTER);
         p.pop();
     }
 }

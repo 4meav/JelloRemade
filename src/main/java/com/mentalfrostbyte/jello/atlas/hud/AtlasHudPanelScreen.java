@@ -1,11 +1,11 @@
 package com.mentalfrostbyte.jello.atlas.hud;
 
+import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.MiniMap;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
-import com.mentalfrostbyte.jello.ui6.GlassStyle;
-import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import net.minecraft.client.Minecraft;
@@ -33,8 +33,6 @@ public final class AtlasHudPanelScreen extends Screen {
     private static final float RIGHT = X + W - 18.0F;
     private static final float TRACK_X = LEFT + 64.0F;
     private static final float TRACK_W = 160.0F;
-    private static final GlassStyle CARD = new GlassStyle(0xFFFFFFFF, 0.7F, 1.6F, 1.0F, 0.6F,
-            new ShadowStyle(0.0F, 18.0F, 48.0F, 0.0F, 0x66000000));
 
     private final @Nullable Screen parent;
     private final HudStyle.Smooth segment = new HudStyle.Smooth(18.0F);
@@ -75,9 +73,9 @@ public final class AtlasHudPanelScreen extends Screen {
         Minecraft.getInstance().gui.setScreen(this.parent);
     }
 
-    /** The card shrinks to fit short windows. */
+    /** The card is drawn at the boards' size and shrinks to fit short windows. */
     private static float scale() {
-        return Math.min(1.0F, (Ui6Scale.logicalHeight() - 8.0F) / (Y + H));
+        return Math.min(HudPainter.boardScale(), (Ui6Scale.logicalHeight() - 8.0F) / (Y + H));
     }
 
     @Override
@@ -102,50 +100,54 @@ public final class AtlasHudPanelScreen extends Screen {
     private void draw(Ui6Canvas c, HudSettings settings) {
         Ui6Font light = HudStyle.light();
         Ui6Font medium = HudStyle.medium();
-        c.glass(X, Y, W, H, 14.0F, CARD);
+        c.glass(X, Y, W, H, HudStyle.cardRadius(), HudStyle.panel());
+        float caption = HudStyle.caption(), section = HudStyle.small(), body = HudStyle.body(), small = HudStyle.text();
+        float title = HudStyle.title() + 2.0F;
 
         // JELLO ATLAS, tracked out
         float x = LEFT;
         for (char letter : "JELLO ATLAS".toCharArray()) {
             String s = String.valueOf(letter);
-            x += c.text(medium, s, x, centred(medium, 11, 115), 11, HudStyle.INK_2) + 0.99F;
+            x += text(c, medium, s, x, centred(medium, section, 115), section, HudStyle.inkMuted()) + 0.99F;
         }
-        float title = c.text(light, "MiniMap 2", LEFT, centred(light, 24, 138), 24, HudStyle.INK);
-        float chip = medium.width("New", 10.5F) + 16.0F;
-        c.roundRect(LEFT + title + 10, 128, chip, 20, 10, 0x263D99F6);
-        c.text(medium, "New", LEFT + title + 10 + chip / 2.0F, centred(medium, 10.5F, 138), 10.5F, 0xFF1B6FC7, Ui6Canvas.Align.CENTER);
+        float name = text(c, light, "MiniMap 2", LEFT, centred(light, title, 138), title, HudStyle.ink());
+        float badge = HudStyle.caption() - 1.5F;
+        float chip = medium.width("New", badge) + 16.0F;
+        c.roundRect(LEFT + name + 10, 128, chip, 20, HudStyle.pillRadius(20), Ui6Theme.accentSoft());
+        text(c, medium, "New", LEFT + name + 10 + chip / 2.0F, centred(medium, badge, 138), badge, Ui6Theme.accentPressed(),
+                Ui6Canvas.Align.CENTER);
 
         // shape: a segmented control
-        c.text(medium, "Shape", LEFT, centred(medium, 12, 168), 12, HudStyle.INK_2);
-        c.roundRect(LEFT, 181, RIGHT - LEFT, 34, 17, 0x12000000);
+        text(c, medium, "Shape", LEFT, centred(medium, caption, 168), caption, HudStyle.inkMuted());
+        c.roundRect(LEFT, 181, RIGHT - LEFT, 34, HudStyle.pillRadius(34), Ui6Color.mulAlpha(HudStyle.divider(), 0.7F));
         float half = (RIGHT - LEFT - 8.0F) / 2.0F;
         float at = this.segment.to(settings.round() ? 1.0F : 0.0F);
         float thumb = LEFT + 3 + at * (half + 2);
-        c.shadow(thumb, 184, half, 28, 14, new ShadowStyle(0, 1, 4, 0, 0x38000000));
-        c.roundRect(thumb, 184, half, 28, 14, HudStyle.WHITE);
+        c.shadow(thumb, 184, half, 28, HudStyle.pillRadius(28), HudStyle.markerShadow());
+        c.roundRect(thumb, 184, half, 28, HudStyle.pillRadius(28), HudStyle.surface());
         for (int i = 0; i < 2; i++) {
             boolean selected = settings.round() == (i == 1);
             Ui6Font font = selected ? medium : light;
-            c.text(font, i == 0 ? "Square" : "Round", LEFT + 3 + i * (half + 2) + half / 2.0F, centred(font, 13, 198), 13,
-                    selected ? HudStyle.INK : HudStyle.INK_2, Ui6Canvas.Align.CENTER);
+            text(c, font, i == 0 ? "Square" : "Round", LEFT + 3 + i * (half + 2) + half / 2.0F, centred(font, small, 198),
+                    small, selected ? HudStyle.ink() : HudStyle.inkMuted(), Ui6Canvas.Align.CENTER);
         }
 
         this.row(c, 0, "Rotate with view", 239, settings.rotate);
 
         // zoom: a slider
-        c.text(light, "Zoom", LEFT + 4, centred(light, 14, 274), 14, HudStyle.INK);
+        text(c, light, "Zoom", LEFT + 4, centred(light, body, 274), body, HudStyle.ink());
         float min = settings.zoom.getMin();
         float value = settings.zoom.getCurrentValue();
         float part = (value - min) / (settings.zoom.getMax() - min);
-        c.roundRect(TRACK_X, 272, TRACK_W, 4, 2, 0x24000000);
-        c.roundRect(TRACK_X, 272, TRACK_W * part, 4, 2, HudStyle.BLUE);
+        c.roundRect(TRACK_X, 272, TRACK_W, 4, 2, HudStyle.switchOff());
+        c.roundRect(TRACK_X, 272, TRACK_W * part, 4, 2, HudStyle.accent());
         float knob = TRACK_X + TRACK_W * part;
-        c.shadow(knob - 8, 266, 16, 16, 8, new ShadowStyle(0, 1, 4, 0, 0x4D000000));
-        c.circle(knob, 274, 8, HudStyle.BLUE);
-        c.circle(knob, 274, 6, HudStyle.WHITE);
-        c.text(medium, format(value), RIGHT - 4, centred(medium, 13, 274), 13, HudStyle.INK, Ui6Canvas.Align.RIGHT);
+        c.shadow(knob - 8, 266, 16, 16, 8, HudStyle.markerShadow());
+        c.circle(knob, 274, 8, HudStyle.accent());
+        c.circle(knob, 274, 6, HudStyle.surface());
+        text(c, medium, format(value), RIGHT - 4, centred(medium, small, 274), small, HudStyle.ink(), Ui6Canvas.Align.RIGHT);
 
-        c.rect(LEFT, 297, RIGHT - LEFT, 1, 0x17000000);
+        c.rect(LEFT, 297, RIGHT - LEFT, 1, HudStyle.divider());
 
         this.row(c, 1, "Route line", 320, settings.route);
         this.row(c, 2, "Waypoint edge arrows", 356, settings.arrows);
@@ -162,18 +164,29 @@ public final class AtlasHudPanelScreen extends Screen {
         return (text.endsWith(".") ? text + "0" : text) + "×";
     }
 
+    private static float text(Ui6Canvas c, Ui6Font font, String text, float x, float y, float size, int color) {
+        return text(c, font, text, x, y, size, color, Ui6Canvas.Align.LEFT);
+    }
+
+    private static float text(Ui6Canvas c, Ui6Font font, String text, float x, float y, float size, int color,
+                              Ui6Canvas.Align align) {
+        return HudPainter.text(c, scale(), font, text, x, y, size, color, align);
+    }
+
     private static float centred(Ui6Font font, float size, float middle) {
         return middle - font.lineHeight(size) / 2.0F;
     }
 
     private void row(Ui6Canvas c, int index, String label, float middle, BooleanSetting setting) {
-        c.text(HudStyle.light(), label, LEFT + 4, centred(HudStyle.light(), 14, middle), 14, HudStyle.INK);
+        float size = HudStyle.body();
+        text(c, HudStyle.light(), label, LEFT + 4, centred(HudStyle.light(), size, middle), size, HudStyle.ink());
         float on = this.knobs[index].to(setting.getCurrentValue() ? 1.0F : 0.0F);
         float x = RIGHT - 4 - 34;
-        c.roundRect(x, middle - 10, 34, 20, 10, Ui6Color.lerp(0xFFC9CCD3, HudStyle.BLUE, on));
+        c.roundRect(x, middle - 10, 34, 20, HudStyle.pillRadius(20),
+                Ui6Color.lerp(HudStyle.switchOff(), HudStyle.accent(), on));
         float knob = x + 2 + 8 + 14 * on;
-        c.shadow(knob - 8, middle - 8, 16, 16, 8, new ShadowStyle(0, 1, 3, 0, 0x40000000));
-        c.circle(knob, middle, 8, HudStyle.WHITE);
+        c.shadow(knob - 8, middle - 8, 16, 16, 8, HudStyle.markerShadow());
+        c.circle(knob, middle, 8, HudStyle.surface());
     }
 
     @Override

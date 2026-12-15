@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render.beacons;
 
-import com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -89,10 +88,8 @@ public class Beacons extends Module {
         this.registerSetting(new BooleanSetting("Edge arrows", "Off-screen waypoints get an arrow at the screen edge", false));
         this.registerSetting(this.hiddenSetting = new StringListSetting("Hidden beams", "Beams you hid; remove a row to show it again"));
         this.hiddenSetting.addObserver(changed -> this.hiddenDirty = true);
-        if (!worldPassRegistered) {
-            worldPassRegistered = true;
-            UxRender.onWorldPass(Beacons::drawWorld);
-        }
+        // Jello Atlas's markers (jello.atlas.hud) draw the beacons from this module's options, so drawWorld and
+        // onRender2D below are not hooked up; they stay until they are removed.
     }
 
     @Override
@@ -179,8 +176,7 @@ public class Beacons extends Module {
 
     private static void drawWorld() {
         Beacons module = active;
-        // UI 6: the Atlas HUD draws the markers from this module's options
-        if (module == null || !module.isEnabled() || AtlasHudEntry.ui6()) {
+        if (module == null || !module.isEnabled()) {
             return;
         }
         if (module.count > 0) {
@@ -190,10 +186,9 @@ public class Beacons extends Module {
         }
     }
 
-    @EventTarget
     public void onRender2D(EventRender2DCustom event) {
         // the HUD keeps drawing under open screens; tags and edge arrows would show through see-through panels (Jello Maps)
-        if (this.isEnabled() && !AtlasHudEntry.ui6() && (mc.gui.screen() == null || mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
+        if (this.isEnabled() && (mc.gui.screen() == null || mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
             BeaconHud.draw(this);
         }
     }
@@ -323,7 +318,7 @@ public class Beacons extends Module {
         }
     }
 
-    /** "Hide beam" from the UI 6 look card. */
+    /** "Hide beam" from the Atlas look card. */
     public void hideBeam(Waypoint waypoint) {
         this.hide(waypoint);
     }

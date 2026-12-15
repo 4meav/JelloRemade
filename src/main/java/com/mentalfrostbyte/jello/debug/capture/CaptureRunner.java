@@ -627,6 +627,8 @@ public final class CaptureRunner {
                         mc.gui.setScreen(u[1].equals("open") ? new com.mentalfrostbyte.jello.ui6.dev.Ui6SampleScreen() : null);
                     }
                     case "scale" -> com.mentalfrostbyte.jello.ui6.Ui6Scale.setOverride(Float.parseFloat(u[1]));
+                    case "minimap" -> com.mentalfrostbyte.jello.atlas.hud.AtlasHudPanelScreen.open(null);
+                    case "atlas-go" -> com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry.devGo(u[1]);
                     default -> throw new UnsupportedOperationException("ui6 " + u[0]);
                 }
                 return false;
