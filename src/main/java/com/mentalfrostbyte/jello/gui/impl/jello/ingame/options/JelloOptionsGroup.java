@@ -47,12 +47,12 @@ public class JelloOptionsGroup extends CustomGuiScreen {
       menuBlur.onPress(var1x -> Client.getInstance().guiManager.setMenuBlur(menuBlur.method13703()));
       this.uiRow = uiRow(var5);
       this.uiRowTop = var6 - 32;
-      UiChoice ui5;
-      this.addToList(ui5 = new UiChoice(this, "jelloUi5", this.uiRow[1], this.uiRowTop, var9, "UI 5", false));
-      ui5.onClick((var0, var1x) -> JelloUi.setUi6(false));
-      UiChoice ui6;
-      this.addToList(ui6 = new UiChoice(this, "jelloUi6", this.uiRow[2], this.uiRowTop, var9, "UI 6", true));
-      ui6.onClick((var0, var1x) -> JelloUi.setUi6(true));
+      UiChoice jello5;
+      this.addToList(jello5 = new UiChoice(this, "jelloStyle5", this.uiRow[1], this.uiRowTop, var9, JelloUi.Style.JELLO5));
+      jello5.onClick((var0, var1x) -> JelloUi.setStyle(JelloUi.Style.JELLO5));
+      UiChoice jello6;
+      this.addToList(jello6 = new UiChoice(this, "jelloStyle6", this.uiRow[2], this.uiRowTop, var9, JelloUi.Style.JELLO6));
+      jello6.onClick((var0, var1x) -> JelloUi.setStyle(JelloUi.Style.JELLO6));
       Checkbox glass;
       this.addToList(glass = new Checkbox(this, "glassTintedCheckBox", this.uiRow[4], this.uiRowTop + 2, 25, 25));
       glass.method13705(JelloUi.isGlassTinted(), false);
@@ -61,16 +61,16 @@ public class JelloOptionsGroup extends CustomGuiScreen {
 
    private static final String[] ROW_LABELS = {"GUI Blur: ", "GPU Accelerated: ", "Menu Blur: "};
 
-   private static final String UI_LABEL = "Jello UI: ";
+   private static final String UI_LABEL = "Jello UI style: ";
    private static final String GLASS_LABEL = "Glass Tinted: ";
-   private static final int CHOICE_WIDTH = 64;
+   private static final int CHOICE_WIDTH = 78;
    private static final int CHOICE_HEIGHT = 28;
 
-   /** x of: the "Jello UI" label, the UI 5 and UI 6 choices, the "Glass Tinted" label and its box. */
+   /** x of: the "Jello UI style" label, the Jello 5 and Jello 6 choices, the "Glass Tinted" label and its box. */
    private final int[] uiRow;
    private final int uiRowTop;
 
-   /** The row under the two bottom buttons, centred: which Jello UI, then whether its glass is tinted. */
+   /** The row under the two bottom buttons, centred: which style, then whether its glass is tinted. */
    private static int[] uiRow(int width) {
       int label = ResourceRegistry.JelloLightFont20.getWidth(UI_LABEL) + 2;
       int glass = ResourceRegistry.JelloLightFont20.getWidth(GLASS_LABEL) + 2;
@@ -80,13 +80,13 @@ public class JelloOptionsGroup extends CustomGuiScreen {
       return new int[]{at, choices, choices + CHOICE_WIDTH + 4, glassAt, glassAt + glass};
    }
 
-   /** One half of the "Jello UI" choice: a pill, filled when it is the chosen one, that clicks like a text button. */
+   /** One half of the "Jello UI style" choice: a pill, filled when it is the chosen one, that clicks like a text button. */
    private static final class UiChoice extends TextButton {
-      private final boolean ui6;
+      private final JelloUi.Style style;
 
-      UiChoice(CustomGuiScreen parent, String name, int x, int y, ColorHelper color, String text, boolean ui6) {
-         super(parent, name, x, y, CHOICE_WIDTH, CHOICE_HEIGHT, color, text, ResourceRegistry.JelloLightFont18);
-         this.ui6 = ui6;
+      UiChoice(CustomGuiScreen parent, String name, int x, int y, ColorHelper color, JelloUi.Style style) {
+         super(parent, name, x, y, CHOICE_WIDTH, CHOICE_HEIGHT, color, style.label(), ResourceRegistry.JelloLightFont18);
+         this.style = style;
       }
 
       @Override
@@ -98,7 +98,7 @@ public class JelloOptionsGroup extends CustomGuiScreen {
 
       @Override
       public void draw(float partialTicks) {
-         boolean chosen = JelloUi.isUi6() == this.ui6;
+         boolean chosen = JelloUi.style() == this.style;
          int fill = chosen ? -14047489 : ClientColors.LIGHT_GREYISH_BLUE.getColor();
          float alpha = chosen ? 1.0F : (this.method13298() ? 0.18F : 0.08F);
          RenderUtil.drawRoundedRect(

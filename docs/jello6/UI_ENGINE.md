@@ -5,7 +5,8 @@ resolution, laid out in logical units that follow Minecraft's GUI scale**. It si
 GL-compat layer); nothing of the old UI was changed except two lines that hide its watermark and coordinates while the UI 6 HUD
 proof is on.
 
-Package: `com.mentalfrostbyte.jello.ui6`. Design tokens: `src/main/resources/assets/sigma/ui6/tokens.json`.
+Package: `com.mentalfrostbyte.jello.ui6`. Design tokens, one file per style:
+`src/main/resources/assets/sigma/ui6/tokens.json` (Jello 6) and `tokens-jello5.json` (Jello 5), section 8.
 Shaders: `assets/sigma/shaders/core/ui6*.{vsh,fsh}`, `shaders/include/ui6_*.glsl`.
 
 ## 1. Status
@@ -21,7 +22,7 @@ Shaders: `assets/sigma/shaders/core/ui6*.{vsh,fsh}`, `shaders/include/ui6_*.glsl
 | Tokens, runtime accent (`Ui6Tokens`, `Ui6Theme`) | Done. Accent eases to any colour, derived hover/pressed/soft, accent from artwork. |
 | Input and hit-testing (`Ui6Input`) | Done. Hover, press, click, double and right click, drag, wheel, clip, keyboard focus, text entry, Escape routing. |
 | Widget kit (`ui6.widgets`) | Done. See section 16. |
-| Jello UI 5 / UI 6 switch | Done. See section 9. |
+| Styles: Jello 5 / Jello 6, switchable live | Done. See section 8. |
 
 The HUD proof, the sample screen, the switch and the widget gallery have been run in the game and checked with Minecraft's own
 screenshots (`tests/visual/scenarios/ui6-*.txt`).
@@ -257,50 +258,103 @@ the previous frame; of those containing the pointer, the **last registered (draw
 never both react. The cost is one frame of latency. Press makes the hot widget active; releasing over it is a click. Pass
 **root-space** rectangles, as the widget appears on screen.
 
-## 8. Theme, tokens and the runtime accent
+## 8. Styles, tokens and the runtime accent
 
-### 8.1 Tokens (`Ui6Tokens`)
+The UI 6 engine draws everything it is asked to draw, whatever the style. A **style** is only a look: a token set.
 
-`tokens.json` (schema `jello-tokens/1`) is read from the classpath; every accessor has a built-in fallback, so a bad edit cannot
-take the UI down. Groups: `scale`, `color`, `radius`, `spacing`, `shadow`, `font`, `type`, `glass`, `motion`.
+| Style | File (`assets/sigma/ui6/`) | Look |
+|---|---|---|
+| `JELLO6` (default) | `tokens.json` | the Jello 6 mockups: SF UI + Helvetica Neue, large radii, bright blurred glass, blue glow |
+| `JELLO5` | `tokens-jello5.json` | Jello 5.1: Helvetica Neue Light/Medium only, `#3B99FD`, square HUD panels, stronger blur, dark flat glass |
 
-| Token | Value (from today's Jello look) |
+The player picks it with **Jello UI style: Jello 5 / Jello 6** on the Jello options screen; it is saved as
+`jello6.style` in `sigma5/config.json` and applies on the next frame.
+
+### 8.1 Style API (`JelloUi`)
+
+| Call | |
 |---|---|
-| `color.accent` | `#3D99F6` Jello blue |
-| `color.card` / `color.panel` | `#FFFFFF` white card / `#F4F5F7` side panel |
-| `color.ink` | `#010101` (the near-black Jello uses for text) |
-| `radius.card` | 14 (control 10, glass 22, pill 9999) |
-| `font.body` / `font.title` | Helvetica Neue Light / SF UI Display Bold |
-| `type.*` | caption 12, body 14, bodyLarge 18, label 14 (SF UI Display Medium), title 22, headline 28, display 40 |
-| `glass.default / tinted / dark` | tint, tint strength, saturation, border width/alpha, radius, shadow |
-| `motion.spring.*`, `motion.ease.*`, `motion.duration.*` | springs as response + damping ratio, cubic beziers, seconds |
+| `JelloUi.style()` | `JelloUi.Style.JELLO5` or `JELLO6` |
+| `JelloUi.isUi6()` | true when the Jello 6 style is active (only for the rare difference tokens cannot express) |
+| `JelloUi.setStyle(style)` | switch and save |
+| `JelloUi.addStyleListener(Consumer<Style>)` | called on the render thread after a change, for things built from tokens and kept |
+| `JelloUi.glass()` / `isGlassTinted()` | the style's glass, clear or tinted as the player chose |
 
-Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alpha last; in code they become `0xAARRGGBB` ints).
+**Rules for screens and HUD code.** Take every colour, font, size, radius, shadow and glass from the active set. Read it
+while drawing: no token value in a `static final` field or cached in a constructor, or it will not follow a switch. For
+something that must be built once use `Ui6Tokens.derived("feature.key", () -> ...)` (kept per style) or a style listener.
+Need a token that is not there? Ask the ui engine session; it goes into **both** files under the same key (the log warns at
+start when the two files' keys differ).
 
-### 8.2 Runtime accent and glass tint (`Ui6Theme`)
+```java
+Ui6Palette p = ui.palette();                       // surface, ink, muted, field, ... of the active style
+int accent = Ui6Theme.accent();                    // live
+float radius = Ui6Tokens.radius("card");
+ShadowStyle shadow = Ui6Tokens.shadow("card");
+Ui6Font font = Ui6Context.medium();                // or Ui6Font.get("ui"), by token name
+Ui6Tokens.TypeStyle title = Ui6Tokens.type("title");
+c.glass(x, y, w, h, Ui6Tokens.glassRadius("default"), JelloUi.glass());
+float own = Ui6Tokens.number("hud.coords.centerX", 85);   // number / string / color(path, fallback) read any path
+```
 
-- `Ui6Theme.setAccent(rgb)` moves the accent: three channel springs (the `GENTLE` preset), so everything that reads `accent()`
-  while drawing eases to the new colour. `setAccentImmediate`, `resetAccent`.
-- Derived colours follow the live accent every call: `accentHover()` (lightened), `accentPressed()` (darkened), `accentSoft()`
-  (16% wash), `onAccent()` (white, or ink on a light accent).
+### 8.2 The token list
+
+Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alpha last; in code `0xAARRGGBB` ints).
+
+| Group | Keys | Read with |
+|---|---|---|
+| `color` | accent, accentHover, accentPressed, card, panel, scrim, ink, inkMuted, inkFaint, inkInverse, inkOnAccent, onDark, knob, divider, danger, success, warning, avatar[8] | `Ui6Tokens.color(name)`, `colors(path, ...)`, `Ui6Theme.*` |
+| `palette.light / dark / glass` | surface, panel, field, ink, muted, faint, divider, hover, selected, track, raised, danger | `ui.palette()`, `Ui6Palette.light() / dark() / glass()` |
+| `radius` | control, card, glass, pill, button, field, surface, menu, row, checkbox, tooltip, badge, keycap, toast, segmented, chip (9999 = pill) | `Ui6Tokens.radius(name)` |
+| `spacing` | xs, sm, md, lg, xl, xxl | `spacing(name)` |
+| `size` | toggleWidth, toggleHeight, toggleKnob, check, sliderTrack, sliderKnob, sliderRing, chipHeight, menuRow, scrollbar, scrollbarHover, toastWidth, badgeHeight, keycapHeight, focusRing, fieldBorder, avatarRounding | `size(name)` |
+| `shadow` | card, popover, glass, accent, knob (dx, dy, blur, spread, color) | `shadow(name)` |
+| `font` | body, bodyMedium, title, ui, uiRegular (family, weight, file) | `Ui6Font.get(name)`, `font(name)` |
+| `type` | caption, body, bodyLarge, label, title, headline, display, micro, small, control, button, tab, field (font, size, line) | `type(name)` |
+| `glass` | default, tinted, dark, scrim, sheet (tint, tintStrength, saturation, borderWidth, borderAlpha, radius, shadow); backdrop.levels | `glass(name)`, `glassRadius(name)` |
+| `hud` | watermark (x, y, width, height, alpha); coords (look, format, font, size, color, shadow, centerX, centerY, maxWidth, glass, padding, height) | `number / string / color` |
+| `motion` | spring.snappy / bouncy / gentle / quick (response, damping), ease.*, duration.* | `spring(name)` |
+
+Where the two differ most:
+
+| Token | Jello 6 | Jello 5 |
+|---|---|---|
+| `color.accent` | `#3D99F6` | `#3B99FD` |
+| `font.title` / `font.ui` | SF UI Display Bold / Medium | Helvetica Neue Medium / Light |
+| `type.title` / `headline` | 22 / 28 | 25 / 36 |
+| `radius` control, button, menu, row, toast | 10, pill, 12, 8, 14 | 8, 8, 5, 0, 0 |
+| `glass.default` | white 22%, saturation 1.5, lit 1 px edge, radius 22 | black 6%, square, no edge |
+| `glass.dark` | navy 55% | `#242424` 93% |
+| `glass.backdrop.levels` | 3 | 4 (the old radius 35 blur) |
+| `shadow.accent` | blue glow | none |
+
+The Jello 5 values come from the old renderer: accent from `ColorHelper.field27961`, text `#010101` and `#FEFEFE`, Helvetica
+Neue Light with Medium for headers, the square blurred HUD panels and TabGUI wash, radius 10 dialogs and 14 cards, the soft
+unoffset shadows, `#242424` 93% notifications.
+
+### 8.3 Runtime accent and glass tint (`Ui6Theme`)
+
+- The accent starts as the style's `color.accent`. `Ui6Theme.setAccent(rgb)` moves it: three channel springs (`GENTLE`), so
+  everything that reads `accent()` while drawing eases to the new colour; a style switch leaves such an accent alone.
+  `resetAccent` goes back to the style's. `setAccentImmediate`.
+- `accentHover()` / `accentPressed()` are the style's tokens, or lighter / darker shades of a caller's own accent;
+  `accentSoft()` is a 16% wash; `onAccent()` is white, or ink on a light accent.
 - `accentFromImage(BufferedImage)`: dominant hue weighted by saturation squared times brightness over a 48 x 48 sample, then
-  pulled into a readable range; a colourless cover gives the token accent. This is the hook for "accent from the playing song's
-  artwork": `Ui6Theme.setAccent(Ui6Theme.accentFromImage(cover))`. The sample screen's *Accent from image* button demonstrates it.
+  pulled into a readable range; a colourless cover gives the style's accent. This is the hook for "accent from the playing
+  song's artwork": `Ui6Theme.setAccent(Ui6Theme.accentFromImage(cover))`.
 - **Glass Tinted:** `Ui6Theme.glassTinted()` is the `glass.tinted` token with the live accent as the tint;
   `Ui6Theme.glass()` is the clear glass. The player picks with the "Glass Tinted" box on the Jello options screen
-  (`JelloUi.isGlassTinted()`); **draw UI 6 surfaces with `JelloUi.glass()`**, which returns the right one.
+  (`JelloUi.isGlassTinted()`); **draw glass surfaces with `JelloUi.glass()`**, which returns the right one.
 
 ## 9. How old and new UI coexist
 
 - The old UI keeps drawing through the compat layer exactly as before. UI 6 draws through its own pipelines into the same
   `GuiRenderState`, so both can appear in one frame in the order they are extracted.
-- **One switch: Jello UI 5 / UI 6** (`JelloUi`, row on the Jello options screen, saved under `"jello6"` in
-  `sigma5/config.json`, default **UI 5**, live). `JelloUi.isUi6()` is what each feature's entry point gates on. UI 5 is the
-  port exactly as before; UI 6 turns on the UI 6 HUD and the Jello 6 screens. `F9` still overrides the HUD in a dev launch.
-- While the UI 6 HUD is on, `Watermark.draw` (Jello branch) and `Coords.onRender2D` skip drawing (one condition each), so the
-  old and new watermark never overlap. The UI 6 coordinates line shows only while the Coords module is on, as before. Everything else in the old HUD (the stack of modules under the coordinates) keeps
-  drawing in the old units. Known limit: those old modules are stacked by `EventRender2DOffset` in raw pixels, so with UI 6's scale
-  they will not move with it until they are migrated (section 12).
+- The style switch hides and swaps nothing. A screen moves to UI 6 once, and then looks like whichever style is chosen.
+- The UI 6 HUD draws the Jello watermark and coordinates for every player in a Jello mode; `Watermark.draw` (Jello branch)
+  and `Coords.onRender2D` skip their drawing (one condition each). `F9` flips it off in a dev launch, to compare with the old
+  drawing. The coordinates show only while the Coords module is on, as before. Everything else in the old HUD keeps drawing
+  in the old units until it is migrated (section 12).
 - UI 6 screens extend `ui6.widgets.Ui6Screen` (a plain vanilla `Screen`, not a `SigmaScreenHost` holder), which feeds the
   vanilla input callbacks into the widgets (section 16).
 - The two scale systems are independent: the old UI keeps `SigmaFrame.scaleFactor`; UI 6 has `Ui6Scale`.
@@ -424,7 +478,7 @@ The Rust launcher's `jello-ui` crate defines the same look in code: `style.rs` (
 | Path | What |
 |---|---|
 | `ui6/Ui6Scale.java` | scale model, logical pointer |
-| `ui6/Ui6Tokens.java`, `assets/sigma/ui6/tokens.json` | tokens |
+| `ui6/Ui6Tokens.java`, `assets/sigma/ui6/tokens.json`, `tokens-jello5.json` | tokens of the two styles |
 | `ui6/Ui6Theme.java` | accent, derived colours, glass styles |
 | `ui6/gfx/Ui6Canvas.java` | painter |
 | `ui6/gfx/Ui6Pipelines.java`, `Ui6Element.java`, `shaders/core/ui6*.{vsh,fsh}`, `shaders/include/ui6_*.glsl` | GPU side |
@@ -433,7 +487,7 @@ The Rust launcher's `jello-ui` crate defines the same look in code: `style.rs` (
 | `ui6/text/Ui6Font.java` | text |
 | `ui6/layout/Ui6Node.java`, `Ui6Rect.java`, `anim/Ui6Anim.java`, `input/Ui6Input.java` | layout, springs, input |
 | `ui6/widgets/*` | widget kit |
-| `ui6/JelloUi.java` | the UI 5 / UI 6 choice |
+| `ui6/JelloUi.java` | the style and the glass choice |
 | `mixin/gui/GuiRendererUi6Mixin.java` | the glass-over-UI blur |
 | `ui6/hud/Ui6Hud.java`, `ui6/dev/*` | proof |
 | edits in old code | `SigmaMod` (`Ui6.init()`), `DevKeys` (calls `Ui6Dev.onKey`), `Watermark` and `Coords` (skip while the proof is on) |

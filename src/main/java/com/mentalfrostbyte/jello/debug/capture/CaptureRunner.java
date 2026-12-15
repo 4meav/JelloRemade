@@ -619,12 +619,13 @@ public final class CaptureRunner {
             }
             case "ui6" -> {
                 // ui6 hud on|off | ui6 sample open|close | ui6 scale <units per px, 0 = follow GUI scale> (Jello UI 6 proof)
-                // ui6 ui 5|6 (the player's choice, saved) | ui6 glass clear|tinted
+                // ui6 style 5|6 (the player's choice, saved) | ui6 glass clear|tinted
                 // ui6 gallery open|dialog|sheet|menu|toast|dark|close (the widget gallery)
                 // ui6 click [right] | down | up | wheel <n> | type <text> | key <code>: real input into a UI 6 screen
                 String[] u = arg.split("\\s+");
                 switch (u[0]) {
-                    case "ui" -> com.mentalfrostbyte.jello.ui6.JelloUi.setUi6(u[1].equals("6"));
+                    case "style", "ui" -> com.mentalfrostbyte.jello.ui6.JelloUi.setStyle(u[1].equals("5")
+                            ? com.mentalfrostbyte.jello.ui6.JelloUi.Style.JELLO5 : com.mentalfrostbyte.jello.ui6.JelloUi.Style.JELLO6);
                     case "glass" -> com.mentalfrostbyte.jello.ui6.JelloUi.setGlassTinted(u[1].equals("tinted"));
                     case "hud" -> com.mentalfrostbyte.jello.ui6.hud.Ui6Hud.setEnabled(u[1].equals("on"));
                     case "sample" -> {

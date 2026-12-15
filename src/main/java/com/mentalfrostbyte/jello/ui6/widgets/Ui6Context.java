@@ -35,7 +35,7 @@ public final class Ui6Context {
     private final List<Runnable> overlays = new ArrayList<>();
     private final Map<Object, Object> states = new HashMap<>();
     private final Ui6Menu menu = new Ui6Menu();
-    private Ui6Palette palette = Ui6Palette.light();
+    private @Nullable Ui6Palette palette;
     private @Nullable Ui6Canvas canvas;
     private @Nullable GuiGraphicsExtractor graphics;
     private float density = 1.0F;
@@ -119,8 +119,9 @@ public final class Ui6Context {
         return this.seconds;
     }
 
+    /** The screen's palette in the active style's colours; the light one unless another was set. */
     public Ui6Palette palette() {
-        return this.palette;
+        return this.palette == null ? Ui6Palette.light() : this.palette.current();
     }
 
     public void setPalette(Ui6Palette palette) {

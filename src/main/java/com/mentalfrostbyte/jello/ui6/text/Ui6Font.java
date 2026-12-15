@@ -59,9 +59,8 @@ public final class Ui6Font {
     private final Font base;
     private final Font fallback = new Font(Font.DIALOG, Font.PLAIN, 1);
 
-    private Ui6Font(String key) {
-        this.key = key;
-        Ui6Tokens.FontSpec spec = Ui6Tokens.font(key);
+    private Ui6Font(Ui6Tokens.FontSpec spec) {
+        this.key = spec.file();
         Font loaded;
         try (InputStream in = Ui6Font.class.getClassLoader().getResourceAsStream("assets/sigma/gui/font/" + spec.file())) {
             if (in == null) {
@@ -77,9 +76,13 @@ public final class Ui6Font {
         this.base = loaded;
     }
 
-    /** The font for a token name ({@code body}, {@code bodyMedium}, {@code title}, {@code ui}, {@code uiRegular}). */
+    /**
+     * The active style's font for a token name ({@code body}, {@code bodyMedium}, {@code title}, {@code ui},
+     * {@code uiRegular}). Ask while drawing: another style may use another file.
+     */
     public static synchronized Ui6Font get(String key) {
-        return FONTS.computeIfAbsent(key, Ui6Font::new);
+        Ui6Tokens.FontSpec spec = Ui6Tokens.font(key);
+        return FONTS.computeIfAbsent(spec.file(), file -> new Ui6Font(spec));
     }
 
     /** The font of a type style. */

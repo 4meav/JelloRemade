@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.ui6.widgets;
 
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
+import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
@@ -102,7 +103,10 @@ public final class Ui6Widgets {
         switch (kind) {
             case PRIMARY -> {
                 int fill = Ui6Color.lerp(Ui6Color.lerp(Ui6Theme.accent(), Ui6Theme.accentHover(), hover), Ui6Theme.accentPressed(), press);
-                c.shadow(x, y, w, h, radius, Ui6Tokens.shadow("accent").withColor(Ui6Color.withAlpha(Ui6Theme.accent(), 0.30F + 0.20F * hover)));
+                // The glow takes the accent; how strong it is comes from shadow.accent's alpha (none in Jello 5).
+                ShadowStyle glow = Ui6Tokens.shadow("accent");
+                c.shadow(x, y, w, h, radius, glow.withColor(Ui6Color.withAlpha(Ui6Theme.accent(),
+                        Math.min(1.0F, Ui6Color.alpha(glow.color()) / 255.0F * (0.67F + 0.44F * hover)))));
                 c.roundRect(x, y, w, h, radius, fill);
                 textColor = Ui6Theme.onAccent();
             }

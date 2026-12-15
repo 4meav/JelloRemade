@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ui6.gfx;
 
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
@@ -96,6 +97,7 @@ public final class Ui6Canvas implements AutoCloseable {
      * {@link #rootWidth()} are then in these design units; divide the pointer by {@code density} too.
      */
     public Ui6Canvas(GuiGraphicsExtractor graphics, float density) {
+        JelloUi.style(); // picks up a style switch before anything is drawn
         this.graphics = graphics;
         Ui6Gc.tick();
         this.enabled = Ui6Pipelines.ready();
