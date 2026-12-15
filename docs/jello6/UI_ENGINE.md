@@ -311,7 +311,7 @@ Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alph
 
 | Group | Keys | Read with |
 |---|---|---|
-| `color` | accent, accentHover, accentPressed, card, panel, scrim, ink, inkMuted, inkFaint, inkInverse, inkOnAccent, onDark, knob, tooltip, tooltipInk, divider, danger, success, warning, avatar[8], atlas (party, mapVignette, switchOff, portal, pink, teal, yellow, void, skyTop, skyMiddle, skyBottom, stageTop, stageBottom) | `Ui6Tokens.color(name)`, `colors(path, ...)`, `Ui6Theme.*` |
+| `color` | accent, accentHover, accentPressed, card, panel, scrim, ink, inkMuted, inkFaint, inkInverse, inkOnAccent, onDark, knob, tooltip, tooltipInk, divider, danger, success, warning, avatar[8], atlas (party, mapVignette, switchOff, portal, pink, teal, yellow, void, skyTop, skyMiddle, skyBottom, stageTop, stageBottom), studio (inkOnAccent, camera, focus, title, plane, path, music) | `Ui6Tokens.color(name)`, `colors(path, ...)`, `Ui6Theme.*` |
 | `palette.light / dark / glass` | surface, panel, field, ink, muted, faint, divider, hover, selected, track, raised, danger | `ui.palette()`, `Ui6Palette.light() / dark() / glass()` |
 | `radius` | control, card, glass, pill, button, field, surface, menu, row, checkbox, tooltip, badge, keycap, toast, segmented, chip (9999 = pill) | `Ui6Tokens.radius(name)` |
 | `spacing` | xs, sm, md, lg, xl, xxl | `spacing(name)` |
