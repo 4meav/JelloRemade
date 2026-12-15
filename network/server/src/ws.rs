@@ -266,10 +266,15 @@ async fn serve(state: Shared, mut socket: WebSocket) {
     }
 
     state.hub.unregister(conn);
-    // Lets a queued close frame leave.
-    if !writer.is_finished() {
-        let _ = tokio::time::timeout(Duration::from_secs(2), writer).await;
-    }
+    // Lets a queued close frame leave, then reads what the client still sends: dropping a socket with unread
+    // bytes resets it, and the client would never see why it was closed.
+    let _ = tokio::time::timeout(Duration::from_secs(2), async {
+        if !writer.is_finished() {
+            let _ = writer.await;
+        }
+        while let Some(Ok(_)) = stream.next().await {}
+    })
+    .await;
 }
 
 fn checked_position(position: Position) -> Result<Position> {

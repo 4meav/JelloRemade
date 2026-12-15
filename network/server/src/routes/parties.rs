@@ -248,6 +248,14 @@ pub async fn join(
     if !invited {
         return Err(Error::msg(ErrorCode::NotFound, "That invite has expired"));
     }
+    // Looked at before leaving, so a full party does not cost you the one you are in.
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM party_members WHERE party_id = $1")
+        .bind(id)
+        .fetch_one(&state.db)
+        .await?;
+    if count >= PARTY_MAX_MEMBERS as i64 {
+        return Err(Error::new(ErrorCode::PartyFull));
+    }
     party::leave(&state, me).await?;
 
     let now = util::now_ms();

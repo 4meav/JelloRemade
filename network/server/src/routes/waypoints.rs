@@ -384,15 +384,30 @@ pub async fn delete(
     Params(id): Params<Uuid>,
 ) -> Result<StatusCode> {
     let me = account.uuid();
-    let folder_id: Uuid = sqlx::query_scalar(
+    let deleted: Option<Uuid> = sqlx::query_scalar(
         "DELETE FROM waypoints w USING waypoint_folders f WHERE w.id = $1 AND f.id = w.folder_id \
          AND (w.owner = $2 OR f.owner = $2) RETURNING w.folder_id",
     )
     .bind(id)
     .bind(me)
     .fetch_optional(&state.db)
-    .await?
-    .ok_or_else(Error::not_found)?;
+    .await?;
+    let Some(folder_id) = deleted else {
+        // A member sees it, so is told why; to anyone else it does not exist.
+        let member: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM waypoints w JOIN folder_members m ON m.folder_id = w.folder_id \
+             WHERE w.id = $1 AND m.user_uuid = $2)",
+        )
+        .bind(id)
+        .bind(me)
+        .fetch_one(&state.db)
+        .await?;
+        return Err(if member {
+            Error::msg(ErrorCode::Forbidden, "Only its owner or the folder's owner can delete it")
+        } else {
+            Error::not_found()
+        });
+    };
     let members = member_ids(&state, folder_id).await?;
     state.hub.send_many(
         members,

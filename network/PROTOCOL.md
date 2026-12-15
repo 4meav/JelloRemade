@@ -233,7 +233,7 @@ party ends. A member with no connected client for 3 minutes is removed.
 | `PATCH /v1/parties/{id}` `{ "profile"?, "server"? }` | `Party` (leader) |
 | `POST /v1/parties/{id}/invites` `{ "uuid": "…" }` | `201 PartyInvite` |
 | `DELETE /v1/parties/{id}/invites/me` | `204` (decline) |
-| `POST /v1/parties/{id}/join` | `Party`. Needs a live invite. Leaves your current party first. |
+| `POST /v1/parties/{id}/join` | `Party`. Needs a live invite. Leaves your current party first, except when the target is full (`party_full`). |
 | `POST /v1/parties/{id}/ready` `{ "ready": true }` | `Party` |
 | `POST /v1/parties/{id}/launch` | `Party` (leader). Sets `launched_at` and sends `party.event` `launch`: each member's launcher starts `profile` and connects to `server`. |
 | `DELETE /v1/parties/{id}/members/me` | `204` |
@@ -322,7 +322,7 @@ it is linked) a member of the folder, and they stay members after the party ends
 | `PUT /v1/waypoints/folders/{id}/party` `{ "party_id": "…" or null }` | `Folder` (owner; you must be in that party) |
 | `DELETE /v1/waypoints/folders/{id}` | `204`. The owner deletes the folder; a member leaves it. |
 | `POST /v1/waypoints` `{ "folder_id", "name", "dim", "x", "y", "z", "color", "server"?, "icon"?, "expires_at"? }` | `201 Waypoint` |
-| `DELETE /v1/waypoints/{id}` | `204` (the waypoint's or the folder's owner) |
+| `DELETE /v1/waypoints/{id}` | `204` (the waypoint's or the folder's owner; other members get `forbidden`) |
 
 20 folders owned per player, 200 waypoints per folder, names up to 48 characters. Live positions and Ping here
 are WebSocket only.
