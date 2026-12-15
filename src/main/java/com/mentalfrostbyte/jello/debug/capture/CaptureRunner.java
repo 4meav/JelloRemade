@@ -617,6 +617,20 @@ public final class CaptureRunner {
                 LOGGER.info("[capture] {}", arg);
                 return false;
             }
+            case "ui6" -> {
+                // ui6 hud on|off | ui6 sample open|close | ui6 scale <units per px, 0 = follow GUI scale> (Jello UI 6 proof)
+                String[] u = arg.split("\\s+");
+                switch (u[0]) {
+                    case "hud" -> com.mentalfrostbyte.jello.ui6.hud.Ui6Hud.setEnabled(u[1].equals("on"));
+                    case "sample" -> {
+                        gallery = null;
+                        mc.gui.setScreen(u[1].equals("open") ? new com.mentalfrostbyte.jello.ui6.dev.Ui6SampleScreen() : null);
+                    }
+                    case "scale" -> com.mentalfrostbyte.jello.ui6.Ui6Scale.setOverride(Float.parseFloat(u[1]));
+                    default -> throw new UnsupportedOperationException("ui6 " + u[0]);
+                }
+                return false;
+            }
             case "quit" -> {
                 pc = lines.size();
                 return false;
@@ -668,14 +682,34 @@ public final class CaptureRunner {
     }
 
     /** Opens saves/<name>, or creates the old fork's capture world there. */
-    private static void enterWorld(Minecraft mc, String name) {
+    private static void enterWorld(Minecraft mc, String spec) {
+        // world <name> [normal] [seed=<n>] [creative]: "normal" is the default overworld generator instead of the void
+        String[] w = spec.split("\\s+");
+        String name = w[0];
+        boolean normal = false;
+        boolean creative = false;
+        long seed = WORLD_SEED;
+        for (int i = 1; i < w.length; i++) {
+            if (w[i].equals("normal")) {
+                normal = true;
+            } else if (w[i].equals("creative")) {
+                creative = true;
+            } else if (w[i].startsWith("seed=")) {
+                seed = Long.parseLong(w[i].substring(5));
+            }
+        }
         if (Files.exists(mc.gameDirectory.toPath().resolve("saves").resolve(name).resolve("level.dat"))) {
             mc.createWorldOpenFlows().openWorld(name, () -> mc.gui.setScreen(new TitleScreen()));
             return;
         }
-        LevelSettings settings = new LevelSettings(name, GameType.SPECTATOR,
+        LevelSettings settings = new LevelSettings(name, creative ? GameType.CREATIVE : GameType.SPECTATOR,
                 new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
-        mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(WORLD_SEED, false, false), registries -> {
+        if (normal) {
+            mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(seed, false, false),
+                    WorldPresets::createNormalWorldDimensions, new TitleScreen());
+            return;
+        }
+        mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(seed, false, false), registries -> {
             Holder<Biome> theVoid = registries.lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.THE_VOID);
             // 1.16 "minecraft:air;minecraft:the_void": one air layer, no features, no structures
             FlatLevelGeneratorSettings flat = new FlatLevelGeneratorSettings(Optional.empty(), theVoid, List.of())

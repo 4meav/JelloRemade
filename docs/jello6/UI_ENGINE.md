@@ -168,7 +168,8 @@ inside a render pass) the canvas draws a quiet placeholder.
   hand and HUD): downsample `N` times (`tokens glass.backdrop.levels`, default 3, so 1/2, 1/4, 1/8), then upsample back to half
   resolution. The glass samples the half-resolution result bilinearly. Five and eight taps per pass, so it costs a handful of
   small full-screen passes, and only while glass was drawn in the last 120 ms.
-- `ui6_glass.fsh`: backdrop sample, saturation (`GlassStyle.saturation`), mix toward the tint (stronger at the top, like the
+- `ui6_glass.fsh`: backdrop sample, saturation (`GlassStyle.saturation`), bright backdrops pulled down by up to half (snow, sky and
+  sand would otherwise leave light text on a pale card; darker worlds are untouched), mix toward the tint (stronger at the top, like the
   launcher's gradient), a lit ring inside the edge and a thin highlight along the top edge; the shadow is drawn first.
 - **Fallbacks:** with no world (title screen), or on the first frame, or if the capture failed, the glass is a frosted tint (the
   tint colour, mostly opaque, with the same border and shadow).
@@ -292,6 +293,11 @@ Dev launch (`gradlew runClient`) or any launch with `-Dsigma.devKeys=true`:
 |---|---|
 | **F9** | toggle the UI 6 HUD (watermark + coordinates). `-Dsigma.ui6.hud=true` starts it on. In a world. |
 | **F10** | open the sample screen; F10 or Esc closes it. From the world or the title screen. |
+
+Scripted capture (no manual play, Minecraft's own screenshot read-back, dev only): `tests/visual/new-client-run.sh
+tests/visual/scenarios/ui6-proof.txt <width> <height> <guiScale> <out-dir>` creates a normal overworld (seed 4242), stands at a fixed
+spot and writes `hud-old.png` (UI 6 off), `hud-ui6.png` and `sample.png`. The capture runner gained `ui6 hud on|off`, `ui6 sample
+open|close`, `ui6 scale <n>` and `world <name> normal [seed=n] [creative]` for it.
 
 Screenshot recipe, same layout at both sizes (both give the same on-screen size, the 4K one has four times the pixels):
 
