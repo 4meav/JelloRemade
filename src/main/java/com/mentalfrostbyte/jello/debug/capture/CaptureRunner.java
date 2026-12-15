@@ -620,6 +620,8 @@ public final class CaptureRunner {
             case "ui6" -> {
                 // ui6 hud on|off | ui6 sample open|close | ui6 scale <units per px, 0 = follow GUI scale> (Jello UI 6 proof)
                 // ui6 ui 5|6 (the player's choice, saved) | ui6 glass clear|tinted
+                // ui6 gallery open|dialog|sheet|menu|toast|dark|close (the widget gallery)
+                // ui6 click [right] | down | up | wheel <n> | type <text> | key <code>: real input into a UI 6 screen
                 String[] u = arg.split("\\s+");
                 switch (u[0]) {
                     case "ui" -> com.mentalfrostbyte.jello.ui6.JelloUi.setUi6(u[1].equals("6"));
@@ -630,6 +632,38 @@ public final class CaptureRunner {
                         mc.gui.setScreen(u[1].equals("open") ? new com.mentalfrostbyte.jello.ui6.dev.Ui6SampleScreen() : null);
                     }
                     case "scale" -> com.mentalfrostbyte.jello.ui6.Ui6Scale.setOverride(Float.parseFloat(u[1]));
+                    case "gallery" -> {
+                        gallery = null;
+                        if (u[1].equals("close")) {
+                            mc.gui.setScreen(null);
+                        } else {
+                            if (!(mc.gui.screen() instanceof com.mentalfrostbyte.jello.ui6.dev.Ui6GalleryScreen)) {
+                                mc.gui.setScreen(new com.mentalfrostbyte.jello.ui6.dev.Ui6GalleryScreen());
+                            }
+
+                            ((com.mentalfrostbyte.jello.ui6.dev.Ui6GalleryScreen) mc.gui.screen()).show(u[1]);
+                        }
+                    }
+                    case "click", "down", "up" -> {
+                        LOGGER.info("[capture] ui6 {} at logical {},{} (window {} x {})", u[0],
+                                com.mentalfrostbyte.jello.ui6.Ui6Scale.mouseX(), com.mentalfrostbyte.jello.ui6.Ui6Scale.mouseY(),
+                                mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight());
+                        var event = new net.minecraft.client.input.MouseButtonEvent(mc.mouseHandler.xpos(), mc.mouseHandler.ypos(),
+                                new net.minecraft.client.input.MouseButtonInfo(u.length > 1 && u[1].equals("right")
+                                        ? com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT
+                                        : com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0));
+                        if (!u[0].equals("up")) {
+                            mc.gui.screen().mouseClicked(event, false);
+                        }
+
+                        if (!u[0].equals("down")) {
+                            mc.gui.screen().mouseReleased(event);
+                        }
+                    }
+                    case "wheel" -> mc.gui.screen().mouseScrolled(0.0, 0.0, 0.0, Double.parseDouble(u[1]));
+                    case "type" -> arg.substring(5).codePoints().forEach(
+                            code -> mc.gui.screen().charTyped(new net.minecraft.client.input.CharacterEvent(code)));
+                    case "key" -> mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(Integer.parseInt(u[1]), 0, 0));
                     default -> throw new UnsupportedOperationException("ui6 " + u[0]);
                 }
                 return false;
