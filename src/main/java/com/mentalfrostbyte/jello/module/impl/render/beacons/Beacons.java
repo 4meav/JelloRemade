@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.beacons;
 
+import com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -178,7 +179,8 @@ public class Beacons extends Module {
 
     private static void drawWorld() {
         Beacons module = active;
-        if (module == null || !module.isEnabled()) {
+        // UI 6: the Atlas HUD draws the markers from this module's options
+        if (module == null || !module.isEnabled() || AtlasHudEntry.ui6()) {
             return;
         }
         if (module.count > 0) {
@@ -191,7 +193,7 @@ public class Beacons extends Module {
     @EventTarget
     public void onRender2D(EventRender2DCustom event) {
         // the HUD keeps drawing under open screens; tags and edge arrows would show through see-through panels (Jello Maps)
-        if (this.isEnabled() && (mc.gui.screen() == null || mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
+        if (this.isEnabled() && !AtlasHudEntry.ui6() && (mc.gui.screen() == null || mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
             BeaconHud.draw(this);
         }
     }
@@ -319,6 +321,11 @@ public class Beacons extends Module {
                 break;
             }
         }
+    }
+
+    /** "Hide beam" from the UI 6 look card. */
+    public void hideBeam(Waypoint waypoint) {
+        this.hide(waypoint);
     }
 
     // ---- for the dev harness ----

@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.render.jello;
 
 import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -16,8 +17,10 @@ import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.newdawn.slick.TrueTypeFont;
@@ -84,6 +87,18 @@ public class Waypoints extends Module {
         }
     }
 
+    /** The "Unspawn Positions" markers as waypoints (of the current world), for the UI 6 markers. */
+    public List<Waypoint> unspawnWaypoints(ResourceKey<Level> dimension) {
+        List<Waypoint> waypoints = new ArrayList<>();
+        if (this.getBooleanValueFromSettingName("Unspawn Positions")) {
+            for (Marker marker : this.unspawns.values()) {
+                waypoints.add(new Waypoint(marker.id, marker.name, BlockPos.containing(marker.x, marker.y, marker.z), true,
+                        dimension, marker.color, "pin", Waypoint.Type.MANUAL, true));
+            }
+        }
+        return waypoints;
+    }
+
     private List<Marker> markers() {
         List<Marker> markers = new ArrayList<>();
         WaypointStore store = WaypointStore.current();
@@ -104,7 +119,8 @@ public class Waypoints extends Module {
 
     @EventTarget
     public void onRender3D(EventRender3D event) {
-        if (mc.player == null || mc.level == null) {
+        // UI 6: the Atlas HUD draws the markers
+        if (AtlasHudEntry.ui6() || mc.player == null || mc.level == null) {
             return;
         }
         Vec3 camera = WorldRender.cameraPos();

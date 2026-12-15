@@ -1,6 +1,9 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry;
+import com.mentalfrostbyte.jello.atlas.hud.AtlasHudPanelScreen;
+import com.mentalfrostbyte.jello.atlas.hud.HudSettings;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
@@ -102,6 +105,9 @@ public class MiniMap extends Module {
     private final BooleanSetting north = new BooleanSetting("North", "Marks north on the edge", false);
     private final BooleanSetting coordinates = new BooleanSetting("Coordinates", "Your coordinates under the map", false);
 
+    /** MiniMap 2 (UI 6, drawn by the Atlas HUD): its options, saved with this module's. */
+    private final HudSettings atlas = new HudSettings();
+
     /** The 10x10 window's chunk images (the empty-map colour where none), rows world X, columns world Z. */
     private final ByteBuffer image = BufferUtils.createByteBuffer(this.field23715 * 16 * this.field23715 * 16 * 3);
     private static final ByteBuffer EMPTY_CHUNK = BufferUtils.createByteBuffer(768);
@@ -138,7 +144,24 @@ public class MiniMap extends Module {
         this.registerSetting(this.players);
         this.registerSetting(this.north);
         this.registerSetting(this.coordinates);
+        // UI 6 replaces these with the MiniMap 2 options
+        for (var old : List.of(this.shape, this.rotate, this.zoom, this.route, this.waypoints, this.north, this.coordinates)) {
+            old.setHidden(AtlasHudEntry::ui6);
+        }
+        this.atlas.all().forEach(this::registerSetting);
         HudRegistry.register(this.hudElement);
+    }
+
+    public HudSettings atlas() {
+        return this.atlas;
+    }
+
+    public ModuleHudElement hudElement() {
+        return this.hudElement;
+    }
+
+    public boolean showsOtherPlayers() {
+        return this.players.getCurrentValue();
     }
 
     public static void method16503(ByteBuffer buff) {
@@ -173,6 +196,19 @@ public class MiniMap extends Module {
             return;
         }
         int key = event.getKey();
+        if (AtlasHudEntry.ui6()) {
+            if (mc.gui.screen() != null) {
+                return;
+            }
+            if (this.zoomIn.isBound() && this.zoomIn.getKey().getValue() == key) {
+                this.atlas.zoomStep(1);
+            } else if (this.zoomOut.isBound() && this.zoomOut.getKey().getValue() == key) {
+                this.atlas.zoomStep(-1);
+            } else if (this.atlas.options.isBound() && this.atlas.options.getKey().getValue() == key) {
+                AtlasHudPanelScreen.open(null);
+            }
+            return;
+        }
         float value = this.zoom.getCurrentValue();
         if (this.zoomIn.isBound() && this.zoomIn.getKey().getValue() == key) {
             this.zoom.setCurrentValue(Math.min(this.zoom.getMax(), value + ZOOM_STEP));
@@ -183,7 +219,7 @@ public class MiniMap extends Module {
 
     @EventTarget
     public void onTick(EventUpdate event) {
-        if (this.isEnabled() && mc.player != null && mc.level != null) {
+        if (this.isEnabled() && !AtlasHudEntry.ui6() && mc.player != null && mc.level != null) {
             this.field23707++;
             if ((double) field23708 < mc.player.getY() && mc.player.onGround()) {
                 field23708 += 0.5F;
@@ -255,7 +291,7 @@ public class MiniMap extends Module {
     @EventTarget
     @HigherPriority
     public void onRender2D(EventRender2DOffset event) {
-        if (this.isEnabled() && mc.player != null && mc.level != null) {
+        if (this.isEnabled() && !AtlasHudEntry.ui6() && mc.player != null && mc.level != null) {
             if (this.field23704 != null) {
                 if (!HudState.isDebugOpen()) {
                     if (!HudState.isHudHidden() && this.hudElement.isShown()) {
