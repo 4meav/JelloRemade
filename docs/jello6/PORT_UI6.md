@@ -2,7 +2,7 @@
 
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
-**Status: inventory only.** Porting waits for j6-ui-engine's style system (two token sets and `JelloUi.style()`)
+**Status: inventory and P1-P3 baselines.** Porting waits for j6-ui-engine's style system (two token sets and `JelloUi.style()`)
 to reach main. On `446fc000` there is no `JelloUi` yet; the engine branch has `990f497f` (the UI 5 / UI 6 toggle
 and Glass Tinted), not merged.
 
@@ -35,7 +35,7 @@ HUD first (P1-P3), then the ClickGUI (P4), then the rest. Size: S under ~150 lin
 | 2 | TabGUI | `module/impl/gui/jello/TabGUI`, `tabgui/Class8224` | M |
 | 3 | ActiveMods | `module/impl/gui/jello/ActiveMods` | M |
 | 4 | KeyStrokes | `module/impl/gui/jello/KeyStrokes` | M |
-| 5 | CPS counter | `module/impl/gui/jello/CPSCounter` | S |
+| 5 | CPS counter (Jello Legit only) | `module/impl/gui/jello/CPSCounter` | S |
 | 6 | Compass | `module/impl/gui/jello/Compass` | S |
 | 7 | Info HUD with its player model | `module/impl/gui/jello/InfoHUD`, `InfoHudPlayerModel` | M |
 | 8 | Server info | `module/impl/gui/jello/ServerInfoHUD` | S |
@@ -54,7 +54,7 @@ HUD first (P1-P3), then the ClickGUI (P4), then the rest. Size: S under ~150 lin
 | 16 | PvP boxes (13 modules, one shared element) | `module/impl/gui/pvp/*` | M |
 | 17 | PvP combat boxes and Mouse strokes | `module/impl/combat/pvp/PvpHudElement`, `MouseStrokes` | M |
 | 18 | Bedwars HUD, Block info | `module/impl/misc/hypixel/BedwarsHudElement`, `module/impl/player/qol/BlockInfoElement` | S |
-| 19 | Path progress and guide arrow | `pathing/hud/PathProgressElement`, `GuideArrowElement` | S |
+| 19 | Path progress card (Classic only: the status pill replaces it in Jello) and guide arrow | `pathing/hud/PathProgressElement`, `GuideArrowElement` | S |
 | 20 | Block count (BlockFly), Murderer card, TNT countdown label, DVD logo | `module/impl/movement/BlockFly`, `module/impl/misc/Murderer`, `module/impl/combat/pvp/TntCountdown`, `module/impl/render/DVDSimulator` | S |
 | 21 | Music HUD: now-playing card, spectrum bars, chat offset; music particles | `managers/MusicManager` (draw handlers only), `module/impl/gui/jello/MusicParticles` | M |
 | 22 | Rear-view frame | `module/impl/gui/jello/RearView` (the frame; the view itself is `visuals/RearViewRenderer`) | S |
@@ -108,6 +108,23 @@ HUD first (P1-P3), then the ClickGUI (P4), then the rest. Size: S under ~150 lin
 | 45 | Credits | `gui/impl/jello/ingame/options/CreditsScreen` | S |
 | 46 | Snake and Bird mini-games | `gui/impl/jello/ingame/SnakeGameScreen`, `BirdGameScreen`, `buttons/snake/*` | M |
 
+## Baseline scenes (old renderer)
+
+One capture scenario per group in `tests/visual/scenarios/`, for shooting the same scene again after a port
+(1920x1080, GUI scale 2). The extra commands they use are in `debug/capture/PortCommands`.
+
+| Scenario | Rows |
+|---|---|
+| `ui6port-hud.txt` | 1-4, 6-10 |
+| `ui6port-elements.txt` | 11-14 |
+| `ui6port-cards.txt` | 15 |
+| `ui6port-legit.txt` | 5, 16-18, 19 (guide arrow), 20 (TNT countdown) |
+| `ui6port-misc.txt` | 20-22 |
+| `ui6port-editor.txt` | 23 |
+
+The music HUD and the Murderer card are filled with fixed test values (no server or network). The sky behind each
+shot is the harness backdrop. Clock, FPS, memory and playtime readouts differ from run to run.
+
 ## Not ported by this lane
 
 **Owned by other sessions**
@@ -157,3 +174,6 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
    scale. A ported screen would grow for those players unless the engine keeps the old size.
 2. **Skins** (row 44) may count as cosmetics (network-client). Listed here until told otherwise.
 3. **HUD stack.** During P1-P2 old and new HUD modules share the screen, so both stacks must use the same offsets.
+4. **Guide arrow.** The old renderer shows only the distance: the arrow's triangles are wound the way the compat
+   layer culls (`pathing/hud/GuideArrowElement`). The port should draw the arrow, so this one will not match the
+   baseline.

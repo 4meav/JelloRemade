@@ -1,0 +1,67 @@
+# UI 6 port, P2 (docs/jello6/PORT_UI6.md row 15): target card, danger radar, durability halo, spawn-proofing chip.
+# Run at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+cmd /difficulty easy
+frames 20
+backdrop true
+run 1000
+frames 2
+
+# Target card: a villager under the crosshair (tall enough for a level view).
+enable TargetCard
+cmd /summon minecraft:villager 0.5 80 3.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}
+sleep-real 2000
+run 3000
+frames 2
+capture target_card
+disable TargetCard
+cmd /kill @e[type=minecraft:villager]
+sleep-real 1500
+run 4000
+
+# Danger radar: a zombie, another player and loose items around.
+enable DangerRadar
+cmd /summon minecraft:zombie 5.5 80 6.5 {NoAI:1b,Silent:1b}
+cmd /summon minecraft:creeper -6.5 80 2.5 {NoAI:1b,Silent:1b}
+fakeplayer Alex -3.5 80 9.5 180
+sleep-real 2000
+run 4000
+frames 2
+capture danger_radar
+disable DangerRadar
+cmd /kill @e[type=!minecraft:player]
+run 4000
+
+# Durability halo: worn armour and tool.
+cmd /item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=150]
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate[minecraft:damage=500]
+cmd /item replace entity @s armor.legs with minecraft:golden_leggings[minecraft:damage=40]
+cmd /item replace entity @s armor.feet with minecraft:leather_boots[minecraft:damage=20]
+cmd /item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe[minecraft:damage=1450]
+enable DurabilityHalo
+sleep-real 1500
+clear-chat
+run 2500
+frames 2
+capture durability_halo
+disable DurabilityHalo
+cmd /clear @s
+run 4000
+
+# Spawn-proofing chip: holding a torch next to a dark floor.
+cmd /fill 2 79 2 8 79 8 minecraft:stone
+cmd /fill 2 83 2 8 83 8 minecraft:stone
+cmd /item replace entity @s weapon.mainhand with minecraft:torch 32
+enable SpawnProofing
+sleep-real 3000
+clear-chat
+run 3000
+frames 2
+capture spawn_proofing
+quit

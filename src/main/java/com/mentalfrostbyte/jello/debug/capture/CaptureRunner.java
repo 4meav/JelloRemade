@@ -635,7 +635,12 @@ public final class CaptureRunner {
                 pc = lines.size();
                 return false;
             }
-            default -> throw new UnsupportedOperationException(cmd + " is not supported in the new client yet");
+            default -> {
+                if (!PortCommands.execute(cmd, arg)) {
+                    throw new UnsupportedOperationException(cmd + " is not supported in the new client yet");
+                }
+                return false;
+            }
         }
     }
 
