@@ -5,26 +5,27 @@ resolution, laid out in logical units that follow Minecraft's GUI scale**. It si
 GL-compat layer); nothing of the old UI was changed except two lines that hide its watermark and coordinates while the UI 6 HUD
 proof is on.
 
-Package: `com.mentalfrostbyte.jello.ui6`. Design tokens: `src/main/resources/assets/sigma/ui6/tokens.json`.
+Package: `com.mentalfrostbyte.jello.ui6`. Design tokens, one file per style:
+`src/main/resources/assets/sigma/ui6/tokens.json` (Jello 6) and `tokens-jello5.json` (Jello 5), section 8.
 Shaders: `assets/sigma/shaders/core/ui6*.{vsh,fsh}`, `shaders/include/ui6_*.glsl`.
 
-## 1. Status of this foundation (milestone M1)
+## 1. Status
 
 | Piece | State |
 |---|---|
 | Scale model (`Ui6Scale`) | Done. Keeps the old Jello size on GUI scale Auto, follows an explicit GUI scale, `-Dsigma.ui6.scale` override, logical pointer position. |
-| SDF primitives (`Ui6Canvas`): rounded rect with border, circle, ring, line, soft shadow, rounded image | Done. Drawn at physical resolution through 26.3 render pipelines. |
-| Text (`Ui6Font`) | Done. The bundled TTFs, rasterised per physical pixel size into atlas pages, kerning, ellipsis fitting. No MSDF yet. |
-| Backdrop blur and glass (`Ui6Backdrop`, `Canvas.glass`) | Done. Dual Kawase on the world, tint + saturation + lit edge. World only; see 6.3. |
+| SDF primitives (`Ui6Canvas`): rounded rect with border, circle, ring, line, arc, rounded triangle, dashed polyline, gradient, soft shadow, rounded image and texture | Done. Drawn at physical resolution through 26.3 render pipelines. |
+| Text (`Ui6Font`) | Done. The bundled TTFs, rasterised per physical pixel size into atlas pages, kerning, ellipsis fitting, wrapping. No MSDF. |
+| Backdrop blur and glass (`Ui6Backdrop`, `Canvas.glass`) | Done. Dual Kawase on the world, or on everything drawn so far in a screen (one layer per frame). |
 | Layout (`Ui6Node`) | Done. Row/column, gap, padding, align, justify, fixed/fill/fit. |
 | Springs (`Ui6Anim`) | Done. Keyed springs on any float, length or colour, on the existing `Spring`. |
 | Tokens, runtime accent (`Ui6Tokens`, `Ui6Theme`) | Done. Accent eases to any colour, derived hover/pressed/soft, accent from artwork. |
-| Input and hit-testing (`Ui6Input`) | Done for pointer click, hover, press, Tab focus, Enter/Space. No drag, scroll or text entry yet. |
-| Proof | HUD (watermark + coordinates) and a sample screen. Dev keys F9 / F10. |
+| Input and hit-testing (`Ui6Input`) | Done. Hover, press, click, double and right click, drag, wheel, clip, keyboard focus, text entry, Escape routing. |
+| Widget kit (`ui6.widgets`) | Done. See section 16. |
+| Styles: Jello 5 / Jello 6, switchable live | Done. See section 8. |
 
-**Not run in a game yet.** The task forbade launching the client (another lane was recording it). What was checked instead:
-the whole project compiles (`gradlew compileJava`), and every UI 6 shader was compiled with a real GLSL compiler (shaderc,
-through LWJGL's own binding, outside the game). How the proof *looks* is unverified: expect small visual fixes on the first run.
+The HUD proof, the sample screen, the switch and the widget gallery have been run in the game and checked with Minecraft's own
+screenshots (`tests/visual/scenarios/ui6-*.txt`).
 
 ## 2. What it fixes
 
@@ -58,16 +59,17 @@ through LWJGL's own binding, outside the game). How the proof *looks* is unverif
 | `ui6` | `Ui6` (init), `Ui6Scale`, `Ui6Color`, `Ui6Tokens`, `Ui6Theme`, `GlassStyle`, `ShadowStyle` |
 | `ui6.gfx` | `Ui6Canvas` (the painter), `Ui6Pipelines`, `Ui6Element`, `Ui6Texture`, `Ui6Backdrop`, `Ui6Gc` |
 | `ui6.text` | `Ui6Font` |
-| `ui6.layout` | `Ui6Node` |
+| `ui6.layout` | `Ui6Node`, `Ui6Rect` |
 | `ui6.anim` | `Ui6Anim` |
 | `ui6.input` | `Ui6Input` |
-| `ui6.widgets` | `Ui6Widgets` (card, button) |
+| `ui6.widgets` | the widget kit (section 16) |
 | `ui6.hud` | `Ui6Hud` (the proof element) |
-| `ui6.dev` | `Ui6SampleScreen`, `Ui6Dev` (F9 / F10) |
+| `ui6.dev` | `Ui6SampleScreen`, `Ui6GalleryScreen`, `Ui6Dev` (F9 / F10) |
 
-Entry point: `Ui6.init()` (called from `SigmaMod.onInitializeClient`). It registers the HUD element and one world-pass listener.
-No mixin was added: the glass capture uses the existing `SigmaFrame` world-pass hooks, the HUD uses Fabric's
-`HudElementRegistry`, the dev keys go through `DevKeys`.
+Entry point: `Ui6.init()` (called from `SigmaMod.onInitializeClient`). It registers the HUD elements and one world-pass listener.
+The world backdrop uses the existing `SigmaFrame` world-pass hooks, the HUD uses Fabric's `HudElementRegistry`, the dev keys
+go through `DevKeys`. One mixin, `mixin/gui/GuiRendererUi6Mixin`, takes the GUI's blur step over when a screen asked for a
+glass layer (5.5).
 
 ## 4. The scale model
 
@@ -140,7 +142,21 @@ All coordinates and sizes are logical units. The canvas has `push/pop`, `transla
 | `shadow(x, y, w, h, radius, ShadowStyle)` | Gaussian soft shadow (CSS `box-shadow` semantics: blur/2 = sigma, offset, spread), cut away inside the box so it never shows through a translucent card. |
 | `image(Ui6Texture, x, y, w, h, radius, Fit, tint)` | Mipmapped texture clipped to a rounded box; `COVER`, `CONTAIN`, `STRETCH`. |
 | `glass(x, y, w, h, radius, GlassStyle)` | Shadow, blurred backdrop, saturation, tint, lit edge. |
+| `gradient(x, y, w, h, radius, tl, tr, br, bl)`, `gradientV`, `gradientH` | Rounded box with a colour at each corner. |
+| `arc(cx, cy, radius, width, startDeg, sweepDeg, color)` | An arc with round ends, clockwise from 12 o'clock (progress rings, spinners). |
+| `triangle(x0, y0, x1, y1, x2, y2, round, color)` | A triangle with rounded corners (markers, play glyphs). |
+| `polyline(float[] xy, width, dash, gap, color)` | A path of round-capped segments, dashed when `dash > 0`. |
+| `texture(view, sampler, u0, v0, u1, v1, x, y, w, h, radius, tint)` | Any GPU texture (a player skin, a map tile) clipped to a rounded box. |
+| `beginGlassLayer()` | Glass drawn after this call blurs the UI below it too (5.5). |
 | `text(font, string, x, y, size, colour[, align])` | A line of text; `y` is the top of the line box. |
+| `glow(x, y, w, h, radius, blur, color)` | A soft glow over and around a box: the old `shadowPNG` look behind text and images. |
+| `textGlow(font, string, x, y, size, color, blur, align)` | A soft halo in the shape of the letters (the old blurred fonts). Draw it, then the text. |
+| `item(stack, x, y, size[, count])` | A vanilla item with durability bar (and count) in a logical square. |
+| `entity(entity, x, y, w, h, yaw, pitch)`, `model(renderState, boxHeight, x, y, w, h)` | An entity's model standing in a logical rect. |
+| `textWidth`, `lineHeight`, `fit`, `wrap` | Text measurement in this canvas's units. Use these, not `Ui6Font`'s, when the canvas has a density. |
+
+**Density.** `new Ui6Canvas(graphics, density)` makes one canvas unit `density` logical units. The design boards are 1280 x 720,
+so a screen with density 1.5 uses the board's pixel values as they are.
 
 How edges are made: the fragment shader evaluates the signed distance of the pixel centre to the rounded box and ramps the
 coverage over one framebuffer pixel. At integer logical coordinates and an integer scale an edge falls on the pixel grid and is
@@ -149,6 +165,9 @@ crisp. The border is composited over the fill with premultiplied alpha, so fill 
 Clipping: `clip` is intersected with the current clip. Axis-aligned quads are clipped **exactly** on the CPU (the local
 coordinates, atlas and backdrop uv are adjusted with the new corners). Rotated lines cannot be, so they go out as their own
 element with a scissor rounded outwards to whole GUI units.
+
+Items and models are vanilla GUI drawing: the canvas submits what it has, draws them with its clip as the scissor, and goes
+on, so order is kept. Their rect follows the canvas transforms; they cannot fade (they show from half opacity).
 
 ### 5.3 Text
 
@@ -159,11 +178,14 @@ element with a scissor rounded outwards to whole GUI units.
   packed. One set of pages per (font, pixel size); at most 40 sizes alive, least recently used dropped (their pages are freed a
   second later, see `Ui6Gc`).
 - Drawing is 1:1: the pen position is snapped to whole pixels, so there is no resampling at rest. While the canvas is scaled
-  (a spring animating a scale) glyphs are drawn scaled with bilinear sampling instead, so animations are smooth.
+  (a spring animating a scale) glyphs are drawn scaled with bilinear sampling instead, so animations are smooth. Past a
+  scale of 1.1 they are rasterised for the scaled size (in quarter steps), so zoomed text (`scaleAbout`) stays sharp.
 - Layout is advance widths plus kerning (Java2D layout of each pair). `width`, `lineHeight`, `ascent`, `fit` (ellipsis) are in
   logical units and touch no GPU state, so layout can run anywhere. `y` of `text` is the top of the line box (`ascent + descent`).
-- Not yet: MSDF (needed for text rotated or scaled far beyond its size, such as a zoomable map), LCD sub-pixel, hinting,
-  right-to-left shaping, emoji.
+- No MSDF: every size a screen asks for is rasterised at its exact pixel size, which the widgets and the boards need. MSDF would
+  only pay off for text that is rotated or zoomed continuously (map labels under a smooth zoom); until then quantise such
+  sizes to a few steps.
+- Not yet: LCD sub-pixel, hinting, right-to-left shaping, emoji.
 
 ### 5.4 Images
 
@@ -182,8 +204,11 @@ inside a render pass) the canvas draws a quiet placeholder.
   launcher's gradient), a lit ring inside the edge and a thin highlight along the top edge; the shadow is drawn first.
 - **Fallbacks:** with no world (title screen), or on the first frame, or if the capture failed, the glass is a frosted tint (the
   tint colour, mostly opaque, with the same border and shadow).
-- The backdrop is the **world only**. A glass card does not blur other UI behind it, and two glass cards over each other do not
-  blur each other.
+- By default the backdrop is the **world only**. In a screen, `canvas.beginGlassLayer()` asks for a second blur of everything
+  drawn before the call, and glass drawn after it samples that: a dialog or a sheet over a list. It uses vanilla's one GUI blur
+  per frame (`blurBeforeThisStratum`), so it returns false when something (a vanilla screen background, another layer) already
+  took it; glass then falls back to the world blur. One layer per frame, in screens only (the HUD has no strata to blur). Two
+  glass cards in the same layer do not blur each other.
 
 ## 6. 26.3 rendering notes and limits that were hit
 
@@ -217,77 +242,140 @@ The sample screen builds its tree every frame (about 30 nodes), which is cheap; 
 Reuses `gui.base.animations.Spring` (presets `SNAPPY`, `BOUNCY`, `GENTLE`, `QUICK`; fixed 240 Hz step; clock from `SigmaClock`, so
 capture runs get identical motion). `Ui6Anim` is a bag of springs keyed by `(id, slot)`: ask for `value01 / value / length / color`
 every frame with the value the property **should** have now. A spring is created already at its target (no animate-in from zero),
-retargeting keeps velocity (hover, un-hover, hover never jumps), colours animate per channel. The token names the springs
+retargeting keeps velocity (hover, un-hover, hover never jumps), colours animate per channel. `appear(id, slot, shown, params)`
+is the exception that starts at zero, for things that animate in (menus, dialogs, tooltips). The token names the springs
 (`Ui6Tokens.spring("quick")`).
 
 ### 7.3 Input and hit-testing (`Ui6Input`)
 
-Immediate mode, in logical units:
+Immediate mode, in the canvas's units. A `Ui6Screen` does the wiring; widgets ask:
 
-1. `beginFrame(pointerX, pointerY)` (`Ui6Scale.mouseX()/mouseY()` give logical pointer coordinates).
-2. Each widget calls `input.widget(id, x, y, w, h, focusable)` while drawing and gets `State(hovered, pressed, clicked, focused,
-   focusVisible)`.
-3. The screen forwards `mouseDown()`, `mouseUp()`, `keyPressed(event)` from its `Screen` callbacks.
+| Call | For |
+|---|---|
+| `widget(id, x, y, w, h, focusable)` | `State(hovered, pressed, clicked, focused, focusVisible, held, rightClicked, doubleClicked, pressedNow)` |
+| `block(id, x, y, w, h)` | A surface that swallows the pointer (a dialog's scrim). |
+| `pushClip(x, y, w, h)` / `popClip()` | What is outside cannot be hit (scroll areas). |
+| `scroll(id, x, y, w, h)`, `scrollSideways` | Wheel steps over this area this frame. |
+| `ownDrag(id)`, `takeDrag(id)`, `deltaX/Y()`, `pressX/Y()` | A slider keeps its drag; a scroll area takes a press over once it moves 6 units. |
+| `captureText(id)`, `keys()`, `typed()` | Text fields: while captured, the screen turns text input on and keys do not close it. |
+| `escapable(id)`, `escaped(id)` | Escape closes the topmost thing that registered (menu, dialog, field) before the screen. |
+| `focus(id)`, `clearFocus()` | Tab and Shift+Tab move through focusable widgets; Enter and Space click. |
 
 **Hit-testing.** The widget under the pointer ("hot") is decided at the start of the frame from the rectangles registered during
 the previous frame; of those containing the pointer, the **last registered (drawn last, topmost)** wins, so overlapping widgets
-never both react. The cost is one frame of latency. Press makes the hot widget active; releasing over it is a click. Tab and
-Shift+Tab move the focus through focusable widgets in drawing order (focus ring shows after keyboard use only), Enter and Space
-click the focused widget. Pass **root-space** rectangles, as the widget appears on screen.
+never both react. The cost is one frame of latency. Press makes the hot widget active; releasing over it is a click. Pass
+**root-space** rectangles, as the widget appears on screen.
 
-## 8. Theme, tokens and the runtime accent
+## 8. Styles, tokens and the runtime accent
 
-### 8.1 Tokens (`Ui6Tokens`)
+The UI 6 engine draws everything it is asked to draw, whatever the style. A **style** is only a look: a token set.
 
-`tokens.json` (schema `jello-tokens/1`) is read from the classpath; every accessor has a built-in fallback, so a bad edit cannot
-take the UI down. Groups: `scale`, `color`, `radius`, `spacing`, `shadow`, `font`, `type`, `glass`, `motion`.
+| Style | File (`assets/sigma/ui6/`) | Look |
+|---|---|---|
+| `JELLO6` (default) | `tokens.json` | the Jello 6 mockups: SF UI + Helvetica Neue, large radii, bright blurred glass, blue glow |
+| `JELLO5` | `tokens-jello5.json` | Jello 5.1: Helvetica Neue Light/Medium only, `#3B99FD`, square HUD panels, stronger blur, dark flat glass |
 
-| Token | Value (from today's Jello look) |
+The player picks it with **Jello UI style: Jello 5 / Jello 6** on the Jello options screen; it is saved as
+`jello6.style` in `sigma5/config.json` and applies on the next frame.
+
+### 8.1 Style API (`JelloUi`)
+
+| Call | |
 |---|---|
-| `color.accent` | `#3D99F6` Jello blue |
-| `color.card` / `color.panel` | `#FFFFFF` white card / `#F4F5F7` side panel |
-| `color.ink` | `#010101` (the near-black Jello uses for text) |
-| `radius.card` | 14 (control 10, glass 22, pill 9999) |
-| `font.body` / `font.title` | Helvetica Neue Light / SF UI Display Bold |
-| `type.*` | caption 12, body 14, bodyLarge 18, label 14 (SF UI Display Medium), title 22, headline 28, display 40 |
-| `glass.default / tinted / dark` | tint, tint strength, saturation, border width/alpha, radius, shadow |
-| `motion.spring.*`, `motion.ease.*`, `motion.duration.*` | springs as response + damping ratio, cubic beziers, seconds |
+| `JelloUi.style()` | `JelloUi.Style.JELLO5` or `JELLO6` |
+| `JelloUi.isUi6()` | true when the Jello 6 style is active (only for the rare difference tokens cannot express) |
+| `JelloUi.setStyle(style)` | switch and save |
+| `JelloUi.addStyleListener(Consumer<Style>)` | called on the render thread after a change, for things built from tokens and kept |
+| `JelloUi.glass()` / `isGlassTinted()` | the style's glass, clear or tinted as the player chose |
 
-Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alpha last; in code they become `0xAARRGGBB` ints).
+**Rules for screens and HUD code.** Take every colour, font, size, radius, shadow and glass from the active set. Read it
+while drawing: no token value in a `static final` field or cached in a constructor, or it will not follow a switch. For
+something that must be built once use `Ui6Tokens.derived("feature.key", () -> ...)` (kept per style) or a style listener.
+Need a token that is not there? Ask the ui engine session; it goes into **both** files under the same key (the log warns at
+start when the two files' keys differ).
 
-### 8.2 Runtime accent and glass tint (`Ui6Theme`)
+```java
+Ui6Palette p = ui.palette();                       // surface, ink, muted, field, ... of the active style
+int accent = Ui6Theme.accent();                    // live
+float radius = Ui6Tokens.radius("card");
+ShadowStyle shadow = Ui6Tokens.shadow("card");
+Ui6Font font = Ui6Context.medium();                // or Ui6Font.get("ui"), by token name
+Ui6Tokens.TypeStyle title = Ui6Tokens.type("title");
+c.glass(x, y, w, h, Ui6Tokens.glassRadius("default"), JelloUi.glass());
+float own = Ui6Tokens.number("hud.coords.centerX", 85);   // number / string / color(path, fallback) read any path
+```
 
-- `Ui6Theme.setAccent(rgb)` moves the accent: three channel springs (the `GENTLE` preset), so everything that reads `accent()`
-  while drawing eases to the new colour. `setAccentImmediate`, `resetAccent`.
-- Derived colours follow the live accent every call: `accentHover()` (lightened), `accentPressed()` (darkened), `accentSoft()`
-  (16% wash), `onAccent()` (white, or ink on a light accent).
+### 8.2 The token list
+
+Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alpha last; in code `0xAARRGGBB` ints).
+
+| Group | Keys | Read with |
+|---|---|---|
+| `color` | accent, accentHover, accentPressed, card, panel, scrim, ink, inkMuted, inkFaint, inkInverse, inkOnAccent, onDark, knob, tooltip, tooltipInk, divider, danger, success, warning, avatar[8], atlas (party, mapVignette, switchOff, portal, pink, teal, yellow, void, skyTop, skyMiddle, skyBottom, stageTop, stageBottom), studio (inkOnAccent, camera, focus, title, plane, path, music) | `Ui6Tokens.color(name)`, `colors(path, ...)`, `Ui6Theme.*` |
+| `palette.light / dark / glass` | surface, panel, field, ink, muted, faint, divider, hover, selected, track, raised, danger | `ui.palette()`, `Ui6Palette.light() / dark() / glass()` |
+| `radius` | control, card, glass, pill, button, field, surface, menu, row, checkbox, tooltip, badge, keycap, toast, segmented, chip (9999 = pill) | `Ui6Tokens.radius(name)` |
+| `spacing` | xs, sm, md, lg, xl, xxl | `spacing(name)` |
+| `size` | toggleWidth, toggleHeight, toggleKnob, check, sliderTrack, sliderKnob, sliderRing, chipHeight, menuRow, scrollbar, scrollbarHover, toastWidth, badgeHeight, keycapHeight, focusRing, fieldBorder, avatarRounding, tabLine, tooltipHeight | `size(name)` |
+| `shadow` | card, popover, glass, accent, knob, marker (dx, dy, blur, spread, color) | `shadow(name)` |
+| `font` | body, bodyMedium, title, ui, uiRegular (family, weight, file) | `Ui6Font.get(name)`, `font(name)` |
+| `type` | caption, body, bodyLarge, label, title, headline, display, micro, small, control, button, tab, field (font, size, line) | `type(name)` |
+| `glass` | default, tinted, dark, panel, scrim, sheet (tint, tintStrength, saturation, borderWidth, borderAlpha, radius, shadow, dimBright); backdrop.levels | `glass(name)`, `glassRadius(name)` |
+| `hud` | watermark (x, y, width, height, alpha); coords (look, format, font, size, color, shadow, shadowBlur, centerX, centerY, maxWidth, glass, padding, height) | `number / string / color` |
+| `motion` | spring.snappy / bouncy / gentle / quick (response, damping), ease.*, duration.* | `spring(name)` |
+
+Where the two differ most:
+
+| Token | Jello 6 | Jello 5 |
+|---|---|---|
+| `color.accent` | `#3D99F6` | `#3B99FD` |
+| `font.title` / `font.ui` | SF UI Display Bold / Medium | Helvetica Neue Medium / Light |
+| `type.title` / `headline` | 22 / 28 | 25 / 36 |
+| `radius` control, button, menu, row, toast | 10, pill, 12, 8, 14 | 8, 8, 5, 0, 0 |
+| `glass.default` | white 22%, saturation 1.5, lit 1 px edge, radius 22 | black 6%, square, no edge |
+| `glass.dark` | navy 55% | `#242424` 93% |
+| `glass.backdrop.levels` | 3 | 4 (the old radius 35 blur) |
+| `shadow.accent` | blue glow | none |
+
+The Jello 5 values come from the old renderer: accent from `ColorHelper.field27961`, text `#010101` and `#FEFEFE`, Helvetica
+Neue Light with Medium for headers, the square blurred HUD panels and TabGUI wash, radius 10 dialogs and 14 cards, the soft
+unoffset shadows, `#242424` 93% notifications.
+
+### 8.3 Runtime accent and glass tint (`Ui6Theme`)
+
+- The accent starts as the style's `color.accent`. `Ui6Theme.setAccent(rgb)` moves it: three channel springs (`GENTLE`), so
+  everything that reads `accent()` while drawing eases to the new colour; a style switch leaves such an accent alone.
+  `resetAccent` goes back to the style's. `setAccentImmediate`.
+- `accentHover()` / `accentPressed()` are the style's tokens, or lighter / darker shades of a caller's own accent;
+  `accentSoft()` is a 16% wash; `onAccent()` is white, or ink on a light accent.
 - `accentFromImage(BufferedImage)`: dominant hue weighted by saturation squared times brightness over a 48 x 48 sample, then
-  pulled into a readable range; a colourless cover gives the token accent. This is the hook for "accent from the playing song's
-  artwork": `Ui6Theme.setAccent(Ui6Theme.accentFromImage(cover))`. The sample screen's *Accent from image* button demonstrates it.
+  pulled into a readable range; a colourless cover gives the style's accent. This is the hook for "accent from the playing
+  song's artwork": `Ui6Theme.setAccent(Ui6Theme.accentFromImage(cover))`.
 - **Glass Tinted:** `Ui6Theme.glassTinted()` is the `glass.tinted` token with the live accent as the tint;
-  `Ui6Theme.glass()` is the clear glass. Wiring the old "Glass Tinted" setting is `setting ? Ui6Theme.glassTinted() : Ui6Theme.glass()`
-  at the call site of `canvas.glass(...)`; it needs no engine change.
+  `Ui6Theme.glass()` is the clear glass. The player picks with the "Glass Tinted" box on the Jello options screen
+  (`JelloUi.isGlassTinted()`); **draw glass surfaces with `JelloUi.glass()`**, which returns the right one.
 
 ## 9. How old and new UI coexist
 
 - The old UI keeps drawing through the compat layer exactly as before. UI 6 draws through its own pipelines into the same
   `GuiRenderState`, so both can appear in one frame in the order they are extracted.
-- **No global switch.** Each UI 6 screen or HUD element is opt-in behind its own flag. Today: the HUD proof is `Ui6Hud.isEnabled()`
-  (off by default); the sample screen opens only by dev key.
-- While the HUD proof is on, `Watermark.draw` (Jello branch) and `Coords.onRender2D` skip drawing (one condition each), so the
-  old and new watermark never overlap. Everything else in the old HUD (the stack of modules under the coordinates) keeps
-  drawing in the old units. Known limit: those old modules are stacked by `EventRender2DOffset` in raw pixels, so with UI 6's scale
-  they will not move with it until they are migrated (section 12).
-- UI 6 screens are plain `net.minecraft.client.gui.screens.Screen` subclasses, not `SigmaScreenHost` holders; they use the vanilla input
-  callbacks directly.
+- The style switch hides and swaps nothing. A screen moves to UI 6 once, and then looks like whichever style is chosen.
+- The UI 6 HUD draws the Jello watermark and coordinates for every player in a Jello mode; `Watermark.draw` (Jello branch)
+  and `Coords.onRender2D` skip their drawing (one condition each). `F9` flips it off in a dev launch, to compare with the old
+  drawing. The coordinates show only while the Coords module is on, as before.
+  Both follow the HUD editor: the watermark is its own element there (`sigma.watermark`, move / resize / hide), and the
+  coordinates keep their place in the module stack or wherever the player dragged them (`sigma.coords`). The `hud` tokens
+  give each style its look: Jello 5 the old bare text, Jello 6 a glass pill. Everything else in the old HUD keeps drawing
+  in the old units until it is migrated (section 12).
+- UI 6 screens extend `ui6.widgets.Ui6Screen` (a plain vanilla `Screen`, not a `SigmaScreenHost` holder), which feeds the
+  vanilla input callbacks into the widgets (section 16).
 - The two scale systems are independent: the old UI keeps `SigmaFrame.scaleFactor`; UI 6 has `Ui6Scale`.
 
 ## 10. The proof
 
 - **HUD:** watermark (the 2x PNG at 170 x 104, top left, centred when the debug overlay is open) and the coordinates line
-  (Helvetica Neue Light 18, centred at x = 85, vertical centre y = 99, 80% white with a soft shadow, comes to full strength and
+  (Helvetica Neue Light 18, centred at x = 85, vertical centre y = 109, 80% white with a soft shadow, comes to full strength and
   size while the player moves and fades back over about a second, shrinks to fit 150 wide), as `Watermark` and `Coords` draw them.
-  Off by default.
+  On in UI 6.
 - **Sample screen:** a glass card (tinted with the live accent) over the world with a title, text at 12 / 14 / 18 / 28, a rounded
   cover-fit image, live scale numbers (UI scale, GUI scale, framebuffer, logical size, accent), the primitives (circle, ring,
   pill, line, rounded square) and five buttons with spring hover and press (primary, glass, ghost, *Accent from image*, *Reset*).
@@ -300,13 +388,18 @@ Dev launch (`gradlew runClient`) or any launch with `-Dsigma.devKeys=true`:
 
 | Key | Action |
 |---|---|
-| **F9** | toggle the UI 6 HUD (watermark + coordinates). `-Dsigma.ui6.hud=true` starts it on. In a world. |
+| **F9** | override the UI 6 HUD (watermark + coordinates) on or off. `-Dsigma.ui6.hud=true\|false` does it at start. In a world. |
 | **F10** | open the sample screen; F10 or Esc closes it. From the world or the title screen. |
+| **Shift+F10** | open the widget gallery (every widget, live). |
 
 Scripted capture (no manual play, Minecraft's own screenshot read-back, dev only): `tests/visual/new-client-run.sh
 tests/visual/scenarios/ui6-proof.txt <width> <height> <guiScale> <out-dir>` creates a normal overworld (seed 4242), stands at a fixed
 spot and writes `hud-old.png` (UI 6 off), `hud-ui6.png` and `sample.png`. The capture runner gained `ui6 hud on|off`, `ui6 sample
-open|close`, `ui6 scale <n>` and `world <name> normal [seed=n] [creative]` for it.
+open|close`, `ui6 scale <n>` and `world <name> normal [seed=n] [creative]` for it. `ui6-toggle.txt` clicks the real options row and
+shoots the HUD and glass both ways (`ui6 ui 5|6`, `ui6 glass clear|tinted`). `ui6-gallery.txt` shoots the widget gallery and
+its overlays and drives it with real input: `ui6 gallery open|dialog|sheet|menu|toast|dark|close`, then `mouse x y` (window
+pixels) with `ui6 click [right]|down|up`, `ui6 wheel <n>`, `ui6 type <text>`, `ui6 key <code>` (`InputConstants.KEY_*`). Those
+input commands work on any UI 6 screen.
 
 Screenshot recipe, same layout at both sizes (both give the same on-screen size, the 4K one has four times the pixels):
 
@@ -378,32 +471,132 @@ The Rust launcher's `jello-ui` crate defines the same look in code: `style.rs` (
 - **Steps (later, not now):** (1) `tokens.rs` + a test that parses the shared file and checks every group exists; (2) replace constants in
   `style.rs` and `anim.rs` with reads from `Tokens`; (3) a CI check that formats the file (stable key order) so diffs stay readable.
 
-## 14. Left for M2 (and stubbed)
+## 14. Left to do
 
-- Text: MSDF for any zoom or rotation, text input widget (caret, selection, IME), multi-line wrapping, rich spans, emoji.
-- Shapes: per-corner radii, linear and radial gradient fills, inner shadow, dashed strokes, arcs and polylines (the Atlas map needs them),
-  rounded-corner clip masks.
-- Glass: blur of the drawn UI as well as the world (glass over glass), a captured backdrop for menus without a world, depth-aware blur.
-- Input: drag, scroll with inertia, wheel, right click, hover capture while dragging, gamepad focus.
-- Layout: wrap, scroll containers, aspect ratios, min/max sizes, animated layout.
-- Integration: a "Jello UI scale" setting driving `Ui6Scale`, the Glass Tinted option wired to `glassTinted()`, `Ui6Hud` registered with
-  `HudRegistry` so the HUD editor can place it, `EventRender2DOffset` in logical units.
+- Text: MSDF for continuous zoom or rotation, IME pre-edit display (committed text works, composition is not drawn), multi-line
+  text editing, rich spans, emoji.
+- Shapes: per-corner radii, radial gradients, inner shadow, rounded-corner clip masks (a scroll area clips square).
+- Glass: more than one layer per frame, a captured backdrop for menus without a world, depth-aware blur.
+- Input: gamepad focus. Scroll areas are vertical only.
+- Widgets: no virtualised grid, colour picker or key-bind capture yet; ask for them as screens need them.
+- Layout: wrap, aspect ratios, min/max sizes, animated layout.
+- Integration: a "Jello UI scale" setting driving `Ui6Scale`, `Ui6Hud` and the toasts registered with `HudRegistry` so the HUD
+  editor can place them, `EventRender2DOffset` in logical units.
 - Performance: retained element caching for static UI (a settled card could be one cached element), a per-frame element budget.
-- Stubbed or simplified in M1: glass saturation and tint are cheap approximations of the launcher's CSS glass; the focus ring is
-  a plain outline; the sample screen has no scrolling; the HUD coordinates' soft shadow is one offset copy, not a blurred glow.
 
 ## 15. File map
 
 | Path | What |
 |---|---|
 | `ui6/Ui6Scale.java` | scale model, logical pointer |
-| `ui6/Ui6Tokens.java`, `assets/sigma/ui6/tokens.json` | tokens |
+| `ui6/Ui6Tokens.java`, `assets/sigma/ui6/tokens.json`, `tokens-jello5.json` | tokens of the two styles |
 | `ui6/Ui6Theme.java` | accent, derived colours, glass styles |
 | `ui6/gfx/Ui6Canvas.java` | painter |
 | `ui6/gfx/Ui6Pipelines.java`, `Ui6Element.java`, `shaders/core/ui6*.{vsh,fsh}`, `shaders/include/ui6_*.glsl` | GPU side |
 | `ui6/gfx/Ui6Backdrop.java`, `ui6_kawase_*.fsh`, `ui6_glass.fsh` | glass |
 | `ui6/gfx/Ui6Texture.java`, `Ui6Gc.java` | images, deferred release |
 | `ui6/text/Ui6Font.java` | text |
-| `ui6/layout/Ui6Node.java`, `anim/Ui6Anim.java`, `input/Ui6Input.java`, `widgets/Ui6Widgets.java` | layout, springs, input, widgets |
+| `ui6/layout/Ui6Node.java`, `Ui6Rect.java`, `anim/Ui6Anim.java`, `input/Ui6Input.java` | layout, springs, input |
+| `ui6/widgets/*` | widget kit |
+| `ui6/JelloUi.java` | the style and the glass choice |
+| `mixin/gui/GuiRendererUi6Mixin.java` | the glass-over-UI blur |
 | `ui6/hud/Ui6Hud.java`, `ui6/dev/*` | proof |
 | edits in old code | `SigmaMod` (`Ui6.init()`), `DevKeys` (calls `Ui6Dev.onKey`), `Watermark` and `Coords` (skip while the proof is on) |
+
+## 16. Widget kit (`ui6.widgets`)
+
+Immediate mode: call a widget every frame with the value it should show, and take back the new value. There are no widget
+objects to keep, except `Ui6TextModel` (a field's text), `Ui6Toast`, and what `ui.state` keeps for you.
+
+```java
+public final class FriendsScreen extends Ui6Screen {
+    private final Ui6TextModel search = new Ui6TextModel().keyHint("/");
+    private boolean online = true;
+
+    public FriendsScreen() { super(Component.literal("Friends")); }
+
+    @Override protected float density() { return 1.5F; }          // draw in 1280 x 720 board pixels
+
+    @Override protected void draw(Ui6Context ui) {
+        ui.dimWorld(0.35F);
+        Ui6Widgets.surface(ui, 24, 24, 392, 648, 16);
+        Ui6TextField.draw(ui, "search", search, 44, 44, 352, 32, "Search players", Ui6Icon.SEARCH);
+        online = Ui6Controls.toggle(ui, "online", online, 44, 88);
+        if (Ui6Widgets.button(ui, "add", Ui6Icon.PLUS, "Add friend", 44, 124, 120, 32, Ui6Widgets.ButtonKind.PRIMARY)) { ... }
+    }
+}
+```
+
+- **Ids** are any object, unique on the screen and stable between frames: a string, or a record such as `new RowId(list, uuid)`.
+- **Coordinates** are design units (the screen's density), `x, y` the top-left corner.
+- **Order** is paint and hit order: later calls are on top. Menus, dialogs, tooltips and toasts go to the top layer by
+  themselves.
+
+### 16.1 Screen and context
+
+`Ui6Screen`: implement `draw(Ui6Context)`, optionally `density()`. It draws no background (call `ui.dimWorld(dim)` or fill your
+own), does not pause, and closes on Escape unless a menu, dialog or field takes it first.
+
+`Ui6Context` (`ui`): `canvas()`, `width()`, `height()`, `input`, `anim`, `palette()` / `setPalette`, `millis()`, `seconds()`,
+`state(id, factory)`, `overlay(draw)`, `menu()`, `tooltip(id, hovered, text)`, `dimWorld(dim)`, `cursor(type)`; fonts `medium()`,
+`regular()`, `light()`, `bold()`; `text`, `textMiddle`, `textWidth`, `paragraph`.
+
+`Ui6Palette`: `light()` (default), `dark()`, `glass()` (white ink over glass). Widgets take all colours from it and the accent
+from `Ui6Theme`.
+
+### 16.2 Controls
+
+| Call | Notes |
+|---|---|
+| `Ui6Widgets.button(ui, id, [icon,] label, x, y, w, h, kind)` -> clicked | Pill. `PRIMARY`, `SECONDARY`, `TONAL`, `DANGER`, `GLASS`, `GHOST`. `buttonWidth` fits one to its label. |
+| `Ui6Widgets.iconButton(ui, id, icon, x, y, size, kind)` | Rounded square. |
+| `badge(ui, label, x, centerY, color)`, `keycap(ui, key, x, centerY)` -> width | |
+| `divider(ui, x, y, w)`, `surface(ui, x, y, w, h, radius)` | A palette card with its shadow. |
+| `Ui6Controls.toggle / checkbox(ui, id, on, x, y)` -> on | Toggle 34 x 20, box 18. |
+| `radio(ui, id, selected, x, y)` -> clicked | |
+| `slider(ui, id, value, min, max, x, y, w)`, `verticalSlider(..., h)` -> value | Drag, click, arrow keys. |
+| `segmented(ui, id, labels, selected, x, y, w, h)`, `tabs(ui, id, labels, selected, x, y, h)` -> index | |
+| `chip(ui, id, label, count, selected, x, y)` -> clicked; `chipWidth(ui, label, count)` | |
+| `progress(ui, x, y, w, h, fraction)`, `progressRing(ui, cx, cy, r, width, fraction)`, `spinner(ui, cx, cy, r, width)` | |
+| `Ui6Icon.X.draw(canvas, cx, cy, size, color)` | Vector icons (search, close, check, chevrons, arrows, play, pause, user, pin, gear, trash ...). |
+
+### 16.3 Text field, menus, tooltips
+
+- `Ui6TextField.draw(ui, id, model, x, y, w, h, placeholder, icon)` -> true when the text changed. `Ui6TextModel`: `text`,
+  `setText`, `maxLength`, `accepts(filter)`, `keyHint("/")`, `submitted()` (Enter, this frame), `selectAll`, `selectedText`.
+  Caret, selection with mouse and keyboard, word jumps, clipboard.
+- `ui.menu().open(x, y, [width,] items)`, `close()`, `isOpen()`. `Ui6MenuItem.of([icon,] label, action)` with `.withHint("P")`,
+  `.asDanger()`, `.asChecked(on)`. For a context menu use `state.rightClicked()` and `ui.input.pointerX()/Y()`.
+- `Ui6Menu.dropdown(ui, id, options, selected, x, y, w, h)` -> the selected index.
+- `ui.tooltip(id, hovered, text)` after the widget it belongs to.
+
+### 16.4 Scrolling and lists
+
+```java
+Ui6Scroll scroll = Ui6Scroll.of(ui, "page");
+float offset = scroll.begin(ui, "page", x, y, w, h, contentHeight);
+// draw the content at y - offset
+scroll.end(ui);
+```
+
+Wheel, drag with fling, scrollbar; `scrollTo`, `reveal(top, bottom)`, `atBottom()`. Content outside is clipped and not clickable.
+
+`Ui6List.draw(ui, id, x, y, w, h, count, rowHeight, selected, (index, row, state, selected) -> { ... })` -> the clicked row or -1.
+Only visible rows are drawn. The list paints hover and selection (`Ui6List.highlight` does the same for your own rows); put
+buttons in rows with ids that include the item.
+
+### 16.5 Dialogs, sheets, toasts
+
+- `Ui6Dialog.show(ui, id, open, w, h, content, dismiss)` (centred) and `sheet(ui, id, open, w, content, dismiss)` (from the
+  right). **Call every frame**, with `open` false too, so they can animate out. `content` gets the panel's `Ui6Rect` (positions
+  are screen positions, so offset by it). Clicking the scrim or Escape runs `dismiss`. The screen behind is blurred (5.5).
+- `Ui6Toasts.show(new Ui6Toast(title).kicker(..).body(..).hint(..).icon(..)|art(..).action(label, primary, run).seconds(n).atBottom())`,
+  `dismiss(toast)`. One queue for the game: toasts show on the HUD, and on top of a `Ui6Screen` with working buttons. Render
+  thread only. At most 4; hovering stops the clock.
+
+### 16.6 Avatars and time
+
+- `Ui6Avatar.head(ui, skinTexture, x, y, size)`, `initials(ui, name, x, y, size)`, `status(ui, x, y, size, color)`,
+  `border(ui, x, y, size)` + `stackX(x, size, index)` for overlapping stacks.
+- `Ui6Timeline.scrubber(ui, id, position, duration, x, y, w, keys...)` -> the position (drag or click; keys are diamonds),
+  `ruler(ui, x, y, w, from, to, label)`, `playhead(canvas, x, top, bottom, color)`, `diamond(canvas, cx, cy, r, color)`.

@@ -1,0 +1,125 @@
+# Jello UI 6 widget gallery: every widget at rest, then each overlay, then real input (hover, type, drag, scroll).
+mode jello
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /tp @s 6.5 66 -7.5 135 8
+sleep-real 3000
+run 3000
+ui6 gallery open
+run 1800
+frames 3
+capture gallery
+ui6 gallery dialog
+run 1500
+frames 3
+capture gallery-dialog
+ui6 gallery open
+run 900
+ui6 gallery sheet
+run 1500
+frames 3
+capture gallery-sheet
+ui6 gallery open
+run 900
+ui6 gallery menu
+run 900
+mouse 900 480
+frames 3
+capture gallery-menu
+ui6 click
+run 600
+ui6 gallery toast
+run 1500
+mouse 0 0
+frames 3
+capture gallery-toast
+ui6 gallery close
+run 1200
+frames 3
+capture hud-toast
+ui6 gallery dark
+run 1500
+frames 3
+capture gallery-dark
+ui6 gallery open
+run 900
+# the search field: click, type, the list filters (pointer positions are window px; the screen draws 1.5 px per unit)
+mouse 960 183
+frames 3
+ui6 click
+frames 3
+ui6 type al
+frames 6
+# the zoom slider: press, drag, release
+mouse 270 432
+frames 3
+ui6 down
+frames 3
+mouse 420 432
+frames 3
+ui6 up
+frames 3
+# a toggle, a segment and a chip
+mouse 160 357
+frames 3
+ui6 click
+frames 3
+mouse 131 518
+frames 3
+ui6 click
+frames 3
+mouse 252 660
+frames 3
+ui6 click
+frames 3
+# hover the gear button for its tooltip
+mouse 150 267
+run 900
+frames 3
+capture gallery-input
+# dropdown: open it and pick the second option
+mouse 806 307
+frames 3
+ui6 click
+run 700
+mouse 806 411
+frames 3
+ui6 click
+run 700
+# the search field again: two backspaces bring every row back; then wheel the list and right-click a row
+mouse 960 183
+frames 3
+ui6 click
+frames 3
+ui6 key 42
+frames 2
+ui6 key 42
+frames 2
+mouse 960 700
+frames 3
+ui6 wheel -4
+run 900
+ui6 click right
+run 900
+mouse 0 0
+frames 3
+capture gallery-input2
+# Escape closes the menu, not the screen; then the dialog opens from its button and Escape closes that too
+ui6 key 41
+run 600
+mouse 1408 415
+frames 3
+ui6 click
+run 900
+frames 3
+capture gallery-input3
+ui6 key 41
+run 900
+mouse 0 0
+frames 3
+capture gallery-input4
+quit

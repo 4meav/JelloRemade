@@ -12,7 +12,7 @@ import net.minecraft.client.input.KeyEvent;
  * {@code DevKeys}):
  * <ul>
  *     <li>{@code F9}: toggles the UI 6 HUD proof (watermark and coordinates).</li>
- *     <li>{@code F10}: opens the sample screen, or closes it when it is open.</li>
+ *     <li>{@code F10}: opens the sample screen, or closes it when it is open; with Shift, the widget gallery.</li>
  * </ul>
  * Called first from {@code DevKeys.onKey}, which the keyboard mixin runs at the head of {@code KeyboardHandler.keyPress}.
  */
@@ -44,14 +44,14 @@ public final class Ui6Dev {
             return true;
         }
 
-        if (screen instanceof Ui6SampleScreen) {
+        if (screen instanceof Ui6SampleScreen || screen instanceof Ui6GalleryScreen) {
             mc.gui.setScreen(null);
             return true;
         }
 
         // Only from the world or the title screen, never on top of another screen the user is using.
         if (screen == null || screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
-            mc.gui.setScreen(new Ui6SampleScreen());
+            mc.gui.setScreen(event.hasShiftDown() ? new Ui6GalleryScreen() : new Ui6SampleScreen());
             return true;
         }
 

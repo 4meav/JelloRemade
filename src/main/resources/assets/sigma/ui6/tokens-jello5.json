@@ -1,0 +1,142 @@
+{
+  "$schema": "jello-tokens/1",
+  "version": 1,
+  "meta": {
+    "name": "Jello 5",
+    "note": "The Jello 5 style: the look of Jello 5.1. Lengths are logical units: 1 unit is 1 px at 1920x1080 and 100% UI scale. Colours are #RRGGBB or #RRGGBBAA (CSS order). The two style files have the same keys. docs/jello6/UI_ENGINE.md describes every group."
+  },
+  "scale": {
+    "designWidth": 1920,
+    "designHeight": 1080,
+    "referenceGuiScale": 2
+  },
+  "color": {
+    "accent": "#3B99FD",
+    "accentHover": "#29B8FF",
+    "accentPressed": "#2F86E0",
+    "card": "#FEFEFE",
+    "panel": "#F5F5F5",
+    "scrim": "#0000001A",
+    "ink": "#010101",
+    "inkMuted": "#01010199",
+    "inkFaint": "#01010166",
+    "inkInverse": "#FEFEFE",
+    "inkOnAccent": "#FEFEFE",
+    "onDark": "#FEFEFE",
+    "knob": "#FEFEFE",
+    "divider": "#00000024",
+    "danger": "#FF5555",
+    "success": "#72C95C",
+    "warning": "#FFAA55",
+    "tooltip": "#242424ED",
+    "tooltipInk": "#FEFEFE",
+    "atlas": { "party": "#72C95C", "mapVignette": "#00000047", "switchOff": "#CCCCCC", "portal": "#8E3FE0", "pink": "#E8508F", "teal": "#14998A", "yellow": "#D9A21B", "void": "#1C1C1C", "skyTop": "#3A3A3A", "skyMiddle": "#242424", "skyBottom": "#141414", "stageTop": "#2A2A2A", "stageBottom": "#1A1A1A" },
+    "studio": { "inkOnAccent": "#FFFFFF", "camera": "#F5B14A", "focus": "#FF9DBB", "title": "#A69BFF", "plane": "#4FD1C5", "path": "#6EE7A8", "music": "#E7D3AE" },
+    "avatar": ["#3B99FD", "#999999", "#444444", "#FFAA55", "#72C95C", "#29B8FF", "#FF5555", "#6F6FB0"]
+  },
+  "palette": {
+    "light": { "surface": "#FEFEFE", "panel": "#F5F5F5", "field": "#F0F0F0", "ink": "#010101", "muted": "#01010199", "faint": "#01010166", "divider": "#00000024", "hover": "#0000000D", "selected": "#0101010F", "track": "#E0E0E0", "raised": "#FEFEFE", "danger": "#FF5555" },
+    "dark": { "surface": "#242424", "panel": "#1C1C1C", "field": "#303030", "ink": "#FEFEFE", "muted": "#FEFEFE99", "faint": "#FEFEFE66", "divider": "#FFFFFF1A", "hover": "#FFFFFF12", "selected": "#FFFFFF1F", "track": "#444444", "raised": "#555555", "danger": "#FF5555" },
+    "glass": { "surface": "#242424ED", "panel": "#FEFEFE14", "field": "#FEFEFE1F", "ink": "#FEFEFE", "muted": "#FEFEFEB3", "faint": "#FEFEFE80", "divider": "#FEFEFE1F", "hover": "#FEFEFE14", "selected": "#FEFEFE4D", "track": "#FEFEFE33", "raised": "#FEFEFE4D", "danger": "#FF5555" }
+  },
+  "radius": {
+    "control": 8,
+    "card": 14,
+    "glass": 0,
+    "pill": 9999,
+    "button": 8,
+    "field": 6,
+    "surface": 10,
+    "menu": 5,
+    "row": 0,
+    "checkbox": 9999,
+    "tooltip": 4,
+    "badge": 4,
+    "keycap": 4,
+    "toast": 0,
+    "segmented": 8,
+    "chip": 9999
+  },
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "xxl": 32
+  },
+  "size": {
+    "toggleWidth": 34,
+    "toggleHeight": 20,
+    "toggleKnob": 16,
+    "check": 18,
+    "sliderTrack": 4,
+    "sliderKnob": 14,
+    "sliderRing": 0,
+    "chipHeight": 24,
+    "menuRow": 30,
+    "scrollbar": 4,
+    "scrollbarHover": 6,
+    "toastWidth": 290,
+    "badgeHeight": 18,
+    "keycapHeight": 20,
+    "focusRing": 2,
+    "fieldBorder": 1,
+    "avatarRounding": 0.08,
+    "tabLine": 2,
+    "tooltipHeight": 26
+  },
+  "shadow": {
+    "card": { "dx": 0, "dy": 2, "blur": 20, "spread": 0, "color": "#00000038" },
+    "popover": { "dx": 0, "dy": 4, "blur": 24, "spread": 0, "color": "#00000047" },
+    "glass": { "dx": 0, "dy": 0, "blur": 20, "spread": 0, "color": "#00000038" },
+    "accent": { "dx": 0, "dy": 0, "blur": 0, "spread": 0, "color": "#00000000" },
+    "marker": { "dx": 0, "dy": 1, "blur": 4, "spread": 0, "color": "#00000059" },
+    "knob": { "dx": 0, "dy": 1, "blur": 6, "spread": 0, "color": "#00000047" }
+  },
+  "font": {
+    "body": { "family": "Helvetica Neue", "weight": 300, "file": "helvetica-neue-light.ttf" },
+    "bodyMedium": { "family": "Helvetica Neue", "weight": 500, "file": "helvetica-neue-medium.ttf" },
+    "title": { "family": "Helvetica Neue", "weight": 500, "file": "helvetica-neue-medium.ttf" },
+    "ui": { "family": "Helvetica Neue", "weight": 300, "file": "helvetica-neue-light.ttf" },
+    "uiRegular": { "family": "Helvetica Neue", "weight": 300, "file": "helvetica-neue-light.ttf" }
+  },
+  "type": {
+    "caption": { "font": "body", "size": 12, "line": 1.3 },
+    "body": { "font": "body", "size": 14, "line": 1.35 },
+    "bodyLarge": { "font": "body", "size": 18, "line": 1.3 },
+    "label": { "font": "ui", "size": 14, "line": 1.2 },
+    "title": { "font": "title", "size": 25, "line": 1.2 },
+    "headline": { "font": "title", "size": 36, "line": 1.15 },
+    "display": { "font": "title", "size": 40, "line": 1.1 },
+    "micro": { "font": "ui", "size": 11, "line": 1.2 },
+    "small": { "font": "uiRegular", "size": 12, "line": 1.2 },
+    "control": { "font": "ui", "size": 14, "line": 1.2 },
+    "button": { "font": "ui", "size": 14, "line": 1.2 },
+    "tab": { "font": "ui", "size": 14, "line": 1.2 },
+    "field": { "font": "ui", "size": 14, "line": 1.2 }
+  },
+  "glass": {
+    "default": { "tint": "#000000", "tintStrength": 0.06, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass", "dimBright": false },
+    "tinted": { "tint": "#3B99FD", "tintStrength": 0.35, "saturation": 1.1, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass", "dimBright": false },
+    "dark": { "tint": "#242424", "tintStrength": 0.93, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass", "dimBright": false },
+    "scrim": { "tint": "#000000", "tintStrength": 0.1, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "none", "dimBright": false },
+    "sheet": { "tint": "#000000", "tintStrength": 0.1, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "none", "dimBright": false },
+    "panel": { "tint": "#FEFEFE", "tintStrength": 0.85, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass", "dimBright": false },
+    "backdrop": { "levels": 4 }
+  },
+  "hud": {
+    "watermark": { "x": 0, "y": 0, "width": 170, "height": 104, "alpha": 1.0 },
+    "coords": { "look": "text", "format": "{x} {y} {z}", "font": "body", "size": 18, "color": "#FEFEFECC", "shadow": "#00000012", "shadowBlur": 4, "centerX": 85, "centerY": 109, "maxWidth": 150, "glass": "none", "padding": 0, "height": 24 }
+  },
+  "motion": {
+    "spring": {
+      "snappy": { "response": 0.22, "damping": 1.0 },
+      "bouncy": { "response": 0.27, "damping": 0.62 },
+      "gentle": { "response": 0.28, "damping": 1.0 },
+      "quick": { "response": 0.12, "damping": 1.0 }
+    },
+    "ease": { "out": [0.22, 1.0, 0.36, 1.0], "spring": [0.34, 1.56, 0.64, 1.0], "standard": [0.25, 0.1, 0.25, 1.0] },
+    "duration": { "fast": 0.12, "normal": 0.22, "slow": 0.35 }
+  }
+}
