@@ -1,4 +1,5 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
 // Depth of field: a golden-angle disc gather, each sample weighted by whether its own blur reaches this pixel.
 uniform sampler2D Sampler0;
@@ -9,8 +10,8 @@ layout(std140) uniform DofInfo {
     vec4 Texel;  // 1 / width, 1 / height
 };
 
-in vec2 texCoord;
-out vec4 fragColor;
+layout(location = 0) in vec2 texCoord;
+layout(location = 0) out vec4 fragColor;
 
 float distanceAt(vec2 uv) {
     float d = texture(Sampler1, uv).r - Lens.z;

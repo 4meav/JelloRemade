@@ -429,6 +429,7 @@ public final class ReplayPlayback {
 					pipeline.addLast("replay_drop", new Drop());
 					Connection.configureInMemoryPipeline(pipeline, PacketFlow.CLIENTBOUND);
 					conn.configurePacketHandler(pipeline);
+					pipeline.addLast("replay_drop_packets", new DropPackets());
 				}
 			});
 
@@ -732,6 +733,21 @@ public final class ReplayPlayback {
 	}
 
 	/** Swallows everything written outbound on the replay channel. */
+	/**
+	 * Takes the viewer's packets before they are encoded: one the replay's protocol cannot encode (Fabric's channel
+	 * registration) would otherwise close the connection. Protocol changes pass through.
+	 */
+	private static final class DropPackets extends ChannelOutboundHandlerAdapter {
+		@Override
+		public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+			if (msg instanceof Packet<?>) {
+				promise.setSuccess();
+			} else {
+				ctx.write(msg, promise);
+			}
+		}
+	}
+
 	private static final class Drop extends ChannelOutboundHandlerAdapter {
 		@Override
 		public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {

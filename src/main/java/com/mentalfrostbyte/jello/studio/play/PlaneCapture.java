@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.multiplayer.JelloMultiplayerScreen;
 import com.mentalfrostbyte.jello.studio.StudioPaths;
+import com.mentalfrostbyte.jello.studio.buffer.BufferHud;
 import com.mentalfrostbyte.jello.studio.export.Overlay;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
@@ -26,13 +27,15 @@ import java.util.function.Consumer;
  * the Studio screen back.
  */
 public final class PlaneCapture {
-	/** Frames to let the screen's opening animation finish. */
-	private static final int SETTLE_FRAMES = 50;
+	/** Jello's screens open with timed animations: wait this long, and a few frames, before the picture. */
+	private static final long SETTLE_MS = 1500L;
+	private static final int SETTLE_FRAMES = 20;
 
 	private static @Nullable String screen;
 	private static @Nullable Screen back;
 	private static @Nullable Consumer<String> done;
 	private static int frames;
+	private static long openedAt;
 	private static boolean reading;
 
 	private PlaneCapture() {
@@ -60,6 +63,8 @@ public final class PlaneCapture {
 		back = returnTo;
 		done = whenDone;
 		frames = 0;
+		openedAt = System.currentTimeMillis();
+		BufferHud.dismiss(); // a toast still showing would be in the picture
 		try {
 			switch (name) {
 				case "atlas" -> SigmaScreenHost.open(new MapsScreen());
@@ -76,7 +81,7 @@ public final class PlaneCapture {
 	/** After a frame has been drawn completely, GUI included. */
 	public static void afterRender(Minecraft mc) {
 		String name = screen;
-		if (name == null || ++frames < SETTLE_FRAMES) {
+		if (name == null || ++frames < SETTLE_FRAMES || System.currentTimeMillis() - openedAt < SETTLE_MS) {
 			return;
 		}
 		screen = null;

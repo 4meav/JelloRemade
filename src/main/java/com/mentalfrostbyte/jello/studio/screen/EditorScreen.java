@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.studio.screen;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
+import com.mentalfrostbyte.jello.studio.StudioPrefs;
 import com.mentalfrostbyte.jello.studio.export.Exporter;
 import com.mentalfrostbyte.jello.studio.export.Overlay;
 import com.mentalfrostbyte.jello.studio.media.AudioTrack;
@@ -942,7 +943,14 @@ public final class EditorScreen extends StudioScreen {
 			at = this.tagRight(ui, "Roll " + String.format(Locale.ROOT, "%.1f", pose.roll()) + "°", at, y + 14.0F) - 8.0F;
 			this.tagRight(ui, Math.round(pose.fov()) + "° FOV", at, y + 14.0F);
 		}
-		this.tag(ui, timecode(t), x + 14.0F, y + h - 38.0F, TEXT);
+		StudioPrefs prefs = StudioPrefs.get();
+		float size = this.tagRight(ui, prefs.resolution + " · " + prefs.fps + " fps", x + w - 14.0F, y + h - 38.0F);
+		// The burned-in visualizer writes the song's name bottom left: the clock moves out of its way.
+		if (this.project.music != null && this.project.music.visualizer) {
+			this.tagRight(ui, timecode(t), size - 8.0F, y + h - 38.0F);
+		} else {
+			this.tag(ui, timecode(t), x + 14.0F, y + h - 38.0F, TEXT);
+		}
 	}
 
 	float tag(Ui ui, String label, float x, float y, int color) {

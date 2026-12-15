@@ -1,7 +1,9 @@
 package com.mentalfrostbyte.jello.studio.media;
 
 import com.mentalfrostbyte.jello.studio.export.Ffmpeg;
+import com.mojang.logging.LogUtils;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,6 +19,7 @@ import java.util.Map;
  * visualizer. Decoded once, in the background, by ffmpeg; without ffmpeg there is no waveform and no beats.
  */
 public final class AudioTrack {
+	private static final Logger LOGGER = LogUtils.getLogger();
 	private static final int RATE = 22050;
 	private static final int HOP = 512;
 	private static final int WINDOW = 1024;
@@ -149,6 +152,7 @@ public final class AudioTrack {
 			this.findBeats(s);
 			this.samples = s;
 		} catch (IOException | RuntimeException e) {
+			LOGGER.warn("Studio: cannot read the song {}", file.getFileName(), e);
 			this.failed = true;
 		}
 	}
@@ -206,7 +210,7 @@ public final class AudioTrack {
 				int n = 0;
 				for (double at = o; at < frames - 1; at += p) {
 					int i = (int) Math.round(at);
-					sum += Math.max(flux[i], Math.max(flux[Math.max(0, i - 1)], flux[i + 1]));
+					sum += Math.max(flux[i], Math.max(flux[Math.max(0, i - 1)], flux[Math.min(frames - 1, i + 1)]));
 					n++;
 				}
 				sum /= Math.max(1, n);

@@ -32,6 +32,7 @@ import java.util.Random;
 public final class StudioCapture {
 	private static boolean saving;
 	private static long waitingSince;
+	private static long reportedAt;
 	private static InstantReplay.@Nullable Saved saved;
 
 	private StudioCapture() {
@@ -40,6 +41,10 @@ public final class StudioCapture {
 	/** @return false when the command has to be asked again next frame (it is waiting for something). */
 	public static boolean run(Minecraft mc, String line) {
 		boolean finished = step(mc, line);
+		if (!finished && System.currentTimeMillis() - reportedAt > 5_000L) {
+			reportedAt = System.currentTimeMillis();
+			report(mc, line);
+		}
 		if (finished) {
 			waitingSince = 0L;
 		} else if (waitingSince == 0L) {
@@ -150,14 +155,7 @@ public final class StudioCapture {
 				}
 				return export.framesDone() >= export.frames() * part;
 			}
-			case "state" -> {
-				ReplayPlayback.Session s = ReplayPlayback.current();
-				Director director = Director.active();
-				Client.logger.info("[capture] studio state: screen={} level={} session={} reached={} time={} error={}",
-						mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName(), mc.level != null,
-						s != null, s == null ? -1 : s.reachedMs(), director == null ? -1 : director.time(),
-						director == null ? "" : director.error());
-			}
+			case "state" -> report(mc, line);
 			case "close" -> {
 				if (mc.gui.screen() != null) {
 					mc.gui.screen().onClose();
@@ -166,6 +164,17 @@ public final class StudioCapture {
 			default -> throw new UnsupportedOperationException("studio " + a[0]);
 		}
 		return true;
+	}
+
+	private static void report(Minecraft mc, String line) {
+		ReplayPlayback.Session s = ReplayPlayback.current();
+		Director director = Director.active();
+		Client.logger.info("[capture] studio state at '{}': screen={} level={} player={} session={} seeking={} reached={}/{} "
+						+ "director={} time={} ready={} planes={} error={}",
+				line, mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName(), mc.level != null,
+				mc.player != null, s != null, s != null && s.seeking(), s == null ? -1 : s.reachedMs(),
+				s == null ? -1 : s.durationMs(), director != null, director == null ? -1 : director.time(),
+				director != null && director.ready(), PlaneCapture.busy(), director == null ? "" : director.error());
 	}
 
 	private static EditorScreen editor(Minecraft mc) {

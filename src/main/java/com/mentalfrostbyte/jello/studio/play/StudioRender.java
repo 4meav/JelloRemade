@@ -118,7 +118,9 @@ public final class StudioRender {
 		RenderTarget hud = ((StudioTargetsAccessor) mc.gameRenderer).sigma$hud3DTarget();
 		return new TextureTarget[]{
 				new TextureTarget(label, width, height, main.getColorTexture().getFormat(), main.getDepthTexture().getFormat()),
-				new TextureTarget(label + " hand", width, height, hud.getColorTexture().getFormat(), hud.getDepthTexture().getFormat())
+				// The game's hand target keeps depth only, so it has no colour format to copy.
+				new TextureTarget(label + " hand", width, height, hud.getColorTexture() == null ? null : hud.getColorTexture().getFormat(),
+						hud.getDepthTexture().getFormat())
 		};
 	}
 
