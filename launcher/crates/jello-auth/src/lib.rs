@@ -28,7 +28,7 @@ mod types;
 pub use accounts::AccountStore;
 pub use auth::Authenticator;
 pub use config::{
-    AuthConfig, CLIENT_ID_ENV, Endpoints, MSA_SCOPE, PLACEHOLDER_CLIENT_ID,
+    AuthConfig, CLIENT_ID_ENV, DEFAULT_CLIENT_ID, Endpoints, MSA_SCOPE, PLACEHOLDER_CLIENT_ID,
 };
 pub use error::{AuthError, Result};
 #[cfg(any(windows, target_os = "macos"))]
