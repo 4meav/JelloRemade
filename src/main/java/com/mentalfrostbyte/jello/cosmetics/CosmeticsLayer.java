@@ -16,8 +16,8 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 
 /**
- * Draws the equipped hat, halo and wings on the local player (third person, the inventory, the Info HUD model) and
- * on the Wardrobe preview, which also gets the pet beside its feet. Everything is vertex-coloured geometry on the
+ * Draws the equipped hat, halo and wings on the players {@link CosmeticView} picks (the local player in third person, the
+ * inventory and the Info HUD model, previews, and other Jello users), and the pet beside a preview's feet. Everything is vertex-coloured geometry on the
  * white texture ({@link CosmeticModels}), opaque parts with entity cutout and see-through parts with entity
  * translucent (neither culls, so both sides of flat shapes show). Nothing is drawn with nothing equipped.
  */
@@ -42,7 +42,7 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
         PlayerModel model = this.getParentModel();
         float time = view.preview ? view.time : state.ageInTicks / 20.0F;
 
-        Cosmetic hat = CosmeticStore.equipped(CosmeticCategory.HATS);
+        Cosmetic hat = view.worn(CosmeticCategory.HATS);
         if (hat != null && state.headEquipment.isEmpty()) {
             poseStack.pushPose();
             model.root().translateAndRotate(poseStack);
@@ -52,7 +52,7 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
             poseStack.popPose();
         }
 
-        Cosmetic halo = CosmeticStore.equipped(CosmeticCategory.HALOS);
+        Cosmetic halo = view.worn(CosmeticCategory.HALOS);
         if (halo != null) {
             poseStack.pushPose();
             model.root().translateAndRotate(poseStack);
@@ -72,7 +72,7 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
             poseStack.popPose();
         }
 
-        Cosmetic wings = CosmeticStore.equipped(CosmeticCategory.WINGS);
+        Cosmetic wings = view.worn(CosmeticCategory.WINGS);
         if (wings != null && !state.chestEquipment.has(DataComponents.GLIDER)) {
             float spread;
             float flap;
@@ -80,7 +80,7 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
                 spread = view.wingSpread;
                 flap = spread * 0.18F * Mth.sin(time * 2.4F);
             } else {
-                spread = playerWingSpread();
+                spread = view == CosmeticView.PLAYER ? playerWingSpread() : view.wingSpread;
                 // Open: steady flaps; folded: a slow breath.
                 flap = spread * 0.32F * Mth.sin(time * 7.5F) + (1.0F - spread) * 0.03F * Mth.sin(time * 1.6F);
             }
@@ -94,7 +94,7 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
             poseStack.popPose();
         }
 
-        Cosmetic pet = CosmeticStore.equipped(CosmeticCategory.PETS);
+        Cosmetic pet = view.worn(CosmeticCategory.PETS);
         if (pet != null && view.preview) {
             // Beside the preview's feet (model y 24 is the ground), facing the same way as the player.
             poseStack.pushPose();

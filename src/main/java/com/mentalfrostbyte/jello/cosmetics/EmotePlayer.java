@@ -10,8 +10,8 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The emote the local player is playing, and the camera's swing out to the front view and back. Only this client
- * sees it (it bends the local model, nothing is sent). Moving, jumping, sneaking, attacking, using, getting hurt or
+ * The emote the local player is playing, and the camera's swing out to the front view and back. It bends the local
+ * model; when the player has joined Jello Network, the emote's name is also passed to it ({@link RemoteCosmetics}). Moving, jumping, sneaking, attacking, using, getting hurt or
  * pressing any key stops it ({@link #keyPressed}); timed emotes end by themselves. Times are real time, so an emote
  * plays smoothly whatever the tick rate.
  */
@@ -56,6 +56,7 @@ public final class EmotePlayer {
         startNanos = System.nanoTime();
         stopNanos = -1L;
         lastHurtTime = player.hurtTime;
+        RemoteCosmetics.emoteStarted(emote);
 
         if (VisualsHooks.camera != null) {
             // Freecam or FreeLook owns the camera: the emote plays without the swing.
@@ -189,7 +190,7 @@ public final class EmotePlayer {
 
     /**
      * After vanilla's {@code HumanoidModel.setupAnim}: bends the model into the emote's frame when the state is the
-     * local player's (or the Wardrobe preview's, which plays its own).
+     * local player's, a preview's or another Jello user's (those two play their own).
      */
     public static void apply(HumanoidModel<?> model, HumanoidRenderState state) {
         if (!CosmeticsClient.active()) {
@@ -202,7 +203,7 @@ public final class EmotePlayer {
         Emote emote;
         float time;
         float weight;
-        if (view.preview) {
+        if (view != CosmeticView.PLAYER) {
             emote = view.emote;
             time = view.emoteTime;
             weight = view.emoteWeight;
