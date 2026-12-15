@@ -76,6 +76,11 @@ public final class HudLook {
 
     /** The Jello 6 HUD card: dark glass with rounded corners, over its drop shadow. */
     public static void card(Ui6Canvas c, float x, float y, float width, float height) {
-        c.glass(x, y, width, height, Math.min(height / 2.0F, number("card.radius", 14.0F, 14.0F)), Ui6Tokens.glass("dark"));
+        c.glass(x, y, width, height, cardRadius(height), Ui6Tokens.glass("dark"));
+    }
+
+    /** The corner radius of {@link #card}. */
+    public static float cardRadius(float height) {
+        return Math.min(height / 2.0F, number("card.radius", 14.0F, 14.0F));
     }
 }
