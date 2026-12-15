@@ -135,7 +135,8 @@ public final class Ui6Texture {
     }
 
     private void upload(BufferedImage image) {
-        int levels = 32 - Integer.numberOfLeadingZeros(Math.max(this.width, this.height));
+        // Levels down to 1 px on the SHORTER side: a level with a zero dimension (1 x 0 for a wide picture) is refused.
+        int levels = 32 - Integer.numberOfLeadingZeros(Math.min(this.width, this.height));
         GpuTexture tex = RenderSystem.getDevice().createTexture(() -> "Jello UI 6 " + this.label,
                 GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_SRC,
                 GpuFormat.RGBA8_UNORM, this.width, this.height, 1, levels);

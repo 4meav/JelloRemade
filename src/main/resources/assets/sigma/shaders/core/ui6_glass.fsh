@@ -29,6 +29,9 @@ void main() {
     vec3 bg = texture(Sampler0, vUv).rgb;
     float luma = dot(bg, vec3(0.299, 0.587, 0.114));
     bg = mix(vec3(luma), bg, saturation);
+    // Bright worlds (snow, sky, sand) would leave light text on a pale card: pull bright backdrops down so the card keeps
+    // contrast. Darker backdrops are untouched.
+    bg *= 1.0 - 0.5 * smoothstep(0.45, 0.95, luma);
 
     // The tint is stronger at the top, like the launcher's glass gradient.
     float k = clamp(tintStrength * mix(1.3, 0.7, t), 0.0, 1.0);

@@ -14,6 +14,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * The proof HUD element on UI 6: Jello's watermark and the coordinates line, as {@code Watermark} and the {@code Coords} module
@@ -24,7 +30,7 @@ import net.minecraft.resources.Identifier;
  * {@link #isEnabled()}), so the two never overlap.
  *
  * <p>Same numbers as the old code: the watermark is 170 x 104 at the top left (centred when the debug overlay is open); the
- * coordinates are Helvetica Neue Light 18, centred at x = 85, the line's centre at y = 99, 80% white with a soft shadow; while the
+ * coordinates are Helvetica Neue Light 18, centred at x = 85, the line's glyph centre at y = 110, 80% white with a soft shadow; while the
  * player moves they come up to full strength and size, and they fade back over about a second when the player stands still.
  */
 public final class Ui6Hud {
@@ -40,8 +46,39 @@ public final class Ui6Hud {
     private static double lastY;
     private static double lastZ;
     private static boolean hasLast;
+    private static @Nullable Ui6Texture watermarkTexture;
+    private static boolean watermarkTried;
 
     private Ui6Hud() {
+    }
+
+    /**
+     * The watermark PNG with its baked-in faint dark halo (black, alpha up to 8%) removed: the old HUD never shows it (nearest
+     * sampling and its blending drop it), and a mipmapped copy would show it as a grey smudge around the letters.
+     */
+    private static @Nullable Ui6Texture watermark() {
+        if (!watermarkTried) {
+            watermarkTried = true;
+            try (InputStream in = Ui6Hud.class.getClassLoader().getResourceAsStream(WATERMARK)) {
+                if (in != null) {
+                    BufferedImage image = ImageIO.read(in);
+                    BufferedImage copy = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                    for (int y = 0; y < image.getHeight(); y++) {
+                        for (int x = 0; x < image.getWidth(); x++) {
+                            int p = image.getRGB(x, y);
+                            boolean halo = (p >>> 24) <= 24 && (p & 0xFFFFFF) < 0x303030;
+                            copy.setRGB(x, y, halo ? 0 : p);
+                        }
+                    }
+
+                    watermarkTexture = Ui6Texture.of("jello watermark", copy);
+                }
+            } catch (IOException | RuntimeException e) {
+                watermarkTexture = Ui6Texture.resource(WATERMARK);
+            }
+        }
+
+        return watermarkTexture;
     }
 
     /** Registers the HUD element once. Drawing is a no-op while disabled. */
@@ -78,7 +115,7 @@ public final class Ui6Hud {
 
             boolean debug = HudState.isDebugOpen();
             float watermarkX = debug ? c.rootWidth() * 0.5F - 85.0F : 0.0F;
-            Ui6Texture watermark = Ui6Texture.resource(WATERMARK);
+            Ui6Texture watermark = watermark();
             if (watermark != null) {
                 c.image(watermark, watermarkX, 0.0F, 170.0F, 104.0F, 0.0F, Ui6Canvas.Fit.STRETCH, 0xFFFFFFFF);
             }
@@ -91,7 +128,7 @@ public final class Ui6Hud {
         }
     }
 
-    /** The coordinates line of {@code Coords}: centred at x = 85, vertical centre at y = 99. */
+    /** The coordinates line of {@code Coords}: centred at x = 85; the old line's digits span y = 104 to 116 at rest. */
     private static void drawCoordinates(Ui6Canvas c, LocalPlayer player) {
         double x = player.getX();
         double y = player.getY();
@@ -114,12 +151,14 @@ public final class Ui6Hud {
         float width = font.width(text, style.size());
         float fit = Math.min(1.0F, 150.0F / Math.max(width, 1.0F));
         float centerX = 85.0F;
-        float centerY = 99.0F;
+        float centerY = 109.0F;
         float top = centerY - font.lineHeight(style.size()) * 0.5F;
 
         c.push();
         c.scaleAbout(fit * sizeScale, centerX, centerY);
-        c.text(font, text, centerX, top + 1.0F, style.size(), Ui6Color.withAlpha(0xFF000000, 0.5F * strength),
+        // The old text carries a blurred dark glow; there is no GPU text blur yet, so one faint offset copy stands in for it
+        // (a full-strength hard copy makes thin light text look grey).
+        c.text(font, text, centerX, top + 1.0F, style.size(), Ui6Color.withAlpha(0xFF000000, 0.15F * strength),
                 Ui6Canvas.Align.CENTER);
         c.text(font, text, centerX, top, style.size(), Ui6Color.withAlpha(0xFFFEFEFE, 0.8F * strength),
                 Ui6Canvas.Align.CENTER);

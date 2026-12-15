@@ -177,8 +177,10 @@ public final class Ui6SampleScreen extends Screen {
         c.roundRect(shapeNodes[2].x(), shapeNodes[2].y(), 80.0F, 40.0F, 9999.0F, Ui6Color.withAlpha(white, 0.2F), 1.0F, Ui6Color.withAlpha(white, 0.6F));
         c.line(shapeNodes[3].x() + 4.0F, shapeNodes[3].y() + 24.0F, shapeNodes[3].x() + 116.0F, shapeNodes[3].y() + 4.0F, 3.0F, white);
         c.roundRect(shapeNodes[4].x(), shapeNodes[4].y(), 40.0F, 40.0F, 10.0F, Ui6Theme.card());
-        c.text(ui, "Shapes are signed distance fields: sharp at any scale", shapeNodes[4].x() + 56.0F, shapeNodes[4].y() + 12.0F,
-                caption.size(), Ui6Color.withAlpha(white, 0.7F));
+        float noteX = shapeNodes[4].x() + 56.0F;
+        float noteW = root.x() + root.w() - pad - noteX;
+        c.text(ui, ui.fit("Shapes are distance fields: sharp at any scale", caption.size(), noteW), noteX,
+                shapeNodes[4].y() + 12.0F, caption.size(), Ui6Color.withAlpha(white, 0.7F));
 
         // Buttons.
         if (Ui6Widgets.button(c, this.input, this.anim, "primary", "Primary", buttonNodes[0].x(), buttonNodes[0].y(),
@@ -204,7 +206,12 @@ public final class Ui6SampleScreen extends Screen {
         }
 
         c.pop();
-        c.text(ui, "UI 6 sample   F10 closes", 16.0F, 12.0F, caption.size(), Ui6Color.withAlpha(white, 0.8F));
+        String hint = "UI 6 sample   F10 closes";
+        float hintX = Math.round(cx - ui.width(hint, caption.size()) * 0.5F);
+        float hintY = root.y() + root.h() + 22.0F;
+        float hintW = ui.width(hint, caption.size());
+        c.roundRect(hintX - 14.0F, hintY - 7.0F, hintW + 28.0F, 28.0F, 14.0F, Ui6Color.withAlpha(0xFF000000, 0.4F));
+        c.text(ui, hint, hintX, hintY, caption.size(), white);
     }
 
     private @Nullable BufferedImage accentSource() {
