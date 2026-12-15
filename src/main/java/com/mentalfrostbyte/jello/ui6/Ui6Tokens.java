@@ -11,24 +11,52 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
- * The design tokens, read from {@code assets/sigma/ui6/tokens.json} (the file the launcher is meant to read too).
+ * The design tokens of the two client styles: {@code assets/sigma/ui6/tokens.json} (Jello 6; the file the launcher is meant
+ * to read too) and {@code tokens-jello5.json} (Jello 5). Both files have the same keys. Every accessor reads the set of the
+ * <b>active style</b> ({@link JelloUi#style()}), so a style switch shows on the next frame; read tokens while drawing, never
+ * keep them in a field.
  *
- * <p>Every accessor takes a name from the file ({@code "shadow.card"} is {@code shadow(" card")}) and falls back to the
- * hard-coded Jello value when the file or the entry is missing, so a bad edit cannot take the UI down. Lengths are
- * logical units, colours {@code #RRGGBB} or {@code #RRGGBBAA}.
+ * <p>Accessors take a name from the file ({@code shadow("card")} is {@code shadow.card}). A missing entry falls back to the
+ * Jello 6 file and then to a built-in value, so a bad edit cannot take the UI down. Lengths are logical units, colours
+ * {@code #RRGGBB} or {@code #RRGGBBAA}.
  */
 public final class Ui6Tokens {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final String RESOURCE = "assets/sigma/ui6/tokens.json";
 
-    private static final Map<String, Object> CACHE = new ConcurrentHashMap<>();
-    private static volatile JsonObject root = load();
+    /** One style's file and what has been parsed from it. */
+    private static final class Sheet {
+        final String resource;
+        final Map<String, Object> cache = new ConcurrentHashMap<>();
+        volatile JsonObject root;
+
+        Sheet(String resource) {
+            this.resource = resource;
+            this.root = load(resource);
+        }
+    }
+
+    private static final Sheet JELLO6 = new Sheet("assets/sigma/ui6/tokens.json");
+    private static final Sheet JELLO5 = new Sheet("assets/sigma/ui6/tokens-jello5.json");
+    private static volatile Sheet active = JELLO6;
+
+    static {
+        checkKeys();
+    }
 
     private Ui6Tokens() {
+    }
+
+    /** Called by {@link JelloUi} when the style changes. */
+    static void use(JelloUi.Style style) {
+        active = style == JelloUi.Style.JELLO5 ? JELLO5 : JELLO6;
     }
 
     /** A font entry: {@code key} is the token name, {@code file} the TTF in {@code assets/sigma/gui/font/}. */
@@ -42,26 +70,65 @@ public final class Ui6Tokens {
         }
     }
 
-    private static JsonObject load() {
-        try (InputStream in = Ui6Tokens.class.getClassLoader().getResourceAsStream(RESOURCE)) {
+    private static JsonObject load(String resource) {
+        try (InputStream in = Ui6Tokens.class.getClassLoader().getResourceAsStream(resource)) {
             if (in == null) {
-                throw new IOException("Missing " + RESOURCE);
+                throw new IOException("Missing " + resource);
             }
 
             return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
         } catch (IOException | RuntimeException e) {
-            LOGGER.error("Couldn't read the UI 6 tokens, using built-in values", e);
+            LOGGER.error("Couldn't read the UI 6 tokens {}, using built-in values", resource, e);
             return new JsonObject();
         }
     }
 
-    /** Re-reads the file (dev reload). */
+    /** Both styles promise the same keys: say so in the log when an edit broke that. */
+    private static void checkKeys() {
+        Set<String> six = keys("", JELLO6.root, new HashSet<>());
+        Set<String> five = keys("", JELLO5.root, new HashSet<>());
+        Set<String> onlySix = new TreeSet<>(six);
+        onlySix.removeAll(five);
+        Set<String> onlyFive = new TreeSet<>(five);
+        onlyFive.removeAll(six);
+        if (!onlySix.isEmpty() || !onlyFive.isEmpty()) {
+            LOGGER.warn("UI 6 token files differ: only in Jello 6 {}, only in Jello 5 {}", onlySix, onlyFive);
+        }
+    }
+
+    private static Set<String> keys(String prefix, JsonObject node, Set<String> into) {
+        for (Map.Entry<String, JsonElement> entry : node.entrySet()) {
+            String path = prefix + entry.getKey();
+            if (entry.getValue().isJsonObject()) {
+                keys(path + ".", entry.getValue().getAsJsonObject(), into);
+            } else {
+                into.add(path);
+            }
+        }
+
+        return into;
+    }
+
+    /** Re-reads both files (dev reload). */
     public static void reload() {
-        CACHE.clear();
-        root = load();
+        for (Sheet sheet : new Sheet[]{JELLO6, JELLO5}) {
+            sheet.root = load(sheet.resource);
+            sheet.cache.clear();
+        }
+    }
+
+    /** Something built from tokens, made once per style and reload. {@code build} must not call {@code derived}. */
+    @SuppressWarnings("unchecked")
+    public static <T> T derived(String key, Supplier<T> build) {
+        return (T) active.cache.computeIfAbsent("derived." + key, k -> build.get());
     }
 
     private static JsonElement find(String path) {
+        JsonElement found = find(active.root, path);
+        return found != null || active == JELLO6 ? found : find(JELLO6.root, path);
+    }
+
+    private static JsonElement find(JsonObject root, String path) {
         JsonElement node = root;
         for (String part : path.split("\\.")) {
             if (node == null || !node.isJsonObject()) {
@@ -99,6 +166,47 @@ public final class Ui6Tokens {
         } catch (IllegalArgumentException ex) {
             return fallback;
         }
+    }
+
+    /** An array of colours, e.g. {@code color.avatar}. */
+    public static int[] colors(String path, int... fallback) {
+        return (int[]) active.cache.computeIfAbsent("colors." + path, key -> {
+            JsonElement e = find(path);
+            if (e == null || !e.isJsonArray() || e.getAsJsonArray().isEmpty()) {
+                return fallback;
+            }
+
+            int[] out = new int[e.getAsJsonArray().size()];
+            for (int i = 0; i < out.length; i++) {
+                try {
+                    out[i] = Ui6Color.parse(e.getAsJsonArray().get(i).getAsString());
+                } catch (RuntimeException ex) {
+                    out[i] = fallback.length == 0 ? 0xFFFF00FF : fallback[i % fallback.length];
+                }
+            }
+
+            return out;
+        });
+    }
+
+    /** {@code size.<name>}: a fixed widget size. */
+    public static float size(String name) {
+        return number("size." + name, switch (name) {
+            case "toggleWidth" -> 34.0F;
+            case "toggleHeight", "keycapHeight" -> 20.0F;
+            case "toggleKnob" -> 16.0F;
+            case "check", "badgeHeight" -> 18.0F;
+            case "sliderTrack", "scrollbar" -> 4.0F;
+            case "sliderKnob" -> 14.0F;
+            case "sliderRing", "focusRing" -> 2.0F;
+            case "chipHeight" -> 24.0F;
+            case "menuRow" -> 30.0F;
+            case "scrollbarHover" -> 6.0F;
+            case "toastWidth" -> 290.0F;
+            case "fieldBorder" -> 1.5F;
+            case "avatarRounding" -> 0.24F;
+            default -> 16.0F;
+        });
     }
 
     /** {@code color.<name>}. */
@@ -149,7 +257,7 @@ public final class Ui6Tokens {
 
     /** {@code motion.spring.<name>}: response and damping ratio as {@link Spring.Params}. */
     public static Spring.Params spring(String name) {
-        return (Spring.Params) CACHE.computeIfAbsent("spring." + name, key -> {
+        return (Spring.Params) active.cache.computeIfAbsent("spring." + name, key -> {
             Spring.Params fallback = switch (name) {
                 case "bouncy" -> Spring.BOUNCY;
                 case "gentle" -> Spring.GENTLE;
@@ -164,17 +272,18 @@ public final class Ui6Tokens {
 
     /** {@code shadow.<name>}. */
     public static ShadowStyle shadow(String name) {
-        return (ShadowStyle) CACHE.computeIfAbsent("shadow." + name, key -> {
+        return (ShadowStyle) active.cache.computeIfAbsent("shadow." + name, key -> {
             String p = "shadow." + name + ".";
             return new ShadowStyle(number(p + "dx", 0.0F), number(p + "dy", 4.0F), number(p + "blur", 16.0F),
                     number(p + "spread", 0.0F), color(p + "color", 0x26001628));
         });
     }
 
-    /** {@code glass.<name>} ("default", "tinted" or "dark"). */
+    /** {@code glass.<name>} ("default", "tinted", "dark", "scrim" or "sheet"). */
     public static GlassStyle glass(String name) {
         // Not computeIfAbsent: the shadow lookup below uses the same map.
-        GlassStyle cached = (GlassStyle) CACHE.get("glass." + name);
+        Sheet sheet = active;
+        GlassStyle cached = (GlassStyle) sheet.cache.get("glass." + name);
         if (cached == null) {
             String p = "glass." + name + ".";
             cached = new GlassStyle(
@@ -183,8 +292,9 @@ public final class Ui6Tokens {
                     number(p + "saturation", 1.5F),
                     number(p + "borderWidth", 1.0F),
                     number(p + "borderAlpha", 0.5F),
-                    shadow(string(p + "shadow", "glass")));
-            CACHE.put("glass." + name, cached);
+                    string(p + "shadow", "glass").equals("none") ? null : shadow(string(p + "shadow", "glass")),
+                    !string(p + "dimBright", "true").equals("false"));
+            sheet.cache.put("glass." + name, cached);
         }
 
         return cached;
@@ -202,7 +312,7 @@ public final class Ui6Tokens {
 
     /** {@code font.<key>}. */
     public static FontSpec font(String key) {
-        return (FontSpec) CACHE.computeIfAbsent("font." + key, k -> {
+        return (FontSpec) active.cache.computeIfAbsent("font." + key, k -> {
             String[] defaults = switch (key) {
                 case "bodyMedium" -> new String[]{"Helvetica Neue", "500", "helvetica-neue-medium.ttf"};
                 case "title" -> new String[]{"SF UI Display", "700", "sf-ui-display-bold.ttf"};
@@ -218,14 +328,19 @@ public final class Ui6Tokens {
 
     /** {@code type.<name>}: caption, body, bodyLarge, label, title, headline or display. */
     public static TypeStyle type(String name) {
-        return (TypeStyle) CACHE.computeIfAbsent("type." + name, key -> {
+        return (TypeStyle) active.cache.computeIfAbsent("type." + name, key -> {
             String p = "type." + name + ".";
             String fallbackFont = switch (name) {
-                case "label" -> "ui";
+                case "label", "micro", "control", "button", "tab", "field" -> "ui";
+                case "small" -> "uiRegular";
                 case "title", "headline", "display" -> "title";
                 default -> "body";
             };
             float fallbackSize = switch (name) {
+                case "micro" -> 10.0F;
+                case "small" -> 11.0F;
+                case "control", "field" -> 12.5F;
+                case "button", "tab" -> 13.0F;
                 case "caption" -> 12.0F;
                 case "bodyLarge" -> 18.0F;
                 case "title" -> 22.0F;

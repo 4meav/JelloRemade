@@ -31,7 +31,8 @@ void main() {
     bg = mix(vec3(luma), bg, saturation);
     // Bright worlds (snow, sky, sand) would leave light text on a pale card: pull bright backdrops down so the card keeps
     // contrast. Darker backdrops are untouched.
-    bg *= 1.0 - 0.5 * smoothstep(0.45, 0.95, luma);
+    // Jello 5 glass leaves them bright, as its panels were: it says so with a negative border width.
+    bg *= 1.0 - (vShape.y < -0.5 ? 0.0 : 0.5) * smoothstep(0.45, 0.95, luma);
 
     // The tint is stronger at the top, like the launcher's glass gradient.
     float k = clamp(tintStrength * mix(1.3, 0.7, t), 0.0, 1.0);
