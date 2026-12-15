@@ -58,6 +58,11 @@ public final class RemoteCosmetics {
         emoteListener.accept(emote);
     }
 
+    /** The player stopped their emote before it ended. */
+    static void emoteStopped() {
+        emoteListener.accept(null);
+    }
+
     /** The cape texture another player wears, or null. */
     public static @Nullable Identifier cape(AbstractClientPlayer player) {
         if (player == Minecraft.getInstance().player || !CosmeticsClient.active()) {

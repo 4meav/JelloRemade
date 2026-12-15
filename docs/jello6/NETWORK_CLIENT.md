@@ -14,8 +14,9 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
       "sync": { "enabled": false } } } }
 ```
 
-- Path: `-Djello.network.file`, else `$JELLO_HOME/network.json`, else `<platform data dir>/Jello/network.json`. The
-  launcher should pass `-Djello.network.file` to the game.
+- Agreed with launcher-j6. Path: the launcher passes `-Djello.network.file=<absolute path>` (its own `network.json`,
+  outside any profile). A game it did not start uses `<gameDir>/sigma5/network.json`.
+- The launcher also passes `-Djello.network.device=<uuid>`, one id per PC; without it the game makes its own.
 - The game re-reads it when it changes. It writes only `appearOffline` and `showCosmetics`, keeping every other key.
 - Server: `-Djello.network.url`, then `JELLO_NETWORK_URL`, then `"server"`, then `http://127.0.0.1:8787`. Only https,
   or http to this computer.

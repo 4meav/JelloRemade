@@ -82,6 +82,7 @@ public final class EmotePlayer {
     public static void stop() {
         if (current != null && stopNanos < 0L) {
             stopNanos = System.nanoTime();
+            RemoteCosmetics.emoteStopped();
         }
     }
 

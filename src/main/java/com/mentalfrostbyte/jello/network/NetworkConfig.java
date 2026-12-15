@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mentalfrostbyte.Client;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -13,11 +14,10 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
- * The opt-in and privacy choices shared with the launcher, {@code <launcher data root>/network.json} (see
+ * The opt-in and privacy choices shared with the launcher, its {@code network.json} (see
  * {@code docs/jello6/NETWORK_CLIENT.md}). The launcher owns the file: the game only reads it, and writes back nothing but
  * an account's {@code appearOffline} and {@code showCosmetics} switches. No token is ever stored in it.
  *
@@ -46,32 +46,17 @@ public final class NetworkConfig {
         this.file = file;
     }
 
-    /** {@code -Djello.network.file}, else the launcher's data folder ({@code JELLO_HOME}, else the platform's). */
+    /**
+     * {@code -Djello.network.file}, which the launcher passes, else {@code <game dir>/sigma5/network.json} for a game it did
+     * not start.
+     */
     private static Path resolve() {
         String explicit = System.getProperty("jello.network.file");
         if (explicit != null && !explicit.isBlank()) {
             return Path.of(explicit.trim());
         }
 
-        String home = System.getenv("JELLO_HOME");
-        if (home != null && !home.isBlank()) {
-            return Path.of(home.trim(), "network.json");
-        }
-
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        String userHome = System.getProperty("user.home", ".");
-        Path data;
-        if (os.contains("win")) {
-            String appData = System.getenv("APPDATA");
-            data = appData != null ? Path.of(appData) : Path.of(userHome, "AppData", "Roaming");
-        } else if (os.contains("mac")) {
-            data = Path.of(userHome, "Library", "Application Support");
-        } else {
-            String xdg = System.getenv("XDG_DATA_HOME");
-            data = xdg != null && !xdg.isBlank() ? Path.of(xdg) : Path.of(userHome, ".local", "share");
-        }
-
-        return data.resolve("Jello").resolve("network.json");
+        return Client.getInstance().file.toPath().resolve("network.json");
     }
 
     public Path file() {

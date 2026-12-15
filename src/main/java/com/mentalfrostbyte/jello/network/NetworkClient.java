@@ -73,6 +73,8 @@ public final class NetworkClient {
     private static final NetworkClient INSTANCE = new NetworkClient();
     private static final long PRESENCE_GAP = 5_000;
     private static final long REMOTE_EMOTE_MILLIS = 30_000;
+    /** A looping emote lasts until its stop arrives; this only clears one whose stop was lost. */
+    private static final long REMOTE_LOOP_MILLIS = 10 * 60_000;
 
     public static NetworkClient get() {
         return INSTANCE;
@@ -103,6 +105,7 @@ public final class NetworkClient {
     private int uploadedRevision = -1;
     private long presenceSentAt;
     private long emoteSentAt;
+    private boolean emoteLooping;
     private @Nullable String presenceSent;
     private @Nullable Position positionSent;
     private List<UUID> watched = List.of();
@@ -369,7 +372,8 @@ public final class NetworkClient {
         }
 
         long now = System.currentTimeMillis();
-        this.emotes.values().removeIf(emote -> now - emote.startedAt() > REMOTE_EMOTE_MILLIS);
+        this.emotes.values().removeIf(emote -> now - emote.startedAt()
+                > (emote.emote().loops() ? REMOTE_LOOP_MILLIS : REMOTE_EMOTE_MILLIS));
         this.invites.removeIf(invite -> invite.expiresAt() > 0 && now > invite.expiresAt());
         NetworkSocket current = this.socket;
         if (this.status != Status.ONLINE || current == null) {
@@ -412,7 +416,8 @@ public final class NetworkClient {
                 "activity", single ? "singleplayer" : "multiplayer");
         if (this.choices.showServer()) {
             ServerRef server = currentServer();
-            if (server != null) {
+            // A LAN world has no address, and the service takes no server without one.
+            if (server != null && !server.address().isEmpty()) {
                 out.add("server", server.json());
             }
 
@@ -1199,12 +1204,26 @@ public final class NetworkClient {
         }
     }
 
-    /** Tells players who are watching that an emote started. */
-    public void emotePlayed(Emote emote) {
+    /** Tells players who are watching that an emote started, or (null) that a looping one stopped. */
+    public void emotePlayed(@Nullable Emote emote) {
         NetworkSocket current = this.socket;
+        if (current == null) {
+            return;
+        }
+
+        if (emote == null) {
+            if (this.emoteLooping) {
+                this.emoteLooping = false;
+                current.send(NetJson.of("type", "emote.play"));
+            }
+
+            return;
+        }
+
         long now = System.currentTimeMillis();
-        if (current != null && this.choices.showCosmetics() && !this.choices.appearOffline() && now - this.emoteSentAt >= 3_000) {
+        if (this.choices.showCosmetics() && !this.choices.appearOffline() && now - this.emoteSentAt >= 3_000) {
             this.emoteSentAt = now;
+            this.emoteLooping = emote.loops();
             current.send(NetJson.of("type", "emote.play", "emote", emote.key()));
         }
     }
