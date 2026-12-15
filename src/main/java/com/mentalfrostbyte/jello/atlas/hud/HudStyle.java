@@ -173,6 +173,10 @@ final class HudStyle {
 
     /** The light glass of a card with ink text on it (the options card). */
     static GlassStyle panel() {
+        // the whole entry (border, saturation and all) once the style's token set has one
+        if (Ui6Tokens.number("glass.panel.tintStrength", -1.0F) >= 0.0F) {
+            return Ui6Tokens.glass("panel");
+        }
         return Ui6Theme.glass()
                 .withTint(Ui6Tokens.color("glass.panel.tint", surface()))
                 .withTintStrength(Ui6Tokens.number("glass.panel.tintStrength", PANEL_TINT));
