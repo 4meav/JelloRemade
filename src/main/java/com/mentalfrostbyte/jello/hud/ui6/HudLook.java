@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.hud.ui6;
 
+import com.mentalfrostbyte.compat.gl.GuiBridge;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.newdawn.slick.opengl.Texture;
 import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
@@ -71,6 +74,14 @@ public final class HudLook {
         Ui6Texture texture = Ui6Texture.resource(path);
         if (texture != null) {
             c.image(texture, x, y, w, h, 0.0F, Ui6Canvas.Fit.STRETCH, tint);
+        }
+    }
+
+    /** An image the old renderer loaded (a Slick texture: player art, toast icons), in a rounded box. */
+    public static void image(Ui6Canvas c, Texture texture, float x, float y, float w, float h, float radius, int tint) {
+        GpuTextureView view = texture == null ? null : GuiBridge.view(texture.getTextureID());
+        if (view != null) {
+            c.texture(view, Ui6Texture.sampler(), 0.0F, 0.0F, texture.getWidth(), texture.getHeight(), x, y, w, h, radius, tint);
         }
     }
 

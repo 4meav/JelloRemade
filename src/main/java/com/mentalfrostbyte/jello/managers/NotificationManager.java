@@ -18,9 +18,12 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import org.newdawn.slick.opengl.Texture;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -264,65 +267,88 @@ public class NotificationManager extends Manager {
         return sum / (float) count;
     }
 
-    /** Upstream {@code onRender(EventRender2DOffset)}, verbatim; called by {@code SigmaHudPass} inside the HUD frame. */
+    /**
+     * The toasts, on UI 6; called by {@code SigmaHudPass} inside the HUD frame (and over menu screens). Positions are
+     * worked out in logical units; {@code drawnX} and the rest stay in Sigma units, which clicks use.
+     */
     public void render() {
-        if (!HudState.isHudHidden()) {
-            // Newest at the bottom; older ones sit above it and slide up as a new one comes in (1.16: oldest at the
-            // bottom). One toast is drawn exactly as in 1.16.
-            List<Notification> stack = new java.util.ArrayList<>(this.notifications);
-            java.util.Collections.reverse(stack);
+        if (HudState.isHudHidden() || this.notifications.isEmpty()) {
+            return;
+        }
+        // Newest at the bottom; older ones sit above it and slide up as a new one comes in (1.16: oldest at the
+        // bottom). One toast is drawn exactly as in 1.16.
+        List<Notification> stack = new java.util.ArrayList<>(this.notifications);
+        java.util.Collections.reverse(stack);
+        float k = HudCanvas.k();
+        int screenWidth = Math.round(HudState.width() / k);
+        int screenHeight = Math.round(HudState.height() / k);
+        HudCanvas.draw(c -> {
             for (int var4 = 0; var4 < stack.size(); var4++) {
                 Notification notif = stack.get(var4);
                 this.holdIfHovered(notif);
                 float var6 = this.getAnimation(notif);
-                int var7 = HudState.width() - RIGHT_MARGIN - (int) ((float) WIDTH * var6 * var6);
-                int var8 = HudState.height()
+                int var7 = screenWidth - RIGHT_MARGIN - (int) ((float) WIDTH * var6 * var6);
+                int var8 = screenHeight
                         - HEIGHT
                         - BOTTOM_MARGIN
                         - var4 * (int) ((float) HEIGHT * this.averageAnimation(stack, var4) + (float) PADDING * this.averageAnimation(stack, var4));
-                notif.drawnX = var7;
-                notif.drawnY = var8;
-                notif.drawnW = WIDTH;
-                notif.drawnH = HEIGHT;
-                float var9 = Math.min(1.0F, var6);
-                int var10 = new Color(0.14F, 0.14F, 0.14F, var9 * 0.93F).getRGB();
-                int var11 = new Color(0.0F, 0.0F, 0.0F, Math.min(var6 * 0.075F, 1.0F)).getRGB();
-                int var12 = new Color(1.0F, 1.0F, 1.0F, var9).getRGB();
-                RenderUtil.drawRoundedRect((float) var7, (float) var8, (float) WIDTH, (float) HEIGHT, 10.0F, var9);
-                RenderUtil.drawRoundedRect((float) var7, (float) var8, (float) (var7 + WIDTH), (float) (var8 + HEIGHT), var10);
-                RenderUtil.drawRoundedRect((float) var7, (float) var8, (float) (var7 + WIDTH), (float) (var8 + 1), var11);
-                RenderUtil.drawRoundedRect((float) var7, (float) (var8 + HEIGHT - 1), (float) (var7 + WIDTH), (float) (var8 + HEIGHT), var11);
-                RenderUtil.drawRoundedRect((float) var7, (float) (var8 + 1), (float) (var7 + 1), (float) (var8 + HEIGHT - 1), var11);
-                RenderUtil.drawRoundedRect(
-                        (float) (var7 + WIDTH - 1), (float) (var8 + 1), (float) (var7 + WIDTH), (float) (var8 + HEIGHT - 1), var11
-                );
-                RenderUtil.drawBlurredBackground(var7, var8, var7 + WIDTH - PADDING, var8 + HEIGHT);
-                RenderUtil.drawString(
-                        ResourceRegistry.JelloLightFont20, (float) (var7 + HEIGHT + PADDING - 2), (float) (var8 + PADDING), notif.title, var12
-                );
-                if (notif.repeatCount > 0) {
-                    // The same event again within a second: a dim ×N after the title.
-                    RenderUtil.drawString(ResourceRegistry.JelloLightFont20,
-                            (float) (var7 + HEIGHT + PADDING - 2 + ResourceRegistry.JelloLightFont20.getWidth(notif.title + " ")), (float) (var8 + PADDING),
-                            "\u00d7" + (notif.repeatCount + 1), new Color(1.0F, 1.0F, 1.0F, var9 * 0.5F).getRGB());
+                notif.drawnX = HudCanvas.sigma(var7);
+                notif.drawnY = HudCanvas.sigma(var8);
+                notif.drawnW = HudCanvas.sigma(WIDTH);
+                notif.drawnH = HudCanvas.sigma(HEIGHT);
+                if (HudLook.six()) {
+                    drawCard(c, notif, var7, var8, Math.min(1.0F, var6));
+                } else {
+                    drawClassic(c, notif, var7, var8, var6);
                 }
-                RenderUtil.drawString(
-                        ResourceRegistry.JelloLightFont14,
-                        (float) (var7 + HEIGHT + PADDING - 2),
-                        (float) (var8 + PADDING + ResourceRegistry.JelloLightFont20.getHeight(notif.title)),
-                        notif.desc,
-                        var12
-                );
-                RenderUtil.restoreScissor();
-                RenderUtil.drawImage(
-                        (float) (var7 + PADDING / 2),
-                        (float) (var8 + PADDING / 2),
-                        (float) (HEIGHT - PADDING),
-                        (float) (HEIGHT - PADDING),
-                        notif.icon
-                );
             }
+        });
+    }
+
+    private static void drawClassic(Ui6Canvas c, Notification notif, int x, int y, float animation) {
+        float alpha = Math.min(1.0F, animation);
+        int fill = new Color(0.14F, 0.14F, 0.14F, alpha * 0.93F).getRGB();
+        int edge = new Color(0.0F, 0.0F, 0.0F, Math.min(animation * 0.075F, 1.0F)).getRGB();
+        int white = new Color(1.0F, 1.0F, 1.0F, alpha).getRGB();
+        HudLook.softShadow(c, x, y, WIDTH, HEIGHT, 10.0F, alpha);
+        c.rect(x, y, WIDTH, HEIGHT, fill);
+        c.rect(x, y, WIDTH, 1, edge);
+        c.rect(x, y + HEIGHT - 1, WIDTH, 1, edge);
+        c.rect(x, y + 1, 1, HEIGHT - 2, edge);
+        c.rect(x + WIDTH - 1, y + 1, 1, HEIGHT - 2, edge);
+        c.push();
+        c.clip(x, y, WIDTH - PADDING, HEIGHT);
+        Ui6Font font = HudLook.text();
+        float textX = x + HEIGHT + PADDING - 2;
+        c.text(font, notif.title, textX, y + PADDING, 20, white);
+        if (notif.repeatCount > 0) {
+            // The same event again within a second: a dim ×N after the title.
+            c.text(font, "\u00d7" + (notif.repeatCount + 1), textX + font.width(notif.title + " ", 20), y + PADDING, 20,
+                    new Color(1.0F, 1.0F, 1.0F, alpha * 0.5F).getRGB());
         }
+        c.text(font, notif.desc, textX, y + PADDING + 25, 14, white);
+        c.pop();
+        HudLook.image(c, notif.icon, x + PADDING / 2, y + PADDING / 2, HEIGHT - PADDING, HEIGHT - PADDING, 0.0F, 0xFFFFFFFF);
+    }
+
+    /** The Jello 6 toast: a glass card with the time it has left as a bar along the bottom. */
+    private static void drawCard(Ui6Canvas c, Notification notif, int x, int y, float alpha) {
+        c.push();
+        c.opacity(alpha);
+        HudLook.card(c, x, y, WIDTH, HEIGHT);
+        HudLook.image(c, notif.icon, x + 14, y + 13, 36, 36, 8.0F, 0xFFFFFFFF);
+        Ui6Font title = HudLook.strong();
+        Ui6Font body = HudLook.text();
+        int textX = x + HEIGHT;
+        float room = WIDTH - HEIGHT - 14;
+        String count = notif.repeatCount > 0 ? "  \u00d7" + (notif.repeatCount + 1) : "";
+        c.text(title, title.fit(notif.title + count, 17, room), textX, y + 11, 17, 0xFFFFFFFF);
+        c.text(body, body.fit(notif.desc, 14, room), textX, y + 34, 14, 0xB8FFFFFF);
+        float left = 1.0F - Math.min(1.0F, (float) notif.time.getElapsedTime() / Math.max(1, notif.showTime));
+        float bar = WIDTH - 28.0F;
+        c.roundRect(x + 14, y + HEIGHT - 7, bar, 2.0F, 1.0F, 0x26FFFFFF);
+        c.roundRect(x + 14, y + HEIGHT - 7, bar * left, 2.0F, 1.0F, Ui6Theme.accent());
+        c.pop();
     }
 
     /** Upstream {@code onTick(EventUpdate)}: drops expired notifications. Registered on the bus by {@code init()}. */
