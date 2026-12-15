@@ -95,7 +95,7 @@ public final class Ui6SampleScreen extends Screen {
         // Layout: a column of rows, built every frame (it is a handful of nodes).
         float pad = Ui6Tokens.spacing("xl") + 4.0F;
         float gap = Ui6Tokens.spacing("lg");
-        Ui6Node root = Ui6Node.column().gap(gap).padding(pad).width(Ui6Node.Size.fixed(720.0F)).height(Ui6Node.Size.fit());
+        Ui6Node root = Ui6Node.column().gap(gap).padding(pad).align(Ui6Node.Align.STRETCH).width(Ui6Node.Size.fixed(720.0F)).height(Ui6Node.Size.fit());
 
         Ui6Node titleNode = Ui6Node.leaf(title.width("Jello UI 6", headline.size()), title.lineHeight(headline.size()));
         Ui6Node subtitleNode = Ui6Node.leaf(body.width("Vector shapes, text and glass at the framebuffer's own resolution",

@@ -67,3 +67,8 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] F2 Jello UI scale @c66894b on claude/lane-f2-4c7ef9: handed in, not reviewed or merged (shots in f2/0455-jello-ui-scale/).
 - [ ] Fix small-window (854x480) layout issues found in the 47e8f72 capture sweep (C2 Settings/Multiplayer, M6 Stats, M4 halo, M1 Mini Inventory, M1/M5 card overlap, W1 pill) — dispatched 2026-12-13 night to C2, M6, M4, M1, W1; review hand-ins (854x480 + 1080p shots) and merge on user OK.
 - [ ] Release cleanup: W2 perf/w2dev, SpotlightScreen.devTimeScale, ProfileDevHarness, DevShot helpers, F2 CompatTestScreen.
+
+## Jello UI 6 (branch claude/jello6-ui-engine-2bbef5, 2026-12-15)
+- [ ] First in-game run of the UI 6 proof (F9 HUD, F10 sample screen) at 1080p GUI scale 2 and 4K GUI scale 4; fix any visual faults (nothing was run in game by the lane).
+- [ ] Decide the UI scale default (GUI scale following gives 2x on Auto at 1080p) and wire a Jello UI scale setting plus Glass Tinted to Ui6Scale / Ui6Theme.glassTinted().
+- [ ] M2 engine items listed in docs/jello6/UI_ENGINE.md section 14 (MSDF text, scroll/drag, gradients, arcs, glass over UI).

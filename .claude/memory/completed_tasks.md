@@ -26,3 +26,4 @@
 - 2026-12-13 night: merged 9 lane hand-ins on main (F3 rounder Spotlight, M3 Beacons, W2 frame times, M7 player model, C2 Jello Multiplayer/Settings, M5 ChestContents, M6 Stats, M4 HUD elements + spawn-proofing, M1 info modules) + ModuleRegistryTest Jello count 29; main @80ccfbe, clean build + mixcheck 0.
 - 2026-12-13 night: merged W1 timeline scrubber (8c5d427) and F2 compat speed-ups (47e8f72); clean build + mixcheck 0.
 - 2026-12-13 night: merged F3 crosshair hidden under Spotlight (d531892, tidy 993b478); capture sweep of merged main (9 harnesses) reviewed; small-window fixes dispatched to 5 lanes.
+- 2026-12-15: Jello UI 6 engine foundation (branch claude/jello6-ui-engine-2bbef5, package jello/ui6, docs/jello6/UI_ENGINE.md): scale model, SDF shapes/text/glass/backdrop, layout, springs, input, tokens.json, HUD proof + sample screen (dev keys F9/F10). Compiles; shaders checked offline with shaderc; not run in game.
