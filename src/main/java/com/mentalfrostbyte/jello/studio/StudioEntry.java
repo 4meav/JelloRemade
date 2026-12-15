@@ -36,7 +36,8 @@ import java.nio.file.Path;
 
 /**
  * Where Jello Studio is entered: the save and open keys, the pause menu button, the instant replay's HUD, the Replays
- * screen under Jello 6, and the launcher's "Open in Studio" request. Under Jello 5 none of it does anything.
+ * screen (which Studio replaces) and the launcher's "Open in Studio" request. Either style; Jello Studio is part of the
+ * client, so with no Jello mode running (No Addons) it stays out of the way.
  */
 public final class StudioEntry {
 	private static @Nullable KeyMapping save;
@@ -46,9 +47,9 @@ public final class StudioEntry {
 	private StudioEntry() {
 	}
 
-	/** Jello 6 unless the game was started with {@code -Djello.ui=5}. */
-	public static boolean ui6() {
-		return !"5".equals(System.getProperty("jello.ui"));
+	/** True in a Jello mode (Jello or Jello Legit). */
+	public static boolean active() {
+		return Client.getInstance().clientMode.isJello();
 	}
 
 	public static void init() {
@@ -61,7 +62,7 @@ public final class StudioEntry {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("sigma", "studio_buffer"),
 				(graphics, deltaTracker) -> BufferHud.hud(graphics));
 		ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
-			if (!ui6() || screen instanceof StudioScreen) {
+			if (!active() || screen instanceof StudioScreen) {
 				return;
 			}
 			ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> BufferHud.overScreen(graphics));
@@ -86,7 +87,7 @@ public final class StudioEntry {
 		while (open.consumeClick()) {
 			openClicked = true;
 		}
-		if (!ui6()) {
+		if (!active()) {
 			return;
 		}
 		if (saveClicked) {
@@ -192,9 +193,9 @@ public final class StudioEntry {
 		}
 	}
 
-	/** Jello 6 shows the Studio library where Jello 5 shows the Replays screen. */
+	/** The Studio library shows where the Replays screen used to. */
 	public static Screen swap(Screen screen) {
-		if (screen instanceof ReplaysHolder && ui6()) {
+		if (screen instanceof ReplaysHolder) {
 			return new LibraryScreen(Minecraft.getInstance().gui.screen());
 		}
 		return screen;

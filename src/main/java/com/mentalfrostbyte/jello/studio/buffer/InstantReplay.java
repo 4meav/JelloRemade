@@ -53,7 +53,7 @@ import java.util.concurrent.Executors;
  * is folded into {@link PlayState}, so the saved file starts with the world as it was N seconds ago and then plays the
  * window at its real timing.
  * <p>
- * It only runs with Jello 6 ({@link StudioEntry#ui6()}) and the buffer setting on. A connection is only picked up from
+ * It only runs in a Jello mode ({@link StudioEntry#active()}) with the buffer setting on. A connection is only picked up from
  * its configuration phase, the same rule the recorder has: turning the buffer on mid-session starts at the next join.
  */
 public final class InstantReplay {
@@ -121,7 +121,7 @@ public final class InstantReplay {
 		if (id != ConnectionProtocol.CONFIGURATION && id != ConnectionProtocol.PLAY) {
 			return false;
 		}
-		if (!StudioEntry.ui6() || !StudioPrefs.get().buffer) {
+		if (!StudioEntry.active() || !StudioPrefs.get().buffer) {
 			return false;
 		}
 		synchronized (LOCK) {
@@ -228,7 +228,7 @@ public final class InstantReplay {
 	// ---- main thread ----
 
 	public static void tick(Minecraft mc) {
-		if (!StudioEntry.ui6()) {
+		if (!StudioEntry.active()) {
 			return;
 		}
 		if (!StudioPrefs.get().buffer) {

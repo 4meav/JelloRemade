@@ -66,7 +66,7 @@ public final class BufferHud {
 	/** Drawn with the HUD (no screen open). */
 	public static void hud(GuiGraphicsExtractor graphics) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!StudioEntry.ui6() || mc.level == null || ReplayPlayback.isActive() || mc.gui.screen() != null) {
+		if (!StudioEntry.active() || mc.level == null || ReplayPlayback.isActive() || mc.gui.screen() != null) {
 			return;
 		}
 		try (Ui6Canvas c = new Ui6Canvas(graphics)) {
@@ -81,7 +81,7 @@ public final class BufferHud {
 
 	/** Drawn over whatever screen is open, so the buttons can be clicked. */
 	public static void overScreen(GuiGraphicsExtractor graphics) {
-		if (saved == null && error == null || !StudioEntry.ui6()) {
+		if (saved == null && error == null || !StudioEntry.active()) {
 			return;
 		}
 		try (Ui6Canvas c = new Ui6Canvas(graphics)) {
@@ -191,7 +191,7 @@ public final class BufferHud {
 
 	/** A click on the open screen; true when the toast used it. */
 	public static boolean click() {
-		if (saved == null && error == null || !StudioEntry.ui6()) {
+		if (saved == null && error == null || !StudioEntry.active()) {
 			return false;
 		}
 		float mx = Ui6Scale.mouseX() / scale;

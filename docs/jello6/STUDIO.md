@@ -1,8 +1,12 @@
 # Jello Studio
 
 Instant replay, the replay library, the timeline editor and video export. Code: `jello/studio/**`, on the replay
-system (`module/impl/misc/replay/**`, `mixin/replay/**`). Jello 6 only: every entry point goes through
-`StudioEntry.ui6()`, so Jello 5 keeps today's Replays screens. **At merge, point `ui6()` at `JelloUi.isUi6()`.**
+system (`module/impl/misc/replay/**`, `mixin/replay/**`). Studio replaces the old Replays screens for every player, in
+both styles (Jello 5 and Jello 6 only change the look). It runs in the Jello and Jello Legit modes; in No Addons the
+keys, the HUD and the recording are off.
+
+The old screens (`gui/impl/jello/replay/**`) are no longer opened and can be removed; `ReplaysHolder` is still what the
+Keybind Manager's "Replays" entry names, and `StudioEntry.swap` turns it into the library.
 
 ## Entry points
 
