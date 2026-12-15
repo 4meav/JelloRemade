@@ -1,25 +1,25 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
 
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
-import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2D;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
-import com.mentalfrostbyte.jello.hud.HudBlur;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.tabgui.Class8224;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 
-import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -41,8 +41,9 @@ import java.util.List;
  *       colour sampling take screen coordinates, so they get the editor shift; a moved TabGUI no longer pushes the
  *       left column down.</li>
  * </ul>
- * HQ blur ({@code getHqIngameBlur()}, default on) needs lane B's blur116; without it, the panel samples screen colours
- * through {@code RenderUtil.getColorFromScreen} (lane B readback).
+ * Drawn on UI 6 in logical units, following the style switch. Jello 5 keeps the HQ blur setting
+ * ({@code getHqIngameBlur()}, default on: UI 6 glass; off: a gradient of sampled screen colours through
+ * {@code RenderUtil.getColorFromScreen}); Jello 6 is a glass card with an accent selection bar.
  */
 public class TabGUI extends Module {
     public static final int field23762 = 3;
@@ -88,24 +89,6 @@ public class TabGUI extends Module {
 
     @EventTarget
     @HighestPriority
-    public void onRender2D(EventRender2D event) {
-        if (this.isEnabled() && mc.player != null) {
-            if (GuiManager.get().getHqIngameBlur()) {
-                if (!HudState.isDebugOpen()) {
-                    if (!HudState.isHudHidden() && this.hudElement.isShown()) {
-                        ModuleHudElement e = this.hudElement;
-                        BlurEngine.drawBlur(e.screenX(this.field23768), e.screenY(this.yOffset), e.screenLen(this.field23770), e.screenLen(this.field23771));
-                        if (this.field23781) {
-                            BlurEngine.drawBlur(e.screenX(170), e.screenY(this.yOffset), e.screenLen(this.field23786), e.screenLen(this.field23783));
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @EventTarget
-    @HighestPriority
     public void onRender2DOffset(EventRender2DOffset event) {
         if (this.isEnabled() && mc.player != null && mc.level != null) {
             if (!HudState.isDebugOpen()) {
@@ -118,39 +101,45 @@ public class TabGUI extends Module {
                     boolean var5 = (float) this.method16592() - this.field23787 < 0.0F;
                     this.field23787 = this.field23787
                             + Math.min(var4, var4 * 0.14F * this.field23780) * (float) (!var5 ? 1 : -1);
-                    this.yOffset = event.getYOffset();
-                    boolean moved = this.hudElement.track(this.field23768, this.yOffset, this.field23770, this.field23771);
+                    int stackY = event.getYOffset();
+                    this.yOffset = Math.round(stackY / HudCanvas.k());
+                    boolean moved = this.hudElement.track(HudCanvas.sigma(this.field23768), stackY,
+                            HudCanvas.sigma(this.field23770), HudCanvas.sigma(this.field23771));
                     this.hudElement.pushPlacement();
-                    this.method16600(this.field23768, this.yOffset, this.field23770, this.field23771,
-                            this.field23763, null, this.field23764, 1.0F);
-                    RenderUtil.startScissor((float) this.field23768, (float) this.yOffset, (float) this.field23770,
-                            (float) this.field23771);
-                    this.method16596(
-                            this.field23768,
-                            this.yOffset - Math.round(this.field23787),
-                            this.field23792.size() * this.field23778 + this.field23779,
-                            this.field23770,
-                            this.field23775,
-                            false,
-                            1.0F);
-                    this.method16595(this.field23768, this.yOffset - Math.round(this.field23787), this.field23792);
-                    RenderUtil.restoreScissor();
-                    if (this.field23781) {
-                        this.field23783 = this.method16593(this.field23782).size() * this.field23778 + this.field23779;
-                        this.method16600(170, this.yOffset, this.field23786, this.field23783, this.field23765,
-                                this.field23767, this.field23766, 1.0F);
-                        this.method16596(170, this.yOffset, this.field23783, this.field23786, this.field23784, true,
-                                1.0F);
-                        this.method16594(170, this.yOffset, this.method16593(this.field23782), 1.0F);
-                    }
-
+                    HudCanvas.draw(this::draw);
                     this.hudElement.popPlacement();
                     if (!moved) {
                         // relative, so a resize in the stack (added by the HUD element) is kept; the same as setting 99 + height + 10
-                        event.addOffset(this.field23771 + 10 + 99 - this.yOffset);
+                        event.addOffset(HudCanvas.sigma(this.field23771 + 10 + 99) - stackY);
                     }
                 }
             }
+        }
+    }
+
+    /** The category panel and, when open, the module panel beside it (logical units). */
+    private void draw(Ui6Canvas c) {
+        this.method16600(c, this.field23768, this.yOffset, this.field23770, this.field23771,
+                this.field23763, null, this.field23764, 1.0F);
+        c.push();
+        c.clip(this.field23768, this.yOffset, this.field23770, this.field23771);
+        this.method16596(
+                c,
+                this.field23768,
+                this.yOffset - Math.round(this.field23787),
+                this.field23792.size() * this.field23778 + this.field23779,
+                this.field23770,
+                this.field23775,
+                false,
+                1.0F);
+        this.method16595(c, this.field23768, this.yOffset - Math.round(this.field23787), this.field23792);
+        c.pop();
+        if (this.field23781) {
+            this.field23783 = this.method16593(this.field23782).size() * this.field23778 + this.field23779;
+            this.method16600(c, 170, this.yOffset, this.field23786, this.field23783, this.field23765,
+                    this.field23767, this.field23766, 1.0F);
+            this.method16596(c, 170, this.yOffset, this.field23783, this.field23786, this.field23784, true, 1.0F);
+            this.method16594(c, 170, this.yOffset, this.method16593(this.field23782), 1.0F);
         }
     }
 
@@ -168,7 +157,7 @@ public class TabGUI extends Module {
         return var4;
     }
 
-    public void method16594(int var1, int var2, List<Module> var3, float var4) {
+    public void method16594(Ui6Canvas c, int var1, int var2, List<Module> var3, float var4) {
         int var7 = 0;
 
         for (Module var9 : var3) {
@@ -186,29 +175,17 @@ public class TabGUI extends Module {
                 this.field23774.put(var9, this.field23774.get(var9) - this.field23780);
             }
 
-            if (var9.isEnabled()) {
-                RenderUtil.drawString(
-                        ResourceRegistry.JelloMediumFont20,
-                        (float) (var1 + 11) + this.field23774.get(var9),
-                        (float) (var2 + this.field23778 / 2 - ResourceRegistry.JelloMediumFont20.getHeight() / 2 + 3
-                                + var7 * this.field23778),
-                        var9.getName(),
-                        ClientColors.LIGHT_GREYISH_BLUE.getColor());
-            } else {
-                RenderUtil.drawString(
-                        ResourceRegistry.JelloLightFont20,
-                        (float) (var1 + 11) + this.field23774.get(var9),
-                        (float) (var2 + this.field23778 / 2 - ResourceRegistry.JelloLightFont20.getHeight() / 2 + 2
-                                + var7 * this.field23778),
-                        var9.getName(),
-                        ClientColors.LIGHT_GREYISH_BLUE.getColor());
-            }
+            Ui6Font font = var9.isEnabled() ? HudLook.strong() : HudLook.text();
+            float y = var2 + this.field23778 / 2 - (int) (font.lineHeight(20) / 2) + (var9.isEnabled() ? 3 : 2)
+                    + var7 * this.field23778;
+            c.text(font, var9.getName(), var1 + 11 + this.field23774.get(var9), y, 20,
+                    HudLook.color("tabgui.module", 0xFFFEFEFE, 0xFFFFFFFF));
 
             var7++;
         }
     }
 
-    public void method16595(int var1, int var2, List<ModuleCategory> var3) {
+    public void method16595(Ui6Canvas c, int var1, int var2, List<ModuleCategory> var3) {
         int var6 = 0;
 
         for (ModuleCategory var8 : var3) {
@@ -226,18 +203,15 @@ public class TabGUI extends Module {
                 this.field23773.put(var8, this.field23773.get(var8) - this.field23780);
             }
 
-            RenderUtil.drawString(
-                    ResourceRegistry.JelloLightFont20,
-                    (float) (var1 + 11) + this.field23773.get(var8),
-                    (float) (var2 + this.field23778 / 2 - ResourceRegistry.JelloLightFont20.getHeight() / 2 + 2
-                            + var6 * this.field23778),
-                    var8.toString(),
-                    -1);
+            Ui6Font font = HudLook.text();
+            c.text(font, var8.toString(), var1 + 11 + this.field23773.get(var8),
+                    var2 + this.field23778 / 2 - (int) (font.lineHeight(20) / 2) + 2 + var6 * this.field23778, 20,
+                    HudLook.color("tabgui.category", 0xFFFFFFFF, 0xFFFFFFFF));
             var6++;
         }
     }
 
-    public void method16596(int var1, int var2, int var3, int var4, int var5, boolean var6, float var7) {
+    public void method16596(Ui6Canvas c, int var1, int var2, int var3, int var4, int var5, boolean var6, float var7) {
         int var10 = 0;
         if (var6) {
             if (var6) {
@@ -293,30 +267,21 @@ public class TabGUI extends Module {
             this.field23776 = Math.max(this.field23776, 120 + Math.round(this.field23787));
         }
 
-        RenderUtil.drawRect(
-                (float) var1,
-                var10 >= 0 ? (float) (var10 + var2) : (float) var2,
-                (float) (var1 + var4),
-                var10 + this.field23779 + this.field23778 <= var3
-                        ? (float) (var10 + var2 + this.field23778 + this.field23779)
-                        : (float) (var2 + var3 + this.field23779),
-                this.field23790);
-        RenderUtil.drawImage(
-                (float) var1,
-                var10 + this.field23779 + this.field23778 <= var3 ? (float) (var10 + var2 + this.field23778 - 10)
-                        : (float) (var2 + var3 - 10),
-                (float) var4,
-                14.0F,
-                Resources.shadowTopPNG,
-                this.field23791);
-        RenderUtil.drawImage((float) var1, var10 >= 0 ? (float) (var10 + var2) : (float) var2, (float) var4, 14.0F,
-                Resources.shadowBottomPNG, this.field23791);
-        RenderUtil.drawBlurredBackground(
-                var1,
-                var10 >= 0 ? var10 + var2 : var2,
-                var1 + var4,
-                var10 + this.field23779 + this.field23778 <= var3 ? var10 + var2 + this.field23778 + this.field23779
-                        : var2 + var3 + this.field23779);
+        boolean fits = var10 + this.field23779 + this.field23778 <= var3;
+        float top = var10 >= 0 ? var10 + var2 : var2;
+        float bottom = fits ? var10 + var2 + this.field23778 + this.field23779 : var2 + var3 + this.field23779;
+        if (HudLook.six()) {
+            c.roundRect(var1 + 4, top + 2, var4 - 8, bottom - top - 4, HudLook.number("tabgui.selectionRadius", 10.0F, 10.0F),
+                    HudLook.alpha(Ui6Theme.accent(), 0.85F));
+        } else {
+            c.rect(var1, top, var4, bottom - top, this.field23790);
+            HudLook.image(c, "assets/sigma/gui/jello/shadow_top.png", var1,
+                    fits ? var10 + var2 + this.field23778 - 10 : var2 + var3 - 10, var4, 14.0F, this.field23791);
+            HudLook.image(c, "assets/sigma/gui/jello/shadow_bottom.png", var1, top, var4, 14.0F, this.field23791);
+        }
+
+        c.push();
+        c.clip(var1, top, var4, bottom - top);
         Iterator<Class8224> var16 = this.field23789.iterator();
 
         while (var16.hasNext()) {
@@ -324,20 +289,19 @@ public class TabGUI extends Module {
             if (var12.field35322 == var6) {
                 float var13 = var12.field35323.calcPercent();
                 int var14 = RenderUtil.applyAlpha(-5658199, (1.0F - var13 * (0.5F + var13 * 0.5F)) * 0.8F);
-                if (GuiManager.get().getHqIngameBlur()) {
+                if (HudLook.six() || GuiManager.get().getHqIngameBlur()) {
                     var14 = RenderUtil.applyAlpha(-1, (1.0F - var13) * 0.14F);
                 }
 
-                RenderUtil.method11436(
-                        (float) var1, var10 >= 0 ? (float) (var10 + var2 + 14) : (float) var2,
-                        (float) var4 * QuadraticEasing.easeOutQuad(var13, 0.0F, 1.0F, 1.0F) + 4.0F, var14);
+                c.circle(var1, var10 >= 0 ? var10 + var2 + 14 : var2,
+                        var4 * QuadraticEasing.easeOutQuad(var13, 0.0F, 1.0F, 1.0F) + 3.0F, var14);
                 if (var12.field35323.calcPercent() == 1.0F) {
                     var16.remove();
                 }
             }
         }
 
-        RenderUtil.restoreScissor();
+        c.pop();
     }
 
     public List<ModuleCategory> method16597() {
@@ -421,28 +385,28 @@ public class TabGUI extends Module {
         }
     }
 
-    public void method16600(int var1, int var2, int var3, int var4, Color[] var5, Color[] var6, Color[] var7,
+    public void method16600(Ui6Canvas c, int var1, int var2, int var3, int var4, Color[] var5, Color[] var6, Color[] var7,
             float var8) {
-        boolean var11 = GuiManager.get().getHqIngameBlur();
-        int var14 = RenderUtil.method17682(var5).getRGB();
-        int var15 = RenderUtil.method17682(var7).getRGB();
-        if (var6 != null) {
-            int var16 = RenderUtil.method17682(var6).getRGB();
-            var14 = RenderUtil.method17690(var14, var16, 0.75F);
-            var15 = RenderUtil.method17690(var15, var16, 0.75F);
+        if (HudLook.six()) {
+            HudLook.card(c, var1, var2, var3, var4);
+            return;
         }
 
-        if (!var11) {
-            RenderUtil.method11431(var1, var2, var1 + var3, var2 + var4, var14, var15);
+        if (GuiManager.get().getHqIngameBlur()) {
+            c.glass(var1, var2, var3, var4, 0.0F, HudLook.HQ_PANEL);
         } else {
-            RenderUtil.startScissor((float) var1, (float) var2, (float) var3, (float) var4);
-            HudBlur.endBlur();
-            RenderUtil.restoreScissor();
-            RenderUtil.drawRect((float) var1, (float) var2, (float) (var1 + var3), (float) (var2 + var4),
-                    this.field23793);
+            int var14 = RenderUtil.method17682(var5).getRGB();
+            int var15 = RenderUtil.method17682(var7).getRGB();
+            if (var6 != null) {
+                int var16 = RenderUtil.method17682(var6).getRGB();
+                var14 = RenderUtil.method17690(var14, var16, 0.75F);
+                var15 = RenderUtil.method17690(var15, var16, 0.75F);
+            }
+
+            c.gradientV(var1, var2, var3, var4, 0.0F, var14, var15);
         }
 
-        RenderUtil.drawRoundedRect((float) var1, (float) var2, (float) var3, (float) var4, 8.0F, 0.7F * var8);
+        HudLook.softShadow(c, var1, var2, var3, var4, 8.0F, 0.7F * var8);
     }
 
     public void method16601() {
@@ -471,7 +435,8 @@ public class TabGUI extends Module {
 
     public Color method16602(int var1, int var2, Color var3) {
         // Screen coordinates: add the editor shift (0 when unmoved).
-        Color var6 = RenderUtil.getColorFromScreen(this.hudElement.screenX(var1), this.hudElement.screenY(var2), var3);
+        Color var6 = RenderUtil.getColorFromScreen(this.hudElement.screenX(HudCanvas.sigma(var1)),
+                this.hudElement.screenY(HudCanvas.sigma(var2)), var3);
         if (var3 != null) {
             var6 = RenderUtil.method17681(var6, var3, 0.08F * this.field23780);
         }

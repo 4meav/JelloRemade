@@ -1,8 +1,10 @@
 package com.mentalfrostbyte.jello.hud.ui6;
 
+import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 
 /**
@@ -12,6 +14,9 @@ import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 public final class HudLook {
     private HudLook() {
     }
+
+    /** The old HQ-blurred HUD panel: a square blur with a faint grey wash, no border or shadow of its own. */
+    public static final GlassStyle HQ_PANEL = new GlassStyle(0xFF999999, 0.05F, 1.0F, 0.0F, 0.0F, null, false);
 
     /** True in the Jello 6 style. */
     public static boolean six() {
@@ -40,6 +45,33 @@ public final class HudLook {
     public static int alpha(int argb, float alpha) {
         int a = Math.round(Math.max(0.0F, Math.min(1.0F, alpha)) * 255.0F);
         return a << 24 | argb & 0xFFFFFF;
+    }
+
+    private static final String SHADOW_DIR = "assets/sigma/gui/jello/shadow_";
+
+    /** The old renderer's soft shadow around a box: {@code size} wide, from its eight shadow images. */
+    public static void softShadow(Ui6Canvas c, float x, float y, float w, float h, float size, float alpha) {
+        int tint = alpha(0xFEFEFE, alpha);
+        piece(c, "corner", x - size, y - size, size, size, tint);
+        piece(c, "corner_2", x + w, y - size, size, size, tint);
+        piece(c, "corner_3", x - size, y + h, size, size, tint);
+        piece(c, "corner_4", x + w, y + h, size, size, tint);
+        piece(c, "left", x - size, y, size, h, tint);
+        piece(c, "right", x + w, y, size, h, tint);
+        piece(c, "top", x, y - size, w, size, tint);
+        piece(c, "bottom", x, y + h, w, size, tint);
+    }
+
+    private static void piece(Ui6Canvas c, String name, float x, float y, float w, float h, int tint) {
+        image(c, SHADOW_DIR + name + ".png", x, y, w, h, tint);
+    }
+
+    /** A classpath image stretched over the box; nothing when it cannot be read. */
+    public static void image(Ui6Canvas c, String path, float x, float y, float w, float h, int tint) {
+        Ui6Texture texture = Ui6Texture.resource(path);
+        if (texture != null) {
+            c.image(texture, x, y, w, h, 0.0F, Ui6Canvas.Fit.STRETCH, tint);
+        }
     }
 
     /** The Jello 6 HUD card: dark glass with rounded corners, over its drop shadow. */
