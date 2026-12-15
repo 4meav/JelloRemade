@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ui6.widgets;
 
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
 import com.mentalfrostbyte.jello.ui6.layout.Ui6Rect;
@@ -58,11 +59,11 @@ public final class Ui6List {
     public static void highlight(Ui6Context ui, Object id, Ui6Rect rect, boolean selected, boolean hovered) {
         float hover = ui.hover(id, hovered);
         if (selected) {
-            ui.canvas().roundRect(rect.x(), rect.y(), rect.w(), rect.h(), 8.0F, ui.palette().selected());
+            ui.canvas().roundRect(rect.x(), rect.y(), rect.w(), rect.h(), Ui6Tokens.radius("row"), ui.palette().selected());
         }
 
         if (hover > 0.01F) {
-            ui.canvas().roundRect(rect.x(), rect.y(), rect.w(), rect.h(), 8.0F, Ui6Color.mulAlpha(ui.palette().hover(), hover));
+            ui.canvas().roundRect(rect.x(), rect.y(), rect.w(), rect.h(), Ui6Tokens.radius("row"), Ui6Color.mulAlpha(ui.palette().hover(), hover));
         }
     }
 }

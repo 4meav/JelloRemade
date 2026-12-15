@@ -117,7 +117,7 @@ public final class Ui6Scroll {
         boolean near = state.hovered() || state.held() || this.dragging || ui.millis() - this.lastMoved < 900L;
         float show = ui.anim.value01(bar, 0, near ? 1.0F : 0.0F, com.mentalfrostbyte.jello.ui6.Ui6Tokens.spring("gentle"));
         if (show > 0.01F) {
-            float width = state.hovered() || state.held() ? 6.0F : 4.0F;
+            float width = com.mentalfrostbyte.jello.ui6.Ui6Tokens.size(state.hovered() || state.held() ? "scrollbarHover" : "scrollbar");
             c.roundRect(this.x + this.w - width - 2.0F, top, width, length, width * 0.5F,
                     Ui6Color.mulAlpha(ui.palette().faint(), 0.75F * show));
         }

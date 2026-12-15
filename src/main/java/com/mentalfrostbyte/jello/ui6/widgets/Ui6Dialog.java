@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.ui6.widgets;
 
-import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
@@ -37,7 +36,7 @@ public final class Ui6Dialog {
             }
 
             Ui6Rect rect = new Ui6Rect(Math.round((ui.width() - w) * 0.5F), Math.round((ui.height() - h) * 0.5F), w, h);
-            layer(ui, id, open, t, 0.45F, rect, dismiss);
+            layer(ui, id, open, t, "scrim", rect, dismiss);
             Ui6Canvas c = ui.canvas();
             c.push();
             c.opacity(t);
@@ -55,18 +54,18 @@ public final class Ui6Dialog {
             }
 
             Ui6Rect rect = new Ui6Rect(ui.width() - (w + 12.0F) * t, 12.0F, w, ui.height() - 24.0F);
-            layer(ui, id, open, t, 0.25F, rect, dismiss);
+            layer(ui, id, open, t, "sheet", rect, dismiss);
             panel(ui, open, rect, content);
         });
     }
 
     /** The blurred scrim and the input blockers under a panel. */
-    private static void layer(Ui6Context ui, Object id, boolean open, float t, float dim, Ui6Rect rect, Runnable dismiss) {
+    private static void layer(Ui6Context ui, Object id, boolean open, float t, String dim, Ui6Rect rect, Runnable dismiss) {
         Ui6Canvas c = ui.canvas();
         c.beginGlassLayer();
         c.push();
         c.opacity(t);
-        c.glass(0.0F, 0.0F, ui.width(), ui.height(), 0.0F, new GlassStyle(0xFF0B1220, dim, 1.2F, 0.0F, 0.0F, null));
+        c.glass(0.0F, 0.0F, ui.width(), ui.height(), 0.0F, Ui6Tokens.glass(dim));
         c.pop();
         if (open) {
             Ui6Input.State outside = ui.input.block(new Outside(id), 0.0F, 0.0F, ui.width(), ui.height());
@@ -81,8 +80,9 @@ public final class Ui6Dialog {
 
     private static void panel(Ui6Context ui, boolean open, Ui6Rect rect, Consumer<Ui6Rect> content) {
         Ui6Canvas c = ui.canvas();
-        c.shadow(rect.x(), rect.y(), rect.w(), rect.h(), 16.0F, Ui6Tokens.shadow("popover"));
-        c.roundRect(rect.x(), rect.y(), rect.w(), rect.h(), 16.0F, ui.palette().surface());
+        float radius = Ui6Tokens.radius("surface");
+        c.shadow(rect.x(), rect.y(), rect.w(), rect.h(), radius, Ui6Tokens.shadow("popover"));
+        c.roundRect(rect.x(), rect.y(), rect.w(), rect.h(), radius, ui.palette().surface());
         // While it animates away its widgets are drawn but must not react.
         if (!open) {
             ui.input.pushClip(0.0F, 0.0F, 0.0F, 0.0F);

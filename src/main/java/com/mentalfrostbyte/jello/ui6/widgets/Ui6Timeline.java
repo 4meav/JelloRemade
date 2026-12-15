@@ -30,14 +30,16 @@ public final class Ui6Timeline {
         }
 
         double span = Math.max(1.0E-6, duration);
-        float inner = Math.max(1.0F, w - 14.0F);
+        float knob = Ui6Tokens.size("sliderKnob");
+        float track = Ui6Tokens.size("sliderTrack");
+        float inner = Math.max(1.0F, w - knob);
         double value = position;
         if (state.held() || state.pressedNow()) {
             ui.input.ownDrag(id);
             float px = ui.input.pointerX();
-            value = (px - x - 7.0F) / inner * span;
+            value = (px - x - knob * 0.5F) / inner * span;
             for (double key : keys) {
-                if (Math.abs(x + 7.0F + inner * (float) (key / span) - px) <= 5.0F) {
+                if (Math.abs(x + knob * 0.5F + inner * (float) (key / span) - px) <= 5.0F) {
                     value = key;
                 }
             }
@@ -50,20 +52,20 @@ public final class Ui6Timeline {
         value = Math.max(0.0, Math.min(span, value));
         Ui6Canvas c = ui.canvas();
         float cy = y + 12.0F;
-        float head = x + 7.0F + inner * (float) (value / span);
-        c.roundRect(x, cy - 2.0F, w, 4.0F, 2.0F, ui.palette().track());
-        c.roundRect(x, cy - 2.0F, head - x, 4.0F, 2.0F, Ui6Theme.accent());
+        float head = x + knob * 0.5F + inner * (float) (value / span);
+        c.roundRect(x, cy - track * 0.5F, w, track, track * 0.5F, ui.palette().track());
+        c.roundRect(x, cy - track * 0.5F, head - x, track, track * 0.5F, Ui6Theme.accent());
         for (double key : keys) {
-            float kx = x + 7.0F + inner * (float) (key / span);
+            float kx = x + knob * 0.5F + inner * (float) (key / span);
             diamond(c, kx, cy, 5.0F, ui.palette().surface());
             diamond(c, kx, cy, 3.5F, Ui6Theme.accent());
         }
 
         float grow = ui.hover(id, state.hovered() || state.held());
-        float r = 7.0F + grow;
-        c.shadow(head - r, cy - r, r * 2.0F, r * 2.0F, r, Ui6Tokens.shadow("card").withColor(0x40001628));
-        c.circle(head, cy, r, 0xFFFFFFFF);
-        c.ring(head, cy, r, 2.0F, Ui6Theme.accent());
+        float r = knob * 0.5F + grow;
+        c.shadow(head - r, cy - r, r * 2.0F, r * 2.0F, r, Ui6Tokens.shadow("knob"));
+        c.circle(head, cy, r, Ui6Tokens.color("knob"));
+        c.ring(head, cy, r, Ui6Tokens.size("sliderRing"), Ui6Theme.accent());
         ui.focusRing(state, x, y, w, 24.0F, 12.0F);
         return value;
     }
@@ -101,7 +103,7 @@ public final class Ui6Timeline {
             boolean major = i % 5L == 0L;
             c.rect(at, y + (major ? 8.0F : 13.0F), 1.0F, major ? 10.0F : 5.0F, ui.palette().divider());
             if (major) {
-                c.text(Ui6Context.regular(), label.apply(i * minor), at + 4.0F, y, 10.0F, ui.palette().faint());
+                c.text(Ui6Context.regular(), label.apply(i * minor), at + 4.0F, y, Ui6Tokens.type("micro").size(), ui.palette().faint());
             }
         }
     }

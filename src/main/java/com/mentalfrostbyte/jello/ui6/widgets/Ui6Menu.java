@@ -14,7 +14,6 @@ import java.util.List;
  * click outside, a second right click or Escape closes it.
  */
 public final class Ui6Menu {
-    private static final float ROW = 30.0F;
 
     private record Key(int opened) {
     }
@@ -69,15 +68,20 @@ public final class Ui6Menu {
         }
 
         Ui6Canvas c = ui.canvas();
+        float rowHeight = Ui6Tokens.size("menuRow");
+        float rowRadius = Ui6Tokens.radius("row");
+        float radius = Ui6Tokens.radius("menu");
+        float text = Ui6Tokens.type("control").size();
+        float small = Ui6Tokens.type("small").size();
         float w = this.minWidth;
         for (Ui6MenuItem item : this.items) {
-            float need = ui.textWidth(Ui6Context.medium(), item.label(), 12.5F) + 34.0F
+            float need = ui.textWidth(Ui6Context.medium(), item.label(), text) + 34.0F
                     + (item.icon() != null ? 22.0F : 0.0F) + (item.checked() ? 20.0F : 0.0F)
-                    + (item.hint() != null ? ui.textWidth(Ui6Context.regular(), item.hint(), 11.0F) + 16.0F : 0.0F);
+                    + (item.hint() != null ? ui.textWidth(Ui6Context.regular(), item.hint(), small) + 16.0F : 0.0F);
             w = Math.max(w, need);
         }
 
-        float h = this.items.size() * ROW + 10.0F;
+        float h = this.items.size() * rowHeight + 10.0F;
         float left = Math.max(6.0F, Math.min(this.x, ui.width() - w - 6.0F));
         float top = this.y + h > ui.height() - 6.0F ? Math.max(6.0F, this.y - h) : this.y;
 
@@ -95,15 +99,15 @@ public final class Ui6Menu {
         c.push();
         c.opacity(t);
         c.scaleAbout(0.95F + 0.05F * t, left, top);
-        c.shadow(left, top, w, h, 12.0F, Ui6Tokens.shadow("popover"));
-        c.roundRect(left, top, w, h, 12.0F, p.surface(), 1.0F, p.divider());
+        c.shadow(left, top, w, h, radius, Ui6Tokens.shadow("popover"));
+        c.roundRect(left, top, w, h, radius, p.surface(), 1.0F, p.divider());
         for (int i = 0; i < this.items.size(); i++) {
             Ui6MenuItem item = this.items.get(i);
-            float rowY = top + 5.0F + ROW * i;
+            float rowY = top + 5.0F + rowHeight * i;
             Row row = new Row(this.opened, i);
             boolean hovered = false;
             if (live) {
-                Ui6Input.State state = ui.input.widget(row, left + 5.0F, rowY, w - 10.0F, ROW, false);
+                Ui6Input.State state = ui.input.widget(row, left + 5.0F, rowY, w - 10.0F, rowHeight, false);
                 hovered = state.hovered();
                 if (hovered) {
                     ui.cursor(CursorTypes.POINTING_HAND);
@@ -117,18 +121,18 @@ public final class Ui6Menu {
 
             int ink = item.danger() ? p.danger() : p.ink();
             if (hovered) {
-                c.roundRect(left + 5.0F, rowY, w - 10.0F, ROW, 8.0F, item.danger() ? p.danger() : Ui6Theme.accent());
-                ink = 0xFFFFFFFF;
+                c.roundRect(left + 5.0F, rowY, w - 10.0F, rowHeight, rowRadius, item.danger() ? p.danger() : Ui6Theme.accent());
+                ink = item.danger() ? Ui6Tokens.color("onDark") : Ui6Theme.onAccent();
             }
 
             float at = left + 15.0F;
-            float cy = rowY + ROW * 0.5F;
+            float cy = rowY + rowHeight * 0.5F;
             if (item.icon() != null) {
                 item.icon().draw(c, at + 6.0F, cy, 13.0F, ink);
                 at += 22.0F;
             }
 
-            ui.textMiddle(Ui6Context.medium(), item.label(), at, cy, 12.5F, ink);
+            ui.textMiddle(Ui6Context.medium(), item.label(), at, cy, text, ink);
             float right = left + w - 15.0F;
             if (item.checked()) {
                 Ui6Icon.CHECK.draw(c, right - 6.0F, cy, 13.0F, hovered ? ink : Ui6Theme.accent());
@@ -136,7 +140,7 @@ public final class Ui6Menu {
             }
 
             if (item.hint() != null) {
-                ui.textMiddle(Ui6Context.regular(), item.hint(), right, cy, 11.0F, Ui6Color.mulAlpha(ink, 0.6F),
+                ui.textMiddle(Ui6Context.regular(), item.hint(), right, cy, small, Ui6Color.mulAlpha(ink, 0.6F),
                         Ui6Canvas.Align.RIGHT);
             }
         }
@@ -164,13 +168,15 @@ public final class Ui6Menu {
 
         Ui6Palette p = ui.palette();
         Ui6Canvas c = ui.canvas();
-        c.roundRect(x, y, w, h, h * 0.5F, p.surface(), 1.0F, p.divider());
-        c.roundRect(x, y, w, h, h * 0.5F, Ui6Color.mulAlpha(p.hover(), ui.hover(id, state.hovered())));
+        float radius = Math.min(Ui6Tokens.radius("button"), h * 0.5F);
+        float text = Ui6Tokens.type("control").size() - 0.5F;
+        c.roundRect(x, y, w, h, radius, p.surface(), 1.0F, p.divider());
+        c.roundRect(x, y, w, h, radius, Ui6Color.mulAlpha(p.hover(), ui.hover(id, state.hovered())));
         String label = value >= 0 && value < options.length ? options[value] : "";
-        ui.textMiddle(Ui6Context.medium(), c.fit(Ui6Context.medium(), label, 12.0F, w - 34.0F), x + 12.0F, y + h * 0.5F,
-                12.0F, p.ink());
+        ui.textMiddle(Ui6Context.medium(), c.fit(Ui6Context.medium(), label, text, w - 34.0F), x + 12.0F, y + h * 0.5F,
+                text, p.ink());
         Ui6Icon.CHEVRON_DOWN.draw(c, x + w - 15.0F, y + h * 0.5F, 11.0F, p.muted());
-        ui.focusRing(state, x, y, w, h, h * 0.5F);
+        ui.focusRing(state, x, y, w, h, radius);
 
         if (state.clicked()) {
             java.util.List<Ui6MenuItem> entries = new java.util.ArrayList<>();

@@ -22,7 +22,6 @@ import java.util.List;
  */
 public final class Ui6Toasts {
     private static final int MAX = 4;
-    private static final float WIDTH = 290.0F;
     private static final Identifier ID = Identifier.fromNamespaceAndPath("sigma", "ui6_toasts");
     private static final List<Ui6Toast> QUEUE = new ArrayList<>();
     private static final Ui6Context HUD = new Ui6Context();
@@ -74,6 +73,26 @@ public final class Ui6Toasts {
         HUD.end();
     }
 
+    private static float width() {
+        return Ui6Tokens.size("toastWidth");
+    }
+
+    private static float kicker(float s) {
+        return (Ui6Tokens.type("micro").size() - 0.5F) * s;
+    }
+
+    private static float title(float s) {
+        return Ui6Tokens.type("button").size() * s;
+    }
+
+    private static float body(float s) {
+        return (Ui6Tokens.type("small").size() + 0.5F) * s;
+    }
+
+    private static float hint(float s) {
+        return (Ui6Tokens.type("small").size() - 0.5F) * s;
+    }
+
     static void draw(Ui6Context ui, boolean interactive) {
         if (QUEUE.isEmpty()) {
             return;
@@ -103,8 +122,8 @@ public final class Ui6Toasts {
             }
 
             y = ui.anim.length(toast, 1, y, Ui6Tokens.spring("snappy"));
-            float x = ui.width() - (WIDTH + 16.0F) * s * t;
-            card(ui, toast, x, y, WIDTH * s, height, s, t, interactive && !toast.leaving);
+            float x = ui.width() - (width() + 16.0F) * s * t;
+            card(ui, toast, x, y, width() * s, height, s, t, interactive && !toast.leaving);
         }
     }
 
@@ -113,7 +132,7 @@ public final class Ui6Toasts {
     }
 
     private static float textWidth(Ui6Toast toast, float s) {
-        return (WIDTH - 24.0F - (hasArt(toast) ? 50.0F : 0.0F)) * s;
+        return (width() - 24.0F - (hasArt(toast) ? 50.0F : 0.0F)) * s;
     }
 
     private static float height(Ui6Context ui, Ui6Toast toast, float s) {
@@ -123,7 +142,7 @@ public final class Ui6Toasts {
         }
 
         if (toast.body != null) {
-            text += 15.0F * s * ui.canvas().wrap(Ui6Context.regular(), toast.body, 11.5F * s, textWidth(toast, s), 2).size();
+            text += 15.0F * s * ui.canvas().wrap(Ui6Context.regular(), toast.body, body(s), textWidth(toast, s), 2).size();
         }
 
         if (toast.hint != null) {
@@ -157,7 +176,7 @@ public final class Ui6Toasts {
         c.push();
         c.opacity(t);
         GlassStyle glass = Ui6Theme.glassDark();
-        c.glass(x, y, w, h, 14.0F * s, glass);
+        c.glass(x, y, w, h, Ui6Tokens.radius("toast") * s, glass);
 
         float tx = x + 12.0F * s;
         float ty = y + 12.0F * s;
@@ -165,29 +184,29 @@ public final class Ui6Toasts {
             toast.art.accept(ui, new Ui6Rect(tx, ty, 40.0F * s, 40.0F * s));
             tx += 50.0F * s;
         } else if (toast.icon != null) {
-            c.roundRect(tx, ty, 40.0F * s, 40.0F * s, 10.0F * s, Ui6Color.withAlpha(Ui6Theme.accent(), 0.9F));
-            toast.icon.draw(c, tx + 20.0F * s, ty + 20.0F * s, 18.0F * s, 0xFFFFFFFF);
+            c.roundRect(tx, ty, 40.0F * s, 40.0F * s, Ui6Tokens.radius("control") * s, Ui6Color.withAlpha(Ui6Theme.accent(), 0.9F));
+            toast.icon.draw(c, tx + 20.0F * s, ty + 20.0F * s, 18.0F * s, Ui6Theme.onAccent());
             tx += 50.0F * s;
         }
 
         float tw = textWidth(toast, s);
         if (toast.kicker != null) {
-            c.text(Ui6Context.medium(), c.fit(Ui6Context.medium(), toast.kicker, 9.5F * s, tw), tx, ty, 9.5F * s, p.faint());
+            c.text(Ui6Context.medium(), c.fit(Ui6Context.medium(), toast.kicker, kicker(s), tw), tx, ty, kicker(s), p.faint());
             ty += 14.0F * s;
         }
 
-        c.text(Ui6Context.medium(), c.fit(Ui6Context.medium(), toast.title, 13.0F * s, tw), tx, ty, 13.0F * s, p.ink());
+        c.text(Ui6Context.medium(), c.fit(Ui6Context.medium(), toast.title, title(s), tw), tx, ty, title(s), p.ink());
         ty += 17.0F * s;
         if (toast.body != null) {
-            for (String line : c.wrap(Ui6Context.regular(), toast.body, 11.5F * s, tw, 2)) {
-                c.text(Ui6Context.regular(), line, tx, ty, 11.5F * s, p.muted());
+            for (String line : c.wrap(Ui6Context.regular(), toast.body, body(s), tw, 2)) {
+                c.text(Ui6Context.regular(), line, tx, ty, body(s), p.muted());
                 ty += 15.0F * s;
             }
         }
 
         if (toast.hint != null) {
-            c.text(Ui6Context.regular(), c.fit(Ui6Context.regular(), toast.hint, 10.5F * s, tw), tx, ty + 2.0F * s,
-                    10.5F * s, p.faint());
+            c.text(Ui6Context.regular(), c.fit(Ui6Context.regular(), toast.hint, hint(s), tw), tx, ty + 2.0F * s,
+                    hint(s), p.faint());
         }
 
         float buttonY = y + h - 36.0F * s;
@@ -199,8 +218,8 @@ public final class Ui6Toasts {
             Ui6Input.State state = interactive
                     ? ui.input.widget(id, bx, buttonY, buttonW, 26.0F * s, false)
                     : new Ui6Input.State(false, false, false, false, false, false, false, false, false);
-            Ui6Widgets.draw(c, ui.anim, p, state, id, null, action.label(), bx, buttonY, buttonW, 26.0F * s, 13.0F * s,
-                    11.5F * s, action.primary() ? Ui6Widgets.ButtonKind.PRIMARY : Ui6Widgets.ButtonKind.GLASS);
+            Ui6Widgets.draw(c, ui.anim, p, state, id, null, action.label(), bx, buttonY, buttonW, 26.0F * s,
+                    Math.min(Ui6Tokens.radius("button"), 13.0F * s), (Ui6Tokens.type("control").size() - 1.0F) * s, action.primary() ? Ui6Widgets.ButtonKind.PRIMARY : Ui6Widgets.ButtonKind.GLASS);
             if (state.clicked()) {
                 toast.leaving = true;
                 action.run().run();

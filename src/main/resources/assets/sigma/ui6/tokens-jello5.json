@@ -28,6 +28,8 @@
     "danger": "#FF5555",
     "success": "#72C95C",
     "warning": "#FFAA55",
+    "tooltip": "#242424ED",
+    "tooltipInk": "#FEFEFE",
     "avatar": ["#3B99FD", "#999999", "#444444", "#FFAA55", "#72C95C", "#29B8FF", "#FF5555", "#6F6FB0"]
   },
   "palette": {
@@ -78,7 +80,9 @@
     "keycapHeight": 20,
     "focusRing": 2,
     "fieldBorder": 1,
-    "avatarRounding": 0.08
+    "avatarRounding": 0.08,
+    "tabLine": 2,
+    "tooltipHeight": 26
   },
   "shadow": {
     "card": { "dx": 0, "dy": 2, "blur": 20, "spread": 0, "color": "#00000038" },

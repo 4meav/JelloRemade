@@ -58,7 +58,7 @@ public final class Ui6Widgets {
             ui.cursor(CursorTypes.POINTING_HAND);
         }
 
-        draw(ui.canvas(), ui.anim, ui.palette(), state, id, icon, label, x, y, w, h, h * 0.5F, textSize(h), kind);
+        draw(ui.canvas(), ui.anim, ui.palette(), state, id, icon, label, x, y, w, h, Ui6Tokens.radius("button"), textSize(h), kind);
         return state.clicked();
     }
 
@@ -80,12 +80,17 @@ public final class Ui6Widgets {
             ui.cursor(CursorTypes.POINTING_HAND);
         }
 
-        draw(ui.canvas(), ui.anim, ui.palette(), state, id, icon, "", x, y, size, size, size * 0.32F, size * 0.42F, kind);
+        draw(ui.canvas(), ui.anim, ui.palette(), state, id, icon, "", x, y, size, size, Math.min(Ui6Tokens.radius("button"), size * 0.32F), size * 0.42F,
+                kind);
         return state.clicked();
     }
 
     private static float textSize(float height) {
-        return height >= 40.0F ? 14.0F : height >= 30.0F ? 13.0F : 11.5F;
+        if (height >= 40.0F) {
+            return Ui6Tokens.type("label").size();
+        }
+
+        return height >= 30.0F ? Ui6Tokens.type("button").size() : Ui6Tokens.type("control").size() - 1.0F;
     }
 
     static void draw(Ui6Canvas c, Ui6Anim anim, Ui6Palette palette, Ui6Input.State state, Object id,
@@ -100,6 +105,7 @@ public final class Ui6Widgets {
         c.scaleAbout(1.0F + 0.03F * hover - 0.045F * press, cx, cy);
 
         int textColor;
+        int onDark = Ui6Tokens.color("onDark");
         switch (kind) {
             case PRIMARY -> {
                 int fill = Ui6Color.lerp(Ui6Color.lerp(Ui6Theme.accent(), Ui6Theme.accentHover(), hover), Ui6Theme.accentPressed(), press);
@@ -112,7 +118,7 @@ public final class Ui6Widgets {
             }
             case DANGER -> {
                 c.roundRect(x, y, w, h, radius, Ui6Color.lighten(palette.danger(), 0.12F * hover));
-                textColor = 0xFFFFFFFF;
+                textColor = onDark;
             }
             case SECONDARY -> {
                 c.shadow(x, y, w, h, radius, Ui6Tokens.shadow("card").withAlphaScale(0.6F));
@@ -125,13 +131,13 @@ public final class Ui6Widgets {
                 textColor = palette.ink();
             }
             case GLASS -> {
-                int fill = Ui6Color.withAlpha(0xFFFFFFFF, 0.14F + 0.14F * hover + 0.08F * press);
-                c.roundRect(x, y, w, h, radius, fill, 1.0F, Ui6Color.withAlpha(0xFFFFFFFF, 0.38F + 0.22F * hover));
-                textColor = 0xFFFFFFFF;
+                int fill = Ui6Color.withAlpha(onDark, 0.14F + 0.14F * hover + 0.08F * press);
+                c.roundRect(x, y, w, h, radius, fill, 1.0F, Ui6Color.withAlpha(onDark, 0.38F + 0.22F * hover));
+                textColor = onDark;
             }
             default -> {
-                c.roundRect(x, y, w, h, radius, Ui6Color.withAlpha(0xFFFFFFFF, 0.14F * hover + 0.08F * press));
-                textColor = Ui6Color.withAlpha(0xFFFFFFFF, 0.78F + 0.22F * hover);
+                c.roundRect(x, y, w, h, radius, Ui6Color.withAlpha(onDark, 0.14F * hover + 0.08F * press));
+                textColor = Ui6Color.withAlpha(onDark, 0.78F + 0.22F * hover);
             }
         }
 
@@ -149,7 +155,8 @@ public final class Ui6Widgets {
         }
 
         if (state.focusVisible()) {
-            c.roundRect(x - 3.0F, y - 3.0F, w + 6.0F, h + 6.0F, radius + 3.0F, 0, 2.0F, Ui6Color.withAlpha(Ui6Theme.accent(), 0.9F));
+            c.roundRect(x - 3.0F, y - 3.0F, w + 6.0F, h + 6.0F, radius + 3.0F, 0, Ui6Tokens.size("focusRing"),
+                    Ui6Color.withAlpha(Ui6Theme.accent(), 0.9F));
         }
 
         c.pop();
@@ -159,19 +166,21 @@ public final class Ui6Widgets {
 
     /** A small coloured label ("New", "Nether") with its left edge at {@code x}. Returns its width. */
     public static float badge(Ui6Context ui, String label, float x, float centerY, int color) {
-        float size = 10.0F;
+        float size = Ui6Tokens.type("micro").size();
+        float h = Ui6Tokens.size("badgeHeight");
         float w = ui.textWidth(Ui6Context.medium(), label, size) + 14.0F;
-        ui.canvas().roundRect(x, centerY - 9.0F, w, 18.0F, 9.0F, Ui6Color.withAlpha(color, 0.14F));
+        ui.canvas().roundRect(x, centerY - h * 0.5F, w, h, Ui6Tokens.radius("badge"), Ui6Color.withAlpha(color, 0.14F));
         ui.textMiddle(Ui6Context.medium(), label, x + w * 0.5F, centerY, size, color, Ui6Canvas.Align.CENTER);
         return w;
     }
 
     /** A keyboard key ("Esc", "F8"). Returns its width. */
     public static float keycap(Ui6Context ui, String key, float x, float centerY) {
-        float size = 11.0F;
-        float w = Math.max(20.0F, ui.textWidth(Ui6Context.medium(), key, size) + 12.0F);
+        float size = Ui6Tokens.type("small").size();
+        float h = Ui6Tokens.size("keycapHeight");
+        float w = Math.max(h, ui.textWidth(Ui6Context.medium(), key, size) + 12.0F);
         Ui6Palette p = ui.palette();
-        ui.canvas().roundRect(x, centerY - 10.0F, w, 20.0F, 5.0F, p.field(), 1.0F, p.divider());
+        ui.canvas().roundRect(x, centerY - h * 0.5F, w, h, Ui6Tokens.radius("keycap"), p.field(), 1.0F, p.divider());
         ui.textMiddle(Ui6Context.medium(), key, x + w * 0.5F, centerY, size, p.muted(), Ui6Canvas.Align.CENTER);
         return w;
     }

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ui6.widgets;
 
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -12,14 +13,14 @@ import java.util.Locale;
 
 /** Square-rounded avatars: player heads or initials, with a status dot and overlapping stacks. */
 public final class Ui6Avatar {
-    private static final int[] COLORS = {
-            0xFF3D99F6, 0xFF8B5CF6, 0xFFEC4899, 0xFFF59E0B, 0xFF10B981, 0xFF14B8A6, 0xFFEF4444, 0xFF6366F1};
+    /** Used only if both token files lost {@code color.avatar}. */
+    private static final int[] FALLBACK = {0xFF3D99F6, 0xFF8B5CF6, 0xFFEC4899, 0xFFF59E0B};
 
     private Ui6Avatar() {
     }
 
     private static float radius(float size) {
-        return size * 0.24F;
+        return size * Ui6Tokens.size("avatarRounding");
     }
 
     /**
@@ -39,10 +40,11 @@ public final class Ui6Avatar {
 
     /** A coloured tile with the name's first letter; the colour follows the name. */
     public static void initials(Ui6Context ui, String name, float x, float y, float size) {
-        int color = COLORS[Math.floorMod(name.hashCode(), COLORS.length)];
+        int[] colors = Ui6Tokens.colors("color.avatar", FALLBACK);
+        int color = colors[Math.floorMod(name.hashCode(), colors.length)];
         ui.canvas().roundRect(x, y, size, size, radius(size), color);
         String letter = name.isEmpty() ? "?" : name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
-        ui.textMiddle(Ui6Context.medium(), letter, x + size * 0.5F, y + size * 0.5F, size * 0.46F, 0xFFFFFFFF,
+        ui.textMiddle(Ui6Context.medium(), letter, x + size * 0.5F, y + size * 0.5F, size * 0.46F, Ui6Tokens.color("onDark"),
                 Ui6Canvas.Align.CENTER);
     }
 

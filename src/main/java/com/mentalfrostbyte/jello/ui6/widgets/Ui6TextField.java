@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ui6.widgets;
 
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -35,7 +36,7 @@ public final class Ui6TextField {
         Ui6Canvas c = ui.canvas();
         Ui6Palette p = ui.palette();
         Ui6Font font = Ui6Context.regular();
-        float size = h >= 36.0F ? 14.0F : 12.5F;
+        float size = Ui6Tokens.type(h >= 36.0F ? "body" : "field").size();
         float textX = x + (icon == null ? 12.0F : 32.0F);
         float textW = Math.max(8.0F, x + w - 12.0F - textX);
         String before = model.text;
@@ -67,9 +68,9 @@ public final class Ui6TextField {
             model.lastEdit = ui.millis();
         }
 
-        float radius = Math.min(10.0F, h * 0.5F);
+        float radius = Math.min(Ui6Tokens.radius("field"), h * 0.5F);
         float focus = ui.anim.value01(id, 1, focused ? 1.0F : 0.0F, Ui6Context.slide());
-        c.roundRect(x, y, w, h, radius, Ui6Color.lerp(p.field(), p.surface(), focus), focus > 0.01F ? 1.5F : 0.0F,
+        c.roundRect(x, y, w, h, radius, Ui6Color.lerp(p.field(), p.surface(), focus), focus > 0.01F ? Ui6Tokens.size("fieldBorder") : 0.0F,
                 Ui6Color.withAlpha(Ui6Theme.accent(), focus));
         float cy = y + h * 0.5F;
         if (icon != null) {

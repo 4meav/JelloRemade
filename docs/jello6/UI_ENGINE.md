@@ -303,11 +303,11 @@ Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alph
 
 | Group | Keys | Read with |
 |---|---|---|
-| `color` | accent, accentHover, accentPressed, card, panel, scrim, ink, inkMuted, inkFaint, inkInverse, inkOnAccent, onDark, knob, divider, danger, success, warning, avatar[8] | `Ui6Tokens.color(name)`, `colors(path, ...)`, `Ui6Theme.*` |
+| `color` | accent, accentHover, accentPressed, card, panel, scrim, ink, inkMuted, inkFaint, inkInverse, inkOnAccent, onDark, knob, tooltip, tooltipInk, divider, danger, success, warning, avatar[8] | `Ui6Tokens.color(name)`, `colors(path, ...)`, `Ui6Theme.*` |
 | `palette.light / dark / glass` | surface, panel, field, ink, muted, faint, divider, hover, selected, track, raised, danger | `ui.palette()`, `Ui6Palette.light() / dark() / glass()` |
 | `radius` | control, card, glass, pill, button, field, surface, menu, row, checkbox, tooltip, badge, keycap, toast, segmented, chip (9999 = pill) | `Ui6Tokens.radius(name)` |
 | `spacing` | xs, sm, md, lg, xl, xxl | `spacing(name)` |
-| `size` | toggleWidth, toggleHeight, toggleKnob, check, sliderTrack, sliderKnob, sliderRing, chipHeight, menuRow, scrollbar, scrollbarHover, toastWidth, badgeHeight, keycapHeight, focusRing, fieldBorder, avatarRounding | `size(name)` |
+| `size` | toggleWidth, toggleHeight, toggleKnob, check, sliderTrack, sliderKnob, sliderRing, chipHeight, menuRow, scrollbar, scrollbarHover, toastWidth, badgeHeight, keycapHeight, focusRing, fieldBorder, avatarRounding, tabLine, tooltipHeight | `size(name)` |
 | `shadow` | card, popover, glass, accent, knob (dx, dy, blur, spread, color) | `shadow(name)` |
 | `font` | body, bodyMedium, title, ui, uiRegular (family, weight, file) | `Ui6Font.get(name)`, `font(name)` |
 | `type` | caption, body, bodyLarge, label, title, headline, display, micro, small, control, button, tab, field (font, size, line) | `type(name)` |

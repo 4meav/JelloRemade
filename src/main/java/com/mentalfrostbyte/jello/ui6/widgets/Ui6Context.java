@@ -166,9 +166,9 @@ public final class Ui6Context {
         }
 
         Ui6Canvas c = this.canvas();
-        float size = 12.0F;
+        float size = Ui6Tokens.type("caption").size();
         float w = c.textWidth(medium(), this.tooltipText, size) + 18.0F;
-        float h = 26.0F;
+        float h = Ui6Tokens.size("tooltipHeight");
         float x = Math.max(4.0F, Math.min(this.input.pointerX() - w * 0.5F, this.width() - w - 4.0F));
         float y = this.input.pointerY() - h - 12.0F;
         if (y < 4.0F) {
@@ -177,9 +177,11 @@ public final class Ui6Context {
 
         c.push();
         c.opacity(t);
-        c.shadow(x, y, w, h, 8.0F, Ui6Tokens.shadow("popover"));
-        c.roundRect(x, y, w, h, 8.0F, 0xF21A1D23);
-        this.textMiddle(medium(), this.tooltipText, x + w * 0.5F, y + h * 0.5F, size, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
+        float radius = Ui6Tokens.radius("tooltip");
+        c.shadow(x, y, w, h, radius, Ui6Tokens.shadow("popover"));
+        c.roundRect(x, y, w, h, radius, Ui6Tokens.color("tooltip"));
+        this.textMiddle(medium(), this.tooltipText, x + w * 0.5F, y + h * 0.5F, size, Ui6Tokens.color("tooltipInk"),
+                Ui6Canvas.Align.CENTER);
         c.pop();
     }
 
@@ -238,8 +240,9 @@ public final class Ui6Context {
 
     /** The blurred, dimmed world behind a full screen ({@code dim} 0 to 1). Draw it first. */
     public void dimWorld(float dim) {
+        GlassStyle scrim = Ui6Tokens.glass("scrim");
         this.canvas().glass(0.0F, 0.0F, this.width(), this.height(), 0.0F,
-                new GlassStyle(0xFF0B1220, Math.max(0.0F, Math.min(1.0F, dim)), 1.3F, 0.0F, 0.0F, null));
+                new GlassStyle(scrim.tint(), Math.max(0.0F, Math.min(1.0F, dim)), scrim.saturation(), 0.0F, 0.0F, null));
     }
 
     /** The pointer's shape while it is over something (hand, text beam). */
@@ -260,7 +263,7 @@ public final class Ui6Context {
     /** A keyboard focus outline around a rounded box. */
     void focusRing(Ui6Input.State state, float x, float y, float w, float h, float radius) {
         if (state.focusVisible()) {
-            this.canvas().roundRect(x - 3.0F, y - 3.0F, w + 6.0F, h + 6.0F, radius + 3.0F, 0, 2.0F,
+            this.canvas().roundRect(x - 3.0F, y - 3.0F, w + 6.0F, h + 6.0F, radius + 3.0F, 0, Ui6Tokens.size("focusRing"),
                     Ui6Color.withAlpha(com.mentalfrostbyte.jello.ui6.Ui6Theme.accent(), 0.9F));
         }
     }
