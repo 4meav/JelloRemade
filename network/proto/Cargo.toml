@@ -1,0 +1,11 @@
+[package]
+name = "jello-network-proto"
+version = "0.1.0"
+edition = "2024"
+description = "Request, response and WebSocket message types of Jello Network (network/PROTOCOL.md)"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+sha1 = "0.10"
+uuid = { version = "1", features = ["serde"] }
