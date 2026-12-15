@@ -369,6 +369,10 @@ unoffset shadows, `#242424` 93% notifications.
 - UI 6 screens extend `ui6.widgets.Ui6Screen` (a plain vanilla `Screen`, not a `SigmaScreenHost` holder), which feeds the
   vanilla input callbacks into the widgets (section 16).
 - The two scale systems are independent: the old UI keeps `SigmaFrame.scaleFactor`; UI 6 has `Ui6Scale`.
+- **A UI 6 HUD element that sits among old ones is sized like them**, in Sigma units (window pixels) whatever the GUI scale:
+  draw it with `new Ui6Canvas(graphics, Ui6Hud.density())`, where one canvas unit is one window pixel. In `Ui6Scale`'s units
+  the watermark was twice the size of the old TabGUI under it at 4K (Auto and GUI scale 4 alike). The watermark and
+  coordinates do this; screens and toasts follow `Ui6Scale` as before.
 
 ## 10. The proof
 
