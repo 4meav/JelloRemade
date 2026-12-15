@@ -619,7 +619,7 @@ public final class CaptureRunner {
             }
             case "ui6" -> {
                 // ui6 hud on|off | ui6 sample open|close | ui6 scale <units per px, 0 = follow GUI scale> (Jello UI 6 proof)
-                // ui6 style 5|6 (the player's choice, saved) | ui6 glass clear|tinted
+                // ui6 style 5|6 (the player's choice, saved) | ui6 glass clear|tinted | ui6 editor (the HUD editor)
                 // ui6 gallery open|dialog|sheet|menu|toast|dark|close (the widget gallery)
                 // ui6 click [right] | down | up | wheel <n> | type <text> | key <code>: real input into a UI 6 screen
                 String[] u = arg.split("\\s+");
@@ -628,6 +628,7 @@ public final class CaptureRunner {
                             ? com.mentalfrostbyte.jello.ui6.JelloUi.Style.JELLO5 : com.mentalfrostbyte.jello.ui6.JelloUi.Style.JELLO6);
                     case "glass" -> com.mentalfrostbyte.jello.ui6.JelloUi.setGlassTinted(u[1].equals("tinted"));
                     case "hud" -> com.mentalfrostbyte.jello.ui6.hud.Ui6Hud.setEnabled(u[1].equals("on"));
+                    case "editor" -> com.mentalfrostbyte.jello.hud.editor.HudEditorScreen.open();
                     case "sample" -> {
                         gallery = null;
                         mc.gui.setScreen(u[1].equals("open") ? new com.mentalfrostbyte.jello.ui6.dev.Ui6SampleScreen() : null);

@@ -123,7 +123,7 @@
   },
   "hud": {
     "watermark": { "x": 0, "y": 0, "width": 170, "height": 104, "alpha": 1.0 },
-    "coords": { "look": "text", "format": "{x} {y} {z}", "font": "body", "size": 18, "color": "#FEFEFECC", "shadow": "#00000026", "centerX": 85, "centerY": 109, "maxWidth": 150, "glass": "none", "padding": 0, "height": 24 }
+    "coords": { "look": "text", "format": "{x} {y} {z}", "font": "body", "size": 18, "color": "#FEFEFECC", "shadow": "#00000012", "shadowBlur": 4, "centerX": 85, "centerY": 109, "maxWidth": 150, "glass": "none", "padding": 0, "height": 24 }
   },
   "motion": {
     "spring": {

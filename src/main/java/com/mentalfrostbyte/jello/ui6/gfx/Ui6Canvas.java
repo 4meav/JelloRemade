@@ -18,6 +18,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
@@ -58,6 +64,9 @@ public final class Ui6Canvas implements AutoCloseable {
     private float ts = 1.0F;
     private float opacity = 1.0F;
     // Clip in physical px; an open clip is +-infinity.
+    /** A shadow's "card" offset this far out cuts nothing away. */
+    private static final float NO_CARD = 1.0E6F;
+
     private float clipX0 = Float.NEGATIVE_INFINITY;
     private float clipY0 = Float.NEGATIVE_INFINITY;
     private float clipX1 = Float.POSITIVE_INFINITY;
@@ -259,6 +268,113 @@ public final class Ui6Canvas implements AutoCloseable {
         this.roundRect(cx - radius, cy - radius, radius * 2.0F, radius * 2.0F, radius, 0, width, color);
     }
 
+    // ------------------------------------------------------------------------------------------------ vanilla items and models
+
+    /** A vanilla item icon with its durability bar and count, in a square of {@code size} logical units. */
+    public void item(ItemStack stack, float x, float y, float size) {
+        this.item(stack, x, y, size, true);
+    }
+
+    /**
+     * As {@link #item(ItemStack, float, float, float)}; {@code count} false leaves the number out, for callers that write it
+     * in their own font. Drawn over what the canvas has drawn so far and clipped with it. Vanilla items cannot fade: the
+     * item shows from half opacity.
+     */
+    public void item(ItemStack stack, float x, float y, float size, boolean count) {
+        if (!this.enabled || stack.isEmpty() || this.opacity < 0.5F) {
+            return;
+        }
+
+        float gx = this.px(x) / this.guiX;
+        float gy = this.py(y) / this.guiY;
+        float scale = this.len(size) / this.guiX / 16.0F;
+        this.vanilla(() -> {
+            this.graphics.pose().translate(gx, gy);
+            this.graphics.pose().scale(scale, scale);
+            this.graphics.item(stack, 0, 0);
+            if (count) {
+                this.graphics.itemDecorations(Minecraft.getInstance().font, stack, 0, 0);
+            } else {
+                this.graphics.itemDecorations(Minecraft.getInstance().font, stack, 0, 0, "");
+            }
+        });
+    }
+
+    /**
+     * An entity's model standing in a logical rect, as the inventory screen shows the player. {@code yaw} and
+     * {@code pitch} turn it, in degrees (0, 0 faces the viewer). Drawn over what the canvas has drawn so far.
+     */
+    public void entity(LivingEntity entity, float x, float y, float w, float h, float yaw, float pitch) {
+        if (!this.enabled || this.opacity < 0.5F) {
+            return;
+        }
+
+        EntityRenderState state = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity).createRenderState(entity, 1.0F);
+        if (state instanceof LivingEntityRenderState living) {
+            living.bodyRot = 180.0F + yaw;
+            living.yRot = yaw;
+            living.xRot = -pitch;
+        }
+
+        this.model(state, entity.getBbHeight(), x, y, w, h);
+    }
+
+    /**
+     * A model from a render state the caller built (a player with no world, for the skin screens), centred in a logical
+     * rect that fits an entity {@code boxHeight} blocks tall.
+     */
+    public void model(EntityRenderState state, float boxHeight, float x, float y, float w, float h) {
+        if (!this.enabled || this.opacity < 0.5F || !(boxHeight > 0.0F)) {
+            return;
+        }
+
+        state.shadowPieces.clear();
+        state.outlineColor = 0;
+        state.lightCoords = 0xF000F0; // full bright
+        int x0 = Math.round(this.px(x) / this.guiX);
+        int y0 = Math.round(this.py(y) / this.guiY);
+        int x1 = Math.round((this.px(x) + this.len(w)) / this.guiX);
+        int y1 = Math.round((this.py(y) + this.len(h)) / this.guiY);
+        float scale = (y1 - y0) / (boxHeight * 1.1F);
+        if (x1 <= x0 || !(scale > 0.0F)) {
+            return;
+        }
+
+        Vector3f translation = new Vector3f(0.0F, boxHeight * 0.5F + 0.0625F, 0.0F);
+        Quaternionf upright = new Quaternionf().rotateZ((float) Math.PI);
+        this.vanilla(() -> this.graphics.entity(state, scale, translation, upright, null, x0, y0, x1, y1));
+    }
+
+    /** Vanilla GUI drawing between the canvas's batches: identity pose, the canvas clip as the scissor. */
+    private void vanilla(Runnable draw) {
+        this.flush();
+        boolean clipped = this.clipX0 != Float.NEGATIVE_INFINITY || this.clipY0 != Float.NEGATIVE_INFINITY
+                || this.clipX1 != Float.POSITIVE_INFINITY || this.clipY1 != Float.POSITIVE_INFINITY;
+        if (clipped && (this.clipX1 <= this.clipX0 || this.clipY1 <= this.clipY0)) {
+            return;
+        }
+
+        this.graphics.pose().pushMatrix();
+        this.graphics.pose().identity();
+        if (clipped) {
+            float big = 1.0E6F;
+            this.graphics.enableScissor((int) Math.floor(Math.max(this.clipX0, -big) / this.guiX),
+                    (int) Math.floor(Math.max(this.clipY0, -big) / this.guiY),
+                    (int) Math.ceil(Math.min(this.clipX1, big) / this.guiX),
+                    (int) Math.ceil(Math.min(this.clipY1, big) / this.guiY));
+        }
+
+        try {
+            draw.run();
+        } finally {
+            if (clipped) {
+                this.graphics.disableScissor();
+            }
+
+            this.graphics.pose().popMatrix();
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ gradients
 
     /** A rounded box with a colour per corner (top left, top right, bottom right, bottom left), blended bilinearly. */
@@ -447,6 +563,18 @@ public final class Ui6Canvas implements AutoCloseable {
 
     /** A soft drop shadow of the rounded box (x, y, w, h, radius), cut away inside the box itself like CSS box-shadow. */
     public void shadow(float x, float y, float w, float h, float radius, ShadowStyle style) {
+        this.softBox(x, y, w, h, radius, style, true);
+    }
+
+    /**
+     * A soft glow in the shape of a rounded box, over its inside too: the old {@code shadowPNG} look behind text and images.
+     * Draw it first, then what glows. For a halo in the shape of the letters use {@link #textGlow}.
+     */
+    public void glow(float x, float y, float w, float h, float radius, float blur, int color) {
+        this.softBox(x, y, w, h, radius, new ShadowStyle(0.0F, 0.0F, blur, 0.0F, color), false);
+    }
+
+    private void softBox(float x, float y, float w, float h, float radius, ShadowStyle style, boolean cutAway) {
         if (!this.enabled) {
             return;
         }
@@ -468,9 +596,12 @@ public final class Ui6Canvas implements AutoCloseable {
         float cx = this.px(x) + w0 * 0.5F + offX;
         float cy = this.py(y) + h0 * 0.5F + offY;
         float m = (float) Math.ceil(sigma * 3.0F) + 2.0F;
+        // The shader cuts the shadow away where its card is, at minus this offset: a card far away means no cut.
+        float cutX = cutAway ? offX : NO_CARD;
+        float cutY = cutAway ? offY : NO_CARD;
         this.setShape(hx, hy, r, Math.max(sigma, 0.5F), spread);
         this.quad(Ui6Pipelines.SHADOW, null, null, cx - hx - m, cy - hy - m, cx + hx + m, cy + hy + m,
-                -hx - m, hx + m, -hy - m, hy + m, offX, offX, offY, offY, color);
+                -hx - m, hx + m, -hy - m, hy + m, cutX, cutX, cutY, cutY, color);
     }
 
     /**
@@ -642,6 +773,26 @@ public final class Ui6Canvas implements AutoCloseable {
     }
 
     // ------------------------------------------------------------------------------------------------ text
+
+    /**
+     * A soft halo in the shape of the text (the old blurred "shadow fonts"): draw it, then the text on top. {@code blur} is
+     * how far it reaches in logical units; {@code color}'s alpha is about its strength under the letters.
+     */
+    public void textGlow(Ui6Font font, String text, float x, float y, float size, int color, float blur, Align align) {
+        float target = Ui6Color.alpha(color) / 255.0F;
+        if (!this.enabled || target <= 0.0F) {
+            return;
+        }
+
+        int one = Ui6Color.withAlpha(color, 1.0F - (float) Math.pow(1.0F - Math.min(0.98F, target), 1.0F / 6.0F));
+        for (int ring = 1; ring <= 2; ring++) {
+            float r = blur * 0.5F * ring;
+            for (int i = 0; i < 8; i++) {
+                double a = Math.PI * 0.25 * i + (ring - 1) * Math.PI * 0.125;
+                this.text(font, text, x + (float) Math.cos(a) * r, y + (float) Math.sin(a) * r, size, one, align);
+            }
+        }
+    }
 
     /**
      * Draws a line of text with its line box's top-left (or top-centre / top-right, by {@code align}) at (x, y).

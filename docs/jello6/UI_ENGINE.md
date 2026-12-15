@@ -149,6 +149,10 @@ All coordinates and sizes are logical units. The canvas has `push/pop`, `transla
 | `texture(view, sampler, u0, v0, u1, v1, x, y, w, h, radius, tint)` | Any GPU texture (a player skin, a map tile) clipped to a rounded box. |
 | `beginGlassLayer()` | Glass drawn after this call blurs the UI below it too (5.5). |
 | `text(font, string, x, y, size, colour[, align])` | A line of text; `y` is the top of the line box. |
+| `glow(x, y, w, h, radius, blur, color)` | A soft glow over and around a box: the old `shadowPNG` look behind text and images. |
+| `textGlow(font, string, x, y, size, color, blur, align)` | A soft halo in the shape of the letters (the old blurred fonts). Draw it, then the text. |
+| `item(stack, x, y, size[, count])` | A vanilla item with durability bar (and count) in a logical square. |
+| `entity(entity, x, y, w, h, yaw, pitch)`, `model(renderState, boxHeight, x, y, w, h)` | An entity's model standing in a logical rect. |
 | `textWidth`, `lineHeight`, `fit`, `wrap` | Text measurement in this canvas's units. Use these, not `Ui6Font`'s, when the canvas has a density. |
 
 **Density.** `new Ui6Canvas(graphics, density)` makes one canvas unit `density` logical units. The design boards are 1280 x 720,
@@ -161,6 +165,9 @@ crisp. The border is composited over the fill with premultiplied alpha, so fill 
 Clipping: `clip` is intersected with the current clip. Axis-aligned quads are clipped **exactly** on the CPU (the local
 coordinates, atlas and backdrop uv are adjusted with the new corners). Rotated lines cannot be, so they go out as their own
 element with a scissor rounded outwards to whole GUI units.
+
+Items and models are vanilla GUI drawing: the canvas submits what it has, draws them with its clip as the scissor, and goes
+on, so order is kept. Their rect follows the canvas transforms; they cannot fade (they show from half opacity).
 
 ### 5.3 Text
 
@@ -312,7 +319,7 @@ Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alph
 | `font` | body, bodyMedium, title, ui, uiRegular (family, weight, file) | `Ui6Font.get(name)`, `font(name)` |
 | `type` | caption, body, bodyLarge, label, title, headline, display, micro, small, control, button, tab, field (font, size, line) | `type(name)` |
 | `glass` | default, tinted, dark, scrim, sheet (tint, tintStrength, saturation, borderWidth, borderAlpha, radius, shadow, dimBright); backdrop.levels | `glass(name)`, `glassRadius(name)` |
-| `hud` | watermark (x, y, width, height, alpha); coords (look, format, font, size, color, shadow, centerX, centerY, maxWidth, glass, padding, height) | `number / string / color` |
+| `hud` | watermark (x, y, width, height, alpha); coords (look, format, font, size, color, shadow, shadowBlur, centerX, centerY, maxWidth, glass, padding, height) | `number / string / color` |
 | `motion` | spring.snappy / bouncy / gentle / quick (response, damping), ease.*, duration.* | `spring(name)` |
 
 Where the two differ most:

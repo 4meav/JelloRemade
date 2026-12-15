@@ -260,7 +260,10 @@ public final class Ui6Hud {
         }
 
         int shadow = Ui6Color.mulAlpha(Ui6Tokens.color("hud.coords.shadow", 0x26000000), strength);
-        if (Ui6Color.alpha(shadow) > 0) {
+        float blur = Ui6Tokens.number("hud.coords.shadowBlur", 0.0F);
+        if (blur > 0.0F) {
+            c.textGlow(line.font(), line.text(), centerX, textTop, line.size(), shadow, blur, Ui6Canvas.Align.CENTER);
+        } else if (Ui6Color.alpha(shadow) > 0) {
             c.text(line.font(), line.text(), centerX, textTop + 1.0F, line.size(), shadow, Ui6Canvas.Align.CENTER);
         }
 

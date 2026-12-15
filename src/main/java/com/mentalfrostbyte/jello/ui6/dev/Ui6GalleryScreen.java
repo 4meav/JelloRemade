@@ -1,5 +1,9 @@
 package com.mentalfrostbyte.jello.ui6.dev;
 
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -331,6 +335,31 @@ public final class Ui6GalleryScreen extends Ui6Screen {
             float iy = at + 30.0F + 34.0F * (i / 7);
             all[i].draw(ui.canvas(), ix, iy, 18.0F, p.ink());
         }
+
+        this.game(ui, left, at + 186.0F);
+    }
+
+    /** The bridges to the game: item icons, an entity model and the soft glow. */
+    private void game(Ui6Context ui, float x, float y) {
+        this.section(ui, "Items, model, glow", x, y);
+        Ui6Canvas c = ui.canvas();
+        ItemStack[] stacks = {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.GOLDEN_APPLE, 12), new ItemStack(Items.BOW)};
+        stacks[0].setDamageValue(stacks[0].getMaxDamage() / 3);
+        for (int i = 0; i < stacks.length; i++) {
+            c.roundRect(x + 46.0F * i, y + 18.0F, 40.0F, 40.0F, Ui6Tokens.radius("control"), ui.palette().field());
+            c.item(stacks[i], x + 46.0F * i + 4.0F, y + 22.0F, 32.0F);
+        }
+
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            c.roundRect(x + 146.0F, y + 18.0F, 66.0F, 104.0F, Ui6Tokens.radius("control"), ui.palette().field());
+            c.entity(player, x + 146.0F, y + 22.0F, 66.0F, 96.0F, 25.0F, -5.0F);
+        }
+
+        c.glow(x + 228.0F, y + 36.0F, 110.0F, 20.0F, 10.0F, 18.0F, 0xB0000000);
+        c.text(Ui6Context.medium(), "Glow box", x + 283.0F, y + 38.0F, 13.0F, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
+        c.textGlow(Ui6Context.medium(), "Glow text", x + 283.0F, y + 82.0F, 18.0F, 0xC0000000, 3.0F, Ui6Canvas.Align.CENTER);
+        c.text(Ui6Context.medium(), "Glow text", x + 283.0F, y + 82.0F, 18.0F, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
     }
 
     private void dialog(Ui6Context ui, Ui6Rect r) {
