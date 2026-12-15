@@ -1,0 +1,233 @@
+package com.mentalfrostbyte.jello.ui6.widgets;
+
+import com.mentalfrostbyte.jello.ui6.GlassStyle;
+import com.mentalfrostbyte.jello.ui6.Ui6Color;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
+import com.mentalfrostbyte.jello.ui6.layout.Ui6Rect;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The one queue of {@link Ui6Toast}s. In game they draw on the HUD; while a {@link Ui6Screen} is open it draws them on top
+ * of itself, with working buttons. A toast's clock stops while the pointer is on it. Use from the render thread.
+ */
+public final class Ui6Toasts {
+    private static final int MAX = 4;
+    private static final Identifier ID = Identifier.fromNamespaceAndPath("sigma", "ui6_toasts");
+    private static final List<Ui6Toast> QUEUE = new ArrayList<>();
+    private static final Ui6Context HUD = new Ui6Context();
+    private static boolean registered;
+
+    private record Card(Ui6Toast toast) {
+    }
+
+    private record ActionId(Ui6Toast toast, int index) {
+    }
+
+    private Ui6Toasts() {
+    }
+
+    public static void show(Ui6Toast toast) {
+        toast.age = 0.0F;
+        toast.leaving = false;
+        QUEUE.remove(toast);
+        QUEUE.add(0, toast);
+        while (QUEUE.size() > MAX) {
+            QUEUE.remove(QUEUE.size() - 1);
+        }
+    }
+
+    public static void dismiss(Ui6Toast toast) {
+        toast.leaving = true;
+    }
+
+    public static boolean isEmpty() {
+        return QUEUE.isEmpty();
+    }
+
+    public static void register() {
+        if (!registered) {
+            registered = true;
+            HudElementRegistry.addLast(ID, Ui6Toasts::extract);
+        }
+    }
+
+    private static void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+        if (QUEUE.isEmpty() || Minecraft.getInstance().gui.screen() instanceof Ui6Screen) {
+            return;
+        }
+
+        if (HUD.begin(graphics, 1.0F, -1.0F, -1.0F)) {
+            draw(HUD, false);
+        }
+
+        HUD.end();
+    }
+
+    private static float width() {
+        return Ui6Tokens.size("toastWidth");
+    }
+
+    private static float kicker(float s) {
+        return (Ui6Tokens.type("micro").size() - 0.5F) * s;
+    }
+
+    private static float title(float s) {
+        return Ui6Tokens.type("button").size() * s;
+    }
+
+    private static float body(float s) {
+        return (Ui6Tokens.type("small").size() + 0.5F) * s;
+    }
+
+    private static float hint(float s) {
+        return (Ui6Tokens.type("small").size() - 0.5F) * s;
+    }
+
+    static void draw(Ui6Context ui, boolean interactive) {
+        if (QUEUE.isEmpty()) {
+            return;
+        }
+
+        // Toasts are designed at board size, whatever units the screen under them draws in.
+        float s = 1.5F / ui.density();
+        float top = 16.0F * s;
+        float bottom = ui.height() - 16.0F * s;
+        for (int i = 0; i < QUEUE.size(); i++) {
+            Ui6Toast toast = QUEUE.get(i);
+            float t = ui.anim.appear(toast, 0, !toast.leaving, Ui6Tokens.spring("snappy"));
+            if (toast.leaving && t <= 0.01F) {
+                QUEUE.remove(i--);
+                continue;
+            }
+
+            float height = height(ui, toast, s);
+            float y;
+            if (toast.bottom) {
+                bottom -= height;
+                y = bottom;
+                bottom -= 8.0F * s;
+            } else {
+                y = top;
+                top += height + 8.0F * s;
+            }
+
+            y = ui.anim.length(toast, 1, y, Ui6Tokens.spring("snappy"));
+            float x = ui.width() - (width() + 16.0F) * s * t;
+            card(ui, toast, x, y, width() * s, height, s, t, interactive && !toast.leaving);
+        }
+    }
+
+    private static boolean hasArt(Ui6Toast toast) {
+        return toast.art != null || toast.icon != null;
+    }
+
+    private static float textWidth(Ui6Toast toast, float s) {
+        return (width() - 24.0F - (hasArt(toast) ? 50.0F : 0.0F)) * s;
+    }
+
+    private static float height(Ui6Context ui, Ui6Toast toast, float s) {
+        float text = 17.0F * s;
+        if (toast.kicker != null) {
+            text += 14.0F * s;
+        }
+
+        if (toast.body != null) {
+            text += 15.0F * s * ui.canvas().wrap(Ui6Context.regular(), toast.body, body(s), textWidth(toast, s), 2).size();
+        }
+
+        if (toast.hint != null) {
+            text += 16.0F * s;
+        }
+
+        if (hasArt(toast)) {
+            text = Math.max(text, 40.0F * s);
+        }
+
+        return 24.0F * s + text + (toast.actions.isEmpty() ? 0.0F : 34.0F * s);
+    }
+
+    private static void card(Ui6Context ui, Ui6Toast toast, float x, float y, float w, float h, float s, float t,
+                             boolean interactive) {
+        boolean hovered = false;
+        if (interactive) {
+            hovered = ui.input.block(new Card(toast), x, y, w, h).hovered()
+                    || ui.input.pointerX() >= x && ui.input.pointerX() < x + w && ui.input.pointerY() >= y && ui.input.pointerY() < y + h;
+        }
+
+        if (!toast.leaving && !hovered) {
+            toast.age += ui.seconds();
+            if (toast.age >= toast.duration) {
+                toast.leaving = true;
+            }
+        }
+
+        Ui6Canvas c = ui.canvas();
+        Ui6Palette p = Ui6Palette.glass();
+        c.push();
+        c.opacity(t);
+        GlassStyle glass = Ui6Theme.glassDark();
+        c.glass(x, y, w, h, Ui6Tokens.radius("toast") * s, glass);
+
+        float tx = x + 12.0F * s;
+        float ty = y + 12.0F * s;
+        if (toast.art != null) {
+            toast.art.accept(ui, new Ui6Rect(tx, ty, 40.0F * s, 40.0F * s));
+            tx += 50.0F * s;
+        } else if (toast.icon != null) {
+            c.roundRect(tx, ty, 40.0F * s, 40.0F * s, Ui6Tokens.radius("control") * s, Ui6Color.withAlpha(Ui6Theme.accent(), 0.9F));
+            toast.icon.draw(c, tx + 20.0F * s, ty + 20.0F * s, 18.0F * s, Ui6Theme.onAccent());
+            tx += 50.0F * s;
+        }
+
+        float tw = textWidth(toast, s);
+        if (toast.kicker != null) {
+            c.text(Ui6Context.medium(), c.fit(Ui6Context.medium(), toast.kicker, kicker(s), tw), tx, ty, kicker(s), p.faint());
+            ty += 14.0F * s;
+        }
+
+        c.text(Ui6Context.medium(), c.fit(Ui6Context.medium(), toast.title, title(s), tw), tx, ty, title(s), p.ink());
+        ty += 17.0F * s;
+        if (toast.body != null) {
+            for (String line : c.wrap(Ui6Context.regular(), toast.body, body(s), tw, 2)) {
+                c.text(Ui6Context.regular(), line, tx, ty, body(s), p.muted());
+                ty += 15.0F * s;
+            }
+        }
+
+        if (toast.hint != null) {
+            c.text(Ui6Context.regular(), c.fit(Ui6Context.regular(), toast.hint, hint(s), tw), tx, ty + 2.0F * s,
+                    hint(s), p.faint());
+        }
+
+        float buttonY = y + h - 36.0F * s;
+        float buttonW = toast.actions.isEmpty() ? 0.0F : (w - 24.0F * s - 8.0F * s * (toast.actions.size() - 1)) / toast.actions.size();
+        for (int i = 0; i < toast.actions.size(); i++) {
+            Ui6Toast.Action action = toast.actions.get(i);
+            float bx = x + 12.0F * s + (buttonW + 8.0F * s) * i;
+            ActionId id = new ActionId(toast, i);
+            Ui6Input.State state = interactive
+                    ? ui.input.widget(id, bx, buttonY, buttonW, 26.0F * s, false)
+                    : new Ui6Input.State(false, false, false, false, false, false, false, false, false);
+            Ui6Widgets.draw(c, ui.anim, p, state, id, null, action.label(), bx, buttonY, buttonW, 26.0F * s,
+                    Math.min(Ui6Tokens.radius("button"), 13.0F * s), (Ui6Tokens.type("control").size() - 1.0F) * s, action.primary() ? Ui6Widgets.ButtonKind.PRIMARY : Ui6Widgets.ButtonKind.GLASS);
+            if (state.clicked()) {
+                toast.leaving = true;
+                action.run().run();
+            }
+        }
+
+        float left = 1.0F - Math.min(1.0F, toast.age / Math.max(0.1F, toast.duration));
+        c.roundRect(x + 14.0F * s, y + h - 3.0F * s, (w - 28.0F * s) * left, 2.0F * s, s, Ui6Theme.accent());
+        c.pop();
+    }
+}

@@ -50,12 +50,18 @@ public final class Ui6Pipelines {
     /** Blurred backdrop with tint and lit edge. */
     public static final RenderPipeline GLASS = gui("glass", true);
 
+    /** Ring segment with round caps. */
+    public static final RenderPipeline ARC = gui("arc", false);
+    /** Filled triangle. */
+    public static final RenderPipeline TRIANGLE = gui("triangle", false);
+
     /** Dual Kawase downsample (the source is twice the target). */
     public static final RenderPipeline KAWASE_DOWN = kawase("down");
     /** Dual Kawase upsample (the source is half the target). */
     public static final RenderPipeline KAWASE_UP = kawase("up");
 
-    private static final List<RenderPipeline> ALL = List.of(SHAPE, SHADOW, IMAGE, TEXT, GLASS, KAWASE_DOWN, KAWASE_UP);
+    private static final List<RenderPipeline> ALL = List.of(SHAPE, SHADOW, IMAGE, TEXT, GLASS, ARC, TRIANGLE,
+            KAWASE_DOWN, KAWASE_UP);
 
     /** 0 not tried yet, 1 every pipeline compiled, -1 one failed. */
     private static int state;
