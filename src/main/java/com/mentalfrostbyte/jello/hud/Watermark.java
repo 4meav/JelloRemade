@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.module.impl.gui.classic.TabGUI;
+import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -45,7 +46,8 @@ public final class Watermark {
             int var8 = Color.getHSBColor((float) (System.currentTimeMillis() % 4000L) / 4000.0F, 1.0F, 1.0F).getRGB();
             RenderUtil.drawString(Resources.bold14, 73.0F, 2.0F, "5.1.0", RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
             RenderUtil.drawString(Resources.bold14, 72.0F, 1.0F, "5.1.0", RenderUtil2.applyAlpha(var8, Math.min(1.0F, var7 * 1.4F)));
-        } else {
+        } else if (!Ui6Hud.isEnabled()) {
+            // (UI 6 draws the Jello watermark itself while its HUD proof is on.)
             // 1.16: bindTexture(jello_watermark(@2x).png) + AbstractGui.blit(var3, var4, 0, 0, 170, 104, 170, 104), blend on.
             RenderUtil.drawImage((float) var3, (float) var4, 170.0F, 104.0F,
                     !(SigmaFrame.scaleFactor > 1.0F) ? Resources.jelloWatermarkPNG : Resources.jelloWatermark2xPNG);

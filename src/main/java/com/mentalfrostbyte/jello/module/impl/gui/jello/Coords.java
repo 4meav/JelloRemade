@@ -9,6 +9,7 @@ import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -57,7 +58,7 @@ public class Coords extends Module {
     @EventTarget
     @LowestPriority
     public void onRender2D(EventRender2DOffset event) {
-        if (this.isEnabled() && mc.player != null && !(HudState.isDebugOpen() || HudState.isHudHidden()) && this.hudElement.isShown()) {
+        if (this.isEnabled() && mc.player != null && !(HudState.isDebugOpen() || HudState.isHudHidden()) && this.hudElement.isShown() && !Ui6Hud.isEnabled()) {
             float animationScale = Math.min(1.0F, 0.6F + this.coordinateAnimation.calcPercent() * 2.0F);
             String coordinatesText = String.format("%.0f %.0f %.0f", mc.player.getX(), mc.player.getY(), mc.player.getZ());
 
