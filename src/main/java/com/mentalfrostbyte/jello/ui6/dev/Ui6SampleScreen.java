@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.ui6.dev;
 
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
@@ -145,7 +146,7 @@ public final class Ui6SampleScreen extends Screen {
         c.push();
         c.opacity(Math.min(1.0F, o * 1.6F));
         c.scaleAbout(0.94F + 0.06F * o, cx, cy);
-        c.glass(root.x(), root.y(), root.w(), root.h(), Ui6Tokens.glassRadius("tinted"), Ui6Theme.glassTinted());
+        c.glass(root.x(), root.y(), root.w(), root.h(), Ui6Tokens.glassRadius("tinted"), com.mentalfrostbyte.jello.ui6.JelloUi.glass());
 
         int white = 0xFFFFFFFF;
         int soft = Ui6Color.withAlpha(white, 0.78F);
@@ -165,7 +166,7 @@ public final class Ui6SampleScreen extends Screen {
                 String.format(Locale.ROOT, "UI scale %.2f  (GUI scale %s%d)", Ui6Scale.get(), Ui6Scale.guiScaleIsAuto() ? "Auto " : "", Ui6Scale.guiScale()),
                 String.format(Locale.ROOT, "Framebuffer %d x %d px", Ui6Scale.framebufferWidth(), Ui6Scale.framebufferHeight()),
                 String.format(Locale.ROOT, "Logical %.0f x %.0f units", rootW, rootH),
-                String.format(Locale.ROOT, "Accent #%06X", Ui6Theme.accent() & 0xFFFFFF)};
+                String.format(Locale.ROOT, "Accent #%06X  (%s style)", Ui6Theme.accent() & 0xFFFFFF, JelloUi.style().label())};
         for (int i = 0; i < infoNodes.length; i++) {
             c.text(body, info[i], infoNodes[i].x(), infoNodes[i].y(), bodyStyle.size(), soft);
         }

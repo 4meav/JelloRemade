@@ -8,7 +8,7 @@ import java.awt.image.BufferedImage;
 /**
  * The live theme: token colours plus the <b>runtime accent</b>.
  *
- * <p>The accent starts as the Jello blue from the tokens. {@link #setAccent} moves it to any colour (the playing song's
+ * <p>Colours and glass come from the active style's tokens. The accent starts as that style's blue. {@link #setAccent} moves it to any colour (the playing song's
  * artwork, a per-module colour, the user's choice); the three channels run on springs, so everything that reads
  * {@link #accent()} while drawing eases to the new colour on its own. The hover, pressed and soft variants and the text
  * colour that sits on the accent are derived from the current accent every time, so they follow it.
@@ -16,10 +16,11 @@ import java.awt.image.BufferedImage;
 public final class Ui6Theme {
     private static final Spring.Params ACCENT_MOTION = Spring.GENTLE;
 
-    private static int baseAccent = Ui6Tokens.color("accent");
-    private static final Spring RED = channel(Ui6Color.red(baseAccent));
-    private static final Spring GREEN = channel(Ui6Color.green(baseAccent));
-    private static final Spring BLUE = channel(Ui6Color.blue(baseAccent));
+    private static final Spring RED = channel(Ui6Color.red(Ui6Tokens.color("accent")));
+    private static final Spring GREEN = channel(Ui6Color.green(Ui6Tokens.color("accent")));
+    private static final Spring BLUE = channel(Ui6Color.blue(Ui6Tokens.color("accent")));
+    /** True while a caller's accent is on, so a style switch leaves it alone. */
+    private static boolean custom;
 
     private Ui6Theme() {
     }
@@ -32,6 +33,11 @@ public final class Ui6Theme {
 
     /** Eases the accent to {@code rgb} (alpha ignored). */
     public static void setAccent(int rgb) {
+        custom = true;
+        ease(rgb);
+    }
+
+    private static void ease(int rgb) {
         RED.setTarget(Ui6Color.red(rgb));
         GREEN.setTarget(Ui6Color.green(rgb));
         BLUE.setTarget(Ui6Color.blue(rgb));
@@ -39,14 +45,22 @@ public final class Ui6Theme {
 
     /** Jumps to the accent with no easing. */
     public static void setAccentImmediate(int rgb) {
+        custom = true;
         RED.snapTo(Ui6Color.red(rgb));
         GREEN.snapTo(Ui6Color.green(rgb));
         BLUE.snapTo(Ui6Color.blue(rgb));
     }
 
-    /** Back to the token accent (Jello blue). */
+    /** Back to the style's own accent. */
     public static void resetAccent() {
-        setAccent(baseAccent);
+        custom = false;
+        ease(Ui6Tokens.color("accent"));
+    }
+
+    static void styleChanged() {
+        if (!custom) {
+            ease(Ui6Tokens.color("accent"));
+        }
     }
 
     /** The accent right now (mid-transition while it eases). */
@@ -54,12 +68,14 @@ public final class Ui6Theme {
         return Ui6Color.argb(255, Math.round(RED.get()), Math.round(GREEN.get()), Math.round(BLUE.get()));
     }
 
+    /** The style's {@code color.accentHover}; a lighter shade of a caller's own accent. */
     public static int accentHover() {
-        return Ui6Color.lighten(accent(), 0.14F);
+        return custom ? Ui6Color.lighten(accent(), 0.14F) : Ui6Tokens.color("accentHover");
     }
 
+    /** The style's {@code color.accentPressed}; a darker shade of a caller's own accent. */
     public static int accentPressed() {
-        return Ui6Color.darken(accent(), 0.14F);
+        return custom ? Ui6Color.darken(accent(), 0.14F) : Ui6Tokens.color("accentPressed");
     }
 
     /** A see-through wash of the accent, for selected rows and focus rings. */
@@ -114,7 +130,7 @@ public final class Ui6Theme {
         }
 
         if (weight[best] < 0.5) {
-            return baseAccent;
+            return Ui6Tokens.color("accent");
         }
 
         int r = (int) Math.round(sumR[best] / weight[best]);

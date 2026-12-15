@@ -35,6 +35,13 @@ public final class Ui6Anim {
         return Math.max(0.0F, Math.min(1.0F, this.value(id, slot, target, params)));
     }
 
+    /** 0 to 1 for something that appears and goes: unlike {@link #value}, its first call starts from 0. */
+    public float appear(Object id, int slot, boolean shown, Spring.Params params) {
+        Spring spring = this.springs.computeIfAbsent(new Key(id, slot), k -> new Spring(params, 0.0F));
+        spring.setTarget(shown ? 1.0F : 0.0F, params);
+        return Math.max(0.0F, Math.min(1.0F, spring.get()));
+    }
+
     /** A length in logical units: settles to within a quarter of a unit (a settled spring costs nothing). */
     public float length(Object id, int slot, float target, Spring.Params params) {
         Spring spring = this.springs.computeIfAbsent(new Key(id, slot), k -> new Spring(params, target).precision(0.25F));
