@@ -1,11 +1,14 @@
 package com.mentalfrostbyte.jello.ui6.widgets;
 
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.managers.NotificationManager;
 import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
 import com.mentalfrostbyte.jello.ui6.layout.Ui6Rect;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -15,6 +18,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 
@@ -162,7 +166,13 @@ public final class Ui6Toasts {
         // Toasts are designed at board size, whatever units the screen under them draws in.
         float s = 1.5F / ui.density();
         float top = 16.0F * s;
-        float bottom = ui.height() - 16.0F * s;
+        // The bottom right is shared with Jello's 5.1 notifications: the bottom stack starts above them.
+        float bottom = ui.height() - Math.max(16.0F * s, notificationsHeight(ui) + 8.0F * s);
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.gui.screen() instanceof ChatScreen) {
+            // And clear of the chat's input line, the lowest 14 GUI units.
+            bottom = Math.min(bottom, ui.height() - 16.0F * (float) minecraft.getWindow().getGuiScale() / Ui6Scale.get() / ui.density());
+        }
         for (int i = 0; i < QUEUE.size(); i++) {
             Ui6Toast toast = QUEUE.get(i);
             float t = ui.anim.appear(toast, 0, !toast.leaving, Ui6Tokens.spring("snappy"));
@@ -186,6 +196,13 @@ public final class Ui6Toasts {
             float x = ui.width() - insetRight - (width() + 16.0F) * s * t;
             card(ui, toast, x, y, width() * s, height, s, t, interactive && !toast.leaving);
         }
+    }
+
+    /** How far up Jello's 5.1 notifications reach from the bottom edge, in {@code ui}'s units. */
+    private static float notificationsHeight(Ui6Context ui) {
+        Client client = Client.getInstance();
+        NotificationManager notifications = client == null ? null : client.getNotificationManager();
+        return notifications == null ? 0.0F : notifications.stackHeight() / Ui6Hud.windowPxPerUnit() / ui.density();
     }
 
     private static boolean hasArt(Ui6Toast toast) {
