@@ -33,7 +33,7 @@ final class ExportScreen extends StudioScreen {
 			{"webm-vp9", "WebM · VP9"}, {"png", "PNG frames"}
 	};
 	/** Megapixels drawn and encoded per second, updated by every export for the next estimate. */
-	private static double speed = 60.0;
+	private static double speed = 30.0;
 
 	private final EditorScreen editor;
 	private final StudioPrefs prefs = StudioPrefs.get();
