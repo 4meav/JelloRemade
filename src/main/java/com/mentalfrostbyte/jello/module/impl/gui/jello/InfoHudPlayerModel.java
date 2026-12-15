@@ -288,8 +288,8 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
         float y = FLOOR_Y + 4.0F;
         float wide = 80.0F + 48.0F * horizontal;
         float narrow = 50.0F + 32.0F * horizontal;
-        c.glow(centerX - wide * 0.6F, y - 7.0F, wide * 1.2F, 14.0F, 7.0F, 16.0F, 0x6B000000);
-        c.glow(centerX - narrow * 0.7F, y - 5.0F, narrow * 1.4F, 10.0F, 5.0F, 8.0F, 0x4D000000);
+        c.glow(centerX - wide * 0.8F, y - 8.0F, wide * 1.6F, 16.0F, 8.0F, 16.0F, 0x60000000);
+        c.glow(centerX - narrow * 0.85F, y - 6.0F, narrow * 1.7F, 12.0F, 6.0F, 8.0F, 0x40000000);
     }
 
     // -------------------------------------------------------------------------------------------------------------
