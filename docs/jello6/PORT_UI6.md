@@ -1,0 +1,159 @@
+# Porting today's Jello screens to UI 6 (lane: ui6-port)
+
+Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
+
+**Status: inventory only.** Porting waits for j6-ui-engine's style system (two token sets and `JelloUi.style()`)
+to reach main. On `446fc000` there is no `JelloUi` yet; the engine branch has `990f497f` (the UI 5 / UI 6 toggle
+and Glass Tinted), not merged.
+
+Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
+
+## Rules for every port
+
+- New class beside the old one; only the entry point is re-pointed. The old class stays, unused.
+- Draw through `ui6` only. Colours, fonts, sizes, radii, shadows and blur come from tokens.
+- **Jello 5 style** matches today's look at 1080p. **Jello 6 style** follows the mockups' design language.
+- Every behaviour, setting, keybind and saved key stays (`hud.json`, `sigma5/config.json`, module settings, keybinds).
+- One commit per screen. `jello/ui6/**` is read-only here.
+
+## What "old renderer" means
+
+The compat GL layer (`compat/gl/*`), `util/game/render/RenderUtil*`, the Slick `TrueTypeFont`s in `ResourceRegistry`,
+and the `gui/base/elements` widget library over them. Screens live in a `SigmaScreenHost` and are registered in
+`managers/GuiManager`; HUD draws in `hud/SigmaHudPass` (watermark, `EventRender2DOffset` stack, `HudRegistry`
+elements, notifications), plus `EventRender2DCustom` / `EventRender2D` listeners.
+
+## Port order
+
+HUD first (P1-P3), then the ClickGUI (P4), then the rest. Size: S under ~150 lines of old drawing, M to ~600, L more.
+
+### P1. HUD frame and the module stack
+
+| # | Item | Old files | Size |
+|---|---|---|---|
+| 1 | HUD pass, layout, column stacking (the `yOffset` stack in UI 6 units; old and new members must stack together during the port) | `hud/SigmaHudPass`, `ModuleHudElement`, `HudColumn`, `SigmaHudElement`, `HudBlur`, `event/impl/game/render/EventRender2DOffset` | M |
+| 2 | TabGUI | `module/impl/gui/jello/TabGUI`, `tabgui/Class8224` | M |
+| 3 | ActiveMods | `module/impl/gui/jello/ActiveMods` | M |
+| 4 | KeyStrokes | `module/impl/gui/jello/KeyStrokes` | M |
+| 5 | CPS counter | `module/impl/gui/jello/CPSCounter` | S |
+| 6 | Compass | `module/impl/gui/jello/Compass` | S |
+| 7 | Info HUD with its player model | `module/impl/gui/jello/InfoHUD`, `InfoHudPlayerModel` | M |
+| 8 | Server info | `module/impl/gui/jello/ServerInfoHUD` | S |
+| 9 | Notifications and toasts | `managers/NotificationManager`, `managers/util/notifs/*` | M |
+| 10 | Status pill | `gui/impl/jello/ux/pill/StatusPill` | M |
+
+### P2. HUD elements
+
+| # | Item | Old files | Size |
+|---|---|---|---|
+| 11 | Armor, Inventory, Potion timers, Player radar, Text | `hud/elements/*` | M |
+| 12 | Info elements: Day counter, Direction, Speedometer, Toggle sneak | `module/impl/gui/info/InfoText`, `InfoStyle`, `DayCounter`, `Direction`, `Speedometer`, `ToggleSneak` | S |
+| 13 | Look info card and break ring | `module/impl/gui/info/BlockInfoCard`, `BreakRing` | M |
+| 14 | Mini inventory, scoreboard restyle, titles restyle | `module/impl/gui/info/MiniInventory`, `ScoreboardRestyle`, `TitlesRestyle`, `Drops` | M |
+| 15 | Target card, Danger radar, Durability halo, Spawn-proofing chip | `module/impl/gui/jello/hud/*` | L |
+| 16 | PvP boxes (13 modules, one shared element) | `module/impl/gui/pvp/*` | M |
+| 17 | PvP combat boxes and Mouse strokes | `module/impl/combat/pvp/PvpHudElement`, `MouseStrokes` | M |
+| 18 | Bedwars HUD, Block info | `module/impl/misc/hypixel/BedwarsHudElement`, `module/impl/player/qol/BlockInfoElement` | S |
+| 19 | Path progress and guide arrow | `pathing/hud/PathProgressElement`, `GuideArrowElement` | S |
+| 20 | Block count (BlockFly), Murderer card, TNT countdown label, DVD logo | `module/impl/movement/BlockFly`, `module/impl/misc/Murderer`, `module/impl/combat/pvp/TntCountdown`, `module/impl/render/DVDSimulator` | S |
+| 21 | Music HUD: now-playing card, spectrum bars, chat offset; music particles | `managers/MusicManager` (draw handlers only), `module/impl/gui/jello/MusicParticles` | M |
+| 22 | Rear-view frame | `module/impl/gui/jello/RearView` (the frame; the view itself is `visuals/RearViewRenderer`) | S |
+
+### P3. HUD editor
+
+| # | Item | Old files | Size |
+|---|---|---|---|
+| 23 | HUD editor | `hud/editor/HudEditorScreen` | L |
+
+### P4. ClickGUI
+
+| # | Item | Old files | Size |
+|---|---|---|---|
+| 24 | Category panels and module lists | `gui/impl/jello/ingame/clickgui/ClickGuiScreen`, `panels/ModListView*`, `groups/PanelGroup`, `BlurOverlay` | L |
+| 25 | Settings panel and every setting widget (checkbox, slider, mode dropdown, colour picker, key field, text field, string list, registry picker, sub-options) | `clickgui/panels/SettingPanel`, `groups/SettingGroup`, `gui/base/elements/impl/*`, `gui/impl/jello/buttons/*` | L |
+| 26 | Profiles / configs | `clickgui/configs/*` (`ProfileSwitcher` looks unused: nothing constructs it) | M |
+| 27 | Music player inside the ClickGUI | `clickgui/musicplayer/*` | L |
+| 28 | Brain freeze snow and the Bird group | `clickgui/BrainFreezeOverlay`, `groups/BirdGroup` | S |
+
+### P5. In-game screens
+
+| # | Item | Old files | Size |
+|---|---|---|---|
+| 29 | Keybind manager | `gui/impl/jello/ingame/KeyboardScreen`, `buttons/keybind/*` | L |
+| 30 | Spotlight (search logic in `ux/spotlight` is reused as is) | `gui/impl/jello/ingame/SpotlightScreen`, `buttons/SpotlightDialog` | L |
+| 31 | Now Playing | `gui/impl/jello/ux/music/NowPlayingScreen` | M |
+| 32 | Welcome tour and empty states | `gui/impl/jello/ux/tour/*`, `ux/UxRender` | M |
+| 33 | Container overlays: Shulker info, chest-contents cards, container search bar, item highlight, held-item preview, preview tooltips | `module/impl/gui/jello/ShulkerInfo`, `containersearch/ChestCard`, `SearchBar`, `preview/ItemHighlightRenderer`, `HeldPreviewHud`, `JelloTooltip`, `PreviewPanel` | L |
+| 34 | Peek screen and `.inventory` equipment screen | `preview/PeekScreen`, `command/impl/EquipmentScreen` | M |
+
+### P6. Menus
+
+| # | Item | Old files | Size |
+|---|---|---|---|
+| 35 | Main menu and changelog | `gui/impl/jello/mainmenu/*` | L |
+| 36 | Alt manager | `gui/impl/jello/altmanager/*`, `gui/base/elements/impl/altmanager/*` | L |
+| 37 | Jello Multiplayer | `gui/impl/jello/multiplayer/*` | L |
+| 38 | Jello Settings (with Visuals and Performance pages) | `gui/impl/jello/settings/*` | L |
+| 39 | Loading screen, mode switch screen, placeholder screen | `gui/combined/impl/LoadingScreen`, `SwitchScreen`, `gui/host/PlaceholderScreen` | M |
+
+### P7. Feature screens
+
+| # | Item | Old files | Size |
+|---|---|---|---|
+| 40 | Card-screen kit shared by the next rows | `gui/impl/jello/baritone/common/*` (also used by Quickplay, Stats, Schematics and studio's replay screens) | M |
+| 41 | Baritone hub, Goto, Mine, settings, chains | `gui/impl/jello/baritone/{hub,target,mine,settings,chain}` | L |
+| 42 | Schematics, Stats, Quickplay | `gui/impl/jello/{schematic,stats,hypixel}` | L |
+| 43 | Screenshots manager | `gui/impl/jello/screenshots/ScreenshotsScreen` | L |
+| 44 | Skins | `gui/impl/jello/skins/*` | L |
+| 45 | Credits | `gui/impl/jello/ingame/options/CreditsScreen` | S |
+| 46 | Snake and Bird mini-games | `gui/impl/jello/ingame/SnakeGameScreen`, `BirdGameScreen`, `buttons/snake/*` | M |
+
+## Not ported by this lane
+
+**Owned by other sessions**
+
+| Item | Owner |
+|---|---|
+| Jello options screen (`options/JelloOptions*`, `buttons/JelloOptionsButton`), watermark, coordinates | j6-ui-engine |
+| Maps (`MapsScreen`, `panels/*`, `ux/maps/*`, `base/elements/impl/maps/*`, `options/Waypoint*`), MiniMap (`module/impl/gui/jello/MiniMap`, `minimap/*`), in-world waypoint markers (`module/impl/render/jello/Waypoints`, `render/beacons/BeaconHud`) | atlas-map, atlas-hud |
+| Replay screens and replay HUD (`gui/impl/jello/replay/*`, `module/impl/misc/replay/ReplayHud`) | studio |
+| Wardrobe, emote wheel, cosmetics, friends | network-client |
+
+**Not on the old renderer** (they draw with vanilla widgets or `GuiGraphicsExtractor`, so there is nothing to port):
+pause-menu buttons, AutoReconnect on the disconnect screen, the ViaVersion slider on vanilla multiplayer
+(`gui/impl/jello/via`), lock-slot icon, tooltip previews (`visuals/TooltipPreviews`), crosshair, boss bar / scoreboard /
+title tweaks (`render/tweaks`).
+
+**World-space drawing** (3D pass, not screens or HUD elements): NameTags, ESP and its tags, `EntityOwner`, tracers,
+block and box overlays, spawn-proofing marks. UI 6 has no world-space canvas; left as is unless the integrator asks.
+
+**Not Jello:** the Classic screens (`gui/impl/classic/*`, `module/impl/gui/classic/*`). Classic is not offered on the
+switch screen.
+
+**Dev only:** `GalleryScreen`, `CompatTestScreen`, the `dev/` harnesses.
+
+## What the engine needs (for j6-ui-engine)
+
+Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, lines, shadows, images, glass, text,
+`card` and `button`.
+
+| Need | First used by |
+|---|---|
+| Item icons with count and durability placed by logical rect (bridge to vanilla item drawing), and clipped with the canvas | P1 (Info HUD), P2 |
+| Player / entity model in a logical rect | P1 (Info HUD), skins, equipment screen |
+| Arcs and gradient fills | P2 (radar, halo, target card, break ring) |
+| Blurred glow around text and images (the old `shadowPNG` look) | P1 |
+| Scroll container: clip, wheel, momentum, rounded-corner clip mask | P4 |
+| Text field (caret, selection, paste, IME) | P4, Spotlight, multiplayer |
+| Drag and drag capture, right and middle click, wheel in `Ui6Input` | P3, P4 |
+| Per-corner radii | P4 panels |
+| Blur of already-drawn UI, and a menu backdrop for screens with no world | P4, P6 |
+| Rotation transform | loading spinner, compass-style widgets |
+
+## Open points
+
+1. **Scale.** At 1080p with GUI scale Auto or 2, one UI 6 unit is one old Sigma unit, so Jello 5 can match exactly.
+   At an explicit GUI scale of 3 or 4, UI 6 draws 1.5x or 2x larger, while today's Jello does not change with the GUI
+   scale. A ported screen would grow for those players unless the engine keeps the old size.
+2. **Skins** (row 44) may count as cosmetics (network-client). Listed here until told otherwise.
+3. **HUD stack.** During P1-P2 old and new HUD modules share the screen, so both stacks must use the same offsets.
