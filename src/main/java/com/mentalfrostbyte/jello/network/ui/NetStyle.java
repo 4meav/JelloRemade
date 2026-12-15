@@ -10,15 +10,21 @@ import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The Network screens' look, read from the UI 6 tokens while drawing, so a style switch restyles them on the next frame:
  * colours, fonts, text sizes, corner radii, shadows and glass come from {@link Ui6Theme} and {@link Ui6Tokens}. Positions
- * and box sizes are the boards' pixels, as logical units. Shades the tokens have no name for are mixed from them here and
- * nowhere else; a number with a fallback is a token the style files may not have yet.
+ * and box sizes are the boards' pixels, drawn at {@link #BOARD} like the kit's own widgets. Controls are the kit's
+ * ({@code ui6.widgets}); here is only what it has no piece for. Shades the tokens have no name for are mixed from them
+ * here and nowhere else.
  */
 public final class NetStyle {
+    /** Logical units per board pixel: the boards are 1280 x 720, the logical screen 1920 x 1080. */
+    public static final float BOARD = 1.5F;
+
     // ------------------------------------------------------------------------------------------------ colours
 
     public static int text() {
@@ -103,17 +109,8 @@ public final class NetStyle {
         return mix(Ui6Theme.panel(), Ui6Theme.ink(), 0.09F);
     }
 
-    public static int outline() {
-        return mix(Ui6Theme.card(), Ui6Theme.ink(), 0.22F);
-    }
-
     public static int divider() {
         return mix(Ui6Theme.card(), Ui6Theme.ink(), 0.09F);
-    }
-
-    /** A hovered or selected row on a light surface. */
-    public static int hoverRow() {
-        return mix(Ui6Theme.card(), accent(), 0.13F);
     }
 
     public static int accentWash() {
@@ -137,10 +134,7 @@ public final class NetStyle {
 
     /** The world behind an open screen: {@code glass.sheet}, or {@code glass.scrim} for the darker one behind a dialog. */
     public static GlassStyle backdrop(boolean dialog) {
-        String key = dialog ? "glass.scrim." : "glass.sheet.";
-        return new GlassStyle(Ui6Tokens.color(key + "tint", 0xFF0B1220),
-                Ui6Tokens.number(key + "tintStrength", dialog ? 0.45F : 0.25F),
-                Ui6Tokens.number(key + "saturation", 1.2F), 0.0F, 0.0F, null);
+        return Ui6Tokens.glass(dialog ? "scrim" : "sheet");
     }
 
     public static ShadowStyle panelShadow() {
@@ -156,26 +150,21 @@ public final class NetStyle {
 
     /** A dark glass panel or toast. */
     public static float toastRadius() {
-        return Ui6Tokens.number("radius.toast", 14.0F);
+        return Ui6Tokens.radius("toast");
     }
 
     /** A button or field of height {@code h}. */
     public static float buttonRadius(float h) {
-        return Math.min(h / 2.0F, Ui6Tokens.number("radius.button", 9999.0F));
+        return Math.min(h / 2.0F, Ui6Tokens.radius("button"));
     }
 
     /** A chip or name tag of height {@code h}. */
     public static float chipRadius(float h) {
-        return Math.min(h / 2.0F, Ui6Tokens.number("radius.chip", 9999.0F));
-    }
-
-    /** A list row. */
-    public static float rowRadius() {
-        return Ui6Tokens.number("radius.row", 8.0F) * 1.5F;
+        return Math.min(h / 2.0F, Ui6Tokens.radius("chip"));
     }
 
     public static float avatarRadius(float size) {
-        return size * Ui6Tokens.number("size.avatarRounding", 0.24F);
+        return size * Ui6Tokens.size("avatarRounding");
     }
 
     // ------------------------------------------------------------------------------------------------ type
@@ -218,16 +207,17 @@ public final class NetStyle {
         return font.width(text, size(board));
     }
 
-    /** Kinds of pill button. */
-    public enum Kind {
-        PRIMARY, SOFT, OUTLINE, GLASS, PLAIN
-    }
+    /**
+     * A frame's canvas and springs, and for a screen the kit's context. {@code kit} is null for things that cannot be
+     * clicked (the name tags).
+     */
+    public record Ui(Ui6Canvas c, @Nullable Ui6Context kit, Ui6Anim anim) {
+        private static final Ui6Input.State IDLE =
+                new Ui6Input.State(false, false, false, false, false, false, false, false, false);
 
-    /** A frame's canvas, pointer and springs. {@code in} is null for things that cannot be clicked (the HUD). */
-    public record Ui(Ui6Canvas c, @Nullable Ui6Input in, Ui6Anim anim) {
+        /** A hit area for what the kit has no widget for: a row, a text link. */
         public Ui6Input.State widget(Object id, float x, float y, float w, float h) {
-            return this.in == null ? new Ui6Input.State(false, false, false, false, false)
-                    : this.in.widget(id, x, y, w, h, true);
+            return this.kit == null ? IDLE : this.kit.input.widget(id, x, y, w, h, true);
         }
 
         public float hover(Object id, boolean hovered) {
@@ -257,88 +247,17 @@ public final class NetStyle {
         return line(c, font, text, x, centreY, size, color, Ui6Canvas.Align.LEFT);
     }
 
-    /** A pill button; true when it was clicked this frame. */
-    public static boolean pill(Ui ui, Object id, float x, float y, float w, float h, String label, float size,
-                               Kind kind, @Nullable NetIcons icon) {
-        Ui6Canvas c = ui.c();
-        Ui6Input.State state = ui.widget(id, x, y, w, h);
-        float hover = ui.hover(id, state.hovered());
-        int text = text();
-        float radius = buttonRadius(h);
-        Ui6Font font = body();
-        switch (kind) {
-            case PRIMARY -> {
-                c.roundRect(x, y, w, h, radius, Ui6Color.lerp(primary(), accent(), hover));
-                text = onDark();
-                font = medium();
-            }
-            case SOFT -> c.roundRect(x, y, w, h, radius, Ui6Color.lerp(soft(), softHover(), hover));
-            case OUTLINE -> c.roundRect(x, y, w, h, radius, Ui6Color.lerp(white(), field(), hover), 1.0F, outline());
-            case GLASS -> {
-                c.roundRect(x, y, w, h, radius, Ui6Color.lerp(onDark(0.08F), onDark(0.18F), hover), 1.0F, onDark(0.45F));
-                text = onDark();
-            }
-            case PLAIN -> {
-                c.roundRect(x, y, w, h, radius, Ui6Color.mulAlpha(field(), hover));
-                text = sub();
-            }
-        }
-
-        if (state.focusVisible()) {
-            c.roundRect(x - 2.0F, y - 2.0F, w + 4.0F, h + 4.0F, radius + 2.0F, 0, 2.0F, accent());
-        }
-
-        float textWidth = width(font, label, size);
-        float iconSize = icon == null ? 0.0F : size(size) + 1.0F;
-        float left = x + (w - textWidth - (icon == null ? 0.0F : iconSize + 7.0F)) / 2.0F;
-        if (icon != null) {
-            icon.draw(c, left, y + (h - iconSize) / 2.0F, iconSize, text);
-            left += iconSize + 7.0F;
-        }
-
-        line(c, font, label, left, y + h / 2.0F, size, text);
-        return state.clicked();
-    }
-
-    /** The width of a pill holding {@code label} with {@code padding} either side. */
-    public static float pillWidth(String label, float size, Kind kind, float padding, boolean icon) {
-        Ui6Font font = kind == Kind.PRIMARY ? medium() : body();
-        return width(font, label, size) + padding * 2.0F + (icon ? size(size) + 8.0F : 0.0F);
-    }
-
-    public static boolean roundButton(Ui ui, Object id, float x, float y, float size, NetIcons icon, float iconSize,
-                                      int fill, int color) {
-        Ui6Input.State state = ui.widget(id, x, y, size, size);
-        float hover = ui.hover(id, state.hovered());
-        float radius = buttonRadius(size);
-        ui.c().roundRect(x, y, size, size, radius, Ui6Color.lerp(fill, Ui6Color.lerp(fill, offlineRing(), 0.25F), hover));
-        if (state.focusVisible()) {
-            ui.c().roundRect(x - 3.0F, y - 3.0F, size + 6.0F, size + 6.0F, radius + 3.0F, 0, 2.0F, accent());
-        }
-
-        icon.draw(ui.c(), x + (size - iconSize) / 2.0F, y + (size - iconSize) / 2.0F, iconSize, color);
-        return state.clicked();
-    }
-
-    /** The 46 x 28 switch; true when it was clicked (the owner flips the value). */
-    public static boolean toggle(Ui ui, Object id, float x, float y, boolean on) {
-        Ui6Input.State state = ui.widget(id, x, y, 46.0F, 28.0F);
-        float t = ui.anim().value01(id, 1, on ? 1.0F : 0.0F, Ui6Tokens.spring("quick"));
-        Ui6Canvas c = ui.c();
-        c.roundRect(x, y, 46.0F, 28.0F, 14.0F, Ui6Color.lerp(offlineRing(), Ui6Theme.accentPressed(), t));
-        if (state.focusVisible()) {
-            c.roundRect(x - 2.0F, y - 2.0F, 50.0F, 32.0F, 16.0F, 0, 2.0F, accent());
-        }
-
-        float knob = x + 3.0F + 18.0F * t;
-        c.shadow(knob, y + 3.0F, 22.0F, 22.0F, 11.0F, Ui6Tokens.shadow("knob"));
-        c.circle(knob + 11.0F, y + 14.0F, 11.0F, Ui6Tokens.color("color.knob", 0xFFFFFFFF));
-        return state.clicked();
+    /** A kit button with one of the boards' icons on it; true when it was clicked. */
+    public static boolean iconButton(Ui6Context kit, Object id, float x, float y, float size, NetIcons icon, float iconSize,
+                                     Ui6Widgets.ButtonKind kind, int color) {
+        boolean clicked = Ui6Widgets.button(kit, id, null, "", x, y, size, size, kind);
+        icon.draw(kit.canvas(), x + (size - iconSize) / 2.0F, y + (size - iconSize) / 2.0F, iconSize, color);
+        return clicked;
     }
 
     /** The Jello "J" badge: a rounded accent square with the J. */
     public static void badge(Ui6Canvas c, float x, float y, float size) {
-        c.roundRect(x, y, size, size, size * Ui6Tokens.number("size.avatarRounding", 0.24F) * 1.3F, accent());
+        c.roundRect(x, y, size, size, avatarRadius(size) * 1.3F, accent());
         NetIcons.J.draw(c, x, y, size, onDark());
     }
 
@@ -364,14 +283,5 @@ public final class NetStyle {
                 c.circle(centreX, centreY, diameter / 2.0F - 2.0F, white());
             }
         }
-    }
-
-    /** A key cap on dark glass, 24 high; returns its width. */
-    public static float keycap(Ui6Canvas c, float x, float y, String key) {
-        float width = Math.max(24.0F, width(medium(), key, 12.0F) + 14.0F);
-        c.roundRect(x, y, width, 24.0F, Math.min(12.0F, Ui6Tokens.number("radius.keycap", 7.0F)), onDark(0.18F), 1.0F,
-                onDark(0.3F));
-        line(c, medium(), key, x + width / 2.0F, y + 12.0F, 12.0F, onDark(), Ui6Canvas.Align.CENTER);
-        return width;
     }
 }

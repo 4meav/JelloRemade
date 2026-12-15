@@ -4,7 +4,9 @@ import com.mentalfrostbyte.jello.hud.HudColumn;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.InfoHudPlayerModel;
 import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.network.NetModels.Member;
 import com.mentalfrostbyte.jello.network.NetModels.Party;
 import com.mentalfrostbyte.jello.network.NetModels.Position;
@@ -28,12 +30,19 @@ import java.util.List;
 
 /**
  * The party panel (board "network-PartyHud"): each other member with the way to them. It takes a place in the HUD's left
- * column, so it sits under TabGUI and can be moved, hidden or resized in the HUD editor; it draws itself on UI 6.
+ * column, so it sits under TabGUI; where the column has no room for it (above the Info HUD model and the music player) it
+ * sits to the right of them instead, so it covers nothing of the 5.1 layout. It can be moved, hidden or resized in the
+ * HUD editor, and draws itself on UI 6.
  */
 public final class PartyHud implements HudColumn.Member {
     private static final float WIDTH = 252.0F;
     private static final float HEADER = 26.0F;
     private static final float ROW = 44.0F;
+    /** The place beside the column: right of TabGUI's lists and the player model's box, under the compass. */
+    private static final int BESIDE_X = 400;
+    private static final int BESIDE_Y = 99;
+    /** What the bottom-left music player card takes. */
+    private static final int MUSIC_CARD = 115;
     private final Ui6Anim anim = new Ui6Anim();
 
     private PartyHud() {
@@ -53,6 +62,30 @@ public final class PartyHud implements HudColumn.Member {
     @Override
     public String displayName() {
         return "Party";
+    }
+
+    @Override
+    public int defaultOffsetX() {
+        return fitsColumn() ? HudColumn.Member.super.defaultOffsetX() : BESIDE_X;
+    }
+
+    @Override
+    public int defaultOffsetY() {
+        return fitsColumn() ? HudColumn.Member.super.defaultOffsetY() : BESIDE_Y;
+    }
+
+    private boolean fitsColumn() {
+        if (HudColumn.Member.super.defaultOffsetX() != HudColumn.X) {
+            return false; // the column wrapped, to where TabGUI opens its lists
+        }
+
+        int bottom = HudState.height() - MUSIC_CARD;
+        SigmaHudElement model = HudRegistry.get(InfoHudPlayerModel.ID);
+        if (model != null && model.isVisible() && HudLayoutStore.getOverride(InfoHudPlayerModel.ID) == null) {
+            bottom = HudState.height() - model.defaultOffsetY() - model.size().height() - HudColumn.GAP;
+        }
+
+        return HudColumn.Member.super.defaultOffsetY() + size().height() <= bottom;
     }
 
     @Override
@@ -77,7 +110,7 @@ public final class PartyHud implements HudColumn.Member {
 
     @Override
     public Size size() {
-        float s = Ui6Scale.get();
+        float s = Ui6Scale.get() * NetStyle.BOARD;
         float height = 10.0F + HEADER + ROW * Math.max(1, others().size()) + 8.0F;
         return new Size(Math.round(WIDTH * s), Math.round(height * s));
     }
@@ -96,10 +129,10 @@ public final class PartyHud implements HudColumn.Member {
         }
 
         Size size = size();
-        float s = Ui6Scale.get();
+        float s = Ui6Scale.get() * NetStyle.BOARD;
         float x = layout.resolveX(HudState.width(), size.width()) / s;
         float y = layout.resolveY(HudState.height(), size.height()) / s;
-        try (Ui6Canvas c = new Ui6Canvas(graphics)) {
+        try (Ui6Canvas c = new Ui6Canvas(graphics, NetStyle.BOARD)) {
             if (c.isEnabled()) {
                 c.push();
                 c.scaleAbout(layout.scale(), x, y);

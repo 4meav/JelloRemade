@@ -14,7 +14,9 @@ import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Icon;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets.ButtonKind;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.jspecify.annotations.Nullable;
@@ -36,14 +38,13 @@ public final class ProfileScreen extends NetScreen {
     private final UUID uuid;
     private final Screen parent;
     private @Nullable AvatarPreview preview;
-    private @Nullable GuiGraphicsExtractor graphics;
     private float yaw = 24.0F;
     private boolean turning;
     private double turnFrom;
     private @Nullable String armed;
 
     public ProfileScreen(UUID uuid, Screen parent) {
-        super("Jello Profile");
+        super("Jello Profile", 1000.0F, 640.0F);
         this.uuid = uuid;
         this.parent = parent;
         this.client.loadProfile(uuid);
@@ -62,13 +63,6 @@ public final class ProfileScreen extends NetScreen {
         }
 
         return false;
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        this.graphics = graphics;
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        this.graphics = null;
     }
 
     @Override
@@ -109,7 +103,7 @@ public final class ProfileScreen extends NetScreen {
     }
 
     @Override
-    protected void draw(NetStyle.Ui ui, float width, float height) {
+    protected void paint(NetStyle.Ui ui, float width, float height) {
         this.lastWidth = width;
         this.lastHeight = height;
         Friend friend = this.client.friend(this.uuid);
@@ -147,15 +141,14 @@ public final class ProfileScreen extends NetScreen {
             onClose();
         }
 
-        if (this.graphics != null) {
-            // The model is a GUI element of its own: submit what is under it first.
-            c.end();
-            if (this.preview == null) {
-                this.preview = new AvatarPreview(this.uuid, friend.name());
-            }
-
-            this.preview.draw(this.graphics, x + SIDE / 2.0F, y + 430.0F, 148.0F, this.yaw, worn);
+        // The model is a GUI element of its own: submit what is under it first. It takes logical units.
+        c.end();
+        if (this.preview == null) {
+            this.preview = new AvatarPreview(this.uuid, friend.name());
         }
+
+        float d = density();
+        this.preview.draw(kit().graphics(), (x + SIDE / 2.0F) * d, (y + 430.0F) * d, 148.0F * d, this.yaw, worn);
 
         List<String> chips = worn.values().stream().map(ProfileScreen::chip).toList();
         float chipY = y + HEIGHT - 46.0F;
@@ -239,25 +232,23 @@ public final class ProfileScreen extends NetScreen {
         }
 
         float buttons = top + 2.0F;
-        float message = NetStyle.pillWidth("Message", 15.0F, NetStyle.Kind.SOFT, 22.0F, true);
-        if (NetStyle.pill(ui, "profile.message", x, buttons, message, 42.0F, "Message", 15.0F, NetStyle.Kind.SOFT,
-                NetIcons.CHAT)) {
+        float message = Ui6Widgets.buttonWidth(kit(), Ui6Icon.CHAT, "Message", 42.0F);
+        if (Ui6Widgets.button(kit(), "profile.message", Ui6Icon.CHAT, "Message", x, buttons, message, 42.0F,
+                ButtonKind.TONAL)) {
             this.minecraft.gui.setScreen(FriendsScreen.openThread(this.uuid));
             return;
         }
 
         String remove = "remove".equals(this.armed) ? "Click again to remove" : "Remove friend";
-        float removeWidth = NetStyle.pillWidth(remove, 15.0F, NetStyle.Kind.PLAIN, 20.0F, false);
-        if (NetStyle.pill(ui, "profile.remove", x + message + 10.0F, buttons, removeWidth, 42.0F, remove, 15.0F,
-                NetStyle.Kind.PLAIN, null)) {
-            if ("remove".equals(this.armed)) {
-                this.client.removeFriend(this.uuid);
-                onClose();
-                return;
-            }
-
-            this.armed = "remove";
-        }
+        textButton(ui, "profile.remove", x + message + 30.0F, buttons + 3.0F, null, remove, NetStyle.sub(), NetStyle.soft(),
+                () -> {
+                    if ("remove".equals(this.armed)) {
+                        this.client.removeFriend(this.uuid);
+                        onClose();
+                    } else {
+                        this.armed = "remove";
+                    }
+                });
 
         drawSafety(ui, x, y + HEIGHT - 72.0F, width);
     }
@@ -273,19 +264,18 @@ public final class ProfileScreen extends NetScreen {
         float right = x + width - 18.0F;
         float buttonY = top + 46.0F;
         if (state != State.OFFLINE) {
-            float invite = NetStyle.pillWidth("Invite to party", 15.0F, NetStyle.Kind.OUTLINE, 18.0F, true);
+            float invite = Ui6Widgets.buttonWidth(kit(), Ui6Icon.USERS, "Invite to party", 40.0F);
             right -= invite;
-            if (NetStyle.pill(ui, "profile.invite", right, buttonY, invite, 40.0F, "Invite to party", 15.0F,
-                    NetStyle.Kind.OUTLINE, NetIcons.USER_PLUS)) {
+            if (Ui6Widgets.button(kit(), "profile.invite", Ui6Icon.USERS, "Invite to party", right, buttonY, invite, 40.0F,
+                    ButtonKind.SECONDARY)) {
                 this.client.invite(friend);
             }
 
             right -= 10.0F;
             if (server != null && !server.address().isEmpty()) {
-                float join = NetStyle.pillWidth("Join", 15.0F, NetStyle.Kind.PRIMARY, 24.0F, false);
+                float join = Ui6Widgets.buttonWidth(kit(), null, "Join", 40.0F) + 10.0F;
                 right -= join;
-                if (NetStyle.pill(ui, "profile.join", right, buttonY, join, 40.0F, "Join", 15.0F, NetStyle.Kind.PRIMARY,
-                        null)) {
+                if (Ui6Widgets.button(kit(), "profile.join", "Join", right, buttonY, join, 40.0F, ButtonKind.PRIMARY)) {
                     this.client.connect(server);
                 }
             }
@@ -375,9 +365,9 @@ public final class ProfileScreen extends NetScreen {
                     {"cheating", "Cheating"}, {"other", "Other"}};
             float at = x;
             for (String[] reason : reasons) {
-                float w = NetStyle.pillWidth(reason[1], 13.0F, NetStyle.Kind.OUTLINE, 12.0F, false);
-                if (NetStyle.pill(ui, "profile.report." + reason[0], at, row + 3.0F, w, 30.0F, reason[1], 13.0F,
-                        NetStyle.Kind.OUTLINE, null)) {
+                float w = Ui6Widgets.buttonWidth(kit(), null, reason[1], 30.0F);
+                if (Ui6Widgets.button(kit(), "profile.report." + reason[0], reason[1], at, row + 3.0F, w, 30.0F,
+                        ButtonKind.SECONDARY)) {
                     this.client.report(this.uuid, reason[0]);
                     this.armed = null;
                 }
@@ -389,7 +379,7 @@ public final class ProfileScreen extends NetScreen {
         }
 
         String block = "block".equals(this.armed) ? "Click again to block" : "Block";
-        float after = dangerButton(ui, "profile.block", x, row, NetIcons.BLOCK, block, () -> {
+        float after = textButton(ui, "profile.block", x, row, NetIcons.BLOCK, block, NetStyle.danger(), NetStyle.dangerWash(), () -> {
             if ("block".equals(this.armed)) {
                 this.client.block(this.uuid);
                 onClose();
@@ -397,22 +387,28 @@ public final class ProfileScreen extends NetScreen {
                 this.armed = "block";
             }
         });
-        dangerButton(ui, "profile.report", after + 22.0F, row, NetIcons.FLAG, "Report", () -> this.armed = "report");
+        textButton(ui, "profile.report", after + 22.0F, row, NetIcons.FLAG, "Report", NetStyle.danger(), NetStyle.dangerWash(),
+                () -> this.armed = "report");
         NetStyle.line(c, NetStyle.body(), "Blocked players can't see you,", x + width, row + 9.0F, 13.0F, NetStyle.sub(),
                 Ui6Canvas.Align.RIGHT);
         NetStyle.line(c, NetStyle.body(), "invite you or message you.", x + width, row + 27.0F, 13.0F, NetStyle.sub(),
                 Ui6Canvas.Align.RIGHT);
     }
 
-    private static float dangerButton(NetStyle.Ui ui, Object id, float x, float y, NetIcons icon, String label,
-                                      Runnable action) {
+    /** The card's quiet links (Block, Report, Remove friend): text that washes on hover. Returns its right edge. */
+    private static float textButton(NetStyle.Ui ui, Object id, float x, float y, @Nullable NetIcons icon, String label,
+                                    int color, int wash, Runnable action) {
         Ui6Canvas c = ui.c();
-        float width = 23.0F + NetStyle.width(NetStyle.medium(), label, 15.0F);
+        float text = icon == null ? 0.0F : 23.0F;
+        float width = text + NetStyle.width(NetStyle.medium(), label, 15.0F);
         Ui6Input.State state = ui.widget(id, x, y, width, 36.0F);
         float hover = ui.hover(id, state.hovered());
-        c.roundRect(x - 8.0F, y, width + 16.0F, 36.0F, NetStyle.buttonRadius(36.0F), Ui6Color.mulAlpha(NetStyle.dangerWash(), hover));
-        icon.draw(c, x, y + 10.0F, 16.0F, NetStyle.danger());
-        NetStyle.line(c, NetStyle.medium(), label, x + 23.0F, y + 18.0F, 15.0F, NetStyle.danger());
+        c.roundRect(x - 8.0F, y, width + 16.0F, 36.0F, NetStyle.buttonRadius(36.0F), Ui6Color.mulAlpha(wash, hover));
+        if (icon != null) {
+            icon.draw(c, x, y + 10.0F, 16.0F, color);
+        }
+
+        NetStyle.line(c, NetStyle.medium(), label, x + text, y + 18.0F, 15.0F, color);
         if (state.clicked()) {
             action.run();
         }

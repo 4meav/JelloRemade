@@ -175,12 +175,13 @@ public final class NetworkMock {
             client.positions.put(MIRA.uuid(), position(OVERWORLD, mira.x, mira.y + 2.9, mira.z));
             client.positions.put(PIXEL.uuid(), position(OVERWORLD, pixel.x, pixel.y, pixel.z));
             client.positions.put(KAITO.uuid(), position(NETHER, 0.0, 70.0, 0.0));
-            Toasts.friendOnline(new Friend(JUNO.uuid(), JUNO.name(), 0,
-                    new Presence(State.IN_GAME, "multiplayer", SKYFALL, OVERWORLD, 9, System.currentTimeMillis()), 0));
-            Toasts.partyInvite(new Invite("mock-2", KAITO, System.currentTimeMillis() + 30_000,
-                    new LaunchProfile("Default", "26.3", "jello"), BLUECOVE));
+            // The newest card goes on top: post them from the bottom up.
             Toasts.waypoint(new SharedWaypoint("mock-base", MIRA, "Cherry hill base", "", OVERWORLD, (int) base.x,
                     (int) base.y, (int) base.z, 0x3D99F6));
+            Toasts.partyInvite(new Invite("mock-2", KAITO, System.currentTimeMillis() + 30_000,
+                    new LaunchProfile("Default", "26.3", "jello"), BLUECOVE));
+            Toasts.friendOnline(new Friend(JUNO.uuid(), JUNO.name(), 0,
+                    new Presence(State.IN_GAME, "multiplayer", SKYFALL, OVERWORLD, 9, System.currentTimeMillis()), 0));
         }
     }
 
