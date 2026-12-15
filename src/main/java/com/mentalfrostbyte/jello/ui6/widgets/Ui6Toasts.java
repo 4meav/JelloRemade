@@ -2,30 +2,39 @@ package com.mentalfrostbyte.jello.ui6.widgets;
 
 import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
+import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
 import com.mentalfrostbyte.jello.ui6.layout.Ui6Rect;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The one queue of {@link Ui6Toast}s. In game they draw on the HUD; while a {@link Ui6Screen} is open it draws them on top
- * of itself, with working buttons. A toast's clock stops while the pointer is on it. Use from the render thread.
+ * The one queue of {@link Ui6Toast}s. In game they draw on the HUD. With a screen open they draw on top of it, with working
+ * buttons: a {@link Ui6Screen} draws them itself; over any other screen (chat, inventory, menus) they are drawn after it and
+ * take the clicks that land on a card. A toast's clock stops while the pointer is on it. Use from the render thread.
  */
 public final class Ui6Toasts {
     private static final int MAX = 4;
     private static final Identifier ID = Identifier.fromNamespaceAndPath("sigma", "ui6_toasts");
     private static final List<Ui6Toast> QUEUE = new ArrayList<>();
     private static final Ui6Context HUD = new Ui6Context();
+    /** The cards as drawn last frame, for clicks over a screen that is not a UI 6 one. */
+    private static final List<Ui6Rect> HIT = new ArrayList<>();
     private static boolean registered;
+    private static boolean pressed;
 
     private record Card(Ui6Toast toast) {
     }
@@ -58,16 +67,67 @@ public final class Ui6Toasts {
         if (!registered) {
             registered = true;
             HudElementRegistry.addLast(ID, Ui6Toasts::extract);
+            ScreenEvents.AFTER_INIT.register((minecraft, screen, width, height) -> overScreen(screen));
         }
     }
 
+    private static void overScreen(Screen screen) {
+        if (screen instanceof Ui6Screen) {
+            return;
+        }
+
+        pressed = false;
+        HIT.clear();
+        ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> {
+            HIT.clear();
+            if (QUEUE.isEmpty()) {
+                return;
+            }
+
+            graphics.nextStratum();
+            if (HUD.begin(graphics, 1.0F, Ui6Scale.mouseX(), Ui6Scale.mouseY())) {
+                draw(HUD, true, 0.0F);
+            }
+
+            HUD.end();
+        });
+        ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
+            if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || !overCard()) {
+                return true;
+            }
+
+            pressed = true;
+            HUD.input.mouseDown();
+            return false;
+        });
+        ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> {
+            if (!pressed || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+                return true;
+            }
+
+            pressed = false;
+            HUD.input.mouseUp();
+            return false;
+        });
+    }
+
+    private static boolean overCard() {
+        for (Ui6Rect card : HIT) {
+            if (card.contains(Ui6Scale.mouseX(), Ui6Scale.mouseY())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
-        if (QUEUE.isEmpty() || Minecraft.getInstance().gui.screen() instanceof Ui6Screen) {
+        if (QUEUE.isEmpty() || Minecraft.getInstance().gui.screen() != null) {
             return;
         }
 
         if (HUD.begin(graphics, 1.0F, -1.0F, -1.0F)) {
-            draw(HUD, false);
+            draw(HUD, false, 0.0F);
         }
 
         HUD.end();
@@ -93,7 +153,8 @@ public final class Ui6Toasts {
         return (Ui6Tokens.type("small").size() - 0.5F) * s;
     }
 
-    static void draw(Ui6Context ui, boolean interactive) {
+    /** {@code insetRight}: how far in from the right edge the stack sits, in {@code ui}'s units. */
+    static void draw(Ui6Context ui, boolean interactive, float insetRight) {
         if (QUEUE.isEmpty()) {
             return;
         }
@@ -122,7 +183,7 @@ public final class Ui6Toasts {
             }
 
             y = ui.anim.length(toast, 1, y, Ui6Tokens.spring("snappy"));
-            float x = ui.width() - (width() + 16.0F) * s * t;
+            float x = ui.width() - insetRight - (width() + 16.0F) * s * t;
             card(ui, toast, x, y, width() * s, height, s, t, interactive && !toast.leaving);
         }
     }
@@ -169,6 +230,10 @@ public final class Ui6Toasts {
             if (toast.age >= toast.duration) {
                 toast.leaving = true;
             }
+        }
+
+        if (interactive && ui == HUD) {
+            HIT.add(new Ui6Rect(x, y, w, h));
         }
 
         Ui6Canvas c = ui.canvas();
@@ -222,7 +287,12 @@ public final class Ui6Toasts {
                     Math.min(Ui6Tokens.radius("button"), 13.0F * s), (Ui6Tokens.type("control").size() - 1.0F) * s, action.primary() ? Ui6Widgets.ButtonKind.PRIMARY : Ui6Widgets.ButtonKind.GLASS);
             if (state.clicked()) {
                 toast.leaving = true;
-                action.run().run();
+                if (ui == HUD) {
+                    // Over someone else's screen the action may replace it: not while that screen is being extracted.
+                    Minecraft.getInstance().schedule(action.run());
+                } else {
+                    action.run().run();
+                }
             }
         }
 

@@ -558,7 +558,7 @@ from `Ui6Theme`.
 | `segmented(ui, id, labels, selected, x, y, w, h)`, `tabs(ui, id, labels, selected, x, y, h)` -> index | |
 | `chip(ui, id, label, count, selected, x, y)` -> clicked; `chipWidth(ui, label, count)` | |
 | `progress(ui, x, y, w, h, fraction)`, `progressRing(ui, cx, cy, r, width, fraction)`, `spinner(ui, cx, cy, r, width)` | |
-| `Ui6Icon.X.draw(canvas, cx, cy, size, color)` | Vector icons (search, close, check, chevrons, arrows, play, pause, user, pin, gear, trash ...). |
+| `Ui6Icon.X.draw(canvas, cx, cy, size, color)` | Vector icons (search, close, check, chevrons, arrows, play, pause, user, user plus, block, send, pin, gear, trash ...). |
 
 ### 16.3 Text field, menus, tooltips
 
@@ -591,8 +591,10 @@ buttons in rows with ids that include the item.
   right). **Call every frame**, with `open` false too, so they can animate out. `content` gets the panel's `Ui6Rect` (positions
   are screen positions, so offset by it). Clicking the scrim or Escape runs `dismiss`. The screen behind is blurred (5.5).
 - `Ui6Toasts.show(new Ui6Toast(title).kicker(..).body(..).hint(..).icon(..)|art(..).action(label, primary, run).seconds(n).atBottom())`,
-  `dismiss(toast)`. One queue for the game: toasts show on the HUD, and on top of a `Ui6Screen` with working buttons. Render
-  thread only. At most 4; hovering stops the clock.
+  `dismiss(toast)`. One queue for the game: toasts show on the HUD, and on top of any open screen with working buttons (a
+  `Ui6Screen` draws them itself; over chat, the inventory or a menu they are drawn after it and take the clicks that land on a
+  card). Render thread only. At most 4; hovering stops the clock.
+- A `Ui6Screen` with a right-hand sidebar overrides `toastInsetRight()` (its own drawing units) to stack the toasts left of it.
 
 ### 16.6 Avatars and time
 
