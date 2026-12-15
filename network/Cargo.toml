@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["proto"]
+members = ["proto", "server"]
 
 [profile.release]
 lto = "thin"
