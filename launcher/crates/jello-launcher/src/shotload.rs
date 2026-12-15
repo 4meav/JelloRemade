@@ -346,16 +346,24 @@ pub fn read_studio_index(game_dir: &Path, profile_id: &str, profile_name: &str) 
         .collect()
 }
 
-/// An id from the index as a path: relative ones stay inside `root`.
+/// A path from the index. Relative ones stay inside `root`, except the recordings of the old Replay
+/// module, which Studio lists from the game's `sigma5/replays`. Rebuilt from its parts, so it has the
+/// separators Explorer expects.
 fn studio_path(root: &Path, id: &str) -> Option<PathBuf> {
     if id.is_empty() {
         return None;
     }
     let p = Path::new(id);
     if p.is_absolute() {
-        return Some(p.to_path_buf());
+        return Some(p.components().collect());
     }
-    p.components().all(|c| matches!(c, std::path::Component::Normal(_))).then(|| root.join(p))
+    let plain = |p: &Path| p.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+    if let Some(name) = id.strip_prefix("../../sigma5/replays/") {
+        let old = !name.contains(['/', '\\']) && name.ends_with(".sreplay") && plain(Path::new(name));
+        let game = root.parent()?.parent()?;
+        return old.then(|| game.join("sigma5").join("replays").join(name));
+    }
+    plain(p).then(|| root.join(p.components().collect::<PathBuf>()))
 }
 
 /// The kinds of file Studio lists: replays, projects, videos and folders of frames.
@@ -384,4 +392,20 @@ pub fn read_client_state(game_dir: &Path) -> HashMap<String, ClientInfo> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn index_paths_stay_where_studio_keeps_things() {
+        let root = Path::new("game").join("jello").join("studio");
+        assert_eq!(studio_path(&root, "exports/a.mp4"), Some(root.join("exports").join("a.mp4")));
+        let old = Path::new("game").join("sigma5").join("replays").join("a.sreplay");
+        assert_eq!(studio_path(&root, "../../sigma5/replays/a.sreplay"), Some(old));
+        for bad in ["", "../a.mp4", "exports/../../a.mp4", "../../sigma5/config.json", "../../sigma5/replays/../config.json", "../../sigma5/replays/sub/a.sreplay"] {
+            assert_eq!(studio_path(&root, bad), None, "{bad}");
+        }
+    }
 }

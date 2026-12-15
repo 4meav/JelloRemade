@@ -381,8 +381,10 @@ impl Launcher {
         }
         let profile = self.profiles.get(profile_id)?.clone();
         let dir = self.paths.profile_dir(&profile.id).join("jello").join("studio");
-        let note = serde_json::json!({ "id": id }).to_string();
-        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join("open.json"), note)) {
+        let note = serde_json::json!({ "schema": "jello-studio-open/1", "id": id }).to_string();
+        let tmp = dir.join("open.json.tmp");
+        let written = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&tmp, note)).and_then(|_| std::fs::rename(&tmp, dir.join("open.json")));
+        if let Err(e) = written {
             self.show_toast(format!("Could not open it: {e}"));
             return None;
         }

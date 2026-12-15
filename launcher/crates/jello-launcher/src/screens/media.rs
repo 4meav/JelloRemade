@@ -217,6 +217,17 @@ impl MediaState {
         v
     }
 
+    /// The Studio project an export was made from, as the id Studio opens it by, while it is still listed.
+    /// Studio marks both with the same `project` value.
+    fn project_of(&self, item: &Item) -> Option<String> {
+        item.project.as_ref()?;
+        if self.mock {
+            return item.project.clone();
+        }
+        let same = |i: &&Item| i.kind == MediaKind::Project && i.profile_id == item.profile_id && i.project == item.project;
+        self.items.iter().find(same).and_then(|i| i.studio_id.clone())
+    }
+
     fn toggle_star(&mut self, uid: &str) {
         let Some(i) = self.items.iter().find(|i| i.uid == uid) else { return };
         let on = !self.starred(i);
@@ -544,6 +555,8 @@ enum Act {
     None,
     /// The big button: view, play or open in Studio, by kind.
     Primary,
+    /// Play an exported video (the button over its preview).
+    Play,
     Close,
     Prev,
     Next,
@@ -833,6 +846,15 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     go
 }
 
+/// An exported video opens in the system's player; a folder of frames (no ffmpeg) is shown.
+fn play_export(path: &std::path::Path) {
+    if path.is_dir() {
+        launcher::show_in_folder(path);
+    } else {
+        crate::backend::open_video(path);
+    }
+}
+
 /// Where the Share button sits, for the menu.
 fn share_button(side: Rect) -> Rect {
     let w = side.w - 42.0;
@@ -868,7 +890,8 @@ fn side_panel(ui: &mut Ui, st: &mut MediaState, [sparkle, chevron]: [&Icon; 2], 
         duration_pill(ui, prev, item.duration_ms);
     }
     if resp.clicked {
-        *act = Act::Primary;
+        // the play button over an exported video plays it; Studio is the button below
+        *act = if item.kind == MediaKind::Export { Act::Play } else { Act::Primary };
     }
 
     let mut y = prev.bottom() + 14.0;
@@ -896,6 +919,7 @@ fn side_panel(ui: &mut Ui, st: &mut MediaState, [sparkle, chevron]: [&Icon; 2], 
     let video = |kind: &str| [Some(kind.to_string()), res.clone(), (item.fps > 0).then(|| format!("{} fps", item.fps))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     let what = match item.kind {
         MediaKind::Shot => ("Image", video(ext.as_deref().unwrap_or("PNG"))),
+        MediaKind::Export if item.path.is_dir() => ("Video", video("PNG frames")),
         MediaKind::Export => ("Video", video(ext.as_deref().unwrap_or("MP4"))),
         MediaKind::Project => ("Kind", "Studio project".into()),
         _ => ("Kind", "Replay file".into()),
@@ -936,7 +960,8 @@ fn side_panel(ui: &mut Ui, st: &mut MediaState, [sparkle, chevron]: [&Icon; 2], 
     let main = Rect::new(x, y, w, 46.0);
     let label = match item.kind {
         MediaKind::Shot => "View full size",
-        MediaKind::Export if item.project.is_none() => "Play video",
+        MediaKind::Export if st.project_of(item).is_none() && item.path.is_dir() => "Show frames",
+        MediaKind::Export if st.project_of(item).is_none() => "Play video",
         _ => "Open in Studio",
     };
     let id = Id::new("media.primary");
@@ -1161,20 +1186,14 @@ fn run_action(a: Act, ui: &mut Ui, l: &mut Launcher, sel: Option<&Item>, vis: &[
                     l.media.viewer = true;
                     l.media.viewer_t0 = now;
                 }
-                MediaKind::Export => {
-                    // the project it was made from, if it is still there
-                    let project = item.project.as_ref().and_then(|p| {
-                        let name = format!("{p}.json");
-                        l.media.items.iter().find(|i| i.kind == MediaKind::Project && i.profile_id == item.profile_id && i.path.file_name().is_some_and(|f| f.to_string_lossy() == name))
-                    });
-                    match project.and_then(|p| p.studio_id.clone()) {
-                        Some(id) => return l.open_in_studio(&item.profile_id, &id),
-                        None => crate::backend::open_video(&item.path),
-                    }
-                }
+                MediaKind::Export => match l.media.project_of(item) {
+                    Some(id) => return l.open_in_studio(&item.profile_id, &id),
+                    None => play_export(&item.path),
+                },
                 _ => return l.open_in_studio(&item.profile_id, item.studio_id.as_deref()?),
             }
         }
+        Act::Play => play_export(&sel?.path),
         Act::Close => l.media.viewer = false,
         Act::Prev | Act::Next => {
             let v = sel_vi?;
