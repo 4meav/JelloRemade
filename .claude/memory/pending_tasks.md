@@ -76,5 +76,4 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 ## Jello Network in the game (branch claude/j6-network-client-8436d9)
 - [ ] Shot of the friends sidebar in the Jello 5 style once the style switch is merged; restyle check then.
 - [ ] End-to-end run against network-server (sign-in, presence, party, messages, cosmetics relay); only the mock has run.
-- [ ] launcher-j6 to pass -Djello.network.file to the game.
 - [ ] P4: implement atlas-map's AtlasPartyFeed once it has merged.
