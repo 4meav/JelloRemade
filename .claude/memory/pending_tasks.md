@@ -74,7 +74,7 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] M2 engine items listed in docs/jello6/UI_ENGINE.md section 14 (MSDF text, scroll/drag, gradients, arcs, glass over UI).
 
 ## Jello Studio (branch claude/j6-studio-cdb5a8, 2026-12-15)
-- [ ] Merge after the UI 6 style switch; then capture the library in the Jello 5 style and check fixed-width labels with its larger text sizes.
+- [ ] Integrator: merge the branch (main with the UI 6 widget kit is already merged into it).
 - [ ] Integrator: delete the unused screens in gui/impl/jello/replay (keep ReplaysHolder).
 - [ ] Release: decide how players get ffmpeg (see docs/jello6/STUDIO.md).
 - [ ] Not checked in game by hand: F8 and pause-menu entry, mouse editing on the timeline and path, the launcher's open.json, instant replay on a real server.

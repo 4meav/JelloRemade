@@ -14,6 +14,26 @@ Keybind Manager's "Replays" entry names, and `StudioEntry.swap` turns it into th
 - "Jello Studio" in the pause menu, the instant replay pill and toast, and the Replays screen (swapped for the library).
 - The launcher's "Open in Studio" (`open.json`, below).
 
+## HUD
+
+The "Replay buffer" pill and the "Saved" toast keep the Jello 5.1 HUD where it was, and are drawn in the new HUD's units
+(1 px at 1080p, 2 at 4K):
+
+- The toast sits where 5.1 showed its notifications (bottom right, same margins), above any notification on screen.
+- The pill sits beside the watermark, top left, and hides while the F3 screen is open.
+
+PotionTimers and Danger Radar also default to the bottom right corner, so the toast covers them while it shows.
+
+## Controls
+
+The screens' buttons, switches, sliders, segmented controls, text fields, right-click menu, dialogs, time ruler,
+playhead and progress bar are the UI 6 widget kit's (`ui6.widgets`), placed by `studio/ui/Ui`. The pictures, lists,
+tracks and camera path are drawn and hit-tested by Studio. Both get every pointer and key event and cover each other in
+paint order (`StudioScreen`). Kept as Studio's own: the instant replay toast (the board's thumbnail does not fit the
+kit's toast), the HUD pill, tags over pictures, text links and the path view's icon chips.
+
+`tests/visual/scenarios/studio-input.txt` clicks and types through them in game.
+
 ## Files
 
 Everything is under `<game dir>/jello/studio/`:
@@ -98,4 +118,4 @@ writer thread. A slow frame only makes the export slower; nothing is dropped.
 ## Screenshots and checks
 
 `tests/visual/new-client-run.sh tests/visual/scenarios/studio.txt 1920 1080 2 <out>`; the `studio ...` commands are in
-`jello/studio/screen/StudioCapture`.
+`jello/studio/screen/StudioCapture`. `studio-hud.txt` shoots the pill and toast over the standard 5.1 HUD.

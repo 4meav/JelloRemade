@@ -1,29 +1,32 @@
 package com.mentalfrostbyte.jello.studio.buffer;
 
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.managers.NotificationManager;
+import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayTime;
 import com.mentalfrostbyte.jello.studio.StudioEntry;
 import com.mentalfrostbyte.jello.studio.StudioPrefs;
-import com.mentalfrostbyte.jello.studio.ui.StudioStyle;
 import com.mentalfrostbyte.jello.studio.ui.Icons;
+import com.mentalfrostbyte.jello.studio.ui.StudioStyle;
 import com.mentalfrostbyte.jello.studio.ui.Ui;
-import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
+import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The instant replay's two pieces of HUD: the "Replay buffer" pill at the top and the toast after a save, with
+ * The instant replay's two pieces of HUD: the "Replay buffer" pill beside the watermark and the toast after a save, with
  * "Open in Studio" and "Dismiss". The toast's buttons work when there is a pointer (chat, the pause menu).
  */
 public final class BufferHud {
 	private static final long TOAST_MS = 10_000L;
-	/** The mock is 1280 by 720. */
-	private static final float BASE_W = 1280.0F;
-	private static final float BASE_H = 720.0F;
 
 	private static InstantReplay.@Nullable Saved saved;
 	private static @Nullable String error;
@@ -32,13 +35,12 @@ public final class BufferHud {
 	/** Time left, counted down while the toast is drawn and not under the pointer. */
 	private static long left;
 
-	/** Button rectangles of the last frame, in design px. */
+	/** Button rectangles of the last frame, in the new HUD's units (1 px at 1080p). */
 	private static float openX;
 	private static float openY;
 	private static float openW;
 	private static float dismissX;
 	private static float dismissW;
-	private static float scale = 1.0F;
 
 	private BufferHud() {
 	}
@@ -65,6 +67,11 @@ public final class BufferHud {
 		error = null;
 	}
 
+	/*
+	 * Both are placed around the Jello 5.1 layout, in the units of the new watermark and coordinates: the pill beside
+	 * the watermark, the toast in the corner the notifications use.
+	 */
+
 	/** Drawn with the HUD (no screen open). */
 	public static void hud(GuiGraphicsExtractor graphics) {
 		Minecraft mc = Minecraft.getInstance();
@@ -72,12 +79,12 @@ public final class BufferHud {
 			return;
 		}
 		try (Ui6Canvas c = new Ui6Canvas(graphics)) {
-			Ui ui = Ui.hud(c, scaleFor(c));
+			Ui ui = Ui.hud(c, 1.0F);
 			StudioPrefs prefs = StudioPrefs.get();
-			if (prefs.buffer && prefs.showPill) {
-				pill(ui, c.rootWidth() / ui.s);
+			if (prefs.buffer && prefs.showPill && !HudState.isDebugOpen()) {
+				pill(ui);
 			}
-			toast(ui, c.rootWidth() / ui.s, c.rootHeight() / ui.s, -1.0F, -1.0F);
+			toast(ui, c.rootWidth(), c.rootHeight(), -1.0F, -1.0F);
 		}
 	}
 
@@ -87,18 +94,25 @@ public final class BufferHud {
 			return;
 		}
 		try (Ui6Canvas c = new Ui6Canvas(graphics)) {
-			float s = scaleFor(c);
-			Ui ui = Ui.hud(c, s);
-			toast(ui, c.rootWidth() / s, c.rootHeight() / s, Ui6Scale.mouseX() / s, Ui6Scale.mouseY() / s);
+			toast(Ui.hud(c, 1.0F), c.rootWidth(), c.rootHeight(), Ui6Scale.mouseX(), Ui6Scale.mouseY());
 		}
 	}
 
-	private static float scaleFor(Ui6Canvas c) {
-		scale = Math.min(c.rootWidth() / BASE_W, c.rootHeight() / BASE_H);
-		return scale;
+	/** Where the toast's bottom edge goes: the notification corner, above any notification that is showing. */
+	private static float toastBottom(float height, float k) {
+		float bottom = height - NotificationManager.BOTTOM_MARGIN / k;
+		NotificationManager notifications = Client.getInstance().notificationManager;
+		if (notifications != null) {
+			for (Notification shown : notifications.getNotifications()) {
+				if (shown.drawnW > 0) {
+					bottom = Math.min(bottom, (shown.drawnY - NotificationManager.PADDING) / k);
+				}
+			}
+		}
+		return bottom;
 	}
 
-	private static void pill(Ui ui, float width) {
+	private static void pill(Ui ui) {
 		String label;
 		if (InstantReplay.isSaving()) {
 			label = "Saving the replay";
@@ -111,8 +125,9 @@ public final class BufferHud {
 		float text = ui.width(label, 14.0F, Ui.Weight.MEDIUM);
 		float keyW = Math.max(22.0F, ui.width(key, 12.0F, Ui.Weight.MEDIUM) + 14.0F);
 		float w = 14.0F + 16.0F + 8.0F + text + 10.0F + keyW + 8.0F;
-		float x = (width - w) / 2.0F;
-		float y = 16.0F;
+		// Beside the watermark: the compass, boss bars and status pill have the top centre, the module list the right.
+		float x = Ui6Tokens.number("hud.watermark.x", 0.0F) + Ui6Tokens.number("hud.watermark.width", 170.0F) + 8.0F;
+		float y = 27.0F;
 		ui.box(x, y, w, 34.0F, 17.0F, Ui.alpha(StudioStyle.darkBack(), 0.62F), 1.0F, Ui.alpha(StudioStyle.onDark(), 0.22F));
 		ui.icon(Icons.RING, x + 14.0F, y + 9.0F, 16.0F, InstantReplay.isBuffering() ? Ui.accent() : Ui.alpha(StudioStyle.onDark(), 0.5F));
 		ui.mid(label, x + 38.0F, y + 17.0F, 14.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
@@ -129,8 +144,9 @@ public final class BufferHud {
 		}
 		float w = 408.0F;
 		float h = 108.0F;
-		float x = width - 20.0F - w;
-		float y = height - 112.0F - h;
+		float k = Ui6Hud.windowPxPerUnit();
+		float x = width - NotificationManager.RIGHT_MARGIN / k - w;
+		float y = toastBottom(height, k) - h;
 		boolean hover = mx >= x && my >= y && mx < x + w && my < y + h;
 		long now = System.currentTimeMillis();
 		if (!hover) {
@@ -196,8 +212,8 @@ public final class BufferHud {
 		if (saved == null && error == null || !StudioEntry.active()) {
 			return false;
 		}
-		float mx = Ui6Scale.mouseX() / scale;
-		float my = Ui6Scale.mouseY() / scale;
+		float mx = Ui6Scale.mouseX();
+		float my = Ui6Scale.mouseY();
 		InstantReplay.Saved result = saved;
 		if (result != null && openW > 0.0F && inside(mx, my, openX, openY, openW)) {
 			dismiss();
