@@ -818,7 +818,15 @@ public final class Ui6Canvas implements AutoCloseable {
             case CENTER -> x - width * 0.5F;
             case RIGHT -> x - width;
         };
-        boolean snap = Math.abs(this.ts - 1.0F) < 1.0E-3F;
+        // Scaled up, the glyphs are rasterised at (near) the size they show at, so they stay sharp. The size steps in
+        // quarters: an opening animation does not build an atlas per frame. Measurement stays that of the unscaled line.
+        float step = this.ts > 1.1F ? (float) Math.ceil(this.ts * 4.0F - 0.01F) / 4.0F : 1.0F;
+        if (step != 1.0F) {
+            run = font.layout(text, Ui6Font.pixelSize(size, this.unit * step));
+        }
+
+        float stretch = this.ts / step;
+        boolean snap = Math.abs(stretch - 1.0F) < 1.0E-3F;
         float ox = this.px(left);
         float oy = this.py(y);
         if (snap) {
@@ -844,10 +852,10 @@ public final class Ui6Canvas implements AutoCloseable {
                 gw = g.w();
                 gh = g.h();
             } else {
-                gx = ox + (run.x()[i] + g.x()) * this.ts;
-                gy = oy + (run.ascent() + g.y()) * this.ts;
-                gw = g.w() * this.ts;
-                gh = g.h() * this.ts;
+                gx = ox + (run.x()[i] + g.x()) * stretch;
+                gy = oy + (run.ascent() + g.y()) * stretch;
+                gw = g.w() * stretch;
+                gh = g.h() * stretch;
             }
 
             this.quad(Ui6Pipelines.TEXT, g.page().view(), sampler, gx, gy, gx + gw, gy + gh,

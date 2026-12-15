@@ -178,7 +178,8 @@ on, so order is kept. Their rect follows the canvas transforms; they cannot fade
   packed. One set of pages per (font, pixel size); at most 40 sizes alive, least recently used dropped (their pages are freed a
   second later, see `Ui6Gc`).
 - Drawing is 1:1: the pen position is snapped to whole pixels, so there is no resampling at rest. While the canvas is scaled
-  (a spring animating a scale) glyphs are drawn scaled with bilinear sampling instead, so animations are smooth.
+  (a spring animating a scale) glyphs are drawn scaled with bilinear sampling instead, so animations are smooth. Past a
+  scale of 1.1 they are rasterised for the scaled size (in quarter steps), so zoomed text (`scaleAbout`) stays sharp.
 - Layout is advance widths plus kerning (Java2D layout of each pair). `width`, `lineHeight`, `ascent`, `fit` (ellipsis) are in
   logical units and touch no GPU state, so layout can run anywhere. `y` of `text` is the top of the line box (`ascent + descent`).
 - No MSDF: every size a screen asks for is rasterised at its exact pixel size, which the widgets and the boards need. MSDF would
@@ -310,15 +311,15 @@ Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alph
 
 | Group | Keys | Read with |
 |---|---|---|
-| `color` | accent, accentHover, accentPressed, card, panel, scrim, ink, inkMuted, inkFaint, inkInverse, inkOnAccent, onDark, knob, tooltip, tooltipInk, divider, danger, success, warning, avatar[8] | `Ui6Tokens.color(name)`, `colors(path, ...)`, `Ui6Theme.*` |
+| `color` | accent, accentHover, accentPressed, card, panel, scrim, ink, inkMuted, inkFaint, inkInverse, inkOnAccent, onDark, knob, tooltip, tooltipInk, divider, danger, success, warning, avatar[8], atlas (party, mapVignette, switchOff) | `Ui6Tokens.color(name)`, `colors(path, ...)`, `Ui6Theme.*` |
 | `palette.light / dark / glass` | surface, panel, field, ink, muted, faint, divider, hover, selected, track, raised, danger | `ui.palette()`, `Ui6Palette.light() / dark() / glass()` |
 | `radius` | control, card, glass, pill, button, field, surface, menu, row, checkbox, tooltip, badge, keycap, toast, segmented, chip (9999 = pill) | `Ui6Tokens.radius(name)` |
 | `spacing` | xs, sm, md, lg, xl, xxl | `spacing(name)` |
 | `size` | toggleWidth, toggleHeight, toggleKnob, check, sliderTrack, sliderKnob, sliderRing, chipHeight, menuRow, scrollbar, scrollbarHover, toastWidth, badgeHeight, keycapHeight, focusRing, fieldBorder, avatarRounding, tabLine, tooltipHeight | `size(name)` |
-| `shadow` | card, popover, glass, accent, knob (dx, dy, blur, spread, color) | `shadow(name)` |
+| `shadow` | card, popover, glass, accent, knob, marker (dx, dy, blur, spread, color) | `shadow(name)` |
 | `font` | body, bodyMedium, title, ui, uiRegular (family, weight, file) | `Ui6Font.get(name)`, `font(name)` |
 | `type` | caption, body, bodyLarge, label, title, headline, display, micro, small, control, button, tab, field (font, size, line) | `type(name)` |
-| `glass` | default, tinted, dark, scrim, sheet (tint, tintStrength, saturation, borderWidth, borderAlpha, radius, shadow, dimBright); backdrop.levels | `glass(name)`, `glassRadius(name)` |
+| `glass` | default, tinted, dark, panel, scrim, sheet (tint, tintStrength, saturation, borderWidth, borderAlpha, radius, shadow, dimBright); backdrop.levels | `glass(name)`, `glassRadius(name)` |
 | `hud` | watermark (x, y, width, height, alpha); coords (look, format, font, size, color, shadow, shadowBlur, centerX, centerY, maxWidth, glass, padding, height) | `number / string / color` |
 | `motion` | spring.snappy / bouncy / gentle / quick (response, damping), ease.*, duration.* | `spring(name)` |
 

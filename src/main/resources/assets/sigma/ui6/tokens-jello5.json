@@ -30,6 +30,7 @@
     "warning": "#FFAA55",
     "tooltip": "#242424ED",
     "tooltipInk": "#FEFEFE",
+    "atlas": { "party": "#72C95C", "mapVignette": "#00000047", "switchOff": "#CCCCCC" },
     "avatar": ["#3B99FD", "#999999", "#444444", "#FFAA55", "#72C95C", "#29B8FF", "#FF5555", "#6F6FB0"]
   },
   "palette": {
@@ -89,6 +90,7 @@
     "popover": { "dx": 0, "dy": 4, "blur": 24, "spread": 0, "color": "#00000047" },
     "glass": { "dx": 0, "dy": 0, "blur": 20, "spread": 0, "color": "#00000038" },
     "accent": { "dx": 0, "dy": 0, "blur": 0, "spread": 0, "color": "#00000000" },
+    "marker": { "dx": 0, "dy": 1, "blur": 4, "spread": 0, "color": "#00000059" },
     "knob": { "dx": 0, "dy": 1, "blur": 6, "spread": 0, "color": "#00000047" }
   },
   "font": {
@@ -119,6 +121,7 @@
     "dark": { "tint": "#242424", "tintStrength": 0.93, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass", "dimBright": false },
     "scrim": { "tint": "#000000", "tintStrength": 0.1, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "none", "dimBright": false },
     "sheet": { "tint": "#000000", "tintStrength": 0.1, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "none", "dimBright": false },
+    "panel": { "tint": "#FEFEFE", "tintStrength": 0.85, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass", "dimBright": false },
     "backdrop": { "levels": 4 }
   },
   "hud": {
