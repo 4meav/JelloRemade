@@ -41,7 +41,7 @@ public final class AtlasSettings {
     public Style style = Style.CLASSIC;
     public Area area = Area.EXPLORED;
     public boolean print = true;
-    public boolean posterGrid = false;
+    public boolean posterGrid = true;
     public boolean posterLabels = true;
     public boolean posterPins = true;
     public boolean posterTitle = true;

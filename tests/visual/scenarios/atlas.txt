@@ -147,6 +147,11 @@ atlas ping -40 40
 run 700
 frames 3
 capture atlas-party-ping
+atlas zoom 5
+run 900
+frames 3
+capture atlas-party-edges
+atlas zoom 2
 atlas board poster
 run 1500
 atlas wait
