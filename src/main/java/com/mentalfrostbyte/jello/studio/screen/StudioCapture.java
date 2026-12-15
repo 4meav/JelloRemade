@@ -129,7 +129,6 @@ public final class StudioCapture {
 				prefs.fps = Integer.parseInt(a[2]);
 				prefs.format = "mp4-h264-high";
 				prefs.includeMusic = true;
-				prefs.burnVisualizer = true;
 				Director director = Director.active();
 				if (director == null || !(mc.gui.screen() instanceof ExportScreen screen)) {
 					throw new IllegalStateException("studio: open the export screen first");

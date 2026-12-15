@@ -72,3 +72,9 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] First in-game run of the UI 6 proof (F9 HUD, F10 sample screen) at 1080p GUI scale 2 and 4K GUI scale 4; fix any visual faults (nothing was run in game by the lane).
 - [ ] Decide the UI scale default (GUI scale following gives 2x on Auto at 1080p) and wire a Jello UI scale setting plus Glass Tinted to Ui6Scale / Ui6Theme.glassTinted().
 - [ ] M2 engine items listed in docs/jello6/UI_ENGINE.md section 14 (MSDF text, scroll/drag, gradients, arcs, glass over UI).
+
+## Jello Studio (branch claude/j6-studio-cdb5a8, 2026-12-15)
+- [ ] Merge after the UI 6 style switch; then capture the library in the Jello 5 style and check fixed-width labels with its larger text sizes.
+- [ ] Integrator: delete the unused screens in gui/impl/jello/replay (keep ReplaysHolder).
+- [ ] Release: decide how players get ffmpeg (see docs/jello6/STUDIO.md).
+- [ ] Not checked in game by hand: F8 and pause-menu entry, mouse editing on the timeline and path, the launcher's open.json, instant replay on a real server.

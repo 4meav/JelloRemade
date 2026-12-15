@@ -188,7 +188,7 @@ final class ExportScreen extends StudioScreen {
 		Path target = free(folder, file);
 		boolean music = this.editor.project.music != null && this.prefs.includeMusic;
 		this.export = Exporter.start(director, new Exporter.Settings(size[0], size[1], this.prefs.fps, this.prefs.format, music,
-				this.editor.project.music != null && this.prefs.burnVisualizer, this.prefs.beatSync, target));
+				this.editor.project.music != null && this.editor.project.music.visualizer, this.prefs.beatSync, target));
 		this.shared = false;
 		this.prefs.save();
 	}
@@ -266,7 +266,7 @@ final class ExportScreen extends StudioScreen {
 		bx += ui.badge(bx, y + 94.0F, this.prefs.resolution, StudioStyle.tag(0.8F), StudioStyle.tagInk()) + 6.0F;
 		bx += ui.badge(bx, y + 94.0F, this.prefs.fps + " fps", StudioStyle.tag(0.8F), StudioStyle.tagInk()) + 6.0F;
 		ui.badge(bx, y + 94.0F, this.pictures() ? "PNG" : this.prefs.format.startsWith("webm") ? "WebM" : "MP4", StudioStyle.tag(0.8F), StudioStyle.tagInk());
-		if (project.music != null && this.prefs.burnVisualizer) {
+		if (project.music != null && project.music.visualizer) {
 			float w = ui.width("Spectrum burned in", 11.0F, Ui.Weight.MEDIUM) + 14.0F;
 			ui.badge(lx + 360.0F - w, y + 94.0F, "Spectrum burned in", StudioStyle.tag(0.8F), StudioStyle.tagInk());
 		}
@@ -337,8 +337,13 @@ final class ExportScreen extends StudioScreen {
 		line(ui, rx, at + 26.0F);
 		at += 52.0F;
 		this.label(ui, rx, at, "Burn in the visualizer", "Jello spectrum along the bottom, with the song's name");
-		ui.toggle("visualizer", right - 38.0F, at - 11.0F, hasMusic && this.prefs.burnVisualizer,
-				() -> this.prefs.burnVisualizer = !this.prefs.burnVisualizer);
+		// The project's own switch, as on the editor's Visualizer track, so the export shows what the preview shows.
+		StudioProject.Music song = this.editor.project.music;
+		ui.toggle("visualizer", right - 38.0F, at - 11.0F, hasMusic && song.visualizer, () -> {
+			if (hasMusic) {
+				this.editor.edit(() -> song.visualizer = !song.visualizer);
+			}
+		});
 		line(ui, rx, at + 26.0F);
 		at += 52.0F;
 		this.label(ui, rx, at, "Beat-sync cuts", "Nudges cuts onto the nearest beat, never more than "
@@ -576,8 +581,10 @@ final class ExportScreen extends StudioScreen {
 		}
 		this.picture = Ui6Texture.of("studio export", frame);
 		this.pictureOf = frame;
-		int slot = Math.min(7, e.framesDone() * 8 / Math.max(1, e.frames()));
-		if (this.filled[slot] == null) {
+		double position = e.framesDone() * 8.0 / Math.max(1, e.frames());
+		int slot = Math.min(7, (int) position);
+		// From the middle of each eighth: the video's ends are often faded to black.
+		if (position - slot >= 0.5 && this.filled[slot] == null) {
 			this.filled[slot] = Ui6Texture.of("studio export " + slot, frame);
 		}
 	}

@@ -52,6 +52,17 @@ The launcher only **reads** `media.json` and **writes** `open.json`.
 `open.json`: `{ "schema": "jello-studio-open/1", "id": "<item id>" }`. The launcher writes it and starts the game; Studio
 takes it once the game is outside a world, deletes it and opens the item.
 
+The launcher lists every export, whatever `shared` says, and links it to its project by `project`. Its delete button
+moves the file to the launcher's bin, so a project that used a binned replay loses that clip.
+
+## Styling
+
+Every colour, corner, text size, shadow and blur is read from the UI 6 tokens while drawing, through
+`jello/studio/ui/StudioStyle` (the one place that names token paths, with the boards' values where a token set has
+none). Studio's own colours are `color.studio.*` (`inkOnAccent`, `camera`, `focus`, `title`, `plane`, `path`, `music`),
+which the UI engine has in both token files. The rendered video and the player's titles are
+content and keep their own colours.
+
 ## ffmpeg
 
 Video is encoded by piping raw frames to ffmpeg: the path in Studio's settings, else `ffmpeg` on PATH. Jello neither

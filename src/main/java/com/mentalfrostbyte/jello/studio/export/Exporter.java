@@ -512,6 +512,8 @@ public final class Exporter {
 			}
 			byte[] bytes = null;
 			BufferedImage first = null;
+			// The poster: from the middle, since a video's ends are often faded to black.
+			BufferedImage middle = null;
 			while (true) {
 				Frame frame = this.queue.take();
 				if (frame == END) {
@@ -545,6 +547,9 @@ public final class Exporter {
 					first = small(frame.pixels, w, h);
 				}
 				this.written++;
+				if (middle == null && this.written >= this.total / 2) {
+					middle = small(frame.pixels, w, h);
+				}
 				if (this.written % 8 == 1) {
 					this.lastFrame = small(frame.pixels, w, h);
 				}
@@ -562,7 +567,8 @@ public final class Exporter {
 			}
 			complete = this.written > 0;
 			if (complete) {
-				this.publish(out, first);
+				this.lastFrame = middle != null ? middle : first;
+				this.publish(out, this.lastFrame);
 			}
 		} catch (IOException e) {
 			if (!this.cancelled) {
@@ -670,7 +676,7 @@ public final class Exporter {
 	}
 
 	/** Titles the new video in the library, gives it a poster and lets the launcher's index know. */
-	private void publish(Path out, @Nullable BufferedImage first) {
+	private void publish(Path out, @Nullable BufferedImage poster) {
 		try {
 			if (Files.isDirectory(out)) {
 				try (Stream<Path> files = Files.list(out)) {
@@ -683,7 +689,6 @@ public final class Exporter {
 			Library.describeExport(id, this.original.name, this.original.server,
 					(int) Math.round(this.total * 1000.0 / this.settings.fps), this.settings.width, this.settings.height,
 					this.settings.fps, this.original.id, this.original.tags);
-			BufferedImage poster = this.lastFrame != null ? this.lastFrame : first;
 			if (poster != null) {
 				Path file = Library.posterFor(id);
 				Files.createDirectories(file.getParent());

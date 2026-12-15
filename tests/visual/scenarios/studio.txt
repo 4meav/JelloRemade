@@ -57,6 +57,8 @@ sleep-real 5000
 frames 3
 capture 4-camera-path
 studio mode edit
+# the capture clock is frozen; Jello's screens need it running to finish opening before the plane's picture
+unpin
 studio plane clickgui Click_GUI 2
 sleep-real 500
 studio wait

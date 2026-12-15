@@ -137,8 +137,9 @@ public final class StudioStyle {
 		return color("color.success", 0xFF2EC48D);
 	}
 
+	/** Warning text on a light card: the amber is pulled toward the ink so it stays readable. */
 	public static int warning() {
-		return color("color.warning", 0xFFB26A00);
+		return Ui6Color.lerp(color("color.warning", 0xFFF5A524), ink(), 0.3F);
 	}
 
 	// ---- what a track or a keyframe is ----

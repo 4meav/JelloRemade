@@ -27,7 +27,6 @@ public final class StudioPrefs {
 	public int fps = 60;
 	public String format = "mp4-h264-high";
 	public boolean includeMusic = true;
-	public boolean burnVisualizer = false;
 	public boolean beatSync = true;
 	/** Empty: {@code jello/studio/exports}. */
 	public String exportDir = "";
