@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.hud.dev.HudCapture;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
 import com.mentalfrostbyte.jello.hud.elements.HudElements;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.managers.NotificationManager;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -72,6 +73,8 @@ public final class SigmaHudPass {
         try {
             Watermark.draw();
             EventRender2DOffset offset = new EventRender2DOffset();
+            // The stack's first slot is below the watermark, which grows with the UI scale.
+            offset.setYOffset(Math.round(offset.getYOffset() * HudCanvas.k()));
             currentOffset = offset;
             try {
                 EventBus.call(offset);
