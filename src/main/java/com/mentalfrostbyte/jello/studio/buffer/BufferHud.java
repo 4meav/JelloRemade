@@ -1,0 +1,225 @@
+package com.mentalfrostbyte.jello.studio.buffer;
+
+import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
+import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayTime;
+import com.mentalfrostbyte.jello.studio.StudioEntry;
+import com.mentalfrostbyte.jello.studio.StudioPrefs;
+import com.mentalfrostbyte.jello.studio.ui.Icons;
+import com.mentalfrostbyte.jello.studio.ui.Ui;
+import com.mentalfrostbyte.jello.ui6.Ui6Scale;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The instant replay's two pieces of HUD: the "Replay buffer" pill at the top and the toast after a save, with
+ * "Open in Studio" and "Dismiss". The toast's buttons work when there is a pointer (chat, the pause menu).
+ */
+public final class BufferHud {
+	private static final long TOAST_MS = 10_000L;
+	/** The mock is 1280 by 720. */
+	private static final float BASE_W = 1280.0F;
+	private static final float BASE_H = 720.0F;
+
+	private static InstantReplay.@Nullable Saved saved;
+	private static @Nullable String error;
+	private static @Nullable Ui6Texture thumb;
+	private static long shownAt;
+	/** Time left, counted down while the toast is drawn and not under the pointer. */
+	private static long left;
+
+	/** Button rectangles of the last frame, in design px. */
+	private static float openX;
+	private static float openY;
+	private static float openW;
+	private static float dismissX;
+	private static float dismissW;
+	private static float scale = 1.0F;
+
+	private BufferHud() {
+	}
+
+	public static void show(InstantReplay.@Nullable Saved result, @Nullable String problem) {
+		release();
+		saved = result;
+		error = result == null ? problem == null ? "Could not save the replay" : problem : null;
+		thumb = result == null || result.thumb() == null ? null : Ui6Texture.of("studio toast", result.thumb());
+		left = TOAST_MS;
+		shownAt = System.currentTimeMillis();
+	}
+
+	private static void release() {
+		if (thumb != null) {
+			thumb.release();
+			thumb = null;
+		}
+	}
+
+	public static void dismiss() {
+		release();
+		saved = null;
+		error = null;
+	}
+
+	/** Drawn with the HUD (no screen open). */
+	public static void hud(GuiGraphicsExtractor graphics) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!StudioEntry.ui6() || mc.level == null || ReplayPlayback.isActive() || mc.gui.screen() != null) {
+			return;
+		}
+		try (Ui6Canvas c = new Ui6Canvas(graphics)) {
+			Ui ui = Ui.hud(c, scaleFor(c));
+			StudioPrefs prefs = StudioPrefs.get();
+			if (prefs.buffer && prefs.showPill) {
+				pill(ui, c.rootWidth() / ui.s);
+			}
+			toast(ui, c.rootWidth() / ui.s, c.rootHeight() / ui.s, -1.0F, -1.0F);
+		}
+	}
+
+	/** Drawn over whatever screen is open, so the buttons can be clicked. */
+	public static void overScreen(GuiGraphicsExtractor graphics) {
+		if (saved == null && error == null || !StudioEntry.ui6()) {
+			return;
+		}
+		try (Ui6Canvas c = new Ui6Canvas(graphics)) {
+			float s = scaleFor(c);
+			Ui ui = Ui.hud(c, s);
+			toast(ui, c.rootWidth() / s, c.rootHeight() / s, Ui6Scale.mouseX() / s, Ui6Scale.mouseY() / s);
+		}
+	}
+
+	private static float scaleFor(Ui6Canvas c) {
+		scale = Math.min(c.rootWidth() / BASE_W, c.rootHeight() / BASE_H);
+		return scale;
+	}
+
+	private static void pill(Ui ui, float width) {
+		String label;
+		if (InstantReplay.isSaving()) {
+			label = "Saving the replay";
+		} else if (!InstantReplay.isBuffering()) {
+			label = "Replay buffer · from the next join";
+		} else {
+			label = "Replay buffer · " + seconds((int) Math.round(InstantReplay.bufferedSeconds()));
+		}
+		String key = StudioEntry.saveKeyName();
+		float text = ui.width(label, 14.0F, Ui.Weight.MEDIUM);
+		float keyW = Math.max(22.0F, ui.width(key, 12.0F, Ui.Weight.MEDIUM) + 14.0F);
+		float w = 14.0F + 16.0F + 8.0F + text + 10.0F + keyW + 8.0F;
+		float x = (width - w) / 2.0F;
+		float y = 16.0F;
+		ui.box(x, y, w, 34.0F, 17.0F, 0x9E0C121A, 1.0F, 0x38FFFFFF);
+		ui.icon(Icons.RING, x + 14.0F, y + 9.0F, 16.0F, InstantReplay.isBuffering() ? Ui.WHITE : 0x80FFFFFF);
+		ui.mid(label, x + 38.0F, y + 17.0F, 14.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+		float kx = x + 38.0F + text + 10.0F;
+		ui.box(kx, y + 7.0F, keyW, 20.0F, 5.0F, 0x1FFFFFFF, 1.0F, 0x52FFFFFF);
+		ui.center(key, kx + keyW / 2.0F, y + 17.0F, 12.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+	}
+
+	private static void toast(Ui ui, float width, float height, float mx, float my) {
+		InstantReplay.Saved result = saved;
+		String problem = error;
+		if (result == null && problem == null) {
+			return;
+		}
+		float w = 408.0F;
+		float h = 108.0F;
+		float x = width - 20.0F - w;
+		float y = height - 112.0F - h;
+		boolean hover = mx >= x && my >= y && mx < x + w && my < y + h;
+		long now = System.currentTimeMillis();
+		if (!hover) {
+			left -= Math.min(100L, Math.max(0L, now - shownAt));
+		}
+		shownAt = now;
+		if (left <= 0L) {
+			dismiss();
+			return;
+		}
+
+		ui.shadow(x, y, w, h, 18.0F, 10.0F, 30.0F, 0x59000000);
+		ui.box(x, y, w, h, 18.0F, 0xE6131B26, 1.0F, 0x38FFFFFF);
+		float tx = x + 14.0F;
+		float ty = y + 14.0F;
+		if (result != null) {
+			ui.image(thumb, tx, ty, 136.0F, 76.0F, 9.0F);
+			ui.circle(tx + 68.0F, ty + 38.0F, 14.0F, 0x99000000);
+			ui.icon(Icons.PLAY, tx + 61.0F, ty + 31.0F, 14.0F, Ui.WHITE);
+			String time = ReplayTime.format(result.durationMs());
+			float tw = ui.width(time, 11.0F, Ui.Weight.MEDIUM) + 10.0F;
+			ui.round(tx + 136.0F - tw - 5.0F, ty + 76.0F - 21.0F, tw, 16.0F, 5.0F, 0xB3000000);
+			ui.center(time, tx + 136.0F - tw / 2.0F - 5.0F, ty + 76.0F - 13.0F, 11.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+
+			float cx = tx + 150.0F;
+			float room = x + w - 14.0F - cx;
+			ui.text("Saved last " + seconds(Math.round(result.durationMs() / 1000.0F)), cx, ty - 1.0F, 17.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+			String sub = result.title() + " · " + megabytes(result.bytes()) + " · pressed " + StudioEntry.saveKeyName();
+			ui.text(ui.fit(sub, 12.0F, Ui.Weight.LIGHT, room), cx, ty + 24.0F, 12.0F, 0xD1FFFFFF);
+
+			openX = cx;
+			openY = ty + 46.0F;
+			openW = ui.width("Open in Studio", 13.0F, Ui.Weight.MEDIUM) + 28.0F;
+			boolean overOpen = inside(mx, my, openX, openY, openW);
+			ui.round(openX, openY, openW, 30.0F, 15.0F, overOpen ? Ui.mix(Ui.accent(), Ui.WHITE, 0.2F) : Ui.accent());
+			ui.center("Open in Studio", openX + openW / 2.0F, openY + 15.0F, 13.0F, Ui.ON_ACCENT_DARK, Ui.Weight.MEDIUM);
+			dismissX = openX + openW + 6.0F;
+			dismissW = ui.width("Dismiss", 13.0F, Ui.Weight.MEDIUM) + 24.0F;
+			if (inside(mx, my, dismissX, openY, dismissW)) {
+				ui.round(dismissX, openY, dismissW, 30.0F, 15.0F, 0x24FFFFFF);
+			}
+			ui.center("Dismiss", dismissX + dismissW / 2.0F, openY + 15.0F, 13.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+		} else {
+			openW = 0.0F;
+			ui.text("Replay not saved", tx + 4.0F, ty + 8.0F, 17.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+			ui.text(ui.fit(problem, 12.0F, Ui.Weight.LIGHT, w - 36.0F), tx + 4.0F, ty + 36.0F, 12.0F, 0xD1FFFFFF);
+			dismissX = tx + 4.0F;
+			dismissW = 80.0F;
+			openY = ty + 58.0F;
+			ui.round(dismissX, openY, dismissW, 28.0F, 14.0F, 0x24FFFFFF);
+			ui.center("Dismiss", dismissX + 40.0F, openY + 14.0F, 13.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+		}
+		ui.round(x + 16.0F, y + h - 7.0F, (w - 32.0F) * Math.min(1.0F, left / (float) TOAST_MS), 3.0F, 1.5F, Ui.accent());
+	}
+
+	private static boolean inside(float mx, float my, float x, float y, float w) {
+		return mx >= x && my >= y && mx < x + w && my < y + 30.0F;
+	}
+
+	/** A click on the open screen; true when the toast used it. */
+	public static boolean click() {
+		if (saved == null && error == null || !StudioEntry.ui6()) {
+			return false;
+		}
+		float mx = Ui6Scale.mouseX() / scale;
+		float my = Ui6Scale.mouseY() / scale;
+		InstantReplay.Saved result = saved;
+		if (result != null && openW > 0.0F && inside(mx, my, openX, openY, openW)) {
+			dismiss();
+			StudioEntry.editReplay(result.file());
+			return true;
+		}
+		if (inside(mx, my, dismissX, openY, dismissW)) {
+			dismiss();
+			return true;
+		}
+		return false;
+	}
+
+	public static String seconds(int seconds) {
+		if (seconds < 120) {
+			return seconds + " s";
+		}
+		return seconds % 60 == 0 ? seconds / 60 + " min" : ReplayTime.format(seconds * 1000);
+	}
+
+	public static String megabytes(long bytes) {
+		double mb = bytes / (1024.0 * 1024.0);
+		if (mb >= 1024.0) {
+			return String.format(java.util.Locale.ROOT, "%.1f GB", mb / 1024.0);
+		}
+		return mb < 10.0 ? String.format(java.util.Locale.ROOT, "%.1f MB", mb) : Math.round(mb) + " MB";
+	}
+}

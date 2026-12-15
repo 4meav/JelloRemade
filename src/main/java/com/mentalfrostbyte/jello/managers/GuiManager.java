@@ -273,6 +273,7 @@ public class GuiManager {
      * NOADDONS title screen, otherwise the screen itself.
      */
     public static net.minecraft.client.gui.screens.Screen replaceVanillaScreen(net.minecraft.client.gui.screens.Screen screen) {
+        screen = com.mentalfrostbyte.jello.studio.StudioEntry.swap(screen);
         if (screen == null || screen instanceof SigmaScreenHost) {
             return screen;
         }

@@ -1,4 +1,7 @@
 {
 	"key.category.sigma.jello": "Jello",
-	"key.sigma.emote_wheel": "Emote wheel"
+	"key.sigma.emote_wheel": "Emote wheel",
+	"key.category.sigma.studio": "Jello Studio",
+	"key.sigma.studio_save": "Save instant replay",
+	"key.sigma.studio_open": "Open Jello Studio"
 }
