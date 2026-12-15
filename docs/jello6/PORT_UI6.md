@@ -2,9 +2,8 @@
 
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
-**Status: inventory and P1-P3 baselines.** Porting waits for j6-ui-engine's style system (two token sets and `JelloUi.style()`)
-to reach main. On `446fc000` there is no `JelloUi` yet; the engine branch has a UI 5 / UI 6 toggle, not merged, and
-at `baec9849` its UI 5 still means the old renderer (no `style()`).
+**Status: P1 ported (2026-12-15).** Rows 1-10 draw on UI 6 and follow the Jello 5 / Jello 6 switch. P2-P8 still use
+the old renderer. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
 
 Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 
@@ -12,9 +11,12 @@ Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 
 - **Everything renders through UI 6.** UI 5 (the "Jello 5" style) is only a look, never the old renderer (user's rule,
   2026-12-15). No screen falls back to its old class when Jello 5 is picked.
-- New class beside the old one; only the entry point is re-pointed. The old class stays, unused.
+- New class beside the old one; only the entry point is re-pointed. The old class stays, unused. HUD modules are their
+  own drawing class, so there the draw calls were replaced in place (the old drawing is in git history).
 - Draw through `ui6` only. Colours, fonts, sizes, radii, shadows and blur come from tokens.
 - **Jello 5 style** matches today's look at 1080p. **Jello 6 style** follows the mockups' design language.
+- **The HUD keeps its original layout** (user's rule, 2026-12-15): every element keeps its Jello 5.1 default place and
+  size in both styles; the style changes the look only.
 - Every behaviour, setting, keybind and saved key stays (`hud.json`, `sigma5/config.json`, module settings, keybinds).
 - One commit per screen. `jello/ui6/**` is read-only here.
 
@@ -24,6 +26,16 @@ The compat GL layer (`compat/gl/*`), `util/game/render/RenderUtil*`, the Slick `
 and the `gui/base/elements` widget library over them. Screens live in a `SigmaScreenHost` and are registered in
 `managers/GuiManager`; HUD draws in `hud/SigmaHudPass` (watermark, `EventRender2DOffset` stack, `HudRegistry`
 elements, notifications), plus `EventRender2DCustom` / `EventRender2D` listeners.
+
+## How HUD code draws on UI 6 (`hud/ui6`)
+
+- `HudCanvas.draw(c -> ...)` opens a canvas inside the running Sigma frame (HUD pass, HUD editor, toasts over menus),
+  carrying the frame's transform, so a module's `pushPlacement` and the pass's element translate still apply. Inside,
+  coordinates are logical units; `track()` and element sizes stay in Sigma units (`HudCanvas.sigma`).
+- `HudLook` holds every style value and fallback (tokens `hud.*` override them), the Jello 6 glass card, and the old
+  soft-shadow images.
+- `compat/gl`: `SigmaFrame.graphics()/flush()/transform()` and `GuiBridge.view(textureId)` are the only additions.
+  They go when the last old drawing does.
 
 ## Port order
 
@@ -165,7 +177,7 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
 | Item icons with count and durability placed by logical rect (bridge to vanilla item drawing), and clipped with the canvas | P1 (Info HUD), P2 |
 | Player / entity model in a logical rect | P1 (Info HUD), skins, equipment screen |
 | Arcs and gradient fills | P2 (radar, halo, target card, break ring) |
-| Blurred glow around text and images (the old `shadowPNG` look) | P1 |
+| Blurred glow around text and images (the old `shadowPNG` look) | done (`glow`, `textGlow`) |
 | Scroll container: clip, wheel, momentum, rounded-corner clip mask | P4 |
 | World-space canvas (labels, lines and boxes placed in the 3D world) | P8 |
 | Text field (caret, selection, paste, IME) | P4, Spotlight, multiplayer |

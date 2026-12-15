@@ -8,9 +8,7 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
-import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
-import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
@@ -51,19 +49,18 @@ public class Compass extends Module {
                 float var9 = 7.0F + yaw - (float) var8;
                 double var10 = var9 / 15.0F * (float) var5;
                 float centre = (HudState.width() / 2) / HudCanvas.k();
-                HudCanvas.draw(c -> this.draw(c, var7, var10, centre, var6, yaw));
+                HudCanvas.draw(c -> this.draw(c, var7, var10, centre, var6));
                 this.hudElement.popPlacement();
             }
         }
     }
 
-    /** The strip, in logical units. Jello 5: labels over a soft shadow; Jello 6: a glass strip with the heading chip. */
-    private void draw(Ui6Canvas c, List<Integer> headings, double scroll, float centre, int debugShift, float yaw) {
+    /** The strip, in logical units. The labels sit in the same places in both styles; only what is behind them differs. */
+    private void draw(Ui6Canvas c, List<Integer> headings, double scroll, float centre, int debugShift) {
         int var4 = 5;
         int var5 = 60;
-        boolean six = HudLook.six();
-        if (six) {
-            HudLook.card(c, centre - var4 * var5, 30 + debugShift, var4 * var5 * 2, 56.0F);
+        if (HudLook.six()) {
+            HudLook.card(c, centre - var4 * var5, 30 + debugShift + 4, var4 * var5 * 2, 62.0F);
         } else {
             HudLook.image(c, "assets/sigma/gui/alt/shadow.png", centre - (float) (var4 * var5) * 1.5F, -40.0F,
                     (float) (var4 * var5 * 2) * 1.5F, (float) (220 + debugShift), HudLook.alpha(0xFEFEFE, 0.25F));
@@ -77,16 +74,6 @@ public class Compass extends Module {
             float var19 = (float) Math.min(var15, var17);
             float x = centre + var12 * var5 - (int) scroll - (var4 + 1) * var5 - 2;
             this.method16658(c, x, 30 + debugShift, var5, var14, var19 * 0.8F);
-        }
-
-        if (six) {
-            // the heading under the strip, as the Jello 6 boards show it
-            c.roundRect(centre - 1.0F, 30 + debugShift + 4, 2.0F, 6.0F, 1.0F, Ui6Theme.accent());
-            Ui6Font font = HudLook.text();
-            String chip = Math.round(yaw) % 360 + "\u00b0 " + direction(Math.round(yaw / 45.0F) * 45 % 360);
-            float width = font.width(chip, 14) + 24.0F;
-            HudLook.card(c, centre - width / 2.0F, 92 + debugShift, width, 24.0F);
-            c.text(font, chip, centre, 92 + debugShift + 12 - font.lineHeight(14) / 2.0F, 14, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
         }
     }
 
@@ -107,20 +94,19 @@ public class Compass extends Module {
 
     private void method16658(Ui6Canvas c, float var1, int var2, int var3, int var4, float var5) {
         String var8 = direction(var4);
-        boolean six = HudLook.six();
-        // labels sit inside the Jello 6 strip and fade less there, over its dark glass
-        float alpha = six ? Math.min(1.0F, var5 * 1.2F) : var5;
-        int color = HudLook.alpha(six ? 0xFFFFFF : 0xFEFEFE, alpha);
+        // labels fade less over the Jello 6 glass, which is darker than the sky
+        float alpha = HudLook.six() ? Math.min(1.0F, var5 * 1.2F) : var5;
+        int color = HudLook.alpha(HudLook.six() ? 0xFFFFFF : 0xFEFEFE, alpha);
         float middle = var1 + var3 / 2.0F;
         if (!var8.matches(".*\\d+.*")) {
             if (var8.length() != 1) {
-                c.text(HudLook.text(), var8, middle, var2 + (six ? 16 : 20), six ? 20 : 25, color, Ui6Canvas.Align.CENTER);
+                c.text(HudLook.text(), var8, middle, var2 + 20, 25, color, Ui6Canvas.Align.CENTER);
             } else {
-                c.text(HudLook.strong(), var8, middle, var2 + (six ? 11 : 10), six ? 28 : 40, color, Ui6Canvas.Align.CENTER);
+                c.text(HudLook.strong(), var8, middle, var2 + 10, 40, color, Ui6Canvas.Align.CENTER);
             }
         } else {
-            c.rect(middle - 1.0F, var2 + (six ? 16 : 28), 2.0F, six ? 8.0F : 10.0F, HudLook.alpha(color, alpha * 0.5F));
-            c.text(HudLook.text(), var8, middle, var2 + (six ? 28 : 40), six ? 15 : 18, color, Ui6Canvas.Align.CENTER);
+            c.rect(middle - 1.0F, var2 + 28, 2.0F, 10.0F, HudLook.alpha(color, alpha * 0.5F));
+            c.text(HudLook.text(), var8, middle, var2 + 40, 18, color, Ui6Canvas.Align.CENTER);
         }
     }
 

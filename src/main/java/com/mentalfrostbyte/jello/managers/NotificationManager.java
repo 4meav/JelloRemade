@@ -331,23 +331,23 @@ public class NotificationManager extends Manager {
         HudLook.image(c, notif.icon, x + PADDING / 2, y + PADDING / 2, HEIGHT - PADDING, HEIGHT - PADDING, 0.0F, 0xFFFFFFFF);
     }
 
-    /** The Jello 6 toast: a glass card with the time it has left as a bar along the bottom. */
+    /** The Jello 6 toast: the same layout on a glass card, with the time it has left as a bar along the bottom. */
     private static void drawCard(Ui6Canvas c, Notification notif, int x, int y, float alpha) {
         c.push();
         c.opacity(alpha);
         HudLook.card(c, x, y, WIDTH, HEIGHT);
-        HudLook.image(c, notif.icon, x + 14, y + 13, 36, 36, 8.0F, 0xFFFFFFFF);
+        HudLook.image(c, notif.icon, x + PADDING / 2, y + PADDING / 2, HEIGHT - PADDING, HEIGHT - PADDING, 0.0F, 0xFFFFFFFF);
         Ui6Font title = HudLook.strong();
         Ui6Font body = HudLook.text();
-        int textX = x + HEIGHT;
-        float room = WIDTH - HEIGHT - 14;
+        float textX = x + HEIGHT + PADDING - 2;
+        float room = x + WIDTH - PADDING - textX;
         String count = notif.repeatCount > 0 ? "  \u00d7" + (notif.repeatCount + 1) : "";
-        c.text(title, title.fit(notif.title + count, 17, room), textX, y + 11, 17, 0xFFFFFFFF);
-        c.text(body, body.fit(notif.desc, 14, room), textX, y + 34, 14, 0xB8FFFFFF);
+        c.text(title, title.fit(notif.title + count, 20, room), textX, y + PADDING, 20, 0xFFFFFFFF);
+        c.text(body, body.fit(notif.desc, 14, room), textX, y + PADDING + 25, 14, 0xB8FFFFFF);
         float left = 1.0F - Math.min(1.0F, (float) notif.time.getElapsedTime() / Math.max(1, notif.showTime));
         float bar = WIDTH - 28.0F;
-        c.roundRect(x + 14, y + HEIGHT - 7, bar, 2.0F, 1.0F, 0x26FFFFFF);
-        c.roundRect(x + 14, y + HEIGHT - 7, bar * left, 2.0F, 1.0F, Ui6Theme.accent());
+        c.roundRect(x + 14, y + HEIGHT - 6, bar, 2.0F, 1.0F, 0x26FFFFFF);
+        c.roundRect(x + 14, y + HEIGHT - 6, bar * left, 2.0F, 1.0F, Ui6Theme.accent());
         c.pop();
     }
 

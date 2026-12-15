@@ -121,11 +121,8 @@ public class InfoHUD extends Module {
     private void renderCoordinates(Ui6Canvas c, float x, float y) {
         String coordinates = this.getFormattedCoordinates(this.getStringSettingValueByName("Cords").equals("Precise"));
         if (HudLook.six()) {
-            // the Jello 6 coordinates pill
-            float width = HudLook.strong().width(coordinates, 16) + 24.0F;
-            HudLook.card(c, x - 2.0F, y - 1.0F, width, 28.0F);
-            c.text(HudLook.strong(), coordinates, x + 10.0F, y + 13.0F - HudLook.strong().lineHeight(16) / 2.0F, 16, 0xFFFFFFFF);
-            return;
+            // the Jello 6 pill, around the text where it has always been
+            HudLook.card(c, x - 10.0F, y - 2.0F, HudLook.strong().width(coordinates, 20) + 20.0F, 29.0F);
         }
         c.text(HudLook.strong(), coordinates, x, y, 20, HudLook.alpha(0xFEFEFE, 0.8F));
     }
