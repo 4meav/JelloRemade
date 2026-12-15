@@ -103,7 +103,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
         this.card.addToList(this.mineTile = new Tile(this.card, "mineTile", left + tileW + gap, top, tileW, tileH, new ItemStack(Items.DIAMOND_PICKAXE),
                 "Mine", "Ores and blocks", () -> this.navigate(new MineScreen())));
         this.card.addToList(new Tile(this.card, "mapsTile", left, top + tileH + gap, tileW, tileH, new ItemStack(Items.FILLED_MAP),
-                "Maps", "Waypoints", () -> this.navigate(new MapsScreen())));
+                "Maps", "Waypoints", () -> { if (com.mentalfrostbyte.jello.atlas.AtlasEntry.ui6()) com.mentalfrostbyte.jello.atlas.AtlasEntry.open(); else this.navigate(new MapsScreen()); }));
         this.card.addToList(this.settingsTile = new Tile(this.card, "settingsTile", left + tileW + gap, top + tileH + gap, tileW, tileH,
                 new ItemStack(Items.COMPARATOR), "Settings", "All options", () -> this.navigate(new BaritoneSettingsScreen())));
         if (!service.isAvailable()) {
