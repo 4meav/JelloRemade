@@ -42,8 +42,18 @@ public final class Snapshots {
     });
 
     /** Something built, found from the blocks on the surface. */
-    public record Feature(String kind, String label, int x, int z, int size, long[] cells) {
+    public record Feature(String kind, String label, int x, int z, int size, List<Part> parts) {
     }
+
+    /** One chunk's share of a feature: how many blocks, and the sums of their positions. */
+    public record Part(long chunk, int blocks, int sumX, int sumZ) {
+    }
+
+    private static final String[] KINDS = {"farm", "building", "path", "pen", "smithy", "storage", "tower"};
+    /** The fewest blocks of each kind in a chunk that are worth naming. */
+    private static final int[] LEAST = {3, 8, 4, 4, 1, 2, 4};
+    /** Which name wins when one structure reads as several kinds, most telling first. */
+    private static final List<String> TELLING = List.of("smithy", "storage", "farm", "pen", "tower", "building");
 
     public record Snapshot(int day, long takenAt, double km2, int homeX, int homeZ,
                            List<Feature> features, List<Feature> added, String title, String note, String image) {
@@ -130,25 +140,8 @@ public final class Snapshots {
         // a snapshot taken again for the same day replaces it, and later days (a reset clock) are dropped
         this.list.removeIf(s -> s.day() >= day);
         Snapshot previous = this.latest();
-        List<Feature> added = new ArrayList<>();
-        Set<String> known = new HashSet<>();
-        if (previous != null) {
-            for (Feature feature : previous.features()) {
-                for (long cell : feature.cells()) {
-                    known.add(feature.kind() + cell);
-                }
-            }
-        }
-        for (Feature feature : features) {
-            boolean old = false;
-            for (long cell : feature.cells()) {
-                old |= known.contains(feature.kind() + cell);
-            }
-            if (!old) {
-                added.add(feature);
-            }
-        }
-        added.sort((a, b) -> b.size() - a.size());
+        List<Feature> added = previous == null ? onePerPlace(features) : added(previous.features(), features);
+        added.sort((x, y) -> y.size() - x.size());
         double km2 = store.chunkCount(dimension) * 256.0 / 1.0E6;
         this.list.add(new Snapshot(day, now, km2, cx, cz, features, added, title(previous == null, added),
                 note(previous == null, added), name));
@@ -207,15 +200,10 @@ public final class Snapshots {
 
     // ------------------------------------------------------------------------------------------------ features
 
-    private record Cell(int blocks, int sumX, int sumZ) {
-    }
-
-    /** What is built within the rectangle: neighbouring chunks of the same kind make one feature. */
     public static List<Feature> features(TerrainStore store, String dimension, int x0, int z0, int width, int height) {
-        String[] kinds = {"farm", "building", "path", "pen", "smithy", "storage", "tower"};
-        List<Map<Long, Cell>> cells = new ArrayList<>();
-        for (int i = 0; i < kinds.length; i++) {
-            cells.add(new HashMap<>());
+        List<Map<Long, Part>> parts = new ArrayList<>();
+        for (int i = 0; i < KINDS.length; i++) {
+            parts.add(new HashMap<>());
         }
         for (int cx = x0 >> 4; cx <= x0 + width >> 4; cx++) {
             for (int cz = z0 >> 4; cz <= z0 + height >> 4; cz++) {
@@ -223,58 +211,116 @@ public final class Snapshots {
                 if (chunk == null) {
                     continue;
                 }
-                put(cells.get(0), chunk, cx, cz, 3, ChunkData.KIND_FARM);
-                put(cells.get(1), chunk, cx, cz, 8, ChunkData.KIND_WOOD, ChunkData.KIND_STONE);
-                put(cells.get(2), chunk, cx, cz, 4, ChunkData.KIND_PATH);
-                put(cells.get(3), chunk, cx, cz, 4, ChunkData.KIND_PEN);
-                put(cells.get(4), chunk, cx, cz, 1, ChunkData.KIND_SMITHY);
-                put(cells.get(5), chunk, cx, cz, 2, ChunkData.KIND_STORAGE);
-                put(cells.get(6), chunk, cx, cz, 4, ChunkData.KIND_TOWER);
+                put(parts.get(0), chunk, cx, cz, LEAST[0], ChunkData.KIND_FARM);
+                put(parts.get(1), chunk, cx, cz, LEAST[1], ChunkData.KIND_WOOD, ChunkData.KIND_STONE);
+                put(parts.get(2), chunk, cx, cz, LEAST[2], ChunkData.KIND_PATH);
+                put(parts.get(3), chunk, cx, cz, LEAST[3], ChunkData.KIND_PEN);
+                put(parts.get(4), chunk, cx, cz, LEAST[4], ChunkData.KIND_SMITHY);
+                put(parts.get(5), chunk, cx, cz, LEAST[5], ChunkData.KIND_STORAGE);
+                put(parts.get(6), chunk, cx, cz, LEAST[6], ChunkData.KIND_TOWER);
             }
         }
         List<Feature> out = new ArrayList<>();
-        for (int i = 0; i < kinds.length; i++) {
-            Map<Long, Cell> map = cells.get(i);
-            Set<Long> seen = new HashSet<>();
-            for (Long start : map.keySet().stream().sorted().toList()) {
-                if (!seen.add(start)) {
+        for (int i = 0; i < KINDS.length; i++) {
+            out.addAll(group(KINDS[i], parts.get(i)));
+        }
+        return out;
+    }
+
+    /** What {@code now} holds that {@code before} did not, chunk by chunk, so a new house beside an old one counts. */
+    public static List<Feature> added(List<Feature> before, List<Feature> now) {
+        Map<String, Part> known = new HashMap<>();
+        for (Feature feature : before) {
+            for (Part part : feature.parts()) {
+                known.put(feature.kind() + part.chunk(), part);
+            }
+        }
+        List<Feature> out = new ArrayList<>();
+        for (int i = 0; i < KINDS.length; i++) {
+            Map<Long, Part> grown = new HashMap<>();
+            for (Feature feature : now) {
+                if (!feature.kind().equals(KINDS[i])) {
                     continue;
                 }
-                ArrayDeque<Long> queue = new ArrayDeque<>(List.of(start));
-                List<Long> group = new ArrayList<>();
-                int blocks = 0;
-                long sumX = 0;
-                long sumZ = 0;
-                while (!queue.isEmpty()) {
-                    long key = queue.poll();
-                    group.add(key);
-                    Cell cell = map.get(key);
-                    blocks += cell.blocks();
-                    sumX += cell.sumX();
-                    sumZ += cell.sumZ();
-                    int x = TerrainStore.unpackX(key);
-                    int z = TerrainStore.unpackZ(key);
-                    for (int dx = -1; dx <= 1; dx++) {
-                        for (int dz = -1; dz <= 1; dz++) {
-                            long next = (long) (x + dx) << 32 | (z + dz) & 0xFFFFFFFFL;
-                            if (map.containsKey(next) && seen.add(next)) {
-                                queue.add(next);
-                            }
-                        }
+                for (Part part : feature.parts()) {
+                    Part old = known.get(feature.kind() + part.chunk());
+                    if (old == null) {
+                        grown.put(part.chunk(), part);
+                        continue;
                     }
+                    int blocks = part.blocks() - old.blocks();
+                    if (blocks < LEAST[i]) {
+                        continue;
+                    }
+                    int sumX = part.sumX() - old.sumX();
+                    int sumZ = part.sumZ() - old.sumZ();
+                    // old blocks that vanished can throw the middle out of the chunk: use the chunk's own then
+                    boolean inside = Math.floorDiv(sumX, blocks) >> 4 == TerrainStore.unpackX(part.chunk())
+                            && Math.floorDiv(sumZ, blocks) >> 4 == TerrainStore.unpackZ(part.chunk());
+                    grown.put(part.chunk(), new Part(part.chunk(), blocks,
+                            inside ? sumX : Math.floorDiv(part.sumX(), part.blocks()) * blocks,
+                            inside ? sumZ : Math.floorDiv(part.sumZ(), part.blocks()) * blocks));
                 }
-                long[] array = new long[group.size()];
-                for (int k = 0; k < array.length; k++) {
-                    array[k] = group.get(k);
+            }
+            out.addAll(group(KINDS[i], grown));
+        }
+        out = onePerPlace(out);
+        out.sort((a, b) -> b.size() - a.size());
+        return out;
+    }
+
+    /** Keeps one name for each spot: a smithy is also a building, and may stand tall enough to be a tower. Paths stay. */
+    private static List<Feature> onePerPlace(List<Feature> features) {
+        List<Feature> out = new ArrayList<>(features.stream().filter(f -> !TELLING.contains(f.kind())).toList());
+        for (String kind : TELLING) {
+            for (Feature feature : features) {
+                if (feature.kind().equals(kind) && out.stream().noneMatch(o -> TELLING.contains(o.kind())
+                        && !o.kind().equals(kind) && Math.abs(o.x() - feature.x()) <= 6 && Math.abs(o.z() - feature.z()) <= 6)) {
+                    out.add(feature);
                 }
-                out.add(new Feature(kinds[i], label(kinds[i], group.size(), blocks), (int) Math.floorDiv(sumX, blocks),
-                        (int) Math.floorDiv(sumZ, blocks), blocks, array));
             }
         }
         return out;
     }
 
-    private static void put(Map<Long, Cell> map, ChunkData chunk, int cx, int cz, int least, int... kinds) {
+    /** Joins touching chunks of one kind into features. */
+    private static List<Feature> group(String kind, Map<Long, Part> map) {
+        List<Feature> out = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        for (Long start : map.keySet().stream().sorted().toList()) {
+            if (!seen.add(start)) {
+                continue;
+            }
+            ArrayDeque<Long> queue = new ArrayDeque<>(List.of(start));
+            List<Part> parts = new ArrayList<>();
+            int blocks = 0;
+            long sumX = 0;
+            long sumZ = 0;
+            while (!queue.isEmpty()) {
+                long key = queue.poll();
+                Part part = map.get(key);
+                parts.add(part);
+                blocks += part.blocks();
+                sumX += part.sumX();
+                sumZ += part.sumZ();
+                int x = TerrainStore.unpackX(key);
+                int z = TerrainStore.unpackZ(key);
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        long next = (long) (x + dx) << 32 | (z + dz) & 0xFFFFFFFFL;
+                        if (map.containsKey(next) && seen.add(next)) {
+                            queue.add(next);
+                        }
+                    }
+                }
+            }
+            out.add(new Feature(kind, label(kind, parts.size(), blocks), (int) Math.floorDiv(sumX, blocks),
+                    (int) Math.floorDiv(sumZ, blocks), blocks, parts));
+        }
+        return out;
+    }
+
+    private static void put(Map<Long, Part> map, ChunkData chunk, int cx, int cz, int least, int... kinds) {
         int blocks = 0;
         int sumX = 0;
         int sumZ = 0;
@@ -285,7 +331,8 @@ public final class Snapshots {
             sumZ += chunk.kindZ[kind] + n * cz * 16;
         }
         if (blocks >= least) {
-            map.put((long) cx << 32 | cz & 0xFFFFFFFFL, new Cell(blocks, sumX, sumZ));
+            long key = (long) cx << 32 | cz & 0xFFFFFFFFL;
+            map.put(key, new Part(key, blocks, sumX, sumZ));
         }
     }
 

@@ -5,19 +5,14 @@ import com.mentalfrostbyte.jello.atlas.ui.AtlasScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 
-/** The way into Jello Atlas: every entry point asks {@link #ui6()} and then {@link #open()}. */
+/** The way into Jello Atlas, the map of the client: the map key and the menu button both come here. */
 public final class AtlasEntry {
     private AtlasEntry() {
     }
 
-    /** UI 6 shows the Atlas; UI 5 keeps the Jello Maps screen. */
-    public static boolean ui6() {
-        return !"5".equals(System.getProperty("jello.ui"));
-    }
-
-    /** True when the map key's holder screen should become the Atlas: UI 6, with a world to show. */
+    /** True when the map key's holder screen becomes the Atlas: there is a world to show. */
     public static boolean replacesMaps() {
-        return ui6() && Minecraft.getInstance().level != null;
+        return Minecraft.getInstance().level != null;
     }
 
     public static Screen screen() {

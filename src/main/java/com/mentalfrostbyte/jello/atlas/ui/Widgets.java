@@ -7,7 +7,6 @@ import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 
 import java.util.function.DoubleConsumer;
 
-import static com.mentalfrostbyte.jello.atlas.ui.Paint.*;
 
 /** The boards' controls: round buttons, pill labels, chips, switches, segmented controls and sliders. */
 public final class Widgets {
@@ -33,8 +32,8 @@ public final class Widgets {
         float press = this.ease(id, "press", this.hits.pressed(id) ? 0.93F : 1);
         p.push();
         p.scaleAbout(press, x + 18, y + 18);
-        p.shadow(x, y, 36, 36, 18, 2, 8, 0x40000000);
-        p.circle(x + 18, y + 18, 18, hover ? WHITE : 0xF0FFFFFF);
+        p.shadow(x, y, 36, 36, 18, Style.Elevation.CARD);
+        p.circle(x + 18, y + 18, 18, hover ? Style.card() : Style.card(0.94F));
         p.icon(icon, x + 9, y + 9, 18, iconColor, 2);
         p.pop();
         this.hits.add(id, x, y, 36, 36).click(click);
@@ -43,7 +42,7 @@ public final class Widgets {
     /** A white map label pill, its left edge at x, centred on cy. Returns its width. */
     public float label(Paint p, String text, float x, float cy, int fill, int color) {
         float w = p.textWidth(text, 12, Paint.Weight.MEDIUM) + 18;
-        p.shadow(x, cy - 11, w, 22, 11, 2, 6, 0x38000000);
+        p.shadow(x, cy - 11, w, 22, 11, Style.Elevation.CARD);
         p.round(x, cy - 11, w, 22, 11, fill);
         p.mid(text, x + 9, cy, 12, color, Paint.Weight.MEDIUM);
         return w;
@@ -51,8 +50,8 @@ public final class Widgets {
 
     /** A frosted-looking pill over the map. */
     public void pill(Paint p, float x, float y, float w, float h) {
-        p.shadow(x, y, w, h, h / 2, 2, 10, 0x3A000000);
-        p.round(x, y, w, h, h / 2, 0xE6F7F8FA, 1, 0x40FFFFFF);
+        p.shadow(x, y, w, h, h / 2, Style.Elevation.CARD);
+        p.round(x, y, w, h, h / 2, Style.panel(0.9F), 1, Style.card(0.25F));
     }
 
     /** A dimension or filter chip; returns its width. */
@@ -61,9 +60,9 @@ public final class Widgets {
         float textW = p.textWidth(label, 13, on ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT);
         float countW = count == null ? 0 : p.textWidth(count, 11, Paint.Weight.LIGHT) + 4;
         float w = textW + countW + 22;
-        int fill = on ? onColor : this.hits.hover(id) ? 0x1A000000 : 0x0D000000;
+        int fill = on ? onColor : this.hits.hover(id) ? Style.wash(0.1F) : Style.wash(0.05F);
         p.round(x, y, w, h, h / 2, fill);
-        int color = on ? onText : INK;
+        int color = on ? onText : Style.ink();
         p.mid(label, x + 11, y + h / 2, 13, color, on ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT);
         if (count != null) {
             p.mid(count, x + 15 + textW, y + h / 2 + 0.5F, 11, Ui6Color.mulAlpha(color, 0.7F), Paint.Weight.LIGHT);
@@ -76,20 +75,20 @@ public final class Widgets {
     public void toggle(Paint p, Object id, float right, float cy, boolean on) {
         float t = this.ease(id, "toggle", on ? 1 : 0);
         float x = right - 34;
-        p.round(x, cy - 10, 34, 20, 10, Ui6Color.lerp(0xFFC9CCD3, BLUE, t));
-        p.circle(x + 10 + 14 * t, cy, 8, WHITE);
+        p.round(x, cy - 10, 34, 20, 10, Ui6Color.lerp(Style.wash(0.2F), Style.accent(), t));
+        p.circle(x + 10 + 14 * t, cy, 8, Style.card());
     }
 
     /** A segmented control of equal parts; returns nothing, calls {@code pick} with the index. */
     public void segmented(Paint p, String id, float x, float y, float w, float h, String[] labels, int selected,
                           java.util.function.IntConsumer pick) {
-        p.round(x, y, w, h, h / 2, 0x10000000);
+        p.round(x, y, w, h, h / 2, Style.wash(0.063F));
         float part = (w - 4) / labels.length;
         float at = this.ease(id, "seg", selected);
-        p.shadow(x + 2 + at * part, y + 2, part, h - 4, (h - 4) / 2, 1, 4, 0x30000000);
-        p.round(x + 2 + at * part, y + 2, part, h - 4, (h - 4) / 2, WHITE);
+        p.shadow(x + 2 + at * part, y + 2, part, h - 4, (h - 4) / 2, Style.Elevation.KNOB);
+        p.round(x + 2 + at * part, y + 2, part, h - 4, (h - 4) / 2, Style.card());
         for (int i = 0; i < labels.length; i++) {
-            p.mid(labels[i], x + 2 + part * (i + 0.5F), y + h / 2, 12, i == selected ? INK : INK2,
+            p.mid(labels[i], x + 2 + part * (i + 0.5F), y + h / 2, 12, i == selected ? Style.ink() : Style.ink2(),
                     i == selected ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
             int index = i;
             this.hits.add(id + i, x + 2 + part * i, y, part, h).click(() -> pick.accept(index));
@@ -99,10 +98,10 @@ public final class Widgets {
     /** A horizontal slider: a 4 px track, filled to the knob. */
     public void slider(Paint p, String id, float x, float cy, float w, float value, DoubleConsumer change) {
         float v = Math.max(0, Math.min(1, value));
-        p.round(x, cy - 2, w, 4, 2, 0x1F000000);
-        p.round(x, cy - 2, w * v, 4, 2, BLUE);
-        p.shadow(x + w * v - 8, cy - 8, 16, 16, 8, 1, 5, 0x50000000);
-        p.circle(x + w * v, cy, 8, WHITE);
+        p.round(x, cy - 2, w, 4, 2, Style.wash(0.12F));
+        p.round(x, cy - 2, w * v, 4, 2, Style.accent());
+        p.shadow(x + w * v - 8, cy - 8, 16, 16, 8, Style.Elevation.KNOB);
+        p.circle(x + w * v, cy, 8, Style.card());
         this.hits.add(id, x - 8, cy - 11, w + 16, 22).drag((mx, my) -> change.accept(Math.max(0, Math.min(1, (mx - x) / w))));
     }
 
@@ -118,8 +117,8 @@ public final class Widgets {
         float press = this.ease(id, "press", this.hits.pressed(id) ? 0.96F : 1);
         p.push();
         p.scaleAbout(press, x + w / 2, y + h / 2);
-        if ((fill >>> 24) == 0xFF && fill != WHITE) {
-            p.shadow(x, y, w, h, h / 2, 2, 8, Ui6Color.withAlpha(fill, 0.35F));
+        if ((fill >>> 24) == 0xFF && fill != Style.card()) {
+            p.shadow(x, y, w, h, h / 2, Style.Elevation.ACCENT);
         }
         p.round(x, y, w, h, h / 2, hover ? Ui6Color.lerp(fill, fill | 0xFF000000, 0.15F) : fill);
         float textW = p.textWidth(label, 13, Paint.Weight.MEDIUM);
@@ -136,6 +135,6 @@ public final class Widgets {
 
     /** A small uppercase section header. */
     public void section(Paint p, String text, float x, float cy) {
-        p.tracked(text.toUpperCase(java.util.Locale.ROOT), x, cy, 11, INK3, Paint.Weight.MEDIUM, 1.0F);
+        p.tracked(text.toUpperCase(java.util.Locale.ROOT), x, cy, 11, Style.ink3(), Paint.Weight.MEDIUM, 1.0F);
     }
 }

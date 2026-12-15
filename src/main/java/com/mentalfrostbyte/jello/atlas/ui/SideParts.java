@@ -15,7 +15,7 @@ final class SideParts {
 
     /** The panel's title with an optional count chip; returns the x after them. */
     static float title(Paint p, float x, float y, String title, @Nullable String chip, int chipFill, int chipText) {
-        float at = x + 20 + p.mid(title, x + 20, y + 39, 24, Paint.INK, Paint.Weight.LIGHT) + 10;
+        float at = x + 20 + p.mid(title, x + 20, y + 39, 24, Style.ink(), Paint.Weight.LIGHT) + 10;
         if (chip != null) {
             float w = p.textWidth(chip, 12, Paint.Weight.MEDIUM) + 18;
             p.round(at, y + 27, w, 22, 11, chipFill);
@@ -26,7 +26,7 @@ final class SideParts {
     }
 
     static float title(Paint p, float x, float y, String title, @Nullable String chip) {
-        return title(p, x, y, title, chip, 0x12000000, Paint.INK2);
+        return title(p, x, y, title, chip, Style.wash(0.07F), Style.ink2());
     }
 
     /** Overworld / Nether / End with how many waypoints each has; choosing one shows that map. */
@@ -38,7 +38,7 @@ final class SideParts {
             var dimension = dims.get(i);
             int count = screen.waypoints(dimension).size();
             at += screen.widgets.chip(p, "dim:" + names[i], at, y, 26, names[i], Integer.toString(count),
-                    screen.dim.equals(dimension), Paint.BLUE, Paint.WHITE, () -> screen.showDimension(dimension)) + 8;
+                    screen.dim.equals(dimension), Style.accent(), Style.card(), () -> screen.showDimension(dimension)) + 8;
         }
     }
 
@@ -63,19 +63,19 @@ final class SideParts {
 
     static void disc(Paint p, float cx, float cy, float r, int color, String icon, float iconSize) {
         p.circle(cx, cy, r, color | 0xFF000000);
-        p.icon(icon, cx - iconSize / 2, cy - iconSize / 2, iconSize, Paint.WHITE, 2);
+        p.icon(icon, cx - iconSize / 2, cy - iconSize / 2, iconSize, Style.onAccent(), 2);
     }
 
     /** "Saved for this server" with what the Atlas holds, at the bottom of a panel. */
     static void footer(AtlasScreen screen, Paint p, float x, float y, float w, float h) {
         float top = y + h - 55;
-        p.rect(x, top, w, 1, 0x14000000);
-        p.round(x + 20, top + 13, 30, 30, 9, 0x241FA463);
-        p.icon("disk", x + 27, top + 20, 16, Paint.GREEN);
+        p.rect(x, top, w, 1, Style.divider());
+        p.round(x + 20, top + 13, 30, 30, 9, Style.success(0.14F));
+        p.icon("disk", x + 27, top + 20, 16, Style.success());
         TerrainStore store = screen.store();
         boolean server = net.minecraft.client.Minecraft.getInstance().getSingleplayerServer() == null;
-        p.mid(server ? "Saved for this server" : "Saved for this world", x + 61, top + 20, 13, Paint.INK, Paint.Weight.MEDIUM);
-        p.mid(stats(store), x + 61, top + 36, 11, Paint.INK3, Paint.Weight.LIGHT);
+        p.mid(server ? "Saved for this server" : "Saved for this world", x + 61, top + 20, 13, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(stats(store), x + 61, top + 36, 11, Style.ink3(), Paint.Weight.LIGHT);
     }
 
     static String stats(@Nullable TerrainStore store) {
@@ -94,7 +94,7 @@ final class SideParts {
     /** A hover-highlighted list row. */
     static void rowBackground(AtlasScreen screen, Paint p, Object id, float x, float y, float w, float h, boolean selected) {
         if (selected) {
-            p.rect(x, y, w, h, 0x1F3D99F6);
+            p.rect(x, y, w, h, Style.accent(0.12F));
         } else if (screen.hits.hover(id)) {
             p.rect(x, y, w, h, Ui6Color.argb(10, 0, 0, 0));
         }

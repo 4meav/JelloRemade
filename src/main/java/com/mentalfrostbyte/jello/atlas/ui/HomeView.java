@@ -40,20 +40,20 @@ final class HomeView extends View {
         float press = this.screen.widgets.ease("add", "press", this.screen.hits.pressed("add") ? 0.9F : 1);
         p.push();
         p.scaleAbout(press, plus, y + 38);
-        p.shadow(plus - 15, y + 23, 30, 30, 15, 3, 10, 0x663D99F6);
-        p.circle(plus, y + 38, 15, this.screen.hits.hover("add") ? 0xFF55A8F8 : Paint.BLUE);
-        p.icon("plus", plus - 8, y + 30, 16, Paint.WHITE, 2.4F);
+        p.shadow(plus - 15, y + 23, 30, 30, 15, Style.Elevation.ACCENT);
+        p.circle(plus, y + 38, 15, this.screen.hits.hover("add") ? Style.accentHover() : Style.accent());
+        p.icon("plus", plus - 8, y + 30, 16, Style.onAccent(), 2.4F);
         p.pop();
         this.screen.hits.add("add", plus - 15, y + 23, 30, 30).click(this::addHere);
 
         float searchY = y + 66;
         boolean focused = this.screen.isFocused(this.search);
-        p.round(x + 20, searchY, w - 41, 34, 17, 0x0E000000, focused ? 1.2F : 0, focused ? 0x993D99F6 : 0);
-        p.icon("search", x + 33, searchY + 10.5F, 13, Paint.INK3, 2);
+        p.round(x + 20, searchY, w - 41, 34, 17, Style.wash(0.055F), focused ? 1.2F : 0, focused ? Style.accent(0.6F) : 0);
+        p.icon("search", x + 33, searchY + 10.5F, 13, Style.ink3(), 2);
         this.search.draw(p, x + 55, searchY + 17, w - 120, 14, focused);
         if (!focused) {
-            p.round(x + w - 47, searchY + 8, 17, 18, 5, 0x00FFFFFF, 1, 0x33000000);
-            p.mid("/", x + w - 38.5F, searchY + 17, 11, Paint.INK3, Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
+            p.round(x + w - 47, searchY + 8, 17, 18, 5, Style.card(0F), 1, Style.wash(0.2F));
+            p.mid("/", x + w - 38.5F, searchY + 17, 11, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
         }
         this.screen.hits.add("search", x + 20, searchY, w - 41, 34).click(() -> this.screen.focus(this.search));
 
@@ -111,9 +111,9 @@ final class HomeView extends View {
         }
         this.content = at + this.scroll - top;
         if (this.content < 1) {
-            p.mid(this.search.text().isBlank() ? "No waypoints here yet." : "Nothing matches.", x + 20, top + 24, 14, Paint.INK3,
+            p.mid(this.search.text().isBlank() ? "No waypoints here yet." : "Nothing matches.", x + 20, top + 24, 14, Style.ink3(),
                     Paint.Weight.LIGHT);
-            p.mid("Right-click the map to add one.", x + 20, top + 44, 12, Paint.INK3, Paint.Weight.LIGHT);
+            p.mid("Right-click the map to add one.", x + 20, top + 44, 12, Style.ink3(), Paint.Weight.LIGHT);
         }
         p.pop();
     }
@@ -123,14 +123,14 @@ final class HomeView extends View {
             return;
         }
         boolean hover = this.screen.hits.hover("shared-head");
-        p.icon("folder", x + 20, y + 9, 13, hover ? Paint.BLUE : Paint.INK3, 2);
+        p.icon("folder", x + 20, y + 9, 13, hover ? Style.accent() : Style.ink3(), 2);
         this.screen.widgets.section(p, "Shared with party · " + count, x + 40, y + 16);
         float right = x + w - 20;
         List<AtlasPartyFeed.Member> members = feed.members();
         for (int i = Math.min(3, members.size()) - 1; i >= 0; i--) {
             AtlasPartyFeed.Member member = members.get(i);
             float left = right - 18 - (Math.min(3, members.size()) - 1 - i) * 12;
-            p.sprite(Icons.head(member.face(), 0xFFF4F5F7, Math.round(18 * p.pixels()), member.name()), left, y + 7, 1);
+            p.sprite(Icons.head(member.face(), Style.panel(), Math.round(18 * p.pixels()), member.name()), left, y + 7, 1);
         }
         this.screen.hits.add("shared-head", x, y, w, 30).click(() -> this.screen.show(AtlasScreen.Board.PARTY));
     }
@@ -145,20 +145,23 @@ final class HomeView extends View {
         SideParts.disc(p, x + 33, y + 23, 15, waypoint.color(), SideParts.listIcon(waypoint), 15);
         Double distance = this.screen.distanceTo(waypoint.pos(), waypoint.dim());
         float nameWidth = w - 56 - 76;
-        p.mid(p.fit(waypoint.name(), 15, Paint.Weight.MEDIUM, nameWidth), x + 59, y + 16, 15, Paint.INK, Paint.Weight.MEDIUM);
+        p.mid(p.fit(waypoint.name(), 15, Paint.Weight.MEDIUM, nameWidth), x + 59, y + 16, 15, Style.ink(), Paint.Weight.MEDIUM);
         String meta = "x " + AtlasScreen.number(waypoint.pos().getX())
                 + (waypoint.yKnown() ? "  y " + AtlasScreen.number(waypoint.pos().getY()) : "")
                 + "  z " + AtlasScreen.number(waypoint.pos().getZ());
+        if (waypoint.type() == Waypoint.Type.DEATH && waypoint.name().startsWith("Death ")) {
+            meta += " · " + waypoint.name().substring(6);
+        }
         if (shared != null) {
             meta = "by " + shared.ownerName();
             AtlasPartyFeed feed = AtlasParty.current();
             java.awt.image.BufferedImage face = feed == null ? null : feed.members().stream()
                     .filter(m -> m.name().equals(shared.ownerName())).map(AtlasPartyFeed.Member::face).findFirst().orElse(null);
-            p.sprite(Icons.head(face, 0xFFF4F5F7, Math.round(15 * p.pixels()), shared.ownerName()), x + 38, y + 27, 1);
+            p.sprite(Icons.head(face, Style.panel(), Math.round(15 * p.pixels()), shared.ownerName()), x + 38, y + 27, 1);
         }
-        p.mid(meta, x + 59, y + 32, 12, Paint.INK3, Paint.Weight.LIGHT);
+        p.mid(meta, x + 59, y + 32, 12, Style.ink3(), Paint.Weight.LIGHT);
         if (distance != null) {
-            p.mid(AtlasScreen.meters(distance), x + w - 17, y + 23, 13, Paint.INK2, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+            p.mid(AtlasScreen.meters(distance), x + w - 17, y + 23, 13, Style.ink2(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
         }
         float clippedTop = Math.max(y, top);
         this.screen.hits.add(id, x, clippedTop, w, Math.max(0, Math.min(y + 46, top + h) - clippedTop))
@@ -183,8 +186,8 @@ final class HomeView extends View {
         float saved = p.textWidth("Saved", 13, Paint.Weight.MEDIUM);
         float w = 34 + saved + 6 + p.textWidth(rest, 13, Paint.Weight.LIGHT) + 14;
         this.screen.widgets.pill(p, left, top, w, 30);
-        p.icon("disk", left + 13, top + 8.5F, 13, Paint.GREEN, 2);
-        p.mid("Saved", left + 32, top + 15, 13, Paint.INK, Paint.Weight.MEDIUM);
-        p.mid(rest, left + 32 + saved + 6, top + 15, 13, Paint.INK2, Paint.Weight.LIGHT);
+        p.icon("disk", left + 13, top + 8.5F, 13, Style.success(), 2);
+        p.mid("Saved", left + 32, top + 15, 13, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(rest, left + 32 + saved + 6, top + 15, 13, Style.ink2(), Paint.Weight.LIGHT);
     }
 }

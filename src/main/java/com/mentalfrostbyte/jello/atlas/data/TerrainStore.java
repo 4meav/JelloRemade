@@ -71,6 +71,7 @@ public final class TerrainStore {
     private final List<String> biomes = new CopyOnWriteArrayList<>();
     private final Map<String, Integer> biomeIds = new ConcurrentHashMap<>();
     private volatile long diskBytes;
+    private volatile long revision;
     private long clock;
 
     private TerrainStore(Path dir) {
@@ -213,6 +214,11 @@ public final class TerrainStore {
         }
     }
 
+    /** Goes up whenever a stored chunk changes: a cheap test for "draw the map again". */
+    public long revision() {
+        return this.revision;
+    }
+
     /** Stores a sampled chunk; tells the listeners when it differs from what was there. Client thread. */
     public void put(String dimension, int chunkX, int chunkZ, ChunkData data) {
         Region region = this.region(dimension, chunkX >> 5, chunkZ >> 5);
@@ -223,6 +229,7 @@ public final class TerrainStore {
         }
         region.chunks.set(i, data);
         region.dirty = true;
+        this.revision++;
         long[] bits = this.indexFor(dimension).computeIfAbsent(pack(chunkX >> 5, chunkZ >> 5), k -> new long[16]);
         bits[i >>> 6] |= 1L << (i & 63);
         for (Listener listener : this.listeners) {

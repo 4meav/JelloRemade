@@ -50,12 +50,12 @@ public final class TextInput {
         }
         float width = 0;
         if (empty) {
-            p.mid(shown, x, cy, size, Paint.INK3, Paint.Weight.LIGHT);
+            p.mid(shown, x, cy, size, Style.ink3(), Paint.Weight.LIGHT);
         } else {
-            width = p.mid(shown, x, cy, size, Paint.INK, Paint.Weight.LIGHT);
+            width = p.mid(shown, x, cy, size, Style.ink(), Paint.Weight.LIGHT);
         }
         if (focused && System.currentTimeMillis() / 500 % 2 == 0) {
-            p.rect(x + width + 1, cy - size * 0.6F, 1.2F, size * 1.2F, Paint.BLUE);
+            p.rect(x + width + 1, cy - size * 0.6F, 1.2F, size * 1.2F, Style.accent());
         }
     }
 }

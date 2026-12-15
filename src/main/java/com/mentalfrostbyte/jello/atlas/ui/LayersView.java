@@ -36,35 +36,35 @@ final class LayersView extends View {
     void side(Paint p, float x, float y, float w, float h) {
         AtlasSettings settings = this.screen.atlas.settings();
         SideParts.title(p, x, y, "Layers", settings.layersOn() + " on");
-        p.mid("Show on the map", x + 20, y + 72, 13, Paint.INK3, Paint.Weight.LIGHT);
+        p.mid("Show on the map", x + 20, y + 72, 13, Style.ink3(), Paint.Weight.LIGHT);
         float at = y + 81;
-        at = this.row(p, "waypoints", x, at, w, "pinline", Paint.BLUE, "Waypoints", false,
+        at = this.row(p, "waypoints", x, at, w, "pinline", Style.accent(), "Waypoints", false,
                 Integer.toString(this.count(Waypoint.Type.MANUAL) + this.count(Waypoint.Type.STASH)), settings.waypoints,
                 () -> settings.waypoints = !settings.waypoints);
-        at = this.row(p, "deaths", x, at, w, "skull", Paint.RED, "Deaths", false, Integer.toString(this.count(Waypoint.Type.DEATH)),
+        at = this.row(p, "deaths", x, at, w, "skull", Style.danger(), "Deaths", false, Integer.toString(this.count(Waypoint.Type.DEATH)),
                 settings.deaths, () -> settings.deaths = !settings.deaths);
-        at = this.row(p, "portals", x, at, w, "portal", Paint.PURPLE, "Portals", false, Integer.toString(this.count(Waypoint.Type.PORTAL)),
+        at = this.row(p, "portals", x, at, w, "portal", Style.portal(), "Portals", false, Integer.toString(this.count(Waypoint.Type.PORTAL)),
                 settings.portals, () -> settings.portals = !settings.portals);
-        at = this.row(p, "logouts", x, at, w, "power", Paint.INK3, "Logouts", false, Integer.toString(this.count(Waypoint.Type.LOGOUT)),
+        at = this.row(p, "logouts", x, at, w, "power", Style.ink3(), "Logouts", false, Integer.toString(this.count(Waypoint.Type.LOGOUT)),
                 settings.logouts, () -> settings.logouts = !settings.logouts);
-        at = this.row(p, "players", x, at, w, "users", Paint.GREEN, "Players", false, Integer.toString(this.playerCount()),
+        at = this.row(p, "players", x, at, w, "users", Style.success(), "Players", false, Integer.toString(this.playerCount()),
                 settings.players, () -> settings.players = !settings.players);
-        at = this.row(p, "routes", x, at, w, "route", Paint.BLUE, "Routes", true,
+        at = this.row(p, "routes", x, at, w, "route", Style.accent(), "Routes", true,
                 this.screen.atlas.route().isEmpty() ? "0" : "1", settings.routes, () -> settings.routes = !settings.routes);
-        at = this.row(p, "biomes", x, at, w, "mapfold", Paint.ORANGE, "Biomes", true, Integer.toString(this.biomes()), settings.biomes,
+        at = this.row(p, "biomes", x, at, w, "mapfold", Style.warning(), "Biomes", true, Integer.toString(this.biomes()), settings.biomes,
                 () -> settings.biomes = !settings.biomes);
-        at = this.row(p, "grid", x, at, w, "grid", Paint.INK2, "Grid", true, "50 m", settings.grid, () -> settings.grid = !settings.grid);
-        at = this.row(p, "light", x, at, w, "sun", Paint.YELLOW, "Light level", true, "", settings.light,
+        at = this.row(p, "grid", x, at, w, "grid", Style.ink2(), "Grid", true, "50 m", settings.grid, () -> settings.grid = !settings.grid);
+        at = this.row(p, "light", x, at, w, "sun", Style.yellow(), "Light level", true, "", settings.light,
                 () -> settings.light = !settings.light);
 
         // the note about slices
         float boxTop = at + 9;
         if (boxTop + 73 < y + h - 55) {
-            p.round(x + 20, boxTop, w - 40, 73, 12, 0x1A3D99F6);
-            float lead = p.mid("Underground slice.", x + 33, boxTop + 19, 12.5F, Paint.INK, Paint.Weight.MEDIUM);
-            p.mid(" Drag the Y slider to read", x + 33 + lead, boxTop + 19, 12.5F, Paint.INK2, Paint.Weight.LIGHT);
-            p.mid("the map at any height. Caves show as open", x + 33, boxTop + 36, 12.5F, Paint.INK2, Paint.Weight.LIGHT);
-            p.mid("space only. There is no ore highlighting.", x + 33, boxTop + 53, 12.5F, Paint.INK2, Paint.Weight.LIGHT);
+            p.round(x + 20, boxTop, w - 40, 73, 12, Style.accent(0.1F));
+            float lead = p.mid("Underground slice.", x + 33, boxTop + 19, 12.5F, Style.ink(), Paint.Weight.MEDIUM);
+            p.mid(" Drag the Y slider to read", x + 33 + lead, boxTop + 19, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
+            p.mid("the map at any height. Caves show as open", x + 33, boxTop + 36, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
+            p.mid("space only. There is no ore highlighting.", x + 33, boxTop + 53, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
         }
         SideParts.footer(this.screen, p, x, y, w, h);
     }
@@ -74,13 +74,13 @@ final class LayersView extends View {
         String id = "layer:" + key;
         SideParts.rowBackground(this.screen, p, id, x, y, w, 37, false);
         p.icon(icon, x + 23, y + 10, 17, color);
-        float nw = p.mid(name, x + 54, y + 18.5F, 15, Paint.INK, Paint.Weight.LIGHT);
+        float nw = p.mid(name, x + 54, y + 18.5F, 15, Style.ink(), Paint.Weight.LIGHT);
         if (isNew) {
             float cw = p.textWidth("New", 10, Paint.Weight.MEDIUM) + 12;
-            p.round(x + 61 + nw, y + 10.5F, cw, 16, 8, 0x243D99F6);
-            p.mid("New", x + 61 + nw + cw / 2, y + 18.5F, 10, Paint.SELECTED_TEXT, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+            p.round(x + 61 + nw, y + 10.5F, cw, 16, 8, Style.accent(0.14F));
+            p.mid("New", x + 61 + nw + cw / 2, y + 18.5F, 10, Style.accentText(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         }
-        p.mid(count, x + w - 64, y + 18.5F, 13, Paint.INK3, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+        p.mid(count, x + w - 64, y + 18.5F, 13, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
         this.screen.widgets.toggle(p, id, x + w - 18, y + 18.5F, on);
         this.screen.hits.add(id, x, y, w, 37).click(flip);
         return y + 37;
@@ -157,6 +157,7 @@ final class LayersView extends View {
         MapPane.Options options = new MapPane.Options();
         Integer slice = this.screen.sliceY;
         options.coords = false;
+        options.callout = false; // the card would cover the height slider
         this.screen.map.draw(p, x, y, w, h, options);
         this.slider(p, x + 16, y + 16, h - 72);
         this.presets(p, x + 68, y + 56);
@@ -166,8 +167,8 @@ final class LayersView extends View {
         float nw = p.textWidth(name, 13, Paint.Weight.MEDIUM);
         float total = nw + p.textWidth(note, 13, Paint.Weight.LIGHT) + 34;
         this.screen.widgets.pill(p, x + 68, y + 16, total, 30);
-        p.mid(name, x + 81, y + 31, 13, Paint.INK, Paint.Weight.MEDIUM);
-        p.mid(note, x + 89 + nw, y + 31, 13, Paint.INK2, Paint.Weight.LIGHT);
+        p.mid(name, x + 81, y + 31, 13, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(note, x + 89 + nw, y + 31, 13, Style.ink2(), Paint.Weight.LIGHT);
 
         this.screen.map.coords(p, x + 68, y + h - 16, slice == null ? null : this.at(slice));
     }
@@ -210,17 +211,17 @@ final class LayersView extends View {
 
     private void slider(Paint p, float x, float y, float h) {
         this.screen.widgets.pill(p, x, y, 44, h);
-        p.mid("Y 64", x + 22, y + 18, 11, Paint.INK2, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
-        p.mid("−60", x + 22, y + h - 18, 11, Paint.INK2, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+        p.mid("Y 64", x + 22, y + 18, 11, Style.ink2(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+        p.mid("−60", x + 22, y + h - 18, 11, Style.ink2(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         float top = y + 31;
         float bottom = y + h - 31;
         int value = this.screen.sliceY == null ? TOP : this.screen.sliceY;
         float t = (TOP - value) / (float) (TOP - BOTTOM);
-        p.gradient(x + 20, top, 4, bottom - top, Paint.BLUE, 0xFF1C3A66);
+        p.gradient(x + 20, top, 4, bottom - top, Style.accent(), Style.accentDeep());
         float knob = top + (bottom - top) * t;
-        p.shadow(x + 12, knob - 10, 20, 20, 10, 2, 6, 0x60000000);
-        p.circle(x + 22, knob, 10, Paint.WHITE);
-        p.ring(x + 22, knob, 10, 2.5F, Ui6Color.withAlpha(Paint.BLUE, 0.9F));
+        p.shadow(x + 12, knob - 10, 20, 20, 10, Style.Elevation.CARD);
+        p.circle(x + 22, knob, 10, Style.card());
+        p.ring(x + 22, knob, 10, 2.5F, Ui6Color.withAlpha(Style.accent(), 0.9F));
         this.screen.hits.add("yslider", x, top - 8, 44, bottom - top + 16)
                 .drag((mx, my) -> this.set(Math.round(TOP - Math.max(0, Math.min(1, (my - top) / (bottom - top))) * (TOP - BOTTOM))))
                 .scroll(amount -> this.set(value + (int) Math.signum(amount) * 2));
@@ -235,9 +236,9 @@ final class LayersView extends View {
             boolean on = java.util.Objects.equals(this.screen.sliceY, value);
             String id = "preset:" + names[i];
             float w = p.textWidth(names[i], 13, Paint.Weight.LIGHT) + 22;
-            p.shadow(x, at, w, 26, 13, 2, 7, 0x40000000);
-            p.round(x, at, w, 26, 13, on ? Paint.BLUE : this.screen.hits.hover(id) ? Paint.WHITE : 0xE6FFFFFF);
-            p.mid(names[i], x + w / 2, at + 13, 13, on ? Paint.WHITE : Paint.INK,
+            p.shadow(x, at, w, 26, 13, Style.Elevation.CARD);
+            p.round(x, at, w, 26, 13, on ? Style.accent() : this.screen.hits.hover(id) ? Style.card() : Style.card(0.9F));
+            p.mid(names[i], x + w / 2, at + 13, 13, on ? Style.onAccent() : Style.ink(),
                     on ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
             this.screen.hits.add(id, x, at, w, 26).click(() -> this.screen.sliceY = value);
             at += 32;

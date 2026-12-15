@@ -17,7 +17,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.Tile;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.mine.MineScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.settings.BaritoneSettingsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.target.GotoScreen;
-import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
@@ -103,7 +102,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
         this.card.addToList(this.mineTile = new Tile(this.card, "mineTile", left + tileW + gap, top, tileW, tileH, new ItemStack(Items.DIAMOND_PICKAXE),
                 "Mine", "Ores and blocks", () -> this.navigate(new MineScreen())));
         this.card.addToList(new Tile(this.card, "mapsTile", left, top + tileH + gap, tileW, tileH, new ItemStack(Items.FILLED_MAP),
-                "Maps", "Waypoints", () -> { if (com.mentalfrostbyte.jello.atlas.AtlasEntry.ui6()) com.mentalfrostbyte.jello.atlas.AtlasEntry.open(); else this.navigate(new MapsScreen()); }));
+                "Maps", "Waypoints", com.mentalfrostbyte.jello.atlas.AtlasEntry::open));
         this.card.addToList(this.settingsTile = new Tile(this.card, "settingsTile", left + tileW + gap, top + tileH + gap, tileW, tileH,
                 new ItemStack(Items.COMPARATOR), "Settings", "All options", () -> this.navigate(new BaritoneSettingsScreen())));
         if (!service.isAvailable()) {

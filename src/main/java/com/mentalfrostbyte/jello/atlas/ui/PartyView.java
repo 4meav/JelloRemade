@@ -72,32 +72,32 @@ final class PartyView extends View {
     void side(Paint p, float x, float y, float w, float h) {
         AtlasPartyFeed feed = feed();
         if (feed == null) {
-            SideParts.title(p, x, y, "Party", "Offline", 0x14000000, Paint.INK2);
-            p.mid("You are not in a party.", x + 20, y + 80, 15, Paint.INK, Paint.Weight.MEDIUM);
-            p.mid("In a party you see each other on the", x + 20, y + 104, 13, Paint.INK3, Paint.Weight.LIGHT);
-            p.mid("Atlas, share pins and ping places.", x + 20, y + 121, 13, Paint.INK3, Paint.Weight.LIGHT);
+            SideParts.title(p, x, y, "Party", "Offline", Style.wash(0.08F), Style.ink2());
+            p.mid("You are not in a party.", x + 20, y + 80, 15, Style.ink(), Paint.Weight.MEDIUM);
+            p.mid("In a party you see each other on the", x + 20, y + 104, 13, Style.ink3(), Paint.Weight.LIGHT);
+            p.mid("Atlas, share pins and ping places.", x + 20, y + 121, 13, Style.ink3(), Paint.Weight.LIGHT);
             AtlasPartyFeed idle = AtlasParty.current();
             if (idle != null) {
-                this.screen.widgets.button(p, "party-invite", x + 20, y + 140, 34, "plus", "Invite", Paint.BLUE, Paint.WHITE,
+                this.screen.widgets.button(p, "party-invite", x + 20, y + 140, 34, "plus", "Invite", Style.accent(), Style.onAccent(),
                         idle::invite);
             }
             SideParts.footer(this.screen, p, x, y, w, h);
             return;
         }
         List<AtlasPartyFeed.Member> members = online(feed);
-        SideParts.title(p, x, y, "Party", members.size() + " online", 0x241FA463, 0xFF127A48);
-        this.screen.widgets.button(p, "party-invite", x + w - 100, y + 23, 79, 30, "plus", "Invite", Paint.BLUE, Paint.WHITE,
+        SideParts.title(p, x, y, "Party", members.size() + " online", Style.success(0.14F), Style.successText());
+        this.screen.widgets.button(p, "party-invite", x + w - 100, y + 23, 79, 30, "plus", "Invite", Style.accent(), Style.onAccent(),
                 feed::invite);
 
         int overworld = (int) members.stream().filter(m -> m.dimension().equals(Level.OVERWORLD)).count();
         int nether = (int) members.stream().filter(m -> m.dimension().equals(Level.NETHER)).count();
         float cx = x + 20;
         cx += this.screen.widgets.chip(p, "party-all", cx, y + 66, 26, "Everyone", Integer.toString(members.size()), this.filter == null,
-                Paint.BLUE, Paint.WHITE, () -> this.filter = null) + 6;
+                Style.accent(), Style.card(), () -> this.filter = null) + 6;
         cx += this.screen.widgets.chip(p, "party-ow", cx, y + 66, 26, "Overworld", Integer.toString(overworld),
-                Level.OVERWORLD.equals(this.filter), Paint.BLUE, Paint.WHITE, () -> this.filter = Level.OVERWORLD) + 6;
+                Level.OVERWORLD.equals(this.filter), Style.accent(), Style.card(), () -> this.filter = Level.OVERWORLD) + 6;
         this.screen.widgets.chip(p, "party-nether", cx, y + 66, 26, "Nether", Integer.toString(nether), Level.NETHER.equals(this.filter),
-                Paint.PURPLE, Paint.WHITE, () -> this.filter = Level.NETHER);
+                Style.portal(), Style.card(), () -> this.filter = Level.NETHER);
 
         List<AtlasPartyFeed.Member> listed = members.stream()
                 .filter(m -> this.filter == null || m.dimension().equals(this.filter)).toList();
@@ -119,11 +119,11 @@ final class PartyView extends View {
             at += ROW;
         }
         if (listed.isEmpty()) {
-            p.mid("Nobody here right now.", x + 20, at + 14, 13, Paint.INK3, Paint.Weight.LIGHT);
+            p.mid("Nobody here right now.", x + 20, at + 14, 13, Style.ink3(), Paint.Weight.LIGHT);
             at += 30;
         }
         if (!shared.isEmpty()) {
-            p.icon("folder", x + 21, at + 11, 13, Paint.INK3, 2);
+            p.icon("folder", x + 21, at + 11, 13, Style.ink3(), 2);
             this.screen.widgets.section(p, "Shared with party · " + shared.size(), x + 40, at + 18);
             float hx = x + w - 21 - 12;
             for (int i = Math.min(3, members.size()) - 1; i >= 0; i--) {
@@ -139,17 +139,17 @@ final class PartyView extends View {
         p.pop();
 
         float footer = y + h - 56;
-        p.rect(x, footer, w, 1, 0x14000000);
-        p.round(x + 20, footer + 13, 30, 30, 9, 0x243D99F6);
-        p.icon("share", x + 27, footer + 20, 16, Paint.SELECTED_TEXT, 2);
-        float lead = p.mid("Live party", x + 61, footer + 21, 12.5F, Paint.INK, Paint.Weight.MEDIUM);
-        p.mid(" via " + feed.providerName(), x + 61 + lead, footer + 21, 12.5F, Paint.INK, Paint.Weight.LIGHT);
-        p.mid("Only members see pings and shared pins", x + 61, footer + 37, 11, Paint.INK3, Paint.Weight.LIGHT);
+        p.rect(x, footer, w, 1, Style.divider());
+        p.round(x + 20, footer + 13, 30, 30, 9, Style.accent(0.14F));
+        p.icon("share", x + 27, footer + 20, 16, Style.accentText(), 2);
+        float lead = p.mid("Live party", x + 61, footer + 21, 12.5F, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(" via " + feed.providerName(), x + 61 + lead, footer + 21, 12.5F, Style.ink(), Paint.Weight.LIGHT);
+        p.mid("Only members see pings and shared pins", x + 61, footer + 37, 11, Style.ink3(), Paint.Weight.LIGHT);
     }
 
     private void smallHead(Paint p, AtlasPartyFeed.Member member, float x, float y, float size) {
         int px = Math.round(size * p.pixels());
-        p.sprite(Icons.head(member.face(), 0xFFFFFFFF, px, member.name()), x, y, 1);
+        p.sprite(Icons.head(member.face(), Style.card(), px, member.name()), x, y, 1);
     }
 
     private void memberRow(Paint p, AtlasPartyFeed feed, AtlasPartyFeed.Member member, float x, float y, float w, float top,
@@ -160,18 +160,18 @@ final class PartyView extends View {
         SideParts.rowBackground(this.screen, p, id, x, y, w, ROW, false);
         int px = Math.round(32 * p.pixels());
         p.sprite(Icons.head(member.face(), member.color() | 0xFF000000, px, member.name()), x + 18, y + 7, 1);
-        p.mid(p.fit(member.name(), 15, Paint.Weight.MEDIUM, w - 150), x + 61, y + 16, 15, Paint.INK, Paint.Weight.MEDIUM);
+        p.mid(p.fit(member.name(), 15, Paint.Weight.MEDIUM, w - 150), x + 61, y + 16, 15, Style.ink(), Paint.Weight.MEDIUM);
         boolean pinged = feed.pings().stream().anyMatch(ping -> member.id().equals(ping.by()));
         String doing = pinged ? "pinged the map" : member.status();
         String line = DimensionMath.displayName(member.dimension()) + (doing.isEmpty() ? "" : " · " + doing);
-        p.mid(p.fit(line, 12, Paint.Weight.LIGHT, w - 130), x + 61, y + 33, 12, Paint.INK3, Paint.Weight.LIGHT);
+        p.mid(p.fit(line, 12, Paint.Weight.LIGHT, w - 130), x + 61, y + 33, 12, Style.ink3(), Paint.Weight.LIGHT);
         if (member.dimension().equals(Level.NETHER)) {
-            p.round(x + w - 68, y + 13, 48, 20, 10, 0x2A8E3FE0);
-            p.mid("Nether", x + w - 44, y + 23, 11.5F, 0xFF6E2BB5, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+            p.round(x + w - 68, y + 13, 48, 20, 10, Style.portal(0.16F));
+            p.mid("Nether", x + w - 44, y + 23, 11.5F, Style.portalText(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         } else {
             Double distance = this.screen.distanceTo(member.pos(), member.dimension());
             if (distance != null) {
-                p.mid(AtlasScreen.meters(distance), x + w - 20, y + ROW / 2, 13, Paint.INK2, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+                p.mid(AtlasScreen.meters(distance), x + w - 20, y + ROW / 2, 13, Style.ink2(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
             }
         }
         this.screen.hits.add(id, x, from, w, tall).click(() -> {
@@ -192,11 +192,11 @@ final class PartyView extends View {
         if (owner != null) {
             this.smallHead(p, owner, x + 38, y + 26, 15);
         }
-        p.mid(p.fit(waypoint.name(), 15, Paint.Weight.MEDIUM, w - 130), x + 61, y + 16, 15, Paint.INK, Paint.Weight.MEDIUM);
-        p.mid("by " + entry.ownerName(), x + 61, y + 33, 12, Paint.INK3, Paint.Weight.LIGHT);
+        p.mid(p.fit(waypoint.name(), 15, Paint.Weight.MEDIUM, w - 130), x + 61, y + 16, 15, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid("by " + entry.ownerName(), x + 61, y + 33, 12, Style.ink3(), Paint.Weight.LIGHT);
         Double distance = this.screen.distanceTo(waypoint.pos(), waypoint.dim());
         if (distance != null) {
-            p.mid(AtlasScreen.meters(distance), x + w - 20, y + ROW / 2, 13, Paint.INK2, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+            p.mid(AtlasScreen.meters(distance), x + w - 20, y + ROW / 2, 13, Style.ink2(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
         }
         this.screen.hits.add(id, x, from, w, tall).click(() -> {
             this.screen.showDimension(waypoint.dim());
@@ -214,6 +214,7 @@ final class PartyView extends View {
         MapPane.Options options = new MapPane.Options();
         options.buttons = true;
         options.coords = false;
+        options.scale = false; // the ping bar sits there
         options.menuOpened = pos -> this.target = pos;
         map.draw(p, x, y, w, h, options);
         if (feed == null) {
@@ -255,7 +256,7 @@ final class PartyView extends View {
             BlockPos here = DimensionMath.convert(member.pos(), member.dimension(), this.screen.dim).orElse(null);
             if (here != null) {
                 this.screen.map.head(p, this.screen.map.sx(here.getX() + 0.5), this.screen.map.sy(here.getZ() + 0.5), member.face(),
-                        Paint.PURPLE, member.name(), member.name() + " · " + DimensionMath.displayName(member.dimension()));
+                        Style.portal(), member.name(), member.name() + " · " + DimensionMath.displayName(member.dimension()));
             }
         }
     }
@@ -287,11 +288,11 @@ final class PartyView extends View {
             boolean onLeft = cx < x + w / 2;
             float tip = onLeft ? left + 12 : left + 20;
             float back = onLeft ? left + 20 : left + 12;
-            p.triangle(tip, top + 16, back, top + 10, back, top + 22, Paint.INK);
+            p.triangle(tip, top + 16, back, top + 10, back, top + 22, Style.ink());
             int px = Math.round(20 * p.pixels());
             p.sprite(Icons.head(member.face(), member.color() | 0xFF000000, px, member.name()), left + 28, top + 6, 1);
-            p.mid(member.name(), left + 55, top + 16, 13, Paint.INK, Paint.Weight.MEDIUM);
-            p.mid(text, left + 61 + nw, top + 16.5F, 12, Paint.INK3, Paint.Weight.LIGHT);
+            p.mid(member.name(), left + 55, top + 16, 13, Style.ink(), Paint.Weight.MEDIUM);
+            p.mid(text, left + 61 + nw, top + 16.5F, 12, Style.ink3(), Paint.Weight.LIGHT);
             this.screen.hits.add(id, left, top, tw, 32)
                     .click(() -> this.screen.camera.center(member.pos().getX() + 0.5, member.pos().getZ() + 0.5));
         }
@@ -303,9 +304,9 @@ final class PartyView extends View {
         }
         float cx = this.screen.map.sx(this.target.getX() + 0.5);
         float cy = this.screen.map.sy(this.target.getZ() + 0.5);
-        p.circle(cx, cy, 9, Paint.WHITE);
-        p.circle(cx, cy, 6.5F, 0xFF3A4350);
-        p.circle(cx, cy, 4, Paint.WHITE);
+        p.circle(cx, cy, 9, Style.card());
+        p.circle(cx, cy, 6.5F, Style.ink2());
+        p.circle(cx, cy, 4, Style.card());
     }
 
     private void partyPill(Paint p, List<AtlasPartyFeed.Member> members, float x, float y) {
@@ -319,8 +320,8 @@ final class PartyView extends View {
             this.smallHead(p, members.get(i), x + 9 + i * 15, y + 7, 20);
         }
         float left = x + 9 + stack + 9;
-        p.mid("Party", left, y + 17, 14, Paint.INK, Paint.Weight.MEDIUM);
-        p.mid(note, left + pw + 8, y + 17.5F, 13, Paint.INK2, Paint.Weight.LIGHT);
+        p.mid("Party", left, y + 17, 14, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(note, left + pw + 8, y + 17.5F, 13, Style.ink2(), Paint.Weight.LIGHT);
     }
 
     /** After the player pings: who saw it, and taking it back. */
@@ -340,8 +341,8 @@ final class PartyView extends View {
         float total = tw + 92;
         float at = x + (w - total) / 2;
         this.screen.widgets.pill(p, at, y + 58, total, 36);
-        p.mid(text, at + 15, y + 76, 13, Paint.INK, Paint.Weight.LIGHT);
-        this.screen.widgets.button(p, "party-undo", at + total - 66, y + 62, 58, 28, null, "Undo", 0x1F3D99F6, Paint.SELECTED_TEXT,
+        p.mid(text, at + 15, y + 76, 13, Style.ink(), Paint.Weight.LIGHT);
+        this.screen.widgets.button(p, "party-undo", at + total - 66, y + 62, 58, 28, null, "Undo", Style.accent(0.12F), Style.accentText(),
                 () -> {
                     feed.undoPing(id);
                     this.mine = null;
@@ -351,9 +352,9 @@ final class PartyView extends View {
     private void pingCard(Paint p, float x, float y) {
         this.screen.hits.block("party-card", x, y, 382, 46);
         this.screen.widgets.pill(p, x, y, 382, 46);
-        p.mid("Right-click the map to ping.", x + 19, y + 15, 12.5F, Paint.INK, Paint.Weight.LIGHT);
-        p.mid("Party members see it for 10 s.", x + 19, y + 31, 12.5F, Paint.INK2, Paint.Weight.LIGHT);
-        this.screen.widgets.button(p, "party-ping", x + 258, y + 6, 121, 34, "ping", "Ping here", Paint.BLUE, Paint.WHITE, () -> {
+        p.mid("Right-click the map to ping.", x + 19, y + 15, 12.5F, Style.ink(), Paint.Weight.LIGHT);
+        p.mid("Party members see it for 10 s.", x + 19, y + 31, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
+        this.screen.widgets.button(p, "party-ping", x + 258, y + 6, 121, 34, "ping", "Ping here", Style.accent(), Style.onAccent(), () -> {
             BlockPos at = this.target != null ? this.target
                     : BlockPos.containing(this.screen.camera.x, this.screen.surfaceY((int) this.screen.camera.x,
                             (int) this.screen.camera.z, this.screen.dim), this.screen.camera.z);

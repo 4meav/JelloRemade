@@ -308,7 +308,7 @@ public class GuiManager {
         }
 
         if (screen instanceof MapsHolder && AtlasEntry.replacesMaps()) {
-            return AtlasEntry.screen(); // Jello Atlas takes the map key in UI 6
+            return AtlasEntry.screen(); // Jello Atlas is the client's map
         }
 
         Supplier<? extends Screen> factory = replacementFactory(screen);

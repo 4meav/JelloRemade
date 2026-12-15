@@ -17,7 +17,6 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -136,24 +135,9 @@ final class TimelineView extends View {
         Snapshots.Snapshot last = stored.get(stored.size() - 1).snapshot();
         WORKER.execute(() -> {
             try {
-                Set<String> known = new HashSet<>();
-                for (Snapshots.Feature feature : last.features()) {
-                    for (long cell : feature.cells()) {
-                        known.add(feature.kind() + cell);
-                    }
-                }
-                List<Snapshots.Feature> added = new ArrayList<>();
-                for (Snapshots.Feature feature : Snapshots.features(store, RouteSession.dimensionId(Level.OVERWORLD),
-                        last.homeX() - Snapshots.WIDTH / 2, last.homeZ() - Snapshots.HEIGHT / 2, Snapshots.WIDTH, Snapshots.HEIGHT)) {
-                    boolean old = false;
-                    for (long cell : feature.cells()) {
-                        old |= known.contains(feature.kind() + cell);
-                    }
-                    if (!old) {
-                        added.add(feature);
-                    }
-                }
-                added.sort((a, b) -> b.size() - a.size());
+                List<Snapshots.Feature> added = Snapshots.added(last.features(),
+                        Snapshots.features(store, RouteSession.dimensionId(Level.OVERWORLD), last.homeX() - Snapshots.WIDTH / 2,
+                                last.homeZ() - Snapshots.HEIGHT / 2, Snapshots.WIDTH, Snapshots.HEIGHT));
                 this.todayAdded = added;
             } catch (RuntimeException e) {
                 Client.logger.warn("Atlas: could not look for new buildings", e);
@@ -220,9 +204,9 @@ final class TimelineView extends View {
     void side(Paint p, float x, float y, float w, float h) {
         List<Entry> entries = this.entries();
         int current = this.index(entries);
-        SideParts.title(p, x, y, "Timeline", entries.size() + (entries.size() == 1 ? " snapshot" : " snapshots"), 0x241FA463, 0xFF127A48);
-        p.mid("The Atlas keeps a snapshot every few in-game", x + 20, y + 67, 13, Paint.INK3, Paint.Weight.LIGHT);
-        p.mid("days, on this computer.", x + 20, y + 83, 13, Paint.INK3, Paint.Weight.LIGHT);
+        SideParts.title(p, x, y, "Timeline", entries.size() + (entries.size() == 1 ? " snapshot" : " snapshots"), Style.success(0.14F), Style.successText());
+        p.mid("The Atlas keeps a snapshot every few in-game", x + 20, y + 67, 13, Style.ink3(), Paint.Weight.LIGHT);
+        p.mid("days, on this computer.", x + 20, y + 83, 13, Style.ink3(), Paint.Weight.LIGHT);
 
         float top = y + 101;
         float chartHeight = 101;
@@ -243,7 +227,7 @@ final class TimelineView extends View {
             SideParts.rowBackground(this.screen, p, id, x, row, w, 68, i == current);
             float tx = x + 14;
             float ty = row + 7;
-            p.round(tx, ty, 80, 54, 9, 0xFF101A2C);
+            p.round(tx, ty, 80, 54, 9, Style.voidColor());
             if (entry.snapshot() != null) {
                 Ui6Texture thumb = this.thumbnail(entry.snapshot());
                 if (thumb != null) {
@@ -254,13 +238,13 @@ final class TimelineView extends View {
                 if (last != null) {
                     p.image(last, tx, ty, 80, 54, 9, Ui6Canvas.Fit.COVER, 1);
                 } else {
-                    p.icon("clock", tx + 31, ty + 18, 18, Paint.WHITE);
+                    p.icon("clock", tx + 31, ty + 18, 18, Style.onAccent());
                 }
             }
-            float dw = p.mid("Day " + entry.day(), x + 106, row + 17, 15, Paint.INK, Paint.Weight.MEDIUM);
-            p.mid("· " + SideParts.area(entry.km2()), x + 111 + dw, row + 17.5F, 12, Paint.INK3, Paint.Weight.LIGHT);
-            p.mid(p.fit(entry.title(), 13, Paint.Weight.LIGHT, w - 116), x + 106, row + 35, 13, Paint.INK, Paint.Weight.LIGHT);
-            p.mid(p.fit(entry.note(), 12, Paint.Weight.LIGHT, w - 116), x + 106, row + 51, 12, Paint.INK3, Paint.Weight.LIGHT);
+            float dw = p.mid("Day " + entry.day(), x + 106, row + 17, 15, Style.ink(), Paint.Weight.MEDIUM);
+            p.mid("· " + SideParts.area(entry.km2()), x + 111 + dw, row + 17.5F, 12, Style.ink3(), Paint.Weight.LIGHT);
+            p.mid(p.fit(entry.title(), 13, Paint.Weight.LIGHT, w - 116), x + 106, row + 35, 13, Style.ink(), Paint.Weight.LIGHT);
+            p.mid(p.fit(entry.note(), 12, Paint.Weight.LIGHT, w - 116), x + 106, row + 51, 12, Style.ink3(), Paint.Weight.LIGHT);
             int index = i;
             float clipped = Math.max(row, top);
             this.screen.hits.add(id, x, clipped, w, Math.max(0, Math.min(row + 68, top + listHeight) - clipped))
@@ -280,9 +264,9 @@ final class TimelineView extends View {
 
     /** The explored area over the snapshots. */
     private void chart(Paint p, List<Entry> entries, float x, float y, float w, float h) {
-        p.round(x, y, w, h, 12, 0x0D000000);
-        p.mid("Explored area", x + 12, y + 17, 12, Paint.INK, Paint.Weight.MEDIUM);
-        p.mid(SideParts.area(entries.get(entries.size() - 1).km2()), x + w - 12, y + 17, 12, Paint.INK3, Paint.Weight.LIGHT,
+        p.round(x, y, w, h, 12, Style.wash(0.05F));
+        p.mid("Explored area", x + 12, y + 17, 12, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(SideParts.area(entries.get(entries.size() - 1).km2()), x + w - 12, y + 17, 12, Style.ink3(), Paint.Weight.LIGHT,
                 Ui6Canvas.Align.RIGHT);
         double top = entries.stream().mapToDouble(Entry::km2).max().orElse(1);
         int first = entries.get(0).day();
@@ -305,12 +289,12 @@ final class TimelineView extends View {
         xs[n + 1] = right;
         ys[n + 1] = ys[n];
         for (int i = 0; i <= n; i++) {
-            p.polygon(new float[] {xs[i], xs[i + 1], xs[i + 1], xs[i]}, new float[] {ys[i], ys[i + 1], floor, floor}, 4, 0x1F3D99F6);
+            p.polygon(new float[] {xs[i], xs[i + 1], xs[i + 1], xs[i]}, new float[] {ys[i], ys[i + 1], floor, floor}, 4, Style.accent(0.12F));
         }
-        p.polyline(xs, ys, n + 2, 2, Paint.BLUE, 0, 0);
+        p.polyline(xs, ys, n + 2, 2, Style.accent(), 0, 0);
         for (int i = 1; i <= n; i++) {
-            p.circle(xs[i], ys[i], 4, Paint.WHITE);
-            p.ring(xs[i], ys[i], 3.5F, 1.6F, Paint.BLUE);
+            p.circle(xs[i], ys[i], 4, Style.card());
+            p.ring(xs[i], ys[i], 3.5F, 1.6F, Style.accent());
         }
     }
 
@@ -356,19 +340,19 @@ final class TimelineView extends View {
         String rest = "· " + (current == 0 && entry.snapshot() != null ? "first night" : entry.title().toLowerCase(java.util.Locale.ROOT));
         float total = 36 + dw + 8 + p.textWidth(rest, 13, Paint.Weight.LIGHT) + 14;
         this.screen.widgets.pill(p, x + 16, y + 16, total, 34);
-        p.icon("clock", x + 29, y + 26, 14, Paint.BLUE, 2);
-        p.mid("Day " + entry.day(), x + 51, y + 33, 16, Paint.INK, Paint.Weight.MEDIUM);
-        p.mid(rest, x + 59 + dw, y + 33.5F, 13, Paint.INK2, Paint.Weight.LIGHT);
+        p.icon("clock", x + 29, y + 26, 14, Style.accent(), 2);
+        p.mid("Day " + entry.day(), x + 51, y + 33, 16, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(rest, x + 59 + dw, y + 33.5F, 13, Style.ink2(), Paint.Weight.LIGHT);
 
         map.dimensionToggle(p, x + w - 16, y + 16);
         float bx = x + w - 52;
-        this.screen.widgets.roundButton(p, "btn-layers", bx, y + 62, "layers", Paint.INK,
+        this.screen.widgets.roundButton(p, "btn-layers", bx, y + 62, "layers", Style.ink(),
                 () -> this.screen.show(AtlasScreen.Board.LAYERS));
-        p.shadow(bx, y + 106, 36, 36, 18, 2, 10, 0x663D99F6);
-        p.circle(bx + 18, y + 124, 18, Paint.BLUE);
-        p.icon("clock", bx + 9, y + 115, 18, Paint.WHITE, 2);
+        p.shadow(bx, y + 106, 36, 36, 18, Style.Elevation.ACCENT);
+        p.circle(bx + 18, y + 124, 18, Style.accent());
+        p.icon("clock", bx + 9, y + 115, 18, Style.onAccent(), 2);
         this.screen.hits.add("btn-timeline", bx, y + 106, 36, 36).click(() -> this.screen.show(AtlasScreen.Board.HOME));
-        this.screen.widgets.roundButton(p, "btn-poster", bx, y + 150, "camera", Paint.INK,
+        this.screen.widgets.roundButton(p, "btn-poster", bx, y + 150, "camera", Style.ink(),
                 () -> this.screen.show(AtlasScreen.Board.POSTER));
 
         this.scrubber(p, entries, current, x + 16, y + h - 108, w - 32, 92);
@@ -377,10 +361,6 @@ final class TimelineView extends View {
     /** A stored picture laid over the live map; today is the live map itself. */
     private void snapshot(Paint p, Entry entry, float opacity) {
         if (entry.snapshot() == null) {
-            // fade the older picture out to the live tiles
-            if (opacity < 1 && this.before >= 0) {
-                return;
-            }
             return;
         }
         Ui6Texture texture = this.texture(entry.snapshot());
@@ -395,7 +375,7 @@ final class TimelineView extends View {
         float right = map.sx(x0 + Snapshots.WIDTH);
         float bottom = map.sy(z0 + Snapshots.HEIGHT);
         // what was not explored then stays dark
-        p.rect(-10, -10, p.width + 20, p.height + 20, Paint.WHITE & 0x00FFFFFF | Math.round(opacity * 255) << 24 & 0xFF000000 | 0x101A2C);
+        p.rect(-10, -10, p.width + 20, p.height + 20, com.mentalfrostbyte.jello.ui6.Ui6Color.withAlpha(Style.voidColor(), opacity));
         p.tile(texture, left, top, right - left, bottom - top, 0, 0, 1, 1, opacity);
     }
 
@@ -404,33 +384,52 @@ final class TimelineView extends View {
         MapPane map = this.screen.map;
         p.push();
         p.alpha(fade);
+        List<float[]> taken = new java.util.ArrayList<>(); // label centres and half widths
+        List<Runnable> labels = new java.util.ArrayList<>(); // drawn after every leader line, so none crosses a label
         for (int i = 0; i < Math.min(8, added.size()); i++) {
             Snapshots.Feature feature = added.get(i);
             float cx = map.sx(feature.x() + 0.5);
             float cy = map.sy(feature.z() + 0.5);
             String text = "+ " + feature.label();
             float tw = p.textWidth(text, 12, Paint.Weight.MEDIUM) + 18;
-            p.shadow(cx - tw / 2, cy - 31, tw, 22, 11, 2, 7, 0x55000000);
-            p.round(cx - tw / 2, cy - 31, tw, 22, 11, Paint.GREEN);
-            p.mid(text, cx, cy - 20, 12, Paint.WHITE, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
-            p.circle(cx, cy, 5, Paint.WHITE);
-            p.circle(cx, cy, 2.5F, Paint.BLUE);
+            float ly = cy - 20;
+            // step up past labels already placed
+            for (int tries = 0; tries < 8; tries++) {
+                float at = ly;
+                if (taken.stream().noneMatch(t -> Math.abs(t[1] - at) < 23 && Math.abs(t[0] - cx) < t[2] + tw / 2 + 2)) {
+                    break;
+                }
+                ly -= 24;
+            }
+            taken.add(new float[] {cx, ly, tw / 2});
+            if (ly < cy - 20) {
+                p.line(cx, cy, cx, ly + 10, 1.5F, Style.success());
+            }
+            float at = ly;
+            labels.add(() -> {
+                p.shadow(cx - tw / 2, at - 11, tw, 22, 11, Style.Elevation.CARD);
+                p.round(cx - tw / 2, at - 11, tw, 22, 11, Style.success());
+                p.mid(text, cx, at, 12, Style.onAccent(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+                p.circle(cx, cy, 5, Style.card());
+                p.circle(cx, cy, 2.5F, Style.accent());
+            });
         }
+        labels.forEach(Runnable::run);
         p.pop();
     }
 
     private void scrubber(Paint p, List<Entry> entries, int current, float x, float y, float w, float h) {
         this.screen.hits.block("tl-card", x, y, w, h);
-        p.shadow(x, y, w, h, 18, 6, 22, 0x59000000);
-        p.round(x, y, w, h, 18, 0xEBF4F6FA, 1, 0x66FFFFFF);
+        p.shadow(x, y, w, h, 18, Style.Elevation.POPOVER);
+        p.round(x, y, w, h, 18, Style.panel(0.92F), 1, Style.card(0.4F));
         float cx = x + 41;
         float cy = y + h / 2;
         float press = this.screen.widgets.ease("play", "press", this.screen.hits.pressed("play") ? 0.92F : 1);
         p.push();
         p.scaleAbout(press, cx, cy);
-        p.shadow(cx - 22, cy - 22, 44, 44, 22, 3, 10, 0x663D99F6);
-        p.circle(cx, cy, 22, Paint.BLUE);
-        p.icon(this.playing ? "pause" : "play", cx - 9, cy - 9, 18, Paint.WHITE);
+        p.shadow(cx - 22, cy - 22, 44, 44, 22, Style.Elevation.ACCENT);
+        p.circle(cx, cy, 22, Style.accent());
+        p.icon(this.playing ? "pause" : "play", cx - 9, cy - 9, 18, Style.onAccent());
         p.pop();
         this.screen.hits.add("play", cx - 22, cy - 22, 44, 44).click(() -> {
             this.playing = !this.playing;
@@ -443,31 +442,31 @@ final class TimelineView extends View {
         });
         Entry entry = entries.get(current);
         int today = entries.get(entries.size() - 1).day();
-        p.mid("Day " + entry.day(), x + 75, cy - 8, 26, Paint.INK, Paint.Weight.BOLD);
-        p.mid("of " + Math.max(today, entry.day()) + " days", x + 75, cy + 15, 12, Paint.INK3, Paint.Weight.LIGHT);
+        p.mid("Day " + entry.day(), x + 75, cy - 8, 26, Style.ink(), Paint.Weight.BOLD);
+        p.mid("of " + Math.max(today, entry.day()) + " days", x + 75, cy + 15, 12, Style.ink3(), Paint.Weight.LIGHT);
 
         float left = x + 188;
         float right = x + w - 26;
         float trackY = y + 58;
         int span = Math.max(1, today - 1);
-        p.round(left, trackY - 2, right - left, 4, 2, 0x333D99F6);
+        p.round(left, trackY - 2, right - left, 4, 2, Style.accent(0.2F));
         float knob = left + (right - left) * (entry.day() - 1) / span;
-        p.round(left, trackY - 2, knob - left, 4, 2, Paint.BLUE);
+        p.round(left, trackY - 2, knob - left, 4, 2, Style.accent());
         for (int i = 0; i < entries.size(); i++) {
             float at = left + (right - left) * (entries.get(i).day() - 1) / span;
             boolean on = i == current;
-            p.mid("Day " + entries.get(i).day(), at, y + 23, 12, on ? Paint.BLUE : Paint.INK3,
+            p.mid("Day " + entries.get(i).day(), at, y + 23, 12, on ? Style.accent() : Style.ink3(),
                     on ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
-            p.circle(at, y + 37, on ? 5 : 4, Paint.BLUE);
+            p.circle(at, y + 37, on ? 5 : 4, Style.accent());
             int index = i;
             this.screen.hits.add("tl-mark:" + i, at - 20, y + 14, 40, 30).click(() -> {
                 this.playing = false;
                 this.select(index);
             });
         }
-        p.shadow(knob - 10, trackY - 10, 20, 20, 10, 2, 6, 0x60000000);
-        p.circle(knob, trackY, 10, Paint.WHITE);
-        p.ring(knob, trackY, 10, 2.5F, Paint.BLUE);
+        p.shadow(knob - 10, trackY - 10, 20, 20, 10, Style.Elevation.CARD);
+        p.circle(knob, trackY, 10, Style.card());
+        p.ring(knob, trackY, 10, 2.5F, Style.accent());
         this.screen.hits.add("tl-track", left - 10, trackY - 12, right - left + 20, 24).drag((mx, my) -> {
             this.playing = false;
             double day = 1 + Math.max(0, Math.min(1, (mx - left) / (right - left))) * span;

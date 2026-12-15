@@ -46,6 +46,8 @@ public final class Atlas {
     private String sampledDimension = "";
     private final LongOpenHashSet sampled = new LongOpenHashSet();
     private int ticks;
+    /** Screenshot scenarios take their own snapshots. */
+    private boolean holdSnapshots;
 
     private Atlas() {
     }
@@ -146,9 +148,13 @@ public final class Atlas {
         if (this.ticks % 600 == 0) {
             this.store.save();
         }
-        if (this.ticks % 200 == 100 && level.dimension().equals(Level.OVERWORLD)) {
+        if (this.ticks % 200 == 100 && level.dimension().equals(Level.OVERWORLD) && !this.holdSnapshots) {
             this.maybeSnapshot(mc, day(level), false);
         }
+    }
+
+    public void holdSnapshots() {
+        this.holdSnapshots = true;
     }
 
     /** The in-game day, counting from 1. */

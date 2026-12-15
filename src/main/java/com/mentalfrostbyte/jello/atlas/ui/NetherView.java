@@ -28,29 +28,29 @@ final class NetherView extends View {
 
     @Override
     void side(Paint p, float x, float y, float w, float h) {
-        SideParts.title(p, x, y, "Nether", "Below the roof", 0x248E3FE0, 0xFF6E2BB5);
+        SideParts.title(p, x, y, "Nether", "Below the roof", Style.portal(0.14F), Style.portalText());
         SideParts.dimensionChips(this.screen, p, x, y + 66);
         List<RouteSession.Portal> portals = RouteSession.portals();
-        p.icon("portal", x + 20, y + 101, 13, Paint.INK3, 2);
+        p.icon("portal", x + 20, y + 101, 13, Style.ink3(), 2);
         this.screen.widgets.section(p, "Linked portals · " + portals.size(), x + 40, y + 108);
         float at = y + 119;
         if (portals.isEmpty()) {
-            p.mid("Walk through a portal and it shows up here.", x + 20, at + 14, 12, Paint.INK3, Paint.Weight.LIGHT);
+            p.mid("Walk through a portal and it shows up here.", x + 20, at + 14, 12, Style.ink3(), Paint.Weight.LIGHT);
             at += 30;
         }
         for (int i = 0; i < Math.min(3, portals.size()); i++) {
             RouteSession.Portal portal = portals.get(i);
             String id = "portal:" + i;
             SideParts.rowBackground(this.screen, p, id, x, at, w, 42, false);
-            SideParts.disc(p, x + 33, at + 21, 14, Paint.PURPLE, "portal", 14);
-            p.mid(p.fit(portal.name(), 14, Paint.Weight.MEDIUM, w - 130), x + 58, at + 13, 14, Paint.INK, Paint.Weight.MEDIUM);
+            SideParts.disc(p, x + 33, at + 21, 14, Style.portal(), "portal", 14);
+            p.mid(p.fit(portal.name(), 14, Paint.Weight.MEDIUM, w - 130), x + 58, at + 13, 14, Style.ink(), Paint.Weight.MEDIUM);
             String left = AtlasScreen.number(portal.overworld().getX()) + " · " + AtlasScreen.number(portal.overworld().getZ());
-            float lw = p.mid(left, x + 58, at + 30, 11.5F, Paint.INK3, Paint.Weight.LIGHT);
-            float aw = p.mid(" ⇄ ", x + 58 + lw, at + 30, 11.5F, Paint.PURPLE, Paint.Weight.MEDIUM);
+            float lw = p.mid(left, x + 58, at + 30, 11.5F, Style.ink3(), Paint.Weight.LIGHT);
+            float aw = p.mid(" ⇄ ", x + 58 + lw, at + 30, 11.5F, Style.portal(), Paint.Weight.MEDIUM);
             p.mid(AtlasScreen.number(portal.nether().getX()) + " · " + AtlasScreen.number(portal.nether().getZ()), x + 58 + lw + aw,
-                    at + 30, 11.5F, Paint.INK3, Paint.Weight.LIGHT);
-            p.round(x + w - 51, at + 12, 30, 18, 9, 0x248E3FE0);
-            p.mid("÷ 8", x + w - 36, at + 21, 11, 0xFF6E2BB5, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+                    at + 30, 11.5F, Style.ink3(), Paint.Weight.LIGHT);
+            p.round(x + w - 51, at + 12, 30, 18, 9, Style.portal(0.14F));
+            p.mid("÷ 8", x + w - 36, at + 21, 11, Style.portalText(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
             this.screen.hits.add(id, x, at, w, 42).click(() -> {
                 this.screen.showDimension(Level.NETHER);
                 this.screen.camera.center(portal.nether().getX() + 0.5, portal.nether().getZ() + 0.5);
@@ -80,56 +80,56 @@ final class NetherView extends View {
             String id = "nether-row:" + waypoint.id();
             SideParts.rowBackground(this.screen, p, id, x, at, w, 40, waypoint.id().equals(this.screen.selected));
             SideParts.disc(p, x + 33, at + 20, 13, waypoint.color(), SideParts.listIcon(waypoint), 13);
-            p.mid(p.fit(waypoint.name(), 14, Paint.Weight.MEDIUM, w - 130), x + 58, at + 20, 14, Paint.INK, Paint.Weight.MEDIUM);
+            p.mid(p.fit(waypoint.name(), 14, Paint.Weight.MEDIUM, w - 130), x + 58, at + 20, 14, Style.ink(), Paint.Weight.MEDIUM);
             Double distance = this.screen.distanceTo(waypoint.pos(), waypoint.dim());
             if (distance != null) {
-                p.mid(AtlasScreen.meters(distance), x + w - 17, at + 20, 12, Paint.INK2, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+                p.mid(AtlasScreen.meters(distance), x + w - 17, at + 20, 12, Style.ink2(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
             }
             this.screen.hits.add(id, x, at, w, 40).click(() -> this.screen.select(waypoint, true))
                     .rightClick((a, b) -> this.screen.waypointMenu(a, b, waypoint));
             at += 40;
         }
         if (waypoints.isEmpty()) {
-            p.mid("Right-click the map to add one.", x + 20, at + 10, 12, Paint.INK3, Paint.Weight.LIGHT);
+            p.mid("Right-click the map to add one.", x + 20, at + 10, 12, Style.ink3(), Paint.Weight.LIGHT);
         }
     }
 
     private void routeCard(Paint p, RouteSession route, float x, float y, float w, float h) {
-        p.shadow(x, y, w, h, 14, 3, 12, 0x1F000000);
-        p.round(x, y, w, h, 14, Paint.WHITE);
+        p.shadow(x, y, w, h, 14, Style.Elevation.CARD);
+        p.round(x, y, w, h, 14, Style.card());
         RouteSession.Stop target = route.stops().get(route.stops().size() - 1);
-        p.mid(p.fit(target.name(), 17, Paint.Weight.LIGHT, w - 110), x + 14, y + 26, 17, Paint.INK, Paint.Weight.LIGHT);
+        p.mid(p.fit(target.name(), 17, Paint.Weight.LIGHT, w - 110), x + 14, y + 26, 17, Style.ink(), Paint.Weight.LIGHT);
         String eta = "ETA " + AtlasScreen.clock(route.totalSeconds());
         float ew = p.textWidth(eta, 12, Paint.Weight.MEDIUM) + 22;
-        p.round(x + w - 14 - ew, y + 14, ew, 24, 12, 0x1F3D99F6);
-        p.mid(eta, x + w - 14 - ew / 2, y + 26, 12, Paint.SELECTED_TEXT, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+        p.round(x + w - 14 - ew, y + 14, ew, 24, 12, Style.accent(0.12F));
+        p.mid(eta, x + w - 14 - ew / 2, y + 26, 12, Style.accentText(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         float at = y + 48;
         List<RouteSession.Segment> segments = route.legs().stream().flatMap(leg -> leg.segments().stream()).toList();
         int shown = Math.max(1, (int) ((h - 92) / 44));
         for (int i = 0; i < Math.min(shown, segments.size()); i++) {
             RouteSession.Segment segment = segments.get(i);
-            int color = segment.portal() ? Paint.PURPLE : i == segments.size() - 1 ? target.color() : Paint.BLUE;
+            int color = segment.portal() ? Style.portal() : i == segments.size() - 1 ? target.color() : Style.accent();
             SideParts.disc(p, x + 27, at + 16, 14, color, segment.portal() ? "portal" : "walk", 15);
             if (i + 1 < Math.min(shown, segments.size())) {
                 for (float dash = at + 33; dash < at + 43; dash += 5) {
-                    p.rect(x + 26.2F, dash, 1.6F, 3, 0x803D99F6);
+                    p.rect(x + 26.2F, dash, 1.6F, 3, Style.accent(0.5F));
                 }
             }
-            p.mid(p.fit(segment.title(), 14, Paint.Weight.MEDIUM, w - 100), x + 52, at + 9, 14, Paint.INK, Paint.Weight.MEDIUM);
-            p.mid(segment.detail(), x + 52, at + 26, 12, Paint.INK3, Paint.Weight.LIGHT);
-            p.mid(AtlasScreen.clock(segment.seconds()), x + w - 14, at + 9, 12, Paint.INK2, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+            p.mid(p.fit(segment.title(), 14, Paint.Weight.MEDIUM, w - 100), x + 52, at + 9, 14, Style.ink(), Paint.Weight.MEDIUM);
+            p.mid(segment.detail(), x + 52, at + 26, 12, Style.ink3(), Paint.Weight.LIGHT);
+            p.mid(AtlasScreen.clock(segment.seconds()), x + w - 14, at + 9, 12, Style.ink2(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
             at += 44;
         }
         double saved = route.directSeconds() - route.totalSeconds();
         if (saved > 30) {
             float bottom = y + h;
-            p.rect(x + 14, bottom - 50, w - 28, 1, 0x14000000);
-            p.icon("bolt", x + 14, bottom - 36, 13, Paint.GREEN, 2);
+            p.rect(x + 14, bottom - 50, w - 28, 1, Style.divider());
+            p.icon("bolt", x + 14, bottom - 36, 13, Style.success(), 2);
             String amount = saved >= 90 ? Math.round(saved / 60) + " min" : Math.round(saved) + " s";
-            float lead = p.mid("Saves about ", x + 36, bottom - 34, 12, Paint.INK2, Paint.Weight.LIGHT);
-            float bold = p.mid(amount, x + 36 + lead, bottom - 34, 12, Paint.INK, Paint.Weight.MEDIUM);
-            p.mid(" against walking it", x + 36 + lead + bold, bottom - 34, 12, Paint.INK2, Paint.Weight.LIGHT);
-            p.mid("in the Overworld", x + 36, bottom - 18, 12, Paint.INK2, Paint.Weight.LIGHT);
+            float lead = p.mid("Saves about ", x + 36, bottom - 34, 12, Style.ink2(), Paint.Weight.LIGHT);
+            float bold = p.mid(amount, x + 36 + lead, bottom - 34, 12, Style.ink(), Paint.Weight.MEDIUM);
+            p.mid(" against walking it", x + 36 + lead + bold, bottom - 34, 12, Style.ink2(), Paint.Weight.LIGHT);
+            p.mid("in the Overworld", x + 36, bottom - 18, 12, Style.ink2(), Paint.Weight.LIGHT);
         }
     }
 
@@ -137,12 +137,12 @@ final class NetherView extends View {
         boolean baritone = W2Services.hasBaritone();
         String text = baritone ? "Baritone ready" : "Guide only";
         float cw = p.textWidth(text, 13, Paint.Weight.LIGHT) + 34;
-        p.round(x + 14, y + 3, cw, 28, 14, baritone ? 0x2A1FA463 : 0x14000000);
-        p.circle(x + 28, y + 17, 3.5F, baritone ? Paint.GREEN : Paint.INK3);
-        p.mid(text, x + 37, y + 17, 13, baritone ? 0xFF127A48 : Paint.INK2, Paint.Weight.LIGHT);
+        p.round(x + 14, y + 3, cw, 28, 14, baritone ? Style.success(0.16F) : Style.wash(0.08F));
+        p.circle(x + 28, y + 17, 3.5F, baritone ? Style.success() : Style.ink3());
+        p.mid(text, x + 37, y + 17, 13, baritone ? Style.successText() : Style.ink2(), Paint.Weight.LIGHT);
         if (!route.isEmpty()) {
             this.screen.widgets.button(p, "nether-go", x + w - 89, y, 75, 34, route.isGoing() ? "stop" : "play",
-                    route.isGoing() ? "Stop" : "Go", route.isGoing() ? Paint.RED : Paint.BLUE, Paint.WHITE, () -> {
+                    route.isGoing() ? "Stop" : "Go", route.isGoing() ? Style.danger() : Style.accent(), Style.onAccent(), () -> {
                         if (route.isGoing()) {
                             route.stop();
                         } else if (!route.go() && route.problem() != null) {
@@ -166,10 +166,10 @@ final class NetherView extends View {
         float lw = p.textWidth(lead, 13, Paint.Weight.MEDIUM);
         float total = 36 + lw + 6 + p.textWidth(rest, 13, Paint.Weight.LIGHT) + 14;
         float left = x + (w - total) / 2;
-        p.round(left, y + 16, total, 30, 15, 0xC714141E, 1, 0x33FFFFFF);
-        p.icon("layers", left + 13, y + 24, 14, Paint.WHITE, 2);
-        p.mid(lead, left + 34, y + 31, 13, Paint.WHITE, Paint.Weight.MEDIUM);
-        p.mid(rest, left + 40 + lw, y + 31, 13, 0xD9FFFFFF, Paint.Weight.LIGHT);
+        p.round(left, y + 16, total, 30, 15, Style.darkFill(0.78F), 1, Style.onDark(0.2F));
+        p.icon("layers", left + 13, y + 24, 14, Style.onAccent(), 2);
+        p.mid(lead, left + 34, y + 31, 13, Style.onAccent(), Paint.Weight.MEDIUM);
+        p.mid(rest, left + 40 + lw, y + 31, 13, Style.onDark(0.85F), Paint.Weight.LIGHT);
 
         this.routePill(p);
         this.inset(p, x + 16, y + h - INSET_H - 50);
@@ -188,9 +188,9 @@ final class NetherView extends View {
                 float tw = p.textWidth(text, 12, Paint.Weight.MEDIUM) + 18;
                 float cx = this.screen.map.sx(mid[0] + 0.5);
                 float cy = this.screen.map.sy(mid[1] + 0.5);
-                p.shadow(cx - tw / 2, cy - 11, tw, 22, 11, 2, 7, 0x55000000);
-                p.round(cx - tw / 2, cy - 11, tw, 22, 11, Paint.BLUE);
-                p.mid(text, cx, cy, 12, Paint.WHITE, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+                p.shadow(cx - tw / 2, cy - 11, tw, 22, 11, Style.Elevation.CARD);
+                p.round(cx - tw / 2, cy - 11, tw, 22, 11, Style.accent());
+                p.mid(text, cx, cy, 12, Style.onAccent(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
                 return;
             }
         }
@@ -218,11 +218,11 @@ final class NetherView extends View {
             span = Math.max(240, Math.max(maxX - minX, (maxZ - minZ) * INSET_W / INSET_H) * 1.5);
         }
         double zoom = INSET_W / span;
-        p.shadow(x, y, INSET_W, INSET_H, 14, 8, 26, 0x80000000);
-        p.round(x - 3, y - 3, INSET_W + 6, INSET_H + 6, 16, 0xE6FFFFFF);
+        p.shadow(x, y, INSET_W, INSET_H, 14, Style.Elevation.POPOVER);
+        p.round(x - 3, y - 3, INSET_W + 6, INSET_H + 6, 16, Style.card(0.9F));
         p.push();
         p.clip(x, y, INSET_W, INSET_H);
-        p.rect(x, y, INSET_W, INSET_H, 0xFF101A2C);
+        p.rect(x, y, INSET_W, INSET_H, Style.voidColor());
         this.overworld(p, x, y, cx, cz, zoom);
         for (RouteSession.Leg leg : this.screen.atlas.route().legs()) {
             for (RouteSession.Segment segment : leg.segments()) {
@@ -234,26 +234,26 @@ final class NetherView extends View {
                         xs[i] = (float) (x + INSET_W / 2 + (segment.points().get(i)[0] - cx) * zoom);
                         ys[i] = (float) (y + INSET_H / 2 + (segment.points().get(i)[1] - cz) * zoom);
                     }
-                    p.polyline(xs, ys, n, 6, 0xE6FFFFFF, 0, 0);
-                    p.polyline(xs, ys, n, 3.5F, Paint.BLUE, 7, 6);
+                    p.polyline(xs, ys, n, 6, Style.card(0.9F), 0, 0);
+                    p.polyline(xs, ys, n, 3.5F, Style.accent(), 7, 6);
                 }
             }
         }
         p.pop();
-        p.round(x + 10, y + 10, 100, 22, 11, 0xEDFFFFFF);
-        p.mid("Overworld · ×8", x + 60, y + 21, 12, Paint.INK, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+        p.round(x + 10, y + 10, 100, 22, 11, Style.card(0.93F));
+        p.mid("Overworld · ×8", x + 60, y + 21, 12, Style.ink(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         for (RouteSession.Portal portal : portals) {
             float ox = (float) (x + INSET_W / 2 + (portal.overworld().getX() - cx) * zoom);
             float oy = (float) (y + INSET_H / 2 + (portal.overworld().getZ() - cz) * zoom);
             float nx = this.screen.map.sx(portal.nether().getX() + 0.5);
             float ny = this.screen.map.sy(portal.nether().getZ() + 0.5);
-            p.polyline(new float[] {ox, nx}, new float[] {oy, ny}, 2, 1.6F, 0xD9D9B8FF, 4, 5);
-            p.circle(ox, oy, 6, Paint.WHITE);
-            p.circle(ox, oy, 4, Paint.PURPLE);
+            p.polyline(new float[] {ox, nx}, new float[] {oy, ny}, 2, 1.6F, com.mentalfrostbyte.jello.ui6.Ui6Color.withAlpha(com.mentalfrostbyte.jello.ui6.Ui6Color.lighten(Style.portal(), 0.6F), 0.85F), 4, 5);
+            p.circle(ox, oy, 6, Style.card());
+            p.circle(ox, oy, 4, Style.portal());
         }
         if (!portals.isEmpty()) {
-            p.round(x + INSET_W + 12, y + 6, 36, 20, 10, 0xEDFFFFFF);
-            p.mid("÷ 8", x + INSET_W + 30, y + 16, 11, Paint.INK, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+            p.round(x + INSET_W + 12, y + 6, 36, 20, 10, Style.card(0.93F));
+            p.mid("÷ 8", x + INSET_W + 30, y + 16, 11, Style.ink(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         }
         this.screen.hits.block("inset", x, y, INSET_W, INSET_H).click(() -> {
             this.screen.showDimension(Level.OVERWORLD);
@@ -298,8 +298,8 @@ final class NetherView extends View {
         float nw = p.textWidth(nether, 13, Paint.Weight.LIGHT);
         float ow = p.textWidth(overworld, 13, Paint.Weight.LIGHT);
         this.screen.widgets.pill(p, left, bottom - 28, nw + ow + 43, 28);
-        p.mid(nether, left + 12, bottom - 14, 13, Paint.INK, Paint.Weight.LIGHT);
-        p.circle(left + 12 + nw + 9.5F, bottom - 14, 1.5F, Paint.INK3);
-        p.mid(overworld, left + 12 + nw + 19, bottom - 14, 13, Paint.INK2, Paint.Weight.LIGHT);
+        p.mid(nether, left + 12, bottom - 14, 13, Style.ink(), Paint.Weight.LIGHT);
+        p.circle(left + 12 + nw + 9.5F, bottom - 14, 1.5F, Style.ink3());
+        p.mid(overworld, left + 12 + nw + 19, bottom - 14, 13, Style.ink2(), Paint.Weight.LIGHT);
     }
 }

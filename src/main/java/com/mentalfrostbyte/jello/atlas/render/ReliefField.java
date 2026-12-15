@@ -22,6 +22,7 @@ public final class ReliefField {
     public final int[] color;
     public final float minY;
     public final float maxY;
+    public final float meanY;
     /**
      * The colours at one pixel a block, for the tops, followed by {@link #PATCH} white rows: sample one of those to draw
      * a plain colour with the same texture, so the whole relief is one mesh.
@@ -47,8 +48,8 @@ public final class ReliefField {
         int[] withPatch = java.util.Arrays.copyOf(pixels, width * cell * (depth * cell + PATCH));
         java.util.Arrays.fill(withPatch, pixels.length, withPatch.length, 0xFFFFFFFF);
         this.surface = AtlasRaster.image(withPatch, width * cell, depth * cell + PATCH);
-        float low = Float.MAX_VALUE;
-        float high = -Float.MAX_VALUE;
+        boolean[] foliage = new boolean[width * depth];
+        boolean[] built = new boolean[width * depth];
         for (int j = 0; j < depth; j++) {
             for (int i = 0; i < width; i++) {
                 int x = x0 + i * cell + cell / 2;
@@ -62,14 +63,33 @@ public final class ReliefField {
                 this.known[n] = true;
                 this.height[n] = chunk.height[column];
                 this.water[n] = (chunk.flags[column] & ChunkData.WATER) != 0;
+                foliage[n] = (chunk.flags[column] & ChunkData.FOLIAGE) != 0;
+                built[n] = (chunk.flags[column] & ChunkData.BUILT) != 0;
                 this.bed[n] = this.height[n] - (this.water[n] ? (chunk.depth[column] & 0xFF) : 0);
                 this.color[n] = pixels[(i * cell + cell / 2) + (j * cell + cell / 2) * width * cell] & 0xFFFFFF;
-                low = Math.min(low, this.height[n]);
-                high = Math.max(high, this.height[n]);
             }
         }
-        this.minY = low == Float.MAX_VALUE ? 60 : low;
-        this.maxY = high == -Float.MAX_VALUE ? 70 : high;
+        this.settle(foliage, built);
+        float[] sorted = new float[width * depth];
+        int count = 0;
+        for (int n = 0; n < sorted.length; n++) {
+            if (this.known[n]) {
+                sorted[count++] = this.height[n];
+            }
+        }
+        java.util.Arrays.sort(sorted, 0, count);
+        // one deep ravine must not turn the whole model into a tall block: the lowest percent is flattened
+        this.minY = count == 0 ? 60 : sorted[count / 100];
+        this.maxY = count == 0 ? 70 : sorted[count - 1];
+        float total = 0;
+        for (int n = 0; n < sorted.length; n++) {
+            if (this.known[n]) {
+                this.height[n] = Math.max(this.minY, this.height[n]);
+                this.bed[n] = Math.max(this.minY, this.bed[n]);
+                total += this.height[n];
+            }
+        }
+        this.meanY = count == 0 ? this.minY : total / count;
         int[] grey = new int[width * depth];
         float range = Math.max(8, this.maxY - this.minY);
         for (int n = 0; n < grey.length; n++) {
@@ -82,6 +102,53 @@ public final class ReliefField {
             }
         }
         this.preview = AtlasRaster.image(grey, width, depth);
+    }
+
+    /**
+     * Turns block columns into terrain: tree tops drop to just above the ground beside them, and the remaining natural
+     * land is smoothed once. Water and built cells keep their height.
+     */
+    private void settle(boolean[] foliage, boolean[] built) {
+        float[] raw = this.height.clone();
+        for (int j = 0; j < this.depth; j++) {
+            for (int i = 0; i < this.width; i++) {
+                int n = i + j * this.width;
+                if (!this.known[n] || !foliage[n]) {
+                    continue;
+                }
+                float ground = Float.MAX_VALUE;
+                for (int oj = Math.max(0, j - 3); oj <= Math.min(this.depth - 1, j + 3); oj++) {
+                    for (int oi = Math.max(0, i - 3); oi <= Math.min(this.width - 1, i + 3); oi++) {
+                        int o = oi + oj * this.width;
+                        if (this.known[o] && !foliage[o]) {
+                            ground = Math.min(ground, raw[o]);
+                        }
+                    }
+                }
+                this.height[n] = Math.min(raw[n], ground == Float.MAX_VALUE ? raw[n] - 5 : ground + 2);
+            }
+        }
+        float[] dropped = this.height.clone();
+        for (int j = 0; j < this.depth; j++) {
+            for (int i = 0; i < this.width; i++) {
+                int n = i + j * this.width;
+                if (this.known[n] && !this.water[n] && !built[n]) {
+                    float sum = 0;
+                    int cells = 0;
+                    for (int oj = Math.max(0, j - 1); oj <= Math.min(this.depth - 1, j + 1); oj++) {
+                        for (int oi = Math.max(0, i - 1); oi <= Math.min(this.width - 1, i + 1); oi++) {
+                            int o = oi + oj * this.width;
+                            if (this.known[o] && !built[o]) {
+                                sum += dropped[o];
+                                cells++;
+                            }
+                        }
+                    }
+                    this.height[n] = sum / cells;
+                }
+                this.bed[n] = this.water[n] ? Math.min(this.bed[n], this.height[n]) : this.height[n];
+            }
+        }
     }
 
     /** Samples around ({@code centreX}, {@code centreZ}), about {@code extent} blocks wide and 0.7 as deep. */

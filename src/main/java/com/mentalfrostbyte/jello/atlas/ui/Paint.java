@@ -26,19 +26,8 @@ public final class Paint implements AutoCloseable {
     public static final float DESIGN_W = 1280;
     public static final float DESIGN_H = 720;
 
-    public static final int BLUE = 0xFF3D99F6;
-    public static final int INK = 0xFF1D1D1F;
-    public static final int INK2 = 0xFF4C4D55;
-    public static final int INK3 = 0xFF62636B;
-    public static final int RED = 0xFFE0524F;
-    public static final int GREEN = 0xFF1FA463;
-    public static final int PURPLE = 0xFF8E3FE0;
-    public static final int ORANGE = 0xFFE88A12;
-    public static final int PINK = 0xFFE8508F;
-    public static final int TEAL = 0xFF14998A;
-    public static final int YELLOW = 0xFFD9A21B;
-    public static final int SELECTED_TEXT = 0xFF1B6FC7;
-    public static final int WHITE = 0xFFFFFFFF;
+    /** An image drawn as it is (a texture tint, not a style colour). */
+    private static final int UNTINTED = 0xFFFFFFFF;
 
     /** Weights the boards use. */
     public enum Weight {
@@ -185,11 +174,12 @@ public final class Paint implements AutoCloseable {
     }
 
     public void round(float x, float y, float w, float h, float r, int color) {
-        this.canvas.roundRect(x * this.k, y * this.k, w * this.k, h * this.k, r * this.k, color);
+        this.canvas.roundRect(x * this.k, y * this.k, w * this.k, h * this.k, Style.corner(w, h, r) * this.k, color);
     }
 
     public void round(float x, float y, float w, float h, float r, int fill, float border, int borderColor) {
-        this.canvas.roundRect(x * this.k, y * this.k, w * this.k, h * this.k, r * this.k, fill, border * this.k, borderColor);
+        this.canvas.roundRect(x * this.k, y * this.k, w * this.k, h * this.k, Style.corner(w, h, r) * this.k, fill,
+                border * this.k, borderColor);
     }
 
     public void circle(float cx, float cy, float r, int color) {
@@ -204,16 +194,17 @@ public final class Paint implements AutoCloseable {
         this.canvas.line(x0 * this.k, y0 * this.k, x1 * this.k, y1 * this.k, width * this.k, color);
     }
 
-    /** A drop shadow like CSS {@code 0 dy blur rgba}. */
-    public void shadow(float x, float y, float w, float h, float r, float dy, float blur, int color) {
-        this.canvas.shadow(x * this.k, y * this.k, w * this.k, h * this.k, r * this.k,
-                new ShadowStyle(0, dy * this.k, blur * this.k, 0, color));
+    /** The style's drop shadow for something floating this high. */
+    public void shadow(float x, float y, float w, float h, float r, Style.Elevation elevation) {
+        ShadowStyle shadow = Style.shadow(elevation);
+        this.canvas.shadow(x * this.k, y * this.k, w * this.k, h * this.k, Style.corner(w, h, r) * this.k,
+                new ShadowStyle(shadow.dx() * this.k, shadow.dy() * this.k, shadow.blur() * this.k, shadow.spread() * this.k,
+                        shadow.color()));
     }
 
-    /** A card over the blurred world. */
-    public void glass(float x, float y, float w, float h, float r, int tintColor, float strength) {
-        this.canvas.glass(x * this.k, y * this.k, w * this.k, h * this.k, r * this.k,
-                new GlassStyle(tintColor, strength, 1.3F, 1.0F, 0.25F, new ShadowStyle(0, 0, 0, 0, 0)));
+    /** A sheet of the style's glass over the blurred world. */
+    public void glass(float x, float y, float w, float h, float r, GlassStyle style) {
+        this.canvas.glass(x * this.k, y * this.k, w * this.k, h * this.k, r * this.k, style);
     }
 
     /** A rectangle shaded from {@code top} to {@code bottom}. */
@@ -356,14 +347,14 @@ public final class Paint implements AutoCloseable {
     // ------------------------------------------------------------------------------------------------ images
 
     public void image(Ui6Texture texture, float x, float y, float w, float h, float r, Ui6Canvas.Fit fit, float opacity) {
-        this.canvas.image(texture, x * this.k, y * this.k, w * this.k, h * this.k, r * this.k, fit,
-                Ui6Color.withAlpha(WHITE, opacity));
+        this.canvas.image(texture, x * this.k, y * this.k, w * this.k, h * this.k, Style.corner(w, h, r) * this.k, fit,
+                Ui6Color.withAlpha(UNTINTED, opacity));
     }
 
     /** A texture stretched exactly over the rectangle, with no smoothing at its edges (for tiles side by side). */
     public void tile(Ui6Texture texture, float x, float y, float w, float h, float u0, float v0, float u1, float v1, float opacity) {
         Mesh mesh = new Mesh(texture);
-        int c = this.tint(Ui6Color.withAlpha(WHITE, opacity));
+        int c = this.tint(Ui6Color.withAlpha(UNTINTED, opacity));
         mesh.quad(this.guiX(x), this.guiY(y), c, u0, v0, this.guiX(x), this.guiY(y + h), c, u0, v1,
                 this.guiX(x + w), this.guiY(y + h), c, u1, v1, this.guiX(x + w), this.guiY(y), c, u1, v0);
         this.mesh(mesh);
@@ -394,12 +385,12 @@ public final class Paint implements AutoCloseable {
     // ------------------------------------------------------------------------------------------------ text
 
     public float textWidth(String text, float size, Weight weight) {
-        return weight.font().width(text, size * this.k) / this.k;
+        return weight.font().width(text, Style.type(size) * this.k) / this.k;
     }
 
     /** Text whose line box starts at {@code y}; returns its width. */
     public float text(String text, float x, float y, float size, int color, Weight weight, Ui6Canvas.Align align) {
-        return this.canvas.text(weight.font(), text, x * this.k, y * this.k, size * this.k, color, align) / this.k;
+        return this.canvas.text(weight.font(), text, x * this.k, y * this.k, Style.type(size) * this.k, color, align) / this.k;
     }
 
     /** Text vertically centred on {@code cy}; returns its width. */
@@ -408,7 +399,7 @@ public final class Paint implements AutoCloseable {
     }
 
     public float mid(String text, float x, float cy, float size, int color, Weight weight, Ui6Canvas.Align align) {
-        float h = weight.font().lineHeight(size * this.k) / this.k;
+        float h = weight.font().lineHeight(Style.type(size) * this.k) / this.k;
         return this.text(text, x, cy - h / 2 - size * 0.02F, size, color, weight, align);
     }
 

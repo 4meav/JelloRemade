@@ -159,29 +159,29 @@ final class ReliefView extends View {
     @Override
     void side(Paint p, float x, float y, float w, float h) {
         AtlasSettings settings = this.screen.atlas.settings();
-        SideParts.title(p, x, y, "Relief", "Real heights", 0x1F3D99F6, Paint.SELECTED_TEXT);
+        SideParts.title(p, x, y, "Relief", "Real heights", Style.accent(0.12F), Style.accentText());
         ReliefField field = this.field;
         float boxY = y + 66;
-        p.round(x + 20, boxY, w - 41, 132, 12, 0xFF14161C);
+        p.round(x + 20, boxY, w - 41, 132, 12, Style.voidColor());
         if (field != null && this.preview != null) {
             p.image(this.preview, x + 20, boxY, w - 41, 132, 12, Ui6Canvas.Fit.COVER, 1);
-            p.mid("Y " + Math.round(field.minY), x + 30, boxY + 15, 11, Paint.WHITE, Paint.Weight.MEDIUM);
-            p.mid("Y " + Math.round(field.maxY), x + w - 31, boxY + 15, 11, Paint.WHITE, Paint.Weight.MEDIUM, Ui6Canvas.Align.RIGHT);
+            p.mid("Y " + Math.round(field.minY), x + 30, boxY + 15, 11, Style.card(), Paint.Weight.MEDIUM);
+            p.mid("Y " + Math.round(field.maxY), x + w - 31, boxY + 15, 11, Style.card(), Paint.Weight.MEDIUM, Ui6Canvas.Align.RIGHT);
         }
-        p.round(x + 27, boxY + 116, w - 55, 10, 5, 0x66FFFFFF);
+        p.round(x + 27, boxY + 116, w - 55, 10, 5, Style.card(0.4F));
         p.gradientAcross(x + 29, boxY + 118, w - 59, 6, 0xFF000000, 0xFFFFFFFF);
 
-        p.mid("Height exaggeration", x + 20, y + 221, 13, Paint.INK, Paint.Weight.LIGHT);
-        p.mid("×" + String.format(java.util.Locale.ROOT, "%.1f", settings.exaggeration), x + w - 21, y + 221, 13, Paint.INK,
+        p.mid("Height exaggeration", x + 20, y + 221, 13, Style.ink(), Paint.Weight.LIGHT);
+        p.mid("×" + String.format(java.util.Locale.ROOT, "%.1f", settings.exaggeration), x + w - 21, y + 221, 13, Style.ink(),
                 Paint.Weight.MEDIUM, Ui6Canvas.Align.RIGHT);
         this.screen.widgets.slider(p, "exaggeration", x + 20, y + 238, w - 41, (settings.exaggeration - 0.5F) / 2.5F,
                 v -> settings.exaggeration = Math.round((0.5F + (float) v * 2.5F) * 10) / 10.0F);
 
         int sun = this.sunIndex();
         SideParts.rowBackground(this.screen, p, "sun", x, y + 252, w, 26, false);
-        p.icon("sun", x + 20, y + 258, 14, Paint.INK);
-        p.mid("Sun", x + 44, y + 265, 13, Paint.INK, Paint.Weight.LIGHT);
-        p.mid(SUN_NAMES[sun] + " · " + SUN_FROM[sun], x + w - 21, y + 265, 13, Paint.INK3, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+        p.icon("sun", x + 20, y + 258, 14, Style.ink());
+        p.mid("Sun", x + 44, y + 265, 13, Style.ink(), Paint.Weight.LIGHT);
+        p.mid(SUN_NAMES[sun] + " · " + SUN_FROM[sun], x + w - 21, y + 265, 13, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
         this.screen.hits.add("sun", x, y + 252, w, 26).click(() -> settings.sun = new float[] {0.5F, 0.82F, 0.15F}[sun]);
 
         this.check(p, "shadows", x + 20, y + 293, "Cast shadows", settings.shadows, () -> settings.shadows = !settings.shadows);
@@ -198,8 +198,8 @@ final class ReliefView extends View {
             String id = "peak:" + peak.name() + peak.x() + ":" + peak.z();
             SideParts.rowBackground(this.screen, p, id, x, at, w, 38, false);
             SideParts.disc(p, x + 31, at + 19, 13, peak.color(), peak.icon(), 13);
-            p.mid(p.fit(peak.name(), 14, Paint.Weight.MEDIUM, w - 120), x + 55, at + 19, 14, Paint.INK, Paint.Weight.MEDIUM);
-            p.mid("Y " + AtlasScreen.number(peak.y()), x + w - 17, at + 19, 13, Paint.INK3, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+            p.mid(p.fit(peak.name(), 14, Paint.Weight.MEDIUM, w - 120), x + 55, at + 19, 14, Style.ink(), Paint.Weight.MEDIUM);
+            p.mid("Y " + AtlasScreen.number(peak.y()), x + w - 17, at + 19, 13, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
             this.screen.hits.add(id, x, at, w, 38).click(() -> this.screen.camera.center(peak.x() + 0.5, peak.z() + 0.5));
             at += 38;
         }
@@ -218,7 +218,7 @@ final class ReliefView extends View {
         for (int n = 0; n < field.height.length; n++) {
             if (field.known[n] && field.height[n] == field.maxY) {
                 out.add(new Peak("Summit", field.x0 + n % field.width * field.cell, Math.round(field.maxY) + 1,
-                        field.z0 + n / field.width * field.cell, 0xFF7BA6E8, "mapfold"));
+                        field.z0 + n / field.width * field.cell, Style.accentMuted(), "mapfold"));
                 break;
             }
         }
@@ -232,7 +232,7 @@ final class ReliefView extends View {
 
     private void check(Paint p, String key, float x, float cy, String label, boolean on, Runnable flip) {
         this.screen.widgets.toggle(p, "relief:" + key, x + 34, cy, on);
-        p.mid(label, x + 43, cy, 13, Paint.INK, Paint.Weight.LIGHT);
+        p.mid(label, x + 43, cy, 13, Style.ink(), Paint.Weight.LIGHT);
         this.screen.hits.add("relief:" + key, x, cy - 12, 43 + p.textWidth(label, 13, Paint.Weight.LIGHT), 24).click(flip);
     }
 
@@ -255,7 +255,6 @@ final class ReliefView extends View {
 
         Camera(ReliefField field, float x, float y, float w, float h, float pitch) {
             this.cx = x + w / 2;
-            this.cy = y + h * 0.53F;
             this.centreX = field.x0 + field.width * field.cell / 2.0F;
             this.centreZ = field.z0 + field.depth * field.cell / 2.0F;
             this.base = field.minY;
@@ -268,7 +267,24 @@ final class ReliefView extends View {
             this.sinPitch = (float) Math.sin(tilt);
             float span = field.width * field.cell;
             this.distance = span * 1.7F;
-            this.focal = this.distance * (w * 0.92F) / span;
+            // fit the whole block into the pane, measured looking straight north so the size holds while orbiting
+            float halfWide = span / 2;
+            float halfDeep = field.depth * field.cell / 2.0F;
+            float top = (field.meanY + (field.maxY - field.meanY) * 0.5F - this.base) * this.exaggeration;
+            float right = 0;
+            float high = -Float.MAX_VALUE;
+            float low = Float.MAX_VALUE;
+            for (float corner : new float[] {-halfDeep, halfDeep}) {
+                for (float level : new float[] {-4 * this.exaggeration, top}) {
+                    float depth = Math.max(1, this.distance - (level * this.sinPitch + corner * this.cosPitch));
+                    float up = (level * this.cosPitch - corner * this.sinPitch) / depth;
+                    right = Math.max(right, halfWide / depth);
+                    high = Math.max(high, up);
+                    low = Math.min(low, up);
+                }
+            }
+            this.focal = Math.min(w * 0.45F / right, h * 0.78F / (high - low));
+            this.cy = y + h * 0.53F + this.focal * (high + low) / 2;
         }
 
         /** Writes the screen position and depth of a world point into {@code out[at..at+2]}. */
@@ -289,13 +305,13 @@ final class ReliefView extends View {
     @Override
     void pane(Paint p, float x, float y, float w, float h) {
         this.ensureField();
-        p.gradient(x, y, w, h * 0.55F, 0xFF26406A, 0xFF14233D);
-        p.gradient(x, y + h * 0.55F, w, h * 0.45F, 0xFF14233D, 0xFF0B1424);
+        p.gradient(x, y, w, h * 0.55F, Style.skyTop(), Style.skyMiddle());
+        p.gradient(x, y + h * 0.55F, w, h * 0.45F, Style.skyMiddle(), Style.skyBottom());
         for (float gx = x + 22; gx < x + w; gx += 44) {
-            p.rect(gx, y, 1, h, 0x0AFFFFFF);
+            p.rect(gx, y, 1, h, Style.onDark(0.04F));
         }
         for (float gy = y + 22; gy < y + h; gy += 44) {
-            p.rect(x, gy, w, 1, 0x0AFFFFFF);
+            p.rect(x, gy, w, 1, Style.onDark(0.04F));
         }
         this.input(x, y, w, h);
         // the flat map tips over into the relief
@@ -322,7 +338,7 @@ final class ReliefView extends View {
             p.pop();
         } else {
             p.mid(this.screen.store() == null ? "Nothing explored yet" : "Raising the terrain…", x + w / 2, y + h / 2, 16,
-                    0xCCFFFFFF, Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
+                    Style.onDark(0.8F), Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
         }
         this.overlay(p, x, y, w, h);
     }
@@ -515,17 +531,17 @@ final class ReliefView extends View {
             float tip = by - 22;
             boolean selected = waypoint.id().equals(this.screen.selected);
             if (selected) {
-                p.ring(bx, by, 17, 2, Paint.WHITE);
+                p.ring(bx, by, 17, 2, Style.card());
                 p.ring(bx, by, 20, 3, Ui6Color.withAlpha(waypoint.color(), 0.55F));
             }
-            p.line(bx, by, bx, tip, 2, Paint.WHITE);
+            p.line(bx, by, bx, tip, 2, Style.card());
             float size = selected ? 1.1F : 1;
             p.sprite(Icons.pin(MapPane.glyph(waypoint), waypoint.color() | 0xFF000000, size * p.pixels()),
                     bx - Icons.PIN_TIP_X * size, tip - Icons.PIN_TIP_Y * size, 1);
             if (settings.reliefLabels) {
                 String text = selected ? waypoint.name() + " · Y " + AtlasScreen.number(waypoint.pos().getY()) : waypoint.name();
-                this.screen.widgets.label(p, text, bx + 17, tip - 27, selected ? waypoint.color() | 0xFF000000 : 0xEDFFFFFF,
-                        selected ? Paint.WHITE : Paint.INK);
+                this.screen.widgets.label(p, text, bx + 17, tip - 27, selected ? waypoint.color() | 0xFF000000 : Style.card(0.93F),
+                        selected ? Style.card() : Style.ink());
             }
             this.screen.hits.add("relief-pin:" + waypoint.id(), bx - 16, tip - 40, 32, 44).click(() -> this.screen.selected = waypoint.id())
                     .rightClick((a, b) -> this.screen.waypointMenu(a, b, waypoint));
@@ -533,9 +549,9 @@ final class ReliefView extends View {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && this.screen.dim.equals(this.screen.playerDim()) && field.contains(mc.player.getX(), mc.player.getZ())) {
             camera.project(mc.player.getX(), field.heightAt(mc.player.getX(), mc.player.getZ()) + 2, mc.player.getZ(), v, 0);
-            p.shadow(v[0] - 8, v[1] - 8, 16, 16, 8, 2, 6, 0x80000000);
-            p.circle(v[0], v[1], 8, Paint.WHITE);
-            p.circle(v[0], v[1], 5.5F, Paint.BLUE);
+            p.shadow(v[0] - 8, v[1] - 8, 16, 16, 8, Style.Elevation.CARD);
+            p.circle(v[0], v[1], 8, Style.card());
+            p.circle(v[0], v[1], 5.5F, Style.accent());
         }
     }
 
@@ -543,10 +559,10 @@ final class ReliefView extends View {
         float lead = p.textWidth("3D relief", 13, Paint.Weight.MEDIUM);
         String rest = "· drag to orbit · scroll to zoom";
         float total = 34 + lead + 7 + p.textWidth(rest, 13, Paint.Weight.LIGHT) + 14;
-        p.round(x + 16, y + 16, total, 30, 15, 0xB3101A2C, 1, 0x33FFFFFF);
-        p.icon("cube", x + 29, y + 24, 14, Paint.WHITE, 2);
-        p.mid("3D relief", x + 50, y + 31, 13, Paint.WHITE, Paint.Weight.MEDIUM);
-        p.mid(rest, x + 57 + lead, y + 31, 13, 0xD9FFFFFF, Paint.Weight.LIGHT);
+        p.round(x + 16, y + 16, total, 30, 15, Style.darkFill(0.7F), 1, Style.onDark(0.2F));
+        p.icon("cube", x + 29, y + 24, 14, Style.onAccent(), 2);
+        p.mid("3D relief", x + 50, y + 31, 13, Style.onAccent(), Paint.Weight.MEDIUM);
+        p.mid(rest, x + 57 + lead, y + 31, 13, Style.onDark(0.85F), Paint.Weight.LIGHT);
 
         int sun = this.sunIndex();
         String left = "Pitch " + Math.round(this.pitch) + "° · Yaw " + Math.round((this.yaw % 360 + 360) % 360) + "°";
@@ -554,29 +570,29 @@ final class ReliefView extends View {
         float lw = p.textWidth(left, 13, Paint.Weight.LIGHT);
         float rw = p.textWidth(right, 13, Paint.Weight.LIGHT);
         this.screen.widgets.pill(p, x + 16, y + h - 44, lw + rw + 43, 28);
-        p.mid(left, x + 28, y + h - 30, 13, Paint.INK, Paint.Weight.LIGHT);
-        p.circle(x + 28 + lw + 9.5F, y + h - 30, 1.5F, Paint.INK3);
-        p.mid(right, x + 28 + lw + 19, y + h - 30, 13, Paint.INK2, Paint.Weight.LIGHT);
+        p.mid(left, x + 28, y + h - 30, 13, Style.ink(), Paint.Weight.LIGHT);
+        p.circle(x + 28 + lw + 9.5F, y + h - 30, 1.5F, Style.ink3());
+        p.mid(right, x + 28 + lw + 19, y + h - 30, 13, Style.ink2(), Paint.Weight.LIGHT);
 
         this.screen.map.dimensionToggle(p, x + w - 16, y + 16);
         float bx = x + w - 52;
-        this.screen.widgets.roundButton(p, "btn-layers", bx, y + 62, "layers", Paint.INK,
+        this.screen.widgets.roundButton(p, "btn-layers", bx, y + 62, "layers", Style.ink(),
                 () -> this.screen.show(AtlasScreen.Board.LAYERS));
-        this.screen.widgets.roundButton(p, "btn-timeline", bx, y + 106, "clock", Paint.INK,
+        this.screen.widgets.roundButton(p, "btn-timeline", bx, y + 106, "clock", Style.ink(),
                 () -> this.screen.show(AtlasScreen.Board.TIMELINE));
-        this.screen.widgets.roundButton(p, "btn-poster", bx, y + 150, "camera", Paint.INK,
+        this.screen.widgets.roundButton(p, "btn-poster", bx, y + 150, "camera", Style.ink(),
                 () -> this.screen.show(AtlasScreen.Board.POSTER));
         float top = y + h - 180;
-        this.screen.widgets.roundButton(p, "btn-locate", bx, top, "locate", Paint.BLUE, () -> {
+        this.screen.widgets.roundButton(p, "btn-locate", bx, top, "locate", Style.accent(), () -> {
             this.screen.centreOnPlayer();
             this.yaw = 0;
             this.pitch = PITCH;
         });
-        p.shadow(bx, top + 44, 36, 73, 18, 2, 8, 0x40000000);
-        p.round(bx, top + 44, 36, 73, 18, 0xF0FFFFFF);
-        p.icon("plus", bx + 9, top + 53, 18, Paint.INK, 2);
-        p.rect(bx + 8, top + 80, 20, 1, 0x1A000000);
-        p.icon("minus", bx + 9, top + 90, 18, Paint.INK, 2);
+        p.shadow(bx, top + 44, 36, 73, 18, Style.Elevation.CARD);
+        p.round(bx, top + 44, 36, 73, 18, Style.card(0.94F));
+        p.icon("plus", bx + 9, top + 53, 18, Style.ink(), 2);
+        p.rect(bx + 8, top + 80, 20, 1, Style.divider());
+        p.icon("minus", bx + 9, top + 90, 18, Style.ink(), 2);
         this.screen.hits.add("btn-zoom-in", bx, top + 44, 36, 36).click(() -> this.zoom(1 / 1.3F));
         this.screen.hits.add("btn-zoom-out", bx, top + 81, 36, 36).click(() -> this.zoom(1.3F));
     }

@@ -41,6 +41,8 @@ final class MapPane {
         boolean toggle = true;
         boolean interactive = true;
         boolean route = true;
+        /** The card over the selected waypoint. */
+        boolean callout = true;
         /** Replaces the coordinate pill's second half. */
         @Nullable String coordsTail;
         /** Told where the right-click menu opens. */
@@ -125,11 +127,13 @@ final class MapPane {
         }
         if (options.players) {
             this.players(p, settings);
-            this.pings(p);
         }
         this.me(p);
         if (options.pins) {
-            this.pins(p, settings);
+            this.pins(p, settings, options.callout);
+        }
+        if (options.players) {
+            this.pings(p); // over the pins: a ping has to be read
         }
         this.controls(p, options);
     }
@@ -149,10 +153,10 @@ final class MapPane {
         double step = 64 * this.screen.camera.zoom;
         if (step > 14) {
             for (double gx = Math.floor(this.worldX(this.x) / 64) * 64; this.sx(gx) < this.x + this.w; gx += 64) {
-                p.rect(this.sx(gx), this.y, 1, this.h, 0x0AFFFFFF);
+                p.rect(this.sx(gx), this.y, 1, this.h, Style.onDark(0.04F));
             }
             for (double gz = Math.floor(this.worldZ(this.y) / 64) * 64; this.sy(gz) < this.y + this.h; gz += 64) {
-                p.rect(this.x, this.sy(gz), this.w, 1, 0x0AFFFFFF);
+                p.rect(this.x, this.sy(gz), this.w, 1, Style.onDark(0.04F));
             }
         }
         if (this.screen.textures == null) {
@@ -254,15 +258,20 @@ final class MapPane {
         items.add(new AtlasScreen.Item("plus", "Add waypoint", () -> this.screen.addWaypoint(pos, this.screen.dim)));
         items.add(new AtlasScreen.Item("route", this.screen.atlas.route().isEmpty() ? "Route here" : "Add stop here",
                 () -> this.screen.addStop(new RouteSession.Stop("Stop " + Math.max(1, this.screen.atlas.route().stops().size()),
-                        this.screen.dim, pos, Paint.BLUE))));
+                        this.screen.dim, pos, Style.accent()))));
         if (AtlasParty.active()) {
             items.add(new AtlasScreen.Item("share", "Share with party", () -> {
-                Waypoint waypoint = Waypoint.create("Shared spot", pos, this.screen.dim, Paint.BLUE, WaypointIcons.PIN, Waypoint.Type.MANUAL);
+                Waypoint waypoint = Waypoint.create("Shared spot", pos, this.screen.dim, Style.accent(), WaypointIcons.PIN, Waypoint.Type.MANUAL);
                 this.screen.share(waypoint);
             }));
         }
         items.add(new AtlasScreen.Item("copy", "Copy coordinates", () -> this.screen.copyCoords(pos)));
         this.screen.openMenu(px + 2, py + 2, items);
+    }
+
+    /** Opens the right-click menu over a column, as a click there would (screenshot scenarios). */
+    void openMenuAt(int blockX, int blockZ) {
+        this.contextMenu(this.sx(blockX + 0.5), this.sy(blockZ + 0.5));
     }
 
     void goTo(BlockPos pos) {
@@ -282,15 +291,15 @@ final class MapPane {
             xs[0] = xs[1] = this.sx(gx);
             ys[0] = this.y;
             ys[1] = this.y + this.h;
-            p.polyline(xs, ys, 2, 1, 0x59FFFFFF, 4, 4);
-            p.mid(AtlasScreen.number((int) gx), xs[0] + 4, this.y + 10, 10, 0xE6FFFFFF, Paint.Weight.MEDIUM);
+            p.polyline(xs, ys, 2, 1, Style.onDark(0.35F), 4, 4);
+            p.mid(AtlasScreen.number((int) gx), xs[0] + 4, this.y + 10, 10, Style.card(0.9F), Paint.Weight.MEDIUM);
         }
         for (double gz = Math.ceil(this.worldZ(this.y) / every) * every; this.sy(gz) < this.y + this.h; gz += every) {
             xs[0] = this.x;
             xs[1] = this.x + this.w;
             ys[0] = ys[1] = this.sy(gz);
-            p.polyline(xs, ys, 2, 1, 0x59FFFFFF, 4, 4);
-            p.mid(AtlasScreen.number((int) gz), this.x + 4, ys[0] - 8, 10, 0xE6FFFFFF, Paint.Weight.MEDIUM);
+            p.polyline(xs, ys, 2, 1, Style.onDark(0.35F), 4, 4);
+            p.mid(AtlasScreen.number((int) gz), this.x + 4, ys[0] - 8, 10, Style.card(0.9F), Paint.Weight.MEDIUM);
         }
     }
 
@@ -354,10 +363,10 @@ final class MapPane {
             float ly = this.sy((double) label[1]);
             String name = (String) label[2];
             float width = p.textWidth(name, 12, Paint.Weight.MEDIUM) + 24;
-            p.shadow(lx - width / 2, ly - 11, width, 22, 11, 2, 6, 0x38000000);
-            p.round(lx - width / 2, ly - 11, width, 22, 11, 0xEDFFFFFF);
+            p.shadow(lx - width / 2, ly - 11, width, 22, 11, Style.Elevation.CARD);
+            p.round(lx - width / 2, ly - 11, width, 22, 11, Style.card(0.93F));
             p.circle(lx - width / 2 + 10, ly, 3.5F, (int) label[3]);
-            p.mid(name, lx - width / 2 + 17, ly, 12, Paint.INK, Paint.Weight.MEDIUM);
+            p.mid(name, lx - width / 2 + 17, ly, 12, Style.ink(), Paint.Weight.MEDIUM);
         }
     }
 
@@ -379,8 +388,8 @@ final class MapPane {
                     float cx = this.sx(crossing[0] + 0.5);
                     float cy = this.sy(crossing[1] + 0.5);
                     float tw = p.textWidth("Water", 10, Paint.Weight.MEDIUM) + 12;
-                    p.round(cx - tw / 2, cy - 19, tw, 16, 8, 0xEBFFFFFF);
-                    p.mid("Water", cx, cy - 11, 10, Paint.INK2, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+                    p.round(cx - tw / 2, cy - 19, tw, 16, 8, Style.card(0.92F));
+                    p.mid("Water", cx, cy - 11, 10, Style.ink2(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
                 }
             }
         }
@@ -396,10 +405,10 @@ final class MapPane {
         }
         float dash = dashed ? 11 : 0;
         if (!done && !dashed) {
-            p.polyline(xs, ys, n, 14, 0x3D3D99F6, 0, 0);
+            p.polyline(xs, ys, n, 14, Style.accent(0.24F), 0, 0);
         }
-        p.polyline(xs, ys, n, done ? 6 : 8.5F, done ? 0x99FFFFFF : 0xE6FFFFFF, dash, 9);
-        p.polyline(xs, ys, n, done ? 4 : 6, done ? 0xFF8FB4DC : Paint.BLUE, dash, 9);
+        p.polyline(xs, ys, n, done ? 6 : 8.5F, done ? Style.card(0.6F) : Style.card(0.9F), dash, 9);
+        p.polyline(xs, ys, n, done ? 4 : 6, done ? Style.accentMuted() : Style.accent(), dash, 9);
     }
 
     // ------------------------------------------------------------------------------------------------ people
@@ -427,7 +436,7 @@ final class MapPane {
             for (AbstractClientPlayer other : mc.level.players()) {
                 String name = other.getGameProfile().name();
                 if (other != mc.player && !drawn.contains(name)) {
-                    this.head(p, this.sx(other.getX()), this.sy(other.getZ()), null, Paint.GREEN, name, name);
+                    this.head(p, this.sx(other.getX()), this.sy(other.getZ()), null, Style.success(), name, name);
                 }
             }
         }
@@ -438,9 +447,9 @@ final class MapPane {
             return;
         }
         int px = Math.round(32 * p.pixels());
-        p.shadow(cx - 16, cy - 16, 32, 32, 7, 3, 9, 0x59000000);
+        p.shadow(cx - 16, cy - 16, 32, 32, 7, Style.Elevation.CARD);
         p.sprite(Icons.head(face, color | 0xFF000000, px, id), cx - 16, cy - 16, 1);
-        this.screen.widgets.label(p, label, cx + 20, cy, 0xEDFFFFFF, Paint.INK);
+        this.screen.widgets.label(p, label, cx + 20, cy, Style.card(0.93F), Style.ink());
     }
 
     /** Party pings: three rings spreading from the spot, and who sent it. */
@@ -456,20 +465,20 @@ final class MapPane {
             }
             float cx = this.sx(ping.pos().getX() + 0.5);
             float cy = this.sy(ping.pos().getZ() + 0.5);
-            int color = ping.by() == null ? Paint.BLUE : Paint.GREEN;
+            int color = ping.by() == null ? Style.accent() : Style.success();
             for (int i = 0; i < 3; i++) {
                 float t = ((now - ping.atMillis()) % 2200L) / 2200.0F - i * 0.318F;
                 t -= (float) Math.floor(t);
                 float eased = 1 - (1 - t) * (1 - t);
                 p.ring(cx, cy, 6 + 36 * eased, 3, Ui6Color.withAlpha(color, 0.9F * (1 - t)));
             }
-            p.circle(cx, cy, 6, Paint.WHITE);
+            p.circle(cx, cy, 6, Style.card());
             p.circle(cx, cy, 4, color);
             String text = ping.by() == null ? "You pinged" : ping.byName() + " pinged here";
             float tw = p.textWidth(text, 12, Paint.Weight.MEDIUM) + 18;
-            p.shadow(cx - tw / 2, cy - 49, tw, 22, 11, 2, 7, 0x55000000);
+            p.shadow(cx - tw / 2, cy - 49, tw, 22, 11, Style.Elevation.CARD);
             p.round(cx - tw / 2, cy - 49, tw, 22, 11, color);
-            p.mid(text, cx, cy - 38, 12, Paint.WHITE, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+            p.mid(text, cx, cy - 38, 12, Style.onAccent(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         }
     }
 
@@ -483,8 +492,8 @@ final class MapPane {
         double yaw = Math.toRadians(mc.player.getYRot());
         double facing = Math.atan2(Math.cos(yaw), -Math.sin(yaw));
         Mesh cone = new Mesh();
-        int near = p.tint(0x8C3D99F6);
-        int far = p.tint(0x003D99F6);
+        int near = p.tint(Style.accent(0.55F));
+        int far = p.tint(Style.accent(0F));
         for (int i = 0; i < 8; i++) {
             double a = facing - 0.6 + 1.2 * i / 8;
             double b = facing - 0.6 + 1.2 * (i + 1) / 8;
@@ -493,9 +502,9 @@ final class MapPane {
                     p.guiX(cx + (float) Math.cos(b) * 40), p.guiY(cy + (float) Math.sin(b) * 40), far);
         }
         p.mesh(cone);
-        p.shadow(cx - 9, cy - 9, 18, 18, 9, 2, 7, 0x66000000);
-        p.circle(cx, cy, 9, Paint.WHITE);
-        p.circle(cx, cy, 6, Paint.BLUE);
+        p.shadow(cx - 9, cy - 9, 18, 18, 9, Style.Elevation.CARD);
+        p.circle(cx, cy, 9, Style.card());
+        p.circle(cx, cy, 6, Style.accent());
     }
 
     // ------------------------------------------------------------------------------------------------ pins
@@ -513,7 +522,7 @@ final class MapPane {
         return waypoint.type() == Waypoint.Type.DEATH ? "death" : waypoint.type() == Waypoint.Type.PORTAL ? "portal" : waypoint.icon();
     }
 
-    private void pins(Paint p, AtlasSettings settings) {
+    private void pins(Paint p, AtlasSettings settings, boolean callout) {
         List<Waypoint> list = new ArrayList<>(this.screen.waypoints(this.screen.dim));
         AtlasPartyFeed feed = AtlasParty.current();
         if (feed != null && feed.connected() && settings.waypoints) {
@@ -547,7 +556,9 @@ final class MapPane {
         }
         if (selected != null) {
             this.pin(p, selected, true, labels);
-            this.callout(p, selected);
+            if (callout) {
+                this.callout(p, selected);
+            }
         }
     }
 
@@ -561,7 +572,7 @@ final class MapPane {
         boolean hover = this.screen.hits.hover(id);
         float size = this.screen.widgets.ease(id, "size", selected || hover ? 1.1F : 1.0F);
         if (selected) {
-            p.ring(cx, cy, 17, 2, Paint.WHITE);
+            p.ring(cx, cy, 17, 2, Style.card());
             p.ring(cx, cy, 20, 3, Ui6Color.withAlpha(waypoint.color(), 0.55F));
         }
         float unit = size * p.pixels();
@@ -581,7 +592,7 @@ final class MapPane {
             }
         }
         labels.add(pick);
-        this.screen.widgets.label(p, text, pick.x(), ly, deep ? waypoint.color() | 0xFF000000 : 0xEDFFFFFF, deep ? Paint.WHITE : Paint.INK);
+        this.screen.widgets.label(p, text, pick.x(), ly, deep ? waypoint.color() | 0xFF000000 : Style.card(0.93F), deep ? Style.card() : Style.ink());
         this.screen.hits.add(id, cx - 16, cy - 40, 32, 42).click(() -> this.screen.selected = waypoint.id())
                 .rightClick((a, b) -> this.screen.waypointMenu(a, b, waypoint));
     }
@@ -603,44 +614,44 @@ final class MapPane {
         p.alpha(Math.min(1, t * 1.3F));
         p.scaleAbout(0.9F + 0.1F * t, cx, below ? top : top + h);
         this.screen.hits.block("callout", left, top, w, h);
-        p.shadow(left, top, w, h, 14, 10, 30, 0x55000000);
-        p.round(left, top, w, h, 14, 0xF7FFFFFF);
+        p.shadow(left, top, w, h, 14, Style.Elevation.POPOVER);
+        p.round(left, top, w, h, 14, Style.card(0.97F));
         if (below) {
-            p.triangle(cx - 8, top + 0.5F, cx, top - 8, cx + 8, top + 0.5F, 0xF7FFFFFF);
+            p.triangle(cx - 8, top + 0.5F, cx, top - 8, cx + 8, top + 0.5F, Style.card(0.97F));
         } else {
-            p.triangle(cx - 8, top + h - 0.5F, cx + 8, top + h - 0.5F, cx, top + h + 8, 0xF7FFFFFF);
+            p.triangle(cx - 8, top + h - 0.5F, cx + 8, top + h - 0.5F, cx, top + h + 8, Style.card(0.97F));
         }
         p.circle(left + 22, top + 25, 6, waypoint.color() | 0xFF000000);
         String dimension = com.mentalfrostbyte.jello.waypoint.impl.DimensionMath.displayName(waypoint.dim());
         float chipW = p.textWidth(dimension, 11, Paint.Weight.LIGHT) + 14;
-        p.round(left + w - 14 - chipW, top + 16, chipW, 18, 9, 0x12000000);
-        p.mid(dimension, left + w - 14 - chipW / 2, top + 25, 11, Paint.INK2, Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
-        p.mid(p.fit(waypoint.name(), 20, Paint.Weight.LIGHT, w - chipW - 60), left + 36, top + 25, 20, Paint.INK, Paint.Weight.LIGHT);
+        p.round(left + w - 14 - chipW, top + 16, chipW, 18, 9, Style.wash(0.07F));
+        p.mid(dimension, left + w - 14 - chipW / 2, top + 25, 11, Style.ink2(), Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
+        p.mid(p.fit(waypoint.name(), 20, Paint.Weight.LIGHT, w - chipW - 60), left + 36, top + 25, 20, Style.ink(), Paint.Weight.LIGHT);
         Double distance = this.screen.distanceTo(waypoint.pos(), waypoint.dim());
         float at = left + 16;
         if (distance != null) {
-            p.icon("pinline", at, top + 49, 12, Paint.INK2);
+            p.icon("pinline", at, top + 49, 12, Style.ink2());
             at += 17;
-            at += p.mid(AtlasScreen.meters(distance), at, top + 55, 14, Paint.INK2, Paint.Weight.LIGHT) + 14;
-            p.icon("clock", at, top + 49, 12, Paint.INK2);
+            at += p.mid(AtlasScreen.meters(distance), at, top + 55, 14, Style.ink2(), Paint.Weight.LIGHT) + 14;
+            p.icon("clock", at, top + 49, 12, Style.ink2());
             at += 17;
             at += p.mid("~" + AtlasScreen.clock(distance / com.mentalfrostbyte.jello.atlas.route.RoutePlanner.WALK), at, top + 55, 14,
-                    Paint.INK2, Paint.Weight.LIGHT) + 14;
+                    Style.ink2(), Paint.Weight.LIGHT) + 14;
         }
         if (waypoint.yKnown()) {
-            p.mid("Y " + AtlasScreen.number(waypoint.pos().getY()), at, top + 55, 14, Paint.INK2, Paint.Weight.LIGHT);
+            p.mid("Y " + AtlasScreen.number(waypoint.pos().getY()), at, top + 55, 14, Style.ink2(), Paint.Weight.LIGHT);
         }
         boolean going = W2Services.isActiveGoal(waypoint);
         float bw = this.screen.widgets.button(p, "callout-go", left + 14, top + 70, 30, going ? "stop" : "play",
                 going ? "Stop" : waypoint.type() == Waypoint.Type.DEATH ? "Go back" : "Go here",
-                going ? Paint.RED : Paint.BLUE, Paint.WHITE, () -> this.screen.goTo(waypoint));
+                going ? Style.danger() : Style.accent(), Style.card(), () -> this.screen.goTo(waypoint));
         float mx = left + 14 + bw + 8;
         boolean hover = this.screen.hits.hover("callout-more");
-        p.circle(mx + 15, top + 85, 15, hover ? 0x22000000 : 0x12000000);
-        p.icon("more", mx + 7, top + 77, 16, Paint.INK);
+        p.circle(mx + 15, top + 85, 15, hover ? Style.wash(0.13F) : Style.wash(0.07F));
+        p.icon("more", mx + 7, top + 77, 16, Style.ink());
         this.screen.hits.add("callout-more", mx, top + 70, 30, 30).click(() -> this.screen.waypointMenu(mx, top + 104, waypoint));
         p.mid(AtlasScreen.number(waypoint.pos().getX()) + " · " + AtlasScreen.number(waypoint.pos().getZ()), left + w - 14, top + 86,
-                11, Paint.INK3, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+                11, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
         p.pop();
     }
 
@@ -654,26 +665,36 @@ final class MapPane {
         }
         if (options.buttons) {
             float bx = right - 36;
-            widgets.roundButton(p, "btn-layers", bx, this.y + 62, "layers", Paint.INK, () -> this.screen.show(AtlasScreen.Board.LAYERS));
-            widgets.roundButton(p, "btn-timeline", bx, this.y + 106, "clock", Paint.INK, () -> this.screen.show(AtlasScreen.Board.TIMELINE));
-            widgets.roundButton(p, "btn-poster", bx, this.y + 150, "camera", Paint.INK, () -> this.screen.show(AtlasScreen.Board.POSTER));
-            widgets.roundButton(p, "btn-route", bx, this.y + 194, "route", Paint.BLUE, () -> this.screen.show(AtlasScreen.Board.ROUTE));
+            widgets.roundButton(p, "btn-layers", bx, this.y + 62, "layers", Style.ink(), () -> this.screen.show(AtlasScreen.Board.LAYERS));
+            widgets.roundButton(p, "btn-timeline", bx, this.y + 106, "clock", Style.ink(), () -> this.screen.show(AtlasScreen.Board.TIMELINE));
+            widgets.roundButton(p, "btn-poster", bx, this.y + 150, "camera", Style.ink(), () -> this.screen.show(AtlasScreen.Board.POSTER));
+            // north is always up
+            float cx = bx + 18;
+            float cy = this.y + 208;
+            p.shadow(bx, cy - 18, 36, 36, 18, Style.Elevation.CARD);
+            p.circle(cx, cy, 18, Style.card(0.94F));
+            p.triangle(cx, cy - 8.25F, cx + 2.9F, cy, cx - 2.9F, cy, Style.danger());
+            p.triangle(cx, cy + 8.25F, cx - 2.9F, cy, cx + 2.9F, cy, Style.ink3());
+            p.circle(cx, cy, 1.3F, Style.card());
+            if (!this.screen.atlas.route().isEmpty()) {
+                widgets.roundButton(p, "btn-route", bx, this.y + 234, "route", Style.accent(), () -> this.screen.show(AtlasScreen.Board.ROUTE));
+            }
         }
         if (options.zoom) {
             float bx = right - 36;
             float top = this.y + this.h - 180;
-            widgets.roundButton(p, "btn-locate", bx, top, "locate", Paint.BLUE, this.screen::centreOnPlayer);
-            p.shadow(bx, top + 44, 36, 73, 18, 2, 8, 0x40000000);
-            p.round(bx, top + 44, 36, 73, 18, 0xF0FFFFFF);
+            widgets.roundButton(p, "btn-locate", bx, top, "locate", Style.accent(), this.screen::centreOnPlayer);
+            p.shadow(bx, top + 44, 36, 73, 18, Style.Elevation.CARD);
+            p.round(bx, top + 44, 36, 73, 18, Style.card(0.94F));
             if (this.screen.hits.hover("btn-zoom-in")) {
-                p.circle(bx + 18, top + 62, 17, 0x14000000);
+                p.circle(bx + 18, top + 62, 17, Style.wash(0.08F));
             }
             if (this.screen.hits.hover("btn-zoom-out")) {
-                p.circle(bx + 18, top + 99, 17, 0x14000000);
+                p.circle(bx + 18, top + 99, 17, Style.wash(0.08F));
             }
-            p.icon("plus", bx + 9, top + 53, 18, Paint.INK, 2);
-            p.rect(bx + 8, top + 80, 20, 1, 0x1A000000);
-            p.icon("minus", bx + 9, top + 90, 18, Paint.INK, 2);
+            p.icon("plus", bx + 9, top + 53, 18, Style.ink(), 2);
+            p.rect(bx + 8, top + 80, 20, 1, Style.divider());
+            p.icon("minus", bx + 9, top + 90, 18, Style.ink(), 2);
             this.screen.hits.add("btn-zoom-in", bx, top + 44, 36, 36).click(() -> this.screen.camera.zoomAt(1.5, 0, 0));
             this.screen.hits.add("btn-zoom-out", bx, top + 81, 36, 36).click(() -> this.screen.camera.zoomAt(1 / 1.5, 0, 0));
         }
@@ -692,12 +713,12 @@ final class MapPane {
         boolean threeD = this.screen.board() == AtlasScreen.Board.RELIEF;
         this.screen.widgets.pill(p, left, top, w, 36);
         float at = this.screen.widgets.ease("toggle3d", "at", threeD ? 1 : 0);
-        p.shadow(left + 3 + at * 57, top + 3, 57, 30, 15, 1, 4, 0x30000000);
-        p.round(left + 3 + at * 57, top + 3, 57, 30, 15, Paint.WHITE);
-        p.icon("square", left + 14, top + 11.5F, 13, threeD ? Paint.INK2 : Paint.INK, 2);
-        p.mid("2D", left + 32, top + 18, 13, threeD ? Paint.INK2 : Paint.INK, Paint.Weight.MEDIUM);
-        p.icon("cube", left + 71, top + 11.5F, 13, threeD ? Paint.INK : Paint.INK2, 2);
-        p.mid("3D", left + 89, top + 18, 13, threeD ? Paint.INK : Paint.INK2, Paint.Weight.MEDIUM);
+        p.shadow(left + 3 + at * 57, top + 3, 57, 30, 15, Style.Elevation.KNOB);
+        p.round(left + 3 + at * 57, top + 3, 57, 30, 15, Style.card());
+        p.icon("square", left + 14, top + 11.5F, 13, threeD ? Style.ink2() : Style.ink(), 2);
+        p.mid("2D", left + 32, top + 18, 13, threeD ? Style.ink2() : Style.ink(), Paint.Weight.MEDIUM);
+        p.icon("cube", left + 71, top + 11.5F, 13, threeD ? Style.ink() : Style.ink2(), 2);
+        p.mid("3D", left + 89, top + 18, 13, threeD ? Style.ink() : Style.ink2(), Paint.Weight.MEDIUM);
         this.screen.hits.add("to2d", left, top, 60, 36).click(() -> {
             if (this.screen.board() == AtlasScreen.Board.RELIEF) {
                 this.screen.flat();
@@ -728,9 +749,9 @@ final class MapPane {
         float restW = p.textWidth(rest, 13, Paint.Weight.LIGHT);
         float w = positionW + restW + 43;
         this.screen.widgets.pill(p, left, bottom - 28, w, 28);
-        p.mid(position, left + 12, bottom - 14, 13, Paint.INK, Paint.Weight.LIGHT);
-        p.circle(left + 12 + positionW + 9.5F, bottom - 14, 1.5F, Paint.INK3);
-        p.mid(rest, left + 12 + positionW + 19, bottom - 14, 13, Paint.INK2, Paint.Weight.LIGHT);
+        p.mid(position, left + 12, bottom - 14, 13, Style.ink(), Paint.Weight.LIGHT);
+        p.circle(left + 12 + positionW + 9.5F, bottom - 14, 1.5F, Style.ink3());
+        p.mid(rest, left + 12 + positionW + 19, bottom - 14, 13, Style.ink2(), Paint.Weight.LIGHT);
     }
 
     private String describe(int bx, int bz) {
@@ -758,10 +779,10 @@ final class MapPane {
         double magnitude = Math.pow(10, Math.floor(Math.log10(wanted)));
         double metres = wanted / magnitude >= 5 ? 5 * magnitude : wanted / magnitude >= 2 ? 2 * magnitude : magnitude;
         float length = (float) (metres * zoom);
-        p.rect(right - length, bottom - 1, length, 2, Paint.WHITE);
-        p.rect(right - length, bottom - 7, 2, 7, Paint.WHITE);
-        p.rect(right - 2, bottom - 7, 2, 7, Paint.WHITE);
+        p.rect(right - length, bottom - 1, length, 2, Style.card());
+        p.rect(right - length, bottom - 7, 2, 7, Style.card());
+        p.rect(right - 2, bottom - 7, 2, 7, Style.card());
         String label = metres >= 1000 ? Math.round(metres / 1000) + " km" : Math.round(metres) + " m";
-        p.mid(label, right, bottom - 14, 12, Paint.WHITE, Paint.Weight.MEDIUM, Ui6Canvas.Align.RIGHT);
+        p.mid(label, right, bottom - 14, 12, Style.onAccent(), Paint.Weight.MEDIUM, Ui6Canvas.Align.RIGHT);
     }
 }

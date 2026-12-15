@@ -74,8 +74,8 @@ final class RouteView extends View {
     void side(Paint p, float x, float y, float w, float h) {
         RouteSession route = this.screen.atlas.route();
         int count = route.stops().size();
-        SideParts.title(p, x, y, "Route", count == 0 ? "No stops" : count + (count == 1 ? " stop" : " stops"), 0x1F3D99F6,
-                Paint.SELECTED_TEXT);
+        SideParts.title(p, x, y, "Route", count == 0 ? "No stops" : count + (count == 1 ? " stop" : " stops"), Style.accent(0.12F),
+                Style.accentText());
         float top = y + 67;
         Waypoint death = death();
         if (death != null) {
@@ -93,16 +93,16 @@ final class RouteView extends View {
     }
 
     private void deathCard(Paint p, Waypoint death, float x, float y, float w) {
-        p.round(x, y, w, 70, 14, 0x1FE0524F, 1, 0x66E0524F);
-        SideParts.disc(p, x + 27, y + 35, 15, Paint.RED, "skull", 15);
+        p.round(x, y, w, 70, 14, Style.danger(0.12F), 1, Style.danger(0.4F));
+        SideParts.disc(p, x + 27, y + 35, 15, Style.danger(), "skull", 15);
         String time = death.name().startsWith("Death ") ? "You died " + death.name().substring(6) : death.name();
-        p.mid(time, x + 54, y + 19, 14, Paint.INK, Paint.Weight.MEDIUM);
+        p.mid(time, x + 54, y + 19, 14, Style.ink(), Paint.Weight.MEDIUM);
         Double distance = this.screen.distanceTo(death.pos(), death.dim());
         String away = distance == null ? "in the " + com.mentalfrostbyte.jello.waypoint.impl.DimensionMath.displayName(death.dim())
                 : AtlasScreen.meters(distance) + " from you";
-        p.mid(away + " · your", x + 54, y + 36, 11.5F, Paint.INK2, Paint.Weight.LIGHT);
-        p.mid("items are there", x + 54, y + 51, 11.5F, Paint.INK2, Paint.Weight.LIGHT);
-        this.screen.widgets.button(p, "route-back", x + w - 90, y + 20, 77, 30, null, "Go back", Paint.RED, Paint.WHITE, () -> {
+        p.mid(away + " · your", x + 54, y + 36, 11.5F, Style.ink2(), Paint.Weight.LIGHT);
+        p.mid("items are there", x + 54, y + 51, 11.5F, Style.ink2(), Paint.Weight.LIGHT);
+        this.screen.widgets.button(p, "route-back", x + w - 90, y + 20, 77, 30, null, "Go back", Style.danger(), Style.onAccent(), () -> {
             GotoHandle handle = AutoWaypoints.goBack(death);
             this.screen.toast(handle.accepted() ? (W2Services.hasBaritone() ? "Going back" : "Guiding back")
                     : String.valueOf(handle.failureReason()));
@@ -121,7 +121,7 @@ final class RouteView extends View {
         p.clip(x, top, w, height);
         float at = top - this.scroll;
         if (stops.isEmpty()) {
-            p.mid("Right-click the map to add a stop.", x + 20, at + 14, 13, Paint.INK3, Paint.Weight.LIGHT);
+            p.mid("Right-click the map to add a stop.", x + 20, at + 14, 13, Style.ink3(), Paint.Weight.LIGHT);
             at += 30;
         }
         for (int i = 0; i < stops.size(); i++) {
@@ -135,15 +135,15 @@ final class RouteView extends View {
         }
         if (this.dragging > 0 && this.dragging < stops.size()) {
             float row = at + this.dragging * (ROW + LEG) + this.dragY - this.dragStart;
-            p.shadow(x + 10, row, w - 20, ROW, 12, 4, 14, 0x40000000);
-            p.round(x + 10, row, w - 20, ROW, 12, Paint.WHITE);
+            p.shadow(x + 10, row, w - 20, ROW, 12, Style.Elevation.CARD);
+            p.round(x + 10, row, w - 20, ROW, 12, Style.card());
             this.stopRow(p, route, this.dragging, x, row, w, top, height);
         }
         float buttons = at + (stops.isEmpty() ? 0 : stops.size() * ROW + (stops.size() - 1) * LEG) + 6;
-        float bw = this.screen.widgets.button(p, "route-add", x + 20, buttons, 26, "plus", "Add stop", 0x14000000, Paint.INK,
+        float bw = this.screen.widgets.button(p, "route-add", x + 20, buttons, 26, "plus", "Add stop", Style.wash(0.08F), Style.ink(),
                 () -> this.addMenu(x + 20, buttons + 30));
-        this.screen.widgets.button(p, "route-best", x + 28 + bw, buttons, 26, "route", "Best order", 0x14000000,
-                route.stops().size() - route.next() >= 2 ? Paint.INK : Paint.INK3, () -> {
+        this.screen.widgets.button(p, "route-best", x + 28 + bw, buttons, 26, "route", "Best order", Style.wash(0.08F),
+                route.stops().size() - route.next() >= 2 ? Style.ink() : Style.ink3(), () -> {
                     TerrainStore store = this.screen.store();
                     if (store != null) {
                         route.bestOrder(store);
@@ -159,20 +159,20 @@ final class RouteView extends View {
         boolean current = i == route.next();
         String id = "route-stop:" + i;
         if (current && i != this.dragging) {
-            p.round(x + 10, y, w - 21, ROW, 12, 0x2E3D99F6);
+            p.round(x + 10, y, w - 21, ROW, 12, Style.accent(0.18F));
         }
         for (int dot = 0; dot < 6; dot++) {
-            p.circle(x + 25 + (dot % 2) * 5, y + 18 + (dot / 2) * 5, 1.4F, Paint.INK3);
+            p.circle(x + 25 + (dot % 2) * 5, y + 18 + (dot / 2) * 5, 1.4F, Style.ink3());
         }
         float cy = y + ROW / 2;
         if (done) {
-            p.circle(x + 58, cy, 13, Paint.GREEN);
-            p.icon("check", x + 51, cy - 7, 14, Paint.WHITE, 2.4F);
+            p.circle(x + 58, cy, 13, Style.success());
+            p.icon("check", x + 51, cy - 7, 14, Style.onAccent(), 2.4F);
         } else {
-            p.circle(x + 58, cy, 13, Paint.BLUE);
-            p.mid(Integer.toString(i + 1), x + 58, cy, 13, Paint.WHITE, Paint.Weight.BOLD, Ui6Canvas.Align.CENTER);
+            p.circle(x + 58, cy, 13, Style.accent());
+            p.mid(Integer.toString(i + 1), x + 58, cy, 13, Style.onAccent(), Paint.Weight.BOLD, Ui6Canvas.Align.CENTER);
         }
-        p.mid(p.fit(stop.name(), 15, Paint.Weight.MEDIUM, w - 150), x + 82, y + 16, 15, Paint.INK, Paint.Weight.MEDIUM);
+        p.mid(p.fit(stop.name(), 15, Paint.Weight.MEDIUM, w - 150), x + 82, y + 16, 15, Style.ink(), Paint.Weight.MEDIUM);
         RouteSession.Leg leg = i > 0 && i - 1 < route.legs().size() ? route.legs().get(i - 1) : null;
         String note;
         String right;
@@ -188,8 +188,8 @@ final class RouteView extends View {
             note = i == stops.size() - 1 ? "Last stop" : "Then on";
             right = leg == null ? "" : AtlasScreen.clock(leg.seconds());
         }
-        p.mid(note, x + 82, y + 33, 12, Paint.INK3, Paint.Weight.LIGHT);
-        p.mid(right, x + w - 27, cy, 13, Paint.INK, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+        p.mid(note, x + 82, y + 33, 12, Style.ink3(), Paint.Weight.LIGHT);
+        p.mid(right, x + w - 27, cy, 13, Style.ink(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
 
         float from = Math.max(y, top);
         float tall = Math.max(0, Math.min(y + ROW, top + height) - from);
@@ -228,7 +228,7 @@ final class RouteView extends View {
 
     private void legRow(Paint p, RouteSession route, int index, float x, float y) {
         for (float dash = y + 1; dash < y + LEG - 2; dash += 6) {
-            p.rect(x + 57, dash, 1.6F, 3.5F, 0x993D99F6);
+            p.rect(x + 57, dash, 1.6F, 3.5F, Style.accent(0.6F));
         }
         String text = "Planning…";
         String icon = "walk";
@@ -241,8 +241,8 @@ final class RouteView extends View {
         } else if (route.problem() != null) {
             text = route.problem();
         }
-        p.icon(icon, x + 71, y + 5, 12, Paint.INK3, 2);
-        p.mid(text, x + 90, y + 11, 12, Paint.INK3, Paint.Weight.LIGHT);
+        p.icon(icon, x + 71, y + 5, 12, Style.ink3(), 2);
+        p.mid(text, x + 90, y + 11, 12, Style.ink3(), Paint.Weight.LIGHT);
     }
 
     /** Places to add: the waypoints of this dimension, nearest first, and home. */
@@ -266,18 +266,18 @@ final class RouteView extends View {
     }
 
     private void walkCard(Paint p, RouteSession route, float x, float y, float w, float h) {
-        p.shadow(x, y, w, h, 14, 3, 14, 0x24000000);
-        p.round(x, y, w, h, 14, Paint.WHITE);
+        p.shadow(x, y, w, h, 14, Style.Elevation.CARD);
+        p.round(x, y, w, h, 14, Style.card());
         boolean baritone = W2Services.hasBaritone();
         String chip = !baritone ? "Guide only" : route.isGoing() ? "Baritone · pathing" : "Baritone · ready";
-        int chipColor = baritone ? Paint.BLUE : Paint.INK3;
+        int chipColor = baritone ? Style.accent() : Style.ink3();
         float cw = p.textWidth(chip, 11.5F, Paint.Weight.MEDIUM) + 30;
-        p.round(x + 14, y + 13, cw, 22, 11, baritone ? 0x1F3D99F6 : 0x14000000);
+        p.round(x + 14, y + 13, cw, 22, 11, baritone ? Style.accent(0.12F) : Style.wash(0.08F));
         p.circle(x + 24.5F, y + 24, 3.5F, chipColor);
-        p.mid(chip, x + 32, y + 24, 11.5F, baritone ? Paint.SELECTED_TEXT : Paint.INK2, Paint.Weight.MEDIUM);
+        p.mid(chip, x + 32, y + 24, 11.5F, baritone ? Style.accentText() : Style.ink2(), Paint.Weight.MEDIUM);
         int legs = route.stops().size() - 1;
         int leg = Math.min(route.next(), legs);
-        p.mid("Leg " + leg + " of " + legs, x + w - 14, y + 24, 11.5F, Paint.INK3, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+        p.mid("Leg " + leg + " of " + legs, x + w - 14, y + 24, 11.5F, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
 
         boolean arrived = route.next() >= route.stops().size();
         String title;
@@ -292,26 +292,26 @@ final class RouteView extends View {
                 whole = route.legs().get(route.next() - 1).distance();
             }
         }
-        p.mid(p.fit(title, 17, Paint.Weight.LIGHT, w - 110), x + 14, y + 54, 17, Paint.INK, Paint.Weight.LIGHT);
+        p.mid(p.fit(title, 17, Paint.Weight.LIGHT, w - 110), x + 14, y + 54, 17, Style.ink(), Paint.Weight.LIGHT);
         if (whole > 0) {
-            p.mid("ETA " + AtlasScreen.clock(remaining / RoutePlanner.WALK), x + w - 14, y + 54, 14, Paint.INK, Paint.Weight.MEDIUM,
+            p.mid("ETA " + AtlasScreen.clock(remaining / RoutePlanner.WALK), x + w - 14, y + 54, 14, Style.ink(), Paint.Weight.MEDIUM,
                     Ui6Canvas.Align.RIGHT);
         }
         float progress = arrived ? 1 : whole > 0 ? (float) Math.max(0, Math.min(1, 1 - remaining / whole)) : 0;
         float shown = this.screen.widgets.ease("route-progress", "value", progress);
-        p.round(x + 14, y + 72, w - 28, 6, 3, 0x14000000);
+        p.round(x + 14, y + 72, w - 28, 6, 3, Style.wash(0.08F));
         if (shown > 0.001F) {
-            p.round(x + 14, y + 72, Math.max(6, (w - 28) * shown), 6, 3, Paint.BLUE);
+            p.round(x + 14, y + 72, Math.max(6, (w - 28) * shown), 6, 3, Style.accent());
         }
         p.mid("Total " + AtlasScreen.meters(route.totalDistance()) + " · " + AtlasScreen.clock(route.totalSeconds()), x + 14, y + 103,
-                12, Paint.INK3, Paint.Weight.LIGHT);
+                12, Style.ink3(), Paint.Weight.LIGHT);
         float hubX = x + w - 74;
-        this.screen.widgets.button(p, "route-hub", hubX, y + 89, 60, 28, null, "Hub »", 0x14000000, Paint.INK,
+        this.screen.widgets.button(p, "route-hub", hubX, y + 89, 60, 28, null, "Hub »", Style.wash(0.08F), Style.ink(),
                 () -> Client.getInstance().guiManager.handleScreen(new BaritoneHubScreen()));
         if (route.isGoing()) {
-            this.screen.widgets.button(p, "route-stop", hubX - 79, y + 89, 71, 28, "stop", "Stop", 0x22E0524F, Paint.RED, route::stop);
+            this.screen.widgets.button(p, "route-stop", hubX - 79, y + 89, 71, 28, "stop", "Stop", Style.danger(0.13F), Style.danger(), route::stop);
         } else {
-            this.screen.widgets.button(p, "route-go", hubX - 79, y + 89, 71, 28, "play", "Go", Paint.BLUE, Paint.WHITE, () -> {
+            this.screen.widgets.button(p, "route-go", hubX - 79, y + 89, 71, 28, "play", "Go", Style.accent(), Style.onAccent(), () -> {
                 if (!route.go() && route.problem() != null) {
                     this.screen.toast(route.problem());
                 }
@@ -330,7 +330,7 @@ final class RouteView extends View {
         options.buttons = true;
         options.coords = false;
         options.rightClick = pos -> this.screen.addStop(new RouteSession.Stop("Stop " + Math.max(1, route.stops().size()),
-                this.screen.dim, pos, Paint.BLUE));
+                this.screen.dim, pos, Style.accent()));
         map.draw(p, x, y, w, h, options);
         this.legPills(p, route);
         this.deathMarker(p);
@@ -343,8 +343,8 @@ final class RouteView extends View {
         if (route.isEmpty()) {
             String text = "Pick a place to go: right-click the map";
             this.screen.widgets.pill(p, x, y, p.textWidth(text, 13, Paint.Weight.LIGHT) + 50, 34);
-            p.icon("route", x + 13, y + 10, 14, Paint.BLUE, 2);
-            p.mid(text, x + 37, y + 17, 13, Paint.INK, Paint.Weight.LIGHT);
+            p.icon("route", x + 13, y + 10, 14, Style.accent(), 2);
+            p.mid(text, x + 37, y + 17, 13, Style.ink(), Paint.Weight.LIGHT);
             return;
         }
         StringBuilder names = new StringBuilder();
@@ -356,9 +356,9 @@ final class RouteView extends View {
         String head = p.fit(names.toString(), 14, Paint.Weight.MEDIUM, max - tw - 60);
         float hw = p.textWidth(head, 14, Paint.Weight.MEDIUM);
         this.screen.widgets.pill(p, x, y, hw + tw + 57, 34);
-        p.icon("route", x + 13, y + 10, 14, Paint.BLUE, 2);
-        p.mid(head, x + 37, y + 17, 14, Paint.INK, Paint.Weight.MEDIUM);
-        p.mid(tail, x + 45 + hw, y + 17.5F, 13, Paint.INK2, Paint.Weight.LIGHT);
+        p.icon("route", x + 13, y + 10, 14, Style.accent(), 2);
+        p.mid(head, x + 37, y + 17, 14, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(tail, x + 45 + hw, y + 17.5F, 13, Style.ink2(), Paint.Weight.LIGHT);
     }
 
     private void legPills(Paint p, RouteSession route) {
@@ -372,9 +372,9 @@ final class RouteView extends View {
                 float tw = p.textWidth(text, 12, Paint.Weight.MEDIUM) + 16;
                 float cx = this.screen.map.sx(mid[0] + 0.5);
                 float cy = this.screen.map.sy(mid[1] + 0.5);
-                p.shadow(cx - tw / 2, cy - 11, tw, 22, 11, 2, 7, 0x55000000);
-                p.round(cx - tw / 2, cy - 11, tw, 22, 11, i + 1 < route.next() ? 0xFF7F8EA3 : Paint.BLUE);
-                p.mid(text, cx, cy, 12, Paint.WHITE, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+                p.shadow(cx - tw / 2, cy - 11, tw, 22, 11, Style.Elevation.CARD);
+                p.round(cx - tw / 2, cy - 11, tw, 22, 11, i + 1 < route.next() ? Style.ink3() : Style.accent());
+                p.mid(text, cx, cy, 12, Style.onAccent(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
             }
         }
     }
@@ -389,15 +389,15 @@ final class RouteView extends View {
             float cx = this.screen.map.sx(stop.pos().getX() + 0.5);
             float cy = this.screen.map.sy(stop.pos().getZ() + 0.5);
             boolean done = i < route.next();
-            p.shadow(cx - 14, cy - 14, 28, 28, 14, 3, 9, 0x66000000);
-            p.circle(cx, cy, 14, Paint.WHITE);
-            p.circle(cx, cy, 11, done ? Paint.GREEN : Paint.BLUE);
+            p.shadow(cx - 14, cy - 14, 28, 28, 14, Style.Elevation.CARD);
+            p.circle(cx, cy, 14, Style.card());
+            p.circle(cx, cy, 11, done ? Style.success() : Style.accent());
             if (done) {
-                p.icon("check", cx - 6.5F, cy - 6.5F, 13, Paint.WHITE, 2.6F);
+                p.icon("check", cx - 6.5F, cy - 6.5F, 13, Style.onAccent(), 2.6F);
             } else {
-                p.mid(Integer.toString(i + 1), cx, cy, 13, Paint.WHITE, Paint.Weight.BOLD, Ui6Canvas.Align.CENTER);
+                p.mid(Integer.toString(i + 1), cx, cy, 13, Style.onAccent(), Paint.Weight.BOLD, Ui6Canvas.Align.CENTER);
             }
-            this.screen.widgets.label(p, stop.name(), cx + 20, cy, 0xEDFFFFFF, Paint.INK);
+            this.screen.widgets.label(p, stop.name(), cx + 20, cy, Style.card(0.93F), Style.ink());
         }
     }
 
@@ -414,8 +414,8 @@ final class RouteView extends View {
         if (mc.player != null && mc.level != null && mc.level.dimension().equals(this.screen.dim)) {
             float px = map.sx(mc.player.getX());
             float py = map.sy(mc.player.getZ());
-            p.polyline(new float[] {px, cx}, new float[] {py, cy}, 2, 5, 0xCCFFFFFF, 6, 6);
-            p.polyline(new float[] {px, cx}, new float[] {py, cy}, 2, 3, Paint.RED, 6, 6);
+            p.polyline(new float[] {px, cx}, new float[] {py, cy}, 2, 5, Style.onDark(0.8F), 6, 6);
+            p.polyline(new float[] {px, cx}, new float[] {py, cy}, 2, 3, Style.danger(), 6, 6);
         }
         float[] xs = new float[25];
         float[] ys = new float[25];
@@ -423,16 +423,16 @@ final class RouteView extends View {
             xs[i] = cx + (float) Math.cos(i * Math.PI / 12) * 13;
             ys[i] = cy + (float) Math.sin(i * Math.PI / 12) * 13;
         }
-        p.polyline(xs, ys, 25, 1.6F, Paint.RED, 4, 3);
-        p.sprite(Icons.pin("death", Paint.RED, p.pixels()), cx - Icons.PIN_TIP_X, cy - Icons.PIN_TIP_Y, 1);
+        p.polyline(xs, ys, 25, 1.6F, Style.danger(), 4, 3);
+        p.sprite(Icons.pin("death", Style.danger(), p.pixels()), cx - Icons.PIN_TIP_X, cy - Icons.PIN_TIP_Y, 1);
         String text = death.name() + (distance == null ? "" : " · " + AtlasScreen.meters(distance));
         float tw = p.textWidth(text, 12, Paint.Weight.MEDIUM) + 36;
         float left = cx + 20;
         float top = cy - 33;
-        p.shadow(left, top, tw, 22, 11, 2, 7, 0x55000000);
-        p.round(left, top, tw, 22, 11, Paint.RED);
-        p.icon("skull", left + 10, top + 5, 12, Paint.WHITE, 2);
-        p.mid(text, left + 27, top + 11, 12, Paint.WHITE, Paint.Weight.MEDIUM);
+        p.shadow(left, top, tw, 22, 11, Style.Elevation.CARD);
+        p.round(left, top, tw, 22, 11, Style.danger());
+        p.icon("skull", left + 10, top + 5, 12, Style.onAccent(), 2);
+        p.mid(text, left + 27, top + 11, 12, Style.onAccent(), Paint.Weight.MEDIUM);
     }
 
     @Override

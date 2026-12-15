@@ -93,8 +93,14 @@ public final class AtlasRaster {
         return out;
     }
 
+    private static final int VANILLA_ICE = 0xA0A0FF;
+    private static final int ICE = 0xB4D4F4;
+
     private static int surface(ChunkData data, int column, short[] heights, boolean[] known, int i, int stride, int wx, int wz) {
         int base = data.color[column];
+        if ((base & 0xFFFFFF) == VANILLA_ICE) {
+            base = ICE; // the vanilla map colour reads lavender; frozen water should read as ice
+        }
         int flags = data.flags[column];
         int h = heights[i];
         if ((flags & ChunkData.WATER) != 0) {

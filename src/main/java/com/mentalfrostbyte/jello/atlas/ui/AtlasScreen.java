@@ -157,6 +157,18 @@ public final class AtlasScreen extends Screen {
         return this.timeline;
     }
 
+    /** True while tiles, the relief or the poster are still being drawn (the screenshot scenarios wait on it). */
+    boolean busy() {
+        if (this.textures != null && this.textures.busy()) {
+            return true;
+        }
+        return switch (this.board) {
+            case RELIEF -> this.relief.busy();
+            case POSTER -> this.poster.busy();
+            default -> false;
+        };
+    }
+
     PosterView poster() {
         return this.poster;
     }
@@ -286,7 +298,7 @@ public final class AtlasScreen extends Screen {
                 break;
             }
         }
-        this.atlas.route().start(store, new RouteSession.Stop(name, this.playerDim(), pos, Paint.BLUE), target);
+        this.atlas.route().start(store, new RouteSession.Stop(name, this.playerDim(), pos, Style.accent()), target);
         this.show(Board.ROUTE);
     }
 
@@ -304,7 +316,7 @@ public final class AtlasScreen extends Screen {
     }
 
     Waypoint addWaypoint(BlockPos pos, ResourceKey<Level> dimension) {
-        int[] colors = {Paint.BLUE, Paint.ORANGE, Paint.GREEN, Paint.PINK, Paint.TEAL, Paint.YELLOW, Paint.PURPLE};
+        int[] colors = {Style.accent(), Style.warning(), Style.success(), Style.pink(), Style.teal(), Style.yellow(), Style.portal()};
         int count = WaypointStore.current().all().size();
         Waypoint waypoint = Waypoint.create("Waypoint " + (count + 1), pos, dimension, colors[count % colors.length],
                 WaypointIcons.PIN, Waypoint.Type.MANUAL);
@@ -367,6 +379,10 @@ public final class AtlasScreen extends Screen {
 
     void openMenu(float x, float y, List<Item> items) {
         this.menu = new Menu(x, y, items);
+    }
+
+    void closeMenu() {
+        this.menu = null;
     }
 
     boolean menuOpen() {
@@ -444,30 +460,30 @@ public final class AtlasScreen extends Screen {
 
         p.push();
         p.alpha(Math.min(1, open * 1.4F));
-        p.mid("Jello Atlas", cardX, 49, 38, Paint.WHITE, Paint.Weight.BOLD);
+        p.mid("Jello Atlas", cardX, 49, 38, Style.onAccent(), Paint.Weight.BOLD);
         float titleW = p.textWidth("Jello Atlas", 38, Paint.Weight.BOLD);
-        p.mid(this.worldLabel() + " · " + view.subtitle(), cardX + titleW + 16, 55, 16, 0xE0FFFFFF, Paint.Weight.LIGHT);
-        p.mid("Esc to close", cardX + cardW, 58, 14, 0xC7FFFFFF, Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+        p.mid(this.worldLabel() + " · " + view.subtitle(), cardX + titleW + 16, 55, 16, Style.onDark(0.88F), Paint.Weight.LIGHT);
+        p.mid("Esc to close", cardX + cardW, 58, 14, Style.onDark(0.78F), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
         this.hits.add("esc", cardX + cardW - 90, 46, 90, 24).click(this::onClose);
         p.pop();
 
         p.push();
         p.alpha(Math.min(1, open * 1.4F));
         p.scaleAbout(0.965F + 0.035F * open, p.width / 2, p.height / 2);
-        p.shadow(cardX, cardY, cardW, cardH, 14, 24, 70, 0x6B000000);
-        p.round(cardX, cardY, cardW, cardH, 14, 0xFFF4F5F7);
+        p.shadow(cardX, cardY, cardW, cardH, 14, Style.Elevation.WINDOW);
+        p.round(cardX, cardY, cardW, cardH, 14, Style.panel());
 
         float paneX = cardX + side;
         float paneW = cardW - side;
         p.push();
         p.clip(paneX, cardY, paneW, cardH);
-        p.rect(paneX, cardY, paneW, cardH, 0xFF101A2C);
+        p.rect(paneX, cardY, paneW, cardH, Style.voidColor());
         view.pane(p, paneX, cardY, paneW, cardH);
         p.pop();
-        this.roundCorners(p, cardX + cardW, cardY, cardH, 14);
+        this.roundCorners(p, cardX + cardW, cardY, cardH, Style.corner(cardW, cardH, 14));
 
         view.side(p, cardX, cardY, side, cardH);
-        p.rect(paneX - 1, cardY, 1, cardH, 0x14000000);
+        p.rect(paneX - 1, cardY, 1, cardH, Style.divider());
 
         this.drawRename(p);
         this.drawMenu(p);
@@ -475,9 +491,9 @@ public final class AtlasScreen extends Screen {
         p.pop();
     }
 
-    /** The blurred world with a dark blue tint behind everything. */
+    /** The blurred world with the style's dark tint behind everything. */
     private static void backdrop(Paint p, float x, float y, float w, float h) {
-        p.glass(x, y, w, h, 0, 0xFF16294A, 0.58F);
+        p.glass(x, y, w, h, 0, Style.backdrop());
     }
 
     /** Rounds the pane's right corners by painting the backdrop back outside the radius, one pixel row at a time. */
@@ -506,16 +522,16 @@ public final class AtlasScreen extends Screen {
         float x = (p.width - w) / 2;
         float y = p.height / 2 - 70;
         this.hits.block("rename-scrim", 0, 0, p.width, p.height).click(() -> this.finishRename(true));
-        p.rect(0, 0, p.width, p.height, 0x33000000);
+        p.rect(0, 0, p.width, p.height, com.mentalfrostbyte.jello.ui6.Ui6Tokens.color("scrim"));
         this.hits.block("rename-card", x, y, w, 136);
-        p.shadow(x, y, w, 136, 16, 18, 50, 0x66000000);
-        p.round(x, y, w, 136, 16, 0xFAFFFFFF);
-        p.mid("Waypoint name", x + 20, y + 26, 18, Paint.INK, Paint.Weight.LIGHT);
-        p.round(x + 20, y + 48, w - 40, 34, 17, 0x0E000000, 1, 0x333D99F6);
+        p.shadow(x, y, w, 136, 16, Style.Elevation.WINDOW);
+        p.round(x, y, w, 136, 16, Style.card(0.98F));
+        p.mid("Waypoint name", x + 20, y + 26, 18, Style.ink(), Paint.Weight.LIGHT);
+        p.round(x + 20, y + 48, w - 40, 34, 17, Style.wash(0.055F), 1, Style.accent(0.2F));
         this.nameInput.draw(p, x + 34, y + 65, w - 68, 14, this.isFocused(this.nameInput));
-        this.widgets.button(p, "rename-ok", x + w - 100, y + 94, 80, 30, null, "Save", Paint.BLUE, Paint.WHITE,
+        this.widgets.button(p, "rename-ok", x + w - 100, y + 94, 80, 30, null, "Save", Style.accent(), Style.onAccent(),
                 () -> this.finishRename(true));
-        this.widgets.button(p, "rename-cancel", x + w - 188, y + 94, 80, 30, null, "Cancel", 0x12000000, Paint.INK,
+        this.widgets.button(p, "rename-cancel", x + w - 188, y + 94, 80, 30, null, "Cancel", Style.wash(0.07F), Style.ink(),
                 () -> this.finishRename(false));
     }
 
@@ -535,22 +551,22 @@ public final class AtlasScreen extends Screen {
         p.alpha(t);
         p.scaleAbout(0.94F + 0.06F * t, x, y);
         this.hits.block("menu-card", x, y, w, h);
-        p.shadow(x, y, w, h, 12, 12, 34, 0x59000000);
-        p.round(x, y, w, h, 12, 0xF7FFFFFF);
+        p.shadow(x, y, w, h, 12, Style.Elevation.POPOVER);
+        p.round(x, y, w, h, 12, Style.card(0.97F));
         float row = y + 6;
         for (Item item : current.items()) {
             String id = "menu:" + item.label();
             boolean hover = this.hits.hover(id);
             if (hover || item.highlight()) {
-                p.round(x + 6, row, w - 12, 32, 8, item.highlight() ? 0x243D99F6 : 0x12000000);
+                p.round(x + 6, row, w - 12, 32, 8, item.highlight() ? Style.accent(0.14F) : Style.wash(0.07F));
             }
-            int color = item.highlight() ? Paint.SELECTED_TEXT : "Delete".equals(item.label()) ? Paint.RED : Paint.INK;
+            int color = item.highlight() ? Style.accentText() : "Delete".equals(item.label()) ? Style.danger() : Style.ink();
             p.icon(item.icon(), x + 16, row + 8, 15, color);
             p.mid(item.label(), x + 40, row + 16, 13, color, item.highlight() ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT);
             if (item.chip() != null) {
                 float cw = p.textWidth(item.chip(), 10, Paint.Weight.MEDIUM) + 14;
-                p.round(x + w - 14 - cw, row + 8, cw, 16, 8, 0x243D99F6);
-                p.mid(item.chip(), x + w - 14 - cw / 2, row + 16, 10, Paint.SELECTED_TEXT, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+                p.round(x + w - 14 - cw, row + 8, cw, 16, 8, Style.accent(0.14F));
+                p.mid(item.chip(), x + w - 14 - cw / 2, row + 16, 10, Style.accentText(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
             }
             this.hits.add(id, x + 6, row, w - 12, 32).click(() -> {
                 this.menu = null;
@@ -575,9 +591,9 @@ public final class AtlasScreen extends Screen {
         p.push();
         p.alpha(in);
         p.translate(0, (1 - in) * 6);
-        p.shadow(cx - w / 2, cy - 16, w, 32, 16, 4, 14, 0x55000000);
-        p.round(cx - w / 2, cy - 16, w, 32, 16, 0xF21D1D1F);
-        p.mid(this.toast, cx, cy, 13, Paint.WHITE, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+        p.shadow(cx - w / 2, cy - 16, w, 32, 16, Style.Elevation.CARD);
+        p.round(cx - w / 2, cy - 16, w, 32, 16, Style.darkFill(0.95F));
+        p.mid(this.toast, cx, cy, 13, Style.onAccent(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
         p.pop();
     }
 

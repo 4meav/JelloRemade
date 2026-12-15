@@ -237,7 +237,7 @@ final class PosterView extends View {
     void side(Paint p, float x, float y, float w, float h) {
         AtlasSettings settings = this.screen.atlas.settings();
         SideParts.title(p, x, y, "Poster", null);
-        p.mid("Turn the Atlas into a print or a wallpaper.", x + 20, y + 61, 13, Paint.INK3, Paint.Weight.LIGHT);
+        p.mid("Turn the Atlas into a print or a wallpaper.", x + 20, y + 61, 13, Style.ink3(), Paint.Weight.LIGHT);
 
         this.screen.widgets.section(p, "Style", x + 20, y + 91);
         AtlasSettings.Style[] styles = AtlasSettings.Style.values();
@@ -247,14 +247,14 @@ final class PosterView extends View {
             float tx = x + 20 + i * 87;
             String id = "poster-style:" + i;
             if (on) {
-                p.shadow(tx, y + 104, 79, 58, 11, 4, 12, 0x553D99F6);
-                p.round(tx - 3, y + 101, 85, 64, 13, Paint.BLUE);
+                p.shadow(tx, y + 104, 79, 58, 11, Style.Elevation.ACCENT);
+                p.round(tx - 3, y + 101, 85, 64, 13, Style.accent());
             }
-            p.round(tx, y + 104, 79, 58, 10, 0xFF9AA8B8);
+            p.round(tx, y + 104, 79, 58, 10, Style.wash(0.4F));
             if (this.thumbs[i] != null) {
                 p.image(this.thumbs[i], tx, y + 104, 79, 58, 10, Ui6Canvas.Fit.COVER, 1);
             }
-            p.mid(STYLE_NAMES[i], tx + 39.5F, y + 174, 12, on ? Paint.SELECTED_TEXT : Paint.INK2,
+            p.mid(STYLE_NAMES[i], tx + 39.5F, y + 174, 12, on ? Style.accentText() : Style.ink2(),
                     on ? Paint.Weight.MEDIUM : Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
             this.screen.hits.add(id, tx, y + 104, 79, 78).click(() -> settings.style = style);
         }
@@ -268,7 +268,7 @@ final class PosterView extends View {
             case SCREEN -> "What is on screen right now: ";
             case HOME -> "Home base and its farms: ";
         };
-        p.mid(what + Math.round(area[2]) + " × " + Math.round(area[3]) + " blocks", x + 21, y + 264, 12, Paint.INK3, Paint.Weight.LIGHT);
+        p.mid(what + Math.round(area[2]) + " × " + Math.round(area[3]) + " blocks", x + 21, y + 264, 12, Style.ink3(), Paint.Weight.LIGHT);
 
         this.screen.widgets.section(p, "Size", x + 20, y + 292);
         this.screen.widgets.segmented(p, "poster-size", x + 20, y + 306, w - 40, 34, new String[] {"A3 print", "4K wallpaper"},
@@ -281,19 +281,19 @@ final class PosterView extends View {
         this.show(p, "title", x + 192, y + 415, "Title block", settings.posterTitle, () -> settings.posterTitle = !settings.posterTitle);
 
         float foot = y + h - 92;
-        p.rect(x, foot, w, 1, 0x14000000);
+        p.rect(x, foot, w, 1, Style.divider());
         int pw = settings.print ? PRINT_WIDTH : SCREEN_WIDTH;
         int ph = settings.print ? PRINT_HEIGHT : SCREEN_HEIGHT;
-        float lead = p.mid(pw + " × " + ph + " px", x + 20, foot + 21, 13, Paint.INK, Paint.Weight.MEDIUM);
+        float lead = p.mid(pw + " × " + ph + " px", x + 20, foot + 21, 13, Style.ink(), Paint.Weight.MEDIUM);
         String about = (settings.print ? "PNG · 300 dpi" : "PNG") + " · about " + Math.max(1, Math.round(pw * (long) ph * 0.75 / 1.0E6)) + " MB";
-        p.mid(about, x + 33 + lead, foot + 21.5F, 13, Paint.INK3, Paint.Weight.LIGHT);
+        p.mid(about, x + 33 + lead, foot + 21.5F, 13, Style.ink3(), Paint.Weight.LIGHT);
 
-        this.screen.widgets.button(p, "poster-copy", x + 20, foot + 38, 88, 38, "copy", "Copy", 0x14000000, Paint.INK, this::copy);
+        this.screen.widgets.button(p, "poster-copy", x + 20, foot + 38, 88, 38, "copy", "Copy", Style.wash(0.08F), Style.ink(), this::copy);
         String key = this.exportKey();
         boolean done = this.saved != null && key.equals(this.savedKey);
         String label = this.exporting ? "Drawing…" : done ? "Saved · show file" : "Save poster";
         this.screen.widgets.button(p, "poster-save", x + 116, foot + 38, w - 137, 38, done ? "folder" : "download", label,
-                this.exporting ? 0xFF8FC2FA : Paint.BLUE, Paint.WHITE, () -> {
+                this.exporting ? Style.accentMuted() : Style.accent(), Style.onAccent(), () -> {
                     Path file = this.saved;
                     if (done && file != null) {
                         ShotActions.showInFolder(file, ok -> {
@@ -309,8 +309,8 @@ final class PosterView extends View {
 
     private void show(Paint p, String key, float x, float y, String label, boolean on, Runnable flip) {
         String id = "poster-show:" + key;
-        p.round(x, y, 164, 36, 11, this.screen.hits.hover(id) ? 0x14000000 : 0x0D000000);
-        p.mid(label, x + 12, y + 18, 14, Paint.INK, Paint.Weight.LIGHT);
+        p.round(x, y, 164, 36, 11, this.screen.hits.hover(id) ? Style.wash(0.08F) : Style.wash(0.05F));
+        p.mid(label, x + 12, y + 18, 14, Style.ink(), Paint.Weight.LIGHT);
         this.screen.widgets.toggle(p, id, x + 153, y + 18, on);
         this.screen.hits.add(id, x, y, 164, 36).click(flip);
     }
@@ -320,21 +320,21 @@ final class PosterView extends View {
     @Override
     void pane(Paint p, float x, float y, float w, float h) {
         AtlasSettings settings = this.screen.atlas.settings();
-        p.gradient(x, y, w, h, 0xFF1F2431, 0xFF12141B);
+        p.gradient(x, y, w, h, Style.stageTop(), Style.stageBottom());
         float sw = w - 76;
         float sh = settings.print ? sw * PRINT_HEIGHT / PRINT_WIDTH : sw * SCREEN_HEIGHT / SCREEN_WIDTH;
         float sx = x + 38;
         float sy = y + 35 + Math.max(0, (h - 70 - sh) / 2);
-        float lead = p.mid("Preview · ", sx, sy - 16, 13, 0xA6FFFFFF, Paint.Weight.LIGHT);
-        p.mid(settings.print ? "A3 print, landscape" : "4K wallpaper, 16:9", sx + lead, sy - 16, 13, Paint.WHITE, Paint.Weight.MEDIUM);
+        float lead = p.mid("Preview · ", sx, sy - 16, 13, Style.onDark(0.65F), Paint.Weight.LIGHT);
+        p.mid(settings.print ? "A3 print, landscape" : "4K wallpaper, 16:9", sx + lead, sy - 16, 13, Style.onAccent(), Paint.Weight.MEDIUM);
         this.refresh(Math.round(sw * p.pixels()), Math.round(sh * p.pixels()));
-        p.shadow(sx, sy, sw, sh, 3, 12, 34, 0x8C000000);
-        p.round(sx, sy, sw, sh, 3, 0xFF2A303D);
+        p.shadow(sx, sy, sw, sh, 3, Style.Elevation.POPOVER);
+        p.round(sx, sy, sw, sh, 3, Style.onDark(0.08F));
         if (this.preview != null) {
             p.image(this.preview, sx, sy, sw, sh, 3, Ui6Canvas.Fit.STRETCH, 1);
         } else {
             p.mid(this.screen.store() == null ? "Nothing explored yet" : "Drawing the preview…", sx + sw / 2, sy + sh / 2, 15,
-                    0xCCFFFFFF, Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
+                    Style.onDark(0.8F), Paint.Weight.LIGHT, Ui6Canvas.Align.CENTER);
         }
     }
 
@@ -388,7 +388,9 @@ final class PosterView extends View {
     }
 
     private void copy() {
-        this.export(Atlas.directory().resolve("clipboard.png"), result -> {
+        // a passing file for the clipboard: kept out of the Atlas folder, which cloud sync uploads
+        Path temp = Path.of(System.getProperty("java.io.tmpdir"), "jello-atlas-clipboard.png");
+        this.export(temp, result -> {
             if (result == null) {
                 this.screen.toast("Could not draw the poster");
             } else {
