@@ -3,13 +3,15 @@
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
 **Status: inventory and P1-P3 baselines.** Porting waits for j6-ui-engine's style system (two token sets and `JelloUi.style()`)
-to reach main. On `446fc000` there is no `JelloUi` yet; the engine branch has `990f497f` (the UI 5 / UI 6 toggle
-and Glass Tinted), not merged.
+to reach main. On `446fc000` there is no `JelloUi` yet; the engine branch has a UI 5 / UI 6 toggle, not merged, and
+at `baec9849` its UI 5 still means the old renderer (no `style()`).
 
 Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 
 ## Rules for every port
 
+- **Everything renders through UI 6.** UI 5 (the "Jello 5" style) is only a look, never the old renderer (user's rule,
+  2026-12-15). No screen falls back to its old class when Jello 5 is picked.
 - New class beside the old one; only the entry point is re-pointed. The old class stays, unused.
 - Draw through `ui6` only. Colours, fonts, sizes, radii, shadows and blur come from tokens.
 - **Jello 5 style** matches today's look at 1080p. **Jello 6 style** follows the mockups' design language.
@@ -108,6 +110,15 @@ HUD first (P1-P3), then the ClickGUI (P4), then the rest. Size: S under ~150 lin
 | 45 | Credits | `gui/impl/jello/ingame/options/CreditsScreen` | S |
 | 46 | Snake and Bird mini-games | `gui/impl/jello/ingame/SnakeGameScreen`, `BirdGameScreen`, `buttons/snake/*` | M |
 
+### P8. Counted in by "everything renders through UI 6"
+
+Not drawn by the old renderer, so left out at first. They come last.
+
+| # | Item | Files | Size |
+|---|---|---|---|
+| 47 | Jello's additions to vanilla screens: pause-menu buttons, AutoReconnect on the disconnect screen, ViaVersion slider, lock-slot icon, tooltip previews | `gui/impl/jello/via`, `visuals/TooltipPreviews` and the pause, disconnect and lock-slot hooks | M |
+| 48 | World-space labels and overlays: NameTags, ESP tags, `EntityOwner`, tracers, block and box overlays, spawn-proofing marks (needs a world-space canvas in the engine) | `module/impl/render/*` | L |
+
 ## Baseline scenes (old renderer)
 
 One capture scenario per group in `tests/visual/scenarios/`, for shooting the same scene again after a port
@@ -136,13 +147,8 @@ shot is the harness backdrop. Clock, FPS, memory and playtime readouts differ fr
 | Replay screens and replay HUD (`gui/impl/jello/replay/*`, `module/impl/misc/replay/ReplayHud`) | studio |
 | Wardrobe, emote wheel, cosmetics, friends | network-client |
 
-**Not on the old renderer** (they draw with vanilla widgets or `GuiGraphicsExtractor`, so there is nothing to port):
-pause-menu buttons, AutoReconnect on the disconnect screen, the ViaVersion slider on vanilla multiplayer
-(`gui/impl/jello/via`), lock-slot icon, tooltip previews (`visuals/TooltipPreviews`), crosshair, boss bar / scoreboard /
-title tweaks (`render/tweaks`).
-
-**World-space drawing** (3D pass, not screens or HUD elements): NameTags, ESP and its tags, `EntityOwner`, tracers,
-block and box overlays, spawn-proofing marks. UI 6 has no world-space canvas; left as is unless the integrator asks.
+**Vanilla elements Jello only adjusts** (crosshair, boss bar, scoreboard and title tweaks in `render/tweaks`):
+Minecraft draws them, so there is no Jello screen to port.
 
 **Not Jello:** the Classic screens (`gui/impl/classic/*`, `module/impl/gui/classic/*`). Classic is not offered on the
 switch screen.
@@ -161,6 +167,7 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
 | Arcs and gradient fills | P2 (radar, halo, target card, break ring) |
 | Blurred glow around text and images (the old `shadowPNG` look) | P1 |
 | Scroll container: clip, wheel, momentum, rounded-corner clip mask | P4 |
+| World-space canvas (labels, lines and boxes placed in the 3D world) | P8 |
 | Text field (caret, selection, paste, IME) | P4, Spotlight, multiplayer |
 | Drag and drag capture, right and middle click, wheel in `Ui6Input` | P3, P4 |
 | Per-corner radii | P4 panels |
