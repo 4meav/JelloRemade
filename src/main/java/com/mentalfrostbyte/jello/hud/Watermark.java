@@ -27,14 +27,6 @@ public final class Watermark {
 
     public static void draw() {
         GL11.glDisable(GL11.GL_LIGHTING);
-        int var3 = 0;
-        int var4 = 0;
-        int var5 = 170;
-
-        if (HudState.isDebugOpen()) {
-            var3 = HudState.width() / 2 - var5 / 2;
-        }
-
         if (!Client.getInstance().clientMode.isJello()) {
             float var7 = 0.5F + TabGUI.animationProgress.calcPercent() * 0.5F;
             GL11.glAlphaFunc(516, 0.1F);
@@ -48,9 +40,27 @@ public final class Watermark {
             RenderUtil.drawString(Resources.bold14, 72.0F, 1.0F, "5.1.0", RenderUtil2.applyAlpha(var8, Math.min(1.0F, var7 * 1.4F)));
         } else if (!Ui6Hud.isEnabled()) {
             // (The UI 6 HUD draws the Jello watermark; this runs only when a dev override turns it off.)
-            // 1.16: bindTexture(jello_watermark(@2x).png) + AbstractGui.blit(var3, var4, 0, 0, 170, 104, 170, 104), blend on.
-            RenderUtil.drawImage((float) var3, (float) var4, 170.0F, 104.0F,
-                    !(SigmaFrame.scaleFactor > 1.0F) ? Resources.jelloWatermarkPNG : Resources.jelloWatermark2xPNG);
+            // 1.16: bindTexture(jello_watermark(@2x).png) + AbstractGui.blit(x, y, 0, 0, 170, 104, 170, 104), blend on.
+            int[] at = place(170, 104, 0, 0);
+            if (at != null) {
+                float scale = HudLayoutStore.scaleOf(WatermarkHudElement.ID);
+                RenderUtil.drawImage((float) at[0], (float) at[1], 170.0F * scale, 104.0F * scale,
+                        !(SigmaFrame.scaleFactor > 1.0F) ? Resources.jelloWatermarkPNG : Resources.jelloWatermark2xPNG);
+            }
         }
+    }
+
+    /**
+     * Where the Jello watermark goes, in Sigma units, for a drawing {@code width} x {@code height} at size 1: the place saved
+     * in the HUD editor, else {@code defaultX}/{@code defaultY} (centred while the debug overlay is open, as in 1.16).
+     * Null when the user hid it.
+     */
+    public static int[] place(int width, int height, int defaultX, int defaultY) {
+        HudLayout layout = HudLayoutStore.getOverride(WatermarkHudElement.ID);
+        if (layout == null) {
+            return new int[]{HudState.isDebugOpen() ? HudState.width() / 2 - width / 2 : defaultX, defaultY};
+        }
+
+        return layout.shown() ? new int[]{layout.resolveX(HudState.width(), width), layout.resolveY(HudState.height(), height)} : null;
     }
 }

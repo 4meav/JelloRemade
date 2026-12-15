@@ -242,7 +242,8 @@ public final class Ui6Context {
     public void dimWorld(float dim) {
         GlassStyle scrim = Ui6Tokens.glass("scrim");
         this.canvas().glass(0.0F, 0.0F, this.width(), this.height(), 0.0F,
-                new GlassStyle(scrim.tint(), Math.max(0.0F, Math.min(1.0F, dim)), scrim.saturation(), 0.0F, 0.0F, null));
+                new GlassStyle(scrim.tint(), Math.max(0.0F, Math.min(1.0F, dim)), scrim.saturation(), 0.0F, 0.0F, null,
+                        scrim.dimBright()));
     }
 
     /** The pointer's shape while it is over something (hand, text beam). */

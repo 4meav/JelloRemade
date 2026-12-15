@@ -292,7 +292,8 @@ public final class Ui6Tokens {
                     number(p + "saturation", 1.5F),
                     number(p + "borderWidth", 1.0F),
                     number(p + "borderAlpha", 0.5F),
-                    string(p + "shadow", "glass").equals("none") ? null : shadow(string(p + "shadow", "glass")));
+                    string(p + "shadow", "glass").equals("none") ? null : shadow(string(p + "shadow", "glass")),
+                    !string(p + "dimBright", "true").equals("false"));
             sheet.cache.put("glass." + name, cached);
         }
 

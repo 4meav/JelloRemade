@@ -35,11 +35,6 @@ public class Coords extends Module {
         HudRegistry.register(this.hudElement);
     }
 
-    /** Whether the coordinates line shows: the module is on and its HUD element is visible (the UI 6 HUD draws it then). */
-    public boolean isLineShown() {
-        return this.isEnabled() && this.hudElement.isShown();
-    }
-
     @EventTarget
     public void onPlayerTick(EventUpdate event) {
         if (this.isEnabled()) {
@@ -63,7 +58,15 @@ public class Coords extends Module {
     @EventTarget
     @LowestPriority
     public void onRender2D(EventRender2DOffset event) {
-        if (this.isEnabled() && mc.player != null && !(HudState.isDebugOpen() || HudState.isHudHidden()) && this.hudElement.isShown() && !Ui6Hud.isEnabled()) {
+        if (this.isEnabled() && mc.player != null && !(HudState.isDebugOpen() || HudState.isHudHidden()) && this.hudElement.isShown()) {
+            if (Ui6Hud.isEnabled()) {
+                // The UI 6 HUD draws the line; this only works out where: the stack slot, or where the HUD editor put it.
+                Ui6Hud.Box box = Ui6Hud.coordsBox(mc.player, event.getYOffset());
+                this.hudElement.track(box.x(), box.y(), box.width(), box.height());
+                Ui6Hud.showCoords(this.hudElement.currentX(), this.hudElement.currentY(), this.hudElement.scale());
+                return;
+            }
+
             float animationScale = Math.min(1.0F, 0.6F + this.coordinateAnimation.calcPercent() * 2.0F);
             String coordinatesText = String.format("%.0f %.0f %.0f", mc.player.getX(), mc.player.getY(), mc.player.getZ());
 

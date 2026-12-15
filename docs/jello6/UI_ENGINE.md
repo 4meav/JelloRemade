@@ -311,7 +311,7 @@ Lengths are logical units; colours are `#RRGGBB` or `#RRGGBBAA` (CSS order, alph
 | `shadow` | card, popover, glass, accent, knob (dx, dy, blur, spread, color) | `shadow(name)` |
 | `font` | body, bodyMedium, title, ui, uiRegular (family, weight, file) | `Ui6Font.get(name)`, `font(name)` |
 | `type` | caption, body, bodyLarge, label, title, headline, display, micro, small, control, button, tab, field (font, size, line) | `type(name)` |
-| `glass` | default, tinted, dark, scrim, sheet (tint, tintStrength, saturation, borderWidth, borderAlpha, radius, shadow); backdrop.levels | `glass(name)`, `glassRadius(name)` |
+| `glass` | default, tinted, dark, scrim, sheet (tint, tintStrength, saturation, borderWidth, borderAlpha, radius, shadow, dimBright); backdrop.levels | `glass(name)`, `glassRadius(name)` |
 | `hud` | watermark (x, y, width, height, alpha); coords (look, format, font, size, color, shadow, centerX, centerY, maxWidth, glass, padding, height) | `number / string / color` |
 | `motion` | spring.snappy / bouncy / gentle / quick (response, damping), ease.*, duration.* | `spring(name)` |
 
@@ -353,7 +353,10 @@ unoffset shadows, `#242424` 93% notifications.
 - The style switch hides and swaps nothing. A screen moves to UI 6 once, and then looks like whichever style is chosen.
 - The UI 6 HUD draws the Jello watermark and coordinates for every player in a Jello mode; `Watermark.draw` (Jello branch)
   and `Coords.onRender2D` skip their drawing (one condition each). `F9` flips it off in a dev launch, to compare with the old
-  drawing. The coordinates show only while the Coords module is on, as before. Everything else in the old HUD keeps drawing
+  drawing. The coordinates show only while the Coords module is on, as before.
+  Both follow the HUD editor: the watermark is its own element there (`sigma.watermark`, move / resize / hide), and the
+  coordinates keep their place in the module stack or wherever the player dragged them (`sigma.coords`). The `hud` tokens
+  give each style its look: Jello 5 the old bare text, Jello 6 a glass pill. Everything else in the old HUD keeps drawing
   in the old units until it is migrated (section 12).
 - UI 6 screens extend `ui6.widgets.Ui6Screen` (a plain vanilla `Screen`, not a `SigmaScreenHost` holder), which feeds the
   vanilla input callbacks into the widgets (section 16).

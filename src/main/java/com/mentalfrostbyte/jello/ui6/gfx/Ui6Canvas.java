@@ -620,6 +620,10 @@ public final class Ui6Canvas implements AutoCloseable {
         float hx = w0 * 0.5F;
         float hy = h0 * 0.5F;
         float border = this.len(style.borderWidth());
+        if (border <= 0.0F && !style.dimBright()) {
+            border = -1.0F; // the glass shader reads a negative border as "leave bright backdrops alone"
+        }
+
         int tint8 = Math.round(Math.max(0.0F, Math.min(1.0F, style.tintStrength())) * 255.0F);
         int border8 = Math.round(Math.max(0.0F, Math.min(1.0F, style.borderAlpha())) * 255.0F);
         int saturation8 = Math.max(0, Math.min(255, Math.round(style.saturation() * 128.0F)));

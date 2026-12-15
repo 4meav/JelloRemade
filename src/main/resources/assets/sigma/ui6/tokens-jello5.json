@@ -114,11 +114,11 @@
     "field": { "font": "ui", "size": 14, "line": 1.2 }
   },
   "glass": {
-    "default": { "tint": "#000000", "tintStrength": 0.06, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass" },
-    "tinted": { "tint": "#3B99FD", "tintStrength": 0.35, "saturation": 1.1, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass" },
-    "dark": { "tint": "#242424", "tintStrength": 0.93, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass" },
-    "scrim": { "tint": "#000000", "tintStrength": 0.1, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "none" },
-    "sheet": { "tint": "#000000", "tintStrength": 0.1, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "none" },
+    "default": { "tint": "#000000", "tintStrength": 0.06, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass", "dimBright": false },
+    "tinted": { "tint": "#3B99FD", "tintStrength": 0.35, "saturation": 1.1, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass", "dimBright": false },
+    "dark": { "tint": "#242424", "tintStrength": 0.93, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "glass", "dimBright": false },
+    "scrim": { "tint": "#000000", "tintStrength": 0.1, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "none", "dimBright": false },
+    "sheet": { "tint": "#000000", "tintStrength": 0.1, "saturation": 1.0, "borderWidth": 0, "borderAlpha": 0.0, "radius": 0, "shadow": "none", "dimBright": false },
     "backdrop": { "levels": 4 }
   },
   "hud": {
