@@ -1,0 +1,34 @@
+# Jello Network (network-client): each in-game board with mock data. Run with tests/visual/new-client-run.sh at
+# 1920x1080 GUI scale 2 and JAVA_TOOL_OPTIONS=-Djello.network.mock=true. A normal overworld (seed 4242), creative.
+mode jello
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 12300
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /tp @s 6.5 66 -7.5 135 4
+sleep-real 3000
+clear-chat
+net friends
+run 1800
+frames 2
+capture friends
+net profile
+run 2500
+frames 2
+capture profile
+net party
+run 1500
+frames 2
+capture party-hud
+clear-chat
+net thirdperson
+run 1500
+frames 2
+capture third-person
+net wardrobe
+run 1500
+frames 2
+capture wardrobe
+quit
