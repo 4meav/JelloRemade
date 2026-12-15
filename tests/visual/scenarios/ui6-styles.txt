@@ -1,0 +1,74 @@
+# The two client styles: the options row (real clicks), then the HUD, the sample screen and the gallery in both.
+mode jello
+mouse 0 0
+open options
+run 1500
+frames 3
+capture options-jello6
+point jelloStyle5
+click
+run 600
+mouse 0 0
+frames 3
+capture options-jello5
+point jelloStyle6
+click
+run 600
+open none
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+enable Coords
+enable TabGUI
+cmd /tp @s 6.5 66 -7.5 135 8
+sleep-real 3000
+run 6000
+frames 2
+capture hud-jello6-tabgui
+ui6 style 5
+run 1500
+frames 2
+capture hud-jello5-tabgui
+ui6 hud off
+run 800
+frames 2
+capture hud-old-tabgui
+ui6 hud on
+disable TabGUI
+run 1500
+frames 2
+capture hud-jello5
+ui6 hud off
+run 800
+frames 2
+capture hud-old
+ui6 hud on
+ui6 style 6
+run 1500
+frames 2
+capture hud-jello6
+ui6 sample open
+run 1800
+frames 2
+capture sample-jello6
+ui6 sample close
+ui6 style 5
+ui6 sample open
+run 1800
+frames 2
+capture sample-jello5
+ui6 sample close
+ui6 gallery open
+run 1800
+frames 2
+capture gallery-jello5
+ui6 gallery close
+ui6 style 6
+ui6 gallery open
+run 1800
+frames 2
+capture gallery-jello6
+ui6 gallery close
+quit
