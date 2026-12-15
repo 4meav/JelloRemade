@@ -46,5 +46,21 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
 - Shots: `tests/visual/new-client-run.sh tests/visual/scenarios/jello-network.txt 1920 1080 2 <out>` with
   `JAVA_TOOL_OPTIONS=-Djello.network.mock=true`.
 
-Board pixels are used as UI 6 logical units, so at 1920x1080 the UI is smaller relative to the window than on the
-1280x720 boards.
+## Drawing
+
+The 1280x720 boards are drawn at UI 6 density 1.5 (`NetStyle.BOARD`), so board pixels are used as they are. A screen
+that would not fit a small window draws smaller (`NetScreen.density`).
+
+Controls are the kit's (`ui6.widgets`): buttons, switches, key caps, text fields, scroll areas, the block/report dialog,
+and `Ui6Toasts` for every Network notification. Ours only where the kit has none: the boards' icons on round buttons,
+quiet text links, status dots, the Jello badge, faces (fetched per uuid), name tags and the party panel.
+
+The toast buttons work only over a UI 6 screen (the J list, the profile), not over chat, until the engine's 36ebb469 is
+on main; in the game each card says which key to press.
+
+## Place on the HUD
+
+The original 5.1 arrangement stays as it is. Toasts stack bottom right, where 5.1 showed its notifications (the two
+can overlap while both show, until the engine's c4518ca2 is on main). The party panel is a `HudColumn.Member`: it takes the next free place under whatever the
+left column holds. When it would run into the Info HUD player model or the music player there (a full party, or a busy
+column), it sits at x 400 under the compass instead. It can be moved in the HUD editor.

@@ -176,3 +176,5 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 
 ## Jello 6 network-client (2026-12-15, branch claude/j6-network-client-8436d9)
 - In-game Jello Network built to the boards; see docs/jello6/NETWORK_CLIENT.md. Mock: -Djello.network.mock=true; shots in SigmaRemade-progress/jello6/build/network-client/.
+- main @33df59a1 (UI 6 styles + widget kit) merged in: screens are Ui6Screens on the kit, toasts go through Ui6Toasts, boards drawn at density 1.5 (before, at 1: two thirds of the intended size). Toast buttons only work over a UI 6 screen (chat-screen buttons and a sidebar inset are in engine 36ebb469, not on main yet).
+- HUD rule from the user: keep the original 5.1 layout, don't move existing elements for new ones. Network toasts stack bottom right; the party panel flows in the left column.
