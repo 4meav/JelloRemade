@@ -27,3 +27,4 @@
 - 2026-12-13 night: merged W1 timeline scrubber (8c5d427) and F2 compat speed-ups (47e8f72); clean build + mixcheck 0.
 - 2026-12-13 night: merged F3 crosshair hidden under Spotlight (d531892, tidy 993b478); capture sweep of merged main (9 harnesses) reviewed; small-window fixes dispatched to 5 lanes.
 - 2026-12-15: Jello UI 6 engine foundation (branch claude/jello6-ui-engine-2bbef5, package jello/ui6, docs/jello6/UI_ENGINE.md): scale model, SDF shapes/text/glass/backdrop, layout, springs, input, tokens.json, HUD proof + sample screen (dev keys F9/F10). Compiles; shaders checked offline with shaderc; not run in game.
+- 2026-12-15: Jello 6 network-client (branch claude/j6-network-client-8436d9): in-game Jello Network (jello/network/**, hud/party, RemoteCosmetics, mixin/network), friends sidebar on J, profile, party panel, tags, toasts, Wardrobe switch, mock mode + `net <board>` capture; docs/jello6/NETWORK_CLIENT.md. Never run against a real service.

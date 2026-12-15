@@ -72,3 +72,9 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] First in-game run of the UI 6 proof (F9 HUD, F10 sample screen) at 1080p GUI scale 2 and 4K GUI scale 4; fix any visual faults (nothing was run in game by the lane).
 - [ ] Decide the UI scale default (GUI scale following gives 2x on Auto at 1080p) and wire a Jello UI scale setting plus Glass Tinted to Ui6Scale / Ui6Theme.glassTinted().
 - [ ] M2 engine items listed in docs/jello6/UI_ENGINE.md section 14 (MSDF text, scroll/drag, gradients, arcs, glass over UI).
+
+## Jello Network in the game (branch claude/j6-network-client-8436d9)
+- [ ] Point NetworkEntry.ui6() at JelloUi.isUi6() when merging.
+- [ ] End-to-end run against network-server (sign-in, presence, party, messages, cosmetics relay); only the mock has run.
+- [ ] launcher-j6 to pass -Djello.network.file to the game.
+- [ ] P4: implement atlas-map's AtlasPartyFeed once it has merged.
