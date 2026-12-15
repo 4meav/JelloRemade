@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.studio.media.AudioTrack;
 import com.mentalfrostbyte.jello.studio.media.Library;
 import com.mentalfrostbyte.jello.studio.model.StudioProject;
 import com.mentalfrostbyte.jello.studio.play.Director;
+import com.mentalfrostbyte.jello.studio.ui.StudioStyle;
 import com.mentalfrostbyte.jello.studio.ui.Icons;
 import com.mentalfrostbyte.jello.studio.ui.StudioScreen;
 import com.mentalfrostbyte.jello.studio.ui.Ui;
@@ -77,9 +78,9 @@ final class EditorTimeline {
 			this.scroll = Math.max(0.0, d.time() - 0.5);
 		}
 
-		ui.rect(0.0F, top, width, height, EditorScreen.PANEL);
-		ui.rect(0.0F, top, width, 1.0F, EditorScreen.EDGE);
-		ui.mid("Tracks", 14.0F, top + 15.0F, 12.0F, EditorScreen.DIM);
+		ui.rect(0.0F, top, width, height, StudioStyle.darkPanel());
+		ui.rect(0.0F, top, width, 1.0F, StudioStyle.darkEdge());
+		ui.mid("Tracks", 14.0F, top + 15.0F, 12.0F, StudioStyle.darkFaint());
 		this.editor.iconButton(ui, "add-track", Icons.PLUS, LABELS - 40.0F, top + 1.0F, true, () -> this.addMenu = !this.addMenu);
 		ui.scroll("timeline", 0.0F, top, width, height, delta -> {
 			if (InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)) {
@@ -123,8 +124,8 @@ final class EditorTimeline {
 				continue;
 			}
 			int s = (int) Math.round(t);
-			ui.mid(s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60, x + 4.0F, top + 11.0F, 11.0F, EditorScreen.MUTED);
-			ui.rect(x, top + 18.0F, 1.0F, 8.0F, 0x40FFFFFF);
+			ui.mid(s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60, x + 4.0F, top + 11.0F, 11.0F, StudioStyle.darkMuted());
+			ui.rect(x, top + 18.0F, 1.0F, 8.0F, Ui.alpha(StudioStyle.onDark(), 0.25F));
 		}
 		StudioProject.Music music = this.editor.project.music;
 		if (music != null && !music.file.isEmpty()) {
@@ -132,7 +133,7 @@ final class EditorTimeline {
 				double t = beat - music.offset;
 				float x = this.tx(t);
 				if (t >= 0.0 && t <= duration && x >= LABELS && x < width) {
-					ui.rect(x, top + 21.0F, 1.0F, 5.0F, Ui.alpha(EditorScreen.ORANGE, 0.7F));
+					ui.rect(x, top + 21.0F, 1.0F, 5.0F, Ui.alpha(StudioStyle.camera(), 0.7F));
 				}
 			}
 		}
@@ -157,14 +158,14 @@ final class EditorTimeline {
 	}
 
 	private void row(Ui ui, float y, float h, Icons icon, String name, String detail) {
-		ui.rect(0.0F, y, this.width, 1.0F, EditorScreen.EDGE);
-		ui.rect(LABELS - 1.0F, y, 1.0F, h, EditorScreen.EDGE);
-		ui.icon(icon, 16.0F, y + h / 2.0F - 7.0F, 14.0F, EditorScreen.MUTED);
+		ui.rect(0.0F, y, this.width, 1.0F, StudioStyle.darkEdge());
+		ui.rect(LABELS - 1.0F, y, 1.0F, h, StudioStyle.darkEdge());
+		ui.icon(icon, 16.0F, y + h / 2.0F - 7.0F, 14.0F, StudioStyle.darkMuted());
 		if (h >= 42.0F) {
-			ui.mid(name, 44.0F, y + h / 2.0F - 7.0F, 13.0F, EditorScreen.TEXT, Ui.Weight.MEDIUM);
-			ui.mid(ui.fit(detail, 10.0F, Ui.Weight.LIGHT, LABELS - 52.0F), 44.0F, y + h / 2.0F + 9.0F, 10.0F, EditorScreen.DIM);
+			ui.mid(name, 44.0F, y + h / 2.0F - 7.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
+			ui.mid(ui.fit(detail, 10.0F, Ui.Weight.LIGHT, LABELS - 52.0F), 44.0F, y + h / 2.0F + 9.0F, 10.0F, StudioStyle.darkFaint());
 		} else {
-			ui.mid(name, 44.0F, y + h / 2.0F, 13.0F, EditorScreen.TEXT, Ui.Weight.MEDIUM);
+			ui.mid(name, 44.0F, y + h / 2.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 		}
 		// Empty track: click to put the playhead there.
 		ui.click("row:" + name, LABELS, y, this.width - LABELS, h, () -> {
@@ -187,14 +188,14 @@ final class EditorTimeline {
 				ui.rect(a, mid - 3.0F, b - a, 6.0F, Ui.alpha(Ui.accent(), 0.35F));
 			}
 			if (project.camera.isEmpty()) {
-				ui.mid("No keys: the video looks through the recording player's eyes", LABELS + 16.0F, mid, 11.0F, EditorScreen.DIM);
+				ui.mid("No keys: the video looks through the recording player's eyes", LABELS + 16.0F, mid, 11.0F, StudioStyle.darkFaint());
 			}
 			for (StudioProject.CameraKey key : project.camera) {
 				float x = this.tx(key.t);
 				boolean on = this.editor.selected == key;
 				float r = on ? 9.0F : 7.0F;
 				diamond(ui, x, mid, r + 2.0F, on ? Ui.alpha(Ui.accent(), 0.4F) : 0);
-				diamond(ui, x, mid, r, on ? Ui.WHITE : Ui.accent());
+				diamond(ui, x, mid, r, on ? StudioStyle.onDark() : Ui.accent());
 				this.hits.add(new Hit(x - 9.0F, y, 18.0F, h, key));
 				ui.drag("key:" + System.identityHashCode(key), x - 9.0F, y, 18.0F, h, new StudioScreen.Drag() {
 					private float from;
@@ -261,9 +262,9 @@ final class EditorTimeline {
 		float one = y + h * 0.42F;
 		float unit = h * 0.24F;
 		ui.clip(LABELS, y, this.width - LABELS, h, () -> {
-			ui.mid("2×", LABELS + 4.0F, one - unit, 9.0F, EditorScreen.DIM);
-			ui.mid("1×", LABELS + 4.0F, one, 9.0F, EditorScreen.DIM);
-			ui.mid("¼×", LABELS + 4.0F, one + 2.0F * unit, 9.0F, EditorScreen.DIM);
+			ui.mid("2×", LABELS + 4.0F, one - unit, 9.0F, StudioStyle.darkFaint());
+			ui.mid("1×", LABELS + 4.0F, one, 9.0F, StudioStyle.darkFaint());
+			ui.mid("¼×", LABELS + 4.0F, one + 2.0F * unit, 9.0F, StudioStyle.darkFaint());
 			float from = Math.max(LABELS + 14.0F, this.tx(0.0));
 			float to = Math.min(this.width, this.tx(project.duration()));
 			float lastX = from;
@@ -271,8 +272,8 @@ final class EditorTimeline {
 			for (float x = from + 6.0F; x <= to + 5.9F; x += 6.0F) {
 				float cx = Math.min(x, to);
 				float cy = speedY(project.speedAt(this.time(cx)), one, unit);
-				ui.rect(lastX, cy, cx - lastX, y + h - 4.0F - cy, Ui.alpha(EditorScreen.TEAL, 0.10F));
-				ui.line(lastX, lastY, cx, cy, 2.0F, EditorScreen.TEAL);
+				ui.rect(lastX, cy, cx - lastX, y + h - 4.0F - cy, Ui.alpha(StudioStyle.planes(), 0.10F));
+				ui.line(lastX, lastY, cx, cy, 2.0F, StudioStyle.planes());
 				lastX = cx;
 				lastY = cy;
 			}
@@ -280,11 +281,11 @@ final class EditorTimeline {
 				float x = this.tx(key.t);
 				float ky = speedY(key.speed, one, unit);
 				boolean on = this.editor.selected == key;
-				ui.circle(x, ky, on ? 7.0F : 5.0F, on ? Ui.WHITE : EditorScreen.TEAL);
-				ui.circle(x, ky, on ? 4.0F : 3.0F, EditorScreen.PANEL);
+				ui.circle(x, ky, on ? 7.0F : 5.0F, on ? StudioStyle.onDark() : StudioStyle.planes());
+				ui.circle(x, ky, on ? 4.0F : 3.0F, StudioStyle.darkPanel());
 				if (on || key.speed != 1.0) {
 					String label = String.format(Locale.ROOT, "%.1f×", key.speed) + (key.speed < 0.6 ? " slow-mo" : "");
-					ui.mid(label, x + 10.0F, ky - 8.0F, 10.0F, EditorScreen.TEAL, Ui.Weight.MEDIUM);
+					ui.mid(label, x + 10.0F, ky - 8.0F, 10.0F, StudioStyle.planes(), Ui.Weight.MEDIUM);
 				}
 				this.hits.add(new Hit(x - 8.0F, y, 16.0F, h, key));
 				ui.drag("speed:" + System.identityHashCode(key), x - 8.0F, y, 16.0F, h, new StudioScreen.Drag() {
@@ -343,7 +344,7 @@ final class EditorTimeline {
 				float tall = h - 12.0F;
 				boolean on = this.editor.selected == clip;
 				if (b > LABELS && a < this.width) {
-					ui.round(a + 1.0F, top, b - a - 2.0F, tall, 6.0F, 0xFF27374D);
+					ui.round(a + 1.0F, top, b - a - 2.0F, tall, 6.0F, StudioStyle.darkSelected());
 					List<Ui6Texture> strip = this.editor.pictures.strip(Library.stripFor(clip.replay));
 					Ui6Texture poster = strip.isEmpty() ? this.editor.pictures.get(Library.posterFor(clip.replay)) : null;
 					float tile = tall * 16.0F / 9.0F;
@@ -357,8 +358,8 @@ final class EditorTimeline {
 							ui.image(picture, x, top, Math.min(tile, b - 1.0F - x), tall, 0.0F);
 						}
 					}
-					ui.box(a + 1.0F, top, b - a - 2.0F, tall, 6.0F, 0x33000000, on ? 2.0F : 1.0F, on ? Ui.WHITE : 0x40FFFFFF);
-					ui.mid(ui.fit(clip.name, 12.0F, Ui.Weight.MEDIUM, b - a - 20.0F), a + 9.0F, top + 11.0F, 12.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+					ui.box(a + 1.0F, top, b - a - 2.0F, tall, 6.0F, StudioStyle.shade(0.2F), on ? 2.0F : 1.0F, on ? StudioStyle.onDark() : Ui.alpha(StudioStyle.onDark(), 0.25F));
+					ui.mid(ui.fit(clip.name, 12.0F, Ui.Weight.MEDIUM, b - a - 20.0F), a + 9.0F, top + 11.0F, 12.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 					this.hits.add(new Hit(a, y, b - a, h, clip));
 					ui.click("clip:" + System.identityHashCode(clip), a, y, b - a, h, () -> {
 						this.editor.selected = clip;
@@ -372,9 +373,9 @@ final class EditorTimeline {
 			for (int i = 0; i + 1 < project.clips.size(); i++) {
 				cut += project.clips.get(i).length;
 				float x = this.tx(cut);
-				ui.rect(x - 1.0F, y + 4.0F, 2.0F, h - 8.0F, EditorScreen.ORANGE);
-				ui.circle(x, y + h / 2.0F, 8.0F, EditorScreen.ORANGE);
-				ui.icon(Icons.SCISSORS, x - 5.0F, y + h / 2.0F - 5.0F, 10.0F, 0xFF1B1206);
+				ui.rect(x - 1.0F, y + 4.0F, 2.0F, h - 8.0F, StudioStyle.camera());
+				ui.circle(x, y + h / 2.0F, 8.0F, StudioStyle.camera());
+				ui.icon(Icons.SCISSORS, x - 5.0F, y + h / 2.0F - 5.0F, 10.0F, StudioStyle.darkInkOnAccent());
 			}
 		});
 		return y + h;
@@ -416,7 +417,7 @@ final class EditorTimeline {
 		StudioProject.Music music = this.editor.project.music;
 		this.row(ui, y, h, Icons.MUSIC, "Music", music == null ? "none" : this.editor.project.snapToBeat ? "snap to beat on" : "snap off");
 		if (music == null || music.file.isEmpty()) {
-			ui.mid("Pick a song in Media to add it here", LABELS + 16.0F, y + h / 2.0F, 11.0F, EditorScreen.DIM);
+			ui.mid("Pick a song in Media to add it here", LABELS + 16.0F, y + h / 2.0F, 11.0F, StudioStyle.darkFaint());
 			return y + h;
 		}
 		AudioTrack track = AudioTrack.of(Library.resolve(music.file));
@@ -428,23 +429,23 @@ final class EditorTimeline {
 			for (float x = from; x < to; x += 4.0F) {
 				float peak = track.peak(this.time(x) + music.offset, this.time(x + 4.0F) + music.offset);
 				float tall = Math.max(1.0F, peak * (h - 14.0F));
-				ui.rect(x, mid - tall / 2.0F, 2.5F, tall, 0xFF5E93D1);
+				ui.rect(x, mid - tall / 2.0F, 2.5F, tall, Ui.mix(Ui.accent(), StudioStyle.darkMuted(), 0.35F));
 			}
 			for (double beat : track.beats()) {
 				double t = beat - music.offset;
 				if (t >= 0.0 && t <= duration) {
 					float x = this.tx(t);
-					ui.rect(x, y + 2.0F, 1.0F, h - 4.0F, Ui.alpha(EditorScreen.ORANGE, 0.35F));
-					ui.circle(x + 0.5F, y + 4.0F, 2.5F, EditorScreen.ORANGE);
+					ui.rect(x, y + 2.0F, 1.0F, h - 4.0F, Ui.alpha(StudioStyle.camera(), 0.35F));
+					ui.circle(x + 0.5F, y + 4.0F, 2.5F, StudioStyle.camera());
 				}
 			}
 			String label = (music.title.isEmpty() ? "Song" : music.title) + "  ·  "
 					+ (track.ready() ? track.beats().length + " beats found" : track.failed() ? "no waveform without ffmpeg" : "finding beats…");
 			float w = ui.width(label, 11.0F, Ui.Weight.MEDIUM) + 16.0F;
-			ui.round(LABELS + 8.0F, y + 6.0F, w, 20.0F, 6.0F, 0xD90B0F14);
-			ui.mid(label, LABELS + 16.0F, y + 16.0F, 11.0F, EditorScreen.TEXT, Ui.Weight.MEDIUM);
+			ui.round(LABELS + 8.0F, y + 6.0F, w, 20.0F, 6.0F, StudioStyle.tag(0.85F));
+			ui.mid(label, LABELS + 16.0F, y + 16.0F, 11.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 			if (this.editor.selected == EditorScreen.MUSIC) {
-				ui.box(from, y + 2.0F, to - from, h - 4.0F, 5.0F, 0, 1.5F, Ui.WHITE);
+				ui.box(from, y + 2.0F, to - from, h - 4.0F, 5.0F, 0, 1.5F, StudioStyle.onDark());
 			}
 		});
 		this.hits.add(new Hit(LABELS, y, this.width - LABELS, h, EditorScreen.MUSIC));
@@ -490,16 +491,16 @@ final class EditorTimeline {
 			float from = Math.max(LABELS, this.tx(0.0));
 			float to = Math.min(this.width, this.tx(this.editor.project.duration()));
 			ui.clip(LABELS, y, this.width - LABELS, h, () -> {
-				ui.box(from, y + 4.0F, to - from, h - 8.0F, 5.0F, 0x1AE7D3AE, 1.0F, 0x59E7D3AE);
+				ui.box(from, y + 4.0F, to - from, h - 8.0F, 5.0F, Ui.alpha(StudioStyle.music(), 0.1F), 1.0F, Ui.alpha(StudioStyle.music(), 0.35F));
 				for (float x = from + 2.0F; x < to - 4.0F; x += 7.0F) {
 					float level = track.peak(this.time(x) + music.offset, this.time(x) + music.offset + 0.05);
 					float tall = 2.0F + level * (h - 14.0F);
-					ui.rect(x, y + h - 5.0F - tall, 4.0F, tall, 0xA6E7D3AE);
+					ui.rect(x, y + h - 5.0F - tall, 4.0F, tall, Ui.alpha(StudioStyle.music(), 0.65F));
 				}
-				ui.mid("Jello spectrum", from + 10.0F, y + h / 2.0F, 11.0F, 0xFFE7D3AE, Ui.Weight.MEDIUM);
+				ui.mid("Jello spectrum", from + 10.0F, y + h / 2.0F, 11.0F, StudioStyle.music(), Ui.Weight.MEDIUM);
 			});
 		} else {
-			ui.mid("Off. Click to draw the spectrum along the bottom of the video.", LABELS + 16.0F, y + h / 2.0F, 11.0F, EditorScreen.DIM);
+			ui.mid("Off. Click to draw the spectrum along the bottom of the video.", LABELS + 16.0F, y + h / 2.0F, 11.0F, StudioStyle.darkFaint());
 		}
 		ui.click("viz", LABELS, y, this.width - LABELS, h, () -> this.editor.edit(() -> music.visualizer = !on));
 		return y + h;
@@ -511,7 +512,7 @@ final class EditorTimeline {
 		float a = this.tx(start);
 		float b = Math.max(a + 14.0F, this.tx(end));
 		boolean on = this.editor.selected == item;
-		ui.box(a, y, b - a, h, 5.0F, Ui.alpha(color, on ? 0.34F : 0.20F), on ? 2.0F : 1.0F, on ? Ui.WHITE : Ui.alpha(color, 0.75F));
+		ui.box(a, y, b - a, h, 5.0F, Ui.alpha(color, on ? 0.34F : 0.20F), on ? 2.0F : 1.0F, on ? StudioStyle.onDark() : Ui.alpha(color, 0.75F));
 		ui.icon(icon, a + 6.0F, y + h / 2.0F - 5.0F, 10.0F, color);
 		ui.mid(ui.fit(label, 11.0F, Ui.Weight.MEDIUM, b - a - 26.0F), a + 21.0F, y + h / 2.0F, 11.0F, color, Ui.Weight.MEDIUM);
 		this.hits.add(new Hit(a, y, b - a, h, item));
@@ -561,13 +562,13 @@ final class EditorTimeline {
 		float lane = (h - 6.0F) / 2.0F;
 		ui.clip(LABELS, y, this.width - LABELS, h, () -> {
 			for (StudioProject.Plane plane : project.planes) {
-				this.span(ui, plane, "UI plane · " + plane.label, Icons.LAYERS, EditorScreen.PURPLE, plane.start, plane.end,
+				this.span(ui, plane, "UI plane · " + plane.label, Icons.LAYERS, StudioStyle.titles(), plane.start, plane.end,
 						y + 3.0F, lane - 1.0F, v -> plane.start = v, v -> plane.end = v);
 			}
 			for (StudioProject.Title title : project.titles) {
 				String label = (title.kind.equals("beat") ? "Beat word · " : title.kind.equals("lower") ? "Lower third · " : "Title · ")
 						+ title.text;
-				this.span(ui, title, label, Icons.TYPE, EditorScreen.PURPLE, title.start, title.end, y + 4.0F + lane, lane - 1.0F,
+				this.span(ui, title, label, Icons.TYPE, StudioStyle.titles(), title.start, title.end, y + 4.0F + lane, lane - 1.0F,
 						v -> title.start = v, v -> title.end = v);
 			}
 		});
@@ -581,7 +582,7 @@ final class EditorTimeline {
 		ui.clip(LABELS, y, this.width - LABELS, h, () -> {
 			for (StudioProject.Fx fx : project.fx) {
 				boolean second = fx.type.equals("roll") || fx.type.equals("flash");
-				this.span(ui, fx, fxName(fx), fx.type.equals("flash") ? Icons.FLASH : Icons.RING, EditorScreen.PINK, fx.start, fx.end,
+				this.span(ui, fx, fxName(fx), fx.type.equals("flash") ? Icons.FLASH : Icons.RING, StudioStyle.focus(), fx.start, fx.end,
 						y + 3.0F + (second ? lane : 0.0F), lane - 1.0F, v -> fx.start = v, v -> fx.end = v);
 			}
 		});
@@ -601,14 +602,14 @@ final class EditorTimeline {
 	private void playhead(Ui ui, float top, float bottom) {
 		float x = this.tx(this.editor.time());
 		if (x >= LABELS && x <= this.width) {
-			ui.rect(x - 1.0F, top + 10.0F, 2.0F, bottom - top - 10.0F, Ui.WHITE);
+			ui.rect(x - 1.0F, top + 10.0F, 2.0F, bottom - top - 10.0F, StudioStyle.onDark());
 			ui.round(x - 7.0F, top + 2.0F, 14.0F, 11.0F, 3.0F, Ui.accent());
 		}
 	}
 
 	private void status(Ui ui, float y, float width, float h) {
-		ui.rect(0.0F, y, width, h, EditorScreen.PANEL);
-		ui.rect(0.0F, y, width, 1.0F, EditorScreen.EDGE);
+		ui.rect(0.0F, y, width, h, StudioStyle.darkPanel());
+		ui.rect(0.0F, y, width, 1.0F, StudioStyle.darkEdge());
 		float mid = y + h / 2.0F;
 		long bytes = 0L;
 		for (Library.Item item : this.editor.replays) {
@@ -619,11 +620,11 @@ final class EditorTimeline {
 				}
 			}
 		}
-		ui.icon(Icons.FOLDER, 14.0F, mid - 6.0F, 12.0F, EditorScreen.DIM);
+		ui.icon(Icons.FOLDER, 14.0F, mid - 6.0F, 12.0F, StudioStyle.darkFaint());
 		ui.mid("Autosaved" + (bytes > 0 ? " · replay data " + com.mentalfrostbyte.jello.studio.buffer.BufferHud.megabytes(bytes) : "")
-				+ " · space plays, K keys the camera, C cuts, F flies", 34.0F, mid, 11.0F, EditorScreen.DIM);
+				+ " · space plays, K keys the camera, C cuts, F flies", 34.0F, mid, 11.0F, StudioStyle.darkFaint());
 		float v = (float) (Math.log(this.pps / 8.0F) / Math.log(30.0));
-		ui.mid(Math.round(this.pps) + " px / s", width - 64.0F, mid, 11.0F, EditorScreen.DIM);
+		ui.mid(Math.round(this.pps) + " px / s", width - 64.0F, mid, 11.0F, StudioStyle.darkFaint());
 		ui.slider("zoom", width - 180.0F, mid, 100.0F, v, true, value -> this.pps = (float) (8.0 * Math.pow(30.0, value)));
 	}
 
@@ -665,15 +666,15 @@ final class EditorTimeline {
 		float w = 220.0F;
 		float h = rows.length * 30.0F + 12.0F;
 		float left = Math.min(x, this.width - w - 8.0F);
-		ui.shadow(left, y, w, h, 10.0F, 8.0F, 24.0F, 0x80000000);
-		ui.box(left, y, w, h, 10.0F, EditorScreen.RAISED, 1.0F, EditorScreen.EDGE);
+		ui.shadow(left, y, w, h, 10.0F, "popover");
+		ui.box(left, y, w, h, 10.0F, StudioStyle.darkField(), 1.0F, StudioStyle.darkEdge());
 		for (int i = 0; i < rows.length; i++) {
 			float at = y + 6.0F + i * 30.0F;
 			Object id = "tlm:" + i;
 			if (ui.hovered(id)) {
-				ui.round(left + 6.0F, at, w - 12.0F, 30.0F, 6.0F, 0xFF2F3D50);
+				ui.round(left + 6.0F, at, w - 12.0F, 30.0F, 6.0F, StudioStyle.darkRaised());
 			}
-			ui.mid(rows[i], left + 16.0F, at + 15.0F, 13.0F, rows[i].equals("Delete") ? EditorScreen.PINK : EditorScreen.TEXT);
+			ui.mid(rows[i], left + 16.0F, at + 15.0F, 13.0F, rows[i].equals("Delete") ? StudioStyle.focus() : StudioStyle.darkInk());
 			int index = i;
 			ui.click(id, left + 6.0F, at, w - 12.0F, 30.0F, () -> pick.accept(index));
 		}

@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.studio.media.Library;
 import com.mentalfrostbyte.jello.studio.model.CameraPath;
 import com.mentalfrostbyte.jello.studio.model.StudioProject;
 import com.mentalfrostbyte.jello.studio.play.PlaneCapture;
+import com.mentalfrostbyte.jello.studio.ui.StudioStyle;
 import com.mentalfrostbyte.jello.studio.ui.Icons;
 import com.mentalfrostbyte.jello.studio.ui.StudioScreen;
 import com.mentalfrostbyte.jello.studio.ui.Ui;
@@ -39,8 +40,8 @@ final class EditorInspector {
 		this.x = left + 16.0F;
 		this.w = width - 32.0F;
 		this.key = "in:" + (selected == null ? 0 : System.identityHashCode(selected)) + ":";
-		ui.rect(left, top, width, height, EditorScreen.PANEL);
-		ui.rect(left, top, 1.0F, height, EditorScreen.EDGE);
+		ui.rect(left, top, width, height, StudioStyle.darkPanel());
+		ui.rect(left, top, 1.0F, height, StudioStyle.darkEdge());
 		ui.scroll("inspector", left, top, width, height, d -> this.scroll = Math.max(0.0F, this.scroll - d * 40.0F));
 		ui.clip(left, top, width, height, () -> {
 			float y = top + 14.0F - this.scroll;
@@ -69,14 +70,14 @@ final class EditorInspector {
 	// ---- building blocks ----
 
 	private float header(Ui ui, float y, String title, String sub) {
-		ui.text(ui.fit(title, 20.0F, Ui.Weight.MEDIUM, this.w - 60.0F), this.x, y, 20.0F, Ui.WHITE, Ui.Weight.MEDIUM);
-		ui.text(ui.fit(sub, 12.0F, Ui.Weight.LIGHT, this.w), this.x, y + 28.0F, 12.0F, EditorScreen.DIM);
+		ui.text(ui.fit(title, 20.0F, Ui.Weight.MEDIUM, this.w - 60.0F), this.x, y, 20.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+		ui.text(ui.fit(sub, 12.0F, Ui.Weight.LIGHT, this.w), this.x, y + 28.0F, 12.0F, StudioStyle.darkFaint());
 		return y + 56.0F;
 	}
 
 	private float section(Ui ui, float y, String label) {
-		ui.rect(this.x - 16.0F, y + 2.0F, this.w + 32.0F, 1.0F, EditorScreen.EDGE);
-		ui.text(label, this.x, y + 14.0F, 11.0F, EditorScreen.DIM, Ui.Weight.BOLD);
+		ui.rect(this.x - 16.0F, y + 2.0F, this.w + 32.0F, 1.0F, StudioStyle.darkEdge());
+		ui.text(label, this.x, y + 14.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
 		return y + 36.0F;
 	}
 
@@ -85,7 +86,7 @@ final class EditorInspector {
 		float cell = (this.w - 8.0F * (labels.length - 1)) / labels.length;
 		for (int i = 0; i < labels.length; i++) {
 			float at = this.x + i * (cell + 8.0F);
-			ui.text(labels[i], at, y, 11.0F, EditorScreen.DIM);
+			ui.text(labels[i], at, y, 11.0F, StudioStyle.darkFaint());
 			DoubleConsumer apply = set[i];
 			String shown = String.format(Locale.ROOT, format, values[i]);
 			ui.field(this.key + labels[i], at, y + 17.0F, cell, 30.0F, shown, "0", true, false, text -> {
@@ -106,7 +107,7 @@ final class EditorInspector {
 	}
 
 	private float text(Ui ui, float y, String label, String value, java.util.function.Consumer<String> set) {
-		ui.text(label, this.x, y, 11.0F, EditorScreen.DIM);
+		ui.text(label, this.x, y, 11.0F, StudioStyle.darkFaint());
 		ui.field(this.key + label, this.x, y + 17.0F, this.w, 30.0F, value, label, true, false, typed -> {
 			if (!typed.equals(value)) {
 				this.editor.edit(() -> set.accept(typed));
@@ -117,8 +118,8 @@ final class EditorInspector {
 
 	/** A label, its value and a slider under them; one undo step per drag. */
 	private float slider(Ui ui, float y, String label, String shown, double value, double min, double max, DoubleConsumer set) {
-		ui.text(label, this.x, y, 13.0F, EditorScreen.TEXT);
-		ui.right(shown, this.x + this.w, y + 8.0F, 12.0F, EditorScreen.MUTED, Ui.Weight.MEDIUM);
+		ui.text(label, this.x, y, 13.0F, StudioStyle.darkInk());
+		ui.right(shown, this.x + this.w, y + 8.0F, 12.0F, StudioStyle.darkMuted(), Ui.Weight.MEDIUM);
 		float cy = y + 30.0F;
 		float sx = this.x + 8.0F;
 		float sw = this.w - 16.0F;
@@ -142,9 +143,9 @@ final class EditorInspector {
 	}
 
 	private float toggle(Ui ui, float y, String label, String detail, boolean on, Runnable change) {
-		ui.text(label, this.x, y + 2.0F, 13.0F, EditorScreen.TEXT, Ui.Weight.MEDIUM);
+		ui.text(label, this.x, y + 2.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 		if (!detail.isEmpty()) {
-			ui.text(ui.fit(detail, 11.0F, Ui.Weight.LIGHT, this.w - 50.0F), this.x, y + 21.0F, 11.0F, EditorScreen.DIM);
+			ui.text(ui.fit(detail, 11.0F, Ui.Weight.LIGHT, this.w - 50.0F), this.x, y + 21.0F, 11.0F, StudioStyle.darkFaint());
 		}
 		ui.toggle(this.key + label, this.x + this.w - 38.0F, y + 6.0F, on, () -> this.editor.edit(change));
 		return y + (detail.isEmpty() ? 34.0F : 44.0F);
@@ -160,8 +161,8 @@ final class EditorInspector {
 			}
 			String id = this.key + "chip:" + labels[i];
 			boolean on = i == selected;
-			ui.round(at, y, cw, 26.0F, 13.0F, on ? Ui.accent() : ui.hovered(id) ? 0xFF2F3D50 : EditorScreen.RAISED);
-			ui.center(labels[i], at + cw / 2.0F, y + 13.0F, 12.0F, on ? Ui.ON_ACCENT_DARK : EditorScreen.TEXT, Ui.Weight.MEDIUM);
+			ui.round(at, y, cw, 26.0F, 13.0F, on ? Ui.accent() : ui.hovered(id) ? StudioStyle.darkRaised() : StudioStyle.darkField());
+			ui.center(labels[i], at + cw / 2.0F, y + 13.0F, 12.0F, on ? StudioStyle.darkInkOnAccent() : StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 			int index = i;
 			ui.click(id, at, y, cw, 26.0F, () -> pick.accept(index));
 			at += cw + 6.0F;
@@ -189,7 +190,7 @@ final class EditorInspector {
 			double[] beats = AudioTrack.of(Library.resolve(music.file)).beats();
 			for (double beat : beats) {
 				if (Math.abs(beat - music.offset - k.t) < 0.02) {
-					ui.badge(this.x + this.w - 62.0F, y - 52.0F, "On beat", Ui.alpha(EditorScreen.ORANGE, 0.18F), EditorScreen.ORANGE);
+					ui.badge(this.x + this.w - 62.0F, y - 52.0F, "On beat", Ui.alpha(StudioStyle.camera(), 0.18F), StudioStyle.camera());
 					break;
 				}
 			}
@@ -215,7 +216,7 @@ final class EditorInspector {
 				v -> k.fov = Math.round(v));
 
 		y = this.section(ui, y, "EASING TO NEXT KEY");
-		ui.box(this.x, y, this.w, 90.0F, 8.0F, EditorScreen.BG, 1.0F, EditorScreen.EDGE);
+		ui.box(this.x, y, this.w, 90.0F, 8.0F, StudioStyle.darkBack(), 1.0F, StudioStyle.darkEdge());
 		float px = this.x + 10.0F;
 		float py = y + 80.0F;
 		for (int i = 1; i <= 40; i++) {
@@ -224,8 +225,8 @@ final class EditorInspector {
 			ui.line(px + (float) a * (this.w - 20.0F), py - (float) CameraPath.ease(k.easing, a) * 70.0F,
 					px + (float) b * (this.w - 20.0F), py - (float) CameraPath.ease(k.easing, b) * 70.0F, 2.0F, Ui.accent());
 		}
-		ui.circle(px, py, 3.5F, Ui.WHITE);
-		ui.circle(px + this.w - 20.0F, py - 70.0F, 3.5F, Ui.WHITE);
+		ui.circle(px, py, 3.5F, StudioStyle.onDark());
+		ui.circle(px + this.w - 20.0F, py - 70.0F, 3.5F, StudioStyle.onDark());
 		y += 100.0F;
 		String[] kinds = {"linear", "in", "out", "outsoft", "inout", "inout3"};
 		int at = 0;
@@ -350,7 +351,7 @@ final class EditorInspector {
 		y = this.header(ui, y, p.label, "UI plane · " + EditorScreen.timecode(p.start) + " to " + EditorScreen.timecode(p.end));
 		Ui6Texture picture = this.editor.pictures.get(com.mentalfrostbyte.jello.studio.StudioPaths.root().resolve(p.image));
 		ui.image(picture, this.x, y, 112.0F, 63.0F, 7.0F);
-		ui.text("Visible", this.x + 124.0F, y + 6.0F, 13.0F, EditorScreen.TEXT, Ui.Weight.MEDIUM);
+		ui.text("Visible", this.x + 124.0F, y + 6.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 		ui.toggle(this.key + "visible", this.x + this.w - 38.0F, y + 4.0F, p.visible, () -> this.editor.edit(() -> p.visible = !p.visible));
 		ui.button(this.key + "retake", "Retake picture", this.x + 124.0F, y + 32.0F, this.w - 124.0F, 30.0F, Ui.Button.DARK,
 				() -> {
@@ -380,7 +381,7 @@ final class EditorInspector {
 				});
 		if (p.orbit && this.editor.project.camera.size() < 2) {
 			y += ui.paragraph("Add camera keys first: the plane only moves when the camera does.", this.x, y, this.w, 12.0F, 17.0F,
-					EditorScreen.ORANGE);
+					StudioStyle.camera());
 		}
 		return this.buttons(ui, y + 8.0F, new String[]{"Delete plane"}, new Runnable[]{() -> this.editor.delete(p)});
 	}
@@ -405,7 +406,7 @@ final class EditorInspector {
 					new DoubleConsumer[]{v -> fx.a = v, v -> fx.b = v});
 			if (this.editor.project.camera.isEmpty()) {
 				y += ui.paragraph("Dutch roll turns the path camera: add a camera key first.", this.x, y, this.w, 12.0F, 17.0F,
-						EditorScreen.ORANGE);
+						StudioStyle.camera());
 			}
 		}
 		return this.buttons(ui, y + 6.0F, new String[]{"Delete effect"}, new Runnable[]{() -> this.editor.delete(fx)});
@@ -446,8 +447,8 @@ final class EditorInspector {
 				{"Effects", String.valueOf(project.fx.size())}
 		};
 		for (String[] row : rows) {
-			ui.text(row[0], this.x, y, 13.0F, EditorScreen.MUTED);
-			ui.right(row[1], this.x + this.w, y + 8.0F, 13.0F, EditorScreen.TEXT, Ui.Weight.MEDIUM);
+			ui.text(row[0], this.x, y, 13.0F, StudioStyle.darkMuted());
+			ui.right(row[1], this.x + this.w, y + 8.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 			y += 24.0F;
 		}
 		y = this.section(ui, y + 8.0F, "ASPECT");
@@ -456,7 +457,7 @@ final class EditorInspector {
 		y = this.chips(ui, y, aspects, at, i -> this.editor.edit(() -> project.aspect = aspects[i]));
 		ui.button(this.key + "add-key", "Add camera key here (K)", this.x, y + 6.0F, this.w, 34.0F, Ui.Button.DARK,
 				this.editor::addCameraKey);
-		ui.icon(Icons.VIDEO, this.x + 14.0F, y + 16.0F, 14.0F, EditorScreen.MUTED);
+		ui.icon(Icons.VIDEO, this.x + 14.0F, y + 16.0F, 14.0F, StudioStyle.darkMuted());
 		return y + 48.0F;
 	}
 }

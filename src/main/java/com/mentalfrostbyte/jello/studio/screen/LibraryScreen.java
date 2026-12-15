@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.studio.StudioPaths;
 import com.mentalfrostbyte.jello.studio.StudioPrefs;
 import com.mentalfrostbyte.jello.studio.buffer.BufferHud;
 import com.mentalfrostbyte.jello.studio.media.Library;
+import com.mentalfrostbyte.jello.studio.ui.StudioStyle;
 import com.mentalfrostbyte.jello.studio.ui.Icons;
 import com.mentalfrostbyte.jello.studio.ui.Ui;
 import com.mentalfrostbyte.jello.studio.ui.StudioScreen;
@@ -153,12 +154,12 @@ public final class LibraryScreen extends StudioScreen {
 		float cardW = this.dw - 120.0F;
 		float cardH = this.dh - 160.0F;
 
-		ui.text("Jello Studio", cardX, 36.0F, 40.0F, Ui.WHITE, Ui.Weight.BOLD);
-		ui.text("Make something from the last session. Replays stay on this computer.", cardX, 92.0F, 15.0F, 0xD1FFFFFF);
-		ui.right("Esc to close", cardX + cardW, 101.0F, 15.0F, 0xBFFFFFFF, Ui.Weight.LIGHT);
+		ui.text("Jello Studio", cardX, 36.0F, 40.0F, StudioStyle.onDark(), Ui.Weight.BOLD);
+		ui.text("Make something from the last session. Replays stay on this computer.", cardX, 92.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.82F));
+		ui.right("Esc to close", cardX + cardW, 101.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.75F), Ui.Weight.LIGHT);
 
-		ui.shadow(cardX, cardY, cardW, cardH, 14.0F, 20.0F, 60.0F, 0x59000000);
-		ui.round(cardX, cardY, cardW, cardH, 14.0F, Ui.WHITE);
+		ui.shadow(cardX, cardY, cardW, cardH, 14.0F, "glass");
+		ui.round(cardX, cardY, cardW, cardH, 14.0F, StudioStyle.surface());
 		this.sidebar(ui, cardX, cardY, cardH);
 
 		float x0 = cardX + 250.0F;
@@ -180,7 +181,7 @@ public final class LibraryScreen extends StudioScreen {
 	// ---- sidebar and header ----
 
 	private void sidebar(Ui ui, float x, float y, float h) {
-		ui.clip(x, y, 220.0F, h, () -> ui.round(x, y, 240.0F, h, 14.0F, Ui.PANEL));
+		ui.clip(x, y, 220.0F, h, () -> ui.round(x, y, 240.0F, h, 14.0F, StudioStyle.panel()));
 		float at = y + 22.0F;
 		for (Section each : Section.values()) {
 			boolean on = each == this.section;
@@ -188,12 +189,12 @@ public final class LibraryScreen extends StudioScreen {
 			if (on) {
 				ui.rect(x, at, 220.0F, 44.0F, Ui.accent());
 			} else if (ui.hovered(id)) {
-				ui.rect(x, at, 220.0F, 44.0F, Ui.LINE_2);
+				ui.rect(x, at, 220.0F, 44.0F, StudioStyle.track());
 			}
-			int ink = on ? Ui.WHITE : Ui.INK_2;
+			int ink = on ? StudioStyle.onAccent() : StudioStyle.ink();
 			ui.icon(each.icon, x + 24.0F, at + 14.0F, 17.0F, ink);
 			ui.mid(each.label, x + 54.0F, at + 22.0F, 17.0F, ink);
-			ui.right(String.valueOf(this.count(each)), x + 196.0F, at + 22.0F, 13.0F, on ? Ui.WHITE : Ui.FAINT, Ui.Weight.LIGHT);
+			ui.right(String.valueOf(this.count(each)), x + 196.0F, at + 22.0F, 13.0F, on ? StudioStyle.onAccent() : StudioStyle.faint(), Ui.Weight.LIGHT);
 			ui.click(id, x, at, 220.0F, 44.0F, () -> {
 				this.section = each;
 				this.scroll = 0.0F;
@@ -204,12 +205,12 @@ public final class LibraryScreen extends StudioScreen {
 
 		long used = Library.totalBytes(this.items);
 		float base = y + h - 92.0F;
-		ui.text("Storage", x + 24.0F, base, 13.0F, Ui.INK_2);
-		ui.right(BufferHud.megabytes(used) + " of 10 GB", x + 196.0F, base + 8.0F, 13.0F, Ui.MUTED, Ui.Weight.LIGHT);
-		ui.round(x + 24.0F, base + 22.0F, 172.0F, 6.0F, 3.0F, Ui.TRACK);
+		ui.text("Storage", x + 24.0F, base, 13.0F, StudioStyle.ink());
+		ui.right(BufferHud.megabytes(used) + " of 10 GB", x + 196.0F, base + 8.0F, 13.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
+		ui.round(x + 24.0F, base + 22.0F, 172.0F, 6.0F, 3.0F, StudioStyle.track());
 		ui.round(x + 24.0F, base + 22.0F, Math.max(6.0F, 172.0F * Math.min(1.0F, used / (float) BUDGET)), 6.0F, 3.0F, Ui.accent());
-		ui.text("Clean up old replays and", x + 24.0F, base + 38.0F, 12.0F, ui.hovered("clean") ? Ui.LINK : Ui.MUTED);
-		ui.text("exports in one click.", x + 24.0F, base + 55.0F, 12.0F, ui.hovered("clean") ? Ui.LINK : Ui.MUTED);
+		ui.text("Clean up old replays and", x + 24.0F, base + 38.0F, 12.0F, ui.hovered("clean") ? StudioStyle.link() : StudioStyle.muted());
+		ui.text("exports in one click.", x + 24.0F, base + 55.0F, 12.0F, ui.hovered("clean") ? StudioStyle.link() : StudioStyle.muted());
 		ui.click("clean", x + 24.0F, base + 36.0F, 172.0F, 36.0F, this::askCleanUp);
 	}
 
@@ -230,10 +231,10 @@ public final class LibraryScreen extends StudioScreen {
 	}
 
 	private void header(Ui ui, float x0, float x1, float cardY) {
-		ui.text(this.section.label, x0, cardY + 24.0F, 30.0F, Ui.INK);
+		ui.text(this.section.label, x0, cardY + 24.0F, 30.0F, StudioStyle.ink());
 		String sub = this.section == Section.MUSIC ? "Songs you can put under a video. Drop audio files onto this window to add them."
 				: "Replays and clips you saved, projects you are editing, and the videos you exported.";
-		ui.text(sub, x0, cardY + 66.0F, 14.0F, Ui.MUTED);
+		ui.text(sub, x0, cardY + 66.0F, 14.0F, StudioStyle.muted());
 
 		float newX = x1 - 136.0F;
 		this.iconButton(ui, "new", Icons.PLUS, "New project", newX, cardY + 45.0F, 136.0F, true, () -> {
@@ -248,8 +249,8 @@ public final class LibraryScreen extends StudioScreen {
 		});
 		if (this.section != Section.MUSIC) {
 			float searchX = importX - 210.0F;
-			ui.round(searchX, cardY + 45.0F, 200.0F, 36.0F, 18.0F, Ui.PANEL);
-			ui.icon(Icons.SEARCH, searchX + 14.0F, cardY + 56.0F, 14.0F, Ui.MUTED);
+			ui.round(searchX, cardY + 45.0F, 200.0F, 36.0F, 18.0F, StudioStyle.panel());
+			ui.icon(Icons.SEARCH, searchX + 14.0F, cardY + 56.0F, 14.0F, StudioStyle.muted());
 			ui.bareField("search", searchX + 26.0F, cardY + 45.0F, 170.0F, 36.0F, this.query, "Search clips and tags", false,
 					true, value -> {
 						this.query = value;
@@ -261,12 +262,12 @@ public final class LibraryScreen extends StudioScreen {
 	private void iconButton(Ui ui, Object id, Icons icon, String label, float x, float y, float w, boolean primary, Runnable action) {
 		boolean hover = ui.hovered(id);
 		if (primary) {
-			ui.shadow(x, y, w, 36.0F, 18.0F, 4.0F, 12.0F, Ui.alpha(Ui.accent(), 0.35F));
-			ui.round(x, y, w, 36.0F, 18.0F, Ui.mix(Ui.accent(), 0xFF0A2540, hover ? 0.12F : 0.28F));
+			ui.shadow(x, y, w, 36.0F, 18.0F, "accent");
+			ui.round(x, y, w, 36.0F, 18.0F, Ui.mix(Ui.accent(), StudioStyle.darkBack(), hover ? 0.12F : 0.28F));
 		} else {
-			ui.box(x, y, w, 36.0F, 18.0F, hover ? Ui.PANEL : Ui.WHITE, 1.0F, Ui.OFF);
+			ui.box(x, y, w, 36.0F, 18.0F, hover ? StudioStyle.panel() : StudioStyle.surface(), 1.0F, StudioStyle.track());
 		}
-		int ink = primary ? Ui.WHITE : Ui.INK;
+		int ink = primary ? StudioStyle.onAccent() : StudioStyle.ink();
 		float total = 14.0F + 8.0F + ui.width(label, 14.0F, Ui.Weight.MEDIUM);
 		float at = x + (w - total) / 2.0F;
 		ui.icon(icon, at, y + 11.0F, 14.0F, ink);
@@ -284,16 +285,16 @@ public final class LibraryScreen extends StudioScreen {
 			widths[i] = ui.width(labels[i], 13.0F, Ui.Weight.MEDIUM) + 24.0F;
 			total += widths[i];
 		}
-		ui.round(x0, y, total, 32.0F, 16.0F, Ui.PANEL);
+		ui.round(x0, y, total, 32.0F, 16.0F, StudioStyle.panel());
 		float at = x0 + 2.0F;
 		for (int i = 0; i < sections.length; i++) {
 			boolean on = this.section == sections[i];
 			Object id = "kind:" + i;
 			if (on) {
-				ui.shadow(at, y + 2.0F, widths[i], 28.0F, 14.0F, 1.0F, 3.0F, 0x26000000);
-				ui.round(at, y + 2.0F, widths[i], 28.0F, 14.0F, Ui.WHITE);
+				ui.shadow(at, y + 2.0F, widths[i], 28.0F, 14.0F, "knob");
+				ui.round(at, y + 2.0F, widths[i], 28.0F, 14.0F, StudioStyle.surface());
 			}
-			ui.center(labels[i], at + widths[i] / 2.0F, y + 16.0F, 13.0F, on || ui.hovered(id) ? Ui.INK : Ui.MUTED,
+			ui.center(labels[i], at + widths[i] / 2.0F, y + 16.0F, 13.0F, on || ui.hovered(id) ? StudioStyle.ink() : StudioStyle.muted(),
 					on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
 			Section target = sections[i];
 			ui.click(id, at, y, widths[i], 32.0F, () -> {
@@ -325,24 +326,24 @@ public final class LibraryScreen extends StudioScreen {
 			}
 			boolean on = each.equals(this.tag);
 			Object id = "tag:" + each;
-			ui.round(at, y + 2.0F, w, 28.0F, 14.0F, on ? Ui.accent() : ui.hovered(id) ? Ui.LINE_2 : Ui.PANEL);
-			ui.center(label, at + w / 2.0F, y + 16.0F, 13.0F, on ? Ui.WHITE : Ui.INK_2, on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
+			ui.round(at, y + 2.0F, w, 28.0F, 14.0F, on ? Ui.accent() : ui.hovered(id) ? StudioStyle.track() : StudioStyle.panel());
+			ui.center(label, at + w / 2.0F, y + 16.0F, 13.0F, on ? StudioStyle.onAccent() : StudioStyle.ink(), on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
 			ui.click(id, at, y + 2.0F, w, 28.0F, () -> {
 				this.tag = on ? null : each;
 				this.scroll = 0.0F;
 			});
 			at += w + 10.0F;
 		}
-		ui.mid(SORTS[this.sort], x1 - sortWidth, y + 16.0F, 13.0F, ui.hovered("sort") ? Ui.INK : Ui.MUTED);
-		ui.icon(Icons.DOWN, x1 - 12.0F, y + 11.0F, 11.0F, Ui.MUTED);
+		ui.mid(SORTS[this.sort], x1 - sortWidth, y + 16.0F, 13.0F, ui.hovered("sort") ? StudioStyle.ink() : StudioStyle.muted());
+		ui.icon(Icons.DOWN, x1 - 12.0F, y + 11.0F, 11.0F, StudioStyle.muted());
 		ui.click("sort", x1 - sortWidth, y, sortWidth, 32.0F, () -> this.sort = (this.sort + 1) % SORTS.length);
 	}
 
 	private float dropdown(Ui ui, Object id, float x, float y, String label, Runnable action) {
 		float w = ui.width(label, 13.0F, Ui.Weight.LIGHT) + 42.0F;
-		ui.box(x, y, w, 32.0F, 16.0F, ui.hovered(id) ? Ui.PANEL : Ui.WHITE, 1.0F, 0xFFDDE1E8);
-		ui.mid(label, x + 14.0F, y + 16.0F, 13.0F, Ui.INK_2);
-		ui.icon(Icons.DOWN, x + w - 22.0F, y + 11.0F, 11.0F, Ui.MUTED);
+		ui.box(x, y, w, 32.0F, 16.0F, ui.hovered(id) ? StudioStyle.panel() : StudioStyle.surface(), 1.0F, StudioStyle.track());
+		ui.mid(label, x + 14.0F, y + 16.0F, 13.0F, StudioStyle.ink());
+		ui.icon(Icons.DOWN, x + w - 22.0F, y + 11.0F, 11.0F, StudioStyle.muted());
 		ui.click(id, x, y, w, 32.0F, action);
 		return w;
 	}
@@ -414,7 +415,7 @@ public final class LibraryScreen extends StudioScreen {
 			String text = this.loading ? "Reading the library" : this.items.isEmpty()
 					? "Nothing here yet. Press " + StudioEntry.saveKeyName() + " in game to keep the last minute."
 					: "Nothing matches these filters.";
-			ui.center(text, (x0 + x1) / 2.0F, (top + bottom) / 2.0F, 15.0F, Ui.MUTED, Ui.Weight.LIGHT);
+			ui.center(text, (x0 + x1) / 2.0F, (top + bottom) / 2.0F, 15.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 			return;
 		}
 		int columns = Math.max(2, (int) ((x1 - x0 + 16.0F) / 264.0F));
@@ -449,7 +450,7 @@ public final class LibraryScreen extends StudioScreen {
 		if (max > 0.0F && this.scroll < max - 1.0F) {
 			// The fade over the last visible row.
 			for (int i = 0; i < 6; i++) {
-				ui.rect(x0 - 4.0F, bottom - 30.0F + i * 5.0F, x1 - x0 + 8.0F, 5.0F, Ui.alpha(Ui.WHITE, (i + 1) / 6.5F));
+				ui.rect(x0 - 4.0F, bottom - 30.0F + i * 5.0F, x1 - x0 + 8.0F, 5.0F, Ui.alpha(StudioStyle.surface(), (i + 1) / 6.5F));
 			}
 		}
 	}
@@ -477,11 +478,11 @@ public final class LibraryScreen extends StudioScreen {
 		} else if (picture != null) {
 			ui.image(picture, x, y, w, h, 10.0F);
 		} else {
-			ui.round(x, y, w, h, 10.0F, 0xFF27303C);
-			ui.icon(item.kind == Library.Kind.EXPORT ? Icons.VIDEO : Icons.FILM, x + w / 2.0F - 14.0F, y + h / 2.0F - 14.0F, 28.0F, 0x66FFFFFF);
+			ui.round(x, y, w, h, 10.0F, StudioStyle.darkField());
+			ui.icon(item.kind == Library.Kind.EXPORT ? Icons.VIDEO : Icons.FILM, x + w / 2.0F - 14.0F, y + h / 2.0F - 14.0F, 28.0F, Ui.alpha(StudioStyle.tagInk(), 0.4F));
 		}
 		if (hover) {
-			ui.round(x, y, w, h, 10.0F, 0x4D000000);
+			ui.round(x, y, w, h, 10.0F, StudioStyle.shade(0.3F));
 		}
 
 		String kind = switch (item.kind) {
@@ -497,52 +498,52 @@ public final class LibraryScreen extends StudioScreen {
 			case EXPORT -> Icons.IMPORT;
 		};
 		float kw = ui.width(kind, 11.0F, Ui.Weight.MEDIUM) + 32.0F;
-		ui.round(x + 8.0F, y + 8.0F, kw, 22.0F, 11.0F, 0xB3101418);
-		ui.icon(icon, x + 16.0F, y + 13.5F, 11.0F, Ui.WHITE);
-		ui.mid(kind, x + 32.0F, y + 19.0F, 11.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+		ui.round(x + 8.0F, y + 8.0F, kw, 22.0F, 11.0F, StudioStyle.tag(0.7F));
+		ui.icon(icon, x + 16.0F, y + 13.5F, 11.0F, StudioStyle.tagInk());
+		ui.mid(kind, x + 32.0F, y + 19.0F, 11.0F, StudioStyle.tagInk(), Ui.Weight.MEDIUM);
 
 		long age = System.currentTimeMillis() - item.createdAt;
 		if (item.recording) {
-			this.rightBadge(ui, "Recording", x + w - 8.0F, y + 9.0F, 0xFFE5484D);
+			this.rightBadge(ui, "Recording", x + w - 8.0F, y + 9.0F, StudioStyle.danger());
 		} else if (hover) {
-			ui.round(x + w - 36.0F, y + 8.0F, 28.0F, 28.0F, 14.0F, ui.hovered(folderId) ? Ui.accent() : 0xB3101418);
-			ui.icon(Icons.FOLDER, x + w - 29.0F, y + 15.0F, 14.0F, Ui.WHITE);
+			ui.round(x + w - 36.0F, y + 8.0F, 28.0F, 28.0F, 14.0F, ui.hovered(folderId) ? Ui.accent() : StudioStyle.tag(0.7F));
+			ui.icon(Icons.FOLDER, x + w - 29.0F, y + 15.0F, 14.0F, StudioStyle.tagInk());
 			ui.click(folderId, x + w - 36.0F, y + 8.0F, 28.0F, 28.0F, () -> Blaze3D.openPath(item.file.getParent()));
 		} else if (age < 3_600_000L && item.kind != Library.Kind.PROJECT) {
 			this.rightBadge(ui, "New · " + Math.max(1, age / 60_000L) + " min ago", x + w - 8.0F, y + 9.0F, Ui.accent());
 		} else if (item.favourite) {
-			ui.icon(Icons.HEART_FULL, x + w - 26.0F, y + 11.0F, 15.0F, Ui.WHITE);
+			ui.icon(Icons.HEART_FULL, x + w - 26.0F, y + 11.0F, 15.0F, StudioStyle.tagInk());
 		}
 
 		if (item.durationMs > 0) {
 			String time = hover && !strip.isEmpty()
 					? clock((int) (along * item.durationMs)) + " / " + clock(item.durationMs) : clock(item.durationMs);
 			float tw = ui.width(time, 11.0F, Ui.Weight.MEDIUM) + 14.0F;
-			ui.round(x + w - 8.0F - tw, y + h - 28.0F, tw, 20.0F, 6.0F, 0xB3000000);
-			ui.center(time, x + w - 8.0F - tw / 2.0F, y + h - 18.0F, 11.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+			ui.round(x + w - 8.0F - tw, y + h - 28.0F, tw, 20.0F, 6.0F, StudioStyle.tag(0.7F));
+			ui.center(time, x + w - 8.0F - tw / 2.0F, y + h - 18.0F, 11.0F, StudioStyle.tagInk(), Ui.Weight.MEDIUM);
 		}
 		if (hover) {
-			ui.circle(x + w / 2.0F, y + h / 2.0F, 22.0F, 0xEBFFFFFF);
-			ui.icon(Icons.PLAY, x + w / 2.0F - 8.0F, y + h / 2.0F - 9.0F, 18.0F, Ui.INK);
+			ui.circle(x + w / 2.0F, y + h / 2.0F, 22.0F, Ui.alpha(StudioStyle.surface(), 0.92F));
+			ui.icon(Icons.PLAY, x + w / 2.0F - 8.0F, y + h / 2.0F - 9.0F, 18.0F, StudioStyle.ink());
 			String action = item.kind == Library.Kind.EXPORT ? "Play video" : "Open in Studio";
 			float aw = ui.width(action, 12.0F, Ui.Weight.MEDIUM) + 40.0F;
 			ui.round(x + 8.0F, y + h - 34.0F, aw, 26.0F, 13.0F, Ui.accent());
-			ui.icon(Icons.FILM, x + 18.0F, y + h - 27.5F, 12.0F, Ui.ON_ACCENT_DARK);
-			ui.mid(action, x + 35.0F, y + h - 21.0F, 12.0F, Ui.ON_ACCENT_DARK, Ui.Weight.MEDIUM);
+			ui.icon(Icons.FILM, x + 18.0F, y + h - 27.5F, 12.0F, StudioStyle.darkInkOnAccent());
+			ui.mid(action, x + 35.0F, y + h - 21.0F, 12.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.MEDIUM);
 			ui.click(openId, x + 8.0F, y + h - 34.0F, aw, 26.0F, () -> this.open(item));
 			if (!strip.isEmpty()) {
 				ui.rect(x + 10.0F, y + h - 3.0F, (w - 20.0F) * along, 3.0F, Ui.accent());
 			}
 		} else if (item.hasMusic()) {
-			ui.round(x + 8.0F, y + h - 30.0F, 24.0F, 22.0F, 11.0F, 0xB3101418);
-			ui.icon(Icons.MUSIC, x + 14.0F, y + h - 25.0F, 12.0F, Ui.WHITE);
+			ui.round(x + 8.0F, y + h - 30.0F, 24.0F, 22.0F, 11.0F, StudioStyle.tag(0.7F));
+			ui.icon(Icons.MUSIC, x + 14.0F, y + h - 25.0F, 12.0F, StudioStyle.tagInk());
 		}
 		if (highlighted) {
 			ui.box(x - 1.0F, y - 1.0F, w + 2.0F, h + 2.0F, 11.0F, 0, 2.5F, Ui.accent());
 		}
 
-		ui.text(ui.fit(item.title, 15.0F, Ui.Weight.MEDIUM, w), x, y + h + 10.0F, 15.0F, Ui.INK, Ui.Weight.MEDIUM);
-		ui.text(ui.fit(subtitle(item), 12.0F, Ui.Weight.LIGHT, w), x, y + h + 31.0F, 12.0F, item.broken ? 0xFFC0362C : Ui.MUTED);
+		ui.text(ui.fit(item.title, 15.0F, Ui.Weight.MEDIUM, w), x, y + h + 10.0F, 15.0F, StudioStyle.ink(), Ui.Weight.MEDIUM);
+		ui.text(ui.fit(subtitle(item), 12.0F, Ui.Weight.LIGHT, w), x, y + h + 31.0F, 12.0F, item.broken ? StudioStyle.danger() : StudioStyle.muted());
 		float at = x;
 		for (String each : item.tags) {
 			String label = "#" + each;
@@ -550,8 +551,8 @@ public final class LibraryScreen extends StudioScreen {
 			if (at + tw > x + w) {
 				break;
 			}
-			ui.round(at, y + h + 54.0F, tw, 20.0F, 10.0F, Ui.PANEL);
-			ui.center(label, at + tw / 2.0F, y + h + 64.0F, 11.0F, Ui.MUTED, Ui.Weight.LIGHT);
+			ui.round(at, y + h + 54.0F, tw, 20.0F, 10.0F, StudioStyle.panel());
+			ui.center(label, at + tw / 2.0F, y + h + 64.0F, 11.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 			at += tw + 6.0F;
 		}
 	}
@@ -559,7 +560,7 @@ public final class LibraryScreen extends StudioScreen {
 	private void rightBadge(Ui ui, String label, float right, float y, int fill) {
 		float w = ui.width(label, 11.0F, Ui.Weight.MEDIUM) + 16.0F;
 		ui.round(right - w, y, w, 20.0F, 10.0F, fill);
-		ui.center(label, right - w / 2.0F, y + 10.0F, 11.0F, Ui.ON_ACCENT_DARK, Ui.Weight.MEDIUM);
+		ui.center(label, right - w / 2.0F, y + 10.0F, 11.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.MEDIUM);
 	}
 
 	static String clock(int ms) {
@@ -607,7 +608,7 @@ public final class LibraryScreen extends StudioScreen {
 	private void musicList(Ui ui, float x0, float x1, float top, float bottom) {
 		if (this.music.isEmpty()) {
 			ui.center("No songs yet. Press Import, or drop audio files onto this window.", (x0 + x1) / 2.0F, (top + bottom) / 2.0F,
-					15.0F, Ui.MUTED, Ui.Weight.LIGHT);
+					15.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 			return;
 		}
 		float max = Math.max(0.0F, this.music.size() * 52.0F - (bottom - top));
@@ -617,18 +618,18 @@ public final class LibraryScreen extends StudioScreen {
 			float y = top - this.scroll;
 			for (Path song : this.music) {
 				String name = song.getFileName().toString();
-				ui.round(x0, y + 8.0F, 36.0F, 36.0F, 8.0F, Ui.PANEL);
+				ui.round(x0, y + 8.0F, 36.0F, 36.0F, 8.0F, StudioStyle.panel());
 				ui.icon(Icons.MUSIC, x0 + 10.0F, y + 18.0F, 16.0F, Ui.accent());
-				ui.mid(name.substring(0, name.lastIndexOf('.')), x0 + 50.0F, y + 26.0F, 15.0F, Ui.INK, Ui.Weight.MEDIUM);
+				ui.mid(name.substring(0, name.lastIndexOf('.')), x0 + 50.0F, y + 26.0F, 15.0F, StudioStyle.ink(), Ui.Weight.MEDIUM);
 				long size = 0L;
 				try {
 					size = Files.size(song);
 				} catch (IOException ignored) {
 					// Shown as 0.
 				}
-				ui.right(BufferHud.megabytes(size), x1 - 50.0F, y + 26.0F, 13.0F, Ui.MUTED, Ui.Weight.LIGHT);
+				ui.right(BufferHud.megabytes(size), x1 - 50.0F, y + 26.0F, 13.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 				Object id = "delete:" + name;
-				ui.icon(Icons.TRASH, x1 - 30.0F, y + 18.0F, 16.0F, ui.hovered(id) ? 0xFFC0362C : Ui.FAINT);
+				ui.icon(Icons.TRASH, x1 - 30.0F, y + 18.0F, 16.0F, ui.hovered(id) ? StudioStyle.danger() : StudioStyle.faint());
 				ui.click(id, x1 - 36.0F, y + 12.0F, 28.0F, 28.0F, () -> this.confirm("Delete the song “" + name + "”?", () -> {
 					try {
 						Files.deleteIfExists(song);
@@ -637,7 +638,7 @@ public final class LibraryScreen extends StudioScreen {
 					}
 					this.refresh();
 				}));
-				ui.rect(x0, y + 51.0F, x1 - x0, 1.0F, Ui.LINE);
+				ui.rect(x0, y + 51.0F, x1 - x0, 1.0F, StudioStyle.field());
 				y += 52.0F;
 			}
 		});
@@ -646,26 +647,26 @@ public final class LibraryScreen extends StudioScreen {
 	// ---- footer ----
 
 	private void footer(Ui ui, float x0, float x1, float y) {
-		ui.round(x0, y, x1 - x0, 44.0F, 12.0F, Ui.PANEL);
+		ui.round(x0, y, x1 - x0, 44.0F, 12.0F, StudioStyle.panel());
 		StudioPrefs prefs = StudioPrefs.get();
 		float cy = y + 22.0F;
 		if (this.note != null && System.currentTimeMillis() < this.noteUntil) {
-			ui.mid(this.note, x0 + 16.0F, cy, 13.0F, Ui.INK, Ui.Weight.MEDIUM);
+			ui.mid(this.note, x0 + 16.0F, cy, 13.0F, StudioStyle.ink(), Ui.Weight.MEDIUM);
 			return;
 		}
-		ui.circle(x0 + 20.0F, cy, 4.5F, prefs.buffer ? Ui.accent() : Ui.OFF);
+		ui.circle(x0 + 20.0F, cy, 4.5F, prefs.buffer ? Ui.accent() : StudioStyle.track());
 		float at = x0 + 33.0F;
 		at += ui.mid(prefs.buffer ? "Replay buffer on · " + BufferHud.seconds(prefs.bufferSeconds) : "Replay buffer off",
-				at, cy, 13.0F, Ui.INK, Ui.Weight.MEDIUM) + 14.0F;
+				at, cy, 13.0F, StudioStyle.ink(), Ui.Weight.MEDIUM) + 14.0F;
 		if (prefs.buffer) {
-			at += ui.mid("Press", at, cy, 13.0F, Ui.MUTED) + 12.0F;
+			at += ui.mid("Press", at, cy, 13.0F, StudioStyle.muted()) + 12.0F;
 			at += ui.keycap(at, y + 8.0F, StudioEntry.saveKeyName()) + 12.0F;
 			ui.mid("in game to save the last " + (prefs.bufferSeconds == 60 ? "minute" : BufferHud.seconds(prefs.bufferSeconds)),
-					at, cy, 13.0F, Ui.MUTED);
+					at, cy, 13.0F, StudioStyle.muted());
 		}
 		float w = ui.width("Replay settings", 13.0F, Ui.Weight.MEDIUM);
-		ui.mid("Replay settings", x1 - w - 34.0F, cy, 13.0F, ui.hovered("settings") ? Ui.INK : Ui.LINK, Ui.Weight.MEDIUM);
-		ui.icon(Icons.FORWARD, x1 - 28.0F, cy - 6.0F, 12.0F, Ui.LINK);
+		ui.mid("Replay settings", x1 - w - 34.0F, cy, 13.0F, ui.hovered("settings") ? StudioStyle.ink() : StudioStyle.link(), Ui.Weight.MEDIUM);
+		ui.icon(Icons.FORWARD, x1 - 28.0F, cy - 6.0F, 12.0F, StudioStyle.link());
 		ui.click("settings", x1 - w - 40.0F, y + 8.0F, w + 34.0F, 28.0F, StudioEntry::openSettings);
 	}
 
@@ -803,16 +804,16 @@ public final class LibraryScreen extends StudioScreen {
 			float h = rows.size() * 32.0F + 12.0F;
 			float x = Math.min(this.menuX, this.dw - 212.0F);
 			float y = Math.min(this.menuY, this.dh - h - 12.0F);
-			ui.shadow(x, y, 200.0F, h, 10.0F, 8.0F, 24.0F, 0x40000000);
-			ui.box(x, y, 200.0F, h, 10.0F, Ui.WHITE, 1.0F, Ui.LINE_2);
+			ui.shadow(x, y, 200.0F, h, 10.0F, "popover");
+			ui.box(x, y, 200.0F, h, 10.0F, StudioStyle.surface(), 1.0F, StudioStyle.track());
 			for (int i = 0; i < rows.size(); i++) {
 				MenuRow row = rows.get(i);
 				float at = y + 6.0F + i * 32.0F;
 				Object id = "menu:" + i;
 				if (ui.hovered(id)) {
-					ui.round(x + 6.0F, at, 188.0F, 32.0F, 6.0F, Ui.PANEL);
+					ui.round(x + 6.0F, at, 188.0F, 32.0F, 6.0F, StudioStyle.panel());
 				}
-				ui.mid(row.label(), x + 16.0F, at + 16.0F, 13.0F, "Delete".equals(row.label()) ? 0xFFC0362C : Ui.INK);
+				ui.mid(row.label(), x + 16.0F, at + 16.0F, 13.0F, "Delete".equals(row.label()) ? StudioStyle.danger() : StudioStyle.ink());
 				ui.click(id, x + 6.0F, at, 188.0F, 32.0F, () -> {
 					this.menu = null;
 					row.action().run();
@@ -831,7 +832,7 @@ public final class LibraryScreen extends StudioScreen {
 		}
 		if (this.confirmText != null) {
 			float[] box = this.dialog(ui, 460.0F, 180.0F, "Are you sure?");
-			ui.paragraph(this.confirmText, box[0] + 24.0F, box[1] + 58.0F, 412.0F, 14.0F, 20.0F, Ui.INK_2);
+			ui.paragraph(this.confirmText, box[0] + 24.0F, box[1] + 58.0F, 412.0F, 14.0F, 20.0F, StudioStyle.ink());
 			ui.button("yes", "Delete", box[0] + 344.0F, box[1] + 128.0F, 92.0F, 34.0F, Ui.Button.PRIMARY, () -> {
 				Runnable action = this.confirmed;
 				this.confirmText = null;
@@ -851,13 +852,13 @@ public final class LibraryScreen extends StudioScreen {
 	}
 
 	private float[] dialog(Ui ui, float w, float h, String title) {
-		ui.rect(0.0F, 0.0F, this.dw, this.dh, 0x66000000);
+		ui.rect(0.0F, 0.0F, this.dw, this.dh, StudioStyle.shade(0.4F));
 		ui.block("dialog-back", 0.0F, 0.0F, this.dw, this.dh);
 		float x = (this.dw - w) / 2.0F;
 		float y = (this.dh - h) / 2.0F;
-		ui.shadow(x, y, w, h, 14.0F, 12.0F, 40.0F, 0x66000000);
-		ui.round(x, y, w, h, 14.0F, Ui.WHITE);
-		ui.text(title, x + 24.0F, y + 20.0F, 20.0F, Ui.INK);
+		ui.shadow(x, y, w, h, 14.0F, "popover");
+		ui.round(x, y, w, h, 14.0F, StudioStyle.surface());
+		ui.text(title, x + 24.0F, y + 20.0F, 20.0F, StudioStyle.ink());
 		return new float[]{x, y};
 	}
 
@@ -873,7 +874,7 @@ public final class LibraryScreen extends StudioScreen {
 		float top = box[1] + 62.0F;
 		if (replays.isEmpty()) {
 			ui.paragraph("There are no replays yet. Press " + StudioEntry.saveKeyName() + " in game to keep the last minute.",
-					x, top + 20.0F, 470.0F, 14.0F, 20.0F, Ui.MUTED);
+					x, top + 20.0F, 470.0F, 14.0F, 20.0F, StudioStyle.muted());
 		}
 		float max = Math.max(0.0F, replays.size() * 46.0F - 330.0F);
 		this.pickerScroll = Math.max(0.0F, Math.min(max, this.pickerScroll));
@@ -887,12 +888,12 @@ public final class LibraryScreen extends StudioScreen {
 				}
 				Object id = "pick:" + item.id;
 				if (ui.hovered(id)) {
-					ui.round(x, y, 472.0F, 44.0F, 8.0F, Ui.PANEL);
+					ui.round(x, y, 472.0F, 44.0F, 8.0F, StudioStyle.panel());
 				}
 				ui.image(this.pictures.get(item.poster()), x + 6.0F, y + 6.0F, 56.0F, 32.0F, 5.0F);
-				ui.mid(ui.fit(item.title, 14.0F, Ui.Weight.MEDIUM, 300.0F), x + 74.0F, y + 15.0F, 14.0F, Ui.INK, Ui.Weight.MEDIUM);
-				ui.mid(subtitle(item), x + 74.0F, y + 32.0F, 12.0F, Ui.MUTED);
-				ui.right(clock(item.durationMs), x + 460.0F, y + 22.0F, 13.0F, Ui.MUTED, Ui.Weight.LIGHT);
+				ui.mid(ui.fit(item.title, 14.0F, Ui.Weight.MEDIUM, 300.0F), x + 74.0F, y + 15.0F, 14.0F, StudioStyle.ink(), Ui.Weight.MEDIUM);
+				ui.mid(subtitle(item), x + 74.0F, y + 32.0F, 12.0F, StudioStyle.muted());
+				ui.right(clock(item.durationMs), x + 460.0F, y + 22.0F, 13.0F, StudioStyle.muted(), Ui.Weight.LIGHT);
 				ui.click(id, x, y, 472.0F, 44.0F, () -> {
 					this.picking = false;
 					StudioEntry.editReplay(item.file);

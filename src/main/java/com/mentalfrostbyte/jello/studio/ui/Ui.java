@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
@@ -21,22 +22,9 @@ import java.util.function.IntConsumer;
  * One frame's painter for a Studio screen, in the mockup's own pixels: every coordinate and size is scaled by
  * {@link #s} (design px to UI 6 units) before it reaches the canvas, so text is rasterised at its final size. Also
  * registers what can be clicked, dragged and scrolled, and holds the few widgets Studio needs that the engine does not
- * have yet.
+ * have yet. Corners, text sizes, shadows and colours follow the style through {@link StudioStyle}.
  */
 public final class Ui {
-	public static final int WHITE = 0xFFFFFFFF;
-	public static final int INK = 0xFF1D1D1F;
-	public static final int INK_2 = 0xFF2A2A2E;
-	public static final int MUTED = 0xFF6B6B72;
-	public static final int FAINT = 0xFF8A8A92;
-	public static final int PANEL = 0xFFF4F5F7;
-	public static final int LINE = 0xFFECEDF0;
-	public static final int LINE_2 = 0xFFE4E6EA;
-	public static final int TRACK = 0xFFD9DDE4;
-	public static final int OFF = 0xFFC9D2DE;
-	public static final int LINK = 0xFF2370D2;
-	public static final int ON_ACCENT_DARK = 0xFF04111F;
-
 	public enum Weight {
 		LIGHT("body"), MEDIUM("bodyMedium"), BOLD("title");
 
@@ -100,17 +88,26 @@ public final class Ui {
 	}
 
 	public void round(float x, float y, float w, float h, float r, int color) {
+		this.pill(x, y, w, h, StudioStyle.radius(r, w, h), color);
+	}
+
+	/** {@link #round} with the radius exactly as given: switches, slider tracks and knobs keep their shape. */
+	private void pill(float x, float y, float w, float h, float r, int color) {
 		this.canvas.roundRect(x * this.s, y * this.s, w * this.s, h * this.s, r * this.s, color);
 	}
 
 	/** A rounded box with a fill (0 for none) and a border drawn inside its edge. */
 	public void box(float x, float y, float w, float h, float r, int fill, float border, int borderColor) {
-		this.canvas.roundRect(x * this.s, y * this.s, w * this.s, h * this.s, r * this.s, fill, border * this.s, borderColor);
+		this.canvas.roundRect(x * this.s, y * this.s, w * this.s, h * this.s, StudioStyle.radius(r, w, h) * this.s, fill,
+				border * this.s, borderColor);
 	}
 
-	public void shadow(float x, float y, float w, float h, float r, float dy, float blur, int color) {
-		this.canvas.shadow(x * this.s, y * this.s, w * this.s, h * this.s, r * this.s,
-				new ShadowStyle(0.0F, dy * this.s, blur * this.s, 0.0F, color));
+	/** The token shadow {@code name} ("card", "popover", "glass" or "knob") under a box. */
+	public void shadow(float x, float y, float w, float h, float r, String name) {
+		ShadowStyle style = StudioStyle.shadow(name);
+		this.canvas.shadow(x * this.s, y * this.s, w * this.s, h * this.s, StudioStyle.radius(r, w, h) * this.s,
+				new ShadowStyle(style.dx() * this.s, style.dy() * this.s, style.blur() * this.s, style.spread() * this.s,
+						style.color()));
 	}
 
 	public void circle(float cx, float cy, float r, int color) {
@@ -126,15 +123,16 @@ public final class Ui {
 	}
 
 	public void image(@Nullable Ui6Texture texture, float x, float y, float w, float h, float r) {
-		this.image(texture, x, y, w, h, r, Ui6Canvas.Fit.COVER, WHITE);
+		this.image(texture, x, y, w, h, r, Ui6Canvas.Fit.COVER, 0xFFFFFFFF);
 	}
 
 	public void image(@Nullable Ui6Texture texture, float x, float y, float w, float h, float r, Ui6Canvas.Fit fit, int tint) {
 		if (texture == null) {
-			this.round(x, y, w, h, r, 0xFF242A33);
+			this.round(x, y, w, h, r, StudioStyle.darkField());
 			return;
 		}
-		this.canvas.image(texture, x * this.s, y * this.s, w * this.s, h * this.s, r * this.s, fit, tint);
+		this.canvas.image(texture, x * this.s, y * this.s, w * this.s, h * this.s, StudioStyle.radius(r, w, h) * this.s,
+				fit, tint);
 	}
 
 	public void icon(Icons icon, float x, float y, float size, int color) {
@@ -148,7 +146,7 @@ public final class Ui {
 	 */
 	public void frame(@Nullable GpuTextureView view, int textureWidth, int textureHeight, float x, float y, float w, float h) {
 		if (view == null || this.screen == null) {
-			this.rect(x, y, w, h, 0xFF05080C);
+			this.rect(x, y, w, h, StudioStyle.darkBack());
 			return;
 		}
 		this.canvas.end();
@@ -175,9 +173,13 @@ public final class Ui {
 
 	// ---- text ----
 
+	private float px(float size) {
+		return StudioStyle.textSize(size) * this.s;
+	}
+
 	/** Draws a line with its box's top-left at (x, y); returns the width. */
 	public float text(String text, float x, float y, float size, int color, Weight weight) {
-		return this.canvas.text(weight.font(), text, x * this.s, y * this.s, size * this.s, color) / this.s;
+		return this.canvas.text(weight.font(), text, x * this.s, y * this.s, this.px(size), color) / this.s;
 	}
 
 	public float text(String text, float x, float y, float size, int color) {
@@ -186,7 +188,7 @@ public final class Ui {
 
 	/** Text centred vertically on {@code cy}. */
 	public float mid(String text, float x, float cy, float size, int color, Weight weight) {
-		float h = weight.font().lineHeight(size * this.s) / this.s;
+		float h = weight.font().lineHeight(this.px(size)) / this.s;
 		return this.text(text, x, cy - h / 2.0F, size, color, weight);
 	}
 
@@ -207,7 +209,7 @@ public final class Ui {
 	}
 
 	public float width(String text, float size, Weight weight) {
-		return weight.font().width(text, size * this.s) / this.s;
+		return weight.font().width(text, this.px(size)) / this.s;
 	}
 
 	public float width(String text, float size) {
@@ -215,7 +217,7 @@ public final class Ui {
 	}
 
 	public String fit(String text, float size, Weight weight, float max) {
-		return weight.font().fit(text, size * this.s, max * this.s);
+		return weight.font().fit(text, this.px(size), max * this.s);
 	}
 
 	/** Words wrapped to {@code max}; returns the height used. */
@@ -330,18 +332,19 @@ public final class Ui {
 		float size = h >= 36.0F ? 14.0F : 13.0F;
 		switch (kind) {
 			case PRIMARY -> {
-				this.round(x, y, w, h, h / 2.0F, hover ? mix(accent(), WHITE, 0.14F) : accent());
-				this.center(label, x + w / 2.0F, y + h / 2.0F, size, WHITE, Weight.MEDIUM);
+				this.round(x, y, w, h, h / 2.0F, hover ? Ui6Theme.accentHover() : accent());
+				this.center(label, x + w / 2.0F, y + h / 2.0F, size, StudioStyle.onAccent(), Weight.MEDIUM);
 			}
 			case OUTLINE -> {
-				this.box(x, y, w, h, h / 2.0F, hover ? PANEL : WHITE, 1.0F, OFF);
-				this.center(label, x + w / 2.0F, y + h / 2.0F, size, INK, Weight.MEDIUM);
+				this.box(x, y, w, h, h / 2.0F, hover ? StudioStyle.panel() : StudioStyle.surface(), 1.0F, StudioStyle.track());
+				this.center(label, x + w / 2.0F, y + h / 2.0F, size, StudioStyle.ink(), Weight.MEDIUM);
 			}
 			case DARK -> {
-				this.box(x, y, w, h, Math.min(10.0F, h / 2.0F), alpha(WHITE, hover ? 0.16F : 0.08F), 1.0F, alpha(WHITE, 0.14F));
-				this.center(label, x + w / 2.0F, y + h / 2.0F, size, WHITE, Weight.MEDIUM);
+				int onDark = StudioStyle.onDark();
+				this.box(x, y, w, h, Math.min(10.0F, h / 2.0F), alpha(onDark, hover ? 0.16F : 0.08F), 1.0F, alpha(onDark, 0.14F));
+				this.center(label, x + w / 2.0F, y + h / 2.0F, size, onDark, Weight.MEDIUM);
 			}
-			case LINK -> this.center(label, x + w / 2.0F, y + h / 2.0F, size, hover ? mix(LINK, INK, 0.3F) : LINK, Weight.MEDIUM);
+			case LINK -> this.center(label, x + w / 2.0F, y + h / 2.0F, size, hover ? mix(StudioStyle.link(), StudioStyle.ink(), 0.3F) : StudioStyle.link(), Weight.MEDIUM);
 		}
 		this.click(id, x, y, w, h, action);
 		return w;
@@ -350,22 +353,22 @@ public final class Ui {
 	/** The 38 by 22 switch. */
 	public void toggle(Object id, float x, float y, boolean on, Runnable action) {
 		float t = this.screen == null ? on ? 1.0F : 0.0F : this.screen.ease(id, on ? 1.0F : 0.0F);
-		this.round(x, y, 38.0F, 22.0F, 11.0F, mix(OFF, accent(), t));
+		this.pill(x, y, 38.0F, 22.0F, 11.0F, mix(StudioStyle.track(), accent(), t));
 		float knob = x + 2.0F + 16.0F * t;
-		this.shadow(knob, y + 2.0F, 18.0F, 18.0F, 9.0F, 1.0F, 3.0F, 0x4D000000);
-		this.circle(knob + 9.0F, y + 11.0F, 9.0F, WHITE);
+		this.shadow(knob, y + 2.0F, 18.0F, 18.0F, 9.0F, "knob");
+		this.circle(knob + 9.0F, y + 11.0F, 9.0F, StudioStyle.knob());
 		this.click(id, x - 4.0F, y - 4.0F, 46.0F, 30.0F, action);
 	}
 
 	/** A horizontal slider from 0 to 1 with a 4 px track. */
 	public void slider(Object id, float x, float cy, float w, float value, boolean dark, Consumer<Float> change) {
 		float v = Math.max(0.0F, Math.min(1.0F, value));
-		this.round(x, cy - 2.0F, w, 4.0F, 2.0F, dark ? alpha(WHITE, 0.16F) : TRACK);
+		this.round(x, cy - 2.0F, w, 4.0F, 2.0F, dark ? alpha(StudioStyle.onDark(), 0.16F) : StudioStyle.track());
 		this.round(x, cy - 2.0F, w * v, 4.0F, 2.0F, accent());
 		float knob = x + w * v;
-		this.shadow(knob - 9.0F, cy - 9.0F, 18.0F, 18.0F, 9.0F, 1.0F, 3.0F, 0x40000000);
+		this.shadow(knob - 9.0F, cy - 9.0F, 18.0F, 18.0F, 9.0F, "knob");
 		this.circle(knob, cy, 9.0F, accent());
-		this.circle(knob, cy, 7.0F, WHITE);
+		this.circle(knob, cy, 7.0F, StudioStyle.knob());
 		this.drag(id, x - 9.0F, cy - 11.0F, w + 18.0F, 22.0F, new StudioScreen.Drag() {
 			@Override
 			public void move(float px, float py) {
@@ -382,18 +385,20 @@ public final class Ui {
 			widths[i] = this.width(labels[i], 13.0F, Weight.MEDIUM) + 22.0F;
 			total += widths[i];
 		}
-		this.round(x, y, total, 28.0F, 14.0F, dark ? alpha(WHITE, 0.08F) : PANEL);
+		float corner = Math.min(14.0F, Ui6Tokens.number("radius.segmented", 9999.0F));
+		int faintFill = alpha(StudioStyle.onDark(), 0.08F);
+		this.pill(x, y, total, 28.0F, corner, dark ? faintFill : StudioStyle.panel());
 		float at = x + 2.0F;
 		for (int i = 0; i < labels.length; i++) {
 			Object key = id + "#" + i;
 			boolean on = i == selected;
 			if (on) {
-				this.round(at, y + 2.0F, widths[i], 24.0F, 12.0F, accent());
+				this.pill(at, y + 2.0F, widths[i], 24.0F, Math.min(12.0F, corner), accent());
 			} else if (this.hovered(key)) {
-				this.round(at, y + 2.0F, widths[i], 24.0F, 12.0F, dark ? alpha(WHITE, 0.08F) : LINE_2);
+				this.pill(at, y + 2.0F, widths[i], 24.0F, Math.min(12.0F, corner), dark ? faintFill : StudioStyle.track());
 			}
-			this.center(labels[i], at + widths[i] / 2.0F, y + 14.0F, 13.0F, on || dark ? WHITE : INK_2,
-					on ? Weight.MEDIUM : Weight.LIGHT);
+			int ink = on ? StudioStyle.onAccent() : dark ? StudioStyle.onDark() : StudioStyle.ink();
+			this.center(labels[i], at + widths[i] / 2.0F, y + 14.0F, 13.0F, ink, on ? Weight.MEDIUM : Weight.LIGHT);
 			int index = i;
 			this.click(key, at, y, widths[i], 28.0F, () -> select.accept(index));
 			at += widths[i];
@@ -415,11 +420,12 @@ public final class Ui {
 		float w = this.width(label, 13.0F, Weight.LIGHT) + 26.0F;
 		boolean hover = this.hovered(id);
 		if (selected) {
-			this.round(x, y, w, 30.0F, 15.0F, accent());
+			this.pill(x, y, w, 30.0F, Math.min(15.0F, Ui6Tokens.number("radius.chip", 9999.0F)), accent());
 		} else {
-			this.box(x, y, w, 30.0F, 15.0F, hover ? PANEL : WHITE, 1.0F, 0xFFDDE1E8);
+			this.box(x, y, w, 30.0F, 15.0F, hover ? StudioStyle.panel() : StudioStyle.surface(), 1.0F, StudioStyle.track());
 		}
-		this.center(label, x + w / 2.0F, y + 15.0F, 13.0F, selected ? WHITE : INK_2, selected ? Weight.MEDIUM : Weight.LIGHT);
+		this.center(label, x + w / 2.0F, y + 15.0F, 13.0F, selected ? StudioStyle.onAccent() : StudioStyle.ink(),
+				selected ? Weight.MEDIUM : Weight.LIGHT);
 		this.click(id, x, y, w, 30.0F, action);
 		return w;
 	}
@@ -427,9 +433,9 @@ public final class Ui {
 	/** A keyboard key, as in the boards; returns its width. */
 	public float keycap(float x, float y, String label) {
 		float w = Math.max(24.0F, this.width(label, 14.0F, Weight.MEDIUM) + 20.0F);
-		this.round(x, y, w, 28.0F, 6.0F, OFF);
-		this.round(x + 1.0F, y + 1.0F, w - 2.0F, 25.0F, 5.0F, WHITE);
-		this.center(label, x + w / 2.0F, y + 13.5F, 14.0F, INK, Weight.MEDIUM);
+		this.round(x, y, w, 28.0F, 6.0F, StudioStyle.track());
+		this.round(x + 1.0F, y + 1.0F, w - 2.0F, 25.0F, 5.0F, StudioStyle.surface());
+		this.center(label, x + w / 2.0F, y + 13.5F, 14.0F, StudioStyle.ink(), Weight.MEDIUM);
 		return w;
 	}
 
@@ -441,8 +447,9 @@ public final class Ui {
 	public void field(Object id, float x, float y, float w, float h, String value, String placeholder, boolean dark,
 					  boolean live, Consumer<String> commit) {
 		StudioScreen.Field focused = this.screen == null ? null : this.screen.field(id);
-		this.box(x, y, w, h, 8.0F, dark ? alpha(WHITE, 0.07F) : WHITE, 1.0F,
-				focused != null ? accent() : dark ? alpha(WHITE, 0.14F) : 0xFFDDE1E8);
+		int onDark = StudioStyle.onDark();
+		this.box(x, y, w, h, 8.0F, dark ? alpha(onDark, 0.07F) : StudioStyle.surface(), 1.0F,
+				focused != null ? accent() : dark ? alpha(onDark, 0.14F) : StudioStyle.track());
 		this.bareField(id, x, y, w, h, value, placeholder, dark, live, commit);
 	}
 
@@ -450,11 +457,12 @@ public final class Ui {
 	public void bareField(Object id, float x, float y, float w, float h, String value, String placeholder, boolean dark,
 						  boolean live, Consumer<String> commit) {
 		StudioScreen.Field focused = this.screen == null ? null : this.screen.field(id);
-		int ink = dark ? WHITE : INK;
+		int ink = dark ? StudioStyle.onDark() : StudioStyle.ink();
 		String shown = focused != null ? focused.text.toString() : value;
 		this.clip(x + 8.0F, y, w - 16.0F, h, () -> {
 			if (shown.isEmpty() && focused == null) {
-				this.mid(placeholder, x + 10.0F, y + h / 2.0F, 13.0F, dark ? alpha(WHITE, 0.5F) : FAINT);
+				this.mid(placeholder, x + 10.0F, y + h / 2.0F, 13.0F,
+						dark ? alpha(StudioStyle.onDark(), 0.5F) : StudioStyle.faint());
 				return;
 			}
 			float before = focused == null ? 0.0F : this.width(shown.substring(0, focused.cursor), 13.0F);

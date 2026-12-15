@@ -4,8 +4,10 @@ import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayTime;
 import com.mentalfrostbyte.jello.studio.StudioEntry;
 import com.mentalfrostbyte.jello.studio.StudioPrefs;
+import com.mentalfrostbyte.jello.studio.ui.StudioStyle;
 import com.mentalfrostbyte.jello.studio.ui.Icons;
 import com.mentalfrostbyte.jello.studio.ui.Ui;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
@@ -111,12 +113,12 @@ public final class BufferHud {
 		float w = 14.0F + 16.0F + 8.0F + text + 10.0F + keyW + 8.0F;
 		float x = (width - w) / 2.0F;
 		float y = 16.0F;
-		ui.box(x, y, w, 34.0F, 17.0F, 0x9E0C121A, 1.0F, 0x38FFFFFF);
-		ui.icon(Icons.RING, x + 14.0F, y + 9.0F, 16.0F, InstantReplay.isBuffering() ? Ui.accent() : 0x80FFFFFF);
-		ui.mid(label, x + 38.0F, y + 17.0F, 14.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+		ui.box(x, y, w, 34.0F, 17.0F, Ui.alpha(StudioStyle.darkBack(), 0.62F), 1.0F, Ui.alpha(StudioStyle.onDark(), 0.22F));
+		ui.icon(Icons.RING, x + 14.0F, y + 9.0F, 16.0F, InstantReplay.isBuffering() ? Ui.accent() : Ui.alpha(StudioStyle.onDark(), 0.5F));
+		ui.mid(label, x + 38.0F, y + 17.0F, 14.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		float kx = x + 38.0F + text + 10.0F;
-		ui.box(kx, y + 7.0F, keyW, 20.0F, 5.0F, 0x1FFFFFFF, 1.0F, 0x52FFFFFF);
-		ui.center(key, kx + keyW / 2.0F, y + 17.0F, 12.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+		ui.box(kx, y + 7.0F, keyW, 20.0F, 5.0F, Ui.alpha(StudioStyle.onDark(), 0.12F), 1.0F, Ui.alpha(StudioStyle.onDark(), 0.32F));
+		ui.center(key, kx + keyW / 2.0F, y + 17.0F, 12.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 	}
 
 	private static void toast(Ui ui, float width, float height, float mx, float my) {
@@ -140,47 +142,47 @@ public final class BufferHud {
 			return;
 		}
 
-		ui.shadow(x, y, w, h, 18.0F, 10.0F, 30.0F, 0x59000000);
-		ui.box(x, y, w, h, 18.0F, 0xE6131B26, 1.0F, 0x38FFFFFF);
+		ui.shadow(x, y, w, h, 18.0F, "popover");
+		ui.box(x, y, w, h, 18.0F, Ui.alpha(StudioStyle.darkPanel(), 0.9F), 1.0F, Ui.alpha(StudioStyle.onDark(), 0.22F));
 		float tx = x + 14.0F;
 		float ty = y + 14.0F;
 		if (result != null) {
 			ui.image(thumb, tx, ty, 136.0F, 76.0F, 9.0F);
-			ui.circle(tx + 68.0F, ty + 38.0F, 14.0F, 0x99000000);
-			ui.icon(Icons.PLAY, tx + 61.0F, ty + 31.0F, 14.0F, Ui.WHITE);
+			ui.circle(tx + 68.0F, ty + 38.0F, 14.0F, StudioStyle.tag(0.6F));
+			ui.icon(Icons.PLAY, tx + 61.0F, ty + 31.0F, 14.0F, StudioStyle.tagInk());
 			String time = ReplayTime.format(result.durationMs());
 			float tw = ui.width(time, 11.0F, Ui.Weight.MEDIUM) + 10.0F;
-			ui.round(tx + 136.0F - tw - 5.0F, ty + 76.0F - 21.0F, tw, 16.0F, 5.0F, 0xB3000000);
-			ui.center(time, tx + 136.0F - tw / 2.0F - 5.0F, ty + 76.0F - 13.0F, 11.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+			ui.round(tx + 136.0F - tw - 5.0F, ty + 76.0F - 21.0F, tw, 16.0F, 5.0F, StudioStyle.tag(0.7F));
+			ui.center(time, tx + 136.0F - tw / 2.0F - 5.0F, ty + 76.0F - 13.0F, 11.0F, StudioStyle.tagInk(), Ui.Weight.MEDIUM);
 
 			float cx = tx + 150.0F;
 			float room = x + w - 14.0F - cx;
-			ui.text("Saved last " + seconds(Math.round(result.durationMs() / 1000.0F)), cx, ty - 1.0F, 17.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+			ui.text("Saved last " + seconds(Math.round(result.durationMs() / 1000.0F)), cx, ty - 1.0F, 17.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 			String sub = result.title() + " · " + megabytes(result.bytes()) + " · pressed " + StudioEntry.saveKeyName();
-			ui.text(ui.fit(sub, 12.0F, Ui.Weight.LIGHT, room), cx, ty + 24.0F, 12.0F, 0xD1FFFFFF);
+			ui.text(ui.fit(sub, 12.0F, Ui.Weight.LIGHT, room), cx, ty + 24.0F, 12.0F, Ui.alpha(StudioStyle.onDark(), 0.82F));
 
 			openX = cx;
 			openY = ty + 46.0F;
 			openW = ui.width("Open in Studio", 13.0F, Ui.Weight.MEDIUM) + 48.0F;
 			boolean overOpen = inside(mx, my, openX, openY, openW);
-			ui.round(openX, openY, openW, 30.0F, 15.0F, overOpen ? Ui.mix(Ui.accent(), Ui.WHITE, 0.2F) : Ui.accent());
-			ui.icon(Icons.FILM, openX + 15.0F, openY + 8.0F, 14.0F, Ui.ON_ACCENT_DARK);
-			ui.center("Open in Studio", openX + openW / 2.0F + 9.0F, openY + 15.0F, 13.0F, Ui.ON_ACCENT_DARK, Ui.Weight.MEDIUM);
+			ui.round(openX, openY, openW, 30.0F, 15.0F, overOpen ? Ui6Theme.accentHover() : Ui.accent());
+			ui.icon(Icons.FILM, openX + 15.0F, openY + 8.0F, 14.0F, StudioStyle.darkInkOnAccent());
+			ui.center("Open in Studio", openX + openW / 2.0F + 9.0F, openY + 15.0F, 13.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.MEDIUM);
 			dismissX = openX + openW + 6.0F;
 			dismissW = ui.width("Dismiss", 13.0F, Ui.Weight.MEDIUM) + 24.0F;
 			if (inside(mx, my, dismissX, openY, dismissW)) {
-				ui.round(dismissX, openY, dismissW, 30.0F, 15.0F, 0x24FFFFFF);
+				ui.round(dismissX, openY, dismissW, 30.0F, 15.0F, Ui.alpha(StudioStyle.onDark(), 0.14F));
 			}
-			ui.center("Dismiss", dismissX + dismissW / 2.0F, openY + 15.0F, 13.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+			ui.center("Dismiss", dismissX + dismissW / 2.0F, openY + 15.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		} else {
 			openW = 0.0F;
-			ui.text("Replay not saved", tx + 4.0F, ty + 8.0F, 17.0F, Ui.WHITE, Ui.Weight.MEDIUM);
-			ui.text(ui.fit(problem, 12.0F, Ui.Weight.LIGHT, w - 36.0F), tx + 4.0F, ty + 36.0F, 12.0F, 0xD1FFFFFF);
+			ui.text("Replay not saved", tx + 4.0F, ty + 8.0F, 17.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+			ui.text(ui.fit(problem, 12.0F, Ui.Weight.LIGHT, w - 36.0F), tx + 4.0F, ty + 36.0F, 12.0F, Ui.alpha(StudioStyle.onDark(), 0.82F));
 			dismissX = tx + 4.0F;
 			dismissW = 80.0F;
 			openY = ty + 58.0F;
-			ui.round(dismissX, openY, dismissW, 28.0F, 14.0F, 0x24FFFFFF);
-			ui.center("Dismiss", dismissX + 40.0F, openY + 14.0F, 13.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+			ui.round(dismissX, openY, dismissW, 28.0F, 14.0F, Ui.alpha(StudioStyle.onDark(), 0.14F));
+			ui.center("Dismiss", dismissX + 40.0F, openY + 14.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		}
 		ui.round(x + 16.0F, y + h - 7.0F, (w - 32.0F) * Math.min(1.0F, left / (float) TOAST_MS), 3.0F, 1.5F, Ui.accent());
 	}

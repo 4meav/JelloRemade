@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.studio.model.CameraPath;
 import com.mentalfrostbyte.jello.studio.model.StudioProject;
 import com.mentalfrostbyte.jello.studio.play.Director;
 import com.mentalfrostbyte.jello.studio.play.StudioRender;
+import com.mentalfrostbyte.jello.studio.ui.StudioStyle;
 import com.mentalfrostbyte.jello.studio.ui.Icons;
 import com.mentalfrostbyte.jello.studio.ui.StudioScreen;
 import com.mentalfrostbyte.jello.studio.ui.Ui;
@@ -28,8 +29,6 @@ final class PathView {
 			{"orbit", "Orbit", "around a point"}, {"dolly", "Dolly", "push in or out"}, {"dutch", "Dutch roll", "tilt the horizon"},
 			{"crane", "Crane", "rise or drop"}, {"reveal", "Reveal", "pull back and tilt"}, {"fly", "Fly-through", "through the keys"}
 	};
-	private static final int PANEL = 0xE6141B25;
-	private static final int GREEN = 0xFF6EE7A8;
 
 	/** The pose a frame was seen from, and where that frame is on screen. */
 	private record View(CameraPath.Pose pose, double[][] basis, float x, float y, float w, float h, double focal) {
@@ -218,8 +217,8 @@ final class PathView {
 			return;
 		}
 		List<StudioProject.CameraKey> keys = this.editor.project.camera;
-		this.curve(ui, view, keys, 0x403D99F6, 8.0F);
-		this.curve(ui, view, keys, Ui.WHITE, 2.5F);
+		this.curve(ui, view, keys, Ui.alpha(Ui.accent(), 0.25F), 8.0F);
+		this.curve(ui, view, keys, StudioStyle.onDark(), 2.5F);
 		for (int i = 0; i < keys.size(); i++) {
 			StudioProject.CameraKey key = keys.get(i);
 			float[] at = view.at(key.x, key.y, key.z);
@@ -227,12 +226,12 @@ final class PathView {
 				continue;
 			}
 			boolean on = this.editor.selected == key;
-			ui.circle(at[0], at[1], on ? 13.0F : 10.0F, on ? Ui.accent() : 0xFF1B2634);
-			ui.ring(at[0], at[1], on ? 13.0F : 10.0F, 2.0F, on ? Ui.WHITE : Ui.accent());
-			ui.center(String.valueOf(i + 1), at[0], at[1], 11.0F, Ui.WHITE, Ui.Weight.BOLD);
+			ui.circle(at[0], at[1], on ? 13.0F : 10.0F, on ? Ui.accent() : StudioStyle.darkField());
+			ui.ring(at[0], at[1], on ? 13.0F : 10.0F, 2.0F, on ? StudioStyle.onDark() : Ui.accent());
+			ui.center(String.valueOf(i + 1), at[0], at[1], 11.0F, StudioStyle.onDark(), Ui.Weight.BOLD);
 			if (on) {
 				String label = "K" + (i + 1) + " · " + EditorScreen.timecode(key.t) + " · " + key.easing;
-				this.editor.tag(ui, label, at[0] + 18.0F, at[1] + 12.0F, Ui.WHITE);
+				this.editor.tag(ui, label, at[0] + 18.0F, at[1] + 12.0F, StudioStyle.onDark());
 			}
 			if (editable) {
 				this.keyDrag(ui, view, key, at);
@@ -314,21 +313,21 @@ final class PathView {
 			for (int i = -5; i <= 5; i++) {
 				for (int j = -5; j < 5; j++) {
 					this.worldLine(ui, view, new double[]{cx + i * 8.0, y, cz + j * 8.0}, new double[]{cx + i * 8.0, y, cz + j * 8.0 + 8.0},
-							0x26FFFFFF, 1.0F);
+							Ui.alpha(StudioStyle.onDark(), 0.15F), 1.0F);
 					this.worldLine(ui, view, new double[]{cx + j * 8.0, y, cz + i * 8.0}, new double[]{cx + j * 8.0 + 8.0, y, cz + i * 8.0},
-							0x26FFFFFF, 1.0F);
+							Ui.alpha(StudioStyle.onDark(), 0.15F), 1.0F);
 				}
 			}
 		}
 		if (c != null) {
-			this.worldLine(ui, view, c, new double[]{c[0], c[1] + 40.0, c[2]}, 0xB36EE7A8, 4.0F);
+			this.worldLine(ui, view, c, new double[]{c[0], c[1] + 40.0, c[2]}, Ui.alpha(StudioStyle.path(), 0.7F), 4.0F);
 			for (double r : new double[]{2.0, 4.0}) {
 				double[] last = null;
 				for (int i = 0; i <= 32; i++) {
 					double a = i / 32.0 * Math.PI * 2.0;
 					double[] p = {c[0] + Math.cos(a) * r, c[1], c[2] + Math.sin(a) * r};
 					if (last != null) {
-						this.worldLine(ui, view, last, p, 0x806EE7A8, 1.5F);
+						this.worldLine(ui, view, last, p, Ui.alpha(StudioStyle.path(), 0.5F), 1.5F);
 					}
 					last = p;
 				}
@@ -336,13 +335,13 @@ final class PathView {
 			float[] at = view.at(c[0], c[1] + 3.0, c[2]);
 			if (at != null) {
 				this.editor.tag(ui, this.centerName + " · x " + Math.round(c[0]) + " y " + Math.round(c[1]) + " z " + Math.round(c[2]),
-						at[0] + 12.0F, at[1] - 12.0F, GREEN);
+						at[0] + 12.0F, at[1] - 12.0F, StudioStyle.path());
 			}
 		}
 		double[] lastSpot = null;
 		for (double[] spot : this.route.values()) {
 			if (lastSpot != null && Math.abs(spot[0] - lastSpot[0]) + Math.abs(spot[2] - lastSpot[2]) < 30.0) {
-				this.worldLine(ui, view, lastSpot, spot, EditorScreen.ORANGE, 2.0F);
+				this.worldLine(ui, view, lastSpot, spot, StudioStyle.camera(), 2.0F);
 			}
 			lastSpot = spot;
 		}
@@ -350,7 +349,7 @@ final class PathView {
 		if (avatar != null) {
 			float[] at = view.at(avatar.getX(), avatar.getY() + 2.4, avatar.getZ());
 			if (at != null) {
-				this.editor.tag(ui, avatar.getName().getString() + " · player route", at[0] - 40.0F, at[1] - 24.0F, EditorScreen.ORANGE);
+				this.editor.tag(ui, avatar.getName().getString() + " · player route", at[0] - 40.0F, at[1] - 24.0F, StudioStyle.camera());
 			}
 		}
 	}
@@ -379,13 +378,13 @@ final class PathView {
 			}
 		}
 		for (int i = 0; i < 4; i++) {
-			this.worldLine(ui, view, apex, corners[i], 0xB3FFFFFF, 1.5F);
-			this.worldLine(ui, view, corners[i], corners[(i + 1) % 4], Ui.WHITE, 2.0F);
+			this.worldLine(ui, view, apex, corners[i], Ui.alpha(StudioStyle.onDark(), 0.7F), 1.5F);
+			this.worldLine(ui, view, corners[i], corners[(i + 1) % 4], StudioStyle.onDark(), 2.0F);
 		}
 		float[] at = view.at(apex[0], apex[1], apex[2]);
 		if (at != null) {
-			ui.circle(at[0], at[1], 5.0F, Ui.WHITE);
-			this.editor.tag(ui, "Camera · " + EditorScreen.timecode(d.time()), at[0] - 50.0F, at[1] + 14.0F, Ui.WHITE);
+			ui.circle(at[0], at[1], 5.0F, StudioStyle.onDark());
+			this.editor.tag(ui, "Camera · " + EditorScreen.timecode(d.time()), at[0] - 50.0F, at[1] + 14.0F, StudioStyle.onDark());
 		}
 	}
 
@@ -438,15 +437,15 @@ final class PathView {
 				this.drawPath(ui, 0.0F, 0.0F, dw, dh, this.handles);
 				if (this.armed) {
 					List<StudioProject.CameraKey> keys = this.draft(this.previewFrom >= 0.0 ? this.previewFrom : d.time());
-					this.curve(ui, view, keys, EditorScreen.ORANGE, 2.0F);
+					this.curve(ui, view, keys, StudioStyle.camera(), 2.0F);
 				}
 				this.frustum(ui, view);
 			}
 		}
 		if (d.loading()) {
-			ui.center("Loading the replay…", dw / 2.0F, dh / 2.0F, 18.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+			ui.center("Loading the replay…", dw / 2.0F, dh / 2.0F, 18.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		} else if (d.error() != null) {
-			ui.center(d.error(), dw / 2.0F, dh / 2.0F, 18.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+			ui.center(d.error(), dw / 2.0F, dh / 2.0F, 18.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		}
 
 		this.chips(ui, d);
@@ -467,9 +466,9 @@ final class PathView {
 
 	private float chip(Ui ui, String id, float x, Icons icon, String label, boolean on, Runnable action) {
 		float w = ui.width(label, 12.0F, Ui.Weight.MEDIUM) + 40.0F;
-		ui.round(x, 71.0F, w, 28.0F, 14.0F, ui.hovered(id) ? 0xF2222C3A : PANEL);
-		ui.icon(icon, x + 12.0F, 79.0F, 12.0F, on ? Ui.accent() : EditorScreen.DIM);
-		ui.mid(label, x + 29.0F, 85.0F, 12.0F, on ? Ui.WHITE : EditorScreen.MUTED, Ui.Weight.MEDIUM);
+		ui.round(x, 71.0F, w, 28.0F, 14.0F, ui.hovered(id) ? Ui.alpha(StudioStyle.darkRaised(), 0.95F) : Ui.alpha(StudioStyle.darkPanel(), 0.9F));
+		ui.icon(icon, x + 12.0F, 79.0F, 12.0F, on ? Ui.accent() : StudioStyle.darkFaint());
+		ui.mid(label, x + 29.0F, 85.0F, 12.0F, on ? StudioStyle.onDark() : StudioStyle.darkMuted(), Ui.Weight.MEDIUM);
 		ui.click(id, x, 71.0F, w, 28.0F, action);
 		return x + w + 10.0F;
 	}
@@ -478,26 +477,26 @@ final class PathView {
 		StudioProject project = this.editor.project;
 		float h = Math.min(715.0F, dh - 90.0F);
 		ui.block("path-left", 20.0F, 70.0F, 300.0F, h);
-		ui.box(20.0F, 70.0F, 300.0F, h, 12.0F, PANEL, 1.0F, EditorScreen.EDGE);
-		ui.text("PATH PRESETS", 37.0F, 88.0F, 11.0F, EditorScreen.DIM, Ui.Weight.BOLD);
+		ui.box(20.0F, 70.0F, 300.0F, h, 12.0F, Ui.alpha(StudioStyle.darkPanel(), 0.9F), 1.0F, StudioStyle.darkEdge());
+		ui.text("PATH PRESETS", 37.0F, 88.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
 		for (int i = 0; i < PRESETS.length; i++) {
 			String[] preset = PRESETS[i];
 			float x = 37.0F + (i % 2) * 137.0F;
 			float y = 111.0F + (i / 2) * 100.0F;
 			Object id = "preset:" + preset[0];
 			boolean on = this.armed && this.preset.equals(preset[0]);
-			ui.box(x, y, 129.0F, 92.0F, 9.0F, on ? 0x333D99F6 : ui.hovered(id) ? 0x1FFFFFFF : 0x0DFFFFFF, 1.0F,
-					on ? Ui.accent() : EditorScreen.EDGE);
+			ui.box(x, y, 129.0F, 92.0F, 9.0F, on ? Ui.alpha(Ui.accent(), 0.2F) : ui.hovered(id) ? Ui.alpha(StudioStyle.onDark(), 0.12F) : Ui.alpha(StudioStyle.onDark(), 0.05F), 1.0F,
+					on ? Ui.accent() : StudioStyle.darkEdge());
 			sketch(ui, preset[0], x + 10.0F, y + 8.0F);
-			ui.text(preset[1], x + 10.0F, y + 52.0F, 13.0F, Ui.WHITE, Ui.Weight.MEDIUM);
-			ui.text(preset[2], x + 10.0F, y + 70.0F, 11.0F, EditorScreen.DIM);
+			ui.text(preset[1], x + 10.0F, y + 52.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+			ui.text(preset[2], x + 10.0F, y + 70.0F, 11.0F, StudioStyle.darkFaint());
 			ui.click(id, x, y, 129.0F, 92.0F, () -> {
 				this.stopPreview();
 				this.preset(preset[0]);
 			});
 		}
 		float y = 420.0F;
-		ui.text("AIM THE CAMERA", 37.0F, y, 11.0F, EditorScreen.DIM, Ui.Weight.BOLD);
+		ui.text("AIM THE CAMERA", 37.0F, y, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
 		String[] aims = {"free", "player", "point"};
 		String[] labels = {"Free", "Follow player", "Look at"};
 		int at = project.aim.equals("player") ? 1 : project.aim.equals("point") ? 2 : 0;
@@ -512,8 +511,8 @@ final class PathView {
 			});
 		});
 		y += 66.0F;
-		ui.text("Waypoints from Jello Atlas", 37.0F, y, 11.0F, EditorScreen.DIM);
-		ui.right("distance", 303.0F, y + 7.0F, 11.0F, EditorScreen.DIM, Ui.Weight.LIGHT);
+		ui.text("Waypoints from Jello Atlas", 37.0F, y, 11.0F, StudioStyle.darkFaint());
+		ui.right("distance", 303.0F, y + 7.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 		y += 22.0F;
 		Entity avatar = avatar();
 		float bottom = 70.0F + h - 70.0F;
@@ -525,40 +524,40 @@ final class PathView {
 				Object id = "aim-way:" + point.id();
 				boolean on = this.centerName.equals(point.name());
 				if (on || ui.hovered(id)) {
-					ui.box(37.0F, row, 266.0F, 34.0F, 8.0F, on ? 0x2E6EE7A8 : 0x14FFFFFF, 1.0F, on ? 0x806EE7A8 : 0);
+					ui.box(37.0F, row, 266.0F, 34.0F, 8.0F, on ? Ui.alpha(StudioStyle.path(), 0.18F) : Ui.alpha(StudioStyle.onDark(), 0.08F), 1.0F, on ? Ui.alpha(StudioStyle.path(), 0.5F) : 0);
 				}
 				ui.circle(53.0F, row + 17.0F, 5.0F, 0xFF000000 | point.color());
-				ui.mid(ui.fit(point.name(), 13.0F, Ui.Weight.MEDIUM, 150.0F), 68.0F, row + 17.0F, 13.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+				ui.mid(ui.fit(point.name(), 13.0F, Ui.Weight.MEDIUM, 150.0F), 68.0F, row + 17.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 				if (avatar != null) {
 					double distance = Math.hypot(avatar.getX() - point.pos().getX(), avatar.getZ() - point.pos().getZ());
-					ui.right(Math.round(distance) + " m", on ? 276.0F : 292.0F, row + 17.0F, 12.0F, EditorScreen.DIM, Ui.Weight.LIGHT);
+					ui.right(Math.round(distance) + " m", on ? 276.0F : 292.0F, row + 17.0F, 12.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 				}
 				if (on) {
-					ui.icon(Icons.CHECK, 282.0F, row + 11.0F, 12.0F, GREEN);
+					ui.icon(Icons.CHECK, 282.0F, row + 11.0F, 12.0F, StudioStyle.path());
 				}
 				ui.click(id, 37.0F, row, 266.0F, 34.0F, () -> this.aimAt(point));
 				row += 38.0F;
 			}
 			if (points.isEmpty()) {
 				ui.paragraph("None saved for this server. The centre is in front of the camera, or the player.", 37.0F, row, 266.0F,
-						12.0F, 17.0F, EditorScreen.MUTED);
+						12.0F, 17.0F, StudioStyle.darkMuted());
 			}
 		});
-		ui.rect(37.0F, bottom + 6.0F, 266.0F, 1.0F, EditorScreen.EDGE);
+		ui.rect(37.0F, bottom + 6.0F, 266.0F, 1.0F, StudioStyle.darkEdge());
 		ui.paragraph("Pick a waypoint as the centre, then apply a move. Drag a numbered key to bend the path.", 37.0F,
-				bottom + 18.0F, 266.0F, 12.0F, 18.0F, EditorScreen.MUTED);
+				bottom + 18.0F, 266.0F, 12.0F, 18.0F, StudioStyle.darkMuted());
 	}
 
 	/** The little drawing on a preset card. */
 	private static void sketch(Ui ui, String kind, float x, float y) {
-		int grey = 0xFF9AA7B8;
+		int grey = StudioStyle.darkMuted();
 		switch (kind) {
 			case "orbit" -> {
 				for (int i = 0; i < 24; i++) {
 					double a = i / 24.0 * Math.PI * 2.0;
 					ui.circle((float) (x + 55.0 + Math.cos(a) * 40.0), (float) (y + 22.0 + Math.sin(a) * 14.0), 1.3F, Ui.accent());
 				}
-				ui.circle(x + 55.0F, y + 22.0F, 4.0F, GREEN);
+				ui.circle(x + 55.0F, y + 22.0F, 4.0F, StudioStyle.path());
 				ui.circle(x + 95.0F, y + 18.0F, 5.0F, Ui.accent());
 			}
 			case "dolly" -> {
@@ -571,10 +570,10 @@ final class PathView {
 				}
 			}
 			case "dutch" -> {
-				ui.line(x + 26.0F, y + 16.0F, x + 84.0F, y + 4.0F, 2.0F, EditorScreen.PINK);
-				ui.line(x + 84.0F, y + 4.0F, x + 90.0F, y + 30.0F, 2.0F, EditorScreen.PINK);
-				ui.line(x + 90.0F, y + 30.0F, x + 32.0F, y + 42.0F, 2.0F, EditorScreen.PINK);
-				ui.line(x + 32.0F, y + 42.0F, x + 26.0F, y + 16.0F, 2.0F, EditorScreen.PINK);
+				ui.line(x + 26.0F, y + 16.0F, x + 84.0F, y + 4.0F, 2.0F, StudioStyle.focus());
+				ui.line(x + 84.0F, y + 4.0F, x + 90.0F, y + 30.0F, 2.0F, StudioStyle.focus());
+				ui.line(x + 90.0F, y + 30.0F, x + 32.0F, y + 42.0F, 2.0F, StudioStyle.focus());
+				ui.line(x + 32.0F, y + 42.0F, x + 26.0F, y + 16.0F, 2.0F, StudioStyle.focus());
 				ui.line(x + 22.0F, y + 24.0F, x + 96.0F, y + 24.0F, 1.0F, grey);
 			}
 			case "crane" -> {
@@ -606,17 +605,17 @@ final class PathView {
 
 	private float shape(Ui ui, float x, float y, String label, String shown, double value, double min, double max,
 						DoubleConsumer set) {
-		ui.mid(label, x, y, 12.0F, EditorScreen.MUTED);
+		ui.mid(label, x, y, 12.0F, StudioStyle.darkMuted());
 		ui.slider("shape:" + label, x + 76.0F, y, 154.0F, (float) ((value - min) / (max - min)), true,
 				v -> set.accept(min + v * (max - min)));
-		ui.right(shown, x + 296.0F, y, 13.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+		ui.right(shown, x + 296.0F, y, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		return y + 30.0F;
 	}
 
 	private void right(Ui ui, Director d, float dw) {
 		float x = dw - 350.0F;
 		ui.block("path-right", x, 70.0F, 330.0F, 552.0F);
-		ui.box(x, 70.0F, 330.0F, 552.0F, 12.0F, PANEL, 1.0F, EditorScreen.EDGE);
+		ui.box(x, 70.0F, 330.0F, 552.0F, 12.0F, Ui.alpha(StudioStyle.darkPanel(), 0.9F), 1.0F, StudioStyle.darkEdge());
 		float left = x + 17.0F;
 		String name = "Orbit";
 		for (String[] preset : PRESETS) {
@@ -624,23 +623,23 @@ final class PathView {
 				name = preset[1];
 			}
 		}
-		ui.round(left, 88.0F, 32.0F, 32.0F, 8.0F, 0x333D99F6);
+		ui.round(left, 88.0F, 32.0F, 32.0F, 8.0F, Ui.alpha(Ui.accent(), 0.2F));
 		ui.icon(Icons.EYE, left + 9.0F, 97.0F, 14.0F, Ui.accent());
-		ui.text(name, left + 42.0F, 87.0F, 16.0F, Ui.WHITE, Ui.Weight.MEDIUM);
+		ui.text(name, left + 42.0F, 87.0F, 16.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 		double from = this.previewFrom >= 0.0 ? this.previewFrom : d.time();
 		double to = Math.min(from + this.length, this.editor.project.duration());
 		ui.text("From " + EditorScreen.timecode(from) + " · " + String.format(Locale.ROOT, "%.1f s", to - from), left + 42.0F, 108.0F,
-				11.0F, EditorScreen.DIM);
+				11.0F, StudioStyle.darkFaint());
 
-		ui.text("CENTER", left, 136.0F, 11.0F, EditorScreen.DIM, Ui.Weight.BOLD);
-		ui.box(left, 158.0F, 296.0F, 36.0F, 8.0F, 0x1A6EE7A8, 1.0F, 0x666EE7A8);
-		ui.icon(Icons.PIN, left + 12.0F, 169.0F, 14.0F, GREEN);
-		ui.mid(ui.fit(this.centerName, 13.0F, Ui.Weight.MEDIUM, 190.0F), left + 34.0F, 176.0F, 13.0F, Ui.WHITE, Ui.Weight.MEDIUM);
-		ui.right("change", left + 284.0F, 176.0F, 11.0F, EditorScreen.DIM, Ui.Weight.LIGHT);
+		ui.text("CENTER", left, 136.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
+		ui.box(left, 158.0F, 296.0F, 36.0F, 8.0F, Ui.alpha(StudioStyle.path(), 0.1F), 1.0F, Ui.alpha(StudioStyle.path(), 0.4F));
+		ui.icon(Icons.PIN, left + 12.0F, 169.0F, 14.0F, StudioStyle.path());
+		ui.mid(ui.fit(this.centerName, 13.0F, Ui.Weight.MEDIUM, 190.0F), left + 34.0F, 176.0F, 13.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
+		ui.right("change", left + 284.0F, 176.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 		ui.click("center", left, 158.0F, 296.0F, 36.0F, this::nextCenter);
 
-		ui.rect(left, 208.0F, 296.0F, 1.0F, EditorScreen.EDGE);
-		ui.text("SHAPE", left, 222.0F, 11.0F, EditorScreen.DIM, Ui.Weight.BOLD);
+		ui.rect(left, 208.0F, 296.0F, 1.0F, StudioStyle.darkEdge());
+		ui.text("SHAPE", left, 222.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
 		float y = 260.0F;
 		y = this.shape(ui, left, y, "Radius", Math.round(this.radius) + " m", this.radius, 4.0, 80.0, v -> this.radius = Math.round(v));
 		y = this.shape(ui, left, y, "Height", signed(this.height) + " m", this.height, -10.0, 40.0, v -> this.height = Math.round(v));
@@ -650,13 +649,13 @@ final class PathView {
 				v -> this.sweep = Math.round(v / 15.0) * 15.0);
 		y = this.shape(ui, left, y, "Length", String.format(Locale.ROOT, "%.0f s", this.length), this.length, 2.0, 30.0,
 				v -> this.length = Math.round(v));
-		ui.mid("Direction", left, y + 4.0F, 12.0F, EditorScreen.MUTED);
+		ui.mid("Direction", left, y + 4.0F, 12.0F, StudioStyle.darkMuted());
 		ui.segmented("direction", left + 76.0F, y - 10.0F, new String[]{"Clockwise", "Counter"}, this.clockwise ? 0 : 1, true,
 				i -> this.clockwise = i == 0);
 		y += 34.0F;
-		ui.rect(left, y, 296.0F, 1.0F, EditorScreen.EDGE);
-		ui.text("DUTCH ROLL", left, y + 14.0F, 11.0F, EditorScreen.DIM, Ui.Weight.BOLD);
-		ui.right("start → end", left + 296.0F, y + 21.0F, 11.0F, EditorScreen.DIM, Ui.Weight.LIGHT);
+		ui.rect(left, y, 296.0F, 1.0F, StudioStyle.darkEdge());
+		ui.text("DUTCH ROLL", left, y + 14.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
+		ui.right("start → end", left + 296.0F, y + 21.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 		this.shape(ui, left, y + 48.0F, "Roll", (this.preset.equals("dutch") ? Math.round(-this.roll) : 0) + "→" + Math.round(this.roll) + "°",
 				this.roll, 0.0, 45.0, v -> this.roll = Math.round(v));
 		boolean previewing = this.previewFrom >= 0.0;
@@ -715,13 +714,13 @@ final class PathView {
 		float h = Math.min(186.0F, dh - y - 12.0F);
 		ui.block("inset", x, y, 330.0F, h);
 		ui.frame(StudioRender.insetView(), 480, 270, x, y, 330.0F, h);
-		ui.box(x, y, 330.0F, h, 0.0F, 0, 1.0F, 0x40FFFFFF);
-		this.editor.tag(ui, "Camera view", x + 10.0F, y + 10.0F, Ui.WHITE);
+		ui.box(x, y, 330.0F, h, 0.0F, 0, 1.0F, Ui.alpha(StudioStyle.onDark(), 0.25F));
+		this.editor.tag(ui, "Camera view", x + 10.0F, y + 10.0F, StudioStyle.onDark());
 		d.peek(true);
 		CameraPath.Pose pose = d.pose();
 		d.peek(false);
 		if (pose != null) {
-			this.editor.tag(ui, "Roll " + Math.round(pose.roll()) + "°", x + 244.0F, y + h - 34.0F, EditorScreen.PINK);
+			this.editor.tag(ui, "Roll " + Math.round(pose.roll()) + "°", x + 244.0F, y + h - 34.0F, StudioStyle.focus());
 		}
 	}
 
@@ -730,17 +729,17 @@ final class PathView {
 		float w = Math.max(400.0F, dw - 711.0F);
 		float y = dh - 93.0F;
 		ui.block("path-bottom", x, y, w, 71.0F);
-		ui.box(x, y, w, 71.0F, 12.0F, PANEL, 1.0F, EditorScreen.EDGE);
+		ui.box(x, y, w, 71.0F, 12.0F, Ui.alpha(StudioStyle.darkPanel(), 0.9F), 1.0F, StudioStyle.darkEdge());
 		float mid = y + 33.0F;
 		ui.circle(x + 34.0F, mid, 18.0F, Ui.accent());
-		ui.icon(d.playing() ? Icons.PAUSE : Icons.PLAY, x + 27.0F, mid - 7.0F, 14.0F, Ui.ON_ACCENT_DARK);
+		ui.icon(d.playing() ? Icons.PAUSE : Icons.PLAY, x + 27.0F, mid - 7.0F, 14.0F, StudioStyle.darkInkOnAccent());
 		ui.click("path-play", x + 16.0F, mid - 18.0F, 36.0F, 36.0F, () -> d.setPlaying(!d.playing()));
 		double duration = Math.max(0.1, this.editor.project.duration());
-		ui.mid(seconds(d.time()), x + 62.0F, mid - 7.0F, 19.0F, Ui.WHITE);
-		ui.mid("of " + seconds(duration), x + 62.0F, mid + 14.0F, 11.0F, EditorScreen.DIM);
+		ui.mid(seconds(d.time()), x + 62.0F, mid - 7.0F, 19.0F, StudioStyle.onDark());
+		ui.mid("of " + seconds(duration), x + 62.0F, mid + 14.0F, 11.0F, StudioStyle.darkFaint());
 		float from = x + 150.0F;
 		float to = x + w - 130.0F;
-		ui.rect(from, mid - 1.5F, to - from, 3.0F, 0x33FFFFFF);
+		ui.rect(from, mid - 1.5F, to - from, 3.0F, Ui.alpha(StudioStyle.onDark(), 0.2F));
 		List<StudioProject.CameraKey> keys = this.editor.project.camera;
 		for (int i = 0; i + 1 < keys.size(); i++) {
 			if (d.time() >= keys.get(i).t && d.time() < keys.get(i + 1).t) {
@@ -764,19 +763,19 @@ final class PathView {
 			StudioProject.CameraKey key = keys.get(i);
 			float kx = from + (float) (key.t / duration) * (to - from);
 			boolean on = this.editor.selected == key;
-			ui.circle(kx, mid, on ? 7.0F : 5.0F, on ? Ui.WHITE : Ui.accent());
-			ui.center("K" + (i + 1), kx, mid + 21.0F, 10.0F, on ? Ui.WHITE : EditorScreen.DIM, Ui.Weight.LIGHT);
+			ui.circle(kx, mid, on ? 7.0F : 5.0F, on ? StudioStyle.onDark() : Ui.accent());
+			ui.center("K" + (i + 1), kx, mid + 21.0F, 10.0F, on ? StudioStyle.onDark() : StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 			ui.click("path-k:" + i, kx - 8.0F, mid - 10.0F, 16.0F, 20.0F, () -> {
 				this.editor.selected = key;
 				d.seek(key.t);
 			});
 		}
 		float now = from + (float) (d.time() / duration) * (to - from);
-		ui.rect(now - 1.0F, mid - 12.0F, 2.0F, 24.0F, Ui.WHITE);
+		ui.rect(now - 1.0F, mid - 12.0F, 2.0F, 24.0F, StudioStyle.onDark());
 		float lx = x + w - 112.0F;
-		ui.round(lx, mid - 14.0F, 96.0F, 28.0F, 14.0F, d.loop() ? 0x4D3D99F6 : 0x14FFFFFF);
-		ui.icon(Icons.LOOP, lx + 10.0F, mid - 6.0F, 12.0F, Ui.WHITE);
-		ui.mid("Loop path", lx + 28.0F, mid, 12.0F, Ui.WHITE);
+		ui.round(lx, mid - 14.0F, 96.0F, 28.0F, 14.0F, d.loop() ? Ui.alpha(Ui.accent(), 0.3F) : Ui.alpha(StudioStyle.onDark(), 0.08F));
+		ui.icon(Icons.LOOP, lx + 10.0F, mid - 6.0F, 12.0F, StudioStyle.onDark());
+		ui.mid("Loop path", lx + 28.0F, mid, 12.0F, StudioStyle.onDark());
 		ui.click("path-loop", lx, mid - 14.0F, 96.0F, 28.0F, d::toggleLoop);
 	}
 

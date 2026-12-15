@@ -12,9 +12,11 @@ import com.mentalfrostbyte.jello.studio.model.StudioProject;
 import com.mentalfrostbyte.jello.studio.play.Director;
 import com.mentalfrostbyte.jello.studio.play.PlaneCapture;
 import com.mentalfrostbyte.jello.studio.play.StudioRender;
+import com.mentalfrostbyte.jello.studio.ui.StudioStyle;
 import com.mentalfrostbyte.jello.studio.ui.Icons;
 import com.mentalfrostbyte.jello.studio.ui.StudioScreen;
 import com.mentalfrostbyte.jello.studio.ui.Ui;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -43,17 +45,6 @@ import java.util.concurrent.CompletableFuture;
  * and one running replay.
  */
 public final class EditorScreen extends StudioScreen {
-	static final int BG = 0xFF111720;
-	static final int PANEL = 0xFF171F2A;
-	static final int RAISED = 0xFF1F2936;
-	static final int EDGE = 0x14FFFFFF;
-	static final int TEXT = 0xFFE8EEF5;
-	static final int MUTED = 0xFF9AA7B8;
-	static final int DIM = 0xFF8593A5;
-	static final int ORANGE = 0xFFF5B14A;
-	static final int PINK = 0xFFFF9DBB;
-	static final int PURPLE = 0xFFA69BFF;
-	static final int TEAL = 0xFF4FD1C5;
 
 	enum Mode {
 		EDIT, PATH, PLANES
@@ -469,7 +460,7 @@ public final class EditorScreen extends StudioScreen {
 			case PATH -> this.design(1440.0F, 900.0F);
 			case PLANES -> this.design(1600.0F, 950.0F);
 		}
-		ui.rect(0.0F, 0.0F, this.dw, this.dh, BG);
+		ui.rect(0.0F, 0.0F, this.dw, this.dh, StudioStyle.darkBack());
 		if (!this.leaveAgreed) {
 			this.askToLeave(ui);
 			return;
@@ -503,8 +494,8 @@ public final class EditorScreen extends StudioScreen {
 		this.topBar(ui);
 		if (this.note != null && System.currentTimeMillis() < this.noteUntil) {
 			float w = ui.width(this.note, 14.0F, Ui.Weight.MEDIUM) + 36.0F;
-			ui.round((this.dw - w) / 2.0F, 62.0F, w, 36.0F, 18.0F, 0xF2101720);
-			ui.center(this.note, this.dw / 2.0F, 80.0F, 14.0F, TEXT, Ui.Weight.MEDIUM);
+			ui.round((this.dw - w) / 2.0F, 62.0F, w, 36.0F, 18.0F, Ui.alpha(StudioStyle.darkBack(), 0.95F));
+			ui.center(this.note, this.dw / 2.0F, 80.0F, 14.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 		}
 		if (this.dirty && System.currentTimeMillis() - this.changedAt > 1200L) {
 			this.save();
@@ -514,10 +505,10 @@ public final class EditorScreen extends StudioScreen {
 	private void askToLeave(Ui ui) {
 		float x = this.dw / 2.0F - 250.0F;
 		float y = this.dh / 2.0F - 100.0F;
-		ui.box(x, y, 500.0F, 200.0F, 14.0F, PANEL, 1.0F, EDGE);
-		ui.text("Opening Studio leaves this world", x + 28.0F, y + 26.0F, 22.0F, TEXT, Ui.Weight.MEDIUM);
+		ui.box(x, y, 500.0F, 200.0F, 14.0F, StudioStyle.darkPanel(), 1.0F, StudioStyle.darkEdge());
+		ui.text("Opening Studio leaves this world", x + 28.0F, y + 26.0F, 22.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 		ui.paragraph("The editor plays the replay in its own copy of the world, so you will be disconnected from the one you are in.",
-				x + 28.0F, y + 66.0F, 444.0F, 14.0F, 21.0F, MUTED);
+				x + 28.0F, y + 66.0F, 444.0F, 14.0F, 21.0F, StudioStyle.darkMuted());
 		ui.button("leave", "Leave and edit", x + 322.0F, y + 144.0F, 150.0F, 36.0F, Ui.Button.PRIMARY, () -> this.leaveAgreed = true);
 		ui.button("stay", "Stay", x + 212.0F, y + 144.0F, 100.0F, 36.0F, Ui.Button.DARK, () -> {
 			this.closing = true;
@@ -527,14 +518,14 @@ public final class EditorScreen extends StudioScreen {
 
 	private void topBar(Ui ui) {
 		ui.block("top", 0.0F, 0.0F, this.dw, 52.0F);
-		ui.rect(0.0F, 0.0F, this.dw, 51.0F, PANEL);
-		ui.rect(0.0F, 51.0F, this.dw, 1.0F, EDGE);
-		ui.mid("Jello", 16.0F, 26.0F, 22.0F, Ui.WHITE);
+		ui.rect(0.0F, 0.0F, this.dw, 51.0F, StudioStyle.darkPanel());
+		ui.rect(0.0F, 51.0F, this.dw, 1.0F, StudioStyle.darkEdge());
+		ui.mid("Jello", 16.0F, 26.0F, 22.0F, StudioStyle.onDark());
 		ui.round(70.0F, 18.0F, 52.0F, 18.0F, 6.0F, Ui.accent());
-		ui.center("Studio", 96.0F, 27.0F, 11.0F, Ui.ON_ACCENT_DARK, Ui.Weight.BOLD);
-		ui.rect(134.0F, 14.0F, 1.0F, 24.0F, EDGE);
+		ui.center("Studio", 96.0F, 27.0F, 11.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.BOLD);
+		ui.rect(134.0F, 14.0F, 1.0F, 24.0F, StudioStyle.darkEdge());
 		if (ui.hovered("name")) {
-			ui.round(144.0F, 8.0F, 250.0F, 20.0F, 5.0F, RAISED);
+			ui.round(144.0F, 8.0F, 250.0F, 20.0F, 5.0F, StudioStyle.darkField());
 		}
 		ui.bareField("name", 148.0F, 8.0F, 250.0F, 20.0F, this.project.name, "Name this project", true, false, value -> {
 			if (!value.isBlank() && !value.equals(this.project.name)) {
@@ -545,7 +536,7 @@ public final class EditorScreen extends StudioScreen {
 		ui.text(ui.fit("Project · " + LibraryScreen.clock(seconds * 1000)
 						+ (this.project.server.isEmpty() ? "" : " · " + this.project.server)
 						+ (this.dirty ? " · saving" : " · saved"), 11.0F, Ui.Weight.LIGHT, 280.0F),
-				148.0F, 30.0F, 11.0F, DIM);
+				148.0F, 30.0F, 11.0F, StudioStyle.darkFaint());
 
 		String[] tabs = {"Edit", "Camera path", "Titles & planes", "Export"};
 		float total = 8.0F;
@@ -555,15 +546,15 @@ public final class EditorScreen extends StudioScreen {
 			total += widths[i];
 		}
 		float x = (this.dw - total) / 2.0F;
-		ui.round(x, 7.0F, total, 38.0F, 9.0F, RAISED);
+		ui.round(x, 7.0F, total, 38.0F, 9.0F, StudioStyle.darkField());
 		float at = x + 4.0F;
 		for (int i = 0; i < tabs.length; i++) {
 			boolean on = i == this.mode.ordinal();
 			Object id = "mode:" + i;
 			if (on || ui.hovered(id)) {
-				ui.round(at, 10.0F, widths[i], 32.0F, 7.0F, on ? 0xFF2F3D50 : 0xFF273142);
+				ui.round(at, 10.0F, widths[i], 32.0F, 7.0F, on ? StudioStyle.darkRaised() : StudioStyle.darkTrack());
 			}
-			ui.center(tabs[i], at + widths[i] / 2.0F, 26.0F, 14.0F, on ? Ui.WHITE : MUTED, on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
+			ui.center(tabs[i], at + widths[i] / 2.0F, 26.0F, 14.0F, on ? StudioStyle.onDark() : StudioStyle.darkMuted(), on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
 			int index = i;
 			ui.click(id, at, 7.0F, widths[i], 38.0F, () -> {
 				if (index == 3) {
@@ -576,16 +567,16 @@ public final class EditorScreen extends StudioScreen {
 		}
 
 		float right = this.dw - 16.0F;
-		ui.round(right - 112.0F, 9.0F, 112.0F, 34.0F, 17.0F, ui.hovered("export") ? Ui.mix(Ui.accent(), Ui.WHITE, 0.14F) : Ui.accent());
-		ui.icon(Icons.EXPORT, right - 90.0F, 19.0F, 14.0F, Ui.ON_ACCENT_DARK);
-		ui.mid("Export", right - 68.0F, 26.0F, 14.0F, Ui.ON_ACCENT_DARK, Ui.Weight.BOLD);
+		ui.round(right - 112.0F, 9.0F, 112.0F, 34.0F, 17.0F, ui.hovered("export") ? Ui6Theme.accentHover() : Ui.accent());
+		ui.icon(Icons.EXPORT, right - 90.0F, 19.0F, 14.0F, StudioStyle.darkInkOnAccent());
+		ui.mid("Export", right - 68.0F, 26.0F, 14.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.BOLD);
 		ui.click("export", right - 112.0F, 9.0F, 112.0F, 34.0F, this::openExport);
 		boolean half = StudioRender.previewScale() < 0.75F;
 		String label = half ? "Preview · Half res" : "Preview · Full res";
 		float lw = ui.width(label, 12.0F, Ui.Weight.LIGHT) + 28.0F;
 		float lx = right - 124.0F - lw;
-		ui.round(lx, 11.0F, lw, 30.0F, 15.0F, ui.hovered("res") ? 0xFF273142 : RAISED);
-		ui.center(label, lx + lw / 2.0F, 26.0F, 12.0F, MUTED, Ui.Weight.LIGHT);
+		ui.round(lx, 11.0F, lw, 30.0F, 15.0F, ui.hovered("res") ? StudioStyle.darkTrack() : StudioStyle.darkField());
+		ui.center(label, lx + lw / 2.0F, 26.0F, 12.0F, StudioStyle.darkMuted(), Ui.Weight.LIGHT);
 		ui.click("res", lx, 11.0F, lw, 30.0F, () -> StudioRender.previewScale(half ? 1.0F : 0.5F));
 		this.iconButton(ui, "redo", Icons.REDO, lx - 42.0F, 11.0F, !this.redo.isEmpty(), () -> this.restore(this.redo, this.undo));
 		this.iconButton(ui, "undo", Icons.UNDO, lx - 78.0F, 11.0F, !this.undo.isEmpty(), () -> this.restore(this.undo, this.redo));
@@ -593,9 +584,9 @@ public final class EditorScreen extends StudioScreen {
 
 	void iconButton(Ui ui, Object id, Icons icon, float x, float y, boolean enabled, Runnable action) {
 		if (enabled && ui.hovered(id)) {
-			ui.round(x, y, 30.0F, 30.0F, 8.0F, RAISED);
+			ui.round(x, y, 30.0F, 30.0F, 8.0F, StudioStyle.darkField());
 		}
-		ui.icon(icon, x + 7.0F, y + 7.0F, 16.0F, enabled ? TEXT : 0xFF4A5566);
+		ui.icon(icon, x + 7.0F, y + 7.0F, 16.0F, enabled ? StudioStyle.darkInk() : Ui.mix(StudioStyle.darkFaint(), StudioStyle.darkPanel(), 0.45F));
 		if (enabled) {
 			ui.click(id, x, y, 30.0F, 30.0F, action);
 		}
@@ -635,16 +626,16 @@ public final class EditorScreen extends StudioScreen {
 	// ---- left panel ----
 
 	private void leftPanel(Ui ui, float width, float bottom) {
-		ui.rect(0.0F, 52.0F, width, bottom - 52.0F, PANEL);
-		ui.rect(width - 1.0F, 52.0F, 1.0F, bottom - 52.0F, EDGE);
+		ui.rect(0.0F, 52.0F, width, bottom - 52.0F, StudioStyle.darkPanel());
+		ui.rect(width - 1.0F, 52.0F, 1.0F, bottom - 52.0F, StudioStyle.darkEdge());
 		float x = 10.0F;
 		for (Tab each : Tab.values()) {
 			float w = ui.width(each.label, 13.0F, Ui.Weight.MEDIUM) + 20.0F;
 			boolean on = each == this.tab;
 			if (on) {
-				ui.round(x, 60.0F, w, 28.0F, 7.0F, RAISED);
+				ui.round(x, 60.0F, w, 28.0F, 7.0F, StudioStyle.darkField());
 			}
-			ui.center(each.label, x + w / 2.0F, 74.0F, 13.0F, on || ui.hovered("tab:" + each) ? Ui.WHITE : MUTED,
+			ui.center(each.label, x + w / 2.0F, 74.0F, 13.0F, on || ui.hovered("tab:" + each) ? StudioStyle.onDark() : StudioStyle.darkMuted(),
 					on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
 			ui.click("tab:" + each, x, 60.0F, w, 28.0F, () -> {
 				this.tab = each;
@@ -652,7 +643,7 @@ public final class EditorScreen extends StudioScreen {
 			});
 			x += w + 4.0F;
 		}
-		ui.rect(0.0F, 95.0F, width, 1.0F, EDGE);
+		ui.rect(0.0F, 95.0F, width, 1.0F, StudioStyle.darkEdge());
 		float top = 100.0F;
 		ui.scroll("left", 0.0F, top, width, bottom - top, d -> this.leftScroll = Math.max(0.0F, this.leftScroll - d * 50.0F));
 		ui.clip(0.0F, top, width, bottom - top, () -> {
@@ -668,14 +659,14 @@ public final class EditorScreen extends StudioScreen {
 	}
 
 	private float heading(Ui ui, String label, String count, float width, float y) {
-		ui.text(label, 14.0F, y + 6.0F, 11.0F, DIM, Ui.Weight.BOLD);
-		ui.right(count, width - 14.0F, y + 13.0F, 11.0F, DIM, Ui.Weight.LIGHT);
+		ui.text(label, 14.0F, y + 6.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.BOLD);
+		ui.right(count, width - 14.0F, y + 13.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 		return y + 28.0F;
 	}
 
 	private float mediaTab(Ui ui, float width, float y) {
-		ui.round(14.0F, y, width - 28.0F, 30.0F, 15.0F, RAISED);
-		ui.icon(Icons.SEARCH, 26.0F, y + 9.0F, 12.0F, DIM);
+		ui.round(14.0F, y, width - 28.0F, 30.0F, 15.0F, StudioStyle.darkField());
+		ui.icon(Icons.SEARCH, 26.0F, y + 9.0F, 12.0F, StudioStyle.darkFaint());
 		ui.bareField("media-search", 36.0F, y, width - 56.0F, 30.0F, this.search, "Search clips and music", true, true,
 				value -> this.search = value);
 		y += 40.0F;
@@ -686,19 +677,19 @@ public final class EditorScreen extends StudioScreen {
 		for (Library.Item item : clips) {
 			Object id = "media:" + item.id;
 			if (ui.hovered(id)) {
-				ui.round(8.0F, y, width - 16.0F, 50.0F, 8.0F, RAISED);
-				ui.icon(Icons.PLUS, width - 30.0F, y + 18.0F, 14.0F, TEXT);
+				ui.round(8.0F, y, width - 16.0F, 50.0F, 8.0F, StudioStyle.darkField());
+				ui.icon(Icons.PLUS, width - 30.0F, y + 18.0F, 14.0F, StudioStyle.darkInk());
 			}
 			ui.image(this.pictures.get(item.poster()), 14.0F, y + 5.0F, 72.0F, 40.0F, 6.0F);
-			ui.mid(ui.fit(item.title, 13.0F, Ui.Weight.MEDIUM, width - 132.0F), 96.0F, y + 17.0F, 13.0F, TEXT, Ui.Weight.MEDIUM);
-			ui.mid(LibraryScreen.clock(item.durationMs) + " · click to add", 96.0F, y + 34.0F, 11.0F, DIM);
+			ui.mid(ui.fit(item.title, 13.0F, Ui.Weight.MEDIUM, width - 132.0F), 96.0F, y + 17.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
+			ui.mid(LibraryScreen.clock(item.durationMs) + " · click to add", 96.0F, y + 34.0F, 11.0F, StudioStyle.darkFaint());
 			ui.click(id, 8.0F, y, width - 16.0F, 50.0F, () -> this.appendClip(item));
 			y += 52.0F;
 		}
 		y = this.heading(ui, "MUSIC", String.valueOf(this.songs.size()), width, y + 8.0F);
 		if (this.songs.isEmpty()) {
 			y += ui.paragraph("Add songs with Import in the library, or drop audio files onto it.", 14.0F, y, width - 28.0F,
-					12.0F, 17.0F, DIM) + 6.0F;
+					12.0F, 17.0F, StudioStyle.darkFaint()) + 6.0F;
 		}
 		for (Path song : this.songs) {
 			String name = song.getFileName().toString();
@@ -708,27 +699,27 @@ public final class EditorScreen extends StudioScreen {
 			Object id = "song:" + name;
 			boolean used = this.project.music != null && Library.resolve(this.project.music.file).equals(song.toAbsolutePath().normalize());
 			if (ui.hovered(id) || used) {
-				ui.round(8.0F, y, width - 16.0F, 42.0F, 8.0F, RAISED);
+				ui.round(8.0F, y, width - 16.0F, 42.0F, 8.0F, StudioStyle.darkField());
 			}
-			ui.round(14.0F, y + 5.0F, 32.0F, 32.0F, 6.0F, 0xFF273142);
-			ui.icon(Icons.MUSIC, 22.0F, y + 13.0F, 16.0F, used ? Ui.accent() : MUTED);
+			ui.round(14.0F, y + 5.0F, 32.0F, 32.0F, 6.0F, StudioStyle.darkTrack());
+			ui.icon(Icons.MUSIC, 22.0F, y + 13.0F, 16.0F, used ? Ui.accent() : StudioStyle.darkMuted());
 			ui.mid(ui.fit(name.substring(0, Math.max(1, name.lastIndexOf('.'))), 13.0F, Ui.Weight.MEDIUM, width - 74.0F),
-					56.0F, y + 21.0F, 13.0F, TEXT, Ui.Weight.MEDIUM);
+					56.0F, y + 21.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 			ui.click(id, 8.0F, y, width - 16.0F, 42.0F, () -> this.setMusic(song));
 			y += 44.0F;
 		}
 		y = this.heading(ui, "WAYPOINTS · FROM ATLAS", String.valueOf(this.waypoints.size()), width, y + 8.0F);
 		if (this.waypoints.isEmpty()) {
-			y += ui.paragraph("No waypoints saved for this server.", 14.0F, y, width - 28.0F, 12.0F, 17.0F, DIM) + 6.0F;
+			y += ui.paragraph("No waypoints saved for this server.", 14.0F, y, width - 28.0F, 12.0F, 17.0F, StudioStyle.darkFaint()) + 6.0F;
 		}
 		for (Waypoint point : this.waypoints) {
 			Object id = "way:" + point.id();
 			if (ui.hovered(id)) {
-				ui.round(8.0F, y, width - 16.0F, 28.0F, 6.0F, RAISED);
+				ui.round(8.0F, y, width - 16.0F, 28.0F, 6.0F, StudioStyle.darkField());
 			}
 			ui.circle(19.0F, y + 14.0F, 4.5F, 0xFF000000 | point.color());
-			ui.mid(ui.fit(point.name(), 13.0F, Ui.Weight.LIGHT, width - 140.0F), 34.0F, y + 14.0F, 13.0F, TEXT);
-			ui.right(point.pos().getX() + ", " + point.pos().getZ(), width - 14.0F, y + 14.0F, 12.0F, DIM, Ui.Weight.LIGHT);
+			ui.mid(ui.fit(point.name(), 13.0F, Ui.Weight.LIGHT, width - 140.0F), 34.0F, y + 14.0F, 13.0F, StudioStyle.darkInk());
+			ui.right(point.pos().getX() + ", " + point.pos().getZ(), width - 14.0F, y + 14.0F, 12.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 			ui.click(id, 8.0F, y, width - 16.0F, 28.0F, () -> {
 				this.pathView.aimAt(point);
 				this.setMode(Mode.PATH);
@@ -745,13 +736,13 @@ public final class EditorScreen extends StudioScreen {
 		for (String[] kind : kinds) {
 			Object id = "add-title:" + kind[0];
 			if (ui.hovered(id)) {
-				ui.round(8.0F, y, width - 16.0F, 44.0F, 8.0F, RAISED);
-				ui.icon(Icons.PLUS, width - 30.0F, y + 15.0F, 14.0F, TEXT);
+				ui.round(8.0F, y, width - 16.0F, 44.0F, 8.0F, StudioStyle.darkField());
+				ui.icon(Icons.PLUS, width - 30.0F, y + 15.0F, 14.0F, StudioStyle.darkInk());
 			}
-			ui.round(14.0F, y + 7.0F, 30.0F, 30.0F, 7.0F, RAISED);
-			ui.icon(kind[0].equals("title") ? Icons.TYPE : kind[0].equals("beat") ? Icons.FLASH : Icons.LAYERS, 21.0F, y + 14.0F, 16.0F, MUTED);
-			ui.mid(kind[1], 54.0F, y + 15.0F, 13.0F, TEXT, Ui.Weight.MEDIUM);
-			ui.mid(kind[2], 54.0F, y + 31.0F, 11.0F, DIM);
+			ui.round(14.0F, y + 7.0F, 30.0F, 30.0F, 7.0F, StudioStyle.darkField());
+			ui.icon(kind[0].equals("title") ? Icons.TYPE : kind[0].equals("beat") ? Icons.FLASH : Icons.LAYERS, 21.0F, y + 14.0F, 16.0F, StudioStyle.darkMuted());
+			ui.mid(kind[1], 54.0F, y + 15.0F, 13.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
+			ui.mid(kind[2], 54.0F, y + 31.0F, 11.0F, StudioStyle.darkFaint());
 			ui.click(id, 8.0F, y, width - 16.0F, 44.0F, () -> this.addTitle(kind[0]));
 			y += 46.0F;
 		}
@@ -771,18 +762,18 @@ public final class EditorScreen extends StudioScreen {
 			if (picture != null) {
 				ui.image(picture, x, top, cell, cell * 0.62F, 7.0F);
 			} else {
-				ui.round(x, top, cell, cell * 0.62F, 7.0F, RAISED);
-				ui.icon(Icons.LAYERS, x + cell / 2.0F - 11.0F, top + cell * 0.31F - 11.0F, 22.0F, DIM);
+				ui.round(x, top, cell, cell * 0.62F, 7.0F, StudioStyle.darkField());
+				ui.icon(Icons.LAYERS, x + cell / 2.0F - 11.0F, top + cell * 0.31F - 11.0F, 22.0F, StudioStyle.darkFaint());
 			}
 			boolean used = this.project.planes.stream().anyMatch(p -> p.screen.equals(plane[0]));
 			if (ui.hovered(id) || used) {
-				ui.box(x, top, cell, cell * 0.62F, 7.0F, 0, 2.0F, ui.hovered(id) ? Ui.WHITE : Ui.accent());
+				ui.box(x, top, cell, cell * 0.62F, 7.0F, 0, 2.0F, ui.hovered(id) ? StudioStyle.onDark() : Ui.accent());
 			}
-			ui.text(plane[1], x, top + cell * 0.62F + 6.0F, 12.0F, TEXT);
+			ui.text(plane[1], x, top + cell * 0.62F + 6.0F, 12.0F, StudioStyle.darkInk());
 			ui.click(id, x, top, cell, cell * 0.62F + 24.0F, () -> this.addPlane(plane[0], plane[1]));
 		}
 		y += 2.0F * (cell * 0.62F + 30.0F) + 4.0F;
-		y += ui.paragraph("Click a screen to float it over the footage at the playhead.", 14.0F, y, width - 28.0F, 12.0F, 17.0F, DIM);
+		y += ui.paragraph("Click a screen to float it over the footage at the playhead.", 14.0F, y, width - 28.0F, 12.0F, 17.0F, StudioStyle.darkFaint());
 		return y + 12.0F;
 	}
 
@@ -791,11 +782,11 @@ public final class EditorScreen extends StudioScreen {
 		for (String[] move : PathView.PRESETS) {
 			Object id = "preset-tab:" + move[0];
 			if (ui.hovered(id)) {
-				ui.round(8.0F, y, width - 16.0F, 30.0F, 6.0F, RAISED);
+				ui.round(8.0F, y, width - 16.0F, 30.0F, 6.0F, StudioStyle.darkField());
 			}
 			ui.icon(Icons.RING, 16.0F, y + 9.0F, 12.0F, Ui.accent());
-			ui.mid(move[1], 36.0F, y + 15.0F, 13.0F, TEXT);
-			ui.right(move[2], width - 14.0F, y + 15.0F, 11.0F, DIM, Ui.Weight.LIGHT);
+			ui.mid(move[1], 36.0F, y + 15.0F, 13.0F, StudioStyle.darkInk());
+			ui.right(move[2], width - 14.0F, y + 15.0F, 11.0F, StudioStyle.darkFaint(), Ui.Weight.LIGHT);
 			ui.click(id, 8.0F, y, width - 16.0F, 30.0F, () -> {
 				this.pathView.preset(move[0]);
 				this.setMode(Mode.PATH);
@@ -808,10 +799,10 @@ public final class EditorScreen extends StudioScreen {
 		for (String[] effect : effects) {
 			Object id = "add-fx:" + effect[0];
 			if (ui.hovered(id)) {
-				ui.round(8.0F, y, width - 16.0F, 30.0F, 6.0F, RAISED);
+				ui.round(8.0F, y, width - 16.0F, 30.0F, 6.0F, StudioStyle.darkField());
 			}
-			ui.icon(Icons.FLASH, 16.0F, y + 9.0F, 12.0F, PINK);
-			ui.mid(effect[1], 36.0F, y + 15.0F, 13.0F, TEXT);
+			ui.icon(Icons.FLASH, 16.0F, y + 9.0F, 12.0F, StudioStyle.focus());
+			ui.mid(effect[1], 36.0F, y + 15.0F, 13.0F, StudioStyle.darkInk());
 			ui.click(id, 8.0F, y, width - 16.0F, 30.0F, () -> this.addFx(effect[0]));
 			y += 32.0F;
 		}
@@ -828,7 +819,7 @@ public final class EditorScreen extends StudioScreen {
 		boolean edit = this.mode == Mode.EDIT;
 		float x = left + 14.0F;
 		float free = d.freeView() ? 1.0F : 0.0F;
-		ui.round(x, 60.0F, 232.0F, 30.0F, 9.0F, PANEL);
+		ui.round(x, 60.0F, 232.0F, 30.0F, 9.0F, StudioStyle.darkPanel());
 		this.viewTab(ui, "cam", Icons.EYE, "Camera view", x + 3.0F, 120.0F, free < 0.5F, () -> d.setFreeView(false));
 		this.viewTab(ui, "free", Icons.GRID, "Free view", x + 126.0F, 103.0F, free > 0.5F, () -> d.setFreeView(true));
 
@@ -860,9 +851,9 @@ public final class EditorScreen extends StudioScreen {
 
 	private void viewTab(Ui ui, Object id, Icons icon, String label, float x, float w, boolean on, Runnable action) {
 		if (on) {
-			ui.round(x, 63.0F, w, 24.0F, 7.0F, RAISED);
+			ui.round(x, 63.0F, w, 24.0F, 7.0F, StudioStyle.darkField());
 		}
-		int ink = on || ui.hovered(id) ? Ui.WHITE : MUTED;
+		int ink = on || ui.hovered(id) ? StudioStyle.onDark() : StudioStyle.darkMuted();
 		ui.icon(icon, x + 10.0F, 69.0F, 12.0F, ink);
 		ui.mid(label, x + 28.0F, 75.0F, 13.0F, ink, on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
 		ui.click(id, x, 60.0F, w, 30.0F, action);
@@ -872,9 +863,9 @@ public final class EditorScreen extends StudioScreen {
 		float w = ui.width(label, 13.0F, Ui.Weight.LIGHT) + 22.0F;
 		float x = right - w;
 		if (ui.hovered(id)) {
-			ui.round(x, 61.0F, w, 28.0F, 7.0F, RAISED);
+			ui.round(x, 61.0F, w, 28.0F, 7.0F, StudioStyle.darkField());
 		}
-		ui.center(label, x + w / 2.0F, 75.0F, 13.0F, on ? TEXT : 0xFF5C6778, on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
+		ui.center(label, x + w / 2.0F, 75.0F, 13.0F, on ? StudioStyle.darkInk() : Ui.mix(StudioStyle.darkFaint(), StudioStyle.darkPanel(), 0.3F), on ? Ui.Weight.MEDIUM : Ui.Weight.LIGHT);
 		ui.click(id, x, 61.0F, w, 28.0F, action);
 		return x - 4.0F;
 	}
@@ -891,11 +882,11 @@ public final class EditorScreen extends StudioScreen {
 			this.overlayLayer(ui, x, y, w, h, t);
 		}
 		if (d.error() != null) {
-			ui.rect(x, y, w, h, 0xC0000000);
-			ui.center(ui.fit(d.error(), 16.0F, Ui.Weight.MEDIUM, w - 40.0F), x + w / 2.0F, y + h / 2.0F, 16.0F, TEXT, Ui.Weight.MEDIUM);
+			ui.rect(x, y, w, h, StudioStyle.shade(0.75F));
+			ui.center(ui.fit(d.error(), 16.0F, Ui.Weight.MEDIUM, w - 40.0F), x + w / 2.0F, y + h / 2.0F, 16.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 		} else if (d.loading()) {
-			ui.rect(x, y, w, h, 0x99000000);
-			ui.center("Loading the replay…", x + w / 2.0F, y + h / 2.0F, 16.0F, TEXT, Ui.Weight.MEDIUM);
+			ui.rect(x, y, w, h, StudioStyle.shade(0.6F));
+			ui.center("Loading the replay…", x + w / 2.0F, y + h / 2.0F, 16.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
 		}
 
 		ui.drag("view", x, y, w, h, this.viewDrag(x, y, w, h));
@@ -907,12 +898,12 @@ public final class EditorScreen extends StudioScreen {
 		ui.clip(x, y, w, h, () -> {
 			if (this.thirds) {
 				for (int i = 1; i < 3; i++) {
-					ui.rect(x + w * i / 3.0F, y, 1.0F, h, 0x40FFFFFF);
-					ui.rect(x, y + h * i / 3.0F, w, 1.0F, 0x40FFFFFF);
+					ui.rect(x + w * i / 3.0F, y, 1.0F, h, Ui.alpha(StudioStyle.onDark(), 0.25F));
+					ui.rect(x, y + h * i / 3.0F, w, 1.0F, Ui.alpha(StudioStyle.onDark(), 0.25F));
 				}
 			}
 			if (this.safeFrame) {
-				ui.box(x + w * 0.05F, y + h * 0.05F, w * 0.9F, h * 0.9F, 0.0F, 0, 1.0F, 0x73FFFFFF);
+				ui.box(x + w * 0.05F, y + h * 0.05F, w * 0.9F, h * 0.9F, 0.0F, 0, 1.0F, Ui.alpha(StudioStyle.onDark(), 0.45F));
 			}
 			if (this.showPath && d.ready()) {
 				this.pathView.drawPath(ui, x, y, w, h, false);
@@ -921,10 +912,10 @@ public final class EditorScreen extends StudioScreen {
 			if (this.focusGuide && lens != null) {
 				float cx = x + w / 2.0F;
 				float cy = y + h / 2.0F;
-				ui.ring(cx, cy, 18.0F, 1.5F, PINK);
-				ui.rect(cx - 26.0F, cy - 0.5F, 12.0F, 1.0F, PINK);
-				ui.rect(cx + 14.0F, cy - 0.5F, 12.0F, 1.0F, PINK);
-				this.tag(ui, "Focus · " + Math.round(lens[0]) + " m", cx + 30.0F, cy - 12.0F, PINK);
+				ui.ring(cx, cy, 18.0F, 1.5F, StudioStyle.focus());
+				ui.rect(cx - 26.0F, cy - 0.5F, 12.0F, 1.0F, StudioStyle.focus());
+				ui.rect(cx + 14.0F, cy - 0.5F, 12.0F, 1.0F, StudioStyle.focus());
+				this.tag(ui, "Focus · " + Math.round(lens[0]) + " m", cx + 30.0F, cy - 12.0F, StudioStyle.focus());
 			}
 			if (this.selected instanceof StudioProject.Plane plane && !d.freeView() && t >= plane.start && t < plane.end) {
 				this.planeOutline(ui, plane, x, y, w, h, t);
@@ -934,9 +925,9 @@ public final class EditorScreen extends StudioScreen {
 		CameraPath.Pose pose = d.pose();
 		float tag = x + 14.0F;
 		tag += this.tag(ui, d.freeView() ? "Free view · drag to look, WASD to fly" : pose == null ? "The recording player's eyes"
-				: "Camera 1 · from the path", tag, y + 14.0F, TEXT) + 8.0F;
+				: "Camera 1 · from the path", tag, y + 14.0F, StudioStyle.darkInk()) + 8.0F;
 		if (pose != null && !d.freeView()) {
-			this.tag(ui, "Path on", tag, y + 14.0F, ORANGE);
+			this.tag(ui, "Path on", tag, y + 14.0F, StudioStyle.camera());
 		}
 		if (pose != null) {
 			float at = x + w - 14.0F;
@@ -949,20 +940,20 @@ public final class EditorScreen extends StudioScreen {
 		if (this.project.music != null && this.project.music.visualizer) {
 			this.tagRight(ui, timecode(t), size - 8.0F, y + h - 38.0F);
 		} else {
-			this.tag(ui, timecode(t), x + 14.0F, y + h - 38.0F, TEXT);
+			this.tag(ui, timecode(t), x + 14.0F, y + h - 38.0F, StudioStyle.darkInk());
 		}
 	}
 
 	float tag(Ui ui, String label, float x, float y, int color) {
 		float w = ui.width(label, 12.0F, Ui.Weight.MEDIUM) + 20.0F;
-		ui.round(x, y, w, 24.0F, 12.0F, 0xB80B0F14);
+		ui.round(x, y, w, 24.0F, 12.0F, StudioStyle.tag(0.72F));
 		ui.center(label, x + w / 2.0F, y + 12.0F, 12.0F, color, Ui.Weight.MEDIUM);
 		return w;
 	}
 
 	private float tagRight(Ui ui, String label, float right, float y) {
 		float w = ui.width(label, 12.0F, Ui.Weight.MEDIUM) + 20.0F;
-		this.tag(ui, label, right - w, y, TEXT);
+		this.tag(ui, label, right - w, y, StudioStyle.darkInk());
 		return right - w;
 	}
 
@@ -1014,7 +1005,7 @@ public final class EditorScreen extends StudioScreen {
 			ui.line(x + (float) q[i * 2], y + (float) q[i * 2 + 1], x + (float) q[j * 2], y + (float) q[j * 2 + 1], 2.0F, Ui.accent());
 		}
 		for (int i = 0; i < 4; i++) {
-			ui.round(x + (float) q[i * 2] - 5.0F, y + (float) q[i * 2 + 1] - 5.0F, 10.0F, 10.0F, 2.0F, Ui.WHITE);
+			ui.round(x + (float) q[i * 2] - 5.0F, y + (float) q[i * 2 + 1] - 5.0F, 10.0F, 10.0F, 2.0F, StudioStyle.onDark());
 		}
 	}
 
@@ -1059,7 +1050,7 @@ public final class EditorScreen extends StudioScreen {
 			this.overlay = Ui6Texture.of("studio overlay", image);
 			this.overlayKey = key.toString();
 		}
-		ui.image(this.overlay, x, y, w, h, 0.0F, Ui6Canvas.Fit.STRETCH, Ui.WHITE);
+		ui.image(this.overlay, x, y, w, h, 0.0F, Ui6Canvas.Fit.STRETCH, 0xFFFFFFFF);
 	}
 
 	static String timecode(double t) {
@@ -1075,8 +1066,8 @@ public final class EditorScreen extends StudioScreen {
 		float x = left + 38.0F;
 		this.iconButton(ui, "to-start", Icons.TO_START, x, y - 15.0F, true, () -> this.seek(0.0));
 		this.iconButton(ui, "back", Icons.BACK, x + 40.0F, y - 15.0F, true, () -> this.seek(this.time() - 1.0 / 60.0));
-		ui.circle(x + 102.0F, y, 21.0F, ui.hovered("play") ? Ui.mix(Ui.accent(), Ui.WHITE, 0.14F) : Ui.accent());
-		ui.icon(d.playing() ? Icons.PAUSE : Icons.PLAY, x + 94.0F, y - 8.0F, 16.0F, Ui.ON_ACCENT_DARK);
+		ui.circle(x + 102.0F, y, 21.0F, ui.hovered("play") ? Ui6Theme.accentHover() : Ui.accent());
+		ui.icon(d.playing() ? Icons.PAUSE : Icons.PLAY, x + 94.0F, y - 8.0F, 16.0F, StudioStyle.darkInkOnAccent());
 		ui.click("play", x + 81.0F, y - 21.0F, 42.0F, 42.0F, () -> d.setPlaying(!d.playing()));
 		this.iconButton(ui, "forward", Icons.FORWARD, x + 134.0F, y - 15.0F, true, () -> this.seek(this.time() + 1.0 / 60.0));
 		this.iconButton(ui, "to-end", Icons.TO_END, x + 174.0F, y - 15.0F, true, () -> this.seek(this.project.duration()));
@@ -1084,21 +1075,21 @@ public final class EditorScreen extends StudioScreen {
 		if (d.loop()) {
 			ui.circle(x + 229.0F, y + 18.0F, 2.5F, Ui.accent());
 		}
-		ui.mid(timecode(d.time()), x + 258.0F, y, 26.0F, Ui.WHITE);
+		ui.mid(timecode(d.time()), x + 258.0F, y, 26.0F, StudioStyle.onDark());
 		ui.mid("/ " + timecode(this.project.duration()), x + 258.0F + ui.width("00:00:00", 26.0F, Ui.Weight.LIGHT) + 16.0F, y + 2.0F,
-				13.0F, DIM);
+				13.0F, StudioStyle.darkFaint());
 
 		float at = right - 20.0F;
 		String speed = "Speed " + String.format(Locale.ROOT, "%.1f", this.project.speedAt(d.time())) + "×";
 		float sw = ui.width(speed, 13.0F, Ui.Weight.LIGHT) + 26.0F;
-		ui.round(at - sw, y - 15.0F, sw, 30.0F, 15.0F, RAISED);
-		ui.center(speed, at - sw / 2.0F, y, 13.0F, MUTED, Ui.Weight.LIGHT);
+		ui.round(at - sw, y - 15.0F, sw, 30.0F, 15.0F, StudioStyle.darkField());
+		ui.center(speed, at - sw / 2.0F, y, 13.0F, StudioStyle.darkMuted(), Ui.Weight.LIGHT);
 		at -= sw + 12.0F;
 		boolean snap = this.project.snapToBeat;
 		float bw = ui.width("Snap to beat", 13.0F, Ui.Weight.MEDIUM) + 28.0F;
-		ui.box(at - bw, y - 15.0F, bw, 30.0F, 15.0F, snap ? Ui.alpha(ORANGE, 0.14F) : RAISED, 1.0F,
-				snap ? Ui.alpha(ORANGE, 0.55F) : EDGE);
-		ui.center("Snap to beat", at - bw / 2.0F, y, 13.0F, snap ? ORANGE : DIM, Ui.Weight.MEDIUM);
+		ui.box(at - bw, y - 15.0F, bw, 30.0F, 15.0F, snap ? Ui.alpha(StudioStyle.camera(), 0.14F) : StudioStyle.darkField(), 1.0F,
+				snap ? Ui.alpha(StudioStyle.camera(), 0.55F) : StudioStyle.darkEdge());
+		ui.center("Snap to beat", at - bw / 2.0F, y, 13.0F, snap ? StudioStyle.camera() : StudioStyle.darkFaint(), Ui.Weight.MEDIUM);
 		ui.click("snap", at - bw, y - 15.0F, bw, 30.0F, () -> this.edit(() -> this.project.snapToBeat = !snap));
 	}
 
