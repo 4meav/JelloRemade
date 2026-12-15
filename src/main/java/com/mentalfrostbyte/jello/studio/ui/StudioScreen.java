@@ -2,9 +2,10 @@ package com.mentalfrostbyte.jello.studio.ui;
 
 import com.mentalfrostbyte.jello.studio.play.StudioRender;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
-import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Palette;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -23,8 +24,9 @@ import java.util.function.Consumer;
 
 /**
  * Base of every Studio screen: draws in the mockup's own pixels ({@code baseWidth} by {@code baseHeight} is the board;
- * a wider window gives more width, a taller one more height) and dispatches pointer and keyboard input to the areas the
- * last frame registered.
+ * a wider window gives more width, a taller one more height). Controls come from the UI 6 widget kit; the pictures,
+ * lists and timelines Studio draws itself register their own areas here. Both get every event, and each covers the other
+ * in paint order, so only what is on top reacts.
  */
 public abstract class StudioScreen extends Screen {
 	/** A press that can be dragged; positions are design px. */
@@ -67,20 +69,24 @@ public abstract class StudioScreen extends Screen {
 		}
 	}
 
-	static final class Field {
+	/** The text field that has the keyboard: what to do with its text. */
+	private static final class Editing {
 		final Object id;
-		final StringBuilder text;
+		final Ui6TextModel model;
 		final boolean live;
 		final Consumer<String> commit;
-		int cursor;
+		boolean discard;
 
-		Field(Object id, String value, boolean live, Consumer<String> commit) {
+		Editing(Object id, Ui6TextModel model, boolean live, Consumer<String> commit) {
 			this.id = id;
-			this.text = new StringBuilder(value);
-			this.cursor = this.text.length();
+			this.model = model;
 			this.live = live;
 			this.commit = commit;
 		}
+	}
+
+	/** Marks a Studio area in the kit's hit list, so no control under it reacts. */
+	private record Under(Object id) {
 	}
 
 	private float baseWidth;
@@ -100,8 +106,13 @@ public abstract class StudioScreen extends Screen {
 	private List<Region> live = new ArrayList<>();
 	private @Nullable Object hot;
 	private @Nullable Region pressed;
-	private @Nullable Field field;
-	private final Map<Object, Float> eased = new HashMap<>();
+	final Ui6Context kit = new Ui6Context();
+	private final Map<Object, Ui6TextModel> models = new HashMap<>();
+	private @Nullable Editing editing;
+	private boolean editingDrawn;
+	private boolean textInput;
+	/** What controls asked for while the frame was being drawn; run once it is out. */
+	private final List<Runnable> actions = new ArrayList<>();
 	private long lastFrame = System.nanoTime();
 	private float frameSeconds;
 
@@ -118,6 +129,15 @@ public abstract class StudioScreen extends Screen {
 	protected void design(float width, float height) {
 		this.baseWidth = width;
 		this.baseHeight = height;
+	}
+
+	/** The palette the kit's controls take on this screen. */
+	protected boolean dark() {
+		return false;
+	}
+
+	Ui6Palette kitPalette(boolean dark) {
+		return dark ? Ui6Palette.dark() : Ui6Palette.light();
 	}
 
 	/** Keys no field and no control wanted. */
@@ -143,36 +163,84 @@ public abstract class StudioScreen extends Screen {
 		long now = System.nanoTime();
 		this.frameSeconds = Math.min(0.1F, (now - this.lastFrame) / 1.0E9F);
 		this.lastFrame = now;
-		try (Ui6Canvas c = new Ui6Canvas(graphics)) {
-			if (!c.isEnabled()) {
-				return;
-			}
-			float rootW = c.rootWidth();
-			float rootH = c.rootHeight();
-			this.s = Math.min(rootW / this.baseWidth, rootH / this.baseHeight);
-			this.dw = rootW / this.s;
-			this.dh = rootH / this.s;
-			this.mx = Ui6Scale.mouseX() / this.s;
-			this.my = Ui6Scale.mouseY() / this.s;
-			this.hot = null;
-			if (this.pressed != null) {
-				this.hot = this.pressed.id;
-			} else {
-				for (Region r : this.building) {
-					if (r.contains(this.mx, this.my)) {
-						this.hot = r.id;
-					}
+		float rootW = Ui6Scale.framebufferWidth() / Ui6Scale.get();
+		float rootH = Ui6Scale.framebufferHeight() / Ui6Scale.get();
+		this.s = Math.min(rootW / this.baseWidth, rootH / this.baseHeight);
+		this.dw = rootW / this.s;
+		this.dh = rootH / this.s;
+		this.mx = Ui6Scale.mouseX() / this.s;
+		this.my = Ui6Scale.mouseY() / this.s;
+		this.hot = null;
+		if (this.pressed != null) {
+			this.hot = this.pressed.id;
+		} else if (!this.kit.menu().isOpen()) {
+			for (Region r : this.building) {
+				if (r.contains(this.mx, this.my)) {
+					this.hot = r.id;
 				}
 			}
-			List<Region> swap = this.live;
-			this.live = this.building;
-			this.building = swap;
-			this.building.clear();
-			this.draw(new Ui(c, this.s, this));
+		}
+		List<Region> swap = this.live;
+		this.live = this.building;
+		this.building = swap;
+		this.building.clear();
+		this.editingDrawn = false;
+		// The kit draws in the board's pixels too: the board's scale is its density.
+		if (this.kit.begin(graphics, this.s, this.mx, this.my)) {
+			this.kit.setPalette(this.kitPalette(this.dark()));
+			this.draw(new Ui(this.kit.canvas(), 1.0F, this));
+		}
+		this.kit.end();
+		this.afterFrame();
+	}
+
+	private void afterFrame() {
+		Editing e = this.editing;
+		if (e != null && (!this.editingDrawn || !e.id.equals(this.kit.input.focus()))) {
+			this.finishEditing();
+			if (!this.editingDrawn) {
+				this.kit.input.clearFocus();
+			}
+		}
+		if (!this.actions.isEmpty()) {
+			List<Runnable> run = new ArrayList<>(this.actions);
+			this.actions.clear();
+			run.forEach(Runnable::run);
+		}
+		// Typed characters only arrive while text input is on.
+		boolean wanted = this.kit.input.isCapturingText();
+		if (wanted != this.textInput) {
+			this.textInput = wanted;
+			if (wanted) {
+				this.minecraft.textInputManager().startTextInput(this);
+			} else {
+				this.minecraft.textInputManager().stopTextInput(this);
+			}
 		}
 	}
 
+	@Override
+	public void removed() {
+		if (this.textInput) {
+			this.minecraft.textInputManager().stopTextInput(this);
+			this.textInput = false;
+		}
+		super.removed();
+	}
+
+	/** Runs after the frame: a control that changes what is being drawn must not do so halfway through it. */
+	void later(Runnable action) {
+		this.actions.add(action);
+	}
+
+	/** An area Studio handles itself: it takes the pointer from any control drawn before it. */
 	Region region(Object id, float x, float y, float w, float h) {
+		this.kit.input.widget(new Under(id), x, y, w, h, false);
+		return this.cover(id, x, y, w, h);
+	}
+
+	/** An area only Studio knows about: under a kit control, so that nothing drawn before the control reacts. */
+	Region cover(Object id, float x, float y, float w, float h) {
 		Region r = new Region(id, x, y, w, h);
 		this.building.add(r);
 		return r;
@@ -182,60 +250,67 @@ public abstract class StudioScreen extends Screen {
 		return id.equals(this.hot);
 	}
 
-	/** A value that moves smoothly toward its target (switch knobs, fades). */
-	float ease(Object id, float target) {
-		float at = this.eased.getOrDefault(id, target);
-		at += (target - at) * Math.min(1.0F, this.frameSeconds * 18.0F);
-		this.eased.put(id, at);
-		return at;
-	}
-
 	protected float frameSeconds() {
 		return this.frameSeconds;
 	}
 
 	// ---- text fields ----
 
-	@Nullable Field field(Object id) {
-		return this.field != null && this.field.id.equals(id) ? this.field : null;
+	/** The model of the field {@code id}; while it is not being typed in it follows {@code value}. */
+	Ui6TextModel model(Object id, String value) {
+		Ui6TextModel model = this.models.computeIfAbsent(id, key -> new Ui6TextModel().maxLength(160));
+		if ((this.editing == null || !this.editing.id.equals(id)) && !model.text().equals(value)) {
+			model.setText(value);
+		}
+		return model;
 	}
 
-	void focus(Object id, String value, boolean live, Consumer<String> commit) {
-		if (this.field(id) == null) {
-			this.blur();
-			this.field = new Field(id, value, live, commit);
+	/** Called by a field on every frame it has the keyboard. */
+	void editing(Object id, Ui6TextModel model, boolean live, Consumer<String> commit) {
+		if (this.editing == null || !this.editing.id.equals(id)) {
+			this.finishEditing();
+			this.editing = new Editing(id, model, live, commit);
+		}
+		this.editingDrawn = true;
+	}
+
+	private void finishEditing() {
+		Editing e = this.editing;
+		this.editing = null;
+		if (e != null && !e.live && !e.discard) {
+			e.commit.accept(e.model.text());
 		}
 	}
 
 	/** Ends text entry, handing over what was typed. */
 	protected void blur() {
-		Field f = this.field;
-		this.field = null;
-		if (f != null && !f.live) {
-			f.commit.accept(f.text.toString());
-		}
+		this.finishEditing();
+		this.kit.input.clearFocus();
 	}
 
-	/** Starts text entry without a click (a dialog that just opened). */
+	/** Starts text entry without a click on a field (a dialog that just opened, a title that turns into one). */
 	protected void focusField(Object id, String value, boolean live, Consumer<String> commit) {
 		this.blur();
-		this.field = new Field(id, value, live, commit);
+		Ui6TextModel model = this.model(id, value);
+		model.setText(value);
+		this.kit.input.focus(id);
+		this.editing = new Editing(id, model, live, commit);
+		this.editingDrawn = true;
 	}
 
 	protected boolean typing() {
-		return this.field != null;
+		return this.editing != null;
 	}
 
 	// ---- pointer ----
 
-	private float designX(double guiX) {
-		Window window = Minecraft.getInstance().getWindow();
-		return (float) (guiX * window.getWidth() / Math.max(1, window.getGuiScaledWidth()) / Ui6Scale.get() / this.s);
+	// Positions come from the pointer itself, as the kit reads it, so the two can never disagree about what is under it.
+	private float pointerNowX() {
+		return Ui6Scale.mouseX() / this.s;
 	}
 
-	private float designY(double guiY) {
-		Window window = Minecraft.getInstance().getWindow();
-		return (float) (guiY * window.getHeight() / Math.max(1, window.getGuiScaledHeight()) / Ui6Scale.get() / this.s);
+	private float pointerNowY() {
+		return Ui6Scale.mouseY() / this.s;
 	}
 
 	private @Nullable Region topmost(float x, float y) {
@@ -250,15 +325,22 @@ public abstract class StudioScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		float x = this.designX(event.x());
-		float y = this.designY(event.y());
+		float x = this.pointerNowX();
+		float y = this.pointerNowY();
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
 			return this.otherButton(event, x, y);
 		}
-		Region r = this.topmost(x, y);
-		if (this.field != null && (r == null || !r.id.equals(this.field.id))) {
-			this.blur();
+		// The kit's menu takes the whole screen while it is open.
+		boolean menu = this.kit.menu().isOpen();
+		this.kit.input.mouseDown(doubleClick);
+		// A field that is clicked away from hands its text over before the click does anything else.
+		if (this.editing != null && !this.editing.id.equals(this.kit.input.focus())) {
+			this.finishEditing();
 		}
+		if (menu) {
+			return true;
+		}
+		Region r = this.topmost(x, y);
 		this.pressed = r;
 		if (r != null && r.drag != null) {
 			r.drag.press(x, y);
@@ -274,7 +356,7 @@ public abstract class StudioScreen extends Screen {
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		if (this.pressed != null && this.pressed.drag != null && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
-			this.pressed.drag.move(this.designX(event.x()), this.designY(event.y()));
+			this.pressed.drag.move(this.pointerNowX(), this.pointerNowY());
 		}
 		return true;
 	}
@@ -284,11 +366,12 @@ public abstract class StudioScreen extends Screen {
 		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
 			return true;
 		}
+		this.kit.input.mouseUp();
 		Region r = this.pressed;
 		this.pressed = null;
 		if (r != null) {
-			float x = this.designX(event.x());
-			float y = this.designY(event.y());
+			float x = this.pointerNowX();
+			float y = this.pointerNowY();
 			if (r.drag != null) {
 				r.drag.release(x, y);
 			}
@@ -301,8 +384,8 @@ public abstract class StudioScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-		float px = this.designX(x);
-		float py = this.designY(y);
+		float px = this.pointerNowX();
+		float py = this.pointerNowY();
 		float delta = (float) (scrollY != 0.0 ? scrollY : scrollX);
 		for (int i = this.building.size() - 1; i >= 0; i--) {
 			Region r = this.building.get(i);
@@ -318,68 +401,27 @@ public abstract class StudioScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		Field f = this.field;
-		if (f != null) {
-			this.editKey(f, event);
+		boolean capturing = this.kit.input.isCapturingText();
+		if (event.isEscape() && capturing && this.editing != null) {
+			this.editing.discard = true;
+		}
+		// A field, a menu or a dialog comes before the screen's own keys; a focused control comes after them.
+		boolean first = capturing || event.isEscape() || this.kit.menu().isOpen();
+		if (first && this.kit.input.keyPressed(event)) {
 			return true;
 		}
 		if (this.onKey(event)) {
 			return true;
 		}
+		if (!first && this.kit.input.keyPressed(event)) {
+			return true;
+		}
 		return super.keyPressed(event);
-	}
-
-	private void editKey(Field f, KeyEvent event) {
-		int key = event.key();
-		if (event.isEscape()) {
-			this.field = null;
-			return;
-		}
-		if (event.isConfirmation()) {
-			this.blur();
-			return;
-		}
-		boolean changed = false;
-		if (event.isPaste()) {
-			String clip = Minecraft.getInstance().keyboardHandler.getClipboard().replaceAll("[\\r\\n\\t]", " ");
-			f.text.insert(f.cursor, clip);
-			f.cursor += clip.length();
-			changed = true;
-		} else if (key == InputConstants.KEY_BACKSPACE && f.cursor > 0) {
-			f.text.deleteCharAt(--f.cursor);
-			changed = true;
-		} else if (key == InputConstants.KEY_DELETE && f.cursor < f.text.length()) {
-			f.text.deleteCharAt(f.cursor);
-			changed = true;
-		} else if (key == InputConstants.KEY_LEFT) {
-			f.cursor = Math.max(0, f.cursor - 1);
-		} else if (key == InputConstants.KEY_RIGHT) {
-			f.cursor = Math.min(f.text.length(), f.cursor + 1);
-		} else if (key == InputConstants.KEY_HOME) {
-			f.cursor = 0;
-		} else if (key == InputConstants.KEY_END) {
-			f.cursor = f.text.length();
-		}
-		if (changed && f.live) {
-			f.commit.accept(f.text.toString());
-		}
 	}
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
-		Field f = this.field;
-		if (f != null && event.isAllowedChatCharacter()) {
-			if (f.text.length() < 160) {
-				String typed = event.codepointAsString();
-				f.text.insert(f.cursor, typed);
-				f.cursor += typed.length();
-				if (f.live) {
-					f.commit.accept(f.text.toString());
-				}
-			}
-			return true;
-		}
-		return false;
+		return this.kit.input.charTyped(event);
 	}
 
 	@Override

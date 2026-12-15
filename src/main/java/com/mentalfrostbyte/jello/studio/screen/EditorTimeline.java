@@ -116,17 +116,9 @@ final class EditorTimeline {
 	}
 
 	private void ruler(Ui ui, float top, float width, float bottom) {
-		double step = this.pps >= 90.0F ? 1.0 : this.pps >= 36.0F ? 2.0 : this.pps >= 16.0F ? 5.0 : 15.0;
 		double duration = this.editor.project.duration();
-		for (double t = Math.floor(this.scroll / step) * step; t <= duration + 1.0e-3 && this.tx(t) < width; t += step) {
-			float x = this.tx(t);
-			if (x < LABELS) {
-				continue;
-			}
-			int s = (int) Math.round(t);
-			ui.mid(s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60, x + 4.0F, top + 11.0F, 11.0F, StudioStyle.darkMuted());
-			ui.rect(x, top + 18.0F, 1.0F, 8.0F, Ui.alpha(StudioStyle.onDark(), 0.25F));
-		}
+		float from = LABELS + 14.0F;
+		ui.ruler(from, top + 8.0F, width - from, this.scroll, this.scroll + (width - from) / this.pps, EditorTimeline::tick);
 		StudioProject.Music music = this.editor.project.music;
 		if (music != null && !music.file.isEmpty()) {
 			for (double beat : AudioTrack.of(Library.resolve(music.file)).beats()) {
@@ -602,9 +594,16 @@ final class EditorTimeline {
 	private void playhead(Ui ui, float top, float bottom) {
 		float x = this.tx(this.editor.time());
 		if (x >= LABELS && x <= this.width) {
-			ui.rect(x - 1.0F, top + 10.0F, 2.0F, bottom - top - 10.0F, StudioStyle.onDark());
-			ui.round(x - 7.0F, top + 2.0F, 14.0F, 11.0F, 3.0F, Ui.accent());
+			ui.playhead(x, top + 6.0F, bottom, Ui.accent());
 		}
+	}
+
+	/** A ruler label: minutes and seconds, with tenths when the ticks are closer than that. */
+	private static String tick(double seconds) {
+		int tenths = (int) Math.round(seconds * 10.0);
+		int s = tenths / 10;
+		String label = s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60;
+		return tenths % 10 == 0 ? label : label + "." + tenths % 10;
 	}
 
 	private void status(Ui ui, float y, float width, float h) {

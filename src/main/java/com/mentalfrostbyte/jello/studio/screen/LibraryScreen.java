@@ -11,11 +11,11 @@ import com.mentalfrostbyte.jello.studio.ui.Icons;
 import com.mentalfrostbyte.jello.studio.ui.Ui;
 import com.mentalfrostbyte.jello.studio.ui.StudioScreen;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6MenuItem;
 import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.jspecify.annotations.Nullable;
 
@@ -65,9 +65,6 @@ public final class LibraryScreen extends StudioScreen {
 	private record Card(Library.Item item, float x, float y, float w, float h) {
 	}
 
-	private record MenuRow(String label, Runnable action) {
-	}
-
 	private Section section = Section.LIBRARY;
 	private String query = "";
 	private @Nullable String server;
@@ -84,14 +81,12 @@ public final class LibraryScreen extends StudioScreen {
 	private final List<Card> cards = new ArrayList<>();
 	private final List<Library.Item> shown = new ArrayList<>();
 
-	private @Nullable List<MenuRow> menu;
-	private float menuX;
-	private float menuY;
 	private Library.@Nullable Item renaming;
 	private boolean editingTags;
 	private String entry = "";
 	private @Nullable String confirmText;
 	private @Nullable Runnable confirmed;
+	private boolean confirming;
 	private boolean picking;
 	private float pickerScroll;
 	private @Nullable String note;
@@ -198,7 +193,6 @@ public final class LibraryScreen extends StudioScreen {
 			ui.click(id, x, at, 220.0F, 44.0F, () -> {
 				this.section = each;
 				this.scroll = 0.0F;
-				this.menu = null;
 			});
 			at += 44.0F;
 		}
@@ -249,13 +243,10 @@ public final class LibraryScreen extends StudioScreen {
 		});
 		if (this.section != Section.MUSIC) {
 			float searchX = importX - 210.0F;
-			ui.round(searchX, cardY + 45.0F, 200.0F, 36.0F, 18.0F, StudioStyle.panel());
-			ui.icon(Icons.SEARCH, searchX + 14.0F, cardY + 56.0F, 14.0F, StudioStyle.muted());
-			ui.bareField("search", searchX + 26.0F, cardY + 45.0F, 170.0F, 36.0F, this.query, "Search clips and tags", false,
-					true, value -> {
-						this.query = value;
-						this.scroll = 0.0F;
-					});
+			ui.search("search", searchX, cardY + 45.0F, 200.0F, 36.0F, this.query, "Search clips and tags", false, value -> {
+				this.query = value;
+				this.scroll = 0.0F;
+			});
 		}
 	}
 
@@ -685,25 +676,24 @@ public final class LibraryScreen extends StudioScreen {
 		for (Card card : this.cards) {
 			if (x >= card.x() && y >= card.y() && x < card.x() + card.w() && y < card.y() + card.h()) {
 				this.openMenu(card.item(), x, y);
-				return true;
+				break;
 			}
 		}
-		this.menu = null;
 		return true;
 	}
 
 	private void openMenu(Library.Item item, float x, float y) {
-		List<MenuRow> rows = new ArrayList<>();
-		rows.add(new MenuRow(item.kind == Library.Kind.EXPORT ? "Play video" : "Open in Studio", () -> this.open(item)));
-		rows.add(new MenuRow("Rename", () -> this.edit(item, false)));
-		rows.add(new MenuRow("Edit tags", () -> this.edit(item, true)));
-		rows.add(new MenuRow(item.favourite ? "Remove from favourites" : "Add to favourites", () -> {
+		List<Ui6MenuItem> rows = new ArrayList<>();
+		rows.add(this.row(item.kind == Library.Kind.EXPORT ? "Play video" : "Open in Studio", () -> this.open(item)));
+		rows.add(this.row("Rename", () -> this.edit(item, false)));
+		rows.add(this.row("Edit tags", () -> this.edit(item, true)));
+		rows.add(this.row(item.favourite ? "Remove from favourites" : "Add to favourites", () -> {
 			Library.setFavourite(item, !item.favourite);
 			this.refresh();
 		}));
-		rows.add(new MenuRow("Show in folder", () -> Blaze3D.openPath(item.file.getParent())));
+		rows.add(this.row("Show in folder", () -> Blaze3D.openPath(item.file.getParent())));
 		if (!item.recording) {
-			rows.add(new MenuRow("Delete", () -> this.confirm("Delete “" + item.title + "”? This cannot be undone.", () -> {
+			rows.add(this.row("Delete", () -> this.confirm("Delete “" + item.title + "”? This cannot be undone.", () -> {
 				try {
 					this.pictures.forget(item.poster());
 					Library.delete(item);
@@ -711,11 +701,14 @@ public final class LibraryScreen extends StudioScreen {
 					this.say("Could not delete it: " + e.getClass().getSimpleName());
 				}
 				this.refresh();
-			})));
+			})).asDanger());
 		}
-		this.menu = rows;
-		this.menuX = x;
-		this.menuY = y;
+		Ui.menu(this, x, y, rows);
+	}
+
+	/** A menu row whose action waits until the frame is out: it may release pictures that frame still draws. */
+	private Ui6MenuItem row(String label, Runnable action) {
+		return Ui6MenuItem.of(label, () -> Ui.afterFrame(this, action));
 	}
 
 	private void edit(Library.Item item, boolean tags) {
@@ -749,6 +742,7 @@ public final class LibraryScreen extends StudioScreen {
 	private void confirm(String text, Runnable action) {
 		this.confirmText = text;
 		this.confirmed = action;
+		this.confirming = true;
 	}
 
 	private void askCleanUp() {
@@ -794,84 +788,51 @@ public final class LibraryScreen extends StudioScreen {
 	}
 
 	private boolean dialogOpen() {
-		return this.renaming != null || this.confirmText != null || this.picking;
+		return this.renaming != null || this.confirming || this.picking;
 	}
 
+	private void closeDialogs() {
+		this.blur();
+		this.renaming = null;
+		this.confirming = false;
+		this.confirmed = null;
+		this.picking = false;
+	}
+
+	/** All three are drawn every frame, so the one that closes can animate out. */
 	private void overlays(Ui ui) {
-		List<MenuRow> rows = this.menu;
-		if (rows != null) {
-			ui.click("menu-away", 0.0F, 0.0F, this.dw, this.dh, () -> this.menu = null);
-			float h = rows.size() * 32.0F + 12.0F;
-			float x = Math.min(this.menuX, this.dw - 212.0F);
-			float y = Math.min(this.menuY, this.dh - h - 12.0F);
-			ui.shadow(x, y, 200.0F, h, 10.0F, "popover");
-			ui.box(x, y, 200.0F, h, 10.0F, StudioStyle.surface(), 1.0F, StudioStyle.track());
-			for (int i = 0; i < rows.size(); i++) {
-				MenuRow row = rows.get(i);
-				float at = y + 6.0F + i * 32.0F;
-				Object id = "menu:" + i;
-				if (ui.hovered(id)) {
-					ui.round(x + 6.0F, at, 188.0F, 32.0F, 6.0F, StudioStyle.panel());
-				}
-				ui.mid(row.label(), x + 16.0F, at + 16.0F, 13.0F, "Delete".equals(row.label()) ? StudioStyle.danger() : StudioStyle.ink());
-				ui.click(id, x + 6.0F, at, 188.0F, 32.0F, () -> {
-					this.menu = null;
-					row.action().run();
-				});
-			}
-		}
-		if (this.renaming != null) {
-			float[] box = this.dialog(ui, 440.0F, 170.0F, this.editingTags ? "Tags" : "Rename");
-			ui.field("entry", box[0] + 24.0F, box[1] + 60.0F, 392.0F, 36.0F, this.entry, this.editingTags ? "pvp build funny" : "Name",
+		ui.dialog("rename", this.renaming != null, 440.0F, 170.0F, this::closeDialogs, (x, y) -> {
+			ui.text(this.editingTags ? "Tags" : "Rename", x + 24.0F, y + 20.0F, 20.0F, StudioStyle.ink());
+			ui.field("entry", x + 24.0F, y + 60.0F, 392.0F, 36.0F, this.entry, this.editingTags ? "pvp build funny" : "Name",
 					false, true, value -> this.entry = value);
-			ui.button("save", "Save", box[0] + 324.0F, box[1] + 116.0F, 92.0F, 34.0F, Ui.Button.PRIMARY, this::commitEdit);
-			ui.button("cancel", "Cancel", box[0] + 224.0F, box[1] + 116.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, () -> {
-				this.renaming = null;
-				this.blur();
-			});
-		}
-		if (this.confirmText != null) {
-			float[] box = this.dialog(ui, 460.0F, 180.0F, "Are you sure?");
-			ui.paragraph(this.confirmText, box[0] + 24.0F, box[1] + 58.0F, 412.0F, 14.0F, 20.0F, StudioStyle.ink());
-			ui.button("yes", "Delete", box[0] + 344.0F, box[1] + 128.0F, 92.0F, 34.0F, Ui.Button.PRIMARY, () -> {
+			ui.button("save", "Save", x + 324.0F, y + 116.0F, 92.0F, 34.0F, Ui.Button.PRIMARY, this::commitEdit);
+			ui.button("cancel", "Cancel", x + 224.0F, y + 116.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, this::closeDialogs);
+		});
+		ui.dialog("confirm", this.confirming, 460.0F, 180.0F, this::closeDialogs, (x, y) -> {
+			ui.text("Are you sure?", x + 24.0F, y + 20.0F, 20.0F, StudioStyle.ink());
+			ui.paragraph(this.confirmText == null ? "" : this.confirmText, x + 24.0F, y + 58.0F, 412.0F, 14.0F, 20.0F, StudioStyle.ink());
+			ui.button("yes", "Delete", x + 344.0F, y + 128.0F, 92.0F, 34.0F, Ui.Button.PRIMARY, () -> {
 				Runnable action = this.confirmed;
-				this.confirmText = null;
-				this.confirmed = null;
+				this.closeDialogs();
 				if (action != null) {
 					action.run();
 				}
 			});
-			ui.button("no", "Keep", box[0] + 244.0F, box[1] + 128.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, () -> {
-				this.confirmText = null;
-				this.confirmed = null;
-			});
-		}
-		if (this.picking) {
-			this.picker(ui);
-		}
+			ui.button("no", "Keep", x + 244.0F, y + 128.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, this::closeDialogs);
+		});
+		ui.dialog("picker", this.picking, 520.0F, 460.0F, this::closeDialogs, (x, y) -> this.picker(ui, x, y));
 	}
 
-	private float[] dialog(Ui ui, float w, float h, String title) {
-		ui.rect(0.0F, 0.0F, this.dw, this.dh, StudioStyle.shade(0.4F));
-		ui.block("dialog-back", 0.0F, 0.0F, this.dw, this.dh);
-		float x = (this.dw - w) / 2.0F;
-		float y = (this.dh - h) / 2.0F;
-		ui.shadow(x, y, w, h, 14.0F, "popover");
-		ui.round(x, y, w, h, 14.0F, StudioStyle.surface());
-		ui.text(title, x + 24.0F, y + 20.0F, 20.0F, StudioStyle.ink());
-		return new float[]{x, y};
-	}
-
-	private void picker(Ui ui) {
+	private void picker(Ui ui, float left, float above) {
 		List<Library.Item> replays = new ArrayList<>();
 		for (Library.Item item : this.items) {
 			if ((item.kind == Library.Kind.REPLAY || item.kind == Library.Kind.CLIP) && !item.broken && !item.recording) {
 				replays.add(item);
 			}
 		}
-		float[] box = this.dialog(ui, 520.0F, 460.0F, "Start a project from a replay");
-		float x = box[0] + 24.0F;
-		float top = box[1] + 62.0F;
+		ui.text("Start a project from a replay", left + 24.0F, above + 20.0F, 20.0F, StudioStyle.ink());
+		float x = left + 24.0F;
+		float top = above + 62.0F;
 		if (replays.isEmpty()) {
 			ui.paragraph("There are no replays yet. Press " + StudioEntry.saveKeyName() + " in game to keep the last minute.",
 					x, top + 20.0F, 470.0F, 14.0F, 20.0F, StudioStyle.muted());
@@ -900,19 +861,7 @@ public final class LibraryScreen extends StudioScreen {
 				});
 			}
 		});
-		ui.button("pick-cancel", "Cancel", box[0] + 404.0F, box[1] + 408.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, () -> this.picking = false);
-	}
-
-	@Override
-	protected boolean onKey(KeyEvent event) {
-		if (event.isEscape() && (this.menu != null || this.dialogOpen())) {
-			this.menu = null;
-			this.renaming = null;
-			this.confirmText = null;
-			this.picking = false;
-			return true;
-		}
-		return false;
+		ui.button("pick-cancel", "Cancel", left + 404.0F, above + 408.0F, 92.0F, 34.0F, Ui.Button.OUTLINE, this::closeDialogs);
 	}
 
 	// ---- import ----

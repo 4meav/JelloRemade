@@ -503,16 +503,16 @@ public final class EditorScreen extends StudioScreen {
 	}
 
 	private void askToLeave(Ui ui) {
-		float x = this.dw / 2.0F - 250.0F;
-		float y = this.dh / 2.0F - 100.0F;
-		ui.box(x, y, 500.0F, 200.0F, 14.0F, StudioStyle.darkPanel(), 1.0F, StudioStyle.darkEdge());
-		ui.text("Opening Studio leaves this world", x + 28.0F, y + 26.0F, 22.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
-		ui.paragraph("The editor plays the replay in its own copy of the world, so you will be disconnected from the one you are in.",
-				x + 28.0F, y + 66.0F, 444.0F, 14.0F, 21.0F, StudioStyle.darkMuted());
-		ui.button("leave", "Leave and edit", x + 322.0F, y + 144.0F, 150.0F, 36.0F, Ui.Button.PRIMARY, () -> this.leaveAgreed = true);
-		ui.button("stay", "Stay", x + 212.0F, y + 144.0F, 100.0F, 36.0F, Ui.Button.DARK, () -> {
+		Runnable stay = () -> {
 			this.closing = true;
 			Minecraft.getInstance().gui.setScreen(null);
+		};
+		ui.dialog("leave-world", true, 500.0F, 200.0F, stay, (x, y) -> {
+			ui.text("Opening Studio leaves this world", x + 28.0F, y + 26.0F, 22.0F, StudioStyle.darkInk(), Ui.Weight.MEDIUM);
+			ui.paragraph("The editor plays the replay in its own copy of the world, so you will be disconnected from the one you are in.",
+					x + 28.0F, y + 66.0F, 444.0F, 14.0F, 21.0F, StudioStyle.darkMuted());
+			ui.button("leave", "Leave and edit", x + 322.0F, y + 144.0F, 150.0F, 36.0F, Ui.Button.PRIMARY, () -> this.leaveAgreed = true);
+			ui.button("stay", "Stay", x + 212.0F, y + 144.0F, 100.0F, 36.0F, Ui.Button.DARK, stay);
 		});
 	}
 
@@ -524,10 +524,7 @@ public final class EditorScreen extends StudioScreen {
 		ui.round(70.0F, 18.0F, 52.0F, 18.0F, 6.0F, Ui.accent());
 		ui.center("Studio", 96.0F, 27.0F, 11.0F, StudioStyle.darkInkOnAccent(), Ui.Weight.BOLD);
 		ui.rect(134.0F, 14.0F, 1.0F, 24.0F, StudioStyle.darkEdge());
-		if (ui.hovered("name")) {
-			ui.round(144.0F, 8.0F, 250.0F, 20.0F, 5.0F, StudioStyle.darkField());
-		}
-		ui.bareField("name", 148.0F, 8.0F, 250.0F, 20.0F, this.project.name, "Name this project", true, false, value -> {
+		ui.bareField("name", 150.0F, 8.0F, 250.0F, 20.0F, this.project.name, "Name this project", true, false, value -> {
 			if (!value.isBlank() && !value.equals(this.project.name)) {
 				this.edit(() -> this.project.name = value.trim());
 			}
@@ -665,9 +662,7 @@ public final class EditorScreen extends StudioScreen {
 	}
 
 	private float mediaTab(Ui ui, float width, float y) {
-		ui.round(14.0F, y, width - 28.0F, 30.0F, 15.0F, StudioStyle.darkField());
-		ui.icon(Icons.SEARCH, 26.0F, y + 9.0F, 12.0F, StudioStyle.darkFaint());
-		ui.bareField("media-search", 36.0F, y, width - 56.0F, 30.0F, this.search, "Search clips and music", true, true,
+		ui.search("media-search", 14.0F, y, width - 28.0F, 30.0F, this.search, "Search clips and music", true,
 				value -> this.search = value);
 		y += 40.0F;
 		String needle = this.search.trim().toLowerCase(Locale.ROOT);
@@ -1015,7 +1010,7 @@ public final class EditorScreen extends StudioScreen {
 		if (!Overlay.anything(this.project, t, visualizer)) {
 			return;
 		}
-		int width = Math.min(960, Math.round(w * this.s * ui.canvas.unit()));
+		int width = Math.min(960, Math.round(w * ui.canvas.unit()));
 		int height = Math.max(1, Math.round(width * h / w));
 		// Quantised time: fades and beats move at 30 steps a second.
 		StringBuilder key = new StringBuilder().append(this.version).append(':').append(width).append(':');
@@ -1100,6 +1095,11 @@ public final class EditorScreen extends StudioScreen {
 		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && this.mode != Mode.PATH) {
 			this.timeline.rightClick(x, y);
 		}
+		return true;
+	}
+
+	@Override
+	protected boolean dark() {
 		return true;
 	}
 

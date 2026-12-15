@@ -522,8 +522,7 @@ final class ExportScreen extends StudioScreen {
 			ui.text(stat[1], lx + 580.0F, sy + 18.0F, 19.0F, StudioStyle.ink());
 			sy += 54.0F;
 		}
-		ui.round(lx, y + 429.0F, 770.0F, 8.0F, 4.0F, StudioStyle.track());
-		ui.round(lx, y + 429.0F, Math.max(8.0F, 770.0F * done), 8.0F, 4.0F, StudioStyle.link());
+		ui.progress(lx, y + 429.0F, 770.0F, 8.0F, (float) done);
 		ui.text("Frames written so far", lx, y + 453.0F, 12.0F, StudioStyle.muted());
 		ui.right(String.format(Locale.ROOT, "%.1f of %.1f s", at, e.frames() / (double) e.settings().fps()), x + 800.0F, y + 461.0F, 12.0F,
 				StudioStyle.muted(), Ui.Weight.LIGHT);

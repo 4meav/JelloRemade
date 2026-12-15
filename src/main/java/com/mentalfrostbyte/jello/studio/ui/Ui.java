@@ -8,6 +8,15 @@ import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Controls;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Dialog;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Icon;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6MenuItem;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextField;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Timeline;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -15,14 +24,19 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.DoubleFunction;
 import java.util.function.IntConsumer;
 
 /**
- * One frame's painter for a Studio screen, in the mockup's own pixels: every coordinate and size is scaled by
- * {@link #s} (design px to UI 6 units) before it reaches the canvas, so text is rasterised at its final size. Also
- * registers what can be clicked, dragged and scrolled, and holds the few widgets Studio needs that the engine does not
- * have yet. Corners, text sizes, shadows and colours follow the style through {@link StudioStyle}.
+ * One frame's painter for a Studio screen, in the mockup's own pixels. On a screen the canvas already draws in those
+ * pixels ({@link #s} is 1); on the HUD every coordinate is scaled by {@code s}. Controls are the UI 6 widget kit's, so
+ * they look and behave like the rest of the client; this class places them and makes them share the pointer with the
+ * areas Studio handles itself. Corners, text sizes, shadows and colours of what Studio draws follow the style through
+ * {@link StudioStyle}.
  */
 public final class Ui {
 	public enum Weight {
@@ -57,6 +71,10 @@ public final class Ui {
 	private float clipY0 = -1.0E6F;
 	private float clipX1 = 1.0E6F;
 	private float clipY1 = 1.0E6F;
+	/** Set while a dialog is on its way out: it is drawn, but nothing in it reacts. */
+	private boolean inert;
+	/** The value a slider last handed over while held, so one position is handed over once. */
+	private static final Map<Object, Float> SENT = new HashMap<>();
 
 	Ui(Ui6Canvas canvas, float s, @Nullable StudioScreen screen) {
 		this.canvas = canvas;
@@ -160,7 +178,7 @@ public final class Ui {
 			v = texture / box;
 		}
 		// Whole physical pixels, so the frame stays sharp.
-		float toPixels = Ui6Scale.get() * this.s;
+		float toPixels = this.canvas.unit() * this.s;
 		float gui = 1.0F / (float) Minecraft.getInstance().getWindow().getGuiScale();
 		GuiGraphicsExtractor graphics = this.screen.graphics;
 		graphics.pose().pushMatrix();
@@ -255,9 +273,15 @@ public final class Ui {
 		this.clipY1 = Math.min(oy1, y + h);
 		this.canvas.push();
 		this.canvas.clip(x * this.s, y * this.s, w * this.s, h * this.s);
+		if (this.screen != null) {
+			this.screen.kit.input.pushClip(x, y, w, h);
+		}
 		try {
 			body.run();
 		} finally {
+			if (this.screen != null) {
+				this.screen.kit.input.popClip();
+			}
 			this.canvas.pop();
 			this.clipX0 = ox0;
 			this.clipY0 = oy0;
@@ -269,14 +293,19 @@ public final class Ui {
 	// ---- interaction ----
 
 	private StudioScreen.@Nullable Region region(Object id, float x, float y, float w, float h) {
+		return this.area(id, x, y, w, h, true);
+	}
+
+	private StudioScreen.@Nullable Region area(Object id, float x, float y, float w, float h, boolean takesFromKit) {
 		float x0 = Math.max(x, this.clipX0);
 		float y0 = Math.max(y, this.clipY0);
 		float x1 = Math.min(x + w, this.clipX1);
 		float y1 = Math.min(y + h, this.clipY1);
-		if (this.screen == null || x1 <= x0 || y1 <= y0) {
+		if (this.screen == null || this.inert || x1 <= x0 || y1 <= y0) {
 			return null;
 		}
-		return this.screen.region(id, x0, y0, x1 - x0, y1 - y0);
+		return takesFromKit ? this.screen.region(id, x0, y0, x1 - x0, y1 - y0)
+				: this.screen.cover(id, x0, y0, x1 - x0, y1 - y0);
 	}
 
 	public boolean hovered(Object id) {
@@ -324,159 +353,226 @@ public final class Ui {
 		}
 	}
 
-	// ---- widgets ----
+	// ---- the widget kit ----
 
-	/** A pill button. Returns its width. */
-	public float button(Object id, String label, float x, float y, float w, float h, Button kind, Runnable action) {
-		boolean hover = this.hovered(id);
-		float size = h >= 36.0F ? 14.0F : 13.0F;
-		switch (kind) {
-			case PRIMARY -> {
-				this.round(x, y, w, h, h / 2.0F, hover ? Ui6Theme.accentHover() : accent());
-				this.center(label, x + w / 2.0F, y + h / 2.0F, size, StudioStyle.onAccent(), Weight.MEDIUM);
-			}
-			case OUTLINE -> {
-				this.box(x, y, w, h, h / 2.0F, hover ? StudioStyle.panel() : StudioStyle.surface(), 1.0F, StudioStyle.track());
-				this.center(label, x + w / 2.0F, y + h / 2.0F, size, StudioStyle.ink(), Weight.MEDIUM);
-			}
-			case DARK -> {
-				int onDark = StudioStyle.onDark();
-				this.box(x, y, w, h, Math.min(10.0F, h / 2.0F), alpha(onDark, hover ? 0.16F : 0.08F), 1.0F, alpha(onDark, 0.14F));
-				this.center(label, x + w / 2.0F, y + h / 2.0F, size, onDark, Weight.MEDIUM);
-			}
-			case LINK -> this.center(label, x + w / 2.0F, y + h / 2.0F, size, hover ? mix(StudioStyle.link(), StudioStyle.ink(), 0.3F) : StudioStyle.link(), Weight.MEDIUM);
+	/** Keeps what is drawn under a kit control from reacting through it. */
+	private void under(Object id, float x, float y, float w, float h) {
+		this.area(id, x, y, w, h, false);
+	}
+
+	/** The kit's context with the palette for a light or a dark surface; {@link #done} puts the screen's back. */
+	private Ui6Context kit(boolean dark) {
+		StudioScreen on = this.screen;
+		if (on == null) {
+			throw new IllegalStateException("Controls need a screen");
 		}
-		this.click(id, x, y, w, h, action);
+		on.kit.setPalette(on.kitPalette(dark));
+		return on.kit;
+	}
+
+	private Ui6Context kit() {
+		return this.kit(this.screen != null && this.screen.dark());
+	}
+
+	private void done() {
+		this.kit();
+	}
+
+	private void later(Runnable action) {
+		if (this.screen != null && !this.inert) {
+			this.screen.later(action);
+		}
+	}
+
+	/** A button; returns its width. {@link Button#LINK} is bare text, which the kit has no button for. */
+	public float button(Object id, String label, float x, float y, float w, float h, Button kind, Runnable action) {
+		if (kind == Button.LINK) {
+			this.center(label, x + w / 2.0F, y + h / 2.0F, h >= 36.0F ? 14.0F : 13.0F,
+					this.hovered(id) ? mix(StudioStyle.link(), StudioStyle.ink(), 0.3F) : StudioStyle.link(), Weight.MEDIUM);
+			this.click(id, x, y, w, h, action);
+			return w;
+		}
+		Ui6Widgets.ButtonKind as = switch (kind) {
+			case PRIMARY -> Ui6Widgets.ButtonKind.PRIMARY;
+			case DARK -> Ui6Widgets.ButtonKind.GLASS;
+			default -> Ui6Widgets.ButtonKind.SECONDARY;
+		};
+		if (Ui6Widgets.button(this.kit(kind == Button.DARK || this.screen != null && this.screen.dark()), id, label, x, y, w, h, as)) {
+			this.later(action);
+		}
+		this.done();
+		this.under(id, x, y, w, h);
 		return w;
 	}
 
-	/** The 38 by 22 switch. */
+	/** The kit's switch, at the right of a 38 by 22 space. */
 	public void toggle(Object id, float x, float y, boolean on, Runnable action) {
-		float t = this.screen == null ? on ? 1.0F : 0.0F : this.screen.ease(id, on ? 1.0F : 0.0F);
-		this.pill(x, y, 38.0F, 22.0F, 11.0F, mix(StudioStyle.track(), accent(), t));
-		float knob = x + 2.0F + 16.0F * t;
-		this.shadow(knob, y + 2.0F, 18.0F, 18.0F, 9.0F, "knob");
-		this.circle(knob + 9.0F, y + 11.0F, 9.0F, StudioStyle.knob());
-		this.click(id, x - 4.0F, y - 4.0F, 46.0F, 30.0F, action);
+		float w = Ui6Controls.toggleWidth();
+		float h = Ui6Controls.toggleHeight();
+		float left = x + 38.0F - w;
+		float top = y + (22.0F - h) / 2.0F;
+		if (Ui6Controls.toggle(this.kit(), id, on, left, top) != on) {
+			this.later(action);
+		}
+		this.under(id, left, top, w, h);
 	}
 
-	/** A horizontal slider from 0 to 1 with a 4 px track. */
+	/** A slider from 0 to 1 whose knob travels from {@code x} to {@code x + w}. */
 	public void slider(Object id, float x, float cy, float w, float value, boolean dark, Consumer<Float> change) {
 		float v = Math.max(0.0F, Math.min(1.0F, value));
-		this.round(x, cy - 2.0F, w, 4.0F, 2.0F, dark ? alpha(StudioStyle.onDark(), 0.16F) : StudioStyle.track());
-		this.round(x, cy - 2.0F, w * v, 4.0F, 2.0F, accent());
-		float knob = x + w * v;
-		this.shadow(knob - 9.0F, cy - 9.0F, 18.0F, 18.0F, 9.0F, "knob");
-		this.circle(knob, cy, 9.0F, accent());
-		this.circle(knob, cy, 7.0F, StudioStyle.knob());
-		this.drag(id, x - 9.0F, cy - 11.0F, w + 18.0F, 22.0F, new StudioScreen.Drag() {
-			@Override
-			public void move(float px, float py) {
-				change.accept(Math.max(0.0F, Math.min(1.0F, (px - x) / w)));
-			}
-		});
+		float knob = Ui6Tokens.size("sliderKnob");
+		float next = Ui6Controls.slider(this.kit(dark), id, v, 0.0F, 1.0F, x - knob / 2.0F, cy - 10.0F, w + knob);
+		this.done();
+		if (Math.abs(next - v) < 1.0E-4F) {
+			SENT.remove(id);
+		} else if (!Float.valueOf(next).equals(SENT.put(id, next))) {
+			this.later(() -> change.accept(next));
+		}
+		this.under(id, x - knob / 2.0F, cy - 10.0F, w + knob, 20.0F);
 	}
 
-	/** A segmented pill control; returns its width. {@code x} is the left edge. */
+	/** The kit's segmented control, {@link #segmentedWidth} wide; returns that width. */
 	public float segmented(Object id, float x, float y, String[] labels, int selected, boolean dark, IntConsumer select) {
-		float total = 4.0F;
-		float[] widths = new float[labels.length];
-		for (int i = 0; i < labels.length; i++) {
-			widths[i] = this.width(labels[i], 13.0F, Weight.MEDIUM) + 22.0F;
-			total += widths[i];
+		float w = this.segmentedWidth(labels);
+		int chosen = Ui6Controls.segmented(this.kit(dark), id, labels, selected, x, y, w, 28.0F);
+		this.done();
+		if (chosen != selected) {
+			this.later(() -> select.accept(chosen));
 		}
-		float corner = Math.min(14.0F, Ui6Tokens.number("radius.segmented", 9999.0F));
-		int faintFill = alpha(StudioStyle.onDark(), 0.08F);
-		this.pill(x, y, total, 28.0F, corner, dark ? faintFill : StudioStyle.panel());
-		float at = x + 2.0F;
-		for (int i = 0; i < labels.length; i++) {
-			Object key = id + "#" + i;
-			boolean on = i == selected;
-			if (on) {
-				this.pill(at, y + 2.0F, widths[i], 24.0F, Math.min(12.0F, corner), accent());
-			} else if (this.hovered(key)) {
-				this.pill(at, y + 2.0F, widths[i], 24.0F, Math.min(12.0F, corner), dark ? faintFill : StudioStyle.track());
-			}
-			int ink = on ? StudioStyle.onAccent() : dark ? StudioStyle.onDark() : StudioStyle.ink();
-			this.center(labels[i], at + widths[i] / 2.0F, y + 14.0F, 13.0F, ink, on ? Weight.MEDIUM : Weight.LIGHT);
-			int index = i;
-			this.click(key, at, y, widths[i], 28.0F, () -> select.accept(index));
-			at += widths[i];
-		}
-		return total;
+		this.under(id, x, y, w, 28.0F);
+		return w;
 	}
 
-	/** Width a {@link #segmented} control would have (for right alignment). */
+	/** Width of a {@link #segmented} control: the kit's segments are equal, so the longest label sets them all. */
 	public float segmentedWidth(String[] labels) {
-		float total = 4.0F;
+		float size = Ui6Tokens.type("control").size() - 1.0F;
+		float widest = 0.0F;
 		for (String label : labels) {
-			total += this.width(label, 13.0F, Weight.MEDIUM) + 22.0F;
+			widest = Math.max(widest, this.kit().textWidth(Ui6Context.medium(), label, size));
 		}
-		return total;
+		return (float) Math.ceil(widest + 14.0F) * labels.length + 4.0F;
 	}
 
-	/** A filter chip; returns its width. */
-	public float chip(Object id, float x, float y, String label, boolean selected, Runnable action) {
-		float w = this.width(label, 13.0F, Weight.LIGHT) + 26.0F;
-		boolean hover = this.hovered(id);
-		if (selected) {
-			this.pill(x, y, w, 30.0F, Math.min(15.0F, Ui6Tokens.number("radius.chip", 9999.0F)), accent());
-		} else {
-			this.box(x, y, w, 30.0F, 15.0F, hover ? StudioStyle.panel() : StudioStyle.surface(), 1.0F, StudioStyle.track());
-		}
-		this.center(label, x + w / 2.0F, y + 15.0F, 13.0F, selected ? StudioStyle.onAccent() : StudioStyle.ink(),
-				selected ? Weight.MEDIUM : Weight.LIGHT);
-		this.click(id, x, y, w, 30.0F, action);
-		return w;
+	public float keycapWidth(String label) {
+		return Math.max(Ui6Tokens.size("keycapHeight"),
+				this.kit().textWidth(Ui6Context.medium(), label, Ui6Tokens.type("small").size()) + 12.0F);
 	}
 
-	/** A keyboard key, as in the boards; returns its width. */
+	/** A keyboard key, centred in a 28 px row at {@code y}; returns its width. */
 	public float keycap(float x, float y, String label) {
-		float w = Math.max(24.0F, this.width(label, 14.0F, Weight.MEDIUM) + 20.0F);
-		this.round(x, y, w, 28.0F, 6.0F, StudioStyle.track());
-		this.round(x + 1.0F, y + 1.0F, w - 2.0F, 25.0F, 5.0F, StudioStyle.surface());
-		this.center(label, x + w / 2.0F, y + 13.5F, 14.0F, StudioStyle.ink(), Weight.MEDIUM);
-		return w;
+		return Ui6Widgets.keycap(this.kit(), label, x, y + 14.0F);
+	}
+
+	/** The kit's tinted tag, at the same place {@link #badge} would be. */
+	public void tag(float x, float y, String label, int color) {
+		Ui6Widgets.badge(this.kit(), label, x, y + 10.0F, color);
+	}
+
+	public void progress(float x, float y, float w, float h, float fraction) {
+		Ui6Controls.progress(this.kit(), x, y, w, h, fraction);
+	}
+
+	/** The kit's time ruler. */
+	public void ruler(float x, float y, float w, double from, double to, DoubleFunction<String> label) {
+		Ui6Timeline.ruler(this.kit(), x, y, w, from, to, label);
+	}
+
+	public void playhead(float x, float top, float bottom, int color) {
+		Ui6Timeline.playhead(this.canvas, x * this.s, top * this.s, bottom * this.s, color);
 	}
 
 	/**
-	 * A one-line text field. It keeps its own text while focused and hands it over on Enter or when it loses focus.
+	 * A one-line text field. It keeps its own text while it has the keyboard and hands it over on Enter or when it loses
+	 * it; Escape drops it.
 	 *
 	 * @param live also hand over every change (search boxes)
 	 */
 	public void field(Object id, float x, float y, float w, float h, String value, String placeholder, boolean dark,
 					  boolean live, Consumer<String> commit) {
-		StudioScreen.Field focused = this.screen == null ? null : this.screen.field(id);
-		int onDark = StudioStyle.onDark();
-		this.box(x, y, w, h, 8.0F, dark ? alpha(onDark, 0.07F) : StudioStyle.surface(), 1.0F,
-				focused != null ? accent() : dark ? alpha(onDark, 0.14F) : StudioStyle.track());
-		this.bareField(id, x, y, w, h, value, placeholder, dark, live, commit);
+		this.field(id, x, y, w, h, value, placeholder, dark, live, null, commit);
 	}
 
-	/** {@link #field} without its box, for a field inside something drawn by the screen. */
+	/** A search box that hands over every change. */
+	public void search(Object id, float x, float y, float w, float h, String value, String placeholder, boolean dark,
+					   Consumer<String> commit) {
+		this.field(id, x, y, w, h, value, placeholder, dark, true, Ui6Icon.SEARCH, commit);
+	}
+
+	private void field(Object id, float x, float y, float w, float h, String value, String placeholder, boolean dark,
+					   boolean live, @Nullable Ui6Icon icon, Consumer<String> commit) {
+		if (this.screen == null) {
+			return;
+		}
+		Ui6Context kit = this.kit(dark);
+		Ui6TextModel model = this.screen.model(id, value);
+		boolean changed = Ui6TextField.draw(kit, id, model, x, y, w, h, placeholder, icon);
+		if (id.equals(kit.input.focus()) && !this.inert) {
+			this.screen.editing(id, model, live, commit);
+			if (changed && live) {
+				String text = model.text();
+				this.later(() -> commit.accept(text));
+			}
+			if (model.submitted()) {
+				this.later(this.screen::blur);
+			}
+		}
+		this.done();
+		this.under(id, x, y, w, h);
+	}
+
+	/** Text that turns into a field when clicked (a title in a header). */
 	public void bareField(Object id, float x, float y, float w, float h, String value, String placeholder, boolean dark,
 						  boolean live, Consumer<String> commit) {
-		StudioScreen.Field focused = this.screen == null ? null : this.screen.field(id);
-		int ink = dark ? StudioStyle.onDark() : StudioStyle.ink();
-		String shown = focused != null ? focused.text.toString() : value;
-		this.clip(x + 8.0F, y, w - 16.0F, h, () -> {
-			if (shown.isEmpty() && focused == null) {
-				this.mid(placeholder, x + 10.0F, y + h / 2.0F, 13.0F,
-						dark ? alpha(StudioStyle.onDark(), 0.5F) : StudioStyle.faint());
-				return;
+		if (this.screen == null) {
+			return;
+		}
+		if (id.equals(this.screen.kit.input.focus())) {
+			this.field(id, x, y - 2.0F, w, h + 4.0F, value, placeholder, dark, live, commit);
+			return;
+		}
+		if (this.hovered(id)) {
+			this.round(x, y, w, h, 5.0F, dark ? StudioStyle.darkField() : StudioStyle.panel());
+		}
+		boolean empty = value.isEmpty();
+		int ink = empty ? dark ? StudioStyle.darkFaint() : StudioStyle.faint() : dark ? StudioStyle.onDark() : StudioStyle.ink();
+		this.mid(this.fit(empty ? placeholder : value, 13.0F, Weight.LIGHT, w - 16.0F), x + 8.0F, y + h / 2.0F, 13.0F, ink);
+		this.click(id, x, y, w, h, () -> this.screen.focusField(id, value, live, commit));
+	}
+
+	// ---- dialogs and menus ----
+
+	/**
+	 * The kit's centred dialog; call it every frame so it can animate out. {@code body} draws the content, given the
+	 * panel's left and top, and only reacts while the dialog is open.
+	 */
+	public void dialog(Object id, boolean open, float w, float h, Runnable dismiss, DialogBody body) {
+		Ui6Context kit = this.kit();
+		Ui6Dialog.show(kit, id, open, w, h, panel -> {
+			boolean was = this.inert;
+			this.inert = !open;
+			// Over the whole window: what the screen drew under the dialog does not react.
+			StudioScreen.Region shield = this.area(id, 0.0F, 0.0F, this.screen.dw, this.screen.dh, false);
+			if (shield != null) {
+				shield.scroll = d -> {
+				};
 			}
-			float before = focused == null ? 0.0F : this.width(shown.substring(0, focused.cursor), 13.0F);
-			float shift = Math.max(0.0F, before - (w - 22.0F));
-			this.mid(shown, x + 10.0F - shift, y + h / 2.0F, 13.0F, ink);
-			if (focused != null && System.currentTimeMillis() % 1000L < 550L) {
-				this.rect(x + 10.0F - shift + before, y + 6.0F, 1.2F, h - 12.0F, ink);
-			}
-		});
-		this.click(id, x, y, w, h, () -> {
-			if (this.screen != null) {
-				this.screen.focus(id, value, live, commit);
-			}
-		});
+			body.draw(panel.x(), panel.y());
+			this.inert = was;
+		}, dismiss);
+	}
+
+	public interface DialogBody {
+		void draw(float x, float y);
+	}
+
+	/** Runs {@code action} once the frame being drawn is out. */
+	public static void afterFrame(StudioScreen on, Runnable action) {
+		on.later(action);
+	}
+
+	/** The kit's popup menu at a point. */
+	public static void menu(StudioScreen on, float x, float y, List<Ui6MenuItem> items) {
+		on.kit.menu().open(x, y, 200.0F, items);
 	}
 
 	/** A grey tag over a picture or card. Returns its width. */

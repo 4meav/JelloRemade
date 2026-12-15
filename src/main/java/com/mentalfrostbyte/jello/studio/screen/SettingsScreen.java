@@ -109,7 +109,7 @@ public final class SettingsScreen extends StudioScreen {
 		y += 50.0F;
 		this.row(ui, left, y, "Save key", "One press saves the buffer");
 		String key = this.capturing ? "Press a key" : StudioEntry.saveKeyName();
-		float keyWidth = Math.max(24.0F, ui.width(key, 14.0F, Ui.Weight.MEDIUM) + 20.0F);
+		float keyWidth = ui.keycapWidth(key);
 		float changeWidth = ui.width(this.capturing ? "Cancel" : "Change", 13.0F, Ui.Weight.MEDIUM);
 		ui.keycap(left + 350.0F - changeWidth - 12.0F - keyWidth, y + 11.0F, key);
 		ui.button("change", this.capturing ? "Cancel" : "Change", left + 350.0F - changeWidth, y + 13.0F, changeWidth, 24.0F,

@@ -190,7 +190,7 @@ final class EditorInspector {
 			double[] beats = AudioTrack.of(Library.resolve(music.file)).beats();
 			for (double beat : beats) {
 				if (Math.abs(beat - music.offset - k.t) < 0.02) {
-					ui.badge(this.x + this.w - 62.0F, y - 52.0F, "On beat", Ui.alpha(StudioStyle.camera(), 0.18F), StudioStyle.camera());
+					ui.tag(this.x + this.w - 62.0F, y - 52.0F, "On beat", StudioStyle.camera());
 					break;
 				}
 			}
