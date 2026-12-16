@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.studio.buffer;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.managers.NotificationManager;
-import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayTime;
 import com.mentalfrostbyte.jello.studio.StudioEntry;
@@ -109,16 +108,9 @@ public final class BufferHud {
 
 	/** Where the toast's bottom edge goes: the notification corner, above any notification that is showing. */
 	private static float toastBottom(float height, float k) {
-		float bottom = height - NotificationManager.BOTTOM_MARGIN / k;
 		NotificationManager notifications = Client.getInstance().notificationManager;
-		if (notifications != null) {
-			for (Notification shown : notifications.getNotifications()) {
-				if (shown.drawnW > 0) {
-					bottom = Math.min(bottom, (shown.drawnY - NotificationManager.PADDING) / k);
-				}
-			}
-		}
-		return bottom;
+		int stack = notifications == null ? 0 : notifications.stackHeight();
+		return height - (stack > 0 ? stack + NotificationManager.PADDING : NotificationManager.BOTTOM_MARGIN) / k;
 	}
 
 	private static void pill(Ui ui) {
