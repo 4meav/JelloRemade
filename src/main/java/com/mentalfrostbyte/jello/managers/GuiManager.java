@@ -275,6 +275,7 @@ public class GuiManager {
      */
     public static net.minecraft.client.gui.screens.Screen replaceVanillaScreen(net.minecraft.client.gui.screens.Screen screen) {
         screen = com.mentalfrostbyte.jello.studio.StudioEntry.swap(screen);
+        screen = com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen.swap(screen);
         if (screen == null || screen instanceof SigmaScreenHost) {
             return screen;
         }

@@ -111,7 +111,8 @@ public class InvMove extends Module {
             return true;
         }
 
-        return screen instanceof SigmaScreenHost && this.getBooleanValueFromSettingName("Jello GUIs");
+        return (screen instanceof SigmaScreenHost || screen instanceof com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen)
+                && this.getBooleanValueFromSettingName("Jello GUIs");
     }
 
     private void restoreSprint() {

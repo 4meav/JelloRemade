@@ -8,7 +8,7 @@ import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
-import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.managers.MusicManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
@@ -94,7 +94,7 @@ final class PortCommands {
                         Integer.parseInt(a[3]), Integer.parseInt(a[4]), layout.layer(), true, layout.scale()));
             }
             case "reset" -> HudLayoutStore.resetAll();
-            case "editor" -> HudEditorScreen.open();
+            case "editor" -> Ui6HudEditorScreen.open();
             case "ids" -> HudRegistry.all().forEach(e -> LOGGER.info("[capture] hud element {} shown={} visible={}",
                     e.id(), HudLayoutStore.get(e).shown(), e.isVisible()));
             default -> throw new UnsupportedOperationException("hud " + a[0]);

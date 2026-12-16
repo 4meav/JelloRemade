@@ -633,7 +633,7 @@ public final class CaptureRunner {
                             ? com.mentalfrostbyte.jello.ui6.JelloUi.Style.JELLO5 : com.mentalfrostbyte.jello.ui6.JelloUi.Style.JELLO6);
                     case "glass" -> com.mentalfrostbyte.jello.ui6.JelloUi.setGlassTinted(u[1].equals("tinted"));
                     case "hud" -> com.mentalfrostbyte.jello.ui6.hud.Ui6Hud.setEnabled(u[1].equals("on"));
-                    case "editor" -> com.mentalfrostbyte.jello.hud.editor.HudEditorScreen.open();
+                    case "editor" -> com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen.open();
                     case "chat" -> mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false));
                     case "osclick" -> { // through the mouse handler, so Fabric's screen mouse events fire
                         var button = new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0);

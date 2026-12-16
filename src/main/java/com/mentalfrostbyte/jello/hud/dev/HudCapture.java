@@ -10,7 +10,7 @@ import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
-import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.hud.elements.ArmorElement;
 import com.mentalfrostbyte.jello.hud.elements.InventoryElement;
 import com.mentalfrostbyte.jello.hud.elements.PotionTimersElement;
@@ -380,16 +380,17 @@ public final class HudCapture {
         STEPS.add(new Step(5300, () -> Client.getInstance().notificationManager.send(new Notification("Capture", "Notification body text"))));
         STEPS.add(new Step(5700, () -> capture(mc, "notify_t400")));
         STEPS.add(new Step(6800, () -> capture(mc, "notify")));
-        // Through the KeyManager screen-bind path ("HUD Editor"), not HudEditorScreen.open().
+        // Through the KeyManager screen-bind path ("HUD Editor"), not Ui6HudEditorScreen.open().
         STEPS.add(new Step(7000, () -> {
-            if (!Client.getInstance().guiManager.openScreenByName(HudEditorScreen.SCREEN_NAME)) {
-                Client.logger.error("HUD capture: \"{}\" is not a bindable screen", HudEditorScreen.SCREEN_NAME);
+            if (!Client.getInstance().guiManager.openScreenByName(Ui6HudEditorScreen.SCREEN_NAME)) {
+                Client.logger.error("HUD capture: \"{}\" is not a bindable screen", Ui6HudEditorScreen.SCREEN_NAME);
             }
         }));
         STEPS.add(new Step(7600, () -> capture(mc, "editor")));
         // Drag KeyStrokes, under the MiniMap (press, move, release in one tick, so the real mouse cannot interfere).
         STEPS.add(new Step(7700, () -> {
-            if (SigmaScreenHost.current() != null && SigmaScreenHost.current().getRoot() instanceof HudEditorScreen editor) {
+            Ui6HudEditorScreen editor = editor();
+            if (editor != null) {
                 editor.onClick(85, 460, 0);
                 editor.updatePanelDimensions(885, 500);
                 editor.onClick2(885, 500, 0);
@@ -434,7 +435,7 @@ public final class HudCapture {
             command(mc, "effect give @s minecraft:fire_resistance 290");
         }));
         STEPS.add(new Step(12300, () -> capture(mc, "p1_potions")));
-        STEPS.add(new Step(12400, HudEditorScreen::open));
+        STEPS.add(new Step(12400, Ui6HudEditorScreen::open));
         STEPS.add(new Step(13000, () -> capture(mc, "p1_editor")));
         STEPS.add(new Step(13100, () -> {
             mc.gui.setScreen(null);
@@ -506,10 +507,10 @@ public final class HudCapture {
         // P1 Text: shown, then edited through the editor (double-click, type, Enter).
         STEPS.add(new Step(19200, () -> {
             show(TextElement.ID);
-            HudEditorScreen.open();
+            Ui6HudEditorScreen.open();
         }));
         STEPS.add(new Step(19800, () -> {
-            HudEditorScreen editor = editor();
+            Ui6HudEditorScreen editor = editor();
             SigmaHudElement text = HudRegistry.get(TextElement.ID);
             if (editor == null || text == null) {
                 Client.logger.error("HUD capture: no editor or Text element");
@@ -523,12 +524,12 @@ public final class HudCapture {
                 editor.onClick(x, y, 0);
                 editor.onClick2(x, y, 0);
             }
-            if (editor.textField() == null) {
+            if (!editor.isEditingText()) {
                 Client.logger.error("HUD capture: double-click did not open the Text format field");
             }
         }));
         STEPS.add(new Step(20000, () -> {
-            HudEditorScreen editor = editor();
+            Ui6HudEditorScreen editor = editor();
             if (editor != null) {
                 // One layout pass per character, as between real key presses.
                 for (char c : "{name}  {x} {y} {z}  {facing}  {fps} FPS".toCharArray()) {
@@ -538,11 +539,11 @@ public final class HudCapture {
             }
         }));
         STEPS.add(new Step(20600, () -> capture(mc, "p1_text_editing")));
-        // Escape through the screen host, as a real key press: first it leaves the format field, then it closes.
+        // Escape as a real key press reaches the screen: first it leaves the format field, then it closes.
         STEPS.add(new Step(20700, () -> hostEscape(mc)));
         STEPS.add(new Step(20800, () -> {
-            HudEditorScreen editor = editor();
-            if (editor == null || editor.textField() != null) {
+            Ui6HudEditorScreen editor = editor();
+            if (editor == null || editor.isEditingText()) {
                 Client.logger.error("HUD capture: Escape in the format field should leave the field and keep the editor");
             }
             hostEscape(mc);
@@ -940,10 +941,10 @@ public final class HudCapture {
                 forceEnable(name);
             }
         }));
-        STEPS.add(new Step(3000, HudEditorScreen::open));
+        STEPS.add(new Step(3000, Ui6HudEditorScreen::open));
         // a few elements at different sizes, by wheel steps
         STEPS.add(new Step(3600, () -> {
-            HudEditorScreen editor = editor();
+            Ui6HudEditorScreen editor = editor();
             if (editor != null) {
                 editor.wheel(HudRegistry.get("sigma.tabgui"), -2, false);
                 editor.wheel(HudRegistry.get("sigma.coords"), 5, false);
@@ -955,7 +956,7 @@ public final class HudCapture {
         // drag KeyStrokes' corner handle (select, press, move, release in one tick so the real mouse cannot interfere);
         // the size label stays up for a moment after the drag
         STEPS.add(new Step(5600, () -> {
-            HudEditorScreen editor = editor();
+            Ui6HudEditorScreen editor = editor();
             SigmaHudElement info = HudRegistry.get("sigma.keystrokes");
             if (editor == null || info == null) {
                 Client.logger.error("HUD capture: no editor or KeyStrokes");
@@ -976,14 +977,14 @@ public final class HudCapture {
         }));
         STEPS.add(new Step(5900, () -> capture(mc, "hud_resize")));
         STEPS.add(new Step(7400, () -> {
-            HudEditorScreen editor = editor();
+            Ui6HudEditorScreen editor = editor();
             if (editor != null) {
                 editor.openResetConfirm();
             }
         }));
         STEPS.add(new Step(8100, () -> capture(mc, "hud_reset_confirm")));
         STEPS.add(new Step(8400, () -> {
-            HudEditorScreen editor = editor();
+            Ui6HudEditorScreen editor = editor();
             if (editor != null) {
                 editor.keyPressed(GLFW.GLFW_KEY_ENTER);
             }
@@ -1058,19 +1059,19 @@ public final class HudCapture {
         }));
         STEPS.add(new Step(6600, () -> capture(mc, "clickgui_settings")));
         STEPS.add(new Step(7000, () -> mc.gui.setScreen(null)));
-        STEPS.add(new Step(7600, HudEditorScreen::open));
+        STEPS.add(new Step(7600, Ui6HudEditorScreen::open));
         STEPS.add(new Step(9000, () -> capture(mc, "hud_editor_text")));
         STEPS.add(new Step(9400, () -> hostEscape(mc)));
     }
 
     private static void hostEscape(Minecraft mc) {
-        if (mc.gui.screen() instanceof SigmaScreenHost host) {
-            host.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
+        if (mc.gui.screen() != null) {
+            mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE, 0, 0));
         }
     }
 
-    private static HudEditorScreen editor() {
-        return SigmaScreenHost.current() != null && SigmaScreenHost.current().getRoot() instanceof HudEditorScreen editor ? editor : null;
+    private static Ui6HudEditorScreen editor() {
+        return Minecraft.getInstance().gui.screen() instanceof Ui6HudEditorScreen editor ? editor : null;
     }
 
     private static void show(String id) {

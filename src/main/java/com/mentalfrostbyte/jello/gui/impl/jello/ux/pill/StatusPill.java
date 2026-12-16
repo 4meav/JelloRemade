@@ -2,7 +2,6 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ux.pill;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
-import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainRunner;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainTrigger;
@@ -17,7 +16,7 @@ import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
-import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.pathing.PathListener;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
@@ -226,8 +225,7 @@ public final class StatusPill implements SigmaHudElement {
     // =====================================================================================================
 
     private static boolean editorOpen() {
-        SigmaScreenHost host = SigmaScreenHost.current();
-        return host != null && host.getRoot() instanceof HudEditorScreen;
+        return Ui6HudEditorScreen.isOpen();
     }
 
     private void choose() {
