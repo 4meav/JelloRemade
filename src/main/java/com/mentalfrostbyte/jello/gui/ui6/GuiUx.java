@@ -20,6 +20,9 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.world.item.ItemStack;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 
 /**
  * UI 6 drawing for Jello's widget tree (the ClickGUI and the screens built from the same elements). The widgets keep
@@ -46,7 +49,15 @@ public final class GuiUx {
 
     /** True in the Jello 6 style. */
     public static boolean six() {
-        return HudLook.six();
+        return HudLook.six() && !classic();
+    }
+
+    /**
+     * Whether the widgets are on a Classic screen. Classic is not Jello: it has one look in both styles, and fonts UI 6
+     * has no face for (the 1.16 pixel font, SF), so its text stays the old renderer's.
+     */
+    private static boolean classic() {
+        return Client.getInstance().clientMode == ClientMode.CLASSIC;
     }
 
     /** The accent, opaque: the old blue in Jello 5, the player's pick in Jello 6. */
@@ -317,6 +328,10 @@ public final class GuiUx {
         if (text == null || text.isEmpty() || invisible(color)) {
             return;
         }
+        if (classic()) {
+            RenderUtil.drawString(font, x, y, text, color, widthAdjust, heightAdjust, false);
+            return;
+        }
         float dx = switch (widthAdjust) {
             case NEGATE_AND_DIVIDE_BY_2 -> -width(font, text) / 2;
             case WIDTH_NEGATE -> -width(font, text);
@@ -337,6 +352,9 @@ public final class GuiUx {
     public static int width(TrueTypeFont font, String text) {
         if (text == null || text.isEmpty()) {
             return 0;
+        }
+        if (classic()) {
+            return font.getWidth(text);
         }
         Face face = face(font);
         return (int) Math.ceil(face(face).width(text, face.size(), HudLook.unit()) - 0.01F);

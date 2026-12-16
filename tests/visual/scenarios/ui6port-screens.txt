@@ -1,0 +1,71 @@
+# Screens that draw with the shared widgets (gui/ui6/GuiUx) and are not otherwise shot: Classic's main menu and alt
+# manager, the Baritone screens, Schematics, Skins, Multiplayer and Jello Settings. Run at 1920x1080, GUI scale 2;
+# "ui6 style 6" for the other look. Settings' categories have no element names, hence the raw clicks.
+mode classic
+ui6 style 5
+mouse 0 0
+open mainmenu
+run 3000
+frames 2
+capture classic_mainmenu
+screen classicalt
+run 3000
+frames 2
+capture classic_altmanager
+mode jello
+ui6 style 5
+world capture
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+frames 20
+backdrop true
+run 1000
+screen hub
+run 3000
+frames 2
+capture hub
+screen goto
+run 3000
+frames 2
+capture goto
+screen mine
+run 3000
+frames 2
+capture mine
+screen bsettings
+run 3000
+frames 2
+capture bsettings
+screen chains
+run 3000
+frames 2
+capture chains
+screen schematics
+run 3000
+frames 2
+capture schematics
+screen skins
+run 3000
+frames 2
+capture skins
+screen multiplayer
+run 3000
+frames 2
+capture multiplayer
+screen settings
+run 3000
+frames 2
+capture settings
+mouse 377 518
+frames 2
+click
+run 1500
+frames 2
+capture settings_visuals
+mouse 409 457
+frames 2
+click
+run 1500
+frames 2
+capture settings_performance
+quit
