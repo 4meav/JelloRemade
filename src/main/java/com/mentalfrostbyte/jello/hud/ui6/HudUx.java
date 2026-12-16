@@ -261,6 +261,20 @@ public final class HudUx {
         canvas.rect(x, y, w, h, HudLook.alpha(UxRender.DARK, 0.93F * alpha));
     }
 
+    /** Jello's floating panel: corners of 10 and a wide, faint shadow in {@code color}; a glass card in Jello 6. */
+    public static void floatingPanel(float x, float y, float w, float h, int color) {
+        float alpha = (color >>> 24) / 255.0F;
+        if (HudLook.six()) {
+            canvas.push();
+            canvas.opacity(Math.min(1.0F, alpha * 1.25F));
+            HudLook.card(canvas, x, y, w, h);
+            canvas.pop();
+            return;
+        }
+        canvas.shadow(x, y, w, h, 10.0F, new ShadowStyle(0.0F, 0.0F, 22.0F, 0.0F, HudLook.alpha(0, 0.1F * alpha)));
+        canvas.roundRect(x, y, w, h, 10.0F, color);
+    }
+
     private static void glassCard(float x, float y, float w, float h, float r, float alpha, String sheet) {
         // pills stay pills; cards take the Jello 6 card radius
         float radius = r >= h / 2.0F - 0.5F ? h / 2.0F : Math.max(r, HudLook.cardRadius(h));

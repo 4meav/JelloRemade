@@ -1,11 +1,12 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.system.render.ScreenDimension;
 import net.minecraft.world.phys.Vec2;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -68,14 +69,8 @@ public class DVDSimulator extends Module {
             this.dvdX += this.xDirection * speed;
             this.dvdY += this.yDirection * speed;
 
-            RenderUtil.drawImage(
-                    this.dvdX,
-                    this.dvdY,
-                    (float) this.dvdDimensions.width,
-                    (float) this.dvdDimensions.height,
-                    Resources.dvdPNG,
-                    RenderUtil.applyAlpha(this.dvdColor, 0.8F)
-            );
+            HudUx.frame(() -> HudUx.image(Resources.dvdPNG, this.dvdX, this.dvdY, this.dvdDimensions.width,
+                    this.dvdDimensions.height, HudLook.alpha(this.dvdColor, 0.8F)));
         }
     }
 

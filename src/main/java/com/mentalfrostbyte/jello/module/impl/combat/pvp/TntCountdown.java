@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
@@ -7,12 +8,10 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.phys.Vec3;
-import org.newdawn.slick.TrueTypeFont;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
@@ -68,11 +67,15 @@ public class TntCountdown extends Module {
 
     @EventTarget
     public void onRender2D(EventRender2DCustom event) {
-        TrueTypeFont font = ResourceRegistry.JelloLightFont20;
-        int color = this.parseSettingValueToIntBySettingName("Color");
-        for (Label label : this.labels) {
-            RenderUtil.drawString(font, label.x() - font.getWidth(label.text()) / 2.0F, label.y() - font.getHeight(label.text()) / 2.0F,
-                    label.text(), color);
+        if (this.labels.isEmpty()) {
+            return;
         }
+        int color = this.parseSettingValueToIntBySettingName("Color");
+        HudUx.frame(() -> {
+            for (Label label : this.labels) {
+                HudUx.text(HudUx.LIGHT20, label.x() - HudUx.width(HudUx.LIGHT20, label.text()) / 2.0F,
+                        label.y() - HudUx.height(HudUx.LIGHT20) / 2.0F, label.text(), color);
+            }
+        });
     }
 }

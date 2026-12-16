@@ -1,15 +1,14 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.managers.MusicManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.awt.Color;
@@ -63,9 +62,11 @@ public class MusicParticles extends Module {
 
                 this.updateParticles(particleCount);
 
-                for (MusicParticle particle : this.particles) {
-                    particle.render();
-                }
+                HudUx.frame(() -> {
+                    for (MusicParticle particle : this.particles) {
+                        particle.render();
+                    }
+                });
             }
 
             this.lastRenderTime = System.nanoTime();
@@ -115,14 +116,14 @@ public class MusicParticles extends Module {
                 alpha = this.lifeProgress / 0.1F;
             }
 
-            GL11.glPushMatrix();
-            GL11.glTranslatef((float) (HudState.width() / 2), (float) (HudState.height() / 2), 0.0F);
-            GL11.glScalef(scale, scale, 1.0F);
-            GL11.glTranslatef((float) (-HudState.width() / 2), (float) (-HudState.height() / 2), 0.0F);
             int color = Color.getHSBColor((float) (System.currentTimeMillis() % 4000L) / 4000.0F, 0.3F, 1.0F).getRGB();
-            float size = 60.0F * this.sizeFactor;
-            RenderUtil.drawImage((float) this.startX - size / 2.0F, (float) this.startY - size / 2.0F, size, size, Resources.particlePNG, RenderUtil2.applyAlpha(color, alpha * 0.9F));
-            GL11.glPopMatrix();
+            // drifting outward: the particle's place and size scale about the screen's centre
+            int centreX = HudState.width() / 2;
+            int centreY = HudState.height() / 2;
+            float size = 60.0F * this.sizeFactor * scale;
+            float x = centreX + (this.startX - centreX) * scale;
+            float y = centreY + (this.startY - centreY) * scale;
+            HudUx.image(Resources.particlePNG, x - size / 2.0F, y - size / 2.0F, size, size, HudLook.alpha(color, alpha * 0.9F));
         }
 
         public boolean isExpired() {
