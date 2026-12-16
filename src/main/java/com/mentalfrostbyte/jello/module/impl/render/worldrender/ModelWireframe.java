@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render.worldrender;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.mixin.worldrender.LivingEntityRendererInvoker;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -17,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The edges of a living entity's model faces, posed as vanilla draws it this frame. 1.16 Shadow ESP got them by
  * re-rendering the entity with {@code glPolygonMode(GL_LINE)}; 26.x has no polygon mode, so the faces are collected
- * from {@code ModelPart.render} and drawn as {@code GL_LINES} (four edges per face, as polygon-mode quads).
+ * from {@code ModelPart.render} and handed out as line segments (four edges per face, as polygon-mode quads).
  * <p>
  * The base model only: render layers (armour, held items, cape) are not included.
  */
@@ -25,13 +24,19 @@ public final class ModelWireframe {
     private ModelWireframe() {
     }
 
+    /** One edge, camera-relative. */
+    @FunctionalInterface
+    public interface Edges {
+        void edge(float x0, float y0, float z0, float x1, float y1, float z1);
+    }
+
     /**
-     * Draws the wireframe with the current GL colour and line width, camera-relative (world mode).
+     * Passes every edge of the wireframe to {@code edges}.
      *
      * @return false when the entity has no living-entity model
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    public static boolean draw(LivingEntity entity, float partialTicks, Vec3 cam) {
+    public static boolean edges(LivingEntity entity, float partialTicks, Vec3 cam, Edges edges) {
         EntityRenderer renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
         if (!(renderer instanceof LivingEntityRenderer living)) {
             return false;
@@ -61,7 +66,7 @@ public final class ModelWireframe {
         model.setupAnim(state);
         FaceCollector faces = new FaceCollector();
         model.root().render(poseStack, faces, 0, 0);
-        faces.drawEdges();
+        faces.edges(edges);
         return true;
     }
 
@@ -82,18 +87,15 @@ public final class ModelWireframe {
             return this;
         }
 
-        void drawEdges() {
+        void edges(Edges edges) {
             float[] p = this.positions;
-            GL11.glBegin(GL11.GL_LINES);
             for (int face = 0; face + 4 <= this.count; face += 4) {
                 for (int i = 0; i < 4; i++) {
                     int a = (face + i) * 3;
                     int b = (face + (i + 1) % 4) * 3;
-                    GL11.glVertex3d(p[a], p[a + 1], p[a + 2]);
-                    GL11.glVertex3d(p[b], p[b + 1], p[b + 2]);
+                    edges.edge(p[a], p[a + 1], p[a + 2], p[b], p[b + 1], p[b + 2]);
                 }
             }
-            GL11.glEnd();
         }
 
         @Override

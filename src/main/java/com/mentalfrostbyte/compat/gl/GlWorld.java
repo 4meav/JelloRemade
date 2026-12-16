@@ -78,6 +78,8 @@ final class GlWorld {
         boolean entityMask;
         /** A mask clear instead of geometry: the value to clear to, or -1. */
         int clearValue;
+        /** Another renderer's passes instead of geometry ({@link #external}). */
+        @Nullable Runnable external;
         float[] data = new float[STRIDE * 96];
         int[] colors = new int[96];
         int count;
@@ -97,6 +99,7 @@ final class GlWorld {
         draw.maskKind = maskKind;
         draw.entityMask = entityMask;
         draw.clearValue = clearValue;
+        draw.external = null;
         draw.count = 0;
         draws.add(draw);
         return draw;
@@ -108,10 +111,17 @@ final class GlWorld {
             draw.pipeline = null;
             draw.view = null;
             draw.sampler = null;
+            draw.external = null;
         }
 
         draws.clear();
         drawsUsed = 0;
+    }
+
+    /** Runs {@code passes} (another renderer's render passes) between this frame's draws, in call order. */
+    static void external(Runnable passes) {
+        newDraw(null, null, null, SigmaPipelines.MASK_NONE, false, -1).external = passes;
+        current = null;
     }
 
     // ---------------------------------------------------------------- stencil emulation
@@ -232,6 +242,16 @@ final class GlWorld {
                     }
 
                     RenderSystem.getDevice().createCommandEncoder().clearColorTexture(maskTexture, new Vector4f(draw.clearValue));
+                    continue;
+                }
+
+                if (draw.external != null) {
+                    if (pass != null) {
+                        pass.close();
+                        pass = null;
+                    }
+
+                    draw.external.run();
                     continue;
                 }
 
@@ -480,7 +500,7 @@ final class GlWorld {
     }
 
     /** This frame's silhouettes, or the cleared stencil mask when vanilla drew none (no glowing entity in view). */
-    private static GpuTextureView currentSilhouettes() {
+    static GpuTextureView currentSilhouettes() {
         if (silhouetteView != null && silhouetteFrame == worldFrame
                 && silhouetteTexture.getWidth(0) == framebufferWidth && silhouetteTexture.getHeight(0) == framebufferHeight) {
             return silhouetteView;
