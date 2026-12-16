@@ -34,6 +34,8 @@ pub struct PlayJob {
     pub server: Option<String>,
     /// Extra Java arguments of the launcher's own (where the mod finds Jello Network's settings).
     pub jvm_args: Vec<String>,
+    /// Extra game arguments of the launcher's own (`--jello-show-whats-new`).
+    pub game_args: Vec<String>,
     /// Signalled when cloud sync has pulled this PC's newer files.
     pub synced: Option<tokio::sync::oneshot::Receiver<()>>,
 }
@@ -343,6 +345,7 @@ async fn run(mut job: PlayJob, out: &Out, mut cmds: UnboundedReceiver<Cmd>) -> R
     ls.extra_jvm_args = args.split_whitespace().map(String::from).collect();
     ls.extra_jvm_args.extend(job.jvm_args.iter().cloned());
     ls.quick_play_server = job.server.clone();
+    ls.extra_game_args.extend(job.game_args.iter().cloned());
     match job.settings.game.window_mode {
         WindowMode::FullScreen => ls.extra_game_args.push("--fullscreen".into()),
         WindowMode::Window => {

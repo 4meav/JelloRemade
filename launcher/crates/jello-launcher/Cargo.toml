@@ -1,6 +1,6 @@
 [package]
 name = "jello-launcher"
-version = "0.1.0"
+version = "6.0.0"
 edition = "2024"
 publish = false
 description = "Jello Launcher app: screens built on jello-ui"
@@ -32,3 +32,7 @@ ring = "0.17"
 sha1 = "0.10"
 base64 = "0.22"
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+
+# The update helper waits for the old launcher's process to end (already in the lock file through jello-ui).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }

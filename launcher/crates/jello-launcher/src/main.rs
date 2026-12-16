@@ -13,6 +13,7 @@ mod launcher;
 mod mojang;
 mod network;
 mod screens;
+mod selfupdate;
 mod shell;
 mod skin_view;
 mod shotload;
@@ -23,11 +24,14 @@ use anyhow::{Context, Result, bail};
 use jello_ui::{Config, Key, Platform, SnapEvent};
 use launcher::{Launcher, Screen};
 
-const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs] [--demo name] [--autoupdate]
-jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
+const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync|trust] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs] [--demo name] [--autoupdate]
+jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync|trust> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
   extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right|esc|escape  --wait secs  --drop file.png  --drag x0,y0,x1,y1
   JELLO_NETWORK_MOCK=1 fills the Jello Network screens and Media with sample data (=join: not joined yet).
-  --demo update-available|update-current|update-checking|update-downloading|update-downloaded|update-error|update-download-error (Updates screen state)";
+  --demo update-checking|update-available|update-downloading|update-ready|update-installing|update-current|update-offline|update-bad|update-rolledback|first-start|play-update|play-waiting (sample update states)
+  JELLO_FAKE_UPDATE=available|current|offline|baddownload: sample update source. JELLO_UPDATE_API=http://127.0.0.1:<port>: a local fake release.
+  JELLO_DEV_AUTOQUIT=secs closes the window after that long; JELLO_UPDATE_FAIL_START=1 makes a new launcher on trial never report (rollback test).
+  Internal: --apply-update <pid> <new exe> <target> <updates dir> <version> [--no-start] (the update helper), --update-probe";
 
 fn xy(v: &str) -> Result<(f32, f32)> {
     let (x, y) = v.split_once(',').context("expected x,y")?;
@@ -36,7 +40,16 @@ fn xy(v: &str) -> Result<(f32, f32)> {
 
 fn main() -> Result<()> {
     jello_ui::platform::attach_parent_console();
-    let mut args = std::env::args().skip(1);
+    let all: Vec<String> = std::env::args().skip(1).collect();
+    // the update helper and the probe run without a window
+    if all.first().map(String::as_str) == Some("--apply-update") {
+        std::process::exit(selfupdate::run_helper(&all[1..]));
+    }
+    if all.first().map(String::as_str) == Some("--update-probe") {
+        selfupdate::report_started();
+        return Ok(());
+    }
+    let mut args = all.into_iter();
     let mut snapshot: Option<(String, String)> = None;
     let (mut size, mut scale) = ((1280u32, 800u32), 1.0f32);
     let mut platform = jello_ui::app::default_platform();
@@ -129,7 +142,7 @@ fn main() -> Result<()> {
         let s = Screen::parse(&screen).with_context(|| format!("unknown screen {screen}"))?;
         let mut l = Launcher::new(s, dev_nav.unwrap_or(false), true);
         if let Some(d) = &demo
-            && !l.updates.demo(d)
+            && !l.demo_update(d)
         {
             bail!("unknown --demo {d}");
         }
@@ -143,12 +156,21 @@ fn main() -> Result<()> {
         l.enter_sign_in(Screen::Home);
     }
     if let Some(d) = &demo
-        && !l.updates.demo(d)
+        && !l.demo_update(d)
     {
         bail!("unknown --demo {d}");
     }
     l.autoplay = autoplay;
     l.autoupdate = autoupdate;
     l.autokill = autokill;
-    jello_ui::run(cfg, l)
+    let on_quit = l.updates.on_quit.clone();
+    let updates_dir = l.updates.dir.clone();
+    let r = jello_ui::run(cfg, l);
+    // quitting with an update ready installs it (without starting the launcher again)
+    if let Some((file, version)) = on_quit.lock().ok().and_then(|mut q| q.take())
+        && let Err(e) = selfupdate::start(&updates_dir, &file, &version, false)
+    {
+        eprintln!("update: could not start the helper on quit: {e}");
+    }
+    r
 }

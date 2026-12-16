@@ -59,7 +59,7 @@ fn settings_defaults_match_the_mock() {
     assert_eq!(s.java.custom_path, None);
     assert_eq!(s.java.args, "");
     assert_eq!(s.updates.channel, UpdateChannel::Stable);
-    assert!(s.updates.background);
+    assert!(s.updates.auto_update);
 }
 
 #[test]
