@@ -5,8 +5,8 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.Checkbox;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * The Jello check as Jello Settings draws it: the ClickGUI's {@link Checkbox} (same animation, click and handlers), but
@@ -58,7 +58,7 @@ final class JelloCheck extends Checkbox {
             GL11.glTranslatef(cx, cy, 0.0F);
             GL11.glScalef(scale, scale, 0.0F);
             GL11.glTranslatef(-cx, -cy, 0.0F);
-            RenderUtil.drawImage(this.xA, this.yA, size, size, Resources.checkPNG, RenderUtil2.applyAlpha(UxRender.WHITE, on * alpha));
+            GuiUx.image(this.xA, this.yA, size, size, Resources.checkPNG, RenderUtil2.applyAlpha(UxRender.WHITE, on * alpha));
             GL11.glPopMatrix();
         }
     }

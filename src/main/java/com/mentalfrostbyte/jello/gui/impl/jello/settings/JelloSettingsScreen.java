@@ -37,6 +37,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 import org.newdawn.slick.TrueTypeFont;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Jello Settings (lane C2), from the main menu's sliders button: client UI preferences only, never modules. Laid out
@@ -306,8 +307,8 @@ public class JelloSettingsScreen extends Screen {
         Category performance = this.category("Performance", "Speed-up mods that come with Jello. Changes need a restart.");
         this.performance = performance;
         int besideRoom = this.contentRight - this.contentX - this.statsWidth() - this.textGap;
-        this.statsBeside = this.descriptionFont.getWidth(performance.description) <= besideRoom
-                && this.headingFont.getWidth(performance.name) <= besideRoom;
+        this.statsBeside = GuiUx.width(this.descriptionFont, performance.description) <= besideRoom
+                && GuiUx.width(this.headingFont, performance.name) <= besideRoom;
         if (!this.statsBeside) {
             performance.rows.add(new Row(Kind.STATS, "", ""));
         }
@@ -497,12 +498,12 @@ public class JelloSettingsScreen extends Screen {
 
     /** {@code text} cut to {@code width} with "..."; the same string when it fits. */
     private static String fit(TrueTypeFont font, String text, int width) {
-        if (font.getWidth(text) <= width) {
+        if (GuiUx.width(font, text) <= width) {
             return text;
         }
-        int dots = font.getWidth("...");
+        int dots = GuiUx.width(font, "...");
         int end = text.length();
-        while (end > 0 && font.getWidth(text.substring(0, end)) + dots > width) {
+        while (end > 0 && GuiUx.width(font, text.substring(0, end)) + dots > width) {
             end--;
         }
         return text.substring(0, end).stripTrailing() + "...";
@@ -522,7 +523,7 @@ public class JelloSettingsScreen extends Screen {
     private static final String[] STATS_WIDEST = {"999", "9,999 MB", "99.9 s"};
 
     private int statsColumn(int i) {
-        return Math.max(this.statsFont.getWidth(STATS_WIDEST[i]), this.sublineFont.getWidth(STATS_CAPTIONS[i]));
+        return Math.max(GuiUx.width(this.statsFont, STATS_WIDEST[i]), GuiUx.width(this.sublineFont, STATS_CAPTIONS[i]));
     }
 
     private int statsWidth() {
@@ -864,12 +865,12 @@ public class JelloSettingsScreen extends Screen {
     public void draw(float partialTicks) {
         this.drawBackground();
         String esc = "Esc to close";
-        int escW = this.subtitleFont.getWidth(esc);
-        RenderUtil.drawString(this.titleFont, this.cardX, this.cardY - this.titleUp,
+        int escW = GuiUx.width(this.subtitleFont, esc);
+        GuiUx.text(this.titleFont, this.cardX, this.cardY - this.titleUp,
                 fit(this.titleFont, "Jello Settings", this.cardW - escW - this.textGap), WHITE);
-        RenderUtil.drawString(this.subtitleFont, this.cardX + this.m(2, 3), this.cardY - this.subtitleUp,
+        GuiUx.text(this.subtitleFont, this.cardX + this.m(2, 3), this.cardY - this.subtitleUp,
                 fit(this.subtitleFont, "How the client looks and behaves. Modules stay in the Click GUI.", this.cardW), UxRender.alpha(WHITE, 0.9F));
-        RenderUtil.drawString(this.subtitleFont, this.cardX + this.cardW - escW, this.cardY - this.escUp, esc, UxRender.alpha(WHITE, 0.8F));
+        GuiUx.text(this.subtitleFont, this.cardX + this.cardW - escW, this.cardY - this.escUp, esc, UxRender.alpha(WHITE, 0.8F));
 
         // The card: grey column on the left, white content on the right.
         UxRender.shadow(this.cardX, this.cardY, this.cardW, this.cardH, this.cardR, this.m(18, 30), this.m(5, 8), 0.16F);
@@ -896,9 +897,9 @@ public class JelloSettingsScreen extends Screen {
         }
         boolean stats = category == this.performance && this.statsBeside;
         int headWidth = stats ? width - this.statsWidth() - this.textGap : width;
-        RenderUtil.drawString(this.headingFont, this.contentX, this.cardY + this.headingY + dy, fit(this.headingFont, category.name, headWidth),
+        GuiUx.text(this.headingFont, this.contentX, this.cardY + this.headingY + dy, fit(this.headingFont, category.name, headWidth),
                 UxRender.alpha(INK, alpha));
-        RenderUtil.drawString(this.descriptionFont, this.contentX, this.cardY + this.descriptionY + dy,
+        GuiUx.text(this.descriptionFont, this.contentX, this.cardY + this.descriptionY + dy,
                 fit(this.descriptionFont, category.description, headWidth), UxRender.alpha(SUB, alpha));
         if (stats) {
             this.drawStats(this.contentRight - this.statsWidth(), this.cardY + this.headingY + dy, alpha);
@@ -917,9 +918,9 @@ public class JelloSettingsScreen extends Screen {
         if (category.resettable) {
             String reset = "Reset to defaults";
             this.resetX2 = this.contentRight;
-            this.resetX1 = this.contentRight - this.linkFont.getWidth(reset);
+            this.resetX1 = this.contentRight - GuiUx.width(this.linkFont, reset);
             this.resetY = this.cardY + this.cardH - this.resetUp;
-            RenderUtil.drawString(this.linkFont, this.resetX1, this.resetY, reset,
+            GuiUx.text(this.linkFont, this.resetX1, this.resetY, reset,
                     UxRender.alpha(this.linkColor(this.resetX1, this.resetX2, this.resetY), alpha));
         } else {
             this.resetY = -1;
@@ -942,8 +943,8 @@ public class JelloSettingsScreen extends Screen {
                 launch < 0L ? "-" : String.format(Locale.ROOT, "%.1f s", launch / 1000.0)};
         int cx = x + this.statsPadX;
         for (int i = 0; i < values.length; i++) {
-            RenderUtil.drawString(this.statsFont, cx, y + this.statsPadY, values[i], UxRender.alpha(i == 0 ? ACCENT : INK, alpha));
-            RenderUtil.drawString(this.sublineFont, cx, y + this.statsPadY + this.statsCaptionY, STATS_CAPTIONS[i], UxRender.alpha(SUB, alpha));
+            GuiUx.text(this.statsFont, cx, y + this.statsPadY, values[i], UxRender.alpha(i == 0 ? ACCENT : INK, alpha));
+            GuiUx.text(this.sublineFont, cx, y + this.statsPadY + this.statsCaptionY, STATS_CAPTIONS[i], UxRender.alpha(SUB, alpha));
             cx += this.statsColumn(i) + this.statsGap;
         }
     }
@@ -961,9 +962,9 @@ public class JelloSettingsScreen extends Screen {
         String link = "Restart now";
         int textY = top + (this.barH - this.linkFont.getHeight()) / 2;
         this.restartX2 = this.contentRight - this.barPadX;
-        this.restartX1 = this.restartX2 - this.linkFont.getWidth(link);
+        this.restartX1 = this.restartX2 - GuiUx.width(this.linkFont, link);
         this.restartY = textY;
-        RenderUtil.drawString(this.linkFont, this.restartX1, textY, link, UxRender.alpha(this.linkColor(this.restartX1, this.restartX2, textY), alpha));
+        GuiUx.text(this.linkFont, this.restartX1, textY, link, UxRender.alpha(this.linkColor(this.restartX1, this.restartX2, textY), alpha));
         String message;
         if (pending.size() == 1) {
             PerformanceMods.Mod mod = pending.getFirst();
@@ -975,7 +976,7 @@ public class JelloSettingsScreen extends Screen {
             }
             message = names + " change after a restart.";
         }
-        RenderUtil.drawString(this.linkFont, x + this.barPadX, textY, fit(this.linkFont, message, this.restartX1 - this.textGap - x - this.barPadX),
+        GuiUx.text(this.linkFont, x + this.barPadX, textY, fit(this.linkFont, message, this.restartX1 - this.textGap - x - this.barPadX),
                 UxRender.alpha(BAR_INK, alpha));
     }
 
@@ -990,8 +991,8 @@ public class JelloSettingsScreen extends Screen {
             right -= this.check + this.textGap;
         } else if (mod != null && PerformanceMods.loaded(mod)) {
             String always = "Always on";
-            right -= this.linkFont.getWidth(always);
-            RenderUtil.drawString(this.linkFont, right, sideTop, always, UxRender.alpha(SUB, alpha));
+            right -= GuiUx.width(this.linkFont, always);
+            GuiUx.text(this.linkFont, right, sideTop, always, UxRender.alpha(SUB, alpha));
             right -= this.textGap;
         }
         String status;
@@ -1009,8 +1010,8 @@ public class JelloSettingsScreen extends Screen {
             status = "Off";
             color = SUB;
         }
-        int statusX = right - this.linkFont.getWidth(status);
-        RenderUtil.drawString(this.linkFont, statusX, sideTop, status, UxRender.alpha(color, alpha));
+        int statusX = right - GuiUx.width(this.linkFont, status);
+        GuiUx.text(this.linkFont, statusX, sideTop, status, UxRender.alpha(color, alpha));
         return statusX;
     }
 
@@ -1026,13 +1027,13 @@ public class JelloSettingsScreen extends Screen {
             } else if (over) {
                 UxRender.rect(this.cardX, top, this.columnW, this.categoryH, 0x0A000000);
             }
-            RenderUtil.drawString(this.categoryFont, this.cardX + this.categoryTextX, top + (this.categoryH - this.categoryFont.getHeight()) / 2.0F,
+            GuiUx.text(this.categoryFont, this.cardX + this.categoryTextX, top + (this.categoryH - this.categoryFont.getHeight()) / 2.0F,
                     fit(this.categoryFont, this.categories.get(i).name, textWidth), selected ? WHITE : CATEGORY_INK);
         }
         int bottom = this.cardY + this.cardH;
-        RenderUtil.drawString(this.footerFont, this.cardX + this.categoryTextX, bottom - this.footerUp1,
+        GuiUx.text(this.footerFont, this.cardX + this.categoryTextX, bottom - this.footerUp1,
                 fit(this.footerFont, this.footerVersion, textWidth), SUB);
-        RenderUtil.drawString(this.footerFont, this.cardX + this.categoryTextX, bottom - this.footerUp2, "Saved automatically", SUB);
+        GuiUx.text(this.footerFont, this.cardX + this.categoryTextX, bottom - this.footerUp2, "Saved automatically", SUB);
     }
 
     /**
@@ -1044,9 +1045,9 @@ public class JelloSettingsScreen extends Screen {
         int x = this.contentX;
         int width = this.contentRight - x;
         switch (row.kind) {
-            case HEADER -> RenderUtil.drawString(this.sublineFont, x, top + this.headerTextY, fit(this.sublineFont, row.label, width),
+            case HEADER -> GuiUx.text(this.sublineFont, x, top + this.headerTextY, fit(this.sublineFont, row.label, width),
                     UxRender.alpha(SUB, alpha));
-            case NOTE -> RenderUtil.drawString(this.sublineFont, x, top + this.noteTextY, fit(this.sublineFont, row.label, width),
+            case NOTE -> GuiUx.text(this.sublineFont, x, top + this.noteTextY, fit(this.sublineFont, row.label, width),
                     UxRender.alpha(SUB, alpha));
             case STATS -> this.drawStats(x, top, alpha);
             default -> {
@@ -1065,8 +1066,8 @@ public class JelloSettingsScreen extends Screen {
                     this.drawLink(row, this.contentRight, sideTop, alpha, sideInView);
                     right = row.linkX1 - this.textGap;
                 } else if (row.kind == Kind.INFO) {
-                    int valueX = this.contentRight - this.linkFont.getWidth(row.value);
-                    RenderUtil.drawString(this.linkFont, valueX, sideTop, row.value, UxRender.alpha(SUB, alpha));
+                    int valueX = this.contentRight - GuiUx.width(this.linkFont, row.value);
+                    GuiUx.text(this.linkFont, valueX, sideTop, row.value, UxRender.alpha(SUB, alpha));
                     right = valueX - this.textGap;
                 }
                 int textX = x;
@@ -1079,20 +1080,20 @@ public class JelloSettingsScreen extends Screen {
                     subTop = top + this.thumbSubY;
                 }
                 String label = fit(this.labelFont, row.label, right - textX);
-                RenderUtil.drawString(this.labelFont, textX, labelTop, label, UxRender.alpha(INK, alpha));
+                GuiUx.text(this.labelFont, textX, labelTop, label, UxRender.alpha(INK, alpha));
                 if (row.mod != null) {
                     // The version and authors of the copy that runs, small and grey after the name.
                     PerformanceMods.Mod mod = row.mod;
-                    int versionX = textX + this.labelFont.getWidth(label) + this.versionGap;
+                    int versionX = textX + GuiUx.width(this.labelFont, label) + this.versionGap;
                     String version = PerformanceMods.version(mod) + " by " + PerformanceMods.authors(mod)
                             + (PerformanceMods.userCopy(mod) ? "  ·  your copy" : "");
                     if (versionX < right) {
-                        RenderUtil.drawString(this.sublineFont, versionX, labelTop + (this.labelFont.getHeight() - this.sublineFont.getHeight()) * 0.7F,
+                        GuiUx.text(this.sublineFont, versionX, labelTop + (this.labelFont.getHeight() - this.sublineFont.getHeight()) * 0.7F,
                                 fit(this.sublineFont, version, right - versionX), UxRender.alpha(SUB, alpha));
                     }
                 }
                 String sub = on || row.kind == Kind.MOD ? row.sub : OFF_SUB;
-                RenderUtil.drawString(this.sublineFont, textX, subTop, fit(this.sublineFont, sub, right - textX), UxRender.alpha(SUB, alpha));
+                GuiUx.text(this.sublineFont, textX, subTop, fit(this.sublineFont, sub, right - textX), UxRender.alpha(SUB, alpha));
                 if (row.box != null) {
                     int checkTop = this.cardY + row.checkY + dy;
                     int middle = checkTop + this.check / 2;
@@ -1110,18 +1111,18 @@ public class JelloSettingsScreen extends Screen {
     /** The Spotlight key as a key cap, then "Change" (opens the Keybind Manager); returns the cap's left edge. */
     private int drawKeyRow(Row row, int top, float alpha, boolean inView) {
         this.drawLink(row, this.contentRight, top + this.sideY, alpha, inView);
-        int capW = this.sublineFont.getWidth(this.spotlightKey) + this.capPad;
+        int capW = GuiUx.width(this.sublineFont, this.spotlightKey) + this.capPad;
         int capX = row.linkX1 - this.capGap - capW;
         UxRender.round(capX, top + this.capY, capW, this.capH, this.capR, UxRender.alpha(KEYCAP, alpha));
-        RenderUtil.drawString(this.sublineFont, capX + this.capTextX, top + this.capTextY, this.spotlightKey, UxRender.alpha(INK, alpha));
+        GuiUx.text(this.sublineFont, capX + this.capTextX, top + this.capTextY, this.spotlightKey, UxRender.alpha(INK, alpha));
         return capX;
     }
 
     private void drawLink(Row row, int right, int y, float alpha, boolean inView) {
         row.linkX2 = right;
-        row.linkX1 = right - this.linkFont.getWidth(row.link);
+        row.linkX1 = right - GuiUx.width(this.linkFont, row.link);
         row.linkY = inView ? y : -1;
-        RenderUtil.drawString(this.linkFont, row.linkX1, y, row.link, UxRender.alpha(this.linkColor(row.linkX1, row.linkX2, y), alpha));
+        GuiUx.text(this.linkFont, row.linkX1, y, row.link, UxRender.alpha(this.linkColor(row.linkX1, row.linkX2, y), alpha));
     }
 
     private int linkColor(int x1, int x2, int y) {
@@ -1180,6 +1181,6 @@ public class JelloSettingsScreen extends Screen {
         }
         this.bgX += (targetX - this.bgX) * 0.5F;
         this.bgY += (targetY - this.bgY) * 0.5F;
-        RenderUtil.drawImage((int) this.bgX, (int) this.bgY, w * 2, h + 114, Resources.panoramaPNG);
+        GuiUx.image((int) this.bgX, (int) this.bgY, w * 2, h + 114, Resources.panoramaPNG);
     }
 }
