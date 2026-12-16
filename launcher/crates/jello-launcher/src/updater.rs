@@ -80,7 +80,7 @@ pub fn jello6_notes() -> Vec<Note> {
     let n = |t: &str, b: &str| Note { title: t.into(), body: b.into() };
     vec![
         n("Jello Atlas", "A full-screen map, a better minimap and markers in the game."),
-        n("Jello Network", "Friends, parties and cosmetics. Optional, off until you join."),
+        n("Jello Orbit", "Friends, parties and cosmetics. Optional, off until you join."),
         n("Jello Studio", "Instant replay, an editor and video export."),
         n("A new look", "Pick the classic Jello 5 look or the new Jello 6 look."),
     ]

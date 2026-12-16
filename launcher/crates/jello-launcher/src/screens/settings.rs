@@ -128,7 +128,7 @@ fn rows(l: &Launcher, tab: usize, downloaded: Option<u64>) -> Vec<Row> {
                 row("trust", "How updates stay safe", "Where files come from, how they are checked and what is never touched.", Kind::Button("Read")),
             ]
         }
-        5 if !l.net.joined() => vec![row("netjoin", "Jello Network", "Friends, parties, one-click join and cloud sync. Optional.", Kind::Button("Join"))],
+        5 if !l.net.joined() => vec![row("netjoin", "Jello Orbit", "Friends, parties, one-click join and cloud sync. Optional.", Kind::Button("Join"))],
         5 => {
             let p = l.net.state.cfg.privacy;
             let delete = if l.settings_ui.confirm_delete { "Click again to delete" } else { "Delete" };
@@ -139,7 +139,7 @@ fn rows(l: &Launcher, tab: usize, downloaded: Option<u64>) -> Vec<Row> {
                 row("n-cosmetics", "Show my cosmetics to Jello users", "Everyone else sees your normal skin.", Kind::Toggle(p.show_cosmetics)),
                 row("n-sync", "Cloud sync", "Settings, keybinds, HUD layouts and waypoints between PCs.", Kind::Toggle(l.net.state.cfg.sync.enabled)),
                 row("n-data", "Your data", "A copy of everything, or delete your account and all of it.", Kind::Two([("n-export", "Download"), ("n-delete", delete)])),
-                row("n-leave", "Leave Jello Network", "Signs this PC out. Your friends list stays for next time.", Kind::Button("Leave")),
+                row("n-leave", "Leave Jello Orbit", "Signs this PC out. Your friends list stays for next time.", Kind::Button("Leave")),
             ]
         }
         _ => vec![
@@ -176,7 +176,7 @@ fn apply_network(l: &mut Launcher, key: &str, c: Change) -> Option<Screen> {
             return None;
         }
         ("n-export", Change::Click) => {
-            let to = l.paths.root().join("exports").join(format!("jello-network-{}.zip", crate::timefmt::day_number(crate::timefmt::now_ms())));
+            let to = l.paths.root().join("exports").join(format!("jello-orbit-{}.zip", crate::timefmt::day_number(crate::timefmt::now_ms())));
             l.net.send(Cmd::Export(to));
             return None;
         }

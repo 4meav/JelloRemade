@@ -167,7 +167,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         widgets::scroll_view(ui, Id::new("friends.list"), area, content, |ui, off| {
             let mut y = area.y - off;
             if s.friends.friends.is_empty() && s.friends.incoming.is_empty() {
-                ui.text(Rect::new(x, y + 8.0, w, 60.0), "No friends yet. Add someone by their Minecraft name; they need to have joined Jello Network.", &TextStyle::new(14.0, paper::muted()).line(20.0).wrap().top());
+                ui.text(Rect::new(x, y + 8.0, w, 60.0), "No friends yet. Add someone by their Minecraft name; they need to have joined Jello Orbit.", &TextStyle::new(14.0, paper::muted()).line(20.0).wrap().top());
             }
             if !s.friends.incoming.is_empty() {
                 paper::heading(ui, Rect::new(x, y, w, 16.0), &format!("FRIEND REQUESTS · {}", s.friends.incoming.len()));

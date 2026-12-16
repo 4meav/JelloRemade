@@ -51,7 +51,7 @@ pub fn note_tile(title: &str, i: usize) -> usize {
     let t = title.to_ascii_lowercase();
     if t.contains("atlas") || t.contains("map") {
         0
-    } else if t.contains("network") || t.contains("friend") || t.contains("part") {
+    } else if t.contains("orbit") || t.contains("network") || t.contains("friend") || t.contains("part") {
         1
     } else if t.contains("studio") || t.contains("replay") || t.contains("video") {
         2

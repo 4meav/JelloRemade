@@ -38,7 +38,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
         let w = r.right() - pad - x;
         let y = r.y + 30.0;
         ui.text(Rect::new(x, y, w, 32.0), "Choose what you share", &TextStyle::new(26.0, paper::ink()).weight(300).ellipsis());
-        ui.text(Rect::new(x, y + 36.0, w, 20.0), "Change any of these later in Settings, Network.", &TextStyle::new(14.0, paper::muted()).ellipsis());
+        ui.text(Rect::new(x, y + 36.0, w, 20.0), "Change any of these later in Settings, Orbit.", &TextStyle::new(14.0, paper::muted()).ellipsis());
         chip(l, ui, x + w, y, w, &s.account, &s.name);
 
         let bottom = r.bottom() - 28.0 - 48.0;
@@ -93,7 +93,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
             let boxr = Rect::new(x, y, w, stores_h);
             ui.rect(boxr, &BoxStyle::solid(Color::WHITE).radius(12.0).border(1.0, Color::hex(0xe1e5eb)));
             let cols = [
-                ("JELLO NETWORK STORES", ["Your Minecraft name and UUID", "Your friends and these choices", "Synced files, only if sync is on"]),
+                ("JELLO ORBIT STORES", ["Your Minecraft name and UUID", "Your friends and these choices", "Synced files, only if sync is on"]),
                 ("IT NEVER STORES", ["Passwords or Microsoft tokens", "Chat from servers you play on", "Coordinates, except to your party"]),
             ];
             for (c, (head, lines)) in cols.iter().enumerate() {
@@ -108,8 +108,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
         });
 
         // buttons
-        let label = if s.joining { "Joining…" } else { "Join Jello Network" };
-        let jw = paper::pill_width(ui, "Join Jello Network", 16.0, 28.0);
+        let label = if s.joining { "Joining…" } else { "Join Jello Orbit" };
+        let jw = paper::pill_width(ui, "Join Jello Orbit", 16.0, 28.0);
         let jr = Rect::new(x, bottom, jw, 48.0);
         ui.rect(jr, &BoxStyle::solid(paper::blue()).radius(24.0).shadow(8.0, 22.0, Color::rgba(27, 116, 214, 0.32)));
         join = paper::pill(ui, Id::new("join.go"), jr, label, 16.0, Pill::Primary, !s.joining);
@@ -136,7 +136,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
         if l.net.state.account.is_some() {
             l.net.send(Cmd::Join);
         } else if l.dev_offline.is_some() {
-            l.show_toast("Jello Network needs a Microsoft account.");
+            l.show_toast("Jello Orbit needs a Microsoft account.");
         } else {
             l.enter_sign_in(l.screen);
             go = Some(Screen::SignIn);
@@ -212,7 +212,7 @@ fn left(l: &mut Launcher, ui: &mut Ui, c: Rect, account: &Option<String>, name: 
         l.faces.draw(ui, Rect::new(ax + 202.0, y + 76.0, 44.0, 44.0), 11.0, "art-3", "KaitoDev");
         y += 132.0 + 16.0;
     }
-    ui.text(Rect::new(x, y, w, 36.0), "Join Jello Network", &TextStyle::new(if w >= 250.0 { 30.0 } else { 24.0 }, paper::ink()).weight(300));
+    ui.text(Rect::new(x, y, w, 36.0), "Join Jello Orbit", &TextStyle::new(if w >= 250.0 { 30.0 } else { 24.0 }, paper::ink()).weight(300));
     y += 52.0;
     let body = TextStyle::new(15.0, paper::ink2()).line(22.0).wrap().top();
     let intro = "Friends, parties, one-click join, cloud sync and cosmetics other Jello users can see. Optional. Jello works the same without it.";
@@ -230,8 +230,8 @@ fn left(l: &mut Launcher, ui: &mut Ui, c: Rect, account: &Option<String>, name: 
     let who = if account.is_some() { name } else { "your account" };
     let steps = [
         format!("Jello asks Mojang's session server to vouch for {who}, with a one-time code."),
-        "Jello Network checks Mojang's answer. That is all it learns.".to_string(),
-        "You get a short-lived Jello session. No password, no token stored.".to_string(),
+        "Jello Orbit checks Mojang's answer. That is all it learns.".to_string(),
+        "You get a short-lived Jello session. The key that renews it stays in this PC's credential store; no password is kept.".to_string(),
     ];
     let st = TextStyle::new(14.0, paper::ink2()).line(20.0).wrap().top();
     let heights = steps.each_ref().map(|t| ui.text_height(t, &st, w - 36.0).1);

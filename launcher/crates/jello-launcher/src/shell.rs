@@ -88,6 +88,15 @@ pub struct SidebarOpts<'a> {
     pub data: &'a SidebarData,
 }
 
+/// A nav row's label by its number.
+fn nav_name(i: usize) -> &'static str {
+    match i {
+        0..5 => data::NAV[i],
+        5 => "Logs",
+        _ => data::NAV_NETWORK.get(i - data::NAV_NETWORK_FIRST).copied().unwrap_or(""),
+    }
+}
+
 /// The glass sidebar. Returns the nav row or profile row that was clicked, if any.
 pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts, mut head: impl FnMut(&mut Ui, Rect) -> bool) -> SidebarClick {
     let sz = ui.size();
@@ -106,35 +115,34 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts, mut head: impl FnMut(&m
             ui.text(Rect::new(x + 32.0, y, w, 16.0), "Jello Launcher", &TextStyle::new(12.0, Color::white(0.78)));
             y += 36.0;
         }
-        let n = if o.dev_nav { 6 } else { 5 };
-        let names: Vec<&str> = data::NAV.iter().copied().chain(std::iter::once("Logs")).collect();
-        for i in 0..n {
-            let r = Rect::new(x, y + i as f32 * 38.0, w, 38.0);
-            if widgets::nav_item(ui, Id::new("nav").with(i), r, &ic.nav[i], names[i], o.active == Some(i)) {
+        let top: Vec<usize> = data::NAV_TOP.iter().copied().chain(o.dev_nav.then_some(5)).collect();
+        for (k, &i) in top.iter().enumerate() {
+            let r = Rect::new(x, y + k as f32 * 38.0, w, 38.0);
+            if widgets::nav_item(ui, Id::new("nav").with(i), r, &ic.nav[i], nav_name(i), o.active == Some(i)) {
                 clicked.nav = Some(i);
             }
         }
-        y += n as f32 * 38.0;
+        y += top.len() as f32 * 38.0;
         let section = TextStyle::new(11.0, Color::white(0.62)).weight(600).spacing(0.6);
         // short windows close up the headings so the profiles keep some room
         let tight = rect.h < 700.0;
         let row_h = if tight { 34.0 } else { 38.0 };
         let gap = if tight { 8.0 } else { 18.0 };
-        ui.text(Rect::new(x + 12.0, y + gap, w, 15.0), "NETWORK", &section);
+        ui.text(Rect::new(x + 12.0, y + gap, w, 15.0), "ORBIT", &section);
         y += gap + 15.0 + 6.0;
-        for (k, name) in data::NAV_NETWORK.iter().enumerate() {
-            let i = data::NAV_NETWORK_FIRST + k;
+        for (k, &i) in data::NAV_ORBIT.iter().enumerate() {
             let r = Rect::new(x, y + k as f32 * row_h, w, row_h);
-            if widgets::nav_item(ui, Id::new("nav").with(i), r, &ic.network[k], name, o.active == Some(i)) {
+            let icon = if i >= data::NAV_NETWORK_FIRST { &ic.network[i - data::NAV_NETWORK_FIRST] } else { &ic.nav[i] };
+            if widgets::nav_item(ui, Id::new("nav").with(i), r, icon, nav_name(i), o.active == Some(i)) {
                 clicked.nav = Some(i);
             }
-            if k == 0 && o.data.friends_badge > 0 {
+            if i == data::NAV_NETWORK_FIRST && o.data.friends_badge > 0 {
                 let b = Rect::new(r.right() - 32.0, r.y + (row_h - 20.0) * 0.5, 20.0, 20.0);
                 ui.rect(b, &BoxStyle::solid(Color::hex(0x3d99f6)).radius(10.0));
                 ui.text(b, &o.data.friends_badge.min(99).to_string(), &TextStyle::new(11.0, WHITE).weight(600).align(Align::Center));
             }
         }
-        y += data::NAV_NETWORK.len() as f32 * row_h;
+        y += data::NAV_ORBIT.len() as f32 * row_h;
         ui.text(Rect::new(x + 12.0, y + gap, w, 15.0), "PROFILES", &section);
         y += gap + 15.0 + 8.0;
         let card_top = rect.bottom() - 17.0 - 55.0;
