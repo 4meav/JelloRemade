@@ -1,0 +1,79 @@
+# Jello Studio: clicks and types through the screens' controls (the UI 6 widget kit) with real input events.
+# Run like studio.txt, at 1920x1080 (the mouse positions below are window pixels at that size).
+mode jello
+mouse 0 0
+studio prefs
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /tp @s 6.5 72 -7.5 135 18
+sleep-real 12000
+run 6000
+frames 5
+sleep-real 8000
+studio save
+sleep-real 2000
+unpin
+studio library
+sleep-real 3000
+# the search box: click, type
+mouse 1385 229
+frames 3
+ui6 click
+frames 3
+ui6 type zzz
+sleep-real 800
+capture in-1-search
+ui6 key 42
+ui6 key 42
+ui6 key 42
+sleep-real 500
+ui6 key 41
+sleep-real 500
+# right click the replay: the kit's menu
+mouse 600 420
+frames 3
+ui6 click right
+sleep-real 1000
+capture in-2-menu
+mouse 650 480
+frames 3
+ui6 click
+sleep-real 1000
+ui6 type  renamed
+sleep-real 500
+capture in-3-rename
+mouse 1140 598
+frames 3
+ui6 click
+sleep-real 2000
+capture in-4-renamed
+# new project: the picker, closed with Escape
+mouse 1730 229
+frames 3
+ui6 click
+sleep-real 1000
+capture in-5-picker
+ui6 key 41
+sleep-real 1000
+# settings: a switch, a segment and a slider drag
+studio settings
+sleep-real 2000
+mouse 1066 431
+frames 3
+ui6 click
+sleep-real 500
+mouse 815 582
+frames 3
+ui6 click
+sleep-real 500
+mouse 894 507
+frames 3
+ui6 down
+frames 3
+mouse 970 507
+frames 5
+ui6 up
+sleep-real 800
+capture in-6-settings
+quit

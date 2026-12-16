@@ -5,7 +5,11 @@
 	"client": [
 		"ConnectionReplayMixin",
 		"PlayerReplayMixin",
-		"PacketDecoderMixin"
+		"PacketDecoderMixin",
+		"StudioCameraMixin",
+		"StudioWorldMixin",
+		"StudioTargetsAccessor",
+		"StudioLoopMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

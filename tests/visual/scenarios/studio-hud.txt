@@ -1,0 +1,43 @@
+# The instant replay pill and toast over the standard Jello 5.1 HUD (the modules jello-world.txt compares with), in both
+# styles, with and without a notification. Run at 1920x1080 GUI scale 2 and at 3840x2160 GUI scale 4.
+mode jello
+mouse 0 0
+studio prefs
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /tp @s 6.5 72 -7.5 135 18
+sleep-real 12000
+run 6000
+frames 30
+enable TabGUI
+enable ActiveMods
+enable KeyStrokes
+enable Compass
+enable Coords
+enable MiniMap
+enable Info HUD
+enable AutoRespawn
+enable ChatCleaner
+enable NoHurtCam
+cmd /tp @s 6.5 72 -7.5 135 8
+sleep-real 6000
+run 8000
+frames 5
+studio save
+sleep-real 700
+frames 2
+capture 1a-instant-replay
+notify Capture|Notification body text
+run 1500
+frames 3
+capture 1a-with-notification
+run 6000
+ui6 style 5
+sleep-real 500
+studio save
+sleep-real 700
+run 1500
+frames 3
+capture 1a-instant-replay-jello5
+quit

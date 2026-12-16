@@ -21,6 +21,7 @@ public final class SigmaMod implements ClientModInitializer {
 		CoreHooks.register();
 		Ui6.init();
 		com.mentalfrostbyte.jello.atlas.Atlas.init();
+		com.mentalfrostbyte.jello.studio.StudioEntry.init();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> Client.getInstance().shutdown());
 		if (Boolean.getBoolean("sigma.mixin.audit")) {
 			// Development check (-Dsigma.mixin.audit=true): loads every mixin target now, so an injection that no

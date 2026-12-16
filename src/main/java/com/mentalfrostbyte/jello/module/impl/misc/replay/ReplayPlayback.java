@@ -1,8 +1,10 @@
 package com.mentalfrostbyte.jello.module.impl.misc.replay;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.studio.buffer.InstantReplay;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
 import com.mojang.authlib.GameProfile;
+import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
@@ -30,6 +32,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.telemetry.TelemetryEventSender;
 import net.minecraft.client.telemetry.WorldSessionTelemetryManager;
 import net.minecraft.network.Connection;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.BundlePacket;
 import net.minecraft.network.protocol.Packet;
@@ -59,7 +62,10 @@ import net.minecraft.network.protocol.game.ClientboundSetCameraPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
 import net.minecraft.server.ServerLinks;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -119,10 +125,31 @@ public final class ReplayPlayback {
 
 	/** Opens a replay. Returns an error message, or null when playback started. Disconnects from any current world. */
 	public static @Nullable String start(Path file) {
-		return start(file, -1);
+		return start(file, -1, false);
 	}
 
-	private static @Nullable String start(Path file, int seekTarget) {
+	/**
+	 * Opens a replay for Studio, which drives it (pause, seek) and draws its own controls: no viewer keys or status bar.
+	 * Starts paused at {@code atMs}.
+	 */
+	public static @Nullable String startStudio(Path file, int atMs) {
+		String error = start(file, Math.max(0, atMs), true);
+		Session s = session;
+		if (error == null && s != null) {
+			s.paused = true;
+		}
+		return error;
+	}
+
+	/** Stops or resumes the clock (Studio drives it itself). */
+	public static void setPaused(boolean paused) {
+		Session s = session;
+		if (s != null) {
+			s.paused = paused;
+		}
+	}
+
+	private static @Nullable String start(Path file, int seekTarget, boolean studio) {
 		install();
 		Minecraft mc = Minecraft.getInstance();
 		ReplayFile.Reader reader;
@@ -147,6 +174,7 @@ public final class ReplayPlayback {
 		}
 
 		Session created = new Session(file, reader, duration);
+		created.studio = studio;
 		try {
 			created.open(mc);
 		} catch (RuntimeException e) {
@@ -216,7 +244,12 @@ public final class ReplayPlayback {
 		} else {
 			// Back in time: the world has to be rebuilt from the start.
 			Path file = s.file;
-			String error = start(file, target);
+			boolean paused = s.paused;
+			String error = start(file, target, s.studio);
+			Session restarted = session;
+			if (error == null && restarted != null && s.studio) {
+				restarted.paused = paused;
+			}
 			if (error != null) {
 				Client.logger.warn("Replay: cannot rewind: {}", error);
 			}
@@ -302,6 +335,11 @@ public final class ReplayPlayback {
 		private int failures;
 		private @Nullable ReplayAvatar avatar;
 		private boolean hasSample;
+		private boolean placed;
+		private boolean studio;
+		/** Held items from the instant replay's equipment records, by {@link EquipmentSlot} ordinal. */
+		private final Map<Integer, byte[]> equipment = new HashMap<>();
+		private boolean equipmentChanged;
 		private double sx;
 		private double sy;
 		private double sz;
@@ -350,6 +388,30 @@ public final class ReplayPlayback {
 			return this.finished;
 		}
 
+		public boolean studio() {
+			return this.studio;
+		}
+
+		public Path file() {
+			return this.file;
+		}
+
+		/** Where the recording player is at the current time, or null before the first sample. */
+		public @Nullable Vec3 playerPosition() {
+			return this.hasSample ? new Vec3(this.sx, this.sy, this.sz) : null;
+		}
+
+		/** The stand-in for the recording player in the replayed world, or null before its first sample. */
+		public @Nullable Entity avatar() {
+			ReplayAvatar a = this.avatar;
+			return a == null || a.isRemoved() ? null : a;
+		}
+
+		/** Replay time the clock has reached (never the seek target). */
+		public int reachedMs() {
+			return this.clockMs;
+		}
+
 		/** Where the replay is heading: the seek target while seeking, else the clock. */
 		public int positionMs() {
 			return this.seekTarget >= 0 ? this.seekTarget : this.clockMs;
@@ -367,6 +429,7 @@ public final class ReplayPlayback {
 					pipeline.addLast("replay_drop", new Drop());
 					Connection.configureInMemoryPipeline(pipeline, PacketFlow.CLIENTBOUND);
 					conn.configurePacketHandler(pipeline);
+					pipeline.addLast("replay_drop_packets", new DropPackets());
 				}
 			});
 
@@ -548,6 +611,17 @@ public final class ReplayPlayback {
 				this.sample(entry.data());
 				return;
 			}
+			if (entry.type() == InstantReplay.TYPE_EQUIP) {
+				if (entry.data().length > 0) {
+					this.equipment.put((int) entry.data()[0], entry.data());
+					this.equipmentChanged = true;
+				}
+				return;
+			}
+			if (entry.type() != ReplayFile.TYPE_CONFIG && entry.type() != ReplayFile.TYPE_PLAY) {
+				// Something a later version records.
+				return;
+			}
 			EmbeddedChannel ch = this.channel;
 			if (ch == null) {
 				return;
@@ -563,6 +637,12 @@ public final class ReplayPlayback {
 					Client.logger.error("Replay: too many broken packets, stopping");
 					endSession(this, true);
 				}
+			}
+		}
+
+		private void equip(ReplayAvatar a) {
+			for (byte[] data : this.equipment.values()) {
+				readEquipment(a, data);
 			}
 		}
 
@@ -605,12 +685,23 @@ public final class ReplayPlayback {
 				return;
 			}
 			try {
+				if (!this.placed && mc.player != null) {
+					// A saved instant replay starts long after joining, so the join position says nothing: start at
+					// the recording player.
+					this.placed = true;
+					mc.player.snapTo(this.sx, this.sy, this.sz, this.sYaw, this.sPitch);
+				}
 				ReplayAvatar a = this.avatar;
 				if (a == null || a.level() != mc.level || a.isRemoved()) {
 					a = new ReplayAvatar(mc.level, this.header.playerName(), this.header.playerId());
 					a.snapTo(this.sx, this.sy, this.sz, this.sYaw, this.sPitch);
 					mc.level.addEntity(a);
 					this.avatar = a;
+					this.equipmentChanged = true;
+				}
+				if (this.equipmentChanged) {
+					this.equipmentChanged = false;
+					this.equip(a);
 				}
 				a.moveOrInterpolateTo(new Vec3(this.sx, this.sy, this.sz), this.sYaw, this.sPitch);
 				a.setYHeadRot(this.sHead);
@@ -625,7 +716,38 @@ public final class ReplayPlayback {
 		}
 	}
 
+	private static void readEquipment(ReplayAvatar avatar, byte[] data) {
+		ByteBuf raw = Unpooled.wrappedBuffer(data);
+		try {
+			RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(raw, avatar.registryAccess());
+			int slot = buf.readByte();
+			EquipmentSlot[] slots = EquipmentSlot.values();
+			if (slot >= 0 && slot < slots.length) {
+				avatar.setItemSlot(slots[slot], ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
+			}
+		} catch (RuntimeException e) {
+			Client.logger.debug("Replay: cannot read a held item", e);
+		} finally {
+			raw.release();
+		}
+	}
+
 	/** Swallows everything written outbound on the replay channel. */
+	/**
+	 * Takes the viewer's packets before they are encoded: one the replay's protocol cannot encode (Fabric's channel
+	 * registration) would otherwise close the connection. Protocol changes pass through.
+	 */
+	private static final class DropPackets extends ChannelOutboundHandlerAdapter {
+		@Override
+		public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
+			if (msg instanceof Packet<?>) {
+				promise.setSuccess();
+			} else {
+				ctx.write(msg, promise);
+			}
+		}
+	}
+
 	private static final class Drop extends ChannelOutboundHandlerAdapter {
 		@Override
 		public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
