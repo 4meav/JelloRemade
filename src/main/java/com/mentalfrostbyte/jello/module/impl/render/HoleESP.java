@@ -138,7 +138,8 @@ public class HoleESP extends Module {
                 double y = hole.pos().getY() - cam.y;
                 double z = hole.pos().getZ() - cam.z;
                 AABB box = new AABB(x, y, z, x + 1.0, y + 1.0, z + 1.0);
-                world.box(box, RenderUtil.applyAlpha(color, 0.14F));
+                // a hair larger, so the faces that lie on the hole's walls and floor stay hidden behind them
+                world.box(box.inflate(0.002), RenderUtil.applyAlpha(color, 0.14F));
                 world.wireBox(box, RenderUtil.applyAlpha(color, 0.6F));
             }
         }

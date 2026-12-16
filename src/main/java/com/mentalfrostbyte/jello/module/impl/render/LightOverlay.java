@@ -140,7 +140,8 @@ public class LightOverlay extends Module {
                     double y = spot.pos().getY() - cam.y;
                     double z = spot.pos().getZ() - cam.z;
                     AABB box = new AABB(x, y, z, x + 1.0, y + LIFT, z + 1.0);
-                    world.box(box, RenderUtil.applyAlpha(color, 0.14F));
+                    // the fill reaches under the floor, so that its bottom face stays hidden and only the top tints
+                    world.box(box.setMinY(y - LIFT), RenderUtil.applyAlpha(color, 0.14F));
                     world.wireBox(box, RenderUtil.applyAlpha(color, 0.6F));
                 }
             }
