@@ -128,7 +128,8 @@ public final class FriendsScreen extends NetScreen {
         this.newName.setText("");
     }
 
-    /** Keeps the toasts off the sidebar, from the UI 6 engine's hook of the same name (36ebb469) on. */
+    /** Keeps the toasts off the sidebar. */
+    @Override
     protected float toastInsetRight() {
         return 24.0F + PANEL_WIDTH;
     }

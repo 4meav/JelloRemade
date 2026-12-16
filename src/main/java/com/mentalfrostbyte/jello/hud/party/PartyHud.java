@@ -39,7 +39,7 @@ public final class PartyHud implements HudColumn.Member {
     private static final float ROW = 44.0F;
     /** The place beside the column: right of TabGUI's lists and the player model's box, under the compass. */
     private static final int BESIDE_X = 400;
-    private static final int BESIDE_Y = 99;
+    private static final int BESIDE_Y = 106; // below the compass strip, which ends at 104 on 1080p
     /** What the bottom-left music player card takes. */
     private static final int MUSIC_CARD = 115;
     private final Ui6Anim anim = new Ui6Anim();
