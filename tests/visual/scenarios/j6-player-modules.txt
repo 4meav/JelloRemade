@@ -1,0 +1,68 @@
+# Module wave, player lane: the new Jello-mode player modules register, run their tick, packet and pick hooks for a few
+# seconds in survival without a crash, and show in the ClickGUI (Player, World and Item panels) with their settings.
+# An enderman (EndermanLook) and a timed effect (PotionSaver) are around so those modules have something to act on.
+# Run at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode survival
+cmd /summon minecraft:enderman 0.5 80 8.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}
+cmd /effect give @s minecraft:speed 120 0 true
+frames 20
+backdrop true
+run 1000
+enable AirPlace
+enable MultiTask
+enable PacketMine
+enable LiquidInteract
+enable NoMiningTrace
+enable ElytraReplace
+enable AutoUpgrade
+enable NoSlotSet
+enable ChorusControl
+enable PotionSaver
+enable EndermanLook
+run 3000
+frames 2
+capture world_modules_on
+open clickgui
+run 5000
+frames 2
+capture cg_open
+clickgui settings PacketMine
+run 3000
+frames 2
+capture cg_set_packetmine
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 3000
+clickgui settings EndermanLook
+run 3000
+frames 2
+capture cg_set_endermanlook
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 3000
+clickgui settings ElytraReplace
+run 3000
+frames 2
+capture cg_set_elytrareplace
+mouse 0 0
+open none
+frames 2
+setting EndermanLook|Mode|At
+run 2000
+disable PotionSaver
+disable ChorusControl
+disable PacketMine
+run 1000
+frames 2
+capture world_after
+quit

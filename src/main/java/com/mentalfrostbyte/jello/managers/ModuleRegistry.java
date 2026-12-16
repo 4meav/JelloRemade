@@ -132,6 +132,18 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.UnfocusedFPS());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.BorderlessFullscreen());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.replay.Replay());
+			// Module wave, player lane (j6-player-modules): placing, mining, gear and server-override modules.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.AirPlace());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.MultiTask());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.PacketMine());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.LiquidInteract());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.NoMiningTrace());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.item.ElytraReplace());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.item.AutoUpgrade());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.NoSlotSet());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.ChorusControl());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.PotionSaver());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.EndermanLook());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
