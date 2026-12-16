@@ -4,11 +4,11 @@ import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * The music player's vertical volume bar (drag or scroll). Ported verbatim; upstream's listener interface
@@ -40,20 +40,29 @@ public class VolumeSlider extends Element {
 
     @Override
     public void draw(float partialTicks) {
-        RenderUtil.drawRoundedRect(
-                (float) this.xA,
-                (float) this.yA,
-                (float) (this.xA + this.widthA),
-                (float) this.yA + (float) this.heightA * this.volume,
-                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.2F)
-        );
-        RenderUtil.drawRoundedRect(
-                (float) this.xA,
-                (float) (this.yA + this.heightA),
-                (float) (this.xA + this.widthA),
-                (float) this.yA + (float) this.heightA * this.volume,
-                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.2F)
-        );
+        float level = this.yA + this.heightA * this.volume;
+        if (GuiUx.six()) {
+            float r = this.widthA / 2.0F;
+            GuiUx.round(this.xA, this.yA, this.widthA, this.heightA, r,
+                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.14F));
+            GuiUx.slice(this.xA, level, this.widthA, this.yA + this.heightA - level, this.xA, this.yA, this.widthA,
+                    this.heightA, r, GuiUx.accent());
+        } else {
+            GuiUx.rect(
+                    (float) this.xA,
+                    (float) this.yA,
+                    (float) (this.xA + this.widthA),
+                    level,
+                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.2F)
+            );
+            GuiUx.rect(
+                    (float) this.xA,
+                    (float) (this.yA + this.heightA),
+                    (float) (this.xA + this.widthA),
+                    level,
+                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.2F)
+            );
+        }
         super.draw(partialTicks);
     }
 
