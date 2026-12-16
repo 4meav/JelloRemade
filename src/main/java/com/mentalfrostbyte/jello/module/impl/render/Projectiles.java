@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
@@ -8,14 +7,17 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.projectiles.FloatVector4;
 import com.mentalfrostbyte.jello.module.impl.render.projectiles.ProjectileItems;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
+import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldShapes;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.List;
@@ -61,76 +63,59 @@ public class Projectiles extends Module {
         double handZ = (double) Mth.sin(handYaw) * halfSize;
         Vec3 cam = WorldRender.cameraPos();
 
-        GL11.glPushMatrix();
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glShadeModel(GL11.GL_SMOOTH);
-        GL11.glDepthMask(false);
-        GL11.glAlphaFunc(519, 0.0F);
+        try (Ui6World world = Ui6World.begin()) {
+            this.drawPath(world, path, cam, handX, handY, handZ, 10.0F, 0.0F, 0.05F);
+            this.drawPath(world, path, cam, handX, handY, handZ, 2.0F * SigmaFrame.scaleFactor, 1.0F, 0.75F);
 
-        this.drawPath(path, cam, handX, handY, handZ, 10.0F, 0.0F, 0.05F);
-        this.drawPath(path, cam, handX, handY, handZ, 2.0F * SigmaFrame.scaleFactor, 1.0F, 0.75F);
-
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        if (projectile.rayTraceResult == null) {
-            if (projectile.hit != null) {
-                BoundingBox box = hitBox(projectile.hit, cam);
-                RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(ClientColors.DARK_BLUE_GREY.getColor(), 0.1F));
-                RenderUtil.renderWireframeBox(box, RenderUtil.applyAlpha(ClientColors.DARK_BLUE_GREY.getColor(), 0.1F));
+            world.lineWidth(2.8F);
+            if (projectile.rayTraceResult == null) {
+                if (projectile.hit != null) {
+                    AABB box = hitBox(projectile.hit, cam);
+                    world.box(box, RenderUtil.applyAlpha(ClientColors.DARK_BLUE_GREY.getColor(), 0.1F));
+                    world.wireBox(box, RenderUtil.applyAlpha(ClientColors.DARK_BLUE_GREY.getColor(), 0.1F));
+                }
+            } else {
+                Matrix4f side = new Matrix4f().translate((float) (projectile.traceX - cam.x),
+                        (float) (projectile.traceY - cam.y), (float) (projectile.traceZ - cam.z));
+                BlockPos face = BlockPos.ZERO.relative(projectile.rayTraceResult.getDirection());
+                WorldShapes.rotate(side, 45.0F,
+                        this.rotationX.interpolateX((float) face.getX()),
+                        this.rotationX.interpolateY((float) (-face.getY())),
+                        this.rotationX.interpolateZ((float) face.getZ()));
+                WorldShapes.rotate(side, 90.0F,
+                        this.rotationY.interpolateX((float) face.getZ()),
+                        this.rotationY.interpolateY((float) face.getY()),
+                        this.rotationY.interpolateZ((float) (-face.getX())));
+                side.translate(-0.5F, 0.0F, -0.5F);
+                AABB square = new AABB(0.0, 0.0, 0.0, 1.0, 0.0, 1.0);
+                WorldShapes.box(world, side, square, RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F));
+                WorldShapes.wireBox(world, side, square, RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F));
             }
-        } else {
-            GL11.glPushMatrix();
-            GL11.glTranslated(projectile.traceX - cam.x, projectile.traceY - cam.y, projectile.traceZ - cam.z);
-            BlockPos face = BlockPos.ZERO.relative(projectile.rayTraceResult.getDirection());
-            GL11.glRotatef(45.0F,
-                    this.rotationX.interpolateX((float) face.getX()),
-                    this.rotationX.interpolateY((float) (-face.getY())),
-                    this.rotationX.interpolateZ((float) face.getZ()));
-            GL11.glRotatef(90.0F,
-                    this.rotationY.interpolateX((float) face.getZ()),
-                    this.rotationY.interpolateY((float) face.getY()),
-                    this.rotationY.interpolateZ((float) (-face.getX())));
-            GL11.glTranslatef(-0.5F, 0.0F, -0.5F);
-            BoundingBox square = new BoundingBox(0.0, 0.0, 0.0, 1.0, 0.0, 1.0);
-            RenderUtil.render3DColoredBox(square, RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F));
-            RenderUtil.renderWireframeBox(square, RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F));
-            GL11.glPopMatrix();
         }
-
-        GL11.glColor3f(1.0F, 1.0F, 1.0F);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDepthMask(true);
-        GL11.glShadeModel(GL11.GL_FLAT);
-        GL11.glPopMatrix();
     }
 
     /** One LINE_STRIP pass; the hand offset shrinks to 0 along the path, the first point is transparent. */
-    private void drawPath(List<Vec3> path, Vec3 cam, double handX, double handY, double handZ, float width, float gray, float alpha) {
-        GL11.glLineWidth(width);
-        GL11.glBegin(GL11.GL_LINE_STRIP);
+    private void drawPath(Ui6World world, List<Vec3> path, Vec3 cam, double handX, double handY, double handZ, float width, float gray, float alpha) {
+        world.lineWidth(width).start(Ui6World.Mode.LINE_STRIP);
+        int rgb = Math.round(gray * 255.0F) * 0x010101;
         for (int i = 0; i < path.size(); i++) {
             Vec3 point = path.get(i);
             float progress = (float) (i + 1) / (float) path.size();
             double offsetX = handX - progress * handX;
             double offsetZ = handZ - progress * handZ;
             double offsetY = handY - progress * handY;
-            GL11.glColor4f(gray, gray, gray, alpha * (float) Math.min(1, i));
-            GL11.glVertex3d(point.x - cam.x - offsetX, point.y - cam.y - offsetY, point.z - cam.z - offsetZ);
+            world.vertex(point.x - cam.x - offsetX, point.y - cam.y - offsetY, point.z - cam.z - offsetZ,
+                    RenderUtil.applyAlpha(rgb, alpha * (float) Math.min(1, i)));
         }
-        GL11.glEnd();
+        world.end();
     }
 
-    private static BoundingBox hitBox(Entity hit, Vec3 cam) {
+    private static AABB hitBox(Entity hit, Vec3 cam) {
         double x = WorldRender.lerpX(hit) - cam.x;
         double y = WorldRender.lerpY(hit) - cam.y;
         double z = WorldRender.lerpZ(hit) - cam.z;
         double halfWidth = hit.getBbWidth() / 2.0F + 0.2F;
         double height = hit.getBbHeight() + 0.1F;
-        return new BoundingBox(x - halfWidth, y, z - halfWidth, x + halfWidth, y + height, z + halfWidth);
+        return new AABB(x - halfWidth, y, z - halfWidth, x + halfWidth, y + height, z + halfWidth);
     }
 }

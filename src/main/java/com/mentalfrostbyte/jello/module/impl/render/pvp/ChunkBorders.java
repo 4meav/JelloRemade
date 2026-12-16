@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render.pvp;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -8,6 +7,7 @@ import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.world.phys.Vec3;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -52,31 +52,21 @@ public class ChunkBorders extends Module {
         double yLow = Math.max(minWorld, Math.floor((cam.y - this.range.getCurrentValue()) / 16.0) * 16.0);
         double yHigh = Math.min(maxWorld, Math.ceil((cam.y + this.range.getCurrentValue()) / 16.0) * 16.0);
 
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        GL11.glLineWidth(this.width.getCurrentValue());
-
-        for (int dx = -reach; dx <= reach; dx++) {
-            for (int dz = -reach; dz <= reach; dz++) {
-                double x0 = (chunkX + dx) * 16.0 - cam.x;
-                double z0 = (chunkZ + dz) * 16.0 - cam.z;
-                this.drawChunk(x0, z0, yLow - cam.y, yHigh - cam.y, minWorld - cam.y, maxWorld - cam.y, dx == 0 && dz == 0);
+        try (Ui6World world = Ui6World.begin()) {
+            world.depth(true).lineWidth(this.width.getCurrentValue()).start(Ui6World.Mode.LINES);
+            for (int dx = -reach; dx <= reach; dx++) {
+                for (int dz = -reach; dz <= reach; dz++) {
+                    double x0 = (chunkX + dx) * 16.0 - cam.x;
+                    double z0 = (chunkZ + dz) * 16.0 - cam.z;
+                    this.drawChunk(world, x0, z0, yLow - cam.y, yHigh - cam.y, minWorld - cam.y, maxWorld - cam.y, dx == 0 && dz == 0);
+                }
             }
+            world.end();
         }
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDepthMask(true);
     }
 
     /** One chunk's lines; all coordinates are relative to the camera. */
-    private void drawChunk(double x0, double z0, double yLow, double yHigh, double minWorld, double maxWorld, boolean own) {
+    private void drawChunk(Ui6World world, double x0, double z0, double yLow, double yHigh, double minWorld, double maxWorld, boolean own) {
         double x1 = x0 + 16.0;
         double z1 = z0 + 16.0;
         int border = RenderUtil.applyAlpha(this.borderColor.getCurrentValue(), own ? 0.95F : 0.5F);
@@ -85,49 +75,34 @@ public class ChunkBorders extends Module {
         if (this.yLevels.getCurrentValue()) {
             for (double y = yLow; y <= yHigh + 1.0E-6; y += 16.0) {
                 boolean edge = y == minWorld || y == maxWorld;
-                this.square(x0, z0, x1, z1, y, edge ? border : level);
+                this.square(world, x0, z0, x1, z1, y, edge ? border : level);
             }
         }
 
-        this.color(border);
-        GL11.glBegin(GL11.GL_LINES);
         double[][] corners = {{x0, z0}, {x1, z0}, {x1, z1}, {x0, z1}};
         for (double[] corner : corners) {
-            GL11.glVertex3d(corner[0], yLow, corner[1]);
-            GL11.glVertex3d(corner[0], yHigh, corner[1]);
+            line(world, corner[0], yLow, corner[1], corner[0], yHigh, corner[1], border);
         }
 
         if (this.grid.getCurrentValue()) {
             for (double d = 2.0; d < 16.0; d += 2.0) {
-                GL11.glVertex3d(x0 + d, yLow, z0);
-                GL11.glVertex3d(x0 + d, yHigh, z0);
-                GL11.glVertex3d(x0 + d, yLow, z1);
-                GL11.glVertex3d(x0 + d, yHigh, z1);
-                GL11.glVertex3d(x0, yLow, z0 + d);
-                GL11.glVertex3d(x0, yHigh, z0 + d);
-                GL11.glVertex3d(x1, yLow, z0 + d);
-                GL11.glVertex3d(x1, yHigh, z0 + d);
+                line(world, x0 + d, yLow, z0, x0 + d, yHigh, z0, border);
+                line(world, x0 + d, yLow, z1, x0 + d, yHigh, z1, border);
+                line(world, x0, yLow, z0 + d, x0, yHigh, z0 + d, border);
+                line(world, x1, yLow, z0 + d, x1, yHigh, z0 + d, border);
             }
         }
-
-        GL11.glEnd();
     }
 
-    private void square(double x0, double z0, double x1, double z1, double y, int color) {
-        this.color(color);
-        GL11.glBegin(GL11.GL_LINES);
-        GL11.glVertex3d(x0, y, z0);
-        GL11.glVertex3d(x1, y, z0);
-        GL11.glVertex3d(x1, y, z0);
-        GL11.glVertex3d(x1, y, z1);
-        GL11.glVertex3d(x1, y, z1);
-        GL11.glVertex3d(x0, y, z1);
-        GL11.glVertex3d(x0, y, z1);
-        GL11.glVertex3d(x0, y, z0);
-        GL11.glEnd();
+    private void square(Ui6World world, double x0, double z0, double x1, double z1, double y, int color) {
+        line(world, x0, y, z0, x1, y, z0, color);
+        line(world, x1, y, z0, x1, y, z1, color);
+        line(world, x1, y, z1, x0, y, z1, color);
+        line(world, x0, y, z1, x0, y, z0, color);
     }
 
-    private void color(int argb) {
-        GL11.glColor4f((argb >> 16 & 0xFF) / 255.0F, (argb >> 8 & 0xFF) / 255.0F, (argb & 0xFF) / 255.0F, (argb >>> 24) / 255.0F);
+    private static void line(Ui6World world, double x0, double y0, double z0, double x1, double y1, double z1, int color) {
+        world.vertex(x0, y0, z0, color);
+        world.vertex(x1, y1, z1, color);
     }
 }

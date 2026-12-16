@@ -1,11 +1,11 @@
 package com.mentalfrostbyte.jello.module.impl.movement.clicktp;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventClick;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.ClickTP;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.system.math.counter.TimerUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
@@ -94,26 +94,12 @@ public class BasicClickTP extends Module {
         }
 
         Vec3 camera = mc.gameRenderer.mainCamera().position();
-        GL11.glPushMatrix();
-        GL11.glEnable(2848);
-        GL11.glBlendFunc(770, 771);
-        GL11.glEnable(3042);
-        GL11.glDisable(3553);
-        GL11.glDisable(2929);
-        GL11.glEnable(32925);
-        GL11.glLineWidth(1.4F);
-        GL11.glColor4d(1.0, 1.0, 1.0, 1.0);
-        GL11.glBegin(3);
-        for (Vec3 pos : this.positions) {
-            GL11.glVertex3d(pos.x - camera.x, pos.y - camera.y, pos.z - camera.z);
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(1.4F).start(Ui6World.Mode.LINE_STRIP);
+            for (Vec3 pos : this.positions) {
+                world.vertex(pos.x - camera.x, pos.y - camera.y, pos.z - camera.z, -1);
+            }
+            world.end();
         }
-
-        GL11.glEnd();
-        GL11.glDisable(3042);
-        GL11.glEnable(3553);
-        GL11.glEnable(2929);
-        GL11.glDisable(32925);
-        GL11.glDisable(2848);
-        GL11.glPopMatrix();
     }
 }

@@ -1,12 +1,12 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.EspTargets;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.player.combat.CombatUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
@@ -18,7 +18,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
  * Tracers: a 2 px line from a point 10 blocks ahead of the view to each player's mid-height, fading from α .45 to 0.
- * Ported verbatim on lane B's GL11 world mode (R1: GL_LINES with smooth per-vertex colour).
+ * Lines with a colour per end, on the UI 6 world canvas.
  */
 public class Tracers extends Module {
     public Tracers() {
@@ -31,33 +31,20 @@ public class Tracers extends Module {
         if (mc.player == null || mc.level == null) {
             return;
         }
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glAlphaFunc(519, 0.0F);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glLineWidth(2.0F * SigmaFrame.scaleFactor);
-        GL11.glDepthMask(false);
-        GL11.glShadeModel(GL11.GL_SMOOTH);
-
-        for (Player player : CombatUtil.getAllPlayersInWorld()) {
-            if (player != mc.player && player.isAlive() && player.getBoundingBox().getSize() > 0.8
-                    && player.tickCount > 30 && !EspTargets.isBot(player)) {
-                this.drawTracer(player);
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.0F * SigmaFrame.scaleFactor).start(Ui6World.Mode.LINES);
+            for (Player player : CombatUtil.getAllPlayersInWorld()) {
+                if (player != mc.player && player.isAlive() && player.getBoundingBox().getSize() > 0.8
+                        && player.tickCount > 30 && !EspTargets.isBot(player)) {
+                    this.drawTracer(world, player);
+                }
             }
+            world.end();
         }
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDepthMask(true);
-        GL11.glShadeModel(GL11.GL_FLAT);
     }
 
     /** Old method16522. The start point follows the player's own rotation, as 1.16 did (not the camera's). */
-    public void drawTracer(Entity entity) {
+    public void drawTracer(Ui6World world, Entity entity) {
         PositionUtil.Vector3d rel = PositionUtil.getRelativePosition(entity);
         double x = rel.x;
         double y = rel.y + entity.getBbHeight() / 2.0F;
@@ -66,11 +53,7 @@ public class Tracers extends Module {
                 .xRot(-((float) Math.toRadians(mc.player.getXRot())))
                 .yRot(-((float) Math.toRadians(mc.player.getYRot())));
         int color = this.parseSettingValueToIntBySettingName("Color");
-        GL11.glBegin(GL11.GL_LINES);
-        GL11.glColor4fv(RenderUtil.method17709(RenderUtil.applyAlpha(color, 0.45F)));
-        GL11.glVertex3d(start.x, start.y, start.z);
-        GL11.glColor4fv(RenderUtil.method17709(RenderUtil.applyAlpha(color, 0.0F)));
-        GL11.glVertex3d(x, y, z);
-        GL11.glEnd();
+        world.vertex(start.x, start.y, start.z, RenderUtil.applyAlpha(color, 0.45F));
+        world.vertex(x, y, z, RenderUtil.applyAlpha(color, 0.0F));
     }
 }

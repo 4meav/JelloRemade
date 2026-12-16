@@ -1,13 +1,13 @@
 package com.mentalfrostbyte.jello.module.impl.misc;
 
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.misc.noteblock.NbsSong;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -441,24 +441,13 @@ public class NoteblockPlayer extends Module {
 		}
 		Vec3 camera = mc.gameRenderer.mainCamera().position();
 		Vec3 look = mc.player.getLookAngle();
-		GL11.glBlendFunc(770, 771);
-		GL11.glEnable(3042);
-		GL11.glEnable(2848);
-		GL11.glLineWidth(1.0F);
-		GL11.glDisable(3553);
-		GL11.glDisable(2929);
-		GL11.glDepthMask(false);
-		GL11.glColor4d(1.0, 1.0, 1.0, 1.0);
-		GL11.glBegin(1);
-		for (BlockPos pos : this.highlighted) {
-			GL11.glVertex3d(look.x, look.y, look.z);
-			GL11.glVertex3d(pos.getX() + 0.5 - camera.x, pos.getY() + 1.0 - camera.y, pos.getZ() + 0.5 - camera.z);
+		try (Ui6World world = Ui6World.begin()) {
+			world.start(Ui6World.Mode.LINES);
+			for (BlockPos pos : this.highlighted) {
+				world.vertex(look.x, look.y, look.z, -1);
+				world.vertex(pos.getX() + 0.5 - camera.x, pos.getY() + 1.0 - camera.y, pos.getZ() + 0.5 - camera.z, -1);
+			}
+			world.end();
 		}
-		GL11.glEnd();
-		GL11.glEnable(3553);
-		GL11.glEnable(2929);
-		GL11.glDisable(2848);
-		GL11.glDepthMask(true);
-		GL11.glDisable(3042);
 	}
 }
