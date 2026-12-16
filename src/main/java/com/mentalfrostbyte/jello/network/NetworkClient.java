@@ -334,7 +334,7 @@ public final class NetworkClient {
         NetworkApi current = this.api;
         UUID uuid = this.account;
         if (current == null || uuid == null) {
-            throw new NetworkApi.ApiException("offline", "Jello Network is offline.", 0);
+            throw new NetworkApi.ApiException("offline", "Orbit is offline.", 0);
         }
 
         try {
@@ -358,7 +358,7 @@ public final class NetworkClient {
     private void call(Request request, Consumer<JsonObject> then) {
         ScheduledExecutorService executor = this.worker;
         if (executor == null) {
-            Toasts.notice("Jello Network is offline.");
+            Toasts.notice("Orbit is offline.");
             return;
         }
 
@@ -367,7 +367,7 @@ public final class NetworkClient {
                 JsonObject answer = authed(request);
                 onClient(() -> then.accept(answer));
             } catch (NetworkApi.ApiException e) {
-                String text = e.offline() ? "Jello Network is offline." : e.getMessage();
+                String text = e.offline() ? "Orbit is offline." : e.getMessage();
                 onClient(() -> Toasts.notice(text));
             }
         });
@@ -875,6 +875,14 @@ public final class NetworkClient {
 
     public Status status() {
         return this.status;
+    }
+
+    /** Mock only: the menu's "needs a Microsoft account" state. */
+    boolean mockNoAccount;
+
+    /** Whether this game can sign in to Orbit: it was started with a Microsoft account. */
+    public boolean signInPossible() {
+        return this.mock ? !this.mockNoAccount : this.signInPossible;
     }
 
     /** True once the player has joined, whether or not the service can be reached. */
@@ -1386,15 +1394,126 @@ public final class NetworkClient {
     public void join(NetworkConfig.Account choices) {
         Minecraft mc = Minecraft.getInstance();
         if (!this.mock && !this.config.join(mc.getUser().getProfileId(), mc.getUser().getName(), choices)) {
-            Toasts.notice("Could not join Jello Network.");
+            Toasts.notice("Could not join Orbit.");
             return;
         }
 
         this.choices = choices;
+        if (this.mock) {
+            this.status = Status.ONLINE;
+        }
     }
 
     public void setAppearOffline(boolean value) {
         setSwitch("appearOffline", value);
+    }
+
+    public void setShowServer(boolean value) {
+        setSwitch("showServer", value);
+    }
+
+    public void setSharePosition(boolean value) {
+        setSwitch("sharePosition", value);
+    }
+
+    public void setCloudSync(boolean value) {
+        NetworkConfig.Account old = this.choices;
+        this.choices = new NetworkConfig.Account(old.joined(), old.appearOffline(), old.showServer(), old.sharePosition(),
+                old.showCosmetics(), value);
+        UUID uuid = this.selfUuid;
+        if (!this.mock && uuid != null && !this.config.setSync(uuid, value)) {
+            this.choices = old;
+            Toasts.notice("Could not save that switch.");
+        }
+    }
+
+    /**
+     * Signs out of Orbit: the service forgets this session, the shared config says not joined (the launcher reads that
+     * too) and the stored session is dropped. Skins and Wardrobe keep working.
+     */
+    public void leave() {
+        NetworkConfig.Account kept = this.choices;
+        NetworkConfig.Account left = new NetworkConfig.Account(false, kept.appearOffline(), kept.showServer(),
+                kept.sharePosition(), kept.showCosmetics(), kept.cloudSync());
+        if (this.mock) {
+            this.choices = left;
+            this.status = Status.OFF;
+            return;
+        }
+
+        UUID uuid = this.selfUuid != null ? this.selfUuid : Minecraft.getInstance().getUser().getProfileId();
+        if (!this.config.leave(uuid)) {
+            Toasts.notice("Could not sign out of Orbit.");
+            return;
+        }
+
+        ScheduledExecutorService executor = this.worker;
+        NetworkApi current = this.api;
+        NetworkIdentity keeper = this.identity;
+        if (executor != null) {
+            executor.execute(() -> {
+                try {
+                    if (current != null && current.accessToken() != null) {
+                        current.post("/auth/logout", null);
+                    }
+                } catch (NetworkApi.ApiException e) {
+                    // Signed out here all the same; that session runs out on its own.
+                }
+
+                if (current != null && keeper != null) {
+                    keeper.forget(current.origin(), uuid);
+                }
+
+                disconnect();
+            });
+        }
+
+        reset(Status.OFF);
+        this.choices = left;
+    }
+
+    /** Saves everything Orbit keeps about this account to {@code <game dir>/sigma5/orbit-export-<date>.zip}. */
+    public void exportData() {
+        java.nio.file.Path into = Client.getInstance().file.toPath()
+                .resolve("orbit-export-" + java.time.LocalDate.now() + ".zip");
+        if (this.mock) {
+            Toasts.notice("Saved your Orbit data as " + into.getFileName() + " in the Jello folder.");
+            return;
+        }
+
+        ScheduledExecutorService executor = this.worker;
+        if (executor == null || this.status != Status.ONLINE) {
+            Toasts.notice("Orbit is offline.");
+            return;
+        }
+
+        Toasts.notice("Getting your Orbit data…");
+        executor.execute(() -> {
+            try {
+                authed(api -> {
+                    api.download("/me/export", into);
+                    return new JsonObject();
+                });
+                onClient(() -> Toasts.notice("Saved your Orbit data as " + into.getFileName() + " in the Jello folder."));
+            } catch (NetworkApi.ApiException e) {
+                String text = e.offline() ? "Orbit is offline." : e.getMessage();
+                onClient(() -> Toasts.notice(text));
+            }
+        });
+    }
+
+    /** Deletes the Orbit account and everything in it, then signs out. Nothing on this computer is touched. */
+    public void deleteAccount() {
+        if (this.mock) {
+            leave();
+            Toasts.notice("Your Orbit account was deleted.");
+            return;
+        }
+
+        call(api -> api.delete("/me"), answer -> {
+            leave();
+            Toasts.notice("Your Orbit account was deleted.");
+        });
     }
 
     public void setShowCosmetics(boolean value) {
@@ -1405,9 +1524,10 @@ public final class NetworkClient {
     private void setSwitch(String key, boolean value) {
         NetworkConfig.Account old = this.choices;
         boolean offline = "appearOffline".equals(key) ? value : old.appearOffline();
+        boolean server = "showServer".equals(key) ? value : old.showServer();
+        boolean position = "sharePosition".equals(key) ? value : old.sharePosition();
         boolean cosmetics = "showCosmetics".equals(key) ? value : old.showCosmetics();
-        this.choices = new NetworkConfig.Account(old.joined(), offline, old.showServer(), old.sharePosition(), cosmetics,
-                old.cloudSync());
+        this.choices = new NetworkConfig.Account(old.joined(), offline, server, position, cosmetics, old.cloudSync());
         UUID uuid = this.selfUuid;
         if (!this.mock && uuid != null && !this.config.setPrivacy(uuid, key, value)) {
             this.choices = old;
