@@ -2,7 +2,7 @@
 
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
-**Status: P1, P2 and P3 ported (2026-12-15).** Rows 1-23 draw on UI 6 and follow the Jello 5 / Jello 6 switch. P4-P8
+**Status: P1 to P4 ported (2026-12-15).** Rows 1-28 draw on UI 6 and follow the Jello 5 / Jello 6 switch. P5-P8
 still use the old renderer. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
 
 Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
@@ -12,7 +12,9 @@ Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 - **Everything renders through UI 6.** UI 5 (the "Jello 5" style) is only a look, never the old renderer (user's rule,
   2026-12-15). No screen falls back to its old class when Jello 5 is picked.
 - New class beside the old one; only the entry point is re-pointed. The old class stays, unused. HUD modules are their
-  own drawing class, so there the draw calls were replaced in place (the old drawing is in git history).
+  own drawing class, so there the draw calls were replaced in place (the old drawing is in git history). The ClickGUI's
+  widgets were done the same way: a second copy of the widget tree (about 5,000 lines of layout, input and animation)
+  would have to be kept in step, and only the drawing changes.
 - Draw through `ui6` only. Colours, fonts, sizes, radii, shadows and blur come from tokens.
 - **Jello 5 style** matches today's look at 1080p. **Jello 6 style** follows the mockups' design language.
 - **The HUD keeps its original layout** (user's rule, 2026-12-15): every element keeps its Jello 5.1 default place and
@@ -42,6 +44,20 @@ elements, notifications), plus `EventRender2DCustom` / `EventRender2D` listeners
   and `floatingPanel` (the old notification boxes / glass card). `JelloHudElement` opens the frame for its subclasses.
 - `compat/gl`: `SigmaFrame.graphics()/flush()/transform()` and `GuiBridge.view(textureId)` are the only additions.
   They go when the last old drawing does.
+
+## How Jello's widget screens draw on UI 6 (`gui/ui6`)
+
+- `GuiUx` is what the widgets in `gui/base/elements`, `gui/impl/jello/buttons` and the ClickGUI draw with: the
+  `RenderUtil` calls they used, by the same geometry (window pixels), on a UI 6 canvas. The compat frame's scissor and
+  transform are carried over (`SigmaFrame.clip()/transform()`), so scrolling, popups and their scale animations work as
+  before. `GuiUx.six()` picks the Jello 6 look.
+- Layout, input, animation and saved values are the old widgets' own. Widgets shared with screens that are still to be
+  ported (alt manager, settings, keyboard, Baritone) now draw on UI 6 there too.
+- Jello 6 in the ClickGUI: frosted `panel` panes with a bold category name, accent pills for modules that are on, a
+  rounded settings card and popovers, filled text fields, rounded sliders and scroll thumbs, and a music player with
+  rounded corners and covers.
+- What still goes through `compat/gl` in the ClickGUI: scissoring, the world blur behind the panels
+  (`RenderUtil2.blur`) and the music player's header blur, which is captured from the frame.
 
 ## Port order
 
@@ -96,9 +112,9 @@ draws through `HudUx` in window pixels, the unit of the HUD it edits. The "HUD E
 |---|---|---|---|
 | 24 | Category panels and module lists | `gui/impl/jello/ingame/clickgui/ClickGuiScreen`, `panels/ModListView*`, `groups/PanelGroup`, `BlurOverlay` | L |
 | 25 | Settings panel and every setting widget (checkbox, slider, mode dropdown, colour picker, key field, text field, string list, registry picker, sub-options) | `clickgui/panels/SettingPanel`, `groups/SettingGroup`, `gui/base/elements/impl/*`, `gui/impl/jello/buttons/*` | L |
-| 26 | Profiles / configs | `clickgui/configs/*` (`ProfileSwitcher` looks unused: nothing constructs it) | M |
+| 26 | Profiles / configs | `clickgui/configs/*`, `clickgui/ProfileSwitcher` (shown when there are two or more profiles) | M |
 | 27 | Music player inside the ClickGUI | `clickgui/musicplayer/*` | L |
-| 28 | Brain freeze snow and the Bird group | `clickgui/BrainFreezeOverlay`, `groups/BirdGroup` | S |
+| 28 | Brain freeze snow and the Bird group | `clickgui/BrainFreezeOverlay`, `groups/BirdGroup` (used only by the Bird game, row 46) | S |
 
 ### P5. In-game screens
 
@@ -155,6 +171,7 @@ One capture scenario per group in `tests/visual/scenarios/`, for shooting the sa
 | `ui6port-legit.txt` | 5, 16-18, 19 (guide arrow), 20 (TNT countdown) |
 | `ui6port-misc.txt` | 20-22 |
 | `ui6port-editor.txt` | 23 |
+| `ui6port-clickgui.txt` | 24-27, 28 (snow) |
 
 The music HUD and the Murderer card are filled with fixed test values (no server or network). The sky behind each
 shot is the harness backdrop. Clock, FPS, memory and playtime readouts differ from run to run.
@@ -193,9 +210,9 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
 | World-space canvas (labels, lines and boxes placed in the 3D world) | P8 |
 | Text field (caret, selection, paste, IME) | done (`Ui6TextField`); Jello 5's underlined look is `hud/editor/FormatField` |
 | Drag and drag capture, right click, wheel in `Ui6Input` | done; no middle click (the HUD editor reads the screen's clicks itself) |
-| Per-corner radii | P4 panels |
+| Per-corner radii | P4 does without: a clipped part of one rounded box (`GuiUx.slice`) |
 | Blur of already-drawn UI, and a menu backdrop for screens with no world | P4, P6 |
-| Rotation transform | loading spinner, compass-style widgets |
+| Rotation transform | compass-style widgets (P4 turns the spinner and dropdown chevron by computing their points) |
 
 ## Open points
 

@@ -1,0 +1,142 @@
+# UI 6 port, P4 (docs/jello6/PORT_UI6.md rows 24-28): the ClickGUI, its settings popup with each kind of setting, the
+# configs popover with a second profile (so the profile switcher shows), BrainFreeze, the music player and its
+# "Dependencies." dialog (only shot: nothing is downloaded). Run at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+enable AutoRespawn
+enable AutoEat
+profile duplicate
+open clickgui
+run 6000
+frames 2
+capture cg_open
+point AutoEat
+run 1000
+frames 2
+capture cg_hover_row
+clickgui settings KillAura
+run 3000
+frames 2
+capture cg_set_killaura
+mouse 960 600
+frames 2
+scroll -6
+run 2000
+frames 2
+capture cg_set_killaura_scrolled
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 5000
+clickgui settings AntiVoid
+run 3000
+point Modebtn
+click
+run 1000
+frames 2
+capture cg_set_dropdown
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 5000
+clickgui settings MiniMap
+run 3000
+frames 2
+capture cg_set_key
+point Zoom inkey
+click
+run 1000
+frames 2
+capture cg_set_key_waiting
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 5000
+clickgui settings AutoCraft
+run 3000
+frames 2
+capture cg_set_list
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 5000
+clickgui settings ItemHighlight
+run 3000
+frames 2
+capture cg_set_registry
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 5000
+clickgui settings NameProtect
+run 3000
+frames 2
+capture cg_set_input
+point Usernametxt
+click
+type Alex
+run 1000
+frames 2
+capture cg_set_input_typed
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 5000
+clickgui settings Speed
+run 3000
+frames 2
+capture cg_set_sub
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 5000
+point more
+click
+run 3000
+frames 2
+capture cg_configs
+mouse 0 0
+open none
+frames 2
+enable BrainFreeze
+open clickgui
+run 6000
+frames 2
+capture cg_brainfreeze
+mouse 0 0
+open none
+frames 2
+disable BrainFreeze
+open clickgui
+run 5000
+point reShowView
+click
+run 3000
+frames 2
+capture cg_music
+point Trap Nation
+run 1000
+frames 2
+capture cg_music_hover
+mouse 0 0
+clickgui dialog
+run 3000
+frames 2
+capture cg_dialog
+quit
