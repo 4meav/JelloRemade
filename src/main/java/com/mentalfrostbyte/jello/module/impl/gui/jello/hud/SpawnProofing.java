@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
@@ -7,7 +8,6 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.module.Module;
@@ -769,7 +769,7 @@ public class SpawnProofing extends Module {
             boolean first = true;
             for (String part : parts) {
                 if (part != null) {
-                    w += (first ? 0 : UxRender.width(UxRender.LIGHT18, DOT)) + UxRender.width(UxRender.LIGHT18, part);
+                    w += (first ? 0 : HudUx.width(HudUx.LIGHT18, DOT)) + HudUx.width(HudUx.LIGHT18, part);
                     first = false;
                 }
             }
@@ -785,31 +785,31 @@ public class SpawnProofing extends Module {
         protected void draw(float alpha, boolean preview, float partialTicks) {
             String[] parts = this.parts(preview, true);
             float w = this.designWidth();
-            UxRender.shadow(0.0F, 0.0F, w, H, H / 2.0F, 14.0F, 3.0F, 0.12F * alpha);
-            UxRender.round(0.0F, 0.0F, w, H, H / 2.0F, UxRender.alpha(GLASS, 0.84F * alpha));
+            HudUx.shadow(0.0F, 0.0F, w, H, H / 2.0F, 14.0F, 3.0F, 0.12F * alpha);
+            HudUx.round(0.0F, 0.0F, w, H, H / 2.0F, HudUx.alpha(GLASS, 0.84F * alpha));
 
             // a small torch: the stick and its flame
             float tx = 21.0F;
             float ty = H / 2.0F;
-            UxRender.line(tx, ty + 7.0F, tx, ty - 1.0F, 2.2F, UxRender.alpha(JelloHud.WHITE, 0.8F * alpha), true);
-            UxRender.circle(tx, ty - 4.0F, 3.0F, UxRender.alpha(FLAME, alpha));
+            HudUx.line(tx, ty + 7.0F, tx, ty - 1.0F, 2.2F, HudUx.alpha(JelloHud.WHITE, 0.8F * alpha), true);
+            HudUx.circle(tx, ty - 4.0F, 3.0F, HudUx.alpha(FLAME, alpha));
 
             float x = 16.0F + 12.0F + 10.0F;
-            float textY = (H - UxRender.height(UxRender.LIGHT18)) / 2.0F;
+            float textY = (H - HudUx.height(HudUx.LIGHT18)) / 2.0F;
             boolean first = true;
             for (int i = 0; i < parts.length; i++) {
                 if (parts[i] == null) {
                     continue;
                 }
                 if (!first) {
-                    UxRender.text(UxRender.LIGHT18, x, textY, DOT, UxRender.alpha(SOFT, alpha));
-                    x += UxRender.width(UxRender.LIGHT18, DOT);
+                    HudUx.text(HudUx.LIGHT18, x, textY, DOT, HudUx.alpha(SOFT, alpha));
+                    x += HudUx.width(HudUx.LIGHT18, DOT);
                 }
                 first = false;
                 boolean count = i == 1 && (preview || this.view.nearby > 0);
                 int color = count ? ORANGE : i == 2 ? SOFT : JelloHud.WHITE;
-                UxRender.text(UxRender.LIGHT18, x, textY, parts[i], UxRender.alpha(color, 0.95F * alpha));
-                x += UxRender.width(UxRender.LIGHT18, parts[i]);
+                HudUx.text(HudUx.LIGHT18, x, textY, parts[i], HudUx.alpha(color, 0.95F * alpha));
+                x += HudUx.width(HudUx.LIGHT18, parts[i]);
             }
         }
     }

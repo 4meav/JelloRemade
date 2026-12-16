@@ -1,14 +1,13 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
-import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 
 /**
  * What the Jello HUD elements of {@code docs/HUD_ELEMENTS.md} share: the palette (white, with orange and red for danger
@@ -46,8 +45,8 @@ public final class JelloHud {
             return;
         }
         float strength = 0.36F * (float) Math.sqrt(Math.min(1.2F, w / 63.0F));
-        RenderUtil.drawImage(x - w, y - 20.0F, w * 3.0F, h + 40.0F, Resources.shadowPNG,
-                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), strength * alpha));
+        HudUx.darkGlow(x - w, y - 20.0F, w * 3.0F, h + 40.0F,
+                HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), strength * alpha));
     }
 
     /** A smooth 0..1 sine at {@code hz}, for pulses (never a hard blink). */

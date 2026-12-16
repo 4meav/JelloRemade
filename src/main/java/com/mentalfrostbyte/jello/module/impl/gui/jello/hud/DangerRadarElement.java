@@ -1,7 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DangerRadar.Threat;
@@ -200,24 +200,24 @@ final class DangerRadarElement extends JelloHudElement {
 
     /** The glass disc: a soft shadow, the dark glass, the low-health glow, the range rings and the cross. */
     private void drawDisc(float cx, float cy, float health, float alpha) {
-        UxRender.glow(cx, cy + 4.0F, R + PAD + 8.0F, UxRender.alpha(0xFF000000, 0.5F * alpha));
-        UxRender.circle(cx, cy, R, UxRender.alpha(GLASS, 0.82F * alpha));
+        HudUx.glow(cx, cy + 4.0F, R + PAD + 8.0F, HudUx.alpha(0xFF000000, 0.5F * alpha));
+        HudUx.circle(cx, cy, R, HudUx.alpha(GLASS, 0.82F * alpha));
         if (health > 0.004F) {
             // a red tint over the disc, then the glass again from the middle out: red at the rim, eased to clear inside;
             // very low health breathes slowly
             float breathe = this.healthUrgency >= 0.85F ? 0.8F + 0.2F * JelloHud.pulse(0.5F) : 1.0F;
             float strength = (0.45F + 0.3F * Math.min(1.0F, (this.healthUrgency - 0.6F) / 0.4F)) * breathe * health;
-            UxRender.circle(cx, cy, R, UxRender.alpha(JelloHud.RED, strength * alpha));
-            UxRender.glow(cx, cy, R * 1.02F, UxRender.alpha(GLASS, 0.92F * health * alpha));
+            HudUx.circle(cx, cy, R, HudUx.alpha(JelloHud.RED, strength * alpha));
+            HudUx.glow(cx, cy, R * 1.02F, HudUx.alpha(GLASS, 0.92F * health * alpha));
         }
-        UxRender.glow(cx, cy, R * 0.95F, UxRender.alpha(GLASS_LIGHT, 0.55F * alpha));
+        HudUx.glow(cx, cy, R * 0.95F, HudUx.alpha(GLASS_LIGHT, 0.55F * alpha));
 
-        int faint = UxRender.alpha(JelloHud.WHITE, 0.09F * alpha);
-        UxRender.arc(cx, cy, R / 3.0F, 1.2F, 0.0F, 360.0F, faint);
-        UxRender.arc(cx, cy, R * 2.0F / 3.0F, 1.2F, 0.0F, 360.0F, faint);
-        UxRender.line(cx - R + 2.0F, cy, cx + R - 2.0F, cy, 1.2F, UxRender.alpha(JelloHud.WHITE, 0.06F * alpha), false);
-        UxRender.line(cx, cy - R + 2.0F, cx, cy + R - 2.0F, 1.2F, UxRender.alpha(JelloHud.WHITE, 0.06F * alpha), false);
-        UxRender.arc(cx, cy, R - 0.6F, 1.2F, 0.0F, 360.0F, UxRender.alpha(JelloHud.WHITE, 0.14F * alpha));
+        int faint = HudUx.alpha(JelloHud.WHITE, 0.09F * alpha);
+        HudUx.arc(cx, cy, R / 3.0F, 1.2F, 0.0F, 360.0F, faint);
+        HudUx.arc(cx, cy, R * 2.0F / 3.0F, 1.2F, 0.0F, 360.0F, faint);
+        HudUx.line(cx - R + 2.0F, cy, cx + R - 2.0F, cy, 1.2F, HudUx.alpha(JelloHud.WHITE, 0.06F * alpha), false);
+        HudUx.line(cx, cy - R + 2.0F, cx, cy + R - 2.0F, 1.2F, HudUx.alpha(JelloHud.WHITE, 0.06F * alpha), false);
+        HudUx.arc(cx, cy, R - 0.6F, 1.2F, 0.0F, 360.0F, HudUx.alpha(JelloHud.WHITE, 0.14F * alpha));
     }
 
     private static int colorOf(Mark mark) {
@@ -236,13 +236,13 @@ final class DangerRadarElement extends JelloHudElement {
 
         if (mark.urgent()) {
             float beat = JelloHud.pulse(mark.pulse() > 0.0F ? 0.8F + 2.4F * mark.pulse() : 0.8F);
-            UxRender.glow(x, y, 12.0F + 4.0F * beat, UxRender.alpha(JelloHud.RED, (0.35F + 0.25F * beat) * alpha));
+            HudUx.glow(x, y, 12.0F + 4.0F * beat, HudUx.alpha(JelloHud.RED, (0.35F + 0.25F * beat) * alpha));
         }
         if (mark.type() == ThreatType.LAVA || mark.type() == ThreatType.DROP) {
             float s = 5.6F;
-            UxRender.convex(new float[]{x, y - s, x + s, y, x, y + s, x - s, y}, UxRender.alpha(color, bright * alpha));
+            HudUx.convex(new float[]{x, y - s, x + s, y, x, y + s, x - s, y}, HudUx.alpha(color, bright * alpha));
         } else {
-            UxRender.circle(x, y, mark.urgent() ? 5.0F : 4.2F, UxRender.alpha(color, bright * alpha));
+            HudUx.circle(x, y, mark.urgent() ? 5.0F : 4.2F, HudUx.alpha(color, bright * alpha));
         }
     }
 
@@ -259,10 +259,10 @@ final class DangerRadarElement extends JelloHudElement {
             p[i * 2] = cx + x * cos - y * sin;
             p[i * 2 + 1] = cy + x * sin + y * cos;
         }
-        int color = UxRender.alpha(JelloHud.WHITE, 0.95F * alpha);
+        int color = HudUx.alpha(JelloHud.WHITE, 0.95F * alpha);
         // the arrow is concave at its notch: two triangles
-        UxRender.convex(new float[]{p[0], p[1], p[2], p[3], p[4], p[5]}, color);
-        UxRender.convex(new float[]{p[0], p[1], p[4], p[5], p[6], p[7]}, color);
+        HudUx.convex(new float[]{p[0], p[1], p[2], p[3], p[4], p[5]}, color);
+        HudUx.convex(new float[]{p[0], p[1], p[4], p[5], p[6], p[7]}, color);
     }
 
     /** The nearest three, a marker and "Creeper 3 m" each, against the disc. */
@@ -274,13 +274,13 @@ final class DangerRadarElement extends JelloHudElement {
             return;
         }
         float top = cy - count * LINE / 2.0F;
-        int textHeight = UxRender.height(UxRender.LIGHT18);
+        int textHeight = HudUx.height(HudUx.LIGHT18);
         float widest = 0.0F;
         String[] labels = new String[count];
         for (int i = 0; i < count; i++) {
             Mark mark = nearest.get(i);
             labels[i] = mark.name() + " " + Math.max(1, Math.round(mark.distance())) + " m";
-            widest = Math.max(widest, 15.0F + UxRender.width(UxRender.LIGHT18, labels[i]));
+            widest = Math.max(widest, 15.0F + HudUx.width(HudUx.LIGHT18, labels[i]));
         }
         float x0 = left ? LEGEND_W - 8.0F - widest : BOX + 2.0F;
         JelloHud.glow(x0, top, widest, count * LINE, 0.8F * alpha);
@@ -293,12 +293,12 @@ final class DangerRadarElement extends JelloHudElement {
             if (mark.type() == ThreatType.LAVA || mark.type() == ThreatType.DROP) {
                 float s = 4.2F;
                 float mx = x0 + 4.5F;
-                UxRender.convex(new float[]{mx, my - s, mx + s, my, mx, my + s, mx - s, my}, UxRender.alpha(color, fade));
+                HudUx.convex(new float[]{mx, my - s, mx + s, my, mx, my + s, mx - s, my}, HudUx.alpha(color, fade));
             } else {
-                UxRender.circle(x0 + 4.5F, my, 3.3F, UxRender.alpha(color, fade));
+                HudUx.circle(x0 + 4.5F, my, 3.3F, HudUx.alpha(color, fade));
             }
             int text = mark.type() == ThreatType.PLAYER ? GREY : JelloHud.WHITE;
-            UxRender.text(UxRender.LIGHT18, x0 + 15.0F, my - textHeight / 2.0F, labels[i], UxRender.alpha(text, 0.94F * fade));
+            HudUx.text(HudUx.LIGHT18, x0 + 15.0F, my - textHeight / 2.0F, labels[i], HudUx.alpha(text, 0.94F * fade));
         }
     }
 }

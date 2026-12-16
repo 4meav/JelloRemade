@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
@@ -118,7 +119,7 @@ public abstract class JelloHudElement implements SigmaHudElement {
             if (scale != 1.0F) {
                 GL11.glScalef(scale, scale, 1.0F);
             }
-            this.draw(alpha, preview, partialTicks);
+            HudUx.frame(() -> this.draw(alpha, preview, partialTicks));
         } finally {
             GL11.glPopMatrix();
         }
