@@ -37,8 +37,8 @@ public class ClassicMainScreen extends Screen {
         this.field21100.changeDirection(Animation.Direction.FORWARDS);
         this.field21101.changeDirection(Animation.Direction.BACKWARDS);
         TrueTypeFont font = Resources.regular20;
-        String copyrightTag = "© Sigma Prod";
-        StringBuilder versionBuilder = new StringBuilder().append("Sigma ");
+        String copyrightTag = "© Meav Prod";
+        StringBuilder versionBuilder = new StringBuilder().append("Jello ");
         Client.getInstance();
         // PORT: ViaMCP is dropped (plan D11), so the "<oldest> to <newest>" protocol range is just this game version.
         String versionTag = versionBuilder.append(Client.FULL_VERSION).append(" for Minecraft ").append(VersionText.range()).toString();

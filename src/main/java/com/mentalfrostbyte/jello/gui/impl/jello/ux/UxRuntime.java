@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.PillEvents;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.Chains;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
+import com.mentalfrostbyte.jello.changelog.Changelog;
 import com.mentalfrostbyte.jello.welcome.Welcome;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
@@ -47,6 +48,7 @@ public final class UxRuntime {
                 StatusPill.register();
                 StatusPill.tick();
                 Welcome.tick(mc);
+                Changelog.tick(mc);
             }
         } catch (RuntimeException e) {
             LOGGER.error("UX tick failed", e);

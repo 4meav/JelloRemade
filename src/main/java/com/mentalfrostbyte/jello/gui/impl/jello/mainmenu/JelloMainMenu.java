@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.mainmenu;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.changelog.Changelog;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -163,6 +164,13 @@ public class JelloMainMenu extends CustomGuiScreen {
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
         );
         super.draw(partialTicks);
+        if (Changelog.unseen()) {
+            // Jello 6: a New dot after "Changelog" until this version's changelog has been opened.
+            float x = this.changelogButton.getXA() + this.changelogButton.getWidthA() / 2.0F
+                    + GuiUx.width(ResourceRegistry.JelloLightFont20, "Changelog") / 2.0F + 8.0F;
+            float y = this.changelogButton.getYA() + this.changelogButton.getHeightA() / 2.0F - 8.0F;
+            GuiUx.circle(x, y, 7.0F, RenderUtil2.applyAlpha(GuiUx.accent(), partialTicks));
+        }
     }
 
     @Override

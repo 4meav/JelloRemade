@@ -23,6 +23,7 @@ import java.util.Set;
 
 /**
  * Lane UX's own small state file, {@code sigma5/ux.json} in Sigma's config dir: whether the welcome tour was seen, the
+ * version whose changelog was last seen, the
  * Spotlight pins and recent results, the last status of the servers that were pinged, and the status pill's popup switches (totem pops, module toggles). Separate from config.json so UX never races the client's config writer.
  */
 public final class UxStore {
@@ -32,6 +33,8 @@ public final class UxStore {
     private static boolean welcomeSeen;
     /** "fresh" or "update": how Jello 6 first found this folder. */
     private static String welcomeInstall;
+    /** The client version whose changelog was last seen; null before any. */
+    private static String changelogSeen;
     private static boolean pillTotems = true;
     private static boolean pillToggles = true;
     private static final Set<String> PINS = new LinkedHashSet<>();
@@ -67,6 +70,7 @@ public final class UxStore {
                 JsonObject json = root.getAsJsonObject();
                 welcomeSeen = json.has("welcomeSeen") && json.get("welcomeSeen").getAsBoolean();
                 welcomeInstall = json.has("welcomeInstall") ? json.get("welcomeInstall").getAsString() : null;
+                changelogSeen = json.has("changelogSeen") ? json.get("changelogSeen").getAsString() : null;
                 pillTotems = !json.has("pillTotems") || json.get("pillTotems").getAsBoolean();
                 pillToggles = !json.has("pillToggles") || json.get("pillToggles").getAsBoolean();
                 if (json.has("pins") && json.get("pins").isJsonArray()) {
@@ -97,6 +101,9 @@ public final class UxStore {
         json.addProperty("welcomeSeen", welcomeSeen);
         if (welcomeInstall != null) {
             json.addProperty("welcomeInstall", welcomeInstall);
+        }
+        if (changelogSeen != null) {
+            json.addProperty("changelogSeen", changelogSeen);
         }
         json.addProperty("pillTotems", pillTotems);
         json.addProperty("pillToggles", pillToggles);
@@ -137,6 +144,19 @@ public final class UxStore {
     public static void setWelcomeInstall(String install) {
         load();
         welcomeInstall = install;
+        save();
+    }
+
+    /** The client version ("6.0.0") whose changelog was last seen; null when none was. */
+    public static String changelogSeen() {
+        load();
+        return changelogSeen;
+    }
+
+    /** {@code version} null forgets it (captures only). */
+    public static void setChangelogSeen(String version) {
+        load();
+        changelogSeen = version;
         save();
     }
 

@@ -1,0 +1,551 @@
+{
+ "version": "6.0.0",
+ "hero": {
+  "eyebrow": "THE BIGGEST RELEASE YET",
+  "badge": "6",
+  "title": "What is new in Jello 6",
+  "text": "A new look, a map of your world, friends, replays and a launcher that is all new.",
+  "credit": "Jello Remade by Meav Prod",
+  "scroll": "Scroll to see what is new"
+ },
+ "chapters": [
+  {
+   "id": "look",
+   "chip": "A new look",
+   "eyebrow": "01 · A NEW LOOK",
+   "title": [
+    "A new look."
+   ],
+   "text": "Jello's menus, screens and HUD are redrawn on a brand new engine, with soft glass, smooth motion and sharper text. Prefer the classic look? It is one switch away.",
+   "chips": [
+    "Jello 6 look",
+    "Jello 5 look",
+    "Glass Tinted"
+   ],
+   "background": "look",
+   "stage": {
+    "compare": [
+     "look5",
+     "look6"
+    ]
+   },
+   "lower": [
+    {
+     "big": "Both looks",
+     "text": "Same features, same keys, same layout. Switch whenever you like, and add Glass Tinted for a soft blue tint."
+    },
+    {
+     "heading": "Welcome to Jello 6",
+     "text": "A short tour on your first start. Pick your look, bring your setup, skip any time."
+    }
+   ]
+  },
+  {
+   "id": "atlas",
+   "chip": "Jello Atlas",
+   "eyebrow": "02 · JELLO ATLAS",
+   "title": [
+    "Your world,",
+    "on one map."
+   ],
+   "text": "A full-screen map with your places, a 3D relief view and a route planner. MiniMap 2, a compass and markers bring it into the game.",
+   "chips": [
+    "Places",
+    "3D relief",
+    "Layers",
+    "Nether",
+    "Route planner",
+    "Posters"
+   ],
+   "background": "atlas",
+   "stage": {
+    "image": "atlas",
+    "label": "Jello Atlas"
+   },
+   "lower": [
+    {
+     "image": "atlas-relief",
+     "label": "3D relief"
+    },
+    {
+     "image": "atlas-markers",
+     "label": "Markers in the world"
+    }
+   ]
+  },
+  {
+   "id": "network",
+   "chip": "Jello Network",
+   "eyebrow": "03 · JELLO NETWORK",
+   "title": [
+    "Play",
+    "together."
+   ],
+   "text": "Friends, parties and cosmetics other Jello players can see. Party members show live on the map, with pings. It is optional, and off until you join.",
+   "chips": [
+    "Friends",
+    "Parties",
+    "Pings",
+    "Presence",
+    "Wardrobe",
+    "Privacy switches"
+   ],
+   "background": "network",
+   "stage": {
+    "image": "network",
+    "label": "Your party, live on the Atlas"
+   },
+   "lower": [
+    {
+     "image": "network-friends",
+     "label": "Friends",
+     "focusX": 0.75
+    },
+    {
+     "image": "network-wardrobe",
+     "label": "Wardrobe"
+    }
+   ]
+  },
+  {
+   "id": "studio",
+   "chip": "Jello Studio",
+   "eyebrow": "04 · JELLO STUDIO",
+   "title": [
+    "Never miss",
+    "a moment."
+   ],
+   "text": "Press F8 and Jello saves the last seconds. Trim it in the editor, add camera paths and titles, then export a video.",
+   "chips": [
+    "Instant replay",
+    "Editor",
+    "Camera paths",
+    "Titles",
+    "Video export"
+   ],
+   "background": "studio",
+   "stage": {
+    "image": "studio",
+    "label": "The editor"
+   },
+   "lower": [
+    {
+     "image": "studio-f8",
+     "label": "F8 saves the last seconds"
+    },
+    {
+     "image": "studio-export",
+     "label": "Export to video"
+    }
+   ]
+  },
+  {
+   "id": "spotlight",
+   "chip": "Spotlight",
+   "eyebrow": "05 · SPOTLIGHT",
+   "title": [
+    "Find anything.",
+    "Fast."
+   ],
+   "text": "Tap Alt and start typing. Spotlight finds modules and settings, and now places, friends, replays, servers, screens and quick answers.",
+   "chips": [
+    "Places",
+    "People",
+    "Replays",
+    "Servers",
+    "Quick answers"
+   ],
+   "background": "spotlight",
+   "stage": {
+    "image": "spotlight",
+    "label": "Spotlight",
+    "styled": true
+   },
+   "lower": [
+    {
+     "key": "Alt",
+     "heading": "tap it, then type",
+     "text": "A quick tap opens Spotlight. Holding Alt keeps doing what it did before."
+    },
+    {
+     "text": "Finds your modules and settings as before. Next to them: places, friends, replays, servers, screens and quick answers like 128 x 3."
+    }
+   ]
+  },
+  {
+   "id": "launcher",
+   "chip": "Jello Launcher",
+   "eyebrow": "06 · JELLO LAUNCHER",
+   "title": [
+    "The new",
+    "launcher."
+   ],
+   "text": "Small, native and quick to open. Sign in with Microsoft, press Play, and it sets everything up. Profiles, mods, skins and screenshots are all in one place.",
+   "chips": [
+    "Microsoft sign-in",
+    "Profiles",
+    "Mods",
+    "Skins",
+    "Screenshots",
+    "Updates"
+   ],
+   "background": "launcher",
+   "stage": {
+    "image": "launcher",
+    "label": "Jello Launcher"
+   },
+   "lower": [
+    {
+     "big": "Microsoft",
+     "text": "Sign in once with your Microsoft account. It checks that you own the game, then you press Play."
+    },
+    {
+     "big": "About 16 MB",
+     "text": "A native app, with no browser inside. It installs Java, Fabric and the game for you."
+    }
+   ]
+  }
+ ],
+ "new": [
+  {
+   "title": "A new look",
+   "text": "Jello's menus, screens and HUD are redrawn on a new engine. Pick the Jello 6 look or the classic Jello 5 look. Same features, same keys."
+  },
+  {
+   "title": "Jello Atlas, MiniMap 2 and compass",
+   "text": "A full-screen map with places, 3D relief, a route planner and posters, plus a minimap, a compass strip and markers in the world. Replaces Jello Maps."
+  },
+  {
+   "title": "Jello Network and Wardrobe",
+   "text": "Friends, parties with live positions and pings, presence and messages, and cosmetics other Jello players see. Optional, off until you join."
+  },
+  {
+   "title": "Jello Studio",
+   "text": "Press F8 to save the last seconds. Trim it, add camera paths and titles, then export a video. Without ffmpeg it saves the frames as pictures."
+  },
+  {
+   "title": "Spotlight finds more",
+   "text": "Places, friends, replays, servers, screens and quick answers join modules and settings. Tap Alt to open it."
+  },
+  {
+   "title": "Welcome to Jello 6",
+   "text": "A short first-start tour to pick your look and set things up. Skip it any time."
+  },
+  {
+   "title": "The new Jello Launcher",
+   "text": "A small native app: sign in with Microsoft, press Play. It handles Java, Fabric and the game, with profiles, mods, skins and screenshots."
+  }
+ ],
+ "improved": [
+  {
+   "title": "The HUD on the new engine",
+   "text": "Tab menu, module list, keystrokes, CPS, info boxes, notifications, status pill and the HUD editor are redrawn in both looks, in their usual places."
+  },
+  {
+   "title": "More boxes redrawn",
+   "text": "Armor, inventory, info lines, target card, PvP and combat boxes, scoreboard and the music player."
+  },
+  {
+   "title": "Toasts and notifications",
+   "text": "They stack instead of covering each other, and match the classic HUD size, also at 4K."
+  },
+  {
+   "title": "A lighter download",
+   "text": "Built-in extras now ship as separate files, so the Jello jar shrank from 27 MB to 19 MB."
+  },
+  {
+   "title": "Auto GUI scale",
+   "text": "Keeps the size Jello always had."
+  },
+  {
+   "title": "Atlas remembers",
+   "text": "It keeps the terrain you have explored in each world."
+  }
+ ],
+ "fixed": [
+  {
+   "title": "4K sizes",
+   "text": "The watermark, coordinates, replay pill and Saved toast are the right size at 4K."
+  },
+  {
+   "title": "Party panel and compass",
+   "text": "The party panel no longer sits on top of the compass strip."
+  },
+  {
+   "title": "Party positions",
+   "text": "A position from a singleplayer world can never show up in someone else's world."
+  },
+  {
+   "title": "Resource packs",
+   "text": "They are no longer dropped when the game reloads resources."
+  }
+ ],
+ "older": [
+  {
+   "title": "Jello Remade 0.1.0",
+   "subtitle": "Where it started",
+   "changes": [
+    "Jello rebuilt for Minecraft 26.3 on Fabric",
+    "Jello Legit: a lighter set of PvP and HUD modules for strict servers",
+    "Wardrobe cosmetics and emotes",
+    "Built-in performance mods: Sodium, Lithium, FerriteCore, ImmediatelyFast",
+    "Screenshots manager with upload",
+    "One-click Goto with waypoints, powered by Baritone",
+    "Spotlight search for modules and settings",
+    "Music player, Stats dashboard, HUD editor with resize and reset",
+    "The client is now simply called Jello"
+   ]
+  }
+ ],
+ "history": {
+  "title": "Jello 5",
+  "subtitle": "The 1.16 releases",
+  "versions": [
+   {
+    "title": "5.1.0 (1.16.4)",
+    "changes": [
+     "Added Verus glide flight - by @alarmingly_good",
+     "Added Verus speeds - by @alarmingly_good",
+     "Added Vulcan AntiKB and Speed",
+     "Added Verus NoFall",
+     "Added Switch button to Jello",
+     "Added Cloud configs",
+     "Added MiniBlox bypasses",
+     "Fixed JelloPortal",
+     "Fixed many rotation flags",
+     "Fixed music player issues",
+     "Fixed visual bugs + render modules"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 15 (1.16.4)",
+    "changes": [
+     "Added AI FightBot module",
+     "Added JelloAIBot module",
+     "Added StaffRepealer for hypixel",
+     "Added back VClip module",
+     "Added HitSounds module (unfinished)",
+     "Added NoServerInfo module that hides scoreboard (broken)",
+     "Added Murderer module to detect the murderer in mm",
+     "Added Streaming module to hide yourself when streaming",
+     "Added JelloEdit for schematics",
+     "Added AutoClicker module",
+     "Added back Dumper module to dump server commands & plugins",
+     "Added back Skeleton ESP to ESP (broken)",
+     "Added back Minemen AntiKnockBack",
+     "Added back Cubecraft & Cubecraft2 fly",
+     "Added back Mineplex HighJump (got patched on b2)",
+     "Added back Viper Disabler",
+     "Added back VeltPvP Disabler",
+     "Added back Minemen Criticals",
+     "Added back NickNameDetector that detects custom nicks (untested)",
+     "Added back Legit WTap",
+     "Added back AGC Fly",
+     "Added back TargetHUD module (unfinished)",
+     "Added back Info HUD module that shows stuff about the player",
+     "Added back PacketDumper module",
+     "Added back DebugSpeed module to debug the player speed",
+     "Added back AutoMiner module"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 14 (1.16.4)",
+    "changes": [
+     "Added New Cubecraft Fly",
+     "Added Bypass mode to Hypixel Fly",
+     "Added New Hypixel BlockFly",
+     "Added Hypixel Packet Criticals",
+     "Added New bypassing Hypixel Fast Fly",
+     "Added AutoTool Inv option",
+     "Improved Cubecraft2 Fly (Up & Down for 1.9+ users)",
+     "Improved NCP Step Added vanilla phase",
+     "Improved spiders & phases",
+     "Renamed Cubecraft Tower to 'Vanilla' (no longer bypasses)",
+     "Fixed Nameprotect rendering",
+     "Fixed an Optifine bug which prevents blocks from rendering",
+     "Fixed Music Player",
+     "Fixed AltManager skins",
+     "Removed Cubecraft speed mode from BlockFly (no longer bypasses)",
+     "Removed Old Hypixel fastfly"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 13 (1.16.1)",
+    "changes": [
+     "Added Animals & Monsters option to KillAura",
+     "Added Aura option to AAC4 Criticals",
+     "Added Redesky longjump",
+     "Fixed bugs",
+     "Updated Redesky config"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 12 (1.16.1)",
+    "changes": [
+     "Fixed bugs",
+     "Fixed XRay",
+     "Fixed baninfo for minemen",
+     "Added Optifine",
+     "Added Gomme Spider Step",
+     "Added Auto Disable option to ClickTP",
+     "Added silent option to KillAura",
+     "Improved pingspoof disabler",
+     "Improved gommeSpeed",
+     "Improved Jump Spider",
+     "Improved KillAura (raytrace & reach)",
+     "Removed Shaders"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 10/11 (1.16.1)",
+    "changes": [
+     "Fixed Music Player",
+     "Fixed FakeForge",
+     "Fixed a Jello Portal Issue"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 9 (1.16.1)",
+    "changes": [
+     "Added the best exit button ever",
+     "Added speed option to BoatFly",
+     "Added an option to hide date & server from hypixel scoreboard in GamePlay",
+     "Added Hypixel2 NoFall",
+     "Added InvBypass for null & pingspoof disabler",
+     "Added LockView KillAura rotation",
+     "Added NCP Step Timer",
+     "Added Friend Accept in Hypixel GamePlay",
+     "Added TargetStrafe void option",
+     "Improved TargetStrafe",
+     "Improved Vanilla Fly Speed",
+     "Improved Hypixel speed",
+     "Improved Omegacraft Fly",
+     "Fixed Spartan Fly",
+     "Fixed Realms & Alt Manager compatibility",
+     "Fixed a Jello Portal crash issue"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 8 (1.16.1)",
+    "changes": [
+     "Updated to 1.16.1",
+     "Fixed bugs"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 7 (1.16)",
+    "changes": [
+     "Updated to 1.16",
+     "Removed Optifine",
+     "Added Ancient Debris to Xray",
+     "Fixed Music Player Bugs",
+     "Fixed Music Player Spectrum getting darker",
+     "Fixed Invisible block glitches"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 6",
+    "changes": [
+     "Improved Client inner workings",
+     "Improved Jello Maps terrain scanning",
+     "Added FPSBooster",
+     "Added shader support",
+     "Added Basic Realms support",
+     "Added Legit Nofall (Suggested by u/Cweepaw on Reddit)",
+     "Added Vanilla ESP back",
+     "Added Elytra Equipping to AutoArmor",
+     "Added Hypixel High Longjump mode",
+     "Added New Classic/Jello Switch GUI",
+     "Added Weird 'Ninja' AutoBlock Animation",
+     "Fixed Coords not hiding in F3/F1",
+     "Fixed Music Player Skipping",
+     "Fixed Music Player Windows Issues",
+     "Fixed Hypixel Flies (Special thanks to Pepa_Pig58 and Carlos)",
+     "Fixed Hypixel AutoL",
+     "Fixed a Main Menu GUI memory leak",
+     "Fixed a Jello Portal memory leak",
+     "Fixed a Texture leak",
+     "Removed AGC Fly (Patched)",
+     "Updated Optifine"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 5",
+    "changes": [
+     "Added Ninja & Random TargetStrafe",
+     "Added Cubecraft2 fly (up & down)",
+     "Added Egg to Nuker",
+     "Added Jartex Gameplay Mods",
+     "Added Pingspoof option to TP Disabler",
+     "Added FakeLag",
+     "Added Ghostly Disabler",
+     "Added Advanced AutoSoup",
+     "Added Spartan Fly Ground Spoof Option",
+     "Added Delay to Speed Autopot",
+     "Made PingSpoof go up to 10k Ping",
+     "Fixed KillAura Raytrace",
+     "Fixed Nametags Issues",
+     "Fixed Minor MusicPlayer Issues",
+     "Fixed ChangeLog Spacing",
+     "Improved Hypixel Gameplay",
+     "Improved ChestStealer Aura"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 4",
+    "changes": [
+     "Added Mineplex Fly",
+     "Added Vanilla Fly Kick Bypass",
+     "Added Music Player Repeat Options",
+     "Added Rollback NoteBlockPlayer Music",
+     "Improved Hypixel Speed",
+     "Fixed Cubecraft Gameplay",
+     "Fixed Funcraft Gameplay",
+     "Fixed Hypixel BlockFly",
+     "Fixed a Pasting issue",
+     "Fixed Ban Info for spanish servers"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 3",
+    "changes": [
+     "Fixed minimap memory leaks",
+     "Fixed Hypixel BlockFly (New mode)",
+     "Fixed Hypixel Fly",
+     "Fixed Hypixel HighJump",
+     "Fixed Hypixel LongJump with Nofall",
+     "Fixed Hypixel AntiVoid",
+     "Fixed Hypixel Speed without Auto Jump",
+     "Fixed sword managing for 1.8",
+     "Fixed Explosion crashes",
+     "Fixed some issues with the music player",
+     "Updated Optifine (pre13)",
+     "Fixed 1.8 movement",
+     "Fixed 1.9 - 1.12 swim mechanics",
+     "Added old AAC Speed (HiiveMC)"
+    ]
+   },
+   {
+    "title": "5.0.0 Beta 2",
+    "changes": [
+     "Fixed Hypixel Nofall",
+     "Added Angle BowAimbot sort mode",
+     "Added fight option with autopot",
+     "Added blockfly slow speed",
+     "Added Discord RPC",
+     "Removed Mineplex Highjump (patched)",
+     "Removed agc autoblock (patched?)",
+     "Fixed explosions with antikb",
+     "Improved AntiVoid for hypixel",
+     "Optimisations..."
+    ]
+   },
+   {
+    "title": "5.0.0",
+    "changes": [
+     "[Error] Cannot render changelog: More than 1000 changes are trying to be displayed at the same time. Are the developers insane ?"
+    ]
+   }
+  ]
+ }
+}
