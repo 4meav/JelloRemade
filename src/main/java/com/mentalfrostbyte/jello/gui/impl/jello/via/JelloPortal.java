@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.via;
 
+import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloLabel;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.compat.via.TargetVersion;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
@@ -49,7 +50,7 @@ public final class JelloPortal {
         TargetVersion current = ViaCompat.targetVersion();
         List<TargetVersion> stops = PortalLayout.sliderVersions(ViaCompat.availableVersions(), current);
         this.slider = new JelloPortalSlider(0, PortalLayout.SLIDER_Y, PortalLayout.SLIDER_WIDTH, stops, current, ViaCompat::setTargetVersion);
-        this.label = new StringWidget(Component.literal(LABEL), font);
+        this.label = new JelloLabel(Component.literal(LABEL), font);
         this.label.setY(PortalLayout.TEXT_Y);
     }
 

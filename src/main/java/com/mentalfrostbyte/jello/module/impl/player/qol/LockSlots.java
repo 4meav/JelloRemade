@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.player.qol;
 
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
+import com.mentalfrostbyte.jello.gui.ui6.vanilla.VanillaUi;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
@@ -153,13 +155,24 @@ public class LockSlots extends Module {
     public static void drawLock(GuiGraphicsExtractor graphics, int x, int y) {
         int lx = x + 10;
         int ly = y;
-        int gold = 0xFFFFC857;
-        graphics.fill(lx + 1, ly, lx + 4, ly + 1, gold);
-        graphics.fill(lx + 1, ly + 1, lx + 2, ly + 3, gold);
-        graphics.fill(lx + 3, ly + 1, lx + 4, ly + 3, gold);
-        graphics.fill(lx, ly + 3, lx + 5, ly + 7, gold);
-        graphics.fill(lx + 2, ly + 4, lx + 3, ly + 6, 0xFF3A2A00);
+        VanillaUi.draw(graphics, c -> {
+            if (VanillaUi.six()) {
+                int gold = Ui6Tokens.color("warning");
+                c.arc(lx + 2.5F, ly + 3.0F, 2.25F, 1.0F, 270.0F, 180.0F, gold);
+                c.roundRect(lx, ly + 3, 5, 4, 1.25F, gold);
+                c.circle(lx + 2.5F, ly + 5.0F, 0.75F, KEYHOLE);
+                return;
+            }
+            int gold = 0xFFFFC857;
+            c.rect(lx + 1, ly, 3, 1, gold);
+            c.rect(lx + 1, ly + 1, 1, 2, gold);
+            c.rect(lx + 3, ly + 1, 1, 2, gold);
+            c.rect(lx, ly + 3, 5, 4, gold);
+            c.rect(lx + 2, ly + 4, 1, 2, KEYHOLE);
+        });
     }
+
+    private static final int KEYHOLE = 0xFF3A2A00;
 
     public static boolean isLockedStack(@Nullable LockSlots module, Inventory inventory, ItemStack stack) {
         if (module == null || stack.isEmpty()) {

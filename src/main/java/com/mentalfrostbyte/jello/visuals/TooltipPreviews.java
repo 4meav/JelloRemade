@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.visuals;
 
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.gui.ui6.vanilla.VanillaUi;
 import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -39,6 +41,7 @@ import java.util.Optional;
 public final class TooltipPreviews {
     private static final int SLOT = 18;
     private static final int PADDING = 2;
+    private static final int SATURATION = 0xFFFFC94A;
     private static final Identifier FOOD_FULL = Identifier.withDefaultNamespace("hud/food_full");
     private static final Identifier FOOD_HALF = Identifier.withDefaultNamespace("hud/food_half");
     private static final Identifier FOOD_EMPTY = Identifier.withDefaultNamespace("hud/food_empty");
@@ -175,12 +178,18 @@ public final class TooltipPreviews {
         public void extractImage(Font font, int x, int y, int w, int h, GuiGraphicsExtractor graphics) {
             int width = 9 * SLOT + PADDING * 2;
             int height = this.rows() * SLOT + PADDING * 2;
-            graphics.fill(x, y, x + width, y + height, this.preview.tint());
             List<ItemStack> items = this.preview.items();
+            // The panel and its cells first, then the items over them.
+            VanillaUi.draw(graphics, c -> {
+                VanillaUi.box(c, x, y, width, height, "tooltip", this.preview.tint());
+                for (int i = 0; i < items.size(); i++) {
+                    VanillaUi.box(c, x + PADDING + i % 9 * SLOT + 1, y + PADDING + i / 9 * SLOT + 1, SLOT - 2, SLOT - 2,
+                            "checkbox", 0x30FFFFFF);
+                }
+            });
             for (int i = 0; i < items.size(); i++) {
                 int slotX = x + PADDING + i % 9 * SLOT;
                 int slotY = y + PADDING + i / 9 * SLOT;
-                graphics.fill(slotX + 1, slotY + 1, slotX + SLOT - 1, slotY + SLOT - 1, 0x30FFFFFF);
                 ItemStack item = items.get(i);
                 if (!item.isEmpty()) {
                     graphics.item(item, slotX + 1, slotY + 1);
@@ -259,7 +268,12 @@ public final class TooltipPreviews {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, half ? FOOD_HALF : FOOD_FULL, iconX, y, 9, 9);
             }
 
-            graphics.text(font, this.saturationText(), x + icons * 8 + 5, y + 1, 0xFFFFC94A, true);
+            if (VanillaUi.six()) {
+                VanillaUi.draw(graphics, c -> VanillaUi.text(c, this.saturationText(), x + icons * 8 + 5, y, 9,
+                        SATURATION, Ui6Canvas.Align.LEFT));
+            } else {
+                graphics.text(font, this.saturationText(), x + icons * 8 + 5, y + 1, SATURATION, true);
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.screenshots;
 
+import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloButton;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.screenshots.ScreenshotsScreen;
@@ -14,7 +15,6 @@ import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
@@ -65,7 +65,7 @@ public final class Screenshots {
                 UxIcons.GO, Screenshots::uploadLast));
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
             if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && UxRender.jello()) {
-                Screens.getWidgets(screen).add(Button.builder(Component.literal(SCREEN), b -> open()).bounds(6, 6, 90, 20).build());
+                Screens.getWidgets(screen).add(new JelloButton(6, 6, 90, 20, Component.literal(SCREEN), b -> open()));
             }
         });
     }

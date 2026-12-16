@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.mixin.menus;
 
+import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloButton;
 import com.mentalfrostbyte.jello.module.impl.misc.AutoReconnect;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.layouts.LinearLayout;
@@ -38,9 +39,8 @@ public abstract class DisconnectedScreenMixin extends Screen {
         this.sigma$reconnectButton = null;
         if (AutoReconnect.showReconnectButton()) {
             DisconnectedScreen self = (DisconnectedScreen) (Object) this;
-            this.sigma$reconnectButton = Button.builder(Component.literal(AutoReconnect.getReconnectButtonLabel()), button -> AutoReconnect.reconnect(self))
-                    .width(200)
-                    .build();
+            this.sigma$reconnectButton = new JelloButton(0, 0, 200, 20,
+                    Component.literal(AutoReconnect.getReconnectButtonLabel()), button -> AutoReconnect.reconnect(self));
             this.sigma$reconnectButton.active = AutoReconnect.canReconnect();
             this.layout.addChild(this.sigma$reconnectButton);
         }
