@@ -153,6 +153,10 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.AfkCamera());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.ShieldSounds());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoBoop());
+
+			// Damage numbers and Mace HUD (lane HUD-TRIO)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.DamageNumbers());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MaceHud());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -480,6 +484,9 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.AfkCamera());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.ShieldSounds());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoBoop());
+		// Damage numbers and Mace HUD (lane HUD-TRIO)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.DamageNumbers());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MaceHud());
 
 		return modules;
 	}

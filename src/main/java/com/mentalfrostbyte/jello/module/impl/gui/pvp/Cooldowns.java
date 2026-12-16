@@ -1,55 +1,205 @@
 package com.mentalfrostbyte.jello.module.impl.gui.pvp;
 
-import com.mentalfrostbyte.jello.hud.SigmaHudElement.Anchor;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.mixin.hud.CooldownInstanceAccessor;
+import com.mentalfrostbyte.mixin.hud.ItemCooldownsAccessor;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemCooldowns;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.UseCooldown;
+import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * Item use cooldowns (ender pearl, chorus fruit, shield, ...) read from your own {@code ItemCooldowns}, the same
- * numbers that draw the grey sweep over the item in your hotbar. Lists each cooldown group once, with the share of
- * the cooldown still to go.
+ * numbers that draw the grey sweep over the item in your hotbar: in a movable box with names and seconds left, in
+ * rings beside the hotbar, or both. Lists each cooldown group once.
  */
-public class Cooldowns extends PvpHudModule {
+public class Cooldowns extends Module {
+    private static final String BACKGROUND = PvpHudModule.BACKGROUND;
+    /** The items with their own switch, in the order they list. Any other cooldown lists after them. */
+    private static final Item[] KNOWN = {Items.ENDER_PEARL, Items.CHORUS_FRUIT, Items.WIND_CHARGE, Items.GOAT_HORN, Items.SHIELD};
+    private static final String[] NAMES = {"Ender pearl", "Chorus fruit", "Wind charge", "Goat horn", "Shield"};
+    private static final Identifier ICON_GROUP = Identifier.fromNamespaceAndPath("jello", "cooldown_icon");
+
+    /** One running cooldown. {@code served} is the part already waited out, 0 to 1. */
+    record Cooling(Identifier group, ItemStack icon, String name, float seconds, float served) {
+        /** "0.6", or whole seconds for the long ones. */
+        String time() {
+            return this.seconds < 99.95F ? String.format(java.util.Locale.ROOT, "%.1f", this.seconds)
+                    : Integer.toString(Math.round(this.seconds));
+        }
+    }
+
+    private final ModeSetting placement;
+    private final ModeSetting hotbarStyle;
+    private final ModeSetting boxStyle;
+    private final BooleanSetting[] items = new BooleanSetting[KNOWN.length];
+    private final BooleanSetting background;
+    private final BooleanSetting readySound;
+    private final NumberSetting<Integer> size;
+
+    private final Set<Identifier> running = new HashSet<>();
+    private LocalPlayer runningFor;
+
     public Cooldowns() {
-        super("Cooldowns", "Shows item cooldowns such as ender pearls and chorus fruit", "pvp.cooldowns", Anchor.BOTTOM_CENTER, 0, 180);
+        super(ModuleCategory.GUI, "Cooldowns", "Shows item cooldowns such as ender pearls and chorus fruit");
+        this.registerSetting(this.placement = new ModeSetting("Placement", "Where the cooldowns show", "Both", "Both", "Box", "Hotbar"));
+        this.registerSetting(this.hotbarStyle = new ModeSetting("By the hotbar", "Rings that fill, or only the items", "Ring", "Ring", "Icon"));
+        this.registerSetting(this.boxStyle = new ModeSetting("In the box", "A bar under each row, or only the text", "Bar", "Bar", "Text"));
+        for (int i = 0; i < KNOWN.length; i++) {
+            this.registerSetting(this.items[i] = new BooleanSetting(NAMES[i], "Show the " + NAMES[i].toLowerCase(java.util.Locale.ROOT) + " cooldown", true));
+        }
+        this.registerSetting(this.background = new BooleanSetting(BACKGROUND, "Draw the translucent box behind the text", true));
+        this.registerSetting(this.readySound = new BooleanSetting("Ready sound", "A sound when a cooldown is over", false));
+        this.registerSetting(this.size = new NumberSetting<Integer>("Size", "How big the box and rings are, in percent", 100.0F, 50.0F, 150.0F, 1.0F));
+        HudRegistry.register(new CooldownsBox(this));
     }
 
     @Override
-    protected List<Row> rows() {
-        Minecraft mc = Minecraft.getInstance();
-        List<Row> rows = new ArrayList<>();
-        if (mc.player == null) {
-            return rows;
-        }
+    public void onDisable() {
+        this.running.clear();
+        this.runningFor = null;
+        super.onDisable();
+    }
 
+    boolean showsBox() {
+        return !"Hotbar".equals(this.placement.getCurrentValue());
+    }
+
+    boolean barsInBox() {
+        return "Bar".equals(this.boxStyle.getCurrentValue());
+    }
+
+    boolean hasBackground() {
+        return this.background.getCurrentValue();
+    }
+
+    float scale() {
+        return this.size.getCurrentValue() / 100.0F;
+    }
+
+    /** The running cooldowns whose switch is on, in a steady order. */
+    List<Cooling> cooling(float partialTicks) {
+        Minecraft mc = Minecraft.getInstance();
+        List<Cooling> list = new ArrayList<>();
+        if (mc.player == null) {
+            return list;
+        }
         ItemCooldowns cooldowns = mc.player.getCooldowns();
-        Inventory inventory = mc.player.getInventory();
-        Set<Identifier> seen = new HashSet<>();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty() || !seen.add(cooldowns.getCooldownGroup(stack))) {
+        ItemCooldownsAccessor access = (ItemCooldownsAccessor) cooldowns;
+        float now = access.sigma$tickCount() + partialTicks;
+        for (Map.Entry<Identifier, ?> entry : access.sigma$cooldowns().entrySet()) {
+            CooldownInstanceAccessor instance = (CooldownInstanceAccessor) (Object) entry.getValue();
+            float left = instance.sigma$endTime() - now;
+            if (left <= 0.0F) {
                 continue;
             }
-            float left = cooldowns.getCooldownPercent(stack, 0.0F);
-            if (left > 0.0F) {
-                // The bar drains as the cooldown runs out, so show the part already served as full.
-                rows.add(Row.item(stack.copyWithCount(1), Math.round(left * 100.0F) + "%", null, 1.0F - left));
+            ItemStack icon = iconFor(mc.player, cooldowns, entry.getKey());
+            if (icon.isEmpty()) {
+                continue;
             }
+            int known = known(icon);
+            if (known >= 0 && !this.items[known].getCurrentValue()) {
+                continue;
+            }
+            float total = Math.max(1.0F, instance.sigma$endTime() - instance.sigma$startTime());
+            String name = known >= 0 ? NAMES[known] : icon.getHoverName().getString();
+            list.add(new Cooling(entry.getKey(), unwashed(icon), name, left / 20.0F, Math.max(0.0F, Math.min(1.0F, 1.0F - left / total))));
         }
-        return rows;
+        list.sort(Comparator.<Cooling>comparingInt(c -> {
+            int known = known(c.icon());
+            return known < 0 ? KNOWN.length : known;
+        }).thenComparing(c -> c.group().toString()));
+        return list;
     }
 
-    @Override
-    protected List<Row> sampleRows() {
-        return List.of(Row.item(new ItemStack(Items.ENDER_PEARL), "60%", null, 0.4F), Row.item(new ItemStack(Items.CHORUS_FRUIT), "25%", null, 0.75F));
+    static List<Cooling> sample() {
+        return List.of(sample(Items.ENDER_PEARL, 0, 0.6F, 0.4F), sample(Items.CHORUS_FRUIT, 1, 0.8F, 0.2F));
+    }
+
+    private static Cooling sample(Item item, int known, float seconds, float served) {
+        return new Cooling(BuiltInRegistries.ITEM.getKey(item), unwashed(new ItemStack(item)), NAMES[known], seconds, served);
+    }
+
+    /** The icon in a cooldown group nothing ever starts, so vanilla does not lay its white cooldown wash over it. */
+    private static ItemStack unwashed(ItemStack icon) {
+        ItemStack shown = icon.copy();
+        shown.set(DataComponents.USE_COOLDOWN, new UseCooldown(1.0F, Optional.of(ICON_GROUP)));
+        return shown;
+    }
+
+    private static int known(ItemStack stack) {
+        for (int i = 0; i < KNOWN.length; i++) {
+            if (stack.is(KNOWN[i])) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** An item of the cooldown's group: one you carry, else the item of the same name (your last pearl is gone). */
+    private static ItemStack iconFor(LocalPlayer player, ItemCooldowns cooldowns, Identifier group) {
+        Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty() && group.equals(cooldowns.getCooldownGroup(stack))) {
+                return stack.copyWithCount(1);
+            }
+        }
+        return BuiltInRegistries.ITEM.getOptional(group).map(ItemStack::new).orElse(ItemStack.EMPTY);
+    }
+
+    @EventTarget
+    public void onUpdate(EventUpdate event) {
+        if (mc.player == null) {
+            return;
+        }
+        Set<Identifier> now = new HashSet<>();
+        for (Cooling cooling : this.cooling(0.0F)) {
+            now.add(cooling.group());
+        }
+        // a new player object (respawn, another world) starts with no cooldowns: that is not one running out
+        if (mc.player == this.runningFor && this.readySound.getCurrentValue() && !now.containsAll(this.running)) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.6F));
+        }
+        this.running.clear();
+        this.running.addAll(now);
+        this.runningFor = mc.player;
+    }
+
+    @EventTarget
+    public void onRender2D(EventRender2DCustom event) {
+        if ("Box".equals(this.placement.getCurrentValue()) || mc.player == null || mc.player.isSpectator() || HudState.isDebugOpen()) {
+            return;
+        }
+        List<Cooling> list = this.cooling(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        if (!list.isEmpty()) {
+            CooldownRings.draw(list, "Ring".equals(this.hotbarStyle.getCurrentValue()), this.scale());
+        }
     }
 }
