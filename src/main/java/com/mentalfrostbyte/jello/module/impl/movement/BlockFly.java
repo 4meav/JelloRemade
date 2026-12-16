@@ -1,13 +1,14 @@
 package com.mentalfrostbyte.jello.module.impl.movement;
 
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.impl.movement.blockfly.BlockFlyAACMode;
@@ -18,13 +19,10 @@ import com.mentalfrostbyte.jello.module.impl.movement.util.MovementVersions;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.GameTimer;
 import com.mentalfrostbyte.jello.util.game.player.InvManagerUtil;
 import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.world.blocks.BlockUtil;
 import com.mentalfrostbyte.jello.util.system.math.MathHelper;
 import com.mentalfrostbyte.mixin.movement.LivingEntityAccessor;
@@ -390,34 +388,30 @@ public class BlockFly extends ModuleWithModuleSettings {
 	}
 
 	public void renderClassicBlockCount(int x, int y, float alpha) {
-		alpha = (float) (0.5 + 0.5 * (double) alpha);
-		GL11.glAlphaFunc(518, 0.1F);
-		RenderUtil.drawString(Resources.medium17, (float) (x + 10), (float) (y + 5), this.blockCount + " Blocks",
-			RenderUtil.applyAlpha(ClientColors.DEEP_TEAL.getColor(), alpha * 0.3F));
-		RenderUtil.drawString(Resources.medium17, (float) (x + 10), (float) (y + 4), this.blockCount + " Blocks",
-			RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha * 0.8F));
-		GL11.glAlphaFunc(519, 0.0F);
+		float shown = (float) (0.5 + 0.5 * (double) alpha);
+		String text = this.blockCount + " Blocks";
+		HudUx.frame(() -> {
+			HudUx.canvas().text(HudLook.strong(), text, x + 10, y + 5, 17.0F, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), shown * 0.3F));
+			HudUx.canvas().text(HudLook.strong(), text, x + 10, y + 4, 17.0F, HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), shown * 0.8F));
+		});
 	}
 
 	public void renderJelloBlockCount(int x, int y, float alpha) {
-		int countWidth = ResourceRegistry.JelloLightFont18.getWidth(this.blockCount + "") + 3;
-		int width = countWidth + ResourceRegistry.JelloLightFont14.getWidth("Blocks") + 20;
+		String count = this.blockCount + "";
+		int countWidth = HudUx.width(HudUx.LIGHT18, count) + 3;
+		int width = countWidth + HudUx.width(HudUx.LIGHT14, "Blocks") + 20;
 		int height = 32;
-		x -= width / 2;
-		GL11.glPushMatrix();
-		RenderUtil.method11465(x, y, width, height, RenderUtil.applyAlpha(-15461356, 0.8F * alpha));
-		RenderUtil.drawString(ResourceRegistry.JelloLightFont18, (float) (x + 10), (float) (y + 4), this.blockCount + "",
-			RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha));
-		RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) (x + 10 + countWidth), (float) (y + 8), "Blocks",
-			RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.6F * alpha));
-		x += 11 + width / 2;
-		y += height;
-		GL11.glPushMatrix();
-		GL11.glTranslatef((float) x, (float) y, 0.0F);
-		GL11.glRotatef(90.0F, 0.0F, 0.0F, 1.0F);
-		GL11.glTranslatef((float) (-x), (float) (-y), 0.0F);
-		RenderUtil.drawImage((float) x, (float) y, 9.0F, 23.0F, Resources.selectPNG, RenderUtil.applyAlpha(-15461356, 0.8F * alpha));
-		GL11.glPopMatrix();
-		GL11.glPopMatrix();
+		int left = x - width / 2;
+		int panel = HudLook.alpha(-15461356, 0.8F * alpha);
+		HudUx.frame(() -> {
+			HudUx.floatingPanel(left, y, width, height, panel);
+			HudUx.text(HudUx.LIGHT18, left + 10, y + 4, count, HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha));
+			HudUx.text(HudUx.LIGHT14, left + 10 + countWidth, y + 8, "Blocks",
+				HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.6F * alpha));
+			// the pointer under the panel, down to the crosshair
+			float centre = left + 11 + width / 2 - 11.5F;
+			float bottom = y + height;
+			HudUx.canvas().triangle(centre - 11.5F, bottom, centre + 11.5F, bottom, centre, bottom + 9.0F, 0.0F, panel);
+		});
 	}
 }

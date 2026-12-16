@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import net.minecraft.client.Minecraft;
 
@@ -118,7 +119,7 @@ public abstract class JelloHudElement implements SigmaHudElement {
             if (scale != 1.0F) {
                 GL11.glScalef(scale, scale, 1.0F);
             }
-            this.draw(alpha, preview, partialTicks);
+            HudUx.frame(() -> this.draw(alpha, preview, partialTicks));
         } finally {
             GL11.glPopMatrix();
         }

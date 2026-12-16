@@ -1,17 +1,14 @@
 package com.mentalfrostbyte.jello.module.impl.gui.pvp;
 
 import com.mentalfrostbyte.jello.hud.HudColumn;
-import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.impl.gui.pvp.PvpHudModule.Row;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import org.newdawn.slick.TrueTypeFont;
 
 import java.util.List;
 
-/** The movable box of a {@link PvpHudModule}: Jello light font on a translucent rounded box, like KeyStrokes. */
+/** The movable box of a {@link PvpHudModule}: Jello light font on a translucent rounded box, like KeyStrokes (a glass card in Jello 6). */
 final class PvpHudElement implements HudColumn.Member {
     private static final int PAD = 6;
     private static final int ICON = 16;
@@ -20,8 +17,8 @@ final class PvpHudElement implements HudColumn.Member {
     private static final int CELL_GAP = 10;
     private static final int ROW_GAP = 2;
     private static final int BAR_HEIGHT = 3;
-    private static final int TEXT = RenderUtil2.applyAlpha(-1, 0.95F);
-    private static final int DETAIL = RenderUtil2.applyAlpha(-1, 0.6F);
+    private static final int TEXT = HudLook.alpha(0xFFFFFF, 0.95F);
+    private static final int DETAIL = HudLook.alpha(0xFFFFFF, 0.6F);
 
     private final PvpHudModule module;
     private final String id;
@@ -93,15 +90,18 @@ final class PvpHudElement implements HudColumn.Member {
         this.draw(this.module.sampleRows());
     }
 
-    private static TrueTypeFont font() {
-        return ResourceRegistry.JelloLightFont18;
+    private static int textWidth(String text) {
+        return HudUx.width(HudUx.LIGHT18, text);
+    }
+
+    private static int textHeight() {
+        return HudUx.height(HudUx.LIGHT18);
     }
 
     private static int rowWidth(Row row) {
-        TrueTypeFont font = font();
-        int width = row.text() == null ? 0 : font.getWidth(row.text());
+        int width = row.text() == null ? 0 : textWidth(row.text());
         if (row.detail() != null) {
-            width += DETAIL_GAP + font.getWidth(row.detail());
+            width += DETAIL_GAP + textWidth(row.detail());
         }
         if (row.icon() != null) {
             width += ICON + GAP;
@@ -112,7 +112,7 @@ final class PvpHudElement implements HudColumn.Member {
     }
 
     private static int rowHeight(Row row) {
-        int height = Math.max(font().getHeight(), row.icon() != null ? ICON : 0);
+        int height = Math.max(textHeight(), row.icon() != null ? ICON : 0);
         return row.bar() >= 0.0F ? height + 1 + BAR_HEIGHT : height;
     }
 
@@ -139,57 +139,60 @@ final class PvpHudElement implements HudColumn.Member {
         }
 
         Size size = measure(rows);
-        if (this.module.hasBackground()) {
-            RenderUtil.drawRoundedRect(0.0F, 0.0F, (float) size.width(), (float) size.height(),
-                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
-        }
-
-        boolean horizontal = this.module.horizontal();
-        int x = PAD;
-        int y = PAD;
-        int inner = size.height() - PAD * 2;
-        for (Row row : rows) {
-            int cellHeight = rowHeight(row);
-            // Horizontal cells share one line height, centred in it.
-            int top = horizontal ? y + (inner - cellHeight) / 2 : y;
-            this.drawRow(row, x, top, rowWidth(row));
-            if (horizontal) {
-                x += rowWidth(row) + CELL_GAP;
-            } else {
-                y += cellHeight + ROW_GAP;
+        HudUx.frame(() -> {
+            if (this.module.hasBackground()) {
+                if (HudLook.six()) {
+                    HudLook.card(HudUx.canvas(), 0.0F, 0.0F, size.width(), size.height());
+                } else {
+                    HudUx.rect(0.0F, 0.0F, size.width(), size.height(), HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
+                }
             }
-        }
+
+            boolean horizontal = this.module.horizontal();
+            int x = PAD;
+            int y = PAD;
+            int inner = size.height() - PAD * 2;
+            for (Row row : rows) {
+                int cellHeight = rowHeight(row);
+                // Horizontal cells share one line height, centred in it.
+                int top = horizontal ? y + (inner - cellHeight) / 2 : y;
+                this.drawRow(row, x, top, rowWidth(row));
+                if (horizontal) {
+                    x += rowWidth(row) + CELL_GAP;
+                } else {
+                    y += cellHeight + ROW_GAP;
+                }
+            }
+        });
     }
 
     private void drawRow(Row row, int x, int y, int width) {
-        TrueTypeFont font = font();
-        int lineHeight = Math.max(font.getHeight(), row.icon() != null ? ICON : 0);
+        int lineHeight = Math.max(textHeight(), row.icon() != null ? ICON : 0);
         int textX = x;
         if (row.icon() != null) {
-            RenderUtil.renderItem(row.icon(), x, y + (lineHeight - ICON) / 2, ICON, ICON);
+            HudUx.item(row.icon(), x, y + (lineHeight - ICON) / 2, ICON);
             textX += ICON + GAP;
         } else if (row.swatch() != 0) {
-            RenderUtil.drawRoundedRect((float) x, (float) (y + (lineHeight - 8) / 2), (float) (x + 8), (float) (y + (lineHeight - 8) / 2 + 8), row.swatch());
+            HudUx.round(x, y + (lineHeight - 8) / 2, 8, 8, HudLook.six() ? 2.0F : 0.0F, row.swatch());
             textX += 8 + GAP;
         }
 
-        int textY = y + (lineHeight - font.getHeight()) / 2;
+        int textY = y + (lineHeight - textHeight()) / 2;
         if (row.text() != null) {
-            RenderUtil.drawString(font, (float) textX, (float) textY, row.text(), TEXT);
+            HudUx.text(HudUx.LIGHT18, textX, textY, row.text(), TEXT);
         }
         if (row.detail() != null) {
-            int detailX = textX + (row.text() == null ? 0 : font.getWidth(row.text()) + DETAIL_GAP);
-            RenderUtil.drawString(font, (float) detailX, (float) textY, row.detail(), DETAIL);
+            int detailX = textX + (row.text() == null ? 0 : textWidth(row.text()) + DETAIL_GAP);
+            HudUx.text(HudUx.LIGHT18, detailX, textY, row.detail(), DETAIL);
         }
 
         if (row.bar() >= 0.0F) {
-            float by = (float) (y + lineHeight + 1);
+            float by = y + lineHeight + 1;
             float fraction = Math.min(1.0F, row.bar());
-            RenderUtil.drawRect2((float) x, by, (float) width, (float) BAR_HEIGHT,
-                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
-            RenderUtil.drawRect2((float) x, by, width * fraction, (float) BAR_HEIGHT,
-                    RenderUtil2.applyAlpha(fraction > 0.2F ? ClientColors.DARK_SLATE_GREY.getColor()
-                            : ClientColors.PALE_YELLOW.getColor(), 0.9F));
+            float radius = HudLook.six() ? BAR_HEIGHT / 2.0F : 0.0F;
+            HudUx.round(x, by, width, BAR_HEIGHT, radius, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
+            HudUx.round(x, by, width * fraction, BAR_HEIGHT, radius, HudLook.alpha(fraction > 0.2F
+                    ? ClientColors.DARK_SLATE_GREY.getColor() : ClientColors.PALE_YELLOW.getColor(), 0.9F));
         }
     }
 }

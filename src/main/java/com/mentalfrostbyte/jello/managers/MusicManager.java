@@ -2,17 +2,21 @@ package com.mentalfrostbyte.jello.managers;
 
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.compat.gl.GuiBridge;
 import com.mentalfrostbyte.jello.debug.capture.CaptureRunner;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderChat;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.musicplayer.dev.MusicTestHarness;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.managers.data.Manager;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.youtube.StreamUrlResolver;
 import com.mentalfrostbyte.jello.util.client.youtube.YoutubeContentType;
@@ -20,8 +24,6 @@ import com.mentalfrostbyte.jello.util.client.youtube.YoutubeVideoData;
 import com.mentalfrostbyte.jello.util.client.youtube.YtDlp;
 import com.mentalfrostbyte.jello.util.client.youtube.YtDlpInstaller;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.system.math.MathHelper;
 import com.mentalfrostbyte.jello.util.system.network.ImageUtil;
 import com.mentalfrostbyte.jello.util.system.other.GsonUtil;
@@ -31,6 +33,7 @@ import com.mentalfrostbyte.jello.util.system.sound.BasicAudioProcessor;
 import com.mentalfrostbyte.jello.util.system.sound.FFT;
 import com.mentalfrostbyte.jello.util.system.sound.M4aDemuxer;
 import com.mentalfrostbyte.jello.util.system.sound.MusicStream;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.client.Minecraft;
 import net.sourceforge.jaad.aac.AACException;
@@ -228,105 +231,70 @@ public class MusicManager extends Manager implements MinecraftUtil {
     }
 
     private void renderSpectrum() {
-        if (!this.visualizerData.isEmpty()) {
-            if (this.notificationImage != null) {
-                if (this.amplitudes.size() >= 114) {
-                    int windowWidth = mc.getWindow().getWidth();
-                    int windowHeight = mc.getWindow().getHeight();
-                    float maxWidth = 114.0F;
-                    float width = (float) Math.ceil((float) windowWidth / maxWidth);
+        if (!this.visualizerData.isEmpty() && this.notificationImage != null && this.amplitudes.size() >= 114) {
+            HudUx.frame(this::paintSpectrum);
+        }
+    }
 
-                    for (int i = 0; (float) i < maxWidth; i++) {
-                        float alphaValue = 1.0F - (float) (i + 1) / maxWidth;
-                        float heightRatio = (float) windowHeight / 1080.0F;
-                        float height = ((float) (Math.sqrt(this.amplitudes.get(i)) / 12.0) - 5.0F) * heightRatio;
-                        RenderUtil.drawRoundedRect2(
-                                (float) i * width,
-                                (float) windowHeight - height,
-                                width,
-                                height,
-                                RenderUtil2.applyAlpha(ClientColors.MID_GREY.getColor(), 0.2F * alphaValue)
-                        );
-                    }
+    /** The bars across the bottom with the album art showing through them, then the "now playing" corner. */
+    private void paintSpectrum() {
+        Ui6Canvas c = HudUx.canvas();
+        int windowWidth = mc.getWindow().getWidth();
+        int windowHeight = mc.getWindow().getHeight();
+        float maxWidth = 114.0F;
+        float width = (float) Math.ceil((float) windowWidth / maxWidth);
+        float heightRatio = (float) windowHeight / 1080.0F;
 
-                    RenderUtil.initStencilBuffer();
+        for (int i = 0; (float) i < maxWidth; i++) {
+            float alphaValue = 1.0F - (float) (i + 1) / maxWidth;
+            float height = ((float) (Math.sqrt(this.amplitudes.get(i)) / 12.0) - 5.0F) * heightRatio;
+            if (height > 0.0F) {
+                c.rect(i * width, windowHeight - height, width, height, HudLook.alpha(ClientColors.MID_GREY.getColor(), 0.2F * alphaValue));
+            }
+        }
 
-                    for (int i = 0; (float) i < maxWidth; i++) {
-                        float heightRatio = (float) windowHeight / 1080.0F;
-                        float height = ((float) (Math.sqrt(this.amplitudes.get(i)) / 12.0) - 5.0F) * heightRatio;
-                        RenderUtil.drawRoundedRect2((float) i * width, (float) windowHeight - height, width, height, ClientColors.LIGHT_GREYISH_BLUE.getColor());
-                    }
-
-                    RenderUtil.configureStencilTest();
-                    if (this.notificationImage != null && this.songThumbnail != null) {
-                        RenderUtil.drawImage(0.0F, 0.0F, (float) windowWidth, (float) windowHeight, this.songThumbnail, 0.4F);
-                    }
-
-                    RenderUtil.restorePreviousStencilBuffer();
-                    double var9 = 0.0;
-                    float var16 = 4750;
-
-                    for (int i = 0; i < 3; i++) {
-                        var9 = Math.max(var9, Math.sqrt(this.amplitudes.get(i)) - 1000.0);
-                    }
-
-                    float scale = 1.0F + (float) Math.round((float) (var9 / (double) (var16 - 1000)) * 0.14F * 75.0F) / 75.0F;
-                    GL11.glPushMatrix();
-                    GL11.glTranslated(60.0, windowHeight - 55, 0.0);
-                    GL11.glScalef(scale, scale, 0.0F);
-                    GL11.glTranslated(-60.0, -(windowHeight - 55), 0.0);
-                    RenderUtil.drawImage(10.0F, (float) (windowHeight - 110), 100.0F, 100.0F, this.notificationImage);
-                    RenderUtil.drawRoundedRect(10.0F, (float) (windowHeight - 110), 100.0F, 100.0F, 14.0F, 0.3F);
-                    GL11.glPopMatrix();
-                    String[] titleSplit = this.songTitle.split(" - ");
-                    if (titleSplit.length <= 1) {
-                        RenderUtil.drawString(
-                                ResourceRegistry.JelloLightFont18_1,
-                                130.0F,
-                                (float) (windowHeight - 70),
-                                titleSplit[0],
-                                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F)
-                        );
-                        RenderUtil.drawString(
-                                ResourceRegistry.JelloLightFont18,
-                                130.0F,
-                                (float) (windowHeight - 70),
-                                titleSplit[0],
-                                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)
-                        );
-                    } else {
-                        RenderUtil.drawString(
-                                ResourceRegistry.JelloMediumFont20_1,
-                                130.0F,
-                                (float) (windowHeight - 81),
-                                titleSplit[0],
-                                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.4F)
-                        );
-                        RenderUtil.drawString(
-                                ResourceRegistry.JelloLightFont18_1,
-                                130.0F,
-                                (float) (windowHeight - 56),
-                                titleSplit[1],
-                                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F)
-                        );
-                        RenderUtil.drawString(
-                                ResourceRegistry.JelloLightFont18,
-                                130.0F,
-                                (float) (windowHeight - 56),
-                                titleSplit[1],
-                                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)
-                        );
-                        RenderUtil.drawString(
-                                ResourceRegistry.JelloMediumFont20,
-                                130.0F,
-                                (float) (windowHeight - 81),
-                                titleSplit[0],
-                                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.6F)
-                        );
-                    }
+        // each bar shows its own part of the art stretched over the window
+        GpuTextureView art = this.songThumbnail == null ? null : GuiBridge.view(this.songThumbnail.getTextureID());
+        if (art != null) {
+            float u = this.songThumbnail.getWidth() / windowWidth;
+            float v = this.songThumbnail.getHeight() / windowHeight;
+            int tint = HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F);
+            for (int i = 0; (float) i < maxWidth; i++) {
+                float height = ((float) (Math.sqrt(this.amplitudes.get(i)) / 12.0) - 5.0F) * heightRatio;
+                if (height > 0.0F) {
+                    float x = i * width;
+                    float y = windowHeight - height;
+                    c.texture(art, Ui6Texture.sampler(), x * u, y * v, (x + width) * u, windowHeight * v, x, y, width, height, 0.0F, tint);
                 }
             }
         }
+
+        double loudest = 0.0;
+        for (int i = 0; i < 3; i++) {
+            loudest = Math.max(loudest, Math.sqrt(this.amplitudes.get(i)) - 1000.0);
+        }
+
+        // the album art pulses with the bass, about its own centre
+        float scale = 1.0F + (float) Math.round((float) (loudest / (double) (4750 - 1000)) * 0.14F * 75.0F) / 75.0F;
+        float artSize = 100.0F * scale;
+        float artX = 60.0F - 50.0F * scale;
+        float artY = windowHeight - 55 - 55.0F * scale;
+        HudLook.softShadow(c, artX, artY, artSize, artSize, 14.0F * scale, 0.3F);
+        HudLook.image(c, this.notificationImage, artX, artY, artSize, artSize, HudLook.six() ? 10.0F : 0.0F, 0xFFFFFFFF);
+
+        String[] titleSplit = this.songTitle.split(" - ");
+        if (titleSplit.length <= 1) {
+            line(c, HudLook.text(), titleSplit[0], windowHeight - 70, 18.0F, 0.5F, 0.7F);
+        } else {
+            line(c, HudLook.strong(), titleSplit[0], windowHeight - 81, 20.0F, 0.4F, 0.6F);
+            line(c, HudLook.text(), titleSplit[1], windowHeight - 56, 18.0F, 0.5F, 0.7F);
+        }
+    }
+
+    /** White text over its own soft dark glow, beside the album art. */
+    private static void line(Ui6Canvas c, Ui6Font font, String text, float y, float size, float glow, float alpha) {
+        c.textGlow(font, text, 130.0F, y, size, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), glow * 0.35F), 3.0F, Ui6Canvas.Align.LEFT);
+        c.text(font, text, 130.0F, y, size, HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha));
     }
 
     // ---- thumbnail and "Now Playing" (render thread) ----

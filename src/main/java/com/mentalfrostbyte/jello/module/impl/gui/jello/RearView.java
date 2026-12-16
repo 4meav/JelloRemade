@@ -7,12 +7,13 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.system.math.SmoothInterpolator;
 import com.mentalfrostbyte.jello.visuals.RearViewRenderer;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -150,8 +151,12 @@ public class RearView extends Module {
         float x = (float) (left ? OFFSET : windowWidth - OFFSET - width);
         // positionY runs from 0 (hidden past the edge) to -(margin + height) (fully in).
         float y = (float) (top ? -height - positionY : windowHeight + positionY);
-        RenderUtil.drawRoundedRect(x, y, (float) width, (float) (height - 1), 14.0F, percent);
+        HudCanvas.draw(canvas -> HudLook.softShadow(canvas, x, y, width, height - 1, 14.0F, percent));
         TextureQuads.drawRenderTarget(view, x, y, (float) width, (float) height, false,
                 this.getBooleanValueFromSettingName("Mirror"));
+        if (HudLook.six()) {
+            // Jello 6 rims the picture with a faint light edge
+            HudCanvas.draw(canvas -> canvas.roundRect(x, y, width, height, 0.0F, 0, 1.0F, HudLook.alpha(0xFFFFFF, 0.35F * percent)));
+        }
     }
 }

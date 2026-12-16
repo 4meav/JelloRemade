@@ -2,15 +2,14 @@ package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 
 import com.mentalfrostbyte.jello.hud.HudColumn;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
-import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 
-import java.awt.Color;
 
 /**
  * Badlion-style mouse movement indicator: a dot that leans the way you turn the camera and eases back to the centre,
@@ -81,15 +80,16 @@ public class MouseStrokes extends Module {
         this.trailX[TRAIL - 1] = this.dotX;
         this.trailY[TRAIL - 1] = this.dotY;
 
-        RenderUtil.drawRoundedRect(0.0F, 0.0F, SIZE, SIZE, 10.0F, 1.0F);
-        RenderUtil.drawRoundedRect(0.0F, 0.0F, SIZE, SIZE, new Color(0.14F, 0.14F, 0.14F, 0.93F).getRGB());
-        int guide = RenderUtil.applyAlpha(-1, 0.12F);
-        RenderUtil.drawRect(half - 0.5F, 6.0F, half + 0.5F, SIZE - 6.0F, guide);
-        RenderUtil.drawRect(6.0F, half - 0.5F, SIZE - 6.0F, half + 0.5F, guide);
-        for (int i = 0; i < TRAIL - 1; i++) {
-            float fade = (i + 1) / (float) TRAIL;
-            RenderUtil.drawCircle(half + this.trailX[i], half + this.trailY[i], 4.0F + 4.0F * fade, RenderUtil.applyAlpha(-1, 0.35F * fade));
-        }
-        RenderUtil.drawCircle(half + this.dotX, half + this.dotY, 9.0F, -1);
+        HudUx.frame(() -> {
+            HudUx.darkCard(0.0F, 0.0F, SIZE, SIZE, 1.0F);
+            int guide = HudLook.alpha(0xFFFFFF, 0.12F);
+            HudUx.rect(half - 0.5F, 6.0F, 1.0F, SIZE - 12.0F, guide);
+            HudUx.rect(6.0F, half - 0.5F, SIZE - 12.0F, 1.0F, guide);
+            for (int i = 0; i < TRAIL - 1; i++) {
+                float fade = (i + 1) / (float) TRAIL;
+                HudUx.circle(half + this.trailX[i], half + this.trailY[i], 2.0F + 2.0F * fade, HudLook.alpha(0xFFFFFF, 0.35F * fade));
+            }
+            HudUx.circle(half + this.dotX, half + this.dotY, 4.5F, 0xFFFFFFFF);
+        });
     }
 }

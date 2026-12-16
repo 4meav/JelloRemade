@@ -4,13 +4,13 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
@@ -19,7 +19,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
 import org.newdawn.slick.util.BufferedImageUtil;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -142,15 +141,20 @@ public class Murderer extends Module {
 			}
 		}
 
-		TrueTypeFont font = ResourceRegistry.JelloLightFont20;
 		String name = this.murdererName;
 		int width = HudState.width();
 		int height = HudState.height();
-		int nameWidth = font.getWidth(name);
-		RenderUtil.drawRoundedRect((float) (width - nameWidth - 90), (float) (height - 130), (float) (width - 10), (float) (height - 10), 1342177280);
-		RenderUtil.drawImage((float) (width - nameWidth - 80), (float) (height - 120), 50.0F, 100.0F,
-			this.murdererHead != null ? this.murdererHead : Resources.head);
-		RenderUtil.drawString(font, (float) (width - nameWidth - 20), (float) (height - font.getHeight(name) - 60), name, -1);
+		HudUx.frame(() -> {
+			int nameWidth = HudUx.width(HudUx.LIGHT20, name);
+			if (HudLook.six()) {
+				HudLook.card(HudUx.canvas(), width - nameWidth - 90, height - 130, nameWidth + 80, 120.0F);
+			} else {
+				HudUx.rect(width - nameWidth - 90, height - 130, nameWidth + 80, 120.0F, 0x50000000);
+			}
+			HudUx.image(this.murdererHead != null ? this.murdererHead : Resources.head, width - nameWidth - 80, height - 120,
+				50.0F, 100.0F, 0xFFFFFFFF);
+			HudUx.text(HudUx.LIGHT20, width - nameWidth - 20, height - HudUx.height(HudUx.LIGHT20) - 60, name, 0xFFFFFFFF);
+		});
 	}
 
 	private void reset() {

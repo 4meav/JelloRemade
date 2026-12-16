@@ -2,9 +2,9 @@ package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -176,18 +176,18 @@ public class DurabilityHalo extends Module {
             boolean warn = left < DurabilityHalo.this.warnLevel();
             int color = critical ? JelloHud.RED : warn ? JelloHud.ORANGE : JelloHud.WHITE;
 
-            UxRender.circle(cx, cy, R - 1.5F, UxRender.alpha(0xFF000000, 0.16F * alpha));
-            UxRender.arc(cx, cy, R, 2.8F, 0.0F, 360.0F, UxRender.alpha(JelloHud.WHITE, 0.2F * alpha));
+            HudUx.circle(cx, cy, R - 1.5F, HudUx.alpha(0xFF000000, 0.16F * alpha));
+            HudUx.arc(cx, cy, R, 2.8F, 0.0F, 360.0F, HudUx.alpha(JelloHud.WHITE, 0.2F * alpha));
             if (shown > 0.0F) {
-                UxRender.arc(cx, cy, R, 2.8F, 0.0F, 360.0F * shown, UxRender.alpha(color, (warn ? 1.0F : 0.9F) * alpha));
+                HudUx.arc(cx, cy, R, 2.8F, 0.0F, 360.0F * shown, HudUx.alpha(color, (warn ? 1.0F : 0.9F) * alpha));
             }
             String percent = String.valueOf(Math.round(left * 100.0F));
-            int textHeight = UxRender.height(UxRender.LIGHT14);
-            UxRender.tabular(UxRender.LIGHT14, cx - UxRender.tabularWidth(UxRender.LIGHT14, percent) / 2.0F, cy - textHeight / 2.0F,
-                    percent, UxRender.alpha(warn ? color : JelloHud.WHITE, 0.95F * alpha));
+            int textHeight = HudUx.height(HudUx.LIGHT14);
+            HudUx.tabular(HudUx.LIGHT14, cx - HudUx.tabularWidth(HudUx.LIGHT14, percent) / 2.0F, cy - textHeight / 2.0F,
+                    percent, HudUx.alpha(warn ? color : JelloHud.WHITE, 0.95F * alpha));
             String name = label.length() > 9 ? label.substring(0, 8) + "." : label;
-            float width = UxRender.width(UxRender.LIGHT14, name);
-            UxRender.text(UxRender.LIGHT14, cx - width / 2.0F, cy + R + 5.0F, name, UxRender.alpha(JelloHud.WHITE, 0.72F * alpha));
+            float width = HudUx.width(HudUx.LIGHT14, name);
+            HudUx.text(HudUx.LIGHT14, cx - width / 2.0F, cy + R + 5.0F, name, HudUx.alpha(JelloHud.WHITE, 0.72F * alpha));
         }
     }
 }
