@@ -14,6 +14,7 @@ import com.mentalfrostbyte.mixin.hud.ItemCooldownsAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
@@ -22,6 +23,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemCooldowns;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.UseCooldown;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
@@ -29,6 +31,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -41,6 +44,7 @@ public class Cooldowns extends Module {
     /** The items with their own switch, in the order they list. Any other cooldown lists after them. */
     private static final Item[] KNOWN = {Items.ENDER_PEARL, Items.CHORUS_FRUIT, Items.WIND_CHARGE, Items.GOAT_HORN, Items.SHIELD};
     private static final String[] NAMES = {"Ender pearl", "Chorus fruit", "Wind charge", "Goat horn", "Shield"};
+    private static final Identifier ICON_GROUP = Identifier.fromNamespaceAndPath("jello", "cooldown_icon");
 
     /** One running cooldown. {@code served} is the part already waited out, 0 to 1. */
     record Cooling(Identifier group, ItemStack icon, String name, float seconds, float served) {
@@ -125,7 +129,7 @@ public class Cooldowns extends Module {
             }
             float total = Math.max(1.0F, instance.sigma$endTime() - instance.sigma$startTime());
             String name = known >= 0 ? NAMES[known] : icon.getHoverName().getString();
-            list.add(new Cooling(entry.getKey(), icon, name, left / 20.0F, Math.max(0.0F, Math.min(1.0F, 1.0F - left / total))));
+            list.add(new Cooling(entry.getKey(), unwashed(icon), name, left / 20.0F, Math.max(0.0F, Math.min(1.0F, 1.0F - left / total))));
         }
         list.sort(Comparator.<Cooling>comparingInt(c -> {
             int known = known(c.icon());
@@ -139,7 +143,14 @@ public class Cooldowns extends Module {
     }
 
     private static Cooling sample(Item item, int known, float seconds, float served) {
-        return new Cooling(BuiltInRegistries.ITEM.getKey(item), new ItemStack(item), NAMES[known], seconds, served);
+        return new Cooling(BuiltInRegistries.ITEM.getKey(item), unwashed(new ItemStack(item)), NAMES[known], seconds, served);
+    }
+
+    /** The icon in a cooldown group nothing ever starts, so vanilla does not lay its white cooldown wash over it. */
+    private static ItemStack unwashed(ItemStack icon) {
+        ItemStack shown = icon.copy();
+        shown.set(DataComponents.USE_COOLDOWN, new UseCooldown(1.0F, Optional.of(ICON_GROUP)));
+        return shown;
     }
 
     private static int known(ItemStack stack) {

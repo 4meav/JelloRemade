@@ -1,0 +1,188 @@
+# Cooldowns, DamageNumbers and Mace HUD beside their boards (modules/mockups 01-09), in Jello 6 and Jello 5.
+# 1920x1080 at GUI scale 2. The combat commands are debug/capture/CombatCapture.
+# Boards: 01/02 cooldowns-*, 03 cooldowns-settings-*, 04/05 damage-jello*, 06 damage-settings-*, 07 mace-lethal-jello6,
+# 08 mace-jello5, 09 mace-settings-*.
+# the three are in Jello Legit too: enabling a module that is not registered stops the run
+mode legit
+enable Cooldowns
+enable DamageNumbers
+enable Mace HUD
+disable Cooldowns
+disable DamageNumbers
+disable Mace HUD
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 12500
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /difficulty easy
+cmd /gamerule spawn_mobs false
+cmd /gamerule doMobSpawning false
+cmd /fill -24 65 -28 20 65 12 minecraft:grass_block
+cmd /fill -24 66 -28 20 74 12 minecraft:air
+cmd /gamemode survival
+cmd /tp @s 6.5 66 -7.5 90 4
+sleep-real 3000
+cmd /kill @e[type=!player]
+disable Replay
+
+# 01, 02: cooldowns
+cmd /item replace entity @s hotbar.0 with minecraft:diamond_pickaxe
+cmd /item replace entity @s hotbar.1 with minecraft:ender_pearl 11
+cmd /item replace entity @s hotbar.2 with minecraft:chorus_fruit 7
+cmd /item replace entity @s hotbar.3 with minecraft:wind_charge 24
+cmd /item replace entity @s hotbar.4 with minecraft:goat_horn
+cmd /item replace entity @s hotbar.5 with minecraft:shield
+cmd /item replace entity @s hotbar.6 with minecraft:golden_apple 4
+cmd /item replace entity @s hotbar.7 with minecraft:cooked_beef 18
+cmd /item replace entity @s hotbar.8 with minecraft:experience_bottle 16
+sleep-real 2000
+run 3000
+clear-chat
+enable Cooldowns
+combat cooldown ender_pearl 300
+combat cooldown chorus_fruit 260
+combat cooldown wind_charge 220
+combat cooldown goat_horn 420
+combat cooldown shield 340
+sleep-real 7000
+run 500
+frames 2
+capture cooldowns-jello6
+ui6 style 5
+frames 3
+capture cooldowns-jello5
+disable Cooldowns
+ui6 style 6
+
+# 04, 05: damage numbers (the first hit only sets the sides as on the board, and is gone before the four)
+cmd /item replace entity @s hotbar.0 with minecraft:diamond_sword
+cmd /summon minecraft:husk 2.2 66 -7.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[-90f,0f],attributes:[{id:"minecraft:armor",base:0}]}
+sleep-real 1500
+run 1500
+enable DamageNumbers
+sleep-real 500
+combat hit 1
+sleep-real 700
+run 2500
+combat hit 2.9
+sleep-real 700
+run 300
+combat hit 2.9
+sleep-real 700
+run 300
+combat hit 4.4 crit
+sleep-real 700
+run 300
+combat hit 2.9
+sleep-real 700
+run 150
+frames 2
+capture damage-jello6
+ui6 style 5
+frames 3
+capture damage-jello5
+ui6 style 6
+# a real click, within reach of a fresh mob: the crosshair's place on it anchors the number (the /kill is not yours,
+# so it shows nothing)
+cmd /kill @e[type=!player]
+sleep-real 1500
+cmd /summon minecraft:husk 2.2 66 -7.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[-90f,0f],attributes:[{id:"minecraft:armor",base:0}]}
+cmd /tp @s 4.7 66 -7.5 90 12
+sleep-real 1500
+run 3000
+combat click
+sleep-real 500
+run 100
+frames 2
+capture damage-click
+disable DamageNumbers
+
+# 07, 08: the mace, falling on a husk in netherite with Protection IV
+cmd /kill @e[type=!player]
+sleep-real 1500
+cmd /summon minecraft:husk 1.5 66 -7.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[-90f,0f],attributes:[{id:"minecraft:armor",base:0}],equipment:{head:{id:"minecraft:netherite_helmet",components:{"minecraft:enchantments":{"minecraft:protection":4}}},chest:{id:"minecraft:netherite_chestplate",components:{"minecraft:enchantments":{"minecraft:protection":4}}},legs:{id:"minecraft:netherite_leggings",components:{"minecraft:enchantments":{"minecraft:protection":4}}},feet:{id:"minecraft:netherite_boots",components:{"minecraft:enchantments":{"minecraft:protection":4}}}}}
+cmd /item replace entity @s hotbar.0 with minecraft:mace[minecraft:enchantments={"minecraft:density":5}]
+# gravity goes first and reaches the client before the teleport, or you sink a few blocks before it applies
+cmd /attribute @s minecraft:gravity base set 0
+sleep-real 500
+cmd /tp @s 6.5 68 -7.5 90 22
+sleep-real 2000
+run 3000
+clear-chat
+enable Mace HUD
+combat fall 8.4
+frames 2
+capture mace-lethal-jello6
+ui6 style 5
+combat fall 8.4
+frames 3
+capture mace-lethal-jello5
+cmd /item replace entity @s hotbar.0 with minecraft:mace[minecraft:enchantments={"minecraft:breach":4}]
+sleep-real 1000
+run 1500
+combat fall 7.2
+frames 2
+capture mace-jello5
+ui6 style 6
+combat fall 7.2
+frames 3
+capture mace-jello6
+disable Mace HUD
+
+# 03, 06, 09: the settings in the ClickGUI
+cmd /attribute @s minecraft:gravity base set 0.08
+cmd /kill @e[type=!player]
+cmd /tp @s 6.5 66 -7.5 90 4
+sleep-real 1500
+open clickgui
+run 5000
+clickgui settings Cooldowns
+run 3000
+frames 2
+capture cooldowns-settings-jello6
+open none
+frames 2
+open clickgui
+run 5000
+clickgui settings DamageNumbers
+run 3000
+frames 2
+capture damage-settings-jello6
+open none
+frames 2
+open clickgui
+run 5000
+clickgui settings Mace HUD
+run 3000
+frames 2
+capture mace-settings-jello6
+open none
+ui6 style 5
+frames 2
+open clickgui
+run 5000
+clickgui settings Cooldowns
+run 3000
+frames 2
+capture cooldowns-settings-jello5
+open none
+frames 2
+open clickgui
+run 5000
+clickgui settings DamageNumbers
+run 3000
+frames 2
+capture damage-settings-jello5
+open none
+frames 2
+open clickgui
+run 5000
+clickgui settings Mace HUD
+run 3000
+frames 2
+capture mace-settings-jello5
+quit

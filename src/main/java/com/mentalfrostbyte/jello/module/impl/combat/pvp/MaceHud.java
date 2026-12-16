@@ -125,19 +125,19 @@ public class MaceHud extends Module {
         LivingEntity near = null;
         double nearest = CONE;
         for (Entity entity : mc.level.entitiesForRendering()) {
-            if (!(entity instanceof LivingEntity living) || !this.counts(living) || living.distanceTo(mc.player) > RANGE
-                    || !mc.player.hasLineOfSight(living)) {
+            if (!(entity instanceof LivingEntity living) || !this.counts(living) || living.distanceTo(mc.player) > RANGE) {
                 continue;
             }
+            // the line-of-sight raycast last, and only for one that would win: this runs every frame
             if (living.getBoundingBox().inflate(0.3).clip(eye, end).isPresent()) {
                 double distance = living.distanceToSqr(eye);
-                if (distance < onDistance) {
+                if (distance < onDistance && mc.player.hasLineOfSight(living)) {
                     on = living;
                     onDistance = distance;
                 }
             } else {
                 double cos = living.getBoundingBox().getCenter().subtract(eye).normalize().dot(look);
-                if (cos > nearest) {
+                if (cos > nearest && mc.player.hasLineOfSight(living)) {
                     near = living;
                     nearest = cos;
                 }

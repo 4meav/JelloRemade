@@ -523,6 +523,10 @@ public final class CaptureRunner {
                 com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.SpotlightCapture.run(mc, arg);
                 return false;
             }
+            case "combat" -> {
+                CombatCapture.run(mc, arg);
+                return false;
+            }
             case "net" -> {
                 com.mentalfrostbyte.jello.network.dev.NetworkCapture.run(mc, arg);
                 return false;
