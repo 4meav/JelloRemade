@@ -78,3 +78,7 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Integrator: delete the unused screens in gui/impl/jello/replay (keep ReplaysHolder).
 - [ ] Release: decide how players get ffmpeg (see docs/jello6/STUDIO.md).
 - [ ] Not checked in game by hand: F8 and pause-menu entry, mouse editing on the timeline and path, the launcher's open.json, instant replay on a real server.
+## Jello Network in the game (branch claude/j6-network-client-8436d9)
+- [ ] After UI engine 36ebb469 + c4518ca2 + eeeada17 (4K watermark/coords) + 764caf8f (in-game toast size) are on main: add @Override to FriendsScreen.toastInsetRight(); check chat-screen toast buttons and that toasts stack above 5.1 notifications.
+- [ ] End-to-end run against network-server (sign-in, presence, party, messages, cosmetics relay); only the mock has run.
+- [ ] P4: implement atlas-map's AtlasPartyFeed once it has merged.

@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 public final class EmoteWheel {
     /** How long the key must stay down to open the wheel rather than count as a tap. */
     static final long HOLD_MS = 200L;
-    static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sigma", "jello"));
+    public static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("sigma", "jello"));
     public static final KeyMapping KEY = new KeyMapping("key.sigma.emote_wheel", InputConstants.Type.KEYBOARD, InputConstants.KEY_B, CATEGORY);
 
     private static @Nullable String pendingKey;

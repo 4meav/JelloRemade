@@ -1,6 +1,7 @@
 package com.mentalfrostbyte;
 
 import com.mentalfrostbyte.jello.hooks.CoreHooks;
+import com.mentalfrostbyte.jello.network.NetworkEntry;
 import com.mentalfrostbyte.jello.ui6.Ui6;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -22,6 +23,7 @@ public final class SigmaMod implements ClientModInitializer {
 		Ui6.init();
 		com.mentalfrostbyte.jello.atlas.Atlas.init();
 		com.mentalfrostbyte.jello.studio.StudioEntry.init();
+		NetworkEntry.init();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> Client.getInstance().shutdown());
 		if (Boolean.getBoolean("sigma.mixin.audit")) {
 			// Development check (-Dsigma.mixin.audit=true): loads every mixin target now, so an injection that no

@@ -519,6 +519,10 @@ public final class CaptureRunner {
                 mc.level.addEntity(player);
                 return false;
             }
+            case "net" -> {
+                com.mentalfrostbyte.jello.network.dev.NetworkCapture.run(mc, arg);
+                return false;
+            }
             case "notify" -> {
                 String[] n = arg.split("\\s*\\|\\s*");
                 Client.getInstance().notificationManager.send(new Notification(n[0], n.length > 1 ? n[1] : ""));

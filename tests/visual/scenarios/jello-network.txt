@@ -1,0 +1,89 @@
+# Jello Network (network-client): each in-game board with mock data. Run with tests/visual/new-client-run.sh at
+# 1920x1080 GUI scale 2 and JAVA_TOOL_OPTIONS=-Djello.network.mock=true. A normal overworld (seed 4242), creative.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 12300
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /tp @s 6.5 66 -7.5 135 4
+sleep-real 3000
+clear-chat
+net friends
+run 1800
+frames 2
+capture friends
+net profile
+run 2500
+frames 2
+capture profile
+net party
+run 1500
+frames 2
+capture party-hud
+clear-chat
+net thirdperson
+run 1500
+frames 2
+capture third-person
+clear-chat
+net wardrobe
+run 1500
+frames 2
+capture wardrobe
+# The other style: the sidebar and the party HUD again in Jello 5.
+open none
+ui6 style 5
+run 500
+net friends
+run 1800
+frames 2
+capture friends-jello5
+clear-chat
+net party
+run 1500
+frames 2
+capture party-hud-jello5
+ui6 style 6
+# The party HUD and a toast over the standard 5.1 HUD: neither may cover anything of it.
+open none
+clear-chat
+enable TabGUI
+enable ActiveMods
+enable KeyStrokes
+enable Compass
+enable Coords
+enable Info HUD
+enable AutoRespawn
+enable ChatCleaner
+enable NoHurtCam
+run 6000
+net party
+run 1500
+frames 2
+# The column has room for the panel here; with MiniMap added it has not, and the panel moves beside it.
+disable KeyStrokes
+run 500
+frames 2
+capture hud-layout
+enable KeyStrokes
+enable MiniMap
+run 1500
+net party
+run 1500
+frames 2
+capture hud-layout-full
+disable MiniMap
+disable TabGUI
+disable ActiveMods
+disable KeyStrokes
+disable Compass
+disable Coords
+disable Info HUD
+disable AutoRespawn
+disable ChatCleaner
+disable NoHurtCam
+run 500
+quit
