@@ -2,6 +2,7 @@ package com.mentalfrostbyte.mixin.replay;
 
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayRecorder;
+import com.mentalfrostbyte.jello.studio.buffer.InstantReplay;
 import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
@@ -26,5 +27,6 @@ abstract class ConnectionReplayMixin {
 	@Inject(method = "channelInactive", at = @At("HEAD"))
 	private void sigmaReplay$closed(ChannelHandlerContext ctx, CallbackInfo ci) {
 		ReplayRecorder.channelClosed(ctx.channel());
+		InstantReplay.channelClosed(ctx.channel());
 	}
 }

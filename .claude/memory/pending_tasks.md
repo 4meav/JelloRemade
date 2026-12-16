@@ -72,3 +72,13 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] First in-game run of the UI 6 proof (F9 HUD, F10 sample screen) at 1080p GUI scale 2 and 4K GUI scale 4; fix any visual faults (nothing was run in game by the lane).
 - [ ] Decide the UI scale default (GUI scale following gives 2x on Auto at 1080p) and wire a Jello UI scale setting plus Glass Tinted to Ui6Scale / Ui6Theme.glassTinted().
 - [ ] M2 engine items listed in docs/jello6/UI_ENGINE.md section 14 (MSDF text, scroll/drag, gradients, arcs, glass over UI).
+
+## Jello Studio (branch claude/j6-studio-cdb5a8, 2026-12-15)
+- [ ] Integrator: merge the branch (main with the UI 6 widget kit is already merged into it).
+- [ ] Integrator: delete the unused screens in gui/impl/jello/replay (keep ReplaysHolder).
+- [ ] Release: decide how players get ffmpeg (see docs/jello6/STUDIO.md).
+- [ ] Not checked in game by hand: F8 and pause-menu entry, mouse editing on the timeline and path, the launcher's open.json, instant replay on a real server.
+## Jello Network in the game (branch claude/j6-network-client-8436d9)
+- [ ] After UI engine 36ebb469 + c4518ca2 + eeeada17 (4K watermark/coords) + 764caf8f (in-game toast size) are on main: add @Override to FriendsScreen.toastInsetRight(); check chat-screen toast buttons and that toasts stack above 5.1 notifications.
+- [ ] End-to-end run against network-server (sign-in, presence, party, messages, cosmetics relay); only the mock has run.
+- [ ] P4: implement atlas-map's AtlasPartyFeed once it has merged.

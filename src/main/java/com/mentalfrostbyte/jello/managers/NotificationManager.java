@@ -251,6 +251,24 @@ public class NotificationManager extends Manager {
         }
     }
 
+    /** Window pixels the toasts take up from the bottom edge, 0 when none show. The UI 6 toasts stack above this. */
+    public int stackHeight() {
+        if (HudState.isHudHidden()) {
+            return 0;
+        }
+
+        List<Notification> stack = new java.util.ArrayList<>(this.notifications);
+        java.util.Collections.reverse(stack);
+        int top = 0;
+        for (int i = 0; i < stack.size(); i++) {
+            if (this.getAnimation(stack.get(i)) > 0.0F) {
+                top = Math.max(top, BOTTOM_MARGIN + HEIGHT + i * (int) ((HEIGHT + PADDING) * this.averageAnimation(stack, i)));
+            }
+        }
+
+        return top;
+    }
+
     /** Upstream {@code method31994}: mean animation of the first {@code count} notifications, used to stack them. */
     public float getAverageAnimation(int count) {
         return this.averageAnimation(this.notifications, count);

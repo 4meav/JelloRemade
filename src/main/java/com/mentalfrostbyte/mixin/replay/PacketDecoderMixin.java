@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.mixin.replay;
 
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayRecorder;
+import com.mentalfrostbyte.jello.studio.buffer.InstantReplay;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.PacketDecoder;
@@ -29,12 +30,20 @@ abstract class PacketDecoderMixin {
 
 	@Unique
 	private byte[] sigmaReplay$frame;
+	@Unique
+	private boolean sigmaReplay$record;
+	@Unique
+	private boolean sigmaReplay$buffer;
 
 	@Inject(method = DECODE, at = @At("HEAD"))
 	private void sigmaReplay$capture(ChannelHandlerContext ctx, ByteBuf in, List<Object> out, CallbackInfo ci) {
 		this.sigmaReplay$frame = null;
+		this.sigmaReplay$record = false;
+		this.sigmaReplay$buffer = false;
 		try {
-			if (ReplayRecorder.wants(ctx.channel(), this.protocolInfo)) {
+			this.sigmaReplay$record = ReplayRecorder.wants(ctx.channel(), this.protocolInfo);
+			this.sigmaReplay$buffer = InstantReplay.wants(ctx.channel(), this.protocolInfo);
+			if (this.sigmaReplay$record || this.sigmaReplay$buffer) {
 				byte[] frame = new byte[in.readableBytes()];
 				in.getBytes(in.readerIndex(), frame);
 				this.sigmaReplay$frame = frame;
@@ -54,7 +63,12 @@ abstract class PacketDecoderMixin {
 		this.sigmaReplay$frame = null;
 		try {
 			if (!out.isEmpty()) {
-				ReplayRecorder.record(ctx.channel(), this.protocolInfo, frame);
+				if (this.sigmaReplay$record) {
+					ReplayRecorder.record(ctx.channel(), this.protocolInfo, frame);
+				}
+				if (this.sigmaReplay$buffer) {
+					InstantReplay.record(ctx.channel(), this.protocolInfo, frame, out.get(out.size() - 1));
+				}
 			}
 		} catch (Throwable t) {
 			// see above

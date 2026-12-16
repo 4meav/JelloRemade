@@ -33,7 +33,11 @@ import java.io.InputStream;
 
 /**
  * The proof HUD element on UI 6: Jello's watermark and the coordinates line, as {@code Watermark} and the {@code Coords} module
- * draw them today, but in logical units (so they follow the GUI scale) and at the physical resolution (so they are sharp).
+ * draw them today, at the physical resolution (so they are sharp).
+ *
+ * <p><b>Size.</b> These two share a stack with HUD elements the old renderer draws, which are sized in Sigma units (window
+ * pixels) whatever the GUI scale. So they are too: their canvas has one unit per window pixel ({@link #density}), not the
+ * GUI-scale-following logical unit of UI 6 screens. Anything that sits in that stack should draw with the same density.
  *
  * <p>Always on in a Jello mode, in both styles; its look is the active style's {@code hud} tokens. While it is on, the old
  * watermark and coordinates are not drawn ({@code Watermark.draw} and {@code Coords.onRender2D} check {@link #isEnabled()}).
@@ -43,7 +47,7 @@ import java.io.InputStream;
  * <p>Placement follows the HUD editor. The watermark is where {@link Watermark#place} says. For the coordinates, the
  * {@code Coords} module works out the place each frame (its slot in the module stack, or where the user put it) from
  * {@link #coordsBox} and hands it to {@link #showCoords}. Both are in Sigma units (window pixels), which is what the HUD
- * editor works in; {@link #windowPxPerUnit} converts.
+ * editor works in.
  */
 public final class Ui6Hud {
     private static final String WATERMARK = "assets/sigma/gui/sigma/jello_watermark_2x.png";
@@ -144,24 +148,32 @@ public final class Ui6Hud {
                     .replace("{z}", String.format("%.0f", player.getZ()));
             Ui6Font font = Ui6Font.get(Ui6Tokens.string("hud.coords.font", "body"));
             float size = Ui6Tokens.number("hud.coords.size", 18.0F);
-            float natural = font.width(text, size);
+            float unit = Ui6Scale.pixelRatio(); // physical px per Sigma unit
+            float natural = font.width(text, size, unit);
             float fit = Math.min(1.0F, Ui6Tokens.number("hud.coords.maxWidth", 150.0F) / Math.max(natural, 1.0F));
             float padding = Ui6Tokens.number("hud.coords.padding", 0.0F);
-            float height = pill ? Ui6Tokens.number("hud.coords.height", 28.0F) : font.lineHeight(size);
+            float height = pill ? Ui6Tokens.number("hud.coords.height", 28.0F) : font.lineHeight(size, unit);
             return new Line(text, font, size * fit, natural * fit + padding * 2.0F, height, pill);
         }
     }
 
-    /** Sigma units (window pixels) per logical unit: 1 at 1920x1080 with GUI scale 2 or Auto. */
+    /**
+     * The {@code Ui6Canvas} density that makes one canvas unit one Sigma unit (a window pixel), the old HUD's unit:
+     * {@code new Ui6Canvas(graphics, Ui6Hud.density())}. It is 1 at 1920x1080 with GUI scale 2 or Auto.
+     */
+    public static float density() {
+        return Ui6Scale.pixelRatio() / Ui6Scale.get();
+    }
+
+    /** Sigma units (window pixels) per logical unit, to convert between the two. */
     public static float windowPxPerUnit() {
         return Ui6Scale.get() / Ui6Scale.pixelRatio();
     }
 
     /** The watermark's size in Sigma units at HUD editor size 1. */
     public static SigmaHudElement.Size watermarkSize() {
-        float k = windowPxPerUnit();
-        return new SigmaHudElement.Size(Math.round(Ui6Tokens.number("hud.watermark.width", 170.0F) * k),
-                Math.round(Ui6Tokens.number("hud.watermark.height", 104.0F) * k));
+        return new SigmaHudElement.Size(Math.round(Ui6Tokens.number("hud.watermark.width", 170.0F)),
+                Math.round(Ui6Tokens.number("hud.watermark.height", 104.0F)));
     }
 
     /**
@@ -170,17 +182,16 @@ public final class Ui6Hud {
      * first slot.
      */
     public static Box coordsBox(LocalPlayer player, int stackY) {
-        float k = windowPxPerUnit();
         Line line = Line.of(player);
-        int width = Math.round(line.width() * k);
-        int height = Math.round(line.height() * k);
-        int x = Math.round(Ui6Tokens.number("hud.coords.centerX", 85.0F) * k - width * 0.5F);
+        int width = Math.round(line.width());
+        int height = Math.round(line.height());
+        int x = Math.round(Ui6Tokens.number("hud.coords.centerX", 85.0F) - width * 0.5F);
         if (line.pill()) {
-            x = Math.max(Math.round(8.0F * k), x); // a long pill grows to the right, not off the screen
+            x = Math.max(8, x); // a long pill grows to the right, not off the screen
         }
 
         float centerY = stackY + Ui6Tokens.number("hud.coords.centerY", 109.0F) - STACK_TOP;
-        return new Box(x, Math.round(centerY * k - height * 0.5F), width, height);
+        return new Box(x, Math.round(centerY - height * 0.5F), width, height);
     }
 
     /** Coords: draw the line with its top left here (Sigma units), at the HUD editor's size. Call every frame it shows. */
@@ -195,36 +206,35 @@ public final class Ui6Hud {
             return;
         }
 
-        try (Ui6Canvas c = new Ui6Canvas(graphics)) {
+        try (Ui6Canvas c = new Ui6Canvas(graphics, density())) {
             if (!c.isEnabled()) {
                 return;
             }
 
-            float k = windowPxPerUnit();
-            drawWatermark(c, k);
+            drawWatermark(c);
             Place place = coordsPlace;
             // Coords stops reporting when the line is off, hidden in the editor, or the debug overlay is open.
             if (place != null && SigmaClock.millis() - place.millis() < 250L && !HudState.isDebugOpen()) {
-                drawCoordinates(c, player, place, k);
+                drawCoordinates(c, player, place);
             }
         }
     }
 
-    private static void drawWatermark(Ui6Canvas c, float k) {
+    private static void drawWatermark(Ui6Canvas c) {
         float width = Ui6Tokens.number("hud.watermark.width", 170.0F);
         float height = Ui6Tokens.number("hud.watermark.height", 104.0F);
         SigmaHudElement.Size size = watermarkSize();
-        int[] at = Watermark.place(size.width(), size.height(), Math.round(Ui6Tokens.number("hud.watermark.x", 0.0F) * k),
-                Math.round(Ui6Tokens.number("hud.watermark.y", 0.0F) * k));
+        int[] at = Watermark.place(size.width(), size.height(), Math.round(Ui6Tokens.number("hud.watermark.x", 0.0F)),
+                Math.round(Ui6Tokens.number("hud.watermark.y", 0.0F)));
         Ui6Texture watermark = watermark();
         if (at != null && watermark != null) {
             float scale = HudLayoutStore.scaleOf(WatermarkHudElement.ID);
-            c.image(watermark, at[0] / k, at[1] / k, width * scale, height * scale, 0.0F, Ui6Canvas.Fit.STRETCH,
+            c.image(watermark, at[0], at[1], width * scale, height * scale, 0.0F, Ui6Canvas.Fit.STRETCH,
                     Ui6Color.withAlpha(0xFFFFFFFF, Ui6Tokens.number("hud.watermark.alpha", 1.0F)));
         }
     }
 
-    private static void drawCoordinates(Ui6Canvas c, LocalPlayer player, Place place, float k) {
+    private static void drawCoordinates(Ui6Canvas c, LocalPlayer player, Place place) {
         double x = player.getX();
         double y = player.getY();
         double z = player.getZ();
@@ -241,11 +251,11 @@ public final class Ui6Hud {
         float sizeScale = 0.9F + 0.1F * Math.min(1.0F, p * 7.0F);
 
         Line line = Line.of(player);
-        float left = place.x() / k;
-        float top = place.y() / k;
+        float left = place.x();
+        float top = place.y();
         float centerX = left + line.width() * 0.5F;
         float centerY = top + line.height() * 0.5F;
-        float textTop = centerY - line.font().lineHeight(line.size()) * 0.5F;
+        float textTop = centerY - c.lineHeight(line.font(), line.size()) * 0.5F;
         // On a pill the text stays strong at rest (the glass dims what is behind it); bare text fades as it always did.
         float textStrength = line.pill() ? 0.9F + 0.1F * Math.min(1.0F, p * 5.0F) : strength;
         int color = Ui6Color.mulAlpha(Ui6Tokens.color("hud.coords.color", 0xCCFEFEFE), textStrength);

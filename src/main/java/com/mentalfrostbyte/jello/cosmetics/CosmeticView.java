@@ -8,11 +8,13 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Map;
+
 /**
- * Whether a player render state gets Jello cosmetics, and how. Only two kinds do: the local player's own (third
- * person, the inventory, the Info HUD model: matched by entity id, so other players and fake players never wear
- * them), and the Wardrobe preview, which tags its state with a view of its own ({@link #KEY}) that also carries the
- * preview's emote and open wings, apart from the real player.
+ * Whether a player render state gets Jello cosmetics, and how. Three kinds do: the local player's own (third
+ * person, the inventory, the Info HUD model: matched by entity id, so fake players never wear them), a preview, which
+ * tags its state with a view of its own ({@link #KEY}) that also carries the preview's emote and open wings, apart from
+ * the real player, and another Jello user whose loadout the Network knows ({@link RemoteCosmetics}).
  */
 public final class CosmeticView {
     public static final RenderStateDataKey<CosmeticView> KEY = RenderStateDataKey.create(() -> "sigma:cosmetic_view");
@@ -20,6 +22,8 @@ public final class CosmeticView {
     static final CosmeticView PLAYER = new CosmeticView(false);
 
     public final boolean preview;
+    /** What this player wears; null means the local player's own choice. */
+    private @Nullable Map<CosmeticCategory, Cosmetic> outfit;
     /** Preview only: the emote playing on the preview model, its time in seconds and blend weight. */
     public @Nullable Emote emote;
     public float emoteTime;
@@ -31,6 +35,20 @@ public final class CosmeticView {
 
     public CosmeticView(boolean preview) {
         this.preview = preview;
+    }
+
+    /** A view of someone else's loadout. */
+    public CosmeticView(boolean preview, Map<CosmeticCategory, Cosmetic> outfit) {
+        this.preview = preview;
+        this.outfit = outfit;
+    }
+
+    void wear(Map<CosmeticCategory, Cosmetic> worn) {
+        this.outfit = worn;
+    }
+
+    @Nullable Cosmetic worn(CosmeticCategory category) {
+        return this.outfit == null ? CosmeticStore.equipped(category) : this.outfit.get(category);
     }
 
     /** Tags a state built for the Wardrobe preview. */
@@ -45,8 +63,8 @@ public final class CosmeticView {
             return tagged;
         }
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null && state instanceof AvatarRenderState avatar && avatar.id == player.getId()) {
-            return PLAYER;
+        if (player != null && state instanceof AvatarRenderState avatar) {
+            return avatar.id == player.getId() ? PLAYER : RemoteCosmetics.view(avatar.id);
         }
         return null;
     }

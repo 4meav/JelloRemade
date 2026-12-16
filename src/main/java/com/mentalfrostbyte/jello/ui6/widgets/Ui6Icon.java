@@ -9,7 +9,7 @@ import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 public enum Ui6Icon {
     SEARCH, CLOSE, CHECK, CHEVRON_DOWN, CHEVRON_UP, CHEVRON_LEFT, CHEVRON_RIGHT, ARROW_LEFT, ARROW_RIGHT, PLUS, MINUS,
     PLAY, PAUSE, STOP, MORE, USER, USERS, PIN, GEAR, TRASH, DOWNLOAD, UPLOAD, COPY, FOLDER, LOCK, CLOCK, LAYERS, HOME,
-    BELL, STAR, SYNC, CAMERA, FLAG, CHAT;
+    BELL, STAR, SYNC, CAMERA, FLAG, CHAT, USER_PLUS, BLOCK, SEND;
 
     public void draw(Ui6Canvas c, float cx, float cy, float size, int color) {
         c.push();
@@ -71,6 +71,20 @@ public enum Ui6Icon {
             case USER -> {
                 c.ring(0.0F, -3.0F, 3.6F, W, k);
                 c.arc(0.0F, 7.5F, 6.6F, W, 270.0F, 180.0F, k);
+            }
+            case USER_PLUS -> {
+                c.ring(-2.5F, -3.0F, 3.4F, W, k);
+                c.arc(-2.5F, 7.0F, 5.6F, W, 270.0F, 180.0F, k);
+                path(c, k, 3.2F, -1.0F, 7.0F, -1.0F);
+                path(c, k, 5.1F, -2.9F, 5.1F, 0.9F);
+            }
+            case BLOCK -> {
+                c.ring(0.0F, 0.0F, 6.2F, W, k);
+                path(c, k, -4.0F, -4.0F, 4.0F, 4.0F);
+            }
+            case SEND -> {
+                path(c, k, -5.5F, -5.5F, 6.5F, 0.0F, -5.5F, 5.5F, -3.5F, 0.0F, -5.5F, -5.5F);
+                path(c, k, -3.5F, 0.0F, 1.5F, 0.0F);
             }
             case USERS -> {
                 c.ring(-2.5F, -3.0F, 3.4F, W, k);

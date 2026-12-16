@@ -18,8 +18,9 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * Jello cosmetics and emotes (the Wardrobe): the render layer on player renderers, the pet in the world, the emote
- * wheel's key, the Spotlight's "Wardrobe" and the cape hand-off to vanilla's cape path. All of it is local: nothing is
- * sent and other players see the normal skin. Runs in Jello mode only.
+ * wheel's key, the Spotlight's "Wardrobe" and the cape hand-off to vanilla's cape path. All of it is local, and other
+ * players see the normal skin, unless the player has joined Jello Network ({@link RemoteCosmetics}). Runs in Jello mode
+ * only.
  */
 public final class CosmeticsClient implements ClientModInitializer {
     /** How long after a hit given or taken from a player the pet stays hidden. */
@@ -34,7 +35,8 @@ public final class CosmeticsClient implements ClientModInitializer {
                 helper.register(new CosmeticsLayer(avatar));
             }
         });
-        LevelRenderEvents.COLLECT_SUBMITS.register(PetFollower::render);
+        LevelRenderEvents.COLLECT_SUBMITS.register(PetFollower::renderLocal);
+        LevelRenderEvents.COLLECT_SUBMITS.register(RemoteCosmetics::render);
         ClientTickEvents.END_CLIENT_TICK.register(CosmeticsClient::tick);
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() && entity instanceof Player) {
@@ -79,7 +81,8 @@ public final class CosmeticsClient implements ClientModInitializer {
                 lastCombatMs = System.currentTimeMillis();
             }
         }
-        PetFollower.tick();
+        PetFollower.tickLocal();
+        RemoteCosmetics.tick();
         EmotePlayer.tick();
         EmoteWheel.tick();
     }

@@ -143,7 +143,14 @@ pub(crate) fn move_to_trash(paths: &Paths, src: &Path, category: &str) -> Result
         dest = dir.join(format!("{name}-{secs}-{n}"));
         n += 1;
     }
-    fs::rename(src, &dest).at(src)?;
+    if let Err(e) = fs::rename(src, &dest) {
+        // a file on another drive (Studio's export folder can be anywhere) is copied, then removed
+        if e.kind() != std::io::ErrorKind::CrossesDevices || !src.is_file() {
+            return Err(e).at(src);
+        }
+        fs::copy(src, &dest).at(&dest)?;
+        fs::remove_file(src).at(src)?;
+    }
     Ok(dest)
 }
 

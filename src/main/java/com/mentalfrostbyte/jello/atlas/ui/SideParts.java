@@ -1,0 +1,106 @@
+package com.mentalfrostbyte.jello.atlas.ui;
+
+import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
+import com.mentalfrostbyte.jello.ui6.Ui6Color;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
+
+/** Pieces the side panels share. */
+final class SideParts {
+    private SideParts() {
+    }
+
+    /** The panel's title with an optional count chip; returns the x after them. */
+    static float title(Paint p, float x, float y, String title, @Nullable String chip, int chipFill, int chipText) {
+        float at = x + 20 + p.mid(title, x + 20, y + 39, 24, Style.ink(), Paint.Weight.LIGHT) + 10;
+        if (chip != null) {
+            float w = p.textWidth(chip, 12, Paint.Weight.MEDIUM) + 18;
+            p.round(at, y + 27, w, 22, 11, chipFill);
+            p.mid(chip, at + w / 2, y + 38, 12, chipText, Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
+            at += w;
+        }
+        return at;
+    }
+
+    static float title(Paint p, float x, float y, String title, @Nullable String chip) {
+        return title(p, x, y, title, chip, Style.wash(0.07F), Style.ink2());
+    }
+
+    /** Overworld / Nether / End with how many waypoints each has; choosing one shows that map. */
+    static void dimensionChips(AtlasScreen screen, Paint p, float x, float y) {
+        float at = x + 20;
+        String[] names = {"Overworld", "Nether", "End"};
+        var dims = java.util.List.of(Level.OVERWORLD, Level.NETHER, Level.END);
+        for (int i = 0; i < names.length; i++) {
+            var dimension = dims.get(i);
+            int count = screen.waypoints(dimension).size();
+            at += screen.widgets.chip(p, "dim:" + names[i], at, y, 26, names[i], Integer.toString(count),
+                    screen.dim.equals(dimension), Style.accent(), Style.card(), () -> screen.showDimension(dimension)) + 8;
+        }
+    }
+
+    /** The line icon of a waypoint in the list. */
+    static String listIcon(Waypoint waypoint) {
+        return switch (waypoint.type()) {
+            case DEATH -> "skull";
+            case PORTAL -> "portal";
+            case LOGOUT -> "power";
+            case STASH -> "folder";
+            case MANUAL -> switch (waypoint.icon()) {
+                case "home" -> "home";
+                case "star" -> "star";
+                case "flag" -> "flag";
+                case "death" -> "skull";
+                case "portal" -> "portal";
+                case "stash" -> "folder";
+                default -> "pin";
+            };
+        };
+    }
+
+    static void disc(Paint p, float cx, float cy, float r, int color, String icon, float iconSize) {
+        p.circle(cx, cy, r, color | 0xFF000000);
+        p.icon(icon, cx - iconSize / 2, cy - iconSize / 2, iconSize, Style.onAccent(), 2);
+    }
+
+    /** "Saved for this server" with what the Atlas holds, at the bottom of a panel. */
+    static void footer(AtlasScreen screen, Paint p, float x, float y, float w, float h) {
+        float top = y + h - 55;
+        p.rect(x, top, w, 1, Style.divider());
+        p.round(x + 20, top + 13, 30, 30, 9, Style.success(0.14F));
+        p.icon("disk", x + 27, top + 20, 16, Style.success());
+        TerrainStore store = screen.store();
+        boolean server = net.minecraft.client.Minecraft.getInstance().getSingleplayerServer() == null;
+        p.mid(server ? "Saved for this server" : "Saved for this world", x + 61, top + 20, 13, Style.ink(), Paint.Weight.MEDIUM);
+        p.mid(stats(store), x + 61, top + 36, 11, Style.ink3(), Paint.Weight.LIGHT);
+    }
+
+    static String stats(@Nullable TerrainStore store) {
+        if (store == null) {
+            return "Nothing explored yet";
+        }
+        double mb = store.diskBytes() / 1.0E6;
+        return area(store.exploredKm2()) + " explored · " + (mb < 10 ? String.format(java.util.Locale.ROOT, "%.1f", mb) : Long.toString(Math.round(mb)))
+                + " MB on this computer";
+    }
+
+    static String area(double km2) {
+        return String.format(java.util.Locale.ROOT, km2 < 1 ? "%.2f km²" : "%.1f km²", km2);
+    }
+
+    /** A hover-highlighted list row. */
+    static void rowBackground(AtlasScreen screen, Paint p, Object id, float x, float y, float w, float h, boolean selected) {
+        if (selected) {
+            p.rect(x, y, w, h, Style.accent(0.12F));
+        } else if (screen.hits.hover(id)) {
+            p.rect(x, y, w, h, Ui6Color.argb(10, 0, 0, 0));
+        }
+    }
+
+    static int waypointCount() {
+        return WaypointStore.current().all().size();
+    }
+}

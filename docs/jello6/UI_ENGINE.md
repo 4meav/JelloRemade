@@ -369,6 +369,11 @@ unoffset shadows, `#242424` 93% notifications.
 - UI 6 screens extend `ui6.widgets.Ui6Screen` (a plain vanilla `Screen`, not a `SigmaScreenHost` holder), which feeds the
   vanilla input callbacks into the widgets (section 16).
 - The two scale systems are independent: the old UI keeps `SigmaFrame.scaleFactor`; UI 6 has `Ui6Scale`.
+- **A UI 6 HUD element that sits among old ones is sized like them**, in Sigma units (window pixels) whatever the GUI scale:
+  draw it with `new Ui6Canvas(graphics, Ui6Hud.density())`, where one canvas unit is one window pixel. In `Ui6Scale`'s units
+  the watermark was twice the size of the old TabGUI under it at 4K (Auto and GUI scale 4 alike). The watermark and
+  coordinates do this, and so do toasts in game (HUD, chat and other vanilla screens). UI 6 screens, and the toasts over
+  them, follow `Ui6Scale`.
 
 ## 10. The proof
 
@@ -558,7 +563,7 @@ from `Ui6Theme`.
 | `segmented(ui, id, labels, selected, x, y, w, h)`, `tabs(ui, id, labels, selected, x, y, h)` -> index | |
 | `chip(ui, id, label, count, selected, x, y)` -> clicked; `chipWidth(ui, label, count)` | |
 | `progress(ui, x, y, w, h, fraction)`, `progressRing(ui, cx, cy, r, width, fraction)`, `spinner(ui, cx, cy, r, width)` | |
-| `Ui6Icon.X.draw(canvas, cx, cy, size, color)` | Vector icons (search, close, check, chevrons, arrows, play, pause, user, pin, gear, trash ...). |
+| `Ui6Icon.X.draw(canvas, cx, cy, size, color)` | Vector icons (search, close, check, chevrons, arrows, play, pause, user, user plus, block, send, pin, gear, trash ...). |
 
 ### 16.3 Text field, menus, tooltips
 
@@ -591,8 +596,11 @@ buttons in rows with ids that include the item.
   right). **Call every frame**, with `open` false too, so they can animate out. `content` gets the panel's `Ui6Rect` (positions
   are screen positions, so offset by it). Clicking the scrim or Escape runs `dismiss`. The screen behind is blurred (5.5).
 - `Ui6Toasts.show(new Ui6Toast(title).kicker(..).body(..).hint(..).icon(..)|art(..).action(label, primary, run).seconds(n).atBottom())`,
-  `dismiss(toast)`. One queue for the game: toasts show on the HUD, and on top of a `Ui6Screen` with working buttons. Render
-  thread only. At most 4; hovering stops the clock.
+  `dismiss(toast)`. One queue for the game: toasts show on the HUD, and on top of any open screen with working buttons (a
+  `Ui6Screen` draws them itself; over chat, the inventory or a menu they are drawn after it and take the clicks that land on a
+  card). Render thread only. At most 4; hovering stops the clock. The bottom stack starts above Jello's 5.1 notifications
+  while any show (same corner).
+- A `Ui6Screen` with a right-hand sidebar overrides `toastInsetRight()` (its own drawing units) to stack the toasts left of it.
 
 ### 16.6 Avatars and time
 

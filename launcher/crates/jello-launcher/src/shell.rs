@@ -16,6 +16,8 @@ pub enum Wall {
     /// Centred layers under a plain dark shade of this alpha (the Sign-in mock uses 0.18).
     /// (S4: the Updates mock uses 0.45.)
     Shade(f32),
+    /// Blurred under a shade: behind the white Jello Network sheets and Media.
+    Blurred,
 }
 
 /// Draw the wallpaper into the backdrop (the thing glass panels blur).
@@ -37,8 +39,13 @@ pub fn wallpaper(ui: &mut Ui, a: &Assets, wall: Wall) {
             Wall::Parallax(_) => ui.rect(full, &BoxStyle::gradient3(180.0, Color::rgba(0, 20, 30, 0.10), 0.45, Color::rgba(0, 20, 30, 0.0), Color::rgba(0, 18, 30, 0.45))),
             Wall::Flat => ui.rect(full, &BoxStyle::solid(Color::rgba(4, 22, 32, 0.3))),
             Wall::Shade(a) => ui.rect(full, &BoxStyle::solid(Color::rgba(4, 22, 32, a))),
+            Wall::Blurred => {}
         }
     });
+    if matches!(wall, Wall::Blurred) {
+        let full = Rect::new(0.0, 0.0, s.x, s.y);
+        ui.rect(full, &BoxStyle::gradient(180.0, Color::rgba(0, 20, 34, 0.30), Color::rgba(0, 18, 32, 0.55)).backdrop(1.0));
+    }
 }
 
 pub struct SidebarProfile {
@@ -53,6 +60,8 @@ pub struct SidebarData {
     pub profiles: Vec<SidebarProfile>,
     pub account: String,
     pub account_sub: String,
+    /// The number on the Friends row (0 hides it).
+    pub friends_badge: usize,
 }
 
 #[derive(Default)]
@@ -80,7 +89,7 @@ pub struct SidebarOpts<'a> {
 }
 
 /// The glass sidebar. Returns the nav row or profile row that was clicked, if any.
-pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts) -> SidebarClick {
+pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts, mut head: impl FnMut(&mut Ui, Rect) -> bool) -> SidebarClick {
     let sz = ui.size();
     let rect = Rect::new(10.0, 10.0, 232.0, sz.y - 20.0);
     let xf = if o.animate { ui.side(24.0, 0.05, 0.6, Ease::OUT) } else { Xf::IDENTITY };
@@ -106,8 +115,28 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts) -> SidebarClick {
             }
         }
         y += n as f32 * 38.0;
-        ui.text(Rect::new(x + 12.0, y + 22.0, w, 15.0), "PROFILES", &TextStyle::new(11.0, Color::white(0.62)).weight(600).spacing(0.6));
-        y += 22.0 + 15.0 + 8.0;
+        let section = TextStyle::new(11.0, Color::white(0.62)).weight(600).spacing(0.6);
+        // short windows close up the headings so the profiles keep some room
+        let tight = rect.h < 700.0;
+        let row_h = if tight { 34.0 } else { 38.0 };
+        let gap = if tight { 8.0 } else { 18.0 };
+        ui.text(Rect::new(x + 12.0, y + gap, w, 15.0), "NETWORK", &section);
+        y += gap + 15.0 + 6.0;
+        for (k, name) in data::NAV_NETWORK.iter().enumerate() {
+            let i = data::NAV_NETWORK_FIRST + k;
+            let r = Rect::new(x, y + k as f32 * row_h, w, row_h);
+            if widgets::nav_item(ui, Id::new("nav").with(i), r, &ic.network[k], name, o.active == Some(i)) {
+                clicked.nav = Some(i);
+            }
+            if k == 0 && o.data.friends_badge > 0 {
+                let b = Rect::new(r.right() - 32.0, r.y + (row_h - 20.0) * 0.5, 20.0, 20.0);
+                ui.rect(b, &BoxStyle::solid(Color::hex(0x3d99f6)).radius(10.0));
+                ui.text(b, &o.data.friends_badge.min(99).to_string(), &TextStyle::new(11.0, WHITE).weight(600).align(Align::Center));
+            }
+        }
+        y += data::NAV_NETWORK.len() as f32 * row_h;
+        ui.text(Rect::new(x + 12.0, y + gap, w, 15.0), "PROFILES", &section);
+        y += gap + 15.0 + 8.0;
         let card_top = rect.bottom() - 17.0 - 55.0;
         let rows = o.data.profiles.len() + usize::from(o.new_profile);
         let fit = (((card_top - y - 8.0) / 34.0).floor().max(0.0) as usize).min(rows);
@@ -158,8 +187,10 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts) -> SidebarClick {
         ui.rect(card, &BoxStyle::solid(Color::white(0.10 + 0.05 * card_h)).radius(14.0));
         clicked.account = card_resp.clicked;
         let av = Rect::new(card.x + 10.0, card.y + 11.5, 32.0, 32.0);
-        ui.rect(av, &BoxStyle::solid(Color::hex(0xc99a74)).radius(8.0));
-        ui.with_clip(Rect::new(av.x, av.y, 32.0, 9.0), |ui| ui.rect(av, &BoxStyle::solid(Color::hex(0x4a3222)).radius(8.0)));
+        if !head(ui, av) {
+            ui.rect(av, &BoxStyle::solid(Color::hex(0xc99a74)).radius(8.0));
+            ui.with_clip(Rect::new(av.x, av.y, 32.0, 9.0), |ui| ui.rect(av, &BoxStyle::solid(Color::hex(0x4a3222)).radius(8.0)));
+        }
         ui.text(Rect::new(card.x + 52.0, card.y + 10.0, 120.0, 19.0), &o.data.account, &TextStyle::new(14.0, WHITE).weight(500).ellipsis());
         ui.text(Rect::new(card.x + 52.0, card.y + 29.0, 120.0, 16.0), &o.data.account_sub, &TextStyle::new(12.0, Color::white(0.7)).ellipsis());
         ui.icon(&ic.chevron_updown, Rect::new(card.right() - 10.0 - 14.0, card.y, 14.0, card.h), 14.0, Color::white(0.75));

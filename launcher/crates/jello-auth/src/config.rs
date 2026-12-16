@@ -3,10 +3,13 @@
 /// Environment variable that overrides the Azure app (client) ID.
 pub const CLIENT_ID_ENV: &str = "JELLO_MSA_CLIENT_ID";
 
-/// Stand-in until Jello has its own Azure app that Microsoft has approved for the
-/// Minecraft API. It is deliberately not a real ID: signing in with it is refused
-/// with [`AuthError::ClientIdNotConfigured`](crate::AuthError::ClientIdNotConfigured).
-/// Never put another launcher's client ID here.
+/// Jello Launcher's own Azure app, approved by Microsoft for the Minecraft API.
+/// Client IDs of public-client apps are not secret, so it ships in the binary.
+pub const DEFAULT_CLIENT_ID: &str = "c47336a2-dae6-4706-81c3-b343304a6710";
+
+/// Not a real ID, for tests and mocks: signing in with it is refused with
+/// [`AuthError::ClientIdNotConfigured`](crate::AuthError::ClientIdNotConfigured).
+/// Never put another launcher's client ID anywhere in Jello.
 pub const PLACEHOLDER_CLIENT_ID: &str = "00000000-0000-0000-0000-000000000000";
 
 /// Scope asked of the Microsoft identity platform. `offline_access` gives the refresh token.
@@ -63,13 +66,13 @@ pub struct AuthConfig {
 }
 
 impl AuthConfig {
-    /// Client ID from `JELLO_MSA_CLIENT_ID`, else [`PLACEHOLDER_CLIENT_ID`]; real endpoints.
+    /// Client ID from `JELLO_MSA_CLIENT_ID`, else [`DEFAULT_CLIENT_ID`]; real endpoints.
     pub fn from_env() -> Self {
         let client_id = std::env::var(CLIENT_ID_ENV)
             .ok()
             .map(|s| s.trim().to_owned())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| PLACEHOLDER_CLIENT_ID.to_owned());
+            .unwrap_or_else(|| DEFAULT_CLIENT_ID.to_owned());
         AuthConfig { client_id, endpoints: Endpoints::default() }
     }
 

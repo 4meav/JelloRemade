@@ -8,5 +8,12 @@ pub mod mods;
 pub mod profiles;
 pub mod skins;
 pub mod wardrobe;
-pub mod shots;
+pub mod media;
 pub mod updates;
+// Jello 6
+pub mod faces;
+pub mod friends;
+pub mod join;
+pub mod paper;
+pub mod party;
+pub mod sync;
