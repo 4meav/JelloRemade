@@ -5,14 +5,14 @@ import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.world.item.ItemStack;
 import org.newdawn.slick.TrueTypeFont;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
- * Drawing helpers for the new screens, built only from primitives the old Jello screens already use
- * (drawCircle stacks, drawFilledArc, drawRoundedButton, Light/Medium fonts), so they inherit the look.
+ * Drawing helpers for the Baritone screens and their neighbours, on UI 6 through {@link GuiUx}: the old Jello screens'
+ * shapes and faces in Jello 5, SF text and round-capped rings in Jello 6.
  */
 public final class JelloDraw {
     public static final int TEXT = ClientColors.DEEP_TEAL.getColor();
@@ -52,9 +52,9 @@ public final class JelloDraw {
 
     /** A rounded pill with white Light 14 text, 22 px tall; returns its width. */
     public static int pill(float x, float y, String text, int color, float alpha) {
-        int width = ResourceRegistry.JelloLightFont14.getWidth(text) + 20;
-        RenderUtil.drawRoundedButton(x, y, (float) width, 22.0F, 11.0F, RenderUtil2.applyAlpha(color, alpha));
-        RenderUtil.drawString(
+        int width = GuiUx.width(ResourceRegistry.JelloLightFont14, text) + 20;
+        GuiUx.round(x, y, (float) width, 22.0F, 11.0F, RenderUtil2.applyAlpha(color, alpha));
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont14,
                 x + 10.0F,
                 y + 11.0F,
@@ -72,7 +72,7 @@ public final class JelloDraw {
      */
     public static void ring(float centerX, float centerY, float radius, float thickness, float progress, int color, float alpha) {
         int track = RenderUtil2.applyAlpha(TEXT, 0.06F * alpha);
-        RenderUtil.drawCircle(centerX, centerY, radius * 2.0F, track);
+        GuiUx.circle(centerX, centerY, radius * 2.0F, track);
         float start;
         float end;
         if (progress < 0.0F) {
@@ -84,39 +84,50 @@ public final class JelloDraw {
         }
 
         if (end > start) {
-            RenderUtil.drawFilledArc(centerX, centerY, start - 90.0F, end - 90.0F, radius, radius, RenderUtil2.applyAlpha(color, alpha));
+            float from = start;
+            float sweep = end - start;
+            if (!GuiUx.six() && sweep < 360.0F) {
+                // Jello 5's wedge ends flat: the arc's round caps are drawn inside its two ends
+                float cap = (float) Math.toDegrees(thickness / 2.0F / (radius - thickness / 2.0F));
+                from += Math.min(cap, sweep / 2.0F);
+                sweep = Math.max(0.5F, sweep - 2.0F * cap);
+            }
+            float arcFrom = from;
+            float arcSweep = sweep;
+            int wedge = RenderUtil2.applyAlpha(color, alpha);
+            GuiUx.draw(c -> c.arc(centerX, centerY, radius, thickness, arcFrom, arcSweep, wedge));
         }
 
-        RenderUtil.drawCircle(centerX, centerY, (radius - thickness) * 2.0F, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha));
+        GuiUx.circle(centerX, centerY, (radius - thickness) * 2.0F, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha));
     }
 
     /** Thin progress bar (3 px), track at 8 %. */
     public static void bar(float x, float y, float width, float progress, int color, float alpha) {
-        RenderUtil.drawRoundedRect2(x, y, width, 3.0F, RenderUtil2.applyAlpha(TEXT, 0.08F * alpha));
+        GuiUx.box(x, y, width, 3.0F, RenderUtil2.applyAlpha(TEXT, 0.08F * alpha));
         if (progress > 0.0F) {
-            RenderUtil.drawRoundedRect2(x, y, width * Math.min(1.0F, progress), 3.0F, RenderUtil2.applyAlpha(color, alpha));
+            GuiUx.box(x, y, width * Math.min(1.0F, progress), 3.0F, RenderUtil2.applyAlpha(color, alpha));
         }
     }
 
     /** A label/value pair: Light 14 caption at 50 %, Light 25 value at 80 %. */
     public static void stat(float x, float y, String caption, String value, float alpha) {
-        RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x, y, caption, RenderUtil2.applyAlpha(TEXT, 0.5F * alpha));
-        RenderUtil.drawString(ResourceRegistry.JelloLightFont25, x, y + 16.0F, value, RenderUtil2.applyAlpha(TEXT, 0.8F * alpha));
+        GuiUx.text(ResourceRegistry.JelloLightFont14, x, y, caption, RenderUtil2.applyAlpha(TEXT, 0.5F * alpha));
+        GuiUx.text(ResourceRegistry.JelloLightFont25, x, y + 16.0F, value, RenderUtil2.applyAlpha(TEXT, 0.8F * alpha));
     }
 
     /** Section heading inside a content column (Light 25 at 60 %, same as MapPanel's "Waypoints"). */
     public static void heading(float x, float y, String text, float alpha) {
-        RenderUtil.drawString(ResourceRegistry.JelloLightFont25, x, y, text, RenderUtil2.applyAlpha(TEXT, 0.6F * alpha));
+        GuiUx.text(ResourceRegistry.JelloLightFont25, x, y, text, RenderUtil2.applyAlpha(TEXT, 0.6F * alpha));
     }
 
     /** Light 14 note at 50 % (the one-line "why" under disabled things). */
     public static void note(float x, float y, String text, float alpha) {
-        RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x, y, text, RenderUtil2.applyAlpha(TEXT, 0.5F * alpha));
+        GuiUx.text(ResourceRegistry.JelloLightFont14, x, y, text, RenderUtil2.applyAlpha(TEXT, 0.5F * alpha));
     }
 
     /** Horizontal 1 px rule at 5 %, like WaypointPanel's separator. */
     public static void rule(float x, float y, float width, float alpha) {
-        RenderUtil.drawRoundedRect(x, y, x + width, y + 1.0F, RenderUtil2.applyAlpha(TEXT, 0.05F * alpha));
+        GuiUx.rect(x, y, x + width, y + 1.0F, RenderUtil2.applyAlpha(TEXT, 0.05F * alpha));
     }
 
     /** Joins the known parts with " · ", skipping empty ones and "-" (unknown). */
@@ -153,11 +164,11 @@ public final class JelloDraw {
 
     /** Cuts text to fit maxWidth, ending in "...". */
     public static String fit(TrueTypeFont font, String text, int maxWidth) {
-        if (font.getWidth(text) <= maxWidth) {
+        if (GuiUx.width(font, text) <= maxWidth) {
             return text;
         }
         String cut = text;
-        while (!cut.isEmpty() && font.getWidth(cut + "...") > maxWidth) {
+        while (!cut.isEmpty() && GuiUx.width(font, cut + "...") > maxWidth) {
             cut = cut.substring(0, cut.length() - 1);
         }
         return cut + "...";
@@ -179,7 +190,7 @@ public final class JelloDraw {
     /** Vanilla item icon (accepted 26.x look, plan section 9) at the given size. */
     public static void item(ItemStack stack, int x, int y, int size) {
         if (!stack.isEmpty()) {
-            RenderUtil.drawItem(stack, x, y, size, size);
+            GuiUx.item(stack, x, y, size);
         }
     }
 }

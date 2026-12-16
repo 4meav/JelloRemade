@@ -11,13 +11,13 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.image.types.FadedImage;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.system.math.SmoothInterpolator;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import com.mojang.blaze3d.Blaze3D;
 
 import java.net.URI;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class SwitchScreen extends Screen {
     public static Animation anim = new Animation(1050, 200, Animation.Direction.BACKWARDS);
@@ -107,7 +107,7 @@ public class SwitchScreen extends Screen {
             int var4 = 40;
             float var5 = -field21070 / (float) Minecraft.getInstance().getWindow().getScreenWidth();
             float var6 = -field21071 / (float) Minecraft.getInstance().getWindow().getScreenHeight();
-            RenderUtil.drawImage(
+            GuiUx.image(
                     (float) var4 * var5,
                     (float) var4 * var6,
                     (float) (Minecraft.getInstance().getWindow().getScreenWidth() + var4),
@@ -117,7 +117,7 @@ public class SwitchScreen extends Screen {
             float var7 = SmoothInterpolator.interpolate(anim.calcPercent(), 0.16, 0.71, 0.0, 0.99);
             int var8 = (Minecraft.getInstance().getWindow().getScreenWidth() - 455) / 2;
             int var9 = (int) ((float) ((Minecraft.getInstance().getWindow().getScreenHeight() - 78) / 2 - 14) - 116.0F * var7);
-            RenderUtil.drawRoundedRect2(
+            GuiUx.box(
                     0.0F,
                     0.0F,
                     (float) Minecraft.getInstance().getWindow().getScreenWidth(),
@@ -125,7 +125,7 @@ public class SwitchScreen extends Screen {
                     RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F)
             );
             super.draw(partialTicks);
-            RenderUtil.drawImage(
+            GuiUx.image(
                     0.0F,
                     0.0F,
                     (float) Minecraft.getInstance().getWindow().getScreenWidth(),
@@ -133,14 +133,14 @@ public class SwitchScreen extends Screen {
                     LoadingScreen.background,
                     RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 1.0F - anim.calcPercent())
             );
-            RenderUtil.drawRoundedRect2(
+            GuiUx.box(
                     0.0F,
                     0.0F,
                     (float) Minecraft.getInstance().getWindow().getScreenWidth(),
                     (float) Minecraft.getInstance().getWindow().getScreenHeight(),
                     RenderUtil2.applyAlpha(0, 0.75F * (1.0F - anim.calcPercent()))
             );
-            RenderUtil.drawImage((float) var8, (float) var9, 455.0F, 78.0F, LoadingScreen.sigmaLogo);
+            GuiUx.image((float) var8, (float) var9, 455.0F, 78.0F, LoadingScreen.sigmaLogo);
         }
     }
 

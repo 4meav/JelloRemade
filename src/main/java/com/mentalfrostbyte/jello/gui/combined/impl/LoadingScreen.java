@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.gui.combined.impl;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mojang.blaze3d.platform.Window;
 import org.newdawn.slick.opengl.Texture;
@@ -16,6 +15,7 @@ import com.mentalfrostbyte.compat.gl.GL11;
 
 import java.util.Optional;
 import java.util.function.Consumer;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Sigma's resource-reload overlay. {@code GuiManager.replaceVanillaOverlay} (called from
@@ -121,44 +121,46 @@ public class LoadingScreen extends LoadingOverlay {
     }
 
     public static void xd(float bgOpacity, float var1) {
-        GL11.glEnable(3008);
-        GL11.glEnable(3042);
-        RenderUtil.drawImage(0.0F, 0.0F, (float) Minecraft.getInstance().getWindow().getScreenWidth(), (float) Minecraft.getInstance().getWindow().getScreenHeight(), background, bgOpacity);
-        RenderUtil.drawRoundedRect2(0.0F, 0.0F, (float) Minecraft.getInstance().getWindow().getScreenWidth(), (float) Minecraft.getInstance().getWindow().getScreenHeight(), RenderUtil2.applyAlpha(0, 0.75F));
+        int screenWidth = Minecraft.getInstance().getWindow().getScreenWidth();
+        int screenHeight = Minecraft.getInstance().getWindow().getScreenHeight();
+        GuiUx.image(0.0F, 0.0F, screenWidth, screenHeight, background, bgOpacity);
+        GuiUx.box(0.0F, 0.0F, screenWidth, screenHeight, RenderUtil2.applyAlpha(0, 0.75F));
         int var4 = 455;
         int var5 = 78;
-        int var6 = (Minecraft.getInstance().getWindow().getScreenWidth() - var4) / 2;
-        int var7 = Math.round((float)((Minecraft.getInstance().getWindow().getScreenHeight() - var5) / 2) - 14.0F * bgOpacity);
+        int var6 = (screenWidth - var4) / 2;
+        int var7 = Math.round((float)((screenHeight - var5) / 2) - 14.0F * bgOpacity);
         float var8 = 0.75F + bgOpacity * bgOpacity * bgOpacity * bgOpacity * 0.25F;
         GL11.glPushMatrix();
-        GL11.glTranslatef((float)(Minecraft.getInstance().getWindow().getScreenWidth() / 2), (float)(Minecraft.getInstance().getWindow().getScreenHeight() / 2), 0.0F);
+        GL11.glTranslatef((float)(screenWidth / 2), (float)(screenHeight / 2), 0.0F);
         GL11.glScalef(var8, var8, 0.0F);
-        GL11.glTranslatef((float)(-Minecraft.getInstance().getWindow().getScreenWidth() / 2), (float)(-Minecraft.getInstance().getWindow().getScreenHeight() / 2), 0.0F);
-        RenderUtil.drawImage((float)var6, (float)var7, (float)var4, (float)var5, sigmaLogo, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), bgOpacity));
+        GL11.glTranslatef((float)(-screenWidth / 2), (float)(-screenHeight / 2), 0.0F);
+        GuiUx.image(var6, var7, var4, var5, sigmaLogo, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), bgOpacity));
         float var9 = Math.min(1.0F, var1 * 1.02F);
-        float var11 = 80;
-        if (bgOpacity == 1.0F) {
-            RenderUtil.drawRoundedRect(
-                    (float)var6, var7 + var5 + var11, (float)var4, 20.0F, 10.0F, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.3F * bgOpacity)
-            );
-            RenderUtil.drawRoundedRect(
-                    (float)(var6 + 1),
-					var7 + var5 + var11 + 1,
-                    (float)(var4 - 2),
-                    18.0F,
-                    9.0F,
-                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), bgOpacity)
-            );
-        }
+        int barY = var7 + var5 + 80;
+        if (GuiUx.six()) {
+            bar6(var6, barY, var4, var9, bgOpacity);
+        } else {
+            if (bgOpacity == 1.0F) {
+                GuiUx.round(var6, barY, var4, 20.0F, 10.0F, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.3F * bgOpacity));
+                GuiUx.round(var6 + 1, barY + 1, var4 - 2, 18.0F, 9.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), bgOpacity));
+            }
 
-        RenderUtil.drawRoundedRect(
-                (float)(var6 + 2),
-				var7 + var5 + var11 + 2,
-                (float)((int)((float)(var4 - 4) * var9)),
-                16.0F,
-                8.0F,
-                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.9F * bgOpacity)
-        );
+            GuiUx.round(var6 + 2, barY + 2, (int)((float)(var4 - 4) * var9), 16.0F, 8.0F,
+                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.9F * bgOpacity));
+        }
         GL11.glPopMatrix();
+    }
+
+    /** Jello 6's progress bar: a thinner track with the accent filling it over its own glow, centred on the old bar. */
+    private static void bar6(float x, float y, float width, float progress, float opacity) {
+        float top = y + 6.0F;
+        float height = 8.0F;
+        float filled = Math.max(height, width * progress);
+        int accent = GuiUx.accent();
+        GuiUx.round(x, top, width, height, height / 2.0F, GuiUx.alpha(0xFFFFFF, 0.18F * opacity));
+        if (progress > 0.0F) {
+            GuiUx.draw(c -> c.glow(x, top, filled, height, height / 2.0F, 14.0F, GuiUx.alpha(accent, 0.6F * opacity)));
+            GuiUx.round(x, top, filled, height, height / 2.0F, GuiUx.alpha(accent, opacity));
+        }
     }
 }

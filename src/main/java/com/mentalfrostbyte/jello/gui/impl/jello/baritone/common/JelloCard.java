@@ -8,10 +8,12 @@ import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * MapPanel's card, generalised: drop shadow (r 20, inset 7), LIGHT_GREYISH_BLUE panel at 88 % (95 % without
- * GUI blur), radius 14, children clipped to the rounded shape, optional left column with the 1 px DEEP_TEAL
+ * GUI blur), radius 14 (Jello 6: the glass radius over the popover shadow), children clipped to the card,
+ * optional left column with the 1 px DEEP_TEAL
  * 14 % divider, title in Medium 40 70 px above the card, subtitle in Light 24 at 50 % right-aligned.
  * Children are positioned relative to the card.
  */
@@ -37,37 +39,31 @@ public class JelloCard extends Element {
 
     @Override
     public void draw(float partialTicks) {
-        int inset = 14;
-        RenderUtil.drawRoundedRect(
-                (float) (this.xA + inset / 2),
-                (float) (this.yA + inset / 2),
-                (float) (this.widthA - inset),
-                (float) (this.heightA - inset),
-                20.0F,
-                partialTicks * 0.9F
-        );
         float alpha = Client.getInstance().guiManager.getGuiBlur() ? 0.88F : 0.95F;
-        RenderUtil.drawRoundedRect(
+        float radius = GuiUx.six() ? GuiUx.radius("glass") : 14.0F;
+        if (GuiUx.six()) {
+            GuiUx.shadow(this.xA, this.yA, this.widthA, this.heightA, radius, "popover", partialTicks);
+        } else {
+            GuiUx.shadow(this.xA + 7, this.yA + 7, this.widthA - 14, this.heightA - 14, 20.0F, partialTicks * 0.9F);
+        }
+
+        GuiUx.round(
                 (float) this.xA,
                 (float) this.yA,
                 (float) this.widthA,
                 (float) this.heightA,
-                14.0F,
+                radius,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha)
         );
         this.drawBackground(partialTicks);
-        RenderUtil.initStencilBuffer();
-        RenderUtil.drawRoundedButton(
-                (float) this.xA, (float) this.yA, (float) this.widthA, (float) this.heightA, 14.0F, ClientColors.LIGHT_GREYISH_BLUE.getColor()
-        );
-        RenderUtil.configureStencilTest();
+        RenderUtil.method11415(this);
         // drawChildren translates by (xA, yA) without a push; keep that off the divider and labels below.
         GL11.glPushMatrix();
         super.draw(partialTicks);
         GL11.glPopMatrix();
-        RenderUtil.restorePreviousStencilBuffer();
+        RenderUtil.restoreScissor();
         if (this.sidebar > 0) {
-            RenderUtil.drawRoundedRect2(
+            GuiUx.box(
                     (float) (this.xA + this.sidebar),
                     (float) this.yA,
                     1.0F,
@@ -77,7 +73,7 @@ public class JelloCard extends Element {
         }
 
         if (this.sidebarLabel != null) {
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont25,
                     (float) (this.xA + 30),
                     (float) (this.yA + 25),
@@ -86,11 +82,11 @@ public class JelloCard extends Element {
             );
         }
 
-        RenderUtil.drawString(ResourceRegistry.JelloMediumFont40, (float) this.xA, (float) this.titleY(), this.title, ClientColors.LIGHT_GREYISH_BLUE.getColor());
+        GuiUx.text(ResourceRegistry.JelloMediumFont40, (float) this.xA, (float) this.titleY(), this.title, ClientColors.LIGHT_GREYISH_BLUE.getColor());
         if (this.subtitle != null && !this.subtitle.isEmpty()) {
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont24,
-                    (float) (this.xA + this.widthA - ResourceRegistry.JelloLightFont24.getWidth(this.subtitle) - 10),
+                    (float) (this.xA + this.widthA - GuiUx.width(ResourceRegistry.JelloLightFont24, this.subtitle) - 10),
                     (float) (this.titleY() + 8),
                     this.subtitle,
                     RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F)

@@ -23,6 +23,11 @@ import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.compat.gl.GuiBridge;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 
 /**
  * UI 6 drawing for Jello's widget tree (the ClickGUI and the screens built from the same elements). The widgets keep
@@ -128,6 +133,14 @@ public final class GuiUx {
             c.rect(x0, y0 + 1.0F, 1.0F, y1 - y0 - 2.0F, color);
             c.rect(x1 - 1.0F, y0, 1.0F, y1 - y0, color);
         });
+    }
+
+    /** A frame {@code t} thick along the inside of the rectangle between two corners. */
+    public static void outline(float x0, float y0, float x1, float y1, float t, int color) {
+        rect(x0, y1 - t, x1 - t, y1, color);
+        rect(x0, y0, x1 - t, y0 + t, color);
+        rect(x0, y0 + t, x0 + t, y1 - t, color);
+        rect(x1 - t, y0, x1, y1, color);
     }
 
     /** The old renderer's soft shadow around a box, {@code size} wide. */
@@ -289,6 +302,40 @@ public final class GuiUx {
         image(x, y, w, h, texture, -1);
     }
 
+    /** Pixel art (player heads, server icons), sampled to the nearest pixel as the old renderer did. */
+    public static void pixels(float x, float y, float w, float h, Texture texture, int color) {
+        if (texture == null || invisible(color)) {
+            return;
+        }
+        GpuTextureView view = GuiBridge.view(texture.getTextureID());
+        if (view == null) {
+            return;
+        }
+        GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        draw(c -> c.texture(view, nearest, 0.0F, 0.0F, texture.getWidth(), texture.getHeight(),
+                Math.round(x), Math.round(y), Math.round(w), Math.round(h), 0.0F, color));
+    }
+
+    /**
+     * The part {@code (u, v, uw, vh)}, in the image's own pixels, of pixel art, stretched over the box: to the nearest
+     * pixel, or smoothed where the old screen smoothed it.
+     */
+    public static void pixels(float x, float y, float w, float h, Texture texture, float u, float v, float uw, float vh,
+                              boolean smooth, int color) {
+        if (texture == null || invisible(color)) {
+            return;
+        }
+        GpuTextureView view = GuiBridge.view(texture.getTextureID());
+        if (view == null) {
+            return;
+        }
+        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(smooth ? FilterMode.LINEAR : FilterMode.NEAREST);
+        float su = texture.getWidth() / texture.getImageWidth();
+        float sv = texture.getHeight() / texture.getImageHeight();
+        draw(c -> c.texture(view, sampler, u * su, v * sv, (u + uw) * su, (v + vh) * sv,
+                Math.round(x), Math.round(y), Math.round(w), Math.round(h), 0.0F, color));
+    }
+
     /** An image with rounded corners. */
     public static void rounded(float x, float y, float w, float h, float r, Texture texture, int color) {
         if (texture == null || invisible(color)) {
@@ -365,6 +412,14 @@ public final class GuiUx {
         }
         Face face = face(font);
         return (int) Math.ceil(face(face).width(text, face.size(), HudLook.unit()) - 0.01F);
+    }
+
+    /**
+     * Where a screen's subtitle starts, from the left of its "Jello" title: the old renderer's place in Jello 5, after
+     * Jello 6's wider word.
+     */
+    public static int afterJello(TrueTypeFont titleFont) {
+        return six() ? width(titleFont, "Jello") + 10 : 87;
     }
 
     /** {@code text} cut to {@code maxWidth}, ending in an ellipsis when cut. */

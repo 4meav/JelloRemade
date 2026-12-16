@@ -9,13 +9,13 @@ import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.Consumer;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Single-choice scrolling list (Goto's Waypoint and Player tabs). Rows are 46 px: 24 px item icon, Light 18
@@ -94,7 +94,7 @@ public class PickList extends Element {
         super.draw(partialTicks);
         GL11.glPopMatrix();
         if (this.entries.isEmpty()) {
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont14,
                     (float) (this.xA + this.widthA / 2),
                     (float) (this.yA + 40),
@@ -134,17 +134,17 @@ public class PickList extends Element {
         public void draw(float partialTicks) {
             boolean active = this.entry.key().equals(PickList.this.selected);
             float tint = Math.max(this.hover.calcPercent(), active ? 1.0F : 0.0F);
-            RenderUtil.drawRoundedRect2(
+            GuiUx.box(
                     (float) this.xA, (float) this.yA, (float) this.widthA, (float) this.heightA,
                     RenderUtil2.applyAlpha(RenderUtil2.shiftTowardsBlack(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.03F), tint * partialTicks)
             );
             if (active) {
-                RenderUtil.drawRoundedRect2((float) this.xA, (float) this.yA, 3.0F, (float) this.heightA, RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks));
+                GuiUx.box((float) this.xA, (float) this.yA, 3.0F, (float) this.heightA, RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks));
             }
 
             float alpha = (this.entry.enabled() ? 1.0F : 0.4F) * partialTicks;
             JelloDraw.item(this.entry.icon(), this.xA + 16, this.yA + (this.heightA - 24) / 2, 24);
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont18,
                     (float) (this.xA + 54),
                     (float) (this.yA + this.heightA / 2 - 9),
@@ -153,7 +153,7 @@ public class PickList extends Element {
                     FontSizeAdjust.field14488,
                     FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2
             );
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont14,
                     (float) (this.xA + 54),
                     (float) (this.yA + this.heightA / 2 + 10),

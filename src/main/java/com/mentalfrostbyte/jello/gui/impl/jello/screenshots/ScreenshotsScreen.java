@@ -16,7 +16,6 @@ import com.mentalfrostbyte.jello.screenshots.ShotLibrary;
 import com.mentalfrostbyte.jello.screenshots.Screenshots;
 import com.mentalfrostbyte.jello.screenshots.Thumbnails;
 import com.mentalfrostbyte.jello.screenshots.Uploader;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 import org.newdawn.slick.opengl.Texture;
@@ -32,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
 
@@ -736,7 +736,7 @@ public class ScreenshotsScreen extends Screen {
                 && in(this.gridBox(), this.mouseX, this.mouseY);
         Texture texture = Thumbnails.get(shot, Thumbnails.Kind.GRID);
         if (texture != null) {
-            RenderUtil.drawImage(p.x(), p.y(), p.w(), p.h(), texture, alpha(0xFFFFFFFF, a));
+            GuiUx.image(p.x(), p.y(), p.w(), p.h(), texture, alpha(0xFFFFFFFF, a));
             // round the corners: a paper band whose inner edge is the rounded rectangle
             UxRender.roundStroke(p.x() - r / 2, p.y() - r / 2, p.w() + r, p.h() + r, r * 1.5F, r, alpha(PAPER, a));
         } else {
@@ -815,7 +815,7 @@ public class ScreenshotsScreen extends Screen {
             float k = Math.min(iw / tw, previewH / th);
             float dw = tw * k, dh = th * k;
             float dx = ix + (iw - dw) / 2, dy = cy + (previewH - dh) / 2;
-            RenderUtil.drawImage(dx, dy, dw, dh, texture, alpha(0xFFFFFFFF, a));
+            GuiUx.image(dx, dy, dw, dh, texture, alpha(0xFFFFFFFF, a));
             UxRender.roundStroke(ix - 5, cy - 5, iw + 10, previewH + 10, 15, 10, alpha(SIDE, a));
         }
         // favourite toggle over the preview's corner
@@ -896,7 +896,7 @@ public class ScreenshotsScreen extends Screen {
             UxRender.shadow(ox, oy, tw, th, 8, 10, 3, 0.15F * a);
             Texture texture = Thumbnails.get(shots.get(i), Thumbnails.Kind.GRID);
             if (texture != null) {
-                RenderUtil.drawImage(ox, oy, tw, th, texture, alpha(0xFFFFFFFF, a));
+                GuiUx.image(ox, oy, tw, th, texture, alpha(0xFFFFFFFF, a));
                 UxRender.roundStroke(ox - 3, oy - 3, tw + 6, th + 6, 9, 6, alpha(SIDE, a));
             } else {
                 UxRender.round(ox, oy, tw, th, 6, alpha(PLACEHOLDER, a));

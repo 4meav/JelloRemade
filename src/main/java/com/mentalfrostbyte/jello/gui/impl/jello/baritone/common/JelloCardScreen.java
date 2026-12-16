@@ -4,12 +4,12 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.EasingFunctions;
 import net.minecraft.client.Minecraft;
 
 import java.util.Date;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Base of the new Baritone screens. It is MapsScreen's frame, unchanged: 200 ms easeOutBack scale from 0.8,
@@ -82,7 +82,7 @@ public abstract class JelloCardScreen extends Screen {
         partialTicks = (float) Math.min(200L, new Date().getTime() - this.openedAt.getTime()) / 200.0F;
         float scale = EasingFunctions.easeOutBack(partialTicks, 0.0F, 1.0F, 1.0F);
         this.method13279(0.8F + scale * 0.2F, 0.8F + scale * 0.2F);
-        RenderUtil.drawRoundedRect(
+        GuiUx.rect(
                 (float) this.xA,
                 (float) this.yA,
                 (float) (this.xA + this.widthA),

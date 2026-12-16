@@ -6,7 +6,6 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
@@ -28,6 +27,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Date;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Ban extends AnimatedIconPanel {
     public com.mentalfrostbyte.jello.managers.util.account.microsoft.Ban field21243 = null;
@@ -87,14 +87,13 @@ public class Ban extends AnimatedIconPanel {
             }
 
             RenderUtil.method11415(this);
-            RenderUtil.drawRoundedRect(
+            GuiUx.rect(
                     (float) this.xA,
                     (float) this.yA,
                     (float) (this.xA + this.widthA),
                     (float) (this.yA + this.heightA),
                     ClientColors.LIGHT_GREYISH_BLUE.getColor()
             );
-            GL11.glTexParameteri(3553, 10241, 9728);
             GL11.glPushMatrix();
             int var9 = this.widthA / 2;
             int var7 = this.heightA / 2;
@@ -106,7 +105,7 @@ public class Ban extends AnimatedIconPanel {
             GL11.glScaled(1.0 + 0.4 * (double) var4, 1.0 + 0.4 * (double) var4, 0.0);
             GL11.glTranslatef((float) (-this.getXA() - var9), (float) (-this.getYA() - var7), 0.0F);
             if (this.field21246 != null) {
-                RenderUtil.drawImage(
+                GuiUx.image(
                         (float) this.xA,
                         (float) (this.yA - (this.widthA - this.heightA) / 2),
                         (float) this.widthA,
@@ -118,7 +117,7 @@ public class Ban extends AnimatedIconPanel {
 
             GL11.glPopMatrix();
             RenderUtil.restoreScissor();
-            RenderUtil.drawRoundedRect(
+            GuiUx.rect(
                     (float) this.xA,
                     (float) this.yA,
                     (float) (this.xA + this.widthA),
@@ -131,8 +130,6 @@ public class Ban extends AnimatedIconPanel {
             if (this.field21244 != null) {
                 this.method13576();
                 this.method13577();
-                Resources.shoutIconPNG.bind();
-                Resources.shoutIconPNG.bind();
                 super.draw(partialTicks);
             }
         }
@@ -151,19 +148,15 @@ public class Ban extends AnimatedIconPanel {
         if (this.field21245 == null) {
             Texture icon = unknownServerIcon();
             if (icon != null) {
-                RenderUtil.drawImage(
-                        (float) (this.xA + 12), (float) (this.yA + 12), 64.0F, 64.0F, icon, ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.0F, 0.0F, 64.0F, 64.0F
-                );
+                GuiUx.pixels((float) (this.xA + 12), (float) (this.yA + 12), 64.0F, 64.0F, icon, ClientColors.LIGHT_GREYISH_BLUE.getColor());
             }
         } else {
-            RenderUtil.drawImage(
-                    (float) (this.xA + 12), (float) (this.yA + 12), 64.0F, 64.0F, this.field21245, ClientColors.LIGHT_GREYISH_BLUE.getColor(), true
+            GuiUx.pixels(
+                    (float) (this.xA + 12), (float) (this.yA + 12), 64.0F, 64.0F, this.field21245, ClientColors.LIGHT_GREYISH_BLUE.getColor()
             );
         }
 
         GL11.glPopMatrix();
-        Resources.shoutIconPNG.bind();
-        Resources.shoutIconPNG.bind();
     }
 
     public void method13577() {
@@ -187,7 +180,7 @@ public class Ban extends AnimatedIconPanel {
         GL11.glTranslatef((float) (this.getXA() + 76), (float) (this.getYA() + 44), 0.0F);
         GL11.glScaled(1.0 - 0.1 * (double) var11, 1.0 - 0.1 * (double) var11, 0.0);
         GL11.glTranslatef((float) (-this.getXA() - 76), (float) (-this.getYA() - 44), 0.0F);
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloMediumFont25,
                 (float) (this.xA + 94),
                 (float) (this.yA + 16),
@@ -200,7 +193,7 @@ public class Ban extends AnimatedIconPanel {
         int var13 = 46;
         if (this.field21243.getDate().getTime() != 9223372036854775806L) {
             if (var3 > 0L && this.field21243.getDate().getTime() != Long.MAX_VALUE) {
-                RenderUtil.drawString(
+                GuiUx.text(
                         ResourceRegistry.JelloLightFont18,
                         (float) (this.xA + var12),
                         (float) (this.yA + var13),
@@ -208,7 +201,7 @@ public class Ban extends AnimatedIconPanel {
                         RenderUtil2.shiftTowardsOther(ClientColors.DEEP_TEAL.getColor(), ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.2F)
                 );
             } else if (this.field21243.getDate().getTime() != Long.MAX_VALUE) {
-                RenderUtil.drawString(
+                GuiUx.text(
                         ResourceRegistry.JelloLightFont18,
                         (float) (this.xA + var12),
                         (float) (this.yA + var13),
@@ -216,7 +209,7 @@ public class Ban extends AnimatedIconPanel {
                         RenderUtil2.shiftTowardsOther(ClientColors.DARK_SLATE_GREY.getColor(), ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.3F)
                 );
             } else {
-                RenderUtil.drawString(
+                GuiUx.text(
                         ResourceRegistry.JelloLightFont18,
                         (float) (this.xA + var12),
                         (float) (this.yA + var13),
@@ -225,7 +218,7 @@ public class Ban extends AnimatedIconPanel {
                 );
             }
         } else {
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont18,
                     (float) (this.xA + var12),
                     (float) (this.yA + var13),

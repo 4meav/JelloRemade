@@ -32,6 +32,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Pipelines;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
 
 /**
  * Render pipelines of the GL 1.x compat layer (doc 04 section 6.2).
@@ -348,7 +351,14 @@ public final class SigmaPipelines {
         };
 
         try (source) {
-            for (RenderPipeline pipeline : List.of(GUI_COLOR, GUI_TEX, GUI_COLOR_OPAQUE, GUI_TEX_OPAQUE, GUI_ROUNDED, BLUR116)) {
+            List<RenderPipeline> pipelines = new ArrayList<>(List.of(GUI_COLOR, GUI_TEX, GUI_COLOR_OPAQUE, GUI_TEX_OPAQUE, GUI_ROUNDED, BLUR116));
+            // every UI 6 pipeline: the loading screen draws with them, and one missing here turns UI 6 off for the session
+            for (Field field : Ui6Pipelines.class.getFields()) {
+                if (field.getType() == RenderPipeline.class) {
+                    pipelines.add((RenderPipeline) field.get(null));
+                }
+            }
+            for (RenderPipeline pipeline : pipelines) {
                 CompiledRenderPipeline compiled = RenderSystem.getDevice()
                         .compilePipeline(pipeline, source, Util.backgroundExecutor())
                         .join()
@@ -359,6 +369,8 @@ public final class SigmaPipelines {
                     LOGGER.error("Couldn't preload pipeline {}", pipeline.getLocation());
                 }
             }
+        } catch (IllegalAccessException e) {
+            throw new AssertionError(e); // public fields
         }
     }
 
