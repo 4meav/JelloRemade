@@ -6,13 +6,13 @@ import com.mentalfrostbyte.jello.managers.util.account.microsoft.Account;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Info extends AnimatedIconPanel {
     private Account field20813 = null;
@@ -65,7 +65,7 @@ public class Info extends AnimatedIconPanel {
         if (this.field20813 == null) {
             int var4 = this.widthA - 30;
             int var5 = this.xA + 5;
-            RenderUtil.drawImage(
+            GuiUx.image(
                     (float) var5,
                     (float) ((Minecraft.getInstance().getWindow().getScreenHeight() - var4 * 342 / 460) / 2 - 60),
                     (float) var4,
@@ -76,9 +76,9 @@ public class Info extends AnimatedIconPanel {
 
         if (this.field20813 != null) {
             int var7 = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.7F);
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont36,
-                    (float) (this.xA + (this.widthA - ResourceRegistry.JelloLightFont36.getWidth(this.field20813.getKnownName())) / 2),
+                    (float) (this.xA + (this.widthA - GuiUx.width(ResourceRegistry.JelloLightFont36, this.field20813.getKnownName())) / 2),
                     (float) this.yA,
                     this.field20813.getKnownName(),
                     var7

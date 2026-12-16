@@ -26,7 +26,6 @@ import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.system.math.SmoothInterpolator;
 import net.minecraft.client.Minecraft;
@@ -36,6 +35,7 @@ import net.minecraft.client.multiplayer.ServerList;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class AltManagerScreen extends Screen {
     private int field21005;
@@ -408,7 +408,7 @@ public class AltManagerScreen extends Screen {
     @Override
     public void draw(float partialTicks) {
         this.drawBackground();
-        RenderUtil.method11465(
+        GuiUx.floatingPanel(
                 (int) ((float) Minecraft.getInstance().getWindow().getScreenWidth() * this.field21014),
                 114,
                 (int) ((float) Minecraft.getInstance().getWindow().getScreenWidth() * this.field21015) - this.titleOffset,
@@ -424,8 +424,8 @@ public class AltManagerScreen extends Screen {
         int xPos = this.xA + this.titleOffset;
         int yPos = this.yA + this.titleOffset;
         int color = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.8F);
-        RenderUtil.drawString(ResourceRegistry.JelloLightFont40, (float) xPos, (float) yPos, "Jello", color);
-        RenderUtil.drawString(ResourceRegistry.JelloLightFont25, (float) (xPos + 87), (float) (yPos + 15), "Alt Manager", color);
+        GuiUx.text(ResourceRegistry.JelloLightFont40, (float) xPos, (float) yPos, "Jello", color);
+        GuiUx.text(ResourceRegistry.JelloLightFont25, (float) (xPos + GuiUx.afterJello(ResourceRegistry.JelloLightFont40)), (float) (yPos + 15), "Alt Manager", color);
     }
 
     private void method13367() {
@@ -503,7 +503,7 @@ public class AltManagerScreen extends Screen {
 
         float var5 = var4 - this.field21006;
         float var6 = (float) (var3 - this.field21005);
-        RenderUtil.drawImage((float) this.field21005, this.field21006, (float) (this.getWidthA() * 2), (float) (this.getHeightA() + 114), Resources.panoramaPNG);
+        GuiUx.image((float) this.field21005, this.field21006, (float) (this.getWidthA() * 2), (float) (this.getHeightA() + 114), Resources.panoramaPNG);
         float var7 = 0.5F;
         if (var4 != this.field21006) {
             this.field21006 += var5 * var7;
@@ -513,7 +513,7 @@ public class AltManagerScreen extends Screen {
             this.field21005 = (int) ((float) this.field21005 + var6 * var7);
         }
 
-        RenderUtil.drawRoundedRect(0.0F, 0.0F, (float) this.getWidthA(), (float) this.getHeightA(), RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.95F));
+        GuiUx.rect(0.0F, 0.0F, (float) this.getWidthA(), (float) this.getHeightA(), RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.95F));
     }
 
     @Override

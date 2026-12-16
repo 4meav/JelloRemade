@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import org.newdawn.slick.opengl.Texture;
 
 import java.awt.image.BufferedImage;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Account extends AnimatedIconPanel {
     public com.mentalfrostbyte.jello.managers.util.account.microsoft.Account field21249 = null;
@@ -54,7 +55,7 @@ public class Account extends AnimatedIconPanel {
         this.field21252 = Math.min(1.0F, Math.max(0.0F, this.field21252));
         this.field21258 = RenderUtil2.shiftTowardsOther(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor(), 2.0F);
         if (this.field21254 || this.method13212() || this.method13298()) {
-            RenderUtil.drawRoundedRect(
+            GuiUx.rect(
                     (float) this.xA,
                     (float) this.yA,
                     (float) (this.xA + this.widthA),
@@ -65,7 +66,7 @@ public class Account extends AnimatedIconPanel {
 
         if (!this.method13212()) {
             if (this.method13298() && this.field21254) {
-                RenderUtil.method11429(
+                GuiUx.outline(
                         (float) this.xA,
                         (float) this.yA,
                         (float) (this.xA + this.widthA),
@@ -75,7 +76,7 @@ public class Account extends AnimatedIconPanel {
                 );
             } else if (!this.method13298()) {
                 if (this.field21254) {
-                    RenderUtil.method11429(
+                    GuiUx.outline(
                             (float) this.xA,
                             (float) this.yA,
                             (float) (this.xA + this.widthA),
@@ -85,7 +86,7 @@ public class Account extends AnimatedIconPanel {
                     );
                 }
             } else {
-                RenderUtil.method11429(
+                GuiUx.outline(
                         (float) this.xA,
                         (float) this.yA,
                         (float) (this.xA + this.widthA),
@@ -95,7 +96,7 @@ public class Account extends AnimatedIconPanel {
                 );
             }
         } else {
-            RenderUtil.method11429(
+            GuiUx.outline(
                     (float) this.xA,
                     (float) this.yA,
                     (float) (this.xA + this.widthA),
@@ -110,7 +111,7 @@ public class Account extends AnimatedIconPanel {
             this.method13584();
             RenderUtil.restoreScissor();
             if (this.field21252 > 0.0F && this.heightA > 55) {
-                RenderUtil.drawImage(
+                GuiUx.image(
                         (float) (this.xA + this.getWidthA()),
                         (float) this.yA + (float) (26 * this.heightA) / 100.0F,
                         18.0F * this.field21252 * (float) this.heightA / 100.0F,
