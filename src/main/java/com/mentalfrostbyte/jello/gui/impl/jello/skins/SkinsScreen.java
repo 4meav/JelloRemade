@@ -12,7 +12,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
@@ -47,6 +46,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Skins (lane C2): a library of skins and a one-click switch, in the Jello Settings style. Over the blurred panorama (in
@@ -378,12 +378,12 @@ public class SkinsScreen extends Screen {
 
     /** {@code text} cut to {@code width} with "..."; the same string when it fits. */
     private static String fit(TrueTypeFont font, String text, int width) {
-        if (font.getWidth(text) <= width) {
+        if (GuiUx.width(font, text) <= width) {
             return text;
         }
-        int dots = font.getWidth("...");
+        int dots = GuiUx.width(font, "...");
         int end = text.length();
-        while (end > 0 && font.getWidth(text.substring(0, end)) + dots > width) {
+        while (end > 0 && GuiUx.width(font, text.substring(0, end)) + dots > width) {
             end--;
         }
         return text.substring(0, end).stripTrailing() + "...";
@@ -394,7 +394,7 @@ public class SkinsScreen extends Screen {
         List<String> out = new ArrayList<>();
         String rest = text.strip();
         while (!rest.isEmpty() && out.size() < lines) {
-            if (out.size() == lines - 1 || font.getWidth(rest) <= width) {
+            if (out.size() == lines - 1 || GuiUx.width(font, rest) <= width) {
                 out.add(fit(font, rest, width));
                 break;
             }
@@ -402,7 +402,7 @@ public class SkinsScreen extends Screen {
             int space = -1;
             for (int i = 0; i < rest.length(); i++) {
                 if (rest.charAt(i) == ' ') {
-                    if (font.getWidth(rest.substring(0, i)) > width) {
+                    if (GuiUx.width(font, rest.substring(0, i)) > width) {
                         break;
                     }
                     space = i;
@@ -871,7 +871,7 @@ public class SkinsScreen extends Screen {
         this.endCopy();
         this.menuSkin = skin;
         this.confirmDelete = false;
-        this.menuW = Math.max(this.pillFont.getWidth("Rename"), this.pillFont.getWidth("Delete for good")) + 2 * this.menuPad;
+        this.menuW = Math.max(GuiUx.width(this.pillFont, "Rename"), GuiUx.width(this.pillFont, "Delete for good")) + 2 * this.menuPad;
         this.menuX = Math.min(x, this.getWidthA() - this.menuW - 4);
         this.menuY = Math.min(y, this.getHeightA() - 2 * this.menuItemH - 12);
     }
@@ -1080,11 +1080,11 @@ public class SkinsScreen extends Screen {
         }
         this.drawBackground();
         String esc = "Esc to close";
-        int escW = this.subtitleFont.getWidth(esc);
-        RenderUtil.drawString(this.titleFont, this.cardX, this.cardY - this.titleUp, fit(this.titleFont, "Skins", this.cardW - escW - this.textGap), WHITE);
-        RenderUtil.drawString(this.subtitleFont, this.cardX + this.m(2, 3), this.cardY - this.subtitleUp,
+        int escW = GuiUx.width(this.subtitleFont, esc);
+        GuiUx.text(this.titleFont, this.cardX, this.cardY - this.titleUp, fit(this.titleFont, "Skins", this.cardW - escW - this.textGap), WHITE);
+        GuiUx.text(this.subtitleFont, this.cardX + this.m(2, 3), this.cardY - this.subtitleUp,
                 fit(this.subtitleFont, "Keep a library of skins and switch with one click.", this.cardW - escW - this.textGap), UxRender.alpha(WHITE, 0.9F));
-        RenderUtil.drawString(this.subtitleFont, this.cardX + this.cardW - escW, this.cardY - this.escUp, esc, UxRender.alpha(WHITE, 0.8F));
+        GuiUx.text(this.subtitleFont, this.cardX + this.cardW - escW, this.cardY - this.escUp, esc, UxRender.alpha(WHITE, 0.8F));
 
         UxRender.shadow(this.cardX, this.cardY, this.cardW, this.cardH, this.cardR, this.m(18, 30), this.m(5, 8), 0.16F);
         UxRender.round(this.cardX, this.cardY, this.cardW, this.cardH, this.cardR, WHITE);
@@ -1116,7 +1116,7 @@ public class SkinsScreen extends Screen {
         // Classic arms / Slim arms.
         String classic = "Classic arms";
         String slimText = "Slim arms";
-        int half = Math.max(this.pillFont.getWidth(classic), this.pillFont.getWidth(slimText)) + 2 * this.segPad;
+        int half = Math.max(GuiUx.width(this.pillFont, classic), GuiUx.width(this.pillFont, slimText)) + 2 * this.segPad;
         this.segW = Math.min(2 * half + 6, this.columnW - 2 * this.m(12, 20));
         half = (this.segW - 6) / 2;
         this.segX = x + (this.columnW - this.segW) / 2;
@@ -1129,8 +1129,8 @@ public class SkinsScreen extends Screen {
         int textY = segY + (this.segH - this.pillFont.getHeight()) / 2;
         String left = fit(this.pillFont, classic, half - 8);
         String right = fit(this.pillFont, slimText, half - 8);
-        RenderUtil.drawString(this.pillFont, this.segX + 3 + (half - this.pillFont.getWidth(left)) / 2.0F, textY, left, slim ? INK : WHITE);
-        RenderUtil.drawString(this.pillFont, this.segMid + (half - this.pillFont.getWidth(right)) / 2.0F, textY, right, slim ? WHITE : INK);
+        GuiUx.text(this.pillFont, this.segX + 3 + (half - GuiUx.width(this.pillFont, left)) / 2.0F, textY, left, slim ? INK : WHITE);
+        GuiUx.text(this.pillFont, this.segMid + (half - GuiUx.width(this.pillFont, right)) / 2.0F, textY, right, slim ? WHITE : INK);
 
         // The model, feet on a soft shadow.
         this.yaw += (this.yawTarget - this.yaw) * 0.45F;
@@ -1157,9 +1157,9 @@ public class SkinsScreen extends Screen {
         int textW = this.columnW - 2 * this.m(12, 20);
         String name = skin != null ? skin.name : "Default skin";
         String shown = fit(this.nameFont, name, textW);
-        RenderUtil.drawString(this.nameFont, cx - this.nameFont.getWidth(shown) / 2.0F, y + h - this.nameUp, shown, INK);
+        GuiUx.text(this.nameFont, cx - GuiUx.width(this.nameFont, shown) / 2.0F, y + h - this.nameUp, shown, INK);
         String hint = fit(this.hintFont, "Drag to turn", textW);
-        RenderUtil.drawString(this.hintFont, cx - this.hintFont.getWidth(hint) / 2.0F, y + h - this.hintUp, hint, SUB);
+        GuiUx.text(this.hintFont, cx - GuiUx.width(this.hintFont, hint) / 2.0F, y + h - this.hintUp, hint, SUB);
     }
 
     /** Right: "Library", its two actions and the grid of skins. */
@@ -1172,9 +1172,9 @@ public class SkinsScreen extends Screen {
         if (this.copying) {
             String copy = "Copy";
             String cancel = "Cancel";
-            int copyW = this.pillFont.getWidth(copy) + 2 * this.pillPad;
-            int cancelW = this.pillFont.getWidth(cancel) + this.pillPad;
-            int fieldW = Math.min(this.m(150, 240), width - copyW - cancelW - 2 * this.pillGap - this.headingFont.getWidth("Library") - this.textGap);
+            int copyW = GuiUx.width(this.pillFont, copy) + 2 * this.pillPad;
+            int cancelW = GuiUx.width(this.pillFont, cancel) + this.pillPad;
+            int fieldW = Math.min(this.m(150, 240), width - copyW - cancelW - 2 * this.pillGap - GuiUx.width(this.headingFont, "Library") - this.textGap);
             this.cancelX2 = this.contentRight;
             this.cancelX1 = this.cancelX2 - cancelW;
             this.confirmX2 = this.cancelX1 - this.pillGap;
@@ -1189,14 +1189,14 @@ public class SkinsScreen extends Screen {
             this.copyField.setHeightA(this.pillH);
             boolean ready = this.copyField.getText() != null && !this.copyField.getText().isBlank();
             UxRender.round(this.confirmX1, this.pillY, copyW, this.pillH, this.pillH / 2.0F, ready ? ACCENT : UxRender.alpha(ACCENT, 0.45F));
-            RenderUtil.drawString(this.pillFont, this.confirmX1 + this.pillPad, textY, copy, WHITE);
+            GuiUx.text(this.pillFont, this.confirmX1 + this.pillPad, textY, copy, WHITE);
             boolean overCancel = this.over(this.cancelX1, this.pillY, cancelW, this.pillH);
-            RenderUtil.drawString(this.pillFont, this.cancelX1 + this.pillPad / 2.0F, textY, cancel, overCancel ? INK : SUB);
+            GuiUx.text(this.pillFont, this.cancelX1 + this.pillPad / 2.0F, textY, cancel, overCancel ? INK : SUB);
         } else {
             String add = "Add from file";
             String copy = "Copy a player's skin";
-            int addW = this.pillFont.getWidth(add) + 2 * this.pillPad;
-            int copyW = this.pillFont.getWidth(copy) + 2 * this.pillPad;
+            int addW = GuiUx.width(this.pillFont, add) + 2 * this.pillPad;
+            int copyW = GuiUx.width(this.pillFont, copy) + 2 * this.pillPad;
             this.copyX2 = this.contentRight;
             this.copyX1 = this.copyX2 - copyW;
             this.addX2 = this.copyX1 - this.pillGap;
@@ -1207,7 +1207,7 @@ public class SkinsScreen extends Screen {
             this.pill(this.copyX1, copyW, copy, textY, enabled);
         }
         int headingY = headTop + (this.headerH - this.headingFont.getHeight()) / 2;
-        RenderUtil.drawString(this.headingFont, this.contentX, headingY, fit(this.headingFont, "Library", pillsLeft - this.contentX - this.textGap), INK);
+        GuiUx.text(this.headingFont, this.contentX, headingY, fit(this.headingFont, "Library", pillsLeft - this.contentX - this.textGap), INK);
 
         List<Skin> skins = SkinLibrary.skins();
         int max = this.maxScroll();
@@ -1220,8 +1220,8 @@ public class SkinsScreen extends Screen {
             int mid = (this.gridTop + this.gridBottom) / 2;
             String title = fit(this.nameFont, EMPTY_TITLE, width);
             String sub = fit(this.tileFont, this.accountRead || !SkinServices.signedIn() ? EMPTY_SUB : "Reading your account's skin...", width);
-            RenderUtil.drawString(this.nameFont, this.contentX + (width - this.nameFont.getWidth(title)) / 2.0F, mid - this.nameFont.getHeight(), title, INK);
-            RenderUtil.drawString(this.tileFont, this.contentX + (width - this.tileFont.getWidth(sub)) / 2.0F, mid + this.m(4, 8), sub, SUB);
+            GuiUx.text(this.nameFont, this.contentX + (width - GuiUx.width(this.nameFont, title)) / 2.0F, mid - this.nameFont.getHeight(), title, INK);
+            GuiUx.text(this.tileFont, this.contentX + (width - GuiUx.width(this.tileFont, sub)) / 2.0F, mid + this.m(4, 8), sub, SUB);
             return;
         }
 
@@ -1249,7 +1249,7 @@ public class SkinsScreen extends Screen {
     private void pill(int x, int w, String text, int textY, boolean enabled) {
         boolean over = enabled && this.menuSkin == null && this.over(x, this.pillY, w, this.pillH);
         UxRender.round(x, this.pillY, w, this.pillH, this.pillH / 2.0F, over ? PILL_HOVER : PILL);
-        RenderUtil.drawString(this.pillFont, x + this.pillPad, textY, text, enabled ? INK : SUB);
+        GuiUx.text(this.pillFont, x + this.pillPad, textY, text, enabled ? INK : SUB);
     }
 
     private boolean over(int x, int y, int w, int h) {
@@ -1268,15 +1268,17 @@ public class SkinsScreen extends Screen {
         int fy = y + this.faceTop;
         Texture face = this.faceOf(skin);
         if (face != null) {
-            RenderUtil.drawImage(fx, fy, this.face, this.face, face, 0xFFFFFFFF, 8, 8, 8, 8, false);
-            RenderUtil.drawImage(fx, fy, this.face, this.face, face, 0xFFFFFFFF, 40, 8, 8, 8, false);
+            // 5.1 smoothed these faces; Jello 6 keeps the pixels sharp
+            boolean smooth = !GuiUx.six();
+            GuiUx.pixels(fx, fy, this.face, this.face, face, 8, 8, 8, 8, smooth, 0xFFFFFFFF);
+            GuiUx.pixels(fx, fy, this.face, this.face, face, 40, 8, 8, 8, smooth, 0xFFFFFFFF);
         } else {
             UxRender.round(fx, fy, this.face, this.face, 3, FACE_EMPTY);
         }
 
         if (skin != this.renaming) {
             String name = fit(this.tileFont, skin.name, this.tileW - 2 * this.m(6, 10));
-            RenderUtil.drawString(this.tileFont, x + (this.tileW - this.tileFont.getWidth(name)) / 2.0F, y + this.tileH - this.tileNameUp, name, INK);
+            GuiUx.text(this.tileFont, x + (this.tileW - GuiUx.width(this.tileFont, name)) / 2.0F, y + this.tileH - this.tileNameUp, name, INK);
         } else {
             int fieldW = this.tileW - 2 * this.m(4, 6);
             int fieldH = this.tileFont.getHeight() + this.m(8, 10);
@@ -1292,11 +1294,11 @@ public class SkinsScreen extends Screen {
 
         if (this.isWorn(skin) || skin == this.worn) {
             String worn = "Worn";
-            int chipW = this.chipFont.getWidth(worn) + 2 * this.chipPad;
+            int chipW = GuiUx.width(this.chipFont, worn) + 2 * this.chipPad;
             int cx = x + this.tileW - this.chipInset - chipW;
             int cy = y + this.chipInset;
             UxRender.round(cx, cy, chipW, this.chipH, this.chipH / 2.0F, this.isWorn(skin) ? ACCENT : UxRender.alpha(ACCENT, 0.5F));
-            RenderUtil.drawString(this.chipFont, cx + this.chipPad, cy + (this.chipH - this.chipFont.getHeight()) / 2.0F, worn, WHITE);
+            GuiUx.text(this.chipFont, cx + this.chipPad, cy + (this.chipH - this.chipFont.getHeight()) / 2.0F, worn, WHITE);
         }
 
         // The "..." button for the menu, on the selected or hovered tile.
@@ -1331,7 +1333,7 @@ public class SkinsScreen extends Screen {
         }
         int maxButton = this.barW / 2;
         String shown = fit(this.barFont, label, maxButton - 2 * this.buttonPad);
-        int buttonW = this.barFont.getWidth(shown) + 2 * this.buttonPad;
+        int buttonW = GuiUx.width(this.barFont, shown) + 2 * this.buttonPad;
         this.wearX2 = this.barX + this.barW - this.barPad;
         this.wearX1 = this.wearX2 - buttonW;
         this.wearY = this.barY + (this.barH - this.buttonH) / 2;
@@ -1339,7 +1341,7 @@ public class SkinsScreen extends Screen {
         boolean over = enabled && this.menuSkin == null && this.over(this.wearX1, this.wearY, buttonW, this.buttonH);
         int color = !enabled ? UxRender.alpha(ACCENT, 0.45F) : over ? UxRender.mix(ACCENT, 0xFF000000, 0.08F) : ACCENT;
         UxRender.round(this.wearX1, this.wearY, buttonW, this.buttonH, this.buttonH / 2.0F, color);
-        RenderUtil.drawString(this.barFont, this.wearX1 + this.buttonPad, this.wearY + (this.buttonH - this.barFont.getHeight()) / 2.0F, shown, WHITE);
+        GuiUx.text(this.barFont, this.wearX1 + this.buttonPad, this.wearY + (this.buttonH - this.barFont.getHeight()) / 2.0F, shown, WHITE);
 
         int textW = this.wearX1 - this.barX - 2 * this.barPad;
         int lineH = this.barFont.getHeight() + this.m(1, 3);
@@ -1352,7 +1354,7 @@ public class SkinsScreen extends Screen {
             default -> BAR_INK;
         };
         for (String line : lines) {
-            RenderUtil.drawString(this.barFont, this.barX + this.barPad, textY, line, ink);
+            GuiUx.text(this.barFont, this.barX + this.barPad, textY, line, ink);
             textY += lineH;
         }
     }
@@ -1372,7 +1374,7 @@ public class SkinsScreen extends Screen {
                 UxRender.rect(this.menuX + 4, iy, this.menuW - 8, this.menuItemH, 0x0C000000);
             }
             int ink = i == 1 ? ERROR : INK;
-            RenderUtil.drawString(this.pillFont, this.menuX + this.menuPad, iy + (this.menuItemH - this.pillFont.getHeight()) / 2.0F, items[i], ink);
+            GuiUx.text(this.pillFont, this.menuX + this.menuPad, iy + (this.menuItemH - this.pillFont.getHeight()) / 2.0F, items[i], ink);
         }
     }
 
@@ -1393,7 +1395,7 @@ public class SkinsScreen extends Screen {
         }
         this.bgX += (targetX - this.bgX) * 0.5F;
         this.bgY += (targetY - this.bgY) * 0.5F;
-        RenderUtil.drawImage((int) this.bgX, (int) this.bgY, w * 2, h + 114, Resources.panoramaPNG);
+        GuiUx.image((int) this.bgX, (int) this.bgY, w * 2, h + 114, Resources.panoramaPNG);
     }
 
     // =====================================================================================================

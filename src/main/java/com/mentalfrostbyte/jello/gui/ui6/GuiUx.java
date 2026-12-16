@@ -316,6 +316,26 @@ public final class GuiUx {
                 Math.round(x), Math.round(y), Math.round(w), Math.round(h), 0.0F, color));
     }
 
+    /**
+     * The part {@code (u, v, uw, vh)}, in the image's own pixels, of pixel art, stretched over the box: to the nearest
+     * pixel, or smoothed where the old screen smoothed it.
+     */
+    public static void pixels(float x, float y, float w, float h, Texture texture, float u, float v, float uw, float vh,
+                              boolean smooth, int color) {
+        if (texture == null || invisible(color)) {
+            return;
+        }
+        GpuTextureView view = GuiBridge.view(texture.getTextureID());
+        if (view == null) {
+            return;
+        }
+        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(smooth ? FilterMode.LINEAR : FilterMode.NEAREST);
+        float su = texture.getWidth() / texture.getImageWidth();
+        float sv = texture.getHeight() / texture.getImageHeight();
+        draw(c -> c.texture(view, sampler, u * su, v * sv, (u + uw) * su, (v + vh) * sv,
+                Math.round(x), Math.round(y), Math.round(w), Math.round(h), 0.0F, color));
+    }
+
     /** An image with rounded corners. */
     public static void rounded(float x, float y, float w, float h, float r, Texture texture, int color) {
         if (texture == null || invisible(color)) {
