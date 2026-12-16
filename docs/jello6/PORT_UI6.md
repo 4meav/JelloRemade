@@ -2,10 +2,10 @@
 
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
-**Status: P1 to P7 ported (2026-12-16).** Rows 1-46 draw on UI 6 and follow the Jello 5 / Jello 6 switch (row 30,
-Spotlight, ported by the j6-spotlight lane). P8 still uses the old renderer, except where it calls the shared
-widgets (`gui/ui6`) or the UX drawing kit (`ux/UxRender`): those parts already draw on UI 6. Shots of each, at 1080p:
-`jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
+**Status: P1 to P8 ported (2026-12-16).** Rows 1-48 draw on UI 6 and follow the Jello 5 / Jello 6 switch (row 30,
+Spotlight, ported by the j6-spotlight lane). What other lanes own is under "Not ported by this lane". Shots of each, at
+1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder; the world geometry's before and after
+shots, at 1080p and 4K, are in `jello6/build/ui6-port/world/`.
 
 Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 
@@ -271,7 +271,7 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
 | Arcs and gradient fills | P2 (radar, halo, target card, break ring) |
 | Blurred glow around text and images (the old `shadowPNG` look) | done (`glow`, `textGlow`) |
 | Scroll container: clip, wheel, momentum, rounded-corner clip mask | P4 |
-| World-space canvas (labels, lines and boxes placed in the 3D world) | P8 |
+| World-space canvas (labels, lines and boxes placed in the 3D world) | done (`Ui6World`; labels are `gui/ui6/world`) |
 | Text field (caret, selection, paste, IME) | done (`Ui6TextField`); Jello 5's underlined look is `hud/editor/FormatField` |
 | Drag and drag capture, right click, wheel in `Ui6Input` | done; no middle click (the HUD editor reads the screen's clicks itself) |
 | Per-corner radii | P4 does without: a clipped part of one rounded box (`GuiUx.slice`) |
