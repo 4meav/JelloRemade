@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.render.beacons;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -96,54 +97,39 @@ final class BeaconWorld {
         }
 
         double clamp = renderBlocks * 1.5;
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthFunc(GL11.GL_LEQUAL);
-        GL11.glDepthMask(false);
-        GL11.glShadeModel(GL11.GL_SMOOTH);
-
-        GL11.glBegin(GL11.GL_QUADS);
-        for (int i = 0; i < module.count; i++) {
-            Beam beam = module.beams[i];
-            if (beam.alpha > 0.0F) {
-                strips(beam, beam.dist > clamp ? clamp / beam.dist : 1.0, false);
+        try (Ui6World world = Ui6World.begin()) {
+            world.depth(true).start(Ui6World.Mode.QUADS);
+            for (int i = 0; i < module.count; i++) {
+                Beam beam = module.beams[i];
+                if (beam.alpha > 0.0F) {
+                    strips(world, beam, beam.dist > clamp ? clamp / beam.dist : 1.0, false);
+                }
             }
-        }
-        GL11.glEnd();
+            world.end();
 
-        // glows add light
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
-        GL11.glBegin(GL11.GL_QUADS);
-        for (int i = 0; i < module.count; i++) {
-            Beam beam = module.beams[i];
-            if (beam.alpha > 0.0F) {
-                strips(beam, beam.dist > clamp ? clamp / beam.dist : 1.0, true);
+            // glows add light
+            world.additive(true).start(Ui6World.Mode.QUADS);
+            for (int i = 0; i < module.count; i++) {
+                Beam beam = module.beams[i];
+                if (beam.alpha > 0.0F) {
+                    strips(world, beam, beam.dist > clamp ? clamp / beam.dist : 1.0, true);
+                }
             }
-        }
-        GL11.glEnd();
+            world.end();
 
-        GL11.glBegin(GL11.GL_TRIANGLES);
-        for (int i = 0; i < module.count; i++) {
-            Beam beam = module.beams[i];
-            if (beam.alpha > 0.0F) {
-                groundGlow(beam, beam.dist > clamp ? clamp / beam.dist : 1.0);
+            world.start(Ui6World.Mode.TRIANGLES);
+            for (int i = 0; i < module.count; i++) {
+                Beam beam = module.beams[i];
+                if (beam.alpha > 0.0F) {
+                    groundGlow(world, beam, beam.dist > clamp ? clamp / beam.dist : 1.0);
+                }
             }
+            world.end();
         }
-        GL11.glEnd();
-
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glShadeModel(GL11.GL_FLAT);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDepthMask(true);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     /** The core or the glow strip of one beam, {@code s} = scale toward the camera. */
-    private static void strips(Beam beam, double s, boolean glowStrip) {
+    private static void strips(Ui6World world, Beam beam, double s, boolean glowStrip) {
         double bx = beam.dx * s, by = beam.dy * s, bz = beam.dz * s;
         // the strips face the camera: across = horizontal, perpendicular to the line of sight
         double px, pz;
@@ -157,9 +143,9 @@ final class BeaconWorld {
         float fade = beam.alpha * (1.0F - 0.45F * smoothstep(16.0, 600.0, beam.dist));
         double mid = by + HEIGHT * 0.4 * s, top = by + HEIGHT * s;
         if (glowStrip) {
-            strip(beam, bx, bz, px, pz, beam.width * 3.0 * s, by, mid, top, 0.0F, 0.0F, 0.32F * fade);
+            strip(world, beam, bx, bz, px, pz, beam.width * 3.0 * s, by, mid, top, 0.0F, 0.0F, 0.32F * fade);
         } else {
-            strip(beam, bx, bz, px, pz, beam.width * 0.5 * s, by, mid, top, 0.45F, 0.6F * fade, 0.95F * fade);
+            strip(world, beam, bx, bz, px, pz, beam.width * 0.5 * s, by, mid, top, 0.45F, 0.6F * fade, 0.95F * fade);
         }
     }
 
@@ -167,48 +153,54 @@ final class BeaconWorld {
      * Two quads across (edge, centre, edge) by two rows up (base, 40%, top): {@code edgeAlpha} at the sides,
      * {@code centreAlpha} in the middle, mixed {@code whiten} toward white there; clear at the top.
      */
-    private static void strip(Beam beam, double bx, double bz, double px, double pz, double half, double y0, double y1,
+    private static void strip(Ui6World world, Beam beam, double bx, double bz, double px, double pz, double half, double y0, double y1,
                               double y2, float whiten, float edgeAlpha, float centreAlpha) {
         double lx = bx - px * half, lz = bz - pz * half, rx = bx + px * half, rz = bz + pz * half;
         // bottom row to 40%
-        quad(beam, lx, lz, bx, bz, y0, y1, whiten, edgeAlpha, centreAlpha, 1.0F, 0.85F);
-        quad(beam, bx, bz, rx, rz, y0, y1, whiten, centreAlpha, edgeAlpha, 1.0F, 0.85F, true);
+        quad(world, beam, lx, lz, bx, bz, y0, y1, whiten, edgeAlpha, centreAlpha, 1.0F, 0.85F);
+        quad(world, beam, bx, bz, rx, rz, y0, y1, whiten, centreAlpha, edgeAlpha, 1.0F, 0.85F, true);
         // 40% to the top
-        quad(beam, lx, lz, bx, bz, y1, y2, whiten, edgeAlpha, centreAlpha, 0.85F, 0.0F);
-        quad(beam, bx, bz, rx, rz, y1, y2, whiten, centreAlpha, edgeAlpha, 0.85F, 0.0F, true);
+        quad(world, beam, lx, lz, bx, bz, y1, y2, whiten, edgeAlpha, centreAlpha, 0.85F, 0.0F);
+        quad(world, beam, bx, bz, rx, rz, y1, y2, whiten, centreAlpha, edgeAlpha, 0.85F, 0.0F, true);
     }
 
-    private static void quad(Beam beam, double ax, double az, double bx, double bz, double y0, double y1, float whiten,
+    private static void quad(Ui6World world, Beam beam, double ax, double az, double bx, double bz, double y0, double y1, float whiten,
                              float alphaA, float alphaB, float bottom, float top) {
-        quad(beam, ax, az, bx, bz, y0, y1, whiten, alphaA, alphaB, bottom, top, false);
+        quad(world, beam, ax, az, bx, bz, y0, y1, whiten, alphaA, alphaB, bottom, top, false);
     }
 
     /** One quad from column a to column b; the centre column (b, or a when {@code centreFirst}) is whitened. */
-    private static void quad(Beam beam, double ax, double az, double bx, double bz, double y0, double y1, float whiten,
+    private static void quad(Ui6World world, Beam beam, double ax, double az, double bx, double bz, double y0, double y1, float whiten,
                              float alphaA, float alphaB, float bottom, float top, boolean centreFirst) {
         float wa = centreFirst ? whiten : 0.0F, wb = centreFirst ? 0.0F : whiten;
-        vertex(beam, wa, alphaA * bottom, ax, y0, az);
-        vertex(beam, wb, alphaB * bottom, bx, y0, bz);
-        vertex(beam, wb, alphaB * top, bx, y1, bz);
-        vertex(beam, wa, alphaA * top, ax, y1, az);
+        vertex(world, beam, wa, alphaA * bottom, ax, y0, az);
+        vertex(world, beam, wb, alphaB * bottom, bx, y0, bz);
+        vertex(world, beam, wb, alphaB * top, bx, y1, bz);
+        vertex(world, beam, wa, alphaA * top, ax, y1, az);
     }
 
     /** A soft disc of the beam's colour on the ground around its base. */
-    private static void groundGlow(Beam beam, double s) {
+    private static void groundGlow(Ui6World world, Beam beam, double s) {
         double cx = beam.dx * s, cy = (beam.dy + 0.03) * s, cz = beam.dz * s;
         double radius = Math.max(1.0, beam.width * 4.0) * s;
         float a = 0.55F * beam.alpha;
         for (int i = 0; i < SEGMENTS; i++) {
-            vertex(beam, 0.3F, a, cx, cy, cz);
-            vertex(beam, 0.0F, 0.0F, cx + COS[i] * radius, cy, cz + SIN[i] * radius);
-            vertex(beam, 0.0F, 0.0F, cx + COS[i + 1] * radius, cy, cz + SIN[i + 1] * radius);
+            vertex(world, beam, 0.3F, a, cx, cy, cz);
+            vertex(world, beam, 0.0F, 0.0F, cx + COS[i] * radius, cy, cz + SIN[i] * radius);
+            vertex(world, beam, 0.0F, 0.0F, cx + COS[i + 1] * radius, cy, cz + SIN[i + 1] * radius);
         }
     }
 
-    private static void vertex(Beam beam, float whiten, float alpha, double x, double y, double z) {
-        GL11.glColor4f(beam.red + (1.0F - beam.red) * whiten, beam.green + (1.0F - beam.green) * whiten,
-                beam.blue + (1.0F - beam.blue) * whiten, alpha);
-        GL11.glVertex3d(x, y, z);
+    private static void vertex(Ui6World world, Beam beam, float whiten, float alpha, double x, double y, double z) {
+        int color = channel(alpha) << 24
+                | channel(beam.red + (1.0F - beam.red) * whiten) << 16
+                | channel(beam.green + (1.0F - beam.green) * whiten) << 8
+                | channel(beam.blue + (1.0F - beam.blue) * whiten);
+        world.vertex(x, y, z, color);
+    }
+
+    private static int channel(float value) {
+        return Math.round(Math.clamp(value, 0.0F, 1.0F) * 255.0F);
     }
 
     // ---- looking ----
