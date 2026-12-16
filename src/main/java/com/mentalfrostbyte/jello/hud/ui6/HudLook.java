@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.hud.ui6;
 import com.mentalfrostbyte.compat.gl.GuiBridge;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import org.newdawn.slick.opengl.Texture;
+import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
@@ -83,6 +84,11 @@ public final class HudLook {
         if (view != null) {
             c.texture(view, Ui6Texture.sampler(), 0.0F, 0.0F, texture.getWidth(), texture.getHeight(), x, y, w, h, radius, tint);
         }
+    }
+
+    /** Physical px per unit of {@link HudCanvas} (a window pixel): measure text with this, as the canvas draws it. */
+    public static float unit() {
+        return Ui6Scale.pixelRatio();
     }
 
     /** The Jello 6 HUD card: dark glass with rounded corners, over its drop shadow. */

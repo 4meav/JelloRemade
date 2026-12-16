@@ -148,7 +148,7 @@ public class ActiveMods extends Module {
                     }
                 }
 
-                int y = HudCanvas.sigma(23 + offset * (ActiveModsView.rowHeight(this.fontSize) + 1));
+                int y = Math.round(23 + offset * (ActiveModsView.rowHeight(this.fontSize) + 1));
                 int totalScores = scores.size();
 
                 // 1.16 read the framebuffer height (= window height at scaleFactor 1).
@@ -217,11 +217,10 @@ public class ActiveMods extends Module {
 
             if (!HudState.isHudHidden() && this.hudElement.isShown()) {
                 int size = this.fontSize;
-                float k = HudCanvas.k();
                 float margin = size == 14 ? 7.0F : 10.0F;
                 float pitch = ActiveModsView.rowHeight(size) + 1.0F;
                 int screenWidth = HudState.width();
-                int screenHeight = HudCanvas.sigma(6.0F);
+                int screenHeight = 6;
 
                 if (HudState.isDebugOpen()) {
                     screenHeight = (int) ((double) (DebugOverlayLines.rightLineCount() * 9) * HudState.guiScale() + 7.0);
@@ -237,8 +236,8 @@ public class ActiveMods extends Module {
                         listHeight += pitch * room(shown);
                     }
                 }
-                this.hudElement.track(screenWidth - HudCanvas.sigma(margin + maxWidth), startY, HudCanvas.sigma(maxWidth),
-                        Math.max(1, HudCanvas.sigma(listHeight)));
+                this.hudElement.track(screenWidth - Math.round(margin + maxWidth), startY, Math.round(maxWidth),
+                        Math.max(1, Math.round(listHeight)));
 
                 List<ActiveModsView.Row> drawn = new ArrayList<>();
                 for (Module module : this.activeModules) {
@@ -260,13 +259,13 @@ public class ActiveMods extends Module {
                     row.placed = true;
 
                     String suffix = module.getSuffix();
-                    drawn.add(new ActiveModsView.Row(Math.round(row.y.get()) / k, module.getFormattedName(),
+                    drawn.add(new ActiveModsView.Row(Math.round(row.y.get()), module.getFormattedName(),
                             suffix == null ? "" : suffix, lineOf(module), transparency,
                             animated ? pulseOf(row, now) : 0.0F));
-                    screenHeight = (int) ((float) screenHeight + pitch * k * room(transparency));
+                    screenHeight = (int) ((float) screenHeight + pitch * room(transparency));
                 }
 
-                float right = screenWidth / k - margin;
+                float right = screenWidth - margin;
                 this.hudElement.pushPlacement();
                 HudCanvas.draw(c -> drawn.forEach(row -> ActiveModsView.row(c, row, right, margin, size)));
                 this.hudElement.popPlacement();

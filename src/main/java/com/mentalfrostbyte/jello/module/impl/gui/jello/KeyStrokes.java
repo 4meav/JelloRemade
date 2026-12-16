@@ -36,7 +36,7 @@ import java.util.Iterator;
  *       upstream method already did this).</li>
  *   <li>HUD-editor placement wrapper; the block is 150 x 150 (upstream reserved 160 of yOffset).</li>
  * </ul>
- * The blur path uses {@code GuiManager.getGuiBlur()} (not the HQ flag), as upstream did. Drawn on UI 6 in logical
+ * The blur path uses {@code GuiManager.getGuiBlur()} (not the HQ flag), as upstream did. Drawn on UI 6 in window
  * units, following the style switch.
  */
 public class KeyStrokes extends Module {
@@ -76,14 +76,13 @@ public class KeyStrokes extends Module {
             if (!HudState.isDebugOpen()) {
                 if (!HudState.isHudHidden() && this.hudElement.isShown()) {
                     int stackY = event.getYOffset();
-                    this.yBase = Math.round(stackY / HudCanvas.k());
-                    boolean moved = this.hudElement.track(HudCanvas.sigma(this.xBase), stackY,
-                            HudCanvas.sigma(2 * 51 + 48), HudCanvas.sigma(2 * 51 + 48));
+                    this.yBase = stackY;
+                    boolean moved = this.hudElement.track(this.xBase, stackY, 2 * 51 + 48, 2 * 51 + 48);
                     this.hudElement.pushPlacement();
                     HudCanvas.draw(this::draw);
                     this.hudElement.popPlacement();
                     if (!moved) {
-                        event.addOffset(HudCanvas.sigma(160));
+                        event.addOffset(160);
                     }
                 }
             }
@@ -91,7 +90,7 @@ public class KeyStrokes extends Module {
     }
 
     /**
-     * The keys and their press ripples (logical units). Jello 5: the old square keys, blurred with "GUI blur" on; Jello 6:
+     * The keys and their press ripples. Jello 5: the old square keys, blurred with "GUI blur" on; Jello 6:
      * glass keys that fill with the accent while held and flash on release.
      */
     private void draw(Ui6Canvas c) {
@@ -131,7 +130,7 @@ public class KeyStrokes extends Module {
             }
 
             Ui6Font font = HudLook.text();
-            c.text(font, keyName, x + (width - (int) font.width(keyName, 18)) / 2, y + 12, 18,
+            c.text(font, keyName, x + (width - (int) font.width(keyName, 18, HudLook.unit())) / 2, y + 12, 18,
                     HudLook.color("keystrokes.text", 0xFFFEFEFE, 0xFFFFFFFF));
         }
 

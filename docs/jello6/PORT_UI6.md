@@ -31,7 +31,8 @@ elements, notifications), plus `EventRender2DCustom` / `EventRender2D` listeners
 
 - `HudCanvas.draw(c -> ...)` opens a canvas inside the running Sigma frame (HUD pass, HUD editor, toasts over menus),
   carrying the frame's transform, so a module's `pushPlacement` and the pass's element translate still apply. Inside,
-  coordinates are logical units; `track()` and element sizes stay in Sigma units (`HudCanvas.sigma`).
+  one unit is a window pixel (the old HUD's unit, whatever the GUI scale), so `track()`, element sizes and drawing share
+  numbers. Measure text with `HudLook.unit()`. Screens, not the HUD, use UI 6 logical units.
 - `HudLook` holds every style value and fallback (tokens `hud.*` override them), the Jello 6 glass card, and the old
   soft-shadow images.
 - `compat/gl`: `SigmaFrame.graphics()/flush()/transform()` and `GuiBridge.view(textureId)` are the only additions.
@@ -188,9 +189,10 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
 
 ## Open points
 
-1. **Scale.** At 1080p with GUI scale Auto or 2, one UI 6 unit is one old Sigma unit, so Jello 5 can match exactly.
-   At an explicit GUI scale of 3 or 4, UI 6 draws 1.5x or 2x larger, while today's Jello does not change with the GUI
-   scale. A ported screen would grow for those players unless the engine keeps the old size.
+1. **Scale.** The ported HUD draws in window pixels, like the old one, so it looks the same at every GUI scale. The
+   engine's watermark and coordinates line do the same from `eeeada17` (not on main yet); until that is merged they are
+   logical and overlap the stack at 4K or GUI scale 3 and up. Screens follow `Ui6Scale`: at an explicit GUI scale of 3 or
+   4 a ported screen is larger than today's.
 2. **Skins** (row 44) may count as cosmetics (network-client). Listed here until told otherwise.
 3. **HUD stack.** During P1-P2 old and new HUD modules share the screen, so both stacks must use the same offsets.
 4. **Guide arrow.** The old renderer shows only the distance: the arrow's triangles are wound the way the compat

@@ -28,7 +28,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *       the model with armour bars beside it and active effects. "Show Player" shows it and "Show Armor" its bars.
  *       While it sits at its default place the coordinates are drawn to its right, as 1.16 drew them right of the
  *       model; with "Show Player" off and "Show Armor" on, the 1.16 armour column comes back in front of them.</li>
- *   <li>Drawn on UI 6 in logical units, following the style switch (Jello 6: coordinates in a glass pill).</li>
+ *   <li>Drawn on UI 6, following the style switch (Jello 6: coordinates in a glass pill).</li>
  *   <li>{@code IngameMenuScreen} → {@code PauseScreen}; the bottom-left block is one HUD-editor element.</li>
  * </ul>
  * "Move chat up" has no {@code isEnabled} check because handlers only run while the module is enabled.
@@ -63,9 +63,7 @@ public class InfoHUD extends Module {
         }
 
         int lift = InfoHudPlayerModel.musicPlaying() ? 105 : 0;
-        // Logical units from here; track() takes Sigma units.
-        float screenHeight = HudState.height() / HudCanvas.k();
-        int bottom = Math.round(screenHeight) - lift;
+        int bottom = HudState.height() - lift;
         boolean showPlayer = this.getBooleanValueFromSettingName("Show Player");
         boolean modelBeside = showPlayer && this.playerModel.isAtDefaultPlace()
                 && HudLayoutStore.get(this.playerModel).shown();
@@ -76,8 +74,7 @@ public class InfoHUD extends Module {
         // Bounding box of the block: the 1.16 armour column (if drawn) and the coordinates.
         float width = (armorCount > 0 ? 32 + 10 : 0) + (coords ? this.coordinatesWidth() : 0);
         int top = armorCount > 0 ? bottom - 14 - 32 * armorCount : bottom - 42;
-        this.hudElement.track(HudCanvas.sigma(left), HudCanvas.sigma(top), Math.max(HudCanvas.sigma(width), 1),
-                HudCanvas.sigma(bottom - 14 + 6 - top));
+        this.hudElement.track(left, top, Math.max(Math.round(width), 1), bottom - 14 + 6 - top);
         this.hudElement.pushPlacement();
 
         HudCanvas.draw(c -> {
@@ -86,7 +83,7 @@ public class InfoHUD extends Module {
                 x += this.renderArmorStatus(c, x, bottom - 14) + 10;
             }
             if (coords) {
-                this.renderCoordinates(c, x, screenHeight - (42 + lift));
+                this.renderCoordinates(c, x, HudState.height() - (42 + lift));
             }
         });
 
@@ -105,7 +102,7 @@ public class InfoHUD extends Module {
 
     private float coordinatesWidth() {
         String coordinates = this.getFormattedCoordinates(this.getStringSettingValueByName("Cords").equals("Precise"));
-        return Math.max(HudLook.text().width("Facing South", 20), HudLook.strong().width(coordinates, 20));
+        return Math.max(HudLook.text().width("Facing South", 20, HudLook.unit()), HudLook.strong().width(coordinates, 20, HudLook.unit()));
     }
 
     public String getFormattedCoordinates(boolean precise) {
@@ -122,7 +119,7 @@ public class InfoHUD extends Module {
         String coordinates = this.getFormattedCoordinates(this.getStringSettingValueByName("Cords").equals("Precise"));
         if (HudLook.six()) {
             // the Jello 6 pill, around the text where it has always been
-            HudLook.card(c, x - 10.0F, y - 2.0F, HudLook.strong().width(coordinates, 20) + 20.0F, 29.0F);
+            HudLook.card(c, x - 10.0F, y - 2.0F, HudLook.strong().width(coordinates, 20, HudLook.unit()) + 20.0F, 29.0F);
         }
         c.text(HudLook.strong(), coordinates, x, y, 20, HudLook.alpha(0xFEFEFE, 0.8F));
     }

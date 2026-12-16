@@ -65,7 +65,7 @@ import java.util.Set;
  *       {@value #FADED} while a screen other than the HUD editor is open (the model through {@code GuiEntityAlphaPip}).
  *       Effect names longer than the inner side overflow towards the screen centre.</li>
  * </ul>
- * Information only (Legit-safe): nothing is sent or changed. Drawn on UI 6 in logical units (the model itself goes
+ * Information only (Legit-safe): nothing is sent or changed. Drawn on UI 6 (the model itself goes
  * through the vanilla entity renderer, between the two UI 6 layers), following the style switch.
  */
 public final class InfoHudPlayerModel implements SigmaHudElement {
@@ -143,7 +143,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
 
     @Override
     public Size size() {
-        return new Size(HudCanvas.sigma(WIDTH), HudCanvas.sigma(HEIGHT));
+        return new Size(WIDTH, HEIGHT);
     }
 
     @Override
@@ -173,10 +173,8 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
         this.lastFrameNanos = now;
         this.updateOpacity(mc.gui.screen(), dt);
 
-        float k = HudCanvas.k();
-        int width = HudCanvas.sigma(WIDTH);
-        int screenX = HudLayoutStore.get(this).resolveX(HudState.width(), width);
-        boolean flipped = screenX + width / 2 > HudState.width() / 2;
+        int screenX = HudLayoutStore.get(this).resolveX(HudState.width(), WIDTH);
+        boolean flipped = screenX + WIDTH / 2 > HudState.width() / 2;
         float centerX = flipped ? WIDTH - MODEL_X : MODEL_X;
 
         EntityRenderState state = mc.getEntityRenderDispatcher().getRenderer(player).createRenderState(player, partialTicks);
@@ -190,7 +188,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
             this.drawShadow(c, centerX, placement.horizontal());
             this.drawParticles(c, effects, placement, time, false);
         });
-        GuiBridge.drawEntityState(placement.originX() * k, placement.originY() * k, SCALE * k, state, 2.2F, new Quaternionf(),
+        GuiBridge.drawEntityState(placement.originX(), placement.originY(), SCALE, state, 2.2F, new Quaternionf(),
                 this.opacity);
         HudCanvas.draw(c -> {
             c.opacity(this.opacity);
@@ -321,8 +319,8 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
             }
 
             String percent = Math.round(fraction * 100.0F) + "%";
-            float textY = (top + bottom) / 2.0F - font.lineHeight(18) / 2.0F;
-            float textX = flipped ? barX + BAR_WIDTH + BAR_TEXT_GAP : barX - BAR_TEXT_GAP - font.width(percent, 18);
+            float textY = (top + bottom) / 2.0F - font.lineHeight(18, HudLook.unit()) / 2.0F;
+            float textX = flipped ? barX + BAR_WIDTH + BAR_TEXT_GAP : barX - BAR_TEXT_GAP - font.width(percent, 18, HudLook.unit());
             this.shadowedString(c, font, 18, textX, textY, percent, color);
         }
     }
@@ -405,16 +403,16 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
             String name = effectName(effect);
             String time = effect.isInfiniteDuration() ? "" : formatTicks(effect.getDuration());
             float textX = flipped ? iconX - ICON_RADIUS - 8.0F : iconX + ICON_RADIUS + 8.0F;
-            this.shadowedString(c, font, 20, flipped ? textX - font.width(name, 20) : textX, rowY, name, 0xFFFFFFFF);
+            this.shadowedString(c, font, 20, flipped ? textX - font.width(name, 20, HudLook.unit()) : textX, rowY, name, 0xFFFFFFFF);
             if (!time.isEmpty()) {
-                this.shadowedString(c, font, 18, flipped ? textX - font.width(time, 18) : textX, rowY + 20.0F, time, 0xBFFFFFFF);
+                this.shadowedString(c, font, 18, flipped ? textX - font.width(time, 18, HudLook.unit()) : textX, rowY + 20.0F, time, 0xBFFFFFFF);
             }
         }
 
         if (effects.size() > MAX_ROWS) {
             String more = "+" + (effects.size() - MAX_ROWS);
             float y = LIST_TOP + MAX_ROWS * ROW_HEIGHT + 2.0F;
-            this.shadowedString(c, font, 18, iconX - font.width(more, 18) / 2.0F, y, more, 0xBFFFFFFF);
+            this.shadowedString(c, font, 18, iconX - font.width(more, 18, HudLook.unit()) / 2.0F, y, more, 0xBFFFFFFF);
         }
     }
 
@@ -481,7 +479,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
     private void drawSneakingChip(Ui6Canvas c, float centerX) {
         Ui6Font font = HudLook.text();
         String text = "Sneaking";
-        float width = font.width(text, 18) + 26.0F;
+        float width = font.width(text, 18, HudLook.unit()) + 26.0F;
         float height = 26.0F;
         float x = centerX - width / 2.0F;
         float y = FLOOR_Y + 24.0F;
@@ -490,7 +488,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
         } else {
             c.roundRect(x, y, width, height, height / 2.0F, 0x8C0E1116, 1.0F, 0x40FFFFFF);
         }
-        c.text(font, text, centerX - font.width(text, 18) / 2.0F, y + (height - font.lineHeight(18)) / 2.0F, 18, 0xF2FFFFFF);
+        c.text(font, text, centerX - font.width(text, 18, HudLook.unit()) / 2.0F, y + (height - font.lineHeight(18, HudLook.unit())) / 2.0F, 18, 0xF2FFFFFF);
     }
 
     /** A four-point particle. */

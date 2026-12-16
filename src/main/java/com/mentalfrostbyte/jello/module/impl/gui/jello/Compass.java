@@ -41,21 +41,20 @@ public class Compass extends Module {
                     var8 = 360;
                 }
 
-                this.hudElement.track(HudState.width() / 2 - HudCanvas.sigma(var4 * var5), HudCanvas.sigma(30 + var6),
-                        HudCanvas.sigma(var4 * var5 * 2), HudCanvas.sigma(60));
+                this.hudElement.track(HudState.width() / 2 - var4 * var5, 30 + var6, var4 * var5 * 2, 60);
                 this.hudElement.pushPlacement();
 
                 float yaw = this.method16662(mc.player.getYRot());
                 float var9 = 7.0F + yaw - (float) var8;
                 double var10 = var9 / 15.0F * (float) var5;
-                float centre = (HudState.width() / 2) / HudCanvas.k();
+                float centre = HudState.width() / 2;
                 HudCanvas.draw(c -> this.draw(c, var7, var10, centre, var6));
                 this.hudElement.popPlacement();
             }
         }
     }
 
-    /** The strip, in logical units. The labels sit in the same places in both styles; only what is behind them differs. */
+    /** The strip. The labels sit in the same places in both styles; only what is behind them differs. */
     private void draw(Ui6Canvas c, List<Integer> headings, double scroll, float centre, int debugShift) {
         int var4 = 5;
         int var5 = 60;

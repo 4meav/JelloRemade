@@ -61,7 +61,7 @@ public class Coords extends Module {
         if (this.isEnabled() && mc.player != null && !(HudState.isDebugOpen() || HudState.isHudHidden()) && this.hudElement.isShown()) {
             if (Ui6Hud.isEnabled()) {
                 // The UI 6 HUD draws the line; this only works out where: the stack slot, or where the HUD editor put it.
-                Ui6Hud.Box box = Ui6Hud.coordsBox(mc.player, Math.round(event.getYOffset() / Ui6Hud.windowPxPerUnit()));
+                Ui6Hud.Box box = Ui6Hud.coordsBox(mc.player, event.getYOffset());
                 this.hudElement.track(box.x(), box.y(), box.width(), box.height());
                 Ui6Hud.showCoords(this.hudElement.currentX(), this.hudElement.currentY(), this.hudElement.scale());
                 return;

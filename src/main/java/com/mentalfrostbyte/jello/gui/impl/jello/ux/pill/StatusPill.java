@@ -47,9 +47,8 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  *   <li>the music mini player with live spectrum bars (click it, chat open, for Now Playing);</li>
  *   <li>short event popups from {@link #post} (module toggles and totem pops are posted by lane UX itself).</li>
  * </ul>
- * Hidden when idle; the HUD editor shows a preview. Size and content changes run on springs. Drawn on UI 6 in logical
- * units (the hover and click rectangle is kept in Sigma units), following the style switch: Jello 5 is the dark pill,
- * Jello 6 the dark glass one.
+ * Hidden when idle; the HUD editor shows a preview. Size and content changes run on springs. Drawn on UI 6 ({@code HudCanvas},
+ * window pixels), following the style switch: Jello 5 is the dark pill, Jello 6 the dark glass one.
  */
 public final class StatusPill implements SigmaHudElement {
     public static final String ID = "ux.status-pill";
@@ -370,7 +369,7 @@ public final class StatusPill implements SigmaHudElement {
 
     @Override
     public Size size() {
-        return new Size(HudCanvas.sigma(MAX_W), HudCanvas.sigma((float) Math.ceil(Math.max(32, this.height.peek()))));
+        return new Size(MAX_W, (int) Math.ceil(Math.max(32, this.height.peek())));
     }
 
     @Override
@@ -655,7 +654,7 @@ public final class StatusPill implements SigmaHudElement {
 
     private static void fit(Ui6Canvas c, float size, float x, float y, String text, int maxWidth, int color) {
         Ui6Font font = HudLook.text();
-        c.text(font, font.fit(text, size, maxWidth), x, y, size, color);
+        c.text(font, font.fit(text, size, maxWidth, HudLook.unit()), x, y, size, color);
     }
 
     private static void text(Ui6Canvas c, float size, float x, float y, String text, int color) {
@@ -667,11 +666,11 @@ public final class StatusPill implements SigmaHudElement {
     }
 
     private static float width(String text, float size) {
-        return HudLook.text().width(text, size);
+        return HudLook.text().width(text, size, HudLook.unit());
     }
 
     private static float height(float size) {
-        return HudLook.text().lineHeight(size);
+        return HudLook.text().lineHeight(size, HudLook.unit());
     }
 
     /** A stroke centred on {@code radius}, from and to angles clockwise from 12 o'clock. */
@@ -696,9 +695,8 @@ public final class StatusPill implements SigmaHudElement {
         if (this.drawX < 0 || this.mouseX < 0) {
             return false;
         }
-        float k = HudCanvas.k();
-        float sx = this.drawX + lx * k, sy = this.drawY + ly * k;
-        return this.mouseX >= sx && this.mouseX <= sx + lw * k && this.mouseY >= sy && this.mouseY <= sy + lh * k;
+        float sx = this.drawX + lx, sy = this.drawY + ly;
+        return this.mouseX >= sx && this.mouseX <= sx + lw && this.mouseY >= sy && this.mouseY <= sy + lh;
     }
 
     /** A click at Sigma coordinates; true when the pill used it. */

@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -115,24 +116,25 @@ public class ServerInfoHUD extends Module {
         String tpsText = (Float.isNaN(tps) ? "-" : String.format(Locale.ROOT, "%.1f", tps)) + " TPS";
 
         Ui6Font font = HudLook.text();
-        // Centred on x = 85 like Coords, one line below it (logical units; track() takes Sigma).
-        float k = HudCanvas.k();
+        // Centred on x = 85 like Coords, one line below it.
         float centreX = 85.0F;
-        float y = event.getYOffset() / k + 24.0F;
-        float width = font.width(pingText + gap + tpsText, 18);
-        float height = font.lineHeight(18);
+        float y = event.getYOffset() + 24.0F;
+        float width = font.width(pingText + gap + tpsText, 18, HudLook.unit());
+        float height = font.lineHeight(18, HudLook.unit());
         float x = centreX - width / 2.0F;
-        this.hudElement.track(HudCanvas.sigma(x), HudCanvas.sigma(y), HudCanvas.sigma(width), HudCanvas.sigma(height));
+        this.hudElement.track(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
         this.hudElement.pushPlacement();
 
-        float tpsX = x + font.width(pingText + gap, 18);
+        float tpsX = x + font.width(pingText + gap, 18, HudLook.unit());
         HudCanvas.draw(c -> {
             if (HudLook.six()) {
                 HudLook.card(c, x - 10.0F, y - 2.0F, width + 20.0F, height + 4.0F);
             } else {
-                int glow = HudLook.alpha(0x000000, 0.5F);
-                c.textGlow(font, pingText, x, y, 18, glow, 4.0F, Ui6Canvas.Align.LEFT);
-                c.textGlow(font, tpsText, tpsX, y, 18, glow, 4.0F, Ui6Canvas.Align.LEFT);
+                // the same faint glow as the coordinates line above it
+                int glow = Ui6Tokens.color("hud.coords.shadow", 0x12000000);
+                float blur = Ui6Tokens.number("hud.coords.shadowBlur", 4.0F);
+                c.textGlow(font, pingText, x, y, 18, glow, blur, Ui6Canvas.Align.LEFT);
+                c.textGlow(font, tpsText, tpsX, y, 18, glow, blur, Ui6Canvas.Align.LEFT);
             }
             c.text(font, pingText, x, y, 18, HudLook.alpha(pingColour(ping), 0.9F));
             c.text(font, tpsText, tpsX, y, 18, HudLook.alpha(tpsColour(tps), 0.9F));

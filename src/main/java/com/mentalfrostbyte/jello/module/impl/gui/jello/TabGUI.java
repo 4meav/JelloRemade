@@ -41,7 +41,7 @@ import java.util.List;
  *       colour sampling take screen coordinates, so they get the editor shift; a moved TabGUI no longer pushes the
  *       left column down.</li>
  * </ul>
- * Drawn on UI 6 in logical units, following the style switch. Jello 5 keeps the HQ blur setting
+ * Drawn on UI 6, following the style switch. Jello 5 keeps the HQ blur setting
  * ({@code getHqIngameBlur()}, default on: UI 6 glass; off: a gradient of sampled screen colours through
  * {@code RenderUtil.getColorFromScreen}); Jello 6 is a glass card with an accent selection bar.
  */
@@ -102,22 +102,21 @@ public class TabGUI extends Module {
                     this.field23787 = this.field23787
                             + Math.min(var4, var4 * 0.14F * this.field23780) * (float) (!var5 ? 1 : -1);
                     int stackY = event.getYOffset();
-                    this.yOffset = Math.round(stackY / HudCanvas.k());
-                    boolean moved = this.hudElement.track(HudCanvas.sigma(this.field23768), stackY,
-                            HudCanvas.sigma(this.field23770), HudCanvas.sigma(this.field23771));
+                    this.yOffset = stackY;
+                    boolean moved = this.hudElement.track(this.field23768, stackY, this.field23770, this.field23771);
                     this.hudElement.pushPlacement();
                     HudCanvas.draw(this::draw);
                     this.hudElement.popPlacement();
                     if (!moved) {
                         // relative, so a resize in the stack (added by the HUD element) is kept; the same as setting 99 + height + 10
-                        event.addOffset(HudCanvas.sigma(this.field23771 + 10 + 99) - stackY);
+                        event.addOffset(this.field23771 + 10 + 99 - stackY);
                     }
                 }
             }
         }
     }
 
-    /** The category panel and, when open, the module panel beside it (logical units). */
+    /** The category panel and, when open, the module panel beside it. */
     private void draw(Ui6Canvas c) {
         this.method16600(c, this.field23768, this.yOffset, this.field23770, this.field23771,
                 this.field23763, null, this.field23764, 1.0F);
@@ -176,7 +175,7 @@ public class TabGUI extends Module {
             }
 
             Ui6Font font = var9.isEnabled() ? HudLook.strong() : HudLook.text();
-            float y = var2 + this.field23778 / 2 - (int) (font.lineHeight(20) / 2) + (var9.isEnabled() ? 3 : 2)
+            float y = var2 + this.field23778 / 2 - (int) (font.lineHeight(20, HudLook.unit()) / 2) + (var9.isEnabled() ? 3 : 2)
                     + var7 * this.field23778;
             c.text(font, var9.getName(), var1 + 11 + this.field23774.get(var9), y, 20,
                     HudLook.color("tabgui.module", 0xFFFEFEFE, 0xFFFFFFFF));
@@ -205,7 +204,7 @@ public class TabGUI extends Module {
 
             Ui6Font font = HudLook.text();
             c.text(font, var8.toString(), var1 + 11 + this.field23773.get(var8),
-                    var2 + this.field23778 / 2 - (int) (font.lineHeight(20) / 2) + 2 + var6 * this.field23778, 20,
+                    var2 + this.field23778 / 2 - (int) (font.lineHeight(20, HudLook.unit()) / 2) + 2 + var6 * this.field23778, 20,
                     HudLook.color("tabgui.category", 0xFFFFFFFF, 0xFFFFFFFF));
             var6++;
         }
@@ -435,8 +434,8 @@ public class TabGUI extends Module {
 
     public Color method16602(int var1, int var2, Color var3) {
         // Screen coordinates: add the editor shift (0 when unmoved).
-        Color var6 = RenderUtil.getColorFromScreen(this.hudElement.screenX(HudCanvas.sigma(var1)),
-                this.hudElement.screenY(HudCanvas.sigma(var2)), var3);
+        Color var6 = RenderUtil.getColorFromScreen(this.hudElement.screenX(var1),
+                this.hudElement.screenY(var2), var3);
         if (var3 != null) {
             var6 = RenderUtil.method17681(var6, var3, 0.08F * this.field23780);
         }

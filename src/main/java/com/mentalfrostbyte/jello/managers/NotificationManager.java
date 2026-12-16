@@ -268,8 +268,7 @@ public class NotificationManager extends Manager {
     }
 
     /**
-     * The toasts, on UI 6; called by {@code SigmaHudPass} inside the HUD frame (and over menu screens). Positions are
-     * worked out in logical units; {@code drawnX} and the rest stay in Sigma units, which clicks use.
+     * The toasts, on UI 6; called by {@code SigmaHudPass} inside the HUD frame (and over menu screens).
      */
     public void render() {
         if (HudState.isHudHidden() || this.notifications.isEmpty()) {
@@ -279,9 +278,8 @@ public class NotificationManager extends Manager {
         // bottom). One toast is drawn exactly as in 1.16.
         List<Notification> stack = new java.util.ArrayList<>(this.notifications);
         java.util.Collections.reverse(stack);
-        float k = HudCanvas.k();
-        int screenWidth = Math.round(HudState.width() / k);
-        int screenHeight = Math.round(HudState.height() / k);
+        int screenWidth = HudState.width();
+        int screenHeight = HudState.height();
         HudCanvas.draw(c -> {
             for (int var4 = 0; var4 < stack.size(); var4++) {
                 Notification notif = stack.get(var4);
@@ -292,10 +290,10 @@ public class NotificationManager extends Manager {
                         - HEIGHT
                         - BOTTOM_MARGIN
                         - var4 * (int) ((float) HEIGHT * this.averageAnimation(stack, var4) + (float) PADDING * this.averageAnimation(stack, var4));
-                notif.drawnX = HudCanvas.sigma(var7);
-                notif.drawnY = HudCanvas.sigma(var8);
-                notif.drawnW = HudCanvas.sigma(WIDTH);
-                notif.drawnH = HudCanvas.sigma(HEIGHT);
+                notif.drawnX = var7;
+                notif.drawnY = var8;
+                notif.drawnW = WIDTH;
+                notif.drawnH = HEIGHT;
                 if (HudLook.six()) {
                     drawCard(c, notif, var7, var8, Math.min(1.0F, var6));
                 } else {
@@ -323,7 +321,7 @@ public class NotificationManager extends Manager {
         c.text(font, notif.title, textX, y + PADDING, 20, white);
         if (notif.repeatCount > 0) {
             // The same event again within a second: a dim ×N after the title.
-            c.text(font, "\u00d7" + (notif.repeatCount + 1), textX + font.width(notif.title + " ", 20), y + PADDING, 20,
+            c.text(font, "\u00d7" + (notif.repeatCount + 1), textX + font.width(notif.title + " ", 20, HudLook.unit()), y + PADDING, 20,
                     new Color(1.0F, 1.0F, 1.0F, alpha * 0.5F).getRGB());
         }
         c.text(font, notif.desc, textX, y + PADDING + 25, 14, white);
@@ -342,8 +340,10 @@ public class NotificationManager extends Manager {
         float textX = x + HEIGHT + PADDING - 2;
         float room = x + WIDTH - PADDING - textX;
         String count = notif.repeatCount > 0 ? "  \u00d7" + (notif.repeatCount + 1) : "";
-        c.text(title, title.fit(notif.title + count, 20, room), textX, y + PADDING, 20, 0xFFFFFFFF);
-        c.text(body, body.fit(notif.desc, 14, room), textX, y + PADDING + 25, 14, 0xB8FFFFFF);
+        c.text(title, title.fit(notif.title + count, 20, room, HudLook.unit()), textX, y + PADDING, 20, 0xFFFFFFFF);
+        // SF is wider than the classic face: a line that fitted there is set a little smaller before it is cut
+        float size = Math.max(12.0F, Math.min(14.0F, 14.0F * room / body.width(notif.desc, 14, HudLook.unit())));
+        c.text(body, body.fit(notif.desc, size, room, HudLook.unit()), textX, y + PADDING + 25, size, 0xB8FFFFFF);
         float left = 1.0F - Math.min(1.0F, (float) notif.time.getElapsedTime() / Math.max(1, notif.showTime));
         float bar = WIDTH - 28.0F;
         c.roundRect(x + 14, y + HEIGHT - 6, bar, 2.0F, 1.0F, 0x26FFFFFF);

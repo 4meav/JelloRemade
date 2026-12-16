@@ -6,7 +6,7 @@ import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 
 /**
- * The module list's rows on UI 6 (the list's state and motion stay in {@code ActiveMods}). All lengths are logical
+ * The module list's rows on UI 6 (the list's state and motion stay in {@code ActiveMods}). All lengths are window
  * units. Jello 5: white Helvetica over the soft shadow image; Jello 6: white SF UI with a soft text shadow.
  */
 public final class ActiveModsView {
@@ -33,7 +33,7 @@ public final class ActiveModsView {
     }
 
     public static float width(String line, int size) {
-        return HudLook.text().width(line, size);
+        return HudLook.text().width(line, size, HudLook.unit());
     }
 
     /** Draws one row; {@code right} is the list's right edge and {@code margin} its distance from the screen's. */

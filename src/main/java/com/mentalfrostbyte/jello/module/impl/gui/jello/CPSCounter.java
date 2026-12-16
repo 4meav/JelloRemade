@@ -73,12 +73,12 @@ public class CPSCounter extends Module {
         String text = this.getBooleanValueFromSettingName("Right click") ? left + " | " + right + " CPS" : left + " CPS";
 
         int stackY = event.getYOffset();
-        boolean moved = this.hudElement.track(HudCanvas.sigma(10), stackY, HudCanvas.sigma(WIDTH), HudCanvas.sigma(HEIGHT));
+        boolean moved = this.hudElement.track(10, stackY, WIDTH, HEIGHT);
         this.hudElement.pushPlacement();
-        HudCanvas.draw(c -> draw(c, text, 10, Math.round(stackY / HudCanvas.k())));
+        HudCanvas.draw(c -> draw(c, text, 10, stackY));
         this.hudElement.popPlacement();
         if (!moved) {
-            event.addOffset(HudCanvas.sigma(HEIGHT + 10));
+            event.addOffset(HEIGHT + 10);
         }
     }
 
@@ -90,7 +90,7 @@ public class CPSCounter extends Module {
             HudLook.softShadow(c, x, y, WIDTH, HEIGHT, 10.0F, 0.75F);
         }
         Ui6Font font = HudLook.text();
-        c.text(font, text, x + (WIDTH - (int) font.width(text, 18)) / 2, y + (HEIGHT - (int) font.lineHeight(18)) / 2, 18,
+        c.text(font, text, x + (WIDTH - (int) font.width(text, 18, HudLook.unit())) / 2, y + (HEIGHT - (int) font.lineHeight(18, HudLook.unit())) / 2, 18,
                 HudLook.color("cps.text", 0xFFFEFEFE, 0xFFFFFFFF));
     }
 
