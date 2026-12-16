@@ -1,0 +1,76 @@
+# Jello Legit settings-only modules (lane j6-legit-modules), run at 1280x720 s2. Ore Outlines must mark the diamond ore
+# that faces you and the iron ore on the floor, but not the gold ore buried in the stone or the emerald ore that faces
+# away. Mob Size halves the creeper and the cow; Entity Toggles hides the armor stand and the dropped sword;
+# AutoPerspective goes to third person in a minecart and back; AFK Camera circles after 5 idle seconds. Particle
+# Changer, Shield Sounds, AutoBoop and Despawn Flash are switched on to show they load and run without errors.
+mode legit
+mouse 0 0
+world capture
+tick-clock true
+cmd /gamemode creative
+cmd /time set 6000
+cmd /fill -12 79 -4 12 79 18 minecraft:stone
+cmd /fill -1 80 6 1 82 8 minecraft:stone
+cmd /setblock 0 81 6 minecraft:diamond_ore
+cmd /setblock 0 81 7 minecraft:gold_ore
+cmd /setblock 0 81 8 minecraft:emerald_ore
+cmd /setblock 3 80 4 minecraft:iron_ore
+cmd /summon minecraft:creeper -4 80 6 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon minecraft:cow 4 80 9 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon minecraft:armor_stand -3 80 2 {Rotation:[200f,0f],ShowArms:1b}
+cmd /summon minecraft:item 2 80 2 {Item:{id:"minecraft:diamond_sword",count:1},PickupDelay:32767s}
+cmd /tp @s 0.5 80 -1.5 0 10
+sleep-real 2000
+frames 2
+run 1000
+ticks 20
+frames 30
+capture legit_mods_base
+enable Ore Outlines
+ticks 12
+frames 3
+capture ore_outlines
+enable Mob Size
+ticks 2
+frames 3
+capture mob_size
+setting Entity Toggles|Armor Stands|true
+setting Entity Toggles|Dropped Items|true
+enable Entity Toggles
+ticks 2
+frames 3
+capture entity_toggles
+enable Particle Changer
+enable Shield Sounds
+enable AutoBoop
+enable Despawn Flash
+ticks 10
+frames 3
+capture others_on
+enable AutoPerspective
+cmd /summon minecraft:minecart 0.5 80 0.5
+ticks 5
+cmd /ride @s mount @e[type=minecraft:minecart,limit=1,sort=nearest]
+ticks 10
+frames 3
+capture autoperspective_riding
+cmd /ride @s dismount
+cmd /kill @e[type=minecraft:minecart]
+cmd /tp @s 0.5 80 -1.5 0 10
+ticks 20
+frames 3
+capture autoperspective_back
+disable AutoPerspective
+setting AFK Camera|Idle Seconds|5
+enable AFK Camera
+ticks 2
+sleep-real 6000
+ticks 20
+sleep-real 3000
+frames 3
+capture afk_camera
+disable AFK Camera
+ticks 2
+frames 3
+capture afk_camera_off
+quit
