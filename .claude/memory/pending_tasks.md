@@ -92,3 +92,8 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Server ping is only what the Multiplayer screen last read; the Spotlight never pings.
 - [ ] Join, message, invite and share have only run against the network mock.
 - [ ] Release cleanup: `ux/dev/SpotlightCapture` and `Ui6SpotlightScreen.devTimeScale`.
+
+## Jello UI 6 port follow-ups (branch claude/j6-ui6-port-8dbdb6, 2026-12-16)
+- [ ] After engine commit 233d56de is on main: `GuiUx.item` passes `flat = !six()` (check `HudUx.item` too).
+- [ ] The Credits text (Base64 in `CreditsScreen`) still names Sigma; the player-facing brand is Jello. The user's call, it is attribution.
+- [ ] Jello 6: an unchecked checkbox (`elements/impl/Checkbox`, track token) is barely visible on the light cards.
