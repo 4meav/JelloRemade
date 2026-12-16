@@ -168,9 +168,8 @@ for the session. Classic's alt rows keep their pixel font, and `gui/base/element
 The card's children were clipped by a stencil mask, which UI 6 drawing does not see; they are now clipped by a scissor
 rectangle, so a row in a corner of a card would show square corners there.
 
-Item icons on the ported screens are lit like vanilla block items, a shade darker than the old flat-lit ones. The flat
-option is engine commit 233d56de (`Ui6Canvas.item(stack, x, y, size, count, flat)`); once it is on main, `GuiUx.item`
-passes `flat = !six()`.
+Item icons: in Jello 5 every ported icon (screens, HUD, world labels) asks `Ui6Canvas.item` for the flat light the old
+renderer used; Jello 6 keeps vanilla's shading.
 
 ### P8. Counted in by "everything renders through UI 6"
 

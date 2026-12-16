@@ -129,7 +129,8 @@ public final class WorldLabels {
         if (shown.isDamaged()) {
             shown.setDamageValue(0);
         }
-        GuiUx.draw(c -> c.item(shown, x, y, size, false));
+        boolean flat = !GuiUx.six();
+        GuiUx.draw(c -> c.item(shown, x, y, size, false, flat));
     }
 
     /**

@@ -260,7 +260,8 @@ public final class GuiUx {
             return;
         }
         ItemStack shown = stack.getCount() == 0 ? new ItemStack(stack.getItem()) : stack;
-        draw(c -> c.item(shown, x, y, size, true));
+        boolean flat = !six();
+        draw(c -> c.item(shown, x, y, size, true, flat));
     }
 
     /** A line one framebuffer pixel thick. */

@@ -140,7 +140,7 @@ public class InfoHUD extends Module {
                 if (icon.isDamageableItem()) {
                     icon.setDamageValue(0);
                 }
-                c.item(icon, x, armorY, 32, false);
+                c.item(icon, x, armorY, 32, false, !HudLook.six());
                 float durability = 1.0F - (float) armorPiece.getDamageValue() / (float) armorPiece.getMaxDamage();
                 if (durability != 1.0F) {
                     c.rect(x + 2, armorY + 28, 28.0F, 5.0F, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
