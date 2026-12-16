@@ -1,0 +1,73 @@
+package com.mentalfrostbyte.jello.atlas;
+
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
+
+import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * What the Atlas needs to show a party: who is in it and where, what they share and where they ping. Jello Network
+ * implements it; install one with {@code AtlasParty.install}. All methods are called on the client thread and must not
+ * block.
+ */
+public interface AtlasPartyFeed {
+    /**
+     * Another member of the party (never the player).
+     *
+     * @param status a few words for the member list, such as "mining" or "building"; may be empty
+     * @param face   the 8×8 (or larger, square) head, or null for a plain one
+     */
+    record Member(UUID id, String name, boolean online, ResourceKey<Level> dimension, BlockPos pos, String status,
+                  int color, @Nullable BufferedImage face) {
+    }
+
+    /** A waypoint someone shared with the party. */
+    record Shared(Waypoint waypoint, UUID owner, String ownerName) {
+    }
+
+    record Folder(String id, String name, List<Shared> waypoints) {
+    }
+
+    /**
+     * A "look here" on the map.
+     *
+     * @param by     the member who pinged, or null for the player
+     */
+    record Ping(UUID id, @Nullable UUID by, String byName, ResourceKey<Level> dimension, BlockPos pos, long atMillis,
+                long expiresAtMillis) {
+    }
+
+    /** Whether there is a party to show. When false the Atlas offers only what it has. */
+    boolean connected();
+
+    /** Shown in the party footer, such as "Jello Network". */
+    String providerName();
+
+    List<Member> members();
+
+    List<Folder> folders();
+
+    /** Pings that have not expired. */
+    List<Ping> pings();
+
+    /** Pings a place for the party. Returns the ping, or null when it could not be sent. */
+    @Nullable Ping ping(BlockPos pos, ResourceKey<Level> dimension);
+
+    /** Takes back one of the player's own pings. */
+    void undoPing(UUID id);
+
+    /** Shares one of the player's waypoints with the party. */
+    void share(Waypoint waypoint);
+
+    /** Opens whatever invites people to the party. */
+    void invite();
+
+    /** Once a client tick while installed. */
+    default void tick() {
+    }
+}
