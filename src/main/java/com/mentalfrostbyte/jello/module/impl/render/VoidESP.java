@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -9,12 +8,13 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -108,25 +108,16 @@ public class VoidESP extends Module {
         Vec3 cam = WorldRender.cameraPos();
         int base = this.color.getCurrentValue();
 
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-
-        for (BlockPos gap : this.gaps) {
-            double x = gap.getX() - cam.x;
-            double y = gap.getY() - cam.y;
-            double z = gap.getZ() - cam.z;
-            BoundingBox box = new BoundingBox(x, y, z, x + 1.0, y + 1.0, z + 1.0);
-            RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(base, 0.14F));
-            RenderUtil.renderWireframeBox(box, 2.0F, RenderUtil.applyAlpha(base, 0.6F));
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.0F);
+            for (BlockPos gap : this.gaps) {
+                double x = gap.getX() - cam.x;
+                double y = gap.getY() - cam.y;
+                double z = gap.getZ() - cam.z;
+                AABB box = new AABB(x, y, z, x + 1.0, y + 1.0, z + 1.0);
+                world.box(box, RenderUtil.applyAlpha(base, 0.14F));
+                world.wireBox(box, RenderUtil.applyAlpha(base, 0.6F));
+            }
         }
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDepthMask(true);
     }
 }

@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.world.seed;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -11,9 +10,9 @@ import com.mentalfrostbyte.jello.module.impl.world.seed.OreSimulator.Hit;
 import com.mentalfrostbyte.jello.module.impl.world.seed.OreSimulator.Ore;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -22,6 +21,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -160,24 +160,23 @@ public class OreSim extends Module {
             return;
         }
         Vec3 cam = WorldRender.cameraPos();
-        GL11.glPushMatrix();
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        for (List<Hit> hits : this.chunks.values()) {
-            for (Hit hit : hits) {
-                if (!this.toggles.get(hit.ore()).getCurrentValue()) {
-                    continue;
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(1.6F);
+            for (List<Hit> hits : this.chunks.values()) {
+                for (Hit hit : hits) {
+                    if (!this.toggles.get(hit.ore()).getCurrentValue()) {
+                        continue;
+                    }
+                    double x = hit.pos().getX() - cam.x;
+                    double y = hit.pos().getY() - cam.y;
+                    double z = hit.pos().getZ() - cam.z;
+                    AABB box = new AABB(x, y, z, x + 1.0, y + 1.0, z + 1.0);
+                    int color = 0xFF000000 | hit.ore().color;
+                    world.box(box, RenderUtil.applyAlpha(color, 0.18F));
+                    world.wireBox(box, RenderUtil.applyAlpha(color, 0.75F));
                 }
-                double x = hit.pos().getX() - cam.x;
-                double y = hit.pos().getY() - cam.y;
-                double z = hit.pos().getZ() - cam.z;
-                BoundingBox box = new BoundingBox(x, y, z, x + 1.0, y + 1.0, z + 1.0);
-                int color = 0xFF000000 | hit.ore().color;
-                RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(color, 0.18F));
-                RenderUtil.renderWireframeBox(box, 1.6F, RenderUtil.applyAlpha(color, 0.75F));
             }
         }
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glPopMatrix();
     }
 
     private EnumSet<Ore> enabledOres() {

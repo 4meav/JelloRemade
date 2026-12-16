@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -9,13 +8,14 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -130,27 +130,17 @@ public class HoleESP extends Module {
         int bedrock = this.bedrockColor.getCurrentValue();
         int obsidian = this.obsidianColor.getCurrentValue();
 
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-
-        for (Hole hole : this.holes) {
-            int color = hole.bedrock() ? bedrock : obsidian;
-            double x = hole.pos().getX() - cam.x;
-            double y = hole.pos().getY() - cam.y;
-            double z = hole.pos().getZ() - cam.z;
-            BoundingBox box = new BoundingBox(x, y, z, x + 1.0, y + 1.0, z + 1.0);
-            RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(color, 0.14F));
-            RenderUtil.renderWireframeBox(box, 2.0F, RenderUtil.applyAlpha(color, 0.6F));
+        try (Ui6World world = Ui6World.begin()) {
+            world.depth(true).lineWidth(2.0F);
+            for (Hole hole : this.holes) {
+                int color = hole.bedrock() ? bedrock : obsidian;
+                double x = hole.pos().getX() - cam.x;
+                double y = hole.pos().getY() - cam.y;
+                double z = hole.pos().getZ() - cam.z;
+                AABB box = new AABB(x, y, z, x + 1.0, y + 1.0, z + 1.0);
+                world.box(box, RenderUtil.applyAlpha(color, 0.14F));
+                world.wireBox(box, RenderUtil.applyAlpha(color, 0.6F));
+            }
         }
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDepthMask(true);
     }
 }

@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.world.seed;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.module.Module;
@@ -8,13 +7,14 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -80,23 +80,22 @@ public class SlimeChunks extends Module {
         Vec3 cam = WorldRender.cameraPos();
         double y = Math.min(Math.floor(mc.player.getY()), SLIME_LAYER_TOP) + 0.01 - cam.y;
 
-        GL11.glPushMatrix();
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        for (int dx = -range; dx <= range; dx++) {
-            for (int dz = -range; dz <= range; dz++) {
-                int chunkX = center.x() + dx;
-                int chunkZ = center.z() + dz;
-                if (!this.cache.computeIfAbsent(ChunkPos.pack(chunkX, chunkZ), key -> isSlimeChunk(this.cachedSeed, chunkX, chunkZ))) {
-                    continue;
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.0F);
+            for (int dx = -range; dx <= range; dx++) {
+                for (int dz = -range; dz <= range; dz++) {
+                    int chunkX = center.x() + dx;
+                    int chunkZ = center.z() + dz;
+                    if (!this.cache.computeIfAbsent(ChunkPos.pack(chunkX, chunkZ), key -> isSlimeChunk(this.cachedSeed, chunkX, chunkZ))) {
+                        continue;
+                    }
+                    double x = (chunkX << 4) - cam.x;
+                    double z = (chunkZ << 4) - cam.z;
+                    AABB box = new AABB(x, y, z, x + 16.0, y + 0.02, z + 16.0);
+                    world.box(box, RenderUtil.applyAlpha(color, 0.22F));
+                    world.wireBox(box, RenderUtil.applyAlpha(color, 0.8F));
                 }
-                double x = (chunkX << 4) - cam.x;
-                double z = (chunkZ << 4) - cam.z;
-                BoundingBox box = new BoundingBox(x, y, z, x + 16.0, y + 0.02, z + 16.0);
-                RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(color, 0.22F));
-                RenderUtil.renderWireframeBox(box, 2.0F, RenderUtil.applyAlpha(color, 0.8F));
             }
         }
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glPopMatrix();
     }
 }

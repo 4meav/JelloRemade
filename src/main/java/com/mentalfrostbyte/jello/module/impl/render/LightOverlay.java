@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -11,13 +10,14 @@ import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -117,44 +117,33 @@ public class LightOverlay extends Module {
         int always = this.alwaysColor.getCurrentValue();
         int night = this.nightColor.getCurrentValue();
 
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-
-        if (cross) {
-            GL11.glLineWidth(2.0F * SigmaFrame.scaleFactor);
-            GL11.glBegin(GL11.GL_LINES);
-            for (Spot spot : this.spots) {
-                int color = spot.always() ? always : night;
-                GL11.glColor4f((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F, 0.8F);
-                double x = spot.pos().getX() - cam.x;
-                double y = spot.pos().getY() - cam.y + LIFT;
-                double z = spot.pos().getZ() - cam.z;
-                GL11.glVertex3d(x, y, z);
-                GL11.glVertex3d(x + 1.0, y, z + 1.0);
-                GL11.glVertex3d(x + 1.0, y, z);
-                GL11.glVertex3d(x, y, z + 1.0);
-            }
-            GL11.glEnd();
-        } else {
-            for (Spot spot : this.spots) {
-                int color = spot.always() ? always : night;
-                double x = spot.pos().getX() - cam.x;
-                double y = spot.pos().getY() - cam.y;
-                double z = spot.pos().getZ() - cam.z;
-                BoundingBox box = new BoundingBox(x, y, z, x + 1.0, y + LIFT, z + 1.0);
-                RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(color, 0.14F));
-                RenderUtil.renderWireframeBox(box, 2.0F, RenderUtil.applyAlpha(color, 0.6F));
+        try (Ui6World world = Ui6World.begin()) {
+            world.depth(true);
+            if (cross) {
+                world.lineWidth(2.0F * SigmaFrame.scaleFactor).start(Ui6World.Mode.LINES);
+                for (Spot spot : this.spots) {
+                    int color = 0xCC000000 | (spot.always() ? always : night) & 0xFFFFFF;
+                    double x = spot.pos().getX() - cam.x;
+                    double y = spot.pos().getY() - cam.y + LIFT;
+                    double z = spot.pos().getZ() - cam.z;
+                    world.vertex(x, y, z, color);
+                    world.vertex(x + 1.0, y, z + 1.0, color);
+                    world.vertex(x + 1.0, y, z, color);
+                    world.vertex(x, y, z + 1.0, color);
+                }
+                world.end();
+            } else {
+                world.lineWidth(2.0F);
+                for (Spot spot : this.spots) {
+                    int color = spot.always() ? always : night;
+                    double x = spot.pos().getX() - cam.x;
+                    double y = spot.pos().getY() - cam.y;
+                    double z = spot.pos().getZ() - cam.z;
+                    AABB box = new AABB(x, y, z, x + 1.0, y + LIFT, z + 1.0);
+                    world.box(box, RenderUtil.applyAlpha(color, 0.14F));
+                    world.wireBox(box, RenderUtil.applyAlpha(color, 0.6F));
+                }
             }
         }
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST); // back to the event's initial state for the listeners after this one
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDepthMask(true);
     }
 }

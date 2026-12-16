@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.world;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -8,9 +7,9 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.ViewCull;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
@@ -19,6 +18,7 @@ import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -103,39 +103,27 @@ public class NewChunks extends Module {
         ChunkPos playerChunk = mc.player.chunkPosition();
         Vec3 cam = WorldRender.cameraPos();
         int color = RenderUtil.applyAlpha(ClientColors.PALE_ORANGE.getColor(), 0.1F);
-        GL11.glDisable(GL11.GL_DEPTH_TEST); // and left off: the event's initial state
         ViewCull.update();
-        boolean inRange = false, drawn = false;
-        for (Long key : this.newChunks) {
-            ChunkPos chunkPos = ChunkPos.unpack(key);
-            int dx = playerChunk.x() - chunkPos.x();
-            int dz = playerChunk.z() - chunkPos.z();
-            if (Math.sqrt(dx * dx + dz * dz) > KEEP_RANGE) {
-                this.newChunks.remove(key);
-                continue;
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.8F);
+            for (Long key : this.newChunks) {
+                ChunkPos chunkPos = ChunkPos.unpack(key);
+                int dx = playerChunk.x() - chunkPos.x();
+                int dz = playerChunk.z() - chunkPos.z();
+                if (Math.sqrt(dx * dx + dz * dz) > KEEP_RANGE) {
+                    this.newChunks.remove(key);
+                    continue;
+                }
+                double x = chunkPos.getMinBlockX() - cam.x;
+                double z = chunkPos.getMinBlockZ() - cam.z;
+                double y = -cam.y;
+                if (!ViewCull.visible(x, y, z, x + 16.0, y + 16.0, z + 16.0)) {
+                    continue;
+                }
+                AABB box = new AABB(x, y, z, x + 16.0, y + 16.0, z + 16.0);
+                world.box(box, color);
+                world.wireBox(box, color);
             }
-            double x = chunkPos.getMinBlockX() - cam.x;
-            double z = chunkPos.getMinBlockZ() - cam.z;
-            double y = -cam.y;
-            inRange = true;
-            if (!ViewCull.visible(x, y, z, x + 16.0, y + 16.0, z + 16.0)) {
-                continue;
-            }
-            BoundingBox box = new BoundingBox(x, y, z, x + 16.0, y + 16.0, z + 16.0);
-            RenderUtil.render3DColoredBox(box, color);
-            RenderUtil.renderWireframeBox(box, color);
-            GL11.glColor3f(1.0F, 1.0F, 1.0F);
-            drawn = true;
-        }
-        if (inRange && !drawn) {
-            // the GL state a drawn box leaves, so later handlers see the same state as when every box was drawn
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glEnable(GL11.GL_LIGHTING);
-            GL11.glDisable(GL11.GL_LINE_SMOOTH);
-            GL11.glDisable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            GL11.glLineWidth(2.8F);
-            GL11.glColor3f(1.0F, 1.0F, 1.0F);
         }
     }
 }

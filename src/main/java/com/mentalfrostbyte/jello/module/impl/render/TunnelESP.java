@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -11,8 +10,8 @@ import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
@@ -261,26 +260,17 @@ public class TunnelESP extends Module {
         int base = this.color.getCurrentValue();
         boolean fill = this.mode.getCurrentValue().equals("Box");
 
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-
-        for (List<AABB> runs : this.tunnels.values()) {
-            for (AABB run : runs) {
-                BoundingBox box = new BoundingBox(run.move(-cam.x, -cam.y, -cam.z));
-                if (fill) {
-                    RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(base, 0.14F));
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.0F);
+            for (List<AABB> runs : this.tunnels.values()) {
+                for (AABB run : runs) {
+                    AABB box = run.move(-cam.x, -cam.y, -cam.z);
+                    if (fill) {
+                        world.box(box, RenderUtil.applyAlpha(base, 0.14F));
+                    }
+                    world.wireBox(box, RenderUtil.applyAlpha(base, 0.6F));
                 }
-                RenderUtil.renderWireframeBox(box, 2.0F, RenderUtil.applyAlpha(base, 0.6F));
             }
         }
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDepthMask(true);
     }
 }
