@@ -1,10 +1,10 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
-import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;

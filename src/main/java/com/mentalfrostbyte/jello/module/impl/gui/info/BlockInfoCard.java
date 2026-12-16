@@ -1,9 +1,9 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
-import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.containersearch.ChestCard;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;

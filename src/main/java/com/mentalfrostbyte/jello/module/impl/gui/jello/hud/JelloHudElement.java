@@ -1,11 +1,11 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
-import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import net.minecraft.client.Minecraft;
 

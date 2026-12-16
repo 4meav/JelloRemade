@@ -1,8 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.player.qol;
 
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
-import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;

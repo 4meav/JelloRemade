@@ -1,9 +1,9 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
-import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DangerRadar.Threat;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DangerRadar.ThreatType;
 import net.minecraft.client.Minecraft;

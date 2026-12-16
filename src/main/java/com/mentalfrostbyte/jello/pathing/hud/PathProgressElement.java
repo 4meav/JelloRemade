@@ -1,8 +1,8 @@
 package com.mentalfrostbyte.jello.pathing.hud;
 
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
-import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 
 

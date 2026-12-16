@@ -1,8 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.gui.pvp;
 
+import com.mentalfrostbyte.jello.hud.HudColumn;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
-import com.mentalfrostbyte.jello.hud.HudColumn;
 import com.mentalfrostbyte.jello.module.impl.gui.pvp.PvpHudModule.Row;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 

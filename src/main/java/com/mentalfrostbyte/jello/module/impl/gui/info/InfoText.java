@@ -1,8 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
-import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.hud.HudColumn;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 
 import java.util.function.IntSupplier;
