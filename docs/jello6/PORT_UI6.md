@@ -2,8 +2,8 @@
 
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
-**Status: P1 ported (2026-12-15).** Rows 1-10 draw on UI 6 and follow the Jello 5 / Jello 6 switch. P2-P8 still use
-the old renderer. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
+**Status: P1 and P2 ported (2026-12-15).** Rows 1-22 draw on UI 6 and follow the Jello 5 / Jello 6 switch. P3-P8 still
+use the old renderer. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
 
 Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 
@@ -35,6 +35,11 @@ elements, notifications), plus `EventRender2DCustom` / `EventRender2D` listeners
   numbers. Measure text with `HudLook.unit()`. Screens, not the HUD, use UI 6 logical units.
 - `HudLook` holds every style value and fallback (tokens `hud.*` override them), the Jello 6 glass card, and the old
   soft-shadow images.
+- `HudUx` is for elements that were written against `UxRender` (and the simpler `RenderUtil` ones): the same call names
+  and argument order, so the layout code did not change. Draw inside `HudUx.frame(() -> ...)`, after any GL move or
+  scale of the element; measuring works outside it. Line heights are still the old fonts', so rows do not move. Its
+  surfaces carry the two looks: `panel` (white card / frosted glass), `glass` (flat dark / blurred glass), `darkCard`
+  and `floatingPanel` (the old notification boxes / glass card). `JelloHudElement` opens the frame for its subclasses.
 - `compat/gl`: `SigmaFrame.graphics()/flush()/transform()` and `GuiBridge.view(textureId)` are the only additions.
   They go when the last old drawing does.
 
@@ -193,7 +198,9 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
    engine's watermark, coordinates line and in-game toasts do the same (`Ui6Hud.density()`). Screens follow `Ui6Scale`: at an explicit GUI scale of 3 or
    4 a ported screen is larger than today's.
 2. **Skins** (row 44) may count as cosmetics (network-client). Listed here until told otherwise.
-3. **HUD stack.** During P1-P2 old and new HUD modules share the screen, so both stacks must use the same offsets.
-4. **Guide arrow.** The old renderer shows only the distance: the arrow's triangles are wound the way the compat
-   layer culls (`pathing/hud/GuideArrowElement`). The port should draw the arrow, so this one will not match the
-   baseline.
+3. **Guide arrow.** The old renderer showed only the distance: the arrow's triangles were wound the way the compat
+   layer culls (`pathing/hud/GuideArrowElement`). The port draws the arrow, so this one does not match the baseline.
+4. **World-space drawing** of the P2 modules stays on the old renderer until row 48: the spawn-proofing floor marks and
+   ghost torches. Only their HUD chip moved.
+5. **Item counts and durability** keep the elements' own drawing: the icon is given to the canvas as an undamaged copy
+   without a count, so vanilla's bar does not sit under Jello's.
