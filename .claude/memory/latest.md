@@ -198,3 +198,7 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - Choices are written on Done (look is live). Skip keeps everything; on a first run with no replay prefs it saves buffer off. Join writes the launcher's network.json (`NetworkConfig.join`).
 - Setup: Jello Remade reads the same `sigma5/` as 5.1. The import step shows only when a fresh game folder finds a 5.1 setup in `.minecraft` (or `-Djello.welcome.setupDir`); alts are never read.
 - Shots: `tests/visual/scenarios/welcome.txt` (every step), `welcome-flow.txt` (clicks through to the real settings).
+## Jello 6 Spotlight (branch claude/j6-spotlight-1c9739, 2026-12-15, not merged)
+- The Spotlight is a UI 6 screen (`gui/impl/jello/ux/spotlight/ui6/`), the old `ingame/SpotlightScreen` stays unused (kept only for the old-versus-new capture). Look unchanged by the user's decision: the mockups give content only; round corners in both styles. It draws in window pixels like the old screen (not `Ui6Scale`): without that it was twice the size at 4K.
+- Default key is a tap of Left Alt (`gui/impl/jello/AltTap`); holding Alt stays free for InventoryPreview's Memory key. Existing Spotlight binds keep their key.
+- New kinds read cached Atlas, Network and Studio data only. Shots: `tests/visual/scenarios/spotlight.txt` (needs `-Djello.network.mock=true`), `spotlight-compare.txt`, `spotlight-4k.txt`; output in SigmaRemade-progress/jello6/build/spotlight/.

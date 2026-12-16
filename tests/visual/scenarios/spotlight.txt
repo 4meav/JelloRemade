@@ -1,0 +1,215 @@
+# Spotlight: the mockup boards B01-B10 with mock data, the signed-out and service-down states, both styles, and the
+# Left Alt tap. Needs the network mock:
+# JAVA_TOOL_OPTIONS=-Djello.network.mock=true \
+#   tests/visual/new-client-run.sh tests/visual/scenarios/spotlight.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+studio prefs
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 9000
+frames 30
+cmd /tp @s 6.5 72 -7.5 135 12
+sleep-real 3000
+cmd /tp @s 10.5 72 -13.5 180 14
+sleep-real 5000
+run 6000
+frames 5
+studio save
+sleep-real 3000
+spotlight studio-seed
+cmd /tp @s 6.5 66 -7.5 135 6
+sleep-real 4000
+net party
+run 1500
+frames 2
+spotlight seed
+run 12000
+clear-chat
+# ---- Jello 6 ----
+open spotlight
+run 1500
+sleep-real 2500
+frames 5
+capture j6-B01-empty
+ui6 key 81
+run 800
+frames 3
+sleep-real 1500
+run 500
+frames 3
+capture j6-B02-down
+spotlight query home
+run 800
+frames 3
+capture j6-B03-home
+spotlight menu
+run 800
+frames 3
+capture j6-B07-more
+ui6 key 41
+run 400
+spotlight query mira
+run 800
+frames 3
+capture j6-B04-mira
+spotlight query replay
+run 800
+sleep-real 1500
+frames 3
+capture j6-B05-replay
+spotlight query pinegr
+run 800
+frames 3
+capture j6-B06-server
+spotlight query nether 120 -40
+run 800
+frames 3
+capture j6-B08-quick
+spotlight query hoem
+run 800
+frames 3
+capture j6-B09-noresults
+spotlight query villaeg
+run 800
+frames 3
+capture j6-B09b-typo
+spotlight query qzxv
+run 800
+frames 3
+capture j6-B09c-nothing
+spotlight query jello
+run 800
+frames 3
+capture j6-X1-screens
+spotlight query kil
+run 800
+frames 3
+capture j6-X2-modules
+open none
+run 500
+# ---- Jello 5 ----
+ui6 style 5
+run 500
+open spotlight
+run 1500
+sleep-real 2000
+frames 5
+capture j5-B01-empty
+ui6 key 81
+run 800
+sleep-real 1000
+frames 3
+capture j5-B02-down
+spotlight query home
+run 800
+frames 3
+capture j5-B10-home
+capture j5-B03-home
+spotlight menu
+run 800
+frames 3
+capture j5-B07-more
+ui6 key 41
+run 400
+spotlight query mira
+run 800
+frames 3
+capture j5-B04-mira
+spotlight query replay
+run 800
+sleep-real 1500
+frames 3
+capture j5-B05-replay
+spotlight query pinegr
+run 800
+frames 3
+capture j5-B06-server
+spotlight query nether 120 -40
+run 800
+frames 3
+capture j5-B08-quick
+spotlight query hoem
+run 800
+frames 3
+capture j5-B09-noresults
+spotlight query villaeg
+run 800
+frames 3
+capture j5-B09b-typo
+open none
+run 500
+# ---- B11b: signed out and service unreachable ----
+ui6 style 6
+net signedout
+run 500
+open spotlight
+run 1500
+spotlight query friend
+run 800
+frames 3
+capture j6-B11-signed-out
+open none
+run 500
+net down
+run 500
+open spotlight
+run 1500
+spotlight query mira
+run 800
+frames 3
+capture j6-B11-network-down
+open none
+run 500
+net party
+run 500
+# ---- the Keybind Manager shows the key ----
+open keyboard
+run 2500
+frames 5
+capture keybind-manager
+open none
+run 500
+# ---- the Alt tap ----
+spotlight tap
+sleep-real 500
+frames 5
+spotlight log tap-opens
+open none
+run 500
+spotlight alt-down
+sleep-real 700
+spotlight alt-up
+sleep-real 300
+frames 5
+spotlight log hold-stays-closed
+spotlight alt-down
+spotlight other-key
+spotlight alt-up
+sleep-real 300
+frames 5
+spotlight log other-key-stays-closed
+spotlight alt-down
+spotlight click-mouse
+spotlight alt-up
+sleep-real 300
+frames 5
+spotlight log mouse-stays-closed
+spotlight alt-down
+spotlight blur
+spotlight alt-up
+sleep-real 300
+frames 5
+spotlight log lost-focus-stays-closed
+spotlight tap
+sleep-real 500
+frames 5
+spotlight log tap-opens-again
+spotlight tap
+sleep-real 500
+run 800
+frames 5
+spotlight log tap-closes
+quit

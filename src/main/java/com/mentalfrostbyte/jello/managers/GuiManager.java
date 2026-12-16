@@ -23,6 +23,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.KeyboardHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.MapsHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SnakeHolder;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.SpotlightHolder;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.ui6.Ui6SpotlightScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.buttons.JelloOptionsButton;
 import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsHolder;
 import com.mentalfrostbyte.jello.hud.Watermark;
@@ -319,6 +320,10 @@ public class GuiManager {
         }
 
         try {
+            if (screen instanceof SpotlightHolder && clientMode == ClientMode.JELLO) {
+                return new Ui6SpotlightScreen(); // a UI 6 screen: it needs no Sigma host
+            }
+
             return new SigmaScreenHost(factory.get(), factory, screen);
         } catch (RuntimeException e) {
             LOGGER.error("Error creating replacement screen for {}", screen.getClass().getName(), e);

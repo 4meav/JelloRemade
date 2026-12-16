@@ -51,6 +51,11 @@ public final class Ui6TextModel {
         return this;
     }
 
+    /** True with the caret after the last character and nothing selected. */
+    public boolean caretAtEnd() {
+        return this.caret == this.text.length() && this.anchor == this.caret;
+    }
+
     /** True on the frame Enter was pressed in the field. */
     public boolean submitted() {
         return this.submitted;

@@ -5,7 +5,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.MapsScreen;
-import com.mentalfrostbyte.jello.gui.impl.jello.ingame.SpotlightScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
@@ -14,6 +13,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteItem;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.ui6.Ui6SpotlightScreen;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
@@ -220,8 +220,8 @@ final class UxScenarios {
         });
     }
 
-    private static SpotlightScreen spotlightScreen() {
-        return UxDevHarness.root() instanceof SpotlightScreen p ? p : null;
+    private static Ui6SpotlightScreen spotlightScreen() {
+        return Ui6SpotlightScreen.current();
     }
 
     private static boolean settingFocused() {
@@ -231,37 +231,37 @@ final class UxScenarios {
 
     /**
      * The one search: the empty 1.16 bar, a module search with Tab, the Alt+Return menu, a settings search ("range")
-     * whose Return opens the ClickGUI scrolled to the setting with a pulse, a long list (100+ rows), commands, and the
-     * ` key through KeyManager.
+     * whose Return opens the ClickGUI scrolled to the setting with a pulse, a long list (100+ rows), commands, and a
+     * Left Alt tap through the keyboard handler.
      */
     private static void spotlight(List<UxDevHarness.Step> steps) {
         // the open, 8x slower so a frame mid-way can be caught (180 ms become 1.44 s)
         step(steps, 10, "open spotlight (slow motion)", mc -> {
-            SpotlightScreen.devTimeScale = 8.0F;
-            SpotlightScreen.open();
+            Ui6SpotlightScreen.devTimeScale = 8.0F;
+            Ui6SpotlightScreen.open();
         });
         step(steps, 7, "shot opening", mc -> shot(mc, "spotlight-0-opening-mid"));
-        step(steps, 30, "normal speed", mc -> SpotlightScreen.devTimeScale = 1.0F);
+        step(steps, 30, "normal speed", mc -> Ui6SpotlightScreen.devTimeScale = 1.0F);
         step(steps, 4, "shot empty", mc -> {
             LOGGER.info("[UX harness] spotlight open: {} rows={} crosshair hidden: {}", spotlightScreen() != null,
-                    spotlightScreen() == null ? -1 : spotlightScreen().rowCount(), SpotlightScreen.hidesCrosshair());
+                    spotlightScreen() == null ? -1 : spotlightScreen().rowCount(), Ui6SpotlightScreen.hidesCrosshair());
             shot(mc, "spotlight-1-empty-bar");
         });
         step(steps, 0, "type", mc -> UxDevHarness.type("kil"));
         step(steps, 20, "shot module search", mc -> {
-            SpotlightScreen s = spotlightScreen();
+            Ui6SpotlightScreen s = spotlightScreen();
             LOGGER.info("[UX harness] 'kil' -> {} results, first {}", s.visibleItems().size(), s.visibleItems().isEmpty() ? "-" : s.visibleItems().get(0).key);
             shot(mc, "spotlight-2-module-search");
         });
         // "Show N more", 8x slower: the rows after the group slide down while the new ones fade in
         step(steps, 0, "expand settings (slow motion)", mc -> {
-            SpotlightScreen.devTimeScale = 8.0F;
+            Ui6SpotlightScreen.devTimeScale = 8.0F;
             spotlightScreen().expandKind(PaletteItem.Kind.SETTING);
         });
         step(steps, 6, "shot expanding", mc -> shot(mc, "spotlight-2b-show-more-expanding"));
         step(steps, 30, "shot expanded", mc -> shot(mc, "spotlight-2c-show-more-expanded"));
         step(steps, 0, "normal speed, kil again", mc -> {
-            SpotlightScreen.devTimeScale = 1.0F;
+            Ui6SpotlightScreen.devTimeScale = 1.0F;
             spotlightScreen().setQuery("");
             spotlightScreen().setQuery("kil");
         });
@@ -280,7 +280,7 @@ final class UxScenarios {
         step(steps, 4, "clear", mc -> spotlightScreen().setQuery(""));
         step(steps, 2, "type range", mc -> UxDevHarness.type("range"));
         step(steps, 20, "shot settings", mc -> {
-            SpotlightScreen s = spotlightScreen();
+            Ui6SpotlightScreen s = spotlightScreen();
             List<PaletteItem> items = s.visibleItems();
             LOGGER.info("[UX harness] 'range' -> {} results: {}", items.size(), items.stream().limit(8).map(i -> i.key).toList());
             boolean found = s.selectKey("setting:KillAura/Range") || (s.expandKind(PaletteItem.Kind.SETTING) && s.selectKey("setting:KillAura/Range"));
@@ -295,9 +295,9 @@ final class UxScenarios {
         step(steps, 5, "shot clickgui pulse 2", mc -> shot(mc, "spotlight-6b-clickgui-range-pulse"));
         step(steps, 30, "shot clickgui settled", mc -> shot(mc, "spotlight-6c-clickgui-range-settled"));
         step(steps, 0, "close clickgui", mc -> UxScreens.close());
-        step(steps, 10, "reopen", mc -> SpotlightScreen.open());
+        step(steps, 10, "reopen", mc -> Ui6SpotlightScreen.open());
         step(steps, 6, "long list", mc -> {
-            SpotlightScreen s = spotlightScreen();
+            Ui6SpotlightScreen s = spotlightScreen();
             long t0 = System.nanoTime();
             s.setQuery("e");
             long t1 = System.nanoTime();
@@ -305,7 +305,7 @@ final class UxScenarios {
             s.expandKind(PaletteItem.Kind.MODULE);
             LOGGER.info("[UX harness] 'e': search {} ms, {} rows after expanding", String.format("%.2f", (t1 - t0) / 1e6), s.rowCount());
         });
-        step(steps, 0, "wheel", mc -> spotlightScreen().voidEvent3(-30.0F));
+        step(steps, 0, "wheel", mc -> spotlightScreen().mouseScrolled(0.0, 0.0, 0.0, -30.0));
         step(steps, 40, "shot long list", mc -> {
             LOGGER.info("[UX harness] long list fps {}", mc.getFps());
             shot(mc, "spotlight-7-long-list");
@@ -315,16 +315,17 @@ final class UxScenarios {
         step(steps, 0, "esc", mc -> UxDevHarness.press(mc, InputConstants.KEY_ESCAPE));
         // the dismiss fade is 180 ms; then the crosshair is back
         step(steps, 15, "shot closed", mc -> {
-            LOGGER.info("[UX harness] after Esc: spotlight open {} crosshair hidden: {}", spotlightScreen() != null, SpotlightScreen.hidesCrosshair());
+            LOGGER.info("[UX harness] after Esc: spotlight open {} crosshair hidden: {}", spotlightScreen() != null, Ui6SpotlightScreen.hidesCrosshair());
             shot(mc, "spotlight-9-closed-crosshair-back");
         });
-        step(steps, 2, "grave key", mc -> {
+        step(steps, 2, "tap left alt", mc -> {
+            LOGGER.info("[UX harness] window focused: {} (a tap needs focus)", mc.isWindowActive());
             LOGGER.info("[UX harness] Spotlight key {}", com.mentalfrostbyte.Client.getInstance().moduleManager.getKeyManager().getKeybindFor(com.mentalfrostbyte.jello.gui.impl.jello.KeyManager.SPOTLIGHT_SCREEN));
-            UxDevHarness.press(mc, InputConstants.KEY_GRAVE);
+            UxDevHarness.press(mc, InputConstants.KEY_LALT);
         });
         step(steps, 15, "check keybind", mc -> {
             boolean open = spotlightScreen() != null;
-            LOGGER.info("[UX harness] ` through KeyManager opened the Spotlight: {} (query '{}')", open, open ? spotlightScreen().query() : "");
+            LOGGER.info("[UX harness] a Left Alt tap opened the Spotlight: {} (query '{}')", open, open ? spotlightScreen().query() : "");
             if (open) {
                 UxDevHarness.press(mc, InputConstants.KEY_ESCAPE);
             }

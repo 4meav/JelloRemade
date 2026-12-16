@@ -16,18 +16,22 @@ import java.util.function.Predicate;
  * the index), never per frame; the rows are pooled and reused, so a long list costs no allocation while it is drawn.
  * <ul>
  *   <li>A blank query shows nothing, like the 1.16 Spotlight; {@link #browse} (Down on the empty bar) lists pinned
- *   results, recent ones, the actions and the nearest waypoints.</li>
+ *   results, recent ones, suggestions for right now, the actions and screens, and the nearest places.</li>
  *   <li>A query starting with "." lists commands, with a "Run" row for the typed line.</li>
  *   <li>Otherwise each visible item is matched by {@link Fuzzy} on its title, then its alt text at half weight, then
  *   (three letters or more, at a word start) its description, always below any title or alt match. Pinned results
  *   get +120 and recent ones up to +90; a setting gets +40 while its module is on and half its module's recent bonus,
  *   so "range" puts the Range of the module you use first. Equal scores keep top-level settings before a mode's, then
  *   shorter titles, then alphabetical order. Groups (one per kind) are ordered by their best result; each shows a few
- *   rows and a "Show N more" row that expands it.</li>
+ *   rows and a "Show N more" row that expands it. An item's {@code boost} (a friend on your server, a place nearby, the
+ *   party you are in) is added to its score.</li>
+ *   <li>A quick answer ({@link QuickAnswer}) always comes first and starts selected.</li>
+ *   <li>When nothing matches: what you may have meant (one or two typos forgiven), what can be done anyway, and
+ *   things to try.</li>
  * </ul>
  */
 public final class SpotlightSearch {
-    public enum RowType {HEADER, ITEM, MORE}
+    public enum RowType {HEADER, ITEM, MORE, MESSAGE, CHIPS}
 
     /** One row of the list. The view may cache its layout in the {@code view*} fields; the search resets them. */
     public static final class Row {
@@ -42,6 +46,10 @@ public final class SpotlightSearch {
         public int score;
         /** For a "more" row: how many results it hides. */
         public int hidden;
+        /** For a message row: its second line. */
+        public String detail;
+        /** For a chips row: queries to try. */
+        public List<String> chips;
         /** Position and height in list space, set by the view. */
         public float y;
         public float h;
@@ -60,9 +68,11 @@ public final class SpotlightSearch {
         public String viewHint;
         public long viewHintAt;
         public float viewLaidOutFor = -1;
+        /** The inline buttons' x and width pairs, from the card's left edge. */
+        public float[] viewButtons;
 
         public boolean selectable() {
-            return this.type != RowType.HEADER;
+            return this.type != RowType.HEADER && this.type != RowType.MESSAGE;
         }
 
         void reset() {
@@ -73,6 +83,8 @@ public final class SpotlightSearch {
             this.matches = NONE;
             this.score = 0;
             this.hidden = 0;
+            this.detail = null;
+            this.chips = null;
             this.y = 0;
             this.h = 0;
             this.viewRuns = null;
@@ -85,6 +97,7 @@ public final class SpotlightSearch {
             this.viewHint = null;
             this.viewHintAt = 0;
             this.viewLaidOutFor = -1;
+            this.viewButtons = null;
         }
     }
 
@@ -99,10 +112,15 @@ public final class SpotlightSearch {
     private static final Map<PaletteItem.Kind, Integer> GROUP_LIMIT = new EnumMap<>(PaletteItem.Kind.class);
 
     static {
+        GROUP_LIMIT.put(PaletteItem.Kind.PLACE, 5);
+        GROUP_LIMIT.put(PaletteItem.Kind.PERSON, 4);
+        GROUP_LIMIT.put(PaletteItem.Kind.PARTY, 4);
+        GROUP_LIMIT.put(PaletteItem.Kind.STUDIO, 5);
+        GROUP_LIMIT.put(PaletteItem.Kind.SERVER, 4);
+        GROUP_LIMIT.put(PaletteItem.Kind.SCREEN, 5);
         GROUP_LIMIT.put(PaletteItem.Kind.ACTION, 4);
         GROUP_LIMIT.put(PaletteItem.Kind.MODULE, 6);
         GROUP_LIMIT.put(PaletteItem.Kind.SETTING, 6);
-        GROUP_LIMIT.put(PaletteItem.Kind.WAYPOINT, 5);
         GROUP_LIMIT.put(PaletteItem.Kind.COMMAND, 6);
         GROUP_LIMIT.put(PaletteItem.Kind.FRIEND, 4);
     }
@@ -162,7 +180,7 @@ public final class SpotlightSearch {
                 this.suggestions(all, pinned, recents);
             }
         } else {
-            this.ranked(q.toLowerCase(Locale.ROOT).trim(), all, pinned, recents);
+            this.ranked(q.trim(), all, pinned, recents);
         }
     }
 
@@ -219,30 +237,52 @@ public final class SpotlightSearch {
             }
         }
         this.list(PaletteItem.Kind.ACTION, "RECENT", recent);
+        List<Scored> suggested = new ArrayList<>();
+        for (PaletteItem item : all) {
+            if (item.suggested && !shown.contains(item) && item.isVisible() && suggested.size() < 3) {
+                suggested.add(new Scored(item, 0, NONE));
+                shown.add(item);
+            }
+        }
+        PaletteItem tryIt = PaletteIndex.tryQuickAnswer();
+        suggested.add(new Scored(tryIt, 0, NONE));
+        this.list(PaletteItem.Kind.ACTION, "SUGGESTED", suggested);
         List<Scored> actions = new ArrayList<>();
-        List<PaletteItem> waypoints = new ArrayList<>();
+        List<PaletteItem> places = new ArrayList<>();
         for (PaletteItem item : all) {
             if (shown.contains(item) || !item.isVisible()) {
                 continue;
             }
-            if (item.kind == PaletteItem.Kind.ACTION) {
+            if (item.kind == PaletteItem.Kind.ACTION || item.kind == PaletteItem.Kind.SCREEN) {
                 actions.add(new Scored(item, 0, NONE));
-            } else if (item.kind == PaletteItem.Kind.WAYPOINT) {
-                waypoints.add(item);
+            } else if (item.kind == PaletteItem.Kind.PLACE) {
+                places.add(item);
             }
         }
         this.list(PaletteItem.Kind.ACTION, PaletteItem.Kind.ACTION.header, actions);
-        waypoints.sort(Comparator.comparingDouble(PaletteItem::distanceSort));
+        places.sort(Comparator.comparingDouble(PaletteItem::distanceSort));
         List<Scored> nearby = new ArrayList<>();
-        for (int i = 0; i < Math.min(3, waypoints.size()); i++) {
-            nearby.add(new Scored(waypoints.get(i), 0, NONE));
+        for (int i = 0; i < Math.min(3, places.size()); i++) {
+            nearby.add(new Scored(places.get(i), 0, NONE));
         }
-        this.list(PaletteItem.Kind.WAYPOINT, "NEARBY WAYPOINTS", nearby);
+        this.list(PaletteItem.Kind.PLACE, "NEARBY PLACES", nearby);
     }
 
-    private void ranked(String q, List<PaletteItem> all, Predicate<String> pinned, List<String> recents) {
+    private void ranked(String typed, List<PaletteItem> all, Predicate<String> pinned, List<String> recents) {
+        String q = typed.toLowerCase(Locale.ROOT);
         if (q.isEmpty()) {
             return;
+        }
+        PaletteIndex.Quick quick = PaletteIndex.quick(typed);
+        if (quick != null) {
+            this.header(PaletteItem.Kind.QUICK, "QUICK ANSWER");
+            this.item(quick.answer(), 0, NONE);
+            if (!quick.followUps().isEmpty()) {
+                this.header(PaletteItem.Kind.ACTION, PaletteItem.Kind.ACTION.header);
+                for (PaletteItem item : quick.followUps()) {
+                    this.item(item, 0, NONE);
+                }
+            }
         }
         Map<String, Integer> recentRank = new HashMap<>();
         for (int i = 0; i < recents.size(); i++) {
@@ -251,6 +291,8 @@ public final class SpotlightSearch {
         for (List<Scored> group : this.groups.values()) {
             group.clear();
         }
+        // whether anything matched by more than letters scattered through an alias
+        boolean solid = false;
         for (PaletteItem item : all) {
             if (!item.isVisible()) {
                 continue;
@@ -262,19 +304,28 @@ public final class SpotlightSearch {
             if (m != null) {
                 score = m.score();
                 matches = m.indices();
+                solid = true;
             } else {
-                Fuzzy.Match alt = item.altLower.isEmpty() ? null : Fuzzy.matchLower(q, item.alt, item.altLower);
+                // server names and the like sit in the alias of the new kinds: there only the text as typed counts
+                Fuzzy.Match alt = item.altLower.isEmpty() || wholeAlias(item.kind) && !item.altLower.contains(q) ? null
+                        : Fuzzy.matchLower(q, item.alt, item.altLower);
                 if (alt != null) {
                     score = alt.score() / 2;
+                    solid |= item.altLower.contains(q);
+                    if (item.keywordBoost > 0 && q.length() >= 4 && Fuzzy.wordIndex(q, item.alt, item.altLower) >= 0) {
+                        score += item.keywordBoost;
+                    }
                 } else {
                     int at = q.length() < 3 || item.descriptionLower.isEmpty() ? -1 : Fuzzy.wordIndex(q, item.description, item.descriptionLower);
                     if (at < 0) {
                         continue;
                     }
                     score = DESCRIPTION_BASE + Math.max(0, 200 - at);
+                    solid = true;
                 }
                 matches = NONE;
             }
+            score += item.boost;
             if (pinned.test(item.key)) {
                 score += PIN_BONUS;
             }
@@ -291,6 +342,9 @@ public final class SpotlightSearch {
             }
             this.groups.computeIfAbsent(item.kind, k -> new ArrayList<>()).add(new Scored(item, score, matches));
         }
+        if (quick == null && !solid) {
+            this.meant(typed, all);
+        }
         List<PaletteItem.Kind> order = new ArrayList<>();
         for (Map.Entry<PaletteItem.Kind, List<Scored>> entry : this.groups.entrySet()) {
             if (!entry.getValue().isEmpty()) {
@@ -300,8 +354,77 @@ public final class SpotlightSearch {
         }
         order.sort(Comparator.comparingInt((PaletteItem.Kind k) -> -this.groups.get(k).get(0).score()).thenComparingInt(Enum::ordinal));
         for (PaletteItem.Kind kind : order) {
-            this.group(kind, kind.header, this.groups.get(kind));
+            List<Scored> group = this.groups.get(kind);
+            String header = group.get(0).item().header;
+            this.group(kind, header == null ? kind.header : header, group);
         }
+        if (quick != null) {
+            this.header(PaletteItem.Kind.QUICK, "ALSO TRY");
+            this.chips(quick.tries());
+        } else if (order.isEmpty()) {
+            this.nothing(typed, all);
+        }
+    }
+
+    /**
+     * A likely typo whose only matches are scattered letters ("hoem"): what was probably meant goes first, above
+     * them.
+     */
+    private void meant(String typed, List<PaletteItem> all) {
+        if (this.groups.values().stream().allMatch(List::isEmpty)) {
+            return; // nothing at all: the "No results" card says it
+        }
+        List<PaletteItem> meant = Typos.closest(typed, all, 3);
+        if (meant.isEmpty()) {
+            return;
+        }
+        this.header(PaletteItem.Kind.ACTION, "DID YOU MEAN");
+        for (PaletteItem item : meant) {
+            this.item(item, 0, NONE);
+        }
+        for (List<Scored> group : this.groups.values()) {
+            group.removeIf(scored -> meant.contains(scored.item()));
+        }
+    }
+
+    /** Kinds whose alias holds names and addresses, not other words for the result. */
+    private static boolean wholeAlias(PaletteItem.Kind kind) {
+        return switch (kind) {
+            case PLACE, PERSON, PARTY, STUDIO, SERVER -> true;
+            default -> false;
+        };
+    }
+
+    /** "No results", what may have been meant, what can be done anyway, and things to type. */
+    private void nothing(String typed, List<PaletteItem> all) {
+        Row message = this.next();
+        message.type = RowType.MESSAGE;
+        message.kind = PaletteItem.Kind.ACTION;
+        message.label = "No results for \u201c" + typed + "\u201d";
+        message.detail = PaletteIndex.searchedPlaces(all);
+        List<PaletteItem> meant = Typos.closest(typed, all, 3);
+        if (!meant.isEmpty()) {
+            this.header(PaletteItem.Kind.ACTION, "DID YOU MEAN");
+            for (PaletteItem item : meant) {
+                this.item(item, 0, NONE);
+            }
+        }
+        List<PaletteItem> anyway = PaletteIndex.anyway(typed);
+        if (!anyway.isEmpty()) {
+            this.header(PaletteItem.Kind.ACTION, "DO IT ANYWAY");
+            for (PaletteItem item : anyway) {
+                this.item(item, 0, NONE);
+            }
+        }
+        this.header(PaletteItem.Kind.ACTION, "TRY TYPING");
+        this.chips(PaletteIndex.tries(all));
+    }
+
+    private void chips(List<String> chips) {
+        Row row = this.next();
+        row.type = RowType.CHIPS;
+        row.kind = PaletteItem.Kind.ACTION;
+        row.chips = chips;
     }
 
     // ---- building rows ----

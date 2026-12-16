@@ -1,13 +1,13 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.atlas.AtlasEntry;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.managers.ProfileManager;
 import com.mentalfrostbyte.jello.managers.util.profile.Profile;
@@ -22,7 +22,9 @@ import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
-import com.mentalfrostbyte.jello.welcome.Welcome;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
@@ -30,14 +32,17 @@ import net.minecraft.world.entity.player.Player;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Builds the Spotlight's searchable items from the live managers: modules, their settings (sub-options and each mode's
- * settings included), waypoints, Sigma commands, friends, profiles (while there are two or more) and a few screen
- * actions. Other features add actions with {@link #registerAction}.
+ * Builds the Spotlight's searchable items from the live managers: Atlas places, Jello Network people and party actions,
+ * Studio, servers, screens, modules, their settings (sub-options and each mode's settings included), Sigma commands,
+ * local friends, profiles (while there are two or more) and a few actions. Other features add actions with
+ * {@link #registerAction}. Only what the client already holds is read: no network calls.
  * <p>
  * Modules and settings, the bulk of the index, are built once per module manager and reused on every open; their
  * state (on/off, values, hidden) is read live through suppliers. The small parts (actions, waypoints, commands,
@@ -63,13 +68,11 @@ public final class PaletteIndex {
         List<PaletteItem> items = new ArrayList<>();
         Client client = Client.getInstance();
         actions(items);
+        ScreenItems.add(items);
+        PlaceItems.add(items);
+        Set<String> network = NetworkItems.add(items);
         if (client.moduleManager != null) {
             items.addAll(modules(client));
-        }
-        if (W2Services.inWorld()) {
-            for (Waypoint waypoint : WaypointStore.current().all()) {
-                items.add(waypoint(waypoint));
-            }
         }
         if (client.commandManager != null) {
             for (Command command : client.commandManager.getCommands()) {
@@ -78,10 +81,15 @@ public final class PaletteIndex {
         }
         if (client.friendManager != null) {
             for (String friend : client.friendManager.getFriends()) {
-                items.add(friend(friend));
+                // a Network friend already has a row under People
+                if (!network.contains(friend.toLowerCase(Locale.ROOT))) {
+                    items.add(friend(friend));
+                }
             }
         }
         profiles(items);
+        ServerItems.add(items);
+        StudioItems.add(items);
         return items;
     }
 
@@ -152,18 +160,15 @@ public final class PaletteIndex {
     // ---- actions ----
 
     private static void actions(List<PaletteItem> items) {
-        items.add(action("open:clickgui", "Open ClickGUI", "All modules by category", UxIcons.MODULE, () -> UxScreens.openByName(UxScreens.CLICK_GUI)));
-        items.add(action("open:maps", "Open Jello Maps", "Map and waypoints", UxIcons.MAP, () -> UxScreens.openByName(UxScreens.MAPS)));
-        items.add(action("open:hub", "Open Baritone Hub", "Goto, mine and pathing settings", UxIcons.GO, () -> UxScreens.openByName(UxScreens.BARITONE_HUB)));
-        items.add(action("open:hud", "Edit HUD layout", "Move, hide and layer HUD elements", UxIcons.HUD, () -> UxScreens.openByName(UxScreens.HUD_EDITOR)));
         if (PathingService.get().status().isActive()) {
             items.add(action("path:stop", "Stop pathing", PathingService.get().status().goal(), UxIcons.STOP, W2Services::stopPathing));
         }
         if (W2Services.inWorld()) {
-            items.add(action("waypoint:add", "Add waypoint here", W2Services.formatCoords(W2Services.playerPos(), true), UxIcons.PLUS, PaletteIndex::addWaypointHere));
+            PaletteItem add = action("waypoint:add", "Add waypoint here", W2Services.formatCoords(W2Services.playerPos(), true), UxIcons.PLUS,
+                    PaletteIndex::addWaypointHere);
+            add.alt = "add atlas place here";
+            items.add(add);
         }
-        items.add(action("music:now-playing", "Now Playing", "Music player with Up Next", UxIcons.MUSIC, NowPlayingScreen::open));
-        items.add(action("tour", "Welcome tour", "Look, HUD, Network, replay and keys", UxIcons.INFO, Welcome::open));
         items.add(toggleAction("pill:totems", "Pill: totem pops", "Show totem pops in the status pill", UxIcons.SHIELD, UxStore::pillTotems, UxStore::setPillTotems));
         items.add(toggleAction("pill:toggles", "Pill: module toggles", "Show modules turning on and off in the status pill", UxIcons.POWER,
                 UxStore::pillToggles, UxStore::setPillToggles));
@@ -173,6 +178,17 @@ public final class PaletteIndex {
                 items.add(item);
             }
         }
+    }
+
+    /** A screen the Spotlight opens; its key is {@code action:<key>}, so pins and recents carry over. */
+    public static PaletteItem screen(String key, String title, String subtitle, UxIcons icon, Runnable open) {
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.SCREEN, "action:" + key, title, subtitle, icon);
+        item.run = host -> {
+            host.closeQuietly();
+            open.run();
+        };
+        item.more.add(pin(item));
+        return item;
     }
 
     public static PaletteItem action(String key, String title, String subtitle, UxIcons icon, Runnable run) {
@@ -299,40 +315,7 @@ public final class PaletteIndex {
         return text.length() > 24 ? text.substring(0, 24) : text;
     }
 
-    // ---- waypoints ----
-
-    private static PaletteItem waypoint(Waypoint waypoint) {
-        PaletteItem item = new PaletteItem(PaletteItem.Kind.WAYPOINT, "waypoint:" + waypoint.id(), waypoint.name(),
-                W2Services.dimensionName(waypoint.dim()) + "  " + W2Services.formatCoords(waypoint.pos(), waypoint.yKnown()), UxIcons.WAYPOINT);
-        item.right = () -> {
-            double d = W2Services.distanceTo(waypoint.pos(), waypoint.dim(), waypoint.yKnown());
-            return d < 0 ? null : W2Services.formatDistance(d);
-        };
-        item.rightTabular = true;
-        item.distance = () -> {
-            double d = W2Services.distanceTo(waypoint.pos(), waypoint.dim(), waypoint.yKnown());
-            return d < 0 ? Double.MAX_VALUE : d;
-        };
-        item.run = host -> {
-            host.closeQuietly();
-            gotoWaypoint(waypoint);
-        };
-        item.more.add(new PaletteItem.Action("Go", UxIcons.GO, host -> {
-            host.closeQuietly();
-            gotoWaypoint(waypoint);
-        }));
-        item.more.add(pin(item));
-        item.more.add(new PaletteItem.Action("Copy coords", UxIcons.COPY, host -> {
-            Minecraft.getInstance().keyboardHandler.setClipboard(waypoint.pos().getX() + " " + waypoint.pos().getY() + " " + waypoint.pos().getZ());
-            StatusPill.post(UxIcons.COPY, "Copied", W2Services.formatCoords(waypoint.pos(), waypoint.yKnown()));
-            host.closeQuietly();
-        }));
-        item.more.add(new PaletteItem.Action("Edit", UxIcons.EDIT, host -> {
-            host.closeQuietly();
-            UxScreens.openByName(UxScreens.MAPS);
-        }));
-        return item;
-    }
+    // ---- places ----
 
     /** Starts Baritone toward a waypoint and reports a refusal in the pill. */
     public static void gotoWaypoint(Waypoint waypoint) {
@@ -407,9 +390,166 @@ public final class PaletteIndex {
         return null;
     }
 
+    // ---- quick answers ----
+
+    /** A quick answer's rows: the answer, what else can be done with it, and queries to try. */
+    record Quick(PaletteItem answer, List<PaletteItem> followUps, List<String> tries) {
+    }
+
+    static Quick quick(String typed) {
+        QuickAnswer answer = QuickAnswer.of(typed);
+        if (answer == null) {
+            return null;
+        }
+
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.QUICK, "quick", answer.title(), "", UxIcons.RETURN);
+        item.working = answer.working();
+        item.art = new PaletteItem.Art.Tile(0xFFDFA11F, UxIcons.CALC);
+        item.run = host -> copy(host, answer.copy());
+        item.buttons.add(new PaletteItem.Button("Copy", true, true, item.run));
+        item.more.add(new PaletteItem.Action("Copy", UxIcons.COPY, answer.copy(), item.run));
+        List<PaletteItem> followUps = new ArrayList<>();
+        List<String> tries = new ArrayList<>();
+        QuickAnswer.Coords coords = answer.coords();
+        if (coords != null) {
+            ResourceKey<Level> dimension = coords.nether() ? Level.NETHER : Level.OVERWORLD;
+            String name = (coords.nether() ? "Nether" : "Overworld") + " X " + coords.x() + " Z " + coords.z();
+            String asTyped = coords.typedX() + " " + coords.typedZ();
+            tries.add((coords.nether() ? "overworld " : "nether ") + coords.x() + " " + coords.z());
+            if (W2Services.inWorld()) {
+                item.second = host -> {
+                    host.closeQuietly();
+                    AtlasEntry.show(dimension, coords.x() + 0.5, coords.z() + 0.5);
+                };
+                item.buttons.add(new PaletteItem.Button("Show on Atlas", false, true, item.second));
+                item.more.add(new PaletteItem.Action("Show on Atlas", UxIcons.MAP, "Shift+Return", item.second));
+
+                PaletteItem save = followUp("save", "Save as Atlas place: " + name, "Named for you, rename later", UxIcons.PLUS, host -> {
+                    host.closeQuietly();
+                    Waypoint waypoint = place(dimension, coords, name);
+                    WaypointStore.current().add(waypoint);
+                    StatusPill.post(UxIcons.WAYPOINT, "Waypoint added", waypoint.name());
+                });
+                PaletteItem go = followUp("go", W2Services.hasBaritone() ? "Go there with Baritone" : "Guide there", name, UxIcons.GO,
+                        host -> {
+                            host.closeQuietly();
+                            gotoWaypoint(place(dimension, coords, name));
+                        });
+                followUps.add(save);
+                followUps.add(go);
+                item.more.add(new PaletteItem.Action("Save as place", UxIcons.PLUS, save.run));
+                item.more.add(new PaletteItem.Action(go.title, UxIcons.GO, go.run));
+            }
+
+            PaletteItem typedCopy = followUp("copy-typed", "Copy as " + (coords.nether() ? "Overworld " : "Nether ") + asTyped, "As typed",
+                    UxIcons.COPY, host -> copy(host, asTyped));
+            followUps.add(typedCopy);
+            item.more.add(new PaletteItem.Action("Copy as typed", UxIcons.COPY, asTyped, typedCopy.run));
+        }
+
+        tries.add("2*64+12");
+        tries.add("3 stacks 17");
+        tries.add("distance 120 -40 300 80");
+        tries.removeIf(one -> one.equalsIgnoreCase(typed));
+        return new Quick(item, followUps, tries);
+    }
+
+    private static PaletteItem followUp(String key, String title, String subtitle, UxIcons icon, Consumer<SpotlightHost> run) {
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.ACTION, "quick:" + key, title, subtitle, icon);
+        item.run = run;
+        return item;
+    }
+
+    private static void copy(SpotlightHost host, String text) {
+        Minecraft.getInstance().keyboardHandler.setClipboard(text);
+        StatusPill.post(UxIcons.COPY, "Copied", text);
+        host.closeQuietly();
+    }
+
+    /** The column of a quick answer: at the player's height in this dimension, else with no known height. */
+    private static Waypoint place(ResourceKey<Level> dimension, QuickAnswer.Coords coords, String name) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean here = mc.player != null && mc.level != null && mc.level.dimension().equals(dimension);
+        int y = here ? mc.player.blockPosition().getY() : WaypointStore.LEGACY_Y;
+        return new Waypoint(UUID.randomUUID(), name, new BlockPos(coords.x(), y, coords.z()), here, dimension, 0xFF3B9BFD, "pin",
+                Waypoint.Type.MANUAL, true);
+    }
+
+    // ---- when nothing matches ----
+
+    /** The message's second line. */
+    static String searchedPlaces(List<PaletteItem> all) {
+        boolean people = all.stream().anyMatch(item -> item.kind == PaletteItem.Kind.PERSON);
+        boolean studio = all.stream().anyMatch(item -> item.kind == PaletteItem.Kind.STUDIO);
+        return "Nothing matches in places, " + (people ? "people, " : "") + (studio ? "Studio, " : "")
+                + "servers, screens, modules or settings.";
+    }
+
+    /** What the typed text can do anyway: name a place here, or run it as a command. */
+    static List<PaletteItem> anyway(String typed) {
+        List<PaletteItem> out = new ArrayList<>();
+        String text = typed.trim();
+        if (text.isEmpty() || text.length() > 48) {
+            return out;
+        }
+
+        if (W2Services.inWorld()) {
+            PaletteItem place = followUp("anyway-place", "Add an Atlas place called \u201c" + text + "\u201d here", "At your position",
+                    UxIcons.PLUS, host -> {
+                        host.closeQuietly();
+                        Minecraft mc = Minecraft.getInstance();
+                        if (mc.player != null && mc.level != null) {
+                            WaypointStore.current().add(Waypoint.create(text, mc.player.blockPosition(), mc.level.dimension(), 0xFF3B9BFD,
+                                    "pin", Waypoint.Type.MANUAL));
+                            StatusPill.post(UxIcons.WAYPOINT, "Waypoint added", text);
+                        }
+                    });
+            out.add(place);
+        }
+
+        Client client = Client.getInstance();
+        if (client.commandManager != null) {
+            String name = text.split(" ")[0];
+            boolean known = client.commandManager.getCommands().stream().anyMatch(command -> command.getName().equalsIgnoreCase(name));
+            out.add(followUp("anyway-command", "Run \u201c." + text + "\u201d as a command", known ? "Jello command" : "Not a known command",
+                    UxIcons.RETURN, host -> {
+                        host.closeQuietly();
+                        client.commandManager.handleChatMessage("." + text);
+                    }));
+        }
+
+        return out;
+    }
+
+    /** Queries to try, from what there is: a place, a friend, Studio, a server, the Atlas and a quick answer. */
+    static List<String> tries(List<PaletteItem> all) {
+        List<String> out = new ArrayList<>();
+        addFirst(out, all, PaletteItem.Kind.PLACE);
+        addFirst(out, all, PaletteItem.Kind.PERSON);
+        if (all.stream().anyMatch(item -> item.kind == PaletteItem.Kind.STUDIO)) {
+            out.add("replay");
+        }
+
+        addFirst(out, all, PaletteItem.Kind.SERVER);
+        out.add("atlas");
+        out.add("nether 120 -40");
+        return out;
+    }
+
+    private static void addFirst(List<String> out, List<PaletteItem> all, PaletteItem.Kind kind) {
+        all.stream().filter(item -> item.kind == kind && !"network:join".equals(item.key)).findFirst()
+                .ifPresent(item -> out.add(item.title.split(" ")[0].toLowerCase(Locale.ROOT)));
+    }
+
+    /** The "Try: ..." row of the empty bar's suggestions. */
+    static PaletteItem tryQuickAnswer() {
+        return followUp("try", "Try: nether 120 -40", "Quick answer  ·  coordinates and maths", UxIcons.INFO,
+                host -> host.setQuery("nether 120 -40"));
+    }
+
     // ---- helpers ----
 
-    private static PaletteItem.Action pin(PaletteItem item) {
+    static PaletteItem.Action pin(PaletteItem item) {
         return new PaletteItem.Action(UxStore.isPinned(item.key) ? "Unpin" : "Pin", UxIcons.PIN, host -> {
             boolean pinned = UxStore.togglePin(item.key);
             StatusPill.post(UxIcons.PIN, pinned ? "Pinned" : "Unpinned", item.title);

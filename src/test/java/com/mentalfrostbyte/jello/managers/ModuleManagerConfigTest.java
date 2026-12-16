@@ -298,7 +298,7 @@ class ModuleManagerConfigTest {
                 """), false);
         KeyManager keys = manager.getKeyManager();
         assertEquals(KeyManager.DEFAULT_CLICK_GUI_KEY, keys.getKeybindFor(KeyManager.CLICK_GUI_SCREEN), "a config with no Click GUI entry gets Right Shift");
-        assertEquals(KeyManager.DEFAULT_SPOTLIGHT_KEY, keys.getKeybindFor(KeyManager.SPOTLIGHT_SCREEN), "the old Ctrl+Space default moves, onto the Spotlight");
+        assertEquals("key.keyboard.grave.accent", keys.getKeybindFor(KeyManager.SPOTLIGHT_SCREEN), "the old Ctrl+Space default moves, onto the Spotlight");
         assertNull(keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "the old name is folded into the Spotlight");
 
         manager.loadProfileFromJSON(json("""
@@ -344,7 +344,7 @@ class ModuleManagerConfigTest {
                 """), false);
         KeyManager keys = manager.getKeyManager();
         assertEquals("key.keyboard.j", keys.getKeybindFor(KeyManager.SPOTLIGHT_SCREEN));
-        assertEquals(KeyManager.DEFAULT_SPOTLIGHT_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "the palette key stays as a second bind");
+        assertEquals("key.keyboard.grave.accent", keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN), "the palette key stays as a second bind");
         assertEquals(KeyManager.SPOTLIGHT_SCREEN, KeyManager.canonicalScreen(KeyManager.COMMAND_PALETTE_SCREEN), "and opens the Spotlight");
         assertEquals(KeyManager.CLICK_GUI_SCREEN, KeyManager.canonicalScreen(KeyManager.CLICK_GUI_SCREEN));
 
@@ -354,7 +354,7 @@ class ModuleManagerConfigTest {
                 """), false);
         keys = manager.getKeyManager();
         assertEquals("key.keyboard.j", keys.getKeybindFor(KeyManager.SPOTLIGHT_SCREEN));
-        assertEquals(KeyManager.DEFAULT_SPOTLIGHT_KEY, keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN));
+        assertEquals("key.keyboard.grave.accent", keys.getKeybindFor(KeyManager.COMMAND_PALETTE_SCREEN));
     }
 
     @Test

@@ -1,0 +1,65 @@
+# Spotlight before and after the move to UI 6, on the same frozen picture, in the Jello 5 style. "spotlight old" opens
+# the class the new screen replaced. No mock needed; run at 1920x1080 GUI scale 2, and at 3840x2160 with 0 (Auto) and 4.
+mode jello
+ui6 style 5
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 9000
+frames 30
+cmd /tp @s 6.5 66 -7.5 135 6
+sleep-real 4000
+run 12000
+clear-chat
+spotlight old
+run 1500
+frames 5
+capture old-empty
+spotlight query kil
+run 800
+frames 3
+capture old-typed
+spotlight menu
+run 800
+frames 3
+capture old-menu
+spotlight close
+run 500
+spotlight old
+run 1500
+spotlight query range
+run 800
+frames 3
+capture old-settings
+spotlight close
+run 500
+open spotlight
+run 1500
+frames 5
+capture new-empty
+spotlight query kil
+run 800
+frames 3
+capture new-typed
+spotlight menu
+run 800
+frames 3
+capture new-menu
+spotlight close
+run 500
+open spotlight
+run 1500
+spotlight query range
+run 800
+frames 3
+capture new-settings
+ui6 style 6
+run 800
+frames 3
+capture new-settings-jello6
+spotlight query kil
+run 800
+frames 3
+capture new-typed-jello6
+quit

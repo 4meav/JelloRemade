@@ -87,3 +87,8 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 ## Jello 6 welcome tour (branch claude/j6-welcome-a1ac63)
 - [ ] Not checked by hand: a real fresh install through the launcher, Join with a real Microsoft sign-in, the import from a real 5.1 folder.
 - [ ] Jello settings has no Look, Network or Replay pages; the tour points to Jello Options, the launcher and Studio instead. Change the copy if those pages are added.
+## Jello 6 Spotlight (branch claude/j6-spotlight-1c9739)
+- [ ] Footer line of the mockups (what Return/Tab/Alt+Return do) not built: the look stays as before.
+- [ ] Server ping is only what the Multiplayer screen last read; the Spotlight never pings.
+- [ ] Join, message, invite and share have only run against the network mock.
+- [ ] Release cleanup: `ux/dev/SpotlightCapture` and `Ui6SpotlightScreen.devTimeScale`.

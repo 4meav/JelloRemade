@@ -2,6 +2,7 @@ package com.mentalfrostbyte.mixin.core;
 
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventMouseHover;
+import com.mentalfrostbyte.jello.gui.impl.jello.AltTap;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyboardHandler;
@@ -38,6 +39,7 @@ public abstract class KeyboardInputMixin {
         }
 
         String keyName = InputConstants.getKey(event).getName();
+        AltTap.onKey(keyName, action, event);
         Screen screen = minecraft.gui.screen();
         if (screen != null) {
             if (screen instanceof ChatScreen && "key.keyboard.tab".equals(keyName) && action != 0

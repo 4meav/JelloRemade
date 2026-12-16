@@ -82,6 +82,7 @@ public final class EditorScreen extends StudioScreen {
 	/** False until the player agrees to leave the world they are in. */
 	boolean leaveAgreed;
 	private boolean closing;
+	private boolean wantsExport;
 
 	final Pictures pictures = new Pictures();
 	List<Library.Item> replays = List.of();
@@ -472,6 +473,11 @@ public final class EditorScreen extends StudioScreen {
 			}
 			this.director = Director.open(this.project, this);
 		}
+		if (this.wantsExport) {
+			this.wantsExport = false;
+			this.openExport();
+			return;
+		}
 		double dt = this.frameSeconds();
 		this.director.frame(dt);
 		if (this.director.freeView() && !this.typing()) {
@@ -608,6 +614,11 @@ public final class EditorScreen extends StudioScreen {
 		} else if (next == Mode.EDIT && this.tab == Tab.PLANES) {
 			this.tab = Tab.MEDIA;
 		}
+	}
+
+	/** Opens the export dialog as soon as the editor is up (the Spotlight's "Export"). */
+	public void exportWhenReady() {
+		this.wantsExport = true;
 	}
 
 	private void openExport() {

@@ -40,33 +40,7 @@ public final class Ui6TextField {
         float textX = x + (icon == null ? 12.0F : 32.0F);
         float textW = Math.max(8.0F, x + w - 12.0F - textX);
         String before = model.text;
-        model.submitted = false;
-
-        if (state.pressedNow() || state.held()) {
-            ui.input.ownDrag(id);
-            int at = indexAt(c, font, size, model.text, ui.input.pointerX() - textX + model.scroll);
-            model.caret = at;
-            if (state.pressedNow()) {
-                model.anchor = at;
-            }
-
-            model.lastEdit = ui.millis();
-        }
-
-        if (state.doubleClicked()) {
-            model.selectAll();
-        }
-
-        String typed = ui.input.typed(id);
-        if (!typed.isEmpty()) {
-            model.insert(typed);
-            model.lastEdit = ui.millis();
-        }
-
-        for (KeyEvent key : ui.input.keys(id)) {
-            press(model, key);
-            model.lastEdit = ui.millis();
-        }
+        edit(ui, id, model, state, font, size, textX);
 
         float radius = Math.min(Ui6Tokens.radius("field"), h * 0.5F);
         float focus = ui.anim.value01(id, 1, focused ? 1.0F : 0.0F, Ui6Context.slide());
@@ -79,15 +53,7 @@ public final class Ui6TextField {
 
         float caretX = c.textWidth(font, model.text.substring(0, Math.min(model.caret, model.text.length())), size);
         float full = c.textWidth(font, model.text, size);
-        if (!focused) {
-            model.scroll = 0.0F;
-        } else if (caretX - model.scroll > textW - 2.0F) {
-            model.scroll = caretX - textW + 2.0F;
-        } else if (caretX - model.scroll < 0.0F) {
-            model.scroll = caretX;
-        }
-
-        model.scroll = Math.max(0.0F, Math.min(model.scroll, Math.max(0.0F, full - textW + 2.0F)));
+        scroll(model, focused, caretX, full, textW);
 
         float line = c.lineHeight(font, size);
         float top = cy - line * 0.5F;
@@ -116,6 +82,115 @@ public final class Ui6TextField {
         }
 
         return !before.equals(model.text);
+    }
+
+    /**
+     * How a {@link #bare} field looks: it has no box of its own, for a search bar that draws its body itself. The text's
+     * line box is centred in the field's height; the caret is bright for the second half of every second and faint for the
+     * first, as in the Jello 5 field.
+     */
+    public record Bare(Ui6Font font, float size, int ink, int placeholderInk, int caret, int selection) {
+    }
+
+    /**
+     * The input half of a {@link #bare} field, for a screen that lays its results out from the new text before it draws:
+     * registers the box and applies this frame's typing. Call it once a frame, then {@link #bareDraw} with the same box.
+     *
+     * @return true when the text changed this frame
+     */
+    public static boolean bareInput(Ui6Context ui, Object id, Ui6TextModel model, float x, float y, float w, float h, Bare look) {
+        Ui6Input.State state = ui.input.widget(id, x, y, w, h, true);
+        if (state.hovered()) {
+            ui.cursor(CursorTypes.IBEAM);
+        }
+
+        if (state.focused()) {
+            ui.input.captureText(id);
+        }
+
+        String before = model.text;
+        edit(ui, id, model, state, look.font(), look.size(), x);
+        return !before.equals(model.text);
+    }
+
+    /** The drawing half of a {@link #bare} field. */
+    public static void bareDraw(Ui6Context ui, Object id, Ui6TextModel model, float x, float y, float w, float h,
+                                String placeholder, Bare look) {
+        boolean focused = id.equals(ui.input.focus());
+        Ui6Canvas c = ui.canvas();
+        float textW = Math.max(8.0F, w - 4.0F);
+        float caretX = c.textWidth(look.font(), model.text.substring(0, Math.min(model.caret, model.text.length())), look.size());
+        scroll(model, focused, caretX, c.textWidth(look.font(), model.text, look.size()), textW);
+
+        float line = c.lineHeight(look.font(), look.size());
+        float top = y + (h - line) * 0.5F;
+        c.push();
+        c.clip(x - 1.0F, y, textW + 2.0F, h);
+        if (focused && model.caret != model.anchor) {
+            float a = c.textWidth(look.font(), model.text.substring(0, Math.min(model.caret, model.anchor)), look.size());
+            float b = c.textWidth(look.font(), model.text.substring(0, Math.max(model.caret, model.anchor)), look.size());
+            c.rect(x + a - model.scroll, top, b - a, line, look.selection());
+        }
+
+        if (focused) {
+            boolean bright = ui.millis() % 1000L >= 500L;
+            int caret = Ui6Color.withAlpha(look.caret(), bright ? 0.8F : 0.1F);
+            float at = x + caretX - model.scroll;
+            c.rect(model.text.isEmpty() ? at : at - 1.0F, top + 2.0F, 1.0F, line - 3.0F, caret);
+        }
+
+        if (model.text.isEmpty()) {
+            c.text(look.font(), placeholder, x, top, look.size(), look.placeholderInk());
+        } else {
+            c.text(look.font(), model.text, x - model.scroll, top, look.size(), look.ink());
+        }
+
+        c.pop();
+    }
+
+    private static void scroll(Ui6TextModel model, boolean focused, float caretX, float full, float textW) {
+        if (!focused) {
+            model.scroll = 0.0F;
+        } else if (caretX - model.scroll > textW - 2.0F) {
+            model.scroll = caretX - textW + 2.0F;
+        } else if (caretX - model.scroll < 0.0F) {
+            model.scroll = caretX;
+        }
+
+        model.scroll = Math.max(0.0F, Math.min(model.scroll, Math.max(0.0F, full - textW + 2.0F)));
+    }
+
+    /** Applies this frame's pointer, typed text and keys to the model. */
+    private static void edit(Ui6Context ui, Object id, Ui6TextModel model, Ui6Input.State state, Ui6Font font, float size,
+                             float textX) {
+        Ui6Canvas c = ui.canvas();
+        model.submitted = false;
+
+        if (state.pressedNow() || state.held()) {
+            ui.input.ownDrag(id);
+            int at = indexAt(c, font, size, model.text, ui.input.pointerX() - textX + model.scroll);
+            model.caret = at;
+            if (state.pressedNow()) {
+                model.anchor = at;
+            }
+
+            model.lastEdit = ui.millis();
+        }
+
+        if (state.doubleClicked()) {
+            model.selectAll();
+        }
+
+        String typed = ui.input.typed(id);
+        if (!typed.isEmpty()) {
+            model.insert(typed);
+            model.lastEdit = ui.millis();
+        }
+
+        for (KeyEvent key : ui.input.keys(id)) {
+            press(model, key);
+            model.lastEdit = ui.millis();
+        }
     }
 
     private static int indexAt(Ui6Canvas c, Ui6Font font, float size, String text, float at) {
