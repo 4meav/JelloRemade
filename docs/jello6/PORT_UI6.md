@@ -190,8 +190,7 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
 ## Open points
 
 1. **Scale.** The ported HUD draws in window pixels, like the old one, so it looks the same at every GUI scale. The
-   engine's watermark and coordinates line do the same from `eeeada17` (not on main yet); until that is merged they are
-   logical and overlap the stack at 4K or GUI scale 3 and up. Screens follow `Ui6Scale`: at an explicit GUI scale of 3 or
+   engine's watermark, coordinates line and in-game toasts do the same (`Ui6Hud.density()`). Screens follow `Ui6Scale`: at an explicit GUI scale of 3 or
    4 a ported screen is larger than today's.
 2. **Skins** (row 44) may count as cosmetics (network-client). Listed here until told otherwise.
 3. **HUD stack.** During P1-P2 old and new HUD modules share the screen, so both stacks must use the same offsets.

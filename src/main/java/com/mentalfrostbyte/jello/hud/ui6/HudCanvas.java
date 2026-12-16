@@ -29,8 +29,7 @@ public final class HudCanvas {
 
         SigmaFrame.flush();
         float[] transform = SigmaFrame.transform();
-        // The density that makes a canvas unit a window pixel (1 at 1920x1080 with GUI scale 2 or Auto).
-        try (Ui6Canvas canvas = new Ui6Canvas(graphics, 1.0F / Ui6Hud.windowPxPerUnit())) {
+        try (Ui6Canvas canvas = new Ui6Canvas(graphics, Ui6Hud.density())) {
             if (!canvas.isEnabled()) {
                 return;
             }
