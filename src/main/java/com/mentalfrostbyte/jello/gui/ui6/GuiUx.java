@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Palette;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
@@ -40,6 +41,10 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 public final class GuiUx {
     private record Face(int weight, int size) {
     }
+
+    /** How strong and how wide the old blurred shadow fonts' halo is (their glyphs were blurred 18 px: faint). */
+    private static final float SHADOW_STRENGTH = 0.35F;
+    private static final float SHADOW_BLUR = 18.0F;
 
     private static final int LIGHT = 0;
     private static final int STRONG = 1;
@@ -400,6 +405,15 @@ public final class GuiUx {
         Face face = face(font);
         float left = Math.round(x + dx);
         float top = Math.round(y + dy);
+        if (shadowFont(font)) {
+            // The old blurred "shadow fonts" (glyphs blurred 18 px) were a faint smudge behind the text, never a
+            // second sharp copy: a soft glow over the text's box, no letter shapes to line up.
+            int halo = Ui6Color.withAlpha(color, (color >>> 24) / 255.0F * SHADOW_STRENGTH);
+            float w = face(face).width(text, face.size());
+            float size = face.size();
+            draw(c -> c.glow(left, top + size * 0.2F, w, size * 0.8F, size * 0.4F, SHADOW_BLUR, halo));
+            return;
+        }
         draw(c -> c.text(face(face), text, left, top, face.size(), color));
     }
 
@@ -468,6 +482,11 @@ public final class GuiUx {
         Face face = faces.get(font);
         // a font not listed: the light face at about its size
         return face != null ? face : new Face(LIGHT, Math.round(font.getHeight() * 0.8F));
+    }
+
+    /** The fonts built with blurred glyphs ({@code ResourceRegistry.getFont2}): shadows, drawn as a halo. */
+    private static boolean shadowFont(TrueTypeFont font) {
+        return font == ResourceRegistry.JelloLightFont18_1 || font == ResourceRegistry.JelloMediumFont20_1;
     }
 
     private static boolean invisible(int color) {

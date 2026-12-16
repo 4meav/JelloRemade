@@ -38,12 +38,34 @@ enum Kind {
 struct Row {
     key: String,
     name: String,
-    hint: &'static str,
+    hint: String,
     kind: Kind,
 }
 
-fn row(key: &str, name: &str, hint: &'static str, kind: Kind) -> Row {
-    Row { key: key.into(), name: name.into(), hint, kind }
+fn row(key: &str, name: &str, hint: impl Into<String>, kind: Kind) -> Row {
+    Row { key: key.into(), name: name.into(), hint: hint.into(), kind }
+}
+
+/// "Last checked today at 09:12 · nothing new".
+fn check_hint(l: &Launcher) -> String {
+    use crate::updater::Phase;
+    let now = crate::timefmt::now_ms();
+    let when = match l.settings.updates.last_checked {
+        Some(ms) if crate::timefmt::day_number(now) == crate::timefmt::day_number(ms) => format!("Last checked today at {}", crate::timefmt::clock(ms)),
+        Some(ms) => format!("Last checked {}", crate::timefmt::run_label(ms, now).to_lowercase()),
+        None => "Not checked yet".into(),
+    };
+    let what = match &l.updates.phase {
+        Phase::Checking { .. } => "checking now".to_string(),
+        Phase::UpToDate => "nothing new".to_string(),
+        Phase::Failed(crate::updater::Fail::Check(_)) => "couldn't reach GitHub".to_string(),
+        _ => match l.updates.newer() {
+            Some(r) => format!("{} is available", crate::screens::updates::jello(&r.version)),
+            None if l.settings.updates.last_checked.is_some() => "nothing new".to_string(),
+            None => return when,
+        },
+    };
+    format!("{when} · {what}")
 }
 
 fn gb(mb: u32) -> String {
@@ -95,11 +117,17 @@ fn rows(l: &Launcher, tab: usize, downloaded: Option<u64>) -> Vec<Row> {
             }
             v
         }
-        4 => vec![
-            row("channel", "Update channel", "Beta gets new features first", Kind::Seg(&["Stable", "Beta"], s.updates.channel as usize)),
-            row("background", "Update in the background", "Installs when you next press Play", Kind::Toggle(s.updates.background)),
-            row("ver", "Jello Launcher", "Updates are not built yet", Kind::Text(env!("CARGO_PKG_VERSION").into())),
-        ],
+        4 => {
+            let v = crate::updater::short(&l.updates.current);
+            vec![
+                row("auto", "Update automatically", "Checks once a day when the launcher starts and downloads quietly. Installing waits for you.", Kind::Toggle(s.updates.auto_update)),
+                row("channel", "Channel", "Beta gets new versions earlier and can be less steady. You can switch back any time.", Kind::Seg(&["Stable", "Beta"], s.updates.channel as usize)),
+                row("checknow", "Check now", check_hint(l), Kind::Button("Check now")),
+                row("ver", "Current version", format!("Jello {v} · launcher and client together · Minecraft {}", l.profiles.selected().version), Kind::Text(v.clone())),
+                row("whatsnew", "What's new in Jello 6", "Opens the launcher card again, then the full list in the game.", Kind::Button("Show what's new again")),
+                row("trust", "How updates stay safe", "Where files come from, how they are checked and what is never touched.", Kind::Button("Read")),
+            ]
+        }
         5 if !l.net.joined() => vec![row("netjoin", "Jello Network", "Friends, parties, one-click join and cloud sync. Optional.", Kind::Button("Join"))],
         5 => {
             let p = l.net.state.cfg.privacy;
@@ -115,7 +143,7 @@ fn rows(l: &Launcher, tab: usize, downloaded: Option<u64>) -> Vec<Row> {
             ]
         }
         _ => vec![
-            row("ver2", "Jello Launcher", "Native app, no browser engine inside", Kind::Text(env!("CARGO_PKG_VERSION").into())),
+            row("ver2", "Jello Launcher", "Native app, no browser engine inside", Kind::Text(crate::updater::short(crate::updater::VERSION))),
             row("credits", "Credits and licences", "Jello and the mods built into it", Kind::Text("Open".into())),
             row("clear", "Downloaded files", "Frees space; files download again when needed", Kind::Text(downloaded.map_or("…".into(), mb_text))),
         ],
@@ -185,7 +213,15 @@ fn apply(l: &mut Launcher, ui: &mut Ui, key: &str, c: Change) {
         ("window", Change::Seg(i)) => s.game.window_mode = [WindowMode::Window, WindowMode::FullScreen][i],
         ("logs", Change::Toggle(on)) => s.game.open_logs_on_start = on,
         ("channel", Change::Seg(i)) => s.updates.channel = [UpdateChannel::Stable, UpdateChannel::Beta][i],
-        ("background", Change::Toggle(on)) => s.updates.background = on,
+        ("auto", Change::Toggle(on)) => s.updates.auto_update = on,
+        ("checknow", Change::Click) => {
+            l.check_updates_now();
+            return;
+        }
+        ("whatsnew", Change::Click) => {
+            l.whats_new_open = true;
+            return;
+        }
         (k, Change::Click) if k.starts_with("signout:") => {
             l.remove_account(&k["signout:".len()..]);
             return;
@@ -232,7 +268,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             let r = Rect::new(inner.x, inner.y + i as f32 * 61.0, inner.w, 60.0);
             let last = i == n - 1;
             ui.text(Rect::new(r.x, r.y + 11.0, r.w * 0.6, 20.0), &row.name, &TextStyle::new(15.0, Color::WHITE).ellipsis());
-            ui.text(Rect::new(r.x, r.y + 33.0, r.w * 0.6, 16.0), row.hint, &TextStyle::new(12.0, Color::white(0.7)));
+            // a toggle leaves the hint more room than a button or a choice
+            let hint_w = if matches!(row.kind, Kind::Toggle(_)) { r.w - 64.0 } else { r.w * 0.66 };
+            ui.text(Rect::new(r.x, r.y + 33.0, hint_w, 16.0), &row.hint, &TextStyle::new(12.0, Color::white(0.7)).ellipsis());
             if !last {
                 ui.rect(Rect::new(r.x, r.y + 60.0, r.w, 1.0), &BoxStyle::solid(Color::white(0.12)));
             }
@@ -301,7 +339,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         }
     });
     for (k, c) in changes {
-        if k.starts_with("n-") || k == "netjoin" {
+        if k == "trust" {
+            go = Some(Screen::Trust);
+        } else if k.starts_with("n-") || k == "netjoin" {
             go = apply_network(l, &k, c).or(go);
         } else {
             apply(l, ui, &k, c);

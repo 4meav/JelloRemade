@@ -117,15 +117,26 @@ pub struct JavaSettings {
 #[serde(default)]
 pub struct UpdateSettings {
     pub channel: UpdateChannel,
-    /// "Update in the background": installs when you next press Play.
-    pub background: bool,
+    /// "Update automatically": a quiet check once a day when the launcher starts, and the download
+    /// that follows. Installing always waits for the user. (Was `background` before Jello 6.)
+    #[serde(alias = "background")]
+    pub auto_update: bool,
+    /// Unix ms of the last finished check, automatic or not.
+    pub last_checked: Option<i64>,
+    /// The newest version whose "what's new" card was seen.
+    pub seen_version: Option<String>,
+    /// A version that was rolled back: not offered again until the user checks by hand.
+    pub skipped_version: Option<String>,
 }
 
 impl Default for UpdateSettings {
     fn default() -> Self {
         UpdateSettings {
             channel: UpdateChannel::Stable,
-            background: true,
+            auto_update: true,
+            last_checked: None,
+            seen_version: None,
+            skipped_version: None,
         }
     }
 }

@@ -6,6 +6,7 @@ use crate::network::{Cmd, NetState};
 use crate::screens::friends::{self, dimension_dot, dimension_name, jello_tag};
 use crate::screens::paper;
 use crate::shell::{self, Wall};
+use crate::updater::ClientPhase;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets::{self, ButtonKind};
 use jello_ui::{Align, Color, Ease, Id, Rect, TextStyle, Ui, Xf};
@@ -41,10 +42,13 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         _ => "Play",
     };
     let btn_y = if network && sz.y >= 720.0 { 244.0 } else { logo_r.bottom() + if network { 10.0 } else { 26.0 } };
-    let btn = Rect::new((cx - 118.0).round(), btn_y, 236.0, 60.0);
+    let client = l.updates.client.as_ref().map(|j| (j.version.clone(), j.phase.clone()));
+    let btn = if client.is_some() { Rect::new((cx - 191.0).round(), btn_y, 382.0, 60.0) } else { Rect::new((cx - 118.0).round(), btn_y, 236.0, 60.0) };
     let xf = ui.pop(btn.center(), 0.25, 0.65);
     ui.with_xf(xf, |ui| {
-        if widgets::primary_button(ui, Id::new("play"), btn, Some(&l.icons.play), label).clicked {
+        if let Some((v, phase)) = &client {
+            updating_button(l, ui, btn, v, phase);
+        } else if widgets::primary_button(ui, Id::new("play"), btn, Some(&l.icons.play), label).clicked {
             match l.play.as_ref().map(|p| &p.phase) {
                 Some(Phase::Preparing) => go = Some(Screen::Launching),
                 Some(Phase::Running) => go = Some(Screen::Logs),
@@ -58,7 +62,13 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let xf = ui.rise(28.0, 0.35, 0.7, Ease::OUT);
     ui.with_xf(xf, |ui| {
         // text-shadow: 0 1px 6px rgba(0,0,0,.25), approximated with a soft dark copy
-        let s = if running {
+        let s = if let Some((_, phase)) = &client {
+            if *phase == ClientPhase::WaitingForGame {
+                "Jello never changes files while Minecraft is open. The update waits and starts when you close the game.".to_string()
+            } else {
+                "Updating happens before the game starts. Close this window and it stops safely.".to_string()
+            }
+        } else if running {
             format!("{profile} profile · Minecraft is running")
         } else if network && let Some(p) = &l.net.state.party {
             let version = l.selected_profile().version.clone();
@@ -67,7 +77,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 None => format!("{profile} profile · Jello {version} · In a party of {}", p.members.len()),
             }
         } else {
-            format!("{profile} profile · Update installs when you press Play")
+            format!("{profile} profile · Jello {}", l.selected_profile().version)
         };
         ui.text(cap.translate(0.0, 1.0), &s, &TextStyle::new(13.0, Color::black(0.12)).align(Align::Center));
         ui.text(cap, &s, &TextStyle::new(13.0, Color::white(0.86)).align(Align::Center));
@@ -131,6 +141,43 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
     shell::window_chrome(ui, tb);
     go
+}
+
+/// Play while Jello's own files are updated first (`autoupdate-PlayUpdate`): the progress fills the button; while
+/// the game has the files open it waits, greyed, as "Game is running".
+fn updating_button(l: &Launcher, ui: &mut Ui, r: Rect, version: &str, phase: &ClientPhase) {
+    let radius = r.h * 0.5;
+    let ts = TextStyle::new(19.0, WHITE).weight(600);
+    if *phase == ClientPhase::WaitingForGame {
+        ui.rect(r, &BoxStyle::solid(Color::white(0.12)).radius(radius).border(1.0, Color::white(0.35)));
+        let label = "Game is running";
+        let ts = TextStyle::new(19.0, Color::white(0.72)).weight(500);
+        let tw = ui.measure(label, &ts).ceil();
+        let x0 = r.x + (r.w - tw - 28.0) * 0.5;
+        ui.icon(&l.icons.pause, Rect::new(x0, r.y, 16.0, r.h), 14.0, Color::white(0.72));
+        ui.text(Rect::new(x0 + 28.0, r.y, tw + 2.0, r.h), label, &ts);
+        ui.request_frame_in(1.0);
+        return;
+    }
+    let frac = match phase {
+        ClientPhase::Downloading { done, total } if *total > 0 => *done as f32 / *total as f32,
+        ClientPhase::Swapping => 1.0,
+        _ => 0.0,
+    };
+    let f = ui.tween(Id::new("play.update"), frac, 0.3, Ease::OUT);
+    ui.rect(r, &style::glass(radius));
+    if f > 0.001 {
+        ui.with_clip(Rect::new(r.x, r.y, r.w * f, r.h), |ui| ui.rect(r, &style::primary(radius)));
+    }
+    let label = match phase {
+        ClientPhase::Planning => "Checking Jello's files".to_string(),
+        ClientPhase::Swapping => format!("Installing Jello {}", crate::updater::short(version)),
+        _ => format!("Updating Jello to {} · {:.0}%", crate::updater::short(version), (frac * 100.0).floor()),
+    };
+    let tw = ui.measure(&label, &ts).ceil();
+    let x0 = r.x + (r.w - tw - 26.0) * 0.5;
+    ui.icon(&l.icons.download, Rect::new(x0, r.y, 16.0, r.h), 16.0, WHITE);
+    ui.text(Rect::new(x0 + 26.0, r.y, tw + 2.0, r.h), &label, &ts);
 }
 
 /// "Friends playing now" and the party, along the bottom.

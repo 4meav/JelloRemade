@@ -4,7 +4,9 @@ use crate::backend::{self, Backend, Cmd, Ev, PlayHandle, PlayJob, Who};
 use crate::icons::Icons;
 use crate::network::types::{LaunchProfile, Party};
 use crate::network::{self, Network, UiEv};
-use crate::screens::{accounts, faces, friends, home, join, launching, logs, mods, party, profiles, settings, signin, skins, sync, updates, wardrobe, media};
+use crate::screens::{accounts, faces, friends, home, join, launching, logs, media, mods, party, profiles, settings, signin, skins, sync, trust, update_overlay, updates, wardrobe};
+use crate::selfupdate;
+use crate::updater;
 use crate::shell::{self, SidebarClick, SidebarData, SidebarProfile, ToolbarClick};
 use jello_auth::{AccountStore, MemorySecretStore, SecretStore};
 use jello_core::{Client, Paths, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
@@ -31,6 +33,8 @@ pub enum Screen {
     Friends,
     Party,
     Sync,
+    /// "How updates stay safe".
+    Trust,
 }
 
 impl Screen {
@@ -51,6 +55,7 @@ impl Screen {
             "friends" => Some(Screen::Friends),
             "party" => Some(Screen::Party),
             "sync" => Some(Screen::Sync),
+            "trust" => Some(Screen::Trust),
             _ => None,
         }
     }
@@ -170,9 +175,18 @@ pub struct Launcher {
     pub autoplay: bool,
     /// `--autokill <secs>`: Force quit the game that long after it started.
     pub autokill: Option<f32>,
-    /// `--autoupdate`: check for an update, then download it, without clicking (dev, demo source).
+    /// `--autoupdate`: check for an update, download it and install it, without clicking (development).
     pub autoupdate: bool,
     running_since: Option<std::time::Instant>,
+    // --- Jello 6 auto-update
+    /// The "Jello 6 is here" card.
+    pub whats_new_open: bool,
+    /// The first frame has been drawn (a launcher on trial reports then).
+    first_frame_done: bool,
+    /// The helper has been started: close the window at this moment.
+    install_close_at: Option<std::time::Instant>,
+    /// Play was pressed and the client files are being updated first: profile, server, show what's new.
+    pending_play: Option<(Profile, Option<String>, bool)>,
 }
 
 fn env_nonempty(k: &str) -> Option<String> {
@@ -211,6 +225,7 @@ impl Launcher {
         let backend = Backend::new();
         // screenshots never talk to the network (the mock does not either)
         let net = Network::new(&paths, secrets.clone(), (!snapshot).then(|| backend.runtime()));
+        let updates_dir = paths.root().join("updates");
         let mut l = Launcher {
             screen,
             shown: None,
@@ -240,7 +255,7 @@ impl Launcher {
             skins: skins::SkinsState::new(),
             wardrobe: wardrobe::WardrobeState::new(),
             media,
-            updates: crate::updater::UpdateState::new(snapshot),
+            updates: updater::UpdateState::new(updates_dir, snapshot),
             updates_ui: updates::UpdatesUi::new(),
             net,
             faces: faces::Faces::default(),
@@ -254,9 +269,24 @@ impl Launcher {
             autokill: None,
             autoupdate: false,
             running_since: None,
+            whats_new_open: false,
+            first_frame_done: false,
+            install_close_at: None,
+            pending_play: None,
         };
         l.logs.dirty = true;
         l.network_account();
+        if !snapshot {
+            selfupdate::tidy(&l.updates.dir);
+            let skipped = l.settings.updates.skipped_version.clone();
+            if let Some(v) = l.updates.restore(skipped.as_deref()) {
+                // the helper put the old launcher back: say so, and don't offer that version again by itself
+                l.settings.updates.skipped_version = Some(v);
+                l.save_settings();
+                l.screen = Screen::Updates;
+            }
+            l.whats_new_open = l.whats_new_due();
+        }
         if screen == Screen::Launching && snapshot {
             l.play = Some(Play::demo());
         }
@@ -366,7 +396,7 @@ impl Launcher {
             None => self.profiles.selected().clone(),
         };
         let server = p.server.as_ref().map(|s| s.address.clone()).filter(|a| network::safe_address(a));
-        self.start_play_with(profile, server);
+        self.start_play_with(profile, server, false);
     }
 
     /// "Open in Studio": leave Studio a note (`jello/studio/open.json`) and start that profile.
@@ -388,7 +418,7 @@ impl Launcher {
             self.show_toast(format!("Could not open it: {e}"));
             return None;
         }
-        self.start_play_with(profile, None);
+        self.start_play_with(profile, None, false);
         Some(self.screen)
     }
 
@@ -400,7 +430,7 @@ impl Launcher {
         if !network::safe_address(address) {
             return self.show_toast("That server address did not look right.");
         }
-        self.start_play_with(self.profiles.selected().clone(), Some(address.to_string()));
+        self.start_play_with(self.profiles.selected().clone(), Some(address.to_string()), false);
     }
 
     /// The native "pick a mod .jar" dialog, off the UI thread (see `Backend::pick_mod_file`).
@@ -411,13 +441,29 @@ impl Launcher {
     /// Press Play: start the flow and show the Launching screen.
     pub fn start_play(&mut self) {
         let profile = self.profiles.selected().clone();
-        self.start_play_with(profile, None);
+        self.start_play_with(profile, None, false);
     }
 
-    fn start_play_with(&mut self, profile: Profile, server: Option<String>) {
-        if self.game_running() {
+    /// Start the game. When the release has newer Jello client files for this profile they are put in place
+    /// first, on Home (the Play button shows it); `whats_new` asks the game to open its changelog.
+    fn start_play_with(&mut self, profile: Profile, server: Option<String>, whats_new: bool) {
+        if self.game_running() || self.updates.client.is_some() {
             return;
         }
+        // a development jar wins, and sample data never writes into a real mods folder
+        if self.dev_jar.is_none() && !self.updates.source.is_demo() {
+            let mods = self.paths.mods_dir_for(&profile);
+            let enabled = jello_core::BUILTIN_MODS.iter().filter(|b| profile.builtin_enabled(b.key)).map(|b| b.key.to_string()).collect();
+            if self.updates.start_client(&profile.version, mods, enabled) {
+                self.pending_play = Some((profile, server, whats_new));
+                self.notice = None;
+                return;
+            }
+        }
+        self.launch_now(profile, server, whats_new);
+    }
+
+    fn launch_now(&mut self, profile: Profile, server: Option<String>, whats_new: bool) {
         // cloud sync pulls while the game is being checked; the launch waits for it, briefly
         let (synced_tx, synced) = tokio::sync::oneshot::channel();
         self.net.send(network::Cmd::BeforePlay(synced_tx));
@@ -430,6 +476,7 @@ impl Launcher {
             jello_jar: self.dev_jar.clone(),
             server,
             jvm_args: network::game_args(&self.paths),
+            game_args: if whats_new { vec!["--jello-show-whats-new".into()] } else { Vec::new() },
             synced: Some(synced),
         };
         let handle = self.backend.play(job);
@@ -460,6 +507,7 @@ impl Launcher {
         let mut cmds = Vec::new();
         self.pump_sign_in();
         self.pump_network();
+        self.pump_updates();
         let evs: Vec<Ev> = match self.play.as_ref().and_then(|p| p.handle.as_ref()) {
             Some(h) => h.events.try_iter().collect(),
             None => return cmds,
@@ -685,13 +733,114 @@ impl Launcher {
     /// The version pill and bell / gear. Returns its rect and the screen a click asks for.
     pub fn toolbar(&mut self, ui: &mut Ui, animate: bool) -> (Rect, Option<Screen>) {
         let label = format!("Jello {}", self.profiles.selected().version);
-        let (r, click) = shell::toolbar(ui, &self.icons, animate, &label);
-        let go = match click {
+        // a blue dot on the bell while a new version waits for the user
+        let dot = !self.updates.dismissed && matches!(self.updates.phase, updater::Phase::Available(_) | updater::Phase::Ready { .. });
+        let (r, click) = shell::toolbar(ui, &self.icons, animate, &label, dot);
+        let mut go = match click {
             ToolbarClick::Settings => Some(Screen::Settings),
             ToolbarClick::News => Some(Screen::Updates),
             ToolbarClick::None => None,
         };
+        if update_overlay::pill(self, ui, r.x, r.y) {
+            go = update_overlay::pill_clicked(self).or(go);
+        }
         (r, go)
+    }
+
+    // ---- Jello 6 auto-update -----------------------------------------------------------------------
+
+    /// `--demo <state>`: sample update states for screenshots (see `UpdateState::demo`).
+    pub fn demo_update(&mut self, name: &str) -> bool {
+        if !self.updates.demo(name) {
+            return false;
+        }
+        self.settings.updates.last_checked = Some(crate::timefmt::days_ago_at(crate::timefmt::now_ms(), 0, 9, 12));
+        if name == "first-start" {
+            self.whats_new_open = true;
+        }
+        true
+    }
+
+    /// The "Jello 6 is here" card is due: this generation (6.0) has not been seen yet.
+    fn whats_new_due(&self) -> bool {
+        match &self.settings.updates.seen_version {
+            None => true,
+            Some(seen) => updater::major_minor(seen) != updater::major_minor(updater::VERSION) && updater::is_newer(updater::VERSION, seen),
+        }
+    }
+
+    pub fn close_whats_new(&mut self) {
+        self.whats_new_open = false;
+        if self.settings.updates.seen_version.as_deref() != Some(updater::VERSION) {
+            self.settings.updates.seen_version = Some(updater::VERSION.to_string());
+            if !self.snapshot {
+                self.save_settings();
+            }
+        }
+    }
+
+    /// "See what's new": the game opens its full changelog (`--jello-show-whats-new`).
+    pub fn see_whats_new(&mut self) {
+        if self.game_running() {
+            return self.show_toast("The game is open already: its changelog is in Jello settings, About.");
+        }
+        let profile = self.profiles.selected().clone();
+        self.start_play_with(profile, None, true);
+    }
+
+    /// Check now (Updates, Settings): also offers a version that was rolled back.
+    pub fn check_updates_now(&mut self) {
+        self.updates.check(self.settings.updates.channel, true);
+    }
+
+    fn pump_updates(&mut self) {
+        let s = &self.settings.updates;
+        let out = self.updates.pump(crate::timefmt::now_ms(), s.skipped_version.as_deref(), s.auto_update);
+        if let Some(at) = out.checked_at {
+            self.settings.updates.last_checked = Some(at);
+            if out.clear_skip {
+                self.settings.updates.skipped_version = None;
+            }
+            if !self.snapshot {
+                self.save_settings();
+            }
+        }
+        if let Some(r) = out.client_done
+            && let Some((profile, server, whats_new)) = self.pending_play.take()
+        {
+            if let Err(m) = r {
+                // the old files stay and the game still starts
+                self.notice = Some(Notice { text: format!("Couldn't update Jello: {m} The game starts with the files you have."), error: true, sign_in: false });
+            }
+            self.launch_now(profile, server, whats_new);
+        }
+        if out.install_ready {
+            self.install_update();
+        }
+    }
+
+    /// The new launcher was checked once more: hand over to the helper and close.
+    fn install_update(&mut self) {
+        let updater::Phase::Installing { release, .. } = self.updates.phase.clone() else { return };
+        if self.updates.source.is_demo() || self.snapshot {
+            self.updates.phase = updater::Phase::Installing { release, step: 2 };
+            self.install_close_at = Some(std::time::Instant::now() + std::time::Duration::from_millis(1600));
+            return;
+        }
+        let file = self.updates.dir.join(&release.version).join(&release.launcher.name);
+        match selfupdate::start(&self.updates.dir, &file, &release.version, true) {
+            Ok(()) => {
+                if let Ok(mut q) = self.updates.on_quit.lock() {
+                    *q = None;
+                }
+                self.updates.phase = updater::Phase::Installing { release, step: 2 };
+                self.install_close_at = Some(std::time::Instant::now() + std::time::Duration::from_millis(1200));
+            }
+            Err(e) => {
+                eprintln!("update: could not start the helper: {e}");
+                self.updates.phase = updater::Phase::Failed(updater::Fail::Download { error: updater::UpdateError::BadData(format!("Jello could not start the installer ({e}).")), release });
+            }
+        }
     }
 }
 
@@ -708,7 +857,6 @@ impl App for Launcher {
     }
 
     fn background(&mut self) -> Vec<WindowCmd> {
-        self.updates.pump(crate::timefmt::now_ms());
         self.pump()
     }
 
@@ -727,13 +875,48 @@ impl App for Launcher {
         if std::mem::take(&mut self.autoplay) {
             self.start_play();
         }
+        if !self.first_frame_done {
+            self.first_frame_done = true;
+            if !self.snapshot {
+                // a new launcher on trial tells the helper it started well
+                selfupdate::report_started();
+                let s = &self.settings.updates;
+                self.updates.daily(s.auto_update, s.last_checked, crate::timefmt::now_ms(), s.channel);
+            }
+        }
         if self.autoupdate {
             use crate::updater::Phase;
             match self.updates.phase.clone() {
-                Phase::Idle => self.updates.check(self.settings.updates.channel),
-                Phase::Available(r) => self.updates.download(r, self.paths.root().join("updates")),
-                Phase::Downloaded { .. } | Phase::Failed { .. } | Phase::UpToDate => self.autoupdate = false,
-                Phase::Checking | Phase::Downloading { .. } => {}
+                Phase::Idle => self.check_updates_now(),
+                Phase::Available(r) => self.updates.download(r),
+                Phase::Ready { .. } => {
+                    self.autoupdate = false;
+                    self.updates.begin_install();
+                }
+                Phase::Failed(_) | Phase::UpToDate => self.autoupdate = false,
+                Phase::Checking { .. } | Phase::Downloading { .. } | Phase::Installing { .. } => {}
+            }
+        }
+        if let Some(at) = self.install_close_at {
+            let now = std::time::Instant::now();
+            if now >= at {
+                self.install_close_at = None;
+                if self.updates.source.is_demo() || self.snapshot {
+                    self.updates.cancel();
+                    self.show_toast("Sample data: nothing was installed.");
+                } else {
+                    ui.window_cmd(WindowCmd::Close);
+                }
+            } else {
+                ui.request_frame_in((at - now).as_secs_f32());
+            }
+        }
+        if let Some(secs) = std::env::var("JELLO_DEV_AUTOQUIT").ok().and_then(|v| v.parse::<f32>().ok()) {
+            // development: close by itself, for scripted update runs
+            if ui.time() >= secs {
+                ui.window_cmd(WindowCmd::Close);
+            } else {
+                ui.request_frame_in(0.5);
             }
         }
         for c in self.pump() {
@@ -785,6 +968,7 @@ impl App for Launcher {
             Screen::Friends => friends::draw(self, ui),
             Screen::Party => party::draw(self, ui),
             Screen::Sync => sync::draw(self, ui),
+            Screen::Trust => trust::draw(self, ui),
         };
         if let Some(s) = go {
             self.screen = s;
@@ -795,6 +979,13 @@ impl App for Launcher {
         };
         if let Some(s) = go {
             self.screen = s;
+        }
+        let tb = shell::toolbar_rect(ui, &format!("Jello {}", self.profiles.selected().version));
+        if let Some(s) = update_overlay::draw(self, ui, tb) {
+            self.screen = s;
+        }
+        if self.updates.client.is_some() || self.updates.busy() {
+            ui.request_frame_in(0.25);
         }
         self.draw_toast(ui);
         // snapshots run frames faster than real time; give the sign-in task time to answer
