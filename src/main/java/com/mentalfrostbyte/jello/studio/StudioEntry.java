@@ -69,7 +69,7 @@ public final class StudioEntry {
 			ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !BufferHud.click());
 			if (screen instanceof PauseScreen pause && pause.showsPauseMenu()) {
 				Screens.getWidgets(screen).add(Button.builder(Component.literal("Jello Studio"), b -> openLibrary())
-						.bounds(8, 8, 90, 20).build());
+						.bounds(6, 30, 90, 20).build());  // under the Screenshots button
 			}
 		});
 	}

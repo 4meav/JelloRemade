@@ -95,7 +95,6 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 
 ## Jello UI 6 port follow-ups (branch claude/j6-ui6-port-8dbdb6, 2026-12-16)
 - [ ] World-space geometry (ESP boxes, tracers, block overlays, spawn-proofing marks) stays on the compat world pass; switch it to UI 6 when the engine lane's world canvas is on main.
-- [ ] Pause menu: Jello Studio's button (8, 8) lies under the Screenshots button (6, 6); was so before the port.
 - [ ] After engine commit 233d56de is on main: `GuiUx.item` passes `flat = !six()` (check `HudUx.item` too).
 - [ ] The Credits text (Base64 in `CreditsScreen`) still names Sigma; the player-facing brand is Jello. The user's call, it is attribution.
 - [ ] Jello 6: an unchecked checkbox (`elements/impl/Checkbox`, track token) is barely visible on the light cards.

@@ -199,7 +199,9 @@ Not drawn by the old renderer, so left out at first. They come last.
 - **48, geometry: not moved.** Tracers, block and box overlays, ESP boxes and halos, and the spawn-proofing marks are
   3D geometry in the world pass, drawn by the compat layer. They move when the engine lane's world canvas (silhouette
   mask included) lands.
-- Not this lane's: the Waypoints marker labels (atlas-hud), Jello Studio's pause button (studio), the death screen's
+- Jello Studio's pause button (studio's `StudioEntry`, a vanilla button) used to lie under Screenshots; it now sits below
+  it, at (6, 30).
+- Not this lane's: the Waypoints marker labels (atlas-hud), the death screen's
   "Go back" button (waypoints).
 
 ## Baseline scenes (old renderer)
