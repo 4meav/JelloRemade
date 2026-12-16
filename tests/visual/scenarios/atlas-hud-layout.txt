@@ -19,7 +19,6 @@ enable Compass
 enable Coords
 enable Info HUD
 enable ServerInfo HUD
-enable CPS
 enable Beacons
 enable AutoRespawn
 cmd /tp @s 6.5 66 -7.5 -55 10
