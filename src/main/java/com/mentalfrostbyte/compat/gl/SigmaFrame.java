@@ -75,6 +75,11 @@ public final class SigmaFrame {
         }
     }
 
+    /** The pass's scissor as {@code {x0, y0, x1, y1}} in framebuffer px from the top left, or null when nothing is clipped. */
+    public static int[] clip() {
+        return depth > 0 && GlState.scissorTest ? GlState.scissorRect().clone() : null;
+    }
+
     /** The pass's current transform over the frame's own, for 2D: {@code {scaleX, scaleY, shiftX, shiftY}}, Sigma units. */
     public static float[] transform() {
         float[] m = new float[16];
