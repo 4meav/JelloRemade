@@ -52,6 +52,8 @@ public final class Ui6Pipelines {
 
     /** Ring segment with round caps. */
     public static final RenderPipeline ARC = gui("arc", false);
+    /** Ring slice with flat ends. */
+    public static final RenderPipeline SECTOR = gui("sector", false);
     /** Filled triangle. */
     public static final RenderPipeline TRIANGLE = gui("triangle", false);
 
@@ -60,8 +62,8 @@ public final class Ui6Pipelines {
     /** Dual Kawase upsample (the source is half the target). */
     public static final RenderPipeline KAWASE_UP = kawase("up");
 
-    private static final List<RenderPipeline> ALL = List.of(SHAPE, SHADOW, IMAGE, TEXT, GLASS, ARC, TRIANGLE,
-            KAWASE_DOWN, KAWASE_UP);
+    private static final List<RenderPipeline> ALL = List.of(SHAPE, SHADOW, IMAGE, TEXT, GLASS, ARC, SECTOR,
+            TRIANGLE, KAWASE_DOWN, KAWASE_UP);
 
     /** 0 not tried yet, 1 every pipeline compiled, -1 one failed. */
     private static int state;

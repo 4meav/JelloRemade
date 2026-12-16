@@ -231,6 +231,26 @@ public final class Ui6GalleryScreen extends Ui6Screen {
         c(ui).triangle(left + 238.0F, at + 56.0F, left + 254.0F, at + 24.0F, left + 270.0F, at + 56.0F, 2.0F, 0xFF10B981);
         c(ui).polyline(new float[]{left + 284.0F, at + 56.0F, left + 306.0F, at + 24.0F, left + 326.0F, at + 48.0F,
                 left + 350.0F, at + 20.0F}, 3.0F, 8.0F, 6.0F, p.ink());
+
+        at += 72.0F;
+        this.section(ui, "Sectors", left, at);
+        this.sectors(ui, left, at + 58.0F);
+    }
+
+    /** A wheel of flat slices, rounded ones, a pie, more than half a turn, and a whole ring. */
+    private void sectors(Ui6Context ui, float left, float cy) {
+        int slice = Ui6Color.withAlpha(ui.palette().ink(), 0.22F);
+        for (int i = 0; i < 8; i++) {
+            c(ui).sector(left + 44.0F, cy, 18.0F, 44.0F, i * 45.0F - 22.0F, 44.0F, i == 1 ? Ui6Theme.accent() : slice);
+        }
+
+        for (int i = 0; i < 4; i++) {
+            c(ui).sector(left + 140.0F, cy, 20.0F, 44.0F, i * 90.0F + 3.0F, 84.0F, 7.0F, i == 0 ? Ui6Theme.accent() : slice);
+        }
+
+        c(ui).sector(left + 196.0F, cy + 16.0F, 0.0F, 44.0F, 10.0F, 62.0F, 6.0F, 0xFF10B981);
+        c(ui).sector(left + 276.0F, cy, 16.0F, 30.0F, 225.0F, 270.0F, 5.0F, 0xFFF59E0B);
+        c(ui).sector(left + 336.0F, cy, 16.0F, 26.0F, 0.0F, 360.0F, 0xFF8B5CF6);
     }
 
     private static Ui6Canvas c(Ui6Context ui) {

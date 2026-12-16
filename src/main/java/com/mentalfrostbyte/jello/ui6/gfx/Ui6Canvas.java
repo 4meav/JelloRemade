@@ -439,6 +439,48 @@ public final class Ui6Canvas implements AutoCloseable {
                 -r - MARGIN, r + MARGIN, -r - MARGIN, r + MARGIN, middle, middle, half, half, c);
     }
 
+    /** {@link #sector(float, float, float, float, float, float, float, int)} with sharp corners. */
+    public void sector(float cx, float cy, float inner, float outer, float start, float sweep, int color) {
+        this.sector(cx, cy, inner, outer, start, sweep, 0.0F, color);
+    }
+
+    /**
+     * A filled slice of a ring with flat ends (an annular sector), between {@code inner} and {@code outer} from the centre.
+     * Angles are as {@link #arc}: degrees, clockwise from 12 o'clock. Each end lies on a radius, so slices side by side
+     * with a gap in degrees get a gap that widens outwards.
+     *
+     * @param inner  0 for a pie slice
+     * @param sweep  the slice's length in degrees; 360 or more is the whole ring
+     * @param corner rounds the corners by this radius, 0 for sharp ones; the point of a pie slice stays sharp
+     */
+    public void sector(float cx, float cy, float inner, float outer, float start, float sweep, float corner, int color) {
+        if (!this.enabled || !(sweep > 0.0F)) {
+            return;
+        }
+
+        int c = this.withOpacity(color);
+        float ro = this.len(outer);
+        float ri = Math.max(0.0F, this.len(inner));
+        if (Ui6Color.alpha(c) == 0 || !(ro > ri)) {
+            return;
+        }
+
+        float half = (float) Math.toRadians(Math.min(sweep, 360.0F) * 0.5F);
+        float middle = (float) Math.toRadians(start) + half;
+        float round = Math.min(Math.max(0.0F, this.len(corner)), (ro - ri) * 0.5F);
+        if (half < (float) (Math.PI * 0.5)) {
+            // No rounder than the circle that still fits between the two ends at the outer edge.
+            float sin = (float) Math.sin(half);
+            round = Math.min(round, ro * sin / (1.0F + sin));
+        }
+
+        float x0 = this.px(cx);
+        float y0 = this.py(cy);
+        this.setShape(ro, ro, ri, ro, round);
+        this.quad(Ui6Pipelines.SECTOR, null, null, x0 - ro - MARGIN, y0 - ro - MARGIN, x0 + ro + MARGIN, y0 + ro + MARGIN,
+                -ro - MARGIN, ro + MARGIN, -ro - MARGIN, ro + MARGIN, middle, middle, half, half, c);
+    }
+
     /**
      * A filled triangle with smooth edges. A {@code round} above 0 grows it by that much with rounded corners.
      * The three corners may be in either winding.
