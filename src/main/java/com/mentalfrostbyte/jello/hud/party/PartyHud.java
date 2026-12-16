@@ -18,7 +18,6 @@ import com.mentalfrostbyte.jello.network.ui.NetIcons;
 import com.mentalfrostbyte.jello.network.ui.NetStyle;
 import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
-import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -132,7 +131,7 @@ public final class PartyHud implements HudColumn.Member {
         float s = NetStyle.BOARD;
         float x = layout.resolveX(HudState.width(), size.width()) / s;
         float y = layout.resolveY(HudState.height(), size.height()) / s;
-        try (Ui6Canvas c = new Ui6Canvas(graphics, NetStyle.BOARD / Ui6Hud.windowPxPerUnit())) {
+        try (Ui6Canvas c = new Ui6Canvas(graphics, NetStyle.hudDensity())) {
             if (c.isEnabled()) {
                 c.push();
                 c.scaleAbout(layout.scale(), x, y);

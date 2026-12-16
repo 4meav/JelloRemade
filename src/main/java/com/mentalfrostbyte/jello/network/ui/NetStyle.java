@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
@@ -207,6 +208,16 @@ public final class NetStyle {
         return font.width(text, size(board));
     }
 
+    /** As drawn on this canvas: over the game its density is not the UI scale's. */
+    public static float width(Ui6Canvas c, Ui6Font font, String text, float board) {
+        return c.textWidth(font, text, size(board));
+    }
+
+    /** The density over the game: boards at the size of the old HUD around them, which is window pixels at any GUI scale. */
+    public static float hudDensity() {
+        return BOARD / Ui6Hud.windowPxPerUnit();
+    }
+
     /**
      * A frame's canvas and springs, and for a screen the kit's context. {@code kit} is null for things that cannot be
      * clicked (the name tags).
@@ -240,7 +251,7 @@ public final class NetStyle {
     public static float line(Ui6Canvas c, Ui6Font font, String text, float x, float centreY, float size, int color,
                              Ui6Canvas.Align align) {
         float scaled = size(size);
-        return c.text(font, text, x, centreY - font.lineHeight(scaled) / 2.0F, scaled, color, align);
+        return c.text(font, text, x, centreY - c.lineHeight(font, scaled) / 2.0F, scaled, color, align);
     }
 
     public static float line(Ui6Canvas c, Ui6Font font, String text, float x, float centreY, float size, int color) {
@@ -264,7 +275,7 @@ public final class NetStyle {
     /** The "Jello user" chip, 20 high; returns its width. */
     public static float userChip(Ui6Canvas c, float x, float y, int fill, int textColor) {
         String label = "Jello user";
-        float width = 4.0F + 12.0F + 5.0F + width(medium(), label, 12.0F) + 8.0F;
+        float width = 4.0F + 12.0F + 5.0F + width(c, medium(), label, 12.0F) + 8.0F;
         c.roundRect(x, y, width, 20.0F, chipRadius(20.0F), fill);
         badge(c, x + 4.0F, y + 4.0F, 12.0F);
         line(c, medium(), label, x + 21.0F, y + 10.0F, 12.0F, textColor);

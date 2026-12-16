@@ -63,4 +63,5 @@ on main; in the game each card says which key to press.
 The original 5.1 arrangement stays as it is. Toasts stack bottom right, where 5.1 showed its notifications (the two
 can overlap while both show, until the engine's c4518ca2 is on main). The party panel is a `HudColumn.Member`: it takes the next free place under whatever the
 left column holds. When it would run into the Info HUD player model or the music player there (a full party, or a busy
-column), it sits at x 400 under the compass instead. It can be moved in the HUD editor. It is drawn in window pixels, the size of the old HUD around it at any GUI scale.
+column), it sits at x 400 under the compass instead. It can be moved in the HUD editor. It and the name tags are drawn at the size of the old HUD around them (window pixels at any GUI scale,
+`NetStyle.hudDensity`).

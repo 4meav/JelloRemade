@@ -35,7 +35,7 @@ public final class NetworkOverlay {
             return;
         }
 
-        try (Ui6Canvas c = new Ui6Canvas(graphics, NetStyle.BOARD)) {
+        try (Ui6Canvas c = new Ui6Canvas(graphics, NetStyle.hudDensity())) {
             if (c.isEnabled()) {
                 PlayerTags.draw(new NetStyle.Ui(c, null, ANIM), mc, delta);
             }
