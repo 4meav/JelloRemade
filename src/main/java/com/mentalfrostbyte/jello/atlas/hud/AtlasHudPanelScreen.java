@@ -64,7 +64,10 @@ public final class AtlasHudPanelScreen extends Ui6Screen {
     /** The card is drawn at the boards' size and shrinks to fit short windows. */
     @Override
     protected float density() {
-        return Math.min(HudPainter.boardScale(), (Ui6Scale.logicalHeight() - 8.0F) / (Y + H));
+        // a screen, unlike the HUD: the 1280x720 board fits the window, as on the other Atlas screens
+        float fit = Math.min(Ui6Scale.framebufferWidth() / Ui6Scale.get() / 1280.0F,
+                Ui6Scale.framebufferHeight() / Ui6Scale.get() / 720.0F);
+        return Math.min(Math.max(0.2F, fit), (Ui6Scale.logicalHeight() - 8.0F) / (Y + H));
     }
 
     @Override

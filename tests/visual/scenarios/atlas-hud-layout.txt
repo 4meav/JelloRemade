@@ -1,5 +1,5 @@
 # The HUD with every element on, to check that MiniMap 2 and the compass strip sit where the 1.16 minimap and compass
-# did and nothing else moved. Jello 6 style; 1920x1080 at GUI scale 2, with SIGMA_ATLASHUD_DEMO=1.
+# did and nothing else moved. Jello 6 style; 1920x1080 at GUI scale 2, or 3840x2160 (the HUD is sized in window pixels), with SIGMA_ATLASHUD_DEMO=1.
 mode jello
 mouse 0 0
 ui6 style 6
@@ -27,4 +27,10 @@ run 9000
 clear-chat
 frames 4
 capture layout-all
+# look straight at the Home beam: the look card and the markers around it
+cmd /tp @s 6.5 66 -7.5 -47 -25
+sleep-real 1500
+run 2000
+frames 4
+capture layout-look-card
 quit

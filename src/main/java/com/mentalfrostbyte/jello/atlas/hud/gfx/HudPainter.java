@@ -62,14 +62,15 @@ public final class HudPainter implements AutoCloseable {
     private int bx1;
     private int by1;
 
+    /** Window pixels per board pixel: the 1280x720 boards on a 1920x1080 window. */
+    private static final float WINDOW_PX = 1.5F;
+
     /**
-     * Logical units per board pixel: the 1280x720 boards fit the window (1.5 on a 16:9 screen at GUI scale 2), as the
-     * Atlas screens do.
+     * Logical units per board pixel. The in-game HUD is sized in window pixels like the 1.16 HUD around it, whatever the
+     * GUI scale and the window's size: a board pixel is always 1.5 window pixels. (Screens follow {@code Ui6Scale}.)
      */
     public static float boardScale() {
-        float unit = Ui6Scale.get();
-        return Math.max(0.2F, Math.min(Ui6Scale.framebufferWidth() / unit / 1280.0F,
-                Ui6Scale.framebufferHeight() / unit / 720.0F));
+        return WINDOW_PX * Ui6Scale.pixelRatio() / Ui6Scale.get();
     }
 
     public HudPainter(GuiGraphicsExtractor graphics) {

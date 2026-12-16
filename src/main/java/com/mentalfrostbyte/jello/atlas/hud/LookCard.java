@@ -124,7 +124,9 @@ final class LookCard {
             float size = HudStyle.body();
             float width = light.width(this.message, size) + 32;
             Ui6Canvas c = p.canvas();
-            float y = projection.height() - 190;
+            // above the vanilla hotbar, hearts and armour, which follow the GUI scale (this HUD does not)
+            float vanilla = 72.0F * Ui6Scale.guiScale() / (Ui6Scale.get() * HudPainter.boardScale());
+            float y = projection.height() - Math.max(190.0F, vanilla + 30.0F);
             c.glass(cx - width / 2.0F, y, width, 30, HudStyle.pillRadius(30), HudStyle.dark());
             p.text(light, this.message, cx, y + 15 - light.lineHeight(size) / 2.0F, size,
                     this.messageError ? HudStyle.danger() : HudStyle.onDark(), Ui6Canvas.Align.CENTER);
