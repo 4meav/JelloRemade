@@ -21,6 +21,7 @@ public final class SigmaMod implements ClientModInitializer {
 		Client.getInstance().start();
 		CoreHooks.register();
 		Ui6.init();
+		com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry.init();
 		com.mentalfrostbyte.jello.atlas.Atlas.init();
 		com.mentalfrostbyte.jello.studio.StudioEntry.init();
 		NetworkEntry.init();

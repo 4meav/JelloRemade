@@ -11,7 +11,6 @@ import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +29,11 @@ public class Compass extends Module {
         HudRegistry.register(this.hudElement);
     }
 
-    @EventTarget
+    public ModuleHudElement hudElement() {
+        return this.hudElement;
+    }
+
+    /** The 1.16 strip, no longer subscribed: Jello Atlas's compass strip draws for this module. */
     public void onRender(EventRender2DOffset eventRender2DOffset) {
         if (this.isEnabled() && mc.player != null) {
             if (!HudState.isHudHidden() && this.hudElement.isShown()) {

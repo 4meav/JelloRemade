@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
 import com.mentalfrostbyte.jello.atlas.data.AtlasSettings;
 import com.mentalfrostbyte.jello.atlas.data.ChunkData;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
+import com.mentalfrostbyte.jello.atlas.hud.AtlasHudPanelScreen;
 import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
 import com.mentalfrostbyte.jello.atlas.render.AtlasRaster;
 import com.mentalfrostbyte.jello.atlas.render.MapTextures;
@@ -687,6 +688,9 @@ final class MapPane {
             float bx = right - 36;
             float top = this.y + this.h - 180;
             widgets.roundButton(p, "btn-locate", bx, top, "locate", Style.accent(), this.screen::centreOnPlayer);
+            if (options.buttons && AtlasHudPanelScreen.available()) { // MiniMap 2's options (jello.atlas.hud)
+                widgets.roundButton(p, "btn-minimap", bx, top - 44, "mapfold", Style.ink(), () -> AtlasHudPanelScreen.open(this.screen));
+            }
             p.shadow(bx, top + 44, 36, 73, 18, Style.Elevation.CARD);
             p.round(bx, top + 44, 36, 73, 18, Style.card(0.94F));
             if (this.screen.hits.hover("btn-zoom-in")) {
