@@ -41,8 +41,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public class Client {
     public static final Logger logger = LogManager.getLogger("Jello");
 
-    public static final String RELEASE_TARGET = "5.1.0";
-    public static final int BETA_ITERATION = 16;
+    /** The version every menu shows ("Jello 6.0.0"); keep it equal to {@code version} in gradle.properties. */
+    public static final String RELEASE_TARGET = "6.0.0";
+    public static final int BETA_ITERATION = 0;
     public static final String FULL_VERSION = RELEASE_TARGET + (BETA_ITERATION > 0 ? "b" + BETA_ITERATION : "");
     public static final String CONFIG_FILE = "config.json";
 

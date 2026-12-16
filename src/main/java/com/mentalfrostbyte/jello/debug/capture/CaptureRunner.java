@@ -702,6 +702,10 @@ public final class CaptureRunner {
                 com.mentalfrostbyte.jello.welcome.WelcomeCapture.run(mc, arg);
                 return true;
             }
+            case "changelog" -> {
+                com.mentalfrostbyte.jello.changelog.ChangelogCapture.run(mc, arg);
+                return true;
+            }
             case "quit" -> {
                 pc = lines.size();
                 return false;

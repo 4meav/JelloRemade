@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.mainmenu;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.changelog.Changelog;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.FloatingBubble;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
@@ -32,7 +33,6 @@ public class MainMenuScreen extends Screen {
     private int field20967 = 0;
     private boolean field20968 = true;
     public JelloMainMenu mainMenuScreen;
-    public ChangelogScreen changelogScreen;
     public Animation field20972 = new Animation(200, 200, Animation.Direction.BACKWARDS);
     public Animation animation = new Animation(200, 200, Animation.Direction.BACKWARDS);
     private final Animation field20974 = new Animation(325, 325);
@@ -100,14 +100,10 @@ public class MainMenuScreen extends Screen {
         }
 
         this.addToList(this.mainMenuScreen = new JelloMainMenu(this, "main", 0, 0, this.widthA, this.heightA));
-        this.addToList(this.changelogScreen = new ChangelogScreen(this, "changelog", 0, 0, this.widthA, this.heightA));
-        this.changelogScreen.setHovered(false);
-        this.changelogScreen.method13294(true);
     }
 
     public void goOut() {
         this.field20972.changeDirection(Animation.Direction.BACKWARDS);
-        this.changelogScreen.setHovered(false);
     }
 
     public void method13341() {
@@ -115,9 +111,9 @@ public class MainMenuScreen extends Screen {
         this.animation.changeDirection(Animation.Direction.FORWARDS);
     }
 
+    /** The Changelog button: the Jello 6 changelog, a UI 6 screen over this menu. */
     public void animateIn() {
-        this.field20972.changeDirection(Animation.Direction.FORWARDS);
-        this.changelogScreen.setHovered(true);
+        Changelog.open();
     }
 
     @Override
@@ -219,13 +215,7 @@ public class MainMenuScreen extends Screen {
             for (CustomGuiScreen object : this.getChildren()) {
                 if (object.isSelfVisible()) {
                     GL11.glPushMatrix();
-                    if (object instanceof ChangelogScreen) {
-                        if (transitionProgress > 0.0F) {
-                            object.draw(partialTicks);
-                        }
-                    } else {
-                        object.draw(partialTicks * (1.0F - transitionProgress));
-                    }
+                    object.draw(partialTicks * (1.0F - transitionProgress));
 
                     GL11.glPopMatrix();
                 }

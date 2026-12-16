@@ -23,6 +23,7 @@ import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.changelog.Changelog;
 import com.mentalfrostbyte.jello.welcome.Welcome;
 import com.mojang.blaze3d.Blaze3D;
 import java.util.ArrayList;
@@ -55,7 +56,7 @@ import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
  *   how long the launch took. Each mod's check drives its own config switches for the next launch; Sodium has none and
  *   is always on. A bar offers to close the game when a change waits for a restart.</li>
  *   <li>Visuals (lane M3): OptiFine-style options, drawn by {@link VisualsPage}.</li>
- *   <li>About: the versions, the settings folder, the welcome tour and the credits.</li>
+ *   <li>About: the versions, the settings folder, the welcome tour, the changelog and the credits.</li>
  * </ul>
  * Not shown, because the setting does not exist: a "Main menu" category (the menu has no background or particle
  * options), an Alt Manager toggle (vanilla has no screen to fall back to), "Animate screens" and a blur level (blur is
@@ -343,6 +344,10 @@ public class JelloSettingsScreen extends Screen {
         welcome.link = "Show";
         welcome.action = Welcome::open;
         about.rows.add(welcome);
+        Row whatsNew = new Row(Kind.LINK, "Show what's new again", "The Jello " + Client.FULL_VERSION + " changelog");
+        whatsNew.link = "Show";
+        whatsNew.action = Changelog::open;
+        about.rows.add(whatsNew);
         Row credits = new Row(Kind.LINK, "Credits", "The people behind Jello");
         credits.link = "Open";
         credits.action = () -> Minecraft.getInstance().gui.setScreen(new CreditsHolder(Component.literal("Credits")));

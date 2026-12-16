@@ -1,0 +1,96 @@
+# The Jello 6 changelog (lane j6-changelog): every part in both styles. Run at 1920x1080 and 3840x2160
+# (GUI scale 0 = Auto, and 4) with tests/visual/new-client-run.sh.
+mode jello
+mouse 0 0
+ui6 glass clear
+ui6 style 6
+changelog open 0
+run 2500
+frames 2
+capture j6-0-hero
+changelog open 1
+run 1500
+frames 2
+capture j6-1-look
+changelog split 0.3
+run 600
+frames 2
+capture j6-1-look-split
+changelog open 2
+run 1500
+frames 2
+capture j6-2-atlas
+changelog open 3
+run 1500
+frames 2
+capture j6-3-network
+changelog open 4
+run 1500
+frames 2
+capture j6-4-studio
+changelog open 5
+run 1500
+frames 2
+capture j6-5-spotlight
+changelog open 6
+run 1500
+frames 2
+capture j6-6-launcher
+changelog open 7
+run 1500
+frames 2
+capture j6-7-full
+changelog open 7 700
+run 1500
+frames 2
+capture j6-8-older
+changelog open 7 1500 history
+run 1500
+frames 2
+capture j6-9-history
+ui6 style 5
+changelog open 0
+run 2500
+frames 2
+capture j5-0-hero
+changelog open 1
+run 1500
+frames 2
+capture j5-1-look
+changelog split 0.3
+run 600
+frames 2
+capture j5-1-look-split
+changelog open 2
+run 1500
+frames 2
+capture j5-2-atlas
+changelog open 3
+run 1500
+frames 2
+capture j5-3-network
+changelog open 4
+run 1500
+frames 2
+capture j5-4-studio
+changelog open 5
+run 1500
+frames 2
+capture j5-5-spotlight
+changelog open 6
+run 1500
+frames 2
+capture j5-6-launcher
+changelog open 7
+run 1500
+frames 2
+capture j5-7-full
+changelog open 7 700
+run 1500
+frames 2
+capture j5-8-older
+changelog open 7 1500 history
+run 1500
+frames 2
+capture j5-9-history
+quit
