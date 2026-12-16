@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ui6.gfx;
 
+import com.mentalfrostbyte.compat.gl.GuiItemPip;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
@@ -20,7 +21,10 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
+import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -281,6 +285,15 @@ public final class Ui6Canvas implements AutoCloseable {
      * item shows from half opacity.
      */
     public void item(ItemStack stack, float x, float y, float size, boolean count) {
+        this.item(stack, x, y, size, count, false);
+    }
+
+    /**
+     * As {@link #item(ItemStack, float, float, float, boolean)}; {@code flat} lights the icon evenly, as Jello 5.1's screens
+     * drew items, where vanilla shades the sides of blocks. A flat icon is drawn at its on-screen size, in a texture of
+     * its own.
+     */
+    public void item(ItemStack stack, float x, float y, float size, boolean count, boolean flat) {
         if (!this.enabled || stack.isEmpty() || this.opacity < 0.5F) {
             return;
         }
@@ -289,15 +302,42 @@ public final class Ui6Canvas implements AutoCloseable {
         float gy = this.py(y) / this.guiY;
         float scale = this.len(size) / this.guiX / 16.0F;
         this.vanilla(() -> {
+            if (flat) {
+                this.flatIcon(stack, gx, gy, scale * 16.0F);
+            }
+
             this.graphics.pose().translate(gx, gy);
             this.graphics.pose().scale(scale, scale);
-            this.graphics.item(stack, 0, 0);
+            if (!flat) {
+                this.graphics.item(stack, 0, 0);
+            }
+
             if (count) {
                 this.graphics.itemDecorations(Minecraft.getInstance().font, stack, 0, 0);
             } else {
                 this.graphics.itemDecorations(Minecraft.getInstance().font, stack, 0, 0, "");
             }
         });
+    }
+
+    /** The item's GUI model under flat light ({@link GuiItemPip}), in a square of {@code size} GUI units at (x, y). */
+    private void flatIcon(ItemStack stack, float x, float y, float size) {
+        Minecraft mc = Minecraft.getInstance();
+        TrackingItemStackRenderState item = new TrackingItemStackRenderState();
+        mc.getItemModelResolver().updateForTopItem(item, stack, ItemDisplayContext.GUI, mc.level, mc.player, 0);
+        if (item.isEmpty()) {
+            return;
+        }
+
+        // The texture covers whole GUI units; the icon sits inside it where it was asked for.
+        int x0 = (int) Math.floor(x);
+        int y0 = (int) Math.floor(y);
+        int x1 = (int) Math.ceil(x + size);
+        int y1 = (int) Math.ceil(y + size);
+        ScreenRectangle scissor = this.graphics.scissorStack.peek();
+        this.graphics.guiRenderState.addPicturesInPictureState(new GuiItemPip.State(item, x0, y0, x1, y1,
+                x + size / 2.0F - (x0 + x1) / 2.0F, y + size / 2.0F - (y0 + y1) / 2.0F, size, size, scissor,
+                PictureInPictureRenderState.getBounds(x0, y0, x1, y1, scissor)));
     }
 
     /**
@@ -437,6 +477,48 @@ public final class Ui6Canvas implements AutoCloseable {
         this.setShape(r, r, r - thick * 0.5F, thick * 0.5F, 0.0F);
         this.quad(Ui6Pipelines.ARC, null, null, x0 - r - MARGIN, y0 - r - MARGIN, x0 + r + MARGIN, y0 + r + MARGIN,
                 -r - MARGIN, r + MARGIN, -r - MARGIN, r + MARGIN, middle, middle, half, half, c);
+    }
+
+    /** {@link #sector(float, float, float, float, float, float, float, int)} with sharp corners. */
+    public void sector(float cx, float cy, float inner, float outer, float start, float sweep, int color) {
+        this.sector(cx, cy, inner, outer, start, sweep, 0.0F, color);
+    }
+
+    /**
+     * A filled slice of a ring with flat ends (an annular sector), between {@code inner} and {@code outer} from the centre.
+     * Angles are as {@link #arc}: degrees, clockwise from 12 o'clock. Each end lies on a radius, so slices side by side
+     * with a gap in degrees get a gap that widens outwards.
+     *
+     * @param inner  0 for a pie slice
+     * @param sweep  the slice's length in degrees; 360 or more is the whole ring
+     * @param corner rounds the corners by this radius, 0 for sharp ones; the point of a pie slice stays sharp
+     */
+    public void sector(float cx, float cy, float inner, float outer, float start, float sweep, float corner, int color) {
+        if (!this.enabled || !(sweep > 0.0F)) {
+            return;
+        }
+
+        int c = this.withOpacity(color);
+        float ro = this.len(outer);
+        float ri = Math.max(0.0F, this.len(inner));
+        if (Ui6Color.alpha(c) == 0 || !(ro > ri)) {
+            return;
+        }
+
+        float half = (float) Math.toRadians(Math.min(sweep, 360.0F) * 0.5F);
+        float middle = (float) Math.toRadians(start) + half;
+        float round = Math.min(Math.max(0.0F, this.len(corner)), (ro - ri) * 0.5F);
+        if (half < (float) (Math.PI * 0.5)) {
+            // No rounder than the circle that still fits between the two ends at the outer edge.
+            float sin = (float) Math.sin(half);
+            round = Math.min(round, ro * sin / (1.0F + sin));
+        }
+
+        float x0 = this.px(cx);
+        float y0 = this.py(cy);
+        this.setShape(ro, ro, ri, ro, round);
+        this.quad(Ui6Pipelines.SECTOR, null, null, x0 - ro - MARGIN, y0 - ro - MARGIN, x0 + ro + MARGIN, y0 + ro + MARGIN,
+                -ro - MARGIN, ro + MARGIN, -ro - MARGIN, ro + MARGIN, middle, middle, half, half, c);
     }
 
     /**
