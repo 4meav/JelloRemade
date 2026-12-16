@@ -560,7 +560,7 @@ public class SkinsScreen extends Screen {
             this.say(Status.OK, "Added " + skin.name + ". Wear puts it on your account.");
         } catch (IOException e) {
             LOGGER.warn("Could not save a skin", e);
-            this.say(Status.ERROR, "Couldn't save the skin in sigma5/skins.");
+            this.say(Status.ERROR, "Couldn't save the skin in your Jello folder.");
         }
     }
 
