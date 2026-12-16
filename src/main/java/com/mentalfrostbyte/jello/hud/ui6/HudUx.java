@@ -33,16 +33,33 @@ public final class HudUx {
     private HudUx() {
     }
 
-    /** A HUD text size: the light face in Jello 5, SF in Jello 6. */
-    public record Font(int size) {
+    /** A HUD text size: the light (or medium) face in Jello 5, SF in Jello 6. */
+    public record Font(int size, boolean strong) {
+        public Font(int size) {
+            this(size, false);
+        }
+
+        private Ui6Font face() {
+            return this.strong ? HudLook.strong() : HudLook.text();
+        }
+
         /** The old renderer's font of this size: its line height still lays the rows out. */
         private TrueTypeFont old() {
+            if (this.strong) {
+                return switch (this.size) {
+                    case 20 -> ResourceRegistry.JelloMediumFont20;
+                    case 25 -> ResourceRegistry.JelloMediumFont25;
+                    case 40 -> ResourceRegistry.JelloMediumFont40;
+                    default -> throw new IllegalArgumentException("No medium HUD font of size " + this.size);
+                };
+            }
             return switch (this.size) {
                 case 12 -> ResourceRegistry.JelloLightFont12;
                 case 14 -> ResourceRegistry.JelloLightFont14;
                 case 18 -> ResourceRegistry.JelloLightFont18;
                 case 20 -> ResourceRegistry.JelloLightFont20;
                 case 25 -> ResourceRegistry.JelloLightFont25;
+                case 36 -> ResourceRegistry.JelloLightFont36;
                 case 40 -> ResourceRegistry.JelloLightFont40;
                 case 50 -> ResourceRegistry.JelloLightFont50;
                 default -> throw new IllegalArgumentException("No HUD font of size " + this.size);
@@ -55,6 +72,10 @@ public final class HudUx {
     public static final Font LIGHT18 = new Font(18);
     public static final Font LIGHT20 = new Font(20);
     public static final Font LIGHT25 = new Font(25);
+    public static final Font LIGHT36 = new Font(36);
+    public static final Font MEDIUM20 = new Font(20, true);
+    public static final Font MEDIUM25 = new Font(25, true);
+    public static final Font MEDIUM40 = new Font(40, true);
     public static final Font LIGHT40 = new Font(40);
     public static final Font LIGHT50 = new Font(50);
 
@@ -89,14 +110,14 @@ public final class HudUx {
 
     /** The unrounded width, for text placed a piece at a time. */
     public static float advance(Font font, String text) {
-        return HudLook.text().width(text, font.size(), HudLook.unit());
+        return font.face().width(text, font.size(), HudLook.unit());
     }
 
     public static void text(Font font, float x, float y, String text, int color) {
         if (((color >>> 24) & 0xFF) < 3 || text == null || text.isEmpty()) {
             return;
         }
-        canvas.text(HudLook.text(), text, x, y, font.size(), color);
+        canvas.text(font.face(), text, x, y, font.size(), color);
     }
 
     /** Text centred on x. */
@@ -117,7 +138,7 @@ public final class HudUx {
         if (text == null) {
             return;
         }
-        Ui6Font face = HudLook.text();
+        Ui6Font face = font.face();
         text(font, x, y, face.fit(text, font.size(), maxWidth, HudLook.unit()), color);
     }
 
@@ -190,6 +211,11 @@ public final class HudUx {
         HudLook.image(canvas, texture, x, y, w, h, 0.0F, tint);
     }
 
+    /** A texture the old renderer loaded, in a box with rounded corners. */
+    public static void image(Texture texture, float x, float y, float w, float h, float radius, int tint) {
+        HudLook.image(canvas, texture, x, y, w, h, radius, tint);
+    }
+
     /** The old dark glow image stretched over the box, behind HUD text. */
     public static void darkGlow(float x, float y, float w, float h, int tint) {
         HudLook.image(canvas, GLOW, x, y, w, h, tint);
@@ -215,6 +241,12 @@ public final class HudUx {
 
     public static void round(float x, float y, float w, float h, float r, int color) {
         canvas.roundRect(x, y, w, h, r, color);
+    }
+
+    /** A rounded rectangle's outline of {@code thickness}, centred on its edge. */
+    public static void roundStroke(float x, float y, float w, float h, float r, float thickness, int color) {
+        float half = thickness / 2.0F;
+        canvas.roundRect(x - half, y - half, w + thickness, h + thickness, r + half, color & 0xFFFFFF, thickness, color);
     }
 
     /** A soft drop shadow under a rounded rectangle, {@code spread} wide and moved down by {@code dy}. */
@@ -331,6 +363,11 @@ public final class HudUx {
     /** A polyline with round joins and caps (pairs of x, y). */
     public static void polyline(float[] xy, float width, int color) {
         canvas.polyline(xy, width, 0.0F, 0.0F, color);
+    }
+
+    /** A polyline over the first {@code count} values of {@code xy} (a reused scratch array). */
+    public static void polyline(float[] xy, int count, float width, int color) {
+        polyline(count == xy.length ? xy : java.util.Arrays.copyOf(xy, count), width, color);
     }
 
     /** A filled convex polygon (pairs of x, y). */
