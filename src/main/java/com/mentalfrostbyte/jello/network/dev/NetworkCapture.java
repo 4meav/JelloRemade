@@ -7,6 +7,13 @@ import com.mentalfrostbyte.jello.cosmetics.Emote;
 import com.mentalfrostbyte.jello.cosmetics.EmotePlayer;
 import com.mentalfrostbyte.jello.cosmetics.WardrobeScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mentalfrostbyte.jello.hud.HudRegistry;
+import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.party.PartyHud;
+import com.mentalfrostbyte.jello.hud.party.PartyListOptions;
+import com.mentalfrostbyte.jello.hud.party.PartyListOptionsScreen;
+import com.mentalfrostbyte.jello.network.LegitServers;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
 import com.mentalfrostbyte.jello.network.NetModels;
 import com.mentalfrostbyte.jello.network.NetworkClient;
@@ -40,6 +47,10 @@ public final class NetworkCapture {
                         parent));
             }
 
+            return;
+        }
+
+        if (partyListCommand(mc, board)) {
             return;
         }
 
@@ -78,6 +89,74 @@ public final class NetworkCapture {
             }
             default -> mc.gui.setScreen(null);
         }
+    }
+
+    /**
+     * The party list and Jello Legit shots, keeping the scene: {@code net server <host>|none} (the world counts as that
+     * server), {@code net legit reset|allow|sample}, {@code net partyopts compact|expanded|nearest|party|reset},
+     * {@code net partyoptions} (the options card), {@code net gear} (the friends panel's gear), {@code net hudshow} (shows
+     * the list, which starts hidden in Legit). True when {@code board} was one of them.
+     */
+    private static boolean partyListCommand(Minecraft mc, String board) {
+        String[] words = board.trim().split("\\s+");
+        switch (words[0]) {
+            case "server" -> {
+                if (words.length < 2 || words[1].equals("none")) {
+                    System.clearProperty("jello.network.world");
+                } else {
+                    System.setProperty("jello.network.world", words[1]);
+                }
+            }
+            case "legit" -> {
+                NetModels.ServerRef here = NetworkClient.currentServer();
+                String what = words.length < 2 ? "" : words[1];
+                switch (what) {
+                    case "reset" -> {
+                        LegitServers.clear();
+                        NetworkEntry.forgetAsked();
+                    }
+                    case "allow" -> {
+                        if (here != null) {
+                            LegitServers.set(here.address(), true, LegitServers.How.SWITCH);
+                        }
+                    }
+                    case "sample" -> {
+                        long now = System.currentTimeMillis();
+                        LegitServers.put("hypixel.net", false, now - 26 * 3_600_000L, LegitServers.How.RULES);
+                        LegitServers.put("pinegrove.mc-host.net", false, now - 2 * 3_600_000L, LegitServers.How.NOT_NOW);
+                        LegitServers.put("bluecove-smp.net", true, now - 3 * 86_400_000L - 3_600_000L,
+                                LegitServers.How.SWITCH);
+                    }
+                    default -> {
+                    }
+                }
+            }
+            case "partyopts" -> {
+                String what = words.length < 2 ? "" : words[1];
+                switch (what) {
+                    case "compact" -> PartyListOptions.setCompact(true);
+                    case "expanded" -> PartyListOptions.setCompact(false);
+                    case "nearest" -> PartyListOptions.setNearestFirst(true);
+                    case "party" -> PartyListOptions.setNearestFirst(false);
+                    case "reset" -> PartyListOptions.reset();
+                    default -> {
+                    }
+                }
+            }
+            case "partyoptions" -> PartyListOptionsScreen.open(null);
+            case "gear" -> mc.gui.setScreen(new FriendsScreen().withSettingsOpen());
+            case "hudshow" -> {
+                SigmaHudElement element = HudRegistry.get(PartyHud.ID);
+                if (element != null) {
+                    HudLayoutStore.set(PartyHud.ID, HudLayoutStore.get(element).withShown(true));
+                }
+            }
+            default -> {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Client-side stand-ins, so what the other members wear has someone to be drawn on. */

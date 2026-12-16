@@ -344,7 +344,12 @@ public class Ui6HudEditorScreen extends Screen {
                 this.grabX = mouseX - hit.x;
                 this.grabY = mouseY - hit.y;
             }
-            case 1 -> this.toggleShown(hit);
+            case 1 -> {
+                // an element with an options card opens it; H still hides it
+                if (!hit.element.openOptions()) {
+                    this.toggleShown(hit);
+                }
+            }
             case 2 -> this.reset(hit.element);
             default -> {
             }

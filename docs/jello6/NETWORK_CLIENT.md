@@ -17,7 +17,7 @@ packages, the server, the protocol, logs and keybind ids keep the Network names.
   back to the hub on Escape (Skins and the Wardrobe through `NetworkEntry.reopenHubAfter`).
 - Before joining, Home is the Join step: the same four switches and `NetworkClient.join` as the welcome tour's page.
   Skins and the Wardrobe work without joining.
-- Jello Legit has Orbit too; its position switch stays off (no live positions, no shared pins), as below.
+- Jello Legit has Orbit too, with party positions allowed per server (below).
 
 Code: `jello/network/**` (client, screens, tags, toasts), `jello/hud/party/PartyHud`, `jello/cosmetics/RemoteCosmetics`,
 `mixin/network/`. Protocol: `network/PROTOCOL.md` (the server's lane).
@@ -49,10 +49,43 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
 
 - Presence: activity, and the server, dimension and player count when `showServer` is on. Nothing while appearing
   offline. Never coordinates.
-- Position: only to a party of two or more, only with `sharePosition`, never while appearing offline, never in a Jello
-  Legit profile, and not on the large servers in `ServerRules` unless turned on for that server.
+- Position: only to a party of two or more, only with `sharePosition`, never while appearing offline, and only where
+  `NetworkClient.positionAllowedHere()`: in Jello on every server except the large ones in `ServerRules` (unless
+  turned on for that server); in Jello Legit only on servers the player allowed (below).
 - Loadout and emotes: only with `showCosmetics`.
 - Non-Jello modes: nothing. Both client styles have the Network; the style only changes its look.
+
+## Jello Legit: party positions per server
+
+One switch per server, "Party positions here", covers both ways: the player's position, shared pins and pings, and
+seeing the party's (Atlas markers, compass, MiniMap 2, in-world tags, the list's distances). Off until allowed.
+`network/LegitServers` keeps it in `sigma5/config.json` as `"legitPartyServers"` (host to `allowed`, `at`, `how`),
+apart from Jello's `"networkPositionServers"`, plus `"legitPartyAsk"`.
+
+- Servers in `ServerRules`' list stay off in Legit with no override, and say why.
+- Where: the friends panel's gear (first row in Legit), the once-per-server ask ("Share party positions here?",
+  `Toasts.askPositions`, from `NetworkEntry` while in a party on an undecided server; Not now is remembered), and
+  Orbit > Privacy > Jello Legit (every server decided so far, and "Ask when I join a party on a new server").
+- Before a server is allowed, the party list shows names and online or away only, over "Positions off on this server".
+  Party members see "Position not shared", as for anyone who switched sharing off.
+- Singleplayer and LAN worlds have no address and are always on.
+
+## The party list
+
+`hud/party/PartyHud` ("Party list", id `network.party`): Expanded (252 x 26 header + 44 a row, board units) or
+Compact (190 wide, 28 a row, no header), and Compact by itself above five members. Rows: the leader's crown, a dot
+(green online, amber away, hollow offline), and Online / In view / In the Nether or End / Away · n min / Position not
+shared / Offline / On <server>, with the way and distance, an eye and the distance in view, or the dimension.
+
+- Away: the shared position has not moved for 5 minutes (`NetworkClient.awayMinutes`, worked out in the game).
+- In view: the Atlas markers report which party tags were on screen (`PartySource.onScreen`).
+- While the list is shown the compass strip leaves party heads out (`PartySource.compassHeads`) unless "Party on the
+  compass" is on; MiniMap 2 keeps them.
+- Options (`PartyListOptions`, `"partyList"` in `config.json`): Size, Order (Nearest first or Party order), Direction
+  arrows, Distances, Away and offline members, Party on the compass. The card (`PartyListOptionsScreen`) opens by
+  right-click in the HUD editor (`SigmaHudElement.openOptions`; H still hides) and from Orbit > Party.
+- A party of one shows "Just you so far"; no party hides it, and the HUD editor shows a dashed placeholder. In Jello
+  Legit it starts hidden.
 
 ## Marks over players
 
@@ -81,6 +114,9 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
 - Orbit's shots: `tests/visual/scenarios/orbit.txt` (every button state, hub pages, Join, Skins before joining, Legit):
   `net notjoined|signingin|offline|signedin|unread|invite|nomicrosoft|hub`, `net page <home|party|privacy|account|profile>`,
   `net skins`.
+- The party list and Legit shots: `party-list.txt` and `party-list-legit.txt`: `net partylist|partyrows|partyrest|partyone`,
+  `net partyopts compact|expanded|nearest|party|reset`, `net partyoptions`, `net gear`, `net hudshow`,
+  `net server <host>|none`, `net legit reset|allow|sample`, `net page legit`.
 - Shots: `tests/visual/new-client-run.sh tests/visual/scenarios/jello-network.txt 1920 1080 2 <out>` with
   `JAVA_TOOL_OPTIONS=-Djello.network.mock=true`. `jello-network-atlas.txt` shows the party on the Atlas and HUD.
 - A real service in singleplayer: `-Djello.network.world=<address>` makes the world count as that server, and the capture
