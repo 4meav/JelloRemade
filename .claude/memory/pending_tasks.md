@@ -94,5 +94,4 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Release cleanup: `ux/dev/SpotlightCapture` and `Ui6SpotlightScreen.devTimeScale`.
 
 ## Jello UI 6 port follow-ups (branch claude/j6-ui6-port-8dbdb6, 2026-12-16)
-- [ ] World-space geometry (ESP boxes, tracers, block overlays, spawn-proofing marks) stays on the compat world pass; switch it to UI 6 when the engine lane's world canvas is on main.
 - [ ] The Credits text (Base64 in `CreditsScreen`) still names Sigma; the player-facing brand is Jello. The user's call, it is attribution.
