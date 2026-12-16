@@ -1,0 +1,36 @@
+# The changelog on the first start after an update (lane j6-changelog): the welcome tour first, then the changelog by
+# itself, once. Run at 1920x1080 only: the clicks are screen pixels.
+mode jello
+mouse 0 0
+ui6 style 6
+ui6 glass clear
+changelog state update
+welcome start
+changelog start
+run 3000
+frames 2
+capture 1-tour-first
+# Skip the tour (Escape, then "Skip setup" in the dialog)
+ui6 key 41
+run 800
+mouse 949 603
+frames 2
+ui6 click
+run 4000
+frames 2
+capture 2-changelog-by-itself
+# Scroll one chapter, then leave with Escape: seen, no New dot, and it does not come back
+mouse 960 540
+frames 2
+ui6 wheel -1
+run 1500
+frames 2
+capture 3-scrolled
+ui6 key 41
+run 1500
+frames 2
+capture 4-main-menu-after
+run 4000
+frames 2
+capture 5-still-main-menu
+quit

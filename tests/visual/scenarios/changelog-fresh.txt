@@ -1,0 +1,20 @@
+# A new install (lane j6-changelog): the welcome tour, and no changelog after it. 1920x1080 only.
+mode jello
+mouse 0 0
+ui6 style 6
+ui6 glass clear
+changelog state fresh
+welcome start
+changelog start
+run 3000
+frames 2
+capture 1-tour
+ui6 key 41
+run 800
+mouse 949 603
+frames 2
+ui6 click
+run 5000
+frames 2
+capture 2-main-menu-no-changelog
+quit

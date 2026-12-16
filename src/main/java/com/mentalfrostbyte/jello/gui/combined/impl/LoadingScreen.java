@@ -137,30 +137,14 @@ public class LoadingScreen extends LoadingOverlay {
         GuiUx.image(var6, var7, var4, var5, sigmaLogo, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), bgOpacity));
         float var9 = Math.min(1.0F, var1 * 1.02F);
         int barY = var7 + var5 + 80;
-        if (GuiUx.six()) {
-            bar6(var6, barY, var4, var9, bgOpacity);
-        } else {
-            if (bgOpacity == 1.0F) {
-                GuiUx.round(var6, barY, var4, 20.0F, 10.0F, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.3F * bgOpacity));
-                GuiUx.round(var6 + 1, barY + 1, var4 - 2, 18.0F, 9.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), bgOpacity));
-            }
-
-            GuiUx.round(var6 + 2, barY + 2, (int)((float)(var4 - 4) * var9), 16.0F, 8.0F,
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.9F * bgOpacity));
+        // The splash is the original in both styles (user, 2026-12-16): only the wordmark changed.
+        if (bgOpacity == 1.0F) {
+            GuiUx.round(var6, barY, var4, 20.0F, 10.0F, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.3F * bgOpacity));
+            GuiUx.round(var6 + 1, barY + 1, var4 - 2, 18.0F, 9.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), bgOpacity));
         }
+
+        GuiUx.round(var6 + 2, barY + 2, (int)((float)(var4 - 4) * var9), 16.0F, 8.0F,
+                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.9F * bgOpacity));
         GL11.glPopMatrix();
-    }
-
-    /** Jello 6's progress bar: a thinner track with the accent filling it over its own glow, centred on the old bar. */
-    private static void bar6(float x, float y, float width, float progress, float opacity) {
-        float top = y + 6.0F;
-        float height = 8.0F;
-        float filled = Math.max(height, width * progress);
-        int accent = GuiUx.accent();
-        GuiUx.round(x, top, width, height, height / 2.0F, GuiUx.alpha(0xFFFFFF, 0.18F * opacity));
-        if (progress > 0.0F) {
-            GuiUx.draw(c -> c.glow(x, top, filled, height, height / 2.0F, 14.0F, GuiUx.alpha(accent, 0.6F * opacity)));
-            GuiUx.round(x, top, filled, height, height / 2.0F, GuiUx.alpha(accent, opacity));
-        }
     }
 }

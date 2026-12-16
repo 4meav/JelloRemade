@@ -1,0 +1,26 @@
+# The changelog asked for (lane j6-changelog): the launch flag on a start that has seen it, the main menu's New dot
+# before, and Jello settings > About's "Show what's new again". 1920x1080 only.
+mode jello
+mouse 0 0
+ui6 style 6
+ui6 glass clear
+changelog state seen 5.1.0
+run 1500
+frames 2
+capture 1-new-dot
+changelog state seen 6.0.0
+run 1500
+frames 2
+capture 2-no-dot
+changelog flag
+changelog start
+run 3000
+frames 2
+capture 3-flag-opens-it
+ui6 key 41
+run 1500
+welcome about
+run 2000
+frames 2
+capture 4-about
+quit
