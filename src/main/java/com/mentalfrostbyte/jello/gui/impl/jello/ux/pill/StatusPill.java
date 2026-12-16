@@ -23,7 +23,12 @@ import com.mentalfrostbyte.jello.pathing.PathListener;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.schematic.BuildProgress;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.ShadowStyle;
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import org.jspecify.annotations.Nullable;
 import org.newdawn.slick.opengl.Texture;
 
@@ -42,7 +47,8 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  *   <li>the music mini player with live spectrum bars (click it, chat open, for Now Playing);</li>
  *   <li>short event popups from {@link #post} (module toggles and totem pops are posted by lane UX itself).</li>
  * </ul>
- * Hidden when idle; the HUD editor shows a preview. Size and content changes run on springs.
+ * Hidden when idle; the HUD editor shows a preview. Size and content changes run on springs. Drawn on UI 6 ({@code HudCanvas},
+ * window pixels), following the style switch: Jello 5 is the dark pill, Jello 6 the dark glass one.
  */
 public final class StatusPill implements SigmaHudElement {
     public static final String ID = "ux.status-pill";
@@ -312,7 +318,7 @@ public final class StatusPill implements SigmaHudElement {
         if (p == null) {
             return 200;
         }
-        float w = Math.max(UxRender.width(UxRender.LIGHT18, p.title()), p.detail() == null ? 0 : UxRender.width(UxRender.LIGHT14, p.detail()));
+        float w = Math.max(width(p.title(), 18), p.detail() == null ? 0 : width(p.detail(), 14));
         return Math.max(200, Math.min(MAX_W - 10, w + pad + 22));
     }
 
@@ -384,22 +390,28 @@ public final class StatusPill implements SigmaHudElement {
         float x = (MAX_W - w) / 2.0F;
         float r = Math.min(h / 2.0F, 24);
         float scale = 0.92F + 0.08F * a;
-        com.mentalfrostbyte.compat.gl.GL11.glPushMatrix();
-        com.mentalfrostbyte.compat.gl.GL11.glTranslatef(MAX_W / 2.0F, 0, 0);
-        com.mentalfrostbyte.compat.gl.GL11.glScalef(scale, scale, 1);
-        com.mentalfrostbyte.compat.gl.GL11.glTranslatef(-MAX_W / 2.0F, 0, 0);
-        UxRender.shadow(x, 0, w, h, r, 16, 4, 0.22F * a);
-        UxRender.round(x, 0, w, h, r, alpha(UxRender.DARK, 0.94F * a));
-
         this.rememberRect(x, w, h);
         float f = Math.max(0, Math.min(1, this.fade.get()));
-        UxRender.clip(x, 0, w, h);
-        if (f < 1 && this.prevKind != Kind.NONE) {
-            this.drawContent(this.prevKind, this.prevPopup, x, w, h, a * (1 - f) * (1 - f));
-        }
-        this.drawContent(this.kind, popupShown, x, w, h, a * f);
-        UxRender.unclip();
-        com.mentalfrostbyte.compat.gl.GL11.glPopMatrix();
+        HudCanvas.draw(c -> {
+            c.scaleAbout(scale, MAX_W / 2.0F, 0.0F);
+            if (HudLook.six()) {
+                c.push();
+                c.opacity(a);
+                c.glass(x, 0, w, h, r, Ui6Tokens.glass("dark"));
+                c.pop();
+            } else {
+                c.shadow(x, 0, w, h, r, new ShadowStyle(0.0F, 4.0F, 16.0F, 0.0F, alpha(0xFF000000, 0.22F * a)));
+                c.roundRect(x, 0, w, h, r, alpha(UxRender.DARK, 0.94F * a));
+            }
+
+            c.push();
+            c.clip(x, 0, w, h);
+            if (f < 1 && this.prevKind != Kind.NONE) {
+                this.drawContent(c, this.prevKind, this.prevPopup, x, w, h, a * (1 - f) * (1 - f));
+            }
+            this.drawContent(c, this.kind, popupShown, x, w, h, a * f);
+            c.pop();
+        });
     }
 
     private void rememberRect(float x, float w, float h) {
@@ -425,42 +437,42 @@ public final class StatusPill implements SigmaHudElement {
                 this.drawY + this.pillH * s};
     }
 
-    private void drawContent(Kind kind, Popup p, float x, float w, float h, float a) {
+    private void drawContent(Ui6Canvas c, Kind kind, Popup p, float x, float w, float h, float a) {
         if (a < 0.01F) {
             return;
         }
         switch (kind) {
-            case POPUP -> this.drawPopup(p, x, w, h, a);
-            case RESULT -> this.drawPopup(resultPopup(), x, w, h, a);
-            case PATH -> this.drawPath(x, w, h, a);
-            case MUSIC -> this.drawMusic(x, w, h, a, false);
-            case PREVIEW -> this.drawMusic(x, w, h, a, true);
-            case CHAIN -> this.drawChain(x, w, h, a);
-            case COUNTDOWN -> this.drawCountdown(x, w, h, a);
-            case TRIGGER -> this.drawTrigger(x, w, h, a);
+            case POPUP -> this.drawPopup(c, p, x, w, h, a);
+            case RESULT -> this.drawPopup(c, resultPopup(), x, w, h, a);
+            case PATH -> this.drawPath(c, x, w, h, a);
+            case MUSIC -> this.drawMusic(c, x, w, h, a, false);
+            case PREVIEW -> this.drawMusic(c, x, w, h, a, true);
+            case CHAIN -> this.drawChain(c, x, w, h, a);
+            case COUNTDOWN -> this.drawCountdown(c, x, w, h, a);
+            case TRIGGER -> this.drawTrigger(c, x, w, h, a);
             case NONE -> {
             }
         }
     }
 
-    private void drawPopup(Popup p, float x, float w, float h, float a) {
+    private void drawPopup(Ui6Canvas c, Popup p, float x, float w, float h, float a) {
         if (p == null) {
             return;
         }
         float cy = h / 2.0F;
-        UxRender.circle(x + 24, cy, 15, alpha(p.color(), 0.22F * a));
-        p.icon().draw(x + 24, cy, 16, alpha(UxRender.mix(p.color(), UxRender.WHITE, 0.35F), a));
+        c.circle(x + 24, cy, 15, alpha(p.color(), 0.22F * a));
+        p.icon().draw(c, x + 24, cy, 16, alpha(UxRender.mix(p.color(), UxRender.WHITE, 0.35F), a));
         float tx = x + 48;
         int maxW = (int) (w - 48 - 18);
         if (p.detail() == null || p.detail().isEmpty()) {
-            UxRender.textFit(UxRender.LIGHT18, tx, cy - UxRender.height(UxRender.LIGHT18) / 2.0F, p.title(), maxW, alpha(UxRender.WHITE, a));
+            fit(c, 18, tx, cy - height(18) / 2.0F, p.title(), maxW, alpha(UxRender.WHITE, a));
         } else {
-            UxRender.textFit(UxRender.LIGHT18, tx, cy - 17, p.title(), maxW, alpha(UxRender.WHITE, a));
-            UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, p.detail(), maxW, alpha(UxRender.WHITE, 0.6F * a));
+            fit(c, 18, tx, cy - 17, p.title(), maxW, alpha(UxRender.WHITE, a));
+            fit(c, 14, tx, cy + 2, p.detail(), maxW, alpha(UxRender.WHITE, 0.6F * a));
         }
     }
 
-    private void drawPath(float x, float w, float h, float a) {
+    private void drawPath(Ui6Canvas c, float x, float w, float h, float a) {
         PathStatus s = PathingService.get().status();
         float cy = h / 2.0F;
         float ringX = x + 36;
@@ -469,19 +481,19 @@ public final class StatusPill implements SigmaHudElement {
         boolean job = W2Services.isJob(s);
         BuildProgress build = job ? W2Services.buildProgress() : null;
         int ringColor = paused ? UxRender.ORANGE : UxRender.ACCENT;
-        UxRender.arc(ringX, cy, 20, 3.5F, 0, 360, alpha(UxRender.WHITE, 0.14F * a));
+        arc(c, ringX, cy, 20, 3.5F, 0, 360, alpha(UxRender.WHITE, 0.14F * a));
         float progress = build != null ? build.fraction() : s.progress();
         if (progress < 0 || s.state() == PathStatus.State.PLANNING) {
             float start = (SigmaClock.millis() % 1400L) / 1400.0F * 360.0F;
-            UxRender.arc(ringX, cy, 20, 3.5F, start, start + 80, alpha(ringColor, a));
+            arc(c, ringX, cy, 20, 3.5F, start, start + 80, alpha(ringColor, a));
         } else if (progress > 0) {
-            UxRender.arc(ringX, cy, 20, 3.5F, 0, 360 * Math.min(1, progress), alpha(ringColor, a));
+            arc(c, ringX, cy, 20, 3.5F, 0, 360 * Math.min(1, progress), alpha(ringColor, a));
         }
         if (build != null && !paused) {
-            UxRender.textCentered(UxRender.LIGHT12, ringX, cy - UxRender.height(UxRender.LIGHT12) / 2.0F,
+            centred(c, 12, ringX, cy - height(12) / 2.0F,
                     Math.round(progress * 100) + "%", alpha(UxRender.WHITE, 0.9F * a));
         } else {
-            (paused ? UxIcons.PAUSE : UxIcons.GO).draw(ringX, cy, 15, alpha(UxRender.WHITE, 0.9F * a));
+            (paused ? UxIcons.PAUSE : UxIcons.GO).draw(c, ringX, cy, 15, alpha(UxRender.WHITE, 0.9F * a));
         }
 
         float tx = x + 68;
@@ -503,65 +515,65 @@ public final class StatusPill implements SigmaHudElement {
                 detail = detail == null ? ChainRunner.get().progressLabel() : detail + "  ·  " + ChainRunner.get().progressLabel();
             }
             if (detail == null) {
-                UxRender.textFit(UxRender.LIGHT18, tx, cy - UxRender.height(UxRender.LIGHT18) / 2.0F, head, maxW, alpha(UxRender.WHITE, a));
+                fit(c, 18, tx, cy - height(18) / 2.0F, head, maxW, alpha(UxRender.WHITE, a));
             } else {
-                UxRender.textFit(UxRender.LIGHT18, tx, cy - 19, head, maxW, alpha(UxRender.WHITE, a));
-                UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, detail, maxW, alpha(UxRender.WHITE, 0.7F * a));
+                fit(c, 18, tx, cy - 19, head, maxW, alpha(UxRender.WHITE, a));
+                fit(c, 14, tx, cy + 2, detail, maxW, alpha(UxRender.WHITE, 0.7F * a));
             }
         } else {
-            this.drawGotoLine(s, tx, cy, head, maxW, a);
+            this.drawGotoLine(c, s, tx, cy, head, maxW, a);
             if (ChainRunner.get().isRunning()) {
                 String step = ChainRunner.get().progressLabel();
-                UxRender.text(UxRender.LIGHT14, tx + maxW - UxRender.width(UxRender.LIGHT14, step), cy + 2, step, alpha(UxRender.WHITE, 0.5F * a));
+                text(c, 14, tx + maxW - width(step, 14), cy + 2, step, alpha(UxRender.WHITE, 0.5F * a));
             }
         }
 
         float bx = x + w - 16 - 32;
-        this.button(bx, cy, UxIcons.STOP, UxRender.RED, a);
-        this.button(bx - 40, cy, paused ? UxIcons.PLAY : UxIcons.PAUSE, UxRender.WHITE, a);
+        this.button(c, bx, cy, UxIcons.STOP, UxRender.RED, a);
+        this.button(c, bx - 40, cy, paused ? UxIcons.PLAY : UxIcons.PAUSE, UxRender.WHITE, a);
     }
 
     /** A goto's two lines: "Going to X", then distance and ETA. */
-    private void drawGotoLine(PathStatus s, float tx, float cy, String head, int maxW, float a) {
-        UxRender.textFit(UxRender.LIGHT18, tx, cy - 19, head, maxW, alpha(UxRender.WHITE, a));
+    private void drawGotoLine(Ui6Canvas c, PathStatus s, float tx, float cy, String head, int maxW, float a) {
+        fit(c, 18, tx, cy - 19, head, maxW, alpha(UxRender.WHITE, a));
         String dist = s.distance() >= 0 ? W2Services.formatDistance(s.distance()) : "-";
         String eta = s.etaTicks() >= 0 ? W2Services.formatEta(s.etaTicks()) : "-";
         float lx = tx;
-        UxIcons.WAYPOINT.draw(lx + 6, cy + 11, 12, alpha(UxRender.WHITE, 0.55F * a));
+        UxIcons.WAYPOINT.draw(c, lx + 6, cy + 11, 12, alpha(UxRender.WHITE, 0.55F * a));
         lx += 16;
-        UxRender.tabular(UxRender.LIGHT14, lx, cy + 2, dist, alpha(UxRender.WHITE, 0.7F * a));
-        lx += Math.max(64, UxRender.tabularWidth(UxRender.LIGHT14, dist) + 14);
-        UxIcons.CLOCK.draw(lx + 6, cy + 11, 12, alpha(UxRender.WHITE, 0.55F * a));
+        text(c, 14, lx, cy + 2, dist, alpha(UxRender.WHITE, 0.7F * a));
+        lx += Math.max(64, width(dist, 14) + 14);
+        UxIcons.CLOCK.draw(c, lx + 6, cy + 11, 12, alpha(UxRender.WHITE, 0.55F * a));
         lx += 16;
-        UxRender.tabular(UxRender.LIGHT14, lx, cy + 2, eta, alpha(UxRender.WHITE, 0.7F * a));
+        text(c, 14, lx, cy + 2, eta, alpha(UxRender.WHITE, 0.7F * a));
     }
 
     /** A chain between Baritone jobs: waiting, or about to start the next step. */
-    private void drawChain(float x, float w, float h, float a) {
+    private void drawChain(Ui6Canvas c, float x, float w, float h, float a) {
         ChainRunner chain = ChainRunner.get();
         float cy = h / 2.0F;
         float ringX = x + 34;
-        UxRender.arc(ringX, cy, 18, 3.5F, 0, 360, alpha(UxRender.WHITE, 0.14F * a));
+        arc(c, ringX, cy, 18, 3.5F, 0, 360, alpha(UxRender.WHITE, 0.14F * a));
         float progress = chain.stepFraction();
         if (progress >= 0) {
-            UxRender.arc(ringX, cy, 18, 3.5F, 0, 360 * progress, alpha(UxRender.ACCENT, a));
-            UxIcons.CLOCK.draw(ringX, cy, 14, alpha(UxRender.WHITE, 0.9F * a));
+            arc(c, ringX, cy, 18, 3.5F, 0, 360 * progress, alpha(UxRender.ACCENT, a));
+            UxIcons.CLOCK.draw(c, ringX, cy, 14, alpha(UxRender.WHITE, 0.9F * a));
         } else {
             float start = (SigmaClock.millis() % 1400L) / 1400.0F * 360.0F;
-            UxRender.arc(ringX, cy, 18, 3.5F, start, start + 80, alpha(UxRender.ACCENT, a));
-            UxIcons.GO.draw(ringX, cy, 13, alpha(UxRender.WHITE, 0.9F * a));
+            arc(c, ringX, cy, 18, 3.5F, start, start + 80, alpha(UxRender.ACCENT, a));
+            UxIcons.GO.draw(c, ringX, cy, 13, alpha(UxRender.WHITE, 0.9F * a));
         }
         float tx = x + 64;
         int maxW = (int) (w - 64 - 16 - 40);
         ChainRunner.Slot next = chain.next();
         String detail = chain.progressLabel() + (next != null ? "  ·  then " + lower(next.phrase()) : "");
-        UxRender.textFit(UxRender.LIGHT18, tx, cy - 18, chain.stepTitle(), maxW, alpha(UxRender.WHITE, a));
-        UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, detail, maxW, alpha(UxRender.WHITE, 0.6F * a));
-        this.button(x + w - 16 - 32, cy, UxIcons.STOP, UxRender.RED, a);
+        fit(c, 18, tx, cy - 18, chain.stepTitle(), maxW, alpha(UxRender.WHITE, a));
+        fit(c, 14, tx, cy + 2, detail, maxW, alpha(UxRender.WHITE, 0.6F * a));
+        this.button(c, x + w - 16 - 32, cy, UxIcons.STOP, UxRender.RED, a);
     }
 
     /** A routine started on its own: "Inventory full  ·  running Unload", its steps, and Stop. */
-    private void drawTrigger(float x, float w, float h, float a) {
+    private void drawTrigger(Ui6Canvas c, float x, float w, float h, float a) {
         ChainRunner chain = ChainRunner.get();
         String reason = chain.triggerReason();
         if (reason == null) {
@@ -570,59 +582,59 @@ public final class StatusPill implements SigmaHudElement {
         float cy = h / 2.0F;
         ChainTrigger.Kind kind = chain.triggerKind();
         int color = kind == ChainTrigger.Kind.HEALTH_BELOW ? UxRender.RED : UxRender.ACCENT;
-        UxRender.circle(x + 30, cy, 17, alpha(color, 0.25F * a));
-        (kind != null ? kind.icon() : UxIcons.PLAY).draw(x + 30, cy, 16, alpha(UxRender.mix(color, UxRender.WHITE, 0.35F), a));
+        c.circle(x + 30, cy, 17, alpha(color, 0.25F * a));
+        (kind != null ? kind.icon() : UxIcons.PLAY).draw(c, x + 30, cy, 16, alpha(UxRender.mix(color, UxRender.WHITE, 0.35F), a));
         float tx = x + 58;
         int maxW = (int) (w - 58 - 16 - 40);
         String name = chain.name() != null ? chain.name() : "a routine";
         java.util.List<com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainStep> steps = new java.util.ArrayList<>();
         chain.slots().forEach(slot -> steps.add(slot.step));
-        UxRender.textFit(UxRender.LIGHT18, tx, cy - 18, reason + "  ·  running " + name, maxW, alpha(UxRender.WHITE, a));
-        UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, Routines.sentence(steps), maxW, alpha(UxRender.WHITE, 0.6F * a));
-        this.button(x + w - 16 - 32, cy, UxIcons.STOP, UxRender.RED, a);
+        fit(c, 18, tx, cy - 18, reason + "  ·  running " + name, maxW, alpha(UxRender.WHITE, a));
+        fit(c, 14, tx, cy + 2, Routines.sentence(steps), maxW, alpha(UxRender.WHITE, 0.6F * a));
+        this.button(c, x + w - 16 - 32, cy, UxIcons.STOP, UxRender.RED, a);
     }
 
     /** "Disconnecting in 4…" with a draining ring and Cancel. */
-    private void drawCountdown(float x, float w, float h, float a) {
+    private void drawCountdown(Ui6Canvas c, float x, float w, float h, float a) {
         ChainRunner chain = ChainRunner.get();
         float cy = h / 2.0F;
         float ringX = x + 36;
         float left = chain.countdownFraction();
-        UxRender.arc(ringX, cy, 20, 3.5F, 0, 360, alpha(UxRender.WHITE, 0.14F * a));
-        UxRender.arc(ringX, cy, 20, 3.5F, 0, 360 * left, alpha(UxRender.mix(UxRender.RED, UxRender.ORANGE, left), a));
+        arc(c, ringX, cy, 20, 3.5F, 0, 360, alpha(UxRender.WHITE, 0.14F * a));
+        arc(c, ringX, cy, 20, 3.5F, 0, 360 * left, alpha(UxRender.mix(UxRender.RED, UxRender.ORANGE, left), a));
         String number = String.valueOf(chain.countdownLeft());
-        UxRender.textCentered(UxRender.LIGHT20, ringX, cy - UxRender.height(UxRender.LIGHT20) / 2.0F, number, alpha(UxRender.WHITE, a));
-        float cancelW = UxRender.width(UxRender.LIGHT14, "Cancel") + 30;
+        centred(c, 20, ringX, cy - height(20) / 2.0F, number, alpha(UxRender.WHITE, a));
+        float cancelW = width("Cancel", 14) + 30;
         float bx = x + w - 16 - cancelW;
         float tx = x + 68;
         int maxW = (int) (bx - tx - 10);
-        UxRender.textFit(UxRender.LIGHT18, tx, cy - 19, chain.countdownTitle(), maxW, alpha(UxRender.WHITE, a));
-        UxRender.textFit(UxRender.LIGHT14, tx, cy + 2, "Move or press Cancel to stay", maxW, alpha(UxRender.WHITE, 0.6F * a));
+        fit(c, 18, tx, cy - 19, chain.countdownTitle(), maxW, alpha(UxRender.WHITE, a));
+        fit(c, 14, tx, cy + 2, "Move or press Cancel to stay", maxW, alpha(UxRender.WHITE, 0.6F * a));
         boolean hover = this.hover(bx, cy - 15, cancelW, 30);
-        UxRender.round(bx, cy - 15, cancelW, 30, 15, alpha(UxRender.WHITE, (hover ? 1.0F : 0.92F) * a));
-        UxRender.textCentered(UxRender.LIGHT14, bx + cancelW / 2, cy - UxRender.height(UxRender.LIGHT14) / 2.0F, "Cancel", alpha(UxRender.DARK, a));
+        c.roundRect(bx, cy - 15, cancelW, 30, 15, alpha(UxRender.WHITE, (hover ? 1.0F : 0.92F) * a));
+        centred(c, 14, bx + cancelW / 2, cy - height(14) / 2.0F, "Cancel", alpha(UxRender.DARK, a));
     }
 
     private static String lower(String text) {
         return text.isEmpty() ? text : Character.toLowerCase(text.charAt(0)) + text.substring(1);
     }
 
-    private void button(float x, float cy, UxIcons icon, int color, float a) {
+    private void button(Ui6Canvas c, float x, float cy, UxIcons icon, int color, float a) {
         boolean hover = this.hover(x, cy - 16, 32, 32);
-        UxRender.circle(x + 16, cy, 16, alpha(UxRender.WHITE, (hover ? 0.22F : 0.12F) * a));
-        icon.draw(x + 16, cy, 13, alpha(color, a));
+        c.circle(x + 16, cy, 16, alpha(UxRender.WHITE, (hover ? 0.22F : 0.12F) * a));
+        icon.draw(c, x + 16, cy, 13, alpha(color, a));
     }
 
-    private void drawMusic(float x, float w, float h, float a, boolean preview) {
+    private void drawMusic(Ui6Canvas c, float x, float w, float h, float a, boolean preview) {
         NowPlayingSource src = NowPlayingSource.get();
         float cy = h / 2.0F;
         float art = h - 14;
         Texture texture = preview ? null : src.artwork();
         if (texture != null) {
-            RenderUtil.drawImage(x + 9, 7, art, art, texture, alpha(UxRender.WHITE, a));
+            HudLook.image(c, texture, x + 9, 7, art, art, HudLook.six() ? 8.0F : 0.0F, alpha(UxRender.WHITE, a));
         } else {
-            UxRender.round(x + 9, 7, art, art, 8, alpha(UxRender.ACCENT, 0.3F * a));
-            UxIcons.MUSIC.draw(x + 9 + art / 2, cy, art * 0.55F, alpha(UxRender.WHITE, a));
+            c.roundRect(x + 9, 7, art, art, 8, alpha(UxRender.ACCENT, 0.3F * a));
+            UxIcons.MUSIC.draw(c, x + 9 + art / 2, cy, art * 0.55F, alpha(UxRender.WHITE, a));
         }
         float tx = x + 9 + art + 10;
         float barsW = BARS * 5;
@@ -630,10 +642,10 @@ public final class StatusPill implements SigmaHudElement {
         String title = preview ? "Status pill" : src.title();
         String artist = preview ? "Paths, music and events show here" : src.artist();
         if (artist.isEmpty()) {
-            UxRender.textFit(UxRender.LIGHT14, tx, cy - 9, title, maxW, alpha(UxRender.WHITE, a));
+            fit(c, 14, tx, cy - 9, title, maxW, alpha(UxRender.WHITE, a));
         } else {
-            UxRender.textFit(UxRender.LIGHT14, tx, cy - 16, title, maxW, alpha(UxRender.WHITE, a));
-            UxRender.textFit(UxRender.LIGHT12, tx, cy + 1, artist, maxW, alpha(UxRender.WHITE, 0.55F * a));
+            fit(c, 14, tx, cy - 16, title, maxW, alpha(UxRender.WHITE, a));
+            fit(c, 12, tx, cy + 1, artist, maxW, alpha(UxRender.WHITE, 0.55F * a));
         }
         boolean live = !preview && src.spectrum(this.bands);
         long t = SigmaClock.millis();
@@ -647,8 +659,34 @@ public final class StatusPill implements SigmaHudElement {
             this.shown[i] = target > this.shown[i] ? target : this.shown[i] * 0.88F + target * 0.12F;
             float bh = 4 + this.shown[i] * (h - 22);
             float bx = x + w - 18 - barsW + i * 5;
-            UxRender.round(bx, cy - bh / 2, 3, bh, 1.5F, alpha(UxRender.mix(UxRender.ACCENT, UxRender.WHITE, (float) i / BARS * 0.6F), a));
+            c.roundRect(bx, cy - bh / 2, 3, bh, 1.5F, alpha(UxRender.mix(UxRender.ACCENT, UxRender.WHITE, (float) i / BARS * 0.6F), a));
         }
+    }
+
+    private static void fit(Ui6Canvas c, float size, float x, float y, String text, int maxWidth, int color) {
+        Ui6Font font = HudLook.text();
+        c.text(font, font.fit(text, size, maxWidth, HudLook.unit()), x, y, size, color);
+    }
+
+    private static void text(Ui6Canvas c, float size, float x, float y, String text, int color) {
+        c.text(HudLook.text(), text, x, y, size, color);
+    }
+
+    private static void centred(Ui6Canvas c, float size, float x, float y, String text, int color) {
+        c.text(HudLook.text(), text, x, y, size, color, Ui6Canvas.Align.CENTER);
+    }
+
+    private static float width(String text, float size) {
+        return HudLook.text().width(text, size, HudLook.unit());
+    }
+
+    private static float height(float size) {
+        return HudLook.text().lineHeight(size, HudLook.unit());
+    }
+
+    /** A stroke centred on {@code radius}, from and to angles clockwise from 12 o'clock. */
+    private static void arc(Ui6Canvas c, float cx, float cy, float radius, float thickness, float from, float to, int color) {
+        c.arc(cx, cy, radius + thickness / 2.0F, thickness, from, to - from, color);
     }
 
     // =====================================================================================================
@@ -701,7 +739,7 @@ public final class StatusPill implements SigmaHudElement {
             return true;
         }
         if (this.kind == Kind.COUNTDOWN) {
-            float cancelW = UxRender.width(UxRender.LIGHT14, "Cancel") + 30;
+            float cancelW = width("Cancel", 14) + 30;
             if (this.hover(this.pillX + this.pillW - 16 - cancelW, this.pillH / 2.0F - 15, cancelW, 30)) {
                 ChainRunner.get().cancelCountdown();
             }

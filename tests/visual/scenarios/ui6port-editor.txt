@@ -1,0 +1,43 @@
+# UI 6 port, P3 (docs/jello6/PORT_UI6.md row 23): the HUD editor with the module stack and the extra elements, a
+# hovered element and a selected one. Run at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+enable TabGUI
+enable ActiveMods
+enable KeyStrokes
+enable Compass
+enable Coords
+enable Info HUD
+enable AutoRespawn
+hud show sigma.armor
+hud show sigma.inventory
+sleep-real 3000
+run 9000
+hud editor
+sleep-real 1000
+run 3000
+frames 2
+capture editor
+hud ids
+# Over the KeyStrokes block: hover, then a click selects it.
+mouse 75 290
+run 800
+frames 2
+capture editor_hover
+click
+run 800
+frames 2
+capture editor_selected
+mouse 960 540
+open none
+hud reset
+quit

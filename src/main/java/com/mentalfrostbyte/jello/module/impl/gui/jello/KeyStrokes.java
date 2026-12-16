@@ -1,23 +1,24 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
-import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
-import com.mentalfrostbyte.jello.hud.HudBlur;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.mixin.hud.KeyMappingAccessor;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -35,7 +36,8 @@ import java.util.Iterator;
  *       upstream method already did this).</li>
  *   <li>HUD-editor placement wrapper; the block is 150 x 150 (upstream reserved 160 of yOffset).</li>
  * </ul>
- * The blur path uses {@code GuiManager.getGuiBlur()} (not the HQ flag), as upstream did.
+ * The blur path uses {@code GuiManager.getGuiBlur()} (not the HQ flag), as upstream did. Drawn on UI 6 in window
+ * units, following the style switch.
  */
 public class KeyStrokes extends Module {
     public int xBase = 10;
@@ -73,129 +75,102 @@ public class KeyStrokes extends Module {
         if (this.isEnabled() && mc.player != null) {
             if (!HudState.isDebugOpen()) {
                 if (!HudState.isHudHidden() && this.hudElement.isShown()) {
-                    this.yBase = event.getYOffset();
-                    boolean moved = this.hudElement.track(this.xBase, this.yBase, 2 * 51 + 48, 2 * 51 + 48);
+                    int stackY = event.getYOffset();
+                    this.yBase = stackY;
+                    boolean moved = this.hudElement.track(this.xBase, stackY, 2 * 51 + 48, 2 * 51 + 48);
                     this.hudElement.pushPlacement();
-                    if (GuiManager.get().getGuiBlur()) {
-                        for (Keystroke keystroke : Keystroke.values()) {
-                            KeyPosition topLeftKey = keystroke.getTopLeftPosition();
-                            KeyPosition bottomRightKey = keystroke.getBottomRightPosition();
-                            // This scissor and drawBlur take screen coordinates (outside the matrix): map through the editor's move and size.
-                            int bx = this.hudElement.screenX(this.xBase + topLeftKey.x);
-                            int by = this.hudElement.screenY(this.yBase + topLeftKey.y);
-                            int bw = this.hudElement.screenLen(bottomRightKey.x);
-                            int bh = this.hudElement.screenLen(bottomRightKey.y);
-                            RenderUtil.drawBlurredBackground(bx, by, bx + bw, by + bh);
-                            BlurEngine.drawBlur(bx, by, bw, bh);
-                            HudBlur.endBlur();
-                            RenderUtil.restoreScissor();
-                        }
-                    }
-
-                    for (Keystroke keystroke : Keystroke.values()) {
-                        KeyPosition topLeftKey = keystroke.getTopLeftPosition();
-                        KeyPosition bottomRightKey = keystroke.getBottomRightPosition();
-                        float topLeftOpacityMul = 1.0F;
-                        float bottomRightOpacityMul = 1.0F;
-                        if (GuiManager.get().getGuiBlur()) {
-                            bottomRightOpacityMul = 0.5F;
-                            topLeftOpacityMul = 0.5F;
-                        }
-
-                        String keyName = RenderUtil.getKeyName(keyCode(keystroke.getKeyBinding()));
-                        if (keystroke.getKeyBinding() != mc.options.keyAttack) {
-                            if (keystroke.getKeyBinding() == mc.options.keyUse) {
-                                keyName = "R";
-                            }
-                        } else {
-                            keyName = "L";
-                        }
-
-                        if (keystroke.getKeyBinding().isDown()) {
-                            RenderUtil.drawRoundedRect(
-                                    (float) (this.xBase + topLeftKey.x),
-                                    (float) (this.yBase + topLeftKey.y),
-                                    (float) (this.xBase + topLeftKey.x + bottomRightKey.x),
-                                    (float) (this.yBase + topLeftKey.y + bottomRightKey.y),
-                                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F * topLeftOpacityMul)
-                            );
-                        } else {
-                            RenderUtil.drawRoundedRect(
-                                    (float) (this.xBase + topLeftKey.x),
-                                    (float) (this.yBase + topLeftKey.y),
-                                    (float) (this.xBase + topLeftKey.x + bottomRightKey.x),
-                                    (float) (this.yBase + topLeftKey.y + bottomRightKey.y),
-                                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F * topLeftOpacityMul)
-                            );
-                        }
-
-                        RenderUtil.drawRoundedRect(
-                                (float) (this.xBase + topLeftKey.x),
-                                (float) (this.yBase + topLeftKey.y),
-                                (float) bottomRightKey.x,
-                                (float) bottomRightKey.y,
-                                10.0F,
-                                0.75F * bottomRightOpacityMul
-                        );
-                        RenderUtil.drawString(
-                                ResourceRegistry.JelloLightFont18,
-                                (float) (this.xBase + topLeftKey.x + (bottomRightKey.x - ResourceRegistry.JelloLightFont18.getWidth(keyName)) / 2),
-                                (float) (this.yBase + topLeftKey.y + 12),
-                                keyName,
-                                ClientColors.LIGHT_GREYISH_BLUE.getColor()
-                        );
-                    }
-
-                    Iterator<KeyAnimationData> iter = this.animations.iterator();
-
-                    while (iter.hasNext()) {
-                        KeyAnimationData animationData = iter.next();
-                        Keystroke keyStroke = animationData.keyStroke;
-                        KeyPosition topLeftPosition = keyStroke.getTopLeftPosition();
-                        KeyPosition bottomRightPosition = keyStroke.getBottomRightPosition();
-                        RenderUtil.drawBlurredBackground(
-                                this.xBase + topLeftPosition.x,
-                                this.yBase + topLeftPosition.y,
-                                this.xBase + topLeftPosition.x + bottomRightPosition.x,
-                                this.yBase + topLeftPosition.y + bottomRightPosition.y
-                        );
-                        float maxAnimPercent = 0.7F;
-                        int duplicates = 0;
-
-                        for (KeyAnimationData animationData1 : this.animations) {
-                            if (animationData1.keyStroke.equals(keyStroke)) {
-                                duplicates++;
-                            }
-                        }
-
-                        if (keyStroke.getKeyBinding().isDown() && animationData.animation.calcPercent() >= maxAnimPercent && duplicates < 2) {
-                            animationData.animation.updateStartTime(maxAnimPercent);
-                        }
-
-                        float animPercent = animationData.animation.calcPercent();
-                        float alpha = (1.0F - animPercent * (0.5F + animPercent * 0.5F)) * 0.8F;
-                        int color = RenderUtil2.applyAlpha(-5658199, alpha);
-                        if (GuiManager.get().getGuiBlur()) {
-                            color = RenderUtil2.applyAlpha(-1, alpha);
-                        }
-
-                        RenderUtil.drawFilledArc(
-                                (float) (this.xBase + topLeftPosition.x + bottomRightPosition.x / 2),
-                                (float) (this.yBase + topLeftPosition.y + bottomRightPosition.y / 2),
-                                (float) (bottomRightPosition.x - 4) * animPercent + 4.0F,
-                                color
-                        );
-                        RenderUtil.restoreScissor();
-                        if (animationData.animation.calcPercent() == 1.0F) {
-                            iter.remove();
-                        }
-                    }
-
+                    HudCanvas.draw(this::draw);
                     this.hudElement.popPlacement();
                     if (!moved) {
                         event.addOffset(160);
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * The keys and their press ripples. Jello 5: the old square keys, blurred with "GUI blur" on; Jello 6:
+     * glass keys that fill with the accent while held and flash on release.
+     */
+    private void draw(Ui6Canvas c) {
+        boolean six = HudLook.six();
+        boolean blur = GuiManager.get().getGuiBlur();
+        for (Keystroke keystroke : Keystroke.values()) {
+            KeyPosition topLeftKey = keystroke.getTopLeftPosition();
+            KeyPosition bottomRightKey = keystroke.getBottomRightPosition();
+            int x = this.xBase + topLeftKey.x;
+            int y = this.yBase + topLeftKey.y;
+            int width = bottomRightKey.x;
+            int height = bottomRightKey.y;
+
+            String keyName = RenderUtil.getKeyName(keyCode(keystroke.getKeyBinding()));
+            if (keystroke.getKeyBinding() != mc.options.keyAttack) {
+                if (keystroke.getKeyBinding() == mc.options.keyUse) {
+                    keyName = "R";
+                }
+            } else {
+                keyName = "L";
+            }
+
+            boolean down = keystroke.getKeyBinding().isDown();
+            if (six) {
+                HudLook.card(c, x, y, width, height);
+                if (down) {
+                    c.roundRect(x, y, width, height, HudLook.cardRadius(height), HudLook.alpha(Ui6Theme.accent(), 0.85F));
+                }
+            } else {
+                float opacity = blur ? 0.5F : 1.0F;
+                if (blur) {
+                    c.glass(x, y, width, height, 0.0F, HudLook.HQ_PANEL);
+                }
+                c.rect(x, y, width, height, RenderUtil2.applyAlpha(
+                        (down ? ClientColors.LIGHT_GREYISH_BLUE : ClientColors.DEEP_TEAL).getColor(), 0.5F * opacity));
+                HudLook.softShadow(c, x, y, width, height, 10.0F, 0.75F * opacity);
+            }
+
+            Ui6Font font = HudLook.text();
+            c.text(font, keyName, x + (width - (int) font.width(keyName, 18, HudLook.unit())) / 2, y + 12, 18,
+                    HudLook.color("keystrokes.text", 0xFFFEFEFE, 0xFFFFFFFF));
+        }
+
+        Iterator<KeyAnimationData> iter = this.animations.iterator();
+
+        while (iter.hasNext()) {
+            KeyAnimationData animationData = iter.next();
+            Keystroke keyStroke = animationData.keyStroke;
+            KeyPosition topLeftPosition = keyStroke.getTopLeftPosition();
+            KeyPosition bottomRightPosition = keyStroke.getBottomRightPosition();
+            int x = this.xBase + topLeftPosition.x;
+            int y = this.yBase + topLeftPosition.y;
+            float maxAnimPercent = 0.7F;
+            int duplicates = 0;
+
+            for (KeyAnimationData animationData1 : this.animations) {
+                if (animationData1.keyStroke.equals(keyStroke)) {
+                    duplicates++;
+                }
+            }
+
+            if (keyStroke.getKeyBinding().isDown() && animationData.animation.calcPercent() >= maxAnimPercent && duplicates < 2) {
+                animationData.animation.updateStartTime(maxAnimPercent);
+            }
+
+            float animPercent = animationData.animation.calcPercent();
+            float alpha = (1.0F - animPercent * (0.5F + animPercent * 0.5F)) * 0.8F;
+            if (six) {
+                c.roundRect(x, y, bottomRightPosition.x, bottomRightPosition.y, HudLook.cardRadius(bottomRightPosition.y),
+                        HudLook.alpha(0xFFFFFF, alpha * 0.4F));
+            } else {
+                c.push();
+                c.clip(x, y, bottomRightPosition.x, bottomRightPosition.y);
+                c.circle(x + bottomRightPosition.x / 2, y + bottomRightPosition.y / 2,
+                        (float) (bottomRightPosition.x - 4) * animPercent + 3.0F,
+                        RenderUtil2.applyAlpha(blur ? -1 : -5658199, alpha));
+                c.pop();
+            }
+            if (animationData.animation.calcPercent() == 1.0F) {
+                iter.remove();
             }
         }
     }

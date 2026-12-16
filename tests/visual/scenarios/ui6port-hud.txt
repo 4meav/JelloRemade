@@ -1,0 +1,96 @@
+# UI 6 port, P1 (docs/jello6/PORT_UI6.md rows 1-10): HUD frame and module stack, TabGUI, ActiveMods, KeyStrokes,
+# Compass, Info HUD with its player model, server info, notifications, status pill.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ui6port-hud.txt 1920 1080 2 <out>
+# "backdrop true" puts the fixed photo behind the HUD, so shadows and translucency show and no world pixels remain.
+mode jello
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+enable TabGUI
+enable ActiveMods
+enable KeyStrokes
+enable Compass
+enable Coords
+enable Info HUD
+enable ServerInfo HUD
+enable AutoRespawn
+enable ChatCleaner
+enable NoHurtCam
+sleep-real 3000
+run 9000
+frames 2
+capture stack_all
+
+# Armour and a held item for the Info HUD.
+cmd /item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=120]
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate
+cmd /item replace entity @s armor.legs with minecraft:golden_leggings[minecraft:damage=90]
+cmd /item replace entity @s armor.feet with minecraft:leather_boots
+cmd /item replace entity @s weapon.mainhand with minecraft:diamond_sword[minecraft:damage=400]
+sleep-real 2000
+clear-chat
+run 2000
+frames 2
+capture infohud_armour
+
+# TabGUI: open the second category, then close it again.
+gamekey down
+gamekey right
+run 1500
+frames 2
+capture tabgui_open
+gamekey down
+run 800
+frames 2
+capture tabgui_second_row
+gamekey left
+run 1500
+
+# KeyStrokes press ripples (W, A, space).
+gamekey 87
+gamekey 65
+gamekey 32
+run 120
+frames 2
+capture keystrokes_press
+run 2000
+
+# Notifications: one while sliding in, one settled, three stacked.
+mark
+notify Capture|Notification body text
+at 120
+frames 2
+capture notify_sliding
+at 1500
+frames 2
+capture notify_one
+notify Second|Another notification with a longer body text
+notify Third|Short
+run 900
+frames 2
+capture notify_three
+run 9000
+
+# Status pill popup (the pill takes the popup on the next frame and springs in while the clock runs).
+pill Module enabled|KillAura
+run 800
+frames 2
+capture pill
+run 6000
+
+# ActiveMods while a row is animating in.
+enable Fullbright
+run 100
+frames 2
+capture activemods_anim
+run 4000
+frames 2
+capture activemods_settled
+quit
