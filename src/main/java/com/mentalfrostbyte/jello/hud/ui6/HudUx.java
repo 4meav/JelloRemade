@@ -444,9 +444,45 @@ public final class HudUx {
 
     /** A filled convex polygon (pairs of x, y). */
     public static void convex(float[] xy, int color) {
+        if (color >>> 24 < 128) {
+            rows(xy, color);
+            return;
+        }
+
         // a fan of triangles, grown a little so no seam shows between them
         for (int i = 2; i + 3 < xy.length; i += 2) {
             canvas.triangle(xy[0], xy[1], xy[i], xy[i + 1], xy[i + 2], xy[i + 3], 0.3F, color);
+        }
+    }
+
+    /** A faint convex shape, one pixel row at a time: the fan's overlapping triangles would tint twice along each seam. */
+    private static void rows(float[] xy, int color) {
+        float top = Float.MAX_VALUE;
+        float bottom = -Float.MAX_VALUE;
+        for (int i = 1; i < xy.length; i += 2) {
+            top = Math.min(top, xy[i]);
+            bottom = Math.max(bottom, xy[i]);
+        }
+
+        float step = 1.0F / Math.max(0.5F, SigmaFrame.scaleFactor);
+        for (float y = (float) Math.floor(top / step) * step; y < bottom; y += step) {
+            float middle = y + step / 2.0F;
+            float left = Float.MAX_VALUE;
+            float right = -Float.MAX_VALUE;
+            for (int i = 0; i + 1 < xy.length; i += 2) {
+                int next = (i + 2) % xy.length;
+                float y0 = xy[i + 1];
+                float y1 = xy[next + 1];
+                if (y0 <= middle != y1 <= middle) {
+                    float x = xy[i] + (xy[next] - xy[i]) * (middle - y0) / (y1 - y0);
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                }
+            }
+
+            if (right > left) {
+                canvas.rect(left, y, right - left, step, color);
+            }
         }
     }
 
