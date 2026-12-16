@@ -128,6 +128,10 @@ public final class PlayerTags {
         return emote.emote().loops() || seconds < emote.emote().seconds ? emote.emote() : null;
     }
 
+    /** The hover card's rows, in the board's order. */
+    private static final CosmeticCategory[] CARD_ROWS = {CosmeticCategory.WINGS, CosmeticCategory.CAPES,
+            CosmeticCategory.HATS, CosmeticCategory.HALOS, CosmeticCategory.PETS};
+
     /** True when the middle of the screen is on the player's body. */
     private static boolean underCrosshair(Projection screen, AbstractClientPlayer player, float partial) {
         Vec3 feet = player.getPosition(partial);
@@ -153,8 +157,13 @@ public final class PlayerTags {
         float nameWidth = NetStyle.line(c, NetStyle.medium(), name, left + 14.0F, top + 22.0F, 14.0F, NetStyle.onDark());
         NetStyle.userChip(c, left + 22.0F + nameWidth, top + 12.0F, NetStyle.onDark(0.16F), NetStyle.onDark());
         float row = top + 47.0F;
-        for (Map.Entry<CosmeticCategory, Cosmetic> entry : worn.entrySet()) {
-            String kind = switch (entry.getKey()) {
+        for (CosmeticCategory category : CARD_ROWS) {
+            Cosmetic cosmetic = worn.get(category);
+            if (cosmetic == null) {
+                continue;
+            }
+
+            String kind = switch (category) {
                 case CAPES -> "Cape";
                 case WINGS -> "Wings";
                 case HATS -> "Hat";
@@ -163,7 +172,7 @@ public final class PlayerTags {
                 case EMOTES -> "Emote";
             };
             NetStyle.line(c, NetStyle.body(), kind, left + 14.0F, row, 13.0F, NetStyle.onDark(0.82F));
-            NetStyle.line(c, NetStyle.medium(), entry.getValue().name(), left + width - 14.0F, row, 13.0F, NetStyle.onDark(),
+            NetStyle.line(c, NetStyle.medium(), cosmetic.name(), left + width - 14.0F, row, 13.0F, NetStyle.onDark(),
                     Ui6Canvas.Align.RIGHT);
             row += 24.0F;
         }

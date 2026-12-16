@@ -25,6 +25,7 @@ import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jspecify.annotations.Nullable;
@@ -268,7 +269,7 @@ public final class NetworkMock {
     }
 
     /** A client-side player {@code ahead} blocks in front and {@code right} to the side, facing turned by {@code turn}. */
-    private static void puppet(Minecraft mc, UserRef user, double ahead, double right, float turn) {
+    public static void puppet(Minecraft mc, UserRef user, double ahead, double right, float turn) {
         if (mc.player == null || mc.level == null) {
             return;
         }
@@ -278,7 +279,13 @@ public final class NetworkMock {
         double x = mc.player.getX() - Math.sin(yaw) * ahead - Math.cos(yaw) * right;
         double z = mc.player.getZ() + Math.cos(yaw) * ahead - Math.sin(yaw) * right;
         double y = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
-        RemotePlayer puppet = new RemotePlayer(mc.level, new GameProfile(user.uuid(), user.name()));
+        RemotePlayer puppet = new RemotePlayer(mc.level, new GameProfile(user.uuid(), user.name())) {
+            // a real player's cape and outer skin layers are on; a client-made one has them all off
+            @Override
+            public boolean isModelPartShown(PlayerModelPart part) {
+                return true;
+            }
+        };
         puppet.setId(-7300 - PUPPETS.size());
         float body = facing + turn;
         puppet.snapTo(x, y, z, body, 0.0F);
