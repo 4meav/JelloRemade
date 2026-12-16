@@ -1,5 +1,5 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-//! Jello Launcher: native app. `jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|shots|updates> <out.png> [--size 1280x800]`
+//! Jello Launcher: native app. `jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync> <out.png> [--size 1280x800]`
 //! renders a screen off-screen to a PNG.
 mod assets;
 mod backend;
@@ -11,6 +11,7 @@ mod devmock;
 mod icons;
 mod launcher;
 mod mojang;
+mod network;
 mod screens;
 mod shell;
 mod skin_view;
@@ -22,9 +23,10 @@ use anyhow::{Context, Result, bail};
 use jello_ui::{Config, Key, Platform, SnapEvent};
 use launcher::{Launcher, Screen};
 
-const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|shots|updates] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs] [--demo name] [--autoupdate]
-jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|shots|updates> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
+const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync] [--timing] [--platform windows|mac] [--autoplay] [--autokill secs] [--demo name] [--autoupdate]
+jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
   extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right|esc|escape  --wait secs  --drop file.png  --drag x0,y0,x1,y1
+  JELLO_NETWORK_MOCK=1 fills the Jello Network screens and Media with sample data (=join: not joined yet).
   --demo update-available|update-current|update-checking|update-downloading|update-downloaded|update-error|update-download-error (Updates screen state)";
 
 fn xy(v: &str) -> Result<(f32, f32)> {
@@ -71,7 +73,7 @@ fn main() -> Result<()> {
             // development: Force quit the game this many seconds after it started
             "--autokill" => autokill = Some(val()?.parse()?),
             "--screen" => {
-                start = Screen::parse(&val()?).context("--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|shots|updates")?;
+                start = Screen::parse(&val()?).context("--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync")?;
                 screen_given = true;
             }
             // development: one Mojang skin lookup, printed, then exit (this is the only way a lookup runs outside the dialog)

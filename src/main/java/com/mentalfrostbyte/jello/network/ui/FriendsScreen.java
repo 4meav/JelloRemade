@@ -1,0 +1,788 @@
+package com.mentalfrostbyte.jello.network.ui;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.network.NetModels.Friend;
+import com.mentalfrostbyte.jello.network.NetModels.FriendRequest;
+import com.mentalfrostbyte.jello.network.NetModels.Message;
+import com.mentalfrostbyte.jello.network.NetModels.Party;
+import com.mentalfrostbyte.jello.network.NetModels.ServerRef;
+import com.mentalfrostbyte.jello.network.NetModels.State;
+import com.mentalfrostbyte.jello.network.NetworkClient;
+import com.mentalfrostbyte.jello.network.NetworkEntry;
+import com.mentalfrostbyte.jello.network.ServerRules;
+import com.mentalfrostbyte.jello.ui6.Ui6Color;
+import com.mentalfrostbyte.jello.ui6.Ui6Theme;
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
+import com.mentalfrostbyte.jello.ui6.layout.Ui6Rect;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Controls;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Dialog;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Icon;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6List;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Palette;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Scroll;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextField;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets.ButtonKind;
+import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/**
+ * The friends sidebar on J (board "network-Friends"): my card and the key hints on the left, the list on the right, with
+ * search, the In game / Online / Offline groups, messages, adding a friend, and "Appear offline".
+ */
+public final class FriendsScreen extends NetScreen {
+    private static final float PANEL_WIDTH = 420.0F;
+    private static final float ROW = 52.0F;
+    private static final float GROUP = 28.0F;
+
+    private enum View {
+        LIST, THREAD, ADD
+    }
+
+    /** A line of the list. */
+    private sealed interface Item {
+        default float height() {
+            return ROW + 2.0F;
+        }
+    }
+
+    private record Group(String title) implements Item {
+        @Override
+        public float height() {
+            return GROUP + 2.0F;
+        }
+    }
+
+    private record FriendItem(Friend friend) implements Item {
+    }
+
+    private record RequestItem(FriendRequest request) implements Item {
+    }
+
+    private record LocalItem(String name) implements Item {
+    }
+
+    private record Note(String first, String second) implements Item {
+    }
+
+    private final NetworkClient client = NetworkClient.get();
+    private final Ui6TextModel search = new Ui6TextModel().maxLength(32);
+    private final Ui6TextModel message = new Ui6TextModel().maxLength(500);
+    private final Ui6TextModel newName = new Ui6TextModel().maxLength(16);
+
+    private View view = View.LIST;
+    private @Nullable UUID partner;
+    private boolean settingsOpen;
+    private @Nullable String confirm;
+    /** What the dialog asked last, for while it animates away. */
+    private String asked = "";
+    private int threadSize = -1;
+
+    public FriendsScreen() {
+        super("Jello Friends", 800.0F, 480.0F);
+    }
+
+    /** The sidebar with one friend's messages open. */
+    public static FriendsScreen openThread(UUID uuid) {
+        FriendsScreen screen = new FriendsScreen();
+        screen.showThread(uuid);
+        return screen;
+    }
+
+    public void showThread(UUID uuid) {
+        this.view = View.THREAD;
+        this.partner = uuid;
+        this.threadSize = -1;
+        this.confirm = null;
+        this.message.setText("");
+        this.client.openThread(uuid);
+    }
+
+    public void showAdd() {
+        this.view = View.ADD;
+        this.newName.setText("");
+        kit().input.focus("add.name");
+    }
+
+    private void send() {
+        if (this.partner != null) {
+            this.client.sendMessage(this.partner, this.message.text());
+            this.message.setText("");
+        }
+    }
+
+    private void add() {
+        this.client.addFriend(this.newName.text());
+        this.newName.setText("");
+    }
+
+    /** Keeps the toasts off the sidebar, from the UI 6 engine's hook of the same name (36ebb469) on. */
+    protected float toastInsetRight() {
+        return 24.0F + PANEL_WIDTH;
+    }
+
+    @Override
+    protected boolean back() {
+        if (this.settingsOpen || this.confirm != null) {
+            this.settingsOpen = false;
+            this.confirm = null;
+            return true;
+        }
+
+        if (this.view != View.LIST) {
+            this.view = View.LIST;
+            this.client.closeThread();
+            return true;
+        }
+
+        return false;
+    }
+
+    @Override
+    public void removed() {
+        this.client.closeThread();
+        super.removed();
+    }
+
+    @Override
+    protected void paint(NetStyle.Ui ui, float width, float height) {
+        Ui6Canvas c = ui.c();
+        // The world behind, blurred and a little darker.
+        c.glass(0.0F, 0.0F, width, height, 0.0F, NetStyle.backdrop(false));
+        drawMyCard(ui);
+        drawHints(c, height);
+
+        float x = width - 24.0F - PANEL_WIDTH;
+        float y = 24.0F;
+        float h = height - 48.0F;
+        c.shadow(x, y, PANEL_WIDTH, h, NetStyle.cardRadius(), NetStyle.panelShadow());
+        c.roundRect(x, y, PANEL_WIDTH, h, NetStyle.cardRadius(), Ui6Color.withAlpha(NetStyle.white(), 0.95F));
+        ui.widget("panel", x, y, PANEL_WIDTH, h);
+        switch (this.view) {
+            case LIST -> drawList(ui, x, y, h);
+            case THREAD -> drawThread(ui, x, y, h);
+            case ADD -> drawAdd(ui, x, y, h);
+        }
+
+        drawConfirm();
+    }
+
+    // ------------------------------------------------------------------------------------------------ left side
+
+    private void drawMyCard(NetStyle.Ui ui) {
+        Ui6Canvas c = ui.c();
+        boolean on = this.client.status() != NetworkClient.Status.OFF;
+        c.glass(24.0F, 24.0F, 300.0F, 100.0F, NetStyle.toastRadius(), NetStyle.darkGlass());
+        UUID self = Minecraft.getInstance().getUser().getProfileId();
+        String name = Minecraft.getInstance().getUser().getName();
+        if (this.client.me() != null) {
+            self = this.client.me().uuid();
+            name = this.client.me().name();
+        }
+
+        Avatars.draw(c, self, 38.0F, 38.0F, 42.0F, NetStyle.avatarRadius(42.0F), -1);
+        State state = !on || this.client.choices().appearOffline() ? State.OFFLINE
+                : Minecraft.getInstance().level == null ? State.ONLINE : State.IN_GAME;
+        NetStyle.statusDot(c, 76.0F, 76.0F, 13.0F, state, NetStyle.darkTint(0.9F));
+        NetStyle.line(c, NetStyle.medium(), name, 92.0F, 49.0F, 16.0F, NetStyle.onDark());
+        NetStyle.line(c, NetStyle.body(), NetStyle.body().fit(myPlace(), 13.0F, 218.0F), 92.0F, 69.0F, 13.0F,
+                NetStyle.onDark(0.82F));
+
+        NetStyle.line(c, NetStyle.body(), "Party", 38.0F, 101.0F, 13.0F, NetStyle.onDark(0.82F));
+        Party party = this.client.party();
+        if (party == null) {
+            NetStyle.line(c, NetStyle.body(), on ? "None · invite from the list" : "Join Jello Network first", 310.0F,
+                    101.0F, 13.0F, NetStyle.onDark(), Ui6Canvas.Align.RIGHT);
+            return;
+        }
+
+        NetStyle.line(c, NetStyle.body(), party.members().size() + " of 8", 254.0F, 101.0F, 13.0F, NetStyle.onDark(),
+                Ui6Canvas.Align.RIGHT);
+        if (Ui6Widgets.button(kit(), "party.leave", "Leave", 262.0F, 90.0F, 50.0F, 22.0F, ButtonKind.GLASS)) {
+            this.client.leaveParty();
+        }
+    }
+
+    private static String myPlace() {
+        String fixed = NetworkClient.get().selfPlace();
+        if (fixed != null) {
+            return fixed;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return "In the main menu";
+        }
+
+        ServerRef server = NetworkClient.currentServer();
+        String where = server == null ? "Singleplayer" : server.name();
+        return where + " · " + Describe.dimension(mc.level.dimension().identifier().toString());
+    }
+
+    private void drawHints(Ui6Canvas c, float height) {
+        float y = height - 24.0F - 44.0F;
+        Ui6Font font = NetStyle.body();
+        String key = NetworkEntry.friendsKeyLabel();
+        float width = 10.0F + capWidth(key) + 10.0F + NetStyle.width(font, "Friends", 13.0F) + 10.0F + 1.0F + 10.0F
+                + capWidth("Esc") + 10.0F + NetStyle.width(font, "Close", 13.0F) + 16.0F;
+        c.glass(24.0F, y, width, 44.0F, NetStyle.chipRadius(44.0F), NetStyle.darkGlass());
+        kit().setPalette(Ui6Palette.glass());
+        float x = 34.0F;
+        x += Ui6Widgets.keycap(kit(), key, x, y + 22.0F) + 10.0F;
+        x += NetStyle.line(c, font, "Friends", x, y + 22.0F, 13.0F, NetStyle.onDark()) + 10.0F;
+        c.rect(x, y + 13.0F, 1.0F, 18.0F, NetStyle.onDark(0.3F));
+        x += 11.0F;
+        x += Ui6Widgets.keycap(kit(), "Esc", x, y + 22.0F) + 10.0F;
+        NetStyle.line(c, font, "Close", x, y + 22.0F, 13.0F, NetStyle.onDark());
+        kit().setPalette(Ui6Palette.light());
+    }
+
+    /** The width {@link Ui6Widgets#keycap} will take, to size the pill under it first. */
+    private float capWidth(String key) {
+        return Math.max(Ui6Tokens.size("keycapHeight"),
+                kit().textWidth(Ui6Context.medium(), key, Ui6Tokens.type("small").size()) + 12.0F);
+    }
+
+    // ------------------------------------------------------------------------------------------------ the list
+
+    private void drawList(NetStyle.Ui ui, float x, float y, float h) {
+        Ui6Canvas c = ui.c();
+        List<Friend> friends = this.client.friends();
+        boolean joined = this.client.status() != NetworkClient.Status.OFF;
+        long online = friends.stream().filter(friend -> friend.presence().state() != State.OFFLINE).count();
+        long inGame = friends.stream().filter(friend -> friend.presence().state() == State.IN_GAME).count();
+
+        NetStyle.line(c, NetStyle.body(), "Friends", x + 22.0F, y + 36.0F, 28.0F, NetStyle.text());
+        String summary = joined ? online + " online · " + inGame + " in game" : "On this computer";
+        NetStyle.line(c, NetStyle.body(), summary, x + 22.0F, y + 64.0F, 14.0F, NetStyle.sub());
+        if (joined) {
+            if (NetStyle.iconButton(kit(), "header.add", x + PANEL_WIDTH - 108.0F, y + 18.0F, 40.0F, NetIcons.USER_PLUS,
+                    18.0F, ButtonKind.TONAL, NetStyle.text())) {
+                showAdd();
+                return;
+            }
+
+            if (NetStyle.iconButton(kit(), "header.settings", x + PANEL_WIDTH - 60.0F, y + 18.0F, 40.0F, NetIcons.GEAR,
+                    18.0F, ButtonKind.TONAL, NetStyle.text())) {
+                this.settingsOpen = !this.settingsOpen;
+            }
+        }
+
+        if (Ui6TextField.draw(kit(), "search", this.search, x + 22.0F, y + 84.0F, PANEL_WIDTH - 44.0F, 38.0F,
+                "Search friends", Ui6Icon.SEARCH)) {
+            Ui6Scroll.of(kit(), "friends.list").scrollTo(0.0F);
+        }
+
+        float top = y + 128.0F;
+        float bottom = y + h - 56.0F;
+        drawItems(ui, items(friends, joined), x, top, bottom - top);
+        if (this.settingsOpen) {
+            drawSettings(ui, x + PANEL_WIDTH - 312.0F, y + 66.0F);
+        }
+
+        drawFooter(ui, x, y + h - 56.0F, joined);
+    }
+
+    private List<Item> items(List<Friend> friends, boolean joined) {
+        String query = this.search.text().trim().toLowerCase(Locale.ROOT);
+        List<Item> items = new ArrayList<>();
+        if (!joined) {
+            items.add(new Note("Join Jello Network in the launcher to see who is", "online, party up and message friends."));
+        }
+
+        List<FriendRequest> requests = this.client.incoming();
+        if (!requests.isEmpty() && query.isEmpty()) {
+            items.add(new Group("REQUESTS · " + requests.size()));
+            requests.forEach(request -> items.add(new RequestItem(request)));
+        }
+
+        addGroup(items, "IN GAME", friends, State.IN_GAME, query);
+        addGroup(items, "ONLINE", friends, State.ONLINE, query);
+        addGroup(items, "OFFLINE", friends, State.OFFLINE, query);
+
+        // The names added with .friend or middle click keep working without the Network.
+        Set<String> network = friends.stream().map(friend -> friend.name().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+        List<String> local = Client.getInstance().friendManager.getFriends().stream()
+                .filter(name -> !network.contains(name) && name.contains(query)).toList();
+        if (!local.isEmpty()) {
+            items.add(new Group("ON THIS COMPUTER · " + local.size()));
+            local.forEach(name -> items.add(new LocalItem(name)));
+        }
+
+        if (items.isEmpty()) {
+            items.add(query.isEmpty() ? new Note("No friends yet.", "Add one by their Minecraft name.")
+                    : new Note("Nobody matches.", ""));
+        }
+
+        return items;
+    }
+
+    private static void addGroup(List<Item> items, String title, List<Friend> friends, State state, String query) {
+        List<Friend> group = friends.stream().filter(friend -> friend.presence().state() == state
+                && friend.name().toLowerCase(Locale.ROOT).contains(query)).toList();
+        if (!group.isEmpty()) {
+            items.add(new Group(title + " · " + group.size()));
+            group.forEach(friend -> items.add(new FriendItem(friend)));
+        }
+    }
+
+    private void drawItems(NetStyle.Ui ui, List<Item> items, float x, float top, float height) {
+        float content = 6.0F;
+        for (Item item : items) {
+            content += item.height();
+        }
+
+        Ui6Scroll scroll = Ui6Scroll.of(kit(), "friends.list");
+        float y = top + 6.0F - scroll.begin(kit(), "friends.list", x, top, PANEL_WIDTH, height, content);
+        for (Item item : items) {
+            if (y + item.height() > top && y < top + height) {
+                drawItem(ui, item, x + 12.0F, y, PANEL_WIDTH - 24.0F);
+            }
+
+            y += item.height();
+        }
+
+        scroll.end(kit());
+    }
+
+    private void drawItem(NetStyle.Ui ui, Item item, float x, float y, float w) {
+        Ui6Canvas c = ui.c();
+        switch (item) {
+            case Group group -> {
+                float text = NetStyle.line(c, NetStyle.medium(), group.title(), x + 10.0F, y + GROUP / 2.0F, 12.0F,
+                        NetStyle.sub());
+                c.rect(x + 18.0F + text, y + GROUP / 2.0F, w - text - 28.0F, 1.0F, NetStyle.divider());
+            }
+            case FriendItem row -> drawFriend(ui, row.friend(), x, y, w);
+            case RequestItem row -> drawRequest(ui, row.request(), x, y, w);
+            case LocalItem row -> drawLocal(ui, row.name(), x, y, w);
+            case Note note -> {
+                NetStyle.line(c, NetStyle.body(), note.first(), x + 10.0F, y + 18.0F, 14.0F, NetStyle.sub());
+                NetStyle.line(c, NetStyle.body(), note.second(), x + 10.0F, y + 37.0F, 14.0F, NetStyle.sub());
+            }
+        }
+    }
+
+    /** The row's highlight; returns the colour behind the avatar's status dot. */
+    private int rowBackground(Object id, float x, float y, float w, boolean hovered) {
+        Ui6List.highlight(kit(), id, new Ui6Rect(x, y, w, ROW), hovered, false);
+        if (!hovered) {
+            return NetStyle.white();
+        }
+
+        int selected = kit().palette().selected();
+        return Ui6Color.lerp(NetStyle.white(), selected | 0xFF000000, Ui6Color.alpha(selected) / 255.0F);
+    }
+
+    private void drawFriend(NetStyle.Ui ui, Friend friend, float x, float y, float w) {
+        Ui6Canvas c = ui.c();
+        String key = "friend." + friend.uuid();
+        Ui6Input.State row = ui.widget(key, x, y, w, ROW);
+        boolean inside = pointerX() >= x && pointerX() < x + w && pointerY() >= y && pointerY() < y + ROW;
+        int behind = rowBackground(key, x, y, w, inside);
+        State state = friend.presence().state();
+        Avatars.draw(c, friend.uuid(), x + 10.0F, y + 7.0F, 38.0F, NetStyle.avatarRadius(38.0F), state == State.OFFLINE ? NetStyle.onDark(0.78F) : -1);
+        NetStyle.statusDot(c, x + 45.0F, y + 42.0F, 11.0F, state, behind);
+
+        ServerRef server = friend.presence().server();
+        Double distance = this.client.distanceTo(friend.uuid());
+        ServerRef here = NetworkClient.currentServer();
+        boolean joinable = state == State.IN_GAME && server != null && !server.address().isEmpty() && distance == null
+                && (here == null || Minecraft.getInstance().level == null
+                || !here.address().equalsIgnoreCase(server.address()));
+
+        float right = x + w - 10.0F;
+        float buttonY = y + 9.0F;
+        if (distance != null) {
+            float width = Ui6Widgets.buttonWidth(kit(), Ui6Icon.CHAT, "Message", 34.0F);
+            right -= width;
+            if (Ui6Widgets.button(kit(), key + ".message", Ui6Icon.CHAT, "Message", right, buttonY, width, 34.0F,
+                    ButtonKind.TONAL)) {
+                showThread(friend.uuid());
+            }
+
+            unreadMark(c, friend, right + width - 3.0F, buttonY + 3.0F);
+        } else {
+            right -= 34.0F;
+            if (Ui6Widgets.button(kit(), key + ".message", Ui6Icon.CHAT, "", right, buttonY, 34.0F, 34.0F,
+                    ButtonKind.TONAL)) {
+                showThread(friend.uuid());
+            }
+
+            unreadMark(c, friend, right + 31.0F, buttonY + 3.0F);
+            right -= 8.0F;
+            if (joinable) {
+                float width = Ui6Widgets.buttonWidth(kit(), null, "Join", 34.0F);
+                right -= width;
+                if (Ui6Widgets.button(kit(), key + ".join", "Join", right, buttonY, width, 34.0F, ButtonKind.PRIMARY)) {
+                    this.client.connect(server);
+                }
+            } else if (state != State.OFFLINE) {
+                float width = Ui6Widgets.buttonWidth(kit(), null, "Invite", 34.0F);
+                right -= width;
+                if (Ui6Widgets.button(kit(), key + ".invite", "Invite", right, buttonY, width, 34.0F, ButtonKind.SECONDARY)) {
+                    this.client.invite(friend);
+                }
+            }
+        }
+
+        float textWidth = right - (x + 60.0F) - 8.0F;
+        NetStyle.line(c, NetStyle.medium(), NetStyle.medium().fit(friend.name(), 16.0F, textWidth), x + 60.0F, y + 17.0F,
+                16.0F, NetStyle.text());
+        String status = distance != null && server != null ? server.name() + " · " + Describe.distance(distance)
+                + " from you" : Describe.place(friend.presence());
+        NetStyle.line(c, NetStyle.body(), NetStyle.body().fit(status, 13.0F, textWidth), x + 60.0F, y + 35.5F, 13.0F,
+                NetStyle.sub());
+        if (row.clicked()) {
+            this.minecraft.gui.setScreen(new ProfileScreen(friend.uuid(), this));
+        }
+    }
+
+    private static void unreadMark(Ui6Canvas c, Friend friend, float x, float y) {
+        if (friend.unread() > 0) {
+            c.circle(x, y, 6.0F, NetStyle.white());
+            c.circle(x, y, 4.5F, NetStyle.primary());
+        }
+    }
+
+    private void drawRequest(NetStyle.Ui ui, FriendRequest request, float x, float y, float w) {
+        Ui6Canvas c = ui.c();
+        Avatars.draw(c, request.from().uuid(), x + 10.0F, y + 7.0F, 38.0F, NetStyle.avatarRadius(38.0F), -1);
+        NetStyle.line(c, NetStyle.medium(), request.from().name(), x + 60.0F, y + 17.0F, 16.0F, NetStyle.text());
+        NetStyle.line(c, NetStyle.body(), "Wants to be your friend", x + 60.0F, y + 35.5F, 13.0F, NetStyle.sub());
+        if (NetStyle.iconButton(kit(), "request.no." + request.id(), x + w - 44.0F, y + 9.0F, 34.0F, NetIcons.CLOSE, 14.0F,
+                ButtonKind.TONAL, NetStyle.text())) {
+            this.client.declineRequest(request);
+        }
+
+        float width = Ui6Widgets.buttonWidth(kit(), null, "Accept", 34.0F);
+        if (Ui6Widgets.button(kit(), "request.yes." + request.id(), "Accept", x + w - 52.0F - width, y + 9.0F, width, 34.0F,
+                ButtonKind.PRIMARY)) {
+            this.client.acceptRequest(request);
+        }
+    }
+
+    private void drawLocal(NetStyle.Ui ui, String name, float x, float y, float w) {
+        Ui6Canvas c = ui.c();
+        UUID placeholder = UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Avatars.draw(c, placeholder, x + 10.0F, y + 7.0F, 38.0F, NetStyle.avatarRadius(38.0F), -1);
+        NetStyle.line(c, NetStyle.medium(), name, x + 60.0F, y + 17.0F, 16.0F, NetStyle.text());
+        NetStyle.line(c, NetStyle.body(), "Friend on this computer", x + 60.0F, y + 35.5F, 13.0F, NetStyle.sub());
+        if (this.client.status() == NetworkClient.Status.ONLINE && Ui6Widgets.button(kit(), "local." + name, "Add",
+                x + w - 78.0F, y + 9.0F, 68.0F, 34.0F, ButtonKind.SECONDARY)) {
+            this.client.addFriend(name);
+        }
+    }
+
+    private void drawFooter(NetStyle.Ui ui, float x, float y, boolean joined) {
+        Ui6Canvas c = ui.c();
+        c.rect(x, y, PANEL_WIDTH, 1.0F, NetStyle.divider());
+        if (!joined) {
+            NetStyle.line(c, NetStyle.body(), "Jello Network is off", x + 20.0F, y + 28.0F, 13.0F, NetStyle.sub());
+            return;
+        }
+
+        boolean offline = this.client.choices().appearOffline();
+        boolean wanted = Ui6Controls.toggle(kit(), "appear.offline", offline, x + 20.0F, y + 18.0F);
+        if (wanted != offline) {
+            this.client.setAppearOffline(wanted);
+        }
+
+        NetStyle.line(c, NetStyle.body(), "Appear offline", x + 64.0F, y + 28.0F, 14.0F, NetStyle.text());
+        String status = switch (this.client.status()) {
+            case ONLINE -> this.client.latency() < 0 ? "Connected" : "Connected · " + this.client.latency() + " ms";
+            case CONNECTING -> "Connecting…";
+            default -> "Network is offline";
+        };
+        int dot = switch (this.client.status()) {
+            case ONLINE -> NetStyle.online();
+            case CONNECTING -> NetStyle.warning();
+            default -> NetStyle.offlineRing();
+        };
+        float text = NetStyle.line(c, NetStyle.body(), status, x + PANEL_WIDTH - 20.0F, y + 28.0F, 13.0F, NetStyle.sub(),
+                Ui6Canvas.Align.RIGHT);
+        c.circle(x + PANEL_WIDTH - 31.0F - text, y + 28.0F, 4.0F, dot);
+    }
+
+    /** The gear's popover: the two switches the game itself may change. */
+    private void drawSettings(NetStyle.Ui ui, float x, float y) {
+        Ui6Canvas c = ui.c();
+        ServerRef server = NetworkClient.currentServer();
+        boolean here = server != null && !server.address().isEmpty() && this.client.choices().sharePosition();
+        float h = here ? 154.0F : 96.0F;
+        c.shadow(x, y, 292.0F, h, NetStyle.cardRadius(), NetStyle.panelShadow());
+        c.roundRect(x, y, 292.0F, h, NetStyle.cardRadius(), NetStyle.white(), 1.0F, NetStyle.divider());
+        ui.widget("settings", x, y, 292.0F, h);
+        float row = y + 12.0F;
+        if (here) {
+            NetStyle.line(c, NetStyle.medium(), "Share my position here", x + 16.0F, row + 9.0F, 14.0F, NetStyle.text());
+            NetStyle.line(c, NetStyle.body(), "With your party, on this server", x + 16.0F, row + 28.0F, 12.0F,
+                    NetStyle.sub());
+            boolean allowed = ServerRules.allowsPosition(server.address());
+            if (Ui6Controls.toggle(kit(), "settings.position", allowed, x + 242.0F, row + 8.0F) != allowed) {
+                ServerRules.setAllowsPosition(server.address(), !allowed);
+            }
+
+            row += 58.0F;
+        }
+
+        NetStyle.line(c, NetStyle.medium(), "Show my cosmetics", x + 16.0F, row + 9.0F, 14.0F, NetStyle.text());
+        NetStyle.line(c, NetStyle.body(), "To other Jello users", x + 16.0F, row + 28.0F, 12.0F, NetStyle.sub());
+        boolean cosmetics = this.client.choices().showCosmetics();
+        if (Ui6Controls.toggle(kit(), "settings.cosmetics", cosmetics, x + 242.0F, row + 8.0F) != cosmetics) {
+            this.client.setShowCosmetics(!cosmetics);
+        }
+
+        NetStyle.line(c, NetStyle.body(), "Other privacy choices are in the launcher.", x + 16.0F, row + 56.0F, 12.0F,
+                NetStyle.sub());
+    }
+
+    // ------------------------------------------------------------------------------------------------ messages
+
+    private void drawThread(NetStyle.Ui ui, float x, float y, float h) {
+        Ui6Canvas c = ui.c();
+        UUID uuid = this.partner;
+        Friend friend = uuid == null ? null : this.client.friend(uuid);
+        if (friend == null) {
+            this.view = View.LIST;
+            return;
+        }
+
+        if (NetStyle.iconButton(kit(), "thread.back", x + 14.0F, y + 20.0F, 34.0F, NetIcons.BACK, 16.0F, ButtonKind.TONAL,
+                NetStyle.text())) {
+            back();
+            return;
+        }
+
+        Avatars.draw(c, friend.uuid(), x + 58.0F, y + 18.0F, 38.0F, NetStyle.avatarRadius(38.0F), -1);
+        NetStyle.statusDot(c, x + 93.0F, y + 53.0F, 11.0F, friend.presence().state(), NetStyle.white());
+        NetStyle.line(c, NetStyle.medium(), friend.name(), x + 108.0F, y + 28.0F, 16.0F, NetStyle.text());
+        NetStyle.line(c, NetStyle.body(), NetStyle.body().fit(Describe.place(friend.presence()), 13.0F, 160.0F),
+                x + 108.0F, y + 47.0F, 13.0F, NetStyle.sub());
+        if (NetStyle.iconButton(kit(), "thread.report", x + PANEL_WIDTH - 48.0F, y + 20.0F, 34.0F, NetIcons.FLAG, 16.0F,
+                ButtonKind.TONAL, NetStyle.danger())) {
+            this.confirm = "report";
+        }
+
+        if (NetStyle.iconButton(kit(), "thread.block", x + PANEL_WIDTH - 90.0F, y + 20.0F, 34.0F, NetIcons.BLOCK, 16.0F,
+                ButtonKind.TONAL, NetStyle.danger())) {
+            this.confirm = "block";
+        }
+
+        c.rect(x, y + 72.0F, PANEL_WIDTH, 1.0F, NetStyle.divider());
+        float fieldY = y + h - 52.0F;
+        drawBubbles(ui, uuid, x, y + 73.0F, fieldY - (y + 73.0F) - 10.0F);
+
+        Ui6TextField.draw(kit(), "message", this.message, x + 14.0F, fieldY, PANEL_WIDTH - 72.0F, 38.0F,
+                "Message " + friend.name(), null);
+        if (this.message.submitted()) {
+            send();
+        }
+
+        if (NetStyle.iconButton(kit(), "message.send", x + PANEL_WIDTH - 52.0F, fieldY, 38.0F, NetIcons.SEND, 18.0F,
+                ButtonKind.PRIMARY, Ui6Theme.onAccent())) {
+            send();
+            kit().input.focus("message");
+        }
+    }
+
+    private void drawBubbles(NetStyle.Ui ui, UUID uuid, float x, float top, float height) {
+        Ui6Canvas c = ui.c();
+        List<Message> thread = this.client.thread(uuid);
+        if (thread.isEmpty()) {
+            NetStyle.line(c, NetStyle.body(), "No messages yet.", x + PANEL_WIDTH / 2.0F, top + 34.0F, 14.0F,
+                    NetStyle.sub(), Ui6Canvas.Align.CENTER);
+            return;
+        }
+
+        Ui6Font font = NetStyle.body();
+        List<List<String>> wrapped = new ArrayList<>(thread.size());
+        float content = 8.0F;
+        for (Message entry : thread) {
+            List<String> lines = wrap(font, entry.text(), 14.0F, 270.0F);
+            wrapped.add(lines);
+            content += lines.size() * 19.0F + 22.0F;
+        }
+
+        Ui6Scroll scroll = Ui6Scroll.of(kit(), "friends.thread");
+        if (thread.size() != this.threadSize) {
+            this.threadSize = thread.size();
+            scroll.scrollTo(content); // stay at the newest
+        }
+
+        // Short threads sit at the bottom too.
+        float offset = scroll.begin(kit(), "friends.thread", x, top, PANEL_WIDTH, height, content);
+        float bottom = top + Math.max(height, content) - offset;
+        for (int i = thread.size() - 1; i >= 0 && bottom > top; i--) {
+            Message entry = thread.get(i);
+            List<String> lines = wrapped.get(i);
+            float textWidth = 0.0F;
+            for (String text : lines) {
+                textWidth = Math.max(textWidth, NetStyle.width(font, text, 14.0F));
+            }
+
+            float w = textWidth + 28.0F;
+            float h = lines.size() * 19.0F + 14.0F;
+            boolean mine = this.client.isMe(entry.from());
+            float left = mine ? x + PANEL_WIDTH - 14.0F - w : x + 14.0F;
+            bottom -= h + 8.0F;
+            c.roundRect(left, bottom, w, h, Math.min(17.0F, NetStyle.buttonRadius(h)), mine ? NetStyle.primary() : NetStyle.soft());
+            for (int line = 0; line < lines.size(); line++) {
+                NetStyle.line(c, font, lines.get(line), left + 14.0F, bottom + 16.5F + line * 19.0F, 14.0F,
+                        mine ? Ui6Theme.onAccent() : NetStyle.text());
+            }
+        }
+
+        scroll.end(kit());
+    }
+
+    /** Greedy word wrap; a word longer than the line is cut. */
+    private static List<String> wrap(Ui6Font font, String text, float size, float width) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String candidate = line.isEmpty() ? word : line + " " + word;
+            if (NetStyle.width(font, candidate, size) <= width) {
+                line.setLength(0);
+                line.append(candidate);
+                continue;
+            }
+
+            if (!line.isEmpty()) {
+                lines.add(line.toString());
+                line.setLength(0);
+            }
+
+            String rest = word;
+            while (!rest.isEmpty() && NetStyle.width(font, rest, size) > width) {
+                int cut = rest.length();
+                while (cut > 1 && NetStyle.width(font, rest.substring(0, cut), size) > width) {
+                    cut--;
+                }
+
+                lines.add(rest.substring(0, cut));
+                rest = rest.substring(cut);
+            }
+
+            line.append(rest);
+        }
+
+        if (!line.isEmpty()) {
+            lines.add(line.toString());
+        }
+
+        return lines;
+    }
+
+    /** Block and Report ask first, in the kit's dialog. Called every frame, so that it can animate away. */
+    private void drawConfirm() {
+        if (this.confirm != null) {
+            this.asked = this.confirm;
+        }
+
+        UUID uuid = this.partner;
+        Friend friend = uuid == null ? null : this.client.friend(uuid);
+        boolean report = "report".equals(this.asked);
+        float w = PANEL_WIDTH - 32.0F;
+        Ui6Dialog.show(kit(), "friends.confirm", this.confirm != null && friend != null, w, report ? 270.0F : 152.0F, rect -> {
+            if (friend == null) {
+                return;
+            }
+
+            Ui6Canvas c = kit().canvas();
+            float left = rect.x();
+            float top = rect.y();
+            NetStyle.line(c, NetStyle.medium(), (report ? "Report " : "Block ") + friend.name() + "?", left + 18.0F,
+                    top + 24.0F, 16.0F, NetStyle.text());
+            NetStyle.line(c, NetStyle.body(), report ? "Your recent messages with them are sent to the moderators."
+                    : "Blocked players can't see you, invite you or message you.", left + 18.0F, top + 48.0F, 13.0F,
+                    NetStyle.sub());
+            if (report) {
+                String[][] reasons = {{"harassment", "Harassment"}, {"spam", "Spam"}, {"offensive_name", "Offensive name"},
+                        {"other", "Something else"}};
+                for (int i = 0; i < reasons.length; i++) {
+                    if (Ui6Widgets.button(kit(), "report." + reasons[i][0], reasons[i][1], left + 18.0F, top + 66.0F + i * 40.0F,
+                            w - 36.0F, 34.0F, ButtonKind.SECONDARY)) {
+                        this.client.report(friend.uuid(), reasons[i][0]);
+                        this.confirm = null;
+                    }
+                }
+
+                if (Ui6Widgets.button(kit(), "report.cancel", "Cancel", left + 18.0F, top + 228.0F, w - 36.0F, 30.0F,
+                        ButtonKind.TONAL)) {
+                    this.confirm = null;
+                }
+
+                return;
+            }
+
+            float button = (w - 44.0F) / 2.0F;
+            if (Ui6Widgets.button(kit(), "block.yes", "Block", left + 18.0F, top + 96.0F, button, 38.0F, ButtonKind.DANGER)) {
+                this.client.block(friend.uuid());
+                this.confirm = null;
+                this.view = View.LIST;
+            }
+
+            if (Ui6Widgets.button(kit(), "block.no", "Cancel", left + 26.0F + button, top + 96.0F, button, 38.0F,
+                    ButtonKind.TONAL)) {
+                this.confirm = null;
+            }
+        }, () -> this.confirm = null);
+    }
+
+    // ------------------------------------------------------------------------------------------------ adding
+
+    private void drawAdd(NetStyle.Ui ui, float x, float y, float h) {
+        Ui6Canvas c = ui.c();
+        if (NetStyle.iconButton(kit(), "add.back", x + 14.0F, y + 20.0F, 34.0F, NetIcons.BACK, 16.0F, ButtonKind.TONAL,
+                NetStyle.text())) {
+            back();
+            return;
+        }
+
+        NetStyle.line(c, NetStyle.body(), "Add a friend", x + 60.0F, y + 37.0F, 24.0F, NetStyle.text());
+        NetStyle.line(c, NetStyle.body(), "They need to have joined Jello Network too.", x + 22.0F, y + 84.0F, 14.0F,
+                NetStyle.sub());
+        float fieldY = y + 104.0F;
+        Ui6TextField.draw(kit(), "add.name", this.newName, x + 22.0F, fieldY, PANEL_WIDTH - 44.0F, 38.0F, "Minecraft name",
+                null);
+        if (this.newName.submitted() | Ui6Widgets.button(kit(), "add.send", "Send request", x + 22.0F, fieldY + 50.0F,
+                PANEL_WIDTH - 44.0F, 38.0F, ButtonKind.PRIMARY)) {
+            add();
+        }
+
+        List<FriendRequest> sent = this.client.outgoing();
+        if (!sent.isEmpty()) {
+            NetStyle.line(c, NetStyle.medium(), "SENT · " + sent.size(), x + 22.0F, fieldY + 116.0F, 12.0F, NetStyle.sub());
+            float row = fieldY + 130.0F;
+            for (FriendRequest request : sent) {
+                if (row + ROW > y + h) {
+                    break;
+                }
+
+                Avatars.draw(c, request.to().uuid(), x + 22.0F, row + 7.0F, 38.0F, NetStyle.avatarRadius(38.0F), -1);
+                NetStyle.line(c, NetStyle.medium(), request.to().name(), x + 72.0F, row + 17.0F, 16.0F, NetStyle.text());
+                NetStyle.line(c, NetStyle.body(), "Waiting for them", x + 72.0F, row + 35.5F, 13.0F, NetStyle.sub());
+                if (Ui6Widgets.button(kit(), "sent." + request.id(), "Cancel", x + PANEL_WIDTH - 102.0F, row + 9.0F, 80.0F,
+                        34.0F, ButtonKind.SECONDARY)) {
+                    this.client.declineRequest(request);
+                }
+
+                row += ROW + 2.0F;
+            }
+        }
+    }
+}

@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.google.gson.JsonParseException;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
+import com.mentalfrostbyte.jello.atlas.AtlasEntry;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -273,6 +274,7 @@ public class GuiManager {
      * NOADDONS title screen, otherwise the screen itself.
      */
     public static net.minecraft.client.gui.screens.Screen replaceVanillaScreen(net.minecraft.client.gui.screens.Screen screen) {
+        screen = com.mentalfrostbyte.jello.studio.StudioEntry.swap(screen);
         if (screen == null || screen instanceof SigmaScreenHost) {
             return screen;
         }
@@ -304,6 +306,10 @@ public class GuiManager {
             if (vanillaTitleScreen) {
                 return screen;
             }
+        }
+
+        if (screen instanceof MapsHolder && AtlasEntry.replacesMaps()) {
+            return AtlasEntry.screen(); // Jello Atlas is the client's map
         }
 
         Supplier<? extends Screen> factory = replacementFactory(screen);

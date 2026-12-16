@@ -11,8 +11,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.world.entity.Entity;
 import team.sdhq.eventBus.annotations.EventTarget;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -26,6 +28,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class FriendManager extends Manager implements MinecraftUtil {
 	public List<String> pureTextFriends = new CopyOnWriteArrayList<>();
 	public List<String> enemies = new CopyOnWriteArrayList<>();
+	/** Jello Network friends (lower-cased) while signed in. They count as friends and are never saved here. */
+	private volatile Set<String> networkFriends = Set.of();
 	private JsonObject config;
 
 	/** Registers the pick-block handler and loads the lists from the client's config.json. */
@@ -49,7 +53,9 @@ public class FriendManager extends Manager implements MinecraftUtil {
 		String name = target.getName().getString();
 		CommandManager commands = Client.getInstance().commandManager;
 		commands.resetPrefix();
-		if (this.isFriend(name)) {
+		if (this.isNetworkFriend(name) && !this.pureTextFriends.contains(name.toLowerCase(Locale.ROOT))) {
+			MinecraftUtil.addChatMessage(commands.getPrefix() + " " + name + " is your friend on Jello.");
+		} else if (this.isFriend(name)) {
 			this.removeFriend(name);
 			MinecraftUtil.addChatMessage(commands.getPrefix() + " " + name + " is no longer your friend.");
 		} else {
@@ -77,7 +83,23 @@ public class FriendManager extends Manager implements MinecraftUtil {
 	}
 
 	public boolean isFriend(String name) {
-		return this.pureTextFriends.contains(name.toLowerCase(Locale.ROOT));
+		return this.pureTextFriends.contains(name.toLowerCase(Locale.ROOT)) || this.isNetworkFriend(name);
+	}
+
+	public boolean isNetworkFriend(String name) {
+		return this.networkFriends.contains(name.toLowerCase(Locale.ROOT));
+	}
+
+	/** The names must be lower-cased. */
+	public void setNetworkFriends(Set<String> names) {
+		this.networkFriends = Set.copyOf(names);
+	}
+
+	/** This computer's list followed by the Network friends it does not name. */
+	public List<String> getAllFriends() {
+		List<String> all = new ArrayList<>(this.pureTextFriends);
+		this.networkFriends.stream().filter(name -> !this.pureTextFriends.contains(name)).sorted().forEach(all::add);
+		return all;
 	}
 
 	public boolean isEnemy(Entity entity) {
@@ -88,9 +110,9 @@ public class FriendManager extends Manager implements MinecraftUtil {
 		return this.enemies.contains(name.toLowerCase(Locale.ROOT));
 	}
 
-	/** Was {@code method27001}. False if already a friend. */
+	/** Was {@code method27001}. False if already on this computer's list. */
 	public boolean addFriend(String name) {
-		if (this.isFriend(name)) {
+		if (this.pureTextFriends.contains(name.toLowerCase(Locale.ROOT))) {
 			return false;
 		}
 		this.pureTextFriends.add(name.toLowerCase(Locale.ROOT));

@@ -34,7 +34,8 @@ public final class ReplayHud {
 
 	@EventTarget
 	public void onKey(EventKeyPress event) {
-		if (ReplayPlayback.current() == null || event.isPressed()) {
+		ReplayPlayback.Session current = ReplayPlayback.current();
+		if (current == null || current.studio() || event.isPressed()) {
 			return;
 		}
 		switch (event.getKey()) {
@@ -70,7 +71,7 @@ public final class ReplayHud {
 	@EventTarget
 	public void onRender(EventRender2DCustom event) {
 		ReplayPlayback.Session s = ReplayPlayback.current();
-		if (s == null) {
+		if (s == null || s.studio()) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();

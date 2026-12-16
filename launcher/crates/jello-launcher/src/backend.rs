@@ -30,6 +30,12 @@ pub struct PlayJob {
     pub secrets: Arc<dyn SecretStore>,
     /// `JELLO_DEV_JAR`: the Jello mod jar to copy into the mods folder.
     pub jello_jar: Option<PathBuf>,
+    /// Join this server on start (a party's, or a friend's).
+    pub server: Option<String>,
+    /// Extra Java arguments of the launcher's own (where the mod finds Jello Network's settings).
+    pub jvm_args: Vec<String>,
+    /// Signalled when cloud sync has pulled this PC's newer files.
+    pub synced: Option<tokio::sync::oneshot::Receiver<()>>,
 }
 
 /// What the game process did, in the shape the UI keeps.
@@ -85,6 +91,11 @@ impl Backend {
 
     pub fn set_waker(&mut self, w: Waker) {
         self.waker = Some(w);
+    }
+
+    /// Where Jello Network's task runs.
+    pub fn runtime(&self) -> tokio::runtime::Handle {
+        self.rt.handle().clone()
     }
 
     pub fn sign_in(&self, job: SignInJob) -> SignInHandle {
@@ -281,7 +292,11 @@ fn outcome(x: &ExitInfo) -> RunOutcome {
     RunOutcome { exit_code: x.code, crashed: x.crashed, crash_report: x.crash_report.clone(), likely_cause: x.likely_cause.clone() }
 }
 
-async fn run(job: PlayJob, out: &Out, mut cmds: UnboundedReceiver<Cmd>) -> Result<(), Stop> {
+/// How long a launch waits for cloud sync. The network being slow or down never stops Play.
+const SYNC_WAIT: std::time::Duration = std::time::Duration::from_secs(12);
+
+async fn run(mut job: PlayJob, out: &Out, mut cmds: UnboundedReceiver<Cmd>) -> Result<(), Stop> {
+    let synced = job.synced.take();
     let paths = &job.paths;
     let profile = &job.profile;
     let auth = session_auth(&job).await?;
@@ -306,11 +321,28 @@ async fn run(job: PlayJob, out: &Out, mut cmds: UnboundedReceiver<Cmd>) -> Resul
         }
     };
 
+    // ---- cloud sync --------------------------------------------------------------------------
+    if let Some(synced) = synced {
+        let wait = tokio::time::timeout(SYNC_WAIT, synced);
+        tokio::pin!(wait);
+        loop {
+            tokio::select! {
+                _ = &mut wait => break,
+                c = cmds.recv() => match c {
+                    Some(Cmd::Cancel) | None => return Err(Stop::Cancelled),
+                    Some(Cmd::Kill) => {}
+                },
+            }
+        }
+    }
+
     // ---- launch ------------------------------------------------------------------------------
     let mut ls = LaunchSpec::new(prepared, auth, profile.effective_memory_mb(&job.settings));
     ls.launcher_name = "Jello".into();
     let args = profile.java_args.as_deref().unwrap_or(&job.settings.java.args);
     ls.extra_jvm_args = args.split_whitespace().map(String::from).collect();
+    ls.extra_jvm_args.extend(job.jvm_args.iter().cloned());
+    ls.quick_play_server = job.server.clone();
     match job.settings.game.window_mode {
         WindowMode::FullScreen => ls.extra_game_args.push("--fullscreen".into()),
         WindowMode::Window => {
@@ -365,6 +397,21 @@ pub fn open_url(url: &str) {
     {
         let _ = std::process::Command::new("xdg-open").arg(url).spawn();
     }
+}
+
+/// Play a video in the system's player. Only video files: nothing that could run.
+pub fn open_video(path: &std::path::Path) {
+    let video = path.extension().and_then(|e| e.to_str()).is_some_and(|e| ["mp4", "mov", "webm", "mkv"].iter().any(|v| e.eq_ignore_ascii_case(v)));
+    if !video || !path.is_file() {
+        return;
+    }
+    #[cfg(windows)]
+    let opener = "explorer";
+    #[cfg(target_os = "macos")]
+    let opener = "open";
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let opener = "xdg-open";
+    let _ = std::process::Command::new(opener).arg(path).spawn();
 }
 
 /// Open the platform file manager with `path` selected (a file) or shown (a folder).

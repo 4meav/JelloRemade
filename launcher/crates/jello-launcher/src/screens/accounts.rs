@@ -27,6 +27,7 @@ impl Launcher {
         if let Some(Err(e)) = self.accounts.as_mut().map(|a| a.select(id)) {
             self.notice = Some(Notice { text: e.user_message(), error: true, sign_in: false });
         }
+        self.network_account();
     }
 
     /// Sign out: forget the account and its saved sign-in.
@@ -34,6 +35,7 @@ impl Launcher {
         if let Some(Err(e)) = self.accounts.as_mut().map(|a| a.remove(id)) {
             self.notice = Some(Notice { text: e.user_message(), error: true, sign_in: false });
         }
+        self.network_account();
     }
 }
 

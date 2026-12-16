@@ -258,6 +258,12 @@ pub fn list_row(ui: &mut Ui, r: Rect, title: &str, hint: &str, last: bool) -> (f
 /// Single-line text input. Draws only the text, caret and placeholder; wrap it in your own chrome.
 /// Returns true when the content changed.
 pub fn text_field(ui: &mut Ui, id: Id, r: Rect, text: &mut String, placeholder: &str, st: &TextStyle) -> bool {
+    text_field_on(ui, id, r, text, placeholder, st, Color::white(0.55), WHITE)
+}
+
+/// [`text_field`] with its own placeholder and caret colours, for fields on light panels.
+#[allow(clippy::too_many_arguments)]
+pub fn text_field_on(ui: &mut Ui, id: Id, r: Rect, text: &mut String, placeholder: &str, st: &TextStyle, hint: Color, caret_color: Color) -> bool {
     let hov = ui.hovered(r);
     if hov {
         ui.set_cursor(Cursor::Text);
@@ -337,7 +343,7 @@ pub fn text_field(ui: &mut Ui, id: Id, r: Rect, text: &mut String, placeholder: 
 
     ui.with_clip(r, |ui| {
         if text.is_empty() {
-            ui.text(r, placeholder, &st.color(Color::white(0.55)));
+            ui.text(r, placeholder, &st.color(hint));
         } else {
             ui.text(Rect::new(r.x - sx, r.y, r.w + sx + 40.0, r.h), text, st);
         }
@@ -346,7 +352,7 @@ pub fn text_field(ui: &mut Ui, id: Id, r: Rect, text: &mut String, placeholder: 
             ui.request_frame_in(0.53);
             if blink {
                 let h = st.size * 1.2;
-                ui.rect(Rect::new(r.x + cx - sx, r.y + (r.h - h) * 0.5, 1.0, h), &BoxStyle::solid(WHITE));
+                ui.rect(Rect::new(r.x + cx - sx, r.y + (r.h - h) * 0.5, 1.0, h), &BoxStyle::solid(caret_color));
             }
         }
     });

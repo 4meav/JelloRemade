@@ -1,10 +1,11 @@
 package com.mentalfrostbyte.jello.command.impl;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.managers.FriendManager;
 
 import java.util.List;
 
-/** {@code .friend add|remove|list|clear [name]}. */
+/** {@code .friend add|remove|list|clear [name]}. The list includes Jello Network friends; the rest is this computer's. */
 public class Friend extends NameListCommand {
 	public Friend() {
 		super("friend", "friends", "Manage friends", "friends", "f");
@@ -22,7 +23,7 @@ public class Friend extends NameListCommand {
 
 	@Override
 	protected List<String> list(FriendManager manager) {
-		return manager.getFriends();
+		return manager.getAllFriends();
 	}
 
 	@Override
@@ -37,6 +38,9 @@ public class Friend extends NameListCommand {
 
 	@Override
 	protected String notListedMessage(String name) {
+		if (Client.getInstance().friendManager.isNetworkFriend(name)) {
+			return "\"" + name + "\" is a Jello friend. Remove them from the friends list.";
+		}
 		return "\"" + name + "\" is not your friend :(.";
 	}
 }

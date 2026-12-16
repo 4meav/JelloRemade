@@ -1128,6 +1128,7 @@ name = "jello-launcher"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "image",
  "jello-auth",
  "jello-core",
@@ -1135,8 +1136,15 @@ dependencies = [
  "jello-ui",
  "reqwest",
  "rfd",
+ "ring",
+ "rustls",
+ "serde",
  "serde_json",
+ "sha1",
  "tokio",
+ "tokio-rustls",
+ "webpki-roots",
+ "zip 9.9.0",
 ]
 
 [[package]]

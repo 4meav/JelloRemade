@@ -133,6 +133,7 @@ impl Launcher {
         };
         match saved {
             Ok(()) => {
+                self.network_account();
                 if self.notice.as_ref().is_some_and(|n| n.sign_in) {
                     self.notice = None;
                 }

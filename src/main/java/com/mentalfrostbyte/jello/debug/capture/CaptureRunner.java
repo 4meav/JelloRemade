@@ -519,6 +519,10 @@ public final class CaptureRunner {
                 mc.level.addEntity(player);
                 return false;
             }
+            case "net" -> {
+                com.mentalfrostbyte.jello.network.dev.NetworkCapture.run(mc, arg);
+                return false;
+            }
             case "notify" -> {
                 String[] n = arg.split("\\s*\\|\\s*");
                 Client.getInstance().notificationManager.send(new Notification(n[0], n.length > 1 ? n[1] : ""));
@@ -622,6 +626,7 @@ public final class CaptureRunner {
                 // ui6 style 5|6 (the player's choice, saved) | ui6 glass clear|tinted | ui6 editor (the HUD editor)
                 // ui6 gallery open|dialog|sheet|menu|toast|dark|close (the widget gallery)
                 // ui6 click [right] | down | up | wheel <n> | type <text> | key <code>: real input into a UI 6 screen
+                // ui6 chat (open chat) | ui6 osclick (left click through the mouse handler, for vanilla screens)
                 String[] u = arg.split("\\s+");
                 switch (u[0]) {
                     case "style", "ui" -> com.mentalfrostbyte.jello.ui6.JelloUi.setStyle(u[1].equals("5")
@@ -629,6 +634,12 @@ public final class CaptureRunner {
                     case "glass" -> com.mentalfrostbyte.jello.ui6.JelloUi.setGlassTinted(u[1].equals("tinted"));
                     case "hud" -> com.mentalfrostbyte.jello.ui6.hud.Ui6Hud.setEnabled(u[1].equals("on"));
                     case "editor" -> com.mentalfrostbyte.jello.hud.editor.HudEditorScreen.open();
+                    case "chat" -> mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false));
+                    case "osclick" -> { // through the mouse handler, so Fabric's screen mouse events fire
+                        var button = new net.minecraft.client.input.MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0);
+                        mc.mouseHandler.onButton(mc.getWindow().handle(), button, 1);
+                        mc.mouseHandler.onButton(mc.getWindow().handle(), button, 0);
+                    }
                     case "sample" -> {
                         gallery = null;
                         mc.gui.setScreen(u[1].equals("open") ? new com.mentalfrostbyte.jello.ui6.dev.Ui6SampleScreen() : null);
@@ -671,6 +682,17 @@ public final class CaptureRunner {
                     default -> throw new UnsupportedOperationException("ui6 " + u[0]);
                 }
                 return false;
+            }
+            case "atlas" -> {
+                if (!com.mentalfrostbyte.jello.atlas.ui.AtlasDev.run(mc, arg)) {
+                    pc--;
+                    return true;
+                }
+                return false;
+            }
+            case "studio" -> {
+                pc -= com.mentalfrostbyte.jello.studio.screen.StudioCapture.run(mc, arg) ? 0 : 1; // false: ask again next frame
+                return true;
             }
             case "quit" -> {
                 pc = lines.size();

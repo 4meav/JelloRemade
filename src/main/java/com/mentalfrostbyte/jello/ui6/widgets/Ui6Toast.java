@@ -57,7 +57,7 @@ public final class Ui6Toast {
         return this;
     }
 
-    /** A button. Clickable while a UI 6 screen is open; choosing one dismisses the toast. */
+    /** A button. Clickable while any screen is open (chat included); choosing one dismisses the toast. */
     public Ui6Toast action(String label, boolean primary, Runnable run) {
         this.actions.add(new Action(label, primary, run));
         return this;
