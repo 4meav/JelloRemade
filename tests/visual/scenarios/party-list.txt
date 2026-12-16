@@ -1,0 +1,98 @@
+# The party list HUD (boards MainJ6, MainJ5, Rows, Sizes, Empty) with Orbit's mock party, in both styles. Run with
+# tests/visual/new-client-run.sh at 1920x1080 GUI scale 2, JAVA_TOOL_OPTIONS=-Djello.network.mock=true.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /tp @s 6.5 66 -7.5 135 8
+sleep-real 3000
+clear-chat
+open none
+enable MiniMap
+enable Compass
+net partyopts reset
+net partylist
+run 1500
+frames 2
+capture main-j6
+net partyrest
+run 1000
+frames 2
+capture rows-rest-j6
+net partyrows
+run 1000
+frames 2
+capture rows-eight-auto-compact-j6
+net partyopts compact
+net partylist
+run 1000
+frames 2
+capture compact-j6
+net partyopts expanded
+net partyopts party
+net partylist
+run 1000
+frames 2
+capture party-order-j6
+net partyopts nearest
+net partyone
+run 1000
+frames 2
+capture alone-j6
+net signedin
+ui6 editor
+run 1200
+frames 2
+capture editor-noparty-j6
+open none
+net partylist
+net partyoptions
+run 1200
+frames 2
+capture options-j6
+open none
+ui6 style 5
+clear-chat
+net partylist
+run 1500
+frames 2
+capture main-j5
+net partyrest
+run 1000
+frames 2
+capture rows-rest-j5
+net partyrows
+run 1000
+frames 2
+capture rows-eight-auto-compact-j5
+net partyopts compact
+net partylist
+run 1000
+frames 2
+capture compact-j5
+net partyopts expanded
+net partyone
+run 1000
+frames 2
+capture alone-j5
+net signedin
+ui6 editor
+run 1200
+frames 2
+capture editor-noparty-j5
+open none
+net partylist
+net partyoptions
+run 1200
+frames 2
+capture options-j5
+open none
+net partyopts reset
+disable MiniMap
+disable Compass
+ui6 style 6
+quit

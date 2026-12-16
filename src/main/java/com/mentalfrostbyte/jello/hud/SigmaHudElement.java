@@ -71,6 +71,11 @@ public interface SigmaHudElement {
 		this.render(partialTicks);
 	}
 
+	/** Opens the element's own options card (right-click in the HUD editor); false when it has none. */
+	default boolean openOptions() {
+		return false;
+	}
+
 	/** True hides the element while the F3 debug overlay is open. CR-M6-1. */
 	default boolean hideInDebug() {
 		return false;

@@ -76,6 +76,7 @@ final class WorldMarkers {
         Beacons beacons = HudWaypoints.beacons();
         LookCard card = LookCard.INSTANCE;
         if (!labels) {
+            PartySource.markOnScreen(java.util.Set.of());
             card.update(null);
             return;
         }
@@ -410,12 +411,16 @@ final class WorldMarkers {
         members.removeIf(member -> !member.dimension().equals(level.dimension()));
         members.sort(Comparator.comparingDouble((PartySource.Member m) -> m.pos().distanceToSqr(projection.camera)).reversed());
         float[] point = new float[2];
+        java.util.Set<java.util.UUID> inView = new java.util.HashSet<>();
         for (PartySource.Member member : members) {
             // the entity, when the client has it, moves smoothly
             Player entity = level.getPlayerByUUID(member.uuid());
             Vec3 feet = entity != null ? entity.getPosition(partial) : member.pos();
             if (!projection.project(feet.x, feet.y + 2.4, feet.z, point)) {
                 continue;
+            }
+            if (point[0] >= 0 && point[0] <= projection.width() && point[1] >= 0 && point[1] <= projection.height()) {
+                inView.add(member.uuid());
             }
             String name = member.name();
             String distance = W2Services.formatDistance((int) Math.round(feet.distanceTo(projection.camera)));
@@ -440,6 +445,7 @@ final class WorldMarkers {
             p.text(HudStyle.light(), distance, textX + nameWidth + 8,
                     top + 15 - HudStyle.light().lineHeight(size) / 2.0F, size, HudStyle.onDark(0.82F));
         }
+        PartySource.markOnScreen(inView);
     }
 
     /** Where a live ping of this dimension is on screen, or null. */

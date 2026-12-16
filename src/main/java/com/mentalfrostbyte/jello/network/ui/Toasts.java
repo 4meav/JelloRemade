@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.network.ui;
 
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
+import com.mentalfrostbyte.jello.network.LegitServers;
 import com.mentalfrostbyte.jello.network.NetModels;
 import com.mentalfrostbyte.jello.network.NetModels.Friend;
 import com.mentalfrostbyte.jello.network.NetModels.FriendRequest;
@@ -115,11 +116,38 @@ public final class Toasts {
         show("request:" + request.id(), toast);
     }
 
+    /**
+     * Jello Legit, once per server not decided yet while in a party (board LegitAsk): "Share party positions here?". Allow
+     * turns the server's switch on; Not now turns it off and is remembered. A card that times out asks again next time.
+     */
+    public static void askPositions(String address) {
+        Ui6Toast toast = new Ui6Toast("Share party positions here?")
+                .kicker("JELLO LEGIT")
+                .body("Off in Jello Legit until you allow it. Only your party sees them, on this server.")
+                .art(Toasts::pin)
+                .seconds(20.0F)
+                .action("Allow on this server", true, () -> {
+                    LegitServers.set(address, true, LegitServers.How.SWITCH);
+                    notice("Party positions are on for " + LegitServers.host(address) + ".");
+                })
+                .action("Not now", false, () -> LegitServers.set(address, false, LegitServers.How.NOT_NOW));
+        hint(toast, "to answer");
+        show("legit:" + LegitServers.host(address), toast);
+    }
+
     public static void notice(String text) {
         show("notice", new Ui6Toast("Orbit")
                 .body(text)
                 .art((ui, rect) -> NetStyle.orbitTile(ui.canvas(), rect.x(), rect.y(), rect.w()))
                 .seconds(4.0F));
+    }
+
+    /** Takes down the "Share party positions here?" card once the server is decided elsewhere. */
+    public static void closeAsk(String address) {
+        Ui6Toast toast = LIVE.remove("legit:" + LegitServers.host(address));
+        if (toast != null) {
+            Ui6Toasts.dismiss(toast);
+        }
     }
 
     public static void clear() {

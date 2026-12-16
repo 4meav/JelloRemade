@@ -102,3 +102,4 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Plugins page in Jello Settings, ClickGUI plugin badge, Spotlight plugin rows, safe-mode hint: mocked up (P01-P13), waiting for the user's OK.
 - [ ] Jello Legit policy for plugins (Legit-safe + user allow) is a proposal; the user has not decided.
 - [ ] Plugin off/safe mode stops only Jello-side features; a plugin's mixins still load (Fabric). Documented.
+- [ ] Party list / Legit switch: not yet run against the real Orbit server (mock only); Away needs a real party.pos stream to check.

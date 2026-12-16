@@ -165,7 +165,8 @@ final class CompassStrip {
                 marks.add(new Mark(x, Math.hypot(wx - at.x, wz - at.z), waypoint, null));
             }
         }
-        for (PartySource.Member member : PartySource.current().members()) {
+        List<PartySource.Member> heads = PartySource.current().compassHeads() ? PartySource.current().members() : List.of();
+        for (PartySource.Member member : heads) {
             float x = offset(at, member.pos().x, member.pos().z, bearing);
             if (x > 12 && x < WIDTH - 12 && member.dimension().equals(level.dimension())) {
                 marks.add(new Mark(x, Math.hypot(member.pos().x - at.x, member.pos().z - at.z), null, member));

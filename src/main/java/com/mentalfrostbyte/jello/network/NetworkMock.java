@@ -53,6 +53,7 @@ public final class NetworkMock {
     private static final UserRef COBALT = user("Cobalt9");
     private static final UserRef LUMEN = user("Lumen_Ash");
     private static final UserRef QUILL = user("Quill_7");
+    private static final UserRef ALT = user("AltBuilder");
     private static final ServerRef PINEGROVE = new ServerRef("play.pinegrove.example", "Pinegrove SMP");
     private static final ServerRef BLUECOVE = new ServerRef("mc.bluecove.example", "Bluecove Survival");
     private static final ServerRef SKYFALL = new ServerRef("skyfall.example", "Skyfall Creative");
@@ -83,6 +84,7 @@ public final class NetworkMock {
         preset(COBALT, 0x6F4430, 0xC9C9D1, 0x5D6372, 2);
         preset(LUMEN, 0xBFE3E6, 0x8C7A3C, 0x2E7D4F, 0);
         preset(QUILL, 0x2F5E8F, 0x173252, 0x5D6372, 1);
+        preset(ALT, 0xC99A74, 0x4A3222, 0x3B5BDB, 0);
 
         client.status = NetworkClient.Status.ONLINE;
         client.latency = 34;
@@ -136,6 +138,18 @@ public final class NetworkMock {
             }
             case "profile" -> profile(client);
             case "party" -> party(client, mc);
+            // The party list boards: MainJ6/J5 (five), Rows (all eight, every kind of row), Empty (just you).
+            case "partylist" -> partyList(client, mc, false);
+            case "partyrows" -> partyList(client, mc, true);
+            // Expanded's other rows: not shared, offline, on another server (five members, so not Compact by itself).
+            case "partyrest" -> {
+                partyList(client, mc, true);
+                client.party = new Party("mock", MIRA.uuid(), client.party.members().stream()
+                        .filter(m -> !m.uuid().equals(ALT.uuid()) && !m.uuid().equals(KAITO.uuid()) && !m.uuid().equals(PIXEL.uuid()))
+                        .toList(), new LaunchProfile("Default", "26.3", "jello"), PINEGROVE);
+            }
+            case "partyone" -> client.party = new Party("mock", NOVA.uuid(), List.of(new Member(NOVA.uuid(), NOVA.name(), true, true)),
+                    new LaunchProfile("Default", "26.3", "jello"), PINEGROVE);
             case "partyclose" -> {
                 thirdPerson(client, mc);
                 party(client, mc);
@@ -257,6 +271,43 @@ public final class NetworkMock {
         }
     }
 
+    /**
+     * The party list boards: Mira (leader, 24 m off screen to the left), AltBuilder (32 m ahead, in view), Pixelpine (310 m,
+     * away for 6 minutes) and KaitoDev (in the Nether); with {@code all}, also Juno_Ray (position not shared), Bramble
+     * (offline) and TessaWave (on Pinegrove SMP), in the Rows board's order.
+     */
+    private static void partyList(NetworkClient client, Minecraft mc, boolean all) {
+        List<Member> members = new ArrayList<>(List.of(new Member(NOVA.uuid(), NOVA.name(), true, true),
+                new Member(MIRA.uuid(), MIRA.name(), true, true), new Member(ALT.uuid(), ALT.name(), true, true)));
+        if (all) {
+            members.add(new Member(KAITO.uuid(), KAITO.name(), true, true));
+            members.add(new Member(PIXEL.uuid(), PIXEL.name(), true, true));
+            members.add(new Member(JUNO.uuid(), JUNO.name(), true, true));
+            members.add(new Member(BRAMBLE.uuid(), BRAMBLE.name(), true, false));
+            members.add(new Member(TESSA.uuid(), TESSA.name(), true, true));
+        } else {
+            members.add(new Member(PIXEL.uuid(), PIXEL.name(), true, true));
+            members.add(new Member(KAITO.uuid(), KAITO.name(), true, true));
+        }
+
+        client.party = new Party("mock", MIRA.uuid(), members, new LaunchProfile("Default", "26.3", "jello"), PINEGROVE);
+        Spot mira = spot(mc, 24.0, -62.0);
+        Spot alt = spot(mc, 32.0, 9.0);
+        Spot pixel = spot(mc, 310.0, -128.0);
+        if (mira != null && alt != null && pixel != null) {
+            client.positions.put(MIRA.uuid(), position(OVERWORLD, mira.x, mira.y, mira.z));
+            client.positions.put(ALT.uuid(), position(OVERWORLD, alt.x, alt.y, alt.z));
+            Position still = position(OVERWORLD, pixel.x, pixel.y, pixel.z);
+            client.positions.put(PIXEL.uuid(), new Position(still.dimension(), still.x(), still.y(), still.z(), still.server(),
+                    System.currentTimeMillis() - 6 * 60_000L - 20_000L));
+            client.positions.put(KAITO.uuid(), position(NETHER, 0.0, 70.0, 0.0));
+            if (all) {
+                client.positions.put(TESSA.uuid(), new Position(OVERWORLD, 0.0, 70.0, 0.0, PINEGROVE.address(),
+                        System.currentTimeMillis()));
+            }
+        }
+    }
+
     /** The Atlas board's "Pinegrove crew" folder, and Mira pinging a spot. */
     private static void shared(NetworkClient client, Minecraft mc) {
         List<SharedWaypoint> pins = new ArrayList<>();
@@ -321,7 +372,9 @@ public final class NetworkMock {
     }
 
     private static Position position(String dimension, double x, double y, double z) {
-        return new Position(dimension, x, y, z, "", System.currentTimeMillis());
+        // In the world the shot pretends is a server (-Djello.network.world, net server), positions are shared there.
+        ServerRef here = NetworkClient.currentServer();
+        return new Position(dimension, x, y, z, here == null ? "" : here.address(), System.currentTimeMillis());
     }
 
     /** A client-side player {@code ahead} blocks in front and {@code right} to the side, facing turned by {@code turn}. */
