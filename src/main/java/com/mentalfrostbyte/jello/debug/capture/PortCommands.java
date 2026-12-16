@@ -55,6 +55,9 @@ import com.mentalfrostbyte.jello.cosmetics.WardrobeScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.hypixel.QuickplayScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.screenshots.ScreenshotsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen;
+import com.mentalfrostbyte.jello.gui.host.PlaceholderScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerList;
 
 /**
  * Capture commands for the UI 6 port's before/after shots ({@code tests/visual/scenarios/ui6port-*.txt}):
@@ -72,7 +75,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen;
  *   <li>{@code clickgui dialog}: the music player's "Dependencies." dialog</li>
  *   <li>{@code profile duplicate}: a second profile, so the ClickGUI shows its profile switcher</li>
  *   <li>{@code screen hub|goto|mine|bsettings|chains|multiplayer|schematics|skins|settings|classicalt|nowplaying|
- *       emptystate|stats|screenshots|quickplay|wardrobe|emotes}: a screen no other command opens</li>
+ *       emptystate|stats|screenshots|quickplay|wardrobe|emotes|placeholder}: a screen no other command opens</li>
+ *   <li>{@code servers demo|clear}: the saved server list, three made-up loopback servers or none</li>
  *   <li>{@code player demo|off}: Now Playing's stand-in player (a queue of songs, no stream)</li>
  * </ul>
  */
@@ -99,6 +103,7 @@ final class PortCommands {
                 profiles.duplicateConfig(profiles.getCurrentConfig());
             }
             case "screen" -> SigmaScreenHost.open(screen(arg));
+            case "servers" -> servers(arg.equals("demo"));
             case "player" -> NowPlayingSource.install(arg.equals("demo") ? new DemoMusicSource() : null);
             case "gamekey" -> EventBus.call(new EventKeyPress(key(arg), false, null));
             case "pill" -> {
@@ -110,6 +115,21 @@ final class PortCommands {
             }
         }
         return true;
+    }
+
+    private static void servers(boolean demo) {
+        ServerList list = new ServerList(Minecraft.getInstance());
+        list.load();
+        while (list.size() > 0) {
+            list.remove(list.get(0));
+        }
+        if (demo) {
+            String[][] made = {{"Jello Test", "127.0.0.1:25601"}, {"Friends SMP", "127.0.0.1:25602"}, {"Creative", "127.0.0.1:9"}};
+            for (String[] server : made) {
+                list.add(new ServerData(server[0], server[1], ServerData.Type.OTHER), false);
+            }
+        }
+        list.save();
     }
 
     private static Screen screen(String name) {
@@ -131,6 +151,7 @@ final class PortCommands {
             case "quickplay" -> new QuickplayScreen();
             case "wardrobe" -> new WardrobeScreen();
             case "emotes" -> new EmoteWheelScreen();
+            case "placeholder" -> new PlaceholderScreen("Jello Maps");
             default -> throw new UnsupportedOperationException("screen " + name);
         };
     }

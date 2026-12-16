@@ -1,0 +1,214 @@
+# PORT_UI6 rows 35-39, the Jello menus, without a world: the switch screen, main menu (intro, hovers), changelog, alt
+# manager (fixture alts), loading overlay, Multiplayer (empty, three servers, its dialogs), every page of Jello Settings
+# and the placeholder screen. Run at 1920x1080, GUI scale 2; "ui6 style 6" for the other look.
+mode jello
+mouse 0 0
+open switch
+at 0
+frames 2
+capture switch_t0
+at 300
+frames 2
+capture switch_t300
+run 3000
+frames 2
+capture switch
+# the switch screen resets the client mode; choose Jello again
+mode jello
+seed 1
+open mainmenu
+at 0
+frames 2
+capture mainmenu_t0000
+at 100
+frames 2
+capture mainmenu_t0100
+at 250
+frames 2
+capture mainmenu_t0250
+at 500
+frames 2
+capture mainmenu_t0500
+at 1000
+frames 2
+capture mainmenu_t1000
+run 5000
+frames 2
+capture mainmenu
+point Singleplayer
+mark
+at 150
+frames 2
+capture mainmenu_hover_singleplayer_t150
+run 1000
+frames 2
+capture mainmenu_hover_singleplayer
+point Multiplayer
+mark
+at 150
+frames 2
+capture mainmenu_hover_multiplayer_t150
+run 1000
+frames 2
+capture mainmenu_hover_multiplayer
+point Realms
+mark
+at 150
+frames 2
+capture mainmenu_hover_realms_t150
+run 1000
+frames 2
+capture mainmenu_hover_realms
+point Options
+mark
+at 150
+frames 2
+capture mainmenu_hover_options_t150
+run 1000
+frames 2
+capture mainmenu_hover_options
+point Alt Manager
+mark
+at 150
+frames 2
+capture mainmenu_hover_alt_manager_t150
+run 1000
+frames 2
+capture mainmenu_hover_alt_manager
+point Changelog
+run 1000
+frames 2
+capture mainmenu_hover_changelog_link
+mouse 0 0
+seed 1
+open changelog
+at 0
+frames 2
+capture changelog_t0
+at 300
+frames 2
+capture changelog_t300
+run 3000
+frames 2
+capture changelog
+open altmanager
+at 0
+frames 2
+capture altmanager_t0
+at 300
+frames 2
+capture altmanager_t300
+run 3000
+frames 2
+capture altmanager
+point CaptureAlt
+click
+run 1000
+frames 2
+capture altmanager_selected
+point Date Added
+click
+run 1000
+frames 2
+capture altmanager_sort_dropdown
+open altmanager
+run 3000
+mouse 1865 58
+frames 2
+click
+run 1000
+frames 2
+capture altmanager_add
+mouse 0 0
+seed 1
+open mainmenu
+run 5000
+loading 0.0
+frames 2
+capture loading_p000
+loading 0.5
+frames 2
+capture loading_p050
+loading 1.0
+frames 2
+capture loading_p100
+loading off
+mouse 0 0
+servers clear
+screen multiplayer
+run 3000
+frames 2
+capture multiplayer_empty
+# three servers on 127.0.0.1; two answer when something serves their status pings
+servers demo
+screen multiplayer
+run 4000
+frames 2
+capture multiplayer
+mouse 600 330
+frames 2
+click
+run 1500
+frames 2
+capture multiplayer_selected
+mouse 817 66
+frames 2
+click
+run 500
+click
+run 1500
+frames 2
+capture multiplayer_sort
+mouse 0 0
+screen multiplayer
+run 3000
+mouse 1836 66
+frames 2
+click
+run 500
+click
+run 1500
+frames 2
+capture multiplayer_add
+servers clear
+mouse 0 0
+screen settings
+run 3000
+frames 2
+capture settings_screens
+mouse 390 335
+frames 2
+click
+run 1500
+frames 2
+capture settings_interface
+mouse 390 396
+frames 2
+click
+run 1500
+frames 2
+capture settings_notifications
+mouse 390 457
+frames 2
+click
+run 1500
+frames 2
+capture settings_performance
+mouse 390 518
+frames 2
+click
+run 1500
+frames 2
+capture settings_visuals
+mouse 390 579
+frames 2
+click
+run 1500
+frames 2
+capture settings_about
+mouse 0 0
+screen placeholder
+run 2000
+frames 2
+capture placeholder
+quit
