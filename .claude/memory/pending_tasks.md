@@ -81,6 +81,8 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Still not run for real: Mojang sign-in, two game clients, a real Minecraft server (cosmetics and emotes were drawn on client-made stand-ins).
 - [ ] LAN worlds: positions carry no server address, so members show only while their entity is loaded.
 - [ ] Atlas party map: the "pinged here" label can sit over the pinger's own head label.
+- [ ] Orbit: Join again after Sign out needs a Mojang session join; only run where Mojang is reachable (the test harness is offline).
+- [ ] Orbit hub: the Skins tile says "Your skin library" (the board shows the worn skin and library count); the Friends page is still the old friends screen, not a hub page.
 ## Jello Atlas HUD (after merging claude/j6-atlas-hud-091f41)
 - [ ] Remove the unsubscribed old drawing in MiniMap, Compass, Waypoints and Beacons (BeaconWorld/BeaconHud); M3BeaconsCheck still expects the old Beacons tags and card.
 

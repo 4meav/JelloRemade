@@ -1,0 +1,26 @@
+# Orbit in the smallest window (board "Fit"): 854 x 480, seven buttons with a party invite waiting, and the last
+# button hovered, in both styles. Mock data: JAVA_TOOL_OPTIONS=-Djello.network.mock=true.
+mode jello
+mouse 0 0
+ui6 glass clear
+changelog state seen 6.0.0
+ui6 style 6
+run 3000
+net invite
+run 900
+frames 2
+capture fit-j6-invite
+point Orbit
+run 900
+frames 2
+capture fit-j6-invite-hover
+mouse 0 0
+ui6 style 5
+run 1500
+frames 2
+capture fit-j5-invite
+point Orbit
+run 900
+frames 2
+capture fit-j5-invite-hover
+quit
