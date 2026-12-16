@@ -70,7 +70,7 @@ public final class DemoPartyFeed implements AtlasPartyFeed {
 
     @Override
     public String providerName() {
-        return "Jello Network";
+        return "Orbit";
     }
 
     @Override
@@ -133,7 +133,7 @@ public final class DemoPartyFeed implements AtlasPartyFeed {
     public void invite() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
-            mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Demo party: inviting needs Jello Network."));
+            mc.player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Demo party: inviting needs Orbit."));
         }
     }
 }

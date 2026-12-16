@@ -111,10 +111,10 @@ public final class NetworkApi {
         try {
             response = this.http.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new ApiException("offline", "Jello Network is offline.", 0);
+            throw new ApiException("offline", "Orbit is offline.", 0);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new ApiException("offline", "Jello Network is offline.", 0);
+            throw new ApiException("offline", "Orbit is offline.", 0);
         }
 
         JsonObject json = parse(response.body());
@@ -125,7 +125,42 @@ public final class NetworkApi {
 
         JsonObject error = NetJson.obj(json, "error");
         throw new ApiException(NetJson.str(error, "code", "internal"),
-                NetJson.str(error, "message", "Jello Network could not do that."), status);
+                NetJson.str(error, "message", "Orbit could not do that."), status);
+    }
+
+    /** A bearer GET whose answer is a file (the data export); its bytes are written to {@code into}. */
+    public void download(String path, java.nio.file.Path into) throws ApiException {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(this.origin + "/v1" + path))
+                .timeout(java.time.Duration.ofSeconds(60))
+                .header("User-Agent", "Jello-Network-Client");
+        String token = this.accessToken;
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
+        }
+
+        HttpResponse<byte[]> response;
+        try {
+            response = this.http.send(request.GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        } catch (IOException e) {
+            throw new ApiException("offline", "Orbit is offline.", 0);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ApiException("offline", "Orbit is offline.", 0);
+        }
+
+        int status = response.statusCode();
+        if (status < 200 || status >= 300) {
+            JsonObject error = NetJson.obj(parse(new String(response.body(), StandardCharsets.UTF_8)), "error");
+            throw new ApiException(NetJson.str(error, "code", "internal"),
+                    NetJson.str(error, "message", "Orbit could not do that."), status);
+        }
+
+        try {
+            java.nio.file.Files.createDirectories(into.toAbsolutePath().getParent());
+            java.nio.file.Files.write(into, response.body());
+        } catch (IOException e) {
+            throw new ApiException("internal", "Could not save the file.", 500);
+        }
     }
 
     private static JsonObject parse(String text) {

@@ -1,0 +1,249 @@
+# Orbit (Jello Network's name in the client): the main menu's seventh round button in every state of the "Button states"
+# board, at rest and hovered, then the hub's pages, the Join step, Skins before joining, in both styles. Mock data: run
+# with JAVA_TOOL_OPTIONS=-Djello.network.mock=true. Any size (1080p, 4K Auto, 4K GUI scale 4).
+mode jello
+mouse 0 0
+ui6 glass clear
+changelog state seen 6.0.0
+ui6 style 6
+run 3000
+# --- the menu, Jello 6
+net notjoined
+run 900
+frames 2
+capture j6-menu-notjoined
+point Orbit
+run 900
+frames 2
+capture j6-menu-notjoined-hover
+mouse 0 0
+net signingin
+run 700
+frames 2
+capture j6-menu-signingin
+point Orbit
+run 900
+frames 2
+capture j6-menu-signingin-hover
+mouse 0 0
+net offline
+run 900
+frames 2
+capture j6-menu-offline
+point Orbit
+run 900
+frames 2
+capture j6-menu-offline-hover
+mouse 0 0
+net signedin
+run 900
+frames 2
+capture j6-menu-signedin
+point Orbit
+run 900
+frames 2
+capture j6-menu-signedin-hover
+mouse 0 0
+net unread
+run 900
+frames 2
+capture j6-menu-unread
+point Orbit
+run 900
+frames 2
+capture j6-menu-unread-hover
+mouse 0 0
+net invite
+run 900
+frames 2
+capture j6-menu-invite
+point Orbit
+run 900
+frames 2
+capture j6-menu-invite-hover
+mouse 0 0
+net nomicrosoft
+run 900
+frames 2
+capture j6-menu-nomicrosoft
+point Orbit
+run 900
+frames 2
+capture j6-menu-nomicrosoft-hover
+mouse 0 0
+# --- the hub, Jello 6
+net hub
+run 1500
+frames 2
+capture j6-hub-home
+net page party
+run 1200
+frames 2
+capture j6-hub-party
+net page privacy
+run 1200
+frames 2
+capture j6-hub-privacy
+net page account
+run 1200
+frames 2
+capture j6-hub-account
+net page profile
+run 1800
+frames 2
+capture j6-hub-profile
+net notjoined
+net page home
+run 1200
+frames 2
+capture j6-hub-join
+net skins
+run 1800
+frames 2
+capture j6-skins-notjoined
+# Skins closes to the menu, and Orbit opens again on its Join step
+ui6 key 41
+run 1500
+frames 2
+capture j6-skins-closed-hub
+ui6 key 41
+run 1200
+net wardrobe-notjoined
+run 1800
+frames 2
+capture j6-wardrobe-notjoined
+ui6 key 41
+run 1500
+ui6 key 41
+run 1200
+mouse 0 0
+# --- Jello 5
+ui6 style 5
+run 1500
+net notjoined
+run 900
+frames 2
+capture j5-menu-notjoined
+point Orbit
+run 900
+frames 2
+capture j5-menu-notjoined-hover
+mouse 0 0
+net signingin
+run 700
+frames 2
+capture j5-menu-signingin
+point Orbit
+run 900
+frames 2
+capture j5-menu-signingin-hover
+mouse 0 0
+net offline
+run 900
+frames 2
+capture j5-menu-offline
+point Orbit
+run 900
+frames 2
+capture j5-menu-offline-hover
+mouse 0 0
+net signedin
+run 900
+frames 2
+capture j5-menu-signedin
+point Orbit
+run 900
+frames 2
+capture j5-menu-signedin-hover
+mouse 0 0
+net unread
+run 900
+frames 2
+capture j5-menu-unread
+point Orbit
+run 900
+frames 2
+capture j5-menu-unread-hover
+mouse 0 0
+net invite
+run 900
+frames 2
+capture j5-menu-invite
+point Orbit
+run 900
+frames 2
+capture j5-menu-invite-hover
+mouse 0 0
+net nomicrosoft
+run 900
+frames 2
+capture j5-menu-nomicrosoft
+point Orbit
+run 900
+frames 2
+capture j5-menu-nomicrosoft-hover
+mouse 0 0
+net hub
+run 1500
+frames 2
+capture j5-hub-home
+net page party
+run 1200
+frames 2
+capture j5-hub-party
+net page privacy
+run 1200
+frames 2
+capture j5-hub-privacy
+net page account
+run 1200
+frames 2
+capture j5-hub-account
+net page profile
+run 1800
+frames 2
+capture j5-hub-profile
+net notjoined
+net page home
+run 1200
+frames 2
+capture j5-hub-join
+net skins
+run 1800
+frames 2
+capture j5-skins-notjoined
+ui6 key 41
+run 1500
+frames 2
+capture j5-skins-closed-hub
+net wardrobe-notjoined
+run 1800
+frames 2
+capture j5-wardrobe-notjoined
+ui6 key 41
+run 1500
+ui6 key 41
+run 1200
+# --- Jello Legit: Orbit stays on the menu; its Privacy page has position sharing off
+mode legit
+ui6 style 6
+mouse 0 0
+run 2500
+net unread
+run 900
+frames 2
+capture legit-j6-menu
+net page privacy
+run 1200
+frames 2
+capture legit-j6-hub-privacy
+open none
+mode legit
+ui6 style 5
+mouse 0 0
+run 2500
+net unread
+run 900
+frames 2
+capture legit-j5-menu
+quit

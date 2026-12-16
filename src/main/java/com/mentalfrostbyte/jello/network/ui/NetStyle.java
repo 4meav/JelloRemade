@@ -272,6 +272,13 @@ public final class NetStyle {
         NetIcons.J.draw(c, x, y, size, onDark());
     }
 
+    /** The Orbit tile: a rounded accent square with the planet in white. It stands for Orbit wherever the J tile did. */
+    public static void orbitTile(Ui6Canvas c, float x, float y, float size) {
+        c.roundRect(x, y, size, size, avatarRadius(size) * 1.3F, accent());
+        float inset = size * 0.12F;
+        NetIcons.ORBIT.draw(c, x + inset, y + inset, size - inset * 2.0F, onDark());
+    }
+
     /** The "Jello user" chip, 20 high; returns its width. */
     public static float userChip(Ui6Canvas c, float x, float y, int fill, int textColor) {
         String label = "Jello user";

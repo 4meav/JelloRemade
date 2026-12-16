@@ -51,6 +51,8 @@ public final class NetworkMock {
     private static final UserRef BRAMBLE = user("Bramble");
     private static final UserRef TESSA = user("TessaWave");
     private static final UserRef COBALT = user("Cobalt9");
+    private static final UserRef LUMEN = user("Lumen_Ash");
+    private static final UserRef QUILL = user("Quill_7");
     private static final ServerRef PINEGROVE = new ServerRef("play.pinegrove.example", "Pinegrove SMP");
     private static final ServerRef BLUECOVE = new ServerRef("mc.bluecove.example", "Bluecove Survival");
     private static final ServerRef SKYFALL = new ServerRef("skyfall.example", "Skyfall Creative");
@@ -79,6 +81,8 @@ public final class NetworkMock {
         preset(BRAMBLE, 0x8D5A3B, 0xC93D5A, 0x5A3A22, 0);
         preset(TESSA, 0xF0CFA8, 0x7A4FB3, 0x3B5BDB, 1);
         preset(COBALT, 0x6F4430, 0xC9C9D1, 0x5D6372, 2);
+        preset(LUMEN, 0xBFE3E6, 0x8C7A3C, 0x2E7D4F, 0);
+        preset(QUILL, 0x2F5E8F, 0x173252, 0x5D6372, 1);
 
         client.status = NetworkClient.Status.ONLINE;
         client.latency = 34;
@@ -146,6 +150,34 @@ public final class NetworkMock {
             // The Spotlight's shots of B11b: the service gone, and never joined.
             case "down" -> client.status = NetworkClient.Status.OFFLINE;
             case "signedout" -> client.choices = NetworkConfig.Account.NOT_JOINED;
+            // Orbit's main-menu button, one scene per state on the "Button states" board, and the hub's Home.
+            case "notjoined" -> {
+                client.choices = NetworkConfig.Account.NOT_JOINED;
+                client.status = NetworkClient.Status.OFF;
+            }
+            case "signingin" -> client.status = NetworkClient.Status.CONNECTING;
+            case "offline" -> client.status = NetworkClient.Status.OFFLINE;
+            case "signedin" -> {
+            }
+            case "unread" -> unread(client);
+            case "invite" -> {
+                unread(client);
+                client.invites.add(new Invite("mock-mira", MIRA, System.currentTimeMillis() + 120_000,
+                        new LaunchProfile("Default", "26.3", "jello"), PINEGROVE));
+            }
+            case "nomicrosoft" -> {
+                client.choices = NetworkConfig.Account.NOT_JOINED;
+                client.status = NetworkClient.Status.OFF;
+                client.mockNoAccount = true;
+            }
+            case "hub" -> {
+                unread(client);
+                client.invites.add(new Invite("mock-mira", MIRA, System.currentTimeMillis() + 120_000,
+                        new LaunchProfile("Default", "26.3", "jello"), PINEGROVE));
+                long now = System.currentTimeMillis();
+                client.incoming.add(new NetModels.FriendRequest("mock-lumen", LUMEN, NOVA, now - 25 * 60_000L));
+                client.incoming.add(new NetModels.FriendRequest("mock-quill", QUILL, NOVA, now - 3 * 3_600_000L));
+            }
             default -> {
             }
         }
@@ -156,8 +188,27 @@ public final class NetworkMock {
         return MIRA.uuid();
     }
 
+    /** Three unread: one from Mira, two from KaitoDev, and the threads the hub's Messages card shows. */
+    private static void unread(NetworkClient client) {
+        long now = System.currentTimeMillis();
+        client.friends.computeIfPresent(MIRA.uuid(), (id, friend) -> friend.withUnread(1));
+        client.friends.computeIfPresent(KAITO.uuid(), (id, friend) -> friend.withUnread(2));
+        client.threads.put(MIRA.uuid(), new ArrayList<>(List.of(
+                new Message(1, MIRA.uuid(), NOVA.uuid(), "come check out the new wings", now - 180_000))));
+        client.threads.put(KAITO.uuid(), new ArrayList<>(List.of(
+                new Message(4, KAITO.uuid(), NOVA.uuid(), "gg, same time tomorrow?", now - 600_000))));
+        client.threads.put(JUNO.uuid(), new ArrayList<>(List.of(
+                new Message(5, NOVA.uuid(), JUNO.uuid(), "sent you the seed", now - 3_600_000))));
+        client.threads.put(BRAMBLE.uuid(), new ArrayList<>(List.of(
+                new Message(6, BRAMBLE.uuid(), NOVA.uuid(), "around later?", now - 7_200_000))));
+    }
+
     private static void clear(NetworkClient client, Minecraft mc) {
         Toasts.clear();
+        client.mockNoAccount = false;
+        client.invites.clear();
+        client.incoming.clear();
+        client.friends.replaceAll((id, friend) -> friend.withUnread(0));
         client.status = NetworkClient.Status.ONLINE;
         client.choices = new NetworkConfig.Account(true, false, true, true, true, true);
         client.party = null;

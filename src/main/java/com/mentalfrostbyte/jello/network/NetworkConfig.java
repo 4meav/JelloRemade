@@ -193,6 +193,53 @@ public final class NetworkConfig {
     }
 
     /**
+     * Leaves: the account stays in the file with {@code joined} off and its switches kept, so joining again starts from
+     * them. Returns false when it could not.
+     */
+    public synchronized boolean leave(UUID uuid) {
+        JsonObject fresh = read();
+        JsonObject accounts = object(fresh, "accounts");
+        JsonObject account = object(accounts, uuid.toString());
+        if (account == null) {
+            account = object(accounts, uuid.toString().replace("-", ""));
+        }
+
+        if (fresh == null) {
+            return false;
+        }
+
+        if (account == null) {
+            return true;
+        }
+
+        account.addProperty("joined", false);
+        return replace(fresh);
+    }
+
+    /** The cloud sync switch the launcher keeps ({@code sync.enabled}). Returns false when it could not. */
+    public synchronized boolean setSync(UUID uuid, boolean value) {
+        JsonObject fresh = read();
+        JsonObject accounts = object(fresh, "accounts");
+        JsonObject account = object(accounts, uuid.toString());
+        if (account == null) {
+            account = object(accounts, uuid.toString().replace("-", ""));
+        }
+
+        if (fresh == null || account == null) {
+            return false;
+        }
+
+        JsonObject sync = object(account, "sync");
+        if (sync == null) {
+            sync = new JsonObject();
+            account.add("sync", sync);
+        }
+
+        sync.addProperty("enabled", value);
+        return replace(fresh);
+    }
+
+    /**
      * Writes an account's opt-in and privacy switches in the launcher's format, for a Join pressed in the game (the welcome
      * tour). Every other key is kept. Returns false when it could not: the file is there but unreadable, or cannot be
      * replaced.

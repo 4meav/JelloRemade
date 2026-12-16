@@ -131,7 +131,7 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
 
     @Override
     public String providerName() {
-        return "Jello Network";
+        return "Orbit";
     }
 
     @Override

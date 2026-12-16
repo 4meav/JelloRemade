@@ -25,7 +25,7 @@ import java.util.Map;
  * that show a style (the two look cards) or a fixed thing (a HUD, a head) keep their own colours, so they look the same
  * whichever style is on.
  */
-final class WelcomeArt {
+public final class WelcomeArt {
     private static final String PANORAMA = "/assets/sigma/gui/background/panorama5.png";
     private static final int WHITE = 0xFFFFFFFF;
     private static final int PILL = 0x9E0E141E;
@@ -41,7 +41,7 @@ final class WelcomeArt {
     // ------------------------------------------------------------------------------------------------ pictures
 
     /** The panorama's middle, blurred, over the whole screen, then darkened towards the bottom. */
-    static void background(Ui6Context ui) {
+    public static void background(Ui6Context ui) {
         Ui6Canvas c = ui.canvas();
         float w = ui.width();
         float h = ui.height();

@@ -43,11 +43,57 @@ public final class ProfileScreen extends NetScreen {
     private double turnFrom;
     private @Nullable String armed;
 
+    /** The player's own card, opened from Orbit: what friends see, with no Block or Report. */
+    private final boolean self;
+
     public ProfileScreen(UUID uuid, Screen parent) {
+        this(uuid, parent, false);
+    }
+
+    private ProfileScreen(UUID uuid, Screen parent, boolean self) {
         super("Jello Profile", 1000.0F, 640.0F);
         this.uuid = uuid;
         this.parent = parent;
-        this.client.loadProfile(uuid);
+        this.self = self;
+        if (!self) {
+            this.client.loadProfile(uuid);
+        }
+    }
+
+    /** Your own profile, as friends see it, with a way into the Wardrobe. */
+    public static ProfileScreen self(Screen parent) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        UserRef me = NetworkClient.get().me();
+        return new ProfileScreen(me != null ? me.uuid() : mc.getUser().getProfileId(), parent, true);
+    }
+
+    private Friend selfAsFriend() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        UserRef me = this.client.me();
+        String name = me != null ? me.name() : mc.getUser().getName();
+        boolean world = mc.level != null;
+        State state = this.client.status() != NetworkClient.Status.ONLINE || this.client.choices().appearOffline()
+                ? State.OFFLINE : world ? State.IN_GAME : State.ONLINE;
+        ServerRef server = world ? NetworkClient.currentServer() : null;
+        String dimension = world ? mc.level.dimension().identifier().toString() : "";
+        return new Friend(this.uuid, name, 0L, new com.mentalfrostbyte.jello.network.NetModels.Presence(state,
+                world ? (server == null ? "singleplayer" : "multiplayer") : "menu", server, dimension, 0,
+                System.currentTimeMillis()), 0);
+    }
+
+    /** What this player has on, from the Wardrobe. */
+    private static Map<CosmeticCategory, Cosmetic> ownOutfit() {
+        Map<CosmeticCategory, Cosmetic> worn = new java.util.EnumMap<>(CosmeticCategory.class);
+        for (CosmeticCategory category : CosmeticCategory.values()) {
+            if (category != CosmeticCategory.EMOTES) {
+                Cosmetic cosmetic = com.mentalfrostbyte.jello.cosmetics.CosmeticStore.equipped(category);
+                if (cosmetic != null) {
+                    worn.put(category, cosmetic);
+                }
+            }
+        }
+
+        return worn;
     }
 
     @Override
@@ -106,8 +152,8 @@ public final class ProfileScreen extends NetScreen {
     protected void paint(NetStyle.Ui ui, float width, float height) {
         this.lastWidth = width;
         this.lastHeight = height;
-        Friend friend = this.client.friend(this.uuid);
-        FriendProfile profile = this.client.profile(this.uuid);
+        Friend friend = this.self ? selfAsFriend() : this.client.friend(this.uuid);
+        FriendProfile profile = this.self ? null : this.client.profile(this.uuid);
         if (friend == null) {
             onClose();
             return;
@@ -120,7 +166,7 @@ public final class ProfileScreen extends NetScreen {
         float y = cardTop(height);
         c.shadow(x, y, WIDTH, HEIGHT, NetStyle.cardRadius(), NetStyle.panelShadow());
         c.roundRect(x, y, WIDTH, HEIGHT, NetStyle.cardRadius(), NetStyle.white());
-        Map<CosmeticCategory, Cosmetic> worn = NetworkCosmetics.worn(
+        Map<CosmeticCategory, Cosmetic> worn = this.self ? ownOutfit() : NetworkCosmetics.worn(
                 profile != null && profile.loadout() != null ? profile.loadout() : this.client.loadoutOf(this.uuid));
         drawSide(ui, friend, worn, x, y);
         drawDetails(ui, friend, profile, x + SIDE + 34.0F, y);
@@ -136,7 +182,7 @@ public final class ProfileScreen extends NetScreen {
         Ui6Input.State back = ui.widget("profile.back", x + 12.0F, y + 10.0F, 92.0F, 28.0F);
         int color = Ui6Color.lerp(NetStyle.sub(), NetStyle.text(), ui.hover("profile.back", back.hovered()));
         NetIcons.BACK.draw(c, x + 17.0F, y + 17.0F, 14.0F, color);
-        NetStyle.line(c, NetStyle.body(), "Friends", x + 37.0F, y + 24.0F, 13.0F, color);
+        NetStyle.line(c, NetStyle.body(), this.self ? "Orbit" : "Friends", x + 37.0F, y + 24.0F, 13.0F, color);
         if (back.clicked()) {
             onClose();
         }
@@ -216,7 +262,9 @@ public final class ProfileScreen extends NetScreen {
         NetStyle.statusDot(c, x + 58.0F, y + 88.0F, 19.0F, state, NetStyle.white());
         float name = NetStyle.line(c, NetStyle.body(), friend.name(), x + 78.0F, y + 48.0F, 32.0F, NetStyle.text());
         NetStyle.userChip(c, x + 88.0F + name, y + 38.0F, NetStyle.accentWash(), NetStyle.accentInk());
-        if (friend.since() > 0) {
+        if (this.self) {
+            NetStyle.line(c, NetStyle.body(), "This is how your friends see you", x + 78.0F, y + 82.0F, 14.0F, NetStyle.sub());
+        } else if (friend.since() > 0) {
             NetStyle.line(c, NetStyle.body(), "Friends since " + Describe.month(friend.since()), x + 78.0F, y + 82.0F, 14.0F,
                     NetStyle.sub());
         }
@@ -232,6 +280,17 @@ public final class ProfileScreen extends NetScreen {
         }
 
         float buttons = top + 2.0F;
+        if (this.self) {
+            float edit = Ui6Widgets.buttonWidth(kit(), Ui6Icon.STAR, "Edit wardrobe", 42.0F);
+            if (Ui6Widgets.button(kit(), "profile.wardrobe", Ui6Icon.STAR, "Edit wardrobe", x, buttons, edit, 42.0F,
+                    ButtonKind.TONAL)) {
+                com.mentalfrostbyte.jello.network.NetworkEntry.reopenHubAfter(OrbitHubScreen.Page.HOME);
+                com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens.open(com.mentalfrostbyte.jello.cosmetics.WardrobeScreen::new);
+            }
+
+            return;
+        }
+
         float message = Ui6Widgets.buttonWidth(kit(), Ui6Icon.CHAT, "Message", 42.0F);
         if (Ui6Widgets.button(kit(), "profile.message", Ui6Icon.CHAT, "Message", x, buttons, message, 42.0F,
                 ButtonKind.TONAL)) {
@@ -263,7 +322,7 @@ public final class ProfileScreen extends NetScreen {
 
         float right = x + width - 18.0F;
         float buttonY = top + 46.0F;
-        if (state != State.OFFLINE) {
+        if (state != State.OFFLINE && !this.self) {
             float invite = Ui6Widgets.buttonWidth(kit(), Ui6Icon.USERS, "Invite to party", 40.0F);
             right -= invite;
             if (Ui6Widgets.button(kit(), "profile.invite", Ui6Icon.USERS, "Invite to party", right, buttonY, invite, 40.0F,

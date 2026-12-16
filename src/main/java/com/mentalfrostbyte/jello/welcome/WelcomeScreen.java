@@ -240,7 +240,7 @@ public final class WelcomeScreen extends Ui6Screen {
                 if (this.draft.joined || !this.facts.signIn()) {
                     this.backAndContinue(ui, right, middle);
                 } else {
-                    Float edge = this.action(ui, "Join Jello Network", right, middle, Button.PRIMARY, 230.0F, true);
+                    Float edge = this.action(ui, "Join Orbit", right, middle, Button.PRIMARY, 230.0F, true);
                     if (edge != null) {
                         this.draft.join = true;
                         this.next();
@@ -391,7 +391,7 @@ public final class WelcomeScreen extends Ui6Screen {
 
         boolean network = !this.draft.joined;
         boolean replay = !this.draft.recordsAfterSkip();
-        String off = network && replay ? ", Network and replay off" : network ? ", Network off"
+        String off = network && replay ? ", Orbit and replay off" : network ? ", Orbit off"
                 : replay ? ", replay off" : "";
         return (this.keptHud() ? "Jello keeps your setup, with the Jello 6 look" : "Jello keeps its defaults: the Jello 6 look")
                 + off + ".";

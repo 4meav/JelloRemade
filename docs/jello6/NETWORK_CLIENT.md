@@ -1,4 +1,23 @@
-# Jello Network in the game
+# Jello Network in the game (Orbit)
+
+Players see the Network as **Orbit** ("Jello Orbit" where a full product name is needed: the welcome tour). Code,
+packages, the server, the protocol, logs and keybind ids keep the Network names.
+
+## Orbit
+
+- Main menu: the seventh round button after Jello Settings (`network/ui/OrbitMenuButton`), same 128 px texture box and
+  122 px pitch; the row re-centres (`JelloMainMenu.method13447`). It marks the states of the design's "Button states"
+  board: not joined (accent dot), signing in (turning ring), offline (grey dot), signed in (green dot), unread
+  messages plus friend requests plus party invites (badge), a party invite (`OrbitInviteCard` under the row), no
+  Microsoft account (faded). The hover label says which. Skins and Wardrobe moved from the top-left links into Orbit.
+- Hub: `network/ui/OrbitHubScreen`, opened by the button, by the friends key (J) in the main menu and in a world, and by
+  Spotlight's "Open Orbit". Side menu: Home, Friends, Messages, Party; You: Your profile, Skins, Wardrobe and emotes;
+  Settings: Privacy and visibility, Account (sign out, download my data, delete my account: `/auth/logout`,
+  `/me/export`, `DELETE /me`). Friends, Messages, the profile, Skins and the Wardrobe are their own screens and come
+  back to the hub on Escape (Skins and the Wardrobe through `NetworkEntry.reopenHubAfter`).
+- Before joining, Home is the Join step: the same four switches and `NetworkClient.join` as the welcome tour's page.
+  Skins and the Wardrobe work without joining.
+- Jello Legit has Orbit too; its position switch stays off (no live positions, no shared pins), as below.
 
 Code: `jello/network/**` (client, screens, tags, toasts), `jello/hud/party/PartyHud`, `jello/cosmetics/RemoteCosmetics`,
 `mixin/network/`. Protocol: `network/PROTOCOL.md` (the server's lane).
@@ -58,7 +77,10 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
 
 ## Trying it
 
-- Mock, no service: `-Djello.network.mock=true`. J opens the friends list.
+- Mock, no service: `-Djello.network.mock=true`. J opens Orbit.
+- Orbit's shots: `tests/visual/scenarios/orbit.txt` (every button state, hub pages, Join, Skins before joining, Legit):
+  `net notjoined|signingin|offline|signedin|unread|invite|nomicrosoft|hub`, `net page <home|party|privacy|account|profile>`,
+  `net skins`.
 - Shots: `tests/visual/new-client-run.sh tests/visual/scenarios/jello-network.txt 1920 1080 2 <out>` with
   `JAVA_TOOL_OPTIONS=-Djello.network.mock=true`. `jello-network-atlas.txt` shows the party on the Atlas and HUD.
 - A real service in singleplayer: `-Djello.network.world=<address>` makes the world count as that server, and the capture

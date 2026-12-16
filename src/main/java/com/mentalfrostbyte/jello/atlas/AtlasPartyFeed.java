@@ -54,7 +54,7 @@ public interface AtlasPartyFeed {
     /** Whether there is a party to show. When false the Atlas offers only what it has. */
     boolean connected();
 
-    /** Shown in the party footer, such as "Jello Network". */
+    /** Shown in the party footer, such as "Orbit". */
     String providerName();
 
     List<Member> members();

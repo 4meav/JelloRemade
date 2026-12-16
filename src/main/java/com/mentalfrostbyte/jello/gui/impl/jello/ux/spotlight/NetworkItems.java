@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
 import com.mentalfrostbyte.jello.network.ui.Describe;
 import com.mentalfrostbyte.jello.network.ui.FriendsScreen;
+import com.mentalfrostbyte.jello.network.ui.OrbitHubScreen;
 import com.mentalfrostbyte.jello.network.ui.ProfileScreen;
 import net.minecraft.client.Minecraft;
 
@@ -23,8 +24,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Jello Network: friends with their presence, and party actions. Reads only what {@link NetworkClient} already holds.
- * Signed out, only a "Join Jello Network" result answers friend and party words; with the service unreachable the
+ * Orbit (Jello Network): friends with their presence, and party actions. Reads only what {@link NetworkClient} already holds.
+ * Signed out, only a "Join Orbit" result answers friend and party words; with the service unreachable the
  * cached friends are faded and their buttons are off.
  */
 final class NetworkItems {
@@ -60,13 +61,13 @@ final class NetworkItems {
     }
 
     private static PaletteItem joinRow() {
-        PaletteItem item = new PaletteItem(PaletteItem.Kind.PERSON, "network:join", "Join Jello Network to find friends",
-                "Signed out · Return opens the Join screen", UxIcons.FRIEND);
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.PERSON, "network:join", "Join Orbit to find friends",
+                "Not joined · Return opens Orbit's Join step", UxIcons.FRIEND);
         item.art = new PaletteItem.Art.Tile(FRIENDS_BLUE, UxIcons.FRIEND);
         item.alt = "friend friends party invite message people join network";
         item.run = host -> {
             host.closeQuietly();
-            Minecraft.getInstance().gui.setScreen(new FriendsScreen());
+            Minecraft.getInstance().gui.setScreen(new OrbitHubScreen(OrbitHubScreen.Page.HOME, null));
         };
         return item;
     }
@@ -77,7 +78,7 @@ final class NetworkItems {
         ServerRef server = presence.server();
         boolean joinable = state == State.IN_GAME && server != null && !server.address().isEmpty()
                 && !(W2Services.inWorld() && net.sameWorld(server.address()));
-        String subtitle = down ? "Last known  ·  Network unreachable" : Describe.place(presence);
+        String subtitle = down ? "Last known  ·  Orbit unreachable" : Describe.place(presence);
         PaletteItem item = new PaletteItem(PaletteItem.Kind.PERSON, "friend:" + friend.name(), friend.name(), subtitle,
                 UxIcons.FRIEND);
         PaletteItem.Dot dot = state == State.OFFLINE ? PaletteItem.Dot.OFFLINE
@@ -96,7 +97,7 @@ final class NetworkItems {
         }
 
         if (down) {
-            item.run = host -> StatusPill.post(UxIcons.ALERT, "Jello Network is unreachable", "Join and Message are off");
+            item.run = host -> StatusPill.post(UxIcons.ALERT, "Orbit is unreachable", "Join and Message are off");
         } else {
             item.run = joinable ? host -> join(host, net, server) : host -> message(host, friend);
             item.second = host -> message(host, friend);
