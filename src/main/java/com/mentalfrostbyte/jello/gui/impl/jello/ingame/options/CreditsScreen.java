@@ -9,9 +9,9 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import java.util.Base64;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class CreditsScreen extends Screen {
    public Animation animation = new Animation(300, 300);
@@ -46,14 +46,14 @@ public class CreditsScreen extends Screen {
 
    @Override
    public void draw(float partialTicks) {
-      RenderUtil.drawRoundedRect2(
+      GuiUx.box(
          0.0F,
          0.0F,
          (float)this.widthA,
          (float)this.heightA,
          RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), this.animation.calcPercent() * 0.95F)
       );
-      RenderUtil.drawString(ResourceRegistry.JelloMediumFont40, 40.0F, 40.0F, "Credits and third party licensing information", ClientColors.LIGHT_GREYISH_BLUE.getColor());
+      GuiUx.text(ResourceRegistry.JelloMediumFont40, 40.0F, 40.0F, "Credits and third party licensing information", ClientColors.LIGHT_GREYISH_BLUE.getColor());
       super.draw(this.animation.calcPercent());
    }
 
