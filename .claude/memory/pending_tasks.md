@@ -78,7 +78,7 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Release: decide how players get ffmpeg (see docs/jello6/STUDIO.md).
 - [ ] Not checked in game by hand: F8 and pause-menu entry, mouse editing on the timeline and path, the launcher's open.json, instant replay on a real server.
 ## Jello Network in the game (branch claude/j6-network-client-8436d9)
-- [ ] Still not run for real: Mojang sign-in, two game clients, a real Minecraft server, messages, cosmetics relay.
+- [ ] Still not run for real: Mojang sign-in, two game clients, a real Minecraft server (cosmetics and emotes were drawn on client-made stand-ins).
 - [ ] LAN worlds: positions carry no server address, so members show only while their entity is loaded.
 - [ ] Atlas party map: the "pinged here" label can sit over the pinger's own head label.
 ## Jello Atlas HUD (after merging claude/j6-atlas-hud-091f41)
