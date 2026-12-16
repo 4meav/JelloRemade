@@ -16,7 +16,6 @@ import com.mentalfrostbyte.jello.pathing.PathingSettings;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -30,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Mine: pick blocks in F4's block Picker (the Xray picker), set a quantity (0 = until stopped), a couple of
@@ -86,7 +86,7 @@ public class MineScreen extends JelloCardScreen {
         quickX = this.quick("Debris", quickX, quickY, block -> block == Blocks.ANCIENT_DEBRIS);
         quickX = this.quick("Iron", quickX, quickY, block -> block == Blocks.IRON_ORE || block == Blocks.DEEPSLATE_IRON_ORE);
         this.quick("Logs", quickX, quickY, block -> block.defaultBlockState().is(BlockTags.LOGS));
-        add(this.card, new TextButton(this.card, "clear", w - 30 - ResourceRegistry.JelloLightFont14.getWidth("Clear"), 30, ResourceRegistry.JelloLightFont14.getWidth("Clear"), 20,
+        add(this.card, new TextButton(this.card, "clear", w - 30 - GuiUx.width(ResourceRegistry.JelloLightFont14, "Clear"), 30, GuiUx.width(ResourceRegistry.JelloLightFont14, "Clear"), 20,
                 new ColorHelper(JelloDraw.RED), "Clear", ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> this.setSelection(List.of()));
 
@@ -120,7 +120,7 @@ public class MineScreen extends JelloCardScreen {
         this.card.addToList(this.mineButton = new ActionButton(this.card, "mine", w - 30 - 170, h - 74, 170, 44, ActionButton.BLUE, "Mine"));
         this.mineButton.onClick((screen, button) -> this.mineOrStop());
         String back = "« Hub";
-        add(this.card, new TextButton(this.card, "back", 30, h - 44, ResourceRegistry.JelloLightFont18.getWidth(back), 24,
+        add(this.card, new TextButton(this.card, "back", 30, h - 44, GuiUx.width(ResourceRegistry.JelloLightFont18, back), 24,
                 ColorHelper.field27961, back, ResourceRegistry.JelloLightFont18))
                 .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
     }
@@ -137,7 +137,7 @@ public class MineScreen extends JelloCardScreen {
     }
 
     private int quick(String label, int x, int y, Predicate<Block> blocks) {
-        int width = ResourceRegistry.JelloLightFont14.getWidth(label);
+        int width = GuiUx.width(ResourceRegistry.JelloLightFont14, label);
         add(this.card, new TextButton(this.card, "quick" + label, x, y, width, 20, ColorHelper.field27961, label, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> {
                     Set<String> ids = new LinkedHashSet<>(this.picker.method13072());
@@ -261,7 +261,7 @@ public class MineScreen extends JelloCardScreen {
             int lineWidth = this.widthA - this.right - 30;
             List<String> lines = wrap(summary, lineWidth, Math.max(1, Math.min(4, (MineScreen.this.quickY - 20 - 8 - 62) / 22)));
             for (int i = 0; i < lines.size(); i++) {
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont18, x, this.yA + 62 + i * 22, lines.get(i),
+                GuiUx.text(ResourceRegistry.JelloLightFont18, x, this.yA + 62 + i * 22, lines.get(i),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, (names.isEmpty() ? 0.4F : 0.8F) * partialTicks));
             }
 
@@ -275,7 +275,7 @@ public class MineScreen extends JelloCardScreen {
                         label = toggle[1];
                     }
                 }
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont18, x + 34, toggleY + 12, label,
+                GuiUx.text(ResourceRegistry.JelloLightFont18, x + 34, toggleY + 12, label,
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks), FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
                 toggleY += 34;
             }
@@ -283,7 +283,7 @@ public class MineScreen extends JelloCardScreen {
             String error = MineScreen.this.error;
             String line = error != null ? error : MineScreen.this.mining() ? "Mining. Progress is on the Hub." : MineScreen.this.problem();
             if (line != null) {
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x, this.yA + this.heightA - 100,
+                GuiUx.text(ResourceRegistry.JelloLightFont14, x, this.yA + this.heightA - 100,
                         JelloDraw.fit(ResourceRegistry.JelloLightFont14, line, lineWidth),
                         RenderUtil2.applyAlpha(error != null ? JelloDraw.RED : JelloDraw.TEXT, (error != null ? 0.9F : 0.5F) * partialTicks));
             }
@@ -295,7 +295,7 @@ public class MineScreen extends JelloCardScreen {
             StringBuilder line = new StringBuilder();
             for (String word : text.split(" ")) {
                 String next = line.isEmpty() ? word : line + " " + word;
-                if (ResourceRegistry.JelloLightFont18.getWidth(next) > width && !line.isEmpty()) {
+                if (GuiUx.width(ResourceRegistry.JelloLightFont18, next) > width && !line.isEmpty()) {
                     lines.add(line.toString());
                     line = new StringBuilder(word);
                 } else {

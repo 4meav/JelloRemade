@@ -15,13 +15,13 @@ import com.mentalfrostbyte.jello.pathing.PathingSettings;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Every Baritone setting, generated from {@link PathingSettings}: a group list on the left (search and
@@ -70,12 +70,12 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
         this.card.addToList(this.groups = new NavList(this.card, "groups", 0, 136, SIDEBAR, rowHeight, titles, 0, index -> this.search.setText("")));
 
         String back = "« Hub";
-        add(this.card, new TextButton(this.card, "back", SIDEBAR - 24 - ResourceRegistry.JelloLightFont14.getWidth(back), 30,
-                ResourceRegistry.JelloLightFont14.getWidth(back), 20, ColorHelper.field27961, back, ResourceRegistry.JelloLightFont14))
+        add(this.card, new TextButton(this.card, "back", SIDEBAR - 24 - GuiUx.width(ResourceRegistry.JelloLightFont14, back), 30,
+                GuiUx.width(ResourceRegistry.JelloLightFont14, back), 20, ColorHelper.field27961, back, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
         String reset = "Reset to Jello defaults";
-        this.card.addToList(this.resetAll = new TextButton(this.card, "resetAll", w - 30 - ResourceRegistry.JelloLightFont18.getWidth(reset) - 40, h - 44,
-                ResourceRegistry.JelloLightFont18.getWidth(reset) + 40, 24, new ColorHelper(JelloDraw.RED), reset, ResourceRegistry.JelloLightFont18));
+        this.card.addToList(this.resetAll = new TextButton(this.card, "resetAll", w - 30 - GuiUx.width(ResourceRegistry.JelloLightFont18, reset) - 40, h - 44,
+                GuiUx.width(ResourceRegistry.JelloLightFont18, reset) + 40, 24, new ColorHelper(JelloDraw.RED), reset, ResourceRegistry.JelloLightFont18));
         this.resetAll.onClick((screen, button) -> this.onResetAll());
         this.resetAll.setSelfVisible(this.settings != null);
 
@@ -195,7 +195,7 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
 
         @Override
         public void draw(float partialTicks) {
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont18, this.xA + 52, this.yA + 114, "Changed only",
+            GuiUx.text(ResourceRegistry.JelloLightFont18, this.xA + 52, this.yA + 114, "Changed only",
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks), FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
             int x = this.xA + SIDEBAR + 30;
             if (BaritoneSettingsScreen.this.settings == null) {
@@ -242,8 +242,8 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
                     }
                 });
             }
-            this.addToList(this.reset = new TextButton(this, "reset", width - 30 - controlW - 14 - ResourceRegistry.JelloLightFont14.getWidth("Reset"), (height - 20) / 2,
-                    ResourceRegistry.JelloLightFont14.getWidth("Reset"), 20, ColorHelper.field27961, "Reset", ResourceRegistry.JelloLightFont14));
+            this.addToList(this.reset = new TextButton(this, "reset", width - 30 - controlW - 14 - GuiUx.width(ResourceRegistry.JelloLightFont14, "Reset"), (height - 20) / 2,
+                    GuiUx.width(ResourceRegistry.JelloLightFont14, "Reset"), 20, ColorHelper.field27961, "Reset", ResourceRegistry.JelloLightFont14));
             this.reset.onClick((screen, button) -> {
                 entry.reset();
                 changed();
@@ -267,18 +267,18 @@ public class BaritoneSettingsScreen extends JelloCardScreen {
         public void draw(float partialTicks) {
             int textW = this.widthA - 30 - FIELD_W - 70;
             if (this.entry.isModified()) {
-                RenderUtil.drawRoundedRect2((float) this.xA, (float) (this.yA + 14), 3.0F, (float) (this.heightA - 28), RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks));
+                GuiUx.box((float) this.xA, (float) (this.yA + 14), 3.0F, (float) (this.heightA - 28), RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks));
             }
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont20, this.xA + 30, this.yA + 14,
+            GuiUx.text(ResourceRegistry.JelloLightFont20, this.xA + 30, this.yA + 14,
                     JelloDraw.fit(ResourceRegistry.JelloLightFont20, pretty(this.entry.name()), textW), RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks));
             String detail = this.invalid ? "Not a valid " + kindName(this.entry.kind()) : this.entry.description();
             if (detail != null) {
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + 30, this.yA + 38,
+                GuiUx.text(ResourceRegistry.JelloLightFont14, this.xA + 30, this.yA + 38,
                         JelloDraw.fit(ResourceRegistry.JelloLightFont14, detail, textW),
                         RenderUtil2.applyAlpha(this.invalid ? JelloDraw.RED : JelloDraw.TEXT, (this.invalid ? 0.9F : 0.5F) * partialTicks));
             }
             if (this.entry.kind() == PathingSettings.Kind.COLOR && this.entry.value() instanceof Integer rgb) {
-                RenderUtil.drawCircle(this.xA + this.widthA - 30 - FIELD_W - 12, this.yA + this.heightA / 2.0F, 14.0F, RenderUtil2.applyAlpha(rgb | 0xFF000000, partialTicks));
+                GuiUx.circle(this.xA + this.widthA - 30 - FIELD_W - 12, this.yA + this.heightA / 2.0F, 14.0F, RenderUtil2.applyAlpha(rgb | 0xFF000000, partialTicks));
             }
             JelloDraw.rule(this.xA + 30, this.yA + this.heightA - 1, this.widthA - 60, partialTicks);
             super.draw(partialTicks);

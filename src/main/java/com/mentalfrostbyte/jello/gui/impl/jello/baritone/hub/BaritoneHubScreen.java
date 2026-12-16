@@ -30,7 +30,6 @@ import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -38,6 +37,7 @@ import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Baritone Hub: what the pathfinder is doing right now, the controls for it, and the way into every other
@@ -85,7 +85,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
         });
         String force = "Force stop";
         this.card.addToList(this.forceStopButton = new TextButton(this.card, "forceStop",
-                170, h - 26, ResourceRegistry.JelloLightFont14.getWidth(force), 20,
+                170, h - 26, GuiUx.width(ResourceRegistry.JelloLightFont14, force), 20,
                 new ColorHelper(ClientColors.PALE_YELLOW.getColor()), force, ResourceRegistry.JelloLightFont14));
         this.forceStopButton.onClick((screen, button) -> W2Services.pathing().forceStop());
         this.forceStopButton.setSelfVisible(false);
@@ -151,7 +151,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
             boolean countdown = chain.inCountdown();
             JelloDraw.pill(x, y, countdown ? "Countdown" : "Chain", countdown ? JelloDraw.RED : JelloDraw.BLUE, partialTicks);
             String title = countdown ? chain.countdownTitle() : chain.stepTitle();
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont25, x, y + 36, JelloDraw.fit(ResourceRegistry.JelloLightFont25, title, this.widthA - 60),
+            GuiUx.text(ResourceRegistry.JelloLightFont25, x, y + 36, JelloDraw.fit(ResourceRegistry.JelloLightFont25, title, this.widthA - 60),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks));
             JelloDraw.note(x, y + 66, chain.name() != null ? chain.name() : "Chain", partialTicks);
             float progress = countdown ? chain.countdownFraction() : chain.stepFraction();
@@ -162,9 +162,9 @@ public class BaritoneHubScreen extends JelloCardScreen {
             long done = chain.slots().stream().filter(slot -> slot.state == ChainRunner.State.DONE).count();
             int waitLeft = chain.stepSecondsLeft();
             String centre = countdown ? String.valueOf(chain.countdownLeft()) : waitLeft > 0 ? ChainStep.duration(waitLeft) : done + "/" + chain.slots().size();
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont25, cx, cy - 4.0F, centre,
+            GuiUx.text(ResourceRegistry.JelloLightFont25, cx, cy - 4.0F, centre,
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, countdown ? "seconds" : waitLeft > 0 ? "left" : "steps done",
+            GuiUx.text(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, countdown ? "seconds" : waitLeft > 0 ? "left" : "steps done",
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
             int statsY = this.yA + 266;
             int column = (this.widthA - 60) / 3;
@@ -173,7 +173,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
             JelloDraw.stat(x + column, statsY, "Next", next == null ? "-" : JelloDraw.fit(ResourceRegistry.JelloLightFont18, next.phrase(), column * 2 - 10), partialTicks);
             String line = countdown ? "Move, or press Cancel in the pill, to stay" : null;
             if (line != null) {
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x, this.yA + this.heightA - 22, line,
+                GuiUx.text(ResourceRegistry.JelloLightFont14, x, this.yA + this.heightA - 22, line,
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks));
             }
         }
@@ -199,7 +199,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
             }
 
             String goal = status.goal() != null ? status.goal() : "No goal";
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont25, x, y + 36,
+            GuiUx.text(ResourceRegistry.JelloLightFont25, x, y + 36,
                     JelloDraw.fit(ResourceRegistry.JelloLightFont25, goal, this.widthA - 60),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, (status.goal() != null ? 0.8F : 0.4F) * partialTicks));
             if (status.goalPos() != null) {
@@ -217,9 +217,9 @@ public class BaritoneHubScreen extends JelloCardScreen {
             float cy = (float) (this.yA + 186);
             JelloDraw.ring(cx, cy, 62.0F, 7.0F, progress, JelloDraw.stateColor(status.state()), partialTicks);
             String centre = progress >= 0.0F && status.state() != PathStatus.State.IDLE ? Math.round(progress * 100.0F) + "%" : "-";
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont25, cx, status.state() == PathStatus.State.IDLE ? cy : cy - 4.0F, centre,
+            GuiUx.text(ResourceRegistry.JelloLightFont25, cx, status.state() == PathStatus.State.IDLE ? cy : cy - 4.0F, centre,
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, status.state() == PathStatus.State.IDLE ? "" : build != null ? "built" : JelloDraw.processLabel(status.process()),
+            GuiUx.text(ResourceRegistry.JelloLightFont14, cx, cy + 16.0F, status.state() == PathStatus.State.IDLE ? "" : build != null ? "built" : JelloDraw.processLabel(status.process()),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks), FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
 
             int statsY = this.yA + 266;
@@ -253,7 +253,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
                 line = "Then " + Character.toLowerCase(next.phrase().charAt(0)) + next.phrase().substring(1);
             }
             if (line != null) {
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x, this.yA + this.heightA - 22,
+                GuiUx.text(ResourceRegistry.JelloLightFont14, x, this.yA + this.heightA - 22,
                         JelloDraw.fit(ResourceRegistry.JelloLightFont14, line, this.widthA - 60),
                         RenderUtil2.applyAlpha(color, (color == JelloDraw.TEXT ? 0.5F : 0.9F) * partialTicks));
             }
@@ -335,7 +335,7 @@ public class BaritoneHubScreen extends JelloCardScreen {
             super(parent, name, x, y, width, height, false);
             this.onClick((screen, button) -> {
                 if (this.mouseY - this.method13272() < HEAD) {
-                    float tab = this.mouseX - this.method13271() - 10 - ResourceRegistry.JelloLightFont25.getWidth("Recent") - 8;
+                    float tab = this.mouseX - this.method13271() - 10 - GuiUx.width(ResourceRegistry.JelloLightFont25, "Recent") - 8;
                     this.routines = tab >= 0 && Chains.enabled();
                     return;
                 }
@@ -404,10 +404,10 @@ public class BaritoneHubScreen extends JelloCardScreen {
         @Override
         public void draw(float partialTicks) {
             if (Chains.enabled()) {
-                int recentW = ResourceRegistry.JelloLightFont25.getWidth("Recent");
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont25, this.xA + 10, this.yA, "Recent",
+                int recentW = GuiUx.width(ResourceRegistry.JelloLightFont25, "Recent");
+                GuiUx.text(ResourceRegistry.JelloLightFont25, this.xA + 10, this.yA, "Recent",
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, (this.routines ? 0.25F : 0.6F) * partialTicks));
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont25, this.xA + 10 + recentW + 16, this.yA, "Routines",
+                GuiUx.text(ResourceRegistry.JelloLightFont25, this.xA + 10 + recentW + 16, this.yA, "Routines",
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, (this.routines ? 0.6F : 0.25F) * partialTicks));
             } else {
                 // Jello Legit: no chains, so the heading is the plain "Recent" it always was
@@ -424,11 +424,11 @@ public class BaritoneHubScreen extends JelloCardScreen {
                 Row row = rows.get(i);
                 int rowY = this.yA + HEAD + i * ROW;
                 if (i == hovered) {
-                    RenderUtil.drawRoundedRect2((float) this.xA, (float) rowY, (float) this.widthA, (float) ROW,
+                    GuiUx.box((float) this.xA, (float) rowY, (float) this.widthA, (float) ROW,
                             RenderUtil2.applyAlpha(RenderUtil2.shiftTowardsBlack(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.03F), partialTicks));
                 }
-                int noteWidth = ResourceRegistry.JelloLightFont14.getWidth(row.note());
-                int coordsWidth = ResourceRegistry.JelloLightFont14.getWidth(row.coords());
+                int noteWidth = GuiUx.width(ResourceRegistry.JelloLightFont14, row.note());
+                int coordsWidth = GuiUx.width(ResourceRegistry.JelloLightFont14, row.coords());
                 // a triggered routine: its arm switch at the right, the trigger beside it
                 int switchSpace = row.armable() ? SWITCH_W + 10 : 0;
                 if (row.armable()) {
@@ -437,12 +437,12 @@ public class BaritoneHubScreen extends JelloCardScreen {
                 // the death row reads as an action, in the Go blue
                 int labelColor = row.death() ? RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks)
                         : RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks);
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont18, this.xA + 10, rowY + ROW / 2,
+                GuiUx.text(ResourceRegistry.JelloLightFont18, this.xA + 10, rowY + ROW / 2,
                         JelloDraw.fit(ResourceRegistry.JelloLightFont18, row.label(), Math.max(40, this.widthA - noteWidth - coordsWidth - 50 - switchSpace)),
                         labelColor, FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - noteWidth - 20, rowY + ROW / 2, row.coords(),
+                GuiUx.text(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - noteWidth - 20, rowY + ROW / 2, row.coords(),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.4F * partialTicks), FontSizeAdjust.WIDTH_NEGATE, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - 10 - switchSpace, rowY + ROW / 2, row.note(),
+                GuiUx.text(ResourceRegistry.JelloLightFont14, this.xA + this.widthA - 10 - switchSpace, rowY + ROW / 2, row.note(),
                         RenderUtil2.applyAlpha(row.armable() && row.routine().armed() ? JelloDraw.BLUE : JelloDraw.TEXT, (row.armable() && row.routine().armed() ? 0.9F : 0.4F) * partialTicks),
                         FontSizeAdjust.WIDTH_NEGATE, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
             }
