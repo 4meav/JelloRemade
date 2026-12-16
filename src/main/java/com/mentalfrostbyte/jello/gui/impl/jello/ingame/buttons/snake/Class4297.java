@@ -5,13 +5,13 @@ import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.util.system.render.ScreenDimension;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Class4297 extends AnimatedIconPanel {
    private static String[] field20816;
@@ -38,8 +38,8 @@ public class Class4297 extends AnimatedIconPanel {
 
       GL11.glPushMatrix();
       GL11.glTranslatef((float)this.xA, (float)this.yA, 0.0F);
-      RenderUtil.drawRoundedRect2(0.0F, 0.0F, (float)this.getWidthA(), (float)this.getHeightA(), ClientColors.DEEP_TEAL.getColor());
-      RenderUtil.drawRoundedButton(
+      GuiUx.box(0.0F, 0.0F, (float)this.getWidthA(), (float)this.getHeightA(), ClientColors.DEEP_TEAL.getColor());
+      GuiUx.round(
          (float)(this.field20818.method29736().width * this.field20820),
          (float)(this.field20818.method29736().height * this.field20820),
          (float)this.field20820,
@@ -49,7 +49,7 @@ public class Class4297 extends AnimatedIconPanel {
       );
 
       for (ScreenDimension var5 : this.field20818.method29737().method29655()) {
-         RenderUtil.drawRoundedRect2(
+         GuiUx.box(
             (float)(var5.width * this.field20820),
             (float)(var5.height * this.field20820),
             (float)this.field20820,

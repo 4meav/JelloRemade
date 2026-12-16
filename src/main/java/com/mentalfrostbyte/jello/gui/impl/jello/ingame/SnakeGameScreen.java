@@ -8,8 +8,8 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.system.math.counter.TimerUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class SnakeGameScreen extends Screen {
    public Minecraft field21044 = Minecraft.getInstance();
@@ -39,7 +39,7 @@ public class SnakeGameScreen extends Screen {
       float var4 = EasingFunctions.easeOutBack(partialTicks, 0.0F, 1.0F, 1.0F);
       this.method13279(0.8F + var4 * 0.2F, 0.8F + var4 * 0.2F);
       float var5 = 0.25F * partialTicks;
-      RenderUtil.drawRoundedRect(
+      GuiUx.rect(
          (float)this.xA,
          (float)this.yA,
          (float)(this.xA + this.widthA),
@@ -47,7 +47,7 @@ public class SnakeGameScreen extends Screen {
          RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), var5)
       );
       super.method13224();
-      RenderUtil.drawRoundedRect(
+      GuiUx.shadow(
          (float)this.field21046.getXA(),
          (float)this.field21046.getYA(),
          (float)this.field21046.getWidthA(),
@@ -55,23 +55,23 @@ public class SnakeGameScreen extends Screen {
          40.0F,
               partialTicks
       );
-      RenderUtil.drawRoundedRect(
+      GuiUx.round(
          (float)(this.field21046.getXA() - 20),
          (float)(this.field21046.getYA() - 20),
          (float)(this.field21046.getWidthA() + 40),
          (float)(this.field21046.getHeightA() + 40),
-         14.0F,
+         GuiUx.six() ? GuiUx.radius("glass") : 14.0F,
          ClientColors.LIGHT_GREYISH_BLUE.getColor()
       );
       super.draw(partialTicks);
       int var6 = (this.widthA - this.field21046.getWidthA()) / 2;
       int var7 = (this.heightA - this.field21046.getHeightA()) / 2;
-      RenderUtil.drawString(ResourceRegistry.JelloMediumFont40, (float)var6, (float)(var7 - 60), "Snake", ClientColors.LIGHT_GREYISH_BLUE.getColor());
+      GuiUx.text(ResourceRegistry.JelloMediumFont40, (float)var6, (float)(var7 - 60), "Snake", ClientColors.LIGHT_GREYISH_BLUE.getColor());
       this.field21048 = Math.max(this.field21046.method13179(), this.field21048);
       String var8 = "Max: " + this.field21048 + "   |   Score: " + this.field21046.method13179();
-      RenderUtil.drawString(
+      GuiUx.text(
          ResourceRegistry.JelloLightFont20,
-         (float)(var6 + this.field21046.getWidthA() - ResourceRegistry.JelloLightFont20.getWidth(var8)),
+         (float)(var6 + this.field21046.getWidthA() - GuiUx.width(ResourceRegistry.JelloLightFont20, var8)),
          (float)(var7 - 50),
          var8,
          RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.8F)
