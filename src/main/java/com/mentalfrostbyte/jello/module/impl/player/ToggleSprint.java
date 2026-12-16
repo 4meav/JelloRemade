@@ -7,7 +7,7 @@ import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * New (Jello Legit): keeps the sprint key held, so you sprint whenever vanilla would let you sprint with the key held
+ * New (Jello and Jello Legit): keeps the sprint key held, so you sprint whenever vanilla would let you sprint with the key held
  * (moving forward, enough food, not using an item). It is {@link AutoSprint} without Omni, Keep Sprint and NoJumpDelay,
  * which servers like Hypixel do not allow.
  */
