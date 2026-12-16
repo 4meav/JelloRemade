@@ -19,7 +19,8 @@ Keybind Manager's "Replays" entry names, and `StudioEntry.swap` turns it into th
 The "Replay buffer" pill and the "Saved" toast keep the Jello 5.1 HUD where it was, and are sized like it, in window
 pixels whatever the GUI scale (over a UI 6 screen the toast follows that screen's scale):
 
-- The toast sits where 5.1 showed its notifications (bottom right, same margins), above any notification on screen.
+- The toast sits where 5.1 showed its notifications (bottom right, same margins), above any notification on screen, and
+  above the input line while chat is open.
 - The pill sits beside the watermark, top left, and hides while the F3 screen is open.
 
 PotionTimers and Danger Radar also default to the bottom right corner, so the toast covers them while it shows.
