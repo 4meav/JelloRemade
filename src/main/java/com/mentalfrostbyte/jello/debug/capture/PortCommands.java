@@ -22,6 +22,21 @@ import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloUiPrefs;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.compat.via.ViaDevCheck;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.module.impl.render.visx.TotemPops;
+import java.util.ArrayList;
+import java.util.Arrays;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
+import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import com.mentalfrostbyte.jello.schematic.SchematicManager;
+import com.mentalfrostbyte.jello.module.impl.render.BreakIndicators;
+import com.mentalfrostbyte.jello.module.impl.movement.clicktp.BasicClickTP;
+import com.mentalfrostbyte.jello.module.impl.movement.ClickTP;
+import com.mentalfrostbyte.jello.module.impl.misc.NoteblockPlayer;
+import com.mentalfrostbyte.jello.managers.ModuleManager;
+import com.mentalfrostbyte.jello.containersearch.ContainerFinder;
+import com.mentalfrostbyte.jello.containersearch.ContainerCache;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.hooks.BreakHold;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -142,6 +157,7 @@ final class PortCommands {
             case "screen" -> SigmaScreenHost.open(screen(arg));
             case "servers" -> servers(arg.equals("demo"));
             case "fixture" -> fixture(arg);
+            case "esp" -> esp(arg.split("\\s+"));
             case "player" -> NowPlayingSource.install(arg.equals("demo") ? new DemoMusicSource() : null);
             case "gamekey" -> EventBus.call(new EventKeyPress(key(arg), false, null));
             case "pill" -> {
@@ -240,6 +256,87 @@ final class PortCommands {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /**
+     * Stand-ins for what the world modules only learn from a live server: {@code esp break x y z stage},
+     * {@code esp totem}, {@code esp found x y z}, {@code esp notes (x y z)...}, {@code esp clickpath (x y z)...},
+     * {@code esp waypoint name x y z rrggbb}, {@code esp placement x y z file}.
+     */
+    private static void esp(String[] a) {
+        Minecraft mc = Minecraft.getInstance();
+        ModuleManager modules = Client.getInstance().moduleManager;
+        try {
+            switch (a[0]) {
+                case "break" -> modules.getModuleByClass(BreakIndicators.class).onReceivePacket(new EventReceivePacket(
+                        new ClientboundBlockDestructionPacket(999, pos(a, 1), Integer.parseInt(a[4]))));
+                case "totem" -> {
+                    for (Player player : mc.level.players()) {
+                        if (player instanceof RemotePlayer) {
+                            TotemPops.onEntityEvent(player, (byte) 35);
+                        }
+                    }
+                }
+                case "found" -> {
+                    BlockPos at = pos(a, 1);
+                    ContainerCache.Entry entry = new ContainerCache.Entry(mc.level.dimension(), at, null, "Chest", List.of(), 27,
+                            System.currentTimeMillis());
+                    set(ContainerFinder.class, null, "last", List.of(new ContainerFinder.Result(entry, 1, false, 1.0, true)));
+                    set(ContainerFinder.class, null, "highlightedAt", System.currentTimeMillis());
+                }
+                case "notes" -> {
+                    List<BlockPos> spots = new ArrayList<>();
+                    for (int i = 1; i + 2 < a.length; i += 3) {
+                        spots.add(pos(a, i));
+                    }
+                    NoteblockPlayer player = modules.getModuleByClass(NoteblockPlayer.class);
+                    List<BlockPos> highlighted = get(NoteblockPlayer.class, player, "highlighted");
+                    highlighted.clear();
+                    highlighted.addAll(spots);
+                }
+                case "clickpath" -> {
+                    ClickTP clickTp = modules.getModuleByClass(ClickTP.class);
+                    for (Module mode : clickTp.moduleArray) {
+                        if (mode instanceof BasicClickTP basic) {
+                            List<Vec3> path = get(BasicClickTP.class, basic, "positions");
+                            path.clear();
+                            for (int i = 1; i + 2 < a.length; i += 3) {
+                                path.add(new Vec3(Double.parseDouble(a[i]), Double.parseDouble(a[i + 1]), Double.parseDouble(a[i + 2])));
+                            }
+                        }
+                    }
+                }
+                case "waypoint" -> WaypointStore.current().add(Waypoint.create(a[1], pos(a, 2), mc.level.dimension(),
+                        0xFF000000 | Integer.parseInt(a[5], 16), "pin", Waypoint.Type.MANUAL));
+                case "placement" -> {
+                    SchematicManager manager = SchematicManager.get();
+                    manager.refresh();
+                    manager.select(String.join(" ", Arrays.copyOfRange(a, 4, a.length)), pos(a, 1));
+                    manager.setPreviewEnabled(true);
+                    manager.setGhostsEnabled(true);
+                }
+                default -> throw new UnsupportedOperationException("esp " + a[0]);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static BlockPos pos(String[] a, int i) {
+        return new BlockPos(Integer.parseInt(a[i]), Integer.parseInt(a[i + 1]), Integer.parseInt(a[i + 2]));
+    }
+
+    private static void set(Class<?> type, Object owner, String name, Object value) throws ReflectiveOperationException {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(owner, value);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T get(Class<?> type, Object owner, String name) throws ReflectiveOperationException {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return (T) field.get(owner);
     }
 
     /** A flat landscape, different for each {@code i}. */

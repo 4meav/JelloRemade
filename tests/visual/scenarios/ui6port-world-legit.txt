@@ -1,0 +1,24 @@
+# UI 6 port row 48: Chunk Borders, which only Legit mode has (run at 1920x1080 s2 and 3840x2160 s4).
+mode legit
+mouse 0 0
+world capture
+tick-clock true
+cmd /gamemode creative
+cmd /time set 6000
+cmd /fill -12 79 -4 12 79 18 minecraft:stone
+cmd /tp @s 0.5 80 -1.5 0 22
+sleep-real 2000
+frames 2
+run 1000
+ticks 20
+frames 30
+capture legit_base
+enable Chunk Borders
+ticks 2
+frames 3
+capture chunkborders
+setting Chunk Borders|Grid|true
+ticks 2
+frames 3
+capture chunkborders_grid
+quit

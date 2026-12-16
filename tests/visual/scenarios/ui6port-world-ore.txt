@@ -1,0 +1,25 @@
+# UI 6 port row 48: OreSim. It predicts ores only where there is stone, so it needs a normally generated world
+# (run at 1920x1080 s2 and 3840x2160 s4). Spectator, so the camera can hang above the terrain and look down.
+mode jello
+mouse 0 0
+world capture normal
+tick-clock true
+cmd /time set 6000
+cmd /tp @s 0.5 130 -1.5 0 65
+sleep-real 5000
+ticks 40
+frames 30
+setting OreSim|Range|2
+setting OreSim|Coal|true
+setting OreSim|Iron|true
+setting OreSim|Copper|true
+enable OreSim
+# the seed tools load their registries off the client thread
+ticks 20
+sleep-real 15000
+ticks 60
+sleep-real 2000
+ticks 20
+frames 3
+capture oresim
+quit
