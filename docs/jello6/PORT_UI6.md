@@ -2,9 +2,10 @@
 
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
-**Status: P1 to P5 ported (2026-12-15).** Rows 1-34 draw on UI 6 and follow the Jello 5 / Jello 6 switch (row 30,
-Spotlight, ported by the j6-spotlight lane). P6-P8 still use the old renderer, except where they call the shared widgets
-(`gui/ui6`) or the UX drawing kit (`ux/UxRender`): those parts already draw on UI 6. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
+**Status: P1 to P6 ported (2026-12-16).** Rows 1-39 draw on UI 6 and follow the Jello 5 / Jello 6 switch (row 30,
+Spotlight, ported by the j6-spotlight lane). P7 and P8 still use the old renderer, except where they call the shared
+widgets (`gui/ui6`) or the UX drawing kit (`ux/UxRender`): those parts already draw on UI 6. Shots of each, at 1080p:
+`jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
 
 Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 
@@ -141,11 +142,16 @@ draws through `HudUx` in window pixels, the unit of the HUD it edits. The "HUD E
 
 | # | Item | Old files | Size |
 |---|---|---|---|
-| 35 | Main menu and changelog | `gui/impl/jello/mainmenu/*` | L |
-| 36 | Alt manager | `gui/impl/jello/altmanager/*`, `gui/base/elements/impl/altmanager/*` | L |
-| 37 | Jello Multiplayer | `gui/impl/jello/multiplayer/*` | L |
-| 38 | Jello Settings (with Visuals and Performance pages) | `gui/impl/jello/settings/*` | L |
-| 39 | Loading screen, mode switch screen, placeholder screen | `gui/combined/impl/LoadingScreen`, `SwitchScreen`, `gui/host/PlaceholderScreen` | M |
+| 35 | Main menu and changelog. **Ported** in place; in Jello 6 the accent glows behind the button under the pointer | `gui/impl/jello/mainmenu/*`, `gui/base/elements/impl/FloatingBubble` | L |
+| 36 | Alt manager. **Ported** in place | `gui/impl/jello/altmanager/*`, `gui/base/elements/impl/altmanager/*` | L |
+| 37 | Jello Multiplayer. **Ported** in place | `gui/impl/jello/multiplayer/*` | L |
+| 38 | Jello Settings (with Visuals and Performance pages). **Ported** in place | `gui/impl/jello/settings/*` | L |
+| 39 | Loading screen, mode switch screen, placeholder screen. **Ported** in place; in Jello 6 the loading bar is a thin accent bar with a glow | `gui/combined/impl/LoadingScreen`, `SwitchScreen`, `gui/host/PlaceholderScreen` | M |
+
+The P6 screens stay the old widget trees (layout, input, animation and saved values), drawing through `GuiUx`. The
+loading screen draws before the resource reload ends, so UI 6's shaders are now compiled with the compat ones at startup
+(`compat/pipeline/SigmaPipelines.preloadForStartup`); without that, its first draw would fail and UI 6 would stay off
+for the session. Classic's alt rows keep their pixel font, and `gui/base/elements/impl/button/types/AltManagerButton` is Classic's alone.
 
 ### P7. Feature screens
 
@@ -184,6 +190,7 @@ One capture scenario per group in `tests/visual/scenarios/`, for shooting the sa
 | `ui6port-clickgui.txt` | 24-27, 28 (snow) |
 | `ui6port-screens.txt` | screens that share the widgets or the kit (Classic, Baritone, schematics, skins, multiplayer, settings) |
 | `ui6port-p5.txt` | 29, 31, 32 |
+| `ui6port-p6.txt` | 35-39 (with `tests/visual/fixtures/status_server.py` for the two online server cards) |
 | `ui6port-kit.txt` | later rows' screens that draw with the kit: Stats, screenshots, Quickplay, wardrobe, emote wheel, Maps |
 
 Rows 33 and 34 are shot by the preview check (`preview/dev/PreviewDevCheck`, env `SIGMA_PREVIEW_TEST`), which saves its

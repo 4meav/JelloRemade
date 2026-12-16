@@ -1,6 +1,7 @@
 # PORT_UI6 rows 35-39, the Jello menus, without a world: the switch screen, main menu (intro, hovers), changelog, alt
 # manager (fixture alts), loading overlay, Multiplayer (empty, three servers, its dialogs), every page of Jello Settings
 # and the placeholder screen. Run at 1920x1080, GUI scale 2; "ui6 style 6" for the other look.
+# Multiplayer lists two servers on 127.0.0.1: run fixtures/status_server.py beside it, or they show as offline.
 mode jello
 mouse 0 0
 open switch
