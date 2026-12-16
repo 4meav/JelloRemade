@@ -17,6 +17,7 @@ import net.minecraft.server.players.NameAndId;
 import org.jspecify.annotations.Nullable;
 import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * One server of the Jello Multiplayer screen: the vanilla {@link ServerData}, its ping state, and every string the
@@ -187,8 +188,8 @@ final class ServerEntry {
         this.pingValue = this.isOnline() ? Long.toString(this.ping) : "-";
 
         // The name ends before the player count, the MOTD (or the offline reason) before the status line and its dot.
-        int countW = this.countText.isEmpty() ? 0 : Fonts.COUNT.getWidth(this.countText) + Fonts.BODY.getWidth(this.countUnit);
-        int statusW = Fonts.BODY.getWidth(this.statusText) + 15 + (this.status == Status.OFFLINE ? Fonts.BODY.getWidth("Retry") : 0);
+        int countW = this.countText.isEmpty() ? 0 : GuiUx.width(Fonts.COUNT, this.countText) + GuiUx.width(Fonts.BODY, this.countUnit);
+        int statusW = GuiUx.width(Fonts.BODY, this.statusText) + 15 + (this.status == Status.OFFLINE ? GuiUx.width(Fonts.BODY, "Retry") : 0);
         this.cardName = fit(Fonts.CARD_NAME, this.name, Math.max(1, Math.min(cardNameWidth, cardTextWidth - countW - 20)));
         this.cardMotd = fit(Fonts.BODY, second.isEmpty() ? first : first + "  " + second, Math.max(1, Math.min(cardMotdWidth, cardTextWidth - statusW - 20)));
         this.cardDetailRoom = Math.max(1, cardTextWidth - statusW - 20);
@@ -309,12 +310,12 @@ final class ServerEntry {
 
     /** {@code text} cut to {@code width} with "...". */
     static String fit(TrueTypeFont font, String text, int width) {
-        if (width <= 0 || font.getWidth(text) <= width) {
+        if (width <= 0 || GuiUx.width(font, text) <= width) {
             return text;
         }
-        int dots = font.getWidth("...");
+        int dots = GuiUx.width(font, "...");
         int end = text.length();
-        while (end > 0 && font.getWidth(text.substring(0, end)) + dots > width) {
+        while (end > 0 && GuiUx.width(font, text.substring(0, end)) + dots > width) {
             end--;
         }
         return text.substring(0, end).stripTrailing() + "...";
@@ -322,12 +323,12 @@ final class ServerEntry {
 
     /** {@code text} in at most two lines of {@code width}, the second cut with "...". */
     static String[] wrap(TrueTypeFont font, String text, int width) {
-        if (font.getWidth(text) <= width) {
+        if (GuiUx.width(font, text) <= width) {
             return new String[]{text, ""};
         }
         int split = 0;
         for (int i = 0; i < text.length(); i++) {
-            if (text.charAt(i) == ' ' && font.getWidth(text.substring(0, i)) <= width) {
+            if (text.charAt(i) == ' ' && GuiUx.width(font, text.substring(0, i)) <= width) {
                 split = i;
             }
         }

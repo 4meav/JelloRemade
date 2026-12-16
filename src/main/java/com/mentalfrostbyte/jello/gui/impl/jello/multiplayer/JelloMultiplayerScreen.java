@@ -18,7 +18,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mojang.logging.LogUtils;
 import java.awt.image.BufferedImage;
@@ -61,6 +60,7 @@ import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
 import org.newdawn.slick.util.BufferedImageUtil;
 import org.slf4j.Logger;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * The Jello Multiplayer screen (lane C2): the server list in the Alt Manager's look, replacing vanilla's
@@ -257,7 +257,7 @@ public class JelloMultiplayerScreen extends Screen {
         int listRight = this.listX + this.listW;
         // The search and the sort sit right of the title; when the list is too narrow for both (Minecraft's default
         // 854x480 window), the sort moves down to the tabs' line.
-        int titleRight = this.listX + 87 + Fonts.SUBTITLE.getWidth("Multiplayer") + 40;
+        int titleRight = this.listX + GuiUx.afterJello(Fonts.TITLE) + GuiUx.width(Fonts.SUBTITLE, "Multiplayer") + 40;
         boolean narrow = listRight - titleRight < 190 + 40 + 170;
         int searchW = narrow ? Math.max(120, Math.min(190, listRight - titleRight)) : 190;
         this.addToList(this.search = new TextField(this, "search", listRight - searchW, 50, searchW, 32, TextField.field20741, "", "Search...",
@@ -281,7 +281,7 @@ public class JelloMultiplayerScreen extends Screen {
         add.onClick((screen, button) -> this.showAdd());
         String hint = DIRECT_HINTS[DIRECT_HINTS.length - 1];
         for (String candidate : DIRECT_HINTS) {
-            if (Fonts.TAB.getWidth(candidate) <= this.listW - 200 - 12) {
+            if (GuiUx.width(Fonts.TAB, candidate) <= this.listW - 200 - 12) {
                 hint = candidate;
                 break;
             }
@@ -1062,7 +1062,7 @@ public class JelloMultiplayerScreen extends Screen {
             int tx = this.listX;
             String[] labels = {this.tabSavedLabel, this.tabLanLabel, this.tabRecentLabel};
             for (int i = 0; i < labels.length; i++) {
-                int width = Fonts.TAB.getWidth(labels[i]);
+                int width = GuiUx.width(Fonts.TAB, labels[i]);
                 if (x >= tx - 4 && x <= tx + width + 4) {
                     if (this.tab != i) {
                         this.tab = i;
@@ -1173,7 +1173,7 @@ public class JelloMultiplayerScreen extends Screen {
 
     private boolean overRetry(int x, int y, int top) {
         int right = this.listX + this.listW - 23;
-        int width = Fonts.BODY.getWidth("Retry");
+        int width = GuiUx.width(Fonts.BODY, "Retry");
         return x >= right - width - 4 && x <= right + 4 && y >= top + 52 && y <= top + 82;
     }
 
@@ -1274,7 +1274,7 @@ public class JelloMultiplayerScreen extends Screen {
             if (Util.getMillis() > this.noticeUntil) {
                 this.notice = null;
             } else {
-                RenderUtil.drawString(Fonts.BODY, this.listX, this.directY - 2 - 22, this.notice, RenderUtil2.applyAlpha(UxRender.RED, 0.9F));
+                GuiUx.text(Fonts.BODY, this.listX, this.directY - 2 - 22, this.notice, RenderUtil2.applyAlpha(UxRender.RED, 0.9F));
             }
         }
         super.draw(partialTicks);
@@ -1292,14 +1292,14 @@ public class JelloMultiplayerScreen extends Screen {
         }
         this.bgX += (targetX - this.bgX) * 0.5F;
         this.bgY += (targetY - this.bgY) * 0.5F;
-        RenderUtil.drawImage((int) this.bgX, (int) this.bgY, w * 2, h + 114, Resources.panoramaPNG);
-        RenderUtil.drawRoundedRect(0.0F, 0.0F, (float) w, (float) h, RenderUtil2.applyAlpha(WHITE, 0.95F));
+        GuiUx.image((int) this.bgX, (int) this.bgY, w * 2, h + 114, Resources.panoramaPNG);
+        GuiUx.rect(0.0F, 0.0F, (float) w, (float) h, RenderUtil2.applyAlpha(WHITE, 0.95F));
     }
 
     private void drawTitle() {
         int color = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.8F);
-        RenderUtil.drawString(Fonts.TITLE, this.listX, 30, "Jello", color);
-        RenderUtil.drawString(Fonts.SUBTITLE, this.listX + 87, 45, "Multiplayer", color);
+        GuiUx.text(Fonts.TITLE, this.listX, 30, "Jello", color);
+        GuiUx.text(Fonts.SUBTITLE, this.listX + GuiUx.afterJello(Fonts.TITLE), 45, "Multiplayer", color);
     }
 
     private void drawTabs() {
@@ -1310,9 +1310,9 @@ public class JelloMultiplayerScreen extends Screen {
     }
 
     private int drawTab(int x, String label, boolean active) {
-        int width = Fonts.TAB.getWidth(label);
+        int width = GuiUx.width(Fonts.TAB, label);
         boolean hover = this.mouseX >= x - 4 && this.mouseX <= x + width + 4 && this.mouseY >= TABS_Y - 4 && this.mouseY <= TABS_Y + 32;
-        RenderUtil.drawString(Fonts.TAB, x, TABS_Y, label, active ? INK : hover ? RenderUtil2.applyAlpha(INK, 0.7F) : GREY);
+        GuiUx.text(Fonts.TAB, x, TABS_Y, label, active ? INK : hover ? RenderUtil2.applyAlpha(INK, 0.7F) : GREY);
         if (active) {
             UxRender.rect(x, TABS_Y + 28, width, 2, ACCENT);
         }
@@ -1326,7 +1326,7 @@ public class JelloMultiplayerScreen extends Screen {
             String empty = this.tab == TAB_SAVED ? (this.query.isBlank() ? "No saved servers yet. Add one, or type an address below." : "No server matches the search.")
                     : this.tab == TAB_LAN ? "No LAN worlds found on this network."
                     : "Nothing played yet. Servers you join show up here.";
-            RenderUtil.drawString(Fonts.BODY, this.listX + 4, top + 20, empty, GREY);
+            GuiUx.text(Fonts.BODY, this.listX + 4, top + 20, empty, GREY);
             return;
         }
         int dragFrom = this.dragging ? this.visible.indexOf(this.pressEntry) : -1;
@@ -1384,52 +1384,52 @@ public class JelloMultiplayerScreen extends Screen {
         this.drawIcon(e, x + 17, y + 18, 70, RADIUS, bg, offline ? 0.45F : 1.0F, Fonts.STAT);
 
         float ink = offline ? 0.55F : 1.0F;
-        RenderUtil.drawString(Fonts.CARD_NAME, x + 107, y + 20, e.cardName, RenderUtil2.applyAlpha(INK, ink));
-        int countLeft = x + w - 23 - (e.countText.isEmpty() ? 0 : Fonts.COUNT.getWidth(e.countText) + Fonts.BODY.getWidth(e.countUnit));
+        GuiUx.text(Fonts.CARD_NAME, x + 107, y + 20, e.cardName, RenderUtil2.applyAlpha(INK, ink));
+        int countLeft = x + w - 23 - (e.countText.isEmpty() ? 0 : GuiUx.width(Fonts.COUNT, e.countText) + GuiUx.width(Fonts.BODY, e.countUnit));
         if (e.chip != null) {
-            int chipX = x + 107 + Fonts.CARD_NAME.getWidth(e.cardName) + 16;
-            int chipW = Fonts.SMALL.getWidth(e.chip) + 16;
+            int chipX = x + 107 + GuiUx.width(Fonts.CARD_NAME, e.cardName) + 16;
+            int chipW = GuiUx.width(Fonts.SMALL, e.chip) + 16;
             // The profile chip shows only where it clears the player count (not on a narrow card).
             if (chipX + chipW <= countLeft - 16) {
                 UxRender.round(chipX, y + 27, chipW, 21, 6, CHIP);
-                RenderUtil.drawString(Fonts.SMALL, chipX + 8, y + 29, e.chip, ACCENT);
+                GuiUx.text(Fonts.SMALL, chipX + 8, y + 29, e.chip, ACCENT);
             }
         }
         if (offline) {
-            RenderUtil.drawString(Fonts.BODY, x + 107, y + 60, e.cardDetail, RenderUtil2.applyAlpha(UxRender.RED, 0.85F));
+            GuiUx.text(Fonts.BODY, x + 107, y + 60, e.cardDetail, RenderUtil2.applyAlpha(UxRender.RED, 0.85F));
         } else {
-            RenderUtil.drawString(Fonts.BODY, x + 107, y + 60, e.cardMotd, GREY);
+            GuiUx.text(Fonts.BODY, x + 107, y + 60, e.cardMotd, GREY);
         }
 
         int right = x + w - 23;
         if (!e.countText.isEmpty()) {
-            int unitW = Fonts.BODY.getWidth(e.countUnit);
-            int countW = Fonts.COUNT.getWidth(e.countText);
-            RenderUtil.drawString(Fonts.BODY, right - unitW, y + 24, e.countUnit, GREY);
-            RenderUtil.drawString(Fonts.COUNT, right - unitW - countW, y + 22, e.countText, RenderUtil2.applyAlpha(INK, ink));
+            int unitW = GuiUx.width(Fonts.BODY, e.countUnit);
+            int countW = GuiUx.width(Fonts.COUNT, e.countText);
+            GuiUx.text(Fonts.BODY, right - unitW, y + 24, e.countUnit, GREY);
+            GuiUx.text(Fonts.COUNT, right - unitW - countW, y + 22, e.countText, RenderUtil2.applyAlpha(INK, ink));
         }
         int statusRight = right;
         if (offline) {
-            int retryW = Fonts.BODY.getWidth("Retry");
-            RenderUtil.drawString(Fonts.BODY, right - retryW, y + 56, "Retry", hover ? ACCENT : GREY);
+            int retryW = GuiUx.width(Fonts.BODY, "Retry");
+            GuiUx.text(Fonts.BODY, right - retryW, y + 56, "Retry", hover ? ACCENT : GREY);
             statusRight -= retryW;
         }
-        int statusW = Fonts.BODY.getWidth(e.statusText);
-        RenderUtil.drawString(Fonts.BODY, statusRight - statusW, y + 56, e.statusText, GREY);
+        int statusW = GuiUx.width(Fonts.BODY, e.statusText);
+        GuiUx.text(Fonts.BODY, statusRight - statusW, y + 56, e.statusText, GREY);
         UxRender.circle(statusRight - statusW - 10, y + 66, 4.5F, e.dotColor);
     }
 
     /** The server icon with rounded corners (masked with the background colour), or a placeholder initial. */
     private void drawIcon(ServerEntry e, int x, int y, int size, int radius, int bg, float alpha, TrueTypeFont initialFont) {
         if (e.icon != null) {
-            RenderUtil.drawImage(x, y, size, size, e.icon, RenderUtil2.applyAlpha(WHITE, alpha));
+            GuiUx.pixels(x, y, size, size, e.icon, RenderUtil2.applyAlpha(WHITE, alpha));
             float k = radius * 0.4F + 1.0F;
             UxRender.roundStroke(x - k, y - k, size + 2 * k, size + 2 * k, radius + k, 2 * k, bg);
         } else {
             UxRender.round(x, y, size, size, radius, RenderUtil2.applyAlpha(0xFFE3E6EA, alpha));
             String initial = e.name.isEmpty() ? "?" : INITIALS[Math.min(INITIALS.length - 1, initialIndex(e.name))];
-            int iw = initialFont.getWidth(initial);
-            RenderUtil.drawString(initialFont, x + (size - iw) / 2.0F, y + size / 2.0F - initialFont.getHeight() / 2.0F, initial,
+            int iw = GuiUx.width(initialFont, initial);
+            GuiUx.text(initialFont, x + (size - iw) / 2.0F, y + size / 2.0F - initialFont.getHeight() / 2.0F, initial,
                     RenderUtil2.applyAlpha(GREY, alpha));
         }
     }
@@ -1478,28 +1478,28 @@ public class JelloMultiplayerScreen extends Screen {
             UxRender.rect(x + w - 1, dy, 1, len, color);
         }
         String label = "Direct connect";
-        int lw = Fonts.BODY.getWidth(label);
+        int lw = GuiUx.width(Fonts.BODY, label);
         int right = x + w - 18;
         // A return-key arrow after the label.
         UxRender.line(right - 2, y + 18, right - 2, y + 30, 1.4F, ACCENT, false);
         UxRender.line(right - 2, y + 30, right - 12, y + 30, 1.4F, ACCENT, false);
         UxRender.line(right - 12, y + 30, right - 8, y + 26, 1.4F, ACCENT, false);
         UxRender.line(right - 12, y + 30, right - 8, y + 34, 1.4F, ACCENT, false);
-        RenderUtil.drawString(Fonts.BODY, right - 20 - lw, y + 15, label, ACCENT);
+        GuiUx.text(Fonts.BODY, right - 20 - lw, y + 15, label, ACCENT);
     }
 
     private void drawPanel() {
         int x = this.panelX;
         int y = PANEL_TOP;
         int w = this.panelW;
-        RenderUtil.method11465(x, y, w, this.panelH, WHITE);
+        GuiUx.floatingPanel(x, y, w, this.panelH, WHITE);
         ServerEntry e = this.selected;
         this.actionsY = -1;
         this.joinY = -1;
         this.packY = -1;
         if (e == null) {
             String text = "Select a server";
-            RenderUtil.drawString(Fonts.TAB, x + (w - Fonts.TAB.getWidth(text)) / 2.0F, y + this.panelH / 2.0F - 12, text, GREY);
+            GuiUx.text(Fonts.TAB, x + (w - GuiUx.width(Fonts.TAB, text)) / 2.0F, y + this.panelH / 2.0F - 12, text, GREY);
             return;
         }
         int inner = x + 35;
@@ -1516,14 +1516,14 @@ public class JelloMultiplayerScreen extends Screen {
         UxRender.shadow(this.joinX, this.joinY, this.joinW, this.joinH, 31, 18, 4, overJoin ? 0.22F : 0.14F);
         UxRender.round(this.joinX, this.joinY, this.joinW, this.joinH, 31, overJoin ? UxRender.mix(ACCENT, 0xFF000000, 0.08F) : ACCENT);
         String join = "Join server";
-        RenderUtil.drawString(Fonts.JOIN, this.joinX + (this.joinW - Fonts.JOIN.getWidth(join)) / 2.0F, this.joinY + 16, join, WHITE);
+        GuiUx.text(Fonts.JOIN, this.joinX + (this.joinW - GuiUx.width(Fonts.JOIN, join)) / 2.0F, this.joinY + 16, join, WHITE);
 
         this.actionsY = this.joinY - 44;
         String first = e.saved ? "Edit" : "Save";
         String copy = Util.getMillis() < this.copiedUntil ? "Copied!" : "Copy address";
-        int firstW = Fonts.BODY.getWidth(first);
-        int copyW = Fonts.BODY.getWidth(copy);
-        int removeW = e.saved ? Fonts.BODY.getWidth("Remove") : 0;
+        int firstW = GuiUx.width(Fonts.BODY, first);
+        int copyW = GuiUx.width(Fonts.BODY, copy);
+        int removeW = e.saved ? GuiUx.width(Fonts.BODY, "Remove") : 0;
         int gapW = 42;
         int total = firstW + gapW + copyW + (e.saved ? gapW + removeW : 0);
         int ax = x + (w - total) / 2;
@@ -1533,10 +1533,10 @@ public class JelloMultiplayerScreen extends Screen {
         this.copyX2 = this.copyX1 + copyW;
         this.removeX1 = this.copyX2 + gapW;
         this.removeX2 = this.removeX1 + removeW;
-        RenderUtil.drawString(Fonts.BODY, this.editX1, this.actionsY, first, this.hoverColor(this.editX1, this.editX2, this.actionsY));
-        RenderUtil.drawString(Fonts.BODY, this.copyX1, this.actionsY, copy, this.hoverColor(this.copyX1, this.copyX2, this.actionsY));
+        GuiUx.text(Fonts.BODY, this.editX1, this.actionsY, first, this.hoverColor(this.editX1, this.editX2, this.actionsY));
+        GuiUx.text(Fonts.BODY, this.copyX1, this.actionsY, copy, this.hoverColor(this.copyX1, this.copyX2, this.actionsY));
         if (e.saved) {
-            RenderUtil.drawString(Fonts.BODY, this.removeX1, this.actionsY, "Remove", this.hoverColor(this.removeX1, this.removeX2, this.actionsY));
+            GuiUx.text(Fonts.BODY, this.removeX1, this.actionsY, "Remove", this.hoverColor(this.removeX1, this.removeX2, this.actionsY));
         }
         int contentBottom = this.actionsY - 20;
 
@@ -1545,19 +1545,19 @@ public class JelloMultiplayerScreen extends Screen {
         }
         boolean offline = e.status == ServerEntry.Status.OFFLINE;
         this.drawIcon(e, inner, y + 32, 105, 12, WHITE, offline ? 0.45F : 1.0F, Fonts.PANEL_NAME);
-        RenderUtil.drawString(Fonts.PANEL_NAME, inner + 127, y + 48, e.panelName, INK);
-        RenderUtil.drawString(Fonts.PANEL_SUB, inner + 127, y + 96, e.subtitle, GREY);
+        GuiUx.text(Fonts.PANEL_NAME, inner + 127, y + 48, e.panelName, INK);
+        GuiUx.text(Fonts.PANEL_SUB, inner + 127, y + 96, e.subtitle, GREY);
 
         int cy = y + 160;
         if (offline) {
-            RenderUtil.drawString(Fonts.BODY, inner, cy, e.panelDetail, RenderUtil2.applyAlpha(UxRender.RED, 0.85F));
+            GuiUx.text(Fonts.BODY, inner, cy, e.panelDetail, RenderUtil2.applyAlpha(UxRender.RED, 0.85F));
             cy += 40;
         } else if (!e.motd1.isEmpty()) {
             int boxH = e.motd2.isEmpty() ? 51 : 77;
             UxRender.round(inner, cy, innerW, boxH, RADIUS, BOX);
-            RenderUtil.drawString(Fonts.BODY, inner + 15, cy + 15, e.motd1, RenderUtil2.applyAlpha(INK, 0.8F));
+            GuiUx.text(Fonts.BODY, inner + 15, cy + 15, e.motd1, RenderUtil2.applyAlpha(INK, 0.8F));
             if (!e.motd2.isEmpty()) {
-                RenderUtil.drawString(Fonts.BODY, inner + 15, cy + 41, e.motd2, RenderUtil2.applyAlpha(INK, 0.8F));
+                GuiUx.text(Fonts.BODY, inner + 15, cy + 41, e.motd2, RenderUtil2.applyAlpha(INK, 0.8F));
             }
             cy += boxH + 26;
         } else {
@@ -1580,22 +1580,22 @@ public class JelloMultiplayerScreen extends Screen {
         }
 
         if (e.isOnline() || e.pingCount > 0) {
-            RenderUtil.drawString(Fonts.SMALL, inner, cy, "Ping, last 2 minutes", GREY);
+            GuiUx.text(Fonts.SMALL, inner, cy, "Ping, last 2 minutes", GREY);
             this.drawSparkline(e, inner, cy + 20, innerW, 34);
             cy += 20 + 34 + 26;
         }
 
         if (this.onlineHeader != null && !this.heads.isEmpty()) {
-            RenderUtil.drawString(Fonts.SMALL, inner, cy, this.onlineHeader, GREY);
+            GuiUx.text(Fonts.SMALL, inner, cy, this.onlineHeader, GREY);
             int hy = cy + 22;
             for (int i = 0; i < this.heads.size(); i++) {
                 this.drawHead(this.heads.get(i), inner + 17 + i * 40, hy + 17, 15, this.headFriend[i]);
             }
-            RenderUtil.drawString(Fonts.BODY, inner + this.heads.size() * 40 + 12, hy + 7, this.onlineNames, GREY);
+            GuiUx.text(Fonts.BODY, inner + this.heads.size() * 40 + 12, hy + 7, this.onlineNames, GREY);
             cy += 22 + 34 + 26;
         }
 
-        RenderUtil.drawString(Fonts.SMALL, inner, cy, "ON JOIN", GREY);
+        GuiUx.text(Fonts.SMALL, inner, cy, "ON JOIN", GREY);
         cy += 24;
         int lx = inner;
         if (e.profileName != null) {
@@ -1606,7 +1606,7 @@ public class JelloMultiplayerScreen extends Screen {
             lx = this.text(lx, cy, "Resource pack: ", INK);
         }
         this.packX1 = lx;
-        this.packX2 = lx + Fonts.BODY.getWidth(e.packLabel);
+        this.packX2 = lx + GuiUx.width(Fonts.BODY, e.packLabel);
         this.packY = e.saved ? cy - 2 : -1;
         boolean overPack = e.saved && this.mouseX >= this.packX1 && this.mouseX <= this.packX2 && this.mouseY >= cy - 2 && this.mouseY <= cy + 20;
         this.text(lx, cy, e.packLabel, overPack ? ACCENT : INK);
@@ -1625,8 +1625,8 @@ public class JelloMultiplayerScreen extends Screen {
     }
 
     private int text(int x, int y, String text, int color) {
-        RenderUtil.drawString(Fonts.BODY, x, y, text, color);
-        return x + Fonts.BODY.getWidth(text);
+        GuiUx.text(Fonts.BODY, x, y, text, color);
+        return x + GuiUx.width(Fonts.BODY, text);
     }
 
     private int hoverColor(int x1, int x2, int y) {
@@ -1636,11 +1636,11 @@ public class JelloMultiplayerScreen extends Screen {
 
     /** A stat column; its unit (" / 200,000", " ms") is left out when the column is too narrow for it. */
     private void drawStat(int x, int y, String label, String value, String unit, int room) {
-        RenderUtil.drawString(Fonts.SMALL, x, y, label, GREY);
-        RenderUtil.drawString(Fonts.STAT, x, y + 16, value, INK);
-        int valueW = Fonts.STAT.getWidth(value);
-        if (valueW + 2 + Fonts.BODY.getWidth(unit) <= room) {
-            RenderUtil.drawString(Fonts.BODY, x + valueW + 2, y + 26, unit, GREY);
+        GuiUx.text(Fonts.SMALL, x, y, label, GREY);
+        GuiUx.text(Fonts.STAT, x, y + 16, value, INK);
+        int valueW = GuiUx.width(Fonts.STAT, value);
+        if (valueW + 2 + GuiUx.width(Fonts.BODY, unit) <= room) {
+            GuiUx.text(Fonts.BODY, x + valueW + 2, y + 26, unit, GREY);
         }
     }
 
@@ -1687,7 +1687,7 @@ public class JelloMultiplayerScreen extends Screen {
     private void drawHead(NameAndId player, int cx, int cy, int r, boolean friend) {
         Texture face = this.faces.get(player.id());
         float size = r * 2;
-        RenderUtil.drawImage(cx - r, cy - r, size, size, face != null ? face : Resources.head);
+        GuiUx.pixels(cx - r, cy - r, size, size, face != null ? face : Resources.head, -1);
         float outer = r * 0.75F;
         UxRender.arc(cx, cy, r + outer / 2.0F, outer, 0, 360, WHITE);
         if (friend) {
