@@ -157,6 +157,30 @@ public final class ModuleRegistry {
 			// Damage numbers and Mace HUD (lane HUD-TRIO)
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.DamageNumbers());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MaceHud());
+			// Jello 6 world modules (lane j6-world): mining, farming, villagers, survival, building, workstations, base hunting.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.mining.VeinMiner());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.mining.LiquidFiller());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.TreeBot());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.BonemealAura());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.villager.AutoLibrarian());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.villager.AutoTrader());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.survival.EChestFarmer());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.survival.Extinguish());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.survival.NoGhostBlocks());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.AutoPortal());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.InstantBunker());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.BlockIn());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.Collisions());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.BuildHeight());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.AutoSign());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.workstation.AutoEnchant());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.workstation.AutoGrind());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.workstation.AutoRename());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.workstation.AutoNametag());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.AutoMount());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.hunting.BaseFinder());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.hunting.StrongholdFinder());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.hunting.Lavacast());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
