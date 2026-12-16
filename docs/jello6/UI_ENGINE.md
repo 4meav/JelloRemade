@@ -14,7 +14,7 @@ Shaders: `assets/sigma/shaders/core/ui6*.{vsh,fsh}`, `shaders/include/ui6_*.glsl
 | Piece | State |
 |---|---|
 | Scale model (`Ui6Scale`) | Done. Keeps the old Jello size on GUI scale Auto, follows an explicit GUI scale, `-Dsigma.ui6.scale` override, logical pointer position. |
-| SDF primitives (`Ui6Canvas`): rounded rect with border, circle, ring, line, arc, rounded triangle, dashed polyline, gradient, soft shadow, rounded image and texture | Done. Drawn at physical resolution through 26.3 render pipelines. |
+| SDF primitives (`Ui6Canvas`): rounded rect with border, circle, ring, line, arc, ring sector, rounded triangle, dashed polyline, gradient, soft shadow, rounded image and texture | Done. Drawn at physical resolution through 26.3 render pipelines. |
 | Text (`Ui6Font`) | Done. The bundled TTFs, rasterised per physical pixel size into atlas pages, kerning, ellipsis fitting, wrapping. No MSDF. |
 | Backdrop blur and glass (`Ui6Backdrop`, `Canvas.glass`) | Done. Dual Kawase on the world, or on everything drawn so far in a screen (one layer per frame). |
 | Layout (`Ui6Node`) | Done. Row/column, gap, padding, align, justify, fixed/fill/fit. |
@@ -144,6 +144,7 @@ All coordinates and sizes are logical units. The canvas has `push/pop`, `transla
 | `glass(x, y, w, h, radius, GlassStyle)` | Shadow, blurred backdrop, saturation, tint, lit edge. |
 | `gradient(x, y, w, h, radius, tl, tr, br, bl)`, `gradientV`, `gradientH` | Rounded box with a colour at each corner. |
 | `arc(cx, cy, radius, width, startDeg, sweepDeg, color)` | An arc with round ends, clockwise from 12 o'clock (progress rings, spinners). |
+| `sector(cx, cy, inner, outer, startDeg, sweepDeg[, corner], color)` | A filled slice of a ring with flat ends, angles as `arc` (wheel menus, pies). `inner` 0 is a pie; `corner` rounds the corners. |
 | `triangle(x0, y0, x1, y1, x2, y2, round, color)` | A triangle with rounded corners (markers, play glyphs). |
 | `polyline(float[] xy, width, dash, gap, color)` | A path of round-capped segments, dashed when `dash > 0`. |
 | `texture(view, sampler, u0, v0, u1, v1, x, y, w, h, radius, tint)` | Any GPU texture (a player skin, a map tile) clipped to a rounded box. |
@@ -151,7 +152,7 @@ All coordinates and sizes are logical units. The canvas has `push/pop`, `transla
 | `text(font, string, x, y, size, colour[, align])` | A line of text; `y` is the top of the line box. |
 | `glow(x, y, w, h, radius, blur, color)` | A soft glow over and around a box: the old `shadowPNG` look behind text and images. |
 | `textGlow(font, string, x, y, size, color, blur, align)` | A soft halo in the shape of the letters (the old blurred fonts). Draw it, then the text. |
-| `item(stack, x, y, size[, count])` | A vanilla item with durability bar (and count) in a logical square. |
+| `item(stack, x, y, size[, count[, flat]])` | A vanilla item with durability bar (and count) in a logical square. `flat` lights it evenly (Jello 5.1's look; vanilla shades block sides). |
 | `entity(entity, x, y, w, h, yaw, pitch)`, `model(renderState, boxHeight, x, y, w, h)` | An entity's model standing in a logical rect. |
 | `textWidth`, `lineHeight`, `fit`, `wrap` | Text measurement in this canvas's units. Use these, not `Ui6Font`'s, when the canvas has a density. |
 
