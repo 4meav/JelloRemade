@@ -372,7 +372,8 @@ unoffset shadows, `#242424` 93% notifications.
 - **A UI 6 HUD element that sits among old ones is sized like them**, in Sigma units (window pixels) whatever the GUI scale:
   draw it with `new Ui6Canvas(graphics, Ui6Hud.density())`, where one canvas unit is one window pixel. In `Ui6Scale`'s units
   the watermark was twice the size of the old TabGUI under it at 4K (Auto and GUI scale 4 alike). The watermark and
-  coordinates do this; screens and toasts follow `Ui6Scale` as before.
+  coordinates do this, and so do toasts in game (HUD, chat and other vanilla screens). UI 6 screens, and the toasts over
+  them, follow `Ui6Scale`.
 
 ## 10. The proof
 

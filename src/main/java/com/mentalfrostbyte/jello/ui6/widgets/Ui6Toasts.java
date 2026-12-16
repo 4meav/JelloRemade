@@ -29,6 +29,9 @@ import java.util.List;
  * The one queue of {@link Ui6Toast}s. In game they draw on the HUD. With a screen open they draw on top of it, with working
  * buttons: a {@link Ui6Screen} draws them itself; over any other screen (chat, inventory, menus) they are drawn after it and
  * take the clicks that land on a card. A toast's clock stops while the pointer is on it. Use from the render thread.
+ *
+ * <p><b>Size.</b> In game (the HUD and over vanilla screens) a toast is sized in window pixels, as the HUD and Jello's 5.1
+ * notifications in the same corner are, whatever the GUI scale. Over a {@link Ui6Screen} it follows that screen's scale.
  */
 public final class Ui6Toasts {
     private static final int MAX = 4;
@@ -89,7 +92,8 @@ public final class Ui6Toasts {
             }
 
             graphics.nextStratum();
-            if (HUD.begin(graphics, 1.0F, Ui6Scale.mouseX(), Ui6Scale.mouseY())) {
+            float density = Ui6Hud.density();
+            if (HUD.begin(graphics, density, Ui6Scale.mouseX() / density, Ui6Scale.mouseY() / density)) {
                 draw(HUD, true, 0.0F);
             }
 
@@ -116,8 +120,9 @@ public final class Ui6Toasts {
     }
 
     private static boolean overCard() {
+        float density = Ui6Hud.density();
         for (Ui6Rect card : HIT) {
-            if (card.contains(Ui6Scale.mouseX(), Ui6Scale.mouseY())) {
+            if (card.contains(Ui6Scale.mouseX() / density, Ui6Scale.mouseY() / density)) {
                 return true;
             }
         }
@@ -130,7 +135,7 @@ public final class Ui6Toasts {
             return;
         }
 
-        if (HUD.begin(graphics, 1.0F, -1.0F, -1.0F)) {
+        if (HUD.begin(graphics, Ui6Hud.density(), -1.0F, -1.0F)) {
             draw(HUD, false, 0.0F);
         }
 
@@ -163,8 +168,9 @@ public final class Ui6Toasts {
             return;
         }
 
-        // Toasts are designed at board size, whatever units the screen under them draws in.
-        float s = 1.5F / ui.density();
+        // Toasts are designed at board size (1.5 units a board pixel): window pixels in game, a UI 6 screen's logical units
+        // over one, whatever units that screen draws in.
+        float s = ui == HUD ? 1.5F : 1.5F / ui.density();
         float top = 16.0F * s;
         // The bottom right is shared with Jello's 5.1 notifications: the bottom stack starts above them.
         float bottom = ui.height() - Math.max(16.0F * s, notificationsHeight(ui) + 8.0F * s);
