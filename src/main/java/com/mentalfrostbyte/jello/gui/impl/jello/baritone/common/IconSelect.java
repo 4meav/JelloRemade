@@ -6,10 +6,10 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.EasingFunctions;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Icon row for the waypoint card, laid out exactly like BadgeSelect (25 px pitch, 18 px cells, starting at
@@ -67,9 +67,9 @@ public class IconSelect extends Element {
             float cx = (float) (this.xA + this.widthA / 2);
             float cy = (float) (this.yA + this.heightA / 2);
             int pop = (int) (EasingFunctions.easeInOutCustomBack(this.anim.calcPercent(), 0.0F, 1.0F, 1.0F, 7.0F) * 3.0F);
-            RenderUtil.drawCircle(cx, cy, 25.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.025F * partialTicks * this.anim.calcPercent()));
-            RenderUtil.drawCircle(cx, cy, 23.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.05F * partialTicks * this.anim.calcPercent()));
-            RenderUtil.drawCircle(cx, cy, (float) (18 + pop), RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * this.anim.calcPercent()));
+            GuiUx.circle(cx, cy, 25.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.025F * partialTicks * this.anim.calcPercent()));
+            GuiUx.circle(cx, cy, 23.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.05F * partialTicks * this.anim.calcPercent()));
+            GuiUx.circle(cx, cy, (float) (18 + pop), RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * this.anim.calcPercent()));
             JelloDraw.item(WaypointIconItems.stack(this.icon), (int) cx - 9, (int) cy - 9, 18);
         }
     }

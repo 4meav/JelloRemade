@@ -6,12 +6,12 @@ import com.mentalfrostbyte.jello.optivisuals.VisualsMods;
 import com.mentalfrostbyte.jello.optivisuals.VisualsPrefs;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import org.jspecify.annotations.Nullable;
 import org.newdawn.slick.TrueTypeFont;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Jello Settings' Visuals page (lane M3), as the approved mockup draws it: two columns of one-line rows (Textures; Sky
@@ -210,7 +210,7 @@ final class VisualsPage {
         int x = 0;
         int line = 0;
         for (Chip chip : this.chips) {
-            chip.w = this.controlFont.getWidth(chip.name) + 2 * this.chipPad;
+            chip.w = GuiUx.width(this.controlFont, chip.name) + 2 * this.chipPad;
             if (x > 0 && x + chip.w > width) {
                 x = 0;
                 line++;
@@ -235,7 +235,7 @@ final class VisualsPage {
         this.drawColumn("TEXTURES", this.left, x, top, colW, alpha, mouseX, mouseY, hover);
         this.drawColumn("SKY AND LIGHT", this.right, x + colW + this.colGap, top, colW, alpha, mouseX, mouseY, hover);
 
-        RenderUtil.drawString(this.headerFont, x, top + this.chipsTop - this.headerH + (this.headerH - this.headerFont.getHeight()) / 2.0F,
+        GuiUx.text(this.headerFont, x, top + this.chipsTop - this.headerH + (this.headerH - this.headerFont.getHeight()) / 2.0F,
                 "ANIMATED TEXTURES", UxRender.alpha(SUB, alpha));
         for (Chip chip : this.chips) {
             boolean on = VisualsPrefs.animated(chip.bit);
@@ -247,16 +247,16 @@ final class VisualsPage {
                 bg = UxRender.mix(bg, 0xFF000000, 0.04F);
             }
             UxRender.round(cx, cy, chip.w, this.chipH, this.chipH / 2.0F, UxRender.alpha(bg, alpha));
-            RenderUtil.drawString(this.controlFont, cx + this.chipPad, cy + (this.chipH - this.controlFont.getHeight()) / 2.0F, chip.name,
+            GuiUx.text(this.controlFont, cx + this.chipPad, cy + (this.chipH - this.controlFont.getHeight()) / 2.0F, chip.name,
                     UxRender.alpha(on ? CHIP_ON_TEXT : CHIP_OFF_TEXT, alpha));
         }
-        RenderUtil.drawString(this.noteFont, x, top + this.noteTop, fit(this.noteFont, NOTE, this.width), UxRender.alpha(SUB, alpha));
+        GuiUx.text(this.noteFont, x, top + this.noteTop, fit(this.noteFont, NOTE, this.width), UxRender.alpha(SUB, alpha));
         this.lastX = x;
         this.lastTop = top;
     }
 
     private void drawColumn(String title, Row[] rows, int x, int top, int w, float alpha, int mouseX, int mouseY, boolean hover) {
-        RenderUtil.drawString(this.headerFont, x, top + (this.headerH - this.headerFont.getHeight()) / 2.0F, title, UxRender.alpha(SUB, alpha));
+        GuiUx.text(this.headerFont, x, top + (this.headerH - this.headerFont.getHeight()) / 2.0F, title, UxRender.alpha(SUB, alpha));
         int y = top + this.headerH;
         for (Row row : rows) {
             row.top = y;
@@ -269,7 +269,7 @@ final class VisualsPage {
                         : this.drawNeeds(row, right, y, w, alpha);
             };
             float labelY = y + (this.rowH - this.labelFont.getHeight()) / 2.0F;
-            RenderUtil.drawString(this.labelFont, x, labelY, fit(this.labelFont, row.label, controlLeft - this.textGap - x), UxRender.alpha(INK, alpha));
+            GuiUx.text(this.labelFont, x, labelY, fit(this.labelFont, row.label, controlLeft - this.textGap - x), UxRender.alpha(INK, alpha));
             UxRender.hairline(x, y + this.rowH - 1, w, UxRender.alpha(HAIRLINE, alpha));
             y += this.rowH;
         }
@@ -279,7 +279,7 @@ final class VisualsPage {
     private int drawModes(Row row, int right, int y, float alpha, int mouseX, int mouseY, boolean hover) {
         int total = 2 * this.segInset;
         for (String mode : MODES) {
-            total += this.controlFont.getWidth(mode) + 2 * this.segPad;
+            total += GuiUx.width(this.controlFont, mode) + 2 * this.segPad;
         }
         int x = right - total;
         int ty = y + (this.rowH - this.segH) / 2;
@@ -288,7 +288,7 @@ final class VisualsPage {
         int ox = x + this.segInset;
         int innerH = this.segH - 2 * this.segInset;
         for (int i = 0; i < MODES.length; i++) {
-            int ow = this.controlFont.getWidth(MODES[i]) + 2 * this.segPad;
+            int ow = GuiUx.width(this.controlFont, MODES[i]) + 2 * this.segPad;
             row.optionX[i] = ox;
             boolean over = hover && i != selected && mouseX >= ox && mouseX < ox + ow && mouseY >= ty && mouseY < ty + this.segH;
             if (i == selected) {
@@ -296,7 +296,7 @@ final class VisualsPage {
             } else if (over) {
                 UxRender.round(ox, ty + this.segInset, ow, innerH, innerH / 2.0F, UxRender.alpha(0x0F000000, alpha));
             }
-            RenderUtil.drawString(this.controlFont, ox + this.segPad, ty + (this.segH - this.controlFont.getHeight()) / 2.0F, MODES[i],
+            GuiUx.text(this.controlFont, ox + this.segPad, ty + (this.segH - this.controlFont.getHeight()) / 2.0F, MODES[i],
                     UxRender.alpha(i == selected ? WHITE : INK, alpha));
             ox += ow;
         }
@@ -339,11 +339,11 @@ final class VisualsPage {
         int pull = -this.m(0, 2);
         int blockH = hint == null ? lineH : 2 * lineH - pull;
         float top = y + (this.rowH - blockH) / 2.0F;
-        int x = right - this.needsFont.getWidth(text);
-        RenderUtil.drawString(this.needsFont, x, top, text, UxRender.alpha(SUB, alpha));
+        int x = right - GuiUx.width(this.needsFont, text);
+        GuiUx.text(this.needsFont, x, top, text, UxRender.alpha(SUB, alpha));
         if (hint != null) {
-            int hx = right - this.needsFont.getWidth(hint);
-            RenderUtil.drawString(this.needsFont, hx, top + lineH - pull, hint, UxRender.alpha(HINT, alpha));
+            int hx = right - GuiUx.width(this.needsFont, hint);
+            GuiUx.text(this.needsFont, hx, top + lineH - pull, hint, UxRender.alpha(HINT, alpha));
             x = Math.min(x, hx);
         }
         row.x1 = -1;
@@ -351,12 +351,12 @@ final class VisualsPage {
     }
 
     private static String fit(TrueTypeFont font, String text, int width) {
-        if (font.getWidth(text) <= width) {
+        if (GuiUx.width(font, text) <= width) {
             return text;
         }
-        int dots = font.getWidth("...");
+        int dots = GuiUx.width(font, "...");
         int end = text.length();
-        while (end > 0 && font.getWidth(text.substring(0, end)) + dots > width) {
+        while (end > 0 && GuiUx.width(font, text.substring(0, end)) + dots > width) {
             end--;
         }
         return text.substring(0, end).stripTrailing() + "...";

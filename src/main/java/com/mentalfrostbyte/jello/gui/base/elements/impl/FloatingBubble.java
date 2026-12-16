@@ -4,8 +4,8 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class FloatingBubble extends CustomGuiScreen {
     public float field20928;
@@ -77,10 +77,10 @@ public class FloatingBubble extends CustomGuiScreen {
 
     @Override
     public void draw(float partialTicks) {
-        RenderUtil.drawFilledArc(
+        GuiUx.circle(
                 (float) this.xA,
                 (float) this.yA,
-                (float) this.getWidthA(),
+                (this.getWidthA() - 1.0F) * 2.0F,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.07F + (!(this.field20934 > 0.0F) ? 0.0F : this.field20934 * 0.3F))
         );
         super.draw(partialTicks);

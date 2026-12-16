@@ -18,7 +18,6 @@ import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -38,6 +37,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Goto: pick a target (coordinates, waypoint, player, block, direction), pick how precisely to arrive, press
@@ -94,7 +94,7 @@ public class GotoScreen extends JelloCardScreen {
         this.showTab(initial);
 
         String back = "« Hub";
-        add(this.card, new TextButton(this.card, "back", 30, h - 44, ResourceRegistry.JelloLightFont18.getWidth(back), 24,
+        add(this.card, new TextButton(this.card, "back", 30, h - 44, GuiUx.width(ResourceRegistry.JelloLightFont18, back), 24,
                 ColorHelper.field27961, back, ResourceRegistry.JelloLightFont18))
                 .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
 
@@ -172,8 +172,8 @@ public class GotoScreen extends JelloCardScreen {
             JelloDraw.rule(x + 30, this.yA + 4, this.widthA - 60, partialTicks);
             JelloDraw.note(x + 30, y + 4, "Arrive", partialTicks);
             if (W2Services.hasBaritone()) {
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont18, x + 62, y + 39, "Walk only", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont18, x + 202, y + 39, "Use elytra", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
+                GuiUx.text(ResourceRegistry.JelloLightFont18, x + 62, y + 39, "Walk only", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
+                GuiUx.text(ResourceRegistry.JelloLightFont18, x + 202, y + 39, "Use elytra", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
             }
 
             Tab tab = GotoScreen.this.current();
@@ -184,7 +184,7 @@ public class GotoScreen extends JelloCardScreen {
             }
             if (line != null) {
                 int color = error != null ? JelloDraw.RED : JelloDraw.TEXT;
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x + 30, this.yA + this.heightA - 58,
+                GuiUx.text(ResourceRegistry.JelloLightFont14, x + 30, this.yA + this.heightA - 58,
                         JelloDraw.fit(ResourceRegistry.JelloLightFont14, line, this.widthA - 60 - 180),
                         RenderUtil2.applyAlpha(color, (error != null ? 0.9F : 0.5F) * partialTicks));
             }
@@ -233,7 +233,7 @@ public class GotoScreen extends JelloCardScreen {
             this.addToList(this.x = field(this, "x", 30, 86, fieldW, "x"));
             this.addToList(this.y = field(this, "y", 40 + fieldW, 86, fieldW, "y (any)"));
             this.addToList(this.z = field(this, "z", 50 + fieldW * 2, 86, fieldW, "z"));
-            add(this, new TextButton(this, "here", 30, 128, ResourceRegistry.JelloLightFont14.getWidth("Use my position"), 20,
+            add(this, new TextButton(this, "here", 30, 128, GuiUx.width(ResourceRegistry.JelloLightFont14, "Use my position"), 20,
                     ColorHelper.field27961, "Use my position", ResourceRegistry.JelloLightFont14))
                     .onClick((screen, button) -> {
                         BlockPos pos = W2Services.playerPos();
@@ -242,8 +242,8 @@ public class GotoScreen extends JelloCardScreen {
                         this.z.setText(String.valueOf(pos.getZ()));
                         this.dimension.select(Math.max(0, DIMENSIONS.indexOf(W2Services.playerDimension())));
                     });
-            add(this, new TextButton(this, "paste", 50 + ResourceRegistry.JelloLightFont14.getWidth("Use my position"), 128,
-                    ResourceRegistry.JelloLightFont14.getWidth("Paste"), 20, ColorHelper.field27961, "Paste", ResourceRegistry.JelloLightFont14))
+            add(this, new TextButton(this, "paste", 50 + GuiUx.width(ResourceRegistry.JelloLightFont14, "Use my position"), 128,
+                    GuiUx.width(ResourceRegistry.JelloLightFont14, "Paste"), 20, ColorHelper.field27961, "Paste", ResourceRegistry.JelloLightFont14))
                     .onClick((screen, button) -> {
                         int[] parsed = W2Services.parseCoords(W2Services.clipboard());
                         if (parsed == null) {
@@ -386,7 +386,7 @@ public class GotoScreen extends JelloCardScreen {
         @Override
         void drawLabels(float partialTicks) {
             if (W2Services.hasBaritone()) {
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont18, this.xA + 62, this.yA + this.heightA - 35, "Keep following",
+                GuiUx.text(ResourceRegistry.JelloLightFont18, this.xA + 62, this.yA + this.heightA - 35, "Keep following",
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks));
             }
         }

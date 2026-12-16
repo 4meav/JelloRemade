@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class AccountUI extends AnimatedIconPanel {
     public Account selectedAccount;
@@ -59,7 +60,7 @@ public class AccountUI extends AnimatedIconPanel {
         var5 += var4;
         if (var5 - var4 <= var8) {
             if (var7 != 0.0F) {
-                RenderUtil.method11467(
+                GuiUx.floatingPanel(
                         this.xA,
                         var5,
                         this.widthA,
@@ -72,7 +73,7 @@ public class AccountUI extends AnimatedIconPanel {
                     this.drawAccountUsername();
                     this.method13171(var7);
                     if (this.field20803.calcPercent() > 0.0F && var6 > 55) {
-                        RenderUtil.drawImage(
+                        GuiUx.image(
                                 (float) (this.xA + this.getWidthA()),
                                 (float) var5 + (float) (26 * var6) / 100.0F,
                                 18.0F * this.field20803.calcPercent() * (float) var6 / 100.0F,
@@ -92,11 +93,11 @@ public class AccountUI extends AnimatedIconPanel {
     }
 
     public void drawAccountHead() {
-        RenderUtil.drawImage(
-                (float) (this.xA + 13), (float) (this.yA + 13), 75.0F, 75.0F, this.selectedAccount.setHeadTexture(), ClientColors.LIGHT_GREYISH_BLUE.getColor(), true
+        GuiUx.pixels(
+                (float) (this.xA + 13), (float) (this.yA + 13), 75.0F, 75.0F, this.selectedAccount.setHeadTexture(), ClientColors.LIGHT_GREYISH_BLUE.getColor()
         );
-        RenderUtil.method11464((float) (this.xA + 13), (float) (this.yA + 13), 75.0F, 75.0F, 20.0F, 1.0F);
-        RenderUtil.drawImage(
+        GuiUx.innerShadow((float) (this.xA + 13), (float) (this.yA + 13), 75.0F, 75.0F, 20.0F, 1.0F);
+        GuiUx.image(
                 (float) (this.xA + 1),
                 (float) this.yA,
                 100.0F,
@@ -110,26 +111,26 @@ public class AccountUI extends AnimatedIconPanel {
         // PORT: upstream branched on an empty password. Passwords are gone (Microsoft sessions instead), so offline is
         // isEmailAValidEmailFormat(), and the premium lines show the account kind where they showed the masked password.
         if (this.selectedAccount.isEmailAValidEmailFormat()) {
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont25, (float) (this.xA + 110), (float) (this.yA + 18), this.selectedAccount.getEmail(), ClientColors.DEEP_TEAL.getColor()
             );
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont14,
                     (float) (this.xA + 110),
                     (float) (this.yA + 50),
                     "Username: " + this.selectedAccount.getEmail(),
                     ClientColors.MID_GREY.getColor()
             );
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont14, (float) (this.xA + 110), (float) (this.yA + 65), "Offline account", ClientColors.MID_GREY.getColor()
             );
         } else {
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont25, (float) (this.xA + 110), (float) (this.yA + 18), this.selectedAccount.getKnownName(), ClientColors.DEEP_TEAL.getColor()
             );
             boolean isEmail = this.selectedAccount.needsMicrosoftLogin() && this.selectedAccount.getEmail().contains("@");
             if (isEmail) {
-                RenderUtil.drawString(
+                GuiUx.text(
                         ResourceRegistry.JelloLightFont14,
                         (float) (this.xA + 110),
                         (float) (this.yA + 50),
@@ -137,7 +138,7 @@ public class AccountUI extends AnimatedIconPanel {
                         ClientColors.MID_GREY.getColor()
                 );
             } else {
-                RenderUtil.drawString(
+                GuiUx.text(
                         ResourceRegistry.JelloLightFont14,
                         (float) (this.xA + 110),
                         (float) (this.yA + 50),
@@ -146,7 +147,7 @@ public class AccountUI extends AnimatedIconPanel {
                 );
             }
 
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont14,
                     (float) (this.xA + 110),
                     (float) (this.yA + 65),
@@ -162,7 +163,7 @@ public class AccountUI extends AnimatedIconPanel {
         this.errorState = Math.max(0, this.errorState - 1);
         float var4 = this.errorState <= 20 ? 20.0F : -20.0F;
         float var5 = (float) this.errorState >= var4 && (float) this.errorState <= (float) this.lastErrorState - var4 ? 1.0F : (float) this.errorState % var4 / var4;
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) (this.xA + this.widthA - 45),
                 (float) (this.yA + 42),
                 17.0F,
@@ -170,7 +171,7 @@ public class AccountUI extends AnimatedIconPanel {
                 Resources.errorsPNG,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var5 * var1)
         );
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) (this.xA + this.widthA - 45),
                 (float) (this.yA + 45),
                 17.0F,

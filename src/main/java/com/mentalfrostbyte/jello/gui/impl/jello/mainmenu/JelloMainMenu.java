@@ -15,7 +15,6 @@ import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.gui.impl.others.VersionText;
 import com.mojang.realmsclient.RealmsMainScreen;
@@ -25,6 +24,7 @@ import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class JelloMainMenu extends CustomGuiScreen {
     private final Button singleplayerButton;
@@ -105,8 +105,8 @@ public class JelloMainMenu extends CustomGuiScreen {
         );
         this.addToList(this.altManagerButton = new MainMenuButton(this, "Alt Manager", this.method13447(var17++), this.method13448(), 128, 128, Resources.altPNG, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())));
         this.addToList(this.settingsButton = new MainMenuButton(this, "Jello Settings", this.method13447(var17++), this.method13448(), 128, 128, SETTINGS_ICON, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())));
-        this.addToList(this.copyright = new Text(this, "Copyright", 10, this.getHeightA() - 31, font.getWidth(prod), 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), prod, font));
-        this.addToList(this.version = new Text(this, "Version", this.getWidthA() - font.getWidth(version) - 9, this.getHeightA() - 31, 128, 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), version, font));
+        this.addToList(this.copyright = new Text(this, "Copyright", 10, this.getHeightA() - 31, GuiUx.width(font, prod), 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), prod, font));
+        this.addToList(this.version = new Text(this, "Version", this.getWidthA() - GuiUx.width(font, version) - 9, this.getHeightA() - 31, 128, 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), version, font));
         this.copyright.shadow = true;
         this.version.shadow = true;
         this.addToList(this.switchButton = new TextButton(this, "switch", 220, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Switch", ResourceRegistry.JelloLightFont20));
@@ -154,7 +154,7 @@ public class JelloMainMenu extends CustomGuiScreen {
             largeLogo = Resources.logoLarge2xPNG;
         }
 
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) (this.getWidthA() / 2 - imageWidth / 2),
                 (float) (this.getHeightA() / 2 - imageHeight),
                 (float) imageWidth,

@@ -5,12 +5,12 @@ import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import org.newdawn.slick.TrueTypeFont;
 
 import java.util.List;
 import java.util.function.IntConsumer;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * A row of text toggles (dimension filter, Goto precision, Mine tags). Each chip is TextButton's look:
@@ -31,7 +31,7 @@ public class FilterChips extends Element {
         int offset = 0;
         for (int i = 0; i < labels.size(); i++) {
             String label = labels.get(i);
-            int width = font.getWidth(label);
+            int width = GuiUx.width(font, label);
             int index = i;
             Chip chip = new Chip(this, "chip" + i, offset, 0, width, this.heightA, label, index);
             chip.onClick((screen, button) -> this.select(index));
@@ -77,13 +77,15 @@ public class FilterChips extends Element {
         public void draw(float partialTicks) {
             boolean active = this.index == FilterChips.this.selected;
             int color = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), (active ? 0.8F : 0.4F) * partialTicks);
-            RenderUtil.drawString(FilterChips.this.chipFont, (float) this.xA, (float) this.yA, this.getText(), color);
+            GuiUx.text(FilterChips.this.chipFont, (float) this.xA, (float) this.yA, this.getText(), color);
             float grow = (float) Math.pow(this.line.calcPercent(), 3.0);
             float mid = (float) this.xA + (float) this.widthA / 2.0F;
             float half = (float) this.widthA / 2.0F * grow;
             float lineY = (float) (this.yA + this.heightA - 3);
-            RenderUtil.drawRoundedRect(mid - half, lineY, mid + half, lineY + 2.0F,
-                    RenderUtil2.applyAlpha(active ? JelloDraw.BLUE : ClientColors.DEEP_TEAL.getColor(), (active ? 1.0F : 0.4F) * partialTicks));
+            if (half >= 0.5F) { // a thinner line never reached a pixel centre; UI 6 would still tint it
+                GuiUx.rect(mid - half, lineY, mid + half, lineY + 2.0F,
+                        RenderUtil2.applyAlpha(active ? JelloDraw.BLUE : ClientColors.DEEP_TEAL.getColor(), (active ? 1.0F : 0.4F) * partialTicks));
+            }
         }
     }
 

@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.util.system.math.SmoothInterpolator;
 import net.minecraft.client.Minecraft;
 import com.mentalfrostbyte.compat.gl.GL11;
 import org.newdawn.slick.opengl.Texture;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class FadedImage extends Button {
     private final Texture texture;
@@ -41,7 +42,7 @@ public class FadedImage extends Button {
         int var5 = 40;
         float var6 = -SwitchScreen.field21070 / (float) Minecraft.getInstance().getWindow().getScreenWidth();
         float var7 = -SwitchScreen.field21071 / (float) Minecraft.getInstance().getWindow().getScreenHeight();
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) var5 * var6,
                 (float) var5 * var7,
                 (float) (Minecraft.getInstance().getWindow().getScreenWidth() + var5),
@@ -50,7 +51,7 @@ public class FadedImage extends Button {
         );
         RenderUtil.restoreScissor();
         if (this.hover) {
-            RenderUtil.drawRoundedRect2(
+            GuiUx.box(
                     (float) this.getXA(),
                     (float) this.getYA() - var4 * 3.0F,
                     (float) this.getWidthA(),
@@ -59,7 +60,7 @@ public class FadedImage extends Button {
             );
         }
 
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) this.getXA(),
                 (float) this.getYA() - var4 * 3.0F,
                 (float) this.getWidthA(),

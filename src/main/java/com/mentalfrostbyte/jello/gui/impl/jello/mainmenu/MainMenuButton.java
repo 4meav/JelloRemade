@@ -6,12 +6,12 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.system.math.SmoothInterpolator;
 import com.mentalfrostbyte.compat.gl.GL11;
 import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class MainMenuButton extends SmallImage {
     public boolean field20577 = false;
@@ -74,7 +74,7 @@ public class MainMenuButton extends SmallImage {
         int var9 = (int) ((double) (this.getYA() - (var7 - this.getHeightA()) / 2) - (double) ((float) (this.getHeightA() / 2) * var5) * 0.2);
         float[] var10 = RenderUtil2.calculateAspectRatioFit(this.getTexture().getWidth(), this.getTexture().getHeight(), (float) var6, (float) var7);
         float var11 = 85;
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) var8 + var10[0] - var11,
                 (float) var9 + var10[1] - var11,
                 var10[2] + (var11 * 2),
@@ -82,7 +82,16 @@ public class MainMenuButton extends SmallImage {
                 Resources.shadowPNG,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), this.field20578.calcPercent() * 0.7F * partialTicks)
         );
-        RenderUtil.drawImage(
+        if (GuiUx.six() && this.field20578.calcPercent() > 0.0F) {
+            // Jello 6: the accent glows behind the button under the pointer
+            float side = Math.min(var10[2], var10[3]);
+            float left = var8 + var10[0] + (var10[2] - side) / 2.0F;
+            float top = var9 + var10[1] + (var10[3] - side) / 2.0F;
+            int glow = GuiUx.alpha(GuiUx.accent(), this.field20578.calcPercent() * 0.55F * partialTicks);
+            GuiUx.draw(c -> c.glow(left, top, side, side, side / 2.0F, side * 0.16F, glow));
+        }
+
+        GuiUx.image(
                 (float) var8 + var10[0],
                 (float) var9 + var10[1],
                 var10[2],
@@ -91,7 +100,7 @@ public class MainMenuButton extends SmallImage {
                 RenderUtil2.applyAlpha(RenderUtil2.shiftTowardsOther(this.textColor.getPrimaryColor(), this.textColor.getSecondaryColor(), 1.0F - var4), partialTicks)
         );
         if (this.getText() != null) {
-            RenderUtil.drawString(
+            GuiUx.text(
                     this.getFont(),
                     (float) (var8 + var6 / 2),
                     (float) (var9 + var7 / 2),
@@ -107,22 +116,22 @@ public class MainMenuButton extends SmallImage {
         if (var5 > 0.0F) {
             GL11.glPushMatrix();
             String var14 = this.getText() != null ? this.getText() : this.name;
+            int labelWidth = GuiUx.width(font, var14);
             GL11.glTranslatef(
-                    (float) (this.getXA() + this.getWidthA() / 2 - font.getWidth(var14) / 2), (float) (this.getYA() + this.getHeightA() - 40), 0.0F
+                    (float) (this.getXA() + this.getWidthA() / 2 - labelWidth / 2), (float) (this.getYA() + this.getHeightA() - 40), 0.0F
             );
             GL11.glScalef(var13, var13, var13);
-            GL11.glAlphaFunc(519, 0.0F);
-            RenderUtil.drawImage(
-                    (1.0F - var13) * (float) font.getWidth(var14) / 2.0F + 1.0F - (float) font.getWidth(var14) / 2.0F,
+            GuiUx.image(
+                    (1.0F - var13) * (float) labelWidth / 2.0F + 1.0F - (float) labelWidth / 2.0F,
                     (float) font.getHeight(var14) / 3.0F,
-                    (float) (font.getWidth(var14) * 2),
+                    (float) (labelWidth * 2),
                     (float) font.getHeight(var14) * 3.0F,
                     Resources.shadowPNG,
                     var5 * 0.6F * partialTicks
             );
-            RenderUtil.drawString(
+            GuiUx.text(
                     font,
-                    (1.0F - var13) * (float) font.getWidth(var14) / 2.0F + 1.0F,
+                    (1.0F - var13) * (float) labelWidth / 2.0F + 1.0F,
                     40.0F,
                     var14,
                     RenderUtil2.applyAlpha(this.getTextColor().getPrimaryColor(), var5 * 0.6F * partialTicks)

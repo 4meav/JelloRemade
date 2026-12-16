@@ -12,7 +12,6 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.system.math.MathHelper;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import org.newdawn.slick.opengl.Texture;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
@@ -25,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Locale.Category;
 import java.util.Random;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class MainMenuScreen extends Screen {
     public static long currentTime = 0L;
@@ -172,14 +172,14 @@ public class MainMenuScreen extends Screen {
             int middleWidth = (int) (450.0F * screenScale);
             int foregroundWidth = 0;
 
-            RenderUtil.drawImage(
+            GuiUx.image(
                     (float) this.field20967 - (float) backgroundWidth * parallaxFactor,
                     (float) this.field20966,
                     (float) (this.getWidthA() * 2 + backgroundWidth),
                     (float) (this.getHeightA() + 114),
                     Resources.backgroundPNG
             );
-            RenderUtil.drawImage(
+            GuiUx.image(
                     (float) this.field20967 - (float) middleWidth * parallaxFactor,
                     (float) this.field20966,
                     (float) (this.getWidthA() * 2 + middleWidth),
@@ -193,7 +193,7 @@ public class MainMenuScreen extends Screen {
                 GL11.glPopMatrix();
             }
 
-            RenderUtil.drawImage(
+            GuiUx.image(
                     (float) this.field20967 - (float) foregroundWidth * parallaxFactor,
                     (float) this.field20966,
                     (float) (this.getWidthA() * 2 + foregroundWidth),
@@ -202,17 +202,16 @@ public class MainMenuScreen extends Screen {
             );
 
 
-            RenderUtil.drawImage(
+            GuiUx.image(
                     (float) this.field20967,
                     (float) (this.field20966 - 50),
                     (float) (this.getWidthA() * 2),
                     (float) (this.getHeightA() + 200),
                     background,
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), transitionProgress),
-                    false
+                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), transitionProgress)
             );
 
-            RenderUtil.drawRoundedRect2(
+            GuiUx.box(
                     0.0F, 0.0F, (float) this.getWidthA(), (float) this.getHeightA(), RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), transitionProgress * 0.3F)
             );
 
@@ -251,7 +250,7 @@ public class MainMenuScreen extends Screen {
             }
 
             if (this.animation.getDirection() == Animation.Direction.FORWARDS) {
-                RenderUtil.drawString(
+                GuiUx.text(
                         ResourceRegistry.JelloMediumFont50,
                         (float) (this.widthA / 2),
                         (float) (this.heightA / 2 - 30),
@@ -260,7 +259,7 @@ public class MainMenuScreen extends Screen {
                         FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2,
                         FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2
                 );
-                RenderUtil.drawString(
+                GuiUx.text(
                         ResourceRegistry.JelloLightFont18,
                         (float) (this.widthA / 2),
                         (float) (this.heightA / 2 + 30),
