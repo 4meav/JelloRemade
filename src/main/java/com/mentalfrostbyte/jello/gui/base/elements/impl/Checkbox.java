@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 
 public class Checkbox extends Element {
     public boolean field21369;
@@ -41,15 +42,18 @@ public class Checkbox extends Element {
         float off = this.field21370.calcPercent();
         float var5 = (1.0F - off) * partialTicks;
         boolean six = GuiUx.six();
-        GuiUx.round(
-                (float) this.xA,
-                (float) this.yA,
-                (float) this.widthA,
-                (float) this.heightA,
-                six ? this.widthA / 2.0F : 10.0F,
-                six ? GuiUx.alpha(GuiUx.palette().track(), (this.method13212() ? 1.0F : 0.9F) * off * partialTicks)
-                        : RenderUtil2.applyAlpha(-4144960, var4 * off * partialTicks)
-        );
+        if (six) {
+            this.drawEmptyRing((this.method13212() ? 1.0F : 0.9F) * off * partialTicks);
+        } else {
+            GuiUx.round(
+                    (float) this.xA,
+                    (float) this.yA,
+                    (float) this.widthA,
+                    (float) this.heightA,
+                    10.0F,
+                    RenderUtil2.applyAlpha(-4144960, var4 * off * partialTicks)
+            );
+        }
         GuiUx.round(
                 (float) this.xA,
                 (float) this.yA,
@@ -73,6 +77,19 @@ public class Checkbox extends Element {
         );
         GL11.glPopMatrix();
         super.draw(partialTicks);
+    }
+
+    /**
+     * Jello 6's unchecked box: the engine checkbox's border, in the palette's faint grey and in proportion to the box.
+     * A pale filled track was all but invisible on the white cards.
+     */
+    private void drawEmptyRing(float alpha) {
+        if (alpha <= 0.0F) {
+            return;
+        }
+        float border = Ui6Tokens.size("fieldBorder") * this.heightA / Ui6Tokens.size("check");
+        int color = GuiUx.alpha(GuiUx.palette().faint(), alpha);
+        GuiUx.draw(c -> c.roundRect(this.xA, this.yA, this.widthA, this.heightA, this.heightA / 2.0F, 0, border, color));
     }
 
     @Override
