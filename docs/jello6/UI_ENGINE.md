@@ -174,7 +174,7 @@ on, so order is kept. Their rect follows the canvas transforms; they cannot fade
 ### 5.3 Text
 
 - `Ui6Font.get("body" | "bodyMedium" | "title" | "ui" | "uiRegular")` loads the TTF named in the tokens from
-  `assets/sigma/gui/font/` (Helvetica Neue Light for body, SF UI Display Bold for titles).
+  `assets/sigma/gui/font/` (Helvetica Neue Light for body, Helvetica Neue Medium for titles and controls).
 - A size in logical units becomes `round(size x unit)` framebuffer pixels (1 to 200). Java2D rasterises each glyph once at that
   size (grayscale anti-aliasing, fractional metrics, 1 px padding) into a 512 x 512 RGBA page (white, coverage in alpha), shelf
   packed. One set of pages per (font, pixel size); at most 40 sizes alive, least recently used dropped (their pages are freed a
@@ -301,7 +301,7 @@ The UI 6 engine draws everything it is asked to draw, whatever the style. A **st
 
 | Style | File (`assets/sigma/ui6/`) | Look |
 |---|---|---|
-| `JELLO6` (default) | `tokens.json` | the Jello 6 mockups: SF UI + Helvetica Neue, large radii, bright blurred glass, blue glow |
+| `JELLO6` (default) | `tokens.json` | the Jello 6 mockups: Helvetica Neue, large radii, bright blurred glass, blue glow |
 | `JELLO5` | `tokens-jello5.json` | Jello 5.1: Helvetica Neue Light/Medium only, `#3B99FD`, square HUD panels, stronger blur, dark flat glass |
 
 The player picks it with **Jello UI style: Jello 5 / Jello 6** on the Jello options screen; it is saved as
@@ -357,7 +357,7 @@ Where the two differ most:
 | Token | Jello 6 | Jello 5 |
 |---|---|---|
 | `color.accent` | `#3D99F6` | `#3B99FD` |
-| `font.title` / `font.ui` | SF UI Display Bold / Medium | Helvetica Neue Medium / Light |
+| `font.ui` | Helvetica Neue Medium | Helvetica Neue Light |
 | `type.title` / `headline` | 22 / 28 | 25 / 36 |
 | `radius` control, button, menu, row, toast | 10, pill, 12, 8, 14 | 8, 8, 5, 0, 0 |
 | `glass.default` | white 22%, saturation 1.5, lit 1 px edge, radius 22 | black 6%, square, no edge |
@@ -500,7 +500,7 @@ The Rust launcher's `jello-ui` crate defines the same look in code: `style.rs` (
 
 - **Known differences to settle when the launcher adopts it:** the launcher's glass saturation is 1.7 and its border alpha 0.32 against
   the client's 1.5 and 0.5 (the client values were chosen for light glass over bright worlds); pick one set or keep per-host
-  overrides under `glass.<name>.launcher`. Font files: the client bundles Helvetica Neue and SF UI Display TTFs; the launcher must
+  overrides under `glass.<name>.launcher`. Font files: the client bundles the Helvetica Neue TTFs; the launcher must
   ship the same files (same licensing as today) for `font.*` to mean the same thing.
 - **Steps (later, not now):** (1) `tokens.rs` + a test that parses the shared file and checks every group exists; (2) replace constants in
   `style.rs` and `anim.rs` with reads from `Tokens`; (3) a CI check that formats the file (stable key order) so diffs stay readable.

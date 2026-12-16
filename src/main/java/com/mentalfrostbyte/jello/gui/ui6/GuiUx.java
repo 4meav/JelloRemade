@@ -48,7 +48,7 @@ public final class GuiUx {
 
     private static final int LIGHT = 0;
     private static final int STRONG = 1;
-    private static final int SF_REGULAR = 2;
+    private static final int UI_REGULAR = 2;
 
     private static Map<TrueTypeFont, Face> faces;
 
@@ -449,7 +449,7 @@ public final class GuiUx {
     private static Ui6Font face(Face face) {
         return switch (face.weight()) {
             case STRONG -> HudLook.strong();
-            case SF_REGULAR -> Ui6Font.get("uiRegular");
+            case UI_REGULAR -> Ui6Font.get("uiRegular");
             default -> HudLook.text();
         };
     }
@@ -475,8 +475,8 @@ public final class GuiUx {
             map.put(ResourceRegistry.JelloMediumFont50, new Face(STRONG, 50));
             // Helvetica regular has no UI 6 face; its one job here is to stand out from the light one
             map.put(ResourceRegistry.RegularFont20, new Face(STRONG, 20));
-            map.put(Resources.regular25, new Face(SF_REGULAR, 25));
-            map.put(Resources.regular28, new Face(SF_REGULAR, 28));
+            map.put(Resources.regular25, new Face(UI_REGULAR, 25));
+            map.put(Resources.regular28, new Face(UI_REGULAR, 28));
             faces = map;
         }
         Face face = faces.get(font);
