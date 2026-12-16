@@ -1,19 +1,12 @@
 package com.mentalfrostbyte.jello.hud.elements;
 
-import com.mentalfrostbyte.jello.hud.HudBlur;
-import com.mentalfrostbyte.jello.hud.HudLayout;
-import com.mentalfrostbyte.jello.hud.HudLayoutStore;
-import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.managers.GuiManager;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.BlurEngine;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
-import org.newdawn.slick.TrueTypeFont;
 
 /**
  * The 27 main inventory slots (not the hotbar) as a 9 x 3 grid of KeyStrokes-style tiles: the GUI blur behind the
@@ -74,27 +67,32 @@ public final class InventoryElement implements SigmaHudElement {
         }
 
         boolean blur = GuiManager.get().getGuiBlur();
-        if (blur) {
-            // Blur and its clip are screen-space: the element's own place on screen, outside the pass's translation.
-            HudLayout layout = HudLayoutStore.get(this);
-            int screenX = layout.resolveX(HudState.width(), WIDTH);
-            int screenY = layout.resolveY(HudState.height(), HEIGHT);
-            int width = layout.scaled(WIDTH);
-            int height = layout.scaled(HEIGHT);
-            RenderUtil.drawBlurredBackground(screenX, screenY, screenX + width, screenY + height);
-            BlurEngine.drawBlur(screenX, screenY, width, height);
-            HudBlur.endBlur();
-            RenderUtil.restoreScissor();
+        HudUx.frame(() -> draw(mc, blur));
+    }
+
+    private static void draw(Minecraft mc, boolean blur) {
+        boolean six = HudLook.six();
+        if (six) {
+            // one card behind the grid: blurred glass, or a flat fill with the GUI blur off
+            if (blur) {
+                HudLook.card(HudUx.canvas(), -4.0F, -4.0F, WIDTH + 8.0F, HEIGHT + 8.0F);
+            } else {
+                HudUx.round(-4.0F, -4.0F, WIDTH + 8.0F, HEIGHT + 8.0F, HudLook.cardRadius(HEIGHT + 8), HudLook.alpha(0x14171D, 0.55F));
+            }
+        } else if (blur) {
+            HudUx.canvas().glass(0.0F, 0.0F, WIDTH, HEIGHT, 0.0F, HudLook.HQ_PANEL);
         }
 
         float opacity = blur ? 0.5F : 1.0F;
-        TrueTypeFont font = ResourceRegistry.JelloLightFont14;
         for (int row = 0; row < ROWS; row++) {
             for (int column = 0; column < COLUMNS; column++) {
                 int x = column * (TILE + GAP);
                 int y = row * (TILE + GAP);
-                RenderUtil.drawRoundedRect((float) x, (float) y, (float) (x + TILE), (float) (y + TILE),
-                        RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F * opacity));
+                if (six) {
+                    HudUx.round(x, y, TILE, TILE, 6.0F, HudLook.alpha(0xFFFFFF, 0.07F));
+                } else {
+                    HudUx.rect(x, y, TILE, TILE, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F * opacity));
+                }
 
                 ItemStack stack = mc.player.getInventory().getItem(COLUMNS + row * COLUMNS + column);
                 if (stack.isEmpty()) {
@@ -102,17 +100,17 @@ public final class InventoryElement implements SigmaHudElement {
                 }
 
                 int inset = (TILE - ITEM) / 2;
-                RenderUtil.renderItem(stack, x + inset, y + inset, ITEM, ITEM);
+                HudUx.item(stack, x + inset, y + inset, ITEM);
                 if (stack.isDamageableItem() && stack.getDamageValue() > 0) {
                     float durability = 1.0F - (float) stack.getDamageValue() / (float) stack.getMaxDamage();
-                    RenderUtil.drawRect2((float) (x + 3), (float) (y + TILE - 4), (TILE - 6) * durability, 2.0F,
-                            RenderUtil.applyAlpha(durability > 0.2 ? ClientColors.LIGHT_GREYISH_BLUE.getColor()
+                    HudUx.rect(x + 3, y + TILE - 4, (TILE - 6) * durability, 2.0F,
+                            HudLook.alpha(durability > 0.2 ? ClientColors.LIGHT_GREYISH_BLUE.getColor()
                                     : ClientColors.PALE_YELLOW.getColor(), 0.9F));
                 }
                 if (stack.getCount() > 1) {
                     String count = String.valueOf(stack.getCount());
-                    RenderUtil.drawString(font, (float) (x + TILE - 2 - font.getWidth(count)), (float) (y + TILE - font.getHeight()),
-                            count, RenderUtil2.applyAlpha(-1, 0.95F));
+                    HudUx.text(HudUx.LIGHT14, x + TILE - 2 - HudUx.width(HudUx.LIGHT14, count),
+                            y + TILE - HudUx.height(HudUx.LIGHT14), count, HudLook.alpha(0xFFFFFF, 0.95F));
                 }
             }
         }

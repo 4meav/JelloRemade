@@ -1,8 +1,9 @@
 package com.mentalfrostbyte.jello.hud.elements;
 
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -95,19 +96,19 @@ public final class ArmorElement implements SigmaHudElement {
     }
 
     private static void draw(List<ItemStack> pieces) {
-        int x = 0;
-        for (ItemStack piece : pieces) {
-            RenderUtil.renderItem(piece, x, 0, ITEM, ITEM);
-            if (piece.isDamageableItem() && piece.getDamageValue() > 0) {
-                float durability = 1.0F - (float) piece.getDamageValue() / (float) piece.getMaxDamage();
-                // InfoHUD's bar: 28 x 5 under the item, pale yellow below 20 %.
-                RenderUtil.drawRect2((float) (x + 2), (float) (ITEM - 4), 28.0F, 5.0F,
-                        RenderUtil.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
-                RenderUtil.drawRect2((float) (x + 2), (float) (ITEM - 4), 28.0F * durability, 3.0F,
-                        RenderUtil.applyAlpha(durability > 0.2 ? ClientColors.DARK_SLATE_GREY.getColor()
-                                : ClientColors.PALE_YELLOW.getColor(), 0.9F));
+        HudUx.frame(() -> {
+            int x = 0;
+            for (ItemStack piece : pieces) {
+                HudUx.item(piece, x, 0, ITEM);
+                if (piece.isDamageableItem() && piece.getDamageValue() > 0) {
+                    float durability = 1.0F - (float) piece.getDamageValue() / (float) piece.getMaxDamage();
+                    // InfoHUD's bar: 28 x 5 under the item, pale yellow below 20 %.
+                    HudUx.rect(x + 2, ITEM - 4, 28.0F, 5.0F, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
+                    HudUx.rect(x + 2, ITEM - 4, 28.0F * durability, 3.0F, HudLook.alpha(durability > 0.2
+                            ? ClientColors.DARK_SLATE_GREY.getColor() : ClientColors.PALE_YELLOW.getColor(), 0.9F));
+                }
+                x += STEP;
             }
-            x += STEP;
-        }
+        });
     }
 }
