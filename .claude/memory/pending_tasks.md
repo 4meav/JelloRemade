@@ -84,4 +84,5 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] P4: implement atlas-map's AtlasPartyFeed once it has merged.
 ## Jello Atlas HUD (after merging claude/j6-atlas-hud-091f41)
 - [ ] Remove the unsubscribed old drawing in MiniMap, Compass, Waypoints and Beacons (BeaconWorld/BeaconHud); M3BeaconsCheck still expects the old Beacons tags and card.
-- [ ] Connect party markers to Jello Network's live positions (PartySource / atlas-map's AtlasPartyFeed).
+- [ ] Connect party markers to Jello Network's live positions (PartySource / atlas-map's AtlasPartyFeed). Today the minimap and compass show no real party; network's `PlayerTags` already draws world name tags, so feeding `WorldMarkers` too would double them.
+- [ ] PartyHud's fallback spot (400, 99) clips the compass strip's bottom edge by about 4 px (strip ends at y 103); `BESIDE_Y` 106 would clear it.
