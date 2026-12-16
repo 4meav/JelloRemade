@@ -18,6 +18,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
 import com.mentalfrostbyte.jello.gui.impl.others.VersionText;
 import com.mentalfrostbyte.jello.managers.GuiManager;
+import com.mentalfrostbyte.jello.plugin.LoadedPlugin;
+import com.mentalfrostbyte.jello.plugin.PluginManager;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -56,6 +58,8 @@ import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
  *   how long the launch took. Each mod's check drives its own config switches for the next launch; Sodium has none and
  *   is always on. A bar offers to close the game when a change waits for a restart.</li>
  *   <li>Visuals (lane M3): OptiFine-style options, drawn by {@link VisualsPage}.</li>
+ *   <li>Plugins (lane j6-plugins), only when a plugin was found: each plugin's state and switch, and its own page,
+ *   drawn by {@link PluginsPage}.</li>
  *   <li>About: the versions, the settings folder, the welcome tour, the changelog and the credits.</li>
  * </ul>
  * Not shown, because the setting does not exist: a "Main menu" category (the menu has no background or particle
@@ -142,8 +146,8 @@ public class JelloSettingsScreen extends Screen {
         boolean resettable;
         /** Height kept free at the card's bottom while a restart is pending (Performance's restart bar); 0 for none. */
         int footer;
-        /** A page that draws its own content instead of rows (Visuals). */
-        @Nullable VisualsPage page;
+        /** A page that draws its own content instead of rows (Visuals, Plugins). */
+        @Nullable SettingsPage page;
         /** Where the rows end, from the card's top. */
         int bottom;
 
@@ -172,6 +176,7 @@ public class JelloSettingsScreen extends Screen {
     private final Alert vanillaMenuAlert;
     private final Alert restartAlert;
     private @Nullable Category performance;
+    private @Nullable PluginsPage plugins;
     /** Whether the FPS, memory and launch strip fits beside Performance's heading; otherwise it is the first row. */
     private boolean statsBeside;
     private int restartX1;
@@ -328,6 +333,12 @@ public class JelloSettingsScreen extends Screen {
 
         Category visuals = this.category("Visuals", "OptiFine-style options. Resource packs made for OptiFine work too.");
         visuals.page = new VisualsPage();
+
+        // Plugins (lane j6-plugins): only when a plugin was found.
+        if (PluginManager.hasPlugins()) {
+            this.plugins = new PluginsPage(this::askRestart);
+            this.category("Plugins", "").page = this.plugins;
+        }
 
         Category about = this.category("About", "This client, and where its settings live.");
         Row client = new Row(Kind.INFO, "Jello", "Client version");
@@ -516,6 +527,9 @@ public class JelloSettingsScreen extends Screen {
 
     /** The bottom of the scrolling content's window, from the card's top: above "Reset to defaults" when it is shown. */
     private int viewBottom(Category category) {
+        if (category.page != null && category.page.footer() > 0) {
+            return this.cardH - category.page.footer() - this.m(4, 8);
+        }
         if (category.resettable) {
             return this.cardH - this.resetUp - this.m(4, 8);
         }
@@ -537,6 +551,25 @@ public class JelloSettingsScreen extends Screen {
             width += this.statsColumn(i);
         }
         return width;
+    }
+
+    /** The restart question; Plugins asks it for "Restart now", "Restart normally" and "Try again". */
+    private void askRestart() {
+        this.restartAlert.setFocused(true);
+        this.restartAlert.method13603(true);
+    }
+
+    /** Shows the Plugins category with {@code id}'s page open (the Spotlight's "<name> settings"); false without it. */
+    public boolean showPlugin(String id) {
+        LoadedPlugin plugin = PluginManager.byId(id);
+        int index = this.categoryIndex("Plugins");
+        if (plugin == null || this.plugins == null || index < 0) {
+            return false;
+        }
+        this.showCategory(index);
+        this.plugins.showPlugin(plugin);
+        this.plugins.takeViewChange();
+        return true;
     }
 
     /** An alert is open: it takes the input. */
@@ -580,7 +613,7 @@ public class JelloSettingsScreen extends Screen {
     /** Places a category's rows and makes the checks of its toggles (shown only while it is the current one). */
     private void layout(Category category) {
         if (category.page != null) {
-            category.bottom = this.rowsTop + category.page.measure(this.k, this.contentRight - this.contentX);
+            category.bottom = (category.page.ownHeading() ? 0 : this.rowsTop) + category.page.measure(this.k, this.contentRight - this.contentX);
             return;
         }
         int y = this.rowsTop;
@@ -795,6 +828,9 @@ public class JelloSettingsScreen extends Screen {
             this.restartAlert.method13603(true);
             return true;
         }
+        if (category.page != null && category.page.clickFooter(mouseX, mouseY)) {
+            return true;
+        }
         if (mouseY < this.cardY || mouseY >= this.cardY + this.viewBottom(category)) {
             return false;
         }
@@ -844,6 +880,10 @@ public class JelloSettingsScreen extends Screen {
                 this.restartAlert.method13603(false);
                 return;
             }
+            SettingsPage page = this.categories.get(this.current).page;
+            if (page != null && page.keyPressed(keyCode)) {
+                return;
+            }
             save();
             Minecraft.getInstance().gui.setScreen(new TitleScreen());
         } else if (!this.alertOpen() && (keyCode == 264 || keyCode == 265)) {
@@ -885,6 +925,15 @@ public class JelloSettingsScreen extends Screen {
         this.drawCategories();
 
         Category category = this.categories.get(this.current);
+        if (category.page != null) {
+            // A page's height changes with what it shows (a plugin's page, an error opened under its row).
+            this.layout(category);
+            if (category.page.takeViewChange()) {
+                this.switchedAt = Util.getMillis();
+                this.scroll = 0.0F;
+                this.scrollTarget = 0.0F;
+            }
+        }
         int viewBottom = this.viewBottom(category);
         int max = this.maxScroll(category);
         this.scrollTarget = Math.max(0.0F, Math.min(max, this.scrollTarget));
@@ -902,15 +951,19 @@ public class JelloSettingsScreen extends Screen {
         }
         boolean stats = category == this.performance && this.statsBeside;
         int headWidth = stats ? width - this.statsWidth() - this.textGap : width;
-        GuiUx.text(this.headingFont, this.contentX, this.cardY + this.headingY + dy, fit(this.headingFont, category.name, headWidth),
-                UxRender.alpha(INK, alpha));
-        GuiUx.text(this.descriptionFont, this.contentX, this.cardY + this.descriptionY + dy,
-                fit(this.descriptionFont, category.description, headWidth), UxRender.alpha(SUB, alpha));
+        boolean ownHeading = category.page != null && category.page.ownHeading();
+        if (!ownHeading) {
+            GuiUx.text(this.headingFont, this.contentX, this.cardY + this.headingY + dy, fit(this.headingFont, category.name, headWidth),
+                    UxRender.alpha(INK, alpha));
+            GuiUx.text(this.descriptionFont, this.contentX, this.cardY + this.descriptionY + dy,
+                    fit(this.descriptionFont, category.description, headWidth), UxRender.alpha(SUB, alpha));
+        }
         if (stats) {
             this.drawStats(this.contentRight - this.statsWidth(), this.cardY + this.headingY + dy, alpha);
         }
         if (category.page != null) {
-            category.page.draw(this.contentX, this.cardY + this.rowsTop + dy, alpha, this.mouseX, this.mouseY, !this.alertOpen());
+            boolean hover = !this.alertOpen() && this.mouseY >= this.cardY && this.mouseY < this.cardY + viewBottom;
+            category.page.draw(this.contentX, this.cardY + (ownHeading ? 0 : this.rowsTop) + dy, alpha, this.mouseX, this.mouseY, hover);
         }
         List<Row> rows = category.rows;
         for (int i = 0; i < rows.size(); i++) {
@@ -934,6 +987,9 @@ public class JelloSettingsScreen extends Screen {
             this.drawRestartBar(alpha);
         } else {
             this.restartY = -1;
+        }
+        if (category.page != null && category.page.footer() > 0) {
+            category.page.drawFooter(this.contentX, this.contentRight, this.cardY + this.cardH, alpha, this.mouseX, this.mouseY, !this.alertOpen());
         }
         super.draw(alpha);
     }
@@ -1032,8 +1088,19 @@ public class JelloSettingsScreen extends Screen {
             } else if (over) {
                 UxRender.rect(this.cardX, top, this.columnW, this.categoryH, 0x0A000000);
             }
+            String name = fit(this.categoryFont, this.categories.get(i).name, textWidth);
             GuiUx.text(this.categoryFont, this.cardX + this.categoryTextX, top + (this.categoryH - this.categoryFont.getHeight()) / 2.0F,
-                    fit(this.categoryFont, this.categories.get(i).name, textWidth), selected ? WHITE : CATEGORY_INK);
+                    name, selected ? WHITE : CATEGORY_INK);
+            SettingsPage page = this.categories.get(i).page;
+            int dot = page != null ? page.dot() : 0;
+            if (dot != 0) {
+                // A plugin failed (red) or needs something (orange): a dot after the name, ringed in the row's colour.
+                float d = this.m(7, 9);
+                float dx = this.cardX + this.categoryTextX + GuiUx.width(this.categoryFont, name) + this.m(7, 10) + d / 2.0F;
+                float dy = top + this.categoryH / 2.0F;
+                UxRender.circle(dx, dy, d / 2.0F + 2.0F, selected ? WHITE : COLUMN);
+                UxRender.circle(dx, dy, d / 2.0F, dot);
+            }
         }
         int bottom = this.cardY + this.cardH;
         GuiUx.text(this.footerFont, this.cardX + this.categoryTextX, bottom - this.footerUp1,

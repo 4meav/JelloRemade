@@ -65,6 +65,8 @@ public final class SpotlightSearch {
         public float viewTitleX;
         public String viewSubtitle;
         public float viewSubtitleX;
+        /** Where the plugin chip starts ({@link PaletteItem#chip}); 0 when the row has none. */
+        public float viewChipX;
         public String viewHint;
         public long viewHintAt;
         public float viewLaidOutFor = -1;
@@ -94,6 +96,7 @@ public final class SpotlightSearch {
             this.viewTitleX = 0;
             this.viewSubtitle = null;
             this.viewSubtitleX = 0;
+            this.viewChipX = 0;
             this.viewHint = null;
             this.viewHintAt = 0;
             this.viewLaidOutFor = -1;

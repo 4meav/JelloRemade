@@ -17,6 +17,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.module.settings.impl.SubOptionSetting2;
+import com.mentalfrostbyte.jello.plugin.LoadedPlugin;
+import com.mentalfrostbyte.jello.plugin.PluginManager;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
@@ -69,6 +71,7 @@ public final class PaletteIndex {
         Client client = Client.getInstance();
         actions(items);
         ScreenItems.add(items);
+        PluginItems.add(items);
         PlaceItems.add(items);
         Set<String> network = NetworkItems.add(items);
         if (client.moduleManager != null) {
@@ -233,6 +236,10 @@ public final class PaletteIndex {
         item.alt = category + " " + String.join(" ", module.getLegacyNames());
         item.description = description;
         item.module = module;
+        LoadedPlugin plugin = PluginManager.pluginOf(module);
+        if (plugin != null) {
+            item.chip = plugin.info().name();
+        }
         item.state = module::isEnabled;
         item.right = () -> keyLabel(Client.getInstance().moduleManager.getKeyManager().getKeybindFor(module));
         item.tab = module::toggle;

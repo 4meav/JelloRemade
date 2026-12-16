@@ -1,0 +1,31 @@
+# Safe mode (lane j6-plugins) with the example plugin on the classpath and Shift held while the game loads.
+# Start tests/visual/hold-shift.ps1 -Log <out>/client.log first (in the background), then this scenario: it holds Shift
+# for this checkout's game window only (its thread's key state and posted key messages; no system-wide input):
+# the line under the splash bar, the notification, and the Plugins page with its banner and every plugin "Not started".
+ui6 style 6
+loading 0.5
+frames 3
+capture shift-splash-6
+ui6 style 5
+frames 3
+capture shift-splash-5
+loading off
+ui6 style 6
+mouse 0 0
+mode jello
+run 1500
+frames 2
+capture shift-notice
+screen settings
+run 800
+mouse 340 579
+click
+run 700
+mouse 0 0
+frames 2
+capture shift-page-6
+ui6 style 5
+frames 3
+capture shift-page-5
+log plugins: done
+quit

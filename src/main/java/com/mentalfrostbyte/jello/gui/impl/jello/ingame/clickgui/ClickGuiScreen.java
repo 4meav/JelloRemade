@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.configs.ConfigScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.PanelGroup;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.SettingGroup;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels.PluginBadge;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.musicplayer.MusicPlayer;
 import com.mentalfrostbyte.jello.module.Module;
@@ -403,5 +404,7 @@ public class ClickGuiScreen extends Screen {
 
         this.blurOverlay.setReAddChildren(false);
         this.method13234(this.blurOverlay);
+        // A plugin module's note (which plugin it comes from), over the panels.
+        PluginBadge.draw(partialTicks * Math.max(0.0F, Math.min(1.0F, alphaFactor)));
     }
 }

@@ -1,0 +1,34 @@
+# A plugin that fails while running (lane j6-plugins), with the example plugin on the classpath and
+# JAVA_TOOL_OPTIONS=-Djello.examplePlugin.fail=event: the "Plugin turned off" notice, the page's red state and dot, and
+# the error under "Show details" (Copy error, Open log, Report to the author, Try again). Both styles.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+frames 20
+run 3000
+enable Step Counter
+run 700
+frames 2
+capture notice-turned-off-6
+screen settings
+run 800
+mouse 340 579
+click
+run 700
+mouse 0 0
+frames 2
+capture failed-list-6
+mouse 920 452
+click
+run 700
+mouse 0 0
+frames 2
+capture failed-details-6
+ui6 style 5
+frames 3
+capture failed-details-5
+log plugins: done
+quit

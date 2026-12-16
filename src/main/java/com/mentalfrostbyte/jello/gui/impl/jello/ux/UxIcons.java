@@ -10,7 +10,7 @@ import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 public enum UxIcons {
     SEARCH, MODULE, SETTING, WAYPOINT, COMMAND, FRIEND, PLAY, PAUSE, NEXT, PREV, REPEAT, REPEAT_ONE, SHUFFLE, VOLUME,
     STOP, CHECK, CROSS, MORE, PLUS, MINUS, RECENTER, GO, PIN, COPY, EDIT, KEY, MUSIC, INFO, SHIELD, POWER, CLOCK, HUD,
-    MAP, LIST, CHEVRON_LEFT, CHEVRON_RIGHT, RETURN, ALERT, CALC;
+    MAP, LIST, CHEVRON_LEFT, CHEVRON_RIGHT, RETURN, ALERT, CALC, PUZZLE, FOLDER, LOCK, RESTART;
 
     /** Draws the icon centred on (cx, cy), {@code size} units tall, in {@code color}. */
     public void draw(float cx, float cy, float size, int color) {
@@ -195,6 +195,25 @@ public enum UxIcons {
                 p.poly(10.3F, 3.9F, 1.8F, 18, 3.5F, 21, 20.5F, 21, 22.2F, 18, 13.7F, 3.9F, 10.3F, 3.9F);
                 p.line(12, 9, 12, 13);
                 p.dot(12, 17, 1.3F);
+            }
+            case PUZZLE -> {
+                // A piece with a knob on top and one on the right: plugins.
+                p.poly(8.1F, 7, 3, 7, 3, 21, 17, 21, 17, 15.8F);
+                p.arc(10, 5.2F, 2.6F, 226, 494);
+                p.line(11.9F, 7, 17, 7);
+                p.line(17, 7, 17, 12.2F);
+                p.arc(18.8F, 14, 2.6F, 314, 586);
+            }
+            case FOLDER -> p.poly(2, 5, 9, 5, 11, 8, 22, 8, 22, 20, 2, 20, 2, 5);
+            case LOCK -> {
+                p.roundRect(4, 10.5F, 16, 11, 2);
+                p.line(7.5F, 10.5F, 7.5F, 7.5F);
+                p.arc(12, 7.5F, 4.5F, 270, 450);
+                p.line(16.5F, 7.5F, 16.5F, 10.5F);
+            }
+            case RESTART -> {
+                p.arc(12, 12, 8, 313, 630);
+                p.poly(4, 3.5F, 4, 8.5F, 9, 8.5F);
             }
         }
     }

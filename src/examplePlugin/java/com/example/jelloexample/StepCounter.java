@@ -49,7 +49,7 @@ public final class StepCounter extends PluginModule {
             double dx = player.getX() - this.lastX;
             double dz = player.getZ() - this.lastZ;
             double moved = Math.sqrt(dx * dx + dz * dz);
-            if (moved < 2.0) { // more is a teleport, not a step
+            if (moved < ExamplePlugin.teleportLimit.getCurrentValue()) { // more is a teleport, not a step
                 float milestone = Math.max(1.0F, this.getNumberValueBySettingName("Milestone"));
                 long before = (long) (blocks / milestone);
                 blocks += moved;

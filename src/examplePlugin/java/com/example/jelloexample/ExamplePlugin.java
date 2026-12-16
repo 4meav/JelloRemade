@@ -1,6 +1,8 @@
 package com.example.jelloexample;
 
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.plugin.api.JelloPlugin;
 import com.mentalfrostbyte.jello.plugin.api.PluginContext;
 
@@ -10,7 +12,7 @@ import java.nio.file.Path;
 
 /**
  * The Jello example plugin: a "Step Counter" module, a HUD line with the count, a {@code .steps} command, a Spotlight
- * action and a plugin setting. The count is kept in the plugin's data folder.
+ * action and three plugin settings (shown on its page in Jello Settings). The count is kept in the plugin's data folder.
  * <p>
  * Testing Jello's error handling: {@code -Djello.examplePlugin.fail=load} throws while loading, {@code =event} from
  * the module's tick listener, {@code =command} from {@code .steps}. Jello turns the plugin off and keeps running.
@@ -20,6 +22,8 @@ public final class ExamplePlugin implements JelloPlugin {
 
     static PluginContext context;
     static BooleanSetting chatMilestones;
+    static NumberSetting<Float> teleportLimit;
+    static ModeSetting units;
 
     private Path countFile;
 
@@ -31,10 +35,12 @@ public final class ExamplePlugin implements JelloPlugin {
         context = ctx;
 
         chatMilestones = ctx.registerSetting(new BooleanSetting("Milestones in chat", "Says in chat when you pass a milestone", true));
+        teleportLimit = ctx.registerSetting(new NumberSetting<>("Longest step", "Longer moves are not counted", 2.0F, 1.0F, 10.0F, 0.5F));
+        units = ctx.registerSetting(new ModeSetting("Units", "How the HUD line shows the distance", 0, "Blocks", "Kilometres"));
         ctx.registerModule(StepCounter::new);
         ctx.registerHudElement(new StepsHud());
         ctx.registerCommand(new StepsCommand());
-        ctx.registerSpotlightAction("reset", "Reset step counter", "Jello Example Plugin", StepCounter::reset);
+        ctx.registerSpotlightAction("reset", "Reset step counter", "Starts counting from 0 again", StepCounter::reset);
 
         this.countFile = ctx.dataDir().resolve("blocks.txt");
         try {

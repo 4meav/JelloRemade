@@ -47,6 +47,9 @@ final class StepsHud implements SigmaHudElement {
     }
 
     private static String text(long blocks) {
+        if (ExamplePlugin.units != null && ExamplePlugin.units.getCurrentValue().equals("Kilometres")) {
+            return String.format(java.util.Locale.ROOT, "%.2f km walked", blocks / 1000.0);
+        }
         return String.format(blocks == 1 ? "%,d block walked" : "%,d blocks walked", blocks);
     }
 }
