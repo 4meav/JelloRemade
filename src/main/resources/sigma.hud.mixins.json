@@ -3,6 +3,8 @@
 	"package": "com.mentalfrostbyte.mixin.hud",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"CooldownInstanceAccessor",
+		"ItemCooldownsAccessor",
 		"DebugScreenOverlayMixin",
 		"HudWorldLabelsMixin",
 		"KeyMappingAccessor"
