@@ -5,9 +5,9 @@ import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import org.newdawn.slick.TrueTypeFont;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class TextButton extends Element {
     public Animation lineAnim;
@@ -40,10 +40,10 @@ public class TextButton extends Element {
                             ? 0
                             : (this.textColor.method19413() != FontSizeAdjust.HEIGHT_NEGATE ? this.getHeightA() / 2 : this.getHeightA())
             );
-            int var7 = this.getFont().getWidth(this.getText());
+            int var7 = (int) GuiUx.width(this.getFont(), this.getText());
             float var8 = 18;
             float var9 = (float) Math.pow(this.lineAnim.calcPercent(), 3.0);
-            RenderUtil.drawString(
+            GuiUx.text(
                     this.getFont(),
                     (float) var5,
                     (float) var6,
@@ -52,7 +52,7 @@ public class TextButton extends Element {
                     this.textColor.method19411(),
                     this.textColor.method19413()
             );
-            RenderUtil.drawRoundedRect(
+            GuiUx.rect(
                     (float) var5 - (float) (var7 / 2) * var9,
                     var6 + var8,
                     (float) var5 + (float) (var7 / 2) * var9,

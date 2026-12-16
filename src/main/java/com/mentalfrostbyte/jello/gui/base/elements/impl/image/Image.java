@@ -3,9 +3,9 @@ package com.mentalfrostbyte.jello.gui.base.elements.impl.image;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import org.newdawn.slick.opengl.Texture;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Image extends AnimatedIconPanel {
     private final Texture image;
@@ -17,7 +17,7 @@ public class Image extends AnimatedIconPanel {
 
     @Override
     public void draw(float partialTicks) {
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) this.xA,
                 (float) this.yA,
                 (float) this.widthA,

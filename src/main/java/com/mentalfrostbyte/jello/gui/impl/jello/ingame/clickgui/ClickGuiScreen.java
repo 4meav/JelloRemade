@@ -20,7 +20,6 @@ import com.mentalfrostbyte.jello.module.impl.gui.jello.BrainFreeze;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import net.minecraft.client.Minecraft;
 
@@ -28,6 +27,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class ClickGuiScreen extends Screen {
     public BlurOverlay blurOverlay;
@@ -364,7 +364,7 @@ public class ClickGuiScreen extends Screen {
         // 0.5 to 1 while opening (overshooting a little), 1 while open, down to 0 while closing.
         float alphaFactor = presence.get();
         float alpha = 0.2F * partialTicks * Math.max(0.0F, Math.min(1.0F, alphaFactor));
-        RenderUtil.drawRoundedRect(
+        GuiUx.rect(
                 (float) this.xA,
                 (float) this.yA,
                 (float) (this.xA + this.widthA),
@@ -380,9 +380,9 @@ public class ClickGuiScreen extends Screen {
 
         if (Client.getInstance().moduleManager.getConfigurationManager().getCurrentConfig() != null && !Client.getInstance().notificationManager.isRenderingNotification()) {
             String configName = Client.getInstance().moduleManager.getConfigurationManager().getCurrentConfig().profileName;
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont20,
-                    (float) (this.widthA - ResourceRegistry.JelloLightFont20.getWidth(configName) - 80),
+                    (float) (this.widthA - GuiUx.width(ResourceRegistry.JelloLightFont20, configName) - 80),
                     (float) (this.heightA - 47),
                     configName,
                     RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F * Math.max(0.0F, Math.min(1.0F, alphaFactor)))

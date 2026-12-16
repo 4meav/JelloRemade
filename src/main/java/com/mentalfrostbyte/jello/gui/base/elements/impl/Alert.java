@@ -12,7 +12,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.system.network.ImageUtil;
 import net.minecraft.client.Minecraft;
@@ -26,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Alert extends Element {
     /**
@@ -238,7 +238,7 @@ public class Alert extends Element {
             float var8 = Math.max(0.0F, this.scale.get());
             var4 = (int) ((float) var4 * var8);
             var5 = (int) ((float) var5 * var8);
-            RenderUtil.drawTexture(
+            GuiUx.image(
                     -5.0F,
                     -5.0F,
                     (float) (this.getWidthA() + 10),
@@ -246,11 +246,11 @@ public class Alert extends Element {
                     this.field21281,
                     RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var7)
             );
-            RenderUtil.drawRoundedRect(
+            GuiUx.rect(
                     0.0F, 0.0F, (float) this.getWidthA(), (float) this.getHeightA(), RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.1F * var7)
             );
             if (var4 > 0) {
-                RenderUtil.method11465(
+                GuiUx.floatingPanel(
                         (this.widthA - var4) / 2, (this.heightA - var5) / 2, var4, var5, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var7)
                 );
             }

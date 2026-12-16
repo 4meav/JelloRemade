@@ -7,6 +7,7 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.system.sound.AudioRepeatMode;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /** The music player's repeat button: cycles no repeat, repeat list, repeat song. Ported verbatim. */
 public class ChangingButton extends Element {
@@ -28,7 +29,7 @@ public class ChangingButton extends Element {
     @Override
     public void draw(float partialTicks) {
         RenderUtil.startScissor((float) this.xA, (float) this.yA, (float) this.widthA, (float) this.heightA);
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) (this.xA - this.repeatMode.type * this.widthA),
                 (float) this.yA,
                 (float) (this.widthA * 3),

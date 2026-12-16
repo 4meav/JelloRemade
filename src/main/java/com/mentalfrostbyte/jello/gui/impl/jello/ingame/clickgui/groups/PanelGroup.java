@@ -11,12 +11,12 @@ import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.compat.gl.GL11;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class PanelGroup extends AnimatedIconPanel {
     public final ModuleCategory category;
@@ -136,29 +136,6 @@ public class PanelGroup extends AnimatedIconPanel {
     public void draw(float partialTicks) {
         super.method13224();
         super.method13225();
-        int var4 = (int) (1.0F + 10.0F * (1.0F - this.field21195));
-        RenderUtil.drawRoundedRect(
-                (float) (this.getXA() + (var4 - 1)),
-                (float) (this.getYA() + (var4 - 1)),
-                (float) (this.getWidthA() - (var4 - 1) * 2),
-                (float) (this.getHeightA() - (var4 - 1) * 2),
-                (float) this.field21199 + (1.0F - this.field21195) * (float) var4,
-                partialTicks
-        );
-        RenderUtil.drawRoundedRect(
-                (float) this.getXA(),
-                (float) this.getYA(),
-                (float) (this.getXA() + this.getWidthA()),
-                (float) (this.getYA() + 60),
-                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), Math.min(1.0F, partialTicks * 0.9F * this.field21195))
-        );
-        RenderUtil.drawRoundedRect2(
-                (float) this.getXA(),
-                (float) this.getYA() + 60.0F * this.field21195,
-                (float) this.getWidthA(),
-                (float) this.getHeightA() - 60.0F * this.field21195,
-                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
-        );
         if (!(this.field21195 > 0.8F)) {
             if (this.field21195 < 0.2F) {
                 this.field21199 = 30;
@@ -167,29 +144,81 @@ public class PanelGroup extends AnimatedIconPanel {
             this.field21199 = 20;
         }
 
-        String categoryName = this.getCategory().name();
-        RenderUtil.drawString(
-                ResourceRegistry.JelloLightFont25,
-                (float) (this.getXA() + 20),
-                (float) (this.getYA() + 30),
-                categoryName,
-                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), partialTicks * 0.5F * this.field21195),
-                FontSizeAdjust.field14488,
-                FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2
-        );
+        if (GuiUx.six()) {
+            this.drawGlass(partialTicks);
+        } else {
+            this.drawPaper(partialTicks);
+        }
+
         GL11.glPushMatrix();
         super.draw(partialTicks * partialTicks);
         GL11.glPopMatrix();
         if (this.modListView.method13513() > 0) {
-            RenderUtil.drawImage(
-                    (float) this.getXA(),
-                    (float) (this.getYA() + 60),
-                    (float) this.getWidthA(),
-                    18.0F,
-                    Resources.shadowBottomPNG,
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * this.field21195 * 0.5F)
-            );
+            if (GuiUx.six()) {
+                GuiUx.box(this.getXA() + 12, this.getYA() + 59, this.getWidthA() - 24, 1.0F,
+                        GuiUx.alpha(GuiUx.palette().ink(), partialTicks * this.field21195 * 0.12F));
+            } else {
+                GuiUx.image(
+                        (float) this.getXA(),
+                        (float) (this.getYA() + 60),
+                        (float) this.getWidthA(),
+                        18.0F,
+                        Resources.shadowBottomPNG,
+                        RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * this.field21195 * 0.5F)
+                );
+            }
         }
+    }
+
+    /** Jello 5: the white panel over its soft shadow, with the title bar a shade lighter. */
+    private void drawPaper(float partialTicks) {
+        int var4 = (int) (1.0F + 10.0F * (1.0F - this.field21195));
+        GuiUx.shadow(
+                (float) (this.getXA() + (var4 - 1)),
+                (float) (this.getYA() + (var4 - 1)),
+                (float) (this.getWidthA() - (var4 - 1) * 2),
+                (float) (this.getHeightA() - (var4 - 1) * 2),
+                (float) this.field21199 + (1.0F - this.field21195) * (float) var4,
+                partialTicks
+        );
+        GuiUx.rect(
+                (float) this.getXA(),
+                (float) this.getYA(),
+                (float) (this.getXA() + this.getWidthA()),
+                (float) (this.getYA() + 60),
+                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), Math.min(1.0F, partialTicks * 0.9F * this.field21195))
+        );
+        GuiUx.box(
+                (float) this.getXA(),
+                (float) this.getYA() + 60.0F * this.field21195,
+                (float) this.getWidthA(),
+                (float) this.getHeightA() - 60.0F * this.field21195,
+                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
+        );
+        GuiUx.text(
+                ResourceRegistry.JelloLightFont25,
+                (float) (this.getXA() + 20),
+                (float) (this.getYA() + 30),
+                this.getCategory().name(),
+                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), partialTicks * 0.5F * this.field21195),
+                FontSizeAdjust.field14488,
+                FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2
+        );
+    }
+
+    /** Jello 6: one frosted pane with rounded corners and the category in bold. */
+    private void drawGlass(float partialTicks) {
+        GuiUx.glass(this.getXA(), this.getYA(), this.getWidthA(), this.getHeightA(), GuiUx.radius("surface"), "panel",
+                partialTicks);
+        GuiUx.text(
+                ResourceRegistry.JelloMediumFont20,
+                (float) (this.getXA() + 20),
+                (float) (this.getYA() + 30),
+                this.getCategory().name(),
+                GuiUx.alpha(GuiUx.palette().ink(), partialTicks * this.field21195),
+                FontSizeAdjust.field14488,
+                FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2
+        );
     }
 
     public ModuleCategory getCategory() {

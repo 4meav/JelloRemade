@@ -20,10 +20,10 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.system.math.SmoothInterpolator;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class ConfigScreen extends Element {
     private final List<Button> field21297 = new ArrayList<Button>();
@@ -144,6 +144,35 @@ public class ConfigScreen extends Element {
         var9.method13315();
     }
 
+    /** The popup's white card: its shadow, then the face. */
+    private void drawCard(float partialTicks) {
+        float fade = QuadraticEasing.easeOutQuad(partialTicks, 0.0F, 1.0F, 1.0F);
+        if (GuiUx.six()) {
+            float radius = GuiUx.radius("glass");
+            GuiUx.shadow(this.xA, this.yA, this.widthA, this.heightA, radius, "popover", partialTicks);
+            GuiUx.round(this.xA, this.yA, this.widthA, this.heightA, radius, GuiUx.alpha(GuiUx.palette().surface(), fade));
+            return;
+        }
+        int var5 = 10;
+        GuiUx.shadow(
+                (float) (this.xA + var5 / 2),
+                (float) (this.yA + var5 / 2),
+                (float) (this.widthA - var5),
+                (float) (this.heightA - var5),
+                35.0F,
+                partialTicks
+        );
+        GuiUx.rect(
+                (float) (this.xA + var5 / 2),
+                (float) (this.yA + var5 / 2),
+                (float) (this.xA - var5 / 2 + this.widthA),
+                (float) (this.yA - var5 / 2 + this.heightA),
+                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), partialTicks * 0.25F)
+        );
+        GuiUx.round((float) this.xA, (float) this.yA, (float) this.widthA, (float) this.heightA, (float) var5,
+                RenderUtil2.applyAlpha(-723724, fade));
+    }
+
     public void method13616() {
         int var3 = 0;
 
@@ -164,38 +193,21 @@ public class ConfigScreen extends Element {
         this.method13284((int) ((float) this.widthA * 0.14F * (1.0F - var4)));
         super.method13224();
         super.method13225();
-        int var5 = 10;
-        int var6 = RenderUtil2.applyAlpha(-723724, QuadraticEasing.easeOutQuad(partialTicks, 0.0F, 1.0F, 1.0F));
-        RenderUtil.drawRoundedRect(
-                (float) (this.xA + var5 / 2),
-                (float) (this.yA + var5 / 2),
-                (float) (this.widthA - var5),
-                (float) (this.heightA - var5),
-                35.0F,
-                partialTicks
-        );
-        RenderUtil.drawRoundedRect(
-                (float) (this.xA + var5 / 2),
-                (float) (this.yA + var5 / 2),
-                (float) (this.xA - var5 / 2 + this.widthA),
-                (float) (this.yA - var5 / 2 + this.heightA),
-                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), partialTicks * 0.25F)
-        );
-        RenderUtil.drawRoundedRect((float) this.xA, (float) this.yA, (float) this.widthA, (float) this.heightA, (float) var5, var6);
+        this.drawCard(partialTicks);
         float var7 = 0.9F + (1.0F - SmoothInterpolator.interpolate(this.field21300.field20703.calcPercent(), 0.0, 0.96, 0.69, 0.99)) * 0.1F;
         if (this.field21300.field20703.getDirection() == Animation.Direction.BACKWARDS) {
             var7 = 0.9F + (1.0F - SmoothInterpolator.interpolate(this.field21300.field20703.calcPercent(), 0.61, 0.01, 0.87, 0.16)) * 0.1F;
         }
 
         this.profileScrollView.method13279(var7, var7);
-        RenderUtil.drawString(
-                ResourceRegistry.JelloLightFont25,
+        GuiUx.text(
+                GuiUx.six() ? ResourceRegistry.JelloMediumFont20 : ResourceRegistry.JelloLightFont25,
                 (float) (this.xA + 25),
                 (float) (this.yA + 20),
                 "Profiles",
                 RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.8F * partialTicks)
         );
-        RenderUtil.drawRoundedRect(
+        GuiUx.rect(
                 (float) (this.xA + 25),
                 (float) (this.yA + 69),
                 (float) (this.xA + this.widthA - 25),

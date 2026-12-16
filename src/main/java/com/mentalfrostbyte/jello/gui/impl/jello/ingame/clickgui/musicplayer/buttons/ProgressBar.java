@@ -6,8 +6,8 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.managers.MusicManager;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * The music player's progress bar: played part, downloaded part, and seeking by dragging (up to what is downloaded).
@@ -32,6 +32,17 @@ public class ProgressBar extends Element {
         });
     }
 
+    /** A stretch of the bar. In Jello 6 it follows the rounded corner of the player it sits at the bottom of. */
+    private void bar(float x, float y, float width, float height, int color) {
+        if (GuiUx.six()) {
+            // the player's own box, in the coordinates its children draw in
+            GuiUx.slice(x, y, width, height, 0.0F, 0.0F, this.getParent().getWidthA(), this.getParent().getHeightA(),
+                    GuiUx.radius("surface"), color);
+        } else {
+            GuiUx.box(x, y, width, height, color);
+        }
+    }
+
     @Override
     public void draw(float partialTicks) {
         long durationLong = (int) this.musicManager.getDuration();
@@ -46,7 +57,7 @@ public class ProgressBar extends Element {
         }
 
         if (durationLong == 0 && !this.musicManager.isPlayingSong()) {
-            RenderUtil.drawRoundedRect2(
+            this.bar(
                     (float) this.getXA(),
                     (float) this.getYA(),
                     (float) this.getWidthA(),
@@ -54,29 +65,29 @@ public class ProgressBar extends Element {
                     RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.43F * partialTicks)
             );
         } else {
-            RenderUtil.drawRoundedRect2(
+            this.bar(
                     (float) this.getXA(),
                     (float) this.getYA(),
                     (float) this.getWidthA(),
                     (float) this.getHeightA(),
                     RenderUtil2.applyAlpha(ClientColors.MID_GREY.getColor(), 0.075F)
             );
-            RenderUtil.drawRoundedRect2(
+            this.bar(
                     (float) this.getXA() + (float) this.getWidthA() * var9,
                     (float) this.getYA(),
                     (float) this.getWidthA() * (1.0F - var9),
                     (float) this.getHeightA(),
                     RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.43F * partialTicks)
             );
-            RenderUtil.drawRoundedRect2(
+            this.bar(
                     (float) this.getXA(),
                     (float) this.getYA(),
                     (float) this.getWidthA() * var8,
                     (float) this.getHeightA(),
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * partialTicks)
+                    RenderUtil2.applyAlpha(GuiUx.six() ? GuiUx.accent() : ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * partialTicks)
             );
             if (var8 != 0.0F) {
-                RenderUtil.drawImage((float) this.getXA() + (float) this.getWidthA() * var8, (float) this.getYA(), 5.0F, 5.0F, Resources.shadowRightPNG);
+                GuiUx.image((float) this.getXA() + (float) this.getWidthA() * var8, (float) this.getYA(), 5.0F, 5.0F, Resources.shadowRightPNG);
             }
         }
     }

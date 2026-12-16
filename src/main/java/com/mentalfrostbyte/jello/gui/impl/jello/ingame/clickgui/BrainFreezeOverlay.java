@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.system.math.RandomIntGenerator;
 import com.mentalfrostbyte.jello.managers.AnimationManager;
 import net.minecraft.client.Minecraft;
@@ -11,6 +10,8 @@ import net.minecraft.client.Minecraft;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 
 public class BrainFreezeOverlay extends AnimatedIconPanel {
     private final List<ParticleEffect> particles = new ArrayList<>();
@@ -79,8 +80,14 @@ public class BrainFreezeOverlay extends AnimatedIconPanel {
                 particle.yPosition = (float) scaledHeight;
             }
 
-            particle.render(partialTicks);
         }
+
+        // one canvas for all the flakes
+        GuiUx.draw(c -> {
+            for (ParticleEffect particle : this.particles) {
+                particle.render(c, partialTicks);
+            }
+        });
 
         super.draw(partialTicks);
     }
@@ -111,10 +118,9 @@ public class BrainFreezeOverlay extends AnimatedIconPanel {
             }
         }
 
-        public void render(float partialTicks) {
-            RenderUtil.drawCircle(
-                    this.initialXPosition * 2.0F, this.yPosition * 2.0F, this.size * 2.0F, RenderUtil2.applyAlpha(this.color.getRGB(), partialTicks * 0.7F)
-            );
+        void render(Ui6Canvas c, float partialTicks) {
+            c.circle(this.initialXPosition * 2.0F, this.yPosition * 2.0F, this.size,
+                    RenderUtil2.applyAlpha(this.color.getRGB(), partialTicks * 0.7F));
         }
 
         public void updatePosition(AnimationManager animationManager) {

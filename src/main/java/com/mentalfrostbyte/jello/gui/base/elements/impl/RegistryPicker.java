@@ -9,7 +9,6 @@ import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.Identifier;
@@ -25,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Searchable multi-select list for block, item and entity-type list settings (new in the port; the old client only had
@@ -172,13 +172,13 @@ public class RegistryPicker<T> extends Element {
     }
 
     static String fit(String text, int width) {
-        if (ROW_FONT.getWidth(text) <= width) {
+        if (GuiUx.width(ROW_FONT, text) <= width) {
             return text;
         }
 
         String ellipsis = "...";
         int end = text.length();
-        while (end > 0 && ROW_FONT.getWidth(text.substring(0, end) + ellipsis) > width) {
+        while (end > 0 && GuiUx.width(ROW_FONT, text.substring(0, end) + ellipsis) > width) {
             end--;
         }
         return text.substring(0, end).trim() + ellipsis;
@@ -218,7 +218,7 @@ public class RegistryPicker<T> extends Element {
             super.draw(partialTicks);
             if (!this.entry.icon().isEmpty()) {
                 // super.draw leaves the row's own translation applied, so this is in row coordinates.
-                RenderUtil.drawItem(this.entry.icon(), 8, (this.getHeightA() - ICON) / 2, ICON, ICON);
+                GuiUx.item(this.entry.icon(), 8, (this.getHeightA() - ICON) / 2, ICON);
             }
         }
     }

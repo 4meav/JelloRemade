@@ -26,6 +26,7 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * One song of the music player's grids: its artwork (loaded when scrolled into view), a hover blur with a play icon,
@@ -160,19 +161,19 @@ public class YoutubeVideoThumbnail extends Element {
             float var6 = (float) Math.round((float) (this.getYA() + 15) - 5.0F * var4);
             float var7 = (float) Math.round((float) (this.getWidthA() - 30) + 10.0F * var4);
             float var8 = (float) Math.round((float) (this.getWidthA() - 30) + 10.0F * var4);
-            RenderUtil.drawRoundedRect(
-                    (float) (this.getXA() + 15) - 5.0F * var4,
-                    (float) (this.getYA() + 15) - 5.0F * var4,
-                    (float) (this.getWidthA() - 30) + 10.0F * var4,
-                    (float) (this.getWidthA() - 30) + 10.0F * var4,
-                    20.0F,
-                    partialTicks
-            );
+            float tileX = (float) (this.getXA() + 15) - 5.0F * var4;
+            float tileY = (float) (this.getYA() + 15) - 5.0F * var4;
+            float side = (float) (this.getWidthA() - 30) + 10.0F * var4;
+            if (GuiUx.six()) {
+                GuiUx.shadow(tileX, tileY, side, side, GuiUx.radius("card"), "popover", partialTicks);
+            } else {
+                GuiUx.shadow(tileX, tileY, side, side, 20.0F, partialTicks);
+            }
             BufferedImage artwork = this.field20773;
             if (this.field20775 == null && artwork == null) {
-                RenderUtil.drawImage(var5, var6, var7, var8, Resources.artworkPNG, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * (1.0F - var4)));
+                cover(var5, var6, var7, var8, Resources.artworkPNG, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * (1.0F - var4)));
                 if (this.field20776 != null) {
-                    RenderUtil.drawImage(var5, var6, var7, var8, Resources.artworkPNG, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var4 * partialTicks));
+                    cover(var5, var6, var7, var8, Resources.artworkPNG, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var4 * partialTicks));
                 }
             } else {
                 if (this.field20775 == null) {
@@ -196,11 +197,11 @@ public class YoutubeVideoThumbnail extends Element {
                 }
 
                 if (this.field20775 != null) {
-                    RenderUtil.drawImage(var5, var6, var7, var8, this.field20775, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * (1.0F - var4)));
+                    cover(var5, var6, var7, var8, this.field20775, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * (1.0F - var4)));
                 }
 
                 if (this.field20776 != null) {
-                    RenderUtil.drawImage(var5, var6, var7, var8, this.field20776, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var4 * partialTicks));
+                    cover(var5, var6, var7, var8, this.field20776, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var4 * partialTicks));
                 }
             }
 
@@ -210,7 +211,7 @@ public class YoutubeVideoThumbnail extends Element {
             }
 
             float var10 = 0.5F + var4 / 2.0F;
-            RenderUtil.drawImage(
+            GuiUx.image(
                     (float) (this.getXA() + this.getWidthA() / 2) - (var9 / 2) * var10,
                     (float) (this.getYA() + this.getWidthA() / 2) - (var9 / 2) * var10,
                     var9 * var10,
@@ -223,24 +224,24 @@ public class YoutubeVideoThumbnail extends Element {
                 RenderUtil.method11415(this);
                 String[] var12 = this.getText().replaceAll("\\(.*\\)", "").replaceAll("\\[.*\\]", "").split(" - ");
                 if (var12.length > 1) {
-                    RenderUtil.drawString(
+                    GuiUx.text(
                             var11,
-                            (float) (this.getXA() + (this.getWidthA() - var11.getWidth(var12[1])) / 2),
+                            (float) (this.getXA() + (this.getWidthA() - (int) GuiUx.width(var11, var12[1])) / 2),
                             (float) (this.getYA() + this.getWidthA() - 2),
                             var12[1],
                             RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
                     );
-                    RenderUtil.drawString(
+                    GuiUx.text(
                             var11,
-                            (float) (this.getXA() + (this.getWidthA() - var11.getWidth(var12[0])) / 2),
+                            (float) (this.getXA() + (this.getWidthA() - (int) GuiUx.width(var11, var12[0])) / 2),
                             (float) (this.getYA() + this.getWidthA() - 2 + 13),
                             var12[0],
                             RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
                     );
                 } else if (var12.length == 1) {
-                    RenderUtil.drawString(
+                    GuiUx.text(
                             var11,
-                            (float) (this.getXA() + (this.getWidthA() - var11.getWidth(var12[0])) / 2),
+                            (float) (this.getXA() + (this.getWidthA() - (int) GuiUx.width(var11, var12[0])) / 2),
                             (float) (this.getYA() + this.getWidthA() - 2 + 6),
                             var12[0],
                             RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
@@ -249,6 +250,14 @@ public class YoutubeVideoThumbnail extends Element {
 
                 RenderUtil.restoreScissor();
             }
+        }
+    }
+
+    private static void cover(float x, float y, float width, float height, Texture texture, int color) {
+        if (GuiUx.six()) {
+            GuiUx.rounded(x, y, width, height, GuiUx.radius("card"), texture, color);
+        } else {
+            GuiUx.image(x, y, width, height, texture, color);
         }
     }
 }

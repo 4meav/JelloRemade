@@ -7,8 +7,8 @@ import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class VerticalScrollBarButton extends AnimatedIconPanel {
     private final ScrollableContentPanel field20780;
@@ -76,11 +76,15 @@ public class VerticalScrollBarButton extends AnimatedIconPanel {
         partialTicks *= !this.field20877 ? (!this.field20908 ? 0.3F : 0.7F) : 0.75F;
         int var5 = this.xA;
         int var6 = this.widthA;
-        if (!Client.getInstance().clientMode.isJello()) {
+        if (GuiUx.six()) {
+            // a thin rounded thumb; partialTicks already carries the idle, hover and drag strength
+            GuiUx.round(var5 + var6 / 2 - 3, this.yA + var4, 6.0F, this.getHeightA() - var4 * 2, 3.0F,
+                    GuiUx.alpha(GuiUx.palette().ink(), 0.45F * partialTicks));
+        } else if (!Client.getInstance().clientMode.isJello()) {
             var4 = 0;
             var6 -= 7;
             var5 += 7;
-            RenderUtil.drawRoundedRect(
+            GuiUx.rect(
                     (float) var5,
                     (float) (this.yA + var4),
                     (float) (var5 + var6),
@@ -88,9 +92,9 @@ public class VerticalScrollBarButton extends AnimatedIconPanel {
                     RenderUtil2.applyAlpha(ClientColors.MID_GREY.getColor(), partialTicks)
             );
         } else {
-            RenderUtil.drawImage((float) var5, (float) this.yA, (float) var6, (float) var4, Resources.verticalScrollBarTopPNG, partialTicks);
-            RenderUtil.drawImage((float) var5, (float) (this.yA + this.heightA - var4), (float) var6, (float) var4, Resources.verticalScrollBarBottomPNG, partialTicks);
-            RenderUtil.drawRoundedRect(
+            GuiUx.image((float) var5, (float) this.yA, (float) var6, (float) var4, Resources.verticalScrollBarTopPNG, partialTicks);
+            GuiUx.image((float) var5, (float) (this.yA + this.heightA - var4), (float) var6, (float) var4, Resources.verticalScrollBarBottomPNG, partialTicks);
+            GuiUx.rect(
                     (float) var5,
                     (float) (this.yA + var4),
                     (float) (var5 + var6),

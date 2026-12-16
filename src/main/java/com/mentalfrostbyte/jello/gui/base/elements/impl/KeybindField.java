@@ -6,9 +6,9 @@ import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Key field for a {@code KeybindSetting} (new in the port; the old client had no per-setting keys). Drawn like the
@@ -93,7 +93,14 @@ public class KeybindField extends Element {
         boolean waiting = this.isFocused();
         String label = waiting ? WAITING : this.isBound() ? displayName(this.keyName) : NONE;
         float alpha = waiting ? 0.45F : this.isBound() ? 0.8F : 0.3F;
-        RenderUtil.drawString(
+        boolean six = GuiUx.six();
+        if (six) {
+            float radius = GuiUx.radius("field");
+            int fill = GuiUx.alpha(GuiUx.palette().field(), partialTicks);
+            int border = GuiUx.alpha(GuiUx.accent(), partialTicks * this.focusAnim);
+            GuiUx.draw(c -> c.roundRect(this.xA - 4, this.yA, this.widthA + 4, this.heightA, radius, fill, 1.5F, border));
+        }
+        GuiUx.text(
                 this.font,
                 (float) (this.xA + 4),
                 (float) (this.yA + this.heightA / 2),
@@ -103,13 +110,15 @@ public class KeybindField extends Element {
                 this.textColor.method19413()
         );
         // The settings TextField's underline.
-        RenderUtil.drawRoundedRect(
-                (float) this.xA,
-                (float) (this.yA + this.heightA - 2),
-                (float) (this.xA + this.widthA),
-                (float) (this.yA + this.heightA),
-                RenderUtil2.applyAlpha(this.textColor.getPrimaryColor(), (this.focusAnim / 2.0F + 0.5F) * partialTicks)
-        );
+        if (!six) {
+            GuiUx.rect(
+                    (float) this.xA,
+                    (float) (this.yA + this.heightA - 2),
+                    (float) (this.xA + this.widthA),
+                    (float) (this.yA + this.heightA),
+                    RenderUtil2.applyAlpha(this.textColor.getPrimaryColor(), (this.focusAnim / 2.0F + 0.5F) * partialTicks)
+            );
+        }
         super.draw(partialTicks);
     }
 }

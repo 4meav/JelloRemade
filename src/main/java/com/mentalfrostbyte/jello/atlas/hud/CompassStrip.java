@@ -5,12 +5,11 @@ import com.mentalfrostbyte.jello.atlas.hud.gfx.AtlasIcons;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.atlas.hud.party.Heads;
 import com.mentalfrostbyte.jello.atlas.hud.party.PartySource;
-import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
-import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.Compass;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
@@ -81,8 +80,7 @@ final class CompassStrip {
         }
         float scale = fit * element.scale();
         // the HUD editor shows the pill's preview: the strip stays where its box is
-        SigmaScreenHost host = SigmaScreenHost.current();
-        boolean editing = host != null && host.getRoot() instanceof HudEditorScreen;
+        boolean editing = Ui6HudEditorScreen.isOpen();
         y += DROP.to(editing ? 0.0F : underPill(x, y, scale, toSigma));
 
         painter.push();

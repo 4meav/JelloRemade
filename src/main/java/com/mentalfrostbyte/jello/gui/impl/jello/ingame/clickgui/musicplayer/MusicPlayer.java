@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * The Jello ClickGUI's music player panel: the playlist tabs, the song grid or search, the controls and the
@@ -351,39 +352,29 @@ public class MusicPlayer extends AnimatedIconPanel {
 
         this.prefetchVisibleSongs();
 
-        RenderUtil.drawRoundedRect(
-                (float) (this.getXA() + this.width),
-                (float) this.getYA(),
-                (float) (this.getXA() + this.getWidthA()),
-                (float) (this.getYA() + this.getHeightA() - this.field20848),
-                RenderUtil2.applyAlpha(-14277082, partialTicks * 0.8F)
-        );
-        RenderUtil.drawRoundedRect(
-                (float) this.getXA(),
-                (float) this.getYA(),
-                (float) (this.getXA() + this.width),
-                (float) (this.getYA() + this.getHeightA() - this.field20848),
-                RenderUtil2.applyAlpha(-16777216, partialTicks * 0.95F)
-        );
+        this.drawColumns(partialTicks);
         this.method13193(partialTicks);
         this.method13194(partialTicks);
         this.method13192(partialTicks);
         float var4 = 55;
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont40,
                 var4 + this.getXA(),
                 (float) (this.getYA() + 20),
                 "Jello",
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
         );
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont20,
-                var4 + this.getXA() + 80,
+                // Jello 6's bold "Jello" is wider than the light one the fixed offset was made for
+                var4 + this.getXA() + (GuiUx.six() ? GuiUx.width(ResourceRegistry.JelloLightFont40, "Jello") + 5 : 80),
                 (float) (this.getYA() + 40),
                 "music",
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
         );
-        RenderUtil.drawRoundedRect((float) this.getXA(), (float) this.getYA(), (float) this.getWidthA(), (float) this.getHeightA(), 14.0F, partialTicks);
+        if (!GuiUx.six()) {
+            GuiUx.shadow(this.getXA(), this.getYA(), this.getWidthA(), this.getHeightA(), 14.0F, partialTicks);
+        }
         super.draw(partialTicks);
         if (this.field20852 != null) {
             this.method13196(partialTicks);
@@ -393,93 +384,73 @@ public class MusicPlayer extends AnimatedIconPanel {
     private void method13192(float var1) {
         int duration1 = (int) this.musicManager.getDuration();
         int duration = this.musicManager.getDurationInt();
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont14,
                 (float) (this.getXA() + this.width + 14),
                 (float) (this.getYA() + this.getHeightA() - 10) - 22.0F * var1,
                 YoutubeUtil.parseSongTime(duration1),
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var1 * var1)
         );
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont14,
-                (float) (this.getXA() + this.getWidthA() - 14 - ResourceRegistry.JelloLightFont14.getWidth(YoutubeUtil.parseSongTime(duration))),
+                (float) (this.getXA() + this.getWidthA() - 14 - GuiUx.width(ResourceRegistry.JelloLightFont14, YoutubeUtil.parseSongTime(duration))),
                 (float) (this.getYA() + this.getHeightA() - 10) - 22.0F * var1,
                 YoutubeUtil.parseSongTime(duration),
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var1 * var1)
         );
     }
 
+    /** The two columns of the player above its bottom bar; Jello 6 rounds their outer corners over a popover shadow. */
+    private void drawColumns(float alpha) {
+        float x = this.getXA();
+        float y = this.getYA();
+        float w = this.getWidthA();
+        float body = this.getHeightA() - this.field20848;
+        int right = RenderUtil2.applyAlpha(-14277082, alpha * 0.8F);
+        int left = RenderUtil2.applyAlpha(-16777216, alpha * 0.95F);
+        if (GuiUx.six()) {
+            float r = GuiUx.radius("surface");
+            GuiUx.shadow(x, y, w, this.getHeightA(), r, "popover", alpha);
+            GuiUx.slice(x + this.width, y, w - this.width, body, x, y, w, this.getHeightA(), r, right);
+            GuiUx.slice(x, y, this.width, body, x, y, w, this.getHeightA(), r, left);
+        } else {
+            GuiUx.box(x + this.width, y, w - this.width, body, right);
+            GuiUx.box(x, y, this.width, body, left);
+        }
+    }
+
+    /** The bottom bar: the song's blurred picture, dimmed, with its cover in the sidebar. */
     private void method13193(float var1) {
         Texture var4 = this.musicManager.getNotificationImage();
         Texture var5 = this.musicManager.getSongThumbnail();
-        if (var4 != null && var5 != null) {
-            RenderUtil.drawImage(
-                    (float) this.getXA(),
-                    (float) (this.getYA() + this.getHeightA() - this.field20848),
-                    (float) this.getWidthA(),
-                    (float) this.field20848,
-                    var5,
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var1 * var1)
-            );
-            RenderUtil.drawRoundedRect(
-                    (float) this.getXA(),
-                    (float) (this.getYA() + this.getHeightA() - this.field20848),
-                    (float) (this.getXA() + this.getWidthA()),
-                    (float) (this.getYA() + this.getHeightA() - 5),
-                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.43F * var1)
-            );
-            RenderUtil.drawRoundedRect(
-                    (float) this.getXA(),
-                    (float) (this.getYA() + this.getHeightA() - 5),
-                    (float) (this.getXA() + this.width),
-                    (float) (this.getYA() + this.getHeightA()),
-                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.43F * var1)
-            );
-            RenderUtil.drawImage(
-                    (float) (this.getXA() + (this.width - 114) / 2),
-                    (float) (this.getYA() + this.getHeightA() - 170),
-                    114.0F,
-                    114.0F,
-                    var4,
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var1)
-            );
-            RenderUtil.drawRoundedRect(
-                    (float) (this.getXA() + (this.width - 114) / 2), (float) (this.getYA() + this.getHeightA() - 170), 114.0F, 114.0F, 14.0F, var1
-            );
+        boolean playing = var4 != null && var5 != null;
+        float x = this.getXA();
+        float y = this.getYA() + this.getHeightA() - this.field20848;
+        float w = this.getWidthA();
+        float h = this.field20848;
+        Texture backdrop = playing ? var5 : Resources.bgPNG;
+        int tint = RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var1 * var1);
+        int dim = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.43F * var1);
+        float coverX = this.getXA() + (this.width - 114) / 2;
+        float coverY = this.getYA() + this.getHeightA() - 170;
+        int cover = RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var1);
+        Texture art = playing ? var4 : Resources.artworkPNG;
+
+        if (GuiUx.six()) {
+            float r = GuiUx.radius("surface");
+            // taller than the bar by the radius, so only its bottom corners show round
+            GuiUx.slice(x, y, w, h, x, y - r, w, h + r, r, backdrop, tint);
+            GuiUx.slice(x, y, w, h - 5, x, y - r, w, h + r, r, dim);
+            GuiUx.slice(x, y + h - 5, this.width, 5, x, y - r, w, h + r, r, dim);
+            float round = GuiUx.radius("card");
+            GuiUx.shadow(coverX, coverY, 114.0F, 114.0F, round, "popover", var1);
+            GuiUx.rounded(coverX, coverY, 114.0F, 114.0F, round, art, cover);
         } else {
-            RenderUtil.drawImage(
-                    (float) this.getXA(),
-                    (float) (this.getYA() + this.getHeightA() - this.field20848),
-                    (float) this.getWidthA(),
-                    (float) this.field20848,
-                    Resources.bgPNG,
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var1 * var1)
-            );
-            RenderUtil.drawRoundedRect(
-                    (float) this.getXA(),
-                    (float) (this.getYA() + this.getHeightA() - this.field20848),
-                    (float) (this.getXA() + this.getWidthA()),
-                    (float) (this.getYA() + this.getHeightA() - 5),
-                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.43F * var1)
-            );
-            RenderUtil.drawRoundedRect(
-                    (float) this.getXA(),
-                    (float) (this.getYA() + this.getHeightA() - 5),
-                    (float) (this.getXA() + this.width),
-                    (float) (this.getYA() + this.getHeightA()),
-                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.43F * var1)
-            );
-            RenderUtil.drawImage(
-                    (float) (this.getXA() + (this.width - 114) / 2),
-                    (float) (this.getYA() + this.getHeightA() - 170),
-                    114.0F,
-                    114.0F,
-                    Resources.artworkPNG,
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var1)
-            );
-            RenderUtil.drawRoundedRect(
-                    (float) (this.getXA() + (this.width - 114) / 2), (float) (this.getYA() + this.getHeightA() - 170), 114.0F, 114.0F, 14.0F, var1
-            );
+            GuiUx.image(x, y, w, h, backdrop, tint);
+            GuiUx.box(x, y, w, h - 5, dim);
+            GuiUx.box(x, y + h - 5, this.width, 5, dim);
+            GuiUx.image(coverX, coverY, 114.0F, 114.0F, art, cover);
+            GuiUx.shadow(coverX, coverY, 114.0F, 114.0F, 14.0F, var1);
         }
     }
 
@@ -507,7 +478,7 @@ public class MusicPlayer extends AnimatedIconPanel {
         }
 
         var9 = QuadraticEasing.easeInOutQuad(var9, 0.0F, 1.0F, 1.0F);
-        int var10 = ResourceRegistry.JelloLightFont14.getWidth(text);
+        int var10 = (int) Math.ceil(GuiUx.width(ResourceRegistry.JelloLightFont14, text));
         int var11 = Math.min(var3, var10);
         int var12 = ResourceRegistry.JelloLightFont14.getHeight();
         int var13 = this.getXA() + (this.width - var11) / 2;
@@ -518,7 +489,7 @@ public class MusicPlayer extends AnimatedIconPanel {
         }
 
         RenderUtil.startScissor(var13, var14, var13 + var11, var14 + var12, true);
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont14,
                 (float) var13 - (float) var10 * var9 - 50.0F * var9,
                 (float) var14,
@@ -526,7 +497,7 @@ public class MusicPlayer extends AnimatedIconPanel {
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var1 * var1 * Math.min(1.0F, Math.max(0.0F, 1.0F - var9 * 0.75F)))
         );
         if (var9 > 0.0F) {
-            RenderUtil.drawString(
+            GuiUx.text(
                     ResourceRegistry.JelloLightFont14,
                     (float) var13 - (float) var10 * var9 + (float) var10,
                     (float) var14,
@@ -556,39 +527,22 @@ public class MusicPlayer extends AnimatedIconPanel {
         }
 
         float var4 = this.field20863 < 50 ? (float) this.field20863 / 50.0F : 1.0F;
-        if (this.texture != null) {
-            RenderUtil.drawTexture(
-                    (float) this.width,
-                    0.0F,
-                    (float) (this.getWidthA() - this.width),
-                    (float) this.field20847,
-                    this.texture,
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var4 * var1)
-            );
-        }
-
-        RenderUtil.drawRoundedRect(
-                (float) this.width,
-                0.0F,
-                (float) this.getWidthA(),
-                (float) this.field20847,
-                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var4 * var1 * 0.2F)
-        );
-        RenderUtil.drawString(
+        this.drawHeader(var4, var1);
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont25,
-                (float) ((this.getWidthA() - ResourceRegistry.JelloLightFont25.getWidth(this.field20849) + this.width) / 2),
+                (float) ((this.getWidthA() - GuiUx.width(ResourceRegistry.JelloLightFont25, this.field20849) + this.width) / 2),
                 16.0F + (1.0F - var4) * 14.0F,
                 this.field20849,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var4)
         );
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloMediumFont25,
-                (float) ((this.getWidthA() - ResourceRegistry.JelloMediumFont25.getWidth(this.field20849) + this.width) / 2),
+                (float) ((this.getWidthA() - GuiUx.width(ResourceRegistry.JelloMediumFont25, this.field20849) + this.width) / 2),
                 16.0F + (1.0F - var4) * 14.0F,
                 this.field20849,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 1.0F - var4)
         );
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) this.width,
                 (float) this.field20847,
                 (float) (this.getWidthA() - this.width),
@@ -597,6 +551,27 @@ public class MusicPlayer extends AnimatedIconPanel {
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var4 * var1 * 0.5F)
         );
         this.field20863 = this.field20852.method13513();
+    }
+
+    /** The frosted strip the header's title sits on; Jello 6 rounds its corner with the player's. */
+    private void drawHeader(float grown, float alpha) {
+        float x = this.width;
+        float w = this.getWidthA() - this.width;
+        float h = this.field20847;
+        int frost = RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), grown * alpha);
+        int wash = RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), grown * alpha * 0.2F);
+        if (GuiUx.six()) {
+            float r = GuiUx.radius("surface");
+            if (this.texture != null) {
+                GuiUx.slice(x, 0.0F, w, h, x - r, 0.0F, w + r, h + r, r, this.texture, frost);
+            }
+            GuiUx.slice(x, 0.0F, w, h, x - r, 0.0F, w + r, h + r, r, wash);
+        } else {
+            if (this.texture != null) {
+                GuiUx.image(x, 0.0F, w, h, this.texture, frost);
+            }
+            GuiUx.box(x, 0.0F, w, h, wash);
+        }
     }
 
     /**

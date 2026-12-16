@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Dropdown extends Element {
     public static final ColorHelper field21325 = new ColorHelper(1250067, -15329770).setTextColor(ClientColors.DEEP_TEAL.getColor()).method19414(FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
@@ -154,29 +155,43 @@ public class Dropdown extends Element {
 
     @Override
     public void draw(float partialTicks) {
-        RenderUtil.drawRoundedRect(
-                (float) this.getXA(),
-                (float) this.getYA(),
-                (float) (this.getXA() + this.getWidthA()),
-                (float) (this.getYA() + this.getHeightA()),
-                RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * this.expand.get01())
-        );
-        RenderUtil.drawRoundedRect(
-                (float) this.getXA(),
-                (float) this.getYA(),
-                (float) this.getWidthA(),
-                (float) (this.getHeightA() + this.method13648() - 1),
-                6.0F,
-                partialTicks * 0.1F * this.expand.get01()
-        );
-        RenderUtil.drawRoundedRect(
-                (float) this.getXA(),
-                (float) this.getYA(),
-                (float) this.getWidthA(),
-                (float) (this.getHeightA() + this.method13648() - 1),
-                20.0F,
-                partialTicks * 0.2F * this.expand.get01()
-        );
+        float open = this.expand.get01();
+        if (GuiUx.six()) {
+            float radius = GuiUx.radius("field");
+            float height = this.getHeightA() + this.method13648() - 1;
+            GuiUx.round(this.getXA(), this.getYA(), this.getWidthA(), this.getHeightA(), radius,
+                    GuiUx.alpha(GuiUx.palette().field(), partialTicks * (1.0F - open)));
+            if (open > 0.0F) {
+                radius = GuiUx.radius("menu");
+                GuiUx.shadow(this.getXA(), this.getYA(), this.getWidthA(), height, radius, "popover", partialTicks * open);
+                GuiUx.round(this.getXA(), this.getYA(), this.getWidthA(), height, radius,
+                        GuiUx.alpha(GuiUx.palette().surface(), partialTicks * open));
+            }
+        } else {
+            GuiUx.rect(
+                    (float) this.getXA(),
+                    (float) this.getYA(),
+                    (float) (this.getXA() + this.getWidthA()),
+                    (float) (this.getYA() + this.getHeightA()),
+                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks * open)
+            );
+            GuiUx.shadow(
+                    (float) this.getXA(),
+                    (float) this.getYA(),
+                    (float) this.getWidthA(),
+                    (float) (this.getHeightA() + this.method13648() - 1),
+                    6.0F,
+                    partialTicks * 0.1F * open
+            );
+            GuiUx.shadow(
+                    (float) this.getXA(),
+                    (float) this.getYA(),
+                    (float) this.getWidthA(),
+                    (float) (this.getHeightA() + this.method13648() - 1),
+                    20.0F,
+                    partialTicks * 0.2F * open
+            );
+        }
         if (this.getText() != null) {
             RenderUtil.method11415(this);
             String var4 = "";
@@ -187,7 +202,7 @@ public class Dropdown extends Element {
                 }
             }
 
-            RenderUtil.drawString(
+            GuiUx.text(
                     this.getFont(),
                     (float) (this.getXA() + 10),
                     (float) (this.getYA() + (this.getHeightA() - this.getFont().getHeight()) / 2 + 1),
@@ -217,16 +232,12 @@ public class Dropdown extends Element {
         int var9 = this.getWidthA() - (int) ((float) this.getHeightA() / 2.0F + 0.5F);
         int var10 = (int) ((float) this.getHeightA() / 2.0F + 0.5F) + 1;
         int var7 = (int) ((float) this.getHeightA() / 6.0F + 0.5F);
-        GL11.glTranslatef((float) (this.getXA() + var9), (float) (this.getYA() + var10), 0.0F);
-        GL11.glRotatef(90.0F * this.expand.get(), 0.0F, 0.0F, 1.0F);
-        GL11.glTranslatef((float) (-this.getXA() - var9), (float) (-this.getYA() - var10), 0.0F);
-        RenderUtil.drawString(
-                this.font,
-                (float) (this.getXA() + var9 - 6),
-                (float) (this.getYA() + var10 - 14),
-                ">",
-                RenderUtil2.applyAlpha(this.textColor.getPrimaryColor(), partialTicks * 0.7F * (!this.method13114(this.getHeightO(), this.getWidthO()) ? 0.5F : 1.0F))
-        );
+        // the old ">" glyph, drawn so it can turn: its centre sat one pixel off the pivot it turned about
+        float turn = 90.0F * this.expand.get();
+        GuiUx.chevron(this.getXA() + var9 + (float) Math.sin(Math.toRadians(turn)),
+                this.getYA() + var10 - (float) Math.cos(Math.toRadians(turn)), 3.6F, 4.1F, 1.0F, turn,
+                RenderUtil2.applyAlpha(this.textColor.getPrimaryColor(),
+                        partialTicks * 0.6F * (!this.method13114(this.getHeightO(), this.getWidthO()) ? 0.5F : 1.0F)));
     }
 
     public List<String> method13651() {

@@ -1,7 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud.dev;
 
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DangerRadar;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.hud.DurabilityHalo;
@@ -235,7 +235,7 @@ public final class HudShowcase {
         then(1, mc -> {
             enable(DangerRadar.class);
             enable(TargetCard.class);
-            HudEditorScreen.open();
+            Ui6HudEditorScreen.open();
         });
         then(30, mc -> shot("05-hud-editor"));
         then(20, mc -> {

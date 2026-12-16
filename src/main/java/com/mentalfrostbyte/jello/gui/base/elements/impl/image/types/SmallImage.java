@@ -6,11 +6,11 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.compat.gl.GL11;
 import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class SmallImage extends Button {
     public static final ColorHelper color = new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), RenderUtil2.shiftTowardsBlack(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.1F));
@@ -51,7 +51,7 @@ public class SmallImage extends Button {
         }
 
         float var4 = !this.isHovered() ? 0.3F : (!this.method13216() ? (!this.method13212() ? Math.max(partialTicks * this.field20584, 0.0F) : 1.5F) : 0.0F);
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) this.getXA(),
                 (float) this.getYA(),
                 (float) this.getWidthA(),
@@ -63,7 +63,7 @@ public class SmallImage extends Button {
                 )
         );
         if (this.getText() != null) {
-            RenderUtil.drawString(
+            GuiUx.text(
                     this.getFont(),
                     (float) (this.getXA() + this.getWidthA() / 2),
                     (float) (this.getYA() + this.getHeightA() / 2),

@@ -8,11 +8,11 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.compat.gl.GL11;
 
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Sub extends Element {
    public static final ColorHelper color = new ColorHelper(1250067, -15329770).setTextColor(ClientColors.DEEP_TEAL.getColor()).method19414(FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
@@ -73,29 +73,23 @@ public class Sub extends Element {
 
    @Override
    public void draw(float partialTicks) {
-      RenderUtil.drawRoundedRect(
-         (float)this.getXA(),
-         (float)this.getYA(),
-         (float)(this.getXA() + this.getWidthA()),
-         (float)(this.getYA() + this.getHeightA() + this.method13635()),
-         RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
-      );
-      RenderUtil.drawRoundedRect(
-         (float)this.getXA(),
-         (float)this.getYA(),
-         (float)this.getWidthA(),
-         (float)(this.getHeightA() + this.method13635() - 1),
-         6.0F,
-         partialTicks * 0.1F
-      );
-      RenderUtil.drawRoundedRect(
-         (float)this.getXA(),
-         (float)this.getYA(),
-         (float)this.getWidthA(),
-         (float)(this.getHeightA() + this.method13635() - 1),
-         20.0F,
-         partialTicks * 0.2F
-      );
+      float height = this.getHeightA() + this.method13635() - 1;
+      if (GuiUx.six()) {
+         float radius = GuiUx.radius("menu");
+         GuiUx.shadow(this.getXA(), this.getYA(), this.getWidthA(), height, radius, "popover", partialTicks);
+         GuiUx.round(this.getXA(), this.getYA(), this.getWidthA(), height, radius,
+                 GuiUx.alpha(GuiUx.palette().surface(), partialTicks));
+      } else {
+         GuiUx.rect(
+            (float)this.getXA(),
+            (float)this.getYA(),
+            (float)(this.getXA() + this.getWidthA()),
+            (float)(this.getYA() + this.getHeightA() + this.method13635()),
+            RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
+         );
+         GuiUx.shadow((float)this.getXA(), (float)this.getYA(), (float)this.getWidthA(), height, 6.0F, partialTicks * 0.1F);
+         GuiUx.shadow((float)this.getXA(), (float)this.getYA(), (float)this.getWidthA(), height, 20.0F, partialTicks * 0.2F);
+      }
       GL11.glPushMatrix();
       super.draw(partialTicks);
       GL11.glPopMatrix();

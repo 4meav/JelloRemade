@@ -2,8 +2,8 @@ package com.mentalfrostbyte.jello.gui.base.elements.impl.button.types;
 
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.world.item.ItemStack;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class BlockButton extends Element {
    public ItemStack field21366;
@@ -18,7 +18,7 @@ public class BlockButton extends Element {
    public void draw(float partialTicks) {
       byte var4 = 5;
       if (this.method13700() || this.method13298()) {
-         RenderUtil.method11464(
+         GuiUx.innerShadow(
             (float)this.xA,
             (float)this.yA,
             (float)this.widthA,
@@ -28,7 +28,7 @@ public class BlockButton extends Element {
          );
       }
 
-      RenderUtil.renderItem(this.field21366, this.xA + var4, this.yA + var4, this.widthA - var4 * 2, this.heightA - var4 * 2);
+      GuiUx.item(this.field21366, this.xA + var4, this.yA + var4, this.widthA - var4 * 2);
       super.draw(partialTicks);
    }
 

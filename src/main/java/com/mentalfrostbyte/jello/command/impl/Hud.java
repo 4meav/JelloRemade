@@ -1,7 +1,7 @@
 package com.mentalfrostbyte.jello.command.impl;
 
 import com.mentalfrostbyte.jello.command.Command;
-import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.managers.CommandManager;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandArguments;
 import com.mentalfrostbyte.jello.managers.util.command.ChatCommandExecutor;
@@ -18,6 +18,6 @@ public class Hud extends Command {
 		if (args.length != 0) {
 			throw new CommandException("Too many arguments");
 		}
-		CommandManager.runRunnable(HudEditorScreen::open);
+		CommandManager.runRunnable(Ui6HudEditorScreen::open);
 	}
 }

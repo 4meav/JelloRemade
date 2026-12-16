@@ -24,6 +24,7 @@ import com.mentalfrostbyte.compat.gl.GL11;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map.Entry;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class SettingPanel extends ScrollableContentPanel implements Class4342 {
     private final Module module;
@@ -445,9 +446,10 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
         float alpha = (float) (0.5 - 0.5 * Math.cos(p * Math.PI * 4.0)) * (1.0F - p * 0.6F) * 0.2F;
         float rowY = this.yA + (this.focusLabel.method13272() - this.method13272()) - 3.0F;
         RenderUtil.method11415(this);
-        RenderUtil.drawRoundedRect(
-                (float) (this.xA + 8), rowY, (float) (this.widthA - 16), (float) (this.focusLabel.getHeightA() + 12), 6.0F,
-                RenderUtil2.applyAlpha(ColorHelper.field27961.getPrimaryColor(), alpha)
+        GuiUx.round(
+                (float) (this.xA + 8), rowY, (float) (this.widthA - 16), (float) (this.focusLabel.getHeightA() + 12),
+                GuiUx.six() ? GuiUx.radius("row") : 6.0F,
+                GuiUx.alpha(GuiUx.six() ? GuiUx.accent() : ColorHelper.field27961.getPrimaryColor(), alpha)
         );
         RenderUtil.restoreScissor();
     }
@@ -472,23 +474,23 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
         super.draw(partialTicks);
         GL11.glPopMatrix();
         this.field21225.changeDirection(!var4 ? Animation.Direction.BACKWARDS : Animation.Direction.FORWARDS);
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont14,
                 (float) (this.getXA() + 10),
                 (float) (this.getYA() + this.getHeightA() + 24),
                 this.field21227,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F * this.field21225.calcPercent())
         );
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont14,
                 (float) (this.getXA() + 11),
                 (float) (this.getYA() + this.getHeightA() + 24),
                 this.field21227,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F * this.field21225.calcPercent())
         );
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont14,
-                (float) (this.getXA() + 14 + ResourceRegistry.JelloLightFont14.getWidth(this.field21227) + 2),
+                (float) (this.getXA() + 14 + GuiUx.width(ResourceRegistry.JelloLightFont14, this.field21227) + 2),
                 (float) (this.getYA() + this.getHeightA() + 24),
                 this.field21226,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.5F * this.field21225.calcPercent())

@@ -3,11 +3,10 @@ package com.mentalfrostbyte.jello.module.impl.gui.jello;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GuiBridge;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
-import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
-import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -273,7 +272,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
     }
 
     private void updateOpacity(Screen screen, float dt) {
-        boolean editor = screen instanceof SigmaScreenHost host && host.getRoot() instanceof HudEditorScreen;
+        boolean editor = screen instanceof Ui6HudEditorScreen;
         float target = screen != null && !editor ? FADED : 1.0F;
         this.opacity += (target - this.opacity) * (1.0F - (float) Math.exp(-dt / 0.12F));
         if (Math.abs(target - this.opacity) < 0.005F) {

@@ -1,5 +1,5 @@
 # UI 6 port, P3 (docs/jello6/PORT_UI6.md row 23): the HUD editor with the module stack and the extra elements, a
-# hovered element and a selected one. Run at 1920x1080, GUI scale 2.
+# hovered element and a selected one, the reset confirm and the Text format field. Run at 1920x1080, GUI scale 2.
 mode jello
 mouse 0 0
 world capture
@@ -33,10 +33,37 @@ mouse 75 290
 run 800
 frames 2
 capture editor_hover
-click
+# `ui6 click` reaches any vanilla screen (the editor is one, not a Sigma screen). It does not wait for a moved
+# pointer to arrive, so a `frames 2` follows each `mouse`.
+ui6 click
 run 800
 frames 2
 capture editor_selected
+# The reset confirm, then Escape (SDL scancode 41) leaves it.
+mouse 960 1035
+frames 2
+ui6 click
+run 800
+frames 2
+capture editor_confirm
+ui6 key 41
+run 800
+# The Text element's format field: a double-click opens it with everything selected.
+hud place sigma.text top_left 600 300
+run 800
+mouse 610 306
+frames 2
+ui6 click
+ui6 click
+run 800
+frames 2
+capture editor_text
+ui6 type {fps} FPS
+run 800
+frames 2
+capture editor_text_typed
+ui6 key 41
+run 800
 mouse 960 540
 open none
 hud reset

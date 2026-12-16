@@ -7,7 +7,7 @@ import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
-import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.gui.ChestContents;
 import com.mentalfrostbyte.jello.module.impl.gui.info.DayCounter;
@@ -196,7 +196,7 @@ final class M1HudScene {
             M1DevCheck.add("walk north " + label, () -> MovementKeys.setDown(mc.options.keyUp, true), null, 30, false);
             shot(label + " small HUD items", () -> mc.getWindow().getWidth() == size[0] && mc.player.isShiftKeyDown() && smallItemsFit());
             M1DevCheck.add("stop " + label, () -> MovementKeys.release(mc.options.keyUp), null, 10, false);
-            M1DevCheck.add("open HUD editor " + label, HudEditorScreen::open, null, 30, false);
+            M1DevCheck.add("open HUD editor " + label, Ui6HudEditorScreen::open, null, 30, false);
             shot(label + " HUD editor with the small items", () -> mc.gui.screen() != null && smallItemsFit());
             M1DevCheck.add("close HUD editor " + label, () -> mc.gui.setScreen(null), null, 20, false);
         }

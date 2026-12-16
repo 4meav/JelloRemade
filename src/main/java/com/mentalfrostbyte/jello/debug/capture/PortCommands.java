@@ -3,13 +3,18 @@ package com.mentalfrostbyte.jello.debug.capture;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.hooks.BreakHold;
+import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
+import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.PanelGroup;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.hud.HudLayout;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
-import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.managers.MusicManager;
+import com.mentalfrostbyte.jello.managers.ProfileManager;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
@@ -27,6 +32,9 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.util.Locale;
+import com.mentalfrostbyte.jello.gui.base.alerts.AlertComponent;
+import com.mentalfrostbyte.jello.gui.base.alerts.ComponentType;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.Alert;
 
 /**
  * Capture commands for the UI 6 port's before/after shots ({@code tests/visual/scenarios/ui6port-*.txt}):
@@ -39,6 +47,10 @@ import java.util.Locale;
  *   <li>{@code goto <x> <y> <z>} and {@code goto stop}: a pathing job (guide arrow, pill)</li>
  *   <li>{@code music fake <artist - title>} and {@code music stop}: the music HUD without a stream or a download</li>
  *   <li>{@code field <module>|<field>|<value>}: sets a module's private field (Murderer's finding, the DVD's place)</li>
+ *   <li>{@code clickgui settings <module>}: the ClickGUI's settings popup for a module, wherever its row is scrolled to
+ *       </li>
+ *   <li>{@code clickgui dialog}: the music player's "Dependencies." dialog</li>
+ *   <li>{@code profile duplicate}: a second profile, so the ClickGUI shows its profile switcher</li>
  * </ul>
  */
 final class PortCommands {
@@ -58,6 +70,11 @@ final class PortCommands {
             case "goto" -> goTo(arg.split("\\s+"));
             case "music" -> music(arg.split("\\s+", 2));
             case "field" -> field(arg.split("\\s*\\|\\s*"));
+            case "clickgui" -> clickGui(arg.split("\\s+", 2));
+            case "profile" -> {
+                ProfileManager profiles = ProfileManager.current();
+                profiles.duplicateConfig(profiles.getCurrentConfig());
+            }
             case "gamekey" -> EventBus.call(new EventKeyPress(key(arg), false, null));
             case "pill" -> {
                 String[] p = arg.split("\\s*\\|\\s*");
@@ -94,7 +111,7 @@ final class PortCommands {
                         Integer.parseInt(a[3]), Integer.parseInt(a[4]), layout.layer(), true, layout.scale()));
             }
             case "reset" -> HudLayoutStore.resetAll();
-            case "editor" -> HudEditorScreen.open();
+            case "editor" -> Ui6HudEditorScreen.open();
             case "ids" -> HudRegistry.all().forEach(e -> LOGGER.info("[capture] hud element {} shown={} visible={}",
                     e.id(), HudLayoutStore.get(e).shown(), e.isVisible()));
             default -> throw new UnsupportedOperationException("hud " + a[0]);
@@ -121,6 +138,41 @@ final class PortCommands {
         }
         music.visualizerData.clear();
         music.visualizerData.add(frame);
+    }
+
+    private static void clickGui(String[] a) {
+        SigmaScreenHost host = SigmaScreenHost.current();
+        if (host == null || !(host.getRoot() instanceof ClickGuiScreen screen)) {
+            throw new IllegalArgumentException("clickgui settings <module> | dialog, with the ClickGUI open");
+        }
+        if (a[0].equals("dialog")) {
+            dialog(screen);
+            return;
+        }
+        for (Module module : Client.getInstance().moduleManager.getModuleMap().values()) {
+            if (module.getName().equalsIgnoreCase(a[1])) {
+                for (CustomGuiScreen child : screen.getChildren()) {
+                    if (child instanceof PanelGroup panel && panel.category == module.getCategoryBasedOnMode()) {
+                        panel.method13508(module);
+                        return;
+                    }
+                }
+            }
+        }
+        throw new IllegalArgumentException("no ClickGUI panel has " + a[1]);
+    }
+
+    /** The music player's "Dependencies." dialog, which otherwise needs a song list and a machine without yt-dlp. */
+    private static void dialog(ClickGuiScreen screen) {
+        screen.runThisOnDimensionUpdate(() -> {
+            Alert alert = new Alert(screen, "music", true, "Dependencies.",
+                    new AlertComponent(ComponentType.HEADER, "Music", 40),
+                    new AlertComponent(ComponentType.FIRST_LINE, "Jello Music requires:", 20),
+                    new AlertComponent(ComponentType.FIRST_LINE, "- yt-dlp (github.com/yt-dlp)", 30),
+                    new AlertComponent(ComponentType.BUTTON, "Download", 55));
+            screen.showAlert(alert);
+            alert.method13603(true);
+        });
     }
 
     private static BufferedImage picture(int width, int height) {

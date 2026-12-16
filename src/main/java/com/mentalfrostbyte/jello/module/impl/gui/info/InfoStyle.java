@@ -2,8 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.gui.info;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
-import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
-import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -53,8 +52,7 @@ final class InfoStyle {
 
     /** True while the HUD editor is open: elements with nothing to show draw a sample so they can be placed. */
     static boolean editorOpen() {
-        SigmaScreenHost host = SigmaScreenHost.current();
-        return host != null && host.getRoot() instanceof HudEditorScreen;
+        return Ui6HudEditorScreen.isOpen();
     }
 
     /** A glass surface: soft shadow, then a dark translucent rounded rectangle. */

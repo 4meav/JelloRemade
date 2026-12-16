@@ -13,6 +13,7 @@ import org.newdawn.slick.opengl.Texture;
 import java.util.Iterator;
 import java.util.Map.Entry;
 import java.util.TreeMap;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class BirdGroup extends AnimatedIconPanel {
     public Texture backgrnd;
@@ -72,7 +73,7 @@ public class BirdGroup extends AnimatedIconPanel {
         RenderUtil.method11415(this);
 
         for (int var4 = 0; var4 < 3; var4++) {
-            RenderUtil.drawImage((float) (this.xA + 288 * var4), (float) this.yA, 288.0F, 512.0F, this.backgrnd);
+            GuiUx.image((float) (this.xA + 288 * var4), (float) this.yA, 288.0F, 512.0F, this.backgrnd);
         }
 
         float var16 = 60.0F / (float) Minecraft.getInstance().getFps();
@@ -87,7 +88,7 @@ public class BirdGroup extends AnimatedIconPanel {
             int var11 = (int) ((Long) var10.getKey() - SigmaClock.millis());
             float var12 = (float) var11 / 12.0F;
             float var13 = var7 / 12.0F;
-            RenderUtil.drawImage(
+            GuiUx.image(
                     (float) this.xA + var13 + var12,
 					this.yA - 320 + (int) ((double) var8 * (Double) var10.getValue()) - var6 / 2,
                     52.0F,
@@ -95,7 +96,7 @@ public class BirdGroup extends AnimatedIconPanel {
                     this.pipe,
                     ClientColors.LIGHT_GREYISH_BLUE.getColor()
             );
-            RenderUtil.drawImage(
+            GuiUx.image(
                     (float) this.xA + var13 + var12,
 					this.yA + (int) ((double) var8 * (Double) var10.getValue()) + var6 / 2,
                     52.0F,
@@ -113,10 +114,10 @@ public class BirdGroup extends AnimatedIconPanel {
         float var18 = (float) (SigmaClock.millis() % (long) 3400) / 3400;
 
         for (int var19 = 0; var19 < 4; var19++) {
-            RenderUtil.drawImage((float) (this.xA + 288 * var19) - 288.0F * var18, (float) (this.yA + var8), 288.0F, 112.0F, this.foregrnd);
+            GuiUx.image((float) (this.xA + 288 * var19) - 288.0F * var18, (float) (this.yA + var8), 288.0F, 112.0F, this.foregrnd);
         }
 
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) this.xA + var7 / 12.0F,
                 (float) this.yA + (float) var8 * (1.0F - this.field20835),
                 40,

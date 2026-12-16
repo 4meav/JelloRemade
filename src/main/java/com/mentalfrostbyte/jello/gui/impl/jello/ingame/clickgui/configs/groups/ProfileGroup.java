@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * One profile row in the profiles popover. Right-click shows Rename, Copy (a duplicate with its own settings) and
@@ -225,7 +226,7 @@ public class ProfileGroup extends AnimatedIconPanel {
       this.buttonList.method13284((int)((float)this.field21270 * (1.0F - var5)));
       RenderUtil.method11415(this);
       float var6 = this.method13212() && this.field21265.getDirection().equals(Animation.Direction.BACKWARDS) ? 0.03F : 0.0F;
-      RenderUtil.drawRoundedRect2(
+      GuiUx.box(
          (float)this.xA,
          (float)this.yA,
          (float)this.widthA,
@@ -234,7 +235,7 @@ public class ProfileGroup extends AnimatedIconPanel {
       );
       String details = details(this.currentConfig);
       if (!this.profileName.isFocused()) {
-         RenderUtil.drawString(
+         GuiUx.text(
             ResourceRegistry.JelloLightFont24,
             (float)(this.xA + 20) - var5 * (float)this.widthA,
             (float)(this.yA + (details != null ? 12 : 18)),
@@ -244,7 +245,7 @@ public class ProfileGroup extends AnimatedIconPanel {
       }
 
       if (details != null) {
-         RenderUtil.drawString(
+         GuiUx.text(
             ResourceRegistry.JelloLightFont14,
             (float)(this.xA + 20) - var5 * (float)this.widthA,
             (float)(this.yA + 42),
@@ -255,7 +256,7 @@ public class ProfileGroup extends AnimatedIconPanel {
 
       this.profileName.method13284(Math.round(-var5 * (float)this.widthA));
       if (Client.getInstance().moduleManager.getConfigurationManager().getCurrentConfig() == this.currentConfig) {
-         RenderUtil.drawImage(
+         GuiUx.image(
             (float)(this.getXA() + this.getWidthA() - 35) - var5 * (float)this.widthA,
             (float)(this.getYA() + 27),
             17.0F,
