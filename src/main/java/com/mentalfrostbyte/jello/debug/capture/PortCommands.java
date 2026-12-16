@@ -50,6 +50,11 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.DemoMusicSource;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.EmptyStateDemo;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
+import com.mentalfrostbyte.jello.cosmetics.EmoteWheelScreen;
+import com.mentalfrostbyte.jello.cosmetics.WardrobeScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.hypixel.QuickplayScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.screenshots.ScreenshotsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen;
 
 /**
  * Capture commands for the UI 6 port's before/after shots ({@code tests/visual/scenarios/ui6port-*.txt}):
@@ -67,7 +72,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
  *   <li>{@code clickgui dialog}: the music player's "Dependencies." dialog</li>
  *   <li>{@code profile duplicate}: a second profile, so the ClickGUI shows its profile switcher</li>
  *   <li>{@code screen hub|goto|mine|bsettings|chains|multiplayer|schematics|skins|settings|classicalt|nowplaying|
- *       emptystate}: a screen no other command opens</li>
+ *       emptystate|stats|screenshots|quickplay|wardrobe|emotes}: a screen no other command opens</li>
  *   <li>{@code player demo|off}: Now Playing's stand-in player (a queue of songs, no stream)</li>
  * </ul>
  */
@@ -121,6 +126,11 @@ final class PortCommands {
             case "classicalt" -> new ClassicAltScreen();
             case "nowplaying" -> new NowPlayingScreen();
             case "emptystate" -> new EmptyStateDemo();
+            case "stats" -> new StatsScreen();
+            case "screenshots" -> new ScreenshotsScreen();
+            case "quickplay" -> new QuickplayScreen();
+            case "wardrobe" -> new WardrobeScreen();
+            case "emotes" -> new EmoteWheelScreen();
             default -> throw new UnsupportedOperationException("screen " + name);
         };
     }

@@ -1,0 +1,34 @@
+# Screens that draw with the UX kit (ux/UxRender) and belong to later rows: Stats, the screenshot manager, Quickplay, the
+# wardrobe, the emote wheel and Jello Maps. Run at 1920x1080, GUI scale 2; "ui6 style 6" for the other look.
+mode jello
+world capture
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+frames 20
+backdrop true
+run 1000
+screen stats
+run 3000
+frames 2
+capture stats
+screen screenshots
+run 3000
+frames 2
+capture screenshots
+screen quickplay
+run 3000
+frames 2
+capture quickplay
+screen wardrobe
+run 3000
+frames 2
+capture wardrobe
+screen emotes
+run 3000
+frames 2
+capture emotes
+open maps
+run 3000
+frames 2
+capture maps
+quit
