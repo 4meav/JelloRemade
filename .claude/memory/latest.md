@@ -189,3 +189,6 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - Layout rule (user, 2026-12-15): "keep the original layout but with the new hud elements". MiniMap 2 takes the old minimap's left column slot (`MiniMap.onPlace`, 150 Sigma units, coordinates off by default so nothing below moves), the compass strip the old 600 wide compass rect; nothing else moves. The look card sits right of the crosshair and is a HUD editor element (`atlas.look-card`). Don't take a HUD arrangement from the mockups. Layout check: `tests/visual/scenarios/atlas-hud-layout.txt`.
 - Size: the in-game HUD is in window pixels like the 5.1 HUD around it (a board pixel is 1.5 window px at any window size and GUI scale, `HudPainter.boardScale()`), checked at 1080p and 4K (Auto, GUI 4). The options card is a screen and still fits the window. HUD text goes through `HudPainter.text` so it stays sharp at any scale.
 - The Atlas map's minimap button (above "locate", `MapPane.controls`) opens the options card. main is merged in (dabcb258).
+
+## Jello 6 ui6-port (2026-12-15, branch claude/j6-ui6-port-8dbdb6)
+- P1-P4 ported (HUD, HUD elements, HUD editor, ClickGUI); plan and status in docs/jello6/PORT_UI6.md. Widgets in gui/base/elements and jello/buttons now draw through gui/ui6/GuiUx: use it there, not RenderUtil.
