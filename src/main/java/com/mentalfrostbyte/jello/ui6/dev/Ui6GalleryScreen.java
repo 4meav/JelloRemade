@@ -331,8 +331,8 @@ public final class Ui6GalleryScreen extends Ui6Screen {
         this.section(ui, "Icons", left + 96.0F, at);
         Ui6Icon[] all = Ui6Icon.values();
         for (int i = 0; i < all.length; i++) {
-            float ix = left + 94.0F + 38.0F * (i % 7);
-            float iy = at + 30.0F + 34.0F * (i / 7);
+            float ix = left + 92.0F + 34.0F * (i % 8);
+            float iy = at + 30.0F + 34.0F * (i / 8);
             all[i].draw(ui.canvas(), ix, iy, 18.0F, p.ink());
         }
 

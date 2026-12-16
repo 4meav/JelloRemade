@@ -35,6 +35,14 @@ public abstract class Ui6Screen extends Screen {
         return 1.0F;
     }
 
+    /**
+     * How far in from the right edge the toasts stack while this screen is open, in the units it draws in: the width of a
+     * right-hand sidebar they should not cover. Asked every frame.
+     */
+    protected float toastInsetRight() {
+        return 0.0F;
+    }
+
     @Override
     public boolean isPauseScreen() {
         return false;
@@ -49,7 +57,7 @@ public abstract class Ui6Screen extends Screen {
         float density = this.density();
         if (this.ui.begin(graphics, density, Ui6Scale.mouseX() / density, Ui6Scale.mouseY() / density)) {
             this.draw(this.ui);
-            this.ui.overlay(() -> Ui6Toasts.draw(this.ui, true));
+            this.ui.overlay(() -> Ui6Toasts.draw(this.ui, true, this.toastInsetRight()));
         }
 
         this.ui.end();
