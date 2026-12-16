@@ -2,8 +2,8 @@
 
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
-**Status: P1 and P2 ported (2026-12-15).** Rows 1-22 draw on UI 6 and follow the Jello 5 / Jello 6 switch. P3-P8 still
-use the old renderer. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
+**Status: P1, P2 and P3 ported (2026-12-15).** Rows 1-23 draw on UI 6 and follow the Jello 5 / Jello 6 switch. P4-P8
+still use the old renderer. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
 
 Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 
@@ -84,6 +84,11 @@ HUD first (P1-P3), then the ClickGUI (P4), then the rest. Size: S under ~150 lin
 | # | Item | Old files | Size |
 |---|---|---|---|
 | 23 | HUD editor | `hud/editor/HudEditorScreen` | L |
+
+Ported as `hud/editor/Ui6HudEditorScreen` with its `FormatField`: a plain vanilla screen, not a `SigmaScreenHost`, that
+draws through `HudUx` in window pixels, the unit of the HUD it edits. The "HUD Editor" keybind still opens the
+`HudEditorHolder`, which `GuiManager` swaps for it. Code that asks whether the editor is open calls
+`Ui6HudEditorScreen.isOpen()`.
 
 ### P4. ClickGUI
 
@@ -186,8 +191,8 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
 | Blurred glow around text and images (the old `shadowPNG` look) | done (`glow`, `textGlow`) |
 | Scroll container: clip, wheel, momentum, rounded-corner clip mask | P4 |
 | World-space canvas (labels, lines and boxes placed in the 3D world) | P8 |
-| Text field (caret, selection, paste, IME) | P4, Spotlight, multiplayer |
-| Drag and drag capture, right and middle click, wheel in `Ui6Input` | P3, P4 |
+| Text field (caret, selection, paste, IME) | done (`Ui6TextField`); Jello 5's underlined look is `hud/editor/FormatField` |
+| Drag and drag capture, right click, wheel in `Ui6Input` | done; no middle click (the HUD editor reads the screen's clicks itself) |
 | Per-corner radii | P4 panels |
 | Blur of already-drawn UI, and a menu backdrop for screens with no world | P4, P6 |
 | Rotation transform | loading spinner, compass-style widgets |
@@ -204,3 +209,6 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
    ghost torches. Only their HUD chip moved.
 5. **Item counts and durability** keep the elements' own drawing: the icon is given to the canvas as an undamaged copy
    without a count, so vanilla's bar does not sit under Jello's.
+6. **A click in the HUD editor only selects.** The old editor snapped an element on any press, so a plain click could
+   move it a few pixels, and pinned a stack member where it stood (the ones below then moved up into its place). A press
+   now has to move more than 3 px before it drags.
