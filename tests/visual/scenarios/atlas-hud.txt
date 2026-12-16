@@ -137,4 +137,27 @@ frames 4
 capture hud-editor
 open none
 
+# the Atlas map's minimap button (above "locate") opens the options card; a click outside goes back to the map
+ui6 style 6
+atlas open home
+sleep-real 3000
+run 1500
+frames 4
+capture atlas-button
+mouse 1779 693
+run 400
+ui6 click
+run 800
+mouse 0 0
+run 400
+frames 4
+capture atlas-button-card
+mouse 1400 800
+run 400
+ui6 click
+run 800
+mouse 0 0
+run 800
+frames 4
+capture atlas-button-back
 quit

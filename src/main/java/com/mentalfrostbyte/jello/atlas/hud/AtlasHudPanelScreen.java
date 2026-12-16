@@ -46,6 +46,11 @@ public final class AtlasHudPanelScreen extends Ui6Screen {
         this.appear.to(0.0F);
     }
 
+    /** True when there is a MiniMap module to set up, so a button for the card is worth showing. */
+    public static boolean available() {
+        return settings() != null;
+    }
+
     /** Opens the card over the game; closing it returns to {@code parent} (null: the game). */
     public static void open(@Nullable Screen parent) {
         Minecraft.getInstance().gui.setScreen(new AtlasHudPanelScreen(parent));
