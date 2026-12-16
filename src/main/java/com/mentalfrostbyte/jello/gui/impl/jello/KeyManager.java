@@ -50,11 +50,14 @@ public class KeyManager {
     public static final String DEFAULT_BARITONE_HUB_KEY = "key.keyboard.b";
     public static final String UNBOUND = "key.keyboard.unknown";
     /**
-     * The Spotlight, the client's one search, ` (grave) by default. A bind key may be a chord written
-     * {@code "ctrl+<key name>"}; {@link #dispatchPress(String, boolean)} tries the chord first while Ctrl is held.
+     * The Spotlight, the client's one search, a tap of Left Alt by default: bound to a bare Alt it opens when the key is
+     * tapped ({@link AltTap}), so holding Alt stays free. A bind key may be a chord written {@code "ctrl+<key name>"};
+     * {@link #dispatchPress(String, boolean)} tries the chord first while Ctrl is held.
      */
     public static final String SPOTLIGHT_SCREEN = "Spotlight";
-    public static final String DEFAULT_SPOTLIGHT_KEY = "key.keyboard.grave.accent";
+    public static final String DEFAULT_SPOTLIGHT_KEY = "key.keyboard.left.alt";
+    /** The Spotlight's first default, ` (grave): a config that holds it keeps it, and the old-name moves below still use it. */
+    static final String GRAVE_SPOTLIGHT_KEY = "key.keyboard.grave.accent";
     /**
      * The Spotlight's old second name: the newer command palette was bound as "Command Palette" before the two searches
      * became one. Such a bind opens the Spotlight; {@link #load} moves it onto {@link #SPOTLIGHT_SCREEN}, keeping it
@@ -178,7 +181,12 @@ public class KeyManager {
         for (Bound bound : this.getBindedObjects(keyName)) {
             switch (bound.getKeybindType()) {
                 case MODULE -> bound.module().toggle();
-                case SCREEN -> openScreen(bound.getScreenTarget());
+                case SCREEN -> {
+                    // On a bare Alt the Spotlight opens when the key is tapped (dispatchTap), not as it goes down.
+                    if (!isBareAlt(keyName) || !SPOTLIGHT_SCREEN.equals(canonicalScreen(bound.getScreenTarget()))) {
+                        openScreen(bound.getScreenTarget());
+                    }
+                }
                 case PROFILE -> {
                     ProfileManager profiles = ProfileManager.current();
                     if (profiles != null) {
@@ -223,6 +231,26 @@ public class KeyManager {
                 return;
             }
             keys.press(keyName);
+        }
+    }
+
+    /** True for Left or Right Alt by itself. */
+    public static boolean isBareAlt(String keyName) {
+        return "key.keyboard.left.alt".equals(keyName) || "key.keyboard.right.alt".equals(keyName);
+    }
+
+    /** Whether {@code keyName} is bound to the Spotlight (or its old "Command Palette" name). */
+    public boolean opensSpotlight(String keyName) {
+        return this.getBindedObjects(keyName).stream().anyMatch(bound -> bound.getKeybindType() == BindType.SCREEN
+                && SPOTLIGHT_SCREEN.equals(canonicalScreen(bound.screen())));
+    }
+
+    /** A bare Alt was tapped ({@link AltTap}): opens the Spotlight when it is bound to it. */
+    static void dispatchTap(String keyName) {
+        Client client = Client.getInstance();
+        if (client.clientMode != ClientMode.NOADDONS && client.moduleManager != null
+                && client.moduleManager.getKeyManager().opensSpotlight(keyName)) {
+            openScreen(SPOTLIGHT_SCREEN);
         }
     }
 
@@ -285,6 +313,17 @@ public class KeyManager {
                 obj.addProperty("key", -1);
                 keybinds.add(obj);
             }
+        }
+        String spotlight = this.getKeybindFor(SPOTLIGHT_SCREEN);
+        if (this.getKeybindFor(COMMAND_PALETTE_SCREEN) == null && spotlight != null && !spotlight.equals(GRAVE_SPOTLIGHT_KEY)
+                && !spotlight.equals(DEFAULT_SPOTLIGHT_KEY)) {
+            // A rebound Spotlight: mention the old palette, so loading does not add ` back as its second key.
+            JsonObject obj = new JsonObject();
+            obj.addProperty("type", "screen");
+            obj.addProperty("target", COMMAND_PALETTE_SCREEN);
+            obj.addProperty("keyName", UNBOUND);
+            obj.addProperty("key", -1);
+            keybinds.add(obj);
         }
         config.add("keybinds", keybinds);
     }
@@ -362,12 +401,12 @@ public class KeyManager {
      *   <li>a mention of it (bound or explicitly unbound) counts as a mention of the Spotlight, so an unbound palette
      *   stays unbound;</li>
      *   <li>a config from before the palette that binds the Spotlight to another key also gets ` (the palette's default),
-     *   as a second bind.</li>
+     *   as a second bind; a Spotlight on Left Alt, today's default, is not such a config.</li>
      * </ul>
      */
     private void mergeCommandPalette(boolean paletteMentioned, Set<String> notMentioned) {
-        if (LEGACY_COMMAND_PALETTE_KEY.equals(this.getKeybindFor(COMMAND_PALETTE_SCREEN)) && this.getBindedObjects(DEFAULT_SPOTLIGHT_KEY).isEmpty()) {
-            this.bindScreen(DEFAULT_SPOTLIGHT_KEY, COMMAND_PALETTE_SCREEN);
+        if (LEGACY_COMMAND_PALETTE_KEY.equals(this.getKeybindFor(COMMAND_PALETTE_SCREEN)) && this.getBindedObjects(GRAVE_SPOTLIGHT_KEY).isEmpty()) {
+            this.bindScreen(GRAVE_SPOTLIGHT_KEY, COMMAND_PALETTE_SCREEN);
         }
         String palette = this.getKeybindFor(COMMAND_PALETTE_SCREEN);
         String own = this.getKeybindFor(SPOTLIGHT_SCREEN);
@@ -377,8 +416,9 @@ public class KeyManager {
         }
         if (paletteMentioned) {
             notMentioned.remove(SPOTLIGHT_SCREEN);
-        } else if (own != null && !own.equals(DEFAULT_SPOTLIGHT_KEY) && this.getBindedObjects(DEFAULT_SPOTLIGHT_KEY).isEmpty()) {
-            this.boundables.add(new Bound(DEFAULT_SPOTLIGHT_KEY, null, COMMAND_PALETTE_SCREEN));
+        } else if (own != null && !own.equals(GRAVE_SPOTLIGHT_KEY) && !own.equals(DEFAULT_SPOTLIGHT_KEY)
+                && this.getBindedObjects(GRAVE_SPOTLIGHT_KEY).isEmpty()) {
+            this.boundables.add(new Bound(GRAVE_SPOTLIGHT_KEY, null, COMMAND_PALETTE_SCREEN));
         }
     }
 

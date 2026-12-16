@@ -3,7 +3,7 @@
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
 **Status: P1 and P2 ported (2026-12-15).** Rows 1-22 draw on UI 6 and follow the Jello 5 / Jello 6 switch. P3-P8 still
-use the old renderer. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
+use the old renderer, except row 30 (Spotlight), ported by the j6-spotlight lane. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
 
 Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 
@@ -100,7 +100,7 @@ HUD first (P1-P3), then the ClickGUI (P4), then the rest. Size: S under ~150 lin
 | # | Item | Old files | Size |
 |---|---|---|---|
 | 29 | Keybind manager | `gui/impl/jello/ingame/KeyboardScreen`, `buttons/keybind/*` | L |
-| 30 | Spotlight (search logic in `ux/spotlight` is reused as is) | `gui/impl/jello/ingame/SpotlightScreen`, `buttons/SpotlightDialog` | L |
+| 30 | Spotlight. **Ported** (2026-12-15, moved to the j6-spotlight lane): `ux/spotlight/ui6/Ui6SpotlightScreen` + `SpotlightPainter`; the old classes stay, unused. It follows `Ui6Scale`, so it is bigger than before at GUI scale 3 and 4 (open point 1) | `gui/impl/jello/ingame/SpotlightScreen`, `buttons/SpotlightDialog` | L |
 | 31 | Now Playing | `gui/impl/jello/ux/music/NowPlayingScreen` | M |
 | 32 | Welcome tour and empty states | `gui/impl/jello/ux/tour/*`, `ux/UxRender` | M |
 | 33 | Container overlays: Shulker info, chest-contents cards, container search bar, item highlight, held-item preview, preview tooltips | `module/impl/gui/jello/ShulkerInfo`, `containersearch/ChestCard`, `SearchBar`, `preview/ItemHighlightRenderer`, `HeldPreviewHud`, `JelloTooltip`, `PreviewPanel` | L |

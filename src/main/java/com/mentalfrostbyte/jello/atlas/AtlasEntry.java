@@ -2,8 +2,12 @@ package com.mentalfrostbyte.jello.atlas;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.atlas.ui.AtlasScreen;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 /** The way into Jello Atlas, the map of the client: the map key and the menu button both come here. */
 public final class AtlasEntry {
@@ -17,6 +21,31 @@ public final class AtlasEntry {
 
     public static Screen screen() {
         return new AtlasScreen(null);
+    }
+
+    /** Opens the Atlas on a place. */
+    public static void show(Waypoint waypoint) {
+        AtlasScreen screen = open(Minecraft.getInstance());
+        if (screen != null) {
+            screen.showPlace(waypoint);
+        }
+    }
+
+    /** Opens the Atlas on a column of a dimension. */
+    public static void show(ResourceKey<Level> dimension, double x, double z) {
+        AtlasScreen screen = open(Minecraft.getInstance());
+        if (screen != null) {
+            screen.showAt(dimension, x, z);
+        }
+    }
+
+    private static @Nullable AtlasScreen open(Minecraft mc) {
+        if (mc.level == null) {
+            return null;
+        }
+        AtlasScreen screen = new AtlasScreen(mc.gui.screen());
+        mc.gui.setScreen(screen);
+        return screen;
     }
 
     /** Opens the Atlas over the game (it needs a world). */

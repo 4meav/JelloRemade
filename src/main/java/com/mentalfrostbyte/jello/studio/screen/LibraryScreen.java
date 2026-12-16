@@ -97,6 +97,16 @@ public final class LibraryScreen extends StudioScreen {
 		this.refresh();
 	}
 
+	/** Opens on one kind's section (Spotlight's "Studio \u203a Replays"). */
+	public LibraryScreen showing(Library.Kind kind) {
+		for (Section candidate : Section.values()) {
+			if (candidate.kind == kind) {
+				this.section = candidate;
+			}
+		}
+		return this;
+	}
+
 	private void refresh() {
 		CompletableFuture.supplyAsync(() -> {
 			List<Library.Item> found = Library.scan();

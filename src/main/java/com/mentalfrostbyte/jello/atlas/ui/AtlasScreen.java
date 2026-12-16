@@ -262,6 +262,17 @@ public final class AtlasScreen extends Screen {
         return null;
     }
 
+    /** Shows a place selected and centred (the Spotlight's "Show on Atlas"). */
+    public void showPlace(Waypoint waypoint) {
+        this.select(waypoint, true);
+    }
+
+    /** Centres the map on a column of a dimension. */
+    public void showAt(ResourceKey<Level> dimension, double x, double z) {
+        this.showDimension(dimension);
+        this.camera.center(x, z);
+    }
+
     void select(Waypoint waypoint, boolean center) {
         this.showDimension(waypoint.dim());
         this.selected = waypoint.id();

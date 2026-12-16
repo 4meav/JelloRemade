@@ -45,7 +45,7 @@ public final class CosmeticsClient implements ClientModInitializer {
             return InteractionResult.PASS;
         });
         EmoteWheel.register();
-        PaletteIndex.registerAction(() -> PaletteIndex.action("open:wardrobe", "Wardrobe", "Capes, wings, hats, halos, pets and emotes",
+        PaletteIndex.registerAction(() -> PaletteIndex.screen("open:wardrobe", "Wardrobe", "Capes, wings, hats, halos, pets and emotes",
                 UxIcons.FRIEND, WardrobeScreen::open));
     }
 

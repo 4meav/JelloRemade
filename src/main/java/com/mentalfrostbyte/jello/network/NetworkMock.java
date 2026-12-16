@@ -142,6 +142,9 @@ public final class NetworkMock {
                 shared(client, mc);
             }
             case "thirdperson" -> thirdPerson(client, mc);
+            // The Spotlight's shots of B11b: the service gone, and never joined.
+            case "down" -> client.status = NetworkClient.Status.OFFLINE;
+            case "signedout" -> client.choices = NetworkConfig.Account.NOT_JOINED;
             default -> {
             }
         }
@@ -154,6 +157,8 @@ public final class NetworkMock {
 
     private static void clear(NetworkClient client, Minecraft mc) {
         Toasts.clear();
+        client.status = NetworkClient.Status.ONLINE;
+        client.choices = new NetworkConfig.Account(true, false, true, true, true, true);
         client.party = null;
         client.positions.clear();
         client.folders.clear();

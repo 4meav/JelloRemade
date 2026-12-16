@@ -83,3 +83,8 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Atlas party map: the "pinged here" label can sit over the pinger's own head label.
 ## Jello Atlas HUD (after merging claude/j6-atlas-hud-091f41)
 - [ ] Remove the unsubscribed old drawing in MiniMap, Compass, Waypoints and Beacons (BeaconWorld/BeaconHud); M3BeaconsCheck still expects the old Beacons tags and card.
+## Jello 6 Spotlight (branch claude/j6-spotlight-1c9739)
+- [ ] Footer line of the mockups (what Return/Tab/Alt+Return do) not built: the look stays as before.
+- [ ] Server ping is only what the Multiplayer screen last read; the Spotlight never pings.
+- [ ] Join, message, invite and share have only run against the network mock.
+- [ ] Release cleanup: `ux/dev/SpotlightCapture` and `Ui6SpotlightScreen.devTimeScale`.

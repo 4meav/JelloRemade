@@ -10,7 +10,7 @@ import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 public enum UxIcons {
     SEARCH, MODULE, SETTING, WAYPOINT, COMMAND, FRIEND, PLAY, PAUSE, NEXT, PREV, REPEAT, REPEAT_ONE, SHUFFLE, VOLUME,
     STOP, CHECK, CROSS, MORE, PLUS, MINUS, RECENTER, GO, PIN, COPY, EDIT, KEY, MUSIC, INFO, SHIELD, POWER, CLOCK, HUD,
-    MAP, LIST, CHEVRON_LEFT, CHEVRON_RIGHT, RETURN, ALERT;
+    MAP, LIST, CHEVRON_LEFT, CHEVRON_RIGHT, RETURN, ALERT, CALC;
 
     /** Draws the icon centred on (cx, cy), {@code size} units tall, in {@code color}. */
     public void draw(float cx, float cy, float size, int color) {
@@ -24,6 +24,15 @@ public enum UxIcons {
 
     private void paint(Pen p) {
         switch (this) {
+            case CALC -> {
+                p.roundRect(4.5F, 2, 15, 20, 3);
+                p.line(8, 7, 16, 7);
+                for (int y = 12; y <= 17; y += 5) {
+                    p.dot(8.5F, y, 1.4F);
+                    p.dot(12, y, 1.4F);
+                    p.dot(15.5F, y, 1.4F);
+                }
+            }
             case SEARCH -> {
                 p.ring(11, 11, 7);
                 p.line(21, 21, 16.2F, 16.2F);

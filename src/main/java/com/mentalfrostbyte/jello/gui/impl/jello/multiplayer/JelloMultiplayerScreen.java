@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.multiplayer;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.debug.capture.CaptureRunner;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
 import com.mentalfrostbyte.jello.gui.base.alerts.AlertComponent;
 import com.mentalfrostbyte.jello.gui.base.alerts.ComponentType;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Alert;
@@ -519,6 +520,8 @@ public class JelloMultiplayerScreen extends Screen {
         entry.inFlight = null;
         entry.takeStatus(target);
         entry.addPing(target.ping);
+        UxStore.setServerPing(entry.data.ip, new UxStore.ServerPing(target.ping, entry.online, entry.max,
+                target.version == null ? "" : target.version.getString(), System.currentTimeMillis()));
         this.refresh(entry);
         if (entry == this.selected) {
             this.rebuildHeads();
@@ -535,6 +538,7 @@ public class JelloMultiplayerScreen extends Screen {
         entry.inFlight = null;
         entry.status = ServerEntry.Status.OFFLINE;
         entry.failure = why;
+        UxStore.setServerPing(entry.data.ip, new UxStore.ServerPing(-1, 0, 0, "", System.currentTimeMillis()));
         entry.online = -1;
         entry.max = -1;
         entry.sample = List.of();

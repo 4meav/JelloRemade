@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventMouse;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventMouseHover;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
+import com.mentalfrostbyte.jello.gui.impl.jello.AltTap;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
@@ -30,6 +31,10 @@ public abstract class MouseInputMixin {
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void sigma$mouseButton(long handle, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
         Minecraft minecraft = Minecraft.getInstance();
+        if (action != 0) {
+            AltTap.cancel();
+        }
+
         if (handle == 0L || handle != minecraft.getWindow().handle() || minecraft.gui.screen() != null) {
             return;
         }
@@ -63,6 +68,7 @@ public abstract class MouseInputMixin {
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void sigma$scroll(long handle, double xoffset, double yoffset, CallbackInfo ci) {
         Minecraft minecraft = Minecraft.getInstance();
+        AltTap.cancel();
         if (handle == 0L || handle != minecraft.getWindow().handle() || minecraft.gui.screen() instanceof SigmaScreenHost) {
             return;
         }
