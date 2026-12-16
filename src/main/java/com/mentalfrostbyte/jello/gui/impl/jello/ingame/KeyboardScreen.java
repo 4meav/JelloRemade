@@ -19,6 +19,7 @@ import net.minecraft.client.Minecraft;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Map.Entry;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class KeyboardScreen extends Screen {
    private static final Minecraft field20953 = Minecraft.getInstance();
@@ -168,7 +169,7 @@ public class KeyboardScreen extends Screen {
       float var4 = EasingFunctions.easeOutBack(partialTicks, 0.0F, 1.0F, 1.0F);
       this.method13279(0.8F + var4 * 0.2F, 0.8F + var4 * 0.2F);
       float var5 = 0.25F * partialTicks;
-      RenderUtil.drawRoundedRect(
+      GuiUx.rect(
          (float)this.xA,
          (float)this.yA,
          (float)(this.xA + this.widthA),
@@ -176,7 +177,7 @@ public class KeyboardScreen extends Screen {
               RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), var5)
       );
       super.method13224();
-      RenderUtil.drawString(
+      GuiUx.text(
          ResourceRegistry.JelloMediumFont40,
          (float)((this.widthA - 1060) / 2),
          (float)((this.heightA - 357) / 2 - 90),

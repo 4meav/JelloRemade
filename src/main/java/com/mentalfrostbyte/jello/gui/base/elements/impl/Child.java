@@ -7,9 +7,9 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.buttons.keybind.Class6984
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import org.newdawn.slick.TrueTypeFont;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Child extends Element {
     public final int field20690;
@@ -43,20 +43,25 @@ public class Child extends Element {
 
     @Override
     public void draw(float partialTicks) {
-        RenderUtil.drawRoundedButton(
+        // Jello 6 gives a bound key the accent; Jello 5 tells it by its bolder, darker name
+        boolean accented = GuiUx.six() && this.field20693;
+        float corner = GuiUx.six() ? GuiUx.radius("control") : 8.0F;
+        GuiUx.round(
                 (float) this.xA,
                 (float) (this.yA + 5),
                 (float) this.widthA,
                 (float) this.heightA,
-                8.0F,
-                RenderUtil2.shiftTowardsOther(-3092272, -2171170, this.field20691)
+                corner,
+                accented ? RenderUtil2.shiftTowardsOther(GuiUx.accent(), 0xFF000000, 0.8F)
+                        : RenderUtil2.shiftTowardsOther(-3092272, -2171170, this.field20691)
         );
-        RenderUtil.drawRoundedButton(
-                (float) this.xA, (float) this.yA + 3.0F * this.field20691, (float) this.widthA, (float) this.heightA, 8.0F, -986896
+        GuiUx.round(
+                (float) this.xA, (float) this.yA + 3.0F * this.field20691, (float) this.widthA, (float) this.heightA, corner,
+                accented ? GuiUx.accent() : -986896
         );
         TrueTypeFont var4 = ResourceRegistry.JelloLightFont20;
         if (this.text.contains("Lock")) {
-            RenderUtil.drawCircle(
+            GuiUx.circle(
                     (float) (this.xA + 14),
                     (float) (this.yA + 11) + 3.0F * this.field20691,
                     10.0F,
@@ -64,6 +69,8 @@ public class Child extends Element {
             );
         }
 
+        int glyph = accented ? ClientColors.LIGHT_GREYISH_BLUE.getColor()
+                : RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F));
         if (!this.text.equals("Return")) {
             if (!this.text.equals("Back")) {
                 if (!this.text.equals("Meta")) {
@@ -73,98 +80,99 @@ public class Child extends Element {
                                 var4 = ResourceRegistry.RegularFont20;
                             }
 
-                            RenderUtil.drawString(
+                            GuiUx.text(
                                     var4,
-                                    (float) (this.xA + (this.widthA - var4.getWidth(this.text)) / 2),
+                                    (float) (this.xA + (this.widthA - GuiUx.width(var4, this.text)) / 2),
                                     (float) (this.yA + 19) + 3.0F * this.field20691,
                                     this.text,
-                                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.4F + (!this.field20693 ? 0.0F : 0.2F))
+                                    accented ? ClientColors.LIGHT_GREYISH_BLUE.getColor()
+                                            : RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.4F + (!this.field20693 ? 0.0F : 0.2F))
                             );
                         }
                     } else {
                         int var5 = this.xA + 25;
                         int var6 = this.yA + 25 + (int) (3.0F * this.field20691);
-                        RenderUtil.method11428(
+                        GuiUx.frame(
                                 (float) var5,
                                 (float) var6,
                                 (float) (var5 + 14),
                                 (float) (var6 + 3),
-                                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F))
+                                glyph
                         );
-                        RenderUtil.drawRoundedRect(
+                        GuiUx.rect(
                                 (float) var5,
                                 (float) (var6 + 4),
                                 (float) (var5 + 14),
                                 (float) (var6 + 7),
-                                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F))
+                                glyph
                         );
-                        RenderUtil.method11428(
+                        GuiUx.frame(
                                 (float) var5,
                                 (float) (var6 + 8),
                                 (float) (var5 + 14),
                                 (float) (var6 + 11),
-                                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F))
+                                glyph
                         );
-                        RenderUtil.method11428(
+                        GuiUx.frame(
                                 (float) var5,
                                 (float) (var6 + 12),
                                 (float) (var5 + 14),
                                 (float) (var6 + 15),
-                                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F))
+                                glyph
                         );
                     }
                 } else {
                     int var7 = this.xA + 32;
                     int var10 = this.yA + 32 + (int) (3.0F * this.field20691);
-                    RenderUtil.drawCircle(
-                            (float) var7, (float) var10, 14.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F))
+                    GuiUx.circle(
+                            (float) var7, (float) var10, 14.0F, glyph
                     );
                 }
             } else {
                 int var8 = this.xA + 43;
                 int var11 = this.yA + 33 + (int) (3.0F * this.field20691);
-                RenderUtil.method11434(
+                GuiUx.triangle(
                         (float) var8,
                         (float) var11,
                         (float) (var8 + 6),
                         (float) (var11 - 3),
                         (float) (var8 + 6),
                         (float) (var11 + 3),
-                        RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F))
+                        glyph
                 );
-                RenderUtil.drawRoundedRect(
+                GuiUx.rect(
                         (float) (var8 + 6),
                         (float) (var11 - 1),
                         (float) (var8 + 27),
                         (float) (var11 + 1),
-                        RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F))
+                        glyph
                 );
             }
         } else {
             int var9 = this.xA + 50;
             int var12 = this.yA + 33 + (int) (3.0F * this.field20691);
-            RenderUtil.method11434(
+            GuiUx.triangle(
                     (float) var9,
                     (float) var12,
                     (float) (var9 + 6),
                     (float) (var12 - 3),
                     (float) (var9 + 6),
                     (float) (var12 + 3),
-                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F))
+                    glyph
             );
-            RenderUtil.drawRoundedRect(
+            GuiUx.rect(
                     (float) (var9 + 6),
                     (float) (var12 - 1),
                     (float) (var9 + 27),
                     (float) (var12 + 1),
-                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F))
+                    glyph
             );
-            RenderUtil.drawRoundedRect(
+            GuiUx.rect(
                     (float) (var9 + 25),
                     (float) (var12 - 8),
                     (float) (var9 + 27),
                     (float) (var12 - 1),
-                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F + (!this.field20693 ? 0.0F : 0.2F))
+                    glyph
             );
         }
 

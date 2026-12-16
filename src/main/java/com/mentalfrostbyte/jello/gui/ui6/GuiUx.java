@@ -170,6 +170,13 @@ public final class GuiUx {
         image(x, y + h - size, w, size, Resources.shadowTopPNG, tint);
     }
 
+    public static void triangle(float x0, float y0, float x1, float y1, float x2, float y2, int color) {
+        if (invisible(color)) {
+            return;
+        }
+        draw(c -> c.triangle(x0, y0, x1, y1, x2, y2, 0.0F, color));
+    }
+
     /** A colour per corner: top left, top right, bottom right, bottom left. */
     public static void gradient(float x, float y, float w, float h, float radius, int topLeft, int topRight,
                                 int bottomRight, int bottomLeft) {
@@ -396,6 +403,8 @@ public final class GuiUx {
             map.put(ResourceRegistry.JelloMediumFont25, new Face(STRONG, 25));
             map.put(ResourceRegistry.JelloMediumFont40, new Face(STRONG, 40));
             map.put(ResourceRegistry.JelloMediumFont50, new Face(STRONG, 50));
+            // Helvetica regular has no UI 6 face; its one job here is to stand out from the light one
+            map.put(ResourceRegistry.RegularFont20, new Face(STRONG, 20));
             map.put(Resources.regular25, new Face(SF_REGULAR, 25));
             map.put(Resources.regular28, new Face(SF_REGULAR, 28));
             faces = map;
