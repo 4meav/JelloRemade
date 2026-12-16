@@ -1,6 +1,6 @@
 # Jello Legit settings-only modules (lane j6-legit-modules), run at 1280x720 s2. Ore Outlines must mark the diamond ore
 # that faces you and the iron ore on the floor, but not the gold ore buried in the stone or the emerald ore that faces
-# away. Mob Size halves the creeper and the cow; Entity Toggles hides the armor stand and the dropped sword;
+# away. Mob Size halves the cow (the capture world is on Peaceful, so no hostile mob); Entity Toggles hides the armor stand and the dropped sword;
 # AutoPerspective goes to third person in a minecart and back; AFK Camera circles after 5 idle seconds. Particle
 # Changer, Shield Sounds, AutoBoop and Despawn Flash are switched on to show they load and run without errors.
 mode legit
@@ -15,7 +15,6 @@ cmd /setblock 0 81 6 minecraft:diamond_ore
 cmd /setblock 0 81 7 minecraft:gold_ore
 cmd /setblock 0 81 8 minecraft:emerald_ore
 cmd /setblock 3 80 4 minecraft:iron_ore
-cmd /summon minecraft:creeper -4 80 6 {NoAI:1b,Rotation:[180f,0f]}
 cmd /summon minecraft:cow 4 80 9 {NoAI:1b,Rotation:[180f,0f]}
 cmd /summon minecraft:armor_stand -3 80 2 {Rotation:[200f,0f],ShowArms:1b}
 cmd /summon minecraft:item 2 80 2 {Item:{id:"minecraft:diamond_sword",count:1},PickupDelay:32767s}

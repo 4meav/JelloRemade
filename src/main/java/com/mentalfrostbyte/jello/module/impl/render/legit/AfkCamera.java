@@ -102,8 +102,10 @@ public class AfkCamera extends Module {
             this.input();
             return;
         }
+        // Held movement keys mean you are there. Sneak and sprint are left out: Toggle Sneak and ToggleSprint hold them
+        // for you, and pressing either key is already an input event.
         Input keys = mc.player.input.keyPresses;
-        if (keys.forward() || keys.backward() || keys.left() || keys.right() || keys.jump() || keys.shift()) {
+        if (keys.forward() || keys.backward() || keys.left() || keys.right() || keys.jump()) {
             this.input();
             return;
         }
