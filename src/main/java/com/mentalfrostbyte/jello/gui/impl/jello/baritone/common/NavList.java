@@ -8,12 +8,12 @@ import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Vertical tab list for a card's left column (Goto tabs, Settings groups). Rows are 44 px; the hover tint is
@@ -79,7 +79,7 @@ public class NavList extends Element {
         super.draw(partialTicks);
         GL11.glPopMatrix();
         float bar = Math.max(12.0F, this.row * 0.55F);
-        RenderUtil.drawRoundedRect2((float) this.xA, this.barY + (this.row - bar) / 2.0F, 3.0F, bar, RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks));
+        GuiUx.box((float) this.xA, this.barY + (this.row - bar) / 2.0F, 3.0F, bar, RenderUtil2.applyAlpha(JelloDraw.BLUE, partialTicks));
     }
 
     private class Row extends Element {
@@ -109,7 +109,7 @@ public class NavList extends Element {
         public void draw(float partialTicks) {
             boolean active = this.index == NavList.this.selected;
             float tint = Math.max(this.hover.calcPercent(), active ? 1.0F : 0.0F);
-            RenderUtil.drawRoundedRect2(
+            GuiUx.box(
                     (float) this.xA,
                     (float) this.yA,
                     (float) this.widthA,
@@ -117,8 +117,8 @@ public class NavList extends Element {
                     RenderUtil2.applyAlpha(RenderUtil2.shiftTowardsBlack(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.03F), tint * partialTicks)
             );
             float alpha = !this.enabled ? 0.25F : (active ? 0.8F : 0.55F);
-            int badgeW = this.badge != null ? ResourceRegistry.JelloLightFont14.getWidth(this.badge) + 12 : 0;
-            RenderUtil.drawString(
+            int badgeW = this.badge != null ? GuiUx.width(ResourceRegistry.JelloLightFont14, this.badge) + 12 : 0;
+            GuiUx.text(
                     this.getFont(),
                     (float) (this.xA + 30),
                     (float) (this.yA + this.heightA / 2),
@@ -128,9 +128,9 @@ public class NavList extends Element {
                     FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2
             );
             if (this.badge != null) {
-                RenderUtil.drawString(
+                GuiUx.text(
                         ResourceRegistry.JelloLightFont14,
-                        (float) (this.xA + this.widthA - 24 - ResourceRegistry.JelloLightFont14.getWidth(this.badge)),
+                        (float) (this.xA + this.widthA - 24 - GuiUx.width(ResourceRegistry.JelloLightFont14, this.badge)),
                         (float) (this.yA + this.heightA / 2),
                         this.badge,
                         RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.4F * partialTicks),
