@@ -370,6 +370,15 @@ public final class Ui6GalleryScreen extends Ui6Screen {
             c.item(stacks[i], x + 46.0F * i + 4.0F, y + 22.0F, 32.0F);
         }
 
+        // Blocks under vanilla's light (the upper row) and flat (the lower), with a count and a durability bar.
+        ItemStack[] blocks = {new ItemStack(Items.GRASS_BLOCK, 12), new ItemStack(Items.CHEST), stacks[0]};
+        for (int row = 0; row < 2; row++) {
+            for (int i = 0; i < blocks.length; i++) {
+                c.roundRect(x + 46.0F * i, y + 62.0F + 44.0F * row, 40.0F, 40.0F, Ui6Tokens.radius("control"), ui.palette().field());
+                c.item(blocks[i], x + 46.0F * i + 4.0F, y + 66.0F + 44.0F * row, 32.0F, true, row == 1);
+            }
+        }
+
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             c.roundRect(x + 146.0F, y + 18.0F, 66.0F, 104.0F, Ui6Tokens.radius("control"), ui.palette().field());

@@ -152,7 +152,7 @@ All coordinates and sizes are logical units. The canvas has `push/pop`, `transla
 | `text(font, string, x, y, size, colour[, align])` | A line of text; `y` is the top of the line box. |
 | `glow(x, y, w, h, radius, blur, color)` | A soft glow over and around a box: the old `shadowPNG` look behind text and images. |
 | `textGlow(font, string, x, y, size, color, blur, align)` | A soft halo in the shape of the letters (the old blurred fonts). Draw it, then the text. |
-| `item(stack, x, y, size[, count])` | A vanilla item with durability bar (and count) in a logical square. |
+| `item(stack, x, y, size[, count[, flat]])` | A vanilla item with durability bar (and count) in a logical square. `flat` lights it evenly (Jello 5.1's look; vanilla shades block sides). |
 | `entity(entity, x, y, w, h, yaw, pitch)`, `model(renderState, boxHeight, x, y, w, h)` | An entity's model standing in a logical rect. |
 | `textWidth`, `lineHeight`, `fit`, `wrap` | Text measurement in this canvas's units. Use these, not `Ui6Font`'s, when the canvas has a density. |
 
