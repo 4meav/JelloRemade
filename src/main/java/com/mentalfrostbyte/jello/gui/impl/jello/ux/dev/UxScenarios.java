@@ -9,7 +9,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.SpotlightScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.UxMapFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.tour.WelcomeTour;
+import com.mentalfrostbyte.jello.welcome.Welcome;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteItem;
@@ -165,20 +165,20 @@ final class UxScenarios {
 
     private static void tour(List<UxDevHarness.Step> steps) {
         step(steps, 10, "tour open", mc -> {
-            UxStore.setTourSeen(false);
-            WelcomeTour.open();
+            UxStore.setWelcomeSeen(false);
+            Welcome.open();
         });
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 7; i++) {
             int page = i;
             if (page > 0) {
-                step(steps, 0, "tour next", mc -> UxDevHarness.press(mc, InputConstants.KEY_RIGHT));
+                step(steps, 0, "tour next", mc -> UxDevHarness.press(mc, InputConstants.KEY_RETURN));
             }
             step(steps, 25, "shot tour " + page, mc -> shot(mc, "tour-" + (page + 1) + "-page"));
         }
         step(steps, 0, "tour finish", mc -> UxDevHarness.press(mc, InputConstants.KEY_RETURN));
-        step(steps, 15, "tour seen", mc -> LOGGER.info("[UX harness] tour seen after finish: {} (screen {})", UxStore.tourSeen(), mc.gui.screen()));
+        step(steps, 15, "tour seen", mc -> LOGGER.info("[UX harness] tour seen after finish: {} (screen {})", UxStore.welcomeSeen(), mc.gui.screen()));
         step(steps, 5, "empty state", mc -> EmptyStateDemo.open());
-        step(steps, 20, "shot empty", mc -> shot(mc, "tour-5-empty-state"));
+        step(steps, 20, "shot empty", mc -> shot(mc, "tour-8-empty-state"));
         step(steps, 0, "close", mc -> UxScreens.close());
         step(steps, 10, "settle", mc -> {
         });

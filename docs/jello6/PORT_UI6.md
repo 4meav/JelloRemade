@@ -102,7 +102,7 @@ HUD first (P1-P3), then the ClickGUI (P4), then the rest. Size: S under ~150 lin
 | 29 | Keybind manager | `gui/impl/jello/ingame/KeyboardScreen`, `buttons/keybind/*` | L |
 | 30 | Spotlight (search logic in `ux/spotlight` is reused as is) | `gui/impl/jello/ingame/SpotlightScreen`, `buttons/SpotlightDialog` | L |
 | 31 | Now Playing | `gui/impl/jello/ux/music/NowPlayingScreen` | M |
-| 32 | Welcome tour and empty states | `gui/impl/jello/ux/tour/*`, `ux/UxRender` | M |
+| 32 | Empty states (the welcome tour moved to the welcome lane: `welcome/*` on UI 6; the 5.x tour is deleted) | `gui/impl/jello/ux/tour/EmptyState`, `ux/UxRender` | S |
 | 33 | Container overlays: Shulker info, chest-contents cards, container search bar, item highlight, held-item preview, preview tooltips | `module/impl/gui/jello/ShulkerInfo`, `containersearch/ChestCard`, `SearchBar`, `preview/ItemHighlightRenderer`, `HeldPreviewHud`, `JelloTooltip`, `PreviewPanel` | L |
 | 34 | Peek screen and `.inventory` equipment screen | `preview/PeekScreen`, `command/impl/EquipmentScreen` | M |
 

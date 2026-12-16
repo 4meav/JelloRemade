@@ -1,0 +1,387 @@
+package com.mentalfrostbyte.jello.welcome;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.DevRuns;
+import com.mentalfrostbyte.jello.hud.HudLayoutStore;
+import com.mojang.logging.LogUtils;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/**
+ * A Jello 5.1 setup left in another game folder. The old client kept {@code sigma5/} in the folder it ran in, usually
+ * {@code .minecraft}; Jello Remade keeps the same folder, but the launcher gives every profile a game folder of its own, so
+ * a fresh profile does not see it.
+ *
+ * <p>Only the files named here are read: {@code sigma5/config.json} (modules, binds, friends, profile name),
+ * {@code sigma5/profiles/*.profile}, {@code sigma5/hud.json} and {@code jello/maps/<world>/waypoints.json}. Account files
+ * are never opened, and nothing in the old folder is written.
+ */
+final class SetupImport {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    /** What can come along, in the order of the board. */
+    enum Item {
+        MODULES("Modules and settings"),
+        BINDS("Key binds"),
+        HUD("HUD layout"),
+        WAYPOINTS("Waypoints"),
+        FRIENDS("Friends list");
+
+        final String label;
+
+        Item(String label) {
+            this.label = label;
+        }
+    }
+
+    /** What a setup holds; {@code root} is its game folder. */
+    record Found(Path root, String lastUsed, int modules, List<String> profiles, int binds, boolean clickGuiBind,
+                 boolean hud, int waypoints, int worlds, int friends) {
+        Set<Item> items() {
+            Set<Item> items = EnumSet.noneOf(Item.class);
+            if (this.modules > 0 || !this.profiles.isEmpty()) {
+                items.add(Item.MODULES);
+            }
+
+            if (this.binds > 0) {
+                items.add(Item.BINDS);
+            }
+
+            if (this.hud) {
+                items.add(Item.HUD);
+            }
+
+            if (this.waypoints > 0) {
+                items.add(Item.WAYPOINTS);
+            }
+
+            if (this.friends > 0) {
+                items.add(Item.FRIENDS);
+            }
+
+            return items;
+        }
+
+        String describe(Item item) {
+            return switch (item) {
+                case MODULES -> plural(this.modules, "module") + " and their settings"
+                        + (this.profiles.isEmpty() ? "." : ", across " + plural(this.profiles.size(), "profile") + ": "
+                        + String.join(", ", this.profiles) + ".");
+                case BINDS -> plural(this.binds, "key bind")
+                        + (this.clickGuiBind ? ", including your ClickGUI key." : ".");
+                case HUD -> "Your HUD positions, sizes and text, exactly where you left them.";
+                case WAYPOINTS -> plural(this.waypoints, "waypoint") + " from " + plural(this.worlds, "world")
+                        + ". They show up on the Atlas map.";
+                case FRIENDS -> plural(this.friends, "name")
+                        + ", kept on this PC as a local list. Nobody is contacted.";
+            };
+        }
+    }
+
+    private SetupImport() {
+    }
+
+    /**
+     * The older setup to offer, or null. {@code -Djello.welcome.setupDir} names a folder to look in (the only way in an
+     * automated run); else it is the default Minecraft folder, when the game is not running in it.
+     */
+    static @Nullable Found find() {
+        String explicit = System.getProperty("jello.welcome.setupDir");
+        Path root;
+        if (explicit != null && !explicit.isBlank()) {
+            root = Path.of(explicit.trim());
+        } else if (DevRuns.automated()) {
+            return null;
+        } else {
+            root = defaultMinecraftDir();
+        }
+
+        return root == null || isGameDir(root) ? null : scan(root);
+    }
+
+    /** What this game folder holds already (an update keeps it in place). */
+    static @Nullable Found current() {
+        return scan(FabricLoader.getInstance().getGameDir());
+    }
+
+    private static @Nullable Path defaultMinecraftDir() {
+        String home = System.getProperty("user.home");
+        String data = System.getenv("APPDATA");
+        return switch (Util.getPlatform()) {
+            case WINDOWS -> data == null ? null : Path.of(data, ".minecraft");
+            case OSX -> Path.of(home, "Library", "Application Support", "minecraft");
+            default -> Path.of(home, ".minecraft");
+        };
+    }
+
+    private static boolean isGameDir(Path root) {
+        try {
+            return Files.isDirectory(root) && Files.isSameFile(root, FabricLoader.getInstance().getGameDir());
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    static @Nullable Found scan(Path root) {
+        Path dir = root.resolve("sigma5");
+        Path configFile = dir.resolve("config.json");
+        JsonObject config = read(configFile);
+        if (config == null) {
+            return null;
+        }
+
+        List<String> profiles = new ArrayList<>();
+        int modules = size(config.get("mods"));
+        String active = string(config, "profile");
+        Path profileDir = dir.resolve("profiles");
+        if (Files.isDirectory(profileDir)) {
+            try (Stream<Path> files = Files.list(profileDir)) {
+                for (Path file : files.filter(f -> f.getFileName().toString().endsWith(".profile")).sorted().toList()) {
+                    String name = file.getFileName().toString();
+                    name = name.substring(0, name.length() - ".profile".length());
+                    profiles.add(name);
+                    if (name.equalsIgnoreCase(active)) {
+                        JsonObject profile = read(file);
+                        JsonElement mods = profile == null ? null : profile.get("modConfig");
+                        if (mods != null && mods.isJsonObject()) {
+                            modules = Math.max(modules, size(mods.getAsJsonObject().get("mods")));
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                LOGGER.warn("Welcome: could not list {}", profileDir, e);
+            }
+        }
+
+        JsonElement binds = config.get("keybinds");
+        int bindCount = size(binds);
+        boolean clickGui = binds != null && binds.toString().contains("Click GUI");
+
+        int[] waypoints = new int[2];
+        for (Path file : waypointFiles(root)) {
+            JsonObject parsed = read(file);
+            int count = parsed == null ? 0 : size(parsed.get("waypoints"));
+            waypoints[0] += count;
+            waypoints[1] += count > 0 ? 1 : 0;
+        }
+
+        return new Found(root, lastUsed(configFile), modules, profiles, bindCount, clickGui,
+                Files.isRegularFile(dir.resolve(HudLayoutStore.FILE)), waypoints[0], waypoints[1],
+                size(config.get("friends")));
+    }
+
+    /**
+     * Copies the chosen parts of {@code found} into this game folder and loads them. The old folder is only read. Returns
+     * the parts that came over.
+     */
+    static Set<Item> apply(Found found, Set<Item> chosen) {
+        Set<Item> done = EnumSet.noneOf(Item.class);
+        Client client = Client.getInstance();
+        Path from = found.root().resolve("sigma5");
+        Path to = client.file.toPath();
+        JsonObject old = read(from.resolve("config.json"));
+        if (old == null || client.moduleManager == null) {
+            return done;
+        }
+
+        // what is not chosen must be in the config as it is now, or the reload below would lose it
+        client.saveClientData();
+        JsonObject config = client.config;
+
+        if (chosen.contains(Item.MODULES)) {
+            try {
+                Path source = from.resolve("profiles");
+                if (Files.isDirectory(source)) {
+                    Path target = Files.createDirectories(to.resolve("profiles"));
+                    try (Stream<Path> files = Files.list(source)) {
+                        for (Path file : files.filter(f -> f.getFileName().toString().endsWith(".profile")).toList()) {
+                            Files.copy(file, target.resolve(file.getFileName().toString()),
+                                    StandardCopyOption.REPLACE_EXISTING);
+                        }
+                    }
+                }
+
+                for (String key : new String[]{"profile", "mods"}) {
+                    if (old.has(key)) {
+                        config.add(key, old.get(key));
+                    } else {
+                        config.remove(key);
+                    }
+                }
+
+                done.add(Item.MODULES);
+            } catch (IOException e) {
+                LOGGER.warn("Welcome: could not copy the old profiles", e);
+            }
+        }
+
+        if (chosen.contains(Item.BINDS) && old.has("keybinds")) {
+            config.add("keybinds", old.get("keybinds"));
+            done.add(Item.BINDS);
+        }
+
+        if (chosen.contains(Item.FRIENDS)) {
+            for (String key : new String[]{"friends", "enemies"}) {
+                merge(config, old, key);
+            }
+
+            client.friendManager.loadFrom(config);
+            done.add(Item.FRIENDS);
+        }
+
+        if (done.contains(Item.MODULES) || done.contains(Item.BINDS)) {
+            client.moduleManager.loadProfileFromJSON(config, false);
+        }
+
+        if (chosen.contains(Item.HUD)) {
+            try {
+                Files.copy(from.resolve(HudLayoutStore.FILE), to.resolve(HudLayoutStore.FILE),
+                        StandardCopyOption.REPLACE_EXISTING);
+                HudLayoutStore.load();
+                done.add(Item.HUD);
+            } catch (IOException e) {
+                LOGGER.warn("Welcome: could not copy the old HUD layout", e);
+            }
+        }
+
+        if (chosen.contains(Item.WAYPOINTS)) {
+            Path maps = found.root().resolve("jello").resolve("maps");
+            Path target = FabricLoader.getInstance().getGameDir().resolve("jello").resolve("maps");
+            boolean all = true;
+            for (Path file : waypointFiles(found.root())) {
+                Path copy = target.resolve(maps.relativize(file));
+                try {
+                    if (!Files.exists(copy)) {
+                        Files.createDirectories(copy.getParent());
+                        Files.copy(file, copy);
+                    }
+                } catch (IOException e) {
+                    all = false;
+                    LOGGER.warn("Welcome: could not copy waypoints", e);
+                }
+            }
+
+            if (all) {
+                done.add(Item.WAYPOINTS);
+            }
+        }
+
+        client.saveClientData();
+        return done;
+    }
+
+    /** {@code jello/maps/<local or server>/<world>/waypoints.json}, the old client's waypoint files. */
+    private static List<Path> waypointFiles(Path root) {
+        List<Path> found = new ArrayList<>();
+        Path maps = root.resolve("jello").resolve("maps");
+        if (!Files.isDirectory(maps)) {
+            return found;
+        }
+
+        try {
+            Files.walkFileTree(maps, EnumSet.noneOf(java.nio.file.FileVisitOption.class), 4, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
+                    if (attributes.isRegularFile() && file.getFileName().toString().equals("waypoints.json")) {
+                        found.add(file);
+                    }
+
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException exc) {
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (IOException e) {
+            LOGGER.warn("Welcome: could not read {}", maps, e);
+        }
+
+        return found;
+    }
+
+    private static void merge(JsonObject config, JsonObject old, String key) {
+        JsonElement theirs = old.get(key);
+        if (theirs == null || !theirs.isJsonArray()) {
+            return;
+        }
+
+        JsonElement ours = config.get(key);
+        JsonArray merged = ours != null && ours.isJsonArray() ? ours.getAsJsonArray().deepCopy() : new JsonArray();
+        for (JsonElement name : theirs.getAsJsonArray()) {
+            if (!merged.contains(name)) {
+                merged.add(name);
+            }
+        }
+
+        config.add(key, merged);
+    }
+
+    private static @Nullable JsonObject read(Path file) {
+        if (!Files.isRegularFile(file)) {
+            return null;
+        }
+
+        try {
+            JsonElement parsed = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+            return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static int size(@Nullable JsonElement element) {
+        if (element == null) {
+            return 0;
+        }
+
+        if (element.isJsonArray()) {
+            return element.getAsJsonArray().size();
+        }
+
+        return element.isJsonObject() ? element.getAsJsonObject().size() : 0;
+    }
+
+    private static String string(JsonObject object, String key) {
+        JsonElement element = object.get(key);
+        return element != null && element.isJsonPrimitive() ? element.getAsString() : "";
+    }
+
+    private static String lastUsed(Path file) {
+        try {
+            Instant at = Files.getLastModifiedTime(file).toInstant();
+            return DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).format(at.atZone(ZoneId.systemDefault()));
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    static String plural(int count, String word) {
+        return count + " " + word + (count == 1 ? "" : "s");
+    }
+}

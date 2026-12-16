@@ -83,3 +83,7 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Atlas party map: the "pinged here" label can sit over the pinger's own head label.
 ## Jello Atlas HUD (after merging claude/j6-atlas-hud-091f41)
 - [ ] Remove the unsubscribed old drawing in MiniMap, Compass, Waypoints and Beacons (BeaconWorld/BeaconHud); M3BeaconsCheck still expects the old Beacons tags and card.
+
+## Jello 6 welcome tour (branch claude/j6-welcome-a1ac63)
+- [ ] Not checked by hand: a real fresh install through the launcher, Join with a real Microsoft sign-in, the import from a real 5.1 folder.
+- [ ] Jello settings has no Look, Network or Replay pages; the tour points to Jello Options, the launcher and Studio instead. Change the copy if those pages are added.
