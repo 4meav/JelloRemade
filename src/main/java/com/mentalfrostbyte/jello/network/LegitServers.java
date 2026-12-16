@@ -100,7 +100,7 @@ public final class LegitServers {
         map.add(host(address), o);
     }
 
-    /** Every server decided so far, the newest first. */
+    /** Every server decided so far, allowed first, then off, then locked by rules. */
     public static List<Entry> all() {
         JsonObject map = map();
         List<Entry> out = new ArrayList<>();
@@ -112,7 +112,9 @@ public final class LegitServers {
             }
         }
 
-        out.sort(Comparator.comparingLong(Entry::at).reversed());
+        // allowed first, then turned off or not now, then the ones a server's rules lock; newest first in each
+        out.sort(Comparator.comparingInt((Entry e) -> e.allowed() ? 0 : e.how() == How.RULES ? 2 : 1)
+                .thenComparing(Comparator.comparingLong(Entry::at).reversed()));
         return out;
     }
 

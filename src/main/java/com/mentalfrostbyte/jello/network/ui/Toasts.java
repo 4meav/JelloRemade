@@ -142,6 +142,14 @@ public final class Toasts {
                 .seconds(4.0F));
     }
 
+    /** Takes down the "Share party positions here?" card once the server is decided elsewhere. */
+    public static void closeAsk(String address) {
+        Ui6Toast toast = LIVE.remove("legit:" + LegitServers.host(address));
+        if (toast != null) {
+            Ui6Toasts.dismiss(toast);
+        }
+    }
+
     public static void clear() {
         LIVE.values().forEach(Ui6Toasts::dismiss);
         LIVE.clear();

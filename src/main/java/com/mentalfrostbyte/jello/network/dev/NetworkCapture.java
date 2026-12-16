@@ -22,6 +22,7 @@ import com.mentalfrostbyte.jello.network.ui.FriendsScreen;
 import com.mentalfrostbyte.jello.network.ui.OrbitHubScreen;
 import net.minecraft.client.gui.screens.Screen;
 import com.mentalfrostbyte.jello.network.ui.ProfileScreen;
+import com.mentalfrostbyte.jello.network.ui.Toasts;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
 import net.minecraft.client.Minecraft;
@@ -118,6 +119,7 @@ public final class NetworkCapture {
                     case "allow" -> {
                         if (here != null) {
                             LegitServers.set(here.address(), true, LegitServers.How.SWITCH);
+                            Toasts.closeAsk(here.address());
                         }
                     }
                     case "sample" -> {

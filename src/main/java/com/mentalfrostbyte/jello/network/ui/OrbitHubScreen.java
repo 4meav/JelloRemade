@@ -988,6 +988,7 @@ public class OrbitHubScreen extends NetScreen {
                     !locked, x, top);
             if (!locked && on != entry.allowed()) {
                 LegitServers.set(entry.host(), on, LegitServers.How.SWITCH);
+                Toasts.closeAsk(entry.host());
             }
 
             top += 54.7F;

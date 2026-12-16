@@ -919,11 +919,12 @@ public final class NetworkClient {
 
     /**
      * How far away another player is in blocks: from their entity when it is loaded, else from the position their party
-     * shares on this server and dimension. Null when unknown.
+     * shares on this server and dimension. Null when unknown, and in Jello Legit where positions are off.
      */
     public @Nullable Double distanceTo(UUID uuid) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || isMe(uuid)) {
+        // Jello Legit on a server not allowed yet: no distances at all, as with no positions
+        if (mc.player == null || mc.level == null || isMe(uuid) || legitPositionsOff()) {
             return null;
         }
 

@@ -598,6 +598,7 @@ public final class FriendsScreen extends NetScreen {
                 c.pop();
             } else if (Ui6Controls.toggle(kit(), "settings.legit", allowed, x + 242.0F, row + 8.0F) != allowed) {
                 LegitServers.set(server.address(), !allowed, LegitServers.How.SWITCH);
+                Toasts.closeAsk(server.address());
             }
 
             row += 62.0F;

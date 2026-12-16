@@ -516,11 +516,15 @@ public final class PartyHud implements HudColumn.Member {
         float line = rowsEnd + 3.5F;
         c.rect(x + 10.0F, line, w - 20.0F, 1.0F, NetStyle.onDark(0.16F));
         float middle = rowsEnd + 19.0F;
-        NetIcons.LOCK.draw(c, x + 11.0F, middle - 6.0F, 12.0F, NetStyle.onDark(0.6F));
-        NetStyle.line(c, NetStyle.body(), "Positions off on this server", x + 30.0F, middle, 12.0F, NetStyle.onDark(0.72F));
+        NetIcons.LOCK.draw(c, x + 12.0F, middle - 5.0F, 10.0F, NetStyle.onDark(0.6F));
         String key = NetworkEntry.friendsKeyLabel();
+        float kw = key.isEmpty() ? 0.0F : Math.max(16.0F, NetStyle.width(c, NetStyle.medium(), key, 11.0F) + 8.0F);
+        // Jello 5's font is wider: smaller, so it stays clear of the key
+        String text = "Positions off on this server";
+        float room = w - 10.0F - kw - 6.0F - 29.0F;
+        float size = Math.min(11.0F, 11.0F * room / Math.max(1.0F, NetStyle.width(c, NetStyle.body(), text, 11.0F)));
+        NetStyle.line(c, NetStyle.body(), text, x + 29.0F, middle, size, NetStyle.onDark(0.72F));
         if (!key.isEmpty()) {
-            float kw = Math.max(16.0F, NetStyle.width(c, NetStyle.medium(), key, 11.0F) + 8.0F);
             float kx = x + w - 10.0F - kw;
             c.roundRect(kx, middle - 8.0F, kw, 16.0F, Math.min(4.0F, NetStyle.toastRadius() * 0.3F), NetStyle.onDark(0.16F));
             NetStyle.line(c, NetStyle.medium(), key, kx + kw / 2.0F, middle, 11.0F, NetStyle.onDark(0.9F),
