@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.preview;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
@@ -12,13 +11,16 @@ import net.minecraft.world.item.ItemStack;
 import org.newdawn.slick.TrueTypeFont;
 
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * The Jello preview panel. Its look is the old client's ShulkerInfo container panel: the dark "floating" panel
- * ({@code RenderUtil.method11467}, DEEP_TEAL at 94 %), the name in Light 25 at 80 %, items at vanilla size and stack
+ * (DEEP_TEAL at 94 %), the name in Light 25 at 80 %, items at vanilla size and stack
  * counts in a Light font over the soft {@code shadow.png} blob. New here: the panel and the slot cells take a tint
  * (the shulker's dye colour), slots keep their container positions (9x3) and an optional note sits on the title
  * row ("5m ago").
+ * <p>
+ * Drawn on UI 6 ({@link GuiUx}), so it follows the style: SF, a rounder card and rounder cells in Jello 6.
  * <p>
  * Everything is in Sigma units (window pixels). Three passes keep the layering right in the 26.x GUI render state:
  * panel and cells (a Sigma frame), items (vanilla), counts (a Sigma frame); see {@link GuiItems}.
@@ -80,9 +82,9 @@ public final class PreviewPanel {
             bodyHeight = gridHeight(content.rows());
         }
 
-        float titleWidth = ResourceRegistry.JelloLightFont25.getWidth(content.title());
+        float titleWidth = GuiUx.width(ResourceRegistry.JelloLightFont25, content.title());
         if (content.subtitle() != null) {
-            titleWidth += 16 + ResourceRegistry.JelloLightFont14.getWidth(content.subtitle());
+            titleWidth += 16 + GuiUx.width(ResourceRegistry.JelloLightFont14, content.subtitle());
         }
 
         return new Size(Math.max(bodyWidth, Math.min(titleWidth, bodyWidth + 120)) + PAD * 2, bodyHeight + titleHeight() + PAD * 2);
@@ -101,18 +103,17 @@ public final class PreviewPanel {
         float titleWidth = size.width() - PAD * 2;
         SigmaFrame.begin(graphics, false);
         try {
-            GL11.glAlphaFunc(GL11.GL_ALWAYS, 0.0F);
-            RenderUtil.method11467(Math.round(x), Math.round(y), Math.round(size.width()), Math.round(size.height()),
+            GuiUx.floatingPanel(Math.round(x), Math.round(y), Math.round(size.width()), Math.round(size.height()),
                     RenderUtil2.applyAlpha(panel, 0.94F * alpha));
             String subtitle = content.subtitle();
             if (subtitle != null) {
-                int subtitleWidth = ResourceRegistry.JelloLightFont14.getWidth(subtitle);
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x + size.width() - PAD - subtitleWidth, y + PAD + 5, subtitle,
+                int subtitleWidth = GuiUx.width(ResourceRegistry.JelloLightFont14, subtitle);
+                GuiUx.text(ResourceRegistry.JelloLightFont14, x + size.width() - PAD - subtitleWidth, y + PAD + 5, subtitle,
                         RenderUtil2.applyAlpha(LIGHT, 0.5F * alpha));
                 titleWidth -= subtitleWidth + 16;
             }
 
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont25, x + PAD, y + PAD - 3,
+            GuiUx.text(ResourceRegistry.JelloLightFont25, x + PAD, y + PAD - 3,
                     fit(ResourceRegistry.JelloLightFont25, content.title(), (int) titleWidth), RenderUtil2.applyAlpha(LIGHT, 0.8F * alpha));
         } finally {
             SigmaFrame.end();
@@ -146,7 +147,8 @@ public final class PreviewPanel {
         SigmaFrame.begin(graphics, false);
         try {
             for (int i = 0; i < slots.size(); i++) {
-                RenderUtil.drawRoundedButton(cellX(x, i, columns), cellY(y, i, columns), cell, cell, 3.0F, i == hovered ? hoveredColor : cellColor);
+                GuiUx.round(cellX(x, i, columns), cellY(y, i, columns), cell, cell, GuiUx.six() ? GuiUx.radius("checkbox") : 3.0F,
+                        i == hovered ? hoveredColor : cellColor);
             }
         } finally {
             SigmaFrame.end();
@@ -162,7 +164,6 @@ public final class PreviewPanel {
         float fontSize = item >= 28.0F ? 20.0F : item >= 22.0F ? 18.0F : 14.0F;
         SigmaFrame.begin(graphics, false);
         try {
-            GL11.glAlphaFunc(GL11.GL_ALWAYS, 0.0F);
             for (int i = 0; i < slots.size(); i++) {
                 ItemStack stack = slots.get(i);
                 if (stack.getCount() <= 1) {
@@ -170,16 +171,16 @@ public final class PreviewPanel {
                 }
 
                 String count = String.valueOf(stack.getCount());
-                int width = font.getWidth(count);
+                int width = GuiUx.width(font, count);
                 float textX = cellX(x, i, columns) + INSET + item - width + 1.0F;
                 float textY = cellY(y, i, columns) + INSET + item - fontSize * 0.9F + 1.0F;
                 if (countShadow) {
                     float scale = fontSize / 20.0F;
-                    RenderUtil.drawImage(textX - 17.0F * scale - width / 4.0F, textY - 6.0F * scale, 40.0F * scale + width, 40.0F * scale,
-                            Resources.shadowPNG, RenderUtil2.applyAlpha(LIGHT, 0.7F * alpha), false);
+                    GuiUx.image(textX - 17.0F * scale - width / 4.0F, textY - 6.0F * scale, 40.0F * scale + width, 40.0F * scale,
+                            Resources.shadowPNG, RenderUtil2.applyAlpha(LIGHT, 0.7F * alpha));
                 }
 
-                RenderUtil.drawString(font, textX, textY, count, RenderUtil2.applyAlpha(countColor, alpha));
+                GuiUx.text(font, textX, textY, count, RenderUtil2.applyAlpha(countColor, alpha));
             }
         } finally {
             SigmaFrame.end();
@@ -196,12 +197,12 @@ public final class PreviewPanel {
 
     /** Cuts text to fit {@code maxWidth}, ending in an ellipsis. */
     public static String fit(TrueTypeFont font, String text, int maxWidth) {
-        if (font.getWidth(text) <= maxWidth) {
+        if (GuiUx.width(font, text) <= maxWidth) {
             return text;
         }
 
         String cut = text;
-        while (!cut.isEmpty() && font.getWidth(cut + "...") > maxWidth) {
+        while (!cut.isEmpty() && GuiUx.width(font, cut + "...") > maxWidth) {
             cut = cut.substring(0, cut.length() - 1);
         }
         return cut + "...";

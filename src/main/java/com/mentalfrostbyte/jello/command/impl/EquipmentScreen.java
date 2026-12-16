@@ -1,12 +1,10 @@
 package com.mentalfrostbyte.jello.command.impl;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.preview.GuiItems;
 import com.mentalfrostbyte.jello.preview.PreviewPanel;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -19,6 +17,8 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
 /**
  * {@code .inventory}'s read-only view of another player's visible equipment, Jello-styled like lane PREVIEW's
@@ -138,6 +138,16 @@ public class EquipmentScreen extends Screen {
         return null;
     }
 
+    /** The target as it stands in the world (its own turn), feet at (x, y), {@code scale} window pixels per block. */
+    private void drawModel(float x, float y, float scale) {
+        EntityRenderState state = this.minecraft.getEntityRenderDispatcher().getRenderer(this.target).createRenderState(this.target, 1.0F);
+        float blocks = this.target.getBbHeight();
+        // the canvas fits an entity this tall into a box 1.1 times as high, its feet a little under the box's middle
+        float box = blocks * 1.1F * scale;
+        float middle = y - (blocks * 0.5F + 0.0625F) * scale;
+        GuiUx.draw(c -> c.model(state, blocks, x - box / 2.0F, middle - box / 2.0F, box, box));
+    }
+
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         boolean loaded = this.targetLoaded();
@@ -154,20 +164,20 @@ public class EquipmentScreen extends Screen {
 
         SigmaFrame.begin(graphics, false);
         try {
-            GL11.glAlphaFunc(GL11.GL_ALWAYS, 0.0F);
-            RenderUtil.drawRoundedRect(0.0F, 0.0F, (float) SigmaFrame.getWindowWidth(), (float) SigmaFrame.getWindowHeight(),
+            GuiUx.rect(0.0F, 0.0F, (float) SigmaFrame.getWindowWidth(), (float) SigmaFrame.getWindowHeight(),
                     RenderUtil2.applyAlpha(DARK, 0.25F));
-            RenderUtil.drawRoundedRect(this.cardX + 7, this.cardY + 7, this.cardWidth - 14, this.cardHeight - 14, 20.0F, 0.9F);
-            RenderUtil.drawRoundedRect(this.cardX, this.cardY, this.cardWidth, this.cardHeight, 14.0F, RenderUtil2.applyAlpha(LIGHT, 0.95F));
-            RenderUtil.drawString(ResourceRegistry.JelloMediumFont40, this.cardX, this.cardY - 56.0F,
+            GuiUx.shadow(this.cardX + 7, this.cardY + 7, this.cardWidth - 14, this.cardHeight - 14, 20.0F, 0.9F);
+            GuiUx.round(this.cardX, this.cardY, this.cardWidth, this.cardHeight, GuiUx.six() ? GuiUx.radius("surface") : 14.0F,
+                    RenderUtil2.applyAlpha(LIGHT, 0.95F));
+            GuiUx.text(ResourceRegistry.JelloMediumFont40, this.cardX, this.cardY - 56.0F,
                     PreviewPanel.fit(ResourceRegistry.JelloMediumFont40, this.title.getString(), (int) Math.max(this.cardWidth, 320)), LIGHT);
-            int noteWidth = ResourceRegistry.JelloLightFont24.getWidth(note);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont24, this.cardX + (this.cardWidth - noteWidth) / 2.0F,
+            int noteWidth = GuiUx.width(ResourceRegistry.JelloLightFont24, note);
+            GuiUx.text(ResourceRegistry.JelloLightFont24, this.cardX + (this.cardWidth - noteWidth) / 2.0F,
                     this.cardY + this.cardHeight + 14.0F, note, RenderUtil2.applyAlpha(LIGHT, 0.6F));
             if (loaded) {
                 float gridHeight = PreviewPanel.gridHeight(ARMOUR.length);
-                RenderUtil.drawEntityOnScreen(Math.round(this.cardX + CARD_PAD + this.modelWidth / 2.0F), Math.round(this.gridY() + gridHeight),
-                        Math.round(gridHeight * 0.48F), this.target);
+                this.drawModel(Math.round(this.cardX + CARD_PAD + this.modelWidth / 2.0F), Math.round(this.gridY() + gridHeight),
+                        Math.round(gridHeight * 0.48F));
             }
         } finally {
             SigmaFrame.end();

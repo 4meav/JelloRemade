@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 
 import java.util.Date;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Class4253 extends Element {
    public float field20623;
@@ -62,14 +63,14 @@ public class Class4253 extends Element {
       }
 
       RenderUtil.startScissor(this.xA, this.yA, this.xA + this.widthA, this.yA + this.heightA, true);
-      RenderUtil.drawString(
+      GuiUx.text(
          ResourceRegistry.RegularFont20,
          (float)(this.xA + 25),
          (float)this.yA + (float)this.heightA / 2.0F - 17.5F,
          this.field20624.method21596(),
          RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.6F * partialTicks)
       );
-      RenderUtil.drawString(
+      GuiUx.text(
          ResourceRegistry.JelloLightFont12,
          (float)(this.xA + 25),
          (float)this.yA + (float)this.heightA / 2.0F + 7.5F,

@@ -1,10 +1,8 @@
 package com.mentalfrostbyte.jello.preview;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -20,6 +18,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Read-only look inside a container item (shulker box), Jello-styled: the Baritone/Maps card recipe (DEEP_TEAL 25 %
@@ -143,16 +142,16 @@ public class PeekScreen extends Screen {
         String note = "Read only, " + stacks + (stacks == 1 ? " stack" : " stacks");
         SigmaFrame.begin(graphics, false);
         try {
-            GL11.glAlphaFunc(GL11.GL_ALWAYS, 0.0F);
-            RenderUtil.drawRoundedRect(0.0F, 0.0F, (float) SigmaFrame.getWindowWidth(), (float) SigmaFrame.getWindowHeight(),
+            GuiUx.rect(0.0F, 0.0F, (float) SigmaFrame.getWindowWidth(), (float) SigmaFrame.getWindowHeight(),
                     RenderUtil2.applyAlpha(DARK, 0.25F));
-            RenderUtil.drawRoundedRect(this.cardX + 7, this.cardY + 7, this.cardWidth - 14, this.cardHeight - 14, 20.0F, 0.9F);
-            RenderUtil.drawRoundedRect(this.cardX, this.cardY, this.cardWidth, this.cardHeight, 14.0F, RenderUtil2.applyAlpha(LIGHT, 0.95F));
+            GuiUx.shadow(this.cardX + 7, this.cardY + 7, this.cardWidth - 14, this.cardHeight - 14, 20.0F, 0.9F);
+            GuiUx.round(this.cardX, this.cardY, this.cardWidth, this.cardHeight, GuiUx.six() ? GuiUx.radius("surface") : 14.0F,
+                    RenderUtil2.applyAlpha(LIGHT, 0.95F));
             // Title above the card, the note centred under it (a title-row note left long names no room).
-            RenderUtil.drawString(ResourceRegistry.JelloMediumFont40, this.cardX, this.cardY - 56.0F,
+            GuiUx.text(ResourceRegistry.JelloMediumFont40, this.cardX, this.cardY - 56.0F,
                     PreviewPanel.fit(ResourceRegistry.JelloMediumFont40, this.title.getString(), (int) this.cardWidth), LIGHT);
-            int noteWidth = ResourceRegistry.JelloLightFont24.getWidth(note);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont24, this.cardX + (this.cardWidth - noteWidth) / 2.0F,
+            int noteWidth = GuiUx.width(ResourceRegistry.JelloLightFont24, note);
+            GuiUx.text(ResourceRegistry.JelloLightFont24, this.cardX + (this.cardWidth - noteWidth) / 2.0F,
                     this.cardY + this.cardHeight + 14.0F, note, RenderUtil2.applyAlpha(LIGHT, 0.6F));
         } finally {
             SigmaFrame.end();

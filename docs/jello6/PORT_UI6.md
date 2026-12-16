@@ -2,8 +2,9 @@
 
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
-**Status: P1 to P4 ported (2026-12-15).** Rows 1-28 draw on UI 6 and follow the Jello 5 / Jello 6 switch, and so does row 30
-(Spotlight), ported by the j6-spotlight lane. P5-P8 still use the old renderer. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
+**Status: P1 to P5 ported (2026-12-15).** Rows 1-34 draw on UI 6 and follow the Jello 5 / Jello 6 switch (row 30,
+Spotlight, ported by the j6-spotlight lane). P6-P8 still use the old renderer, except where they call the shared widgets
+(`gui/ui6`) or the UX drawing kit (`ux/UxRender`): those parts already draw on UI 6. Shots of each, at 1080p: `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
 
 Paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 
@@ -44,6 +45,15 @@ elements, notifications), plus `EventRender2DCustom` / `EventRender2D` listeners
   and `floatingPanel` (the old notification boxes / glass card). `JelloHudElement` opens the frame for its subclasses.
 - `compat/gl`: `SigmaFrame.graphics()/flush()/transform()` and `GuiBridge.view(textureId)` are the only additions.
   They go when the last old drawing does.
+
+## The UX drawing kit (`gui/impl/jello/ux/UxRender`)
+
+Some 50 files draw with `UxRender`, so the kit itself was moved: its shapes, text and icons are now `HudUx` calls, one
+canvas per call (or the surrounding `HudUx.frame`'s). Line heights are still the old fonts'; widths are the UI 6 face's.
+`panel` is the white card in Jello 5 and frosted glass in Jello 6. World-pass lines stay on `compat/gl` (row 48). A call
+under a compat frame keeps its move and uniform scale but **not its rotation** (the UI 6 canvas cannot turn a drawing):
+turn the points instead. Its arc has round ends, so a thick slice is `UxRender.sector` (the emote wheel). Likewise only scissor rectangles clip UI 6 drawing:
+a stencil mask (`RenderUtil.initStencilBuffer`, the rounded corners of the Baritone cards and the waypoint list) does not.
 
 ## How Jello's widget screens draw on UI 6 (`gui/ui6`)
 
@@ -120,12 +130,12 @@ draws through `HudUx` in window pixels, the unit of the HUD it edits. The "HUD E
 
 | # | Item | Old files | Size |
 |---|---|---|---|
-| 29 | Keybind manager | `gui/impl/jello/ingame/KeyboardScreen`, `buttons/keybind/*` | L |
+| 29 | Keybind manager. **Ported**; in Jello 6 a bound key takes the accent | `gui/impl/jello/ingame/KeyboardScreen`, `buttons/keybind/*` | L |
 | 30 | Spotlight. **Ported** (2026-12-15, moved to the j6-spotlight lane): `ux/spotlight/ui6/Ui6SpotlightScreen` + `SpotlightPainter`; the old classes stay, unused. It draws in window pixels (`density()`), so it keeps the old size at every resolution and GUI scale, unlike the other ported screens (open point 1) | `gui/impl/jello/ingame/SpotlightScreen`, `buttons/SpotlightDialog` | L |
-| 31 | Now Playing | `gui/impl/jello/ux/music/NowPlayingScreen` | M |
-| 32 | Empty states (the welcome tour moved to the welcome lane: `welcome/*` on UI 6; the 5.x tour is deleted) | `gui/impl/jello/ux/tour/EmptyState`, `ux/UxRender` | S |
-| 33 | Container overlays: Shulker info, chest-contents cards, container search bar, item highlight, held-item preview, preview tooltips | `module/impl/gui/jello/ShulkerInfo`, `containersearch/ChestCard`, `SearchBar`, `preview/ItemHighlightRenderer`, `HeldPreviewHud`, `JelloTooltip`, `PreviewPanel` | L |
-| 34 | Peek screen and `.inventory` equipment screen | `preview/PeekScreen`, `command/impl/EquipmentScreen` | M |
+| 31 | Now Playing. **Ported**; a frosted card and a rounded cover in Jello 6 | `gui/impl/jello/ux/music/NowPlayingScreen` | M |
+| 32 | Empty states (the welcome tour moved to the welcome lane: `welcome/*` on UI 6; the 5.x tour is deleted). **Ported**: the whole kit converted in place | `gui/impl/jello/ux/tour/EmptyState`, `ux/UxRender` | S |
+| 33 | Container overlays: Shulker info, chest-contents cards, container search bar, item highlight, held-item preview, preview tooltips. **Ported** in place | `module/impl/gui/jello/ShulkerInfo`, `containersearch/ChestCard`, `SearchBar`, `preview/ItemHighlightRenderer`, `HeldPreviewHud`, `JelloTooltip`, `PreviewPanel` | L |
+| 34 | Peek screen and `.inventory` equipment screen. **Ported** in place | `preview/PeekScreen`, `command/impl/EquipmentScreen` | M |
 
 ### P6. Menus
 
@@ -172,6 +182,12 @@ One capture scenario per group in `tests/visual/scenarios/`, for shooting the sa
 | `ui6port-misc.txt` | 20-22 |
 | `ui6port-editor.txt` | 23 |
 | `ui6port-clickgui.txt` | 24-27, 28 (snow) |
+| `ui6port-screens.txt` | screens that share the widgets or the kit (Classic, Baritone, schematics, skins, multiplayer, settings) |
+| `ui6port-p5.txt` | 29, 31, 32 |
+| `ui6port-kit.txt` | later rows' screens that draw with the kit: Stats, screenshots, Quickplay, wardrobe, emote wheel, Maps |
+
+Rows 33 and 34 are shot by the preview check (`preview/dev/PreviewDevCheck`, env `SIGMA_PREVIEW_TEST`), which saves its
+pictures to `SIGMA_PREVIEW_TEST_OUT`.
 
 The music HUD and the Murderer card are filled with fixed test values (no server or network). The sky behind each
 shot is the harness backdrop. Clock, FPS, memory and playtime readouts differ from run to run.

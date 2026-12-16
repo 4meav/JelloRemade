@@ -69,6 +69,11 @@ import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import com.mentalfrostbyte.jello.command.impl.EquipmentScreen;
+import com.mentalfrostbyte.jello.containersearch.ChestCard;
+import com.mentalfrostbyte.jello.module.impl.gui.ChestContents;
+import com.mentalfrostbyte.jello.module.impl.gui.ContainerSearch;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.ShulkerInfo;
 
 /**
  * TODO(release-remove): lane PREVIEW's in-game check of InventoryPreview and ItemHighlight (pattern: M3DevCheck).
@@ -366,6 +371,34 @@ public final class PreviewDevCheck {
             mc.gui.setScreen(null);
             cmd("gamemode survival");
         }, null, 10, false);
+
+        // The other container overlays: the chest card, the search field, the Jello shulker panel and .inventory's screen.
+        // The chest is opened with both modules on, so that container memory records it for the card.
+        add("search field", () -> {
+            hoverX = -1;
+            enable(ContainerSearch.class);
+            enable(ChestContents.class);
+            openBlock(chestPos);
+        }, () -> mc.gui.screen() instanceof ContainerScreen && stepTicks > 12, 40, true);
+        add("close search chest", () -> mc.player.closeContainer(), null, 10, false);
+        add("chest card", () -> lookAt(Vec3.atCenterOf(chestPos)), () -> stepTicks > 30 && ChestCard.showingCard(), 80, true);
+        add("shulker panel", () -> {
+            Client.getInstance().getModule(InventoryPreview.class).setState(false);
+            enable(ShulkerInfo.class);
+            mc.gui.setScreen(new InventoryScreen(mc.player));
+            hoverInventorySlot(0);
+        }, () -> stepTicks > 12, 40, true);
+        // as after one notch of the scroll wheel: the first item is picked and its tooltip shows
+        add("shulker panel item", () -> Client.getInstance().getModule(ShulkerInfo.class).field23841 = 0,
+                () -> stepTicks > 8, 20, true);
+        add("close shulker panel", () -> mc.gui.setScreen(null), null, 4, false);
+        add("equipment screen", () -> {
+            cmd("item replace entity @s armor.head with diamond_helmet", "item replace entity @s armor.chest with elytra",
+                    "item replace entity @s armor.legs with iron_leggings", "item replace entity @s armor.feet with golden_boots",
+                    "item replace entity @s weapon.offhand with shield");
+            mc.gui.setScreen(new EquipmentScreen(mc.player));
+        }, () -> mc.gui.screen() instanceof EquipmentScreen && stepTicks > 15, 40, true);
+        add("close equipment screen", () -> mc.gui.setScreen(null), null, 4, false);
 
         add("end", () -> {
             hoverX = -1;

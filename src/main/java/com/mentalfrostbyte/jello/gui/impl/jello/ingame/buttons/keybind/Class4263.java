@@ -4,7 +4,7 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Class4263 extends Element {
    private static String[] field20677;
@@ -23,13 +23,13 @@ public class Class4263 extends Element {
 
    @Override
    public void draw(float partialTicks) {
-      RenderUtil.drawCircle(
+      GuiUx.circle(
          (float)(this.xA + this.widthA / 2),
          (float)(this.yA + this.heightA / 2),
          (float)this.widthA,
          RenderUtil2.applyAlpha(ClientColors.PALE_YELLOW.getColor(), (0.5F + this.field20678 * 0.3F + (!this.field20909 ? 0.0F : 0.2F)) * partialTicks)
       );
-      RenderUtil.drawRoundedRect2(
+      GuiUx.box(
          (float)(this.xA + (this.widthA - 10) / 2),
          (float)(this.yA + this.heightA / 2 - 1),
          10.0F,

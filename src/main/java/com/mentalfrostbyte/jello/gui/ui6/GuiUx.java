@@ -20,6 +20,9 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.world.item.ItemStack;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 
 /**
  * UI 6 drawing for Jello's widget tree (the ClickGUI and the screens built from the same elements). The widgets keep
@@ -46,7 +49,15 @@ public final class GuiUx {
 
     /** True in the Jello 6 style. */
     public static boolean six() {
-        return HudLook.six();
+        return HudLook.six() && !classic();
+    }
+
+    /**
+     * Whether the widgets are on a Classic screen. Classic is not Jello: it has one look in both styles, and fonts UI 6
+     * has no face for (the 1.16 pixel font, SF), so its text stays the old renderer's.
+     */
+    private static boolean classic() {
+        return Client.getInstance().clientMode == ClientMode.CLASSIC;
     }
 
     /** The accent, opaque: the old blue in Jello 5, the player's pick in Jello 6. */
@@ -157,6 +168,13 @@ public final class GuiUx {
         image(x + w - size, y, size, h, Resources.shadowLeftPNG, tint);
         image(x, y, w, size, Resources.shadowBottomPNG, tint);
         image(x, y + h - size, w, size, Resources.shadowTopPNG, tint);
+    }
+
+    public static void triangle(float x0, float y0, float x1, float y1, float x2, float y2, int color) {
+        if (invisible(color)) {
+            return;
+        }
+        draw(c -> c.triangle(x0, y0, x1, y1, x2, y2, 0.0F, color));
     }
 
     /** A colour per corner: top left, top right, bottom right, bottom left. */
@@ -317,6 +335,10 @@ public final class GuiUx {
         if (text == null || text.isEmpty() || invisible(color)) {
             return;
         }
+        if (classic()) {
+            RenderUtil.drawString(font, x, y, text, color, widthAdjust, heightAdjust, false);
+            return;
+        }
         float dx = switch (widthAdjust) {
             case NEGATE_AND_DIVIDE_BY_2 -> -width(font, text) / 2;
             case WIDTH_NEGATE -> -width(font, text);
@@ -337,6 +359,9 @@ public final class GuiUx {
     public static int width(TrueTypeFont font, String text) {
         if (text == null || text.isEmpty()) {
             return 0;
+        }
+        if (classic()) {
+            return font.getWidth(text);
         }
         Face face = face(font);
         return (int) Math.ceil(face(face).width(text, face.size(), HudLook.unit()) - 0.01F);
@@ -378,6 +403,8 @@ public final class GuiUx {
             map.put(ResourceRegistry.JelloMediumFont25, new Face(STRONG, 25));
             map.put(ResourceRegistry.JelloMediumFont40, new Face(STRONG, 40));
             map.put(ResourceRegistry.JelloMediumFont50, new Face(STRONG, 50));
+            // Helvetica regular has no UI 6 face; its one job here is to stand out from the light one
+            map.put(ResourceRegistry.RegularFont20, new Face(STRONG, 20));
             map.put(Resources.regular25, new Face(SF_REGULAR, 25));
             map.put(Resources.regular28, new Face(SF_REGULAR, 28));
             faces = map;

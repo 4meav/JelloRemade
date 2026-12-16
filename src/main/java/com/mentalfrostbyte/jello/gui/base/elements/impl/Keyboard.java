@@ -4,7 +4,7 @@ import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.buttons.keybind.Keys;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Keyboard extends Element {
    public int field20696;
@@ -89,8 +89,8 @@ public class Keyboard extends Element {
       int var7 = this.yA - 20;
       int var8 = this.widthA + 20 * 2;
       int var9 = this.heightA + 5 + 20 * 2;
-      RenderUtil.drawRoundedRect((float)(var6 + 14 / 2), (float)(var7 + 14 / 2), (float)(var8 - 14), (float)(var9 - 14), 20.0F, partialTicks * 0.5F);
-      RenderUtil.drawRoundedButton((float)var6, (float)var7, (float)var8, (float)var9, 14.0F, ClientColors.LIGHT_GREYISH_BLUE.getColor());
+      GuiUx.shadow(var6 + 14 / 2, var7 + 14 / 2, var8 - 14, var9 - 14, 20.0F, partialTicks * 0.5F);
+      GuiUx.round(var6, var7, var8, var9, GuiUx.six() ? GuiUx.radius("surface") : 14.0F, ClientColors.LIGHT_GREYISH_BLUE.getColor());
       super.draw(partialTicks);
    }
 }

@@ -20,6 +20,7 @@ import com.mentalfrostbyte.jello.ui6.widgets.Ui6Screen;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toasts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -107,11 +108,21 @@ public final class BufferHud {
 		return Minecraft.getInstance().gui.screen() instanceof Ui6Screen ? 1.0F : Ui6Hud.density();
 	}
 
-	/** Where the toast's bottom edge goes: the notification corner, above any notification or toast that is showing. */
+	/**
+	 * Where the toast's bottom edge goes: the notification corner, above any notification or toast that is showing, and
+	 * with chat open above its input line.
+	 */
 	private static float toastBottom(float height, float k) {
 		NotificationManager notifications = Client.getInstance().notificationManager;
 		int stack = Math.max(notifications == null ? 0 : notifications.stackHeight(), Ui6Toasts.bottomStackHeight());
-		return height - (stack > 0 ? stack + NotificationManager.PADDING : NotificationManager.BOTTOM_MARGIN) / k;
+		float bottom = height - (stack > 0 ? stack + NotificationManager.PADDING : NotificationManager.BOTTOM_MARGIN) / k;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.gui.screen() instanceof ChatScreen) {
+			// The input line is the lowest 14 GUI units; the engine's toasts leave 16.
+			float line = 16.0F * (float) mc.getWindow().getGuiScale() / Ui6Scale.pixelRatio() / k;
+			bottom = Math.min(bottom, height - line);
+		}
+		return bottom;
 	}
 
 	private static void pill(Ui ui) {

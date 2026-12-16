@@ -191,7 +191,8 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - The Atlas map's minimap button (above "locate", `MapPane.controls`) opens the options card. main is merged in (dabcb258).
 
 ## Jello 6 ui6-port (2026-12-15, branch claude/j6-ui6-port-8dbdb6)
-- P1-P4 ported (HUD, HUD elements, HUD editor, ClickGUI); plan and status in docs/jello6/PORT_UI6.md. Widgets in gui/base/elements and jello/buttons now draw through gui/ui6/GuiUx: use it there, not RenderUtil.
+- P1-P5 ported (HUD, HUD elements, HUD editor, ClickGUI, in-game screens and overlays); plan and status in docs/jello6/PORT_UI6.md. Widgets in gui/base/elements and jello/buttons draw through gui/ui6/GuiUx: use it there, not RenderUtil. `ux/UxRender` draws on UI 6 too, so screens written against it follow the style.
+- P6-P8 (menus, feature screens, vanilla additions and world labels) wait for the integrator's go.
 ## Jello 6 welcome tour (branch claude/j6-welcome-a1ac63, 2026-12-15, not merged)
 - `jello/welcome/`: "Welcome to Jello 6" on UI 6 in both styles (boards: welcome/boards-png). Steps Look, setup, HUD, Network, Replay, Shortcuts, Done; the old 5.x four-page tour is deleted (`ux/tour/EmptyState` stays).
 - Opens by itself over the main menu once: `UxStore.welcomeSeen`, with `welcomeInstall` fresh|update decided on the first start. Again from Jello settings, About, "Show welcome again". Never in automated runs (`welcome start` in a capture lets it).

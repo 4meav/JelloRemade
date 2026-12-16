@@ -16,7 +16,6 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.EasingFunctions;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
@@ -27,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.TreeMap;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class ModsPanel extends Element {
    public Animation field21302;
@@ -218,7 +218,7 @@ public class ModsPanel extends Element {
          this.method13624(this.field21309);
       }
 
-      RenderUtil.drawRoundedRect(
+      GuiUx.rect(
          (float)this.xA,
          (float)this.yA,
          (float)this.widthA,
@@ -226,15 +226,18 @@ public class ModsPanel extends Element {
               RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F * partialTicks)
       );
       super.method13224();
-      RenderUtil.drawRoundedRect(
+      if (GuiUx.six()) {
+         GuiUx.shadow(this.field21304, this.field21303, this.field21305, this.field21306, GuiUx.radius("glass"), "popover", partialTicks);
+      }
+      GuiUx.round(
          (float)this.field21304,
          (float)this.field21303,
          (float)this.field21305,
          (float)this.field21306,
-         10.0F,
+         GuiUx.six() ? GuiUx.radius("glass") : 10.0F,
               RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
       );
-      RenderUtil.drawString(
+      GuiUx.text(
          ResourceRegistry.JelloLightFont36,
          (float)(30 + this.field21304),
          (float)(30 + this.field21303),

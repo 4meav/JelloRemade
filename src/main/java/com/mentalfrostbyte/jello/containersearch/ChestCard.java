@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.containersearch;
 
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.module.impl.gui.ChestContents;
@@ -268,7 +267,6 @@ public final class ChestCard {
         List<float[]> tagBoxes = new ArrayList<>();
         SigmaFrame.begin(graphics, false);
         try {
-            GL11.glAlphaFunc(GL11.GL_ALWAYS, 0.0F);
             for (int i = 0; i < TAGS.size(); i++) {
                 Tag tag = TAGS.get(i);
                 if (geometry != null && tagHits(tag, small, s, geometry)) {
@@ -300,7 +298,6 @@ public final class ChestCard {
             }
             SigmaFrame.begin(graphics, false);
             try {
-                GL11.glAlphaFunc(GL11.GL_ALWAYS, 0.0F);
                 for (int i = 0; i < current.kinds().size(); i++) {
                     int count = current.kinds().get(i).getCount();
                     if (count <= 1) {
