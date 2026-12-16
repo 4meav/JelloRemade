@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.network.ui;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.network.LegitServers;
 import com.mentalfrostbyte.jello.network.NetModels.Friend;
 import com.mentalfrostbyte.jello.network.NetModels.FriendRequest;
 import com.mentalfrostbyte.jello.network.NetModels.Message;
@@ -121,6 +122,12 @@ public final class FriendsScreen extends NetScreen {
         FriendsScreen screen = new FriendsScreen(parent);
         screen.showThread(uuid);
         return screen;
+    }
+
+    /** With the gear's popover open, as the dev shots show it. */
+    public FriendsScreen withSettingsOpen() {
+        this.settingsOpen = true;
+        return this;
     }
 
     public void showThread(UUID uuid) {
@@ -549,17 +556,52 @@ public final class FriendsScreen extends NetScreen {
         c.circle(x + PANEL_WIDTH - 31.0F - text, y + 28.0F, 4.0F, dot);
     }
 
-    /** The gear's popover: the two switches the game itself may change. */
+    /**
+     * The gear's popover: the switches the game itself may change. In Jello Legit on a server the first row is that server's
+     * "Party positions here" (board LegitSwitch), off until allowed and locked off where the server's rules ban maps.
+     */
     private void drawSettings(NetStyle.Ui ui, float x, float y) {
         Ui6Canvas c = ui.c();
         ServerRef server = NetworkClient.currentServer();
-        boolean here = server != null && !server.address().isEmpty() && this.client.choices().sharePosition();
-        float h = here ? 154.0F : 96.0F;
+        boolean onServer = server != null && !server.address().isEmpty();
+        boolean legit = NetworkClient.legit() && onServer;
+        boolean here = onServer && !legit && this.client.choices().sharePosition();
+        float h = legit ? 162.0F : here ? 154.0F : 96.0F;
         c.shadow(x, y, 292.0F, h, NetStyle.cardRadius(), NetStyle.panelShadow());
         c.roundRect(x, y, 292.0F, h, NetStyle.cardRadius(), NetStyle.white(), 1.0F, NetStyle.divider());
         ui.widget("settings", x, y, 292.0F, h);
         float row = y + 12.0F;
-        if (here) {
+        if (legit) {
+            String host = LegitServers.host(server.address());
+            NetStyle.line(c, NetStyle.medium(), host.toUpperCase(java.util.Locale.ROOT), x + 16.0F, row + 8.0F, 10.0F,
+                    NetStyle.sub());
+            row += 18.0F;
+            boolean locked = ServerRules.restricted(server.address());
+            boolean allowed = LegitServers.allowed(server.address());
+            String sub = locked ? "Off on " + host + ": its rules ban minimaps and radars."
+                    : allowed ? "On for this server: your position, shared pins and the party list."
+                    : "Jello Legit keeps this off until you allow it for this server.";
+            NetStyle.line(c, NetStyle.medium(), "Party positions here", x + 16.0F, row + 9.0F, 14.0F,
+                    locked ? NetStyle.sub() : NetStyle.text());
+            List<String> lines = c.wrap(NetStyle.body(), sub, NetStyle.size(12.0F), 214.0F, 2);
+            for (int i = 0; i < lines.size(); i++) {
+                NetStyle.line(c, NetStyle.body(), lines.get(i), x + 16.0F, row + 28.0F + i * 15.0F, 12.0F, NetStyle.sub());
+            }
+
+            if (locked) {
+                float tw = Ui6Controls.toggleWidth();
+                float th = Ui6Controls.toggleHeight();
+                c.push();
+                c.opacity(0.5F);
+                c.roundRect(x + 242.0F, row + 8.0F, tw, th, th / 2.0F, NetStyle.divider());
+                c.circle(x + 242.0F + th / 2.0F, row + 8.0F + th / 2.0F, th * 0.4F, NetStyle.white());
+                c.pop();
+            } else if (Ui6Controls.toggle(kit(), "settings.legit", allowed, x + 242.0F, row + 8.0F) != allowed) {
+                LegitServers.set(server.address(), !allowed, LegitServers.How.SWITCH);
+            }
+
+            row += 62.0F;
+        } else if (here) {
             NetStyle.line(c, NetStyle.medium(), "Share my position here", x + 16.0F, row + 9.0F, 14.0F, NetStyle.text());
             NetStyle.line(c, NetStyle.body(), "With your party, on this server", x + 16.0F, row + 28.0F, 12.0F,
                     NetStyle.sub());
@@ -578,7 +620,7 @@ public final class FriendsScreen extends NetScreen {
             this.client.setShowCosmetics(!cosmetics);
         }
 
-        NetStyle.line(c, NetStyle.body(), "Other privacy choices are in the launcher.", x + 16.0F, row + 56.0F, 12.0F,
+        NetStyle.line(c, NetStyle.body(), "Other choices are in Orbit > Privacy.", x + 16.0F, row + 56.0F, 12.0F,
                 NetStyle.sub());
     }
 

@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.network.ui;
 
-import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticCategory;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticStore;
 import com.mentalfrostbyte.jello.cosmetics.WardrobeScreen;
@@ -18,6 +17,8 @@ import com.mentalfrostbyte.jello.network.NetModels.State;
 import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.network.NetworkConfig;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
+import com.mentalfrostbyte.jello.network.LegitServers;
+import com.mentalfrostbyte.jello.network.ServerRules;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -27,7 +28,7 @@ import com.mentalfrostbyte.jello.ui6.widgets.Ui6Controls;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Icon;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets.ButtonKind;
-import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mentalfrostbyte.jello.hud.party.PartyListOptionsScreen;
 import com.mentalfrostbyte.jello.welcome.WelcomeArt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -50,7 +51,9 @@ import java.util.UUID;
 public class OrbitHubScreen extends NetScreen {
     /** The side menu's pages that draw here; the other rows open a screen. */
     public enum Page {
-        HOME, PARTY, PRIVACY, ACCOUNT
+        HOME, PARTY, PRIVACY, ACCOUNT,
+        /** Privacy > Jello Legit: the servers decided so far. */
+        LEGIT
     }
 
     private static final float CARD_W = 960.0F;
@@ -97,6 +100,11 @@ public class OrbitHubScreen extends NetScreen {
             return true;
         }
 
+        if (this.page == Page.LEGIT) {
+            this.page = Page.PRIVACY;
+            return true;
+        }
+
         if (this.page != Page.HOME) {
             this.page = Page.HOME;
             return true;
@@ -133,7 +141,7 @@ public class OrbitHubScreen extends NetScreen {
         float main = x + MAIN;
         if (!joined()) {
             switch (this.page) {
-                case PARTY, PRIVACY, ACCOUNT -> this.page = Page.HOME;
+                case PARTY, PRIVACY, ACCOUNT, LEGIT -> this.page = Page.HOME;
                 default -> {
                 }
             }
@@ -149,6 +157,7 @@ public class OrbitHubScreen extends NetScreen {
             }
             case PARTY -> drawParty(ui, main, y);
             case PRIVACY -> drawPrivacy(ui, main, y);
+            case LEGIT -> drawLegit(ui, main, y);
             case ACCOUNT -> drawAccount(ui, main, y);
         }
     }
@@ -221,7 +230,8 @@ public class OrbitHubScreen extends NetScreen {
         }
 
         group(c, "SETTINGS", x, y + 379.0F);
-        if (navRow(ui, "privacy", NetIcons.SHIELD, "Privacy and visibility", 0, this.page == Page.PRIVACY, on, x,
+        if (navRow(ui, "privacy", NetIcons.SHIELD, "Privacy and visibility", 0,
+                this.page == Page.PRIVACY || this.page == Page.LEGIT, on, x,
                 y + 403.0F)) {
             this.page = Page.PRIVACY;
         }
@@ -720,16 +730,16 @@ public class OrbitHubScreen extends NetScreen {
         boolean server = share(ui, "server", NetIcons.SERVER, "Show my server to friends",
                 "Friends see your server and dimension, never your coordinates.", d.showServer(), able, x + 2.0F,
                 top + 54.7F);
-        boolean legit = Client.getInstance().clientMode == ClientMode.LEGIT;
+        boolean legit = NetworkClient.legit();
         boolean position = share(ui, "position", NetIcons.PIN, "Share my position with my party", legit
-                        ? "Off in Legit mode: no live positions or shared pins."
-                        : "Only your party sees where you are, and only while you are in it.", d.sharePosition() && !legit,
-                able && !legit, x + 2.0F, top + 109.3F);
+                        ? "In Jello Legit, only on the servers you allow. Each starts off."
+                        : "Only your party sees where you are, and only while you are in it.", d.sharePosition(),
+                able, x + 2.0F, top + 109.3F);
         boolean cosmetics = share(ui, "cosmetics", NetIcons.SPARKLE, "Show my cosmetics to Jello users",
                 "Wings, capes and emotes. Everyone else sees your normal skin.", d.showCosmetics(), able, x + 2.0F,
                 top + 164.0F);
         c.pop();
-        this.draft = new NetworkConfig.Account(false, offline, server, legit ? d.sharePosition() : position, cosmetics,
+        this.draft = new NetworkConfig.Account(false, offline, server, position, cosmetics,
                 d.cloudSync());
 
         float box = y + 409.0F;
@@ -818,6 +828,12 @@ public class OrbitHubScreen extends NetScreen {
         Ui6Canvas c = ui.c();
         Party party = this.client.party();
         title(c, "Party", party == null ? "Not in a party" : party.members().size() + " in your party", x, y);
+        float ow = Ui6Widgets.buttonWidth(kit(), null, "Party list options", 26.0F);
+        if (Ui6Widgets.button(kit(), "hub.party.list", "Party list options", x + MAIN_W - ow, y + 37.0F, ow, 26.0F,
+                ButtonKind.SECONDARY)) {
+            PartyListOptionsScreen.open(this);
+            return;
+        }
         float top = y + 85.0F;
         for (Invite invite : this.client.invites()) {
             if (top > y + 400.0F) {
@@ -888,16 +904,23 @@ public class OrbitHubScreen extends NetScreen {
                 "Friends see you as offline. You still see them.", d.appearOffline(), true, x, top);
         boolean server = share(ui, "p.server", NetIcons.SERVER, "Show my server to friends",
                 "Friends see your server and dimension, never your coordinates.", d.showServer(), true, x, top + 54.7F);
-        boolean legit = Client.getInstance().clientMode == ClientMode.LEGIT;
+        boolean legit = NetworkClient.legit();
         boolean position = share(ui, "p.position", NetIcons.PIN, "Share my position with my party", legit
-                        ? "Off in Legit mode: no live positions or shared pins."
-                        : "Only your party sees where you are, and only while you are in it.", d.sharePosition() && !legit,
-                !legit, x, top + 109.3F);
+                        ? "In Jello Legit, only on the servers you allow in Jello Legit below."
+                        : "Only your party sees where you are, and only while you are in it.", d.sharePosition(),
+                true, x, top + 109.3F);
         boolean cosmetics = share(ui, "p.cosmetics", NetIcons.SPARKLE, "Show my cosmetics to Jello users",
                 "Wings, capes and emotes. Everyone else sees your normal skin.", d.showCosmetics(), true, x, top + 164.0F);
         boolean sync = share(ui, "p.sync", NetIcons.CLOUD, "Cloud sync",
                 "Keeps your Jello setup in your account for your other computers. Off until you turn it on.",
                 d.cloudSync(), true, x, top + 218.7F);
+        int servers = LegitServers.all().size();
+        if (action(ui, "legit", NetIcons.SERVER, "Jello Legit",
+                "Party positions per server in a Jello Legit profile" + (servers == 0 ? ""
+                        : " · " + servers + (servers == 1 ? " server decided" : " servers decided")), false, x,
+                top + 273.4F)) {
+            this.page = Page.LEGIT;
+        }
         if (offline != d.appearOffline()) {
             this.client.setAppearOffline(offline);
         }
@@ -906,7 +929,7 @@ public class OrbitHubScreen extends NetScreen {
             this.client.setShowServer(server);
         }
 
-        if (!legit && position != d.sharePosition()) {
+        if (position != d.sharePosition()) {
             this.client.setSharePosition(position);
         }
 
@@ -919,7 +942,65 @@ public class OrbitHubScreen extends NetScreen {
         }
 
         NetStyle.line(c, NetStyle.body(), "The launcher shows the same switches. A change here is saved at once.", x,
-                top + 290.0F, 9.5F, NetStyle.sub());
+                top + 345.0F, 9.5F, NetStyle.sub());
+    }
+
+    /**
+     * Privacy > Jello Legit (board LegitSwitch, "Orbit > Privacy and visibility"): every server decided so far with its
+     * switch, the ones whose rules ban maps locked off, and "Ask when I join a party on a new server".
+     */
+    private void drawLegit(NetStyle.Ui ui, float x, float y) {
+        Ui6Canvas c = ui.c();
+        caption(c, "ORBIT · PRIVACY AND VISIBILITY", x, y + 22.0F, NetStyle.accentInk());
+        NetStyle.line(c, NetStyle.body(), "Jello Legit", x, y + 46.0F, 22.0F, NetStyle.text());
+        String about = "In a Jello Legit profile, live party positions, shared pins and the party list start off on every"
+                + " server. Turn them on for the servers where your party plays, such as an SMP. Large servers whose rules"
+                + " ban minimaps stay off.";
+        List<String> lines = c.wrap(NetStyle.body(), about, NetStyle.size(10.7F), MAIN_W - 20.0F, 3);
+        for (int i = 0; i < lines.size(); i++) {
+            NetStyle.line(c, NetStyle.body(), lines.get(i), x, y + 76.0F + i * 16.0F, 10.7F, NetStyle.sub());
+        }
+
+        float top = y + 76.0F + lines.size() * 16.0F + 8.0F;
+        List<LegitServers.Entry> entries = LegitServers.all();
+        if (entries.isEmpty()) {
+            c.roundRect(x, top, MAIN_W, 47.0F, NetStyle.cardRadius(), NetStyle.soft());
+            NetStyle.line(c, NetStyle.body(), "No server decided yet. Orbit asks when you are in a party on a new server.",
+                    x + 14.0F, top + 23.5F, 10.7F, NetStyle.sub());
+            top += 55.0F;
+        }
+
+        int shown = 0;
+        for (LegitServers.Entry entry : entries) {
+            if (shown == 6) {
+                NetStyle.line(c, NetStyle.body(), "and " + (entries.size() - 6) + " more", x + 14.0F, top + 8.0F, 9.5F,
+                        NetStyle.sub());
+                top += 20.0F;
+                break;
+            }
+
+            boolean locked = ServerRules.restricted(entry.host());
+            String sub = locked ? "Its rules ban minimaps and radars"
+                    : entry.allowed() ? "Allowed " + ago(entry.at()) + " · positions, pins and the party list"
+                    : entry.how() == LegitServers.How.NOT_NOW ? "Asked once, not now"
+                    : "Turned off " + ago(entry.at());
+            boolean on = share(ui, "legit." + entry.host(), NetIcons.SERVER, entry.host(), sub, entry.allowed() && !locked,
+                    !locked, x, top);
+            if (!locked && on != entry.allowed()) {
+                LegitServers.set(entry.host(), on, LegitServers.How.SWITCH);
+            }
+
+            top += 54.7F;
+            shown++;
+        }
+
+        NetStyle.line(c, NetStyle.body(), "Ask when I join a party on a new server", x + 14.0F, top + 18.0F, 11.3F,
+                NetStyle.text());
+        boolean ask = LegitServers.ask();
+        float tx = x + MAIN_W - 16.0F - Ui6Controls.toggleWidth();
+        if (Ui6Controls.toggle(kit(), "hub.legit.ask", ask, tx, top + 18.0F - Ui6Controls.toggleHeight() / 2.0F) != ask) {
+            LegitServers.setAsk(!ask);
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ Account

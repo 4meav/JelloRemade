@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.network.ui;
 
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
+import com.mentalfrostbyte.jello.network.LegitServers;
 import com.mentalfrostbyte.jello.network.NetModels;
 import com.mentalfrostbyte.jello.network.NetModels.Friend;
 import com.mentalfrostbyte.jello.network.NetModels.FriendRequest;
@@ -113,6 +114,25 @@ public final class Toasts {
                 .action("Decline", false, () -> NetworkClient.get().declineRequest(request));
         hint(toast, "to answer");
         show("request:" + request.id(), toast);
+    }
+
+    /**
+     * Jello Legit, once per server not decided yet while in a party (board LegitAsk): "Share party positions here?". Allow
+     * turns the server's switch on; Not now turns it off and is remembered. A card that times out asks again next time.
+     */
+    public static void askPositions(String address) {
+        Ui6Toast toast = new Ui6Toast("Share party positions here?")
+                .kicker("JELLO LEGIT")
+                .body("Off in Jello Legit until you allow it. Only your party sees them, on this server.")
+                .art(Toasts::pin)
+                .seconds(20.0F)
+                .action("Allow on this server", true, () -> {
+                    LegitServers.set(address, true, LegitServers.How.SWITCH);
+                    notice("Party positions are on for " + LegitServers.host(address) + ".");
+                })
+                .action("Not now", false, () -> LegitServers.set(address, false, LegitServers.How.NOT_NOW));
+        hint(toast, "to answer");
+        show("legit:" + LegitServers.host(address), toast);
     }
 
     public static void notice(String text) {
