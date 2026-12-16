@@ -300,6 +300,14 @@ public final class UxRender {
         }
     }
 
+    /** A slice of a wheel with flat ends ({@link #arc} rounds its ends); see {@code HudUx.sector}. */
+    public static void sector(float cx, float cy, float inner, float outer, float startDeg, float endDeg, float grow,
+                              int color) {
+        if (!clear(color)) {
+            HudUx.frame(() -> HudUx.sector(cx, cy, inner, outer, startDeg, endDeg, grow, color));
+        }
+    }
+
     /** Line of {@code width}; round caps when {@code roundCaps}. */
     public static void line(float x1, float y1, float x2, float y2, float width, int color, boolean roundCaps) {
         if (!clear(color)) {

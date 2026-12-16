@@ -10,6 +10,17 @@ import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import net.minecraft.world.item.ItemStack;
 import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.image.BufferedImage;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * {@link UxRender}'s HUD calls on UI 6, so a HUD element keeps its layout code and only its drawing moves over. Sizes and
@@ -346,6 +357,67 @@ public final class HudUx {
             sweep = Math.max(0.5F, sweep - 2.0F * cap);
         }
         canvas.arc(cx, cy, radius + thickness / 2.0F, thickness, start, sweep, color);
+    }
+
+    /** A ring slice drawn once, white, for the canvas to tint; {@code x, y} is its corner from the centre. */
+    private record Slice(Ui6Texture image, int x, int y) {
+    }
+
+    private record SliceKey(int inner, int outer, int start, int sweep) {
+    }
+
+    /** The slices in use; one that has not been drawn for longest is freed when there are too many. */
+    private static final Map<SliceKey, Slice> SLICES = new LinkedHashMap<>(32, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<SliceKey, Slice> eldest) {
+            if (this.size() <= 32) {
+                return false;
+            }
+            eldest.getValue().image().release();
+            return true;
+        }
+    };
+
+    /**
+     * A slice of a wheel with flat ends, between the {@code inner} and {@code outer} radius; angles as {@link #arc},
+     * {@code grow} scales it about its centre (for an opening animation, so it is not drawn anew each frame). The
+     * engine's arc has round ends, which turn a slice this wide into a pill, and see-through triangles show their seams,
+     * so it is an image.
+     */
+    public static void sector(float cx, float cy, float inner, float outer, float startDeg, float endDeg, float grow,
+                              int color) {
+        if (endDeg <= startDeg || outer <= inner) {
+            return;
+        }
+        Slice slice = SLICES.computeIfAbsent(new SliceKey(Math.round(inner), Math.round(outer), Math.round(startDeg * 10.0F),
+                Math.round((endDeg - startDeg) * 10.0F)), HudUx::paintSlice);
+        canvas.image(slice.image(), cx + slice.x() * grow, cy + slice.y() * grow, slice.image().width() * grow,
+                slice.image().height() * grow, 0.0F, Ui6Canvas.Fit.STRETCH, color);
+    }
+
+    private static Slice paintSlice(SliceKey key) {
+        double inner = key.inner(), outer = key.outer();
+        // Java's angles start at 3 o'clock and run the other way
+        Area shape = new Area(new Arc2D.Double(-outer, -outer, outer * 2, outer * 2, 90 - key.start() / 10.0,
+                -key.sweep() / 10.0, Arc2D.PIE));
+        shape.subtract(new Area(new Ellipse2D.Double(-inner, -inner, inner * 2, inner * 2)));
+        Rectangle box = shape.getBounds();
+        box.grow(1, 1);
+        BufferedImage image = new BufferedImage(box.width, box.height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.translate(-box.x, -box.y);
+        g.setColor(Color.WHITE);
+        g.fill(shape);
+        g.dispose();
+        // white where it is clear too, so that smoothing the edge does not darken it
+        for (int y = 0; y < box.height; y++) {
+            for (int x = 0; x < box.width; x++) {
+                image.setRGB(x, y, image.getRGB(x, y) | 0x00FFFFFF);
+            }
+        }
+        return new Slice(Ui6Texture.of("wheel slice", image), box.x, box.y);
     }
 
     /** A line of {@code width}; round caps when {@code roundCaps}, else it ends at the points. */

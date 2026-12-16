@@ -159,13 +159,12 @@ public final class EmoteWheelScreen extends Screen {
 
         // Slices.
         float ringInner = inner + 4.0F * s;
-        float mid = (outer + ringInner) / 2.0F;
-        float thick = outer - ringInner;
         UxRender.shadow(cx - outer, cy - outer, outer * 2.0F, outer * 2.0F, outer, 26.0F * s, 6.0F * s, 0.18F * appear);
         for (int i = 0; i < 8; i++) {
             float start = i * 45.0F - 22.5F;
             boolean over = i == this.hovered && this.slot(i) != null;
-            UxRender.arc(cx, cy, mid, thick, start + 0.6F, start + 44.4F, UxRender.alpha(over ? BLUE : SLICE, appear));
+            UxRender.sector(cx, cy, ringInner, 240.0F * s, start + 0.6F, start + 44.4F, 0.92F + 0.08F * appear,
+                    UxRender.alpha(over ? BLUE : SLICE, appear));
         }
         // Labels.
         TrueTypeFont label = WardrobeFonts.light(17.0F * s);
