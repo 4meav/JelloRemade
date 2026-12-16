@@ -181,6 +181,27 @@ Not drawn by the old renderer, so left out at first. They come last.
 | 47 | Jello's additions to vanilla screens: pause-menu buttons, AutoReconnect on the disconnect screen, ViaVersion slider, lock-slot icon, tooltip previews | `gui/impl/jello/via`, `visuals/TooltipPreviews` and the pause, disconnect and lock-slot hooks | M |
 | 48 | World-space labels and overlays: NameTags, ESP tags, `EntityOwner`, tracers, block and box overlays, spawn-proofing marks (needs a world-space canvas in the engine) | `module/impl/render/*` | L |
 
+**Done: row 47, and the labels of row 48.**
+
+- **47.** Jello's own widgets on vanilla screens stay vanilla widgets (input, focus, narration) with a UI 6 face
+  (`gui/ui6/vanilla`): `JelloButton` (the pause menu's Jello Options, Wardrobe and Screenshots; AutoReconnect's
+  Reconnect), `JelloLabel` and the Via version slider. Jello 5 and Classic draw vanilla's sprites, which is how these
+  looked; Jello 6 draws dark glass pills. The lock icon (Legit mode only) and the tooltip preview panels draw on UI 6 in
+  both styles (Jello 5: the same flat fills). The map preview is vanilla's map and did not change.
+- **48, labels.** NameTags, the ItemESP and EntityOwner tags and the LogoutSpots names draw on UI 6 in screen space
+  (`gui/ui6/world/WorldLabels`). `EventRenderWorldLabels` is posted from a mixin at the start of the HUD, so the labels
+  lie under every HUD layer and stay with F1, as the world-pass billboards did. The projection is made from the frame's
+  camera (view bobbing included, hurt tilt not).
+  Being HUD, they now lie over the 3D boxes and lines, where a box drawn after a tag used to tint it.
+- **The soft shadow** (all phases). The old renderer's side strips faded to half strength at both ends; the UI 6 copy
+  was uniform until P8, which made the corners look cut out. `HudLook.edge` draws the old ramp, for the shadow and for
+  the strips used alone (panel footers, pressed tiles). Earlier phases' Jello 5 shots predate this.
+- **48, geometry: not moved.** Tracers, block and box overlays, ESP boxes and halos, and the spawn-proofing marks are
+  3D geometry in the world pass, drawn by the compat layer. They move when the engine lane's world canvas (silhouette
+  mask included) lands.
+- Not this lane's: the Waypoints marker labels (atlas-hud), Jello Studio's pause button (studio), the death screen's
+  "Go back" button (waypoints).
+
 ## Baseline scenes (old renderer)
 
 One capture scenario per group in `tests/visual/scenarios/`, for shooting the same scene again after a port
@@ -199,6 +220,8 @@ One capture scenario per group in `tests/visual/scenarios/`, for shooting the sa
 | `ui6port-p5.txt` | 29, 31, 32 |
 | `ui6port-p6.txt` | 35-39 (with `tests/visual/fixtures/status_server.py` for the two online server cards) |
 | `ui6port-p7.txt` | 40-46 (`fixture shots`, `schematics` and `skins` make the files the lists show) |
+| `ui6port-p8.txt` | 47 (pause menu, disconnect screen), 48 (labels) |
+| `ui6port-p8b.txt` | 47 (lock icon, tooltip previews, Via slider with a stand-in ViaFabricPlus; Jello Legit mode) |
 | `ui6port-kit.txt` | later rows' screens that draw with the kit: Stats, screenshots, Quickplay, wardrobe, emote wheel, Maps |
 
 Rows 33 and 34 are shot by the preview check (`preview/dev/PreviewDevCheck`, env `SIGMA_PREVIEW_TEST`), which saves its
@@ -253,8 +276,8 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
 2. **Skins** (row 44) may count as cosmetics (network-client). Ported here; tell ui6-port if they should not have been.
 3. **Guide arrow.** The old renderer showed only the distance: the arrow's triangles were wound the way the compat
    layer culls (`pathing/hud/GuideArrowElement`). The port draws the arrow, so this one does not match the baseline.
-4. **World-space drawing** of the P2 modules stays on the old renderer until row 48: the spawn-proofing floor marks and
-   ghost torches. Only their HUD chip moved.
+4. **World-space geometry** (row 48) stays on the compat world pass, the spawn-proofing floor marks and ghost torches
+   included: it needs a world canvas in the engine. It looks the same in both styles.
 5. **Item counts and durability** keep the elements' own drawing: the icon is given to the canvas as an undamaged copy
    without a count, so vanilla's bar does not sit under Jello's.
 6. **A click in the HUD editor only selects.** The old editor snapped an element on any press, so a plain click could
