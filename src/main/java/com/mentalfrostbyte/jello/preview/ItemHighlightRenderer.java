@@ -1,16 +1,15 @@
 package com.mentalfrostbyte.jello.preview;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.module.impl.gui.ItemHighlight;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Vector2f;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Draws {@link ItemHighlight}'s marks under the items: at the start of {@code AbstractContainerScreen.extractSlots}
@@ -79,24 +78,16 @@ public final class ItemHighlightRenderer {
         int color = module.color() & 0xFFFFFF;
         float unit = GuiItems.sigmaPerGui();
         float radius = Math.max(2.0F, 2.0F * unit);
-        GL11.glAlphaFunc(GL11.GL_ALWAYS, 0.0F);
         if (module.outline()) {
-            float t = unit;
+            // a line one GUI pixel wide round the item, its corners rounded
             int line = RenderUtil2.applyAlpha(color, 0.9F);
-            RenderUtil.drawRoundedRect2(x - t + radius, y - t, size + 2 * t - 2 * radius, t, line);
-            RenderUtil.drawRoundedRect2(x - t + radius, y + size, size + 2 * t - 2 * radius, t, line);
-            RenderUtil.drawRoundedRect2(x - t, y - t + radius, t, size + 2 * t - 2 * radius, line);
-            RenderUtil.drawRoundedRect2(x + size, y - t + radius, t, size + 2 * t - 2 * radius, line);
-            // Corners: quarter discs filled to the line's outer edge, cut by the inner square so the line looks round.
-            RenderUtil.drawFilledArc(x - t + radius, y - t + radius, 180.0F, 270.0F, radius, radius, line);
-            RenderUtil.drawFilledArc(x + size + t - radius, y - t + radius, 270.0F, 360.0F, radius, radius, line);
-            RenderUtil.drawFilledArc(x + size + t - radius, y + size + t - radius, 0.0F, 90.0F, radius, radius, line);
-            RenderUtil.drawFilledArc(x - t + radius, y + size + t - radius, 90.0F, 180.0F, radius, radius, line);
+            GuiUx.draw(c -> c.roundRect(x - unit, y - unit, size + 2 * unit, size + 2 * unit, radius, line & 0xFFFFFF, unit, line));
         } else {
             float glow = size * 0.6F;
-            RenderUtil.drawImage(x - glow, y - glow, size + glow * 2, size + glow * 2, Resources.shadowPNG,
-                    RenderUtil2.applyAlpha(color, 0.55F), true);
-            RenderUtil.drawRoundedButton(x - unit, y - unit, size + 2 * unit, size + 2 * unit, radius, RenderUtil2.applyAlpha(color, 0.45F));
+            GuiUx.image(x - glow, y - glow, size + glow * 2, size + glow * 2, Resources.shadowPNG,
+                    RenderUtil2.applyAlpha(color, 0.55F));
+            GuiUx.round(x - unit, y - unit, size + 2 * unit, size + 2 * unit, GuiUx.six() ? radius * 2.0F : radius,
+                    RenderUtil2.applyAlpha(color, 0.45F));
         }
     }
 }

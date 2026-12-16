@@ -12,7 +12,7 @@ import org.joml.Vector2f;
  * component; {@code mixin.preview.GuiGraphicsExtractorPreviewMixin} then drops the text lines and the vanilla frame
  * for a tooltip that contains one, so the whole tooltip is the Jello panel (it draws its own title).
  * <p>
- * Drawn through the compat layer: a component gets the frame's {@code GuiGraphicsExtractor}, so a Sigma frame can be
+ * Drawn on UI 6 in a Sigma frame: a component gets the frame's {@code GuiGraphicsExtractor}, so a Sigma frame can be
  * opened on it like on any screen, and items go through the same extractor (see {@link GuiItems}).
  */
 public final class JelloTooltip implements ClientTooltipComponent {
