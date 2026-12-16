@@ -116,9 +116,9 @@ public final class Toasts {
     }
 
     public static void notice(String text) {
-        show("notice", new Ui6Toast("Jello Network")
+        show("notice", new Ui6Toast("Orbit")
                 .body(text)
-                .art((ui, rect) -> NetStyle.badge(ui.canvas(), rect.x(), rect.y(), rect.w()))
+                .art((ui, rect) -> NetStyle.orbitTile(ui.canvas(), rect.x(), rect.y(), rect.w()))
                 .seconds(4.0F));
     }
 

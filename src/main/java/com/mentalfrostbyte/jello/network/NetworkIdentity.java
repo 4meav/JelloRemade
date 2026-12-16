@@ -66,7 +66,7 @@ final class NetworkIdentity {
 
         String nonce = NetJson.str(api.postAnonymous("/auth/challenge", NetJson.of("uuid", uuid.toString())), "nonce");
         if (nonce == null) {
-            throw new NetworkApi.ApiException("internal", "Jello Network sent no challenge.", 502);
+            throw new NetworkApi.ApiException("internal", "Orbit sent no challenge.", 502);
         }
 
         try {
@@ -97,7 +97,7 @@ final class NetworkIdentity {
         String access = NetJson.str(session, "access_token");
         String refresh = NetJson.str(session, "refresh_token");
         if (access == null || refresh == null) {
-            throw new NetworkApi.ApiException("internal", "Jello Network sent no session.", 502);
+            throw new NetworkApi.ApiException("internal", "Orbit sent no session.", 502);
         }
 
         // The refresh token rotates: keep the new one before the access token is used.

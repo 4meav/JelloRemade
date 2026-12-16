@@ -80,7 +80,7 @@ final class WelcomePages {
                 WelcomeKit.note(ui, Ui6Icon.GEAR, "Turn any of them on or off later in the ClickGUI.", x, bottom, w);
             }
             case NETWORK -> {
-                title = "Jello Network";
+                title = "Jello Orbit";
                 text = "Friends, parties, one-click join and cosmetics other Jello users can see. It is optional, and Jello works the same without it.";
                 networkSide(s, ui, x, bottom, w);
             }
@@ -176,7 +176,7 @@ final class WelcomePages {
         float y = bottom;
         String note = s.facts.signIn()
                 ? "You are already signed in through your launcher. No password is typed into Jello."
-                : "Start the game from the Jello launcher with a Microsoft account to use Jello Network.";
+                : "Start the game from the Jello launcher with a Microsoft account to use Orbit.";
         y -= WelcomeKit.note(ui, Ui6Icon.LOCK, note, x, bottom, w) + 12.0F;
         Ui6Canvas c = ui.canvas();
         c.roundRect(x, y - 68.0F, w, 68.0F, WelcomeKit.radius("row"), 0xFFFFFFFF);
@@ -241,7 +241,7 @@ final class WelcomePages {
                 WelcomeKit.color("ink"));
         String[][] cards = {
                 {"Jello Atlas", "New", "A full-screen map of your world, a better minimap and markers you can see in the game."},
-                {"Jello Network", "New", "Friends, parties and cosmetics other Jello users can see. Optional, and off until you join."},
+                {"Jello Orbit", "New", "Friends, parties and cosmetics other Jello users can see. Optional, and off until you join."},
                 {"Jello Studio", "New", "Instant replay, an editor and video export. Save a great moment with one key."},
                 {"A new look", "Your choice", "Pick the classic Jello 5 look or the new Jello 6 look. You can switch any time."}};
         float w = (WIDE - 20.0F) * 0.5F;
@@ -468,8 +468,8 @@ final class WelcomePages {
     private static void network(WelcomeScreen s, Ui6Context ui, float x, float y) {
         WelcomeDraft d = s.draft;
         boolean able = d.joined || s.facts.signIn();
-        heading(ui, d.joined ? "You are in Jello Network" : "Choose what you share",
-                "Change any of these later in the Jello launcher, under Network.", x, y);
+        heading(ui, d.joined ? "You are in Orbit" : "Choose what you share",
+                "Change any of these later in the Jello launcher, under Orbit.", x, y);
         Ui6Canvas c = ui.canvas();
         c.push();
         if (!able) {
@@ -494,7 +494,7 @@ final class WelcomePages {
                 : "Nothing is sent until you press Join.";
         WelcomeKit.text(ui, WelcomeKit.title(), first, x + 18.0F, box + 15.0F, 22.0F, 14.5F, WelcomeKit.color("ink"));
         WelcomeKit.text(ui, WelcomeKit.body(),
-                "Jello Network keeps your Minecraft name and your choices. It never keeps passwords, tokens or chat from servers.",
+                "Orbit keeps your Minecraft name and your choices. It never keeps passwords, tokens or chat from servers.",
                 x + 18.0F, box + 39.0F, 22.0F, 14.5F, WelcomeKit.color("muted"));
     }
 
@@ -674,7 +674,7 @@ final class WelcomePages {
         }
 
         lines.add(new Line(Step.HUD, "HUD", hudSummary(d), Ui6Icon.LAYERS));
-        lines.add(new Line(Step.NETWORK, "Jello Network", networkSummary(s), Ui6Icon.USERS));
+        lines.add(new Line(Step.NETWORK, "Jello Orbit", networkSummary(s), Ui6Icon.USERS));
         lines.add(new Line(Step.REPLAY, "Instant replay", d.buffer
                 ? "On, last " + length(d.bufferSeconds) + ", " + ("match".equals(d.quality) ? "game size" : d.quality)
                 + ", saved with " + saveKey(s)

@@ -63,7 +63,7 @@ public final class WardrobeScreen extends Screen {
     private static final int FADE_MS = 220;
     private static final String FOOTER = "Only you see Jello cosmetics: they show in third person, the inventory and here. "
             + "Other players see your normal skin.";
-    private static final String NETWORK_FOOTER = "Jello Network is on. Turn the switch off and your cosmetics show only to "
+    private static final String NETWORK_FOOTER = "Orbit is on. Turn the switch off and your cosmetics show only to "
             + "you, in third person and here.";
     private static final String VISIBLE_TEXT = "Friends and other Jello players see your cosmetics and emotes. "
             + "Everyone else sees your normal skin.";
