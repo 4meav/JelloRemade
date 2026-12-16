@@ -183,10 +183,8 @@ fn installing(l: &mut Launcher, ui: &mut Ui) {
     ui.with_xf(xf, |ui| {
         modal_card(ui, r);
         ui.interact(Id::new("update.install.bg"), Rect::new(0.0, 0.0, sz.x, sz.y));
-        let logo = l.assets.as_ref().unwrap().logo;
-        let lw = 76.0;
-        let lh = (lw * logo.h / logo.w).round();
-        ui.image_fit(logo, Rect::new((r.center().x - lw * 0.5).round(), r.y + 34.0, lw, lh));
+        // the logo image loses its thin strokes this small, so the word is set as light text
+        ui.text(Rect::new(r.x, r.y + 28.0, w, 46.0), "Jello", &TextStyle::new(36.0, WHITE).weight(300).align(Align::Center));
         let v = jello(&release.version);
         ui.text(Rect::new(r.x, r.y + 84.0, w, 28.0), &format!("Installing {v}"), &TextStyle::new(21.0, WHITE).weight(600).align(Align::Center));
         ui.text(Rect::new(r.x, r.y + 114.0, w, 20.0), "The window closes and opens again by itself.", &TextStyle::new(13.5, Color::white(0.85)).align(Align::Center));
@@ -242,11 +240,10 @@ fn whats_new(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             }
             ui.rect(Rect::new(r.x, r.y + hero - 50.0, w, 50.0), &BoxStyle::gradient(180.0, Color::rgba(20, 50, 70, 0.0), Color::rgba(20, 50, 70, 0.35)));
         });
-        let logo = a.logo;
-        let lw = 86.0;
-        let lh = (lw * logo.h / logo.w).round();
-        let lr = Rect::new(r.x + 30.0, r.y + hero - 28.0 - lh, lw, lh);
-        ui.image_fit(logo, lr);
+        let lts = TextStyle::new(40.0, WHITE).weight(300);
+        let lw = ui.measure("Jello", &lts).ceil();
+        let lr = Rect::new(r.x + 30.0, r.y + hero - 26.0 - 50.0, lw + 2.0, 50.0);
+        ui.text(lr, "Jello", &lts);
         let b = Rect::new(lr.right() + 10.0, lr.center().y - 12.0, 34.0, 30.0);
         ui.rect(b, &BoxStyle::gradient(180.0, Color::hex(0x2f8cff), Color::hex(0x1f6fe0)).radius(15.0));
         ui.text(b, "6", &TextStyle::new(17.0, WHITE).weight(700).align(Align::Center));
