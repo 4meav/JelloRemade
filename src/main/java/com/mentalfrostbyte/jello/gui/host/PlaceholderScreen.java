@@ -8,13 +8,13 @@ import com.mentalfrostbyte.jello.gui.combined.impl.LoadingScreen;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Stands in for a Sigma screen that is not ported yet (the Jello main menu until lane C2 lands it,
@@ -67,10 +67,10 @@ public class PlaceholderScreen extends Screen {
     @Override
     public void draw(float partialTicks) {
         if (LoadingScreen.back != null) {
-            RenderUtil.drawImage(0.0F, 0.0F, (float) this.getWidthA(), (float) this.getHeightA(), LoadingScreen.back);
+            GuiUx.image(0.0F, 0.0F, (float) this.getWidthA(), (float) this.getHeightA(), LoadingScreen.back);
         }
 
-        RenderUtil.drawRoundedRect2(0.0F, 0.0F, (float) this.getWidthA(), (float) this.getHeightA(),
+        GuiUx.box(0.0F, 0.0F, (float) this.getWidthA(), (float) this.getHeightA(),
                 RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.3F));
         super.draw(partialTicks);
     }
