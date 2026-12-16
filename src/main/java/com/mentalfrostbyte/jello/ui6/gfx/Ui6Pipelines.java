@@ -3,9 +3,15 @@ package com.mentalfrostbyte.jello.ui6.gfx;
 import com.mentalfrostbyte.compat.pipeline.SigmaPipelines;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.BlendFactor;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.UniformType;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -28,6 +34,9 @@ import java.util.Optional;
 public final class Ui6Pipelines {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String NAMESPACE = "sigma";
+    /** Adds the source, weighted by its alpha, and leaves the target's alpha. */
+    private static final BlendFunction ADDITIVE = new BlendFunction(
+            BlendFactor.SRC_ALPHA, BlendFactor.ONE, BlendFactor.ZERO, BlendFactor.ONE);
 
     private static final RenderPipeline.Snippet GUI_SNIPPET = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
@@ -62,8 +71,19 @@ public final class Ui6Pipelines {
     /** Dual Kawase upsample (the source is half the target). */
     public static final RenderPipeline KAWASE_UP = kawase("up");
 
+    /** {@link Ui6World}: through walls, depth tested, and both again blending additively. */
+    public static final RenderPipeline WORLD = world("world", false, false);
+    public static final RenderPipeline WORLD_DEPTH = world("world_depth", true, false);
+    public static final RenderPipeline WORLD_ADD = world("world_add", false, true);
+    public static final RenderPipeline WORLD_ADD_DEPTH = world("world_add_depth", true, true);
+    /** {@link Ui6World}'s mask pass. */
+    public static final RenderPipeline WORLD_MASK = worldBuilder("world_mask")
+            .withShaderDefine("UI6_WORLD_MASK")
+            .withColorTargetState(ColorTargetState.DEFAULT)
+            .build();
+
     private static final List<RenderPipeline> ALL = List.of(SHAPE, SHADOW, IMAGE, TEXT, GLASS, ARC, SECTOR,
-            TRIANGLE, KAWASE_DOWN, KAWASE_UP);
+            TRIANGLE, KAWASE_DOWN, KAWASE_UP, WORLD, WORLD_DEPTH, WORLD_ADD, WORLD_ADD_DEPTH, WORLD_MASK);
 
     /** 0 not tried yet, 1 every pipeline compiled, -1 one failed. */
     private static int state;
@@ -81,6 +101,31 @@ public final class Ui6Pipelines {
         }
 
         return builder.build();
+    }
+
+    private static RenderPipeline.Builder worldBuilder(String name) {
+        return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/ui6_" + name))
+                .withVertexShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/ui6_world"))
+                .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, "core/ui6_world"))
+                .withCull(false)
+                .withVertexBinding(0, SigmaPipelines.SIGMA_WORLD_FORMAT)
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
+    }
+
+    private static RenderPipeline world(String name, boolean depthTest, boolean additive) {
+        BindGroupLayout samplers = BindGroupLayout.builder()
+                .withUniform("Ui6Mask", UniformType.COMBINED_IMAGE_SAMPLER)
+                .build();
+        return worldBuilder(name)
+                .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                .withBindGroupLayout(samplers)
+                .withColorTargetState(new ColorTargetState(additive ? ADDITIVE : SigmaPipelines.SIGMA_BLEND))
+                // reverse Z: nearer is greater; the canvas never writes depth
+                .withDepthStencilState(depthTest
+                        ? Optional.of(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+                        : Optional.empty())
+                .build();
     }
 
     private static RenderPipeline kawase(String direction) {

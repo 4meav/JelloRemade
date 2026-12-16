@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.logging.LogUtils;
 import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
@@ -130,6 +131,8 @@ public final class SigmaFrame {
     private static final List<Runnable> worldPassListeners = new CopyOnWriteArrayList<>();
     private static final List<Runnable> afterWorldPass = new java.util.ArrayList<>();
     private static boolean worldActive;
+    private static final Matrix4f worldMatrix = new Matrix4f();
+    private static final Matrix4f worldViewRotation = new Matrix4f();
 
     /**
      * Registers code to run in every world pass (the 1.16 {@code EventRender3D} point: end of the main level pass,
@@ -179,7 +182,37 @@ public final class SigmaFrame {
         }
 
         worldActive = true;
+        worldViewRotation.set(viewRotation);
+        levelProjection.mul(viewRotation, worldMatrix);
         GlState.beginWorldFrame(levelProjection, viewRotation, depthFar);
+    }
+
+    /** Camera-relative world position to 26.x clip space, for this world frame. */
+    public static Matrix4f worldMatrix(Matrix4f dest) {
+        return dest.set(worldMatrix);
+    }
+
+    /** The camera rotation of this world frame (world to view). */
+    public static Matrix4f worldViewRotation(Matrix4f dest) {
+        return dest.set(worldViewRotation);
+    }
+
+    /**
+     * Runs {@code passes}, another renderer's render passes, when this world frame is drawn: after the GL draws made so
+     * far and before those made later. Only inside a world frame.
+     */
+    public static void drawInWorldPass(Runnable passes) {
+        if (worldActive) {
+            GlWorld.external(passes);
+        }
+    }
+
+    /**
+     * The silhouettes vanilla drew into its entity outline target this frame (alpha set where a glowing entity is);
+     * clear when it drew none. Only while the world frame is drawn.
+     */
+    public static GpuTextureView entitySilhouettes() {
+        return GlWorld.currentSilhouettes();
     }
 
     public static void endWorld() {
