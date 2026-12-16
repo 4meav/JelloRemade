@@ -82,7 +82,7 @@ HUD first (P1-P3), then the ClickGUI (P4), then the rest. Size: S under ~150 lin
 | 2 | TabGUI | `module/impl/gui/jello/TabGUI`, `tabgui/Class8224` | M |
 | 3 | ActiveMods | `module/impl/gui/jello/ActiveMods` | M |
 | 4 | KeyStrokes | `module/impl/gui/jello/KeyStrokes` | M |
-| 5 | CPS counter (Jello Legit only) | `module/impl/gui/jello/CPSCounter` | S |
+| 5 | CPS counter | `module/impl/gui/jello/CPSCounter` | S |
 | 6 | Compass | `module/impl/gui/jello/Compass` | S |
 | 7 | Info HUD with its player model | `module/impl/gui/jello/InfoHUD`, `InfoHudPlayerModel` | M |
 | 8 | Server info | `module/impl/gui/jello/ServerInfoHUD` | S |

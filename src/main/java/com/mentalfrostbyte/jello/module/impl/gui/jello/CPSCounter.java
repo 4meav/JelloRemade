@@ -23,7 +23,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 /**
- * New (Jello Legit): clicks per second for the attack and use buttons, in a KeyStrokes-styled box under the left
+ * New (Jello and Jello Legit): clicks per second for the attack and use buttons, in a KeyStrokes-styled box under the left
  * HUD column. It only counts the player's own presses; it never clicks.
  */
 public class CPSCounter extends Module {

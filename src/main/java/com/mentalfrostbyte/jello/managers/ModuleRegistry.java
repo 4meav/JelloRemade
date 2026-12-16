@@ -65,6 +65,67 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.DayCounter());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.Direction());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.ToggleSneak());
+			// Jello Legit's PvP-client modules (HUD items, PvP feel, visuals, chat, Hypixel, quality of life, Replay), in
+			// Jello too (user, 2026-12-16). Same order as createLegit().
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.CPSCounter());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.ToggleSprint());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Fps());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Ping());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Memory());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Clock());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.ServerAddress());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Playtime());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Stopwatch());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.PackDisplay());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Saturation());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.ArmorStatus());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.PotionStatus());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.ItemCounter());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Cooldowns());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.ReachDisplay());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.ComboCounter());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.PvpInfo());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MouseStrokes());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.TntCountdown());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.HitColor());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.Hitbox());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.Crosshair());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.ParticleChanger());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.GlintColorizer());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.ShinyPots());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.FlatItems());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.ClearGlass());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.MotionBlur());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.FogCustomizer());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.ColorSaturation());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.ChunkBorders());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.ScoreboardTweaks());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.BossBarTweaks());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.TitlesTweaks());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.OverlaysTweaks());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.NameTagTweaks());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.ItemCustomizer());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.tweaks.BetterSounds());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.ChatTweaks());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.ToggleChat());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoGG());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoFriend());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoTip());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.Quickplay());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.BedwarsHud());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.LevelHead());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.TeamView());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.BlockInfo());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.InventorySearch());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.ScrollableTooltips());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.Snaplook());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.MinimalBobbing());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.LockSlots());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.AntiBreakingTools());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.SmartDisconnect());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.UnfocusedFPS());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.BorderlessFullscreen());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.replay.Replay());
 		}
 
 		if (mode == ClientMode.CLASSIC) {

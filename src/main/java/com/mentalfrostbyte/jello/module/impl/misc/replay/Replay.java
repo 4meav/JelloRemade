@@ -7,7 +7,7 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 
 /**
- * Replay (Jello Legit). While on, every server you join is recorded to {@code sigma5/replays/} as raw clientbound
+ * Replay (Jello and Jello Legit). While on, every server you join is recorded to {@code sigma5/replays/} as raw clientbound
  * packets plus a 20 Hz sample of your own movement; recording is passive (nothing is changed or delayed) and the disk
  * work happens on its own thread. A recording starts at the connection's configuration phase, so turn the module on
  * <i>before</i> joining. Watching them back is the "Replays" screen (bind a key to it in the Keybind Manager); the
