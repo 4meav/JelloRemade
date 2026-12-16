@@ -1,0 +1,283 @@
+# UI 6 port row 48: the world drawing, module by module (run at 1920x1080 s2 and 3840x2160 s4).
+# Modules fed by a live server get a stand-in (PortCommands "esp ...").
+mode jello
+mouse 0 0
+# enabled before the world loads, so it times the chunks it receives
+enable NewChunks
+world capture
+tick-clock true
+cmd /difficulty easy
+cmd /gamemode creative
+cmd /time set 6000
+cmd /fill -12 79 -4 12 79 18 minecraft:stone
+cmd /tp @s 0.5 80 -1.5 0 22
+cmd /setblock 3 80 6 minecraft:chest
+cmd /setblock -3 80 6 minecraft:trapped_chest
+cmd /setblock 1 80 11 minecraft:ender_chest
+cmd /summon minecraft:husk -2.5 80 8.5 {NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon minecraft:item 2.2 80 4.5 {Item:{id:"minecraft:diamond",count:3},PickupDelay:32767,Age:-32768}
+# two blast-proof holes for HoleESP (the obsidian one also for Search)
+cmd /fill -6 80 8 -4 80 10 minecraft:obsidian
+cmd /setblock -5 80 9 minecraft:air
+cmd /setblock -5 79 9 minecraft:obsidian
+cmd /fill 4 80 8 6 80 10 minecraft:bedrock
+cmd /setblock 5 80 9 minecraft:air
+cmd /setblock 5 79 9 minecraft:bedrock
+# a 1x2 tunnel through stone for TunnelESP, with player traces for TrailFinder beside it
+cmd /fill -11 80 2 -9 82 12 minecraft:stone
+cmd /fill -10 80 2 -10 81 12 minecraft:air
+cmd /setblock 8 80 3 minecraft:crafting_table
+cmd /setblock 8 80 4 minecraft:furnace
+cmd /setblock 8 80 5 minecraft:torch
+cmd /kill @e[type=!minecraft:player,type=!minecraft:husk,type=!minecraft:item]
+fakeplayer SigmaTester 0.5 80 7.5 180
+sleep-real 2000
+frames 2
+run 1000
+ticks 20
+frames 30
+capture base
+
+enable BlockSelection
+ticks 2
+frames 3
+capture blockselection
+disable BlockSelection
+
+enable BreakIndicators
+esp break 3 80 6 6
+ticks 1
+frames 3
+capture breakindicators
+disable BreakIndicators
+
+# from the rim of the obsidian hole, looking in (HoleESP is depth tested, so it cannot be seen from the far view)
+cmd /tp @s -4.5 81 8.2 0 70
+sleep-real 500
+enable HoleESP
+ticks 40
+frames 3
+capture holeesp
+disable HoleESP
+cmd /tp @s 0.5 80 -1.5 0 22
+sleep-real 500
+ticks 5
+
+setting Search|Holes|false
+setting Search|Blocks|minecraft:obsidian
+enable Search
+ticks 60
+frames 3
+capture search
+disable Search
+
+setting LightOverlay|Mode|Box
+enable LightOverlay
+ticks 40
+frames 3
+capture lightoverlay_box
+setting LightOverlay|Mode|Cross
+ticks 40
+frames 3
+capture lightoverlay_cross
+disable LightOverlay
+
+cmd /item replace entity @s weapon.mainhand with minecraft:torch 1
+sleep-real 500
+setting SpawnProofing|Suggest Lights|true
+enable SpawnProofing
+ticks 60
+frames 10
+capture spawnproofing
+disable SpawnProofing
+cmd /item replace entity @s weapon.mainhand with minecraft:air
+sleep-real 500
+ticks 20
+
+setting ChestESP|Type|Outline
+enable ChestESP
+ticks 2
+frames 3
+capture chestesp_outline
+setting ChestESP|Type|Box
+ticks 2
+frames 3
+capture chestesp_box
+disable ChestESP
+
+enable ItemESP
+ticks 2
+frames 3
+capture itemesp
+disable ItemESP
+
+enable Tracers
+ticks 40
+frames 3
+capture tracers
+disable Tracers
+
+setting SkeletonESP|Mobs|true
+enable SkeletonESP
+ticks 2
+frames 3
+capture skeletonesp
+disable SkeletonESP
+
+setting ESP|Type|Sims
+enable ESP
+ticks 2
+frames 3
+capture sims
+disable ESP
+
+cmd /item replace entity @s weapon.mainhand with minecraft:snowball 1
+sleep-real 500
+ticks 20
+enable Projectiles
+ticks 2
+frames 3
+capture projectiles
+disable Projectiles
+cmd /item replace entity @s weapon.mainhand with minecraft:air
+sleep-real 500
+ticks 20
+
+setting ClickTP|Type|Basic
+setting ClickTP|Sneak|false
+enable ClickTP
+esp clickpath 2.5 80.2 1.5 2.0 80.2 4.0 -0.5 80.2 5.5 -1.0 80.2 9.0
+ticks 2
+frames 3
+capture clicktp
+disable ClickTP
+
+enable NoteblockPlayer
+esp notes 2 80 5 -3 80 6 0 80 11
+frames 3
+capture noteblocks
+disable NoteblockPlayer
+
+enable ContainerSearch
+esp found 3 80 6
+ticks 1
+frames 3
+capture containersearch
+disable ContainerSearch
+
+setting SlimeChunks|Range|8
+enable SlimeChunks
+ticks 2
+frames 3
+capture slimechunks
+disable SlimeChunks
+
+setting TunnelESP|Min Length|4
+enable TunnelESP
+ticks 80
+frames 3
+capture tunnelesp
+disable TunnelESP
+
+setting TrailFinder|Min Traces|1
+setting TrailFinder|Log|false
+enable TrailFinder
+ticks 80
+frames 3
+capture trailfinder
+disable TrailFinder
+
+esp waypoint Home 4 80 14 33c2ff
+esp waypoint Mine -6 80 16 ffb13b
+setting Beacons|Hide within|0
+enable Beacons
+ticks 20
+frames 10
+capture beacons
+disable Beacons
+
+enable Breadcrumbs
+cmd /tp @s 3.5 80 0.5 0 22
+ticks 10
+cmd /tp @s 3.5 80 4.5 0 22
+ticks 10
+cmd /tp @s -0.5 80 5.5 0 22
+ticks 10
+cmd /tp @s -1.5 80 9.5 0 22
+ticks 10
+cmd /tp @s 0.5 80 -1.5 0 22
+ticks 20
+frames 5
+capture breadcrumbs
+disable Breadcrumbs
+
+enable TotemPopGhosts
+ticks 2
+esp totem
+ticks 6
+frames 3
+capture totempopghosts
+disable TotemPopGhosts
+
+enable LogoutSpots
+ticks 40
+fixture logout
+ticks 2
+frames 3
+capture logoutspots
+disable LogoutSpots
+
+# NewChunks: leave and come back (the chunks arrive again), then let water flow
+cmd /tp @s 1000.5 120 0.5 0 22
+sleep-real 1500
+ticks 10
+cmd /tp @s 0.5 80 -1.5 0 22
+sleep-real 1500
+ticks 10
+cmd /setblock 9 80 14 minecraft:water
+sleep-real 500
+ticks 20
+sleep-real 500
+frames 5
+capture newchunks
+disable NewChunks
+cmd /setblock 9 80 14 minecraft:air
+sleep-real 500
+ticks 30
+
+fixture schematics
+esp placement -4 80 9 Starter house.nbt
+sleep-real 2000
+ticks 20
+frames 10
+capture placement
+esp placement -4 -100 9 Starter house.nbt
+
+cmd /tp @s -2.5 80 5.0 0 25
+ticks 20
+setting KillAura|Players|true
+setting KillAura|Monsters|true
+enable KillAura
+ticks 8
+frames 3
+capture auraesp
+disable KillAura
+cmd /kill @e[type=minecraft:husk]
+ticks 20
+
+# VoidESP: down to the bottom of the world, over a bedrock layer with gaps
+cmd /tp @s 0.5 -60 -1.5 0 30
+sleep-real 1000
+cmd /fill -8 -64 -4 8 -64 12 minecraft:bedrock
+cmd /setblock -2 -64 4 minecraft:air
+cmd /setblock 1 -64 5 minecraft:air
+cmd /setblock 2 -64 7 minecraft:air
+cmd /fill -8 -63 -4 8 -63 12 minecraft:glass
+sleep-real 1000
+ticks 20
+setting VoidESP|Range|6
+enable VoidESP
+ticks 40
+frames 10
+capture voidesp
+quit

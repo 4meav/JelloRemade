@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -15,8 +14,8 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,6 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -580,63 +580,52 @@ public class SpawnProofing extends Module {
         long now = SigmaClock.millis();
         Set<Long> lit = this.previewLitAt == this.previewAt ? this.previewLit : Set.of();
 
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-
-        // the tint
-        GL11.glBegin(GL11.GL_QUADS);
-        for (Section section : this.sections.values()) {
-            for (int i = 0; i < section.spots().length; i++) {
-                long spot = section.spots()[i];
-                float edge = edge(spot, px, pz, r);
-                if (edge > 0.0F) {
-                    face(spot, section.floor()[i], cam, ORANGE, TINT * (lit.contains(spot) ? WOULD_CLEAR : 1.0F) * edge * a);
+        try (Ui6World world = Ui6World.begin()) {
+            world.depth(true);
+            // the tint
+            world.start(Ui6World.Mode.QUADS);
+            for (Section section : this.sections.values()) {
+                for (int i = 0; i < section.spots().length; i++) {
+                    long spot = section.spots()[i];
+                    float edge = edge(spot, px, pz, r);
+                    if (edge > 0.0F) {
+                        face(world, spot, section.floor()[i], cam, ORANGE, TINT * (lit.contains(spot) ? WOULD_CLEAR : 1.0F) * edge * a);
+                    }
                 }
             }
-        }
-        for (Map.Entry<Long, Fading> entry : this.fading.entrySet()) {
-            float fade = 1.0F - (now - entry.getValue().since()) / (float) FADE_MS;
-            float edge = edge(entry.getKey(), px, pz, r);
-            if (fade > 0.0F && edge > 0.0F) {
-                face(entry.getKey(), entry.getValue().floor(), cam, ORANGE, TINT * fade * edge * a);
-            }
-        }
-        GL11.glEnd();
-
-        // the outlines
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glLineWidth(2.0F * SigmaFrame.scaleFactor);
-        GL11.glBegin(GL11.GL_LINES);
-        for (Section section : this.sections.values()) {
-            for (int i = 0; i < section.spots().length; i++) {
-                long spot = section.spots()[i];
-                float edge = edge(spot, px, pz, r);
-                if (edge > 0.0F) {
-                    outline(spot, section.floor()[i], cam, ORANGE, LINE * (lit.contains(spot) ? WOULD_CLEAR : 1.0F) * edge * a);
+            for (Map.Entry<Long, Fading> entry : this.fading.entrySet()) {
+                float fade = 1.0F - (now - entry.getValue().since()) / (float) FADE_MS;
+                float edge = edge(entry.getKey(), px, pz, r);
+                if (fade > 0.0F && edge > 0.0F) {
+                    face(world, entry.getKey(), entry.getValue().floor(), cam, ORANGE, TINT * fade * edge * a);
                 }
             }
-        }
-        for (Map.Entry<Long, Fading> entry : this.fading.entrySet()) {
-            float fade = 1.0F - (now - entry.getValue().since()) / (float) FADE_MS;
-            float edge = edge(entry.getKey(), px, pz, r);
-            if (fade > 0.0F && edge > 0.0F) {
-                outline(entry.getKey(), entry.getValue().floor(), cam, ORANGE, LINE * fade * edge * a);
+            world.end();
+
+            // the outlines
+            world.lineWidth(2.0F * SigmaFrame.scaleFactor).start(Ui6World.Mode.LINES);
+            for (Section section : this.sections.values()) {
+                for (int i = 0; i < section.spots().length; i++) {
+                    long spot = section.spots()[i];
+                    float edge = edge(spot, px, pz, r);
+                    if (edge > 0.0F) {
+                        outline(world, spot, section.floor()[i], cam, ORANGE, LINE * (lit.contains(spot) ? WOULD_CLEAR : 1.0F) * edge * a);
+                    }
+                }
+            }
+            for (Map.Entry<Long, Fading> entry : this.fading.entrySet()) {
+                float fade = 1.0F - (now - entry.getValue().since()) / (float) FADE_MS;
+                float edge = edge(entry.getKey(), px, pz, r);
+                if (fade > 0.0F && edge > 0.0F) {
+                    outline(world, entry.getKey(), entry.getValue().floor(), cam, ORANGE, LINE * fade * edge * a);
+                }
+            }
+            world.end();
+
+            if (this.suggest.getCurrentValue()) {
+                this.drawSuggestions(world, cam, a);
             }
         }
-        GL11.glEnd();
-
-        if (this.suggest.getCurrentValue()) {
-            this.drawSuggestions(cam, a);
-        }
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST); // back to the event's initial state for the listeners after this one
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDepthMask(true);
     }
 
     /** 1 inside the radius, easing to 0 over its last 3 blocks: the view's soft edge. */
@@ -647,43 +636,46 @@ public class SpawnProofing extends Module {
         return (float) Math.max(0.0, Math.min(1.0, (r - d) / 3.0));
     }
 
-    private static void color(int color, float alpha) {
-        GL11.glColor4f((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F, alpha);
+    private static int argb(int color, float alpha) {
+        return Math.round(Math.clamp(alpha, 0.0F, 1.0F) * 255.0F) << 24 | color & 0xFFFFFF;
     }
 
-    /** The top face, a hair above the floor (quad, counter-clockwise from above). */
-    private static void face(long spot, float floor, Vec3 cam, int color, float alpha) {
+    /** The top face, a hair above the floor; like any floor it does not show from below. */
+    private static void face(Ui6World world, long spot, float floor, Vec3 cam, int color, float alpha) {
         double x = BlockPos.getX(spot) - cam.x;
         double y = floor - cam.y + LIFT;
         double z = BlockPos.getZ(spot) - cam.z;
-        color(color, alpha);
-        GL11.glVertex3d(x, y, z);
-        GL11.glVertex3d(x, y, z + 1.0);
-        GL11.glVertex3d(x + 1.0, y, z + 1.0);
-        GL11.glVertex3d(x + 1.0, y, z);
+        if (y >= 0.0) {
+            return;
+        }
+        int argb = argb(color, alpha);
+        world.vertex(x, y, z, argb);
+        world.vertex(x, y, z + 1.0, argb);
+        world.vertex(x + 1.0, y, z + 1.0, argb);
+        world.vertex(x + 1.0, y, z, argb);
     }
 
     /** The face's outline, inset a little so neighbours read as a grid of cells. */
-    private static void outline(long spot, float floor, Vec3 cam, int color, float alpha) {
+    private static void outline(Ui6World world, long spot, float floor, Vec3 cam, int color, float alpha) {
         double in = 0.04;
         double x0 = BlockPos.getX(spot) - cam.x + in;
         double x1 = BlockPos.getX(spot) - cam.x + 1.0 - in;
         double z0 = BlockPos.getZ(spot) - cam.z + in;
         double z1 = BlockPos.getZ(spot) - cam.z + 1.0 - in;
         double y = floor - cam.y + LIFT * 2.0;
-        color(color, alpha);
-        GL11.glVertex3d(x0, y, z0);
-        GL11.glVertex3d(x1, y, z0);
-        GL11.glVertex3d(x1, y, z0);
-        GL11.glVertex3d(x1, y, z1);
-        GL11.glVertex3d(x1, y, z1);
-        GL11.glVertex3d(x0, y, z1);
-        GL11.glVertex3d(x0, y, z1);
-        GL11.glVertex3d(x0, y, z0);
+        int argb = argb(color, alpha);
+        world.vertex(x0, y, z0, argb);
+        world.vertex(x1, y, z0, argb);
+        world.vertex(x1, y, z0, argb);
+        world.vertex(x1, y, z1, argb);
+        world.vertex(x1, y, z1, argb);
+        world.vertex(x0, y, z1, argb);
+        world.vertex(x0, y, z1, argb);
+        world.vertex(x0, y, z0, argb);
     }
 
     /** Soft ghost torches where a light would cover the most. */
-    private void drawSuggestions(Vec3 cam, float a) {
+    private void drawSuggestions(Ui6World world, Vec3 cam, float a) {
         for (long spot : this.suggestions) {
             float floor = this.floorOf(spot);
             if (Float.isNaN(floor)) {
@@ -692,12 +684,13 @@ public class SpawnProofing extends Module {
             double x = BlockPos.getX(spot) - cam.x;
             double y = floor - cam.y;
             double z = BlockPos.getZ(spot) - cam.z;
-            BoundingBox stick = new BoundingBox(x + 7.0 / 16.0, y, z + 7.0 / 16.0, x + 9.0 / 16.0, y + 10.0 / 16.0, z + 9.0 / 16.0);
-            BoundingBox flame = new BoundingBox(x + 6.5 / 16.0, y + 10.0 / 16.0, z + 6.5 / 16.0, x + 9.5 / 16.0, y + 13.0 / 16.0, z + 9.5 / 16.0);
-            RenderUtil.render3DColoredBox(stick, RenderUtil.applyAlpha(JelloHud.WHITE, 0.32F * a));
-            RenderUtil.renderWireframeBox(stick, 1.5F, RenderUtil.applyAlpha(JelloHud.WHITE, 0.5F * a));
-            RenderUtil.render3DColoredBox(flame, RenderUtil.applyAlpha(FLAME, 0.5F * a));
-            RenderUtil.renderWireframeBox(flame, 1.5F, RenderUtil.applyAlpha(FLAME, 0.7F * a));
+            AABB stick = new AABB(x + 7.0 / 16.0, y, z + 7.0 / 16.0, x + 9.0 / 16.0, y + 10.0 / 16.0, z + 9.0 / 16.0);
+            AABB flame = new AABB(x + 6.5 / 16.0, y + 10.0 / 16.0, z + 6.5 / 16.0, x + 9.5 / 16.0, y + 13.0 / 16.0, z + 9.5 / 16.0);
+            world.lineWidth(1.5F);
+            world.box(stick, RenderUtil.applyAlpha(JelloHud.WHITE, 0.32F * a));
+            world.wireBox(stick, RenderUtil.applyAlpha(JelloHud.WHITE, 0.5F * a));
+            world.box(flame, RenderUtil.applyAlpha(FLAME, 0.5F * a));
+            world.wireBox(flame, RenderUtil.applyAlpha(FLAME, 0.7F * a));
         }
     }
 

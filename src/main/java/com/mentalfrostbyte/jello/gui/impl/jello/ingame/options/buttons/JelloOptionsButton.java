@@ -1,10 +1,10 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.options.buttons;
 
+import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloButton;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.holders.JelloOptionsHolder;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.network.chat.Component;
@@ -39,20 +39,11 @@ public class JelloOptionsButton extends PauseScreen {
     @Override
     protected void init() {
         if (Client.getInstance().clientMode.isJello()) {
-            this.addRenderableWidget(
-                    Button.builder(
-                                    Component.literal("Jello Options"),
-                                    var1 -> this.minecraft.gui.setScreen(new JelloOptionsHolder())
-                            )
-                            .bounds(this.width / 2 - 102, this.height - 45, 100, 20)
-                            .build()
-            );
+            this.addRenderableWidget(new JelloButton(this.width / 2 - 102, this.height - 45, 100, 20,
+                    Component.literal("Jello Options"), var1 -> this.minecraft.gui.setScreen(new JelloOptionsHolder())));
             // Lane M7: the Wardrobe shares the row, half each.
-            this.addRenderableWidget(
-                    Button.builder(Component.literal("Wardrobe"), var1 -> com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open())
-                            .bounds(this.width / 2 + 2, this.height - 45, 100, 20)
-                            .build()
-            );
+            this.addRenderableWidget(new JelloButton(this.width / 2 + 2, this.height - 45, 100, 20,
+                    Component.literal("Wardrobe"), var1 -> com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open()));
         }
 
         super.init();

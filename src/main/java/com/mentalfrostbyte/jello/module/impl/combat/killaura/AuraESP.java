@@ -1,20 +1,23 @@
 package com.mentalfrostbyte.jello.module.impl.combat.killaura;
 
-import com.mentalfrostbyte.compat.gl.GL11;
-import com.mentalfrostbyte.compat.gl.RenderSystem116;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.module.impl.combat.KillAura;
+import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldShapes;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
+import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
-import java.awt.Color;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * KillAura's target ring: a ring of radius 0.6 that bobs from the feet to 0.4 above the head every 1.8 s, with a
- * vertical alpha gradient strip and a 2.2-px outline. Drawn inside {@code EventRender3D}.
+ * vertical alpha gradient strip and a 2.2-px outline. Drawn inside {@code EventRender3D}, on the UI 6 world canvas.
  * <p>
- * Ported verbatim onto the compat GL layer; it needs lane B's 3D world mode (see prep/m1/NEEDS.md). Changes:
+ * Differences from upstream:
  * <ul>
  *     <li>Partial ticks come from the {@code DeltaTracker}; the camera position from {@code mainCamera()}.</li>
  *     <li>The alpha factor: upstream passed {@code Animation.getDuration()} (250), so {@code glColor4f} clamped the
@@ -36,82 +39,60 @@ public class AuraESP {
             return;
         }
 
-        GL11.glPushMatrix();
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(32925); // GL_MULTISAMPLE
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glLineWidth(1.4F);
-
         float partialTicks = entity.isAlive() ? mc.getDeltaTracker().getGameTimeDeltaPartialTick(false) : 0.0F;
-        Vec3 position = entity.getPosition(partialTicks);
-        Vec3 camera = mc.gameRenderer.mainCamera().position();
-        GL11.glTranslated(position.x, position.y, position.z);
-        GL11.glTranslated(-camera.x, -camera.y, -camera.z);
-
-        GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-        GL11.glEnable(GL11.GL_ALPHA_TEST);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glAlphaFunc(GL11.GL_ALWAYS, 0.0F);
+        Vec3 position = entity.getPosition(partialTicks).subtract(mc.gameRenderer.mainCamera().position());
 
         short period = 1800;
         float progress = (float) (System.currentTimeMillis() % (long) period) / (float) period;
         boolean descending = progress > 0.5F;
         progress = !descending ? progress * 2.0F : 1.0F - progress * 2.0F % 1.0F;
-        GL11.glTranslatef(0.0F, (entity.getBbHeight() + 0.4F) * progress, 0.0F);
+        Vec3 base = position.add(0.0, (entity.getBbHeight() + 0.4F) * progress, 0.0);
         float sine = (float) Math.sin((double) progress * Math.PI);
-        this.drawRing(descending, 0.45F * sine, 0.6F, 0.35F * sine, animation.getDuration());
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(32925);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glPopMatrix();
+        try (Ui6World world = Ui6World.begin()) {
+            this.drawRing(world, base, descending, 0.45F * sine, 0.6F, 0.35F * sine, animation.getDuration());
+        }
     }
 
     /**
+     * @param base       the ring's middle, camera-relative
      * @param descending which edge of the strip is opaque
      * @param height     strip height
      * @param radius     ring radius
      * @param alpha      base alpha
      * @param alphaScale alpha multiplier (see the class note)
      */
-    public void drawRing(boolean descending, float height, float radius, float alpha, float alphaScale) {
-        RenderSystem116.shadeModel(GL11.GL_SMOOTH);
-        GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+    public void drawRing(Ui6World world, Vec3 base, boolean descending, float height, float radius, float alpha, float alphaScale) {
         int step = (int) (360.0F / (40.0F * radius));
-        Color color = new Color(this.killauraMod.parseSettingValueToIntBySettingName("ESP Color"));
-        float red = (float) color.getRed() / 255.0F;
-        float green = (float) color.getGreen() / 255.0F;
-        float blue = (float) color.getBlue() / 255.0F;
+        int rgb = this.killauraMod.parseSettingValueToIntBySettingName("ESP Color") & 0xFFFFFF;
         float stripAlpha = Math.min(1.0F, alpha * alphaScale);
 
+        // the gradient wall: a triangle strip, seen from its front only
+        List<Vector3f> wall = new ArrayList<>();
+        List<Integer> colors = new ArrayList<>();
         for (int angle = 0; angle <= 360 + step; angle += step) {
             int a = angle > 360 ? 0 : angle;
-            double x = Math.sin((double) a * Math.PI / 180.0) * (double) radius;
-            double z = Math.cos((double) a * Math.PI / 180.0) * (double) radius;
-            GL11.glColor4f(red, green, blue, !descending ? 0.0F : stripAlpha);
-            GL11.glVertex3d(x, 0.0, z);
-            GL11.glColor4f(red, green, blue, descending ? 0.0F : stripAlpha);
-            GL11.glVertex3d(x, height, z);
+            float x = (float) (base.x + Math.sin((double) a * Math.PI / 180.0) * (double) radius);
+            float z = (float) (base.z + Math.cos((double) a * Math.PI / 180.0) * (double) radius);
+            wall.add(new Vector3f(x, (float) base.y, z));
+            colors.add(RenderUtil.applyAlpha(rgb, !descending ? 0.0F : stripAlpha));
+            wall.add(new Vector3f(x, (float) (base.y + height), z));
+            colors.add(RenderUtil.applyAlpha(rgb, descending ? 0.0F : stripAlpha));
         }
 
-        GL11.glEnd();
-        GL11.glLineWidth(2.2F);
-        GL11.glBegin(GL11.GL_LINE_STRIP);
+        world.start(Ui6World.Mode.TRIANGLES);
+        for (int i = 0; i + 2 < wall.size(); i++) {
+            int first = (i & 1) == 0 ? i : i + 1;
+            int second = (i & 1) == 0 ? i + 1 : i;
+            WorldShapes.triangle(world, wall.get(first), wall.get(second), wall.get(i + 2),
+                    colors.get(first), colors.get(second), colors.get(i + 2));
+        }
+        world.end();
 
         float lineAlpha = Math.min(1.0F, (0.5F + 0.5F * alpha) * alphaScale);
-        for (int angle = 0; angle <= 360 + step; angle += step) {
-            int a = angle > 360 ? 0 : angle;
-            double x = Math.sin((double) a * Math.PI / 180.0) * (double) radius;
-            double z = Math.cos((double) a * Math.PI / 180.0) * (double) radius;
-            GL11.glColor4f(red, green, blue, lineAlpha);
-            GL11.glVertex3d(x, !descending ? (double) height : 0.0, z);
+        world.lineWidth(2.2F).start(Ui6World.Mode.LINE_STRIP);
+        for (int i = !descending ? 1 : 0; i < wall.size(); i += 2) {
+            WorldShapes.vertex(world, wall.get(i), RenderUtil.applyAlpha(rgb, lineAlpha));
         }
-
-        GL11.glEnd();
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        RenderSystem116.shadeModel(GL11.GL_FLAT);
+        world.end();
     }
 }

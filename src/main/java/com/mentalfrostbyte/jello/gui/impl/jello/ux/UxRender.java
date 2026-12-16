@@ -1,9 +1,9 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux;
 
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
@@ -161,29 +161,13 @@ public final class UxRender {
         if (xyz.length < 6) {
             return;
         }
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glLineWidth(width);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        // per-vertex alpha fades the line; the resting flat shading would colour each segment with its last vertex
-        GL11.glShadeModel(GL11.GL_SMOOTH);
-        GL11.glBegin(GL11.GL_LINE_STRIP);
-        for (int i = 0; i < xyz.length / 3; i++) {
-            float a = alphas == null ? 1.0F : alphas[i];
-            GL11.glColor4fv(RenderUtil.method17709(alpha(color, a)));
-            GL11.glVertex3d(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]);
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(width).start(Ui6World.Mode.LINE_STRIP);
+            for (int i = 0; i < xyz.length / 3; i++) {
+                world.vertex(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2], alpha(color, alphas == null ? 1.0F : alphas[i]));
+            }
+            world.end();
         }
-        GL11.glEnd();
-        GL11.glShadeModel(GL11.GL_FLAT);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDepthMask(true);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glColor4d(1.0, 1.0, 1.0, 1.0);
     }
 
     public static void unblur() {

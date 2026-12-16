@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render.entityesp;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
@@ -9,6 +8,7 @@ import com.mentalfrostbyte.jello.module.impl.render.worldrender.EspTargets;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HumanoidModel;
@@ -30,7 +30,7 @@ import java.util.List;
  * ({@link EspeRender#onModel}), the model is posed from the render state ({@code setupAnim}, as the renderer itself
  * does for its layers) and each part's joints are transformed by the submit pose, which already holds the entity's
  * camera-relative position, body rotation, crouch, swim and sleep transforms. EventRender3D then draws this frame's
- * segments camera-relative in the compat world mode. Invisible entities (no body submit) get no skeleton.
+ * segments camera-relative on the UI 6 world canvas. Invisible entities (no body submit) get no skeleton.
  */
 public class SkeletonESP extends Module {
     /** Head, spine, shoulders, two arms, hips, two legs. */
@@ -61,31 +61,17 @@ public class SkeletonESP extends Module {
             return;
         }
         int color = this.parseSettingValueToIntBySettingName("Color");
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        if (this.getBooleanValueFromSettingName("Through Walls")) {
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-        } else {
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthFunc(GL11.GL_LEQUAL);
-        }
-        GL11.glLineWidth(this.getNumberValueBySettingName("Width") * SigmaFrame.scaleFactor);
-        GL11.glColor4f((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F,
-                (color >>> 24) / 255.0F);
-        GL11.glBegin(GL11.GL_LINES);
-        for (float[] bones : skeletons) {
-            for (int i = 0; i < bones.length; i += 3) {
-                GL11.glVertex3d(bones[i], bones[i + 1], bones[i + 2]);
+        try (Ui6World world = Ui6World.begin()) {
+            world.depth(!this.getBooleanValueFromSettingName("Through Walls"))
+                    .lineWidth(this.getNumberValueBySettingName("Width") * SigmaFrame.scaleFactor)
+                    .start(Ui6World.Mode.LINES);
+            for (float[] bones : skeletons) {
+                for (int i = 0; i < bones.length; i += 3) {
+                    world.vertex(bones[i], bones[i + 1], bones[i + 2], color);
+                }
             }
+            world.end();
         }
-        GL11.glEnd();
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
     }
 
     /**

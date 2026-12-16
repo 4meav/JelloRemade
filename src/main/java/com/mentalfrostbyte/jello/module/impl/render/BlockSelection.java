@@ -1,15 +1,14 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -70,25 +69,15 @@ public class BlockSelection extends Module {
             return;
         }
         Vec3 cam = WorldRender.cameraPos();
-        BoundingBox box = new BoundingBox(bounds.move(-cam.x, -cam.y, -cam.z));
+        AABB box = bounds.move(-cam.x, -cam.y, -cam.z);
         int base = this.color.getCurrentValue();
 
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-
-        if (this.fill.getCurrentValue()) {
-            RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(base, 0.14F));
+        try (Ui6World world = Ui6World.begin()) {
+            world.depth(true);
+            if (this.fill.getCurrentValue()) {
+                world.box(box, RenderUtil.applyAlpha(base, 0.14F));
+            }
+            world.lineWidth(2.0F).wireBox(box, RenderUtil.applyAlpha(base, 0.8F));
         }
-        RenderUtil.renderWireframeBox(box, 2.0F, RenderUtil.applyAlpha(base, 0.8F));
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDepthMask(true);
     }
 }

@@ -1,19 +1,21 @@
 package com.mentalfrostbyte.jello.module.impl.render.visx;
 
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
+import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldShapes;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
@@ -24,7 +26,7 @@ import java.util.List;
  * TotemPopGhosts (lane VISX): when a player pops a totem, a translucent copy of their pose stays at the pop spot and
  * fades out while drifting up (Jello white by default). The copy is a box mannequin with the vanilla humanoid
  * proportions and the player's body/head rotation, walk swing and sneak at the moment of the pop, drawn in the
- * world-mode GL pass ({@link EventRender3D}).
+ * world pass ({@link EventRender3D}) on the UI 6 world canvas.
  */
 public class TotemPopGhosts extends Module implements TotemPops.Listener {
     private static final int MAX_GHOSTS = 32;
@@ -92,39 +94,31 @@ public class TotemPopGhosts extends Module implements TotemPops.Listener {
         Vec3 cam = WorldRender.cameraPos();
         int rgb = this.color.getCurrentValue();
 
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        if (!this.throughWalls.getCurrentValue()) {
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthFunc(GL11.GL_LEQUAL);
-        }
-        for (Iterator<Ghost> it = this.ghosts.iterator(); it.hasNext(); ) {
-            Ghost ghost = it.next();
-            float t = (float) ((now - ghost.bornNanos()) / life);
-            if (t >= 1.0F) {
-                it.remove();
-                continue;
+        try (Ui6World world = Ui6World.begin()) {
+            world.depth(!this.throughWalls.getCurrentValue()).lineWidth(1.6F);
+            for (Iterator<Ghost> it = this.ghosts.iterator(); it.hasNext(); ) {
+                Ghost ghost = it.next();
+                float t = (float) ((now - ghost.bornNanos()) / life);
+                if (t >= 1.0F) {
+                    it.remove();
+                    continue;
+                }
+                float fade = (1.0F - t) * (1.0F - t);
+                this.drawGhost(world, ghost, cam, t, RenderUtil.applyAlpha(rgb, 0.28F * fade), RenderUtil.applyAlpha(rgb, 0.75F * fade));
             }
-            float fade = (1.0F - t) * (1.0F - t);
-            this.drawGhost(ghost, cam, t, RenderUtil.applyAlpha(rgb, 0.28F * fade), RenderUtil.applyAlpha(rgb, 0.75F * fade));
         }
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    private void drawGhost(Ghost g, Vec3 cam, float t, int fill, int line) {
+    private void drawGhost(Ui6World world, Ghost g, Vec3 cam, float t, int fill, int line) {
         // Ease-out rise and a slight swell, so the ghost lifts off the player.
         float ease = 1.0F - (1.0F - t) * (1.0F - t);
         float scale = PIXEL * (1.0F + 0.06F * ease);
         float crouchDrop = g.crouching() ? -0.125F : 0.0F;
 
-        GL11.glPushMatrix();
-        GL11.glTranslated(g.pos().x - cam.x, g.pos().y - cam.y + RISE * ease + crouchDrop, g.pos().z - cam.z);
         // Front of the model is +Z; yaw 0 faces south (+Z).
-        GL11.glRotatef(-g.bodyYaw(), 0.0F, 1.0F, 0.0F);
-        GL11.glScalef(scale, scale, scale);
+        Matrix4f model = new Matrix4f()
+                .translate((float) (g.pos().x - cam.x), (float) (g.pos().y - cam.y + RISE * ease + crouchDrop), (float) (g.pos().z - cam.z));
+        WorldShapes.rotate(model, -g.bodyYaw(), 0.0F, 1.0F, 0.0F).scale(scale);
 
         float swing = g.limbPos() * 0.6662F;
         float speed = g.limbSpeed();
@@ -142,34 +136,26 @@ public class TotemPopGhosts extends Module implements TotemPops.Listener {
         float legZ = sneak ? -4.0F : 0.0F;
 
         // Body: 8x12x4 hanging from the neck.
-        this.part(0, neck, 0, bodyTilt, 0, -4, -12, -2, 4, 0, 2, fill, line);
+        this.part(world, model, 0, neck, 0, bodyTilt, 0, -4, -12, -2, 4, 0, 2, fill, line);
         // Head: 8x8x8 on the neck.
-        this.part(0, headY, 0, g.pitch(), headYaw, -4, 0, -4, 4, 8, 4, fill, line);
+        this.part(world, model, 0, headY, 0, g.pitch(), headYaw, -4, 0, -4, 4, 8, 4, fill, line);
         // Arms: 4x12x4 from the shoulders.
-        this.part(-5, neck - 2, 0, armR + armTilt, 0, -3, -10, -2, 1, 2, 2, fill, line);
-        this.part(5, neck - 2, 0, armL + armTilt, 0, -1, -10, -2, 3, 2, 2, fill, line);
+        this.part(world, model, -5, neck - 2, 0, armR + armTilt, 0, -3, -10, -2, 1, 2, 2, fill, line);
+        this.part(world, model, 5, neck - 2, 0, armL + armTilt, 0, -1, -10, -2, 3, 2, 2, fill, line);
         // Legs: 4x12x4 from the hips.
-        this.part(-1.9F, 12, legZ, legR, 0, -2, -12, -2, 2, 0, 2, fill, line);
-        this.part(1.9F, 12, legZ, legL, 0, -2, -12, -2, 2, 0, 2, fill, line);
-
-        GL11.glPopMatrix();
+        this.part(world, model, -1.9F, 12, legZ, legR, 0, -2, -12, -2, 2, 0, 2, fill, line);
+        this.part(world, model, 1.9F, 12, legZ, legL, 0, -2, -12, -2, 2, 0, 2, fill, line);
     }
 
     /** A box in model pixels, relative to its pivot, rotated (degrees) about the pivot: yaw first, then pitch. */
-    private void part(float px, float py, float pz, float pitch, float yaw,
+    private void part(Ui6World world, Matrix4f model, float px, float py, float pz, float pitch, float yaw,
                       float x1, float y1, float z1, float x2, float y2, float z2, int fill, int line) {
-        GL11.glPushMatrix();
-        GL11.glTranslatef(px, py, pz);
-        if (yaw != 0.0F) {
-            GL11.glRotatef(yaw, 0.0F, 1.0F, 0.0F);
-        }
-        if (pitch != 0.0F) {
-            GL11.glRotatef(pitch, 1.0F, 0.0F, 0.0F);
-        }
-        BoundingBox box = new BoundingBox(x1, y1, z1, x2, y2, z2);
-        RenderUtil.render3DColoredBox(box, fill);
-        RenderUtil.renderWireframeBox(box, 1.6F, line);
-        GL11.glPopMatrix();
+        Matrix4f at = new Matrix4f(model).translate(px, py, pz);
+        WorldShapes.rotate(at, yaw, 0.0F, 1.0F, 0.0F);
+        WorldShapes.rotate(at, pitch, 1.0F, 0.0F, 0.0F);
+        AABB box = new AABB(x1, y1, z1, x2, y2, z2);
+        WorldShapes.box(world, at, box, fill);
+        WorldShapes.wireBox(world, at, box, line);
     }
 
     private static float deg(float radians) {

@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -8,8 +7,8 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
 import net.minecraft.world.phys.AABB;
@@ -81,34 +80,25 @@ public class BreakIndicators extends Module {
         this.breaks.values().removeIf(b -> now - b.updatedAt() > TIMEOUT_MS);
         Vec3 cam = WorldRender.cameraPos();
 
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-
-        for (Break b : this.breaks.values()) {
-            VoxelShape shape = mc.level.getBlockState(b.pos()).getShape(mc.level, b.pos());
-            AABB bounds = shape.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : shape.bounds();
-            float fraction = (b.stage() + 1) / 10.0F;
-            Vec3 c = bounds.getCenter();
-            double hx = bounds.getXsize() / 2.0 * fraction;
-            double hy = bounds.getYsize() / 2.0 * fraction;
-            double hz = bounds.getZsize() / 2.0 * fraction;
-            double x = b.pos().getX() + c.x - cam.x;
-            double y = b.pos().getY() + c.y - cam.y;
-            double z = b.pos().getZ() + c.z - cam.z;
-            BoundingBox box = new BoundingBox(x - hx, y - hy, z - hz, x + hx, y + hy, z + hz);
-            int color = blend(this.startColor.getCurrentValue(), this.endColor.getCurrentValue(), b.stage() / 9.0F);
-            RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(color, 0.2F));
-            RenderUtil.renderWireframeBox(box, 2.0F, RenderUtil.applyAlpha(color, 0.8F));
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.0F);
+            for (Break b : this.breaks.values()) {
+                VoxelShape shape = mc.level.getBlockState(b.pos()).getShape(mc.level, b.pos());
+                AABB bounds = shape.isEmpty() ? new AABB(0, 0, 0, 1, 1, 1) : shape.bounds();
+                float fraction = (b.stage() + 1) / 10.0F;
+                Vec3 c = bounds.getCenter();
+                double hx = bounds.getXsize() / 2.0 * fraction;
+                double hy = bounds.getYsize() / 2.0 * fraction;
+                double hz = bounds.getZsize() / 2.0 * fraction;
+                double x = b.pos().getX() + c.x - cam.x;
+                double y = b.pos().getY() + c.y - cam.y;
+                double z = b.pos().getZ() + c.z - cam.z;
+                AABB box = new AABB(x - hx, y - hy, z - hz, x + hx, y + hy, z + hz);
+                int color = blend(this.startColor.getCurrentValue(), this.endColor.getCurrentValue(), b.stage() / 9.0F);
+                world.box(box, RenderUtil.applyAlpha(color, 0.2F));
+                world.wireBox(box, RenderUtil.applyAlpha(color, 0.8F));
+            }
         }
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDepthMask(true);
     }
 
     /** RGB mix of {@code from} and {@code to} at {@code t} (0-1); alpha is applied by the caller. */

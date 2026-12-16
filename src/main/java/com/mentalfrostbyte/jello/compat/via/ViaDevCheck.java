@@ -275,6 +275,11 @@ public final class ViaDevCheck {
         mc.stop();
     }
 
+    /** TODO(release-remove): the stand-in below for the capture scenes. */
+    public static void installSimulated() {
+        ViaCompat.install(new SimulatedVia(), null);
+    }
+
     /** Stands in for ViaFabricPlus: the release list, two legacy versions, an April Fools version and auto-detect. */
     private static final class SimulatedVia implements ViaBackend {
         final List<TargetVersion> versions = new ArrayList<>();

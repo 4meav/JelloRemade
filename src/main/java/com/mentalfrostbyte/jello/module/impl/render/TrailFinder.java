@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -14,9 +13,9 @@ import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
@@ -30,6 +29,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -523,24 +523,15 @@ public class TrailFinder extends Module {
         int base = this.color.getCurrentValue();
         double y = Math.floor(mc.player.getY()) + 0.02 - cam.y;
 
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-
-        for (ChunkPos chunk : chunks) {
-            double x = chunk.getMinBlockX() - cam.x;
-            double z = chunk.getMinBlockZ() - cam.z;
-            BoundingBox box = new BoundingBox(x, y, z, x + 16.0, y + 0.05, z + 16.0);
-            RenderUtil.render3DColoredBox(box, RenderUtil.applyAlpha(base, 0.12F));
-            RenderUtil.renderWireframeBox(box, 2.0F, RenderUtil.applyAlpha(base, 0.6F));
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.0F);
+            for (ChunkPos chunk : chunks) {
+                double x = chunk.getMinBlockX() - cam.x;
+                double z = chunk.getMinBlockZ() - cam.z;
+                AABB box = new AABB(x, y, z, x + 16.0, y + 0.05, z + 16.0);
+                world.box(box, RenderUtil.applyAlpha(base, 0.12F));
+                world.wireBox(box, RenderUtil.applyAlpha(base, 0.6F));
+            }
         }
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glDepthMask(true);
     }
 }

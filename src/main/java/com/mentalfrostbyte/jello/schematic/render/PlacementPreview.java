@@ -1,12 +1,11 @@
 package com.mentalfrostbyte.jello.schematic.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.schematic.BlockMatch;
 import com.mentalfrostbyte.jello.schematic.PlacementView;
 import com.mentalfrostbyte.jello.schematic.SchematicManager;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -115,22 +114,19 @@ public final class PlacementPreview {
         Vec3 cam = WorldRender.cameraPos();
         BlockPos min = view.min();
         BlockPos max = view.max();
-        RenderUtil.renderWireframeBox(new AABB(min.getX() - cam.x, min.getY() - cam.y, min.getZ() - cam.z,
-                max.getX() + 1 - cam.x, max.getY() + 1 - cam.y, max.getZ() + 1 - cam.z), 2.0F, BOX_COLOR);
-        BlockPos origin = view.placement().origin();
-        RenderUtil.renderWireframeBox(new AABB(origin.getX() + 0.3 - cam.x, origin.getY() + 0.3 - cam.y, origin.getZ() + 0.3 - cam.z,
-                origin.getX() + 0.7 - cam.x, origin.getY() + 0.7 - cam.y, origin.getZ() + 0.7 - cam.z), 2.0F, ORIGIN_COLOR);
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.0F).wireBox(new AABB(min.getX() - cam.x, min.getY() - cam.y, min.getZ() - cam.z,
+                    max.getX() + 1 - cam.x, max.getY() + 1 - cam.y, max.getZ() + 1 - cam.z), BOX_COLOR);
+            BlockPos origin = view.placement().origin();
+            world.wireBox(new AABB(origin.getX() + 0.3 - cam.x, origin.getY() + 0.3 - cam.y, origin.getZ() + 0.3 - cam.z,
+                    origin.getX() + 0.7 - cam.x, origin.getY() + 0.7 - cam.y, origin.getZ() + 0.7 - cam.z), ORIGIN_COLOR);
 
-        List<Ghost> ghosts = this.ghosts;
-        if (ghosts.isEmpty()) {
-            return;
+            world.depth(true);
+            for (Ghost ghost : this.ghosts) {
+                double inset = 0.02;
+                world.box(new AABB(ghost.x() + inset - cam.x, ghost.y() + inset - cam.y, ghost.z() + inset - cam.z,
+                        ghost.x() + 1 - inset - cam.x, ghost.y() + 1 - inset - cam.y, ghost.z() + 1 - inset - cam.z), ghost.color());
+            }
         }
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        for (Ghost ghost : ghosts) {
-            double inset = 0.02;
-            RenderUtil.render3DColoredBox(new AABB(ghost.x() + inset - cam.x, ghost.y() + inset - cam.y, ghost.z() + inset - cam.z,
-                    ghost.x() + 1 - inset - cam.x, ghost.y() + 1 - inset - cam.y, ghost.z() + 1 - inset - cam.z), ghost.color());
-        }
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
     }
 }

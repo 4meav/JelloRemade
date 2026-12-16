@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.gui;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.containersearch.ContainerCache;
 import com.mentalfrostbyte.jello.containersearch.ContainerFinder;
 import com.mentalfrostbyte.jello.containersearch.SearchBar;
@@ -8,7 +7,7 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.world.PositionUtil;
 import net.minecraft.world.phys.AABB;
@@ -62,19 +61,18 @@ public class ContainerSearch extends Module {
         if (mc.level == null || alpha <= 0.0F) {
             return;
         }
-        for (ContainerFinder.Result result : ContainerFinder.highlighted()) {
-            if (!result.here()) {
-                continue;
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.0F);
+            for (ContainerFinder.Result result : ContainerFinder.highlighted()) {
+                if (!result.here()) {
+                    continue;
+                }
+                AABB box = result.box();
+                PositionUtil.Vector3d rel = PositionUtil.getRelativePosition(result.entry().pos());
+                AABB relative = box.move(rel.x - result.entry().pos().getX(), rel.y - result.entry().pos().getY(), rel.z - result.entry().pos().getZ());
+                world.box(relative, RenderUtil2.applyAlpha(0xFF000000 | SearchBar.ACCENT, 0.12F * alpha));
+                world.wireBox(relative, RenderUtil2.applyAlpha(0xFF000000 | SearchBar.ACCENT, 0.9F * alpha));
             }
-            AABB box = result.box();
-            PositionUtil.Vector3d rel = PositionUtil.getRelativePosition(result.entry().pos());
-            AABB relative = box.move(rel.x - result.entry().pos().getX(), rel.y - result.entry().pos().getY(), rel.z - result.entry().pos().getZ());
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glAlphaFunc(GL11.GL_ALWAYS, 0.0F);
-            RenderUtil.render3DColoredBox(relative, RenderUtil2.applyAlpha(0xFF000000 | SearchBar.ACCENT, 0.12F * alpha));
-            RenderUtil.renderWireframeBox(relative, 2.0F, RenderUtil2.applyAlpha(0xFF000000 | SearchBar.ACCENT, 0.9F * alpha));
-            GL11.glDisable(GL11.GL_BLEND);
         }
     }
 }

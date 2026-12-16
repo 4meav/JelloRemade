@@ -1,6 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -13,9 +12,9 @@ import com.mentalfrostbyte.jello.module.settings.impl.BlockListSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
@@ -28,6 +27,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -207,17 +207,16 @@ public class Search extends Module {
         }
         int color = RenderUtil.applyAlpha(this.renderColorSetting.getCurrentValue(), 0.14F);
         Vec3 cam = WorldRender.cameraPos();
-        GL11.glPushMatrix();
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        for (ChunkRegion region : this.chunkRegions.values()) {
-            for (BlockPos pos : region.blockPositions) {
-                double x = (double) pos.getX() - cam.x;
-                double y = (double) pos.getY() - cam.y;
-                double z = (double) pos.getZ() - cam.z;
-                RenderUtil.renderWireframeBox(new BoundingBox(x, y, z, x + 1.0, y + 1.0, z + 1.0), color);
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.8F);
+            for (ChunkRegion region : this.chunkRegions.values()) {
+                for (BlockPos pos : region.blockPositions) {
+                    double x = (double) pos.getX() - cam.x;
+                    double y = (double) pos.getY() - cam.y;
+                    double z = (double) pos.getZ() - cam.z;
+                    world.wireBox(new AABB(x, y, z, x + 1.0, y + 1.0, z + 1.0), color);
+                }
             }
         }
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glPopMatrix();
     }
 }

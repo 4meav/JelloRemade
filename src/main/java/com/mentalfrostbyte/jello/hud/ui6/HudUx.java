@@ -203,7 +203,7 @@ public final class HudUx {
             icon = stack.copy();
             icon.setDamageValue(0);
         }
-        canvas.item(icon, x, y, size, false);
+        canvas.item(icon, x, y, size, false, !HudLook.six());
     }
 
     /** A texture the old renderer loaded, stretched over the box. */

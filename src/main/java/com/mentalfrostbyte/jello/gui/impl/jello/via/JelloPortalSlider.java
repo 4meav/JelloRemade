@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.via;
 
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mentalfrostbyte.jello.gui.ui6.vanilla.VanillaUi;
 import com.mentalfrostbyte.jello.compat.via.TargetVersion;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.input.KeyEvent;
@@ -64,6 +66,17 @@ public final class JelloPortalSlider extends AbstractSliderButton {
 
     private int stopOf(double value) {
         return this.stops.size() <= 1 ? 0 : (int) Math.round(value * (this.stops.size() - 1));
+    }
+
+    /** Jello 6 draws the slider on UI 6; Jello 5 keeps vanilla's. */
+    @Override
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        if (VanillaUi.six()) {
+            VanillaUi.draw(graphics, c -> VanillaUi.slider(c, this, this.value));
+            this.handleCursor(graphics);
+        } else {
+            super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+        }
     }
 
     @Override
