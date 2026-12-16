@@ -17,6 +17,7 @@ import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Screen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jspecify.annotations.Nullable;
@@ -35,7 +36,7 @@ public final class BufferHud {
 	/** Time left, counted down while the toast is drawn and not under the pointer. */
 	private static long left;
 
-	/** Button rectangles of the last frame, in the new HUD's units (1 px at 1080p). */
+	/** Button rectangles of the last frame, in the units of the canvas the toast was drawn on. */
 	private static float openX;
 	private static float openY;
 	private static float openW;
@@ -68,8 +69,8 @@ public final class BufferHud {
 	}
 
 	/*
-	 * Both are placed around the Jello 5.1 layout, in the units of the new watermark and coordinates: the pill beside
-	 * the watermark, the toast in the corner the notifications use.
+	 * Both are placed around the Jello 5.1 layout and sized like it, in window pixels whatever the GUI scale: the pill
+	 * beside the watermark, the toast in the corner the notifications use.
 	 */
 
 	/** Drawn with the HUD (no screen open). */
@@ -78,13 +79,14 @@ public final class BufferHud {
 		if (!StudioEntry.active() || mc.level == null || ReplayPlayback.isActive() || mc.gui.screen() != null) {
 			return;
 		}
-		try (Ui6Canvas c = new Ui6Canvas(graphics)) {
+		float density = Ui6Hud.density();
+		try (Ui6Canvas c = new Ui6Canvas(graphics, density)) {
 			Ui ui = Ui.hud(c, 1.0F);
 			StudioPrefs prefs = StudioPrefs.get();
 			if (prefs.buffer && prefs.showPill && !HudState.isDebugOpen()) {
 				pill(ui);
 			}
-			toast(ui, c.rootWidth(), c.rootHeight(), -1.0F, -1.0F);
+			toast(ui, c.rootWidth(), c.rootHeight(), -1.0F, -1.0F, density);
 		}
 	}
 
@@ -93,9 +95,16 @@ public final class BufferHud {
 		if (saved == null && error == null || !StudioEntry.active()) {
 			return;
 		}
-		try (Ui6Canvas c = new Ui6Canvas(graphics)) {
-			toast(Ui.hud(c, 1.0F), c.rootWidth(), c.rootHeight(), Ui6Scale.mouseX(), Ui6Scale.mouseY());
+		float density = overScreenDensity();
+		try (Ui6Canvas c = new Ui6Canvas(graphics, density)) {
+			toast(Ui.hud(c, 1.0F), c.rootWidth(), c.rootHeight(), Ui6Scale.mouseX() / density, Ui6Scale.mouseY() / density,
+					density);
 		}
+	}
+
+	/** Window pixels over the game's own screens, as on the HUD; over a UI 6 screen, that screen's scale. */
+	private static float overScreenDensity() {
+		return Minecraft.getInstance().gui.screen() instanceof Ui6Screen ? 1.0F : Ui6Hud.density();
 	}
 
 	/** Where the toast's bottom edge goes: the notification corner, above any notification that is showing. */
@@ -136,7 +145,7 @@ public final class BufferHud {
 		ui.center(key, kx + keyW / 2.0F, y + 17.0F, 12.0F, StudioStyle.onDark(), Ui.Weight.MEDIUM);
 	}
 
-	private static void toast(Ui ui, float width, float height, float mx, float my) {
+	private static void toast(Ui ui, float width, float height, float mx, float my, float density) {
 		InstantReplay.Saved result = saved;
 		String problem = error;
 		if (result == null && problem == null) {
@@ -144,7 +153,7 @@ public final class BufferHud {
 		}
 		float w = 408.0F;
 		float h = 108.0F;
-		float k = Ui6Hud.windowPxPerUnit();
+		float k = density * Ui6Hud.windowPxPerUnit(); // window px per canvas unit, for the notifications' places
 		float x = width - NotificationManager.RIGHT_MARGIN / k - w;
 		float y = toastBottom(height, k) - h;
 		boolean hover = mx >= x && my >= y && mx < x + w && my < y + h;
@@ -212,8 +221,9 @@ public final class BufferHud {
 		if (saved == null && error == null || !StudioEntry.active()) {
 			return false;
 		}
-		float mx = Ui6Scale.mouseX();
-		float my = Ui6Scale.mouseY();
+		float density = overScreenDensity();
+		float mx = Ui6Scale.mouseX() / density;
+		float my = Ui6Scale.mouseY() / density;
 		InstantReplay.Saved result = saved;
 		if (result != null && openW > 0.0F && inside(mx, my, openX, openY, openW)) {
 			dismiss();

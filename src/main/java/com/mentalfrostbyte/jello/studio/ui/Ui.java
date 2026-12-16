@@ -206,7 +206,7 @@ public final class Ui {
 
 	/** Text centred vertically on {@code cy}. */
 	public float mid(String text, float x, float cy, float size, int color, Weight weight) {
-		float h = weight.font().lineHeight(this.px(size)) / this.s;
+		float h = this.canvas.lineHeight(weight.font(), this.px(size)) / this.s;
 		return this.text(text, x, cy - h / 2.0F, size, color, weight);
 	}
 
@@ -227,7 +227,7 @@ public final class Ui {
 	}
 
 	public float width(String text, float size, Weight weight) {
-		return weight.font().width(text, this.px(size)) / this.s;
+		return this.canvas.textWidth(weight.font(), text, this.px(size)) / this.s;
 	}
 
 	public float width(String text, float size) {
@@ -235,7 +235,7 @@ public final class Ui {
 	}
 
 	public String fit(String text, float size, Weight weight, float max) {
-		return weight.font().fit(text, this.px(size), max * this.s);
+		return this.canvas.fit(weight.font(), text, this.px(size), max * this.s);
 	}
 
 	/** Words wrapped to {@code max}; returns the height used. */

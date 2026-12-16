@@ -16,8 +16,8 @@ Keybind Manager's "Replays" entry names, and `StudioEntry.swap` turns it into th
 
 ## HUD
 
-The "Replay buffer" pill and the "Saved" toast keep the Jello 5.1 HUD where it was, and are drawn in the new HUD's units
-(1 px at 1080p, 2 at 4K):
+The "Replay buffer" pill and the "Saved" toast keep the Jello 5.1 HUD where it was, and are sized like it, in window
+pixels whatever the GUI scale (over a UI 6 screen the toast follows that screen's scale):
 
 - The toast sits where 5.1 showed its notifications (bottom right, same margins), above any notification on screen.
 - The pill sits beside the watermark, top left, and hides while the F3 screen is open.
