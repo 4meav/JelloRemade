@@ -132,6 +132,10 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.UnfocusedFPS());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.BorderlessFullscreen());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.replay.Replay());
+
+			// Damage numbers and Mace HUD (lane HUD-TRIO)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.DamageNumbers());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MaceHud());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -446,6 +450,10 @@ public final class ModuleRegistry {
 
 		// Replay recorder and experimental viewer (lane PVP-REPLAY)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.replay.Replay());
+
+		// Damage numbers and Mace HUD (lane HUD-TRIO)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.DamageNumbers());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MaceHud());
 
 		return modules;
 	}
