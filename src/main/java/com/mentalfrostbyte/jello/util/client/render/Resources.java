@@ -129,17 +129,18 @@ public class Resources {
     public static Texture world = Resources.loadTexture("com/mentalfrostbyte/gui/resources/sigma/uglygui/world.png");
     public static Texture world2 = Resources.loadTexture("com/mentalfrostbyte/gui/resources/sigma/uglygui/world2.png");
 
-    public static TrueTypeFont regular28 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Regular.ttf", 0, 28.0F);
-    public static TrueTypeFont regular25 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Regular.ttf", 0, 25.0F);
-    public static TrueTypeFont regular20 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Regular.ttf", 0, 20.0F);
-    public static TrueTypeFont regular17 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Regular.ttf", 0, 17.0F);
-    public static TrueTypeFont regular15 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Regular.ttf", 0, 15.0F);
-    public static TrueTypeFont regular12 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Regular.ttf", 0, 12.0F);
-    public static TrueTypeFont bold22 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Bold.ttf", 0, 22.0F);
-    public static TrueTypeFont bold18 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Bold.ttf", 0, 18.0F);
-    public static TrueTypeFont bold16 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Bold.ttf", 0, 16.0F);
-    public static TrueTypeFont bold14 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Bold.ttf", 0, 14.0F);
-    public static TrueTypeFont medium17 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Medium.ttf", 0, 17.0F);
+    // Sigma's SF UI Display swapped for Jello's Helvetica Neue: regular for regular, medium for bold and medium
+    public static TrueTypeFont regular28 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/regular.ttf", 0, 28.0F);
+    public static TrueTypeFont regular25 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/regular.ttf", 0, 25.0F);
+    public static TrueTypeFont regular20 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/regular.ttf", 0, 20.0F);
+    public static TrueTypeFont regular17 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/regular.ttf", 0, 17.0F);
+    public static TrueTypeFont regular15 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/regular.ttf", 0, 15.0F);
+    public static TrueTypeFont regular12 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/regular.ttf", 0, 12.0F);
+    public static TrueTypeFont bold22 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue medium.ttf", 0, 22.0F);
+    public static TrueTypeFont bold18 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue medium.ttf", 0, 18.0F);
+    public static TrueTypeFont bold16 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue medium.ttf", 0, 16.0F);
+    public static TrueTypeFont bold14 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue medium.ttf", 0, 14.0F);
+    public static TrueTypeFont medium17 = ResourceRegistry.getFont("com/mentalfrostbyte/gui/resources/font/helvetica-neue medium.ttf", 0, 17.0F);
 
     public static Texture loadTexture(String filePath) {
         try {

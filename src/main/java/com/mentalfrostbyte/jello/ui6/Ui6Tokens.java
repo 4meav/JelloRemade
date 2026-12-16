@@ -315,9 +315,8 @@ public final class Ui6Tokens {
         return (FontSpec) active.cache.computeIfAbsent("font." + key, k -> {
             String[] defaults = switch (key) {
                 case "bodyMedium" -> new String[]{"Helvetica Neue", "500", "helvetica-neue-medium.ttf"};
-                case "title" -> new String[]{"SF UI Display", "700", "sf-ui-display-bold.ttf"};
-                case "ui" -> new String[]{"SF UI Display", "500", "sf-ui-display-medium.ttf"};
-                case "uiRegular" -> new String[]{"SF UI Display", "400", "sf-ui-display-regular.ttf"};
+                case "title", "ui" -> new String[]{"Helvetica Neue", "500", "helvetica-neue-medium.ttf"};
+                case "uiRegular" -> new String[]{"Helvetica Neue", "400", "regular.ttf"};
                 default -> new String[]{"Helvetica Neue", "300", "helvetica-neue-light.ttf"};
             };
             String p = "font." + key + ".";
