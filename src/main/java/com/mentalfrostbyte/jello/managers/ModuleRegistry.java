@@ -143,6 +143,16 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.AspectRatio());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.SmoothCamera());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.Ambience());
+			// Settings-only PvP-client modules, also in Jello Legit (lane j6-legit-modules). AutoPerspective is Jello's AutoF5
+			// too; Particle Changer (above) got the particle multiplier.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.EntityToggles());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.MobSize());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.OreOutlines());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.DespawnFlash());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.AutoPerspective());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.AfkCamera());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.ShieldSounds());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoBoop());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -460,6 +470,16 @@ public final class ModuleRegistry {
 
 		// Render wave (lane j6-render, 2026-12-16): Ambience, the PvP clients' "custom sky" (cosmetic, client side)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.Ambience());
+		// Settings-only PvP-client modules (lane j6-legit-modules): FPS toggles, mob size, visible-ore outlines, despawn flash,
+		// auto perspective, AFK camera, shield sounds, AutoBoop. Particle Changer (above) got the particle multiplier.
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.EntityToggles());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.MobSize());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.OreOutlines());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.DespawnFlash());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.AutoPerspective());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.AfkCamera());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.ShieldSounds());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoBoop());
 
 		return modules;
 	}

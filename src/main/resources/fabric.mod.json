@@ -45,7 +45,8 @@
 		{ "config": "sigma.pvpvisuals.mixins.json", "environment": "client" },
 		{ "config": "sigma.replay.mixins.json", "environment": "client" },
 		{ "config": "sigma.network.mixins.json", "environment": "client" },
-		{ "config": "sigma.j6render.mixins.json", "environment": "client" }
+		{ "config": "sigma.j6render.mixins.json", "environment": "client" },
+		{ "config": "sigma.legitmods.mixins.json", "environment": "client" }
 	],
 	"accessWidener": "sigma.classtweaker",
 	"depends": {
