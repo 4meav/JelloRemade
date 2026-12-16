@@ -360,7 +360,8 @@ public class NotificationManager extends Manager {
         String count = notif.repeatCount > 0 ? "  \u00d7" + (notif.repeatCount + 1) : "";
         c.text(title, title.fit(notif.title + count, 20, room, HudLook.unit()), textX, y + PADDING, 20, 0xFFFFFFFF);
         // SF is wider than the classic face: a line that fitted there is set a little smaller before it is cut
-        float size = Math.max(12.0F, Math.min(14.0F, 14.0F * room / body.width(notif.desc, 14, HudLook.unit())));
+        float size = Math.max(12.0F, Math.min(14.0F,
+                (float) Math.floor(14.0F * room / body.width(notif.desc, 14, HudLook.unit())))); // glyph sizes are whole pixels
         c.text(body, body.fit(notif.desc, size, room, HudLook.unit()), textX, y + PADDING + 25, size, 0xB8FFFFFF);
         float left = 1.0F - Math.min(1.0F, (float) notif.time.getElapsedTime() / Math.max(1, notif.showTime));
         float bar = WIDTH - 28.0F;
