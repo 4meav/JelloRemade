@@ -42,6 +42,8 @@ public final class Ui6Toasts {
     private static final List<Ui6Rect> HIT = new ArrayList<>();
     private static boolean registered;
     private static boolean pressed;
+    /** How far up the bottom stack reached when last drawn, in window pixels from the bottom edge. */
+    private static int bottomStack;
 
     private record Card(Ui6Toast toast) {
     }
@@ -68,6 +70,21 @@ public final class Ui6Toasts {
 
     public static boolean isEmpty() {
         return QUEUE.isEmpty();
+    }
+
+    /**
+     * Window pixels (the HUD's units) from the bottom edge up to the top of the bottom-right stack, counting what it sits on
+     * (the 5.1 notifications, the chat input); 0 when no bottom toast shows. Anything else in that corner goes above this.
+     * As of the last frame drawn.
+     */
+    public static int bottomStackHeight() {
+        for (Ui6Toast toast : QUEUE) {
+            if (toast.bottom) {
+                return bottomStack;
+            }
+        }
+
+        return 0;
     }
 
     public static void register() {
@@ -179,6 +196,7 @@ public final class Ui6Toasts {
             // And clear of the chat's input line, the lowest 14 GUI units.
             bottom = Math.min(bottom, ui.height() - 16.0F * (float) minecraft.getWindow().getGuiScale() / Ui6Scale.get() / ui.density());
         }
+        float highest = ui.height();
         for (int i = 0; i < QUEUE.size(); i++) {
             Ui6Toast toast = QUEUE.get(i);
             float t = ui.anim.appear(toast, 0, !toast.leaving, Ui6Tokens.spring("snappy"));
@@ -199,9 +217,15 @@ public final class Ui6Toasts {
             }
 
             y = ui.anim.length(toast, 1, y, Ui6Tokens.spring("snappy"));
+            if (toast.bottom) {
+                highest = Math.min(highest, y);
+            }
+
             float x = ui.width() - insetRight - (width() + 16.0F) * s * t;
             card(ui, toast, x, y, width() * s, height, s, t, interactive && !toast.leaving);
         }
+
+        bottomStack = Math.round((ui.height() - highest) * ui.density() * Ui6Hud.windowPxPerUnit());
     }
 
     /** How far up Jello's 5.1 notifications reach from the bottom edge, in {@code ui}'s units. */

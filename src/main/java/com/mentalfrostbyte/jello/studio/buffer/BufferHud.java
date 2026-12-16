@@ -17,6 +17,7 @@ import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Screen;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toasts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.jspecify.annotations.Nullable;
@@ -106,10 +107,10 @@ public final class BufferHud {
 		return Minecraft.getInstance().gui.screen() instanceof Ui6Screen ? 1.0F : Ui6Hud.density();
 	}
 
-	/** Where the toast's bottom edge goes: the notification corner, above any notification that is showing. */
+	/** Where the toast's bottom edge goes: the notification corner, above any notification or toast that is showing. */
 	private static float toastBottom(float height, float k) {
 		NotificationManager notifications = Client.getInstance().notificationManager;
-		int stack = notifications == null ? 0 : notifications.stackHeight();
+		int stack = Math.max(notifications == null ? 0 : notifications.stackHeight(), Ui6Toasts.bottomStackHeight());
 		return height - (stack > 0 ? stack + NotificationManager.PADDING : NotificationManager.BOTTOM_MARGIN) / k;
 	}
 
