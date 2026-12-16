@@ -1,0 +1,104 @@
+# UI 6 port, P2 (docs/jello6/PORT_UI6.md rows 5 and 16-18, 19's guide arrow and 20's TNT countdown): the boxes that only Jello Legit has:
+# CPS, the 13 PvP boxes, combat boxes and mouse strokes, block info, the Bed Wars box, the guide arrow, TNT countdown.
+# Run at 1920x1080, GUI scale 2. Clock, FPS, memory and playtime differ from run to run.
+mode legit
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+
+cmd /effect give @s minecraft:speed 600 1
+cmd /effect give @s minecraft:strength 600
+cmd /item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=120]
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate
+cmd /item replace entity @s armor.legs with minecraft:golden_leggings[minecraft:damage=90]
+cmd /item replace entity @s armor.feet with minecraft:leather_boots
+cmd /item replace entity @s weapon.mainhand with minecraft:diamond_sword[minecraft:damage=400]
+cmd /item replace entity @s inventory.0 with minecraft:golden_apple 5
+cmd /item replace entity @s inventory.1 with minecraft:ender_pearl 16
+cmd /item replace entity @s inventory.2 with minecraft:arrow 64
+
+# Row 5 and row 16.
+enable CPS
+enable Armor Status
+enable Clock
+enable Cooldowns
+enable FPS
+enable Item Counter
+enable Memory
+enable Pack Display
+enable Ping
+enable Playtime
+enable Potion Status
+enable Saturation
+enable Server Address
+enable Stopwatch
+sleep-real 3000
+clear-chat
+run 9000
+frames 2
+capture pvp_boxes
+disable Armor Status
+disable Clock
+disable Cooldowns
+disable FPS
+disable Item Counter
+disable Memory
+disable Pack Display
+disable Ping
+disable Playtime
+disable Potion Status
+disable Saturation
+disable Server Address
+disable Stopwatch
+cmd /effect clear @s
+run 6000
+
+# Rows 17 and 18.
+enable Combo Counter
+enable Reach Display
+enable PvP Info
+enable Mouse Strokes
+enable BlockInfo
+cmd /setblock 0 81 3 minecraft:iron_ore
+sleep-real 2000
+run 6000
+frames 2
+capture combat_boxes_blockinfo
+hud show pvp.bedwars
+hud editor
+sleep-real 1000
+run 3000
+frames 2
+capture editor_legit
+open none
+run 1000
+
+# Row 19: the guide arrow (Legit guides instead of walking).
+disable Combo Counter
+disable Reach Display
+disable PvP Info
+disable Mouse Strokes
+disable BlockInfo
+goto 40 80 25
+sleep-real 2000
+run 3000
+frames 2
+capture guide_arrow
+goto stop
+run 6000
+
+# Row 20: TNT countdown (Legit only).
+enable TNT Countdown
+cmd /summon minecraft:tnt 0.5 80 5.5 {fuse:400,NoGravity:1b}
+sleep-real 1500
+run 1000
+frames 2
+capture tnt_countdown
+quit

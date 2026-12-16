@@ -9,11 +9,13 @@ import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.mixin.hud.KeyMappingAccessor;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import net.minecraft.client.KeyMapping;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -70,26 +72,26 @@ public class CPSCounter extends Module {
         int right = count(this.rightClicks, now);
         String text = this.getBooleanValueFromSettingName("Right click") ? left + " | " + right + " CPS" : left + " CPS";
 
-        int x = 10;
-        int y = event.getYOffset();
-        boolean moved = this.hudElement.track(x, y, WIDTH, HEIGHT);
+        int stackY = event.getYOffset();
+        boolean moved = this.hudElement.track(10, stackY, WIDTH, HEIGHT);
         this.hudElement.pushPlacement();
-
-        RenderUtil.drawRoundedRect((float) x, (float) y, (float) (x + WIDTH), (float) (y + HEIGHT),
-                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
-        RenderUtil.drawRoundedRect((float) x, (float) y, (float) WIDTH, (float) HEIGHT, 10.0F, 0.75F);
-        RenderUtil.drawString(
-                ResourceRegistry.JelloLightFont18,
-                (float) (x + (WIDTH - ResourceRegistry.JelloLightFont18.getWidth(text)) / 2),
-                (float) (y + (HEIGHT - ResourceRegistry.JelloLightFont18.getHeight()) / 2),
-                text,
-                ClientColors.LIGHT_GREYISH_BLUE.getColor()
-        );
-
+        HudCanvas.draw(c -> draw(c, text, 10, stackY));
         this.hudElement.popPlacement();
         if (!moved) {
             event.addOffset(HEIGHT + 10);
         }
+    }
+
+    private static void draw(Ui6Canvas c, String text, int x, int y) {
+        if (HudLook.six()) {
+            HudLook.card(c, x, y, WIDTH, HEIGHT);
+        } else {
+            c.rect(x, y, WIDTH, HEIGHT, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
+            HudLook.softShadow(c, x, y, WIDTH, HEIGHT, 10.0F, 0.75F);
+        }
+        Ui6Font font = HudLook.text();
+        c.text(font, text, x + (WIDTH - (int) font.width(text, 18, HudLook.unit())) / 2, y + (HEIGHT - (int) font.lineHeight(18, HudLook.unit())) / 2, 18,
+                HudLook.color("cps.text", 0xFFFEFEFE, 0xFFFFFFFF));
     }
 
     private static int count(Deque<Long> clicks, long now) {

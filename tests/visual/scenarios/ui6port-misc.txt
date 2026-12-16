@@ -1,0 +1,66 @@
+# UI 6 port, P2 (docs/jello6/PORT_UI6.md rows 20-22): block count, murderer card, DVD logo, music HUD and particles,
+# rear view. TNT countdown is Jello Legit only: see ui6port-legit.txt. Run at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+
+# Row 20: block count.
+cmd /item replace entity @s weapon.mainhand with minecraft:stone 64
+enable BlockFly
+sleep-real 1500
+run 3000
+frames 2
+capture block_count
+disable BlockFly
+run 4000
+
+# Murderer card (the finding is set by hand: it needs a Murder Mystery server).
+enable Murderer
+field Murderer|murdererName|Alex
+field Murderer|foundMurderer|true
+run 9000
+frames 2
+capture murderer
+disable Murderer
+run 6000
+
+# DVD logo at a fixed place.
+enable DVD Simulator
+field DVD Simulator|dvdX|700
+field DVD Simulator|dvdY|400
+frames 2
+capture dvd
+disable DVD Simulator
+run 4000
+
+# Row 21: the music HUD (fixed cover and spectrum) with its particles.
+enable MusicParticles
+music fake Jello Capture - Test Song
+sleep-real 2000
+run 600
+frames 2
+capture music_now_playing
+run 9000
+frames 2
+capture music_hud
+music stop
+disable MusicParticles
+run 6000
+
+# Row 22: rear view.
+enable RearView
+sleep-real 2000
+run 3000
+frames 2
+capture rearview
+disable RearView
+run 2000
+quit

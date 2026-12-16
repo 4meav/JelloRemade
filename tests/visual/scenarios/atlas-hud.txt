@@ -1,0 +1,163 @@
+# Jello Atlas HUD (lane atlas-hud): MiniMap 2, compass, in-world markers, party markers and the options card, in the
+# Jello 6 and the Jello 5 style, with real clicks on the options card.
+# Run with tests/visual/new-client-run.sh at 1920x1080 GUI scale 2, with SIGMA_ATLASHUD_DEMO=1 (demo party and
+# waypoints). Normal overworld (seed 4242), creative.
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+enable MiniMap
+enable Compass
+enable Beacons
+enable ActiveMods
+cmd /tp @s 6.5 66 -7.5 -55 10
+sleep-real 6000
+run 6000
+clear-chat
+frames 4
+capture hud-noon-jello6
+cmd /time set 12700
+sleep-real 2500
+run 1500
+frames 4
+capture hud-dusk-jello6
+
+# the options card (board px x 1.5 = window px here, card at board x 128): open, then Square, the zoom slider and "North marker" by click
+ui6 minimap
+run 1500
+frames 4
+capture options-card-jello6
+mouse 320 297
+run 400
+ui6 click
+run 400
+mouse 495 411
+run 400
+ui6 click
+run 400
+mouse 270 696
+run 400
+ui6 click
+run 400
+mouse 0 0
+run 800
+frames 4
+capture options-clicked-jello6
+# the row again (north back on), then a click outside closes the card
+mouse 270 696
+run 400
+ui6 click
+run 400
+mouse 1200 800
+run 400
+ui6 click
+mouse 0 0
+run 800
+
+# look straight at the Home beam, for its card
+cmd /tp @s 6.5 66 -7.5 -47 -25
+sleep-real 1500
+run 2000
+frames 4
+capture look-card-jello6
+setting MiniMap|Shape|Square
+setting MiniMap|Rotate|false
+setting MiniMap|Zoom|1.0
+cmd /tp @s 6.5 66 -7.5 112 12
+sleep-real 2000
+run 2500
+frames 4
+capture hud-square-north-jello6
+# the route line: round and turning again, then Go to a waypoint
+setting MiniMap|Shape|Round
+setting MiniMap|Rotate|true
+setting MiniMap|Zoom|1.5
+cmd /time set 6000
+cmd /tp @s 6.5 66 -7.5 -47 12
+sleep-real 2500
+ui6 atlas-go Outpost
+sleep-real 1200
+run 1200
+clear-chat
+frames 4
+capture hud-route-jello6
+
+# the same in the Jello 5 style (the route stays on)
+ui6 style 5
+run 1500
+frames 4
+capture hud-route-jello5
+ui6 atlas-go Outpost
+cmd /tp @s 6.5 66 -7.5 -55 10
+sleep-real 2500
+run 2500
+clear-chat
+frames 4
+capture hud-noon-jello5
+cmd /time set 12700
+sleep-real 2500
+run 1500
+frames 4
+capture hud-dusk-jello5
+ui6 minimap
+run 1500
+frames 4
+capture options-card-jello5
+open none
+cmd /tp @s 6.5 66 -7.5 -47 -25
+sleep-real 1500
+run 2000
+frames 4
+capture look-card-jello5
+setting MiniMap|Shape|Square
+setting MiniMap|Rotate|false
+setting MiniMap|Zoom|1.0
+cmd /tp @s 6.5 66 -7.5 112 12
+sleep-real 2000
+run 2500
+frames 4
+capture hud-square-north-jello5
+setting MiniMap|Shape|Round
+setting MiniMap|Rotate|true
+setting MiniMap|Zoom|1.5
+cmd /time set 6000
+ui6 style 6
+
+# the HUD editor: where it says the HUD parts are
+cmd /tp @s 6.5 66 -7.5 -55 10
+sleep-real 1500
+run 1500
+ui6 editor
+run 1500
+frames 4
+capture hud-editor
+open none
+
+# the Atlas map's minimap button (above "locate") opens the options card; a click outside goes back to the map
+ui6 style 6
+atlas open home
+sleep-real 3000
+run 1500
+frames 4
+capture atlas-button
+mouse 1779 693
+run 400
+ui6 click
+run 800
+mouse 0 0
+run 400
+frames 4
+capture atlas-button-card
+mouse 1400 800
+run 400
+ui6 click
+run 800
+mouse 0 0
+run 800
+frames 4
+capture atlas-button-back
+quit
