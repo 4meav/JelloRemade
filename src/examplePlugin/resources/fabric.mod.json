@@ -5,6 +5,7 @@
   "name": "Jello Example Plugin",
   "description": "Counts the blocks you walk. A small plugin that uses every part of the Jello plugin API.",
   "authors": ["Meav Prod"],
+  "icon": "assets/jello-example-plugin/icon.png",
   "environment": "client",
   "entrypoints": {
     "jello": ["com.example.jelloexample.ExamplePlugin"]

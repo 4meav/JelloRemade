@@ -395,6 +395,23 @@ final class SpotlightPainter {
             this.text(14, x + row.viewSubtitleX, sy, row.viewSubtitle,
                     confirming ? alpha(this.danger, a) : alpha(this.ink, 0.35F * a));
         }
+
+        if (item.chip != null && row.viewChipX > 0) {
+            // the plugin a result comes from: a grey tag with a puzzle piece
+            float cx = x + row.viewChipX;
+            float cy = y + (ROW_H - PLUGIN_CHIP_H) / 2.0F;
+            this.c.roundRect(cx, cy, chipWidth(item.chip), PLUGIN_CHIP_H, 6.0F, alpha(this.ink, 0.07F * a));
+            int color = alpha(this.ink, 0.6F * a);
+            UxIcons.PUZZLE.draw(this.c, cx + 7.0F + 6.5F, cy + PLUGIN_CHIP_H / 2.0F, 13, color);
+            this.text(14, cx + 7.0F + 13.0F + 5.0F, cy + (PLUGIN_CHIP_H - height(14)) / 2.0F, item.chip, color);
+        }
+    }
+
+    private static final float PLUGIN_CHIP_H = 22.0F;
+
+    /** A plugin chip's width: padding, the puzzle piece, a gap and the plugin's name. */
+    private static float chipWidth(String chip) {
+        return 7.0F + 13.0F + 5.0F + width(14, chip) + 7.0F;
     }
 
     // ---- the icon column ----
@@ -614,8 +631,13 @@ final class SpotlightPainter {
             right -= 20;
         }
 
+        if (item.chip != null) {
+            right -= chipWidth(item.chip) + 10.0F;
+        }
+
         String confirm = item.key.equals(this.screen.confirmKey) ? this.screen.confirmText : null;
         row.viewSubtitle = null;
+        row.viewChipX = 0;
         row.viewLaidOutFor = w;
         if (item.working != null) {
             // a quick answer: the answer large, its working under it
@@ -657,6 +679,9 @@ final class SpotlightPainter {
         if (!item.subtitle.isEmpty() && room > 40.0F) {
             row.viewSubtitle = this.c.fit(this.font, item.subtitle, 14, room);
             row.viewSubtitleX = subX;
+        }
+        if (item.chip != null) {
+            row.viewChipX = row.viewSubtitle != null ? subX + width(14, row.viewSubtitle) + 10.0F : subX;
         }
     }
 

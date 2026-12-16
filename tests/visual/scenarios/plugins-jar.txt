@@ -1,0 +1,113 @@
+# The example plugin from its built jar in a real mods/ folder (lane j6-plugins). Without -PwithExamplePlugin:
+# ./gradlew examplePluginJar; mkdir -p run/mods; cp build/libs/plugins/jello-example-plugin-1.0.0.jar run/mods/
+# tests/visual/new-client-run.sh tests/visual/scenarios/plugins-jar.txt 1920 1080 2 <out>; then rm run/mods/jello-example-plugin-1.0.0.jar
+# The page shows the jar as its file; the ClickGUI puzzle badge with its hover note; Spotlight chips, the "<name>
+# settings" entry and the plugin's settings; Jello Legit, where the player allows the plugin. Both styles.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+frames 20
+enable Step Counter
+run 1500
+frames 2
+capture jar-hud-6
+screen settings
+run 800
+mouse 340 579
+click
+run 700
+mouse 0 0
+frames 2
+capture jar-list-6
+mouse 900 437
+click
+run 700
+mouse 0 0
+frames 2
+capture jar-page-6
+ui6 style 5
+frames 3
+capture jar-page-5
+open none
+frames 5
+ui6 style 6
+open clickgui
+run 800
+mouse 130 600
+frames 2
+scroll -40
+run 600
+mouse 100 545
+frames 2
+run 800
+frames 2
+capture clickgui-badge-6
+open none
+frames 5
+ui6 style 5
+open clickgui
+run 800
+mouse 130 600
+frames 2
+scroll -40
+run 600
+mouse 100 545
+frames 2
+run 800
+frames 2
+capture clickgui-badge-5
+open none
+frames 5
+ui6 style 6
+open spotlight
+run 1500
+spotlight query step
+run 800
+frames 3
+capture spotlight-step-6
+spotlight query example
+run 800
+frames 3
+capture spotlight-example-6
+spotlight close
+run 500
+ui6 style 5
+open spotlight
+run 1500
+spotlight query step
+run 800
+frames 3
+capture spotlight-step-5
+spotlight query example
+run 800
+frames 3
+capture spotlight-example-5
+spotlight close
+run 500
+log plugins: legit
+mode legit
+run 1500
+ui6 style 6
+screen settings
+run 800
+mouse 340 579
+click
+run 700
+mouse 0 0
+frames 2
+capture legit-list-6
+log plugins: allow in legit
+mouse 1553 545
+click
+run 1500
+mouse 0 0
+frames 2
+capture legit-allowed-6
+ui6 style 5
+frames 3
+capture legit-allowed-5
+log plugins: done
+quit

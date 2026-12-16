@@ -99,7 +99,7 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] The Credits text (Base64 in `CreditsScreen`) still names Sigma; the player-facing brand is Jello. The user's call, it is attribution.
 
 ## Jello 6 plugins (branch claude/j6-plugins-dfc5e9, 2026-12-16)
-- [ ] Plugins page in Jello Settings, ClickGUI plugin badge, Spotlight plugin rows, safe-mode hint: mocked up (P01-P13), waiting for the user's OK.
-- [ ] Jello Legit policy for plugins (Legit-safe + user allow) is a proposal; the user has not decided.
+- [ ] A plugin that failed while loading can only retry at the next start ("Try again" asks to close the game); retrying in-session would need undoing its half-done registrations.
+- [ ] Plugin settings on the plugin's page: Boolean, Number (click to set, no drag), Mode (click cycles), Color (shown only); other setting types show their value only.
 - [ ] Plugin off/safe mode stops only Jello-side features; a plugin's mixins still load (Fabric). Documented.
 - [ ] Party list / Legit switch: not yet run against the real Orbit server (mock only); Away needs a real party.pos stream to check.

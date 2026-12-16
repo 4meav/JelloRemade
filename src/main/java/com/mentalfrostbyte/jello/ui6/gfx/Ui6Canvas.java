@@ -623,7 +623,12 @@ public final class Ui6Canvas implements AutoCloseable {
         this.setShape(hx, hy, hy, 0.0F, 1.0F);
 
         // A rotated quad cannot be clipped exactly on the CPU, so lines are batched apart with a scissor (whole GUI units).
-        this.begin(Ui6Pipelines.SHAPE, null, null, this.clipAsScissor());
+        ScreenRectangle scissor = this.clipAsScissor();
+        if (scissor != null && (scissor.width() <= 0 || scissor.height() <= 0)) {
+            return; // clipped away entirely, or off the screen
+        }
+
+        this.begin(Ui6Pipelines.SHAPE, null, null, scissor);
         float[] px = new float[4];
         float[] py = new float[4];
         float[] lx = new float[4];
@@ -1122,11 +1127,13 @@ public final class Ui6Canvas implements AutoCloseable {
             return null;
         }
 
-        float big = 1.0E6F;
-        int x0 = (int) Math.floor(Math.max(this.clipX0, -big) / this.guiX);
-        int y0 = (int) Math.floor(Math.max(this.clipY0, -big) / this.guiY);
-        int x1 = (int) Math.ceil(Math.min(this.clipX1, big) / this.guiX);
-        int y1 = (int) Math.ceil(Math.min(this.clipY1, big) / this.guiY);
+        // Kept on the screen: the GUI renderer refuses a scissor that leaves it (a ClickGUI panel mid-animation does).
+        int w = this.graphics.guiWidth();
+        int h = this.graphics.guiHeight();
+        int x0 = (int) Math.clamp(Math.floor(this.clipX0 / this.guiX), 0, w);
+        int y0 = (int) Math.clamp(Math.floor(this.clipY0 / this.guiY), 0, h);
+        int x1 = (int) Math.clamp(Math.ceil(this.clipX1 / this.guiX), 0, w);
+        int y1 = (int) Math.clamp(Math.ceil(this.clipY1 / this.guiY), 0, h);
         return new ScreenRectangle(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
     }
 

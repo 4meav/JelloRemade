@@ -18,7 +18,7 @@ Why a Fabric mod and not a separate plugin folder with its own class loader:
 
 What that means for safety: Jello decides whether a plugin's *Jello features* run (on/off, safe mode, Jello Legit), but
 the jar itself is loaded by Fabric. A plugin's mixins and its own Fabric hooks are active even when Jello has it off.
-The Plugins page will say so (its "full access" warning). To remove a plugin completely, take its jar out of `mods/`.
+Each plugin's page says so (its "full access" warning). To remove a plugin completely, take its jar out of `mods/`.
 
 ## Quick start
 
@@ -32,6 +32,7 @@ The Plugins page will say so (its "full access" warning). To remove a plugin com
   "name": "My Plugin",
   "description": "What it adds, in one line. Shown on the Plugins page.",
   "authors": ["You"],
+  "icon": "assets/my-plugin/icon.png",
   "contact": { "homepage": "https://...", "sources": "https://...", "issues": "https://..." },
   "environment": "client",
   "entrypoints": { "jello": ["com.example.myplugin.MyPlugin"] },
@@ -87,7 +88,10 @@ no remapping.
 | `legitSafe`    | `true` if it only adds what servers allow (HUD, cosmetics, quality of life). Only such plugins can run in Jello Legit, and only after the user allows each one. Default `false`. |
 | `needsRestart` | `true` if it sets things up only at launch. Turning it on or off then takes effect after a restart. Default `false`. |
 
-Name, version, description, authors and contact links come from the standard Fabric fields.
+Name, version, description, authors, icon and contact links come from the standard Fabric fields. The icon (square,
+64 px or more) shows on the Plugins page; without one the page draws a grey puzzle piece. `homepage` and `sources`
+are the page's Website and Source links; "Report to the author" on a failed plugin opens `issues` (else `sources`,
+else `homepage`). Only `http(s)` links are opened.
 
 A plugin is **not run** and shows as "needs a newer Jello" or "incompatible" when `api` is missing, newer than this
 Jello's API, older than the oldest API it still runs (`JelloPluginApi.MIN_SUPPORTED`), or when `minJello` is newer than
@@ -117,8 +121,10 @@ All on the client thread.
 - `registerHudElement(SigmaHudElement)`: movable in the HUD editor. Its id gets the plugin id in front
   (`my-plugin.clock`). Draw with `HudUx`.
 - `registerCommand(Command)`: a `.command`. Names taken by Jello's commands are refused.
-- `registerSpotlightAction(key, title, subtitle, Runnable)`: an action in Spotlight.
-- `registerSetting(setting)`: a plugin-wide setting, saved in the Jello config and shown on the plugin's page.
+- `registerSpotlightAction(key, title, subtitle, Runnable)`: an action in Spotlight, with a chip that names the plugin.
+- `registerSetting(setting)`: a plugin-wide setting, saved in the Jello config, shown on the plugin's page and found in
+  Spotlight as "<plugin name> › <setting>". The page draws `BooleanSetting` (a check), `NumberSetting` (a slider),
+  `ModeSetting` (click to go to the next mode) and `ColorSetting` (its colour); other types show their value only.
 - `subscribe(listener)` / `unsubscribe(listener)`: put any object's `@EventTarget` methods on the event bus while the
   plugin runs (module listeners are on the bus while the module is on, as in Jello).
 - `logger()`, `info()`, `dataDir()` (`<game dir>/jello/plugins/<id>/`, for the plugin's own files).
@@ -134,7 +140,7 @@ running older plugins down to `MIN_SUPPORTED` when it can.
 ## Errors
 
 A plugin that throws is turned off for the session, the error is logged with the plugin's id and what it was doing,
-and the player gets a notification ("Plugin turned off: <name> had an error. Details are in the log."). The game keeps running. This
+and the player gets a notification ("Plugin turned off: <name> had an error."; the details are on the Plugins page and in the log). The game keeps running. This
 covers exceptions from:
 
 - `onLoad`, `onEnable`, creating its modules;
@@ -147,26 +153,43 @@ covers exceptions from:
 Not covered: a plugin's own mixins and Fabric callbacks, threads it starts, and errors that are not exceptions (an
 endless loop freezes the game). `OutOfMemoryError` and other JVM errors are not caught.
 
-A failed plugin stays off until the next launch. The Plugins page in Jello Settings (mocked up, not built yet) will
-show it with its error; until then `PluginManager.plugins()` has each plugin's state and error.
+A failed plugin stays off until the next launch. The Plugins page shows it in red ("Failed to load", or "Turned off:
+error" when it failed while running) with a red dot on the sidebar; "Show details" opens the error with Copy error,
+Open log, Report to the author and Try again. Try again starts a plugin that failed while running again at once; one
+that failed while loading gets its next try at the next start (Jello asks to close the game).
 
 ## On/off, Jello Legit and safe mode
 
-- **On/off:** saved per plugin in `sigma5/config.json` under `"plugins"` → `"<id>"` → `"enabled"`. A new plugin is on.
+- **On/off:** saved per plugin in `sigma5/config.json` under `"plugins"` → `"<id>"` → `"enabled"`. A new plugin is on;
+  the first start that finds it says so once ("New plugin is on: <name>"), and writes its entry.
 - **Jello Legit:** only plugins with `"legitSafe": true` that the user allowed (`"legit": true` in the same place;
-  off by default) run. This is still an open question for the user; see the mockup board P13.
+  off by default) run. In Legit the Plugins page lists them under "Legit-safe · you choose", and its switch allows one.
 - **No Addons:** no plugins.
-- **Safe mode:** hold **Shift** while the game loads, or start with `-Djello.safeMode=true`. Every plugin stays off
-  for that session (their jars still load, see above); the player gets a notification.
+- **Safe mode:** hold **Shift** while the game loads, or start with `-Djello.safeMode=true` (the launcher's "Start in
+  safe mode"). Every plugin stays off for that session (their jars still load, see above); on/off choices are kept.
+  The loading screen says "Hold Shift to start with plugins off" while plugins are installed, and "Safe mode: plugins
+  stay off this time" once it is on; the player also gets a notification.
+
+The config format above is what the Jello launcher reads and writes; keep it stable.
+
+## Where plugins show up
+
+- **Jello Settings → Plugins**, between Visuals and About, only when a plugin is installed: each plugin's icon, name,
+  version, author, what it adds and its state, with its switch. A click on a row opens the plugin's page: the full-access
+  warning, its settings, what it adds, its links, its file and how long it took to start.
+- **Click GUI:** a plugin's modules sit in Jello's categories with a small puzzle piece after the name; resting the
+  pointer on one names the plugin.
+- **Spotlight:** plugin modules and actions carry a chip with the plugin's name; each plugin has a "<name> settings"
+  entry that opens its page.
 
 ## The example plugin
 
 `src/examplePlugin` is a complete plugin: a Step Counter module (counts the blocks you walk, with a setting), a HUD
-line, a `.steps` command, a Spotlight action ("Reset step counter"), a plugin setting ("Milestones in chat") and a
-file in its data folder. It is Legit-safe.
+line, a `.steps` command, a Spotlight action ("Reset step counter"), three plugin settings ("Milestones in chat",
+"Longest step", "Units"), an icon and a file in its data folder. It is Legit-safe.
 
 - Build its jar: `./gradlew examplePluginJar` → `build/libs/plugins/jello-example-plugin-1.0.0.jar`.
 - Run it in the dev client: `./gradlew runClient -PwithExamplePlugin`.
 - Try the error handling: add `-Djello.examplePlugin.fail=load`, `=event` or `=command` to the game's JVM options.
   The plugin is turned off and reported; the game carries on.
-- Capture scenario: `tests/visual/scenarios/plugins.txt` (see its header).
+- Capture scenarios: `tests/visual/scenarios/plugins.txt` and `plugins-page.txt` (see their headers).

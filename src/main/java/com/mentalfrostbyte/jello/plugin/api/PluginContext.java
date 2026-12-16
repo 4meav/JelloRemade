@@ -37,7 +37,7 @@ public interface PluginContext {
 
     /**
      * Adds an entry to the Spotlight's Actions. {@code key} is unique within the plugin and keeps pins and recents;
-     * {@code subtitle} may be empty.
+     * {@code subtitle} may be empty. Spotlight shows the plugin's name beside it, so the subtitle need not.
      */
     void registerSpotlightAction(String key, String title, String subtitle, Runnable action);
 

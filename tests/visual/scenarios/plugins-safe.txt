@@ -1,0 +1,29 @@
+# Safe mode (lane j6-plugins) with the example plugin on the classpath and JAVA_TOOL_OPTIONS=-Djello.safeMode=true (the launcher's "Start in safe mode"):
+# the line under the splash bar, the notification, and the Plugins page with its banner and every plugin "Not started".
+ui6 style 6
+loading 0.5
+frames 3
+capture safe-splash-6
+ui6 style 5
+frames 3
+capture safe-splash-5
+loading off
+ui6 style 6
+mouse 0 0
+mode jello
+run 1500
+frames 2
+capture safe-notice
+screen settings
+run 800
+mouse 340 579
+click
+run 700
+mouse 0 0
+frames 2
+capture safe-page-6
+ui6 style 5
+frames 3
+capture safe-page-5
+log plugins: done
+quit

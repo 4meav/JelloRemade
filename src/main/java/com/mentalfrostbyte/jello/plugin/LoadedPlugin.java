@@ -132,6 +132,34 @@ public final class LoadedPlugin {
         return this.spotlightActions.size();
     }
 
+    /** Titles of its Spotlight actions. */
+    public List<String> spotlightTitles() {
+        return List.copyOf(this.spotlightActions);
+    }
+
+    /** Its HUD elements' names, as the HUD editor shows them. */
+    public List<String> hudNames() {
+        List<String> names = new ArrayList<>();
+        for (SigmaHudElement element : this.hudElements) {
+            names.add(element.displayName());
+        }
+        return names;
+    }
+
+    /** Its commands' names, without the dot. */
+    public List<String> commandNames() {
+        List<String> names = new ArrayList<>();
+        for (Command command : this.commands) {
+            names.add(command.getName());
+        }
+        return names;
+    }
+
+    /** The jar (or, in a dev run, the folder) its classes come from, or null when Fabric does not say. */
+    public Path file() {
+        return this.origins.isEmpty() ? null : this.origins.getFirst();
+    }
+
     /** Names of its modules as last built (empty until it has run). */
     public List<String> moduleNames() {
         return List.copyOf(this.moduleNames);

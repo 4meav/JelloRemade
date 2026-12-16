@@ -131,6 +131,8 @@ public final class PaletteItem {
      * first press.
      */
     public Supplier<String> confirm;
+    /** A small tag after the subtitle with a puzzle piece: the plugin the result comes from, or null. */
+    public String chip;
     /** Drawn faded: cached data the service cannot be asked about now. */
     public boolean dimmed;
     /** Added to the match score: what fits where the player is now. */

@@ -1,0 +1,55 @@
+# The Plugins page (lane j6-plugins) driven with real clicks, with the example plugin on the classpath:
+# ORG_GRADLE_PROJECT_withExamplePlugin=true tests/visual/new-client-run.sh tests/visual/scenarios/plugins-page.txt 1920 1080 2 <out>
+# The splash hint before a mode is picked, the one-time "new plugin" notice, the list, the plugin's own page, and
+# turning the plugin off and on again through its switch. 1920x1080, both styles.
+ui6 style 6
+loading 0.5
+frames 3
+capture splash-hint-6
+ui6 style 5
+frames 3
+capture splash-hint-5
+loading off
+ui6 style 6
+mouse 0 0
+mode jello
+run 1500
+frames 2
+capture new-plugin-notice
+screen settings
+run 800
+mouse 340 579
+click
+run 700
+mouse 0 0
+frames 2
+capture list-6
+mouse 900 437
+click
+run 700
+mouse 0 0
+frames 2
+capture page-6
+ui6 style 5
+frames 3
+capture page-5
+key escape
+run 600
+frames 2
+capture list-5
+log plugins: switch off
+mouse 1553 437
+click
+run 1500
+mouse 0 0
+frames 2
+capture list-off-5
+log plugins: switch on
+mouse 1553 437
+click
+run 1500
+mouse 0 0
+frames 2
+capture list-on-5
+log plugins: done
+quit
