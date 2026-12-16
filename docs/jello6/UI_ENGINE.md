@@ -22,6 +22,7 @@ Shaders: `assets/sigma/shaders/core/ui6*.{vsh,fsh}`, `shaders/include/ui6_*.glsl
 | Tokens, runtime accent (`Ui6Tokens`, `Ui6Theme`) | Done. Accent eases to any colour, derived hover/pressed/soft, accent from artwork. |
 | Input and hit-testing (`Ui6Input`) | Done. Hover, press, click, double and right click, drag, wheel, clip, keyboard focus, text entry, Escape routing. |
 | Widget kit (`ui6.widgets`) | Done. See section 16. |
+| World-space canvas (`Ui6World`): lines, boxes, shapes, textured billboards, mask pass | Done. See section 5.6. Shadow and Box Outline ESP draw with it. |
 | Styles: Jello 5 / Jello 6, switchable live | Done. See section 8. |
 
 The HUD proof, the sample screen, the switch and the widget gallery have been run in the game and checked with Minecraft's own
@@ -210,6 +211,33 @@ inside a render pass) the canvas draws a quiet placeholder.
   per frame (`blurBeforeThisStratum`), so it returns false when something (a vanilla screen background, another layer) already
   took it; glass then falls back to the world blur. One layer per frame, in screens only (the HUD has no strata to blur). Two
   glass cards in the same layer do not blur each other.
+
+### 5.6 World-space canvas (`Ui6World`)
+
+For geometry in the level (ESP boxes, tracers, trails, floor marks, halos), from an `EventRender3D` listener. Text and
+panels that label a place stay in screen space on `Ui6Canvas`. One canvas per listener call:
+
+```java
+try (Ui6World world = Ui6World.begin()) {
+    world.mask(() -> world.box(box, -1));            // the mask pass: nothing shows on screen
+    world.clip(Ui6World.Clip.OUTSIDE_MASK);
+    world.lineWidth(3).wireBox(box, color);
+}
+```
+
+- **Coordinates** are camera-relative blocks: world position minus `WorldRender.cameraPos()`.
+- **State** holds until changed: `depth(true)` hides behind the world (default: through walls), `additive(true)` for beams
+  and glows, `lineWidth(px)` in framebuffer pixels (default 1), `clip(NONE | OUTSIDE_MASK | OUTSIDE_ENTITIES)`.
+- **Shapes:** `line`, `wireBox`, `box`, `circle` and `disc` (flat), and `start(mode)` / `vertex(x, y, z, argb)` / `end()` for
+  `LINES`, `LINE_STRIP`, `LINE_LOOP`, `TRIANGLES`, `TRIANGLE_STRIP`, `TRIANGLE_FAN`, `QUADS`, with a colour per vertex.
+- **Images:** `billboard(texture, x, y, z, width, height, upright, tint)` (upright: turns with yaw only) and
+  `image(texture, fourCorners, tint)`, with `Ui6Texture`.
+- **Masks:** `mask(shapes)` replaces the mask with the filled shapes and lines `shapes` draws. `OUTSIDE_ENTITIES` uses the
+  silhouettes of entities that glow (`EntityGlow`), taken from vanilla's entity outline target.
+- Draws run when the canvas is closed, in order with other canvases and with `compat/gl` world draws of the same frame, so
+  modules can move over one at a time. Outside a world frame, or if a pipeline failed, nothing is drawn.
+- Vertices are transformed on the CPU. Lines are screen-space quads with a 1 px ramp on each side; no joins or caps.
+- Five pipelines, public fields of `Ui6Pipelines` (`WORLD`, `WORLD_DEPTH`, `WORLD_ADD`, `WORLD_ADD_DEPTH`, `WORLD_MASK`).
 
 ## 6. 26.3 rendering notes and limits that were hit
 
@@ -500,6 +528,7 @@ The Rust launcher's `jello-ui` crate defines the same look in code: `style.rs` (
 | `ui6/gfx/Ui6Canvas.java` | painter |
 | `ui6/gfx/Ui6Pipelines.java`, `Ui6Element.java`, `shaders/core/ui6*.{vsh,fsh}`, `shaders/include/ui6_*.glsl` | GPU side |
 | `ui6/gfx/Ui6Backdrop.java`, `ui6_kawase_*.fsh`, `ui6_glass.fsh` | glass |
+| `ui6/gfx/Ui6World.java`, `shaders/core/ui6_world.{vsh,fsh}` | world-space canvas |
 | `ui6/gfx/Ui6Texture.java`, `Ui6Gc.java` | images, deferred release |
 | `ui6/text/Ui6Font.java` | text |
 | `ui6/layout/Ui6Node.java`, `Ui6Rect.java`, `anim/Ui6Anim.java`, `input/Ui6Input.java` | layout, springs, input |
