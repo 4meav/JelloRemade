@@ -39,7 +39,7 @@ public final class PartyHud implements HudColumn.Member {
     private static final float ROW = 44.0F;
     /** The place beside the column: right of TabGUI's lists and the player model's box, under the compass. */
     private static final int BESIDE_X = 400;
-    private static final int BESIDE_Y = 99;
+    private static final int BESIDE_Y = 106; // below the compass strip, which ends at 104 on 1080p
     /** What the bottom-left music player card takes. */
     private static final int MUSIC_CARD = 115;
     private final Ui6Anim anim = new Ui6Anim();
@@ -170,8 +170,9 @@ public final class PartyHud implements HudColumn.Member {
         String here = mc.level.dimension().identifier().toString();
         Position position = client.positionOf(member.uuid());
         Double distance = client.distanceTo(member.uuid());
-        String dimension = distance != null ? here : position == null ? null : position.dimension();
-        String where = !member.online() ? "Offline" : dimension == null ? "Position hidden"
+        boolean elsewhere = position != null && distance == null && !client.sameWorld(position.server());
+        String dimension = distance != null ? here : position == null || elsewhere ? null : position.dimension();
+        String where = !member.online() ? "Offline" : elsewhere ? "Another server" : dimension == null ? "Position hidden"
                 : dimension.equals(here) ? Describe.dimension(dimension) : "Other dimension";
         NetStyle.line(c, NetStyle.medium(), NetStyle.medium().fit(member.name(), 14.0F, 120.0F), x + 54.0F, y + 14.0F, 14.0F,
                 NetStyle.onDark());

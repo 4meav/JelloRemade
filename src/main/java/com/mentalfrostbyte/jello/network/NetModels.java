@@ -198,14 +198,41 @@ public final class NetModels {
     }
 
     public record SharedWaypoint(String id, UserRef owner, String name, String server, String dimension, int x, int y,
-                                 int z, int color) {
+                                 int z, int color, String folder, String icon) {
         static @Nullable SharedWaypoint read(@Nullable JsonObject o) {
             String id = str(o, "id");
             UserRef owner = UserRef.read(obj(o, "owner"));
             return id == null || owner == null ? null
                     : new SharedWaypoint(id, owner, str(o, "name", "Waypoint"), str(o, "server", ""), str(o, "dim", ""),
-                    (int) num(o, "x", 0), (int) num(o, "y", 64), (int) num(o, "z", 0), (int) num(o, "color", 0x3D99F6));
+                    (int) num(o, "x", 0), (int) num(o, "y", 64), (int) num(o, "z", 0), (int) num(o, "color", 0x3D99F6),
+                    str(o, "folder_id", ""), str(o, "icon", "pin"));
         }
+    }
+
+    /** A folder of shared waypoints; {@code partyId} is the party it is linked to, or empty. */
+    public record WaypointFolder(String id, String name, String partyId, List<SharedWaypoint> waypoints) {
+        static @Nullable WaypointFolder read(@Nullable JsonObject o) {
+            String id = str(o, "id");
+            return id == null ? null : new WaypointFolder(id, str(o, "name", "Folder"), str(o, "party_id", ""),
+                    NetJson.list(o, "waypoints", SharedWaypoint::read));
+        }
+
+        WaypointFolder with(SharedWaypoint added) {
+            List<SharedWaypoint> next = new ArrayList<>(this.waypoints);
+            next.removeIf(old -> old.id().equals(added.id()));
+            next.add(added);
+            return new WaypointFolder(this.id, this.name, this.partyId, next);
+        }
+
+        WaypointFolder without(String waypointId) {
+            return new WaypointFolder(this.id, this.name, this.partyId,
+                    this.waypoints.stream().filter(old -> !old.id().equals(waypointId)).toList());
+        }
+    }
+
+    /** A "Ping here" mark; {@code at} is when it got here, by this PC's clock. */
+    public record PartyPing(UUID id, UUID from, String dimension, double x, double y, double z, String server, long at) {
+        public static final long SHOW_MILLIS = 10_000;
     }
 
     static List<String> strings(@Nullable JsonObject parent, String key) {

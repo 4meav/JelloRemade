@@ -14,6 +14,8 @@ import com.mentalfrostbyte.jello.network.NetModels.Presence;
 import com.mentalfrostbyte.jello.network.NetModels.ServerRef;
 import com.mentalfrostbyte.jello.network.NetModels.SharedFolder;
 import com.mentalfrostbyte.jello.network.NetModels.SharedWaypoint;
+import com.mentalfrostbyte.jello.network.NetModels.WaypointFolder;
+import com.mentalfrostbyte.jello.network.NetModels.PartyPing;
 import com.mentalfrostbyte.jello.network.NetModels.State;
 import com.mentalfrostbyte.jello.network.NetModels.UserRef;
 import com.mentalfrostbyte.jello.network.ui.Avatars;
@@ -103,13 +105,14 @@ public final class NetworkMock {
 
     private static void preset(UserRef user, int skin, int hair, int eye, int style) {
         Avatars.preset(user.uuid(), 0xFF000000 | skin, 0xFF000000 | hair, 0xFF000000 | eye, style);
+        // The in-world and minimap heads show the same faces.
     }
 
     private static void friend(NetworkClient client, UserRef user, long since, Presence presence) {
         client.friends.put(user.uuid(), new Friend(user.uuid(), user.name(), since, presence, 0));
     }
 
-    /** "friends", "profile", "party", "thirdperson" or "wardrobe". */
+    /** "friends", "profile", "party", "atlas" (the party with its shared pins and a ping), "partyclose" (party members beside the player), "thirdperson" or "wardrobe". */
     public static void scene(String name) {
         NetworkClient client = NetworkClient.get();
         Minecraft mc = Minecraft.getInstance();
@@ -128,6 +131,16 @@ public final class NetworkMock {
             }
             case "profile" -> profile(client);
             case "party" -> party(client, mc);
+            case "partyclose" -> {
+                thirdPerson(client, mc);
+                party(client, mc);
+                Toasts.clear();
+            }
+            case "atlas" -> {
+                party(client, mc);
+                Toasts.clear();
+                shared(client, mc);
+            }
             case "thirdperson" -> thirdPerson(client, mc);
             default -> {
             }
@@ -143,6 +156,8 @@ public final class NetworkMock {
         Toasts.clear();
         client.party = null;
         client.positions.clear();
+        client.folders.clear();
+        client.pings.clear();
         client.loadouts.clear();
         client.emotes.clear();
         waving = false;
@@ -177,11 +192,35 @@ public final class NetworkMock {
             client.positions.put(KAITO.uuid(), position(NETHER, 0.0, 70.0, 0.0));
             // The newest card goes on top: post them from the bottom up.
             Toasts.waypoint(new SharedWaypoint("mock-base", MIRA, "Cherry hill base", "", OVERWORLD, (int) base.x,
-                    (int) base.y, (int) base.z, 0x3D99F6));
+                    (int) base.y, (int) base.z, 0x3D99F6, "pinegrove", "pin"));
             Toasts.partyInvite(new Invite("mock-2", KAITO, System.currentTimeMillis() + 30_000,
                     new LaunchProfile("Default", "26.3", "jello"), BLUECOVE));
             Toasts.friendOnline(new Friend(JUNO.uuid(), JUNO.name(), 0,
                     new Presence(State.IN_GAME, "multiplayer", SKYFALL, OVERWORLD, 9, System.currentTimeMillis()), 0));
+        }
+    }
+
+    /** The Atlas board's "Pinegrove crew" folder, and Mira pinging a spot. */
+    private static void shared(NetworkClient client, Minecraft mc) {
+        List<SharedWaypoint> pins = new ArrayList<>();
+        pin(mc, pins, "Cherry hill base", MIRA, 65.0, 20.0, 0x3D99F6);
+        pin(mc, pins, "Iron cave", NOVA, 90.0, -55.0, 0xD9A21B);
+        pin(mc, pins, "Spawn village", PIXEL, 120.0, 140.0, 0x1FA463);
+        pin(mc, pins, "Fishing dock", MIRA, 75.0, 95.0, 0x14998A);
+        client.folders.add(new WaypointFolder("pinegrove", "Pinegrove crew", "mock", pins));
+        Spot ping = spot(mc, 30.0, -14.0);
+        if (ping != null) {
+            client.pings.add(new PartyPing(UUID.randomUUID(), MIRA.uuid(), OVERWORLD, ping.x, ping.y, ping.z, "",
+                    System.currentTimeMillis()));
+        }
+    }
+
+    private static void pin(Minecraft mc, List<SharedWaypoint> into, String name, UserRef owner, double distance,
+                            double bearing, int color) {
+        Spot spot = spot(mc, distance, bearing);
+        if (spot != null) {
+            into.add(new SharedWaypoint("mock-" + name, owner, name, "", OVERWORLD, (int) Math.floor(spot.x),
+                    (int) spot.y, (int) Math.floor(spot.z), color, "pinegrove", "pin"));
         }
     }
 

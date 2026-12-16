@@ -1,0 +1,68 @@
+# The real party on the Atlas and the HUD (network-client, P4), with the Network's mock data. Run with
+# tests/visual/new-client-run.sh at 1920x1080 GUI scale 2 and 3840x2160 GUI scale 4, JAVA_TOOL_OPTIONS=-Djello.network.mock=true.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /tp @s 6.5 66 -7.5 135 8
+sleep-real 3000
+clear-chat
+atlas hold-snapshots
+atlas open party
+run 5000
+atlas wait
+open none
+enable MiniMap
+enable Compass
+ui6 style 6
+clear-chat
+net atlas
+run 1200
+frames 2
+capture party-live
+net atlas
+atlas open party
+run 1500
+atlas wait
+frames 2
+capture atlas-party
+atlas open home
+run 1200
+atlas wait
+frames 2
+capture atlas-home
+open none
+net partyclose
+run 1500
+frames 2
+capture party-close
+ui6 style 5
+clear-chat
+net atlas
+run 1200
+frames 2
+capture party-live-jello5
+net atlas
+atlas open party
+run 1500
+atlas wait
+frames 2
+capture atlas-party-jello5
+atlas open home
+run 1200
+atlas wait
+frames 2
+capture atlas-home-jello5
+open none
+net partyclose
+run 1500
+frames 2
+capture party-close-jello5
+disable MiniMap
+disable Compass
+ui6 style 6
+quit

@@ -34,6 +34,7 @@ public final class Avatars {
     private static final int[] EYES = {0x3B5BDB, 0x2E7D4F, 0x5A3A22, 0x5D6372};
 
     private static final Map<UUID, Ui6Texture> FACES = new HashMap<>();
+    private static final Map<UUID, BufferedImage> IMAGES = new HashMap<>();
     private static final Map<UUID, CompletableFuture<@Nullable BufferedImage>> PENDING = new HashMap<>();
     private static boolean fetching = true;
 
@@ -47,10 +48,21 @@ public final class Avatars {
 
     /** Gives a uuid a fixed placeholder face: the boards' own colours, and one of three hair shapes. */
     public static void preset(UUID uuid, int skin, int hair, int eye, int style) {
-        Ui6Texture old = FACES.put(uuid, Ui6Texture.of("jello-network-face", face(skin, hair, eye, style)));
+        Ui6Texture old = FACES.put(uuid, texture(uuid, face(skin, hair, eye, style)));
         if (old != null) {
             old.release();
         }
+    }
+
+    /** The face for code that draws its own: the same image until the real skin arrives. */
+    public static BufferedImage image(UUID uuid) {
+        texture(uuid);
+        return IMAGES.get(uuid);
+    }
+
+    private static Ui6Texture texture(UUID uuid, BufferedImage face) {
+        IMAGES.put(uuid, face);
+        return Ui6Texture.of("jello-network-face", face);
     }
 
     public static void draw(Ui6Canvas canvas, UUID uuid, float x, float y, float size, float radius, int tint) {
@@ -67,7 +79,7 @@ public final class Avatars {
             PENDING.remove(uuid);
             BufferedImage real = pending.getNow(null);
             if (real != null) {
-                Ui6Texture old = FACES.put(uuid, Ui6Texture.of("jello-network-face", real));
+                Ui6Texture old = FACES.put(uuid, texture(uuid, real));
                 if (old != null) {
                     old.release();
                 }
@@ -77,7 +89,7 @@ public final class Avatars {
         Ui6Texture face = FACES.get(uuid);
         if (face == null) {
             int hash = uuid.hashCode();
-            face = Ui6Texture.of("jello-network-face", face(SKINS[Math.floorMod(hash, SKINS.length)],
+            face = texture(uuid, face(SKINS[Math.floorMod(hash, SKINS.length)],
                     HAIR[Math.floorMod(hash >> 8, HAIR.length)], EYES[Math.floorMod(hash >> 16, EYES.length)],
                     Math.floorMod(hash >> 24, 3)));
             FACES.put(uuid, face);

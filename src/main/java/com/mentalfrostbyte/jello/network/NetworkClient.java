@@ -14,14 +14,18 @@ import com.mentalfrostbyte.jello.network.NetModels.Invite;
 import com.mentalfrostbyte.jello.network.NetModels.Loadout;
 import com.mentalfrostbyte.jello.network.NetModels.Message;
 import com.mentalfrostbyte.jello.network.NetModels.Party;
+import com.mentalfrostbyte.jello.network.NetModels.PartyPing;
 import com.mentalfrostbyte.jello.network.NetModels.Position;
 import com.mentalfrostbyte.jello.network.NetModels.Presence;
 import com.mentalfrostbyte.jello.network.NetModels.ServerRef;
 import com.mentalfrostbyte.jello.network.NetModels.SharedWaypoint;
 import com.mentalfrostbyte.jello.network.NetModels.State;
 import com.mentalfrostbyte.jello.network.NetModels.UserRef;
+import com.mentalfrostbyte.jello.network.NetModels.WaypointFolder;
 import com.mentalfrostbyte.jello.network.ui.Toasts;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import net.minecraft.core.BlockPos;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -35,6 +39,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -57,6 +62,9 @@ import java.util.stream.Collectors;
  * game then behaves as it did without the Network.
  */
 public final class NetworkClient {
+    /** The server a waypoint from a singleplayer or LAN world is filed under. */
+    static final String LOCAL_WORLD = "local";
+
     public enum Status {
         /** Not joined, or nothing to sign in with. */
         OFF,
@@ -96,6 +104,12 @@ public final class NetworkClient {
     final Map<UUID, FriendProfile> profiles = new HashMap<>();
     final Map<UUID, Loadout> loadouts = new HashMap<>();
     final Map<UUID, RemoteEmote> emotes = new HashMap<>();
+    final List<PartyPing> pings = new ArrayList<>();
+    /** Every shared folder this player is in; {@link #partyFolders} are the party's. */
+    final List<WaypointFolder> folders = new ArrayList<>();
+    /** The local id of each waypoint shared from this game, by the service's id, so it is not drawn twice. */
+    private final Map<String, UUID> sharedFromHere = new HashMap<>();
+    private final ArrayDeque<Long> pingsSent = new ArrayDeque<>();
     int latency = -1;
     boolean mock;
     /** Mock only: what the friends list says about this player, in place of the world. */
@@ -434,7 +448,9 @@ public final class NetworkClient {
     public static @Nullable ServerRef currentServer() {
         ServerData data = Minecraft.getInstance().getCurrentServer();
         if (data == null) {
-            return null;
+            // For test runs: a singleplayer world that says it is this server.
+            String pretend = System.getProperty("jello.network.world");
+            return pretend == null || Minecraft.getInstance().level == null ? null : new ServerRef(pretend, pretend);
         }
 
         return data.isLan() ? new ServerRef("", "LAN world") : new ServerRef(data.ip, data.name);
@@ -576,12 +592,13 @@ public final class NetworkClient {
                 }
             }
             case "cosmetics.update" -> onCosmetics(NetJson.obj(frame, "players"));
-            case "waypoint.event" -> {
-                if ("added".equals(event)) {
-                    SharedWaypoint waypoint = SharedWaypoint.read(NetJson.obj(frame, "waypoint"));
-                    if (waypoint != null && !isMe(waypoint.owner().uuid())) {
-                        Toasts.waypoint(waypoint);
-                    }
+            case "waypoint.event" -> onWaypointEvent(event, frame);
+            case "ping" -> {
+                UUID from = NetJson.uuid(frame, "from");
+                if (from != null && !isMe(from)) {
+                    Position at = Position.read(frame);
+                    this.pings.add(new PartyPing(UUID.randomUUID(), from, at.dimension(), at.x(), at.y(), at.z(), at.server(),
+                            System.currentTimeMillis()));
                 }
             }
             case "me.updated" -> {
@@ -610,6 +627,7 @@ public final class NetworkClient {
         }
 
         this.party = Party.read(NetJson.obj(frame, "party"));
+        loadFolders();
         this.invites.clear();
         this.invites.addAll(NetJson.list(frame, "invites", Invite::read));
         this.positions.clear();
@@ -738,13 +756,71 @@ public final class NetworkClient {
     }
 
     private void setParty(@Nullable Party updated) {
+        Party old = this.party;
         this.party = updated;
         this.positionSent = null;
         if (updated == null) {
             this.positions.clear();
+            this.pings.clear();
         } else {
             this.positions.keySet().removeIf(uuid -> updated.member(uuid) == null);
+            this.pings.removeIf(ping -> updated.member(ping.from()) == null);
+            if (old == null || !old.id().equals(updated.id())) {
+                loadFolders();
+            }
         }
+    }
+
+    private void onWaypointEvent(String event, JsonObject frame) {
+        switch (event) {
+            case "added" -> {
+                SharedWaypoint waypoint = SharedWaypoint.read(NetJson.obj(frame, "waypoint"));
+                if (waypoint != null) {
+                    this.folders.replaceAll(folder -> folder.id().equals(waypoint.folder()) ? folder.with(waypoint) : folder);
+                    if (!isMe(waypoint.owner().uuid())) {
+                        Toasts.waypoint(waypoint);
+                    }
+                }
+            }
+            case "removed" -> {
+                String id = NetJson.str(frame, "waypoint_id");
+                if (id != null) {
+                    this.folders.replaceAll(folder -> folder.without(id));
+                }
+            }
+            case "folder" -> {
+                WaypointFolder folder = WaypointFolder.read(NetJson.obj(frame, "folder"));
+                if (folder != null) {
+                    this.folders.removeIf(old -> old.id().equals(folder.id()));
+                    this.folders.add(folder);
+                }
+            }
+            case "folder_removed" -> {
+                String id = NetJson.str(frame, "folder_id");
+                this.folders.removeIf(old -> old.id().equals(id));
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void loadFolders() {
+        ScheduledExecutorService executor = this.worker;
+        if (this.mock || executor == null) {
+            return;
+        }
+
+        executor.execute(() -> {
+            try {
+                JsonObject answer = authed(api -> api.get("/waypoints"));
+                onClient(() -> {
+                    this.folders.clear();
+                    this.folders.addAll(NetJson.list(answer, "folders", WaypointFolder::read));
+                });
+            } catch (NetworkApi.ApiException e) {
+                // Shared waypoints can be paused on the service; the party works without them.
+            }
+        });
     }
 
     private void onCosmetics(@Nullable JsonObject players) {
@@ -779,6 +855,9 @@ public final class NetworkClient {
         this.profiles.clear();
         this.loadouts.clear();
         this.emotes.clear();
+        this.pings.clear();
+        this.folders.clear();
+        this.sharedFromHere.clear();
         this.latency = -1;
         this.openThread = null;
         Toasts.clear();
@@ -844,9 +923,8 @@ public final class NetworkClient {
         }
 
         Position position = this.positions.get(uuid);
-        ServerRef server = currentServer();
         if (position == null || !position.dimension().equals(mc.level.dimension().identifier().toString())
-                || !position.server().equalsIgnoreCase(server == null ? "" : server.address())) {
+                || !sameWorld(position.server())) {
             return null;
         }
 
@@ -854,6 +932,120 @@ public final class NetworkClient {
         double dy = position.y() - mc.player.getY();
         double dz = position.z() - mc.player.getZ();
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /**
+     * Whether a place shared with this server address is in the world the player is in. Singleplayer and LAN worlds have no
+     * address, so nothing from another game matches them.
+     */
+    public boolean sameWorld(String server) {
+        ServerRef here = currentServer();
+        if (here == null || here.address().isEmpty()) {
+            return this.mock && server.isEmpty();
+        }
+
+        return !server.isEmpty() && hostAndPort(here.address()).equals(hostAndPort(server));
+    }
+
+    private static String hostAndPort(String address) {
+        ServerAddress parsed = ServerAddress.parseString(address);
+        String host = parsed.getHost().toLowerCase(Locale.ROOT);
+        return (host.endsWith(".") ? host.substring(0, host.length() - 1) : host) + ":" + parsed.getPort();
+    }
+
+    // ------------------------------------------------------------------------------------------------ pings and waypoints
+
+    /** The "Ping here" marks still showing: the player's own, and members' in this world. */
+    public List<PartyPing> pings() {
+        long now = System.currentTimeMillis();
+        this.pings.removeIf(ping -> now - ping.at() >= PartyPing.SHOW_MILLIS);
+        if (this.pings.isEmpty()) {
+            return List.of();
+        }
+
+        boolean allowed = positionAllowedHere();
+        return this.pings.stream().filter(ping -> isMe(ping.from()) || allowed && sameWorld(ping.server())).toList();
+    }
+
+    /** Pings a place for the party. Null when there is no party, maps are off here, or the last one was too recent. */
+    public @Nullable PartyPing ping(BlockPos pos, String dimension) {
+        if (this.party == null || this.me == null || !positionAllowedHere()) {
+            return null;
+        }
+
+        long now = System.currentTimeMillis();
+        this.pingsSent.removeIf(at -> now - at >= 60_000);
+        Long last = this.pingsSent.peekLast();
+        // The service takes one every 2 seconds and 20 a minute.
+        if (this.pingsSent.size() >= 20 || last != null && now - last < 2_000) {
+            return null;
+        }
+
+        ServerRef server = currentServer();
+        String address = server == null ? "" : server.address();
+        double x = pos.getX() + 0.5;
+        double z = pos.getZ() + 0.5;
+        if (!this.mock) {
+            NetworkSocket current = this.socket;
+            if (this.status != Status.ONLINE || current == null) {
+                return null;
+            }
+
+            current.send(NetJson.of("type", "ping", "dim", dimension, "x", x, "y", pos.getY(), "z", z,
+                    "server", address.isEmpty() ? null : address));
+        }
+
+        this.pingsSent.add(now);
+        PartyPing ping = new PartyPing(UUID.randomUUID(), this.me.uuid(), dimension, x, pos.getY(), z, address, now);
+        this.pings.add(ping);
+        return ping;
+    }
+
+    /** Drops one of the player's pings here; the service has no way to take it back from the others. */
+    public void removePing(UUID id) {
+        this.pings.removeIf(ping -> ping.id().equals(id));
+    }
+
+    public List<WaypointFolder> partyFolders() {
+        Party current = this.party;
+        return current == null ? List.of()
+                : this.folders.stream().filter(folder -> current.id().equals(folder.partyId())).toList();
+    }
+
+    /** The local waypoint a shared one was made from in this game, or null. */
+    public @Nullable UUID sharedFrom(String sharedId) {
+        return this.sharedFromHere.get(sharedId);
+    }
+
+    /** Puts a waypoint in the party's folder, making the folder on first use. */
+    public void shareWaypoint(Waypoint waypoint) {
+        Party current = this.party;
+        List<WaypointFolder> own = partyFolders();
+        if (current == null || own.stream().flatMap(folder -> folder.waypoints().stream())
+                .anyMatch(shared -> waypoint.id().equals(this.sharedFromHere.get(shared.id())))) {
+            return;
+        }
+
+        ServerRef server = currentServer();
+        String name = waypoint.name().length() > 48 ? waypoint.name().substring(0, 48) : waypoint.name();
+        // No address would mean "show everywhere"; a world without one gets a name nothing else has.
+        JsonObject body = NetJson.of("name", name, "dim", waypoint.dim().identifier().toString(),
+                "x", waypoint.pos().getX(), "y", waypoint.pos().getY(), "z", waypoint.pos().getZ(),
+                "color", waypoint.color() & 0xFFFFFF, "icon", waypoint.icon(),
+                "server", server == null || server.address().isEmpty() ? LOCAL_WORLD : server.address());
+        String folder = own.isEmpty() ? null : own.getFirst().id();
+        call(api -> {
+            String into = folder != null ? folder : NetJson.str(api.post("/waypoints/folders",
+                    NetJson.of("name", "Party waypoints", "party_id", current.id())), "id");
+            body.addProperty("folder_id", into);
+            return api.post("/waypoints", body);
+        }, answer -> {
+            SharedWaypoint saved = SharedWaypoint.read(answer);
+            if (saved != null) {
+                this.sharedFromHere.put(saved.id(), waypoint.id());
+                loadFolders();
+            }
+        });
     }
 
     public @Nullable Position positionOf(UUID uuid) {
@@ -1126,8 +1318,9 @@ public final class NetworkClient {
         call(api -> api.post("/parties/" + invite.partyId() + "/join", null), answer -> {
             Party joined = Party.read(answer);
             setParty(joined);
-            if (joined != null && joined.server() != null) {
-                connect(joined.server());
+            ServerRef server = joined == null ? null : joined.server();
+            if (server != null && (Minecraft.getInstance().level == null || !sameWorld(server.address()))) {
+                connect(server);
             }
         });
     }
@@ -1163,8 +1356,7 @@ public final class NetworkClient {
             return;
         }
 
-        ServerData here = mc.getCurrentServer();
-        if (mc.level != null && here != null && here.ip.equalsIgnoreCase(address)) {
+        if (mc.level != null && sameWorld(address)) {
             Toasts.notice("You are already on " + server.name() + ".");
             return;
         }

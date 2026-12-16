@@ -30,6 +30,7 @@ public final class NetworkEntry {
         NetworkCosmetics.install();
         NetworkOverlay.register();
         PartyHud.register();
+        NetworkPartyFeed.install();
         if (Boolean.getBoolean("jello.network.mock")) {
             NetworkMock.install();
         }

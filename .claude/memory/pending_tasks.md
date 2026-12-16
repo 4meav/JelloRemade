@@ -78,10 +78,8 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Release: decide how players get ffmpeg (see docs/jello6/STUDIO.md).
 - [ ] Not checked in game by hand: F8 and pause-menu entry, mouse editing on the timeline and path, the launcher's open.json, instant replay on a real server.
 ## Jello Network in the game (branch claude/j6-network-client-8436d9)
-- [ ] After UI engine 36ebb469 + c4518ca2 + eeeada17 (4K watermark/coords) + 764caf8f (in-game toast size) are on main: add @Override to FriendsScreen.toastInsetRight(); check chat-screen toast buttons and that toasts stack above 5.1 notifications.
-- [ ] End-to-end run against network-server (sign-in, presence, party, messages, cosmetics relay); only the mock has run.
-- [ ] P4: implement atlas-map's AtlasPartyFeed once it has merged.
+- [ ] Still not run for real: Mojang sign-in, two game clients, a real Minecraft server, messages, cosmetics relay.
+- [ ] LAN worlds: positions carry no server address, so members show only while their entity is loaded.
+- [ ] Atlas party map: the "pinged here" label can sit over the pinger's own head label.
 ## Jello Atlas HUD (after merging claude/j6-atlas-hud-091f41)
 - [ ] Remove the unsubscribed old drawing in MiniMap, Compass, Waypoints and Beacons (BeaconWorld/BeaconHud); M3BeaconsCheck still expects the old Beacons tags and card.
-- [ ] Connect party markers to Jello Network's live positions (PartySource / atlas-map's AtlasPartyFeed). Today the minimap and compass show no real party; network's `PlayerTags` already draws world name tags, so feeding `WorldMarkers` too would double them.
-- [ ] PartyHud's fallback spot (400, 99) clips the compass strip's bottom edge by about 4 px (strip ends at y 103); `BESIDE_Y` 106 would clear it.

@@ -177,7 +177,10 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 
 ## Jello 6 network-client (2026-12-15, branch claude/j6-network-client-8436d9)
 - In-game Jello Network built to the boards; see docs/jello6/NETWORK_CLIENT.md. Mock: -Djello.network.mock=true; shots in SigmaRemade-progress/jello6/build/network-client/.
-- main @33df59a1 (UI 6 styles + widget kit) merged in: screens are Ui6Screens on the kit, toasts go through Ui6Toasts, boards drawn at density 1.5 (before, at 1: two thirds of the intended size). Toast buttons only work over a UI 6 screen (chat-screen buttons and a sidebar inset are in engine 36ebb469, not on main yet).
+- main @e40d44da merged in (9cfc4de0): UI 6 HUD port, Atlas, MiniMap 2, compass, world markers. Toast buttons work over chat; toasts stack above 5.1 notifications (both checked in game).
+- P4 done: `network/NetworkPartyFeed` is the Atlas's `AtlasPartyFeed` and the HUD's `PartySource` (pings, shared pins, faces). One in-world marker per party member: atlas-hud's pill; `PlayerTags` draws none for them and hides the vanilla tag.
+- Positions from worlds without a server address are never matched to another world (`NetworkClient.sameWorld`), so one player's singleplayer position can't show in yours.
+- Run against a real local Network server (Postgres, stub Mojang, two scripted players): stored-token sign-in, friends, presence, invite + accept, party panel, live position, pings and shared pins both ways. Test hook `-Djello.network.world=<address>` makes singleplayer count as that server. Not run: real Mojang sign-in, two game clients, a real Minecraft server, messages, cosmetics relay.
 - HUD rule from the user: keep the original 5.1 layout, don't move existing elements for new ones. Network toasts stack bottom right; the party panel flows in the left column.
 
 ## Jello Atlas HUD (branch claude/j6-atlas-hud-091f41, 2026-12-15, not merged)

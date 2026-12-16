@@ -33,18 +33,34 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
 - Loadout and emotes: only with `showCosmetics`.
 - Non-Jello modes: nothing. Both client styles have the Network; the style only changes its look.
 
-## Tags
+## Marks over players
 
-- Party members: name and distance, also far away (from the shared position). On a `ServerRules` server only while in
-  plain sight.
+- Party members: one label each, the Atlas HUD's marker (`atlas/hud/WorldMarkers`: face, name, distance), far ones too.
+  The game's own name tag is hidden for them and `network/ui/PlayerTags` draws none.
 - Other Jello users: J badge, name, emote, and a card under the crosshair, only while the player could see them anyway
   (line of sight, not sneaking or invisible, within 32 blocks).
+
+## The party on the Atlas and the HUD
+
+`network/NetworkPartyFeed` is both the Atlas's `AtlasPartyFeed` (Party board, Home, map) and the HUD's `PartySource`
+(MiniMap 2, compass strip, markers, pings). `-Djello.atlas.demo` and `SIGMA_ATLASHUD_DEMO` keep their demo parties.
+
+- A member is where their entity is, else where they last said they were on this server. Unknown (not sharing, another
+  server, maps banned here) is `Member.NOWHERE`: listed with the reason, on no map.
+- Singleplayer and LAN worlds have no address, so a shared position, ping or waypoint from another game never matches
+  one. LAN members still show while their entity is loaded.
+- On a `ServerRules` server members are placed only while in plain sight, and no pings are sent or shown.
+- Ping here: at most one per 2 s and 20 a minute, shown 10 s. Taking one back only removes it here (no such message).
+- Shared pins are the waypoint folders linked to the party, filtered to this server. Sharing makes a "Party waypoints"
+  folder when there is none. A pin shared from a world with no address is filed under `local`.
 
 ## Trying it
 
 - Mock, no service: `-Djello.network.mock=true`. J opens the friends list.
 - Shots: `tests/visual/new-client-run.sh tests/visual/scenarios/jello-network.txt 1920 1080 2 <out>` with
-  `JAVA_TOOL_OPTIONS=-Djello.network.mock=true`.
+  `JAVA_TOOL_OPTIONS=-Djello.network.mock=true`. `jello-network-atlas.txt` shows the party on the Atlas and HUD.
+- A real service in singleplayer: `-Djello.network.world=<address>` makes the world count as that server, and the capture
+  command `net share` shares a pin with the party.
 
 ## Drawing
 
@@ -55,13 +71,11 @@ Controls are the kit's (`ui6.widgets`): buttons, switches, key caps, text fields
 and `Ui6Toasts` for every Network notification. Ours only where the kit has none: the boards' icons on round buttons,
 quiet text links, status dots, the Jello badge, faces (fetched per uuid), name tags and the party panel.
 
-The toast buttons work only over a UI 6 screen (the J list, the profile), not over chat, until the engine's 36ebb469 is
-on main; in the game each card says which key to press.
+Toast buttons work over chat and over screens; in the game each card says which key to press.
 
 ## Place on the HUD
 
-The original 5.1 arrangement stays as it is. Toasts stack bottom right, where 5.1 showed its notifications (the two
-can overlap while both show, until the engine's c4518ca2 is on main). The party panel is a `HudColumn.Member`: it takes the next free place under whatever the
+The original 5.1 arrangement stays as it is. Toasts stack bottom right, above 5.1's notifications. The party panel is a `HudColumn.Member`: it takes the next free place under whatever the
 left column holds. When it would run into the Info HUD player model or the music player there (a full party, or a busy
-column), it sits at x 400 under the compass instead. It can be moved in the HUD editor. It and the name tags are drawn at the size of the old HUD around them (window pixels at any GUI scale,
+column), it sits at x 400 under the compass strip instead. It can be moved in the HUD editor. It and the name tags are drawn at the size of the old HUD around them (window pixels at any GUI scale,
 `NetStyle.hudDensity`).

@@ -2,6 +2,8 @@ package com.mentalfrostbyte.jello.atlas;
 
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
@@ -24,6 +26,13 @@ public interface AtlasPartyFeed {
      */
     record Member(UUID id, String name, boolean online, ResourceKey<Level> dimension, BlockPos pos, String status,
                   int color, @Nullable BufferedImage face) {
+        /** The dimension of a member whose whereabouts are unknown: no map shows them, and {@code status} says why. */
+        public static final ResourceKey<Level> NOWHERE = ResourceKey.create(Registries.DIMENSION,
+                Identifier.fromNamespaceAndPath("jello", "nowhere"));
+
+        public boolean located() {
+            return !NOWHERE.equals(this.dimension);
+        }
     }
 
     /** A waypoint someone shared with the party. */
