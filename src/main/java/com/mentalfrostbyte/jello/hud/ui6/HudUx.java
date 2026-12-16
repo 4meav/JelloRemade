@@ -245,6 +245,22 @@ public final class HudUx {
         round(x, y, w, h, r, UxRender.alpha(GLASS, 0.62F * alpha));
     }
 
+    /** Jello's flat dark box with its soft shadow, as notifications have; a glass card in Jello 6. */
+    public static void darkCard(float x, float y, float w, float h, float alpha) {
+        if (alpha <= 0.0F) {
+            return;
+        }
+        if (HudLook.six()) {
+            canvas.push();
+            canvas.opacity(alpha);
+            HudLook.card(canvas, x, y, w, h);
+            canvas.pop();
+            return;
+        }
+        HudLook.softShadow(canvas, x, y, w, h, 10.0F, alpha);
+        canvas.rect(x, y, w, h, HudLook.alpha(UxRender.DARK, 0.93F * alpha));
+    }
+
     private static void glassCard(float x, float y, float w, float h, float r, float alpha, String sheet) {
         // pills stay pills; cards take the Jello 6 card radius
         float radius = r >= h / 2.0F - 0.5F ? h / 2.0F : Math.max(r, HudLook.cardRadius(h));

@@ -1,13 +1,11 @@
 package com.mentalfrostbyte.jello.module.impl.player.qol;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.newdawn.slick.TrueTypeFont;
 
 import java.util.List;
 
@@ -76,35 +74,36 @@ public final class BlockInfoElement implements SigmaHudElement {
     }
 
     private static Size measure(BlockInfo.Info info) {
-        TrueTypeFont title = ResourceRegistry.JelloLightFont18;
-        TrueTypeFont small = ResourceRegistry.JelloLightFont14;
-        int width = title.getWidth(info.title());
+                int width = HudUx.width(HudUx.LIGHT18, info.title());
         for (BlockInfo.Line line : info.lines()) {
-            width = Math.max(width, small.getWidth(line.text()));
+            width = Math.max(width, HudUx.width(HudUx.LIGHT14, line.text()));
         }
         int left = PAD + (hasIcon(info) ? ICON + GAP : 0);
-        int height = PAD * 2 + title.getHeight() + info.lines().size() * (small.getHeight() + 1);
+        int height = PAD * 2 + HudUx.height(HudUx.LIGHT18) + info.lines().size() * (HudUx.height(HudUx.LIGHT14) + 1);
         return new Size(left + width + PAD, Math.max(height, hasIcon(info) ? ICON + PAD * 2 : 0));
     }
 
     private static void draw(BlockInfo.Info info) {
         Size size = measure(info);
-        TrueTypeFont title = ResourceRegistry.JelloLightFont18;
-        TrueTypeFont small = ResourceRegistry.JelloLightFont14;
-        RenderUtil.drawRoundedRect(0.0F, 0.0F, (float) size.width(), (float) size.height(),
-                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.6F));
+        HudUx.frame(() -> {
+            if (HudLook.six()) {
+                HudLook.card(HudUx.canvas(), 0.0F, 0.0F, size.width(), size.height());
+            } else {
+                HudUx.rect(0.0F, 0.0F, size.width(), size.height(), HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.6F));
+            }
 
-        int x = PAD;
-        if (hasIcon(info)) {
-            RenderUtil.renderItem(info.icon(), x, (size.height() - ICON) / 2, ICON, ICON);
-            x += ICON + GAP;
-        }
-        float y = PAD;
-        RenderUtil.drawString(title, (float) x, y, info.title(), RenderUtil2.applyAlpha(-1, 0.95F));
-        y += title.getHeight();
-        for (BlockInfo.Line line : info.lines()) {
-            RenderUtil.drawString(small, (float) x, y, line.text(), line.color());
-            y += small.getHeight() + 1;
-        }
+            int x = PAD;
+            if (hasIcon(info)) {
+                HudUx.item(info.icon(), x, (size.height() - ICON) / 2, ICON);
+                x += ICON + GAP;
+            }
+            float y = PAD;
+            HudUx.text(HudUx.LIGHT18, x, y, info.title(), HudLook.alpha(0xFFFFFF, 0.95F));
+            y += HudUx.height(HudUx.LIGHT18);
+            for (BlockInfo.Line line : info.lines()) {
+                HudUx.text(HudUx.LIGHT14, x, y, line.text(), line.color());
+                y += HudUx.height(HudUx.LIGHT14) + 1;
+            }
+        });
     }
 }

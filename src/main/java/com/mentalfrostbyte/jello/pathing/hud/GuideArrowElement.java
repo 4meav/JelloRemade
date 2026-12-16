@@ -1,17 +1,14 @@
 package com.mentalfrostbyte.jello.pathing.hud;
 
-import com.mentalfrostbyte.compat.gl.GL11;
-import com.mentalfrostbyte.compat.gl.RenderSystem116;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.newdawn.slick.TrueTypeFont;
 
 /**
  * {@code pathing.arrow}: in guide mode (no Baritone), an arrow turned toward the goal relative to where the camera
@@ -52,35 +49,31 @@ final class GuideArrowElement implements SigmaHudElement {
         }
         float cx = WIDTH / 2.0F;
         float cy = 22.0F;
-        RenderSystem116.enableBlend();
-        RenderSystem116.disableTexture();
-        RenderSystem116.blendFuncSeparate(770, 771, 1, 0);
-        GL11.glPushMatrix();
-        GL11.glTranslatef(cx, cy, 0.0F);
-        GL11.glRotatef(relative, 0.0F, 0.0F, 1.0F);
-        // soft shadow, then the arrow
-        drawArrow(1.2F, 0.0F, 0.0F, 0.0F, 0.25F);
-        drawArrow(1.0F, 1.0F, 1.0F, 1.0F, 0.95F);
-        GL11.glPopMatrix();
-        RenderSystem116.enableTexture();
-        RenderSystem116.disableBlend();
-
-        TrueTypeFont font = ResourceRegistry.JelloLightFont14;
+        float turn = relative;
         String distance = PathingHud.distance(status.distance());
-        RenderUtil.drawString(font, cx - font.getWidth(distance) / 2.0F, HEIGHT - font.getHeight(distance) - 2, distance,
-                RenderUtil.applyAlpha(-1, 0.8F));
+        HudUx.frame(() -> {
+            // soft shadow, then the arrow
+            drawArrow(cx, cy, turn, 1.2F, HudLook.alpha(0x000000, 0.25F));
+            drawArrow(cx, cy, turn, 1.0F, HudLook.alpha(0xFFFFFF, 0.95F));
+            HudUx.text(HudUx.LIGHT14, cx - HudUx.width(HudUx.LIGHT14, distance) / 2.0F, HEIGHT - HudUx.height(HudUx.LIGHT14) - 2,
+                    distance, HudLook.alpha(0xFFFFFF, 0.8F));
+        });
     }
 
-    private static void drawArrow(float scale, float r, float g, float b, float a) {
-        GL11.glColor4f(r, g, b, a);
-        GL11.glBegin(GL11.GL_TRIANGLES);
-        GL11.glVertex2f(0.0F, -16.0F * scale);
-        GL11.glVertex2f(11.0F * scale, 12.0F * scale);
-        GL11.glVertex2f(0.0F, 5.0F * scale);
-        GL11.glVertex2f(0.0F, -16.0F * scale);
-        GL11.glVertex2f(0.0F, 5.0F * scale);
-        GL11.glVertex2f(-11.0F * scale, 12.0F * scale);
-        GL11.glEnd();
+    /** The arrow head as two triangles around (cx, cy), turned {@code degrees} clockwise. */
+    private static void drawArrow(float cx, float cy, float degrees, float scale, int color) {
+        float cos = (float) Math.cos(Math.toRadians(degrees));
+        float sin = (float) Math.sin(Math.toRadians(degrees));
+        float[] shape = {0.0F, -16.0F, 11.0F, 12.0F, 0.0F, 5.0F, -11.0F, 12.0F};
+        float[] at = new float[shape.length];
+        for (int i = 0; i < shape.length; i += 2) {
+            float x = shape[i] * scale;
+            float y = shape[i + 1] * scale;
+            at[i] = cx + x * cos - y * sin;
+            at[i + 1] = cy + x * sin + y * cos;
+        }
+        HudUx.canvas().triangle(at[0], at[1], at[2], at[3], at[4], at[5], 0.3F, color);
+        HudUx.canvas().triangle(at[0], at[1], at[4], at[5], at[6], at[7], 0.3F, color);
     }
 
     /** Degrees to turn clockwise from the view direction to face {@code goal}; 0 = straight ahead. */

@@ -1,13 +1,11 @@
 package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.hud.HudColumn;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import org.newdawn.slick.TrueTypeFont;
 
-import java.awt.Color;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -64,15 +62,14 @@ final class PvpHudElement implements HudColumn.Member {
     public void render(float partialTicks) {
         List<Row> list = this.rows.get();
         int height = this.size().height();
-        RenderUtil.drawRoundedRect(0.0F, 0.0F, WIDTH, height, 10.0F, 1.0F);
-        RenderUtil.drawRoundedRect(0.0F, 0.0F, WIDTH, height, new Color(0.14F, 0.14F, 0.14F, 0.93F).getRGB());
-        TrueTypeFont labelFont = ResourceRegistry.JelloLightFont14;
-        TrueTypeFont valueFont = ResourceRegistry.JelloLightFont20;
-        for (int i = 0; i < list.size(); i++) {
-            Row row = list.get(i);
-            float y = PADDING - 2 + ROW_HEIGHT * i;
-            RenderUtil.drawString(labelFont, PADDING, y + 5, row.label(), RenderUtil.applyAlpha(-1, 0.6F));
-            RenderUtil.drawString(valueFont, WIDTH - PADDING - valueFont.getWidth(row.value()), y, row.value(), -1);
-        }
+        HudUx.frame(() -> {
+            HudUx.darkCard(0.0F, 0.0F, WIDTH, height, 1.0F);
+            for (int i = 0; i < list.size(); i++) {
+                Row row = list.get(i);
+                float y = PADDING - 2 + ROW_HEIGHT * i;
+                HudUx.text(HudUx.LIGHT14, PADDING, y + 5, row.label(), HudLook.alpha(0xFFFFFF, 0.6F));
+                HudUx.text(HudUx.LIGHT20, WIDTH - PADDING - HudUx.width(HudUx.LIGHT20, row.value()), y, row.value(), 0xFFFFFFFF);
+            }
+        });
     }
 }

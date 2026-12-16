@@ -1,12 +1,10 @@
 package com.mentalfrostbyte.jello.pathing.hud;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import org.newdawn.slick.TrueTypeFont;
 
-import java.awt.Color;
 
 /**
  * {@code pathing.progress}: goal, state line (distance, ETA or the session's message) and a progress bar, in the Jello
@@ -41,24 +39,23 @@ final class PathProgressElement implements SigmaHudElement {
     public void render(float partialTicks) {
         PathStatus status = PathingHud.shown();
         float alpha = PathingHud.lingerAlpha();
-        TrueTypeFont titleFont = ResourceRegistry.JelloLightFont20;
-        TrueTypeFont lineFont = ResourceRegistry.JelloLightFont14;
-        RenderUtil.drawRoundedRect(0.0F, 0.0F, WIDTH, HEIGHT, 10.0F, alpha);
-        RenderUtil.drawRoundedRect(0.0F, 0.0F, WIDTH, HEIGHT, new Color(0.14F, 0.14F, 0.14F, alpha * 0.93F).getRGB());
-
         String title = status == null ? "Goto" : status.goal() == null ? status.process() : status.goal();
-        RenderUtil.drawString(titleFont, PADDING, PADDING - 2, fit(titleFont, title, WIDTH - PADDING * 2), RenderUtil.applyAlpha(-1, alpha));
         String line = status == null ? "No active goto" : stateLine(status);
-        RenderUtil.drawString(lineFont, PADDING, PADDING + titleFont.getHeight(title) - 1, fit(lineFont, line, WIDTH - PADDING * 2),
-                RenderUtil.applyAlpha(-1, alpha * 0.6F));
+        HudUx.frame(() -> {
+            HudUx.darkCard(0.0F, 0.0F, WIDTH, HEIGHT, alpha);
+            HudUx.textFit(HudUx.LIGHT20, PADDING, PADDING - 2, title, WIDTH - PADDING * 2, HudLook.alpha(0xFFFFFF, alpha));
+            HudUx.textFit(HudUx.LIGHT14, PADDING, PADDING + HudUx.height(HudUx.LIGHT20) - 1, line, WIDTH - PADDING * 2,
+                    HudLook.alpha(0xFFFFFF, alpha * 0.6F));
 
-        float barY = HEIGHT - 6;
-        float barWidth = WIDTH - PADDING * 2;
-        RenderUtil.drawRoundedRect(PADDING, barY, PADDING + barWidth, barY + 2, RenderUtil.applyAlpha(-1, alpha * 0.1F));
-        if (status != null && status.progress() >= 0) {
-            int fill = status.state() == PathStatus.State.FAILED ? 0xFFE0524F : 0xFF2E9DFF;
-            RenderUtil.drawRoundedRect(PADDING, barY, PADDING + barWidth * status.progress(), barY + 2, RenderUtil.applyAlpha(fill, alpha));
-        }
+            float barY = HEIGHT - 6;
+            float barWidth = WIDTH - PADDING * 2;
+            float radius = HudLook.six() ? 1.0F : 0.0F;
+            HudUx.round(PADDING, barY, barWidth, 2.0F, radius, HudLook.alpha(0xFFFFFF, alpha * 0.1F));
+            if (status != null && status.progress() >= 0) {
+                int fill = status.state() == PathStatus.State.FAILED ? 0xFFE0524F : 0xFF2E9DFF;
+                HudUx.round(PADDING, barY, barWidth * status.progress(), 2.0F, radius, HudLook.alpha(fill, alpha));
+            }
+        });
     }
 
     static String stateLine(PathStatus status) {
@@ -89,17 +86,5 @@ final class PathProgressElement implements SigmaHudElement {
             line.append(" · ETA ").append(eta);
         }
         return line.toString();
-    }
-
-    /** Cuts {@code text} with an ellipsis to fit {@code width}. */
-    static String fit(TrueTypeFont font, String text, float width) {
-        if (font.getWidth(text) <= width) {
-            return text;
-        }
-        String cut = text;
-        while (cut.length() > 1 && font.getWidth(cut + "...") > width) {
-            cut = cut.substring(0, cut.length() - 1);
-        }
-        return cut + "...";
     }
 }

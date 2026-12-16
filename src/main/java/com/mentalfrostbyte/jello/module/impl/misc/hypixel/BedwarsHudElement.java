@@ -1,13 +1,11 @@
 package com.mentalfrostbyte.jello.module.impl.misc.hypixel;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.hud.HudColumn;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.newdawn.slick.TrueTypeFont;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,8 +18,8 @@ final class BedwarsHudElement implements HudColumn.Member {
 	private static final int PAD = 10;
 	private static final int ICON = 20;
 	private static final int ROW = 20;
-	private static final int TEXT = RenderUtil2.applyAlpha(-1, 0.92F);
-	private static final int DIM = RenderUtil2.applyAlpha(-1, 0.6F);
+	private static final int TEXT = HudLook.alpha(0xFFFFFF, 0.92F);
+	private static final int DIM = HudLook.alpha(0xFFFFFF, 0.6F);
 	private static final int GOOD = 0xFF55FF55;
 	private static final int BAD = 0xFFFF5555;
 
@@ -84,11 +82,19 @@ final class BedwarsHudElement implements HudColumn.Member {
 	}
 
 	private void draw(int iron, int gold, int diamonds, int emeralds, List<BedwarsHud.TeamStatus> teams, Map<String, String> upgrades) {
-		TrueTypeFont font = ResourceRegistry.JelloLightFont18;
+		HudUx.frame(() -> this.paint(iron, gold, diamonds, emeralds, teams, upgrades));
+	}
+
+	private void paint(int iron, int gold, int diamonds, int emeralds, List<BedwarsHud.TeamStatus> teams, Map<String, String> upgrades) {
+		HudUx.Font font = HudUx.LIGHT18;
 		int height = this.height(teams.size(), upgrades.size());
-		RenderUtil.drawRoundedRect(0.0F, 0.0F, (float) WIDTH, (float) height, 8.0F, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.6F));
+		if (HudLook.six()) {
+			HudLook.card(HudUx.canvas(), 0.0F, 0.0F, WIDTH, height);
+		} else {
+			HudUx.round(0.0F, 0.0F, WIDTH, height, 8.0F, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.6F));
+		}
 		int y = PAD - 2;
-		RenderUtil.drawString(ResourceRegistry.JelloLightFont20, (float) PAD, (float) y, "Bed Wars", TEXT);
+		HudUx.text(HudUx.LIGHT20, PAD, y, "Bed Wars", TEXT);
 		y += ROW;
 
 		if (this.module.getBooleanValueFromSettingName("Resources")) {
@@ -97,18 +103,18 @@ final class BedwarsHudElement implements HudColumn.Member {
 			int column = (WIDTH - PAD * 2) / 4;
 			for (int i = 0; i < icons.length; i++) {
 				int x = PAD + i * column;
-				RenderUtil.renderItem(icons[i], x, y, ICON, ICON);
-				RenderUtil.drawString(font, (float) (x + ICON + 3), (float) (y + 1), Integer.toString(counts[i]), TEXT);
+				HudUx.item(icons[i], x, y, ICON);
+				HudUx.text(font, x + ICON + 3, y + 1, Integer.toString(counts[i]), TEXT);
 			}
 			y += ICON + 8;
 		}
 
 		if (this.module.getBooleanValueFromSettingName("Teams") && !teams.isEmpty()) {
 			for (BedwarsHud.TeamStatus team : teams) {
-				RenderUtil.drawString(font, (float) PAD, (float) y, team.letter() + " " + team.name() + (team.you() ? " (you)" : ""), teamColor(team.letter()));
+				HudUx.text(font, PAD, y, team.letter() + " " + team.name() + (team.you() ? " (you)" : ""), teamColor(team.letter()));
 				String state = team.bedAlive() ? "Bed" : team.eliminated() ? "Out" : team.state() + " left";
 				int color = team.bedAlive() ? GOOD : team.eliminated() ? DIM : BAD;
-				RenderUtil.drawString(font, (float) (WIDTH - PAD - font.getWidth(state)), (float) y, state, color);
+				HudUx.text(font, WIDTH - PAD - HudUx.width(font, state), y, state, color);
 				y += ROW;
 			}
 			y += 6;
@@ -117,7 +123,7 @@ final class BedwarsHudElement implements HudColumn.Member {
 		if (this.module.getBooleanValueFromSettingName("Upgrades") && !upgrades.isEmpty()) {
 			List<String> lines = new ArrayList<>(upgrades.values());
 			for (String line : lines) {
-				RenderUtil.drawString(font, (float) PAD, (float) y, line, DIM);
+				HudUx.text(font, PAD, y, line, DIM);
 				y += ROW;
 			}
 		}
