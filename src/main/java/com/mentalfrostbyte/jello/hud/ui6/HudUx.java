@@ -87,7 +87,8 @@ public final class HudUx {
 
     // ---- text -------------------------------------------------------------------------------------------------------
 
-    private static float advance(Font font, String text) {
+    /** The unrounded width, for text placed a piece at a time. */
+    public static float advance(Font font, String text) {
         return HudLook.text().width(text, font.size(), HudLook.unit());
     }
 
@@ -260,6 +261,11 @@ public final class HudUx {
     /** A soft radial glow: {@code color} at the centre, clear at {@code radius}. */
     public static void glow(float cx, float cy, float radius, int color) {
         canvas.glow(cx - radius / 2.0F, cy - radius / 2.0F, radius, radius, radius / 2.0F, radius * 0.44F, color);
+    }
+
+    /** A soft glow filling a wide, flat oval of the given half sizes. */
+    public static void glow(float cx, float cy, float rx, float ry, int color) {
+        canvas.glow(cx - rx / 2.0F, cy - ry / 2.0F, rx, ry, Math.min(rx, ry) / 2.0F, Math.min(rx, ry) * 0.44F, color);
     }
 
     /**

@@ -1,9 +1,9 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -24,9 +24,6 @@ import java.util.Optional;
  * tests build every module).
  */
 final class InfoStyle {
-    /** Glass: Jello's dark card, translucent, for live info. */
-    static final int GLASS = 0xFF1C1F24;
-
     private InfoStyle() {
     }
 
@@ -62,27 +59,26 @@ final class InfoStyle {
 
     /** A glass surface: soft shadow, then a dark translucent rounded rectangle. */
     static void glass(float x, float y, float w, float h, float r, float alpha) {
-        UxRender.shadow(x, y, w, h, r, 14.0F, 3.0F, 0.16F * alpha);
-        UxRender.round(x, y, w, h, r, UxRender.alpha(GLASS, 0.62F * alpha));
+        HudUx.glass(x, y, w, h, r, alpha);
     }
 
     /** A white card for things you inspect (UxRender's Jello panel). */
     static void card(float x, float y, float w, float h, float r, float alpha) {
-        UxRender.panel(x, y, w, h, r, alpha);
+        HudUx.panel(x, y, w, h, r, alpha);
     }
 
     /** A check mark in a {@code size} square whose top-left is (x, y). */
     static void check(float x, float y, float size, float thickness, int color) {
-        UxRender.polyline(new float[]{x + size * 0.12F, y + size * 0.55F, x + size * 0.4F, y + size * 0.82F, x + size * 0.9F, y + size * 0.2F},
+        HudUx.polyline(new float[]{x + size * 0.12F, y + size * 0.55F, x + size * 0.4F, y + size * 0.82F, x + size * 0.9F, y + size * 0.2F},
                 thickness, color);
     }
 
     /** A heart in a {@code size} square whose top-left is (x, y). */
     static void heart(float x, float y, float size, int color) {
         float r = size * 0.27F;
-        UxRender.circle(x + size * 0.28F, y + size * 0.34F, r, color);
-        UxRender.circle(x + size * 0.72F, y + size * 0.34F, r, color);
-        UxRender.convex(new float[]{x + size * 0.03F, y + size * 0.42F, x + size * 0.97F, y + size * 0.42F, x + size * 0.5F, y + size * 0.95F}, color);
+        HudUx.circle(x + size * 0.28F, y + size * 0.34F, r, color);
+        HudUx.circle(x + size * 0.72F, y + size * 0.34F, r, color);
+        HudUx.convex(new float[]{x + size * 0.03F, y + size * 0.42F, x + size * 0.97F, y + size * 0.42F, x + size * 0.5F, y + size * 0.95F}, color);
     }
 
     /** Seconds with one decimal, "0.8 s". */
@@ -183,29 +179,20 @@ final class InfoStyle {
         return slice(runs, from, to);
     }
 
-    static int width(UxRender.Font font, List<Run> runs) {
-        return UxRender.width(font, plain(runs));
+    static int width(HudUx.Font font, List<Run> runs) {
+        return HudUx.width(font, plain(runs));
     }
 
     /**
      * Draws runs from (x, y). With {@code keepColors} each run keeps its colour, softened toward white a little so
      * dark server colours stay readable on glass; without, everything is {@code color}. {@code alpha} fades it all.
      */
-    static void drawRuns(UxRender.Font font, float x, float y, List<Run> runs, boolean keepColors, int color, float alpha) {
+    static void drawRuns(HudUx.Font font, float x, float y, List<Run> runs, boolean keepColors, int color, float alpha) {
         float at = x;
         for (Run run : runs) {
-            int c = keepColors ? UxRender.mix(run.color(), 0xFFFFFFFF, 0.12F) : color;
-            UxRender.text(font, at, y, run.text(), UxRender.alpha(c, ((color >>> 24) & 0xFF) / 255.0F * alpha));
-            at += UxRender.width(font, run.text());
-        }
-    }
-
-    /** Fonts these elements use beyond UxRender's set; loaded on first use. */
-    static final class Fonts {
-        static final UxRender.Font LIGHT40 = new UxRender.Font(ResourceRegistry.JelloLightFont40);
-        static final UxRender.Font LIGHT50 = new UxRender.Font(ResourceRegistry.JelloLightFont50);
-
-        private Fonts() {
+            int c = keepColors ? HudUx.mix(run.color(), 0xFFFFFFFF, 0.12F) : color;
+            HudUx.text(font, at, y, run.text(), HudUx.alpha(c, ((color >>> 24) & 0xFF) / 255.0F * alpha));
+            at += HudUx.width(font, run.text());
         }
     }
 }

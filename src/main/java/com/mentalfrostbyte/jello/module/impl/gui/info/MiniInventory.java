@@ -1,8 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
@@ -170,7 +170,7 @@ public class MiniInventory extends Module {
             float s = InfoStyle.scale() * place.fit();
             InfoStyle.push(s);
             try {
-                this.draw(mc, a);
+                HudUx.frame(() -> this.draw(mc, a));
             } finally {
                 InfoStyle.pop();
             }
@@ -183,23 +183,23 @@ public class MiniInventory extends Module {
                 for (int column = 0; column < COLUMNS; column++) {
                     float x = PAD + column * (SLOT + GAP);
                     float y = PAD + row * (SLOT + GAP);
-                    UxRender.round(x, y, SLOT, SLOT, 5.0F, UxRender.alpha(0xFFFFFFFF, 0.06F * a));
+                    HudUx.round(x, y, SLOT, SLOT, 5.0F, HudUx.alpha(0xFFFFFFFF, 0.06F * a));
                     ItemStack stack = mc.player.getInventory().getItem(COLUMNS + row * COLUMNS + column);
                     if (stack.isEmpty() || !items) {
                         continue;
                     }
 
                     float inset = (SLOT - ITEM) / 2.0F;
-                    UxRender.item(stack, x + inset, y + inset, ITEM);
+                    HudUx.item(stack, x + inset, y + inset, ITEM);
                     if (stack.isDamageableItem() && stack.getDamageValue() > 0) {
                         float left = 1.0F - (float) stack.getDamageValue() / stack.getMaxDamage();
-                        int color = left < 0.15F ? UxRender.RED : left < 0.3F ? UxRender.ORANGE : 0xFFFFFFFF;
-                        UxRender.round(x + 4, y + SLOT - 3.5F, (SLOT - 8) * left, 1.5F, 0.75F, UxRender.alpha(color, 0.9F * a));
+                        int color = left < 0.15F ? HudUx.RED : left < 0.3F ? HudUx.ORANGE : 0xFFFFFFFF;
+                        HudUx.round(x + 4, y + SLOT - 3.5F, (SLOT - 8) * left, 1.5F, 0.75F, HudUx.alpha(color, 0.9F * a));
                     }
                     if (stack.getCount() > 1) {
                         String count = String.valueOf(stack.getCount());
-                        UxRender.text(UxRender.LIGHT12, x + SLOT - 1.5F - UxRender.width(UxRender.LIGHT12, count),
-                                y + SLOT - UxRender.height(UxRender.LIGHT12) + 1.0F, count, UxRender.alpha(0xFFFFFFFF, 0.95F * a));
+                        HudUx.text(HudUx.LIGHT12, x + SLOT - 1.5F - HudUx.width(HudUx.LIGHT12, count),
+                                y + SLOT - HudUx.height(HudUx.LIGHT12) + 1.0F, count, HudUx.alpha(0xFFFFFFFF, 0.95F * a));
                     }
                 }
             }

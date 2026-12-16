@@ -1,7 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.module.Module;
@@ -154,7 +154,7 @@ public class ScoreboardRestyle extends Module {
 
             InfoStyle.push(this.scale());
             try {
-                this.draw(sidebar, this.width.get(), this.height.get(), a);
+                HudUx.frame(() -> this.draw(sidebar, this.width.get(), this.height.get(), a));
             } finally {
                 InfoStyle.pop();
             }
@@ -235,29 +235,29 @@ public class ScoreboardRestyle extends Module {
         // ---- layout and drawing -----------------------------------------------------------------------------------
 
         private static float rowHeight() {
-            return UxRender.height(UxRender.LIGHT14) + ROW_GAP;
+            return HudUx.height(HudUx.LIGHT14) + ROW_GAP;
         }
 
         /** {width, height}. */
         private static float[] measure(Sidebar sidebar) {
-            float w = InfoStyle.width(UxRender.LIGHT20, sidebar.title());
-            float h = PAD_Y + UxRender.height(UxRender.LIGHT20) + 6 + 1 + 7;
+            float w = InfoStyle.width(HudUx.LIGHT20, sidebar.title());
+            float h = PAD_Y + HudUx.height(HudUx.LIGHT20) + 6 + 1 + 7;
             for (Row row : sidebar.rows()) {
                 if (row.blank()) {
                     h += rowHeight() / 2.0F;
                     continue;
                 }
-                float rw = InfoStyle.width(UxRender.LIGHT14, row.label());
+                float rw = InfoStyle.width(HudUx.LIGHT14, row.label());
                 if (!row.value().isEmpty()) {
-                    rw += 24 + InfoStyle.width(UxRender.LIGHT14, row.value());
+                    rw += 24 + InfoStyle.width(HudUx.LIGHT14, row.value());
                 }
                 w = Math.max(w, rw);
                 h += rowHeight();
             }
             if (sidebar.footer() != null) {
                 List<InfoStyle.Run> footer = footerRuns(sidebar.footer());
-                w = Math.max(w, InfoStyle.width(UxRender.LIGHT12, footer));
-                h += 4 + UxRender.height(UxRender.LIGHT12) + 2;
+                w = Math.max(w, InfoStyle.width(HudUx.LIGHT12, footer));
+                h += 4 + HudUx.height(HudUx.LIGHT12) + 2;
             }
             h += PAD_Y - ROW_GAP;
             return new float[]{Math.max(130.0F, w + 2 * PAD_X), h};
@@ -276,13 +276,13 @@ public class ScoreboardRestyle extends Module {
         private void draw(Sidebar sidebar, float w, float h, float a) {
             boolean keep = this.module.getBooleanValueFromSettingName(KEEP_COLORS);
             InfoStyle.glass(0, 0, w, h, 10.0F, a);
-            UxRender.clip(0, 0, w, h);
+            HudUx.clip(0, 0, w, h);
             try {
                 float y = PAD_Y;
-                float titleW = InfoStyle.width(UxRender.LIGHT20, sidebar.title());
-                InfoStyle.drawRuns(UxRender.LIGHT20, (w - titleW) / 2.0F, y, sidebar.title(), keep, 0xFFFFFFFF, a);
-                y += UxRender.height(UxRender.LIGHT20) + 6;
-                UxRender.hairline(PAD_X, y, w - 2 * PAD_X, UxRender.alpha(0xFFFFFFFF, 0.14F * a));
+                float titleW = InfoStyle.width(HudUx.LIGHT20, sidebar.title());
+                InfoStyle.drawRuns(HudUx.LIGHT20, (w - titleW) / 2.0F, y, sidebar.title(), keep, 0xFFFFFFFF, a);
+                y += HudUx.height(HudUx.LIGHT20) + 6;
+                HudUx.hairline(PAD_X, y, w - 2 * PAD_X, HudUx.alpha(0xFFFFFFFF, 0.14F * a));
                 y += 1 + 7;
 
                 for (Row row : sidebar.rows()) {
@@ -290,7 +290,7 @@ public class ScoreboardRestyle extends Module {
                         y += rowHeight() / 2.0F;
                         continue;
                     }
-                    InfoStyle.drawRuns(UxRender.LIGHT14, PAD_X, y, row.label(), keep, row.value().isEmpty() ? 0xFFFFFFFF : 0x9EFFFFFF, a);
+                    InfoStyle.drawRuns(HudUx.LIGHT14, PAD_X, y, row.label(), keep, row.value().isEmpty() ? 0xFFFFFFFF : 0x9EFFFFFF, a);
                     if (!row.value().isEmpty()) {
                         this.drawValue(row, w - PAD_X, y, keep, a);
                     }
@@ -300,11 +300,11 @@ public class ScoreboardRestyle extends Module {
                 if (sidebar.footer() != null) {
                     y += 4;
                     List<InfoStyle.Run> footer = footerRuns(sidebar.footer());
-                    float fw = InfoStyle.width(UxRender.LIGHT12, footer);
-                    InfoStyle.drawRuns(UxRender.LIGHT12, (w - fw) / 2.0F, y, footer, keep, 0x73FFFFFF, keep ? 0.6F * a : a);
+                    float fw = InfoStyle.width(HudUx.LIGHT12, footer);
+                    InfoStyle.drawRuns(HudUx.LIGHT12, (w - fw) / 2.0F, y, footer, keep, 0x73FFFFFF, keep ? 0.6F * a : a);
                 }
             } finally {
-                UxRender.unclip();
+                HudUx.unclip();
             }
         }
 
@@ -316,12 +316,12 @@ public class ScoreboardRestyle extends Module {
                 Spring spring = this.numbers.computeIfAbsent(row.key(), key -> new Spring(target));
                 spring.target(target);
                 String shown = String.valueOf(Math.round(spring.get()));
-                int color = keep ? UxRender.mix(row.value().get(0).color(), 0xFFFFFFFF, 0.12F) : 0xFFFFFFFF;
-                UxRender.tabularRight(UxRender.LIGHT14, right, y, shown, UxRender.alpha(color, a));
+                int color = keep ? HudUx.mix(row.value().get(0).color(), 0xFFFFFFFF, 0.12F) : 0xFFFFFFFF;
+                HudUx.tabularRight(HudUx.LIGHT14, right, y, shown, HudUx.alpha(color, a));
                 return;
             }
-            float vw = InfoStyle.width(UxRender.LIGHT14, row.value());
-            InfoStyle.drawRuns(UxRender.LIGHT14, right - vw, y, row.value(), keep, 0xFFFFFFFF, a);
+            float vw = InfoStyle.width(HudUx.LIGHT14, row.value());
+            InfoStyle.drawRuns(HudUx.LIGHT14, right - vw, y, row.value(), keep, 0xFFFFFFFF, a);
         }
     }
 }

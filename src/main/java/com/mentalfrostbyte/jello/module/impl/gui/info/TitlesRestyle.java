@@ -1,8 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
-import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
@@ -99,23 +98,23 @@ public class TitlesRestyle extends Module {
             return InfoStyle.scale() * this.module.getNumberValueBySettingName(SIZE);
         }
 
-        private static float tracking(UxRender.Font font) {
-            return UxRender.height(font) * 0.09F;
+        private static float tracking(HudUx.Font font) {
+            return HudUx.height(font) * 0.09F;
         }
 
-        private static float trackedWidth(UxRender.Font font, List<InfoStyle.Run> runs) {
+        private static float trackedWidth(HudUx.Font font, List<InfoStyle.Run> runs) {
             String plain = InfoStyle.plain(runs);
-            return UxRender.width(font, plain) + Math.max(0, plain.length() - 1) * tracking(font);
+            return HudUx.width(font, plain) + Math.max(0, plain.length() - 1) * tracking(font);
         }
 
         /** {width, height} before scaling. */
         private float[] measure(List<InfoStyle.Run> title, List<InfoStyle.Run> subtitle) {
-            UxRender.Font big = InfoStyle.Fonts.LIGHT50;
+            HudUx.Font big = HudUx.LIGHT50;
             float w = trackedWidth(big, title);
-            float h = UxRender.height(big);
+            float h = HudUx.height(big);
             if (!subtitle.isEmpty()) {
-                w = Math.max(w, trackedWidth(UxRender.LIGHT20, subtitle));
-                h += SUB_GAP + UxRender.height(UxRender.LIGHT20);
+                w = Math.max(w, trackedWidth(HudUx.LIGHT20, subtitle));
+                h += SUB_GAP + HudUx.height(HudUx.LIGHT20);
             }
             return new float[]{w + 2 * MARGIN, h + 2 * MARGIN};
         }
@@ -158,7 +157,10 @@ public class TitlesRestyle extends Module {
             try {
                 // A slow rise as it fades in, a slow sink as it fades out.
                 float rise = sample ? 0.0F : (1.0F - a) * 6.0F;
-                this.draw(title, subtitle, size[0], rise, a);
+                List<InfoStyle.Run> shownTitle = title;
+                List<InfoStyle.Run> shownSubtitle = subtitle;
+                float shownAlpha = a;
+                HudUx.frame(() -> this.draw(shownTitle, shownSubtitle, size[0], rise, shownAlpha));
             } finally {
                 InfoStyle.pop();
             }
@@ -201,45 +203,41 @@ public class TitlesRestyle extends Module {
 
         private void draw(List<InfoStyle.Run> title, List<InfoStyle.Run> subtitle, float w, float rise, float a) {
             boolean keep = this.module.getBooleanValueFromSettingName(KEEP_COLORS);
-            UxRender.Font big = InfoStyle.Fonts.LIGHT50;
+            HudUx.Font big = HudUx.LIGHT50;
             float y = MARGIN + rise;
             float tw = trackedWidth(big, title);
-            float bigH = UxRender.height(big);
+            float bigH = HudUx.height(big);
 
             // Soft glow: a wide, flat radial glow behind the title in its colour.
-            int glowColor = keep ? UxRender.mix(title.get(0).color(), 0xFFFFFFFF, 0.35F) : 0xFFFFFFFF;
-            GL11.glPushMatrix();
-            GL11.glTranslatef(w / 2.0F, y + bigH * 0.55F, 0.0F);
-            GL11.glScalef(tw * 0.62F / 50.0F, bigH * 0.85F / 50.0F, 1.0F);
-            UxRender.glow(0, 0, 50.0F, UxRender.alpha(glowColor, 0.16F * a));
-            GL11.glPopMatrix();
+            int glowColor = keep ? HudUx.mix(title.get(0).color(), 0xFFFFFFFF, 0.35F) : 0xFFFFFFFF;
+            HudUx.glow(w / 2.0F, y + bigH * 0.55F, tw * 0.62F, bigH * 0.85F, HudUx.alpha(glowColor, 0.16F * a));
 
             drawTracked(big, (w - tw) / 2.0F, y, title, keep, 0xFFFFFFFF, a, true);
             if (!subtitle.isEmpty()) {
-                float sw = trackedWidth(UxRender.LIGHT20, subtitle);
-                drawTracked(UxRender.LIGHT20, (w - sw) / 2.0F, y + bigH + SUB_GAP, subtitle, keep, 0xC8FFFFFF, a, false);
+                float sw = trackedWidth(HudUx.LIGHT20, subtitle);
+                drawTracked(HudUx.LIGHT20, (w - sw) / 2.0F, y + bigH + SUB_GAP, subtitle, keep, 0xC8FFFFFF, a, false);
             }
         }
 
         /** Runs drawn a character at a time with extra tracking; {@code halo} adds a faint glow round each glyph. */
-        private static void drawTracked(UxRender.Font font, float x, float y, List<InfoStyle.Run> runs, boolean keep, int color, float a,
+        private static void drawTracked(HudUx.Font font, float x, float y, List<InfoStyle.Run> runs, boolean keep, int color, float a,
                                         boolean halo) {
             float track = tracking(font);
             float at = x;
             float baseAlpha = ((color >>> 24) & 0xFF) / 255.0F;
             for (InfoStyle.Run run : runs) {
-                int c = keep ? UxRender.mix(run.color(), 0xFFFFFFFF, 0.12F) : color | 0xFF000000;
+                int c = keep ? HudUx.mix(run.color(), 0xFFFFFFFF, 0.12F) : color | 0xFF000000;
                 for (int i = 0; i < run.text().length(); i++) {
                     String ch = String.valueOf(run.text().charAt(i));
                     if (halo) {
-                        int soft = UxRender.alpha(c, 0.1F * a);
-                        UxRender.text(font, at - 1.5F, y, ch, soft);
-                        UxRender.text(font, at + 1.5F, y, ch, soft);
-                        UxRender.text(font, at, y - 1.5F, ch, soft);
-                        UxRender.text(font, at, y + 1.5F, ch, soft);
+                        int soft = HudUx.alpha(c, 0.1F * a);
+                        HudUx.text(font, at - 1.5F, y, ch, soft);
+                        HudUx.text(font, at + 1.5F, y, ch, soft);
+                        HudUx.text(font, at, y - 1.5F, ch, soft);
+                        HudUx.text(font, at, y + 1.5F, ch, soft);
                     }
-                    UxRender.text(font, at, y, ch, UxRender.alpha(c, baseAlpha * a));
-                    at += UxRender.width(font, ch) + track;
+                    HudUx.text(font, at, y, ch, HudUx.alpha(c, baseAlpha * a));
+                    at += HudUx.advance(font, ch) + track;
                 }
             }
         }

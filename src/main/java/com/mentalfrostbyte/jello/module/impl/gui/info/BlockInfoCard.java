@@ -1,8 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.containersearch.ChestCard;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import net.minecraft.client.Minecraft;
@@ -142,11 +142,13 @@ final class BlockInfoCard implements SigmaHudElement {
         try {
             float w = this.width.get();
             float h = this.height.get();
-            if (view instanceof BlockView block) {
-                this.drawBlock(block, w, h, a);
-            } else if (view instanceof EntityView entity) {
-                this.drawEntity(entity, w, h, a);
-            }
+            HudUx.frame(() -> {
+                if (view instanceof BlockView block) {
+                    this.drawBlock(block, w, h, a);
+                } else if (view instanceof EntityView entity) {
+                    this.drawEntity(entity, w, h, a);
+                }
+            });
         } finally {
             InfoStyle.pop();
         }
@@ -278,10 +280,10 @@ final class BlockInfoCard implements SigmaHudElement {
     /** {width, height} of the card or line for {@code view}. */
     private float[] measure(View view) {
         if (view instanceof BlockView block) {
-            float title = UxRender.width(UxRender.LIGHT20, block.name()) + 18 + UxRender.width(UxRender.LIGHT12, block.namespace());
+            float title = HudUx.width(HudUx.LIGHT20, block.name()) + 18 + HudUx.width(HudUx.LIGHT12, block.namespace());
             float text = Math.max(title, Math.max(this.toolLineWidth(block), this.dropLineWidth(block)));
             float iconW = block.icon().isEmpty() ? 0.0F : ICON + 12.0F;
-            float h = PAD + UxRender.height(UxRender.LIGHT20) + 5 + UxRender.height(UxRender.LIGHT14) * 2 + 3 + PAD;
+            float h = PAD + HudUx.height(HudUx.LIGHT20) + 5 + HudUx.height(HudUx.LIGHT14) * 2 + 3 + PAD;
             return new float[]{Math.max(200.0F, PAD + iconW + text + PAD), Math.max(h, ICON + 2 * PAD)};
         }
         EntityView entity = (EntityView) view;
@@ -289,23 +291,23 @@ final class BlockInfoCard implements SigmaHudElement {
     }
 
     private float toolLineWidth(BlockView block) {
-        float w = (block.toolIcon().isEmpty() ? 0 : SMALL_ICON + 4) + UxRender.width(UxRender.LIGHT14, block.tool());
+        float w = (block.toolIcon().isEmpty() ? 0 : SMALL_ICON + 4) + HudUx.width(HudUx.LIGHT14, block.tool());
         if (block.haveTool()) {
-            w += 8 + 10 + 3 + UxRender.width(UxRender.LIGHT14, "you have it");
+            w += 8 + 10 + 3 + HudUx.width(HudUx.LIGHT14, "you have it");
         } else if (block.toolWarn()) {
-            w += UxRender.width(UxRender.LIGHT14, DOT + "none on you");
+            w += HudUx.width(HudUx.LIGHT14, DOT + "none on you");
         }
         if (!block.time().isEmpty()) {
-            w += UxRender.width(UxRender.LIGHT14, DOT + block.time());
+            w += HudUx.width(HudUx.LIGHT14, DOT + block.time());
         }
         return w;
     }
 
     private float dropLineWidth(BlockView block) {
         Drops.Result drop = block.drop();
-        float w = (drop.icon().isEmpty() ? 0 : SMALL_ICON + 4) + UxRender.width(UxRender.LIGHT14, drop.text());
+        float w = (drop.icon().isEmpty() ? 0 : SMALL_ICON + 4) + HudUx.width(HudUx.LIGHT14, drop.text());
         if (!drop.detail().isEmpty()) {
-            w += UxRender.width(UxRender.LIGHT14, DOT + drop.detail());
+            w += HudUx.width(HudUx.LIGHT14, DOT + drop.detail());
         }
         return w;
     }
@@ -319,12 +321,12 @@ final class BlockInfoCard implements SigmaHudElement {
     }
 
     private float entityLineWidth(EntityView entity, float health, float distance) {
-        float w = UxRender.width(UxRender.LIGHT18, entity.name());
+        float w = HudUx.width(HudUx.LIGHT18, entity.name());
         if (entity.living()) {
-            w += UxRender.width(UxRender.LIGHT18, DOT) + UxRender.tabularWidth(UxRender.LIGHT18, healthText(health) + " / " + healthText(entity.maxHealth()))
+            w += HudUx.width(HudUx.LIGHT18, DOT) + HudUx.tabularWidth(HudUx.LIGHT18, healthText(health) + " / " + healthText(entity.maxHealth()))
                     + 4 + 11;
         }
-        w += UxRender.width(UxRender.LIGHT14, DOT) + UxRender.tabularWidth(UxRender.LIGHT14, distanceText(distance));
+        w += HudUx.width(HudUx.LIGHT14, DOT) + HudUx.tabularWidth(HudUx.LIGHT14, distanceText(distance));
         return w;
     }
 
@@ -332,49 +334,49 @@ final class BlockInfoCard implements SigmaHudElement {
 
     private void drawBlock(BlockView block, float w, float h, float a) {
         InfoStyle.card(0, 0, w, h, 10.0F, a);
-        UxRender.clip(0, 0, w, h);
+        HudUx.clip(0, 0, w, h);
         try {
-            int text = UxRender.TEXT;
-            int grey = UxRender.alpha(text, 0.55F * a);
+            int text = HudUx.TEXT;
+            int grey = HudUx.alpha(text, 0.55F * a);
             boolean items = a > 0.5F;
             float x = PAD;
             if (!block.icon().isEmpty()) {
                 if (items) {
-                    UxRender.item(block.icon(), x, (h - ICON) / 2.0F, ICON);
+                    HudUx.item(block.icon(), x, (h - ICON) / 2.0F, ICON);
                 }
                 x += ICON + 12;
             }
 
             float y = PAD - 1;
-            UxRender.text(UxRender.LIGHT20, x, y, block.name(), UxRender.alpha(text, a));
-            UxRender.text(UxRender.LIGHT12, w - PAD - UxRender.width(UxRender.LIGHT12, block.namespace()), y + 3, block.namespace(),
-                    UxRender.alpha(text, 0.35F * a));
-            y += UxRender.height(UxRender.LIGHT20) + 5;
+            HudUx.text(HudUx.LIGHT20, x, y, block.name(), HudUx.alpha(text, a));
+            HudUx.text(HudUx.LIGHT12, w - PAD - HudUx.width(HudUx.LIGHT12, block.namespace()), y + 3, block.namespace(),
+                    HudUx.alpha(text, 0.35F * a));
+            y += HudUx.height(HudUx.LIGHT20) + 5;
 
             // Tool line: [tool] Pickaxe  ✓ you have it  ·  0.8 s
             float lx = x;
-            int lineH = UxRender.height(UxRender.LIGHT14);
+            int lineH = HudUx.height(HudUx.LIGHT14);
             if (!block.toolIcon().isEmpty()) {
                 if (items) {
-                    UxRender.item(block.toolIcon(), lx, y + (lineH - SMALL_ICON) / 2.0F, SMALL_ICON);
+                    HudUx.item(block.toolIcon(), lx, y + (lineH - SMALL_ICON) / 2.0F, SMALL_ICON);
                 }
                 lx += SMALL_ICON + 4;
             }
-            UxRender.text(UxRender.LIGHT14, lx, y, block.tool(), grey);
-            lx += UxRender.width(UxRender.LIGHT14, block.tool());
+            HudUx.text(HudUx.LIGHT14, lx, y, block.tool(), grey);
+            lx += HudUx.width(HudUx.LIGHT14, block.tool());
             if (block.haveTool()) {
                 lx += 8;
-                int green = UxRender.alpha(UxRender.GREEN, a);
+                int green = HudUx.alpha(HudUx.GREEN, a);
                 InfoStyle.check(lx, y + (lineH - 10) / 2.0F, 10, 1.4F, green);
                 lx += 10 + 3;
-                UxRender.text(UxRender.LIGHT14, lx, y, "you have it", green);
-                lx += UxRender.width(UxRender.LIGHT14, "you have it");
+                HudUx.text(HudUx.LIGHT14, lx, y, "you have it", green);
+                lx += HudUx.width(HudUx.LIGHT14, "you have it");
             } else if (block.toolWarn()) {
-                UxRender.text(UxRender.LIGHT14, lx, y, DOT + "none on you", UxRender.alpha(UxRender.ORANGE, a));
-                lx += UxRender.width(UxRender.LIGHT14, DOT + "none on you");
+                HudUx.text(HudUx.LIGHT14, lx, y, DOT + "none on you", HudUx.alpha(HudUx.ORANGE, a));
+                lx += HudUx.width(HudUx.LIGHT14, DOT + "none on you");
             }
             if (!block.time().isEmpty()) {
-                UxRender.text(UxRender.LIGHT14, lx, y, DOT + block.time(), grey);
+                HudUx.text(HudUx.LIGHT14, lx, y, DOT + block.time(), grey);
             }
             y += lineH + 3;
 
@@ -383,45 +385,45 @@ final class BlockInfoCard implements SigmaHudElement {
             lx = x;
             if (!drop.icon().isEmpty()) {
                 if (items) {
-                    UxRender.item(drop.icon(), lx, y + (lineH - SMALL_ICON) / 2.0F, SMALL_ICON);
+                    HudUx.item(drop.icon(), lx, y + (lineH - SMALL_ICON) / 2.0F, SMALL_ICON);
                 }
                 lx += SMALL_ICON + 4;
             }
-            UxRender.text(UxRender.LIGHT14, lx, y, drop.text(), grey);
-            lx += UxRender.width(UxRender.LIGHT14, drop.text());
+            HudUx.text(HudUx.LIGHT14, lx, y, drop.text(), grey);
+            lx += HudUx.width(HudUx.LIGHT14, drop.text());
             if (!drop.detail().isEmpty()) {
-                UxRender.text(UxRender.LIGHT14, lx, y, DOT + drop.detail(), drop.warn() ? UxRender.alpha(UxRender.ORANGE, a) : grey);
+                HudUx.text(HudUx.LIGHT14, lx, y, DOT + drop.detail(), drop.warn() ? HudUx.alpha(HudUx.ORANGE, a) : grey);
             }
         } finally {
-            UxRender.unclip();
+            HudUx.unclip();
         }
     }
 
     private void drawEntity(EntityView entity, float w, float h, float a) {
         InfoStyle.glass(0, 0, w, h, h / 2.0F, a);
-        UxRender.clip(0, 0, w, h);
+        HudUx.clip(0, 0, w, h);
         try {
-            int white = UxRender.alpha(0xFFFFFFFF, a);
-            int soft = UxRender.alpha(0xFFFFFFFF, 0.6F * a);
+            int white = HudUx.alpha(0xFFFFFFFF, a);
+            int soft = HudUx.alpha(0xFFFFFFFF, 0.6F * a);
             float x = 14;
-            float y18 = (h - UxRender.height(UxRender.LIGHT18)) / 2.0F;
-            float y14 = (h - UxRender.height(UxRender.LIGHT14)) / 2.0F + 1;
-            UxRender.text(UxRender.LIGHT18, x, y18, entity.name(), white);
-            x += UxRender.width(UxRender.LIGHT18, entity.name());
+            float y18 = (h - HudUx.height(HudUx.LIGHT18)) / 2.0F;
+            float y14 = (h - HudUx.height(HudUx.LIGHT14)) / 2.0F + 1;
+            HudUx.text(HudUx.LIGHT18, x, y18, entity.name(), white);
+            x += HudUx.width(HudUx.LIGHT18, entity.name());
             if (entity.living()) {
-                UxRender.text(UxRender.LIGHT18, x, y18, DOT, soft);
-                x += UxRender.width(UxRender.LIGHT18, DOT);
+                HudUx.text(HudUx.LIGHT18, x, y18, DOT, soft);
+                x += HudUx.width(HudUx.LIGHT18, DOT);
                 String hp = healthText(this.health.get()) + " / " + healthText(entity.maxHealth());
-                UxRender.tabular(UxRender.LIGHT18, x, y18, hp, white);
-                x += UxRender.tabularWidth(UxRender.LIGHT18, hp) + 4;
+                HudUx.tabular(HudUx.LIGHT18, x, y18, hp, white);
+                x += HudUx.tabularWidth(HudUx.LIGHT18, hp) + 4;
                 InfoStyle.heart(x, h / 2.0F - 5.0F, 11.0F, white);
                 x += 11;
             }
-            UxRender.text(UxRender.LIGHT14, x, y14, DOT, soft);
-            x += UxRender.width(UxRender.LIGHT14, DOT);
-            UxRender.tabular(UxRender.LIGHT14, x, y14, distanceText(this.distance.get()), soft);
+            HudUx.text(HudUx.LIGHT14, x, y14, DOT, soft);
+            x += HudUx.width(HudUx.LIGHT14, DOT);
+            HudUx.tabular(HudUx.LIGHT14, x, y14, distanceText(this.distance.get()), soft);
         } finally {
-            UxRender.unclip();
+            HudUx.unclip();
         }
     }
 }

@@ -1,8 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
-import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.mixin.misc.MultiPlayerGameModeAccessor;
 import net.minecraft.client.Minecraft;
@@ -93,7 +93,7 @@ final class BreakRing implements SigmaHudElement {
         float s = InfoStyle.scale();
         InfoStyle.push(s);
         try {
-            this.draw(preview, a);
+            HudUx.frame(() -> this.draw(preview, a));
         } finally {
             InfoStyle.pop();
         }
@@ -156,28 +156,28 @@ final class BreakRing implements SigmaHudElement {
         float cy = HALF_HEIGHT;
         float p = preview ? 0.68F : this.progress.get();
         float d = preview ? 0.0F : this.done.get();
-        int ringColor = UxRender.mix(0xFFFFFFFF, UxRender.GREEN, d);
+        int ringColor = HudUx.mix(0xFFFFFFFF, HudUx.GREEN, d);
 
-        UxRender.arc(cx, cy, RADIUS, THICKNESS, 0.0F, 360.0F, UxRender.alpha(0xFFFFFFFF, 0.22F * a * (1.0F - d)));
+        HudUx.arc(cx, cy, RADIUS, THICKNESS, 0.0F, 360.0F, HudUx.alpha(0xFFFFFFFF, 0.22F * a * (1.0F - d)));
         float sweep = Math.max(0.0F, Math.min(1.0F, p)) * 360.0F;
         if (sweep > 0.5F) {
-            UxRender.arc(cx, cy, RADIUS, THICKNESS, 0.0F, sweep, UxRender.alpha(ringColor, 0.95F * a));
+            HudUx.arc(cx, cy, RADIUS, THICKNESS, 0.0F, sweep, HudUx.alpha(ringColor, 0.95F * a));
         }
 
         float y = cy + RADIUS + 10;
         String name = preview ? "Iron Ore" : this.name;
         if (d > 0.5F) {
-            int green = UxRender.alpha(UxRender.GREEN, a);
+            int green = HudUx.alpha(HudUx.GREEN, a);
             InfoStyle.check(cx - 7, y + 2, 14, 1.8F, green);
             y += 20;
-            UxRender.textCentered(UxRender.LIGHT14, cx, y, name, UxRender.alpha(0xFFFFFFFF, 0.7F * a));
+            HudUx.textCentered(HudUx.LIGHT14, cx, y, name, HudUx.alpha(0xFFFFFFFF, 0.7F * a));
             return;
         }
 
         String percent = Math.round(p * 100.0F) + "%";
-        UxRender.tabular(UxRender.LIGHT18, cx - UxRender.tabularWidth(UxRender.LIGHT18, percent) / 2.0F, y, percent, UxRender.alpha(0xFFFFFFFF, a));
-        y += UxRender.height(UxRender.LIGHT18) + 2;
+        HudUx.tabular(HudUx.LIGHT18, cx - HudUx.tabularWidth(HudUx.LIGHT18, percent) / 2.0F, y, percent, HudUx.alpha(0xFFFFFFFF, a));
+        y += HudUx.height(HudUx.LIGHT18) + 2;
         String detail = name + "  ·  " + InfoStyle.seconds(preview ? 0.3F : this.secondsLeft) + " left";
-        UxRender.textCentered(UxRender.LIGHT14, cx, y, detail, UxRender.alpha(0xFFFFFFFF, 0.7F * a));
+        HudUx.textCentered(HudUx.LIGHT14, cx, y, detail, HudUx.alpha(0xFFFFFFFF, 0.7F * a));
     }
 }
