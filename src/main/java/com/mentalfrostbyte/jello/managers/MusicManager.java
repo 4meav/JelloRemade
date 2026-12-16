@@ -293,7 +293,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
 
     /** White text over its own soft dark glow, beside the album art. */
     private static void line(Ui6Canvas c, Ui6Font font, String text, float y, float size, float glow, float alpha) {
-        c.textGlow(font, text, 130.0F, y, size, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), glow), 6.0F, Ui6Canvas.Align.LEFT);
+        c.textGlow(font, text, 130.0F, y, size, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), glow * 0.35F), 3.0F, Ui6Canvas.Align.LEFT);
         c.text(font, text, 130.0F, y, size, HudLook.alpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha));
     }
 
