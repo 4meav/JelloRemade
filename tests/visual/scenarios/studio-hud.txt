@@ -1,5 +1,6 @@
 # The instant replay pill and toast over the standard Jello 5.1 HUD (the modules jello-world.txt compares with), in both
-# styles, with and without a notification. Run at 1920x1080 GUI scale 2 and at 3840x2160 GUI scale 4.
+# styles, with and without a notification, then a click on Dismiss with chat open. Run at 1920x1080 GUI scale 2 and at
+# 3840x2160 GUI scale 0 (Auto) and 4.
 mode jello
 mouse 0 0
 studio prefs
@@ -33,6 +34,20 @@ run 1500
 frames 3
 capture 1a-with-notification
 run 6000
+studio save
+sleep-real 700
+run 1000
+ui6 chat
+frames 3
+mouse w-72 h-43
+frames 3
+capture 1a-chat-hover
+ui6 osclick
+frames 3
+capture 1a-chat-dismissed
+open none
+mouse 0 0
+run 1000
 ui6 style 5
 sleep-real 500
 studio save
