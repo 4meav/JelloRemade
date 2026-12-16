@@ -7,7 +7,7 @@ mod imp {
     use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
     use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData};
     use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
-    use windows_sys::Win32::System::Ole::{CF_DIB, CF_UNICODETEXT};
+    use windows_sys::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT};
     use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemTime, GetSystemTimeAsFileTime};
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 
@@ -58,6 +58,36 @@ mod imp {
                 }
             }
             CloseClipboard();
+        }
+    }
+
+    /// Put a file on the clipboard, as Explorer's Copy does, so it can be pasted into a folder or a chat.
+    pub fn clipboard_set_file(path: &std::path::Path) -> bool {
+        // DROPFILES: the list starts at byte 20, the drop point and "non-client" flag are zero, the names are wide
+        let mut drop = Vec::new();
+        for v in [20u32, 0, 0, 0, 1] {
+            drop.extend_from_slice(&v.to_le_bytes());
+        }
+        for c in path.to_string_lossy().replace('/', "\\").encode_utf16().chain([0, 0]) {
+            drop.extend_from_slice(&c.to_le_bytes());
+        }
+        unsafe {
+            if OpenClipboard(std::ptr::null_mut()) == 0 {
+                return false;
+            }
+            EmptyClipboard();
+            let mut ok = false;
+            let hmem = GlobalAlloc(GMEM_MOVEABLE, drop.len());
+            if !hmem.is_null() {
+                let p = GlobalLock(hmem) as *mut u8;
+                if !p.is_null() {
+                    std::ptr::copy_nonoverlapping(drop.as_ptr(), p, drop.len());
+                    GlobalUnlock(hmem);
+                    ok = !SetClipboardData(CF_HDROP as u32, hmem).is_null();
+                }
+            }
+            CloseClipboard();
+            ok
         }
     }
 
@@ -154,6 +184,9 @@ mod imp {
     }
     pub fn clipboard_set(_s: &str) {}
     pub fn clipboard_set_image(_rgba: &[u8], _w: u32, _h: u32) -> bool {
+        false
+    }
+    pub fn clipboard_set_file(_path: &std::path::Path) -> bool {
         false
     }
     pub fn round_corners(_hwnd: isize) {}

@@ -1,6 +1,7 @@
 //! Settings: six tabs of rows. The controls read and write `jello_core::Settings` and save as you go.
 use crate::data;
 use crate::launcher::{Launcher, Screen};
+use crate::network::Cmd;
 use crate::shell::{self, Wall};
 use jello_core::{Glass, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_STEP_MB, Motion, UpdateChannel, WhilePlaying, WindowMode};
 use jello_ui::style;
@@ -9,13 +10,15 @@ use jello_ui::{Align, BoxStyle, Color, Ease, Id, Rect, TextStyle, Ui, vec2};
 
 pub struct SettingsState {
     pub tab: usize,
+    /// "Delete" on the Network tab was pressed once.
+    confirm_delete: bool,
     /// Size of `game/`, measured when the About tab is opened (walking it every frame is too slow).
     downloaded: Option<u64>,
 }
 
 impl SettingsState {
     pub fn new() -> Self {
-        SettingsState { tab: 0, downloaded: None }
+        SettingsState { tab: 0, confirm_delete: false, downloaded: None }
     }
 }
 
@@ -28,6 +31,8 @@ enum Kind {
     Button(&'static str),
     /// A signed-in account: Use (unless it is the selected one) and Sign out.
     Account(bool),
+    /// Two buttons, each with its own change key.
+    Two([(&'static str, &'static str); 2]),
 }
 
 struct Row {
@@ -95,6 +100,20 @@ fn rows(l: &Launcher, tab: usize, downloaded: Option<u64>) -> Vec<Row> {
             row("background", "Update in the background", "Installs when you next press Play", Kind::Toggle(s.updates.background)),
             row("ver", "Jello Launcher", "Updates are not built yet", Kind::Text(env!("CARGO_PKG_VERSION").into())),
         ],
+        5 if !l.net.joined() => vec![row("netjoin", "Jello Network", "Friends, parties, one-click join and cloud sync. Optional.", Kind::Button("Join"))],
+        5 => {
+            let p = l.net.state.cfg.privacy;
+            let delete = if l.settings_ui.confirm_delete { "Click again to delete" } else { "Delete" };
+            vec![
+                row("n-offline", "Appear offline", "Friends see you as offline. You still see them.", Kind::Toggle(p.appear_offline)),
+                row("n-server", "Show my server to friends", "Friends see server and dimension, never coordinates.", Kind::Toggle(p.show_server)),
+                row("n-position", "Share my position with my party only", "Stops when you leave the party.", Kind::Toggle(p.share_position)),
+                row("n-cosmetics", "Show my cosmetics to Jello users", "Everyone else sees your normal skin.", Kind::Toggle(p.show_cosmetics)),
+                row("n-sync", "Cloud sync", "Settings, keybinds, HUD layouts and waypoints between PCs.", Kind::Toggle(l.net.state.cfg.sync.enabled)),
+                row("n-data", "Your data", "A copy of everything, or delete your account and all of it.", Kind::Two([("n-export", "Download"), ("n-delete", delete)])),
+                row("n-leave", "Leave Jello Network", "Signs this PC out. Your friends list stays for next time.", Kind::Button("Leave")),
+            ]
+        }
         _ => vec![
             row("ver2", "Jello Launcher", "Native app, no browser engine inside", Kind::Text(env!("CARGO_PKG_VERSION").into())),
             row("credits", "Credits and licences", "Jello and the mods built into it", Kind::Text("Open".into())),
@@ -108,6 +127,46 @@ enum Change {
     Toggle(bool),
     Step(i32),
     Click,
+}
+
+/// The Network tab: the choices live with Jello Network, not in the launcher's settings file.
+fn apply_network(l: &mut Launcher, key: &str, c: Change) -> Option<Screen> {
+    let mut p = l.net.state.cfg.privacy;
+    if key != "n-delete" {
+        l.settings_ui.confirm_delete = false;
+    }
+    match (key, c) {
+        ("netjoin", Change::Click) => return Some(Screen::Join),
+        ("n-offline", Change::Toggle(on)) => p.appear_offline = on,
+        ("n-server", Change::Toggle(on)) => p.show_server = on,
+        ("n-position", Change::Toggle(on)) => p.share_position = on,
+        ("n-cosmetics", Change::Toggle(on)) => p.show_cosmetics = on,
+        ("n-sync", Change::Toggle(on)) => {
+            let mut s = l.net.state.cfg.sync;
+            s.enabled = on;
+            l.net.send(Cmd::SetSync(s));
+            return None;
+        }
+        ("n-export", Change::Click) => {
+            let to = l.paths.root().join("exports").join(format!("jello-network-{}.zip", crate::timefmt::day_number(crate::timefmt::now_ms())));
+            l.net.send(Cmd::Export(to));
+            return None;
+        }
+        ("n-delete", Change::Click) => {
+            if std::mem::replace(&mut l.settings_ui.confirm_delete, true) {
+                l.settings_ui.confirm_delete = false;
+                l.net.send(Cmd::Leave { delete: true });
+            }
+            return None;
+        }
+        ("n-leave", Change::Click) => {
+            l.net.send(Cmd::Leave { delete: false });
+            return None;
+        }
+        _ => return None,
+    }
+    l.net.send(Cmd::SetPrivacy(p));
+    None
 }
 
 fn apply(l: &mut Launcher, ui: &mut Ui, key: &str, c: Change) {
@@ -157,7 +216,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         l.settings_ui.downloaded = None;
     }
     let page = l.settings_ui.tab;
-    if page == 5 && l.settings_ui.downloaded.is_none() {
+    if page == 6 && l.settings_ui.downloaded.is_none() {
         l.settings_ui.downloaded = Some(l.paths.downloaded_size());
     }
     let rows = rows(l, page, l.settings_ui.downloaded);
@@ -221,6 +280,17 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                         }
                     }
                 }
+                Kind::Two(buttons) => {
+                    let mut right = right;
+                    for (k, (key, label)) in buttons.iter().enumerate().rev() {
+                        let w = widgets::button_width(ui, label, 18.0);
+                        right -= w;
+                        if widgets::button(ui, id.with(k), Rect::new(right, cy - 17.0, w, 34.0), label, ButtonKind::Soft).clicked {
+                            changes.push((key.to_string(), Change::Click));
+                        }
+                        right -= 8.0;
+                    }
+                }
                 Kind::Button(label) => {
                     let w = widgets::button_width(ui, label, 18.0);
                     if widgets::button(ui, id, Rect::new(right - w, cy - 17.0, w, 34.0), label, ButtonKind::Soft).clicked {
@@ -231,7 +301,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         }
     });
     for (k, c) in changes {
-        apply(l, ui, &k, c);
+        if k.starts_with("n-") || k == "netjoin" {
+            go = apply_network(l, &k, c).or(go);
+        } else {
+            apply(l, ui, &k, c);
+        }
     }
     shell::window_chrome(ui, tb);
     go

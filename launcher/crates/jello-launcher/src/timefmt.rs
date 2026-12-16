@@ -44,6 +44,43 @@ pub fn run_label(started_ms: i64, now: i64) -> String {
     }
 }
 
+/// "just now", "2 min ago", "3 h ago", "yesterday", "12 days ago".
+pub fn ago(then_ms: i64, now: i64) -> String {
+    let s = (now - then_ms).max(0) / 1000;
+    match s {
+        0..60 => "just now".into(),
+        60..3600 => format!("{} min ago", s / 60),
+        3600..86400 => format!("{} h ago", s / 3600),
+        86400..172_800 => "yesterday".into(),
+        _ => format!("{} days ago", s / 86400),
+    }
+}
+
+/// The given local time of day, `days` days before `now` (mock data).
+pub fn days_ago_at(now: i64, days: i64, hour: i64, minute: i64) -> i64 {
+    let (_, _, _, h, m) = parts(now);
+    now - (h as i64 * 60 + m as i64) * 60_000 - days * 86_400_000 + (hour * 60 + minute) * 60_000
+}
+
+/// "2 min ago" for the last hour, else [`run_label`]'s "Today 21:14".
+pub fn recent_label(then_ms: i64, now: i64) -> String {
+    let age = now - then_ms;
+    if (0..3_600_000).contains(&age) { ago(then_ms, now) } else { run_label(then_ms, now) }
+}
+
+/// "21:14" in local time.
+pub fn clock(ms: i64) -> String {
+    let (_, _, _, h, m) = parts(ms);
+    format!("{h:02}:{m:02}")
+}
+
+/// "October 2026".
+pub fn month_year(ms: i64) -> String {
+    const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    let (y, m, ..) = parts(ms);
+    format!("{} {y}", MONTHS[(m - 1) as usize % 12])
+}
+
 /// "13 s", "4 min", "1 h 1 min".
 pub fn duration(ms: i64) -> String {
     let s = (ms / 1000).max(0);
@@ -63,7 +100,7 @@ pub fn day_heading(ms: i64, now: i64) -> String {
         i64::MIN..=0 => "TODAY".into(),
         1 => "YESTERDAY".into(),
         _ => {
-            const MONTHS: [&str; 12] = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+            const MONTHS: [&str; 12] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
             let (y, m, d, _, _) = parts(ms);
             let (ny, ..) = parts(now);
             if y == ny { format!("{} {d}", MONTHS[(m - 1) as usize % 12]) } else { format!("{} {d}, {y}", MONTHS[(m - 1) as usize % 12]) }

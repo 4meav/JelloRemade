@@ -15,6 +15,16 @@ pub struct Icons {
     pub follow: Icon,
     pub check: Icon,
     pub pencil: Icon,
+    // Jello Network (paths from the Jello 6 boards)
+    /// Friends, Party, Cloud sync.
+    pub network: [Icon; 3],
+    pub eye_off: Icon,
+    pub monitor: Icon,
+    pub pin: Icon,
+    pub sparkle: Icon,
+    pub lock: Icon,
+    pub crown: Icon,
+    pub plus: Icon,
 }
 
 impl Icons {
@@ -46,6 +56,18 @@ impl Icons {
             follow: Icon::stroke(24.0, 2.4, &["M12 4v15M6 13l6 6 6-6"]),
             check: Icon::stroke(24.0, 3.0, &["M5 12.5l4.5 4.5L19 7.5"]),
             pencil: Icon::stroke(24.0, 2.0, &["M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"]),
+            network: [
+                n(&["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"]),
+                n(&["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6"]),
+                n(&["M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"]),
+            ],
+            eye_off: Icon::stroke(24.0, 1.8, &["M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.2 3.9M6.6 7.7A17 17 0 0 0 2.5 12S6 18 12 18a9.7 9.7 0 0 0 4.2-1"]),
+            monitor: Icon::stroke(24.0, 1.8, &["M3 4h18v12H3zM8 20h8M12 16v4"]),
+            pin: Icon::stroke(24.0, 1.8, &["M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"]),
+            sparkle: Icon::stroke(24.0, 1.8, &["M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"]),
+            lock: Icon::stroke(24.0, 1.8, &["M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"]),
+            crown: Icon::fill(24.0, &["M3 8l4 4 5-7 5 7 4-4-2 11H5z"]),
+            plus: Icon::stroke(24.0, 2.0, &["M12 5v14M5 12h14"]),
         }
     }
 }

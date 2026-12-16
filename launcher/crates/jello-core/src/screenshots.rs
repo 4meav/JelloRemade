@@ -84,6 +84,15 @@ impl ScreenshotIndex {
         }
         move_to_trash(paths, &shot.path, "screenshots")
     }
+
+    /// "Move to Bin" for Studio's replays, clips, projects and videos. The caller checks that the
+    /// path really is one of those; this only moves what exists to `trash/media/`.
+    pub fn bin_file(paths: &Paths, file: &Path) -> Result<PathBuf> {
+        if !file.is_absolute() || !file.exists() {
+            return Err(Error::NotFound("media file".into()));
+        }
+        move_to_trash(paths, file, "media")
+    }
 }
 
 fn sort_newest_first(v: &mut [Screenshot]) {
