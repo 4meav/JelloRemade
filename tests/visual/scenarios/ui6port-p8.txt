@@ -1,0 +1,93 @@
+# PORT_UI6 rows 47-48: what Jello adds to vanilla screens, and the labels it places in the world.
+# Run at 1920x1080, GUI scale 2; "ui6 style 6" for the other look.
+mode jello
+mouse 0 0
+world capture
+cmd /gamemode creative
+cmd /time set 6000
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /setblock 2 79 5 minecraft:stone
+cmd /setblock 2 80 5 minecraft:furnace{Items:[{Slot:0b,id:"minecraft:raw_iron",count:8},{Slot:1b,id:"minecraft:coal",count:4},{Slot:2b,id:"minecraft:iron_ingot",count:3}]}
+cmd /summon minecraft:wolf -2.5 80 5.5 {NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Owner:[I;0,0,0,18],Rotation:[180f,0f]}
+cmd /summon minecraft:item -0.8 80 6.5 {Item:{id:"minecraft:diamond",count:12},NoGravity:1b,PickupDelay:32767,Age:-32768}
+frames 20
+setting NameTags|Furnaces|true
+setting NameTags|Mob Owners|true
+setting NameTags|Items|true
+enable NameTags
+setting LogoutSpots|Waypoints|false
+enable LogoutSpots
+
+# a player who then logs out, and one who stays
+fakeplayer Departed 4.5 80 8.5 180
+frames 40
+fixture logout
+frames 10
+fakeplayer SigmaTester 0.5 80 5.5 180
+fixture arm
+
+# open the furnace once so NameTags tracks it
+cmd /tp @s 2.5 80 3.0 0 35
+frames 20
+fixture furnace
+run 1000
+fixture close
+cmd /tp @s 0.5 80 0.5 0 0
+run 1500
+frames 10
+capture tags
+cmd /tp @s -3.5 82 0.5 -35 15
+run 800
+frames 10
+capture tags_angle
+cmd /tp @s 0.5 80 -11.5 0 0
+run 800
+frames 10
+capture tags_far
+setting NameTags|Magnify|true
+frames 5
+capture tags_magnify
+setting NameTags|Magnify|false
+cmd /tp @s 0.5 80 0.5 0 0
+
+disable NameTags
+enable EntityOwner
+enable ItemESP
+run 800
+frames 10
+capture owners
+disable EntityOwner
+disable ItemESP
+disable LogoutSpots
+
+# the pause menu
+fixture pause
+run 600
+frames 2
+capture pause
+mouse 858 1050
+frames 5
+capture pause_hover
+mouse 858 1010
+frames 5
+capture pause_over
+mouse 0 0
+fixture close
+run 400
+
+# the disconnect screen, without and with a server to go back to
+setting AutoReconnect|Reconnect button|true
+fixture disconnect
+run 600
+frames 2
+capture disconnect
+fixture reconnect-target
+fixture disconnect
+run 600
+frames 2
+capture disconnect_active
+open none
+run 400
+
+quit

@@ -1,0 +1,46 @@
+# PORT_UI6 row 47, second half: the lock icon, tooltip previews and the Via version slider.
+# Jello Legit mode, the only one that registers LockSlots. 1920x1080, GUI scale 2.
+mode legit
+mouse 0 0
+world capture
+cmd /time set 6000
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+frames 20
+
+# locked slots and tooltip previews
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:diamond_sword
+cmd /item replace entity @s hotbar.1 with minecraft:chest[minecraft:container=[{slot:0,item:{id:"minecraft:diamond",count:32}},{slot:4,item:{id:"minecraft:iron_pickaxe",count:1,components:{"minecraft:damage":120}}},{slot:13,item:{id:"minecraft:apple",count:7}}]]
+cmd /item replace entity @s hotbar.2 with minecraft:golden_carrot 5
+setting LockSlots|Locked slots|0
+enable LockSlots
+enable ShulkerInfo
+frames 20
+fixture inventory
+run 600
+frames 2
+capture lock
+mouse 852 674
+frames 5
+capture tooltip_chest
+mouse 888 674
+frames 5
+capture tooltip_food
+open none
+mouse 0 0
+cmd /gamemode creative
+
+# the multiplayer screen's version slider
+fixture via
+run 800
+frames 2
+capture portal
+mouse 700 40
+frames 5
+capture portal_hover
+mouse 1090 34
+frames 5
+capture portal_slider
+quit

@@ -1,5 +1,26 @@
 package com.mentalfrostbyte.jello.debug.capture;
 
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+import net.minecraft.network.chat.Component;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
+import com.mentalfrostbyte.jello.module.impl.render.LogoutSpots;
+import com.mentalfrostbyte.jello.module.impl.misc.AutoReconnect;
+import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloUiPrefs;
+import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
+import com.mentalfrostbyte.jello.compat.via.ViaDevCheck;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.hooks.BreakHold;
@@ -26,6 +47,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import team.sdhq.eventBus.EventBus;
 
+import java.util.List;
 import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
@@ -174,6 +196,45 @@ final class PortCommands {
                         SkinLibrary.add(skin(0xC0562F), "Ember", false, "file", null);
                     }
                 }
+                case "via" -> {
+                    // a stand-in ViaFabricPlus on vanilla's multiplayer screen, where the version slider lives
+                    ViaDevCheck.installSimulated();
+                    JelloUiPrefs.setCustomMultiplayer(false);
+                    Minecraft.getInstance().gui.setScreen(new JoinMultiplayerScreen(new TitleScreen()));
+                }
+                case "disconnect" -> Minecraft.getInstance().gui.setScreen(new DisconnectedScreen(new TitleScreen(),
+                        Component.literal("Connection Lost"), Component.literal("Internal server error")));
+                case "reconnect-target" -> AutoReconnect.onStartConnecting(ServerAddress.parseString("127.0.0.1:25601"),
+                        new ServerData("Jello Test", "127.0.0.1:25601", ServerData.Type.OTHER));
+                case "furnace" -> {
+                    // open the furnace under the crosshair, so NameTags starts tracking it
+                    Minecraft mc = Minecraft.getInstance();
+                    mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, (BlockHitResult) mc.hitResult);
+                }
+                case "logout" -> {
+                    // every remote player leaves: LogoutSpots marks where it stood
+                    Minecraft mc = Minecraft.getInstance();
+                    for (Player player : List.copyOf(mc.level.players())) {
+                        if (player instanceof RemotePlayer) {
+                            Client.getInstance().moduleManager.getModuleByClass(LogoutSpots.class).onReceivePacket(
+                                    new EventReceivePacket(new ClientboundPlayerInfoRemovePacket(List.of(player.getUUID()))));
+                            mc.level.removeEntity(player.getId(), Entity.RemovalReason.DISCARDED);
+                        }
+                    }
+                }
+                case "arm" -> {
+                    // gear on the fake players, for NameTags' item row
+                    for (Player player : Minecraft.getInstance().level.players()) {
+                        if (player instanceof RemotePlayer) {
+                            player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+                            player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+                            player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+                        }
+                    }
+                }
+                case "inventory" -> Minecraft.getInstance().gui.setScreen(new InventoryScreen(Minecraft.getInstance().player));
+                case "pause" -> Minecraft.getInstance().gui.setScreen(new PauseScreen(true));
+                case "close" -> Minecraft.getInstance().player.closeContainer();
                 default -> throw new UnsupportedOperationException("fixture " + kind);
             }
         } catch (IOException e) {
