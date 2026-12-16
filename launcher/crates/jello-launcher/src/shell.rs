@@ -205,13 +205,20 @@ pub enum ToolbarClick {
 }
 
 /// The "Jello 26.3 | bell | gear" pill. Returns its rect so the window chrome can leave it clickable.
-pub fn toolbar(ui: &mut Ui, ic: &Icons, animate: bool, label: &str) -> (Rect, ToolbarClick) {
+/// Where [`toolbar`] draws itself for `label`.
+pub fn toolbar_rect(ui: &mut Ui, label: &str) -> Rect {
     let sz = ui.size();
-    let ts = TextStyle::new(14.0, WHITE).weight(500);
-    let tw = ui.measure(label, &ts).ceil();
+    let tw = ui.measure(label, &TextStyle::new(14.0, WHITE).weight(500)).ceil();
     let (top, right) = if ui.platform == Platform::Mac { (18.0, 20.0) } else { (10.0, 152.0) };
     let w = 2.0 + 16.0 + tw + 4.0 + 12.0 + 4.0 + 17.0 + 4.0 + 30.0 + 4.0 + 30.0 + 6.0;
-    let r = Rect::new(sz.x - right - w, top, w, 40.0);
+    Rect::new(sz.x - right - w, top, w, 40.0)
+}
+
+/// The version pill with the bell and gear. `dot`: a new version waits (a blue dot on the bell).
+pub fn toolbar(ui: &mut Ui, ic: &Icons, animate: bool, label: &str, dot: bool) -> (Rect, ToolbarClick) {
+    let ts = TextStyle::new(14.0, WHITE).weight(500);
+    let tw = ui.measure(label, &ts).ceil();
+    let r = toolbar_rect(ui, label);
     let xf = if animate { ui.pop(r.center(), 0.15, 0.65) } else { Xf::IDENTITY };
     let mut click = ToolbarClick::None;
     ui.with_xf(xf, |ui| {
@@ -230,6 +237,10 @@ pub fn toolbar(ui: &mut Ui, ic: &Icons, animate: bool, label: &str) -> (Rect, To
             let h = ui.hover_t(id, resp.hovered);
             ui.rect(b, &BoxStyle::solid(Color::white(0.14 * h)).radius(15.0));
             ui.icon(icon, b, 17.0, WHITE);
+            if i == 0 && dot {
+                let d = Rect::new(b.center().x + 3.0, b.y + 5.0, 8.0, 8.0);
+                ui.rect(d, &BoxStyle::solid(Color::hex(0x3d99f6)).radius(4.0).border(1.0, Color::white(0.9)));
+            }
             if resp.clicked {
                 click = if i == 0 { ToolbarClick::News } else { ToolbarClick::Settings };
             }

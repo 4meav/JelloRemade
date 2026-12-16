@@ -25,6 +25,20 @@ pub struct Icons {
     pub lock: Icon,
     pub crown: Icon,
     pub plus: Icon,
+    // Jello 6 auto-update (lucide-style paths, as on the boards)
+    pub refresh: Icon,
+    pub download: Icon,
+    pub close: Icon,
+    pub wifi_off: Icon,
+    pub warn: Icon,
+    pub undo: Icon,
+    pub shield: Icon,
+    pub folder: Icon,
+    pub eye: Icon,
+    pub pause: Icon,
+    pub check_circle: Icon,
+    /// Release-note tiles: map, people, video camera, speech bubble.
+    pub notes: [Icon; 4],
 }
 
 impl Icons {
@@ -68,6 +82,23 @@ impl Icons {
             lock: Icon::stroke(24.0, 1.8, &["M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"]),
             crown: Icon::fill(24.0, &["M3 8l4 4 5-7 5 7 4-4-2 11H5z"]),
             plus: Icon::stroke(24.0, 2.0, &["M12 5v14M5 12h14"]),
+            refresh: n(&["M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16", "M16 16h5v5"]),
+            download: n(&["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"]),
+            close: Icon::stroke(24.0, 2.0, &["M18 6 6 18", "M6 6l12 12"]),
+            wifi_off: n(&["M2 2l20 20", "M8.5 16.5a5 5 0 0 1 7 0", "M2 8.82a15 15 0 0 1 4.17-2.65", "M10.66 5c4.01-.36 8.14.9 11.34 3.76", "M16.85 11.25a10 10 0 0 1 2.22 1.68", "M5 13a10 10 0 0 1 5.24-2.76", "M12 20h.01"]),
+            warn: n(&["M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z", "M12 9v4", "M12 17h.01"]),
+            undo: n(&["M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"]),
+            shield: n(&["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "M9 12l2 2 4-4"]),
+            folder: n(&["M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"]),
+            eye: n(&["M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z", &circle(12.0, 12.0, 3.0)]),
+            pause: Icon::stroke(24.0, 2.2, &["M9 5v14", "M15 5v14"]),
+            check_circle: Icon::stroke(24.0, 2.0, &["M6.5 12.5l3.5 3.5L17.5 8.5"]),
+            notes: [
+                n(&["M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z", "M8 2v16", "M16 6v16"]),
+                n(&["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"]),
+                n(&["M23 7l-7 5 7 5V7z", "M3 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"]),
+                n(&["M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"]),
+            ],
         }
     }
 }

@@ -17,3 +17,6 @@ pub mod join;
 pub mod paper;
 pub mod party;
 pub mod sync;
+// Jello 6 auto-update
+pub mod trust;
+pub mod update_overlay;
