@@ -10,6 +10,17 @@ import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import net.minecraft.world.item.ItemStack;
 import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.image.BufferedImage;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * {@link UxRender}'s HUD calls on UI 6, so a HUD element keeps its layout code and only its drawing moves over. Sizes and
@@ -33,16 +44,33 @@ public final class HudUx {
     private HudUx() {
     }
 
-    /** A HUD text size: the light face in Jello 5, SF in Jello 6. */
-    public record Font(int size) {
+    /** A HUD text size: the light (or medium) face in Jello 5, SF in Jello 6. */
+    public record Font(int size, boolean strong) {
+        public Font(int size) {
+            this(size, false);
+        }
+
+        private Ui6Font face() {
+            return this.strong ? HudLook.strong() : HudLook.text();
+        }
+
         /** The old renderer's font of this size: its line height still lays the rows out. */
         private TrueTypeFont old() {
+            if (this.strong) {
+                return switch (this.size) {
+                    case 20 -> ResourceRegistry.JelloMediumFont20;
+                    case 25 -> ResourceRegistry.JelloMediumFont25;
+                    case 40 -> ResourceRegistry.JelloMediumFont40;
+                    default -> throw new IllegalArgumentException("No medium HUD font of size " + this.size);
+                };
+            }
             return switch (this.size) {
                 case 12 -> ResourceRegistry.JelloLightFont12;
                 case 14 -> ResourceRegistry.JelloLightFont14;
                 case 18 -> ResourceRegistry.JelloLightFont18;
                 case 20 -> ResourceRegistry.JelloLightFont20;
                 case 25 -> ResourceRegistry.JelloLightFont25;
+                case 36 -> ResourceRegistry.JelloLightFont36;
                 case 40 -> ResourceRegistry.JelloLightFont40;
                 case 50 -> ResourceRegistry.JelloLightFont50;
                 default -> throw new IllegalArgumentException("No HUD font of size " + this.size);
@@ -55,6 +83,10 @@ public final class HudUx {
     public static final Font LIGHT18 = new Font(18);
     public static final Font LIGHT20 = new Font(20);
     public static final Font LIGHT25 = new Font(25);
+    public static final Font LIGHT36 = new Font(36);
+    public static final Font MEDIUM20 = new Font(20, true);
+    public static final Font MEDIUM25 = new Font(25, true);
+    public static final Font MEDIUM40 = new Font(40, true);
     public static final Font LIGHT40 = new Font(40);
     public static final Font LIGHT50 = new Font(50);
 
@@ -89,14 +121,14 @@ public final class HudUx {
 
     /** The unrounded width, for text placed a piece at a time. */
     public static float advance(Font font, String text) {
-        return HudLook.text().width(text, font.size(), HudLook.unit());
+        return font.face().width(text, font.size(), HudLook.unit());
     }
 
     public static void text(Font font, float x, float y, String text, int color) {
         if (((color >>> 24) & 0xFF) < 3 || text == null || text.isEmpty()) {
             return;
         }
-        canvas.text(HudLook.text(), text, x, y, font.size(), color);
+        canvas.text(font.face(), text, x, y, font.size(), color);
     }
 
     /** Text centred on x. */
@@ -117,7 +149,7 @@ public final class HudUx {
         if (text == null) {
             return;
         }
-        Ui6Font face = HudLook.text();
+        Ui6Font face = font.face();
         text(font, x, y, face.fit(text, font.size(), maxWidth, HudLook.unit()), color);
     }
 
@@ -190,6 +222,11 @@ public final class HudUx {
         HudLook.image(canvas, texture, x, y, w, h, 0.0F, tint);
     }
 
+    /** A texture the old renderer loaded, in a box with rounded corners. */
+    public static void image(Texture texture, float x, float y, float w, float h, float radius, int tint) {
+        HudLook.image(canvas, texture, x, y, w, h, radius, tint);
+    }
+
     /** The old dark glow image stretched over the box, behind HUD text. */
     public static void darkGlow(float x, float y, float w, float h, int tint) {
         HudLook.image(canvas, GLOW, x, y, w, h, tint);
@@ -215,6 +252,12 @@ public final class HudUx {
 
     public static void round(float x, float y, float w, float h, float r, int color) {
         canvas.roundRect(x, y, w, h, r, color);
+    }
+
+    /** A rounded rectangle's outline of {@code thickness}, centred on its edge. */
+    public static void roundStroke(float x, float y, float w, float h, float r, float thickness, int color) {
+        float half = thickness / 2.0F;
+        canvas.roundRect(x - half, y - half, w + thickness, h + thickness, r + half, color & 0xFFFFFF, thickness, color);
     }
 
     /** A soft drop shadow under a rounded rectangle, {@code spread} wide and moved down by {@code dy}. */
@@ -316,6 +359,67 @@ public final class HudUx {
         canvas.arc(cx, cy, radius + thickness / 2.0F, thickness, start, sweep, color);
     }
 
+    /** A ring slice drawn once, white, for the canvas to tint; {@code x, y} is its corner from the centre. */
+    private record Slice(Ui6Texture image, int x, int y) {
+    }
+
+    private record SliceKey(int inner, int outer, int start, int sweep) {
+    }
+
+    /** The slices in use; one that has not been drawn for longest is freed when there are too many. */
+    private static final Map<SliceKey, Slice> SLICES = new LinkedHashMap<>(32, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<SliceKey, Slice> eldest) {
+            if (this.size() <= 32) {
+                return false;
+            }
+            eldest.getValue().image().release();
+            return true;
+        }
+    };
+
+    /**
+     * A slice of a wheel with flat ends, between the {@code inner} and {@code outer} radius; angles as {@link #arc},
+     * {@code grow} scales it about its centre (for an opening animation, so it is not drawn anew each frame). The
+     * engine's arc has round ends, which turn a slice this wide into a pill, and see-through triangles show their seams,
+     * so it is an image.
+     */
+    public static void sector(float cx, float cy, float inner, float outer, float startDeg, float endDeg, float grow,
+                              int color) {
+        if (endDeg <= startDeg || outer <= inner) {
+            return;
+        }
+        Slice slice = SLICES.computeIfAbsent(new SliceKey(Math.round(inner), Math.round(outer), Math.round(startDeg * 10.0F),
+                Math.round((endDeg - startDeg) * 10.0F)), HudUx::paintSlice);
+        canvas.image(slice.image(), cx + slice.x() * grow, cy + slice.y() * grow, slice.image().width() * grow,
+                slice.image().height() * grow, 0.0F, Ui6Canvas.Fit.STRETCH, color);
+    }
+
+    private static Slice paintSlice(SliceKey key) {
+        double inner = key.inner(), outer = key.outer();
+        // Java's angles start at 3 o'clock and run the other way
+        Area shape = new Area(new Arc2D.Double(-outer, -outer, outer * 2, outer * 2, 90 - key.start() / 10.0,
+                -key.sweep() / 10.0, Arc2D.PIE));
+        shape.subtract(new Area(new Ellipse2D.Double(-inner, -inner, inner * 2, inner * 2)));
+        Rectangle box = shape.getBounds();
+        box.grow(1, 1);
+        BufferedImage image = new BufferedImage(box.width, box.height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.translate(-box.x, -box.y);
+        g.setColor(Color.WHITE);
+        g.fill(shape);
+        g.dispose();
+        // white where it is clear too, so that smoothing the edge does not darken it
+        for (int y = 0; y < box.height; y++) {
+            for (int x = 0; x < box.width; x++) {
+                image.setRGB(x, y, image.getRGB(x, y) | 0x00FFFFFF);
+            }
+        }
+        return new Slice(Ui6Texture.of("wheel slice", image), box.x, box.y);
+    }
+
     /** A line of {@code width}; round caps when {@code roundCaps}, else it ends at the points. */
     public static void line(float x1, float y1, float x2, float y2, float width, int color, boolean roundCaps) {
         float dx = x2 - x1, dy = y2 - y1;
@@ -331,6 +435,11 @@ public final class HudUx {
     /** A polyline with round joins and caps (pairs of x, y). */
     public static void polyline(float[] xy, float width, int color) {
         canvas.polyline(xy, width, 0.0F, 0.0F, color);
+    }
+
+    /** A polyline over the first {@code count} values of {@code xy} (a reused scratch array). */
+    public static void polyline(float[] xy, int count, float width, int color) {
+        polyline(count == xy.length ? xy : java.util.Arrays.copyOf(xy, count), width, color);
     }
 
     /** A filled convex polygon (pairs of x, y). */

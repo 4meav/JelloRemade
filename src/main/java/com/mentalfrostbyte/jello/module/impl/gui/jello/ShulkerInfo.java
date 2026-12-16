@@ -1,7 +1,5 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
-import com.mentalfrostbyte.compat.gl.GL11;
-import com.mentalfrostbyte.compat.gl.RenderSystem116;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventMouse;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderShulker;
@@ -9,7 +7,6 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
-import com.mentalfrostbyte.jello.util.client.render.DefaultClientFont;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -31,6 +28,10 @@ import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
+import com.mentalfrostbyte.jello.preview.GuiItems;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * Upstream gui.jello.ShulkerInfo (1.16 name kept; "BetterTooltips" is a legacy name), extended with Meteor's
@@ -38,18 +39,14 @@ import java.util.List;
  * <ul>
  *   <li>Vanilla-styled previews in item tooltips, for both modes' look: container contents, the ender chest, filled
  *   maps, food values ({@link TooltipPreviews} through ItemStackMixin).</li>
- *   <li>The upstream Jello shulker panel ({@link #method16676}), ported verbatim on the compat RenderUtil. It draws on
- *   EventRenderShulker, which lane A fires after a container screen renders, inside {@code SigmaFrame.begin(graphics,
- *   false)}. Scrolling picks an item and shows its tooltip, as upstream. While the panel is live the vanilla grid is
+ *   <li>The upstream Jello shulker panel ({@link #method16676}), drawn on UI 6. It draws on EventRenderShulker, which
+ *   lane A fires after a container screen renders, inside {@code SigmaFrame.begin(graphics, false)}. Scrolling picks an item and shows its tooltip, as upstream. While the panel is live the vanilla grid is
  *   not drawn for shulker boxes.</li>
  * </ul>
  * TODO(M5 P1): upstream's 3D panel over dropped shulker items within 5 blocks (onRender3D/method16674) and right-click
  * to peek; needs lane B's world-space text/box helpers and lane D's Peek command.
  */
 public class ShulkerInfo extends Module {
-    /** The 1.16 bitmap font at 1x: upstream drew the selected item's tooltip with {@code mc.fontRenderer}. */
-    private static final DefaultClientFont MINECRAFT_FONT = new DefaultClientFont(1);
-
     public int field23841 = -1;
     public double field23842;
     private final TooltipPreviews.Settings previews = new TooltipPreviews.Settings();
@@ -140,9 +137,7 @@ public class ShulkerInfo extends Module {
                 }
 
                 // Upstream scaled by 1 / GUI scale here to leave the vanilla screen's GUI units; SigmaFrame is
-                // already in Sigma units, so only the z offset remains.
-                GL11.glPushMatrix();
-                GL11.glTranslatef(0.0F, 0.0F, 1000.0F);
+                // already in Sigma units.
                 int var9 = Math.round(16.0F * RenderUtil.getGuiScaleFactor());
                 int var10 = 1;
                 int var11 = 12;
@@ -150,12 +145,6 @@ public class ShulkerInfo extends Module {
                         - (double) (9 * (var9 + var10)) - (double) (var11 * 3));
                 int var14 = (int) (mc.mouseHandler.ypos() * (double) SigmaFrame.scaleFactor - 33.0);
                 this.method16676(var13, var14, var7, var6.getHoverName().getString(), true);
-                GL11.glPopMatrix();
-                RenderSystem116.color4f(1.0F, 1.0F, 1.0F, 1.0F);
-                RenderSystem116.enableCull();
-                RenderSystem116.disableDepthTest();
-                RenderSystem116.enableBlend();
-                RenderSystem116.alphaFunc(518, 0.1F);
             } else {
                 this.field23841 = -1;
                 this.field23842 = 0.0;
@@ -170,57 +159,44 @@ public class ShulkerInfo extends Module {
         int var11 = 1;
         int var12 = (int) Math.ceil((float) var3.size() / 9.0F) * (var10 + var11) + var8 * 2 + var9;
         int var13 = 9 * (var10 + var11) + var8 * 2;
-        RenderSystem116.disableLighting();
-        GL11.glAlphaFunc(519, 0.0F);
         if (!var5) {
-            RenderUtil.drawRect2(
+            GuiUx.box(
                     (float) var1,
                     (float) var2,
                     (float) var13,
                     (float) var12,
                     RenderUtil.applyAlpha(RenderUtil.method17690(ClientColors.LIGHT_GREYISH_BLUE.getColor(),
                             ClientColors.DEEP_TEAL.getColor(), 75.0F), 0.7F));
-            RenderUtil.drawRoundedRect((float) var1, (float) var2, (float) var13, (float) var12, 10.0F, 0.5F);
+            GuiUx.shadow(var1, var2, var13, var12, 10.0F, 0.5F);
         } else {
-            RenderUtil.method11467(var1, var2, var13, var12,
+            GuiUx.floatingPanel(var1, var2, var13, var12,
                     RenderUtil.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.94F));
         }
 
-        RenderUtil.drawString(
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont25, (float) (var1 + var8), (float) (var2 + var8 - 3), var4,
                 RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.8F));
-        RenderSystem116.enableLighting();
 
         for (int var14 = 0; var14 < var3.size(); var14++) {
             ItemStack var15 = var3.get(var14);
             int var16 = var2 + var9 + var8 + var14 / 9 * (var10 + var11);
             int var17 = var1 + var8 + var14 % 9 * (var10 + var11);
-            RenderSystem116.disableLighting();
             if (var14 == this.field23841 && var5) {
-                RenderUtil.drawRect2((float) var17, (float) var16, (float) var10, (float) var10,
+                GuiUx.box((float) var17, (float) var16, (float) var10, (float) var10,
                         RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.15F));
             }
 
-            RenderUtil.renderItem(var15, var17, var16, var10, var10);
+            float itemX = var17, itemY = var16, itemSize = var10;
+            HudUx.frame(() -> HudUx.item(var15, itemX, itemY, itemSize));
             if (var15.getCount() > 1) {
-                int var18 = var10 - ResourceRegistry.JelloLightFont20.getWidth("" + var15.getCount());
-                int var19 = ResourceRegistry.JelloLightFont20.getWidth("" + var15.getCount());
-                GL11.glAlphaFunc(519, 0.0F);
-                RenderSystem116.disableLighting();
-                RenderUtil.drawImage2(
-                        (float) (var17 + var18 - 17 - var19 / 4),
-                        (float) (var16 + 7),
-                        (float) (40 + var19),
-                        40.0F,
-                        Resources.shadowPNG,
-                        RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F),
-                        false);
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont20, (float) (var17 + var18), (float) (var16 + 13),
+                int var18 = var10 - GuiUx.width(ResourceRegistry.JelloLightFont20, "" + var15.getCount());
+                int var19 = GuiUx.width(ResourceRegistry.JelloLightFont20, "" + var15.getCount());
+                GuiUx.image(var17 + var18 - 17 - var19 / 4, var16 + 7, 40 + var19, 40.0F, Resources.shadowPNG,
+                        RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F));
+                GuiUx.text(ResourceRegistry.JelloLightFont20, (float) (var17 + var18), (float) (var16 + 13),
                         "" + var15.getCount(), ClientColors.LIGHT_GREYISH_BLUE.getColor());
-                RenderSystem116.enableLighting();
             }
 
-            RenderSystem116.enableLighting();
         }
 
         for (int var23 = 0; var23 < var3.size(); var23++) {
@@ -228,41 +204,37 @@ public class ShulkerInfo extends Module {
             int var25 = var2 + var9 + var8 + var23 / 9 * (var10 + var11);
             int var27 = var1 + var8 + var23 % 9 * (var10 + var11);
             if (var23 == this.field23841 && var5) {
-                RenderSystem116.disableLighting();
-                int var29 = MINECRAFT_FONT.getWidth(var24.getHoverName().getString());
+                net.minecraft.client.gui.Font font = mc.font;
+                int var29 = font.width(var24.getHoverName().getString());
                 List<String> var32 = this.method16677(var24);
 
                 for (int var20 = 0; var20 < var32.size(); var20++) {
-                    var29 = Math.max(var29, MINECRAFT_FONT.getWidth(var32.get(var20)));
+                    var29 = Math.max(var29, font.width(var32.get(var20)));
                 }
 
                 var29 = (int) ((float) var29 * RenderUtil.getGuiScaleFactor());
                 int var33 = var32.size();
-                RenderUtil.drawRect2(
+                GuiUx.box(
                         (float) var27,
                         (float) (var25 + var10),
                         (float) var29 + 9.0F * RenderUtil.getGuiScaleFactor(),
                         10.0F * RenderUtil.getGuiScaleFactor() * (float) var33 + 7.0F * RenderUtil.getGuiScaleFactor(),
                         RenderUtil.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.8F));
-                GL11.glPushMatrix();
-                GL11.glScalef(RenderUtil.getGuiScaleFactor(), RenderUtil.getGuiScaleFactor(), 0.0F);
-                var25 = (int) ((float) var25 * (1.0F / RenderUtil.getGuiScaleFactor()));
-                var27 = (int) ((float) var27 * (1.0F / RenderUtil.getGuiScaleFactor()));
-                var10 = (int) ((float) var10 * (1.0F / RenderUtil.getGuiScaleFactor()));
-                var29 = (int) ((float) var29 * (1.0F / RenderUtil.getGuiScaleFactor()));
-
-                for (int var21 = 0; var21 < var32.size(); var21++) {
-                    String var22 = var32.get(var21);
-                    RenderUtil.drawString(
-                            MINECRAFT_FONT,
-                            (float) (var27 + 5),
-                            5.3F + (float) var25 + (float) var10 + (float) (var21 * 10),
-                            var22,
-                            ClientColors.LIGHT_GREYISH_BLUE.getColor());
+                GuiGraphicsExtractor graphics = SigmaFrame.graphics();
+                if (graphics != null) {
+                    // one GUI scale factor of window pixels per font pixel, as the old renderer drew it
+                    float unit = RenderUtil.getGuiScaleFactor() / GuiItems.sigmaPerGui();
+                    SigmaFrame.flush();
+                    graphics.pose().pushMatrix();
+                    graphics.pose().scale(unit, unit);
+                    float left = var27 / RenderUtil.getGuiScaleFactor() + 5;
+                    float top = (var25 + var10) / RenderUtil.getGuiScaleFactor() + 5.3F;
+                    for (int var21 = 0; var21 < var32.size(); var21++) {
+                        graphics.text(font, var32.get(var21), Math.round(left), Math.round(top + var21 * 10),
+                                ClientColors.LIGHT_GREYISH_BLUE.getColor(), false);
+                    }
+                    graphics.pose().popMatrix();
                 }
-
-                GL11.glPopMatrix();
-                RenderSystem116.enableLighting();
             }
         }
     }

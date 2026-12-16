@@ -6,21 +6,19 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.KeyboardScreen;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.EasingFunctions;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
 import net.minecraft.client.Minecraft;
-import com.mentalfrostbyte.compat.gl.GL11;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class PopOver extends Element {
     private final int field21376;
@@ -117,43 +115,33 @@ public class PopOver extends Element {
         this.method13284((int) ((float) this.widthA * 0.2F * (1.0F - var4)) * (!this.field21378 ? 1 : -1));
         super.method13224();
         int var6 = RenderUtil2.applyAlpha(-723724, QuadraticEasing.easeOutQuad(partialTicks, 0.0F, 1.0F, 1.0F));
-        RenderUtil.drawRoundedRect(
-                (float) (this.xA + 10 / 2),
-                (float) (this.yA + 10 / 2),
-                (float) (this.widthA - 10),
-                (float) (this.heightA - 10),
-                35.0F,
-                partialTicks
-        );
-        RenderUtil.drawRoundedRect(
+        GuiUx.shadow(this.xA + 5, this.yA + 5, this.widthA - 10, this.heightA - 10, 35.0F, partialTicks);
+        GuiUx.rect(
                 (float) (this.xA + 10 / 2),
                 (float) (this.yA + 10 / 2),
                 (float) (this.xA - 10 / 2 + this.widthA),
                 (float) (this.yA - 10 / 2 + this.heightA),
                 RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), partialTicks * 0.25F)
         );
-        RenderUtil.drawRoundedRect((float) this.xA, (float) this.yA, (float) this.widthA, (float) this.heightA, (float) 10, var6);
-        GL11.glPushMatrix();
-        GL11.glTranslatef((float) this.xA, (float) this.yA, 0.0F);
-        GL11.glRotatef(!this.field21378 ? -90.0F : 90.0F, 0.0F, 0.0F, 1.0F);
-        GL11.glTranslatef((float) (-this.xA), (float) (-this.yA), 0.0F);
-        RenderUtil.drawImage(
-                (float) (this.xA + (!this.field21378 ? 0 : this.heightA)),
-                (float) this.yA + (float) ((this.widthA - 47) / 2) * (!this.field21378 ? 1.0F : -1.5F),
-                18.0F,
-                47.0F,
-                Resources.selectPNG,
-                var6
-        );
-        GL11.glPopMatrix();
-        RenderUtil.drawString(
+        GuiUx.round(this.xA, this.yA, this.widthA, this.heightA, GuiUx.six() ? GuiUx.radius("menu") : 10.0F, var6);
+        // the pointer at the key, the old select.png turned: above the box, or under it when the box opened upwards
+        float half = (this.widthA - 47) / 2;
+        if (!this.field21378) {
+            float left = this.xA + half;
+            GuiUx.triangle(left, this.yA, left + 47.0F, this.yA, left + 23.5F, this.yA - 18.0F, var6);
+        } else {
+            float right = this.xA + half * 1.5F;
+            float base = this.yA + this.heightA;
+            GuiUx.triangle(right - 47.0F, base, right, base, right - 23.5F, base + 18.0F, var6);
+        }
+        GuiUx.text(
                 ResourceRegistry.JelloLightFont25,
                 (float) (this.xA + 25),
                 (float) (this.yA + 20),
                 this.text + " Key",
                 RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.8F * partialTicks)
         );
-        RenderUtil.drawRoundedRect(
+        GuiUx.rect(
                 (float) (this.xA + 25),
                 (float) (this.yA + 68),
                 (float) (this.xA + this.widthA - 25),

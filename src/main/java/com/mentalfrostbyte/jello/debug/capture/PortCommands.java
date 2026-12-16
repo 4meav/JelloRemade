@@ -35,6 +35,26 @@ import java.util.Locale;
 import com.mentalfrostbyte.jello.gui.base.alerts.AlertComponent;
 import com.mentalfrostbyte.jello.gui.base.alerts.ComponentType;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Alert;
+import com.mentalfrostbyte.jello.gui.base.elements.impl.critical.Screen;
+import com.mentalfrostbyte.jello.gui.impl.classic.altmanager.ClassicAltScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.chain.ChainScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.mine.MineScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.settings.BaritoneSettingsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.target.GotoScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.multiplayer.JelloMultiplayerScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.schematic.SchematicsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.DemoMusicSource;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.dev.EmptyStateDemo;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
+import com.mentalfrostbyte.jello.cosmetics.EmoteWheelScreen;
+import com.mentalfrostbyte.jello.cosmetics.WardrobeScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.hypixel.QuickplayScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.screenshots.ScreenshotsScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen;
 
 /**
  * Capture commands for the UI 6 port's before/after shots ({@code tests/visual/scenarios/ui6port-*.txt}):
@@ -51,6 +71,9 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.Alert;
  *       </li>
  *   <li>{@code clickgui dialog}: the music player's "Dependencies." dialog</li>
  *   <li>{@code profile duplicate}: a second profile, so the ClickGUI shows its profile switcher</li>
+ *   <li>{@code screen hub|goto|mine|bsettings|chains|multiplayer|schematics|skins|settings|classicalt|nowplaying|
+ *       emptystate|stats|screenshots|quickplay|wardrobe|emotes}: a screen no other command opens</li>
+ *   <li>{@code player demo|off}: Now Playing's stand-in player (a queue of songs, no stream)</li>
  * </ul>
  */
 final class PortCommands {
@@ -75,6 +98,8 @@ final class PortCommands {
                 ProfileManager profiles = ProfileManager.current();
                 profiles.duplicateConfig(profiles.getCurrentConfig());
             }
+            case "screen" -> SigmaScreenHost.open(screen(arg));
+            case "player" -> NowPlayingSource.install(arg.equals("demo") ? new DemoMusicSource() : null);
             case "gamekey" -> EventBus.call(new EventKeyPress(key(arg), false, null));
             case "pill" -> {
                 String[] p = arg.split("\\s*\\|\\s*");
@@ -85,6 +110,29 @@ final class PortCommands {
             }
         }
         return true;
+    }
+
+    private static Screen screen(String name) {
+        return switch (name) {
+            case "hub" -> new BaritoneHubScreen();
+            case "goto" -> new GotoScreen();
+            case "mine" -> new MineScreen();
+            case "bsettings" -> new BaritoneSettingsScreen();
+            case "chains" -> new ChainScreen(true);
+            case "multiplayer" -> new JelloMultiplayerScreen();
+            case "schematics" -> new SchematicsScreen();
+            case "skins" -> new SkinsScreen();
+            case "settings" -> new JelloSettingsScreen();
+            case "classicalt" -> new ClassicAltScreen();
+            case "nowplaying" -> new NowPlayingScreen();
+            case "emptystate" -> new EmptyStateDemo();
+            case "stats" -> new StatsScreen();
+            case "screenshots" -> new ScreenshotsScreen();
+            case "quickplay" -> new QuickplayScreen();
+            case "wardrobe" -> new WardrobeScreen();
+            case "emotes" -> new EmoteWheelScreen();
+            default -> throw new UnsupportedOperationException("screen " + name);
+        };
     }
 
     private static int key(String name) {
