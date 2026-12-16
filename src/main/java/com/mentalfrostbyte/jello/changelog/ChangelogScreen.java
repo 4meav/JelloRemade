@@ -36,6 +36,8 @@ import java.util.List;
  * list's "What is new" / "Full list" jump. Skip, the close button and Escape leave at any time; leaving counts as seen.
  */
 public final class ChangelogScreen extends Ui6Screen {
+    /** The band at the top the scrolled full list stays below: clear of the "Jello" mark. */
+    private static final float HEADER = 88.0F;
     private static final float BOARD_W = 1920.0F;
     private static final float BOARD_H = 1080.0F;
     /** Free scrolling in the full list, a wheel notch. */
@@ -189,8 +191,18 @@ public final class ChangelogScreen extends Ui6Screen {
         if (fullY < h) {
             c.push();
             c.opacity(clamp01(1.0F - fullY / h * 1.6F));
+            // Scrolled up, the list slides under a header band and never reaches the "Jello" mark.
+            float band = Math.max(0.0F, Math.min(HEADER, -fullY));
+            c.clip(0.0F, band, w, h - band);
             this.fullList(ui, w, h, fullY);
             c.pop();
+            if (band > 0.0F) {
+                // A soft shade under the band, so the cut reads as a fade rather than a line.
+                float k = band / HEADER;
+                int edge = Ui6Color.withAlpha(0xFF000000, 0.42F * k);
+                c.gradientV(0.0F, 0.0F, w, HEADER, 0.0F, Ui6Color.withAlpha(0xFF000000, 0.5F * k), edge);
+                c.gradientV(0.0F, HEADER, w, 56.0F, 0.0F, edge, 0x00000000);
+            }
         }
 
         this.chrome(ui, w, h, s);
