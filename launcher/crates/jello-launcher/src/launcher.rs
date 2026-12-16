@@ -323,17 +323,17 @@ impl Launcher {
         }
     }
 
-    /// "Jello Network · online", once this account has joined.
+    /// "Jello Orbit · online", once this account has joined.
     fn network_line(&self) -> Option<String> {
         if !self.net.joined() {
             return None;
         }
         let s = &self.net.state;
         Some(match s.link {
-            network::Link::Online { .. } if s.cfg.privacy.appear_offline => "Jello Network · hidden".into(),
-            network::Link::Online { .. } => "Jello Network · online".into(),
-            network::Link::Connecting => "Jello Network · connecting".into(),
-            _ => "Jello Network · offline".into(),
+            network::Link::Online { .. } if s.cfg.privacy.appear_offline => "Jello Orbit · hidden".into(),
+            network::Link::Online { .. } => "Jello Orbit · online".into(),
+            network::Link::Connecting => "Jello Orbit · connecting".into(),
+            _ => "Jello Orbit · offline".into(),
         })
     }
 

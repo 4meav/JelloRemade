@@ -35,10 +35,10 @@ pub enum ApiError {
 impl ApiError {
     pub fn message(&self) -> String {
         match self {
-            ApiError::Offline => "Jello Network is offline. Play works as usual.".into(),
+            ApiError::Offline => "Jello Orbit is offline. Play works as usual.".into(),
             ApiError::Server { message, .. } if !message.is_empty() => message.clone(),
-            ApiError::Server { status, .. } => format!("Jello Network answered with error {status}."),
-            ApiError::Revoked => "Jello Network signed this PC out. Press Join to sign in again.".into(),
+            ApiError::Server { status, .. } => format!("Jello Orbit answered with error {status}."),
+            ApiError::Revoked => "Jello Orbit signed this PC out. Press Join to sign in again.".into(),
             ApiError::SignIn(m) => m.clone(),
         }
     }
@@ -113,7 +113,7 @@ pub struct Api {
 impl Api {
     pub fn new(origin: String, secrets: Arc<dyn SecretStore>, account: Account, device: DeviceInfo) -> Result<Api, ApiError> {
         if !is_safe_url(&origin) {
-            return Err(ApiError::SignIn("The Jello Network address must start with https://.".into()));
+            return Err(ApiError::SignIn("The Jello Orbit address must start with https://.".into()));
         }
         let http = reqwest::Client::builder()
             .user_agent(concat!("JelloLauncher/", env!("CARGO_PKG_VERSION")))
@@ -152,8 +152,8 @@ impl Api {
     async fn handshake(&self, privacy: Option<WirePrivacy>) -> Result<Verified, ApiError> {
         let auth = Authenticator::new(AuthConfig::from_env(), self.secrets.clone());
         let minecraft = auth.refresh(&self.account).await.map_err(|e| match e {
-            AuthError::SignInRequired => ApiError::SignIn("Sign in with Microsoft again to use Jello Network.".into()),
-            AuthError::ClientIdNotConfigured => ApiError::SignIn("Microsoft sign-in is not set up in this build yet, so Jello Network cannot check your account.".into()),
+            AuthError::SignInRequired => ApiError::SignIn("Sign in with Microsoft again to use Jello Orbit.".into()),
+            AuthError::ClientIdNotConfigured => ApiError::SignIn("Microsoft sign-in is not set up in this build yet, so Jello Orbit cannot check your account.".into()),
             e => ApiError::SignIn(e.user_message()),
         })?;
         let uuid = dashed(&minecraft.uuid);

@@ -112,7 +112,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         l.net.send(c);
     }
     if export {
-        let to = l.paths.root().join("exports").join(format!("jello-network-{}.zip", timefmt::day_number(now)));
+        let to = l.paths.root().join("exports").join(format!("jello-orbit-{}.zip", timefmt::day_number(now)));
         l.net.send(Cmd::Export(to));
     }
     shell::window_chrome(ui, tb);

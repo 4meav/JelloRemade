@@ -218,7 +218,7 @@ impl Service {
         if let Some(uuid) = self.uuid() {
             self.state.cfg.name = self.state.name.clone();
             if let Err(e) = self.file.set_account(&uuid, &self.state.cfg) {
-                self.toast(format!("Could not save your Jello Network choices: {e}"));
+                self.toast(format!("Could not save your Jello Orbit choices: {e}"));
             }
         }
     }
@@ -700,7 +700,7 @@ impl Service {
                 let _ = api.send(Method::PATCH, "/me/privacy", Some(json!(privacy))).await;
                 self.connect_at = Some(Instant::now());
             }
-            Err(ApiError::Offline) => self.state.error = Some("Jello Network did not answer. Nothing changed; try again later.".into()),
+            Err(ApiError::Offline) => self.state.error = Some("Jello Orbit did not answer. Nothing changed; try again later.".into()),
             Err(e) => self.state.error = Some(e.message()),
         }
         self.state.joining = false;
@@ -720,7 +720,7 @@ impl Service {
             api.logout().await;
         }
         self.signed_out();
-        self.toast(if delete { "You left Jello Network and your data is being deleted." } else { "You left Jello Network. Your data stays until you delete it." });
+        self.toast(if delete { "You left Jello Orbit and your data is being deleted." } else { "You left Jello Orbit. Your data stays until you delete it." });
     }
 
     async fn call(&mut self, method: Method, path: Result<String, ApiError>, body: Option<serde_json::Value>) -> bool {
@@ -790,7 +790,7 @@ impl Service {
                 if let Some(api) = self.joined_api() {
                     match api.send(Method::POST, "/friends/requests", Some(json!({ "name": name }))).await {
                         Ok(()) => self.toast(format!("Friend request sent to {name}.")),
-                        Err(e) if e.code() == "not_found" => self.toast(format!("{name} is not on Jello Network.")),
+                        Err(e) if e.code() == "not_found" => self.toast(format!("{name} is not on Jello Orbit.")),
                         Err(e) => self.failed(e),
                     }
                     self.fetch_friends().await;
