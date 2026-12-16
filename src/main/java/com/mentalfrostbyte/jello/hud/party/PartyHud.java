@@ -170,8 +170,9 @@ public final class PartyHud implements HudColumn.Member {
         String here = mc.level.dimension().identifier().toString();
         Position position = client.positionOf(member.uuid());
         Double distance = client.distanceTo(member.uuid());
-        String dimension = distance != null ? here : position == null ? null : position.dimension();
-        String where = !member.online() ? "Offline" : dimension == null ? "Position hidden"
+        boolean elsewhere = position != null && distance == null && !client.sameWorld(position.server());
+        String dimension = distance != null ? here : position == null || elsewhere ? null : position.dimension();
+        String where = !member.online() ? "Offline" : elsewhere ? "Another server" : dimension == null ? "Position hidden"
                 : dimension.equals(here) ? Describe.dimension(dimension) : "Other dimension";
         NetStyle.line(c, NetStyle.medium(), NetStyle.medium().fit(member.name(), 14.0F, 120.0F), x + 54.0F, y + 14.0F, 14.0F,
                 NetStyle.onDark());

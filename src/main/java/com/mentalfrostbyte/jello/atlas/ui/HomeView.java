@@ -154,7 +154,10 @@ final class HomeView extends View {
             AtlasPartyFeed feed = AtlasParty.current();
             java.awt.image.BufferedImage face = feed == null ? null : feed.members().stream()
                     .filter(m -> m.name().equals(shared.ownerName())).map(AtlasPartyFeed.Member::face).findFirst().orElse(null);
-            p.sprite(Icons.head(face, Style.panel(), Math.round(15 * p.pixels()), shared.ownerName()), x + 38, y + 27, 1);
+            // the player is not among the members: no face of their own
+            if (face != null) {
+                p.sprite(Icons.head(face, Style.panel(), Math.round(15 * p.pixels()), shared.ownerName()), x + 38, y + 27, 1);
+            }
         }
         p.mid(meta, x + 59, y + 32, 12, Style.ink3(), Paint.Weight.LIGHT);
         if (distance != null) {

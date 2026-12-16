@@ -1,0 +1,272 @@
+package com.mentalfrostbyte.jello.network;
+
+import com.mentalfrostbyte.jello.atlas.AtlasPartyFeed;
+import com.mentalfrostbyte.jello.atlas.hud.party.DemoParty;
+import com.mentalfrostbyte.jello.atlas.hud.party.Heads;
+import com.mentalfrostbyte.jello.atlas.hud.party.PartySource;
+import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
+import com.mentalfrostbyte.jello.network.NetModels.Party;
+import com.mentalfrostbyte.jello.network.NetModels.PartyPing;
+import com.mentalfrostbyte.jello.network.NetModels.Position;
+import com.mentalfrostbyte.jello.network.NetModels.SharedWaypoint;
+import com.mentalfrostbyte.jello.network.NetModels.WaypointFolder;
+import com.mentalfrostbyte.jello.network.ui.Avatars;
+import com.mentalfrostbyte.jello.network.ui.FriendsScreen;
+import com.mentalfrostbyte.jello.waypoint.Waypoint;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+import java.awt.image.BufferedImage;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The real party for the Atlas, MiniMap 2, the compass and the in-world markers. A member is placed where their entity is,
+ * or where they last said they were on this server; on a server whose rules ban maps, only while in plain sight. Client
+ * thread.
+ */
+public final class NetworkPartyFeed implements AtlasPartyFeed {
+    private static final int[] COLORS = {0xFF3D99F6, 0xFF1FA463, 0xFFD9A21B, 0xFF8E3FE0, 0xFFE5532D, 0xFF14998A, 0xFFD6437A};
+    private static final double PLAIN_SIGHT = 64.0;
+
+    private NetworkPartyFeed() {
+    }
+
+    /** Takes the Atlas's and the HUD's party, except where a dev shot asked for their demo ones. */
+    static void install() {
+        if (!Boolean.getBoolean("jello.atlas.demo")) {
+            AtlasParty.install(new NetworkPartyFeed());
+        }
+
+        if (!DemoParty.requested()) {
+            PartySource.install(new Hud());
+        }
+    }
+
+    /** True when the party member is drawn in the world by the Atlas HUD's marker. */
+    public static boolean marks(UUID uuid) {
+        Party party = party();
+        NetModels.Member member = party == null ? null : party.member(uuid);
+        return member != null && !NetworkClient.get().isMe(uuid) && place(member) != null;
+    }
+
+    private static @Nullable Party party() {
+        NetworkClient client = NetworkClient.get();
+        return NetworkEntry.active() && client.me() != null ? client.party() : null;
+    }
+
+    private static List<NetModels.Member> others() {
+        Party party = party();
+        return party == null ? List.of()
+                : party.members().stream().filter(member -> !NetworkClient.get().isMe(member.uuid())).toList();
+    }
+
+    /** Where a member is, as far as this player may know. */
+    private record Place(ResourceKey<Level> dimension, Vec3 feet) {
+    }
+
+    private static @Nullable Place place(NetModels.Member member) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            return null;
+        }
+
+        NetworkClient client = NetworkClient.get();
+        boolean allowed = client.positionAllowedHere();
+        Player here = mc.level.getPlayerByUUID(member.uuid());
+        if (here != null) {
+            // No looking through walls for anyone where maps are banned.
+            boolean seen = !here.isInvisible() && !here.isDiscrete() && !here.isSpectator()
+                    && mc.player.distanceToSqr(here) <= PLAIN_SIGHT * PLAIN_SIGHT && mc.player.hasLineOfSight(here);
+            return allowed || seen ? new Place(mc.level.dimension(), here.position()) : null;
+        }
+
+        Position position = client.positionOf(member.uuid());
+        if (!member.online() || !allowed || position == null || !client.sameWorld(position.server())) {
+            return null;
+        }
+
+        ResourceKey<Level> dimension = dimension(position.dimension());
+        return dimension == null ? null : new Place(dimension, new Vec3(position.x(), position.y(), position.z()));
+    }
+
+    private static String whyUnplaced(NetModels.Member member) {
+        NetworkClient client = NetworkClient.get();
+        Position position = client.positionOf(member.uuid());
+        if (!client.positionAllowedHere()) {
+            return "Hidden on this server";
+        }
+
+        return position == null || client.sameWorld(position.server()) ? "Position hidden" : "On another server";
+    }
+
+    private static @Nullable ResourceKey<Level> dimension(String id) {
+        Identifier parsed = id.isEmpty() ? null : Identifier.tryParse(id);
+        return parsed == null ? null : ResourceKey.create(Registries.DIMENSION, parsed);
+    }
+
+    private static String nameOf(UUID uuid) {
+        Party party = party();
+        NetModels.Member member = party == null ? null : party.member(uuid);
+        return member == null ? "Someone" : member.name();
+    }
+
+    // ------------------------------------------------------------------------------------------------ the Atlas
+
+    @Override
+    public boolean connected() {
+        return party() != null;
+    }
+
+    @Override
+    public String providerName() {
+        return "Jello Network";
+    }
+
+    @Override
+    public List<Member> members() {
+        List<Member> out = new ArrayList<>();
+        for (NetModels.Member member : others()) {
+            Place place = place(member);
+            out.add(new Member(member.uuid(), member.name(), member.online(),
+                    place == null ? Member.NOWHERE : place.dimension(),
+                    place == null ? BlockPos.ZERO : BlockPos.containing(place.feet()),
+                    place == null ? whyUnplaced(member) : "", COLORS[out.size() % COLORS.length],
+                    Avatars.image(member.uuid())));
+        }
+
+        return out;
+    }
+
+    @Override
+    public List<Folder> folders() {
+        if (party() == null) {
+            return List.of();
+        }
+
+        List<Folder> out = new ArrayList<>();
+        for (WaypointFolder folder : NetworkClient.get().partyFolders()) {
+            List<Shared> shared = new ArrayList<>();
+            for (SharedWaypoint entry : folder.waypoints()) {
+                Waypoint waypoint = waypoint(entry);
+                if (waypoint != null) {
+                    shared.add(new Shared(waypoint, entry.owner().uuid(), entry.owner().name()));
+                }
+            }
+
+            out.add(new Folder(folder.id(), folder.name(), shared));
+        }
+
+        return out;
+    }
+
+    /** A shared waypoint as the Atlas draws one, or null when it belongs to another server. */
+    private static @Nullable Waypoint waypoint(SharedWaypoint shared) {
+        NetworkClient client = NetworkClient.get();
+        String server = shared.server();
+        boolean here = server.isEmpty() || (server.equals(NetworkClient.LOCAL_WORLD)
+                ? NetworkClient.currentServer() == null || NetworkClient.currentServer().address().isEmpty()
+                : client.sameWorld(server));
+        ResourceKey<Level> dimension = dimension(shared.dimension());
+        if (!here || dimension == null) {
+            return null;
+        }
+
+        // The one it was shared from keeps its id, so the map draws it once.
+        UUID id = client.sharedFrom(shared.id());
+        if (id == null) {
+            id = UUID.nameUUIDFromBytes(shared.id().getBytes(StandardCharsets.UTF_8));
+        }
+
+        return new Waypoint(id, shared.name(), new BlockPos(shared.x(), shared.y(), shared.z()), true, dimension,
+                0xFF000000 | shared.color(), shared.icon(), Waypoint.Type.MANUAL, true);
+    }
+
+    @Override
+    public List<Ping> pings() {
+        return party() == null ? List.of() : NetworkClient.get().pings().stream()
+                .filter(ping -> dimension(ping.dimension()) != null).map(NetworkPartyFeed::ping).toList();
+    }
+
+    private static Ping ping(PartyPing ping) {
+        boolean mine = NetworkClient.get().isMe(ping.from());
+        return new Ping(ping.id(), mine ? null : ping.from(), mine ? "You" : nameOf(ping.from()), dimension(ping.dimension()),
+                BlockPos.containing(ping.x(), ping.y(), ping.z()), ping.at(), ping.at() + PartyPing.SHOW_MILLIS);
+    }
+
+    @Override
+    public @Nullable Ping ping(BlockPos pos, ResourceKey<Level> dimension) {
+        PartyPing sent = NetworkClient.get().ping(pos, dimension.identifier().toString());
+        return sent == null ? null : ping(sent);
+    }
+
+    @Override
+    public void undoPing(UUID id) {
+        NetworkClient.get().removePing(id);
+    }
+
+    @Override
+    public void share(Waypoint waypoint) {
+        NetworkClient.get().shareWaypoint(waypoint);
+    }
+
+    @Override
+    public void invite() {
+        Minecraft.getInstance().gui.setScreen(new FriendsScreen());
+    }
+
+    // ------------------------------------------------------------------------------------------------ the HUD
+
+    private static final class Hud implements PartySource {
+        /** The face each player's markers were last given; it changes when the real skin arrives. */
+        private final Map<UUID, BufferedImage> faces = new HashMap<>();
+
+        @Override
+        public List<PartySource.Member> members() {
+            List<PartySource.Member> out = new ArrayList<>();
+            for (NetModels.Member member : others()) {
+                BufferedImage face = Avatars.image(member.uuid());
+                if (this.faces.put(member.uuid(), face) != face) {
+                    Heads.preset(member.uuid(), face);
+                }
+
+                Place place = place(member);
+                if (place != null) {
+                    out.add(new PartySource.Member(member.uuid(), member.name(), place.feet(), place.dimension()));
+                }
+            }
+
+            return out;
+        }
+
+        @Override
+        public List<PartySource.Ping> pings() {
+            if (party() == null) {
+                return List.of();
+            }
+
+            NetworkClient client = NetworkClient.get();
+            List<PartySource.Ping> out = new ArrayList<>();
+            for (PartyPing ping : client.pings()) {
+                ResourceKey<Level> dimension = dimension(ping.dimension());
+                if (dimension != null) {
+                    out.add(new PartySource.Ping(ping.from(), client.isMe(ping.from()) ? "You" : nameOf(ping.from()),
+                            new Vec3(ping.x(), ping.y(), ping.z()), dimension, ping.at()));
+                }
+            }
+
+            return out;
+        }
+    }
+}

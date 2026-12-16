@@ -164,7 +164,8 @@ final class PartyView extends View {
         p.mid(p.fit(member.name(), 15, Paint.Weight.MEDIUM, w - 150), x + 61, y + 16, 15, Style.ink(), Paint.Weight.MEDIUM);
         boolean pinged = feed.pings().stream().anyMatch(ping -> member.id().equals(ping.by()));
         String doing = pinged ? "pinged the map" : member.status();
-        String line = DimensionMath.displayName(member.dimension()) + (doing.isEmpty() ? "" : " · " + doing);
+        String line = !member.located() ? doing
+                : DimensionMath.displayName(member.dimension()) + (doing.isEmpty() ? "" : " · " + doing);
         p.mid(p.fit(line, 12, Paint.Weight.LIGHT, w - 130), x + 61, y + 33, 12, Style.ink3(), Paint.Weight.LIGHT);
         if (member.dimension().equals(Level.NETHER)) {
             p.round(x + w - 68, y + 13, 48, 20, 10, Style.portal(0.16F));
@@ -176,6 +177,9 @@ final class PartyView extends View {
             }
         }
         this.screen.hits.add(id, x, from, w, tall).click(() -> {
+            if (!member.located()) {
+                return;
+            }
             this.screen.showDimension(member.dimension());
             this.screen.camera.center(member.pos().getX() + 0.5, member.pos().getZ() + 0.5);
         }).scroll(amount -> this.scroll -= (float) amount * ROW);

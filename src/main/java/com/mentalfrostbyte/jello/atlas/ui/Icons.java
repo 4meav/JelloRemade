@@ -168,7 +168,8 @@ public final class Icons {
 
     /** A player's head: a rounded square with a coloured border, {@code px} pixels. */
     public static Ui6Texture head(@Nullable BufferedImage face, int border, int px, String id) {
-        return cached("h:" + id + ":" + border + ":" + px, () -> headImage(face, border, px));
+        // the face is in the key: a placeholder gives way to the real skin when it arrives
+        return cached("h:" + id + ":" + System.identityHashCode(face) + ":" + border + ":" + px, () -> headImage(face, border, px));
     }
 
     public static BufferedImage headImage(@Nullable BufferedImage face, int border, int px) {

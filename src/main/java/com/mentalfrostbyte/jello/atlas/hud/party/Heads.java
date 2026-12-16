@@ -22,6 +22,14 @@ public final class Heads {
     private Heads() {
     }
 
+    /** The face for a player with no skin in the tab list; the party feed gives the one its other screens draw. */
+    public static void preset(UUID uuid, BufferedImage face) {
+        Ui6Texture old = STAND_INS.put(uuid, Ui6Texture.of("atlashud face", face));
+        if (old != null) {
+            old.release();
+        }
+    }
+
     /**
      * Draws the face in the square (x, y, size), clipped to {@code radius}. Uses the painter's mask: a caller that had
      * one set sets it again afterwards.

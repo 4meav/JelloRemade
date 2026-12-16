@@ -3,13 +3,10 @@ package com.mentalfrostbyte.jello.network.ui;
 import com.mentalfrostbyte.jello.cosmetics.Cosmetic;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticCategory;
 import com.mentalfrostbyte.jello.cosmetics.Emote;
-import com.mentalfrostbyte.jello.network.NetModels.Member;
 import com.mentalfrostbyte.jello.network.NetModels.Party;
-import com.mentalfrostbyte.jello.network.NetModels.Position;
-import com.mentalfrostbyte.jello.network.NetModels.ServerRef;
 import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.network.NetworkCosmetics;
-import com.mentalfrostbyte.jello.network.ServerRules;
+import com.mentalfrostbyte.jello.network.NetworkPartyFeed;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import net.minecraft.client.Camera;
@@ -27,9 +24,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The tags over other players' heads (boards "network-PartyHud" and "network-ThirdPerson"): party members with their
- * distance, even far away, and other Jello users in plain sight with the J badge, their emote and, under the crosshair,
- * a card with what they wear. Someone who is not in the party is only tagged while the player could see them anyway.
+ * The tags over other players' heads (board "network-ThirdPerson"): Jello users in plain sight with the J badge, their
+ * emote and, under the crosshair, a card with what they wear. Party members are marked by the Atlas HUD instead (board
+ * "network-PartyHud"); here they only lose the game's own name tag.
  */
 public final class PlayerTags {
     private static final double USER_RANGE = 32.0;
@@ -63,8 +60,6 @@ public final class PlayerTags {
         float partial = delta.getGameTimeDeltaPartialTick(false);
         Projection screen = new Projection(mc.gameRenderer.mainCamera(), ui.c().rootWidth(), ui.c().rootHeight());
         Party party = client.party();
-        ServerRef server = NetworkClient.currentServer();
-        boolean restricted = server != null && !ServerRules.allowsPosition(server.address());
         for (AbstractClientPlayer player : mc.level.players()) {
             UUID uuid = player.getUUID();
             if (player == mc.player || party != null && party.member(uuid) != null || !client.isJelloUser(uuid)
@@ -86,80 +81,17 @@ public final class PlayerTags {
             return;
         }
 
-        for (Member member : party.members()) {
-            if (client.isMe(member.uuid())) {
-                continue;
-            }
-
-            Vec3 at = memberAt(mc, client, member, server, restricted, partial);
-            if (at == null) {
-                continue;
-            }
-
-            float[] point = screen.project(at);
-            if (point != null) {
-                AbstractClientPlayer here = player(mc, member.uuid());
-                if (here != null) {
-                    TAGGED.add(member.uuid());
-                }
-
-                partyTag(ui.c(), client, member, at.distanceTo(mc.player.position()), point[0], point[1]);
-            }
-        }
-    }
-
-    private static @Nullable AbstractClientPlayer player(Minecraft mc, UUID uuid) {
+        // The party's marker is the Atlas HUD's (WorldMarkers): one label each, so the game's own name tag goes.
         for (AbstractClientPlayer player : mc.level.players()) {
-            if (player.getUUID().equals(uuid)) {
-                return player;
+            if (player != mc.player && NetworkPartyFeed.marks(player.getUUID())) {
+                TAGGED.add(player.getUUID());
             }
         }
-
-        return null;
     }
 
     private static boolean inSight(Minecraft mc, AbstractClientPlayer player, double range) {
         return !player.isInvisible() && !player.isDiscrete() && !player.isSpectator()
                 && mc.player.distanceToSqr(player) <= range * range && mc.player.hasLineOfSight(player);
-    }
-
-    /** Where a party member's tag points: over their head, or at the last position they sent. */
-    private static @Nullable Vec3 memberAt(Minecraft mc, NetworkClient client, Member member, @Nullable ServerRef server,
-                                           boolean restricted, float partial) {
-        AbstractClientPlayer here = player(mc, member.uuid());
-        if (here != null) {
-            // On a server that bans it, no looking through walls for anyone.
-            if (restricted && !inSight(mc, here, 64.0)) {
-                return null;
-            }
-
-            return here.getPosition(partial).add(0.0, here.getBbHeight() + 0.1, 0.0);
-        }
-
-        Position position = client.positionOf(member.uuid());
-        if (restricted || position == null || !position.dimension().equals(mc.level.dimension().identifier().toString())
-                || !position.server().equals(server == null ? "" : server.address())) {
-            return null;
-        }
-
-        return new Vec3(position.x(), position.y() + 1.9, position.z());
-    }
-
-    private static void partyTag(Ui6Canvas c, NetworkClient client, Member member, double distance, float x, float y) {
-        String meters = Describe.distance(distance);
-        float name = NetStyle.width(c, NetStyle.medium(), member.name(), 13.0F);
-        float away = NetStyle.width(c, NetStyle.body(), meters, 13.0F);
-        float width = 4.0F + 22.0F + 7.0F + name + 8.0F + away + 12.0F;
-        float left = Math.round(x - width / 2.0F);
-        float top = Math.round(y - 84.0F);
-        c.glass(left, top, width, 30.0F, NetStyle.chipRadius(30.0F), NetStyle.darkGlass());
-        Avatars.draw(c, member.uuid(), left + 4.0F, top + 4.0F, 22.0F, NetStyle.chipRadius(22.0F), -1);
-        NetStyle.line(c, NetStyle.medium(), member.name(), left + 33.0F, top + 15.0F, 13.0F, NetStyle.onDark());
-        NetStyle.line(c, NetStyle.body(), meters, left + 41.0F + name, top + 15.0F, 13.0F, NetStyle.onDark(0.82F));
-        // The stem fades towards the head.
-        for (int i = 0; i < 6; i++) {
-            c.rect(x - 1.0F, top + 30.0F + i * 9.0F, 2.0F, 9.0F, Ui6Color.mulAlpha(NetStyle.onDark(), 0.85F - i * 0.14F));
-        }
     }
 
     private static void userTag(Ui6Canvas c, NetworkClient client, UUID uuid, String name, float x, float y) {
