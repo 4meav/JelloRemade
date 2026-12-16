@@ -96,9 +96,6 @@ public class EntityOwner extends Module {
             JelloTag.draw(-JelloTag.height(label.caption()), label.name(), label.caption(), accent);
             GL11.glPopMatrix();
         }
-        // Back to the HUD frame's alpha test (GREATER 0.1) for later HUD draws.
-        GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     /** The labels of the last frame (dev harness check). */

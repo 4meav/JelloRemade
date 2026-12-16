@@ -1,10 +1,12 @@
 package com.mentalfrostbyte.jello.module.impl.render.jello;
 
+import com.mentalfrostbyte.jello.gui.ui6.world.WorldLabels;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderWorldLabels;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
-import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderNameTag;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.managers.FriendManager;
@@ -13,7 +15,6 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.jello.esp.util.Class8781;
 import com.mentalfrostbyte.jello.module.impl.render.jello.nametags.FurnaceTracker;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.EspTargets;
-import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
@@ -55,7 +56,7 @@ import java.util.UUID;
  * Jello NameTags, its 1.16 name ("Nametags", the Meteor spelling it had for a while, is a legacy name, so configs saved
  * under it still load). Jello-only.
  * <p>
- * Ported verbatim on lane B's world mode (R1: billboard 2D helpers; R5: {@code drawItem} in the furnace panel).
+ * Ported verbatim on lane B's world mode, then drawn on UI 6 in screen space ({@code WorldLabels}).
  * Changes for 26.x:
  * <ul>
  *     <li>the vanilla tag is hidden through {@code EventRenderNameTag} only; 1.16 also forced the synced
@@ -192,7 +193,7 @@ public class NameTags extends Module {
     }
 
     @EventTarget
-    public void on3D(EventRender3D event) {
+    public void onLabels(EventRenderWorldLabels event) {
         if (mc.level == null || mc.player == null) {
             return;
         }
@@ -204,7 +205,7 @@ public class NameTags extends Module {
                 scale = (float) Math.max(1.0, Math.sqrt(PositionUtil.calculateDistanceSquared(entity) / 30.0));
             }
             PositionUtil.Vector3d pos = PositionUtil.getEntityPosition(entity);
-            this.drawNametag(pos.x, pos.y + (double) entity.getBbHeight(), pos.z, entity, scale, null);
+            this.drawNametag(event.labels, pos.x, pos.y + (double) entity.getBbHeight(), pos.z, entity, scale, null);
         }
 
         for (Entry<BlockPos, FurnaceTracker> entry : this.furnaceTrackers.entrySet()) {
@@ -212,7 +213,7 @@ public class NameTags extends Module {
             if (magnify) {
                 scale = (float) Math.max(0.8F, Math.sqrt(PositionUtil.calculateDistanceSquared(entry.getKey()) / 30.0));
             }
-            this.drawFurnaceNametag(entry.getKey(), entry.getValue(), scale);
+            this.drawFurnaceNametag(event.labels, entry.getKey(), entry.getValue(), scale);
         }
 
         if (this.getBooleanValueFromSettingName("Mob Owners")) {
@@ -224,7 +225,7 @@ public class NameTags extends Module {
                         scale = (float) Math.max(1.0, Math.sqrt(PositionUtil.calculateDistanceSquared(entity) / 30.0));
                     }
                     PositionUtil.Vector3d pos = PositionUtil.getEntityPosition(entity);
-                    this.drawNametag(pos.x, pos.y + (double) entity.getBbHeight(), pos.z, entity, scale, owner);
+                    this.drawNametag(event.labels, pos.x, pos.y + (double) entity.getBbHeight(), pos.z, entity, scale, owner);
                 }
             }
         }
@@ -244,158 +245,110 @@ public class NameTags extends Module {
         return info == null ? null : info.getProfile().name();
     }
 
-    public void drawFurnaceNametag(BlockPos furnacePos, FurnaceTracker furnace, float scale) {
+    private void drawFurnaceNametag(WorldLabels labels, BlockPos furnacePos, FurnaceTracker furnace, float scale) {
+        labels.billboard(furnacePos.getX() + 0.5, furnacePos.getY() + 1.0 + 0.6F - 0.33333334F * (1.0F - scale),
+                furnacePos.getZ() + 0.5, 0.008F * scale, () -> this.furnacePanel(furnace));
+    }
+
+    /** The furnace panel, centred on the origin. */
+    private void furnacePanel(FurnaceTracker furnace) {
         TrueTypeFont font = ResourceRegistry.JelloLightFont25;
-
-        float renderX = (float) ((double) furnacePos.getX() - WorldRender.cameraPos().x + 0.5);
-        float renderY = (float) ((double) furnacePos.getY() - WorldRender.cameraPos().y + 1.0);
-        float renderZ = (float) ((double) furnacePos.getZ() - WorldRender.cameraPos().z + 0.5);
-
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-
         float smeltingProgress = furnace.smeltProgress == 0.0F ? 0.0F : Math.min(furnace.smeltTime / furnace.smeltProgress, 1.0F);
         float cooldownProgress = furnace.cooldown == 0 ? 0.0F : Math.min((float) furnace.smeltDelay / (float) furnace.cooldown, 1.0F);
         int padding = 14;
-        GL11.glPushMatrix();
-        GL11.glAlphaFunc(GL11.GL_GREATER, 0.0F);
-        GL11.glTranslated(renderX, renderY + 0.6F - 0.33333334F * (1.0F - scale), renderZ);
-        GL11.glRotatef(WorldRender.cameraYaw(), 0.0F, -1.0F, 0.0F);
-        GL11.glRotatef(WorldRender.cameraPitch(), 1.0F, 0.0F, 0.0F);
-        GL11.glPushMatrix();
-
-        float unit = 0.008F;
-        GL11.glScalef(-unit * scale, -unit * scale, -unit * scale);
-
         ItemStack outputItem = furnace.refreshOutput();
         int nameplateWidth = outputItem != null
-                ? Math.max(ResourceRegistry.JelloLightFont20.getWidth(outputItem.getHoverName().getString()), 50)
+                ? Math.max(GuiUx.width(ResourceRegistry.JelloLightFont20, outputItem.getHoverName().getString()), 50)
                 : 37;
 
         int boxWidth = 51 + nameplateWidth + padding * 2;
         int boxHeight = 85 + padding * 2;
+        int text = ClientColors.LIGHT_GREYISH_BLUE.getColor();
 
         GL11.glTranslated(-boxWidth / 2, -boxHeight / 2, 0.0);
 
-        RenderUtil.drawRect(0.0F, 0.0F, (float) boxWidth, (float) boxHeight, this.backgroundColor);
-        RenderUtil.drawRoundedRect(0.0F, 0.0F, (float) boxWidth, (float) boxHeight, 20.0F, 0.5F);
-
-        RenderUtil.drawString(font, padding, (float) (padding - 5), "Furnace", ClientColors.LIGHT_GREYISH_BLUE.getColor());
+        WorldLabels.panel(0.0F, 0.0F, boxWidth, boxHeight, this.backgroundColor, 20.0F);
+        GuiUx.text(font, padding, padding - 5, "Furnace", text);
         if (outputItem == null) {
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont20, (float) (padding + 15), (float) (padding + 40), "Empty",
-                    RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.6F));
+            GuiUx.text(ResourceRegistry.JelloLightFont20, padding + 15, padding + 40, "Empty", RenderUtil.applyAlpha(text, 0.6F));
         } else {
-            RenderUtil.drawItem(outputItem, padding, padding + 27, 45, 45);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont20, (float) (padding + 51), 40.0F,
-                    outputItem.getHoverName().getString(), ClientColors.LIGHT_GREYISH_BLUE.getColor());
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, (float) (padding + 51), 62.0F,
-                    "Count: " + outputItem.getCount(), ClientColors.LIGHT_GREYISH_BLUE.getColor());
+            WorldLabels.icon(outputItem, padding, padding + 27, 45.0F);
+            GuiUx.text(ResourceRegistry.JelloLightFont20, padding + 51, 40.0F, outputItem.getHoverName().getString(), text);
+            GuiUx.text(ResourceRegistry.JelloLightFont14, padding + 51, 62.0F, "Count: " + outputItem.getCount(), text);
         }
 
-        RenderUtil.drawRect(0.0F, (float) boxHeight - 12.0F, Math.min((float) boxWidth * cooldownProgress, (float) boxWidth),
-                (float) boxHeight - 6.0F, RenderUtil.applyAlpha(-106750, 0.3F));
-        RenderUtil.drawRect(0.0F, (float) boxHeight - 6.0F, Math.min((float) boxWidth * smeltingProgress, (float) boxWidth),
-                (float) boxHeight, RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.75F));
-        GL11.glPopMatrix();
-        GL11.glPopMatrix();
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDepthMask(true);
-        GL11.glDisable(GL11.GL_BLEND);
+        WorldLabels.bar(0.0F, boxHeight - 12.0F, boxWidth, 6.0F, cooldownProgress, RenderUtil.applyAlpha(-106750, 0.3F));
+        WorldLabels.bar(0.0F, boxHeight - 6.0F, boxWidth, 6.0F, smeltingProgress, RenderUtil.applyAlpha(text, 0.75F));
     }
 
-    public void drawNametag(double x, double y, double z, Entity entity, float scale, String nameOverride) {
+    private void drawNametag(WorldLabels labels, double x, double y, double z, Entity entity, float scale, String nameOverride) {
         if (!(entity instanceof LivingEntity living)) {
             return;
         }
-        TrueTypeFont font = ResourceRegistry.JelloLightFont25;
-        String name = nameOverride == null ? entity.getName().getString().replaceAll("§.", "") : nameOverride;
+        String shown = nameOverride == null ? entity.getName().getString().replaceAll("§.", "") : nameOverride;
         Module nameProtect = Client.getInstance().moduleManager.getModuleByName("NameProtect");
-        if (nameProtect != null && nameProtect.isEnabled() && name.equals(mc.getUser().getName())) {
-            name = nameProtect.getStringSettingValueByName("Username");
+        if (nameProtect != null && nameProtect.isEnabled() && shown.equals(mc.getUser().getName())) {
+            shown = nameProtect.getStringSettingValueByName("Username");
         }
 
-        if (name.isEmpty()) {
+        if (shown.isEmpty()) {
             return;
         }
 
-        float relX = (float) (x - WorldRender.cameraPos().x);
-        float relY = (float) (y - WorldRender.cameraPos().y);
-        float relZ = (float) (z - WorldRender.cameraPos().z);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
+        String name = shown;
+        labels.billboard(x, y + 0.6F - 0.33333334F * (1.0F - scale), z, 0.009F * scale, () -> this.namePanel(living, name));
+    }
+
+    /** A living entity's tag, its name's centre on x = 0. */
+    private void namePanel(LivingEntity living, String name) {
+        TrueTypeFont font = ResourceRegistry.JelloLightFont25;
         String health = (float) Math.round(living.getHealth() * 10.0F) / 10.0F + "";
         float healthFraction = Math.min(living.getHealth() / living.getMaxHealth(), 1.0F);
-
-        GL11.glPushMatrix();
-        GL11.glAlphaFunc(519, 0.0F);
-        GL11.glTranslated(relX, relY + 0.6F - 0.33333334F * (1.0F - scale), relZ);
-        GL11.glRotatef(WorldRender.cameraYaw(), 0.0F, -1.0F, 0.0F);
-        GL11.glRotatef(WorldRender.cameraPitch(), 1.0F, 0.0F, 0.0F);
-        GL11.glScalef(-0.009F * scale, -0.009F * scale, -0.009F * scale);
+        int text = ClientColors.LIGHT_GREYISH_BLUE.getColor();
 
         int background = this.backgroundColor;
         FriendManager friends = Client.getInstance().friendManager;
         if (friends != null) {
-            if (friends.isFriend(entity)) {
+            if (friends.isFriend(living)) {
                 background = RenderUtil.applyAlpha(-16171506, 0.5F);
-            } else if (friends.isEnemy(entity)) {
+            } else if (friends.isEnemy(living)) {
                 background = RenderUtil.applyAlpha(-6750208, 0.5F);
             }
         }
 
-        int strip = RenderUtil.applyAlpha(!(entity instanceof Player player)
-                ? ClientColors.LIGHT_GREYISH_BLUE.getColor()
+        int strip = RenderUtil.applyAlpha(!(living instanceof Player player)
+                ? text
                 : new Color(Class8781.method31663(player)).getRGB(), 0.5F);
-        int halfWidth = font.getWidth(name) / 2;
+        int halfWidth = GuiUx.width(font, name) / 2;
+        int height = font.getHeight() + 27;
         if (!field24003.containsKey(name)) {
-            RenderUtil.drawRoundedRect((float) (-halfWidth - 10), -25.0F, (float) (halfWidth * 2 + 20),
-                    (float) (font.getHeight() + 27), 20.0F, 0.5F);
+            WorldLabels.panel(-halfWidth - 10, -25.0F, halfWidth * 2 + 20, height, background, 20.0F);
         } else {
+            // a few names carry a picture to their left; the panel stays square against it
             int rainbow = Color.getHSBColor((float) (System.currentTimeMillis() % 10000L) / 10000.0F, 0.5F, 1.0F).getRGB();
-            RenderUtil.drawImage((float) (-halfWidth - 10 - 31), -25.0F, (float) (font.getHeight() + 27),
-                    (float) (font.getHeight() + 27), field24003.get(name), RenderUtil.applyAlpha(rainbow, 0.7F));
-            RenderUtil.drawImage((float) (-halfWidth - 10 - 31 + font.getHeight() + 27), -25.0F, 14.0F,
-                    (float) (font.getHeight() + 27), Resources.shadowRightPNG,
-                    RenderUtil.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.6F));
-            RenderUtil.drawRoundedRect((float) (-halfWidth - 10 - 31), -25.0F, (float) (halfWidth * 2 + 20 + 31 + 27),
-                    (float) (font.getHeight() + 27), 20.0F, 0.5F);
+            GuiUx.pixels(-halfWidth - 10 - 31, -25.0F, height, height, field24003.get(name), RenderUtil.applyAlpha(rainbow, 0.7F));
+            GuiUx.image(-halfWidth - 10 - 31 + height, -25.0F, 14.0F, height, Resources.shadowRightPNG,
+                    RenderUtil.applyAlpha(text, 0.6F));
+            GuiUx.shadow(-halfWidth - 10 - 31, -25.0F, halfWidth * 2 + 20 + 31 + 27, height, 20.0F, 0.5F);
             GL11.glTranslatef(27.0F, 0.0F, 0.0F);
+            GuiUx.box(-halfWidth - 10, -25.0F, halfWidth * 2 + 20, height, background);
         }
 
-        RenderUtil.drawRect((float) (-halfWidth - 10), -25.0F, (float) (halfWidth + 10), (float) (font.getHeight() + 2), background);
-        RenderUtil.drawRect((float) (-halfWidth - 10),
-                (float) (font.getHeight() - 1) - (float) living.hurtTime / 3.0F,
-                Math.min((float) (halfWidth * 2 + 20) * (healthFraction - 0.5F), (float) (halfWidth + 10)),
-                (float) (font.getHeight() + 2), strip);
+        float hurt = living.hurtTime / 3.0F;
+        WorldLabels.bar(-halfWidth - 10, font.getHeight() - 1 - hurt, halfWidth * 2 + 20, 3.0F + hurt, healthFraction, strip);
 
         if (this.getBooleanValueFromSettingName("Items")) {
             drawItemRow(living);
         }
 
-        GL11.glTranslated(-font.getWidth(name) / 2, 0.0, 0.0);
+        GL11.glTranslated(-halfWidth, 0.0, 0.0);
         String healthLabel = "Health: ";
-        if (ResourceRegistry.JelloLightFont14.getWidth("Health: 20.0") > font.getWidth(name)) {
+        if (GuiUx.width(ResourceRegistry.JelloLightFont14, "Health: 20.0") > GuiUx.width(font, name)) {
             healthLabel = "H: ";
         }
 
-        RenderUtil.drawString(font, 0.0F, -20.0F, name, ClientColors.LIGHT_GREYISH_BLUE.getColor());
-        RenderUtil.drawString(ResourceRegistry.JelloLightFont14, 0.0F, 10.0F, healthLabel + health,
-                ClientColors.LIGHT_GREYISH_BLUE.getColor());
-
-        GL11.glPopMatrix();
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDepthMask(true);
-        GL11.glDisable(GL11.GL_BLEND);
+        GuiUx.text(font, 0.0F, -20.0F, name, text);
+        GuiUx.text(ResourceRegistry.JelloLightFont14, 0.0F, 10.0F, healthLabel + health, text);
     }
 
     /** Main hand, armour from the helmet down, then off hand: the order Meteor's item row uses. */
@@ -415,7 +368,7 @@ public class NameTags extends Module {
         }
         int x = -(items.size() * (ITEM_SIZE + ITEM_GAP) - ITEM_GAP) / 2;
         for (ItemStack stack : items) {
-            RenderUtil.drawItem(stack, x, -25 - ITEM_GAP - ITEM_SIZE, ITEM_SIZE, ITEM_SIZE);
+            WorldLabels.icon(stack, x, -25 - ITEM_GAP - ITEM_SIZE, ITEM_SIZE);
             x += ITEM_SIZE + ITEM_GAP;
         }
     }

@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.render.entityesp;
 
+import net.minecraft.world.phys.Vec3;
+import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderWorldLabels;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
@@ -32,6 +35,8 @@ public class ItemESP extends Module {
     /** The item model floats (bobs) above its 0.25 bounding box; the box grows up by this much to cover it. */
     private static final double ITEM_MODEL_RISE = 0.3;
     private final List<Group> lastGroups = new ArrayList<>();
+    /** The camera the last groups' boxes are relative to. */
+    private Vec3 lastEye;
 
     public ItemESP() {
         super(ModuleCategory.RENDER, "ItemESP", "Shows dropped items through walls");
@@ -58,6 +63,7 @@ public class ItemESP extends Module {
         }
         this.lastGroups.clear();
         this.lastGroups.addAll(this.groups());
+        this.lastEye = WorldRender.cameraPos();
         if (this.lastGroups.isEmpty()) {
             return;
         }
@@ -75,20 +81,27 @@ public class ItemESP extends Module {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glEnable(GL11.GL_TEXTURE_2D);
 
-        if (this.getBooleanValueFromSettingName("Labels")) {
-            List<Group> farFirst = new ArrayList<>(this.lastGroups);
-            farFirst.sort(Comparator.comparingDouble((Group group) -> distanceSq(group.box())).reversed());
-            for (Group group : farFirst) {
-                AABB box = group.box();
-                float scale = (float) Math.max(1.0, Math.sqrt(distanceSq(box) / 30.0));
-                String caption = group.count() > 1 ? "x" + group.count() : null;
-                JelloTag.drawBillboard((box.minX + box.maxX) / 2.0, box.maxY + 0.1, (box.minZ + box.maxZ) / 2.0, scale,
-                        group.stack().getHoverName().getString().replaceAll("§.", ""), caption, group.color());
-            }
-        }
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glDisable(GL11.GL_LINE_SMOOTH);
         GL11.glDisable(GL11.GL_BLEND);
+    }
+
+    /** The tags of the groups the last world pass boxed, far ones first. */
+    @EventTarget
+    public void onLabels(EventRenderWorldLabels event) {
+        if (mc.player == null || this.lastEye == null || !this.getBooleanValueFromSettingName("Labels")) {
+            return;
+        }
+        List<Group> farFirst = new ArrayList<>(this.lastGroups);
+        farFirst.sort(Comparator.comparingDouble((Group group) -> distanceSq(group.box())).reversed());
+        for (Group group : farFirst) {
+            AABB box = group.box();
+            float scale = (float) Math.max(1.0, Math.sqrt(distanceSq(box) / 30.0));
+            String caption = group.count() > 1 ? "x" + group.count() : null;
+            JelloTag.billboard(event.labels, this.lastEye.x + (box.minX + box.maxX) / 2.0, this.lastEye.y + box.maxY + 0.1,
+                    this.lastEye.z + (box.minZ + box.maxZ) / 2.0, scale,
+                    group.stack().getHoverName().getString().replaceAll("§.", ""), caption, group.color());
+        }
     }
 
     /** The merged groups of the last frame (dev harness check). */

@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.render;
 
+import com.mentalfrostbyte.jello.gui.ui6.world.WorldLabels;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderWorldLabels;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
@@ -152,29 +155,27 @@ public class LogoutSpots extends Module {
             RenderUtil.renderWireframeBox(render, RenderUtil.applyAlpha(color, 0.6F));
             GL11.glColor3f(1.0F, 1.0F, 1.0F);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
-            this.drawLabel(spot.name(), (box.minX + box.maxX) / 2.0, box.maxY + 0.5, (box.minZ + box.maxZ) / 2.0);
         }
     }
 
-    /** The NameTags billboard (rounded 50% panel, JelloLight 25), with the name only. Camera-relative position. */
-    private void drawLabel(String name, double x, double y, double z) {
+    @EventTarget
+    public void onLabels(EventRenderWorldLabels event) {
+        for (Spot spot : this.spots.values()) {
+            AABB box = spot.box();
+            event.labels.billboard((box.minX + box.maxX) / 2.0, box.maxY + 0.5, (box.minZ + box.maxZ) / 2.0, 0.009F,
+                    () -> label(spot.name()));
+        }
+    }
+
+    /** The NameTags panel with the name only; Jello 5's is its soft shadow alone. */
+    private static void label(String name) {
         TrueTypeFont font = ResourceRegistry.JelloLightFont25;
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        GL11.glPushMatrix();
-        GL11.glAlphaFunc(519, 0.0F);
-        GL11.glTranslated(x, y, z);
-        GL11.glRotatef(WorldRender.cameraYaw(), 0.0F, -1.0F, 0.0F);
-        GL11.glRotatef(WorldRender.cameraPitch(), 1.0F, 0.0F, 0.0F);
-        GL11.glScalef(-0.009F, -0.009F, -0.009F);
-        int halfWidth = font.getWidth(name) / 2;
-        RenderUtil.drawRoundedRect((float) (-halfWidth - 10), -25.0F, (float) (halfWidth * 2 + 20),
-                (float) (font.getHeight() + 10), 20.0F, 0.5F);
-        RenderUtil.drawString(font, (float) -halfWidth, -20.0F, name, ClientColors.LIGHT_GREYISH_BLUE.getColor());
-        GL11.glPopMatrix();
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(true);
+        int halfWidth = GuiUx.width(font, name) / 2;
+        if (GuiUx.six()) {
+            WorldLabels.panel(-halfWidth - 10, -25.0F, halfWidth * 2 + 20, font.getHeight() + 10, WorldLabels.background(), 20.0F);
+        } else {
+            GuiUx.shadow(-halfWidth - 10, -25.0F, halfWidth * 2 + 20, font.getHeight() + 10, 20.0F, 0.5F);
+        }
+        GuiUx.text(font, -halfWidth, -20.0F, name, ClientColors.LIGHT_GREYISH_BLUE.getColor());
     }
 }
