@@ -179,6 +179,12 @@ public final class GuiBridge {
         return item.isEmpty() ? null : item;
     }
 
+    /** The GPU view of a compat (Slick) texture, for UI 6 to draw; null when it has none. Render thread only. */
+    public static @Nullable GpuTextureView view(int textureId) {
+        CompatTexture texture = GlState.textures.get(textureId);
+        return texture == null ? null : texture.ensureUploaded();
+    }
+
     /**
      * 1.16 {@code Framebuffer.framebufferRender(width, height)}: the render target drawn over the whole window, opaque,
      * clipped by the current scissor, with the GL state changes it made (blend, alpha test, lighting and depth test

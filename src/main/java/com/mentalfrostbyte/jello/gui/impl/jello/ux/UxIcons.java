@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux;
 
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+
 /**
  * Lane UX's line-icon set: one consistent family (24-unit grid, round caps and joins, 2-unit strokes, a few filled
  * glyphs for media controls), drawn as anti-aliased vectors at native resolution through {@link UxRender}, so they
@@ -12,7 +14,15 @@ public enum UxIcons {
 
     /** Draws the icon centred on (cx, cy), {@code size} units tall, in {@code color}. */
     public void draw(float cx, float cy, float size, int color) {
-        Pen p = new Pen(cx - size / 2.0F, cy - size / 2.0F, size / 24.0F, color);
+        this.paint(new CompatPen(cx - size / 2.0F, cy - size / 2.0F, size / 24.0F, color));
+    }
+
+    /** The same icon on a UI 6 canvas. */
+    public void draw(Ui6Canvas c, float cx, float cy, float size, int color) {
+        this.paint(new CanvasPen(c, cx - size / 2.0F, cy - size / 2.0F, size / 24.0F, color));
+    }
+
+    private void paint(Pen p) {
         switch (this) {
             case SEARCH -> {
                 p.ring(11, 11, 7);
@@ -188,8 +198,20 @@ public enum UxIcons {
         return (float) Math.cos(Math.toRadians(deg));
     }
 
-    /** Draws in 24-unit icon space, mapped to the target square. */
-    private record Pen(float ox, float oy, float k, int color) {
+    /** The shapes the icons are made of, on a 24-unit grid. */
+    private abstract static class Pen {
+        final float ox;
+        final float oy;
+        final float k;
+        final int color;
+
+        Pen(float ox, float oy, float k, int color) {
+            this.ox = ox;
+            this.oy = oy;
+            this.k = k;
+            this.color = color;
+        }
+
         float x(float v) {
             return this.ox + v * this.k;
         }
@@ -202,23 +224,54 @@ public enum UxIcons {
             return 2.0F * this.k;
         }
 
-        void line(float x1, float y1, float x2, float y2) {
-            UxRender.line(x(x1), y(y1), x(x2), y(y2), stroke(), this.color, true);
-        }
-
-        void poly(float... pts) {
+        float[] map(float... pts) {
             float[] m = new float[pts.length];
             for (int i = 0; i < pts.length; i += 2) {
                 m[i] = x(pts[i]);
                 m[i + 1] = y(pts[i + 1]);
             }
-            UxRender.polyline(m, stroke(), this.color);
+            return m;
         }
 
+        abstract void line(float x1, float y1, float x2, float y2);
+
+        abstract void poly(float... pts);
+
+        abstract void ring(float cx, float cy, float r);
+
+        abstract void arc(float cx, float cy, float r, float a0, float a1);
+
+        abstract void dot(float cx, float cy, float r);
+
+        abstract void fill(float... pts);
+
+        abstract void box(float bx, float by, float w, float h, float r);
+
+        abstract void roundRect(float bx, float by, float w, float h, float r);
+    }
+
+    /** On the old renderer, for the screens not ported yet. */
+    private static final class CompatPen extends Pen {
+        CompatPen(float ox, float oy, float k, int color) {
+            super(ox, oy, k, color);
+        }
+
+        @Override
+        void line(float x1, float y1, float x2, float y2) {
+            UxRender.line(x(x1), y(y1), x(x2), y(y2), stroke(), this.color, true);
+        }
+
+        @Override
+        void poly(float... pts) {
+            UxRender.polyline(map(pts), stroke(), this.color);
+        }
+
+        @Override
         void ring(float cx, float cy, float r) {
             UxRender.arc(x(cx), y(cy), r * this.k, stroke(), 0, 360, this.color);
         }
 
+        @Override
         void arc(float cx, float cy, float r, float a0, float a1) {
             UxRender.arc(x(cx), y(cy), r * this.k, stroke(), a0, a1, this.color);
             float s0 = sin(a0), c0 = cos(a0), s1 = sin(a1), c1 = cos(a1);
@@ -226,25 +279,79 @@ public enum UxIcons {
             UxRender.circle(x(cx + s1 * r), y(cy - c1 * r), stroke() / 2.0F, this.color);
         }
 
+        @Override
         void dot(float cx, float cy, float r) {
             UxRender.circle(x(cx), y(cy), r * this.k, this.color);
         }
 
+        @Override
         void fill(float... pts) {
-            float[] m = new float[pts.length];
-            for (int i = 0; i < pts.length; i += 2) {
-                m[i] = x(pts[i]);
-                m[i + 1] = y(pts[i + 1]);
-            }
-            UxRender.convex(m, this.color);
+            UxRender.convex(map(pts), this.color);
         }
 
+        @Override
         void box(float bx, float by, float w, float h, float r) {
             UxRender.round(x(bx), y(by), w * this.k, h * this.k, r * this.k, this.color);
         }
 
+        @Override
         void roundRect(float bx, float by, float w, float h, float r) {
             UxRender.roundStroke(x(bx), y(by), w * this.k, h * this.k, r * this.k, stroke(), this.color);
+        }
+    }
+
+    /** On UI 6, whose arcs and rings are drawn inside their radius and already have round ends. */
+    private static final class CanvasPen extends Pen {
+        private final Ui6Canvas c;
+
+        CanvasPen(Ui6Canvas c, float ox, float oy, float k, int color) {
+            super(ox, oy, k, color);
+            this.c = c;
+        }
+
+        @Override
+        void line(float x1, float y1, float x2, float y2) {
+            this.c.line(x(x1), y(y1), x(x2), y(y2), stroke(), this.color);
+        }
+
+        @Override
+        void poly(float... pts) {
+            this.c.polyline(map(pts), stroke(), 0.0F, 0.0F, this.color);
+        }
+
+        @Override
+        void ring(float cx, float cy, float r) {
+            this.c.ring(x(cx), y(cy), r * this.k + stroke() / 2.0F, stroke(), this.color);
+        }
+
+        @Override
+        void arc(float cx, float cy, float r, float a0, float a1) {
+            this.c.arc(x(cx), y(cy), r * this.k + stroke() / 2.0F, stroke(), a0, a1 - a0, this.color);
+        }
+
+        @Override
+        void dot(float cx, float cy, float r) {
+            this.c.circle(x(cx), y(cy), r * this.k, this.color);
+        }
+
+        @Override
+        void fill(float... pts) {
+            float[] m = map(pts);
+            for (int i = 2; i + 3 < m.length; i += 2) {
+                this.c.triangle(m[0], m[1], m[i], m[i + 1], m[i + 2], m[i + 3], 0.0F, this.color);
+            }
+        }
+
+        @Override
+        void box(float bx, float by, float w, float h, float r) {
+            this.c.roundRect(x(bx), y(by), w * this.k, h * this.k, r * this.k, this.color);
+        }
+
+        @Override
+        void roundRect(float bx, float by, float w, float h, float r) {
+            float half = stroke() / 2.0F;
+            this.c.roundRect(x(bx) - half, y(by) - half, w * this.k + stroke(), h * this.k + stroke(), r * this.k + half, 0,
+                    stroke(), this.color);
         }
     }
 }

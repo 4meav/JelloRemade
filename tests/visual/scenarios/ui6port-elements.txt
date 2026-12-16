@@ -1,0 +1,110 @@
+# UI 6 port, P2 (docs/jello6/PORT_UI6.md rows 11-14): the HUD elements (armor, inventory, potion timers, player
+# radar, text), the small info lines, look info and break ring, mini inventory, scoreboard and titles restyles.
+# Run at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+
+# Row 11: five elements, all shown.
+cmd /effect give @s minecraft:speed 600 1
+cmd /effect give @s minecraft:strength 600
+cmd /effect give @s minecraft:fire_resistance 600
+cmd /item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=120]
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate
+cmd /item replace entity @s armor.legs with minecraft:golden_leggings[minecraft:damage=90]
+cmd /item replace entity @s armor.feet with minecraft:leather_boots
+cmd /item replace entity @s inventory.0 with minecraft:cobblestone 64
+cmd /item replace entity @s inventory.4 with minecraft:diamond_sword[minecraft:damage=1400]
+cmd /item replace entity @s inventory.10 with minecraft:golden_apple 5
+cmd /item replace entity @s inventory.20 with minecraft:ender_pearl 16
+cmd /item replace entity @s inventory.26 with minecraft:oak_log 23
+fakeplayer Alex 8.5 80 12.5 180
+hud show sigma.armor
+hud show sigma.inventory
+hud show sigma.potions
+hud show sigma.radar
+hud show sigma.text
+sleep-real 2000
+clear-chat
+run 2000
+frames 2
+capture elements
+hud reset
+cmd /effect clear @s
+
+# Row 12: the info lines.
+enable Day Counter
+enable Direction
+enable Speedometer
+enable Toggle Sneak
+sleep-real 1500
+run 9000
+frames 2
+capture info_lines
+disable Day Counter
+disable Direction
+disable Speedometer
+disable Toggle Sneak
+run 6000
+
+# Row 14: mini inventory and the restyled sidebar.
+enable Mini Inventory
+enable Scoreboard Restyle
+cmd /scoreboard objectives add sw dummy {"text":"SKYWARS","color":"yellow"}
+cmd /scoreboard objectives setdisplay sidebar sw
+cmd /scoreboard players set kills sw 5
+cmd /scoreboard players display name kills sw [{"text":"Kills: "},{"text":"3","color":"green"}]
+cmd /scoreboard players set left sw 4
+cmd /scoreboard players display name left sw {"text":"Players left: 6"}
+cmd /scoreboard players set map sw 3
+cmd /scoreboard players display name map sw {"text":"Map: Siege"}
+cmd /scoreboard players set site sw 1
+cmd /scoreboard players display name site sw {"text":"play.example.net","color":"yellow"}
+sleep-real 1500
+run 9000
+frames 2
+capture mini_inventory_scoreboard
+
+# Restyled title and subtitle.
+enable Titles Restyle
+cmd /title @s times 10 400 20
+cmd /title @s subtitle {"text":"You were the last one standing"}
+cmd /title @s title {"text":"Victory"}
+sleep-real 1500
+run 1500
+frames 2
+capture titles
+cmd /title @s clear
+disable Titles Restyle
+disable Scoreboard Restyle
+disable Mini Inventory
+cmd /scoreboard objectives remove sw
+run 6000
+
+# Row 13: the look card on an ore at eye height, then the break ring on obsidian in survival.
+enable Look Info
+cmd /setblock 0 81 3 minecraft:iron_ore
+sleep-real 1500
+run 6000
+frames 2
+capture look_info
+cmd /setblock 0 81 3 minecraft:obsidian
+cmd /gamemode survival
+cmd /item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe
+sleep-real 1000
+clear-chat
+mine 0 81 3
+sleep-real 4000
+run 800
+frames 2
+capture break_ring
+mine stop
+quit

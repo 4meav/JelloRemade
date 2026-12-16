@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.atlas.hud.AtlasHudPanelScreen;
+import com.mentalfrostbyte.jello.atlas.hud.HudSettings;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
@@ -72,6 +74,8 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  *       edge arrows for the nearest ones off the map, other players (friends green), a north marker and a
  *       coordinates line under the map (the HUD editor's frame grows with it).</li>
  * </ul>
+ * Jello Atlas's MiniMap 2 ({@code jello.atlas.hud}) now draws this module with the same settings. The drawing below
+ * ({@link #onTick} and {@link #onRender2D}) is no longer subscribed to any event; it stays until it is removed.
  */
 public class MiniMap extends Module {
     private static float field23708 = 64.0F;
@@ -91,16 +95,20 @@ public class MiniMap extends Module {
     private static final float ZOOM_STEP = 0.5F;
     private static final float EDGE = 9;
 
-    private final ModeSetting shape = new ModeSetting("Shape", "Square as in 1.16, or round", 0, "Square", "Round");
+    private final ModeSetting shape = new ModeSetting("Shape", "The minimap's shape", 1, "Square", "Round");
     private final BooleanSetting rotate = new BooleanSetting("Rotate", "Turns the map with you; off keeps north up", true);
-    private final NumberSetting<Float> zoom = new NumberSetting<>("Zoom", "How close the map is", 1.0F, 1.0F, 3.0F, 0.25F);
+    private final NumberSetting<Float> zoom = new NumberSetting<>("Zoom", "How close the map is", 1.5F, 1.0F, 3.0F, 0.25F);
     private final KeybindSetting zoomIn = new KeybindSetting("Zoom in", "Zooms the map in");
     private final KeybindSetting zoomOut = new KeybindSetting("Zoom out", "Zooms the map out");
     private final BooleanSetting route = new BooleanSetting("Route", "The Baritone route and goal, with an arrow on the edge when the goal is off the map", true);
-    private final BooleanSetting waypoints = new BooleanSetting("Waypoints", "Your waypoints, with arrows on the edge for the nearest ones off the map", false);
+    private final BooleanSetting waypoints = new BooleanSetting("Waypoints", "Arrows on the edge for the nearest waypoints off the map", true);
     private final BooleanSetting players = new BooleanSetting("Players", "Other players; friends in green", false);
-    private final BooleanSetting north = new BooleanSetting("North", "Marks north on the edge", false);
+    private final BooleanSetting north = new BooleanSetting("North", "Marks north on the edge", true);
     private final BooleanSetting coordinates = new BooleanSetting("Coordinates", "Your coordinates under the map", false);
+
+    /** These settings as MiniMap 2 reads them, plus the two it adds. */
+    private final HudSettings atlas = new HudSettings(this.shape, this.rotate, this.zoom, this.route, this.waypoints,
+            this.coordinates, this.north);
 
     /** The 10x10 window's chunk images (the empty-map colour where none), rows world X, columns world Z. */
     private final ByteBuffer image = BufferUtils.createByteBuffer(this.field23715 * 16 * this.field23715 * 16 * 3);
@@ -138,7 +146,54 @@ public class MiniMap extends Module {
         this.registerSetting(this.players);
         this.registerSetting(this.north);
         this.registerSetting(this.coordinates);
+        this.atlas.added().forEach(this::registerSetting);
         HudRegistry.register(this.hudElement);
+    }
+
+    /** MiniMap 2's place this frame {x, y}, Sigma units; {@link #slotAt} is when it was reserved. */
+    private final int[] slot = new int[2];
+    private long slotAt;
+
+    /**
+     * Takes the 1.16 minimap's slot in the left module column (after TabGUI, before Coords) at its size, so MiniMap 2
+     * sits where the old map did and nothing below it moves. {@code jello.atlas.hud} draws there.
+     */
+    @EventTarget
+    @HigherPriority
+    public void onPlace(EventRender2DOffset event) {
+        if (this.isEnabled() && mc.player != null && mc.level != null && !HudState.isDebugOpen()
+                && !HudState.isHudHidden() && this.hudElement.isShown()) {
+            int height = SIZE + (this.coordinates.getCurrentValue() ? COORDS_H : 0);
+            boolean moved = this.hudElement.track(X, event.getYOffset(), SIZE, height);
+            this.slot[0] = this.hudElement.currentX();
+            this.slot[1] = this.hudElement.currentY();
+            this.slotAt = System.currentTimeMillis();
+            if (!moved) {
+                event.addOffset(height + 10);
+            }
+        }
+    }
+
+    /** Where MiniMap 2 draws {x, y} in Sigma units, or null when it has no place this frame. */
+    public int[] hudSlot() {
+        return System.currentTimeMillis() - this.slotAt < 250L ? this.slot : null;
+    }
+
+    /** The map's side in Sigma units, as in 1.16. */
+    public int hudSize() {
+        return SIZE;
+    }
+
+    public HudSettings atlas() {
+        return this.atlas;
+    }
+
+    public ModuleHudElement hudElement() {
+        return this.hudElement;
+    }
+
+    public boolean showsOtherPlayers() {
+        return this.players.getCurrentValue();
     }
 
     public static void method16503(ByteBuffer buff) {
@@ -168,20 +223,20 @@ public class MiniMap extends Module {
     /** The zoom keys (unbound by default): half a step closer or further. */
     @EventTarget
     public void onKey(EventKeyPress event) {
-        // isPressed() is a key repeat: one step per press
-        if (!this.isEnabled() || event.isPressed()) {
+        // isPressed() is a key repeat: one step per press; not while typing in a screen
+        if (!this.isEnabled() || event.isPressed() || mc.gui.screen() != null) {
             return;
         }
         int key = event.getKey();
-        float value = this.zoom.getCurrentValue();
         if (this.zoomIn.isBound() && this.zoomIn.getKey().getValue() == key) {
-            this.zoom.setCurrentValue(Math.min(this.zoom.getMax(), value + ZOOM_STEP));
+            this.atlas.zoomBy(ZOOM_STEP);
         } else if (this.zoomOut.isBound() && this.zoomOut.getKey().getValue() == key) {
-            this.zoom.setCurrentValue(Math.max(this.zoom.getMin(), value - ZOOM_STEP));
+            this.atlas.zoomBy(-ZOOM_STEP);
+        } else if (this.atlas.options.isBound() && this.atlas.options.getKey().getValue() == key) {
+            AtlasHudPanelScreen.open(null);
         }
     }
 
-    @EventTarget
     public void onTick(EventUpdate event) {
         if (this.isEnabled() && mc.player != null && mc.level != null) {
             this.field23707++;
@@ -252,8 +307,6 @@ public class MiniMap extends Module {
         }
     }
 
-    @EventTarget
-    @HigherPriority
     public void onRender2D(EventRender2DOffset event) {
         if (this.isEnabled() && mc.player != null && mc.level != null) {
             if (this.field23704 != null) {

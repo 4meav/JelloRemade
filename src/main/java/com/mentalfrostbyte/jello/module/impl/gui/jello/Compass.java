@@ -11,6 +11,9 @@ import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.ArrayList;
@@ -30,7 +33,11 @@ public class Compass extends Module {
         HudRegistry.register(this.hudElement);
     }
 
-    @EventTarget
+    public ModuleHudElement hudElement() {
+        return this.hudElement;
+    }
+
+    /** The 1.16 strip, no longer subscribed: Jello Atlas's compass strip draws for this module. */
     public void onRender(EventRender2DOffset eventRender2DOffset) {
         if (this.isEnabled() && mc.player != null) {
             if (!HudState.isHudHidden() && this.hudElement.isShown()) {
@@ -46,98 +53,68 @@ public class Compass extends Module {
                 this.hudElement.track(HudState.width() / 2 - var4 * var5, 30 + var6, var4 * var5 * 2, 60);
                 this.hudElement.pushPlacement();
 
-                float var9 = 7.0F + this.method16662(mc.player.getYRot()) - (float) var8;
+                float yaw = this.method16662(mc.player.getYRot());
+                float var9 = 7.0F + yaw - (float) var8;
                 double var10 = var9 / 15.0F * (float) var5;
-                RenderUtil.drawImage(
-                        (float) (HudState.width() / 2) - (float) (var4 * var5) * 1.5F,
-                        -40.0F,
-                        (float) (var4 * var5 * 2) * 1.5F,
-                        (float) (220 + var6),
-                        Resources.shadowPNG,
-                        RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.25F)
-                );
-                int var12 = 0;
-
-                for (int var14 : var7) {
-                    var12++;
-                    double var15 = Math.max(0.0, Math.min(((double) (var12 * var5) - var10) / (double) ((float) (var5 * var4)), 1.0));
-                    double var17 = Math.max(0.0, Math.min(2.25 - ((double) (var12 * var5) - var10) / (double) ((float) (var5 * var4)), 1.0));
-                    float var19 = (float) Math.min(var15, var17);
-                    this.method16658(HudState.width() / 2 + var12 * var5 - (int) var10 - (var4 + 1) * var5 - 2, 30 + var6, var5, var14, var19 * 0.8F);
-                }
-
+                float centre = HudState.width() / 2;
+                HudCanvas.draw(c -> this.draw(c, var7, var10, centre, var6));
                 this.hudElement.popPlacement();
             }
         }
     }
 
-    private void method16658(int var1, int var2, int var3, int var4, float var5) {
-        String var8 = var4 + "";
-        if (!var8.equals("0")) {
-            if (!var8.equals("90")) {
-                if (!var8.equals("180")) {
-                    if (!var8.equals("270")) {
-                        if (!var8.equals("45")) {
-                            if (!var8.equals("135")) {
-                                if (!var8.equals("225")) {
-                                    if (var8.equals("315")) {
-                                        var8 = "SE";
-                                    }
-                                } else {
-                                    var8 = "NE";
-                                }
-                            } else {
-                                var8 = "NW";
-                            }
-                        } else {
-                            var8 = "SW";
-                        }
-                    } else {
-                        var8 = "E";
-                    }
-                } else {
-                    var8 = "N";
-                }
-            } else {
-                var8 = "W";
-            }
+    /** The strip. The labels sit in the same places in both styles; only what is behind them differs. */
+    private void draw(Ui6Canvas c, List<Integer> headings, double scroll, float centre, int debugShift) {
+        int var4 = 5;
+        int var5 = 60;
+        if (HudLook.six()) {
+            HudLook.card(c, centre - var4 * var5, 30 + debugShift + 4, var4 * var5 * 2, 62.0F);
         } else {
-            var8 = "S";
+            HudLook.image(c, "assets/sigma/gui/alt/shadow.png", centre - (float) (var4 * var5) * 1.5F, -40.0F,
+                    (float) (var4 * var5 * 2) * 1.5F, (float) (220 + debugShift), HudLook.alpha(0xFEFEFE, 0.25F));
         }
 
+        int var12 = 0;
+        for (int var14 : headings) {
+            var12++;
+            double var15 = Math.max(0.0, Math.min(((double) (var12 * var5) - scroll) / (double) ((float) (var5 * var4)), 1.0));
+            double var17 = Math.max(0.0, Math.min(2.25 - ((double) (var12 * var5) - scroll) / (double) ((float) (var5 * var4)), 1.0));
+            float var19 = (float) Math.min(var15, var17);
+            float x = centre + var12 * var5 - (int) scroll - (var4 + 1) * var5 - 2;
+            this.method16658(c, x, 30 + debugShift, var5, var14, var19 * 0.8F);
+        }
+    }
+
+    /** The label of a heading on the strip: a compass point at the eighths, otherwise the number (0 is south). */
+    private static String direction(int heading) {
+        return switch (heading) {
+            case 0 -> "S";
+            case 45 -> "SW";
+            case 90 -> "W";
+            case 135 -> "NW";
+            case 180 -> "N";
+            case 225 -> "NE";
+            case 270 -> "E";
+            case 315 -> "SE";
+            default -> Integer.toString(heading);
+        };
+    }
+
+    private void method16658(Ui6Canvas c, float var1, int var2, int var3, int var4, float var5) {
+        String var8 = direction(var4);
+        // labels fade less over the Jello 6 glass, which is darker than the sky
+        float alpha = HudLook.six() ? Math.min(1.0F, var5 * 1.2F) : var5;
+        int color = HudLook.alpha(HudLook.six() ? 0xFFFFFF : 0xFEFEFE, alpha);
+        float middle = var1 + var3 / 2.0F;
         if (!var8.matches(".*\\d+.*")) {
             if (var8.length() != 1) {
-                RenderUtil.drawString(
-                        ResourceRegistry.JelloLightFont25,
-                        (float) (var1 + (var3 - ResourceRegistry.JelloLightFont25.getWidth(var8)) / 2),
-                        (float) (var2 + 20),
-                        var8,
-                        RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var5)
-                );
+                c.text(HudLook.text(), var8, middle, var2 + 20, 25, color, Ui6Canvas.Align.CENTER);
             } else {
-                RenderUtil.drawString(
-                        ResourceRegistry.JelloMediumFont40,
-                        (float) (var1 + (var3 - ResourceRegistry.JelloMediumFont40.getWidth(var8)) / 2),
-                        (float) (var2 + 10),
-                        var8,
-                        RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var5)
-                );
+                c.text(HudLook.strong(), var8, middle, var2 + 10, 40, color, Ui6Canvas.Align.CENTER);
             }
         } else {
-            RenderUtil.drawRoundedRect(
-                    (float) (var1 + var3 / 2 - 1),
-                    (float) (var2 + 28),
-                    (float) (var1 + var3 / 2 + 1),
-                    (float) (var2 + 38),
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var5 * 0.5F)
-            );
-            RenderUtil.drawString(
-                    ResourceRegistry.JelloLightFont18,
-                    (float) (var1 + (var3 - ResourceRegistry.JelloLightFont18.getWidth(var8)) / 2),
-                    (float) (var2 + 40),
-                    var8,
-                    RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var5)
-            );
+            c.rect(middle - 1.0F, var2 + 28, 2.0F, 10.0F, HudLook.alpha(color, alpha * 0.5F));
+            c.text(HudLook.text(), var8, middle, var2 + 40, 18, color, Ui6Canvas.Align.CENTER);
         }
     }
 

@@ -645,6 +645,8 @@ public final class CaptureRunner {
                         mc.gui.setScreen(u[1].equals("open") ? new com.mentalfrostbyte.jello.ui6.dev.Ui6SampleScreen() : null);
                     }
                     case "scale" -> com.mentalfrostbyte.jello.ui6.Ui6Scale.setOverride(Float.parseFloat(u[1]));
+                    case "minimap" -> com.mentalfrostbyte.jello.atlas.hud.AtlasHudPanelScreen.open(null);
+                    case "atlas-go" -> com.mentalfrostbyte.jello.atlas.hud.AtlasHudEntry.devGo(u[1]);
                     case "gallery" -> {
                         gallery = null;
                         if (u[1].equals("close")) {
@@ -696,7 +698,12 @@ public final class CaptureRunner {
                 pc = lines.size();
                 return false;
             }
-            default -> throw new UnsupportedOperationException(cmd + " is not supported in the new client yet");
+            default -> {
+                if (!PortCommands.execute(cmd, arg)) {
+                    throw new UnsupportedOperationException(cmd + " is not supported in the new client yet");
+                }
+                return false;
+            }
         }
     }
 

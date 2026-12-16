@@ -46,6 +46,8 @@ public final class SigmaFrame {
     public static float scaleFactorOverride = -1.0F;
 
     private static int depth;
+    /** The running pass's extractor, for UI 6 drawing inside it. */
+    private static GuiGraphicsExtractor extractor;
 
     private SigmaFrame() {
     }
@@ -57,7 +59,28 @@ public final class SigmaFrame {
      *                   behind (enabled, GREATER 0.1); false for screens
      */
     public static void begin(GuiGraphicsExtractor graphics, boolean hudContext) {
+        extractor = graphics;
         begin(graphics.guiRenderState, hudContext);
+    }
+
+    /** The extractor of the running pass, or null outside one. UI 6 draws into it, after {@link #flush()}. */
+    public static GuiGraphicsExtractor graphics() {
+        return depth > 0 ? extractor : null;
+    }
+
+    /** Submits what the pass has drawn so far, so later submissions through {@link #graphics()} land on top. */
+    public static void flush() {
+        if (depth > 0) {
+            GlState.flushBatch();
+        }
+    }
+
+    /** The pass's current transform over the frame's own, for 2D: {@code {scaleX, scaleY, shiftX, shiftY}}, Sigma units. */
+    public static float[] transform() {
+        float[] m = new float[16];
+        GL11.glGetFloatv(GL11.GL_MODELVIEW_MATRIX, m);
+        float base = scaleFactor / Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+        return new float[]{m[0] / base, m[5] / base, m[12] / base, m[13] / base};
     }
 
     public static void begin(GuiRenderState renderState, boolean hudContext) {
@@ -87,6 +110,7 @@ public final class SigmaFrame {
 
         if (--depth == 0) {
             GlState.endFrame();
+            extractor = null;
         } else {
             GlState.flushBatch();
         }

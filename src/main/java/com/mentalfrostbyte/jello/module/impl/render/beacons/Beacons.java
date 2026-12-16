@@ -88,10 +88,8 @@ public class Beacons extends Module {
         this.registerSetting(new BooleanSetting("Edge arrows", "Off-screen waypoints get an arrow at the screen edge", false));
         this.registerSetting(this.hiddenSetting = new StringListSetting("Hidden beams", "Beams you hid; remove a row to show it again"));
         this.hiddenSetting.addObserver(changed -> this.hiddenDirty = true);
-        if (!worldPassRegistered) {
-            worldPassRegistered = true;
-            UxRender.onWorldPass(Beacons::drawWorld);
-        }
+        // Jello Atlas's markers (jello.atlas.hud) draw the beacons from this module's options, so drawWorld and
+        // onRender2D below are not hooked up; they stay until they are removed.
     }
 
     @Override
@@ -188,7 +186,6 @@ public class Beacons extends Module {
         }
     }
 
-    @EventTarget
     public void onRender2D(EventRender2DCustom event) {
         // the HUD keeps drawing under open screens; tags and edge arrows would show through see-through panels (Jello Maps)
         if (this.isEnabled() && (mc.gui.screen() == null || mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) {
@@ -319,6 +316,11 @@ public class Beacons extends Module {
                 break;
             }
         }
+    }
+
+    /** "Hide beam" from the Atlas look card. */
+    public void hideBeam(Waypoint waypoint) {
+        this.hide(waypoint);
     }
 
     // ---- for the dev harness ----

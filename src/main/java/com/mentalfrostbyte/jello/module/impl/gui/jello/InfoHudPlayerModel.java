@@ -1,17 +1,18 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.compat.gl.GuiBridge;
-import com.mentalfrostbyte.compat.gl.RenderSystem116;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.editor.HudEditorScreen;
-import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
+import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.screens.Screen;
@@ -30,9 +31,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Quaternionf;
-import org.newdawn.slick.TrueTypeFont;
-import org.newdawn.slick.opengl.Texture;
-import org.newdawn.slick.util.BufferedImageUtil;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -67,8 +65,8 @@ import java.util.Set;
  *       {@value #FADED} while a screen other than the HUD editor is open (the model through {@code GuiEntityAlphaPip}).
  *       Effect names longer than the inner side overflow towards the screen centre.</li>
  * </ul>
- * Information only (Legit-safe): nothing is sent or changed. Every GL flag the element (or a 1.16 helper it calls)
- * changes is put back after it draws ({@link GlSnapshot}).
+ * Information only (Legit-safe): nothing is sent or changed. Drawn on UI 6 (the model itself goes
+ * through the vanilla entity renderer, between the two UI 6 layers), following the style switch.
  */
 public final class InfoHudPlayerModel implements SigmaHudElement {
     public static final String ID = "sigma.infohud.player";
@@ -108,7 +106,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
     private static final int MAX_PARTICLE_EFFECTS = 4;
 
     private final InfoHUD module;
-    private final Map<Identifier, Texture> icons = new HashMap<>();
+    private final Map<Identifier, Ui6Texture> icons = new HashMap<>();
     private final Set<Identifier> missingIcons = new HashSet<>();
     private float referenceYaw = Float.NaN;
     private float opacity = 1.0F;
@@ -179,61 +177,30 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
         boolean flipped = screenX + WIDTH / 2 > HudState.width() / 2;
         float centerX = flipped ? WIDTH - MODEL_X : MODEL_X;
 
-        GlSnapshot saved = GlSnapshot.take();
         EntityRenderState state = mc.getEntityRenderDispatcher().getRenderer(player).createRenderState(player, partialTicks);
         Placement placement = this.pose(state, centerX, dt);
         List<MobEffectInstance> effects = shownEffects(player);
         // Seconds, wrapped every ~2.8 hours: the raw epoch millis would leave a float no fractional part.
         double time = SigmaClock.millis() % 10_000_000L / 1000.0;
 
-        this.drawShadow(centerX, placement.horizontal());
-        this.drawParticles(effects, placement, time, false);
-        GuiBridge.drawEntityState(placement.originX(), placement.originY(), SCALE, state, 2.2F, new Quaternionf(), this.opacity);
-        this.drawParticles(effects, placement, time, true);
-        if (this.module.getBooleanValueFromSettingName("Show Armor")) {
-            this.drawArmorBars(player, centerX, flipped, placement.crouching());
-        }
-        this.drawEffectList(effects, centerX, flipped);
-        if (placement.crouching()) {
-            this.drawSneakingChip(centerX);
-        }
-        saved.restore();
-    }
-
-    /**
-     * The compat GL state the element and the 1.16 {@code RenderUtil} helpers change (they set blend, texture, cull and
-     * the blend factors and leave blend off), so the next HUD element starts from what this one found.
-     */
-    private record GlSnapshot(boolean blend, boolean texture, boolean cull, boolean alphaTest, boolean depthTest,
-                              int shadeModel, int srcRgb, int dstRgb, int srcAlpha, int dstAlpha, float[] color) {
-        static GlSnapshot take() {
-            float[] color = new float[4];
-            GL11.glGetFloatv(GL11.GL_CURRENT_COLOR, color);
-            return new GlSnapshot(GL11.glIsEnabled(GL11.GL_BLEND), GL11.glIsEnabled(GL11.GL_TEXTURE_2D),
-                    GL11.glIsEnabled(GL11.GL_CULL_FACE), GL11.glIsEnabled(GL11.GL_ALPHA_TEST),
-                    GL11.glIsEnabled(GL11.GL_DEPTH_TEST), GL11.glGetInteger(GL11.GL_SHADE_MODEL),
-                    GL11.glGetInteger(GL11.GL_BLEND_SRC_RGB), GL11.glGetInteger(GL11.GL_BLEND_DST_RGB),
-                    GL11.glGetInteger(GL11.GL_BLEND_SRC_ALPHA), GL11.glGetInteger(GL11.GL_BLEND_DST_ALPHA), color);
-        }
-
-        void restore() {
-            set(GL11.GL_BLEND, this.blend);
-            set(GL11.GL_TEXTURE_2D, this.texture);
-            set(GL11.GL_CULL_FACE, this.cull);
-            set(GL11.GL_ALPHA_TEST, this.alphaTest);
-            set(GL11.GL_DEPTH_TEST, this.depthTest);
-            GL11.glShadeModel(this.shadeModel);
-            RenderSystem116.blendFuncSeparate(this.srcRgb, this.dstRgb, this.srcAlpha, this.dstAlpha);
-            GL11.glColor4f(this.color[0], this.color[1], this.color[2], this.color[3]);
-        }
-
-        private static void set(int cap, boolean on) {
-            if (on) {
-                GL11.glEnable(cap);
-            } else {
-                GL11.glDisable(cap);
+        HudCanvas.draw(c -> {
+            c.opacity(this.opacity);
+            this.drawShadow(c, centerX, placement.horizontal());
+            this.drawParticles(c, effects, placement, time, false);
+        });
+        GuiBridge.drawEntityState(placement.originX(), placement.originY(), SCALE, state, 2.2F, new Quaternionf(),
+                this.opacity);
+        HudCanvas.draw(c -> {
+            c.opacity(this.opacity);
+            this.drawParticles(c, effects, placement, time, true);
+            if (this.module.getBooleanValueFromSettingName("Show Armor")) {
+                this.drawArmorBars(c, player, centerX, flipped, placement.crouching());
             }
-        }
+            this.drawEffectList(c, effects, centerX, flipped);
+            if (placement.crouching()) {
+                this.drawSneakingChip(c, centerX);
+            }
+        });
     }
 
     // -------------------------------------------------------------------------------------------------------------
@@ -314,20 +281,20 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
         }
     }
 
-    private void drawShadow(float centerX, float horizontal) {
+    private void drawShadow(Ui6Canvas c, float centerX, float horizontal) {
         // Wider than the feet, so it shows around them: about 15% darker beside the boots, fading out by 80 units.
         float y = FLOOR_Y + 4.0F;
-        beginShapes();
-        ellipse(centerX, y, 80.0F + 48.0F * horizontal, 18.0F, this.faded(0x6B000000), this.faded(0x00000000));
-        ellipse(centerX, y, 50.0F + 32.0F * horizontal, 10.0F, this.faded(0x4D000000), this.faded(0x00000000));
-        endShapes();
+        float wide = 80.0F + 48.0F * horizontal;
+        float narrow = 50.0F + 32.0F * horizontal;
+        c.glow(centerX - wide * 0.8F, y - 8.0F, wide * 1.6F, 16.0F, 8.0F, 16.0F, 0x60000000);
+        c.glow(centerX - narrow * 0.85F, y - 6.0F, narrow * 1.7F, 12.0F, 6.0F, 8.0F, 0x40000000);
     }
 
     // -------------------------------------------------------------------------------------------------------------
     // Armour
 
-    private void drawArmorBars(LocalPlayer player, float centerX, boolean flipped, boolean crouching) {
-        TrueTypeFont font = ResourceRegistry.JelloLightFont18;
+    private void drawArmorBars(Ui6Canvas c, LocalPlayer player, float centerX, boolean flipped, boolean crouching) {
+        Ui6Font font = HudLook.text();
         float barX = flipped ? centerX + BAR_OFFSET : centerX - BAR_OFFSET - BAR_WIDTH;
         for (int i = 0; i < ARMOR_SLOTS.length; i++) {
             ItemStack stack = player.getItemBySlot(ARMOR_SLOTS[i]);
@@ -343,17 +310,18 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
             float fillTop = bottom - (bottom - top) * fraction;
 
             // A faint dark edge keeps the white bar readable on snow, sand or sky.
-            RenderUtil.drawRect(barX - 1.0F, top - 1.0F, barX + BAR_WIDTH + 1.0F, bottom + 1.0F, this.faded(0x24000000));
-            RenderUtil.drawRect(barX, top, barX + BAR_WIDTH, bottom, this.faded(0x40FFFFFF));
+            c.rect(barX - 1.0F, top - 1.0F, BAR_WIDTH + 2.0F, bottom - top + 2.0F, 0x24000000);
+            c.rect(barX, top, BAR_WIDTH, bottom - top, 0x40FFFFFF);
             if (fraction > 0.0F) {
                 // At least a dot, so a nearly broken piece still shows its colour.
-                RenderUtil.drawRect(barX, Math.min(fillTop, bottom - 2.0F), barX + BAR_WIDTH, bottom, this.faded(color));
+                float fill = Math.min(fillTop, bottom - 2.0F);
+                c.rect(barX, fill, BAR_WIDTH, bottom - fill, color);
             }
 
             String percent = Math.round(fraction * 100.0F) + "%";
-            float textY = (top + bottom) / 2.0F - font.getHeight() / 2.0F;
-            float textX = flipped ? barX + BAR_WIDTH + BAR_TEXT_GAP : barX - BAR_TEXT_GAP - font.getWidth(percent);
-            this.shadowedString(font, textX, textY, percent, color);
+            float textY = (top + bottom) / 2.0F - font.lineHeight(18, HudLook.unit()) / 2.0F;
+            float textX = flipped ? barX + BAR_WIDTH + BAR_TEXT_GAP : barX - BAR_TEXT_GAP - font.width(percent, 18, HudLook.unit());
+            this.shadowedString(c, font, 18, textX, textY, percent, color);
         }
     }
 
@@ -377,14 +345,13 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
      * 35% as they vanish at the shoulders. Those on the far side of the spiral are drawn behind the model. Deterministic in time, so the motion does not depend on the
      * frame rate.
      */
-    private void drawParticles(List<MobEffectInstance> effects, Placement placement, double time, boolean front) {
+    private void drawParticles(Ui6Canvas c, List<MobEffectInstance> effects, Placement placement, double time, boolean front) {
         if (effects.isEmpty()) {
             return;
         }
 
         float column = (1.6F - 0.9F * placement.horizontal()) * SCALE;
         float bottom = FLOOR_Y - 6.0F;
-        beginShapes();
         int count = Math.min(effects.size(), MAX_PARTICLE_EFFECTS);
         for (int e = 0; e < count; e++) {
             int rgb = effects.get(e).getEffect().value().getColor() & 0xFFFFFF;
@@ -406,20 +373,18 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
                 float peak = 0.7F + 0.2F * hash(seed, 7);
                 float alpha = 0.35F + (peak - 0.35F) * envelope;
                 float size = (2.25F + 0.75F * hash(seed, 6)) * (0.85F + 0.15F * envelope);
-                diamond(x, y, size * 2.4F, this.faded(Math.round(alpha * 0.3F * 255.0F) << 24 | shade));
-                diamond(x, y, size, this.faded(Math.round(alpha * 255.0F) << 24 | rgb));
+                diamond(c, x, y, size * 2.4F, Math.round(alpha * 0.3F * 255.0F) << 24 | shade);
+                diamond(c, x, y, size, Math.round(alpha * 255.0F) << 24 | rgb);
             }
         }
-        endShapes();
     }
 
-    private void drawEffectList(List<MobEffectInstance> effects, float centerX, boolean flipped) {
+    private void drawEffectList(Ui6Canvas c, List<MobEffectInstance> effects, float centerX, boolean flipped) {
         if (effects.isEmpty()) {
             return;
         }
 
-        TrueTypeFont nameFont = ResourceRegistry.JelloLightFont20;
-        TrueTypeFont timeFont = ResourceRegistry.JelloLightFont18;
+        Ui6Font font = HudLook.text();
         float iconX = flipped ? centerX - LIST_OFFSET : centerX + LIST_OFFSET;
         int rows = Math.min(effects.size(), MAX_ROWS);
         for (int row = 0; row < rows; row++) {
@@ -428,42 +393,41 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
             float iconY = rowY + 19.0F;
 
             int rgb = effect.getEffect().value().getColor() & 0xFFFFFF;
-            beginShapes();
-            ellipse(iconX, iconY, ICON_RADIUS, ICON_RADIUS, this.faded(0x99000000 | rgb), this.faded(0x99000000 | rgb));
-            endShapes();
-            Texture icon = this.icon(effect);
+            c.circle(iconX, iconY, ICON_RADIUS, 0x99000000 | rgb);
+            Ui6Texture icon = this.icon(effect);
             if (icon != null) {
-                RenderUtil.drawImage(iconX - ICON_SIZE / 2.0F, iconY - ICON_SIZE / 2.0F, ICON_SIZE, ICON_SIZE, icon, this.faded(0xFFFFFFFF));
+                c.image(icon, iconX - ICON_SIZE / 2.0F, iconY - ICON_SIZE / 2.0F, ICON_SIZE, ICON_SIZE, 0.0F,
+                        Ui6Canvas.Fit.STRETCH, 0xFFFFFFFF);
             }
 
             String name = effectName(effect);
             String time = effect.isInfiniteDuration() ? "" : formatTicks(effect.getDuration());
             float textX = flipped ? iconX - ICON_RADIUS - 8.0F : iconX + ICON_RADIUS + 8.0F;
-            this.shadowedString(nameFont, flipped ? textX - nameFont.getWidth(name) : textX, rowY, name, 0xFFFFFFFF);
+            this.shadowedString(c, font, 20, flipped ? textX - font.width(name, 20, HudLook.unit()) : textX, rowY, name, 0xFFFFFFFF);
             if (!time.isEmpty()) {
-                this.shadowedString(timeFont, flipped ? textX - timeFont.getWidth(time) : textX, rowY + 20.0F, time, 0xBFFFFFFF);
+                this.shadowedString(c, font, 18, flipped ? textX - font.width(time, 18, HudLook.unit()) : textX, rowY + 20.0F, time, 0xBFFFFFFF);
             }
         }
 
         if (effects.size() > MAX_ROWS) {
             String more = "+" + (effects.size() - MAX_ROWS);
             float y = LIST_TOP + MAX_ROWS * ROW_HEIGHT + 2.0F;
-            this.shadowedString(timeFont, iconX - timeFont.getWidth(more) / 2.0F, y, more, 0xBFFFFFFF);
+            this.shadowedString(c, font, 18, iconX - font.width(more, 18, HudLook.unit()) / 2.0F, y, more, 0xBFFFFFFF);
         }
     }
 
     /** Text with a soft drop shadow (two faint offset copies), so light text reads on sand, snow or sky. */
-    private void shadowedString(TrueTypeFont font, float x, float y, String text, int argb) {
+    private void shadowedString(Ui6Canvas c, Ui6Font font, float size, float x, float y, String text, int argb) {
         int alpha = argb >>> 24;
-        RenderUtil.drawString(font, x + 1.5F, y + 2.0F, text, this.faded(Math.round(alpha * 0.18F) << 24));
-        RenderUtil.drawString(font, x + 1.0F, y + 1.0F, text, this.faded(Math.round(alpha * 0.42F) << 24));
-        RenderUtil.drawString(font, x, y, text, this.faded(argb));
+        c.text(font, text, x + 1.5F, y + 2.0F, size, Math.round(alpha * 0.18F) << 24);
+        c.text(font, text, x + 1.0F, y + 1.0F, size, Math.round(alpha * 0.42F) << 24);
+        c.text(font, text, x, y, size, argb);
     }
 
     /** The effect's vanilla icon ({@code textures/mob_effect/...}) as a texture, or null if it has none. */
-    private Texture icon(MobEffectInstance effect) {
+    private Ui6Texture icon(MobEffectInstance effect) {
         Identifier sprite = Hud.getMobEffectSprite(effect.getEffect());
-        Texture texture = this.icons.get(sprite);
+        Ui6Texture texture = this.icons.get(sprite);
         if (texture != null || this.missingIcons.contains(sprite)) {
             return texture;
         }
@@ -475,7 +439,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
                 try (InputStream in = resource.get().open()) {
                     BufferedImage image = ImageIO.read(in);
                     if (image != null) {
-                        texture = BufferedImageUtil.getTexture("effect_" + sprite.getPath(), image);
+                        texture = Ui6Texture.of("effect_" + sprite.getPath(), image);
                     }
                 }
             }
@@ -512,117 +476,25 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
     // -------------------------------------------------------------------------------------------------------------
     // Sneaking chip
 
-    private void drawSneakingChip(float centerX) {
-        TrueTypeFont font = ResourceRegistry.JelloLightFont18;
+    private void drawSneakingChip(Ui6Canvas c, float centerX) {
+        Ui6Font font = HudLook.text();
         String text = "Sneaking";
-        float width = font.getWidth(text) + 26.0F;
+        float width = font.width(text, 18, HudLook.unit()) + 26.0F;
         float height = 26.0F;
         float x = centerX - width / 2.0F;
         float y = FLOOR_Y + 24.0F;
-        beginShapes();
-        roundedRect(x, y, width, height, height / 2.0F, this.faded(0x8C0E1116));
-        roundedOutline(x, y, width, height, height / 2.0F, this.faded(0x40FFFFFF));
-        endShapes();
-        RenderUtil.drawString(font, centerX - font.getWidth(text) / 2.0F, y + (height - font.getHeight()) / 2.0F, text, this.faded(0xF2FFFFFF));
-    }
-
-    // -------------------------------------------------------------------------------------------------------------
-    // Drawing helpers (compat GL, colours per vertex). The HUD keeps 1.16's back-face culling (front = counter-clockwise
-    // on screen, y down), so every fan below winds counter-clockwise.
-
-    private int faded(int argb) {
-        int alpha = Math.round((argb >>> 24) * this.opacity);
-        return alpha << 24 | argb & 0xFFFFFF;
-    }
-
-    /**
-     * Shapes are blended, untextured and smooth-shaded (the HUD runs flat, which would paint a gradient fan its rim
-     * colour); {@link #endShapes} goes back to textured, flat drawing for the text, and {@link GlSnapshot} restores the
-     * rest after the element.
-     */
-    private static void beginShapes() {
-        GL11.glShadeModel(GL11.GL_SMOOTH);
-        RenderSystem116.enableBlend();
-        RenderSystem116.disableTexture();
-        RenderSystem116.blendFuncSeparate(770, 771, 1, 0);
-    }
-
-    private static void endShapes() {
-        GL11.glShadeModel(GL11.GL_FLAT);
-        RenderSystem116.enableTexture();
-        RenderSystem116.disableBlend();
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-    }
-
-    private static void color(int argb) {
-        GL11.glColor4f((argb >> 16 & 0xFF) / 255.0F, (argb >> 8 & 0xFF) / 255.0F, (argb & 0xFF) / 255.0F, (argb >>> 24) / 255.0F);
-    }
-
-    /** A filled ellipse, {@code center} colour in the middle fading to {@code edge} at the rim. */
-    private static void ellipse(float x, float y, float rx, float ry, int center, int edge) {
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        color(center);
-        GL11.glVertex2f(x, y);
-        color(edge);
-        int segments = 40;
-        for (int i = segments; i >= 0; i--) {
-            double a = Math.PI * 2.0 * i / segments;
-            GL11.glVertex2f(x + rx * (float) Math.cos(a), y + ry * (float) Math.sin(a));
+        if (HudLook.six()) {
+            HudLook.card(c, x, y, width, height);
+        } else {
+            c.roundRect(x, y, width, height, height / 2.0F, 0x8C0E1116, 1.0F, 0x40FFFFFF);
         }
-        GL11.glEnd();
+        c.text(font, text, centerX - font.width(text, 18, HudLook.unit()) / 2.0F, y + (height - font.lineHeight(18, HudLook.unit())) / 2.0F, 18, 0xF2FFFFFF);
     }
 
-    private static void diamond(float x, float y, float r, int argb) {
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        color(argb);
-        GL11.glVertex2f(x, y - r);
-        GL11.glVertex2f(x - r, y);
-        GL11.glVertex2f(x, y + r);
-        GL11.glVertex2f(x + r, y);
-        GL11.glEnd();
-    }
-
-    /** The outline of a rounded rectangle, clockwise, {@code inset} inside its edge. */
-    private static float[] roundedPath(float x, float y, float w, float h, float r, float inset) {
-        int perCorner = 8;
-        float[] points = new float[(perCorner + 1) * 4 * 2];
-        float rr = Math.max(0.0F, r - inset);
-        float[][] centers = {{x + w - r, y + r}, {x + w - r, y + h - r}, {x + r, y + h - r}, {x + r, y + r}};
-        int n = 0;
-        for (int c = 0; c < 4; c++) {
-            double start = -Math.PI / 2.0 + c * Math.PI / 2.0;
-            for (int i = 0; i <= perCorner; i++) {
-                double a = start + Math.PI / 2.0 * i / perCorner;
-                points[n++] = centers[c][0] + rr * (float) Math.cos(a);
-                points[n++] = centers[c][1] + rr * (float) Math.sin(a);
-            }
-        }
-        return points;
-    }
-
-    private static void roundedRect(float x, float y, float w, float h, float r, int argb) {
-        float[] path = roundedPath(x, y, w, h, r, 0.0F);
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        color(argb);
-        GL11.glVertex2f(x + w / 2.0F, y + h / 2.0F);
-        for (int i = path.length / 2; i >= 0; i--) {
-            int j = i % (path.length / 2);
-            GL11.glVertex2f(path[j * 2], path[j * 2 + 1]);
-        }
-        GL11.glEnd();
-    }
-
-    private static void roundedOutline(float x, float y, float w, float h, float r, int argb) {
-        float[] outer = roundedPath(x, y, w, h, r, 0.0F);
-        float[] inner = roundedPath(x, y, w, h, r, 1.0F);
-        GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-        color(argb);
-        for (int i = 0; i <= outer.length / 2; i++) {
-            int j = i % (outer.length / 2);
-            GL11.glVertex2f(outer[j * 2], outer[j * 2 + 1]);
-            GL11.glVertex2f(inner[j * 2], inner[j * 2 + 1]);
-        }
-        GL11.glEnd();
+    /** A four-point particle. */
+    private static void diamond(Ui6Canvas c, float x, float y, float r, int argb) {
+        c.triangle(x, y - r, x - r, y, x + r, y, 0.0F, argb);
+        c.triangle(x - r, y, x, y + r, x + r, y, 0.0F, argb);
     }
 
     /** A fixed pseudo-random value in [0, 1) per seed and channel. */
