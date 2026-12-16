@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * The profile switcher at the top right of the ClickGUI: a white pill, "Profile  Mining", with a chevron, that opens
@@ -179,7 +180,7 @@ public class ProfileSwitcher extends CustomGuiScreen {
 
     private float contentWidth() {
         String name = this.shownProfile();
-        float width = 16 + UxRender.width(UxRender.LIGHT14, LABEL) + 6 + UxRender.width(UxRender.LIGHT18, name == null ? "" : name) + 12 + 12 + 14;
+        float width = 16 + width(UxRender.LIGHT14, LABEL) + 6 + width(UxRender.LIGHT18, name == null ? "" : name) + 12 + 12 + 14;
         return Math.max(130, Math.min(300, width));
     }
 
@@ -187,9 +188,9 @@ public class ProfileSwitcher extends CustomGuiScreen {
         float names = 0;
         float keys = 0;
         for (Row row : this.rows) {
-            names = Math.max(names, UxRender.width(UxRender.LIGHT18, row.name()));
+            names = Math.max(names, width(UxRender.LIGHT18, row.name()));
             if (row.key() != null) {
-                keys = Math.max(keys, UxRender.width(UxRender.LIGHT14, row.key()) + 20);
+                keys = Math.max(keys, width(UxRender.LIGHT14, row.key()) + 20);
             }
         }
         return Math.max(190, Math.min(340, 40 + names + keys + 18));
@@ -383,8 +384,8 @@ public class ProfileSwitcher extends CustomGuiScreen {
         float w = this.pillW;
         float r = PILL_H / 2.0F;
         float hover = Math.max(0, Math.min(1, Math.max(this.pillHover.get(), this.presence.get01())));
-        UxRender.shadow(x, y, w, PILL_H, r, 16, 4, (0.12F + 0.06F * hover) * a);
-        UxRender.round(x, y, w, PILL_H, r, alpha(UxRender.mix(UxRender.WHITE, UxRender.ACCENT, 0.035F * hover), a));
+        GuiUx.dropShadow(x, y, w, PILL_H, r, 16, 4, (0.12F + 0.06F * hover) * a);
+        GuiUx.round(x, y, w, PILL_H, r, alpha(UxRender.mix(UxRender.WHITE, accent(), 0.035F * hover), a));
 
         float chevronX = x + w - 18;
         UxRender.clip(x, y, w - 30, PILL_H);
@@ -394,10 +395,10 @@ public class ProfileSwitcher extends CustomGuiScreen {
         float y18 = y + (PILL_H - h18) / 2.0F + 1;
         // Same baseline for both sizes (the Jello fonts' descent is about a fifth of their height).
         float y14 = y18 + (h18 - h14) * 0.8F;
-        UxRender.text(UxRender.LIGHT14, tx, y14, LABEL, alpha(UxRender.TEXT, 0.45F * a));
-        tx += UxRender.width(UxRender.LIGHT14, LABEL) + 6;
+        text(UxRender.LIGHT14, tx, y14, LABEL, alpha(UxRender.TEXT, 0.45F * a));
+        tx += width(UxRender.LIGHT14, LABEL) + 6;
         String name = this.shownProfile();
-        UxRender.textFit(UxRender.LIGHT18, tx, y18, name == null ? "" : name, (int) (chevronX - 12 - tx), alpha(UxRender.TEXT, 0.85F * a));
+        fitted(UxRender.LIGHT18, tx, y18, name == null ? "" : name, chevronX - 12 - tx, alpha(UxRender.TEXT, 0.85F * a));
         UxRender.unclip();
 
         this.drawChevron(chevronX, y + PILL_H / 2.0F, 180.0F * this.presence.get(), alpha(UxRender.TEXT, (0.45F + 0.2F * hover) * a));
@@ -414,7 +415,7 @@ public class ProfileSwitcher extends CustomGuiScreen {
             points[i] = cx + shape[i] * cos - shape[i + 1] * sin;
             points[i + 1] = cy + shape[i] * sin + shape[i + 1] * cos;
         }
-        UxRender.polyline(points, 1.6F, color);
+        GuiUx.polyline(points, 1.6F, color);
     }
 
     private void drawList(float p, float a) {
@@ -425,28 +426,29 @@ public class ProfileSwitcher extends CustomGuiScreen {
         float h = this.listH;
         // Grows out of the pill's corner like the other Jello popovers: scale from the top right with the spring.
         float scale = 0.9F + 0.1F * p;
+        float radius = GuiUx.six() ? GuiUx.radius("menu") : 12.0F;
         float originX = this.pillX + this.pillW;
         GL11.glPushMatrix();
         GL11.glTranslatef(originX, y, 0);
         GL11.glScalef(scale, scale, 1);
         GL11.glTranslatef(-originX, -y, 0);
 
-        UxRender.shadow(x, y, w, h, 12, 22, 6, 0.14F * fade);
-        UxRender.round(x, y, w, h, 12, alpha(UxRender.WHITE, fade));
-        UxRender.text(UxRender.LIGHT14, x + 16, y + (HEADER_H - UxRender.height(UxRender.LIGHT14)) / 2.0F + 1, "Profiles", alpha(UxRender.TEXT, 0.45F * fade));
+        GuiUx.dropShadow(x, y, w, h, radius, 22, 6, 0.14F * fade);
+        GuiUx.round(x, y, w, h, radius, alpha(GuiUx.six() ? GuiUx.palette().surface() : UxRender.WHITE, fade));
+        text(UxRender.LIGHT14, x + 16, y + (HEADER_H - UxRender.height(UxRender.LIGHT14)) / 2.0F + 1, "Profiles", alpha(UxRender.TEXT, 0.45F * fade));
         if (this.rows.size() > this.visibleRows) {
             String more = "Scroll for " + (this.rows.size() - this.visibleRows) + " more";
-            UxRender.text(UxRender.LIGHT14, x + w - 16 - UxRender.width(UxRender.LIGHT14, more), y + (HEADER_H - UxRender.height(UxRender.LIGHT14)) / 2.0F + 1,
+            text(UxRender.LIGHT14, x + w - 16 - width(UxRender.LIGHT14, more), y + (HEADER_H - UxRender.height(UxRender.LIGHT14)) / 2.0F + 1,
                     more, alpha(UxRender.TEXT, 0.3F * fade));
         }
-        UxRender.hairline(x + 12, y + HEADER_H - 1, w - 24, alpha(UxRender.TEXT, 0.08F * fade));
+        GuiUx.hairline(x + 12, y + HEADER_H - 1, w - 24, alpha(UxRender.TEXT, 0.08F * fade));
 
         float rowsTop = y + HEADER_H;
         UxRender.clip(x, rowsTop, w, this.visibleRows * ROW_H);
         float hover = this.rowHover.get01();
         if (hover > 0.01F) {
             float hy = rowsTop + this.hoverIndex.get() * ROW_H - this.scroll;
-            UxRender.round(x + PAD, hy + 2, w - 2 * PAD, ROW_H - 4, 8, alpha(UxRender.ACCENT, 0.09F * hover * fade));
+            GuiUx.round(x + PAD, hy + 2, w - 2 * PAD, ROW_H - 4, 8, alpha(accent(), 0.09F * hover * fade));
         }
         int h18 = UxRender.height(UxRender.LIGHT18);
         int h14 = UxRender.height(UxRender.LIGHT14);
@@ -457,22 +459,38 @@ public class ProfileSwitcher extends CustomGuiScreen {
                 continue;
             }
             if (i > 0) {
-                UxRender.hairline(x + 40, ry, w - 56, alpha(UxRender.TEXT, 0.05F * fade));
+                GuiUx.hairline(x + 40, ry, w - 56, alpha(UxRender.TEXT, 0.05F * fade));
             }
             float cy = ry + ROW_H / 2.0F;
             if (row.current()) {
-                UxIcons.CHECK.draw(x + 22, cy, 14, alpha(UxRender.ACCENT, fade));
+                GuiUx.draw(c -> UxIcons.CHECK.draw(c, x + 22, cy, 14, alpha(accent(), fade)));
             }
             float y18 = ry + (ROW_H - h18) / 2.0F + 1;
-            int keyWidth = row.key() != null ? UxRender.width(UxRender.LIGHT14, row.key()) : 0;
-            int nameColor = row.current() ? UxRender.mix(UxRender.TEXT, UxRender.ACCENT, 0.75F) : UxRender.TEXT;
-            UxRender.textFit(UxRender.LIGHT18, x + 40, y18, row.name(), (int) (w - 40 - 16 - (keyWidth > 0 ? keyWidth + 14 : 0)),
+            float keyWidth = row.key() != null ? width(UxRender.LIGHT14, row.key()) : 0;
+            int nameColor = row.current() ? UxRender.mix(UxRender.TEXT, accent(), 0.75F) : UxRender.TEXT;
+            fitted(UxRender.LIGHT18, x + 40, y18, row.name(), w - 40 - 16 - (keyWidth > 0 ? keyWidth + 14 : 0),
                     alpha(nameColor, (row.current() ? 0.95F : 0.8F) * fade));
             if (row.key() != null) {
-                UxRender.text(UxRender.LIGHT14, x + w - 16 - keyWidth, y18 + (h18 - h14) * 0.8F, row.key(), alpha(UxRender.TEXT, 0.38F * fade));
+                text(UxRender.LIGHT14, x + w - 16 - keyWidth, y18 + (h18 - h14) * 0.8F, row.key(), alpha(UxRender.TEXT, 0.38F * fade));
             }
         }
         UxRender.unclip();
         GL11.glPopMatrix();
+    }
+
+    private static int accent() {
+        return GuiUx.six() ? GuiUx.accent() : UxRender.ACCENT;
+    }
+
+    private static void text(UxRender.Font font, float x, float y, String text, int color) {
+        GuiUx.text(font.tt(), x, y, text, color);
+    }
+
+    private static float width(UxRender.Font font, String text) {
+        return GuiUx.width(font.tt(), text);
+    }
+
+    private static void fitted(UxRender.Font font, float x, float y, String text, float maxWidth, int color) {
+        text(font, x, y, GuiUx.fit(font.tt(), text, maxWidth), color);
     }
 }

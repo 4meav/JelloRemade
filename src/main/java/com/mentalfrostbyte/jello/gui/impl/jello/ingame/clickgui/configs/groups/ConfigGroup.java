@@ -20,6 +20,7 @@ import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class ConfigGroup extends Element {
    public Animation field20703 = new Animation(300, 200, Animation.Direction.BACKWARDS);
@@ -117,7 +118,7 @@ public class ConfigGroup extends Element {
 
       this.setHeightA((int)((float)this.field20704 * var4));
       if (this.field20703.calcPercent() != 0.0F) {
-         RenderUtil.drawImage(
+         GuiUx.image(
             (float)this.xA,
             (float)(this.yA + this.heightA),
             (float)this.widthA,
@@ -126,11 +127,12 @@ public class ConfigGroup extends Element {
             RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), this.field20703.calcPercent() * partialTicks * 0.3F)
          );
          RenderUtil.method11415(this);
-         RenderUtil.drawRoundedRect2(
-            (float)this.xA, (float)this.yA, (float)this.widthA, (float)this.heightA, RenderUtil2.applyAlpha(-723724, partialTicks)
+         GuiUx.box(
+            (float)this.xA, (float)this.yA, (float)this.widthA, (float)this.heightA,
+            RenderUtil2.applyAlpha(GuiUx.six() ? GuiUx.palette().surface() : -723724, partialTicks)
          );
          if (onlineProfilesManager != null && OnlineProfilesManager.cachedOnlineProfiles != null && OnlineProfilesManager.cachedOnlineProfiles.isEmpty()) {
-            RenderUtil.drawString(
+            GuiUx.text(
                ResourceRegistry.JelloLightFont14,
                (float)(this.xA + 40),
                (float)(this.yA + 110),
