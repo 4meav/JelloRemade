@@ -65,7 +65,7 @@ final class SpotlightPainter {
     }
 
     private static float width(int size, String text) {
-        return face().width(text, size, Ui6Scale.get());
+        return face().width(text, size, Ui6Scale.pixelRatio()); // the screen's unit, see its density()
     }
 
     /** The old font's line height: what lays the rows out. */

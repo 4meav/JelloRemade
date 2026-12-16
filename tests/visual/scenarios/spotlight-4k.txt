@@ -29,5 +29,13 @@ spotlight query mira
 run 800
 frames 3
 capture B04-mira
+# hover the third result: the highlight must follow the pointer (mouse positions are window pixels)
+spotlight query kil
+run 800
+frames 3
+mouse 1684 766
+run 600
+frames 5
+capture hover-row
 open none
 quit

@@ -100,7 +100,7 @@ HUD first (P1-P3), then the ClickGUI (P4), then the rest. Size: S under ~150 lin
 | # | Item | Old files | Size |
 |---|---|---|---|
 | 29 | Keybind manager | `gui/impl/jello/ingame/KeyboardScreen`, `buttons/keybind/*` | L |
-| 30 | Spotlight. **Ported** (2026-12-15, moved to the j6-spotlight lane): `ux/spotlight/ui6/Ui6SpotlightScreen` + `SpotlightPainter`; the old classes stay, unused. It follows `Ui6Scale`, so it is bigger than before at GUI scale 3 and 4 (open point 1) | `gui/impl/jello/ingame/SpotlightScreen`, `buttons/SpotlightDialog` | L |
+| 30 | Spotlight. **Ported** (2026-12-15, moved to the j6-spotlight lane): `ux/spotlight/ui6/Ui6SpotlightScreen` + `SpotlightPainter`; the old classes stay, unused. It draws in window pixels (`density()`), so it keeps the old size at every resolution and GUI scale, unlike the other ported screens (open point 1) | `gui/impl/jello/ingame/SpotlightScreen`, `buttons/SpotlightDialog` | L |
 | 31 | Now Playing | `gui/impl/jello/ux/music/NowPlayingScreen` | M |
 | 32 | Welcome tour and empty states | `gui/impl/jello/ux/tour/*`, `ux/UxRender` | M |
 | 33 | Container overlays: Shulker info, chest-contents cards, container search bar, item highlight, held-item preview, preview tooltips | `module/impl/gui/jello/ShulkerInfo`, `containersearch/ChestCard`, `SearchBar`, `preview/ItemHighlightRenderer`, `HeldPreviewHud`, `JelloTooltip`, `PreviewPanel` | L |

@@ -191,6 +191,6 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - The Atlas map's minimap button (above "locate", `MapPane.controls`) opens the options card. main is merged in (dabcb258).
 
 ## Jello 6 Spotlight (branch claude/j6-spotlight-1c9739, 2026-12-15, not merged)
-- The Spotlight is a UI 6 screen (`gui/impl/jello/ux/spotlight/ui6/`), the old `ingame/SpotlightScreen` stays unused (kept only for the old-versus-new capture). Look unchanged by the user's decision: the mockups give content only; round corners in both styles.
+- The Spotlight is a UI 6 screen (`gui/impl/jello/ux/spotlight/ui6/`), the old `ingame/SpotlightScreen` stays unused (kept only for the old-versus-new capture). Look unchanged by the user's decision: the mockups give content only; round corners in both styles. It draws in window pixels like the old screen (not `Ui6Scale`): without that it was twice the size at 4K.
 - Default key is a tap of Left Alt (`gui/impl/jello/AltTap`); holding Alt stays free for InventoryPreview's Memory key. Existing Spotlight binds keep their key.
 - New kinds read cached Atlas, Network and Studio data only. Shots: `tests/visual/scenarios/spotlight.txt` (needs `-Djello.network.mock=true`), `spotlight-compare.txt`, `spotlight-4k.txt`; output in SigmaRemade-progress/jello6/build/spotlight/.

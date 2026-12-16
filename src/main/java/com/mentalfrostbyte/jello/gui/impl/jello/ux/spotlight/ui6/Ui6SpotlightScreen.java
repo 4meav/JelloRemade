@@ -18,6 +18,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.SpotlightSearch.Row
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.StudioItems;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
+import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Screen;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextField;
@@ -151,8 +152,8 @@ public class Ui6SpotlightScreen extends Ui6Screen implements SpotlightHost {
         super(Component.literal(KeyManager.SPOTLIGHT_SCREEN));
         installCrosshairHook();
         Window window = Minecraft.getInstance().getWindow();
-        this.viewW = Ui6Scale.toLogical(window.getWidth());
-        this.viewH = Ui6Scale.toLogical(window.getHeight());
+        this.viewW = window.getWidth() / Ui6Scale.pixelRatio();
+        this.viewH = window.getHeight() / Ui6Scale.pixelRatio();
         this.all = PaletteIndex.build();
         this.ui.input.focus(FIELD);
         StudioItems.refresh(() -> {
@@ -160,6 +161,15 @@ public class Ui6SpotlightScreen extends Ui6Screen implements SpotlightHost {
                 this.rebuild();
             }
         });
+    }
+
+    /**
+     * One unit is one window pixel at any resolution and GUI scale, as in the screen this replaced: the Spotlight keeps
+     * today's size and does not follow the UI scale the other ported screens use.
+     */
+    @Override
+    protected float density() {
+        return Ui6Hud.density();
     }
 
     /** Opens the Spotlight (the "Spotlight" screen, so GuiManager hosts it as for a key bind). */
@@ -743,7 +753,7 @@ public class Ui6SpotlightScreen extends Ui6Screen implements SpotlightHost {
             return true;
         }
 
-        float mx = Ui6Scale.mouseX(), my = Ui6Scale.mouseY();
+        float mx = Ui6Scale.mouseX() / this.density(), my = Ui6Scale.mouseY() / this.density();
         if (this.mode == Mode.MORE) {
             int index = this.menuIndexAt(mx, my);
             if (index >= 0) {
@@ -817,7 +827,7 @@ public class Ui6SpotlightScreen extends Ui6Screen implements SpotlightHost {
 
     /** Hover moves the selection only when the mouse really moved, so the keyboard keeps control otherwise. */
     private void hover() {
-        float mx = Ui6Scale.mouseX(), my = Ui6Scale.mouseY();
+        float mx = Ui6Scale.mouseX() / this.density(), my = Ui6Scale.mouseY() / this.density();
         boolean moved = this.lastMouseX >= 0.0F && (mx != this.lastMouseX || my != this.lastMouseY);
         this.lastMouseX = mx;
         this.lastMouseY = my;
