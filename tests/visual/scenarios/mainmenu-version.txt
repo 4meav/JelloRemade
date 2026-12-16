@@ -1,0 +1,15 @@
+# The main menu's bottom-right version line and bottom-left credit, with their soft shadow (Jello 5.1's blurred
+# shadow font, a faint halo), in both styles. Any size.
+mode jello
+mouse 0 0
+ui6 glass clear
+changelog state seen 6.0.0
+ui6 style 6
+run 3000
+frames 2
+capture menu-j6
+ui6 style 5
+run 1500
+frames 2
+capture menu-j5
+quit
