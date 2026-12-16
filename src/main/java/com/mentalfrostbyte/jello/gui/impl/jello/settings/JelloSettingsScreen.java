@@ -336,7 +336,7 @@ public class JelloSettingsScreen extends Screen {
         Row game = new Row(Kind.INFO, "Minecraft", "Fabric, Java " + Runtime.version().feature());
         game.value = VersionText.range();
         about.rows.add(game);
-        Row folder = new Row(Kind.LINK, "Settings", "Kept in sigma5 and saved as you change them");
+        Row folder = new Row(Kind.LINK, "Settings", "Kept in your Jello folder and saved as you change them");
         folder.link = "Open folder";
         folder.action = () -> Blaze3D.openPath(Client.getInstance().file.toPath().toAbsolutePath());
         about.rows.add(folder);
@@ -363,7 +363,7 @@ public class JelloSettingsScreen extends Screen {
                 new AlertComponent(ComponentType.HEADER, "Vanilla menu?", 50),
                 new AlertComponent(ComponentType.FIRST_LINE, "The title screen becomes vanilla's.", 15),
                 new AlertComponent(ComponentType.FIRST_LINE, "To undo, set vanillaTitleScreen", 15),
-                new AlertComponent(ComponentType.FIRST_LINE, "to false in sigma5/config.json.", 40),
+                new AlertComponent(ComponentType.FIRST_LINE, "to false in Jello's config.json.", 40),
                 new AlertComponent(ComponentType.BUTTON, "Use vanilla", 50)));
         this.vanillaMenuAlert.onPress(element -> {
             GuiManager.setVanillaTitleScreen(true);
