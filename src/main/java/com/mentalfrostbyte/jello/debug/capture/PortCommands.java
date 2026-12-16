@@ -58,6 +58,20 @@ import com.mentalfrostbyte.jello.gui.impl.jello.stats.StatsScreen;
 import com.mentalfrostbyte.jello.gui.host.PlaceholderScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
+import com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinLibrary;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
+import javax.imageio.ImageIO;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 
 /**
  * Capture commands for the UI 6 port's before/after shots ({@code tests/visual/scenarios/ui6port-*.txt}):
@@ -77,6 +91,7 @@ import net.minecraft.client.multiplayer.ServerList;
  *   <li>{@code screen hub|goto|mine|bsettings|chains|multiplayer|schematics|skins|settings|classicalt|nowplaying|
  *       emptystate|stats|screenshots|quickplay|wardrobe|emotes|placeholder}: a screen no other command opens</li>
  *   <li>{@code servers demo|clear}: the saved server list, three made-up loopback servers or none</li>
+ *   <li>{@code fixture shots|schematics|skins}: made-up screenshots, schematic files and library skins</li>
  *   <li>{@code player demo|off}: Now Playing's stand-in player (a queue of songs, no stream)</li>
  * </ul>
  */
@@ -104,6 +119,7 @@ final class PortCommands {
             }
             case "screen" -> SigmaScreenHost.open(screen(arg));
             case "servers" -> servers(arg.equals("demo"));
+            case "fixture" -> fixture(arg);
             case "player" -> NowPlayingSource.install(arg.equals("demo") ? new DemoMusicSource() : null);
             case "gamekey" -> EventBus.call(new EventKeyPress(key(arg), false, null));
             case "pill" -> {
@@ -130,6 +146,114 @@ final class PortCommands {
             }
         }
         list.save();
+    }
+
+    /** Small made-up content for the screens that list files, under this checkout's run folder. */
+    private static void fixture(String kind) {
+        Path game = FabricLoader.getInstance().getGameDir();
+        try {
+            switch (kind) {
+                case "shots" -> {
+                    Path dir = Files.createDirectories(game.resolve("screenshots"));
+                    String[] names = {"2026-12-01_18.30.00", "2026-12-01_12.05.10", "2026-11-28_21.14.40",
+                            "2026-11-28_09.02.00", "2026-11-20_16.45.30", "2026-11-02_11.11.11"};
+                    for (int i = 0; i < names.length; i++) {
+                        ImageIO.write(scene(i), "png", dir.resolve(names[i] + ".png").toFile());
+                    }
+                }
+                case "schematics" -> {
+                    Path dir = Files.createDirectories(game.resolve("schematics"));
+                    hut(dir.resolve("Starter house.nbt"), 7, 4, 7, "minecraft:oak_planks", 3);
+                    hut(dir.resolve("Watch tower.nbt"), 5, 9, 5, "minecraft:stone_bricks", 2);
+                    hut(dir.resolve("Bridge.nbt"), 3, 2, 12, "minecraft:cobblestone", 1);
+                }
+                case "skins" -> {
+                    if (SkinLibrary.skins().isEmpty()) {
+                        SkinLibrary.add(skin(0x2E7D5B), "Forest", false, "file", null);
+                        SkinLibrary.add(skin(0x7A3FB0), "Violet", true, "file", null);
+                        SkinLibrary.add(skin(0xC0562F), "Ember", false, "file", null);
+                    }
+                }
+                default -> throw new UnsupportedOperationException("fixture " + kind);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** A flat landscape, different for each {@code i}. */
+    private static BufferedImage scene(int i) {
+        BufferedImage image = new BufferedImage(960, 540, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setPaint(new GradientPaint(0, 0, Color.getHSBColor(0.55F + i * 0.07F, 0.55F, 0.75F), 0, 540,
+                Color.getHSBColor(0.08F + i * 0.05F, 0.35F, 0.95F)));
+        g.fillRect(0, 0, 960, 540);
+        g.setColor(new Color(0xFFF3C4));
+        g.fillOval(120 + i * 110, 70 + i * 14, 90, 90);
+        g.setColor(Color.getHSBColor(0.30F + i * 0.03F, 0.5F, 0.45F));
+        g.fillPolygon(new int[]{0, 220 + i * 40, 520, 960, 960, 0}, new int[]{390, 250, 370, 300, 540, 540}, 6);
+        g.dispose();
+        return image;
+    }
+
+    /** A vanilla structure file: a floor and four walls of one block; {@code age} orders the list. */
+    private static void hut(Path file, int width, int height, int length, String block, int age) throws IOException {
+        CompoundTag state = new CompoundTag();
+        state.putString("Name", block);
+        ListTag palette = new ListTag();
+        palette.add(state);
+        ListTag blocks = new ListTag();
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                for (int z = 0; z < length; z++) {
+                    if (y == 0 || x == 0 || x == width - 1 || z == 0 || z == length - 1) {
+                        CompoundTag placed = new CompoundTag();
+                        placed.put("pos", ints(x, y, z));
+                        placed.putInt("state", 0);
+                        blocks.add(placed);
+                    }
+                }
+            }
+        }
+        CompoundTag tag = NbtUtils.addCurrentDataVersion(new CompoundTag());
+        tag.put("size", ints(width, height, length));
+        tag.put("palette", palette);
+        tag.put("blocks", blocks);
+        tag.put("entities", new ListTag());
+        NbtIo.writeCompressed(tag, file);
+        Files.setLastModifiedTime(file, FileTime.fromMillis(1_600_000_000_000L - age * 86_400_000L));
+    }
+
+    private static ListTag ints(int... values) {
+        ListTag list = new ListTag();
+        for (int value : values) {
+            list.add(IntTag.valueOf(value));
+        }
+        return list;
+    }
+
+    /** A 64x64 skin with a shirt of {@code shirt}. */
+    private static byte[] skin(int shirt) throws IOException {
+        BufferedImage image = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(new Color(0x4A2F1B));
+        g.fillRect(0, 0, 32, 16);
+        g.setColor(new Color(0xC99673));
+        g.fillRect(8, 8, 8, 8);
+        g.setColor(new Color(0x3B3B8F));
+        g.fillRect(9, 12, 2, 1);
+        g.fillRect(13, 12, 2, 1);
+        g.setColor(new Color(shirt));
+        g.fillRect(16, 16, 24, 16);
+        g.fillRect(40, 16, 16, 16);
+        g.fillRect(32, 48, 16, 16);
+        g.setColor(new Color(0x2F3A56));
+        g.fillRect(0, 16, 16, 16);
+        g.fillRect(16, 48, 16, 16);
+        g.dispose();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
     }
 
     private static Screen screen(String name) {

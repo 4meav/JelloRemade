@@ -1,0 +1,176 @@
+# PORT_UI6 rows 40-46: the card kit and Baritone's screens, Schematics, Stats, Quickplay, the screenshot manager,
+# Skins, Credits, Snake and Bird. Run at 1920x1080, GUI scale 2; "ui6 style 6" for the other look.
+mode jello
+mouse 0 0
+world capture
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+frames 20
+backdrop true
+run 1000
+fixture shots
+fixture schematics
+fixture skins
+
+screen hub
+run 3000
+frames 2
+capture hub
+mouse 1129 628
+frames 2
+click
+run 400
+click
+run 800
+frames 2
+capture hub_routines
+
+mouse 0 0
+screen goto
+run 3000
+frames 2
+capture goto
+mouse 629 440
+frames 2
+click
+run 400
+click
+run 1000
+frames 2
+capture goto_waypoint
+mouse 629 530
+frames 2
+click
+run 400
+click
+run 1000
+frames 2
+capture goto_block
+
+mouse 0 0
+screen mine
+run 3000
+frames 2
+capture mine
+mouse 1062 507
+frames 2
+click
+run 1000
+frames 2
+capture mine_selected
+
+mouse 0 0
+screen bsettings
+run 3000
+frames 2
+capture bsettings
+mouse 648 478
+frames 2
+click
+run 400
+click
+run 1000
+frames 2
+capture bsettings_pathfinding
+
+mouse 0 0
+screen chains
+run 3000
+frames 2
+capture chains
+mouse 1073 674
+frames 2
+click
+run 400
+click
+run 1000
+mouse 0 0
+frames 2
+capture chains_editor
+mouse 1210 673
+frames 2
+click
+run 1500
+frames 2
+capture chains_step
+
+mouse 0 0
+screen schematics
+run 3000
+frames 2
+capture schematics
+mouse 560 385
+frames 2
+click
+run 400
+click
+run 2000
+mouse 0 0
+frames 2
+capture schematics_selected
+
+screen stats
+run 3000
+frames 2
+capture stats
+mouse 763 306
+frames 2
+click
+run 1500
+frames 2
+capture stats_alltime
+
+mouse 0 0
+screen quickplay
+run 3000
+frames 2
+capture quickplay
+mouse 730 429
+frames 2
+click
+run 400
+click
+run 1000
+frames 2
+capture quickplay_skywars
+
+mouse 0 0
+screen screenshots
+run 1500
+sleep-real 2000
+run 1500
+frames 2
+capture screenshots
+key 262
+run 1000
+sleep-real 1000
+run 500
+frames 2
+capture screenshots_selected
+
+screen skins
+run 3000
+frames 2
+capture skins
+mouse 1462 266
+frames 2
+click
+run 1500
+frames 2
+capture skins_copy
+
+mouse 0 0
+open credits
+run 2000
+frames 2
+capture credits
+open snake
+run 2000
+frames 2
+capture snake
+open bird
+clock 100000
+run 1000
+frames 2
+capture bird
+quit
