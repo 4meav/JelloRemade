@@ -75,18 +75,19 @@
   },
   {
    "id": "network",
-   "chip": "Jello Network",
-   "eyebrow": "03 · JELLO NETWORK",
+   "chip": "Jello Orbit",
+   "eyebrow": "03 · JELLO ORBIT",
    "title": [
     "Play",
     "together."
    ],
-   "text": "Friends, parties and cosmetics other Jello players can see. Party members show live on the map, with pings. It is optional, and off until you join.",
+   "text": "Friends, parties and cosmetics other Jello players can see, behind the new Orbit button on the main menu. Party members show live on the map, with pings. Skins and Wardrobe work without joining; the rest is off until you join.",
    "chips": [
     "Friends",
     "Parties",
     "Pings",
     "Presence",
+    "Skins",
     "Wardrobe",
     "Privacy switches"
    ],
@@ -216,8 +217,8 @@
    "text": "A full-screen map with places, 3D relief, a route planner and posters, plus a minimap, a compass strip and markers in the world. Replaces Jello Maps."
   },
   {
-   "title": "Jello Network and Wardrobe",
-   "text": "Friends, parties with live positions and pings, presence and messages, and cosmetics other Jello players see. Optional, off until you join."
+   "title": "Jello Orbit, Skins and Wardrobe",
+   "text": "Friends, presence, parties with live positions and pings, messages and cosmetics other Jello players see, off until you join. Skins and Wardrobe now open from Orbit on the main menu, and from Spotlight."
   },
   {
    "title": "Jello Studio",
