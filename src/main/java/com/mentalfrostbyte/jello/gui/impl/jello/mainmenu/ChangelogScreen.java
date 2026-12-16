@@ -13,8 +13,8 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.system.math.SmoothInterpolator;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import org.newdawn.slick.TrueTypeFont;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class ChangelogScreen extends CustomGuiScreen {
     public Animation animation = new Animation(380, 200, Animation.Direction.BACKWARDS);
@@ -70,10 +70,10 @@ public class ChangelogScreen extends CustomGuiScreen {
 
         this.drawBackground((int) (150.0f * (1.0f - fadeFactor)));
         this.method13225();
-        RenderUtil.drawString(ResourceRegistry.JelloLightFont36, 100.0F, 100.0F, "Changelog", RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks));
+        GuiUx.text(ResourceRegistry.JelloLightFont36, 100.0F, 100.0F, "Changelog", RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks));
         TrueTypeFont jelloLightFont25 = ResourceRegistry.JelloLightFont25;
         String versionText = "You're currently using Jello " + Client.FULL_VERSION;
-        RenderUtil.drawString(
+        GuiUx.text(
                 jelloLightFont25,
                 100.0f, 150.0f,
                 versionText,
