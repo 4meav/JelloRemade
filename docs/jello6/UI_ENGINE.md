@@ -599,7 +599,8 @@ buttons in rows with ids that include the item.
   `dismiss(toast)`. One queue for the game: toasts show on the HUD, and on top of any open screen with working buttons (a
   `Ui6Screen` draws them itself; over chat, the inventory or a menu they are drawn after it and take the clicks that land on a
   card). Render thread only. At most 4; hovering stops the clock. The bottom stack starts above Jello's 5.1 notifications
-  while any show (same corner).
+  while any show (same corner). `Ui6Toasts.bottomStackHeight()` (window px from the bottom edge, 0 when no bottom toast
+  shows) is for anything else placed in that corner, such as Studio's Saved toast.
 - A `Ui6Screen` with a right-hand sidebar overrides `toastInsetRight()` (its own drawing units) to stack the toasts left of it.
 
 ### 16.6 Avatars and time
