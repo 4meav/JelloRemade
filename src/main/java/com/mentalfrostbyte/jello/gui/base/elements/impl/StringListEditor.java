@@ -9,11 +9,11 @@ import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Editor for a {@code StringListSetting} (new in the port). Same frame as {@link RegistryPicker}: a text field on top
@@ -104,7 +104,7 @@ public class StringListEditor extends Element {
         public void draw(float partialTicks) {
             super.draw(partialTicks);
             // super.draw leaves the row's own translation applied, so this is in row coordinates.
-            RenderUtil.drawString(
+            GuiUx.text(
                     RegistryPicker.ROW_FONT,
                     (float) (this.getWidthA() - 18),
                     (float) (this.getHeightA() / 2),

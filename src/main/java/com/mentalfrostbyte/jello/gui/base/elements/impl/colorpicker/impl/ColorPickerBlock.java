@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 
 import java.awt.*;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class ColorPickerBlock extends Element {
     private static String[] field20602;
@@ -45,32 +46,25 @@ public class ColorPickerBlock extends Element {
         int var5 = RenderUtil2.applyAlpha(Color.HSBtoRGB(this.field21347, 1.0F, 1.0F), partialTicks);
         int var6 = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), partialTicks);
         RenderUtil.method11415(this);
-        RenderUtil.drawQuad(
-                this.getXA(), this.getYA(), this.getXA() + this.getWidthA(), this.getYA() + this.getHeightA(), var4, var5, var5, var4
-        );
-        RenderUtil.drawQuad(
-                this.getXA(),
-                this.getYA(),
-                this.getXA() + this.getWidthA(),
-                this.getYA() + this.getHeightA(),
-                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.0F),
-                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.0F),
-                var6,
-                var6
-        );
+        float radius = GuiUx.six() ? GuiUx.radius("row") : 0.0F;
+        GuiUx.gradient(this.getXA(), this.getYA(), this.getWidthA(), this.getHeightA(), radius, var4, var5, var5, var4);
+        int clear = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.0F);
+        GuiUx.gradient(this.getXA(), this.getYA(), this.getWidthA(), this.getHeightA(), radius, clear, clear, var6, var6);
         ColorPicker.method13052(
                 this.xA + Math.round((float) this.widthA * this.method13679()),
                 this.yA + Math.round((float) this.heightA * (1.0F - this.method13682())),
                 Color.HSBtoRGB(this.field21347, this.field21348, this.field21349),
                 partialTicks
         );
-        RenderUtil.method11428(
-                (float) this.getXA(),
-                (float) this.getYA(),
-                (float) (this.getXA() + this.getWidthA()),
-                (float) (this.getYA() + this.getHeightA()),
-                RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.25F * partialTicks)
-        );
+        if (!GuiUx.six()) {
+            GuiUx.frame(
+                    (float) this.getXA(),
+                    (float) this.getYA(),
+                    (float) (this.getXA() + this.getWidthA()),
+                    (float) (this.getYA() + this.getHeightA()),
+                    RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.25F * partialTicks)
+            );
+        }
         RenderUtil.restoreScissor();
         super.draw(partialTicks);
     }

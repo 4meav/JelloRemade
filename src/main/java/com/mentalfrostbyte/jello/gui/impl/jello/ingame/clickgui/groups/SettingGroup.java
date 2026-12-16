@@ -9,6 +9,7 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class SettingGroup extends Element {
    /** The popup's alpha and scale (0.8 + 0.2 * value): springs open with overshoot, settles closed on field20671. */
@@ -97,7 +98,7 @@ public class SettingGroup extends Element {
       float var4 = this.presence.get();
       partialTicks = Math.max(0.0F, Math.min(1.0F, var4));
       this.method13279(0.8F + var4 * 0.2F, 0.8F + var4 * 0.2F);
-      RenderUtil.drawRoundedRect(
+      GuiUx.rect(
          (float)this.xA,
          (float)this.yA,
          (float)this.widthA,
@@ -105,15 +106,8 @@ public class SettingGroup extends Element {
               RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.45F * partialTicks)
       );
       super.method13224();
-      RenderUtil.drawRoundedRect(
-         (float)this.x,
-         (float)this.y,
-         (float)this.width,
-         (float)this.height,
-         10.0F,
-              RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
-      );
-      RenderUtil.drawString(
+      this.drawCard(this.x, this.y, this.width, this.height, 10.0F, partialTicks);
+      GuiUx.text(
          ResourceRegistry.JelloMediumFont40,
          (float)this.x,
          (float)(this.y - 60),
@@ -121,7 +115,7 @@ public class SettingGroup extends Element {
               RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
       );
       RenderUtil.startScissor((float)this.x, (float)this.y, (float)(this.width - 30), (float)this.height);
-      RenderUtil.drawString(
+      GuiUx.text(
          ResourceRegistry.JelloLightFont20,
          (float)(30 + this.x),
          (float)(30 + this.y),
@@ -141,7 +135,7 @@ public class SettingGroup extends Element {
       float m = Math.max(0.0F, Math.min(1.0F, this.morph.get()));
       float content = Math.max(0.0F, Math.min(1.0F, (m - 0.7F) / 0.3F));
       this.method13279(1.0F, 1.0F);
-      RenderUtil.drawRoundedRect(
+      GuiUx.rect(
          (float)this.xA,
          (float)this.yA,
          (float)this.widthA,
@@ -153,15 +147,12 @@ public class SettingGroup extends Element {
       float boxY = lerp(this.source[1], this.y, m);
       float boxWidth = lerp(this.source[2], this.width, m);
       float boxHeight = lerp(this.source[3], this.height, m);
-      RenderUtil.drawRoundedRect(
-         boxX, boxY, boxWidth, boxHeight, Math.max(1.0F, 10.0F * m),
-              RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), Math.min(1.0F, m * 4.0F))
-      );
+      this.drawCard(boxX, boxY, boxWidth, boxHeight, Math.max(1.0F, 10.0F * m), Math.min(1.0F, m * 4.0F));
       if (content <= 0.0F) {
          return;
       }
 
-      RenderUtil.drawString(
+      GuiUx.text(
          ResourceRegistry.JelloMediumFont40,
          (float)this.x,
          (float)(this.y - 60),
@@ -169,7 +160,7 @@ public class SettingGroup extends Element {
               RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), content)
       );
       RenderUtil.startScissor((float)this.x, (float)this.y, (float)(this.width - 30), (float)this.height);
-      RenderUtil.drawString(
+      GuiUx.text(
          ResourceRegistry.JelloLightFont20,
          (float)(30 + this.x),
          (float)(30 + this.y),
@@ -178,6 +169,17 @@ public class SettingGroup extends Element {
       );
       RenderUtil.restoreScissor();
       super.draw(content);
+   }
+
+   /** The popup's card: white with corners of {@code round} (up to 10); in Jello 6 rounder, over a popover shadow. */
+   private void drawCard(float x, float y, float width, float height, float round, float alpha) {
+      if (GuiUx.six()) {
+         float radius = Math.max(1.0F, round / 10.0F * GuiUx.radius("glass"));
+         GuiUx.shadow(x, y, width, height, radius, "popover", alpha);
+         GuiUx.round(x, y, width, height, radius, GuiUx.alpha(GuiUx.palette().surface(), alpha));
+      } else {
+         GuiUx.round(x, y, width, height, round, RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), alpha));
+      }
    }
 
    private static float lerp(float from, float to, float t) {

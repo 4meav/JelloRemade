@@ -7,13 +7,12 @@ import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.BezierButto
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.system.math.SmoothInterpolator;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.system.math.vector.Vector2d;
-import com.mentalfrostbyte.compat.gl.RenderSystem116;
 import com.mentalfrostbyte.compat.gl.GL11;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Bezier extends Element {
    private final BezierButton field20608;
@@ -65,7 +64,7 @@ public class Bezier extends Element {
       float var8 = var4[1];
       float var9 = var4[2];
       float var10 = var4[3];
-      RenderUtil.drawRoundedRect(
+      GuiUx.round(
          (float)(this.xA + var5),
          (float)(this.yA + var5),
          (float)(this.widthA - var5 * 2),
@@ -80,7 +79,7 @@ public class Bezier extends Element {
       var11.add(new Vector2d(1.0, 1.0));
       SmoothInterpolator var12 = new SmoothInterpolator(1.0F / var6 * 2.0F);
       double var13 = var12.calculateInterpolatedValue(var11, Math.min(0.8F, this.field20611.calcPercent()) * 1.25F);
-      RenderUtil.drawCircle(
+      GuiUx.circle(
          (float)((double)this.xA + (double)var6 * var13 + (double)var5),
          (float)(this.yA - var5 / 2 + this.heightA),
          14.0F,
@@ -89,34 +88,24 @@ public class Bezier extends Element {
       List<Vector2d> var15 = var12.generateInterpolatedPoints(var11);
       GL11.glPushMatrix();
       GL11.glTranslatef((float)(this.xA + var5), (float)(this.yA + var5), 0.0F);
-      GL11.glLineWidth(1.0F);
-      GL11.glColor4d(0.0, 0.0, 0.0, 0.6F * partialTicks);
-      GL11.glAlphaFunc(519, 0.0F);
-      RenderSystem116.enableBlend();
-      RenderSystem116.disableTexture();
-      RenderSystem116.blendFuncSeparate(770, 771, 1, 0); // PORT: was the SourceFactor/DestFactor overload (SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ZERO)
-      GL11.glEnable(2848);
-      GL11.glBegin(3);
-      GL11.glVertex2f(0.0F, var6);
-
-      for (Vector2d var17 : var15) {
-         GL11.glVertex2d(var17.x() * (double)var6, (1.0 - var17.y()) * (double)var6);
+      float[] curve = new float[(var15.size() + 2) * 2];
+      curve[1] = var6;
+      for (int i = 0; i < var15.size(); i++) {
+         curve[i * 2 + 2] = (float) (var15.get(i).x() * var6);
+         curve[i * 2 + 3] = (float) ((1.0 - var15.get(i).y()) * var6);
       }
-
-      GL11.glVertex2f(var6, 0.0F);
-      GL11.glEnd();
-      GL11.glLineWidth(3.0F);
-      GL11.glColor4d(0.0, 0.2F, 0.4F, 0.2F);
-      GL11.glBegin(3);
-      GL11.glVertex2f(0.0F, var6);
-      GL11.glVertex2f((float)(this.field20608.getXA() - var5 + 5), (float)(this.field20608.getYA() - var5 + 5));
-      GL11.glEnd();
-      GL11.glBegin(3);
-      GL11.glVertex2f(var6, 0.0F);
-      GL11.glVertex2f((float)(this.field20609.getXA() - var5 + 5), (float)(this.field20609.getYA() - var5 + 5));
-      GL11.glEnd();
-      RenderSystem116.disableBlend();
-      RenderSystem116.enableTexture();
+      curve[curve.length - 2] = var6;
+      int line = RenderUtil2.applyAlpha(0, 0.6F * partialTicks);
+      int guide = 0x33003366;
+      float ax = this.field20608.getXA() - var5 + 5;
+      float ay = this.field20608.getYA() - var5 + 5;
+      float bx = this.field20609.getXA() - var5 + 5;
+      float by = this.field20609.getYA() - var5 + 5;
+      GuiUx.draw(c -> {
+         c.polyline(curve, 1.0F, 0.0F, 0.0F, line);
+         c.line(0.0F, var6, ax, ay, 3.0F, guide);
+         c.line(var6, 0.0F, bx, by, 3.0F, guide);
+      });
       GL11.glPopMatrix();
       super.draw(partialTicks);
    }

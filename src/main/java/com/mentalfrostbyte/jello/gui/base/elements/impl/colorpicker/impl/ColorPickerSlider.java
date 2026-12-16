@@ -4,10 +4,10 @@ import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.colorpicker.ColorPicker;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 
 import java.awt.*;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class ColorPickerSlider extends Element {
     private static String[] field20602;
@@ -31,18 +31,16 @@ public class ColorPickerSlider extends Element {
 
     @Override
     public void draw(float partialTicks) {
-        for (int var4 = 0; var4 < this.widthA; var4++) {
-            float var5 = (float) var4 / (float) this.widthA;
-            RenderUtil.drawRoundedRect2(
-                    (float) (this.xA + var4),
-                    (float) this.yA,
-                    1.0F,
-                    (float) this.heightA,
-                    RenderUtil2.applyAlpha(Color.HSBtoRGB(var5, 1.0F, 1.0F), partialTicks)
-            );
-        }
+        // one canvas for the whole strip of one pixel columns
+        GuiUx.draw(c -> {
+            for (int var4 = 0; var4 < this.widthA; var4++) {
+                float var5 = (float) var4 / (float) this.widthA;
+                c.rect(this.xA + var4, this.yA, 1.0F, this.heightA,
+                        RenderUtil2.applyAlpha(Color.HSBtoRGB(var5, 1.0F, 1.0F), partialTicks));
+            }
+        });
 
-        RenderUtil.method11428(
+        GuiUx.frame(
                 (float) this.getXA(),
                 (float) this.getYA(),
                 (float) (this.getXA() + this.getWidthA()),

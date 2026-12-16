@@ -20,6 +20,7 @@ import java.util.List;
 
 import static com.mentalfrostbyte.jello.gui.host.GLFW.GLFW_KEY_LEFT_SHIFT;
 import static com.mentalfrostbyte.jello.gui.host.GLFW.GLFW_KEY_RIGHT_SHIFT;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class TextField extends AnimatedIconPanel {
    public static final ColorHelper field20741 = new ColorHelper(
@@ -345,19 +346,25 @@ public class TextField extends AnimatedIconPanel {
          var6 = this.text.replaceAll(".", this.censorChar);
       }
 
+      // Jello 6 draws a rounded box behind dark text (the light forms); white-on-dark fields keep their underline.
+      boolean boxed = GuiUx.six() && this.roundedThingy && darkText(this.textColor.getTextColor());
+      if (boxed) {
+         this.drawBox(partialTicks);
+      }
+
       RenderUtil.startScissor(this.getXA(), this.getYA(), this.getXA() + this.widthA, this.getYA() + this.heightA, true);
       int var7 = this.xA + 4;
       int var8 = this.widthA - 4;
-      float var9 = (float)var7 + this.field20746 + (float)this.font.getWidth(var6.substring(0, this.maxLen));
+      float var9 = (float)var7 + this.field20746 + (float)GuiUx.width(this.font, var6.substring(0, this.maxLen));
       if (this.isFocused()) {
-         RenderUtil.drawRoundedRect(
+         GuiUx.rect(
             var9 + (float)(var6.isEmpty() ? 0 : -1),
             (float)(this.yA + this.heightA / 2 - this.font.getHeight(var6) / 2 + 2),
             var9 + (float)(var6.isEmpty() ? 1 : 0),
             (float)(this.yA + this.heightA / 2 + this.font.getHeight(var6) / 2 - 1),
             RenderUtil2.applyAlpha(this.textColor.getTextColor(), !var5 ? 0.1F * partialTicks : 0.8F)
          );
-         float var10 = (float)(var7 + this.font.getWidth(var6.substring(0, this.maxLen))) + this.field20747;
+         float var10 = (float)(var7 + GuiUx.width(this.font, var6.substring(0, this.maxLen))) + this.field20747;
          if (var10 < (float)var7) {
             this.field20747 += (float)var7 - var10;
             this.field20747 = this.field20747 - Math.min((float)var8, this.field20747);
@@ -371,9 +378,9 @@ public class TextField extends AnimatedIconPanel {
       this.field20746 = this.field20746 + (this.field20747 - this.field20746) / 2.0F;
       this.startSelect = Math.min(Math.max(0, this.startSelect), var6.length());
       this.endSelect = Math.min(Math.max(0, this.endSelect), var6.length());
-      float var14 = (float)var7 + this.field20746 + (float)this.font.getWidth(var6.substring(0, this.startSelect));
-      float var11 = (float)var7 + this.field20746 + (float)this.font.getWidth(var6.substring(0, this.endSelect));
-      RenderUtil.drawRoundedRect(
+      float var14 = (float)var7 + this.field20746 + (float)GuiUx.width(this.font, var6.substring(0, this.startSelect));
+      float var11 = (float)var7 + this.field20746 + (float)GuiUx.width(this.font, var6.substring(0, this.endSelect));
+      GuiUx.rect(
          var14,
          (float)(this.yA + this.heightA / 2 - this.font.getHeight(var6) / 2),
          var11,
@@ -382,7 +389,7 @@ public class TextField extends AnimatedIconPanel {
       );
       FontSizeAdjust var12 = this.textColor.method19411();
       FontSizeAdjust var13 = this.textColor.method19413();
-      RenderUtil.drawString(
+      GuiUx.text(
          this.font,
          (float)var7 + this.field20746,
          (float)(this.yA + this.heightA / 2),
@@ -392,8 +399,8 @@ public class TextField extends AnimatedIconPanel {
          var13
       );
       RenderUtil.restoreScissor();
-      if (this.roundedThingy) {
-         RenderUtil.drawRoundedRect(
+      if (this.roundedThingy && !boxed) {
+         GuiUx.rect(
             (float)this.xA,
             (float)(this.yA + this.heightA - 2),
             (float)(this.xA + this.widthA),
@@ -403,6 +410,17 @@ public class TextField extends AnimatedIconPanel {
       }
 
       super.draw(partialTicks);
+   }
+
+   private void drawBox(float partialTicks) {
+      float radius = GuiUx.radius("field");
+      int fill = GuiUx.alpha(GuiUx.palette().field(), partialTicks);
+      int border = GuiUx.alpha(GuiUx.accent(), partialTicks * this.field20744);
+      GuiUx.draw(c -> c.roundRect(this.xA - 4, this.yA, this.widthA + 4, this.heightA, radius, fill, 1.5F, border));
+   }
+
+   private static boolean darkText(int color) {
+      return (color >> 16 & 0xFF) + (color >> 8 & 0xFF) + (color & 0xFF) < 384;
    }
 
    public final void addChangeListener(ChangeListener listener) {

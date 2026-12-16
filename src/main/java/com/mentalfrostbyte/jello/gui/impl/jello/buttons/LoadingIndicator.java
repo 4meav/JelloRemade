@@ -5,9 +5,7 @@ import com.mentalfrostbyte.jello.gui.combined.AnimatedIconPanel;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.system.math.counter.TimerUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.client.render.Resources;
-import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class LoadingIndicator extends AnimatedIconPanel {
    private static String[] field20736;
@@ -25,19 +23,8 @@ public class LoadingIndicator extends AnimatedIconPanel {
       this.field20770 = Math.min(1.0F, Math.max(0.0F, this.field20770));
       float var4 = (float)(this.field20769.getElapsedTime() / 75L % 12L);
       if (this.field20770 != 0.0F) {
-         GL11.glPushMatrix();
-         GL11.glTranslatef((float)(this.xA + this.widthA / 2), (float)(this.yA + this.heightA / 2), 0.0F);
-         GL11.glRotatef(var4 * 30.0F, 0.0F, 0.0F, 1.0F);
-         GL11.glTranslatef((float)(-this.xA - this.widthA / 2), (float)(-this.yA - this.heightA / 2), 0.0F);
-         RenderUtil.drawImage(
-            (float)this.xA,
-            (float)this.yA,
-            (float)this.widthA,
-            (float)this.heightA,
-            Resources.loadingIndicatorPNG,
-            RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), this.field20770 * partialTicks)
-         );
-         GL11.glPopMatrix();
+         GuiUx.spinner((float)this.xA, (float)this.yA, (float)this.widthA, (int)var4,
+                 RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), this.field20770 * partialTicks));
       }
    }
 }

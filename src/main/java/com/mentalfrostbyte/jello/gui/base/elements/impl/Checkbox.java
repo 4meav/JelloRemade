@@ -5,9 +5,9 @@ import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Checkbox extends Element {
     public boolean field21369;
@@ -38,28 +38,32 @@ public class Checkbox extends Element {
     @Override
     public void draw(float partialTicks) {
         float var4 = !this.method13212() ? 0.43F : 0.6F;
-        RenderUtil.drawRoundedRect(
+        float off = this.field21370.calcPercent();
+        float var5 = (1.0F - off) * partialTicks;
+        boolean six = GuiUx.six();
+        GuiUx.round(
                 (float) this.xA,
                 (float) this.yA,
                 (float) this.widthA,
                 (float) this.heightA,
-                10.0F,
-                RenderUtil2.applyAlpha(-4144960, var4 * this.field21370.calcPercent() * partialTicks)
+                six ? this.widthA / 2.0F : 10.0F,
+                six ? GuiUx.alpha(GuiUx.palette().track(), (this.method13212() ? 1.0F : 0.9F) * off * partialTicks)
+                        : RenderUtil2.applyAlpha(-4144960, var4 * off * partialTicks)
         );
-        float var5 = (1.0F - this.field21370.calcPercent()) * partialTicks;
-        RenderUtil.drawRoundedRect(
+        GuiUx.round(
                 (float) this.xA,
                 (float) this.yA,
                 (float) this.widthA,
                 (float) this.heightA,
-                10.0F,
-                RenderUtil2.applyAlpha(RenderUtil2.shiftTowardsOther(-14047489, ClientColors.DEEP_TEAL.getColor(), !this.method13212() ? 1.0F : 0.9F), var5)
+                six ? this.widthA / 2.0F : 10.0F,
+                RenderUtil2.applyAlpha(RenderUtil2.shiftTowardsOther(six ? GuiUx.accent() : -14047489,
+                        ClientColors.DEEP_TEAL.getColor(), !this.method13212() ? 1.0F : 0.9F), var5)
         );
         GL11.glPushMatrix();
         GL11.glTranslatef((float) (this.getXA() + this.getWidthA() / 2), (float) (this.getYA() + this.getHeightA() / 2), 0.0F);
         GL11.glScalef(1.5F - 0.5F * var5, 1.5F - 0.5F * var5, 0.0F);
         GL11.glTranslatef((float) (-this.getXA() - this.getWidthA() / 2), (float) (-this.getYA() - this.getHeightA() / 2), 0.0F);
-        RenderUtil.drawImage(
+        GuiUx.image(
                 (float) this.xA,
                 (float) this.yA,
                 (float) this.widthA,
@@ -68,7 +72,6 @@ public class Checkbox extends Element {
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), var5)
         );
         GL11.glPopMatrix();
-        var5 *= var5;
         super.draw(partialTicks);
     }
 
