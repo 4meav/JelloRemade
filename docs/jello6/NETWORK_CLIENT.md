@@ -60,7 +60,8 @@ The launcher's format (`launcher/crates/jello-launcher/src/network/config.rs`), 
 - Shots: `tests/visual/new-client-run.sh tests/visual/scenarios/jello-network.txt 1920 1080 2 <out>` with
   `JAVA_TOOL_OPTIONS=-Djello.network.mock=true`. `jello-network-atlas.txt` shows the party on the Atlas and HUD.
 - A real service in singleplayer: `-Djello.network.world=<address>` makes the world count as that server, and the capture
-  command `net share` shares a pin with the party.
+  commands `net share` (a pin for the party), `net puppets` (the other members stand beside you), `net wear` and
+  `net emote` work against it.
 
 ## Drawing
 
