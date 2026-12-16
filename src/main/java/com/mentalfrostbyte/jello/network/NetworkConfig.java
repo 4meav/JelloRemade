@@ -18,8 +18,9 @@ import java.util.UUID;
 
 /**
  * The opt-in and privacy choices shared with the launcher, its {@code network.json} (see
- * {@code docs/jello6/NETWORK_CLIENT.md}). The launcher owns the file: the game only reads it, and writes back nothing but
- * an account's {@code appearOffline} and {@code showCosmetics} switches. No token is ever stored in it.
+ * {@code docs/jello6/NETWORK_CLIENT.md}). The launcher owns the file: the game reads it, and writes back an account's
+ * {@code appearOffline} and {@code showCosmetics} switches, and its opt-in when the player presses Join in the welcome
+ * tour. No token is ever stored in it.
  *
  * <p>The file is re-read when it changes on disk. A file that is missing, unreadable or half written reads as "not joined".
  * It is never renamed or rewritten as a whole.
@@ -188,9 +189,62 @@ public final class NetworkConfig {
         }
 
         privacy.addProperty(key, value);
+        return replace(fresh);
+    }
 
+    /**
+     * Writes an account's opt-in and privacy switches in the launcher's format, for a Join pressed in the game (the welcome
+     * tour). Every other key is kept. Returns false when it could not: the file is there but unreadable, or cannot be
+     * replaced.
+     */
+    public synchronized boolean join(UUID uuid, String name, Account choices) {
+        JsonObject fresh = read();
+        if (fresh == null) {
+            if (Files.exists(this.file)) {
+                return false;
+            }
+
+            fresh = new JsonObject();
+            fresh.addProperty("version", 1);
+        }
+
+        JsonObject accounts = object(fresh, "accounts");
+        if (accounts == null) {
+            accounts = new JsonObject();
+            fresh.add("accounts", accounts);
+        }
+
+        String key = object(accounts, uuid.toString().replace("-", "")) != null
+                ? uuid.toString().replace("-", "") : uuid.toString();
+        JsonObject account = object(accounts, key);
+        if (account == null) {
+            account = new JsonObject();
+            accounts.add(key, account);
+        }
+
+        account.addProperty("name", name);
+        if (!flag(account, "joined", false)) {
+            account.addProperty("joinedAt", System.currentTimeMillis());
+        }
+
+        account.addProperty("joined", true);
+        JsonObject privacy = object(account, "privacy");
+        if (privacy == null) {
+            privacy = new JsonObject();
+            account.add("privacy", privacy);
+        }
+
+        privacy.addProperty("appearOffline", choices.appearOffline());
+        privacy.addProperty("showServer", choices.showServer());
+        privacy.addProperty("sharePosition", choices.sharePosition());
+        privacy.addProperty("showCosmetics", choices.showCosmetics());
+        return replace(fresh);
+    }
+
+    private boolean replace(JsonObject fresh) {
         Path temp = this.file.resolveSibling(this.file.getFileName() + "." + ProcessHandle.current().pid() + ".tmp");
         try {
+            Files.createDirectories(this.file.toAbsolutePath().getParent());
             Files.writeString(temp, new GsonBuilder().setPrettyPrinting().create().toJson(fresh), StandardCharsets.UTF_8);
             try {
                 Files.move(temp, this.file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);

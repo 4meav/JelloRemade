@@ -1374,6 +1374,25 @@ public final class NetworkClient {
                 new ServerData(server.name(), address, ServerData.Type.OTHER), false, null);
     }
 
+    /** True when the player is signed in with a Microsoft account, which Jello Network needs. */
+    public static boolean canSignIn() {
+        return NetworkIdentity.canSignIn();
+    }
+
+    /**
+     * The player pressed Join in the game (the welcome tour): saved to the shared config, which the worker reads on its
+     * next step. Sign-in is the launcher's account, as always.
+     */
+    public void join(NetworkConfig.Account choices) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!this.mock && !this.config.join(mc.getUser().getProfileId(), mc.getUser().getName(), choices)) {
+            Toasts.notice("Could not join Jello Network.");
+            return;
+        }
+
+        this.choices = choices;
+    }
+
     public void setAppearOffline(boolean value) {
         setSwitch("appearOffline", value);
     }

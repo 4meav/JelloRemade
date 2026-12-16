@@ -92,7 +92,8 @@
     "glass": { "dx": 0, "dy": 0, "blur": 20, "spread": 0, "color": "#00000038" },
     "accent": { "dx": 0, "dy": 0, "blur": 0, "spread": 0, "color": "#00000000" },
     "marker": { "dx": 0, "dy": 1, "blur": 4, "spread": 0, "color": "#00000059" },
-    "knob": { "dx": 0, "dy": 1, "blur": 6, "spread": 0, "color": "#00000047" }
+    "knob": { "dx": 0, "dy": 1, "blur": 6, "spread": 0, "color": "#00000047" },
+    "welcome": { "dx": 0, "dy": 0, "blur": 24, "spread": 0, "color": "#0000004D" }
   },
   "font": {
     "body": { "family": "Helvetica Neue", "weight": 300, "file": "helvetica-neue-light.ttf" },
@@ -128,6 +129,39 @@
   "hud": {
     "watermark": { "x": 0, "y": 0, "width": 170, "height": 104, "alpha": 1.0 },
     "coords": { "look": "text", "format": "{x} {y} {z}", "font": "body", "size": 18, "color": "#FEFEFECC", "shadow": "#00000012", "shadowBlur": 4, "centerX": 85, "centerY": 109, "maxWidth": 150, "glass": "none", "padding": 0, "height": 24 }
+  },
+  "welcome": {
+    "accent": "#1D75D8",
+    "dot": "#3B99FD",
+    "dotIdle": "#9AA7B8",
+    "ink": "#010101",
+    "muted": "#555555",
+    "sideTop": "#F0F0F0",
+    "sideBottom": "#F0F0F0",
+    "panel": "#FEFEFEEB",
+    "panelBorder": "#00000000",
+    "card": "#F0F0F0",
+    "tile": "#FFFFFF",
+    "badge": "#E4F0FD",
+    "footer": "#FFFFFF8C",
+    "line": "#00000024",
+    "outline": "#00000038",
+    "note": "#FFFFFFD9",
+    "dark": "#171B23",
+    "buttonShadow": "#00000000",
+    "backTop": "#0010204D",
+    "backBottom": "#000E1C85",
+    "panelRadius": 0,
+    "cardRadius": 0,
+    "rowRadius": 0,
+    "iconRadius": 0,
+    "tileRadius": 0,
+    "previewRadius": 0,
+    "buttonRadius": 8,
+    "keyRadius": 4,
+    "blur": 7,
+    "titleFont": "bodyMedium",
+    "bodyFont": "body"
   },
   "motion": {
     "spring": {

@@ -1,0 +1,111 @@
+# Welcome to Jello 6, used by clicking, so that the choices reach the real settings. Run at 1920x1080 only: the clicks are
+# screen pixels. Set -Djello.welcome.setupDir to a made-up 5.1 game folder for the import to have something to copy.
+mode jello
+mouse 0 0
+ui6 style 6
+ui6 glass clear
+# The first start, through the client's own trigger (the fixtures are a 5.1 setup, so this is an update)
+welcome start
+run 2500
+frames 2
+capture 0-first-start
+# Skip it, then the import: a fresh profile next to a made-up 5.1 folder
+ui6 key 41
+run 800
+frames 2
+capture 0-skip-dialog
+mouse 949 603
+frames 2
+ui6 click
+run 1200
+frames 2
+capture 0-skipped
+mouse 0 0
+welcome open import
+run 1000
+ui6 key 40
+run 1000
+# Look: the Jello 5 card, Glass Tinted, then back to the Jello 6 card
+mouse 930 457
+frames 2
+ui6 click
+run 1000
+frames 2
+capture 1-picked-jello5
+mouse 1594 756
+frames 2
+ui6 click
+run 800
+mouse 1410 457
+frames 2
+ui6 click
+run 1000
+frames 2
+capture 2-jello6-tinted
+ui6 key 40
+run 1000
+frames 2
+capture 3-setup
+# Import what is ticked
+mouse 1545 926
+frames 2
+ui6 click
+run 1500
+frames 2
+capture 4-hud-imported
+# HUD: flip the compass strip (off in the made-up setup, so on)
+mouse 1016 348
+frames 2
+ui6 click
+run 800
+frames 2
+capture 5-compass-flipped
+ui6 key 40
+run 1000
+# Network: appear offline on, then Join
+mouse 1594 263
+frames 2
+ui6 click
+run 800
+frames 2
+capture 6-network-picked
+mouse 1525 926
+frames 2
+ui6 click
+run 1200
+# Replay: on, two minutes, F9 as the key
+mouse 1592 240
+frames 2
+ui6 click
+run 500
+mouse 1522 326
+frames 2
+ui6 click
+run 500
+mouse 1586 479
+frames 2
+ui6 click
+run 500
+frames 2
+capture 7-press-a-key
+ui6 key 66
+run 500
+frames 2
+capture 8-replay-set
+ui6 key 40
+run 1000
+ui6 key 40
+run 1000
+frames 2
+capture 9-done
+mouse 1565 926
+frames 2
+ui6 click
+run 1500
+frames 2
+capture 10-closed
+welcome open again
+run 1200
+frames 2
+capture 11-again
+quit

@@ -38,3 +38,4 @@
 - 2026-12-15: Jello Studio 4K fix (branch claude/j6-studio-cdb5a8): replay pill and toast sized in window pixels like the HUD; checked at 1080p, 4K Auto and GUI scale 4 with the compass strip (`studio-hud.txt`).
 - 2026-12-15: Network P4 (same branch): Atlas Party board, MiniMap 2, compass, world markers and pings on the real party (`NetworkPartyFeed`); beside-spot moved to y 106; run against a local Network server with two scripted players.
 - 2026-12-15: Network messages, cosmetics and emotes run against a local Network server (no product fault found); capture commands `net puppets|wear|emote`; hover card rows in the board's order.
+- 2026-12-15: Jello 6 welcome tour (branch claude/j6-welcome-a1ac63): 8-step first-run tour on UI 6, replaces the 5.x tour; imports a 5.1 setup from .minecraft; shots in SigmaRemade-progress/jello6/build/welcome.

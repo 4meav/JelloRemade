@@ -27,7 +27,9 @@ public final class UxStore {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static boolean loaded;
-    private static boolean tourSeen;
+    private static boolean welcomeSeen;
+    /** "fresh" or "update": how Jello 6 first found this folder. */
+    private static String welcomeInstall;
     private static boolean pillTotems = true;
     private static boolean pillToggles = true;
     private static final Set<String> PINS = new LinkedHashSet<>();
@@ -55,7 +57,8 @@ public final class UxStore {
             JsonElement root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
             if (root.isJsonObject()) {
                 JsonObject json = root.getAsJsonObject();
-                tourSeen = json.has("tourSeen") && json.get("tourSeen").getAsBoolean();
+                welcomeSeen = json.has("welcomeSeen") && json.get("welcomeSeen").getAsBoolean();
+                welcomeInstall = json.has("welcomeInstall") ? json.get("welcomeInstall").getAsString() : null;
                 pillTotems = !json.has("pillTotems") || json.get("pillTotems").getAsBoolean();
                 pillToggles = !json.has("pillToggles") || json.get("pillToggles").getAsBoolean();
                 if (json.has("pins") && json.get("pins").isJsonArray()) {
@@ -78,7 +81,10 @@ public final class UxStore {
 
     private static void save() {
         JsonObject json = new JsonObject();
-        json.addProperty("tourSeen", tourSeen);
+        json.addProperty("welcomeSeen", welcomeSeen);
+        if (welcomeInstall != null) {
+            json.addProperty("welcomeInstall", welcomeInstall);
+        }
         json.addProperty("pillTotems", pillTotems);
         json.addProperty("pillToggles", pillToggles);
         JsonArray pins = new JsonArray();
@@ -96,14 +102,27 @@ public final class UxStore {
         }
     }
 
-    public static boolean tourSeen() {
+    /** The Jello 6 welcome tour was finished or skipped. */
+    public static boolean welcomeSeen() {
         load();
-        return tourSeen;
+        return welcomeSeen;
     }
 
-    public static void setTourSeen(boolean seen) {
+    public static void setWelcomeSeen(boolean seen) {
         load();
-        tourSeen = seen;
+        welcomeSeen = seen;
+        save();
+    }
+
+    /** "fresh" or "update", as decided on the first start of Jello 6; null before. */
+    public static String welcomeInstall() {
+        load();
+        return welcomeInstall;
+    }
+
+    public static void setWelcomeInstall(String install) {
+        load();
+        welcomeInstall = install;
         save();
     }
 

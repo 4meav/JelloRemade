@@ -1,0 +1,61 @@
+# Welcome to Jello 6 (lane welcome): every step as a picture, with a made-up player. Run at 1920x1080 and 3840x2160
+# (GUI scale 0 = Auto, and 4) with tests/visual/new-client-run.sh.
+mode jello
+mouse 0 0
+ui6 style 6
+ui6 glass clear
+welcome open fresh
+run 1500
+frames 2
+capture 01-welcome
+welcome step look
+run 1500
+frames 2
+capture 02-look-jello6
+ui6 style 5
+run 1500
+frames 2
+capture 02-look-jello5
+welcome step hud
+run 1500
+frames 2
+capture 04-hud-fresh-jello5
+ui6 style 6
+run 1200
+frames 2
+capture 04-hud-fresh
+welcome step network
+run 1500
+frames 2
+capture 05-network
+welcome step replay
+run 1500
+frames 2
+capture 06-replay
+welcome step shortcuts
+run 1500
+frames 2
+capture 07-shortcuts
+welcome step done
+run 1500
+frames 2
+capture 08-done-fresh
+ui6 key 41
+run 1200
+frames 2
+capture 09-skip-dialog
+welcome open import
+welcome step setup
+run 1500
+frames 2
+capture 03-import
+welcome open update
+welcome step setup
+run 1500
+frames 2
+capture 03-kept
+welcome step hud
+run 1500
+frames 2
+capture 04-hud-kept
+quit

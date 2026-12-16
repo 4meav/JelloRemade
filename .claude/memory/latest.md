@@ -192,3 +192,9 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 
 ## Jello 6 ui6-port (2026-12-15, branch claude/j6-ui6-port-8dbdb6)
 - P1-P4 ported (HUD, HUD elements, HUD editor, ClickGUI); plan and status in docs/jello6/PORT_UI6.md. Widgets in gui/base/elements and jello/buttons now draw through gui/ui6/GuiUx: use it there, not RenderUtil.
+## Jello 6 welcome tour (branch claude/j6-welcome-a1ac63, 2026-12-15, not merged)
+- `jello/welcome/`: "Welcome to Jello 6" on UI 6 in both styles (boards: welcome/boards-png). Steps Look, setup, HUD, Network, Replay, Shortcuts, Done; the old 5.x four-page tour is deleted (`ux/tour/EmptyState` stays).
+- Opens by itself over the main menu once: `UxStore.welcomeSeen`, with `welcomeInstall` fresh|update decided on the first start. Again from Jello settings, About, "Show welcome again". Never in automated runs (`welcome start` in a capture lets it).
+- Choices are written on Done (look is live). Skip keeps everything; on a first run with no replay prefs it saves buffer off. Join writes the launcher's network.json (`NetworkConfig.join`).
+- Setup: Jello Remade reads the same `sigma5/` as 5.1. The import step shows only when a fresh game folder finds a 5.1 setup in `.minecraft` (or `-Djello.welcome.setupDir`); alts are never read.
+- Shots: `tests/visual/scenarios/welcome.txt` (every step), `welcome-flow.txt` (clicks through to the real settings).
