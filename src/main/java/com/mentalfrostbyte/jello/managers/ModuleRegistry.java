@@ -132,6 +132,17 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.UnfocusedFPS());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.BorderlessFullscreen());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.replay.Replay());
+			// Render wave (lane j6-render, 2026-12-16): new Render modules from the other-clients comparison
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.TrueSight());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.DeathCam());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.CityESP());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.SpawnerESP());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.SoundESP());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.RangeCircle());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.Marker());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.AspectRatio());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.SmoothCamera());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.Ambience());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -446,6 +457,9 @@ public final class ModuleRegistry {
 
 		// Replay recorder and experimental viewer (lane PVP-REPLAY)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.replay.Replay());
+
+		// Render wave (lane j6-render, 2026-12-16): Ambience, the PvP clients' "custom sky" (cosmetic, client side)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.Ambience());
 
 		return modules;
 	}
