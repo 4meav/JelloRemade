@@ -1,0 +1,42 @@
+# The P5 screens of docs/jello6/PORT_UI6.md: the keybind manager (empty, a key's popover, the module list), Now Playing
+# (with the stand-in player's queue, and with nothing playing) and the empty-state panel. Run at 1920x1080, GUI scale 2;
+# "ui6 style 6" for the other look.
+mode jello
+world capture
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+frames 20
+backdrop true
+run 1000
+open keyboard
+run 3000
+frames 2
+capture keyboard
+point R
+frames 2
+click
+run 1500
+frames 2
+capture keyboard_popover
+point Add
+frames 2
+click
+run 1500
+frames 2
+capture keyboard_mods
+screen nowplaying
+run 3000
+frames 2
+capture nowplaying_empty
+player demo
+screen nowplaying
+run 3000
+mouse 1150 560
+frames 2
+capture nowplaying
+player off
+screen emptystate
+run 3000
+frames 2
+capture emptystate
+quit
