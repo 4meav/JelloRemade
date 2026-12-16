@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplaysHolder;
+import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloButton;
 import com.mentalfrostbyte.jello.studio.buffer.BufferHud;
 import com.mentalfrostbyte.jello.studio.buffer.InstantReplay;
 import com.mentalfrostbyte.jello.studio.media.Library;
@@ -22,7 +23,6 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -68,8 +68,8 @@ public final class StudioEntry {
 			ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> BufferHud.overScreen(graphics));
 			ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !BufferHud.click());
 			if (screen instanceof PauseScreen pause && pause.showsPauseMenu()) {
-				Screens.getWidgets(screen).add(Button.builder(Component.literal("Jello Studio"), b -> openLibrary())
-						.bounds(6, 30, 90, 20).build());  // under the Screenshots button
+				// under the Screenshots button
+				Screens.getWidgets(screen).add(new JelloButton(6, 30, 90, 20, Component.literal("Jello Studio"), b -> openLibrary()));
 			}
 		});
 	}
