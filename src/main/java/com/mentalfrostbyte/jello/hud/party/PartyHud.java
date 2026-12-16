@@ -16,9 +16,9 @@ import com.mentalfrostbyte.jello.network.ui.Avatars;
 import com.mentalfrostbyte.jello.network.ui.Describe;
 import com.mentalfrostbyte.jello.network.ui.NetIcons;
 import com.mentalfrostbyte.jello.network.ui.NetStyle;
-import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.hud.Ui6Hud;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -110,7 +110,7 @@ public final class PartyHud implements HudColumn.Member {
 
     @Override
     public Size size() {
-        float s = Ui6Scale.get() * NetStyle.BOARD;
+        float s = NetStyle.BOARD; // window pixels, as the old HUD around it
         float height = 10.0F + HEADER + ROW * Math.max(1, others().size()) + 8.0F;
         return new Size(Math.round(WIDTH * s), Math.round(height * s));
     }
@@ -129,10 +129,10 @@ public final class PartyHud implements HudColumn.Member {
         }
 
         Size size = size();
-        float s = Ui6Scale.get() * NetStyle.BOARD;
+        float s = NetStyle.BOARD;
         float x = layout.resolveX(HudState.width(), size.width()) / s;
         float y = layout.resolveY(HudState.height(), size.height()) / s;
-        try (Ui6Canvas c = new Ui6Canvas(graphics, NetStyle.BOARD)) {
+        try (Ui6Canvas c = new Ui6Canvas(graphics, NetStyle.BOARD / Ui6Hud.windowPxPerUnit())) {
             if (c.isEnabled()) {
                 c.push();
                 c.scaleAbout(layout.scale(), x, y);

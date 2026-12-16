@@ -74,6 +74,6 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] M2 engine items listed in docs/jello6/UI_ENGINE.md section 14 (MSDF text, scroll/drag, gradients, arcs, glass over UI).
 
 ## Jello Network in the game (branch claude/j6-network-client-8436d9)
-- [ ] After UI engine 36ebb469 + c4518ca2 are on main: add @Override to FriendsScreen.toastInsetRight(); check chat-screen toast buttons and that toasts stack above 5.1 notifications.
+- [ ] After UI engine 36ebb469 + c4518ca2 + eeeada17 (4K watermark/coords) are on main: add @Override to FriendsScreen.toastInsetRight(); check chat-screen toast buttons and that toasts stack above 5.1 notifications.
 - [ ] End-to-end run against network-server (sign-in, presence, party, messages, cosmetics relay); only the mock has run.
 - [ ] P4: implement atlas-map's AtlasPartyFeed once it has merged.
