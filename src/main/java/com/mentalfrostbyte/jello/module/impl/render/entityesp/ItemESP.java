@@ -1,9 +1,9 @@
 package com.mentalfrostbyte.jello.module.impl.render.entityesp;
 
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import net.minecraft.world.phys.Vec3;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderWorldLabels;
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -68,22 +68,13 @@ public class ItemESP extends Module {
             return;
         }
 
-        GL11.glLineWidth(3.0F);
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glAlphaFunc(519, 0.0F);
-        for (Group group : this.lastGroups) {
-            RenderUtil.render3DColoredBox(group.box(), RenderUtil.applyAlpha(group.color(), 0.14F));
-            RenderUtil.renderWireframeBox(group.box(), 2.0F, RenderUtil.applyAlpha(group.color(), 0.5F));
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.0F);
+            for (Group group : this.lastGroups) {
+                world.box(group.box(), RenderUtil.applyAlpha(group.color(), 0.14F));
+                world.wireBox(group.box(), RenderUtil.applyAlpha(group.color(), 0.5F));
+            }
         }
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glDisable(GL11.GL_LINE_SMOOTH);
-        GL11.glDisable(GL11.GL_BLEND);
     }
 
     /** The tags of the groups the last world pass boxed, far ones first. */

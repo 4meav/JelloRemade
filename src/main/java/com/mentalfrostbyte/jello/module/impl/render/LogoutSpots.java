@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.render;
 import com.mentalfrostbyte.jello.gui.ui6.world.WorldLabels;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderWorldLabels;
-import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -14,10 +13,10 @@ import com.mentalfrostbyte.jello.module.impl.render.worldrender.EspTargets;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
-import com.mentalfrostbyte.jello.util.game.world.BoundingBox;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointIcons;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
@@ -147,14 +146,13 @@ public class LogoutSpots extends Module {
         }
         Vec3 cam = WorldRender.cameraPos();
         int color = this.color.getCurrentValue();
-        for (Spot spot : this.spots.values()) {
-            AABB box = spot.box().move(-cam.x, -cam.y, -cam.z);
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
-            BoundingBox render = new BoundingBox(box);
-            RenderUtil.render3DColoredBox(render, RenderUtil.applyAlpha(color, 0.14F));
-            RenderUtil.renderWireframeBox(render, RenderUtil.applyAlpha(color, 0.6F));
-            GL11.glColor3f(1.0F, 1.0F, 1.0F);
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
+        try (Ui6World world = Ui6World.begin()) {
+            world.lineWidth(2.8F);
+            for (Spot spot : this.spots.values()) {
+                AABB box = spot.box().move(-cam.x, -cam.y, -cam.z);
+                world.box(box, RenderUtil.applyAlpha(color, 0.14F));
+                world.wireBox(box, RenderUtil.applyAlpha(color, 0.6F));
+            }
         }
     }
 
