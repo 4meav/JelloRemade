@@ -1,5 +1,5 @@
 # The instant replay pill and toast over the standard Jello 5.1 HUD (the modules jello-world.txt compares with), in both
-# styles, with and without a notification, then a click on Dismiss with chat open. Run at 1920x1080 GUI scale 2 and at
+# styles, with and without a notification, then the toast alone over an open chat and a click on its Dismiss. Run at 1920x1080 GUI scale 2 and at
 # 3840x2160 GUI scale 0 (Auto) and 4.
 mode jello
 mouse 0 0
@@ -39,9 +39,16 @@ sleep-real 700
 run 1000
 ui6 chat
 frames 3
-mouse w-72 h-43
-frames 3
-capture 1a-chat-hover
+capture 1a-chat
+# Dismiss rides above the chat line, which is taller at a larger GUI scale: one click for GUI scale 2, 4 and Auto at 4K.
+mouse w-72 h-65
+frames 2
+ui6 osclick
+mouse w-72 h-99
+frames 2
+ui6 osclick
+mouse w-72 h-187
+frames 2
 ui6 osclick
 frames 3
 capture 1a-chat-dismissed
