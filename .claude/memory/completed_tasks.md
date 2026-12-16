@@ -43,3 +43,4 @@
 - 2026-12-15: Jello Studio: the Saved toast sits above the chat input line while chat is open; shot and Dismiss-clicked at 1080p, 4K Auto and GUI scale 4 (`studio-hud.txt`).
 - 2026-12-15: Jello 6 UI 6 port P5 (branch claude/j6-ui6-port-8dbdb6): keybind manager, Now Playing, empty states (the UxRender kit), container overlays, peek and equipment screens on UI 6 in both styles; shots in SigmaRemade-progress/jello6/build/ui6-port.
 - 2026-12-16: Jello 6 UI 6 port P6 (branch claude/j6-ui6-port-8dbdb6): main menu, changelog, alt manager, Jello Multiplayer, Jello Settings, loading, mode switch and placeholder screens on UI 6 in both styles; shots in SigmaRemade-progress/jello6/build/ui6-port.
+- 2026-12-16: Jello 6 UI 6 port P7 (branch claude/j6-ui6-port-8dbdb6): Baritone screens and card kit, Schematics, Stats, Quickplay, Screenshots, Skins, Credits, Snake and Bird on UI 6 in both styles; shots in SigmaRemade-progress/jello6/build/ui6-port.

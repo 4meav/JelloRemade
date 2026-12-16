@@ -2,8 +2,8 @@
 
 Branch `claude/j6-ui6-port-8dbdb6`, surveyed on main `446fc000`.
 
-**Status: P1 to P6 ported (2026-12-16).** Rows 1-39 draw on UI 6 and follow the Jello 5 / Jello 6 switch (row 30,
-Spotlight, ported by the j6-spotlight lane). P7 and P8 still use the old renderer, except where they call the shared
+**Status: P1 to P7 ported (2026-12-16).** Rows 1-46 draw on UI 6 and follow the Jello 5 / Jello 6 switch (row 30,
+Spotlight, ported by the j6-spotlight lane). P8 still uses the old renderer, except where it calls the shared
 widgets (`gui/ui6`) or the UX drawing kit (`ux/UxRender`): those parts already draw on UI 6. Shots of each, at 1080p:
 `jello6/build/ui6-port/{baseline,jello5,jello6}/` in the progress folder.
 
@@ -157,13 +157,20 @@ for the session. Classic's alt rows keep their pixel font, and `gui/base/element
 
 | # | Item | Old files | Size |
 |---|---|---|---|
-| 40 | Card-screen kit shared by the next rows | `gui/impl/jello/baritone/common/*` (also used by Quickplay, Stats, Schematics and studio's replay screens) | M |
-| 41 | Baritone hub, Goto, Mine, settings, chains | `gui/impl/jello/baritone/{hub,target,mine,settings,chain}` | L |
-| 42 | Schematics, Stats, Quickplay | `gui/impl/jello/{schematic,stats,hypixel}` | L |
-| 43 | Screenshots manager | `gui/impl/jello/screenshots/ScreenshotsScreen` | L |
-| 44 | Skins | `gui/impl/jello/skins/*` | L |
-| 45 | Credits | `gui/impl/jello/ingame/options/CreditsScreen` | S |
-| 46 | Snake and Bird mini-games | `gui/impl/jello/ingame/SnakeGameScreen`, `BirdGameScreen`, `buttons/snake/*` | M |
+| 40 | Card-screen kit shared by the next rows. **Ported** in place; in Jello 6 the card takes the glass radius over the popover shadow | `gui/impl/jello/baritone/common/*` (also used by Quickplay, Stats, Schematics and studio's old replay screens) | M |
+| 41 | Baritone hub, Goto, Mine, settings, chains. **Ported** in place (chains already drew with the UX kit) | `gui/impl/jello/baritone/{hub,target,mine,settings,chain}` | L |
+| 42 | Schematics, Stats, Quickplay. **Ported** in place (Stats already drew with the UX kit) | `gui/impl/jello/{schematic,stats,hypixel}` | L |
+| 43 | Screenshots manager. **Ported** in place | `gui/impl/jello/screenshots/ScreenshotsScreen` | L |
+| 44 | Skins. **Ported** in place; the player preview stays a vanilla model drawn through `GuiBridge` | `gui/impl/jello/skins/*` | L |
+| 45 | Credits. **Ported** in place | `gui/impl/jello/ingame/options/CreditsScreen` | S |
+| 46 | Snake and Bird mini-games. **Ported** in place | `gui/impl/jello/ingame/SnakeGameScreen`, `BirdGameScreen`, `buttons/snake/*` | M |
+
+The card's children were clipped by a stencil mask, which UI 6 drawing does not see; they are now clipped by a scissor
+rectangle, so a row in a corner of a card would show square corners there.
+
+Item icons on the ported screens are lit like vanilla block items, a shade darker than the old flat-lit ones. The flat
+option is engine commit 233d56de (`Ui6Canvas.item(stack, x, y, size, count, flat)`); once it is on main, `GuiUx.item`
+passes `flat = !six()`.
 
 ### P8. Counted in by "everything renders through UI 6"
 
@@ -191,6 +198,7 @@ One capture scenario per group in `tests/visual/scenarios/`, for shooting the sa
 | `ui6port-screens.txt` | screens that share the widgets or the kit (Classic, Baritone, schematics, skins, multiplayer, settings) |
 | `ui6port-p5.txt` | 29, 31, 32 |
 | `ui6port-p6.txt` | 35-39 (with `tests/visual/fixtures/status_server.py` for the two online server cards) |
+| `ui6port-p7.txt` | 40-46 (`fixture shots`, `schematics` and `skins` make the files the lists show) |
 | `ui6port-kit.txt` | later rows' screens that draw with the kit: Stats, screenshots, Quickplay, wardrobe, emote wheel, Maps |
 
 Rows 33 and 34 are shot by the preview check (`preview/dev/PreviewDevCheck`, env `SIGMA_PREVIEW_TEST`), which saves its
@@ -242,7 +250,7 @@ Checked against `ui6` at `446fc000`, which has rounded rects, circles, rings, li
 1. **Scale.** The ported HUD draws in window pixels, like the old one, so it looks the same at every GUI scale. The
    engine's watermark, coordinates line and in-game toasts do the same (`Ui6Hud.density()`). Screens follow `Ui6Scale`: at an explicit GUI scale of 3 or
    4 a ported screen is larger than today's.
-2. **Skins** (row 44) may count as cosmetics (network-client). Listed here until told otherwise.
+2. **Skins** (row 44) may count as cosmetics (network-client). Ported here; tell ui6-port if they should not have been.
 3. **Guide arrow.** The old renderer showed only the distance: the arrow's triangles were wound the way the compat
    layer culls (`pathing/hud/GuideArrowElement`). The port draws the arrow, so this one does not match the baseline.
 4. **World-space drawing** of the P2 modules stays on the old renderer until row 48: the spawn-proofing floor marks and
