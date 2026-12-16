@@ -31,6 +31,10 @@ final class ScreenItems {
         items.add(screen("open:settings", "Jello settings", "Style, keys, menus and more", "options preferences jello settings",
                 UxIcons.SETTING, () -> SigmaScreenHost.open(new JelloSettingsScreen())));
         if (NetworkEntry.active()) {
+            items.add(screen("open:orbit", "Open Orbit", "Friends, party, messages, Skins and Wardrobe",
+                    "orbit jello network hub friends party messages skins wardrobe account privacy", UxIcons.FRIEND,
+                    () -> Minecraft.getInstance().gui.setScreen(new com.mentalfrostbyte.jello.network.ui.OrbitHubScreen(
+                            com.mentalfrostbyte.jello.network.ui.OrbitHubScreen.Page.HOME, null))));
             items.add(screen("open:friends", "Friends", "Opens the friends list", "jello network messages party", UxIcons.FRIEND,
                     () -> Minecraft.getInstance().gui.setScreen(new FriendsScreen())));
         }
@@ -51,7 +55,7 @@ final class ScreenItems {
                 () -> UxScreens.openByName(UxScreens.BARITONE_HUB)));
         items.add(screen("music:now-playing", "Now Playing", "Music player with Up Next", "music player", UxIcons.MUSIC,
                 NowPlayingScreen::open));
-        items.add(screen("tour", "Welcome tour", "Look, HUD, Network, replay and keys", "tour introduction help welcome", UxIcons.INFO, Welcome::open));
+        items.add(screen("tour", "Welcome tour", "Look, HUD, Orbit, replay and keys", "tour introduction help welcome", UxIcons.INFO, Welcome::open));
         items.add(style());
     }
 

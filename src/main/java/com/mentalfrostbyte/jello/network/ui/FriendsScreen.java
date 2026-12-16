@@ -29,6 +29,7 @@ import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets.ButtonKind;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -90,13 +91,34 @@ public final class FriendsScreen extends NetScreen {
     private String asked = "";
     private int threadSize = -1;
 
+    /** Where Escape goes when the sidebar was opened from somewhere (the Orbit hub); null closes it. */
+    private final @Nullable Screen parent;
+
     public FriendsScreen() {
+        this(null);
+    }
+
+    public FriendsScreen(@Nullable Screen parent) {
         super("Jello Friends", 800.0F, 480.0F);
+        this.parent = parent;
+    }
+
+    @Override
+    public void onClose() {
+        if (this.parent != null) {
+            this.minecraft.gui.setScreen(this.parent);
+        } else {
+            super.onClose();
+        }
     }
 
     /** The sidebar with one friend's messages open. */
     public static FriendsScreen openThread(UUID uuid) {
-        FriendsScreen screen = new FriendsScreen();
+        return openThread(uuid, null);
+    }
+
+    public static FriendsScreen openThread(UUID uuid, @Nullable Screen parent) {
+        FriendsScreen screen = new FriendsScreen(parent);
         screen.showThread(uuid);
         return screen;
     }
@@ -204,7 +226,7 @@ public final class FriendsScreen extends NetScreen {
         NetStyle.line(c, NetStyle.body(), "Party", 38.0F, 101.0F, 13.0F, NetStyle.onDark(0.82F));
         Party party = this.client.party();
         if (party == null) {
-            NetStyle.line(c, NetStyle.body(), on ? "None · invite from the list" : "Join Jello Network first", 310.0F,
+            NetStyle.line(c, NetStyle.body(), on ? "None · invite from the list" : "Join Orbit first", 310.0F,
                     101.0F, 13.0F, NetStyle.onDark(), Ui6Canvas.Align.RIGHT);
             return;
         }
@@ -300,7 +322,7 @@ public final class FriendsScreen extends NetScreen {
         String query = this.search.text().trim().toLowerCase(Locale.ROOT);
         List<Item> items = new ArrayList<>();
         if (!joined) {
-            items.add(new Note("Join Jello Network in the launcher to see who is", "online, party up and message friends."));
+            items.add(new Note("Join Orbit to see who is online, party up and", "message friends. Open the Join step"));
         }
 
         List<FriendRequest> requests = this.client.incoming();
@@ -371,8 +393,17 @@ public final class FriendsScreen extends NetScreen {
             case RequestItem row -> drawRequest(ui, row.request(), x, y, w);
             case LocalItem row -> drawLocal(ui, row.name(), x, y, w);
             case Note note -> {
+                // The Join step is the Orbit hub's: the note opens it.
+                Ui6Input.State link = ui.widget("friends.join", x, y, w, 50.0F);
                 NetStyle.line(c, NetStyle.body(), note.first(), x + 10.0F, y + 18.0F, 14.0F, NetStyle.sub());
-                NetStyle.line(c, NetStyle.body(), note.second(), x + 10.0F, y + 37.0F, 14.0F, NetStyle.sub());
+                String lead = "message friends. ";
+                float after = NetStyle.line(c, NetStyle.body(), lead, x + 10.0F, y + 37.0F, 14.0F, NetStyle.sub());
+                int color = Ui6Color.lerp(NetStyle.accentInk(), NetStyle.accent(), ui.hover("friends.join", link.hovered()));
+                NetStyle.line(c, NetStyle.medium(), note.second().substring(lead.length()), x + 10.0F + after, y + 37.0F,
+                        14.0F, color);
+                if (link.clicked()) {
+                    this.minecraft.gui.setScreen(new OrbitHubScreen(OrbitHubScreen.Page.HOME, this.parent));
+                }
             }
         }
     }
@@ -492,7 +523,7 @@ public final class FriendsScreen extends NetScreen {
         Ui6Canvas c = ui.c();
         c.rect(x, y, PANEL_WIDTH, 1.0F, NetStyle.divider());
         if (!joined) {
-            NetStyle.line(c, NetStyle.body(), "Jello Network is off", x + 20.0F, y + 28.0F, 13.0F, NetStyle.sub());
+            NetStyle.line(c, NetStyle.body(), "Orbit is off", x + 20.0F, y + 28.0F, 13.0F, NetStyle.sub());
             return;
         }
 
@@ -506,7 +537,7 @@ public final class FriendsScreen extends NetScreen {
         String status = switch (this.client.status()) {
             case ONLINE -> this.client.latency() < 0 ? "Connected" : "Connected · " + this.client.latency() + " ms";
             case CONNECTING -> "Connecting…";
-            default -> "Network is offline";
+            default -> "Orbit is offline";
         };
         int dot = switch (this.client.status()) {
             case ONLINE -> NetStyle.online();
@@ -755,7 +786,7 @@ public final class FriendsScreen extends NetScreen {
         }
 
         NetStyle.line(c, NetStyle.body(), "Add a friend", x + 60.0F, y + 37.0F, 24.0F, NetStyle.text());
-        NetStyle.line(c, NetStyle.body(), "They need to have joined Jello Network too.", x + 22.0F, y + 84.0F, 14.0F,
+        NetStyle.line(c, NetStyle.body(), "They need to have joined Orbit too.", x + 22.0F, y + 84.0F, 14.0F,
                 NetStyle.sub());
         float fieldY = y + 104.0F;
         Ui6TextField.draw(kit(), "add.name", this.newName, x + 22.0F, fieldY, PANEL_WIDTH - 44.0F, 38.0F, "Minecraft name",

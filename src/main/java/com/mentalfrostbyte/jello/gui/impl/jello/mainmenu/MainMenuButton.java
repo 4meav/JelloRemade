@@ -33,6 +33,20 @@ public class MainMenuButton extends SmallImage {
         super(var1, var2, var3, var4, var5, var6, var7, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.LIGHT_GREYISH_BLUE.getColor()));
     }
 
+    /** The words under the button while it is hovered. */
+    protected String label() {
+        return this.getText() != null ? this.getText() : this.name;
+    }
+
+    /** How opaque the round icon is: below 1 for a button that is there but cannot do its job yet (Orbit). */
+    protected float iconAlpha() {
+        return 1.0F;
+    }
+
+    /** Drawn over the round icon (Orbit's badge and dots), in the icon's box as it is drawn this frame. */
+    protected void drawOver(float x, float y, float w, float h, float alpha) {
+    }
+
     @Override
     public void updatePanelDimensions(int newHeight, int newWidth) {
         super.updatePanelDimensions(newHeight, newWidth);
@@ -97,8 +111,9 @@ public class MainMenuButton extends SmallImage {
                 var10[2],
                 var10[3],
                 this.getTexture(),
-                RenderUtil2.applyAlpha(RenderUtil2.shiftTowardsOther(this.textColor.getPrimaryColor(), this.textColor.getSecondaryColor(), 1.0F - var4), partialTicks)
+                RenderUtil2.applyAlpha(RenderUtil2.shiftTowardsOther(this.textColor.getPrimaryColor(), this.textColor.getSecondaryColor(), 1.0F - var4), partialTicks * this.iconAlpha())
         );
+        this.drawOver((float) var8 + var10[0], (float) var9 + var10[1], var10[2], var10[3], partialTicks);
         if (this.getText() != null) {
             GuiUx.text(
                     this.getFont(),
@@ -115,7 +130,7 @@ public class MainMenuButton extends SmallImage {
         float var13 = 0.8F + var5 * 0.2F;
         if (var5 > 0.0F) {
             GL11.glPushMatrix();
-            String var14 = this.getText() != null ? this.getText() : this.name;
+            String var14 = this.label();
             int labelWidth = GuiUx.width(font, var14);
             GL11.glTranslatef(
                     (float) (this.getXA() + this.getWidthA() / 2 - labelWidth / 2), (float) (this.getYA() + this.getHeightA() - 40), 0.0F

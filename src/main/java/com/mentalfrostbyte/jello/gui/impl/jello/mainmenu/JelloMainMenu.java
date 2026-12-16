@@ -8,7 +8,6 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.combined.impl.SwitchScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.altmanager.AltManagerScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloSettingsScreen;
-import com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinsScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.Text;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.types.TextButton;
 import com.mentalfrostbyte.jello.managers.GuiManager;
@@ -26,6 +25,10 @@ import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import org.newdawn.slick.TrueTypeFont;
 import org.newdawn.slick.opengl.Texture;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.network.NetworkEntry;
+import com.mentalfrostbyte.jello.network.ui.OrbitHubScreen;
+import com.mentalfrostbyte.jello.network.ui.OrbitInviteCard;
+import com.mentalfrostbyte.jello.network.ui.OrbitMenuButton;
 
 public class JelloMainMenu extends CustomGuiScreen {
     private final Button singleplayerButton;
@@ -41,10 +44,8 @@ public class JelloMainMenu extends CustomGuiScreen {
     private final TextButton switchButton;
     private final TextButton changelogButton;
     private final TextButton quitButton;
-    /** C2: the Skins library, after Switch in the top row (the six round buttons already fill an 854 px window). */
-    private final TextButton skinsButton;
-    /** Lane M7: the Wardrobe, after "Switch" in the top-left text links. */
-    private final TextButton wardrobeButton;
+    /** Orbit, the seventh round button: friends, party, messages, and Skins and the Wardrobe (which had text links here). */
+    private final Button orbitButton;
     public int field21134 = 0;
 
     public JelloMainMenu(CustomGuiScreen var1, String var2, int var3, int var4, int var5, int var6) {
@@ -106,14 +107,14 @@ public class JelloMainMenu extends CustomGuiScreen {
         );
         this.addToList(this.altManagerButton = new MainMenuButton(this, "Alt Manager", this.method13447(var17++), this.method13448(), 128, 128, Resources.altPNG, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())));
         this.addToList(this.settingsButton = new MainMenuButton(this, "Jello Settings", this.method13447(var17++), this.method13448(), 128, 128, SETTINGS_ICON, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor(), ClientColors.DEEP_TEAL.getColor())));
+        this.addToList(this.orbitButton = new OrbitMenuButton(this, this.method13447(var17++), this.method13448()));
+        this.addToList(new OrbitInviteCard(this));
         this.addToList(this.copyright = new Text(this, "Copyright", 10, this.getHeightA() - 31, GuiUx.width(font, prod), 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), prod, font));
         this.addToList(this.version = new Text(this, "Version", this.getWidthA() - GuiUx.width(font, version) - 9, this.getHeightA() - 31, 128, 128, new ColorHelper(ClientColors.LIGHT_GREYISH_BLUE.getColor()), version, font));
         this.copyright.shadow = true;
         this.version.shadow = true;
         this.addToList(this.switchButton = new TextButton(this, "switch", 220, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Switch", ResourceRegistry.JelloLightFont20));
         this.addToList(this.changelogButton = new TextButton(this, "changelog", 432, 24, 110, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Changelog", ResourceRegistry.JelloLightFont20));
-        this.addToList(this.skinsButton = new TextButton(this, "skins", 296, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Skins", ResourceRegistry.JelloLightFont20));
-        this.addToList(this.wardrobeButton = new TextButton(this, "wardrobe", 366, 24, 90, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.7F)), "Wardrobe", ResourceRegistry.JelloLightFont20));
         this.addToList(this.quitButton = new TextButton(this, "quit", 30, 24, 50, 50, new ColorHelper(RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.4F)), "Exit", ResourceRegistry.JelloLightFont20));
         this.quitButton.onClick((var1x, var2x) -> {
             ((MainMenuScreen) this.getParent()).method13341();
@@ -128,8 +129,7 @@ public class JelloMainMenu extends CustomGuiScreen {
         });
         this.changelogButton.onClick((var1x, var2x) -> ((MainMenuScreen) this.getParent()).animateIn());
         this.switchButton.onClick((var1x, var2x) -> this.displayScreen(new SwitchScreen()));
-        this.skinsButton.onClick((var1x, var2x) -> this.displayScreen(new SkinsScreen()));
-        this.wardrobeButton.onClick((var1x, var2x) -> this.displayScreen(new com.mentalfrostbyte.jello.cosmetics.WardrobeScreen()));
+        this.orbitButton.onClick((var1x, var2x) -> this.openOrbit());
         this.singleplayerButton.onClick((var1x, var2x) -> this.displayGUI(new SelectWorldScreen(Minecraft.getInstance().gui.screen())));
         // C2: GuiManager shows the Jello Multiplayer screen in place of vanilla's list unless Jello Settings turns it off
         // (then vanilla's list, with the Jello Portal and mixin.menus' Sigma buttons).
@@ -138,6 +138,19 @@ public class JelloMainMenu extends CustomGuiScreen {
         this.altManagerButton.onClick((var1x, var2x) -> this.displayScreen(new AltManagerScreen()));
         this.settingsButton.onClick((var1x, var2x) -> this.displayScreen(new JelloSettingsScreen()));
         this.realmsButton.onClick((var1x, var2x) -> this.method13443());
+    }
+
+    /** The Orbit hub; it opens on its Join step until the player has joined. */
+    private void openOrbit() {
+        this.displayGUI(new OrbitHubScreen(OrbitHubScreen.Page.HOME, Minecraft.getInstance().gui.screen()));
+    }
+
+    @Override
+    public void keyPressed(int keyCode) {
+        super.keyPressed(keyCode);
+        if (NetworkEntry.active() && NetworkEntry.isFriendsKey(keyCode)) {
+            this.openOrbit();
+        }
     }
 
     public void method13443() {
@@ -197,8 +210,9 @@ public class JelloMainMenu extends CustomGuiScreen {
     }
 
     private int method13447(int var1) {
-        // C2: six buttons now (Jello Settings added): the row stays centred, 3 px right as 1.16's five-button row.
-        return this.getWidthA() / 2 - 366 + var1 * 128 + var1 * -6;
+        // Seven buttons (Jello Settings, then Orbit): 6 x 122 + 128 = 860 px, centred and 3 px right as 1.16's five-button
+        // row. An 854 x 480 window still shows every circle: the textures' clear edges take the 6 px overhang.
+        return this.getWidthA() / 2 - 427 + var1 * 128 + var1 * -6;
     }
 
     private int method13448() {
