@@ -23,7 +23,6 @@ import com.mentalfrostbyte.jello.schematic.build.SchematicBuilder;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.core.BlockPos;
@@ -38,6 +37,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 /**
  * Schematics: the files in {@code schematics/} on the left (search, newest first), the selected one's placement on the
@@ -95,12 +95,12 @@ public class SchematicsScreen extends JelloCardScreen {
             this.manager.select(entry.key(), null);
         };
         String folder = "Open folder";
-        add(this.card, new TextButton(this.card, "folder", 30, h - 40, ResourceRegistry.JelloLightFont14.getWidth(folder), 20,
+        add(this.card, new TextButton(this.card, "folder", 30, h - 40, GuiUx.width(ResourceRegistry.JelloLightFont14, folder), 20,
                 ColorHelper.field27961, folder, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> Blaze3D.openPath(this.manager.schematicsDir()));
         String refresh = "Refresh";
-        add(this.card, new TextButton(this.card, "refresh", 30 + ResourceRegistry.JelloLightFont14.getWidth(folder) + 20, h - 40,
-                ResourceRegistry.JelloLightFont14.getWidth(refresh), 20, ColorHelper.field27961, refresh, ResourceRegistry.JelloLightFont14))
+        add(this.card, new TextButton(this.card, "refresh", 30 + GuiUx.width(ResourceRegistry.JelloLightFont14, folder) + 20, h - 40,
+                GuiUx.width(ResourceRegistry.JelloLightFont14, refresh), 20, ColorHelper.field27961, refresh, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> this.manager.refresh());
 
         // Placement controls (hidden until a file is picked). Coordinates below are relative to the column.
@@ -123,7 +123,7 @@ public class SchematicsScreen extends JelloCardScreen {
                 this.moveTo(looked);
             }
         });
-        this.link("unload", "Hide", this.columnW - ResourceRegistry.JelloLightFont14.getWidth("Hide"), 30, () -> {
+        this.link("unload", "Hide", this.columnW - GuiUx.width(ResourceRegistry.JelloLightFont14, "Hide"), 30, () -> {
             this.manager.deselect();
             this.files.select(null);
         });
@@ -217,7 +217,7 @@ public class SchematicsScreen extends JelloCardScreen {
 
     /** A Light 14 text link in the column; returns the x after it. */
     private int link(String name, String text, int x, int y, Runnable action) {
-        int width = ResourceRegistry.JelloLightFont14.getWidth(text);
+        int width = GuiUx.width(ResourceRegistry.JelloLightFont14, text);
         add(this.controls, new TextButton(this.controls, name, x, y, width, 20, ColorHelper.field27961, text, ResourceRegistry.JelloLightFont14))
                 .onClick((screen, button) -> {
                     this.error = null;
@@ -407,7 +407,7 @@ public class SchematicsScreen extends JelloCardScreen {
             Schematic schematic = screen.manager.schematic(placement.file());
             String loadError = screen.manager.loadError(placement.file());
             String name = schematic != null ? schematic.name() : SchematicFormat.stripExtension(placement.file());
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont25, x, y + 25, JelloDraw.fit(ResourceRegistry.JelloLightFont25, name, width - 60),
+            GuiUx.text(ResourceRegistry.JelloLightFont25, x, y + 25, JelloDraw.fit(ResourceRegistry.JelloLightFont25, name, width - 60),
                     RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.8F * partialTicks));
             String info;
             int infoColor = JelloDraw.TEXT;
@@ -424,7 +424,7 @@ public class SchematicsScreen extends JelloCardScreen {
             } else {
                 info = "Loading...";
             }
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x, y + 56, JelloDraw.fit(ResourceRegistry.JelloLightFont14, info, width),
+            GuiUx.text(ResourceRegistry.JelloLightFont14, x, y + 56, JelloDraw.fit(ResourceRegistry.JelloLightFont14, info, width),
                     RenderUtil2.applyAlpha(infoColor, 0.6F * partialTicks));
 
             JelloDraw.note(x, y + 86, "Origin", partialTicks);
@@ -433,11 +433,11 @@ public class SchematicsScreen extends JelloCardScreen {
             JelloDraw.note(x + half, y + 150, "Mirror", partialTicks);
             String layers = schematic != null ? "Layers (1 = bottom, of " + schematic.sizeY() + ")" : "Layers (1 = bottom)";
             JelloDraw.note(x, y + 204, layers, partialTicks);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x + 72, y + 230, "to", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks));
+            GuiUx.text(ResourceRegistry.JelloLightFont14, x + 72, y + 230, "to", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.5F * partialTicks));
             JelloDraw.note(x + half, y + 204, "Preview", partialTicks);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x + half + 30, y + 238, "Box", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks),
+            GuiUx.text(ResourceRegistry.JelloLightFont14, x + half + 30, y + 238, "Box", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks),
                     FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x + half + 130, y + 238, "Ghost blocks", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks),
+            GuiUx.text(ResourceRegistry.JelloLightFont14, x + half + 130, y + 238, "Ghost blocks", RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * partialTicks),
                     FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
 
             // Progress and state above the buttons.
@@ -453,7 +453,7 @@ public class SchematicsScreen extends JelloCardScreen {
                     progress.unloaded() > 0L ? number(progress.unloaded()) + " not loaded" : "",
                     stateText());
             String error = screen.error;
-            RenderUtil.drawString(ResourceRegistry.JelloLightFont14, x, statusY,
+            GuiUx.text(ResourceRegistry.JelloLightFont14, x, statusY,
                     JelloDraw.fit(ResourceRegistry.JelloLightFont14, error != null ? error : status, width),
                     RenderUtil2.applyAlpha(error != null ? JelloDraw.RED : JelloDraw.TEXT, (error != null ? 0.9F : 0.6F) * partialTicks));
 
@@ -511,12 +511,12 @@ public class SchematicsScreen extends JelloCardScreen {
                 }
                 JelloDraw.item(new ItemStack(entry.item()), cx, cy + 1, 18);
                 String count = entry.need() == 0L ? "done" : (infinite ? "creative" : number(entry.have())) + " / " + number(entry.need());
-                int countWidth = ResourceRegistry.JelloLightFont14.getWidth(count);
+                int countWidth = GuiUx.width(ResourceRegistry.JelloLightFont14, count);
                 String label = new ItemStack(entry.item()).getHoverName().getString();
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx + 24, cy + 3,
+                GuiUx.text(ResourceRegistry.JelloLightFont14, cx + 24, cy + 3,
                         JelloDraw.fit(ResourceRegistry.JelloLightFont14, label, columnWidth - 24 - countWidth - 24),
                         RenderUtil2.applyAlpha(JelloDraw.TEXT, 0.7F * alpha));
-                RenderUtil.drawString(ResourceRegistry.JelloLightFont14, cx + columnWidth - 16 - countWidth, cy + 3, count,
+                GuiUx.text(ResourceRegistry.JelloLightFont14, cx + columnWidth - 16 - countWidth, cy + 3, count,
                         RenderUtil2.applyAlpha(color, 0.95F * alpha));
             }
             if (shown < materials.size()) {
