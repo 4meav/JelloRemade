@@ -1,0 +1,172 @@
+# Jello plugins
+
+A Jello plugin adds modules, HUD elements, chat commands, Spotlight entries and settings to Jello 6. This guide is for
+plugin authors. The code is in `com.mentalfrostbyte.jello.plugin` (loader) and `com.mentalfrostbyte.jello.plugin.api`
+(the public API). A working example is in `src/examplePlugin`.
+
+## How plugins load
+
+**A plugin is an ordinary Fabric mod** that declares a `jello` entrypoint. Players install it like any mod: drop the
+jar in `mods/`.
+
+Why a Fabric mod and not a separate plugin folder with its own class loader:
+
+- Fabric already loads jars, resolves dependencies, reads metadata and shows crash reports. A second loader would
+  repeat all of that, and worse.
+- Plugins can use mixins and the Fabric API when the Jello API is not enough.
+- The launcher's mod handling (profiles, the mods folder) works for plugins unchanged.
+
+What that means for safety: Jello decides whether a plugin's *Jello features* run (on/off, safe mode, Jello Legit), but
+the jar itself is loaded by Fabric. A plugin's mixins and its own Fabric hooks are active even when Jello has it off.
+The Plugins page will say so (its "full access" warning). To remove a plugin completely, take its jar out of `mods/`.
+
+## Quick start
+
+`fabric.mod.json`:
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "my-plugin",
+  "version": "1.0.0",
+  "name": "My Plugin",
+  "description": "What it adds, in one line. Shown on the Plugins page.",
+  "authors": ["You"],
+  "contact": { "homepage": "https://...", "sources": "https://...", "issues": "https://..." },
+  "environment": "client",
+  "entrypoints": { "jello": ["com.example.myplugin.MyPlugin"] },
+  "depends": { "sigma": "*" },
+  "custom": {
+    "jello:plugin": { "api": 1, "legitSafe": false, "needsRestart": false, "minJello": "6.0.0" }
+  }
+}
+```
+
+`"sigma"` is Jello's Fabric mod id. Depend on `"*"`, not on a Jello version: Fabric refuses to start the game when a
+version dependency fails, while Jello's own check (below) only turns the plugin off and says why.
+
+The entrypoint:
+
+```java
+public final class MyPlugin implements JelloPlugin {
+    @Override
+    public void onLoad(PluginContext ctx) {
+        ctx.registerModule(MyModule::new);
+        ctx.registerHudElement(new MyHudElement());
+        ctx.registerCommand(new MyCommand());
+        ctx.registerSpotlightAction("hello", "Say hello", "", () -> ctx.logger().info("Hello"));
+    }
+}
+```
+
+A module:
+
+```java
+public final class MyModule extends PluginModule {
+    public MyModule() {
+        super(ModuleCategory.MISC, "My Module", "What it does");
+        this.registerSetting(new BooleanSetting("Loud", "Says more", false));
+    }
+
+    @EventTarget
+    public void onUpdate(EventUpdate event) {
+        // runs every player tick while the module is on
+    }
+}
+```
+
+Build against the Jello jar (compile only; do not ship it). On 26.x Minecraft is unobfuscated, so a plain `jar` works:
+no remapping.
+
+## The `jello:plugin` block
+
+| Field          | Meaning |
+|----------------|---------|
+| `api`          | **Required.** The plugin API version it was built for. This Jello runs API `1`. |
+| `minJello`     | Oldest Jello version it runs on, e.g. `"6.0.0"`. Optional. |
+| `legitSafe`    | `true` if it only adds what servers allow (HUD, cosmetics, quality of life). Only such plugins can run in Jello Legit, and only after the user allows each one. Default `false`. |
+| `needsRestart` | `true` if it sets things up only at launch. Turning it on or off then takes effect after a restart. Default `false`. |
+
+Name, version, description, authors and contact links come from the standard Fabric fields.
+
+A plugin is **not run** and shows as "needs a newer Jello" or "incompatible" when `api` is missing, newer than this
+Jello's API, older than the oldest API it still runs (`JelloPluginApi.MIN_SUPPORTED`), or when `minJello` is newer than
+the installed Jello.
+
+## Lifecycle
+
+All on the client thread.
+
+1. **Launch:** Jello reads every plugin's metadata and checks versions. No plugin code runs yet.
+2. **A client mode is set up** (the mode picker, or a mode switch): Jello starts the plugins that run in that mode.
+   The first time, it creates the entrypoint and calls `onLoad(ctx)`; register everything there. Then `onEnable()`.
+3. Jello builds the module list, creating the plugin's modules from the factories it registered. A plugin module
+   whose name an existing module already has is left out (with a warning in the log).
+4. **Stop:** `onDisable()` when the user turns the plugin off, the client switches to a mode it does not run in, or it
+   fails. Its listeners leave the event bus, its HUD elements, commands and Spotlight entries go away, and its modules
+   are left out of the next module list.
+
+`onLoad` runs once per session. Turning a plugin off and on again calls `onDisable` and `onEnable`, not `onLoad`.
+
+## What the API offers
+
+`PluginContext`:
+
+- `registerModule(Supplier<? extends PluginModule>)`: a factory, because Jello builds a fresh module list on every mode
+  change. Module state and keybinds are saved with Jello's own modules and profiles.
+- `registerHudElement(SigmaHudElement)`: movable in the HUD editor. Its id gets the plugin id in front
+  (`my-plugin.clock`). Draw with `HudUx`.
+- `registerCommand(Command)`: a `.command`. Names taken by Jello's commands are refused.
+- `registerSpotlightAction(key, title, subtitle, Runnable)`: an action in Spotlight.
+- `registerSetting(setting)`: a plugin-wide setting, saved in the Jello config and shown on the plugin's page.
+- `subscribe(listener)` / `unsubscribe(listener)`: put any object's `@EventTarget` methods on the event bus while the
+  plugin runs (module listeners are on the bus while the module is on, as in Jello).
+- `logger()`, `info()`, `dataDir()` (`<game dir>/jello/plugins/<id>/`, for the plugin's own files).
+
+Besides `com.mentalfrostbyte.jello.plugin.api`, the API version covers these Jello classes: `module.Module` (through
+`PluginModule`), `module.data.ModuleCategory`, the setting classes in `module.settings` and `module.settings.impl`,
+`command.Command`, `hud.SigmaHudElement`, `hud.ui6.HudUx`, the events in `event.impl` and
+`team.sdhq.eventBus.annotations`. Everything else in Jello may change in any release.
+
+API versioning: additions keep the version. A change that breaks plugins raises `JelloPluginApi.VERSION`; Jello keeps
+running older plugins down to `MIN_SUPPORTED` when it can.
+
+## Errors
+
+A plugin that throws is turned off for the session, the error is logged with the plugin's id and what it was doing,
+and the player gets a notification ("Plugin turned off: <name> had an error. Details are in the log."). The game keeps running. This
+covers exceptions from:
+
+- `onLoad`, `onEnable`, creating its modules;
+- turning one of its modules on or off;
+- an event listener (its module's or a subscribed object's);
+- a HUD element (any method);
+- a command;
+- a Spotlight action.
+
+Not covered: a plugin's own mixins and Fabric callbacks, threads it starts, and errors that are not exceptions (an
+endless loop freezes the game). `OutOfMemoryError` and other JVM errors are not caught.
+
+A failed plugin stays off until the next launch. The Plugins page in Jello Settings (mocked up, not built yet) will
+show it with its error; until then `PluginManager.plugins()` has each plugin's state and error.
+
+## On/off, Jello Legit and safe mode
+
+- **On/off:** saved per plugin in `sigma5/config.json` under `"plugins"` → `"<id>"` → `"enabled"`. A new plugin is on.
+- **Jello Legit:** only plugins with `"legitSafe": true` that the user allowed (`"legit": true` in the same place;
+  off by default) run. This is still an open question for the user; see the mockup board P13.
+- **No Addons:** no plugins.
+- **Safe mode:** hold **Shift** while the game loads, or start with `-Djello.safeMode=true`. Every plugin stays off
+  for that session (their jars still load, see above); the player gets a notification.
+
+## The example plugin
+
+`src/examplePlugin` is a complete plugin: a Step Counter module (counts the blocks you walk, with a setting), a HUD
+line, a `.steps` command, a Spotlight action ("Reset step counter"), a plugin setting ("Milestones in chat") and a
+file in its data folder. It is Legit-safe.
+
+- Build its jar: `./gradlew examplePluginJar` → `build/libs/plugins/jello-example-plugin-1.0.0.jar`.
+- Run it in the dev client: `./gradlew runClient -PwithExamplePlugin`.
+- Try the error handling: add `-Djello.examplePlugin.fail=load`, `=event` or `=command` to the game's JVM options.
+  The plugin is turned off and reported; the game carries on.
+- Capture scenario: `tests/visual/scenarios/plugins.txt` (see its header).

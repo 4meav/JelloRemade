@@ -2,11 +2,13 @@ package com.mentalfrostbyte;
 
 import com.mentalfrostbyte.jello.hooks.CoreHooks;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
+import com.mentalfrostbyte.jello.plugin.PluginManager;
 import com.mentalfrostbyte.jello.ui6.Ui6;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.MixinEnvironment;
+import team.sdhq.eventBus.EventBus;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -25,7 +27,13 @@ public final class SigmaMod implements ClientModInitializer {
 		com.mentalfrostbyte.jello.atlas.Atlas.init();
 		com.mentalfrostbyte.jello.studio.StudioEntry.init();
 		NetworkEntry.init();
-		ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> Client.getInstance().shutdown());
+		// Plugins: read their metadata now (no plugin code runs); they start when a mode is picked.
+		EventBus.setErrorHandler(PluginManager::reportListenerError);
+		PluginManager.discover();
+		ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {
+			PluginManager.shutdown();
+			Client.getInstance().shutdown();
+		});
 		if (Boolean.getBoolean("sigma.mixin.audit")) {
 			// Development check (-Dsigma.mixin.audit=true): loads every mixin target now, so an injection that no
 			// longer matches fails at startup instead of when the class is first used.

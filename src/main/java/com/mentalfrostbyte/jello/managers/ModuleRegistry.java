@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.managers;
 
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.plugin.PluginManager;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 
 import java.util.ArrayList;
@@ -22,10 +23,15 @@ public final class ModuleRegistry {
 
 	/** Creates a fresh instance of every module available in {@code mode}. */
 	public static List<Module> create(ClientMode mode) {
-		if (mode == ClientMode.LEGIT) {
-			return createLegit();
-		}
+		List<Module> modules = mode == ClientMode.LEGIT ? createLegit() : createBuiltIn(mode);
+		// Plugins: start the ones that run in this mode, stop the rest, then add their modules.
+		PluginManager.applyMode(mode);
+		modules.addAll(PluginManager.modulesFor(mode, modules));
+		return modules;
+	}
 
+	/** Jello's own modules for every mode but Jello Legit. */
+	private static List<Module> createBuiltIn(ClientMode mode) {
 		List<Module> modules = new ArrayList<>();
 
 		if (mode == ClientMode.JELLO) {

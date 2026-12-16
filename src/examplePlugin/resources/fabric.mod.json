@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "jello-example-plugin",
+  "version": "${version}",
+  "name": "Jello Example Plugin",
+  "description": "Counts the blocks you walk. A small plugin that uses every part of the Jello plugin API.",
+  "authors": ["Meav Prod"],
+  "environment": "client",
+  "entrypoints": {
+    "jello": ["com.example.jelloexample.ExamplePlugin"]
+  },
+  "depends": {
+    "sigma": "*"
+  },
+  "custom": {
+    "jello:plugin": {
+      "api": 1,
+      "legitSafe": true,
+      "needsRestart": false,
+      "minJello": "6.0.0"
+    }
+  }
+}

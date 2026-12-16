@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.managers;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.command.SigmaCommandSource;
+import com.mentalfrostbyte.jello.plugin.PluginManager;
 import com.mentalfrostbyte.jello.command.impl.Baritone;
 import com.mentalfrostbyte.jello.command.impl.Bind;
 import com.mentalfrostbyte.jello.command.impl.ClearChat;
@@ -143,6 +144,11 @@ public class CommandManager extends Manager {
 
 	/** False for a command the current mode leaves out (Jello Legit keeps only {@link #LEGIT_COMMANDS}). */
 	public static boolean isAvailable(Command command) {
+		Boolean plugin = PluginManager.commandAvailable(command);
+		if (plugin != null) {
+			// A plugin's command: available while its plugin runs (in Jello Legit only Legit-safe plugins run).
+			return plugin && Client.getInstance().clientMode != ClientMode.NOADDONS;
+		}
 		return Client.getInstance().clientMode != ClientMode.LEGIT || LEGIT_COMMANDS.contains(command.getName());
 	}
 
@@ -228,7 +234,8 @@ public class CommandManager extends Manager {
 		this.resetPrefix();
 		String input = message.substring(CHAT_COMMAND_CHAR.length());
 		String name = input.split(" ", 2)[0];
-		if (this.getCommandByName(name) == null) {
+		Command command = this.getCommandByName(name);
+		if (command == null) {
 			this.invalidCommandMessage(name);
 			return true;
 		}
@@ -238,6 +245,12 @@ public class CommandManager extends Manager {
 			this.dispatcher.execute(input, this.newSource());
 		} catch (CommandSyntaxException exception) {
 			MinecraftUtil.addChatMessage(this.getPrefix() + " Error: " + exception.getMessage());
+		} catch (RuntimeException | LinkageError exception) {
+			// A plugin's command that throws turns its plugin off; Jello's own commands fail as before.
+			if (!PluginManager.reportCommandError(command, exception)) {
+				throw exception;
+			}
+			MinecraftUtil.addChatMessage(this.getPrefix() + " Error: the plugin's command failed. Details are in the log.");
 		}
 		MinecraftUtil.addChatMessage(" ");
 		return true;
