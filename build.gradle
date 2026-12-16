@@ -228,3 +228,45 @@ jar {
 test {
 	useJUnitPlatform()
 }
+
+// ---- PLUGINS: example Jello plugin (src/examplePlugin, docs/jello6/PLUGINS.md) ----
+// A plugin is an ordinary Fabric mod with a "jello" entrypoint. This source set builds the example one against Jello's
+// classes; `examplePluginJar` writes build/libs/plugins/jello-example-plugin-<version>.jar (drop it in mods/), and
+// `-PwithExamplePlugin` loads it in runClient. Not part of the Jello jar.
+def examplePluginVersion = '1.0.0'
+sourceSets {
+	examplePlugin {
+		compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+	}
+}
+loom {
+	mods {
+		sigma {
+			sourceSet sourceSets.main
+		}
+		'jello-example-plugin' {
+			sourceSet sourceSets.examplePlugin
+		}
+	}
+}
+processExamplePluginResources {
+	inputs.property "version", examplePluginVersion
+	filesMatching("fabric.mod.json") {
+		expand "version": examplePluginVersion
+	}
+}
+def examplePluginJar = tasks.register('examplePluginJar', Jar) {
+	group = 'build'
+	description = 'Builds the example Jello plugin jar.'
+	from sourceSets.examplePlugin.output
+	archiveBaseName = 'jello-example-plugin'
+	archiveVersion = examplePluginVersion
+	destinationDirectory = layout.buildDirectory.dir('libs/plugins')
+}
+tasks.named('assemble') { dependsOn examplePluginJar }
+if (project.hasProperty('withExamplePlugin')) {
+	dependencies {
+		localRuntime files(sourceSets.examplePlugin.output)
+	}
+}
+// ---- end PLUGINS ----

@@ -1,0 +1,79 @@
+# Plugins: the example plugin (src/examplePlugin) in a real client. Run it with the plugin on the classpath:
+# ORG_GRADLE_PROJECT_withExamplePlugin=true tests/visual/new-client-run.sh tests/visual/scenarios/plugins.txt 1920 1080 2 <out>
+# Its Step Counter module is in the module list, counts while the player moves, shows its HUD line, runs .steps, and
+# shows in the ClickGUI and Spotlight. With -Djello.examplePlugin.fail=event (JAVA_TOOL_OPTIONS) the plugin is turned
+# off at the first tick and the run carries on.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+frames 20
+log plugins: enabling Step Counter
+enable Step Counter
+run 500
+cmd /tp @s 1.5 80 0.5 0 0
+run 250
+cmd /tp @s 2.5 80 0.5 0 0
+run 250
+cmd /tp @s 3.5 80 0.5 0 0
+run 250
+cmd /tp @s 4.5 80 0.5 0 0
+run 250
+cmd /tp @s 5.5 80 0.5 0 0
+run 250
+cmd /tp @s 6.5 80 0.5 0 0
+run 250
+cmd /tp @s 7.5 80 0.5 0 0
+run 250
+cmd /tp @s 8.5 80 0.5 0 0
+run 250
+cmd /tp @s 9.5 80 0.5 0 0
+run 250
+cmd /tp @s 10.5 80 0.5 0 0
+run 250
+cmd /tp @s 11.5 80 0.5 0 0
+run 250
+cmd /tp @s 12.5 80 0.5 0 0
+run 250
+cmd /tp @s 13.5 80 0.5 0 0
+run 250
+cmd /tp @s 14.5 80 0.5 0 0
+run 250
+cmd /tp @s 15.5 80 0.5 0 0
+run 250
+run 500
+frames 2
+capture plugins/hud
+ui6 chat
+frames 3
+ui6 type .steps
+frames 2
+ui6 key 40
+run 500
+ui6 chat
+frames 3
+capture plugins/chat
+ui6 key 41
+frames 3
+open clickgui
+run 800
+mouse 130 600
+frames 2
+scroll -10
+run 800
+frames 2
+capture plugins/clickgui
+open none
+frames 5
+open spotlight
+run 1500
+spotlight query step
+run 800
+frames 3
+capture plugins/spotlight
+spotlight close
+run 500
+log plugins: done
+quit

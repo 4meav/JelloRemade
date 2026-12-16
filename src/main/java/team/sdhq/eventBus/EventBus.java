@@ -35,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *     <li>Cancelling does <b>not</b> stop later listeners: every listener runs and a later one may un-cancel. Only the
  *     call site reads {@code cancelled} after {@link #call(Event)} returns.</li>
  *     <li>A listener exception is logged (with the owner's class, the method and the stack trace) and never reaches the
- *     caller.</li>
+ *     caller. An {@link ErrorHandler} may take it first ({@link #setErrorHandler}).</li>
  * </ul>
  * What changed under the hood:
  * <ul>
@@ -63,6 +63,8 @@ public final class EventBus {
             return scan(type);
         }
     };
+
+    private static volatile ErrorHandler errorHandler;
 
     private EventBus() {
     }
@@ -165,9 +167,32 @@ public final class EventBus {
             try {
                 listener.target().invoker().invoke(listener.owner(), e);
             } catch (Throwable throwable) {
-                LOGGER.error("Exception from listener: {}#{}", listener.owner().getClass().getName(),
-                        listener.target().method().getName(), throwable);
+                if (!handledElsewhere(listener, throwable)) {
+                    LOGGER.error("Exception from listener: {}#{}", listener.owner().getClass().getName(),
+                            listener.target().method().getName(), throwable);
+                }
             }
+        }
+    }
+
+    /**
+     * Sets who else gets a listener's exception first (Jello's plugin loader turns off the plugin that threw). The
+     * handler returns true when it dealt with the error; false, or a handler that throws, leaves it to the bus's log.
+     */
+    public static void setErrorHandler(final ErrorHandler handler) {
+        errorHandler = handler;
+    }
+
+    private static boolean handledElsewhere(Listener listener, Throwable throwable) {
+        ErrorHandler handler = errorHandler;
+        if (handler == null) {
+            return false;
+        }
+        try {
+            return handler.handle(listener.owner(), listener.target().method(), throwable);
+        } catch (Throwable handlerFailure) {
+            LOGGER.error("Listener error handler failed", handlerFailure);
+            return false;
         }
     }
 
@@ -276,6 +301,12 @@ public final class EventBus {
     @FunctionalInterface
     public interface Invoker {
         void invoke(Object owner, Event event) throws Throwable;
+    }
+
+    /** Gets a listener's exception before the bus logs it; see {@link #setErrorHandler}. */
+    @FunctionalInterface
+    public interface ErrorHandler {
+        boolean handle(Object owner, Method method, Throwable throwable);
     }
 
     /** One {@link EventTarget} method of a class. */
