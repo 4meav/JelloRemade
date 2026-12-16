@@ -45,8 +45,8 @@ public class ModListView extends ScrollableContentPanel implements Class4342 {
             Button var13;
             this.getButton()
                     .addToList(
-                            var13 = new Button(
-                                    this.getButton(), var5.getName() + "Button", 0, var3 * 30, this.getWidthA(), 30, var12, var5.getName(), ResourceRegistry.JelloLightFont20
+                            var13 = new ModuleRow(
+                                    var5, this.getButton(), var5.getName() + "Button", 0, var3 * 30, this.getWidthA(), 30, var12, var5.getName(), ResourceRegistry.JelloLightFont20
                             )
                     );
             if (!var5.isEnabled()) {

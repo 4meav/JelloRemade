@@ -4,9 +4,9 @@ import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
-import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import org.newdawn.slick.TrueTypeFont;
+import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
 public class Button extends Element {
     public float field20584;
@@ -38,13 +38,19 @@ public class Button extends Element {
 
     @Override
     public void draw(float partialTicks) {
+        this.drawFace(partialTicks);
+        super.draw(partialTicks);
+    }
+
+    /** The button's background and label, under its children. */
+    protected void drawFace(float partialTicks) {
         float var4 = !this.isHovered() ? 0.3F : (!this.method13216() ? (!this.method13212() ? Math.max(partialTicks * this.field20584, 0.0F) : 1.5F) : 0.0F);
         int color = RenderUtil2.applyAlpha(
                 RenderUtil2.shiftTowardsOther(this.textColor.getPrimaryColor(), this.textColor.getSecondaryColor(), 1.0F - var4),
                 (float) (this.textColor.getPrimaryColor() >> 24 & 0xFF) / 255.0F * partialTicks
         );
         if (this.field20586 <= 0) {
-            RenderUtil.drawRoundedRect(
+            GuiUx.rect(
                     (float) this.getXA(),
                     (float) this.getYA(),
                     (float) (this.getXA() + this.getWidthA()),
@@ -52,7 +58,7 @@ public class Button extends Element {
                     color
             );
         } else {
-            RenderUtil.drawRoundedButton(
+            GuiUx.round(
                     (float) this.getXA(), (float) this.getYA(), (float) this.getWidthA(), (float) this.getHeightA(), (float) this.field20586, color
             );
         }
@@ -70,7 +76,7 @@ public class Button extends Element {
                         : (this.textColor.method19413() != FontSizeAdjust.HEIGHT_NEGATE ? this.getHeightA() / 2 : this.getHeightA())
         );
         if (this.getText() != null) {
-            RenderUtil.drawString(
+            GuiUx.text(
                     this.getFont(),
                     (float) (this.field20585 + var10),
                     (float) var11,
@@ -80,8 +86,6 @@ public class Button extends Element {
                     this.textColor.method19413()
             );
         }
-
-        super.draw(partialTicks);
     }
 
     public void method13034(int var1) {
