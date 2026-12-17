@@ -22,6 +22,8 @@ public final class HudColumn {
     private static final int MODULE_COLUMN_WIDTH = 150;
 
     private static final Map<SigmaHudElement, int[]> PLACES = new IdentityHashMap<>();
+    /** The lowest edge reserved this frame by a stack line that does not advance the module offset; 0 for none. */
+    private static int reserved;
 
     private HudColumn() {
     }
@@ -49,6 +51,14 @@ public final class HudColumn {
         }
     }
 
+    /**
+     * For a line drawn at the module stack's offset without advancing it (Coords, Server Info): the column's members
+     * start below {@code bottom} instead of on top of it. Only their default place moves.
+     */
+    public static void reserve(int bottom) {
+        reserved = Math.max(reserved, bottom);
+    }
+
     static int[] place(SigmaHudElement element) {
         return PLACES.getOrDefault(element, new int[] {X, WRAP_TOP});
     }
@@ -57,7 +67,8 @@ public final class HudColumn {
     static void layout(int startY) {
         int bottom = SigmaFrame.getWindowHeight() - GAP;
         int x = X;
-        int y = startY;
+        int y = reserved > 0 ? Math.max(startY, reserved + GAP) : startY;
+        reserved = 0;
         int columnWidth = MODULE_COLUMN_WIDTH;
         for (SigmaHudElement element : HudRegistry.all()) {
             if (!(element instanceof Member member) || !member.inColumn() || !element.isVisible()) {

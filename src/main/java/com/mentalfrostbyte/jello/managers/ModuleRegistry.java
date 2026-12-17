@@ -193,6 +193,14 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.ChorusControl());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.PotionSaver());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.EndermanLook());
+			// Legit HUD items (lane j6-legit-hud): held item, F3, horse stats, system use, pickups, hearts, jump reset
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.HeldItemInfo());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.F3Customizer());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.HorseStats());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.SystemResources());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.PickupTracker());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.CompactHearts());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.JumpReset());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -523,6 +531,14 @@ public final class ModuleRegistry {
 		// Damage numbers and Mace HUD (lane HUD-TRIO)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.DamageNumbers());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MaceHud());
+		// Legit HUD items (lane j6-legit-hud): held item, F3, horse stats, system use, pickups, hearts, jump reset
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.HeldItemInfo());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.F3Customizer());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.HorseStats());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.SystemResources());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.PickupTracker());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.CompactHearts());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.JumpReset());
 
 		return modules;
 	}

@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.legithud",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"LegitHudDebugMixin",
+		"LegitHudMinecraftMixin",
+		"LegitHudMixin",
+		"LegitHudPacketMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

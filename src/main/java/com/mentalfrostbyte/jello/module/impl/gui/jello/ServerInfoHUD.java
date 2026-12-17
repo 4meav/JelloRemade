@@ -123,6 +123,9 @@ public class ServerInfoHUD extends Module {
         float height = font.lineHeight(18, HudLook.unit());
         float x = centreX - width / 2.0F;
         this.hudElement.track(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
+        if (!this.hudElement.isMoved()) {
+            com.mentalfrostbyte.jello.hud.HudColumn.reserve(Math.round(y + (height + 2.0F) * this.hudElement.scale()));
+        }
         this.hudElement.pushPlacement();
 
         float tpsX = x + font.width(pingText + gap, 18, HudLook.unit());

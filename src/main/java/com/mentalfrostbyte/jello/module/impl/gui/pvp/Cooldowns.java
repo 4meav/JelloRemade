@@ -1,11 +1,14 @@
 package com.mentalfrostbyte.jello.module.impl.gui.pvp;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.gui.legit.HeldItemInfo;
+import com.mentalfrostbyte.jello.module.impl.gui.legit.HorseStats;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
@@ -65,6 +68,26 @@ public class Cooldowns extends Module {
 
     private final Set<Identifier> running = new HashSet<>();
     private LocalPlayer runningFor;
+
+    /**
+     * The box's default height above the bottom edge, in window pixels: higher while Held Item Info is on or Horse
+     * Stats' riding line is up, whose boxes sit between it and the hotbar.
+     */
+    int boxOffsetY() {
+        Client client = Client.getInstance();
+        Minecraft mc = Minecraft.getInstance();
+        if (client == null) {
+            return 180;
+        }
+        double scale = mc.getWindow().getGuiScale();
+        Module held = client.getModule(HeldItemInfo.class);
+        HorseStats horse = client.getModule(HorseStats.class);
+        int ride = horse != null && horse.rideLineTop() > 0 ? 40 : 0;
+        if (held != null && held.isEnabled()) {
+            return (int) Math.round(86 * scale) + 108 + ride;
+        }
+        return 180 + ride;
+    }
 
     public Cooldowns() {
         super(ModuleCategory.GUI, "Cooldowns", "Shows item cooldowns such as ender pearls and chorus fruit");

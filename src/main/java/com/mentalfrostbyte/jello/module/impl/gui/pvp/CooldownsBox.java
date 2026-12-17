@@ -53,7 +53,7 @@ final class CooldownsBox implements SigmaHudElement {
 
     @Override
     public int defaultOffsetY() {
-        return 180;
+        return this.module.boxOffsetY();
     }
 
     @Override

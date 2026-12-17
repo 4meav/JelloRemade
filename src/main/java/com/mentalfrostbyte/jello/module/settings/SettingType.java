@@ -17,5 +17,9 @@ public enum SettingType {
     KEYBIND,
     STRING_LIST,
     /** Any other {@code RegistryListSetting} (sounds, packet types): the same picker, without item icons. */
-    REGISTRY_LIST
+    REGISTRY_LIST,
+    /** A {@code ButtonSetting}: runs an action, holds no value. */
+    BUTTON,
+    /** The F3 lines of the F3 Customizer. */
+    DEBUG_LINES
 }

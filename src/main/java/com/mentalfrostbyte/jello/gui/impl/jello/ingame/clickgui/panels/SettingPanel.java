@@ -307,6 +307,32 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 var4 += 27 + var5;
                 break;
             }
+            case BUTTON: {
+                ButtonSetting buttonSetting = (ButtonSetting) setting;
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 27, Text.defaultColorHelper, setting.getName());
+                ButtonField button = new ButtonField(
+                        panel, setting.getName() + "button", panel.getWidthA() - var5 - 123, var4 + 6 - 1, 123, 27, buttonSetting.text()
+                );
+                this.field21223.put(label, setting);
+                button.onPress(element -> buttonSetting.press());
+                button.setSize((element, parent) -> element.setXA(panel.getWidthA() - 123 - var5));
+                panel.addToList(label);
+                panel.addToList(button);
+                var4 += 27 + var5;
+                break;
+            }
+            case DEBUG_LINES: {
+                DebugLinesSetting lines = (DebugLinesSetting) setting;
+                Text label = new Text(panel, setting.getName() + "lbl", var3, var4, this.field21222, 24, Text.defaultColorHelper, setting.getName());
+                int height = DebugLineList.heightFor(lines);
+                DebugLineList list = new DebugLineList(panel, setting.getName() + "list", var3, var4 + 26, panel.getWidthA() - var3 - var5, height, lines);
+                this.field21223.put(label, setting);
+                list.setSize((element, parent) -> element.setWidthA(panel.getWidthA() - var3 - var5));
+                panel.addToList(label);
+                panel.addToList(list);
+                var4 += 26 + height + var5;
+                break;
+            }
             case STRING_LIST: {
                 // New in the port: free-text lists, laid out like the BOOLEAN2 picker.
                 StringListSetting stringListSetting = (StringListSetting) setting;

@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.ClickEvent;
@@ -18,7 +19,9 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.chat.contents.objects.PlayerSprite;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.component.ResolvableProfile;
 import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -31,7 +34,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Chat: spam stacking ("(x2)"), timestamps, a longer history, a sound and a highlight when your name is mentioned,
+ * Chat: spam stacking ("(x2)"), player heads before messages, timestamps, a longer history, a sound and a highlight when your name is mentioned,
  * custom highlight words, click-to-copy, a short slide when chat opens, and the chat background opacity.
  * <p>The text work happens in {@link #process}, called by {@code ChatComponentChatMixin} on the main thread for every
  * line that enters chat (client or server). Nothing is ever sent to the server.
@@ -63,6 +66,9 @@ public class ChatTweaks extends Module {
 		this.registerSetting(new BooleanSetting("Highlight mentions", "Colour your name in other players' messages", true));
 		this.registerSetting(new InputSetting("Highlight words", "Extra words to highlight, separated by commas", ""));
 		this.registerSetting(new ModeSetting("Highlight color", "Colour of highlighted words", "Gold", COLOR_NAMES));
+		this.registerSetting(new BooleanSetting("Player heads", "Draw the sender's head before each message", true));
+		this.registerSetting(new BooleanSetting("Hat layer", "Include the hat on the head", true));
+		this.registerSetting(new BooleanSetting("Indent other lines", "Leave the same room before lines with no sender", false));
 		this.registerSetting(new BooleanSetting("Click to copy", "Click a line to copy its text", false));
 		this.registerSetting(new BooleanSetting("Open animation", "Slide the chat in when you open it", true));
 		this.registerSetting(new NumberSetting<Float>("Background opacity", "Chat line background, in percent of vanilla", 100.0F, 0.0F, 200.0F, 5.0F));
@@ -129,6 +135,10 @@ public class ChatTweaks extends Module {
 			result.append(Component.literal(" (x" + count + ")").withStyle(ChatFormatting.GRAY));
 		}
 
+		if (this.getBooleanValueFromSettingName("Player heads")) {
+			result = this.withHead(result, raw);
+		}
+
 		if (this.getBooleanValueFromSettingName("Timestamps")) {
 			LocalTime now = LocalTime.now();
 			String time = now.format("12h".equals(this.getStringSettingValueByName("Time format")) ? TIME_12 : TIME_24);
@@ -149,6 +159,43 @@ public class ChatTweaks extends Module {
 		lastResult = result;
 		lastCount = count;
 		return result;
+	}
+
+	// ---- player heads ----
+
+	private static final Pattern NAME = Pattern.compile("\\w{1,16}");
+
+	/**
+	 * The line with its sender's head in front: the first word before the message's ": " or "> " that is a player on
+	 * the tab list. Lines with no sender are left alone, or indented by the same width.
+	 */
+	private MutableComponent withHead(MutableComponent line, String raw) {
+		PlayerInfo sender = sender(raw);
+		MutableComponent head;
+		if (sender != null) {
+			head = Component.object(new PlayerSprite(ResolvableProfile.createResolved(sender.getProfile()),
+				this.getBooleanValueFromSettingName("Hat layer"))).append(" ");
+		} else if (this.getBooleanValueFromSettingName("Indent other lines")) {
+			head = Component.literal("   "); // an 8 px head and a 4 px space: three spaces
+		} else {
+			return line;
+		}
+		return Component.empty().append(head).append(line);
+	}
+
+	private static @Nullable PlayerInfo sender(String raw) {
+		int end = bodyStart(raw);
+		if (end <= 0 || mc.getConnection() == null) {
+			return null;
+		}
+		Matcher words = NAME.matcher(raw.substring(0, end));
+		while (words.find()) {
+			PlayerInfo info = mc.getConnection().getPlayerInfo(words.group());
+			if (info != null) {
+				return info;
+			}
+		}
+		return null;
 	}
 
 	// ---- highlighting ----

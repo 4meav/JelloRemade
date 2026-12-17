@@ -61,6 +61,15 @@ public abstract class PvpHudModule extends Module {
     /** Sample rows for the HUD editor, also the size while there are no live rows (so the box can be grabbed). */
     protected abstract List<Row> sampleRows();
 
+    /** The default x offset from the anchor; override for a place that follows the window or GUI scale. */
+    protected int defaultOffsetX(int declared) {
+        return declared;
+    }
+
+    protected int defaultOffsetY(int declared) {
+        return declared;
+    }
+
     /** True lays the rows out left to right instead of top to bottom. */
     protected boolean horizontal() {
         return false;
