@@ -35,6 +35,12 @@ public abstract class HudTweaksMixin {
     @Final
     private BossHealthOverlay bossOverlay;
 
+    @Shadow
+    private Component overlayMessageString;
+
+    @Shadow
+    private int overlayMessageTime;
+
     // ---- BossBar ----------------------------------------------------------------------------------------------------
 
     @WrapOperation(
@@ -79,7 +85,8 @@ public abstract class HudTweaksMixin {
             return;
         }
 
-        module.drawActionBar(graphics, () -> original.call(hud, graphics, deltaTracker));
+        int width = this.overlayMessageString == null || this.overlayMessageTime <= 0 ? 0 : hud.getFont().width(this.overlayMessageString);
+        module.drawActionBar(graphics, width, () -> original.call(hud, graphics, deltaTracker));
     }
 
     @ModifyArg(

@@ -52,13 +52,14 @@ public final class Watermark {
 
     /**
      * Where the Jello watermark goes, in Sigma units, for a drawing {@code width} x {@code height} at size 1: the place saved
-     * in the HUD editor, else {@code defaultX}/{@code defaultY} (centred while the debug overlay is open, as in 1.16).
+     * in the HUD editor, else {@code defaultX}/{@code defaultY} (centred while the debug overlay is open, as in 1.16, or lines pinned on screen).
      * Null when the user hid it.
      */
     public static int[] place(int width, int height, int defaultX, int defaultY) {
         HudLayout layout = HudLayoutStore.getOverride(WatermarkHudElement.ID);
         if (layout == null) {
-            return new int[]{HudState.isDebugOpen() ? HudState.width() / 2 - width / 2 : defaultX, defaultY};
+            boolean debugText = HudState.isDebugOpen() || DebugOverlayLines.shown();
+            return new int[]{debugText ? HudState.width() / 2 - width / 2 : defaultX, defaultY};
         }
 
         return layout.shown() ? new int[]{layout.resolveX(HudState.width(), width), layout.resolveY(HudState.height(), height)} : null;

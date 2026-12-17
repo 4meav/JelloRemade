@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.gui.jello;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.hud.HudColumn;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
@@ -63,6 +64,9 @@ public class Coords extends Module {
                 // The UI 6 HUD draws the line; this only works out where: the stack slot, or where the HUD editor put it.
                 Ui6Hud.Box box = Ui6Hud.coordsBox(mc.player, event.getYOffset());
                 this.hudElement.track(box.x(), box.y(), box.width(), box.height());
+                if (!this.hudElement.isMoved()) {
+                    HudColumn.reserve(box.y() + Math.round(box.height() * this.hudElement.scale()));
+                }
                 Ui6Hud.showCoords(this.hudElement.currentX(), this.hudElement.currentY(), this.hudElement.scale());
                 return;
             }
@@ -85,6 +89,9 @@ public class Coords extends Module {
             int boxWidth = (int) Math.min(textWidth, maxTextWidth);
             int boxHeight = ResourceRegistry.JelloLightFont18.getHeight();
             this.hudElement.track((int) textX - boxWidth / 2, textY - boxHeight / 2, boxWidth, boxHeight);
+            if (!this.hudElement.isMoved()) {
+                HudColumn.reserve(textY + boxHeight);
+            }
             this.hudElement.pushPlacement();
 
             GL11.glPushMatrix();

@@ -413,6 +413,11 @@ public final class CaptureRunner {
                 }
                 return false;
             }
+            case "debug" -> {
+                // debug on|off: the F3 overlay
+                mc.debugEntries.setOverlayVisible(arg.equals("on"));
+                return false;
+            }
             case "backdrop", "blur-source" -> {
                 backdrop = Boolean.parseBoolean(arg);
                 return false;

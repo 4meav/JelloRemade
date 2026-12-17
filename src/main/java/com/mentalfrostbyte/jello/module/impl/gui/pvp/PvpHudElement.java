@@ -56,12 +56,12 @@ final class PvpHudElement implements HudColumn.Member {
 
     @Override
     public int defaultOffsetX() {
-        return this.inColumn() ? HudColumn.Member.super.defaultOffsetX() : this.offsetX;
+        return this.inColumn() ? HudColumn.Member.super.defaultOffsetX() : this.module.defaultOffsetX(this.offsetX);
     }
 
     @Override
     public int defaultOffsetY() {
-        return this.inColumn() ? HudColumn.Member.super.defaultOffsetY() : this.offsetY;
+        return this.inColumn() ? HudColumn.Member.super.defaultOffsetY() : this.module.defaultOffsetY(this.offsetY);
     }
 
     @Override

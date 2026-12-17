@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.gui.pvp;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement.Anchor;
 import com.mentalfrostbyte.jello.module.settings.impl.*;
 import net.minecraft.client.Minecraft;
@@ -12,7 +13,21 @@ import java.util.List;
 /** Hunger and saturation, as the server last told your client. */
 public class Saturation extends PvpHudModule {
     public Saturation() {
-        super("Saturation", "Shows your hunger and saturation", "pvp.saturation", Anchor.BOTTOM_CENTER, 0, 130);
+        super("Saturation", "Shows your hunger and saturation", "pvp.saturation", Anchor.BOTTOM_LEFT, 0, 0);
+    }
+
+    /**
+     * Beside the hotbar, past the attack indicator and a left-handed player's offhand slot, so it covers neither the
+     * held item's name, the action bar nor the Speedometer.
+     */
+    @Override
+    protected int defaultOffsetX(int declared) {
+        return HudState.width() / 2 + (int) Math.ceil(121 * HudState.guiScale());
+    }
+
+    @Override
+    protected int defaultOffsetY(int declared) {
+        return (int) Math.round(3 * HudState.guiScale());
     }
 
     @Override

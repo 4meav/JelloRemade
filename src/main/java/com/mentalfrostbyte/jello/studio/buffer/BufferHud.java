@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.studio.buffer;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.hud.DebugOverlayLines;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.managers.NotificationManager;
 import com.mentalfrostbyte.jello.module.impl.misc.replay.ReplayPlayback;
@@ -84,7 +85,7 @@ public final class BufferHud {
 		try (Ui6Canvas c = new Ui6Canvas(graphics, density)) {
 			Ui ui = Ui.hud(c, 1.0F);
 			StudioPrefs prefs = StudioPrefs.get();
-			if (prefs.buffer && prefs.showPill && !HudState.isDebugOpen()) {
+			if (prefs.buffer && prefs.showPill && !HudState.isDebugOpen() && !DebugOverlayLines.shown()) {
 				pill(ui);
 			}
 			toast(ui, c.rootWidth(), c.rootHeight(), -1.0F, -1.0F, density);

@@ -21,5 +21,8 @@ public class DebugScreenOverlayMixin {
         if (!left) {
             DebugOverlayLines.setRightLineCount(lines.size());
         }
+        if (!lines.isEmpty()) {
+            DebugOverlayLines.noteLines();
+        }
     }
 }
