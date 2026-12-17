@@ -1,7 +1,10 @@
 //! Skins: the library in `jello_core::SkinLibrary`, a preview you can turn, and "Copy a player's skin".
 //!
-//! "Wear" marks a skin as the worn one in the library. It does **not** upload it to the player's Minecraft account
-//! (that needs an authenticated request and is not built), so the text on the page says so.
+//! With a Microsoft account signed in, the worn skin is the one the Minecraft account wears (`account_skin`): it is
+//! read when the screen opens and when the account changes, matched to the library by its pixels (or added to it),
+//! and "Wear" uploads a skin to the account. It counts as worn only once Mojang has it; a failure is shown and the
+//! old one stays. Without an account (or playing offline), Wear marks a skin in the library only.
+use crate::account_skin::{self, Profile};
 use crate::launcher::{Launcher, Screen};
 use crate::mojang;
 use crate::shell::{self, Wall};
@@ -34,6 +37,22 @@ struct CopyDialog {
     state: CopyState,
 }
 
+type Answer = mpsc::Receiver<Result<Profile, String>>;
+
+/// The signed-in Microsoft account's side of things.
+#[derive(Default)]
+struct Link {
+    /// The account (its UUID) this is about; `None`: no Microsoft account, or playing offline.
+    uuid: Option<String>,
+    /// Read the account's skin at the next frame.
+    stale: bool,
+    reading: Option<Answer>,
+    /// Wearing this library skin: the upload is running.
+    wearing: Option<(String, Answer)>,
+    /// What the account wears: a library skin with its arms, or `None` for a default skin. Unknown until read.
+    worn: Option<Option<(String, SkinModel)>>,
+}
+
 pub struct SkinsState {
     lib: Option<SkinLibrary>,
     opened: bool,
@@ -46,6 +65,7 @@ pub struct SkinsState {
     confirm_delete: bool,
     msg: Option<Msg>,
     copy: Option<CopyDialog>,
+    link: Link,
 }
 
 impl SkinsState {
@@ -61,8 +81,57 @@ impl SkinsState {
             confirm_delete: false,
             msg: None,
             copy: None,
+            link: Link::default(),
         }
     }
+
+    /// The screen opened: read the account's skin again (it may have been changed elsewhere).
+    pub fn reread(&mut self) {
+        // a read already on its way is new enough
+        if self.link.reading.is_none() {
+            self.link.stale = true;
+        }
+    }
+
+    /// The library skin the account wears: the one with the same pixels, else the account's skin added to it.
+    fn take_profile(&mut self, p: Profile) {
+        let Some(w) = p.skin else {
+            self.link.worn = Some(None);
+            return;
+        };
+        let model = if w.slim { SkinModel::Slim } else { SkinModel::Classic };
+        let Some(lib) = self.lib.as_mut() else { return };
+        let found = lib.list().iter().find(|s| std::fs::read(lib.png_path(&s.id)).is_ok_and(|png| account_skin::same_pixels(&png, &w.png))).map(|s| s.id.clone());
+        let id = match found {
+            Some(id) => id,
+            None => match lib.import_bytes(&w.png, &p.name, model) {
+                Ok(s) => s.id.clone(),
+                Err(e) => {
+                    self.say(format!("Your Minecraft skin could not be added to the library: {e}"), true);
+                    return;
+                }
+            },
+        };
+        let _ = lib.select(&id);
+        if self.sel.is_none() {
+            self.sel = Some(id.clone());
+        }
+        self.link.worn = Some(Some((id, model)));
+    }
+
+    /// The worn skin's id: the account's when signed in with Microsoft, else the library's own mark.
+    fn worn_id(&self) -> Option<String> {
+        let lib = self.lib.as_ref()?;
+        if self.link.uuid.is_none() {
+            return lib.selected().map(|s| s.id.clone());
+        }
+        // a skin whose arms were changed here since is not what the account wears
+        match &self.link.worn {
+            Some(Some((id, m))) => lib.get(id).filter(|s| s.model == *m).map(|s| s.id.clone()),
+            _ => None,
+        }
+    }
+
 
     /// Open the library on first use.
     pub fn ensure(&mut self, paths: &Paths) {
@@ -180,9 +249,62 @@ enum Act {
     StartLookup,
 }
 
+/// Keep up with the signed-in account: read its skin when the screen opens or the account changes, and take the
+/// answers of reads and uploads.
+fn sync(l: &mut Launcher, ui: &mut Ui) {
+    let account = if l.dev_offline.is_some() { None } else { l.accounts.as_ref().and_then(|a| a.selected()).cloned() };
+    let uuid = account.as_ref().map(|a| a.uuid.clone());
+    if uuid != l.skins.link.uuid {
+        // answers still on their way are for the other account
+        l.skins.link = Link { uuid, stale: true, ..Link::default() };
+    }
+    // a snapshot reads only from a local stand-in
+    let can = !l.snapshot || account_skin::local_api().is_some();
+    if let Some(a) = account.filter(|_| can && l.skins.link.stale && l.skins.link.reading.is_none() && l.skins.link.wearing.is_none()) {
+        l.skins.link.stale = false;
+        let (secrets, snapshot) = (l.secrets.clone(), l.snapshot);
+        l.skins.link.reading = Some(l.backend.fetch(async move {
+            let token = account_skin::token(&a, secrets, snapshot).await?;
+            account_skin::fetch(&token).await
+        }));
+    }
+    let st = &mut l.skins;
+    if let Some(rx) = &st.link.reading {
+        match rx.try_recv() {
+            Ok(r) => {
+                st.link.reading = None;
+                match r {
+                    Ok(p) => st.take_profile(p),
+                    Err(e) => st.say(e, true),
+                }
+            }
+            Err(mpsc::TryRecvError::Disconnected) => st.link.reading = None,
+            Err(mpsc::TryRecvError::Empty) => ui.request_frame_in(0.25),
+        }
+    }
+    if let Some((id, rx)) = &st.link.wearing {
+        match rx.try_recv() {
+            Ok(r) => {
+                let name = st.lib.as_ref().and_then(|l| l.get(id)).map(|s| s.name.clone()).unwrap_or_default();
+                st.link.wearing = None;
+                match r {
+                    Ok(p) => {
+                        st.take_profile(p);
+                        st.say(format!("{name} is now your skin in Minecraft."), false);
+                    }
+                    Err(e) => st.say(format!("{name} was not put on. {e}"), true),
+                }
+            }
+            Err(mpsc::TryRecvError::Disconnected) => st.link.wearing = None,
+            Err(mpsc::TryRecvError::Empty) => ui.request_frame_in(0.25),
+        }
+    }
+}
+
 pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     l.skins.ensure(&l.paths);
     l.skins.poll_lookup();
+    sync(l, ui);
     if matches!(l.skins.copy.as_ref().map(|c| &c.state), Some(CopyState::Loading(_))) {
         ui.request_frame_in(0.25);
     }
@@ -196,11 +318,12 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let skins = l.skins.list();
     let st = &mut l.skins;
     if st.sel.as_ref().is_none_or(|id| !skins.iter().any(|s| &s.id == id)) {
-        st.sel = st.lib.as_ref().and_then(|l| l.selected().map(|s| s.id.clone())).or_else(|| skins.first().map(|s| s.id.clone()));
+        st.sel = st.worn_id().or_else(|| skins.first().map(|s| s.id.clone()));
         st.rename = None;
         st.confirm_delete = false;
     }
-    let worn_id = st.lib.as_ref().and_then(|l| l.selected().map(|s| s.id.clone()));
+    let worn_id = st.worn_id();
+    let wearing = st.link.wearing.as_ref().map(|(id, _)| id.clone());
     let sel: Option<Skin> = st.sel.as_ref().and_then(|id| skins.iter().find(|s| &s.id == id)).cloned();
     let live = st.copy.is_none();
     let mut acts: Vec<Act> = Vec::new();
@@ -396,6 +519,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     ui.with_xf(xf, |ui| {
         ui.rect(bc, &style::glass(22.0));
         let (label, is_worn) = match &sel {
+            Some(_) if wearing.is_some() => ("Wearing…".to_string(), true),
             Some(s) => (if worn_id.as_deref() == Some(s.id.as_str()) { "Worn".to_string() } else { format!("Wear {}", s.name) }, worn_id.as_deref() == Some(s.id.as_str())),
             None => ("Wear".to_string(), false),
         };
@@ -407,11 +531,18 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             let c = if m.error { Color::rgba(255, 205, 195, 1.0) } else { Color::white(0.95) };
             ui.text(tr, &m.text, &TextStyle::new(14.0, c).wrap().line(19.0));
         } else {
-            ui.text(
-                tr,
-                "Wear marks a skin as yours in this library. It is not sent to your Minecraft account yet, so other players still see the skin you set there.",
-                &TextStyle::new(13.0, Color::white(0.88)).wrap().line(18.0),
-            );
+            let text = if st.link.uuid.is_none() {
+                "Sign in with Microsoft to wear a skin in Minecraft. Until then, Wear marks it in this library only."
+            } else if wearing.is_some() {
+                "Putting it on your Minecraft account…"
+            } else {
+                match &st.link.worn {
+                    None if st.link.reading.is_some() => "Checking which skin your Minecraft account wears…",
+                    Some(None) => "Your Minecraft account wears a default skin. Wear one of yours to change it.",
+                    _ => "Wear puts a skin on your Minecraft account. A skin you set on minecraft.net shows here too.",
+                }
+            };
+            ui.text(tr, text, &TextStyle::new(13.0, Color::white(0.88)).wrap().line(18.0));
         }
         if sel.is_none() || is_worn {
             ui.rect(btn, &style::glass(23.0).border(1.0, Color::white(0.26)));
@@ -527,10 +658,30 @@ fn apply(l: &mut Launcher, ui: &mut Ui, a: Act) {
             }
         }
         Act::Wear(id) => {
-            let name = st.lib.as_ref().and_then(|l| l.get(&id)).map(|s| s.name.clone()).unwrap_or_default();
-            if let Some(lib) = st.lib.as_mut() {
-                let r = lib.select(&id);
-                result(st, r, format!("{name} is now your worn skin here."));
+            let Some(skin) = st.lib.as_ref().and_then(|l| l.get(&id)).cloned() else { return };
+            let account = if l.dev_offline.is_some() { None } else { l.accounts.as_ref().and_then(|a| a.selected()).cloned() };
+            match account {
+                // on the account: worn once Mojang has it
+                Some(a) if st.link.wearing.is_none() && (!l.snapshot || account_skin::local_api().is_some()) => {
+                    let png = match st.lib.as_ref().map(|lib| std::fs::read(lib.png_path(&id))) {
+                        Some(Ok(png)) => png,
+                        _ => return st.say(format!("{} could not be read from the library.", skin.name), true),
+                    };
+                    let (secrets, snapshot, slim) = (l.secrets.clone(), l.snapshot, skin.model == SkinModel::Slim);
+                    st.msg = None;
+                    let rx = l.backend.fetch(async move {
+                        let token = account_skin::token(&a, secrets, snapshot).await?;
+                        account_skin::upload(&token, &png, slim).await
+                    });
+                    l.skins.link.wearing = Some((id, rx));
+                }
+                Some(_) => {}
+                None => {
+                    if let Some(lib) = st.lib.as_mut() {
+                        let r = lib.select(&id);
+                        result(st, r, format!("{} is now your worn skin here.", skin.name));
+                    }
+                }
             }
         }
         Act::Model(id, m) => {
