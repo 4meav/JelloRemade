@@ -34,11 +34,13 @@ class ViaGatesTest {
     void nativeAutoDetectAndNewerVersionsLeaveEverythingAsIs() {
         for (TargetVersion version : unaffected()) {
             assertFalse(ViaGates.viaOverridesSprintChecks(version), version.name());
-            assertFalse(ViaGates.forceSprintOff(version, true, true, false), version.name());
+            assertFalse(ViaGates.forceSprintOff(version, false, true, true, false), version.name());
             assertFalse(ViaGates.viaReplacesCollide(version), version.name());
+            assertFalse(ViaGates.firesStepUnderVia(version, false), version.name());
             assertFalse(ViaGates.viaSendsIdlePacket(version), version.name());
+            assertFalse(ViaGates.idlePacketFollowsEvent(version, false), version.name());
             assertTrue(ViaGates.normalizesDiagonal(version), version.name());
-            assertEquals(0.42, ViaGates.jumpY(version, 0.42, 0.9, 0.0), version.name());
+            assertEquals(0.42, ViaGates.jumpY(version, false, 0.42, 0.9, 0.0), version.name());
         }
     }
 
@@ -48,10 +50,10 @@ class ViaGatesTest {
         assertTrue(ViaGates.viaOverridesSprintChecks(TargetVersion.V1_8));
         assertTrue(ViaGates.viaOverridesSprintChecks(LEGACY_1_6_4));
 
-        assertTrue(ViaGates.forceSprintOff(TargetVersion.V1_21_4, true, true, false));
-        assertFalse(ViaGates.forceSprintOff(TargetVersion.V1_21_4, false, true, false), "not blocked");
-        assertFalse(ViaGates.forceSprintOff(TargetVersion.V1_21_4, true, false, false), "not sprinting");
-        assertFalse(ViaGates.forceSprintOff(TargetVersion.V1_21_4, true, true, true), "swimming is left alone");
+        assertTrue(ViaGates.forceSprintOff(TargetVersion.V1_21_4, false, true, true, false));
+        assertFalse(ViaGates.forceSprintOff(TargetVersion.V1_21_4, false, false, true, false), "not blocked");
+        assertFalse(ViaGates.forceSprintOff(TargetVersion.V1_21_4, false, true, false, false), "not sprinting");
+        assertFalse(ViaGates.forceSprintOff(TargetVersion.V1_21_4, false, true, true, true), "swimming is left alone");
     }
 
     @Test
@@ -60,6 +62,7 @@ class ViaGatesTest {
         assertTrue(ViaGates.viaReplacesCollide(TargetVersion.V1_12_2));
         assertTrue(ViaGates.viaReplacesCollide(BETA_1_7_3));
         assertFalse(ViaGates.viaReplacesCollide(TargetVersion.V1_21));
+        assertTrue(ViaGates.firesStepUnderVia(TargetVersion.V1_12_2, false));
     }
 
     @Test
@@ -76,6 +79,7 @@ class ViaGatesTest {
         assertTrue(ViaGates.viaSendsIdlePacket(TargetVersion.V1_7_2));
         assertTrue(ViaGates.viaSendsIdlePacket(LEGACY_1_6_4));
         assertFalse(ViaGates.viaSendsIdlePacket(TargetVersion.V1_9));
+        assertTrue(ViaGates.idlePacketFollowsEvent(TargetVersion.V1_8, false));
     }
 
     @Test
@@ -88,9 +92,22 @@ class ViaGatesTest {
     @Test
     void aChangedJumpYTakesPartAgainOn1_21AndOlder() {
         // ViaFabricPlus returned jumpPower (0.42); a listener raised y to 0.9.
-        assertEquals(0.9, ViaGates.jumpY(TargetVersion.V1_21, 0.42, 0.9, 0.1));
-        assertEquals(0.42, ViaGates.jumpY(TargetVersion.V1_21, 0.42, 0.2, 0.1), "a lower y loses to the jump power, as natively");
-        assertEquals(0.42, ViaGates.jumpY(TargetVersion.V1_21, 0.42, 0.6, 0.6), "unchanged: ViaFabricPlus's value stays");
-        assertEquals(0.42, ViaGates.jumpY(TargetVersion.V1_21_2, 0.42, 0.9, 0.1), "1.21.2 and newer: no redirect");
+        assertEquals(0.9, ViaGates.jumpY(TargetVersion.V1_21, false, 0.42, 0.9, 0.1));
+        assertEquals(0.42, ViaGates.jumpY(TargetVersion.V1_21, false, 0.42, 0.2, 0.1), "a lower y loses to the jump power, as natively");
+        assertEquals(0.42, ViaGates.jumpY(TargetVersion.V1_21, false, 0.42, 0.6, 0.6), "unchanged: ViaFabricPlus's value stays");
+        assertEquals(0.42, ViaGates.jumpY(TargetVersion.V1_21_2, false, 0.42, 0.9, 0.1), "1.21.2 and newer: no redirect");
+    }
+
+    @Test
+    void jelloLegitLeavesViaFabricPlusEmulationUntouched() {
+        // Each fix that carries a module's movement change through ViaFabricPlus stands down, on the versions it covers.
+        for (TargetVersion version : List.of(TargetVersion.V1_8, TargetVersion.V1_12_2, TargetVersion.V1_20_5, TargetVersion.V1_21)) {
+            assertFalse(ViaGates.forceSprintOff(version, true, true, true, false), version.name());
+            assertFalse(ViaGates.firesStepUnderVia(version, true), version.name());
+            assertFalse(ViaGates.idlePacketFollowsEvent(version, true), version.name());
+            assertEquals(0.42, ViaGates.jumpY(version, true, 0.42, 0.9, 0.1), version.name());
+        }
+        // The diagonal matches the old version's input, not a module's: it stays in Legit.
+        assertFalse(ViaGates.normalizesDiagonal(TargetVersion.V1_8));
     }
 }

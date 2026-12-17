@@ -1,0 +1,43 @@
+# The Jello Portal on Jello Multiplayer, and Jello Legit's card before joining a server whose rules ban ViaFabricPlus.
+# Needs ViaFabricPlus in the dev run: new-client-run.sh's command with -PwithVia. Run at 1920x1080, GUI scale 2.
+# "servers via" lists PvP Legacy (bans it), Hypixel and a loopback server. The capture run has no network, so no
+# connection is ever made: the card stops the join first.
+mode legit
+mouse 0 0
+ui6 style 6
+servers via
+run 2000
+screen multiplayer
+run 6000
+frames 4
+capture 1_portal
+mouse 1683 66
+frames 2
+click
+run 900
+mouse 1660 182
+frames 4
+capture 2_portal_open
+key escape
+run 600
+mouse 300 210
+frames 2
+click
+run 900
+mouse 0 0
+frames 4
+capture 3_banned_server
+key enter
+run 1800
+frames 4
+capture 4_join_warning
+run 600
+ui6 style 5
+mouse 1683 66
+frames 2
+click
+run 900
+mouse 0 0
+frames 4
+capture 5_portal_open_j5
+quit

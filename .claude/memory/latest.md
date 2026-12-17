@@ -208,3 +208,8 @@ Port the Sigma Jello 5.1 hacked client (SigmaRebase, a full-source MCP 1.16.4 fo
 - New kinds read cached Atlas, Network and Studio data only. Shots: `tests/visual/scenarios/spotlight.txt` (needs `-Djello.network.mock=true`), `spotlight-compare.txt`, `spotlight-4k.txt`; output in SigmaRemade-progress/jello6/build/spotlight/.
 - P8 ported (2026-12-16): Jello's widgets on vanilla screens (`gui/ui6/vanilla`) and the world labels (`gui/ui6/world/WorldLabels`, posted as `EventRenderWorldLabels` from the HUD). The old soft shadow's end fade is back (`HudLook.edge`). Scenes `ui6port-p8.txt`, `ui6port-p8b.txt` (Legit).
 - Row 48 geometry (2026-12-16): all module world drawing is on `ui6.gfx.Ui6World`; `render/worldrender/WorldShapes` adds back-face culling and transformed boxes. Scenes `ui6port-world.txt`, `-ore`, `-legit` (stand-ins: PortCommands `esp`).
+## ViaFabricPlus client gaps (branch claude/strange-lichterman-2f63db, 2026-12-17, not merged)
+- Jello Multiplayer has its own Jello Portal while ViaFabricPlus is present (`multiplayer/VersionPicker`): picking calls `ViaCompat.setTargetVersion`; a server's pin in ViaFabricPlus still wins on connect.
+- `server-rules.json` revision 3: `versionMods` per server (PvP Legacy: banned). Generator outside the repo (`SigmaRemade-progress/jello6/network/server-rules/build/make_json.py`) writes it too.
+- Jello Legit + ViaFabricPlus loaded: joining a server that bans it waits for a card ("Join anyway" holds per host until restart), checked at `ConnectScreen.startConnecting`, transfers skipped. Jello mode is not warned.
+- Jello Legit: `ViaGates.legit()` turns off the fixes that carry a module's movement change through ViaFabricPlus (A1, A2, A5, A7 jump, omni); A7's diagonal stays.

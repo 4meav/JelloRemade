@@ -190,6 +190,20 @@ public final class Toasts {
         }
     }
 
+    /**
+     * Jello Legit with ViaFabricPlus loaded, joining a server whose rules ban it ({@code ViaJoinWarning}): the join waits for
+     * this card. "Join anyway" connects; "Cancel", or letting it time out, does nothing.
+     */
+    public static void viaBanned(ServerRules.Server server, String host, Runnable joinAnyway) {
+        show("via-banned:" + server.id(), new Ui6Toast(server.name() + " bans ViaFabricPlus")
+                .kicker("JELLO LEGIT · " + (server.hosts().isEmpty() ? host : server.hosts().get(0)).toUpperCase(Locale.ROOT))
+                .body("Its rules ban multi-version mods. Turn it off for this profile in the launcher.")
+                .icon(Ui6Icon.FLAG)
+                .seconds(20.0F)
+                .action("Join anyway", false, joinAnyway)
+                .action("Cancel", true, () -> { }));
+    }
+
     public static void notice(String text) {
         show("notice", new Ui6Toast("Orbit")
                 .body(text)

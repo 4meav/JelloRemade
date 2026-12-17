@@ -28,6 +28,8 @@ import java.util.Set;
  * a server names; modules are matched by class simple name. Jello Legit locks a banned module while on that server
  * ({@link ServerLocks}). The group {@code partyGroup} is party positions: banned keeps them off in both Jello flavours,
  * unless the player turns sharing on in Jello (kept in {@code sigma5/config.json} as {@code "networkPositionServers"}).
+ * A server's {@code versionMods} is what its rules say about multi-version mods (ViaFabricPlus); Jello Legit warns before
+ * joining a server that bans them while ViaFabricPlus is loaded ({@link ViaJoinWarning}).
  */
 public final class ServerRules {
     private static final String KEY = "networkPositionServers";
@@ -58,12 +60,20 @@ public final class ServerRules {
     public record Source(String url, String title) {
     }
 
-    /** One server on file. {@code unchecked}: its rules were not read, so it locks nothing. */
+    /**
+     * One server on file. {@code unchecked}: its rules were not read, so it locks nothing. {@code versionMods}: what its rules
+     * say about multi-version mods such as ViaFabricPlus, or null when they don't say.
+     */
     public record Server(String id, String name, List<String> hosts, LocalDate checked, boolean unchecked, List<Source> sources,
-                         String policy, @Nullable String wholeClient, List<String> notes, Map<String, Verdict> rules,
-                         Map<String, Verdict> modules, Kind fallback) {
+                         String policy, @Nullable String wholeClient, @Nullable Verdict versionMods, List<String> notes,
+                         Map<String, Verdict> rules, Map<String, Verdict> modules, Kind fallback) {
         public boolean matches(String host) {
             return this.hosts.stream().anyMatch(domain -> host.equals(domain) || host.endsWith("." + domain));
+        }
+
+        /** Its rules ban multi-version mods (ViaFabricPlus). Unchecked servers ban nothing. */
+        public boolean bansVersionMods() {
+            return !this.unchecked && this.versionMods != null && this.versionMods.kind() == Kind.BANNED;
         }
     }
 
@@ -186,9 +196,11 @@ public final class ServerRules {
                     }
                 }
                 String whole = NetJson.str(s, "wholeClient", "");
+                JsonObject versionMods = NetJson.obj(s, "versionMods");
                 b.servers.add(new Server(NetJson.str(s, "id", ""), NetJson.str(s, "name", ""), strings(s.get("hosts")),
                         date(NetJson.str(s, "checked", "")), "unchecked".equals(NetJson.str(s, "status", "checked")), sources,
-                        NetJson.str(s, "policy", ""), whole.isEmpty() ? null : whole, strings(s.get("notes")),
+                        NetJson.str(s, "policy", ""), whole.isEmpty() ? null : whole,
+                        versionMods == null ? null : verdict(versionMods), strings(s.get("notes")),
                         verdicts(NetJson.obj(s, "rules")), verdicts(NetJson.obj(s, "modules")),
                         kind(NetJson.str(s, "default", "unclear"))));
             }
@@ -200,11 +212,14 @@ public final class ServerRules {
         Map<String, Verdict> out = new HashMap<>();
         if (o != null) {
             for (Map.Entry<String, JsonElement> e : o.entrySet()) {
-                JsonObject v = e.getValue().getAsJsonObject();
-                out.put(e.getKey(), new Verdict(kind(NetJson.str(v, "v", "unclear")), NetJson.str(v, "why", ""), false));
+                out.put(e.getKey(), verdict(e.getValue().getAsJsonObject()));
             }
         }
         return out;
+    }
+
+    private static Verdict verdict(JsonObject v) {
+        return new Verdict(kind(NetJson.str(v, "v", "unclear")), NetJson.str(v, "why", ""), false);
     }
 
     private static Kind kind(String v) {

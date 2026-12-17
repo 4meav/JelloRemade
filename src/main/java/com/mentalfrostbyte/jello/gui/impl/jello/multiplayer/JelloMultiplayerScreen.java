@@ -16,7 +16,11 @@ import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloUiPrefs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.compat.via.TargetVersion;
+import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.network.ServerLocks;
+import com.mentalfrostbyte.jello.network.ServerRules;
+import com.mentalfrostbyte.jello.network.ViaJoinWarning;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
@@ -79,6 +83,9 @@ import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
  * </ul>
  * The pings, the LAN detector and the textures live while the screen shows; a client tick listener stops them when
  * it is left (a join, Escape) and starts them again if it comes back (Back from a failed connection).
+ * <p>With ViaFabricPlus present the header has the Jello Portal ({@link VersionPicker}), and the side panel says which version
+ * the selected server joins with. In Jello Legit with ViaFabricPlus loaded, a server whose rules ban it is marked on its card
+ * and in the panel ({@link ViaJoinWarning}; joining it asks first).
  */
 public class JelloMultiplayerScreen extends Screen {
     static final long LIVE_PING_MS = 5000L;
@@ -190,6 +197,16 @@ public class JelloMultiplayerScreen extends Screen {
     private int packX1;
     private int packX2;
     private int packY = -1;
+    /** The Jello Portal, made once ViaFabricPlus answers; null without it. */
+    private @Nullable VersionPicker portal;
+    // The side panel's version line, rebuilt when the selection or the version changes (and each second, for a new pin).
+    private @Nullable ServerEntry versionFor;
+    private @Nullable TargetVersion versionAt;
+    private long versionAtMillis;
+    private String versionValue = "";
+    private String versionNote = "";
+    private @Nullable String viaBanLine;
+
     /** "Show allowed mods" under a server on file, in Jello Legit; -1 when not drawn. */
     private int rulesX1;
     private int rulesX2;
@@ -1039,6 +1056,9 @@ public class JelloMultiplayerScreen extends Screen {
 
     @Override
     public boolean onClick(int mouseX, int mouseY, int mouseButton) {
+        if (this.portal != null && mouseButton == 0 && !this.dialogOpen() && this.portal.click(mouseX, mouseY)) {
+            return true;
+        }
         if (super.onClick(mouseX, mouseY, mouseButton)) {
             return true;
         }
@@ -1194,6 +1214,10 @@ public class JelloMultiplayerScreen extends Screen {
 
     @Override
     public void keyPressed(int keyCode) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.portal != null && this.portal.isOpen()) {
+            this.portal.close();
+            return;
+        }
         super.keyPressed(keyCode);
         if (this.dialogOpen()) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
@@ -1230,7 +1254,7 @@ public class JelloMultiplayerScreen extends Screen {
     @Override
     public void voidEvent3(float amount) {
         super.voidEvent3(amount);
-        if (this.dialogOpen()) {
+        if (this.dialogOpen() || this.portal != null && this.portal.scroll(amount, this.mouseX, this.mouseY)) {
             return;
         }
         if (this.mouseX >= this.listX && this.mouseX <= this.listX + this.listW && this.mouseY >= CARDS_TOP - 20 && this.mouseY <= this.listBottom) {
@@ -1276,6 +1300,7 @@ public class JelloMultiplayerScreen extends Screen {
         }
         this.drawBackground();
         this.drawTitle();
+        this.drawPortal();
         this.drawTabs();
         this.drawCards();
         this.drawDirectBar();
@@ -1286,6 +1311,9 @@ public class JelloMultiplayerScreen extends Screen {
             } else {
                 GuiUx.text(Fonts.BODY, this.listX, this.directY - 2 - 22, this.notice, RenderUtil2.applyAlpha(UxRender.RED, 0.9F));
             }
+        }
+        if (this.portal != null) {
+            this.portal.drawList(this.mouseX, this.mouseY);
         }
         super.draw(partialTicks);
     }
@@ -1310,6 +1338,25 @@ public class JelloMultiplayerScreen extends Screen {
         int color = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.8F);
         GuiUx.text(Fonts.TITLE, this.listX, 30, "Jello", color);
         GuiUx.text(Fonts.SUBTITLE, this.listX + GuiUx.afterJello(Fonts.TITLE), 45, "Multiplayer", color);
+    }
+
+    /**
+     * The Jello Portal in the header, left of "Add +" and clear of the search field: only while ViaFabricPlus is present (it
+     * answers some time after the game starts, so the picker is made on the first frame it does).
+     */
+    private void drawPortal() {
+        if (this.portal == null) {
+            if (!ViaCompat.isPresent()) {
+                return;
+            }
+            this.portal = new VersionPicker(this::notice);
+        }
+        if (this.dialogOpen()) {
+            this.portal.close();
+        }
+        this.portal.layout(this.getWidthA() - PAD - 90 - 24, 50, this.listX + this.listW + 20);
+        this.portal.sync();
+        this.portal.draw(this.mouseX, this.mouseY);
     }
 
     private void drawTabs() {
@@ -1443,7 +1490,12 @@ public class JelloMultiplayerScreen extends Screen {
         String text;
         int color;
         UxIcons icon = null;
-        if (s.server().unchecked()) {
+        if (ViaJoinWarning.bannedHere(e.data.ip) != null) {
+            // ViaFabricPlus is loaded and its rules ban it: joining asks first.
+            text = "Bans ViaFabricPlus";
+            color = UxRender.RED;
+            icon = UxIcons.LOCK;
+        } else if (s.server().unchecked()) {
             text = "Rules not checked";
             color = GREY;
         } else if (!s.off().isEmpty()) {
@@ -1667,6 +1719,14 @@ public class JelloMultiplayerScreen extends Screen {
         boolean overPack = e.saved && this.mouseX >= this.packX1 && this.mouseX <= this.packX2 && this.mouseY >= cy - 2 && this.mouseY <= cy + 20;
         this.text(lx, cy, e.packLabel, overPack ? ACCENT : INK);
         cy += 28;
+        this.updateVersionLine(e, innerW);
+        if (this.portal != null) {
+            // The Jello Portal's version, or the one pinned to this server in ViaFabricPlus' server settings.
+            lx = this.text(inner, cy, "Version: ", INK);
+            lx = this.text(lx, cy, this.versionValue, ACCENT);
+            this.text(lx, cy, this.versionNote, GREY);
+            cy += 28;
+        }
         ServerLocks.Summary rules = ServerLocks.summary(e.data.ip);
         if (rules != null && !rules.server().unchecked() && !rules.off().isEmpty()) {
             // Jello Legit: the modules its rules ban, off while there and back on as you leave.
@@ -1678,6 +1738,10 @@ public class JelloMultiplayerScreen extends Screen {
                 line = "Turns off " + names + " and more (" + rules.server().name() + "'s rules)";
             }
             this.text(inner, cy, line, RenderUtil2.applyAlpha(UxRender.RED, 0.9F));
+            cy += 28;
+        }
+        if (this.viaBanLine != null) {
+            this.text(inner, cy, this.viaBanLine, RenderUtil2.applyAlpha(UxRender.RED, 0.9F));
             cy += 28;
         }
         if (rules != null) {
@@ -1703,6 +1767,27 @@ public class JelloMultiplayerScreen extends Screen {
         if (!this.preview) {
             UxRender.unclip();
         }
+    }
+
+    /** Rebuilds the panel's version line and ViaFabricPlus ban line when the selection or the version changed. */
+    private void updateVersionLine(ServerEntry e, int room) {
+        TargetVersion current = this.portal == null ? null : this.portal.current();
+        long now = Util.getMillis();
+        if (e == this.versionFor && java.util.Objects.equals(current, this.versionAt) && now - this.versionAtMillis < 1000L) {
+            return;
+        }
+        this.versionFor = e;
+        this.versionAt = current;
+        this.versionAtMillis = now;
+        ServerRules.Server ban = ViaJoinWarning.bannedHere(e.data.ip);
+        this.viaBanLine = ban == null ? null : GuiUx.fit(Fonts.BODY, ban.name() + "'s rules ban ViaFabricPlus, which is on", room);
+        if (current == null) {
+            return;
+        }
+        TargetVersion pin = ViaCompat.serverVersion(e.data);
+        this.versionValue = VersionPicker.joinsWith(current, pin);
+        int left = room - GuiUx.width(Fonts.BODY, "Version: ") - GuiUx.width(Fonts.BODY, this.versionValue);
+        this.versionNote = pin == null ? "" : GuiUx.fit(Fonts.BODY, " (set for this server in ViaFabricPlus)", Math.max(0, left));
     }
 
     private int text(int x, int y, String text, int color) {

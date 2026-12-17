@@ -860,6 +860,7 @@ The integrator's task, from the approved mockup (Jello Settings: Visuals). New M
   - Nothing says "Needs ViaFabricPlus" when it is off.
   - `ServerRules` ignores the protocol version and never reads that server's "ViaFabric banned" note, so Legit mode doesn't warn.
   - Movement modules' older-version adaptations (`ViaGates`, `MovementVersions`) don't look at Legit mode.
+  - **Follow-up (CR-VIA-1 gaps, branch `claude/strange-lichterman-2f63db`, no frozen file changed):** Jello Multiplayer has its own Jello Portal while ViaFabricPlus is present (`multiplayer/VersionPicker`); `server-rules.json` revision 3 adds `versionMods` (PvP Legacy bans it), and Jello Legit warns before joining such a server with ViaFabricPlus loaded (`network.ViaJoinWarning`, `mixin.via.ConnectScreenViaMixin`); in Jello Legit the movement fixes in `ViaGates` stand down. Still open: nothing says "Needs ViaFabricPlus" when it is off. See `docs/VIA_ADAPTATIONS.md` (C1/C2 and lane A).
 - **Release notes:** `launcher/release/notes/client-next.md` is a draft for the next client release, with ViaFabricPlus in "Compatible add-ons" (licence and source link at commit `a6b1bf58`, the jar's `vfp:implVersion`).
 - **Tested:**
   - `./gradlew build -x test` passes.

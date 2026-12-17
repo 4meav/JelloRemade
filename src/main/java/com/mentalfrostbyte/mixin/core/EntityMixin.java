@@ -57,12 +57,12 @@ public abstract class EntityMixin {
      * VIA A2: on 1.20.5 and older ViaFabricPlus replaces {@code collide} from a cancellable HEAD, so the site above never
      * runs. Around the whole method (ViaFabricPlus's replacement included) the step is detected from the result
      * instead: anything else than the plain collision, with a rise, is a step, and {@code EventStep} gets the same
-     * height and non-step vector as natively. Skipped when the native site fired. Native: never applies.
+     * height and non-step vector as natively. Skipped when the native site fired. Native and Jello Legit: never applies.
      * Not behaviour-tested on an old server.
      */
     @WrapMethod(method = "collide")
     private Vec3 sigma$stepUnderVia(Vec3 movement, Operation<Vec3> original) {
-        if (!((Object) this instanceof LocalPlayer player) || !ViaGates.viaReplacesCollide(ViaCompat.targetVersion())
+        if (!((Object) this instanceof LocalPlayer player) || !ViaGates.firesStepUnderVia(ViaCompat.targetVersion(), ViaGates.legit())
                 || !EventBus.hasListeners(EventStep.class)) {
             return original.call(movement);
         }

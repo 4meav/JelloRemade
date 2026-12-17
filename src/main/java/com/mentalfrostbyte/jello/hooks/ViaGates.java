@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.jello.hooks;
 
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.compat.via.TargetVersion;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -8,10 +10,21 @@ import net.minecraft.world.phys.Vec3;
  * pass {@code ViaCompat.targetVersion()}; native (and auto-detect, singleplayer, no ViaFabricPlus) never matches, so
  * the native path stays as it was. Each range is the one of the ViaFabricPlus 5.1.4 mixin the row works around.
  * <p>
+ * Jello Legit: the fixes that carry a module's movement change through ViaFabricPlus' emulation (A1 sprint stop, A2 step
+ * event, A5 ground state, A7 jump height, and Sprint "Omni" in {@code LocalPlayerOmniSprintMixin}) stand down, so an
+ * older server gets ViaFabricPlus' own emulation of its version, untouched. The mixins pass {@link #legit()}. A7's
+ * diagonal stays: it matches the old version's input, it changes nothing a module asked for.
+ * <p>
  * Not behaviour-tested on an old server: the decisions are unit-tested with fake versions only.
  */
 public final class ViaGates {
     private ViaGates() {
+    }
+
+    /** Jello Legit is the flavour running: the movement fixes below stand down. */
+    public static boolean legit() {
+        Client client = Client.getInstance();
+        return client != null && client.clientMode == ClientMode.LEGIT;
     }
 
     /**
@@ -24,8 +37,8 @@ public final class ViaGates {
         return version.olderThanOrEqualTo(TargetVersion.V1_21_9);
     }
 
-    public static boolean forceSprintOff(TargetVersion version, boolean sprintBlocked, boolean sprinting, boolean swimming) {
-        return sprintBlocked && sprinting && !swimming && viaOverridesSprintChecks(version);
+    public static boolean forceSprintOff(TargetVersion version, boolean legit, boolean sprintBlocked, boolean sprinting, boolean swimming) {
+        return !legit && sprintBlocked && sprinting && !swimming && viaOverridesSprintChecks(version);
     }
 
     /**
@@ -34,6 +47,11 @@ public final class ViaGates {
      */
     public static boolean viaReplacesCollide(TargetVersion version) {
         return version.olderThanOrEqualTo(TargetVersion.V1_20_5);
+    }
+
+    /** A2: {@code EventStep} is fired from ViaFabricPlus' collision; not in Jello Legit. */
+    public static boolean firesStepUnderVia(TargetVersion version, boolean legit) {
+        return !legit && viaReplacesCollide(version);
     }
 
     /**
@@ -53,6 +71,11 @@ public final class ViaGates {
         return version.olderThanOrEqualTo(TargetVersion.V1_8);
     }
 
+    /** A5: the idle packet follows {@code EventMotion}'s ground state; in Jello Legit it keeps the real one. */
+    public static boolean idlePacketFollowsEvent(TargetVersion version, boolean legit) {
+        return !legit && viaSendsIdlePacket(version);
+    }
+
     /** A7: 1.21.4 and older keep a diagonal input at sqrt(2) (ViaFabricPlus's input tick does too). */
     public static boolean normalizesDiagonal(TargetVersion version) {
         return version.newerThan(TargetVersion.V1_21_4);
@@ -61,13 +84,13 @@ public final class ViaGates {
     /**
      * A7: on 1.21 and older ViaFabricPlus redirects the jump's {@code Math.max(jumpPower, y)} to {@code jumpPower}, which
      * drops {@code EventJump}'s y. When a listener changed y, it takes part again, as natively; an unchanged y keeps
-     * ViaFabricPlus's value, so its emulation of the old jump stays.
+     * ViaFabricPlus's value, so its emulation of the old jump stays. In Jello Legit ViaFabricPlus's value always stays.
      *
      * @param value    the jump's y as computed (ViaFabricPlus's value on old versions)
      * @param eventY   {@code EventJump}'s y after the listeners
      * @param initialY the y the event started from
      */
-    public static double jumpY(TargetVersion version, double value, double eventY, double initialY) {
-        return eventY != initialY && version.olderThanOrEqualTo(TargetVersion.V1_21) ? Math.max(value, eventY) : value;
+    public static double jumpY(TargetVersion version, boolean legit, double value, double eventY, double initialY) {
+        return !legit && eventY != initialY && version.olderThanOrEqualTo(TargetVersion.V1_21) ? Math.max(value, eventY) : value;
     }
 }
