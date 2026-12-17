@@ -17,6 +17,7 @@ import com.mentalfrostbyte.jello.module.impl.gui.jello.panel.TextHud;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.managers.GuiManager;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import net.minecraft.client.Minecraft;
@@ -686,14 +687,17 @@ public class Ui6HudEditorScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        this.updatePanelDimensions(this.pointerX(), this.pointerY());
-        SigmaFrame.begin(graphics, false);
-        GuiManager.scaleFactor = SigmaFrame.scaleFactor;
-        try {
-            this.drawEditor(partialTick);
-        } finally {
-            SigmaFrame.end();
-        }
+        // the HUD it edits keeps its Jello 5 look in either style, and so does the editor (user, 2026-12-17)
+        JelloUi.jello5(() -> {
+            this.updatePanelDimensions(this.pointerX(), this.pointerY());
+            SigmaFrame.begin(graphics, false);
+            GuiManager.scaleFactor = SigmaFrame.scaleFactor;
+            try {
+                this.drawEditor(partialTick);
+            } finally {
+                SigmaFrame.end();
+            }
+        });
     }
 
     private void drawEditor(float partialTick) {

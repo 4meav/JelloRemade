@@ -76,26 +76,10 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.Direction());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.info.ToggleSneak());
 			// Jello Legit's PvP-client modules (HUD items, PvP feel, visuals, chat, Hypixel, quality of life, Replay), in
-			// Jello too (user, 2026-12-16). Same order as createLegit().
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.CPSCounter());
+			// Jello too (user, 2026-12-16). Same order as createLegit(). The GUI modules made only for Jello Legit are
+			// not (user, 2026-12-17): CPS, the PvP HUD boxes, Mouse Strokes, Bedwars HUD, BlockInfo, InventorySearch,
+			// Quickplay, ScrollableTooltips and the Legit HUD items below.
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.ToggleSprint());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Fps());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Ping());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Memory());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Clock());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.ServerAddress());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Playtime());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Stopwatch());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.PackDisplay());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Saturation());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.ArmorStatus());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.PotionStatus());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.ItemCounter());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.pvp.Cooldowns());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.ReachDisplay());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.ComboCounter());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.PvpInfo());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MouseStrokes());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.TntCountdown());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.HitColor());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.Hitbox());
@@ -121,13 +105,8 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoGG());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoFriend());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoTip());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.Quickplay());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.BedwarsHud());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.LevelHead());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.TeamView());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.BlockInfo());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.InventorySearch());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.ScrollableTooltips());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.Snaplook());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.MinimalBobbing());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.LockSlots());
@@ -222,13 +201,7 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.UhcOverlay());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.LootBeams());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.SpeechBubbles());
-			// Legit HUD items (lane j6-legit-hud): held item, F3, horse stats, system use, pickups, hearts, jump reset
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.HeldItemInfo());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.F3Customizer());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.HorseStats());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.SystemResources());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.PickupTracker());
-			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.CompactHearts());
+			// Legit HUD items (lane j6-legit-hud): only Jump Reset in Jello; the GUI items are Jello Legit's only
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.JumpReset());
 			// Jello HUD pieces (lane j6-jello-hud): info cards, text lines, hole and map HUDs, graphs, kill feed,
 			// bed plates and the chest sort buttons. The lag meter is in ServerInfo and the other dimension in Coords.

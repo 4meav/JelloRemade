@@ -1,6 +1,9 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
+import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
@@ -23,9 +26,14 @@ import java.util.List;
  * Port of upstream {@code module/impl/gui/jello/Compass} (f07acc6b). Verbatim except 26.3 names
  * ({@code rotationYaw} → {@code getYRot()}) and the HUD-editor placement wrapper. The strip is 5 x 60 x 2 = 600 units
  * wide, centred on the window, labels from y = 30 (+60 with F3 open).
+ * <p>
+ * The 1.16 strip draws again for this module (user, 2026-12-17: the old compass, shorter than the Atlas strip that had
+ * replaced it). New: while the status pill shows over it, the strip slides down under the pill, as the Atlas strip did.
  */
 public class Compass extends Module {
     private final ModuleHudElement hudElement = new ModuleHudElement(this, "sigma.compass");
+    /** How far the strip has slid down to clear the status pill (Sigma units). */
+    private final Spring drop = new Spring(0.0F, Spring.SOFT_OMEGA);
 
     public Compass() {
         super(ModuleCategory.GUI, "Compass", "Fornite style directions");
@@ -37,20 +45,23 @@ public class Compass extends Module {
         return this.hudElement;
     }
 
-    /** The 1.16 strip, no longer subscribed: Jello Atlas's compass strip draws for this module. */
+    @EventTarget
     public void onRender(EventRender2DOffset eventRender2DOffset) {
         if (this.isEnabled() && mc.player != null) {
             if (!HudState.isHudHidden() && this.hudElement.isShown()) {
                 int var4 = 5;
                 int var5 = 60;
-                int var6 = !HudState.isDebugOpen() ? 0 : 60;
+                int dropped = Math.round(this.drop.get());
+                int var6 = (!HudState.isDebugOpen() ? 0 : 60) + dropped;
                 List<Integer> var7 = this.method16660((int) this.method16662(mc.player.getYRot()), var4);
                 int var8 = var7.get(var4);
                 if (var8 == 0 && this.method16662(mc.player.getYRot()) > 345.0F) {
                     var8 = 360;
                 }
 
-                this.hudElement.track(HudState.width() / 2 - var4 * var5, 30 + var6, var4 * var5 * 2, 60);
+                int left = HudState.width() / 2 - var4 * var5;
+                this.hudElement.track(left, 30 + var6, var4 * var5 * 2, 60);
+                this.drop.target(this.underPill(left, 30 + var6 - dropped));
                 this.hudElement.pushPlacement();
 
                 float yaw = this.method16662(mc.player.getYRot());
@@ -61,6 +72,20 @@ public class Compass extends Module {
                 this.hudElement.popPlacement();
             }
         }
+    }
+
+    /**
+     * How far the strip whose box starts at {@code left}, {@code top} (unmoved, Sigma units) goes down so the status pill
+     * stays readable: 0 when the pill is hidden or elsewhere, when the strip was moved, or while the HUD editor is open.
+     */
+    private float underPill(int left, int top) {
+        float[] pill = StatusPill.INSTANCE.shownBox();
+        int right = left + 600;
+        if (pill == null || this.hudElement.isMoved() || Ui6HudEditorScreen.isOpen()
+                || pill[2] <= left || pill[0] >= right || pill[3] <= top || pill[1] >= top + 60) {
+            return 0.0F;
+        }
+        return pill[3] + 4.0F - top;
     }
 
     /** The strip. The labels sit in the same places in both styles; only what is behind them differs. */
