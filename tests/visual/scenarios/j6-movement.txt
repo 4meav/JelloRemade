@@ -1,0 +1,78 @@
+# Module wave, movement lane: the new Jello-mode movement modules register (enabling one that is not registered
+# stops the run), run their tick, move and pose hooks for a few seconds in survival without a crash, and show in the
+# ClickGUI's Movement panel with their settings, with ElytraFly's Assist mode, BoatFly's Phase and AntiCactus's
+# hazard settings. The player stands in water beside an obsidian hole so FastSwim, NoPose, NoPush and HoleSnap have
+# something to act on. Run at 1920x1080, GUI scale 2.
+mode jello
+mouse 0 0
+world capture
+cmd /time set 6000
+cmd /fill -6 78 -6 6 78 6 minecraft:stone
+cmd /fill -6 79 -6 6 82 6 minecraft:air
+cmd /fill 2 79 -1 4 79 1 minecraft:obsidian
+cmd /setblock 3 79 0 minecraft:air
+cmd /setblock 3 78 0 minecraft:obsidian
+cmd /fill -4 79 -2 -2 79 2 minecraft:water
+cmd /tp @s 0.5 79 0.5 0 0
+cmd /gamemode survival
+frames 20
+backdrop true
+run 1000
+enable TridentBoost
+enable EntityControl
+enable ReverseStep
+enable IceSpeed
+enable FastSwim
+enable NoPush
+enable TickShift
+enable AirJump
+enable SnapTap
+enable NoPose
+enable AutoWindCharge
+enable RotationLock
+enable AntiCactus
+setting AntiCactus|Lava|true
+setting ElytraFly|Mode|Assist
+setting BoatFly|Phase|true
+run 2000
+cmd /tp @s -2.5 79 0.5 0 0
+run 2000
+frames 2
+capture world_modules_on
+cmd /tp @s 4.8 80 0.5 90 0
+# the teleport reaches the client a moment later; HoleSnap looks for a hole when it is turned on
+run 1500
+enable HoleSnap
+run 2000
+frames 2
+capture holesnap
+open clickgui
+run 5000
+frames 2
+capture cg_open
+clickgui settings ElytraFly
+run 3000
+frames 2
+capture cg_set_elytrafly
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 3000
+clickgui settings AntiCactus
+run 3000
+frames 2
+capture cg_set_anticactus
+mouse 0 0
+open none
+frames 2
+open clickgui
+run 3000
+clickgui settings ReverseStep
+run 3000
+frames 2
+capture cg_set_reversestep
+mouse 0 0
+open none
+frames 2
+quit

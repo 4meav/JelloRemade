@@ -96,7 +96,7 @@ public class HoleESP extends Module {
     }
 
     /** True for an all-bedrock hole at {@code pos}, false for one with obsidian, null when {@code pos} is not a hole. */
-    static Boolean holeKind(Level level, BlockPos pos) {
+    public static Boolean holeKind(Level level, BlockPos pos) {
         if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos)
                 || !level.getBlockState(pos).isAir() || !level.getBlockState(pos.above()).isAir()) {
             return null;

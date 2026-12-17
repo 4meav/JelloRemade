@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.movement.util.HotbarUse;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MovementVersions;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -17,6 +18,7 @@ import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
 import com.mentalfrostbyte.mixin.movement.LivingEntityAccessor;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -40,6 +42,11 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *   <li><b>Bounce</b>: hold forward to bounce along the ground: jump at once on landing, sprint, open the wings
  *       right after each jump and hold "Bounce pitch", so each landing keeps the glide's speed and the next sprint
  *       jump adds to it.</li>
+ *   <li><b>Assist</b> (module wave, movement lane; the "Elytra boost, recast, autopilot" helpers): vanilla gliding with
+ *       helpers. "Auto take off" re-opens the wings whenever they close mid-air (the recast). "Auto boost" fires a
+ *       rocket from the offhand or hotbar when the glide drops below "Boost below". "Autopilot" holds "Cruise height"
+ *       by setting the pitch, diving to pick up speed when the glide gets too slow. Settings on this module rather
+ *       than a new one, since take-off, rockets and the durability guard are already here.</li>
  * </ul>
  * 26.x changes: take-off is {@code ServerboundPlayerCommandPacket.START_FALL_FLYING} + {@code startFallFlying()};
  * upstream accumulated firework boost from {@code SEntityVelocityPacket}s that 26.x no longer sends for attached
@@ -50,6 +57,8 @@ import team.sdhq.eventBus.annotations.EventTarget;
 public class ElytraFly extends Module {
     private static final int ROCKET_INTERVAL = 65;
     private static final int PACKET_RETRY = 10;
+    /** Assist: ticks between auto boosts, so a rocket that is still spawning is not followed by a second one. */
+    private static final int BOOST_COOLDOWN = 20;
 
     private final ModeSetting mode;
     private int glideTicks;
@@ -59,17 +68,26 @@ public class ElytraFly extends Module {
     private boolean packetGliding;
     private int packetCooldown;
     private boolean bouncing;
+    private int boostCooldown;
 
     public ElytraFly() {
         super(ModuleCategory.MOVEMENT, "ElytraFly", "Better elytra flying");
         this.registerSetting(new BooleanSetting("NCP", "Bypass NCP", true));
-        this.registerSetting(this.mode = new ModeSetting("Mode", "How to fly", 0, "Jello", "Control", "Pitch40", "Packet", "Bounce"));
+        this.registerSetting(this.mode = new ModeSetting("Mode", "How to fly", 0, "Jello", "Control", "Pitch40", "Packet", "Bounce", "Assist"));
         this.registerSetting(new NumberSetting<>("Speed", "Control: horizontal speed", 1.8F, 0.1F, 5.0F, 0.1F)
                 .setHidden(() -> !this.isControlled()));
         this.registerSetting(new NumberSetting<>("Vertical speed", "Control: climb and descend speed", 1.0F, 0.1F, 3.0F, 0.1F)
                 .setHidden(() -> !this.isControlled()));
         this.registerSetting(new NumberSetting<>("Bounce pitch", "Bounce: pitch held while bouncing", 80.0F, 0.0F, 90.0F, 1.0F)
                 .setHidden(() -> !"Bounce".equals(this.mode.getCurrentValue())));
+        this.registerSetting(new BooleanSetting("Auto boost", "Assist: fire a rocket when the glide gets slow", true)
+                .setHidden(() -> !this.isAssist()));
+        this.registerSetting(new NumberSetting<>("Boost below", "Assist: boost below this speed (blocks per tick)", 1.0F, 0.2F, 2.5F, 0.1F)
+                .setHidden(() -> !this.isAssist() || !this.getBooleanValueFromSettingName("Auto boost")));
+        this.registerSetting(new BooleanSetting("Autopilot", "Assist: hold the cruise height", false)
+                .setHidden(() -> !this.isAssist()));
+        this.registerSetting(new NumberSetting<>("Cruise height", "Assist: height the autopilot holds", 200.0F, -60.0F, 320.0F, 5.0F)
+                .setHidden(() -> !this.isAssist() || !this.getBooleanValueFromSettingName("Autopilot")));
         this.registerSetting(new BooleanSetting("Auto take off", "Open the elytra automatically when falling", true));
         this.registerSetting(new NumberSetting<>("Min durability", "Stop flying below this elytra durability (%)", 5.0F, 0.0F, 50.0F, 1.0F));
     }
@@ -89,6 +107,7 @@ public class ElytraFly extends Module {
         this.packetGliding = false;
         this.packetCooldown = 0;
         this.bouncing = false;
+        this.boostCooldown = 0;
         if (mc.player != null && mc.player.onGround() && "Jello".equals(this.mode.getCurrentValue())) {
             Vec3 motion = mc.player.getDeltaMovement();
             mc.player.setDeltaMovement(motion.x, 0.3994F, motion.z);
@@ -149,6 +168,8 @@ public class ElytraFly extends Module {
                 this.tryTakeOff(chest);
                 if ("Pitch40".equals(this.mode.getCurrentValue()) && mc.player.isFallFlying()) {
                     this.pitch40();
+                } else if (this.isAssist() && mc.player.isFallFlying()) {
+                    this.assistTick();
                 }
                 return;
             }
@@ -275,6 +296,33 @@ public class ElytraFly extends Module {
         mc.player.setXRot(this.climbing ? -40.0F : 40.0F);
     }
 
+    /**
+     * Assist: rocket when slow (one at a time), and with "Autopilot" pitch towards the cruise height: up to 30 degrees
+     * up below it, up to 20 down above it, and 10 down whenever the glide is about to stall.
+     */
+    private void assistTick() {
+        Vec3 motion = mc.player.getDeltaMovement();
+        double speed = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
+        if (this.boostCooldown > 0) {
+            this.boostCooldown--;
+        }
+
+        if (this.getBooleanValueFromSettingName("Auto boost") && speed < this.getNumberValueBySettingName("Boost below")
+                && this.boostCooldown == 0 && !this.rocketAttached() && HotbarUse.use(Items.FIREWORK_ROCKET, Float.NaN)) {
+            this.boostCooldown = BOOST_COOLDOWN;
+        }
+
+        if (this.getBooleanValueFromSettingName("Autopilot")) {
+            double below = this.getNumberValueBySettingName("Cruise height") - mc.player.getY();
+            float pitch = Mth.clamp((float) (-below * 4.0), -30.0F, 20.0F);
+            if (speed < 0.5 && !this.rocketAttached()) {
+                pitch = Math.max(pitch, 10.0F);
+            }
+
+            mc.player.setXRot(pitch);
+        }
+    }
+
     /** Keeps the server's glide flag up while airborne; the client's flag only follows the server's echo. */
     private void packetTick(ItemStack chest) {
         this.packetGliding = !mc.player.onGround() && !mc.player.isInLiquid() && !mc.player.getAbilities().flying
@@ -320,6 +368,10 @@ public class ElytraFly extends Module {
 
     private void sendStartFallFlying() {
         mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
+    }
+
+    private boolean isAssist() {
+        return "Assist".equals(this.mode.getCurrentValue());
     }
 
     private boolean isControlled() {
