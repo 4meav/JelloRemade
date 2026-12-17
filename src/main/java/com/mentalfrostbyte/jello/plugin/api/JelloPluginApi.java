@@ -7,6 +7,9 @@ package com.mentalfrostbyte.jello.plugin.api;
  * <p>
  * {@link #VERSION} goes up when something is added to the API, {@link #MIN_SUPPORTED} only when something a plugin may
  * use is removed or changed incompatibly.
+ * <p>
+ * Both numbers are also in Jello's own {@code fabric.mod.json} ({@code "custom": {"jello:pluginApi": {"version": ...,
+ * "minSupported": ...}}}), where the launcher reads them without running code. Change both together; a test checks.
  */
 public final class JelloPluginApi {
     /** The API version this Jello provides. */

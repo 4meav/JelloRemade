@@ -172,6 +172,29 @@ that failed while loading gets its next try at the next start (Jello asks to clo
 
 The config format above is what the Jello launcher reads and writes; keep it stable.
 
+## For the launcher
+
+The launcher shows and changes plugins without running Jello code. Besides the config above it uses three things;
+keep their shapes stable.
+
+- **`sigma5/plugins-state.json`**, written by Jello after it finds the plugins and whenever one starts, stops or fails
+  (temp file and rename, only when something changed). It is not rewritten when the game closes, so afterwards it says
+  how the last session left each plugin.
+
+  ```json
+  {"pluginApi": 1, "plugins": {"my-plugin": {"state": "failed", "error": "IllegalStateException: boom (while starting)"}}}
+  ```
+
+  `state` is `running`, `off` (turned off, safe mode, or not run in this mode), `failed` or `incompatible`. `error`
+  (one line, at most 300 characters) is there only for `failed` and `incompatible`. The log has a "Plugin states for
+  the launcher" line each time it changes.
+- **The plugin API range** in Jello's own `fabric.mod.json`: `"custom": {"jello:pluginApi": {"version": 1,
+  "minSupported": 1}}`, the same numbers as `JelloPluginApi.VERSION` and `MIN_SUPPORTED` (a test checks they match).
+- **`-Djello.plugins.off=<id>,<id>`**: the listed plugins start off and are saved as off (`"enabled": false`, written to
+  `config.json` at once), with no "New plugin is on" notice. The launcher passes it only for a profile that has no
+  `config.json` yet, so a switch turned off before the first run holds. Ids that are not installed are logged and
+  skipped. If a listed plugin already has an entry, the flag still sets it off.
+
 ## Where plugins show up
 
 - **Jello Settings → Plugins**, between Visuals and About, only when a plugin is installed: each plugin's icon, name,
@@ -192,4 +215,5 @@ line, a `.steps` command, a Spotlight action ("Reset step counter"), three plugi
 - Run it in the dev client: `./gradlew runClient -PwithExamplePlugin`.
 - Try the error handling: add `-Djello.examplePlugin.fail=load`, `=event` or `=command` to the game's JVM options.
   The plugin is turned off and reported; the game carries on.
-- Capture scenarios: `tests/visual/scenarios/plugins.txt` and `plugins-page.txt` (see their headers).
+- Capture scenarios: `tests/visual/scenarios/plugins*.txt` (see their headers); `plugins-launcher.txt` runs a fresh
+  profile (`CAPTURE_FRESH_PROFILE=1`, no `config.json`) with `-Djello.plugins.off`.
