@@ -16,6 +16,7 @@ import java.util.List;
  *   <li>{@code pieces inventory}: the inventory key</li>
  *   <li>{@code pieces mapart}: opens the map art screen</li>
  *   <li>{@code pieces drop <file>}: drops a file on the open screen</li>
+ *   <li>{@code pieces stall <ms>}: stalls the singleplayer server thread, as a lagging server would</li>
  * </ul>
  */
 final class HudPiecesCapture {
@@ -29,6 +30,16 @@ final class HudPiecesCapture {
             case "inventory" -> KeyMapping.click(((KeyMappingAccessor) mc.options.keyInventory).sigma$getKey());
             case "mapart" -> Client.getInstance().guiManager.handleScreen(new MapArtScreen());
             case "drop" -> mc.gui.screen().onFilesDrop(List.of(Path.of(a[1])));
+            case "stall" -> {
+                long millis = Long.parseLong(a[1]);
+                mc.getSingleplayerServer().execute(() -> {
+                    try {
+                        Thread.sleep(millis);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            }
             default -> throw new IllegalArgumentException("pieces " + arg);
         }
     }
