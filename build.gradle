@@ -138,12 +138,14 @@ dependencies {
 	}
 	// ---- end M3 ----
 
-	// C2: MinecraftAuth 5.0.2 (LGPL-3.0) for Microsoft login in the alt manager, nested with its lenni0451 commons deps.
-	// Gson comes from Minecraft at runtime.
-	implementation 'net.raphimc:MinecraftAuth:5.0.2'
-	include 'net.raphimc:MinecraftAuth:5.0.2'
-	include 'net.lenni0451.commons:httpclient:1.9.2'
-	include 'net.lenni0451.commons:gson:1.9.2'
+	// C2: MinecraftAuth 5.0.2 (LGPL-3.0) for Microsoft login in the alt manager, with its lenni0451 httpclient and gson
+	// 1.9.2 (MIT). LIBS-2: not in the Jello jar. Jello compiles against them; the Jello launcher downloads the three
+	// unmodified jars from Maven Central (SHA-256 pinned) and puts them on the game's classpath. Without them Jello still
+	// runs and the alt manager says Microsoft login is not installed. Gson comes from Minecraft at runtime.
+	compileOnly 'net.raphimc:MinecraftAuth:5.0.2'
+	if (!project.hasProperty('noMicrosoftLogin')) {
+		localRuntime 'net.raphimc:MinecraftAuth:5.0.2'   // dev runClient only; `-PnoMicrosoftLogin` runs without it
+	}
 
 	testImplementation platform("org.junit:junit-bom:5.11.4")
 	testImplementation "org.junit.jupiter:junit-jupiter"
@@ -176,7 +178,8 @@ java {
 // to build/libs/mods/ and writes build/libs/mods/bundled-mods.json, which the launcher reads to list its per-profile
 // switches and to pick the files to put in a profile's mods folder (or pass to -Dfabric.addMods). The same manifest is
 // inside the Jello jar at META-INF/jello/bundled-mods.json so Jello can tell its own copies from ones the player installed.
-// Not listed here (still nested): MinecraftAuth and its lenni0451 deps, which Jello's alt manager needs.
+// Not listed here: MinecraftAuth and its lenni0451 deps are plain libraries, not mods (LIBS-2: the launcher puts them on
+// the classpath).
 // Fields: id (Fabric mod id, checked against the jar's fabric.mod.json), file (name in build/libs/mods/), version (from the
 // jar), sha256, size, license (SPDX), licenseFile (in the Jello jar under META-INF/licenses/), category, title,
 // description, homepage, defaultOn (what Jello shipped before: loaded; `defaultOn: false` for one it never loaded before),

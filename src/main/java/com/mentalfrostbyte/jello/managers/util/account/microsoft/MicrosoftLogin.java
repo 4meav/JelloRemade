@@ -1,29 +1,22 @@
 package com.mentalfrostbyte.jello.managers.util.account.microsoft;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import net.lenni0451.commons.httpclient.HttpClient;
-import net.raphimc.minecraftauth.MinecraftAuth;
-import net.raphimc.minecraftauth.java.JavaAuthManager;
-import net.raphimc.minecraftauth.java.exception.MinecraftProfileNotFoundException;
-import net.raphimc.minecraftauth.java.model.MinecraftProfile;
-import net.raphimc.minecraftauth.msa.model.MsaDeviceCode;
-import net.raphimc.minecraftauth.msa.service.impl.DeviceCodeMsaAuthService;
-
 import java.util.UUID;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
 /**
  * Microsoft login through MinecraftAuth (net.raphimc:MinecraftAuth:5.0.2, LGPL-3.0, used as an unmodified library),
- * replacing upstream's OpenAuth password login, which Microsoft no longer accepts. This is the only class that
- * imports MinecraftAuth.
+ * replacing upstream's OpenAuth password login, which Microsoft no longer accepts. MinecraftAuth itself is only in
+ * {@link MinecraftAuthBackend}.
  * <ul>
  *   <li>{@link #deviceCodeLogin}: the user opens a Microsoft page and enters a code. "Web login" is the same flow
  *   with {@link DeviceCode#directUri()} opened in the browser (code filled in), so no local web server or port.</li>
  *   <li>{@link #refresh}: turns a saved session into fresh tokens; MinecraftAuth refreshes only what expired.</li>
  * </ul>
- * Everything here blocks on the network: call it off the render thread. Only the session JSON is stored, in
+ * Jello does not ship MinecraftAuth: the Jello launcher downloads it from Maven Central and puts it on the classpath.
+ * Without it ({@link #isAvailable()} false, e.g. Jello in another launcher) both calls fail with {@link #UNAVAILABLE};
+ * offline alts and the launcher's own session still work, and saved Microsoft alts keep their sessions for later.
+ * <p>Everything here blocks on the network: call it off the render thread. Only the session JSON is stored, in
  * {@code alts.json} (doc 05 section 6.6); it holds refresh tokens, so it never goes into a log or an exception
  * message. No password is ever asked for.
  */
@@ -40,10 +33,38 @@ public final class MicrosoftLogin {
     public record DeviceCode(String verificationUri, String userCode, String directUri) {
     }
 
-    // Generic user agent: nothing about the user or the client goes to Microsoft.
-    private static final HttpClient HTTP = MinecraftAuth.createHttpClient("Java-MinecraftAuth");
+    /** Why a Microsoft login can't run in this game: the libraries are not on the classpath. */
+    public static final String UNAVAILABLE = "Microsoft login is not installed. Start Jello from the Jello launcher to use Microsoft alts.";
+
+    /** One class from each jar the Jello launcher adds (MinecraftAuth, lenni0451 httpclient, lenni0451 gson). */
+    private static final String[] REQUIRED_CLASSES = {
+            "net.raphimc.minecraftauth.MinecraftAuth",
+            "net.lenni0451.commons.httpclient.HttpClient",
+            "net.lenni0451.commons.gson.GsonParser",
+    };
+
+    /** null until checked; false also after a jar turned out broken or the wrong version. */
+    private static volatile Boolean available;
 
     private MicrosoftLogin() {
+    }
+
+    /** Whether MinecraftAuth and its libraries are on the classpath. Checked once, without loading them. */
+    public static boolean isAvailable() {
+        Boolean known = available;
+        if (known == null) {
+            known = Boolean.TRUE;
+            for (String name : REQUIRED_CLASSES) {
+                try {
+                    Class.forName(name, false, MicrosoftLogin.class.getClassLoader());
+                } catch (ClassNotFoundException | LinkageError missing) {
+                    known = Boolean.FALSE;
+                    break;
+                }
+            }
+            available = known;
+        }
+        return known;
     }
 
     /**
@@ -51,11 +72,11 @@ public final class MicrosoftLogin {
      * then blocks until the user finishes or the code expires. Interrupting the thread stops the polling.
      */
     public static Result deviceCodeLogin(Consumer<DeviceCode> onCode) throws AccountLoginException {
+        requireAvailable();
         try {
-            Consumer<MsaDeviceCode> codeListener = code ->
-                    onCode.accept(new DeviceCode(code.getVerificationUri(), code.getUserCode(), code.getDirectVerificationUri()));
-            JavaAuthManager manager = JavaAuthManager.create(HTTP).login(DeviceCodeMsaAuthService::new, codeListener);
-            return result(manager);
+            return MinecraftAuthBackend.deviceCodeLogin(onCode);
+        } catch (LinkageError broken) {
+            throw unavailable(broken);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new AccountLoginException("Microsoft login cancelled.", exception);
@@ -68,23 +89,31 @@ public final class MicrosoftLogin {
 
     /** Fresh tokens from a saved session; the returned session JSON replaces the saved one. */
     public static Result refresh(String sessionJson) throws AccountLoginException {
+        requireAvailable();
         try {
-            JsonObject json = JsonParser.parseString(sessionJson).getAsJsonObject();
-            return result(JavaAuthManager.fromJson(HTTP, json));
+            return MinecraftAuthBackend.refresh(sessionJson);
+        } catch (LinkageError broken) {
+            throw unavailable(broken);
         } catch (Exception exception) {
             throw new AccountLoginException("Microsoft session expired, log in again (" + describe(exception) + ")", exception);
         }
     }
 
-    private static Result result(JavaAuthManager manager) throws Exception {
-        MinecraftProfile profile = manager.getMinecraftProfile().getUpToDate();
-        String token = manager.getMinecraftToken().getUpToDate().getToken();
-        return new Result(profile.getName(), profile.getId(), token, JavaAuthManager.toJson(manager).toString());
+    private static void requireAvailable() throws AccountLoginException {
+        if (!isAvailable()) {
+            throw new AccountLoginException(UNAVAILABLE);
+        }
+    }
+
+    /** A jar is there but broken or another version (NoClassDefFoundError, NoSuchMethodError, ...): stop trying. */
+    private static AccountLoginException unavailable(LinkageError broken) {
+        available = Boolean.FALSE;
+        return new AccountLoginException(UNAVAILABLE, broken);
     }
 
     /** A message for the screens. MinecraftAuth's messages describe the HTTP error, not the tokens. */
     private static String describe(Exception exception) {
-        if (exception instanceof MinecraftProfileNotFoundException) {
+        if (MinecraftAuthBackend.isNoMinecraftProfile(exception)) {
             return "This Microsoft account does not own Minecraft: Java Edition.";
         }
         String message = exception.getMessage();

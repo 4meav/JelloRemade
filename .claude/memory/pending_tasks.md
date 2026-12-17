@@ -120,3 +120,9 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 ## MinecraftAuth on the launcher's classpath (CR-LIBS-2 launcher half, branch claude/wonderful-hermann-0a5e11, 2026-12-17)
 - [ ] Integrator: merge this before or with CR-LIBS-2's client branch (claude/dreamy-grothendieck-02c235); the first client release without nested jars sets `launcher_min` to the launcher release that has this.
 - [ ] `JELLO_DEV_JAR` runs skip Play's client update, so they get no libraries unless a release Play already recorded them in that mods folder.
+- [ ] Still other authors' files in the release jar: MinecraftAuth 5.0.2 and lenni0451 httpclient/gson 1.9.2 are nested (`include`). Prototype: CR-LIBS-2 below.
+
+## MinecraftAuth out of the Jello jar (CR-LIBS-2, branch claude/dreamy-grothendieck-02c235, 2026-12-17)
+- [ ] Launcher lane: `libraries` in compatible-mods.json (Maven Central, SHA-256 pins), download to game/libraries, add to the classpath (`jello-game` `assemble`/`Prepared::load`), and a make-release.ps1 check. Test Microsoft login in a launcher-started game.
+- [ ] Integrator: merge CR-LIBS-2 only together with or after that launcher change, with `launcher_min` raised; merged alone, Microsoft login says "not installed" for every player.
+- [ ] User decision: Microsoft login outside the Jello launcher (other launchers): leave off, Jello downloads the jars on first use, or Jello's own device-code flow instead of MinecraftAuth (options in docs/CONTRACT_CHANGES.md).
