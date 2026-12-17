@@ -794,7 +794,7 @@ The integrator's task, from the approved mockup (Jello Settings: Visuals). New M
 
 ## G1: bundled mods as separate jars (build.gradle)
 - **What:** `include` is gone for Baritone, Sodium, Lithium, FerriteCore, ImmediatelyFast, Continuity, Entity Texture Features, Nuit and Nuit Interop (`compileOnly` and the dev `localRuntime` flags are unchanged). New task `bundledMods` (run by `assemble`/`build`, after `verifyVendoredLibs`) copies the unmodified jars to `build/libs/mods/` with `bundled-mods.json`; the manifest is also in the Jello jar at `META-INF/jello/bundled-mods.json`. MinecraftAuth and the lenni0451 libraries stay nested.
-- **Jello side:** new `jello.hooks.BundledMods` (is the loaded copy one Jello ships: manifest file name, or nested in Jello for older builds) used by `VisualsMods` (first-start defaults) and `PerformanceMods` ("your copy"); `SodiumFluidVisualsMixin` moved into `mixin.compat.sodium` so `CompatMixinPlugin` skips it without Sodium; the "Baritone isn't loaded" reason text. Format and launcher notes: `D:\Projects\SigmaRemade-progress\launcher\G1.md`.
+- **Jello side:** new `jello.hooks.BundledMods` (is the loaded copy one Jello ships: manifest file name, or nested in Jello for older builds) used by `VisualsMods` (first-start defaults) and `PerformanceMods` ("your copy"); `SodiumFluidVisualsMixin` moved into `mixin.compat.sodium` so `CompatMixinPlugin` skips it without Sodium; the "Baritone isn't loaded" reason text. Format and launcher notes: `..\SigmaRemade-progress\launcher\G1.md`.
 
 ## J6 icons: Jello window icon and title (2026-12-17; the integrator's task, user-approved mockup)
 - **fabric.mod.json (frozen contract file):** one line, `{ "config": "sigma.j6icons.mixins.json", "environment": "client" }`, after `sigma.j6hud`.
@@ -966,7 +966,7 @@ The integrator's task, from the approved mockup (Jello Settings: Visuals). New M
     - The `altmanager-devicecode` DevShot shows "Login failed: Microsoft login is not installed…".
     - Double-clicking a saved Microsoft alt shows the new alert, and its `msaSession` in `alts.json` is byte-for-byte unchanged.
   - Control run without the flag: the same alt reaches MinecraftAuth and fails as an ordinary bad session ("Microsoft session expired…"), with no alert.
-  - Shots are in `D:\Projects\SigmaRemade-progress\libs-2\`.
+  - Shots are in `..\SigmaRemade-progress\libs-2\`.
 
 ## CR-J5HUD-1: the Jello 5 HUD lane's own mixin config (fabric.mod.json; 2026-12-17, the user's request via the integrator)
 - **Change:** one line in `fabric.mod.json`, `{ "config": "sigma.j5hud.mixins.json", "environment": "client" }`, after `sigma.j6icons`.

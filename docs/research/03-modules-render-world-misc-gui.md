@@ -1,6 +1,6 @@
 # 03 — Render / World / Misc / GUI modules + command system
 
-**Source: upstream origin/main f07acc6b (2025-07-31)**, read-only export (`SigmaRebase-upstream/src/main/java/com/mentalfrostbyte/jello`). The local `D:\Projects\SigmaRebase` checkout (724 commits behind) was **not** used for any finding below.
+**Source: upstream origin/main f07acc6b (2025-07-31)**, read-only export (`SigmaRebase-upstream/src/main/java/com/mentalfrostbyte/jello`). The local `..\SigmaRebase` checkout (724 commits behind) was **not** used for any finding below.
 Paths are relative to `jello/`; `m/` = `module/impl/`. MCP 1.16.4 names unless marked `→` (modern Mojang name / replacement). `[priv]` = field/method is private (or otherwise not public) in modern vanilla, so it needs an accessor or mixin.
 
 **Tier** (replaces the "Obsolete?" column): **P0** = core utility plus every HUD/GUI module that gives the Sigma look. **P1** = generic but more work. **P2** = port later (server-specific or anticheat-specific). **drop** = harmful/abusive (crash, lag or spam other people) or dead.

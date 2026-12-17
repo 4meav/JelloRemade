@@ -1,7 +1,7 @@
 //! Small end-to-end run against `JELLO_HOME`:
 //! creates a profile, logs a fake run, imports a skin and lists screenshots.
 //!
-//!     $env:JELLO_HOME = "D:\Projects\SigmaRemade-progress\launcher\home-r4"
+//!     $env:JELLO_HOME = "..\SigmaRemade-progress\launcher\home-r4"
 //!     cargo run -p jello-core --example smoke
 
 use jello_core::*;

@@ -16,7 +16,7 @@ Related: `docs/COMPAT_PORTING.md` (GL, Tessellator, `SigmaFrame` for GUI/HUD/ren
 ```
 
 Add `-c` to see what a method calls (that is how the swing/punch rows below were found). In an IDE, the Loom-attached
-sources work too. Old MCP names are in `D:\Projects\SigmaRebase-upstream`; `func_`/`field_` SRG names do not occur there.
+sources work too. Old MCP names are in `..\SigmaRebase-upstream`; `func_`/`field_` SRG names do not occur there.
 
 ## Rules that are not renames
 

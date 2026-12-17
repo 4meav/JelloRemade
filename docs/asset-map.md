@@ -1,6 +1,6 @@
 # Sigma asset map (1.16 → 26.3)
 
-Lane F2. Every file is a byte-identical copy of the 1.16 client's file (`D:\Projects\SigmaRebase-upstream`, commit f07acc6b): 129 files, verified with `cmp`.
+Lane F2. Every file is a byte-identical copy of the 1.16 client's file (`..\SigmaRebase-upstream`, commit f07acc6b): 129 files, verified with `cmp`.
 
 ## Rules
 

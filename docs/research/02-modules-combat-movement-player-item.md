@@ -1,6 +1,6 @@
 # 02 - Module inventory: Combat, Movement, Player, Item
 
-**Source: upstream origin/main f07acc6b (2025-07-31)**, read-only export of SigmaRebase (MCP 1.16.4 full-source fork, ViaMCP for 1.8-1.16 servers). The local checkout `D:\Projects\SigmaRebase` is 724 commits behind and differs a lot (no NewAura, KillAuraOG, Grim/Vulcan/Legit AntiKB, NoFall modes, CorrectMovement, XCarry; old util names). All paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
+**Source: upstream origin/main f07acc6b (2025-07-31)**, read-only export of SigmaRebase (MCP 1.16.4 full-source fork, ViaMCP for 1.8-1.16 servers). The local checkout `..\SigmaRebase` is 724 commits behind and differs a lot (no NewAura, KillAuraOG, Grim/Vulcan/Legit AntiKB, NoFall modes, CorrectMovement, XCarry; old util names). All paths below are relative to `src/main/java/com/mentalfrostbyte/jello/`.
 
 Scope: every module under `module/impl/{combat,movement,player,item}/**` and every mode class they wire in. That is 61 parent classes (60 registered + dead `KillAuraOG`) and 102 mode classes.
 

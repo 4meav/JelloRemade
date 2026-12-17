@@ -1,6 +1,6 @@
 # 05 – Infrastructure, managers, shared utils and libraries
 
-**Source: upstream origin/main f07acc6b (+ local-only extras noted)**. Line and file counts below come from the upstream snapshot (`SigmaRebase-upstream`, 2025-07-31). The local checkout `D:\Projects\SigmaRebase` is 724 commits behind upstream, and §7 covers what exists only there.
+**Source: upstream origin/main f07acc6b (+ local-only extras noted)**. Line and file counts below come from the upstream snapshot (`SigmaRebase-upstream`, 2025-07-31). The local checkout `..\SigmaRebase` is 724 commits behind upstream, and §7 covers what exists only there.
 Target: Fabric mod, Minecraft 26.x, Mojang names, Java 21+/25. In the tables, "→" means "becomes, in the port".
 
 Upstream code size: `com/mentalfrostbyte` 682 files / 70.9k lines. Vendored trees: `net/optifine` 448/65.7k, `net/sourceforge` (JAAD) 238/43.6k, `org/newdawn` 33/6.5k, `com/mojang` 12/4.5k, `de/florianmichael` 23/1.6k, `net/minecraftforge` 20/0.25k, `team/sdhq` (event bus) 7/0.2k. The patched vanilla tree `net/minecraft` is 3,406 files / 484k lines.
@@ -340,7 +340,7 @@ Details are in the events doc; listed here because every manager depends on the 
 
 ---
 
-## 7. Local-only extras (`D:\Projects\SigmaRebase`, not in upstream)
+## 7. Local-only extras (`..\SigmaRebase`, not in upstream)
 
 These come from the user's own local commits ("added javafx, musicplayer"), plus older code that upstream has since removed or renamed.
 

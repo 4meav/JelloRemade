@@ -36,7 +36,7 @@ Plan v1 · 2026-12-11 · Evidence: `docs/research/01–07` (each section below c
 |---|---|---|
 | D1 | **Target MC 26.3.** fabric.mod.json: `"minecraft": "~26.3"`. | Baritone 1.20.0 is 26.3-only. Baritone's 26.4 PR #5199 was opened 2026-12-11. ViaFabricPlus has no 26.4 release. (07 §C.1, 06 §7) |
 | D2 | **Toolchain:**<ul><li>Java **25**</li><li>Gradle **9.8.2** wrapper</li><li>Loom plugin `net.fabricmc.fabric-loom` **1.19-SNAPSHOT** (the non-remapping plugin)</li><li>Fabric Loader **0.20.1**</li><li>Fabric API **0.169.0+26.3**</li></ul>Build setup: **no `mappings` line**; use `implementation`, not `modImplementation`. Mixin `compatibilityLevel` is `JAVA_25`. The class tweaker starts with `classTweaker v1 official`. | 26.x ships unobfuscated (Mojang names); Yarn and Intermediary ended at 1.21.11. These are the template values for branch 26.3, verified on maven.fabricmc.net on 2026-12-11. (06 §2–3) |
-| D3 | **Port base: upstream `origin/main` `f07acc6b` (2025-07-31).** Export it read-only to `D:\Projects\SigmaRebase-upstream`. | <ul><li>The local checkout is 724 commits behind.</li><li>The `cleanup` branch strips modules.</li><li>The local-only music player is not carried over.</li></ul>(05 §7) |
+| D3 | **Port base: upstream `origin/main` `f07acc6b` (2025-07-31).** Export it read-only to `..\SigmaRebase-upstream`. | <ul><li>The local checkout is 724 commits behind.</li><li>The `cleanup` branch strips modules.</li><li>The local-only music player is not carried over.</li></ul>(05 §7) |
 | D4 | **Mod id `sigma`. Ported classes keep their old fully-qualified names** (`com.mentalfrostbyte.jello.*`). New code goes in new sub-packages. | Keeps diffs against the old code readable, and keeps config keys stable. |
 | D5 | **GUI and HUD port verbatim on a compat drawing layer:** `compat.gl.GL11`, `RenderSystem116`, `Tessellator116`, `SigmaFrame`, plus custom pipelines and shaders. Only the GPU boundary is replaced. | The only option that preserves the draw order, float coordinates, 1-px scissor and quirks. (04 §6.1–6.2) |
 | D6 | **Fonts: keep Slick's java.awt glyph rasterization.** Ship pre-baked atlases if JDK 25 output differs from JDK 17. Do **not** use vanilla TTF providers. | Vanilla uses a different rasterizer and advances, and has no glow fonts. (04 §6.3) |
@@ -678,8 +678,8 @@ Full method in 04 §6.9.
 ## 13. Prerequisites & launch checklist
 
 1. **Install JDK 25** (Temurin 25). Only JDK 11, 17 and 21 are installed today. Keep JDK 17 for V's old-client build.
-2. **Export the upstream snapshot** with `git archive f07acc6b` into `D:\Projects\SigmaRebase-upstream`. It's read-only, and your `SigmaRebase` checkout is untouched.
-3. **`git init`** `D:\Projects\SigmaRemade`, with the initial commit holding `docs/` and this plan. Lanes commit only to local `lane/*` branches, and nothing is pushed.
+2. **Export the upstream snapshot** with `git archive f07acc6b` into `..\SigmaRebase-upstream`. It's read-only, and your `SigmaRebase` checkout is untouched.
+3. **`git init`** the `SigmaRemade` checkout, with the initial commit holding `docs/` and this plan. Lanes commit only to local `lane/*` branches, and nothing is pushed.
 4. **Launch wave 1** (F1, F2, F3, F4, V) as five sessions, each in its own worktree. **At T+1:00, launch wave 2** (C2, W1, W2, M1–M7). This session stays the integrator.
 5. **Optional:** IntelliJ 2025.3+ with the Minecraft Development plugin, for browsing mixin targets.
 

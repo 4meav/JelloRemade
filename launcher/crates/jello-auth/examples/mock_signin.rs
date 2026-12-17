@@ -1,7 +1,7 @@
 //! Runs the whole sign-in chain against a local mock of every service, then each failure
 //! case, and prints what the sign-in screen would show. No network, no real account.
 //!
-//!     set JELLO_HOME=D:\Projects\SigmaRemade-progress\launcher\home-r2
+//!     set JELLO_HOME=..\SigmaRemade-progress\launcher\home-r2
 //!     cargo run -p jello-auth --example mock_signin
 //!
 //! Tokens are never printed; only their length.

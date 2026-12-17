@@ -167,7 +167,7 @@ Scenarios: `gallery`, `gallery-blur`, `jello-menus`, `jello-world` (HUD, in-worl
 `jello-clickgui` (ClickGUI with no world, for new-vs-old diffs while blur and the backdrop are stubs in the new
 client). Classic mode is out of scope (Jello client only).
 
-1. Copy `D:\Projects\SigmaRebase-upstream` (the read-only export) to `D:\Projects\SigmaRebase-capture`.
+1. Copy `..\SigmaRebase-upstream` (the read-only export) to `..\SigmaRebase-capture`.
    In the copy, run `git apply tests/visual/old-client-capture.patch`.
 2. `bash capture/build.sh` compiles with plain `javac --release 17` (JDK 17). It uses jars
    from `~/.m2` and the Gradle cache (`capture/classpath.sh`), so Maven is not needed.
