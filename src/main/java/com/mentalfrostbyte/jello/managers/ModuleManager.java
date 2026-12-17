@@ -55,11 +55,14 @@ public class ModuleManager {
     }
 
     /**
-     * Unregisters every module (and every mode of a {@link ModuleWithModuleSettings}) from the event bus and forgets
-     * them. Safe to call before {@link #register(ClientMode)} again, for a mode switch.
+     * Turns every module off ({@link #retire}), unregisters it (and every mode of a {@link ModuleWithModuleSettings})
+     * from the event bus and forgets them. Safe to call before {@link #register(ClientMode)} again, for a mode switch:
+     * the old instances stop drawing and ticking, and the new list's {@link ModuleRegistry#create} drops the HUD
+     * elements of modules the new mode lacks.
      */
     public void reset() {
         for (Module module : this.modules) {
+            retire(module);
             unregisterFromBus(module);
         }
 
@@ -380,6 +383,30 @@ public class ModuleManager {
             return name.getAsString();
         }
         return DEFAULT_PROFILE;
+    }
+
+    /**
+     * Turns off a module that is being dropped (a mode switch or rebuild), with its {@code onDisable} but no toggle
+     * sound: modes first, so the parent's {@code onDisable} finds them off. Whatever still holds the old instance (a HUD
+     * element, a Fabric callback, a static field) now sees {@code isEnabled()} false. Nothing is saved: the config keeps
+     * the module as it was.
+     */
+    private static void retire(Module module) {
+        if (module instanceof ModuleWithModuleSettings withModes) {
+            for (Module mode : withModes.moduleArray) {
+                turnOff(mode);
+            }
+        }
+        turnOff(module);
+    }
+
+    private static void turnOff(Module module) {
+        try {
+            module.setState(false);
+        } catch (RuntimeException exception) {
+            // setState clears the flag before onDisable runs, so the module is off even when onDisable throws (no world).
+            Client.logger.warn("{} threw while turning off for a mode switch: {}", module.getName(), exception.toString());
+        }
     }
 
     private static void unregisterFromBus(Module module) {

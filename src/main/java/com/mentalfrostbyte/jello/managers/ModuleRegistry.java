@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.managers;
 
+import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.plugin.PluginManager;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
@@ -21,9 +22,12 @@ public final class ModuleRegistry {
 	private ModuleRegistry() {
 	}
 
-	/** Creates a fresh instance of every module available in {@code mode}. */
+	/**
+	 * Creates a fresh instance of every module available in {@code mode}. The HUD elements their constructors register
+	 * replace the previous list's, and those of modules {@code mode} lacks are removed ({@link HudRegistry#buildModules}).
+	 */
 	public static List<Module> create(ClientMode mode) {
-		List<Module> modules = mode == ClientMode.LEGIT ? createLegit() : createBuiltIn(mode);
+		List<Module> modules = HudRegistry.buildModules(() -> mode == ClientMode.LEGIT ? createLegit() : createBuiltIn(mode));
 		// Plugins: start the ones that run in this mode, stop the rest, then add their modules.
 		PluginManager.applyMode(mode);
 		modules.addAll(PluginManager.modulesFor(mode, modules));
