@@ -1,6 +1,8 @@
 package com.mentalfrostbyte.mixin.menus;
 
 import com.mentalfrostbyte.jello.gui.ui6.vanilla.JelloButton;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mentalfrostbyte.jello.module.impl.misc.AutoReconnect;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.layouts.LinearLayout;
@@ -20,6 +22,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * AutoReconnect's "Reconnect button" setting is on. 26.3 stacks its buttons in a {@link LinearLayout}, so the button is
  * the layout's last child instead of an absolute {@code y + 25}. The label and active state follow AutoReconnect every
  * tick (its countdown reads "Reconnect (4)").
+ *
+ * <p>Minecraft's own buttons here ("Back to server list", "Back to title screen", and the report buttons some servers
+ * add) are built as {@link JelloButton}s too, so every button on the screen looks the same: UI 6 in Jello 6, vanilla in
+ * Jello 5. Two of them are built inside {@code init}'s lambdas, hence the extra targets.
  */
 @Mixin(DisconnectedScreen.class)
 public abstract class DisconnectedScreenMixin extends Screen {
@@ -32,6 +38,13 @@ public abstract class DisconnectedScreenMixin extends Screen {
 
     protected DisconnectedScreenMixin(Component title) {
         super(title);
+    }
+
+    @WrapOperation(method = {"init", "lambda$init$0", "lambda$init$1"},
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/Button$Builder;build()Lnet/minecraft/client/gui/components/Button;"))
+    private Button sigma$jelloStyleButton(Button.Builder builder, Operation<Button> original) {
+        ButtonBuilderAccessor b = (ButtonBuilderAccessor) builder;
+        return new JelloButton(0, 0, b.sigma$width(), b.sigma$height(), b.sigma$message(), b.sigma$onPress());
     }
 
     @Inject(method = "init", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/layouts/LinearLayout;arrangeElements()V"))

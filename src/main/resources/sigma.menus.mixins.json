@@ -3,6 +3,7 @@
 	"package": "com.mentalfrostbyte.mixin.menus",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"ButtonBuilderAccessor",
 		"DisconnectedScreenMixin",
 		"MinecraftDevShotMixin",
 		"MouseHandlerAccessor",
