@@ -103,3 +103,8 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Plugin settings on the plugin's page: Boolean, Number (click to set, no drag), Mode (click cycles), Color (shown only); other setting types show their value only.
 - [ ] Plugin off/safe mode stops only Jello-side features; a plugin's mixins still load (Fabric). Documented.
 - [ ] Party list / Legit switch: not yet run against the real Orbit server (mock only); Away needs a real party.pos stream to check.
+
+## Add-on jars out of the repository (CR-LIBS-1, branch claude/loving-curie-745e76, 2026-12-17)
+- [ ] Integrator: review and merge CR-LIBS-1 (`build.gradle` is frozen). Other sessions' first build after the merge downloads about 11 MB once.
+- [ ] User decision: the jars stay in git history and in the four public release tags' source archives. Options in docs/CONTRACT_CHANGES.md (keep, filter-repo, one fresh commit, re-create the repo).
+- [ ] Still other authors' files in the release jar: MinecraftAuth 5.0.2 and lenni0451 httpclient/gson 1.9.2 are nested (`include`).

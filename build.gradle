@@ -9,42 +9,72 @@ base {
 
 repositories {
 	// Mod/library mavens are added here by the integrator when a lane requests a dependency.
-	// W1: vendored jars in libs/ (Baritone). Resolved as module components so Loom can nest them.
-	flatDir { dirs 'libs' }
 	mavenCentral()   // C2: MinecraftAuth (user-approved 2026-12-11)
+	// LIBS: the add-on jars are not in the repository. Gradle fetches each from its authors' own release: Modrinth's
+	// Maven (it redirects to the same cdn.modrinth.com file the launcher downloads) and Baritone's GitHub release.
+	// Each group is looked up in its own repository only.
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter { includeGroup 'maven.modrinth' }
+	}
+	exclusiveContent {
+		forRepository {
+			ivy {
+				name = 'Baritone GitHub releases'
+				url = 'https://github.com/cabaletta/baritone/releases/download'
+				patternLayout { artifact 'v[revision]/[module]-[revision].[ext]' }
+				metadataSources { artifact() }
+			}
+		}
+		filter { includeGroup 'cabaletta' }
+	}
 }
 
-// Vendored jars (user-approved downloads), each checked against its .sha256 before compiling.
-// W1: Baritone (shipped). VIA: ViaFabricPlus (dev runtime only, never shipped).
-// F2: the bundled performance mods (shipped, unmodified): Sodium, Lithium, FerriteCore, ImmediatelyFast.
-def vendoredJars = [
-	file('libs/baritone-api-fabric-1.20.0.jar'),
-	file('libs/sodium-fabric-0.9.4+mc26.3.jar'),
-	file('libs/lithium-fabric-0.26.6+mc26.3.jar'),
-	file('libs/ferritecore-9.0.0-fabric.jar'),
-	file('libs/ImmediatelyFast-Fabric-1.17.1+26.3.jar'),
-	file('libs/dev/ViaFabricPlus-5.1.4.jar'),
-	// M3: OptiFine-style visuals mods (shipped), see the M3 block in dependencies.
-	file('libs/continuity-3.0.1+26.3.jar'),
-	file('libs/entity_texture_features-7.2.9-26.3-fabric.jar'),
-	file('libs/nuit-fabric-1.0.0+mc26.3.jar'),
-	file('libs/nuit-interop-fabric-1.0.0+mc26.3.jar'),
+// LIBS: the add-on jars (user-approved downloads), keyed by Fabric mod id. `dep` is one exact file at its official source
+// (a Modrinth version id names one upload, `maven.modrinth:<project id>:<version id>`; Baritone's is a GitHub release
+// asset). `file` is its name in build/libs/mods/ and bundled-mods.json; libs/<file>.sha256 pins its bytes, and
+// verifyAddonJars checks every jar the build uses against its pin before anything compiles. Sources, licences and sizes:
+// libs/README.md. make-release.ps1 checks the release's download addresses against the same pins.
+// W1: Baritone. F2: the performance mods. M3: the visuals mods. VIA: ViaFabricPlus, dev runtime only, never shipped.
+def addons = [
+	baritone               : [dep: 'cabaletta:baritone-api-fabric:1.20.0', file: 'baritone-api-fabric-1.20.0.jar'],
+	sodium                 : [dep: 'maven.modrinth:AANobbMI:WpLMZKBh', file: 'sodium-fabric-0.9.4+mc26.3.jar'],
+	lithium                : [dep: 'maven.modrinth:gvQqBUqZ:W9og9eYF', file: 'lithium-fabric-0.26.6+mc26.3.jar'],
+	ferritecore            : [dep: 'maven.modrinth:uXXizFIs:d5ddUdiB', file: 'ferritecore-9.0.0-fabric.jar'],
+	immediatelyfast        : [dep: 'maven.modrinth:5ZwdcRci:3MP9UR23', file: 'ImmediatelyFast-Fabric-1.17.1+26.3.jar'],
+	continuity             : [dep: 'maven.modrinth:1IjD5062:Jt2sCWTQ', file: 'continuity-3.0.1+26.3.jar'],
+	entity_texture_features: [dep: 'maven.modrinth:BVzZfTc1:vkh5x5qi', file: 'entity_texture_features-7.2.9-26.3-fabric.jar'],
+	nuit                   : [dep: 'maven.modrinth:YBz7DOs8:HWRWbb4u', file: 'nuit-fabric-1.0.0+mc26.3.jar'],
+	nuit_interop           : [dep: 'maven.modrinth:HpdHOPOp:Dda2CG1t', file: 'nuit-interop-fabric-1.0.0+mc26.3.jar'],
+	viafabricplus          : [dep: 'maven.modrinth:rIC2XJV4:SEqOLZ4C', file: 'dev/ViaFabricPlus-5.1.4.jar'],
 ]
-def vendoredChecks = vendoredJars.collect { [it, file("${it.path}.sha256")] }   // resolved at configuration time
-def verifyVendoredLibs = tasks.register('verifyVendoredLibs') {
-	inputs.files(vendoredChecks.flatten())
+// Just that jar, never what its POM lists.
+def addonDep = { String id -> dependencies.create(addons[id].dep) { transitive = false } }
+addons.each { id, a ->
+	a.jar = files(configurations.detachedConfiguration(addonDep(id)))   // resolved when a task reads it
+}
+// ViaFabricPlus is fetched and checked only for `-PwithVia` runs.
+def addonChecks = addons.findAll { id, a -> id != 'viafabricplus' || project.hasProperty('withVia') }
+		.collect { id, a -> [a.jar, file("libs/${a.file}.sha256")] }
+def verifyAddonJars = tasks.register('verifyAddonJars') {
+	inputs.files(addonChecks.flatten())
 	doLast {
-		vendoredChecks.each { pair ->
-			def jar = pair[0]
+		addonChecks.each { pair ->
+			def jar = pair[0].singleFile
 			def expected = pair[1].text.trim().split(/\s+/)[0].toLowerCase()
 			def actual = java.security.MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
 			if (actual != expected) {
-				throw new GradleException("SHA-256 mismatch for ${jar.name}: expected ${expected}, got ${actual}")
+				throw new GradleException("SHA-256 mismatch for ${jar.name} (pin ${pair[1].name}): expected ${expected}, got ${actual}")
 			}
 		}
 	}
 }
-tasks.named('compileJava') { dependsOn verifyVendoredLibs }
+tasks.named('compileJava') { dependsOn verifyAddonJars }
 
 loom {
 	accessWidenerPath = file("src/main/resources/sigma.classtweaker")
@@ -64,11 +94,11 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// W1: vendored official Baritone (LGPL-3.0, unmodified). API compile-time only. G1: shipped as a separate jar
+	// W1: official Baritone (LGPL-3.0, unmodified; fetched, see `addons`). API compile-time only. G1: shipped as a separate jar
 	// (task `bundledMods`), not nested: the launcher decides whether it loads, and Jello falls back to guide mode without it.
-	compileOnly ':baritone-api-fabric:1.20.0'
+	compileOnly addonDep('baritone')
 	if (!project.hasProperty('noBaritone')) {
-		localRuntime ':baritone-api-fabric:1.20.0'   // dev runClient only; `-PnoBaritone` tests the fallback
+		localRuntime addonDep('baritone')   // dev runClient only; `-PnoBaritone` tests the fallback
 	}
 
 	// F2: performance mods, shipped unmodified (licences and sources: libs/licenses/BUNDLED-MODS.md). G1: as separate jars
@@ -76,28 +106,23 @@ dependencies {
 	// Sodium is also compile-only for lane A's @Pseudo XRay/RenderBlocks hook.
 	// Dev runClient loads none of them by default (V's parity shots stay vanilla); `-PwithPerfMods` loads all four,
 	// `-PwithPerfMods=lithium,immediatelyfast` some; `-PwithSodium` still loads Sodium alone.
-	def perfMods = [
-		sodium         : ':sodium-fabric:0.9.4+mc26.3',
-		lithium        : ':lithium-fabric:0.26.6+mc26.3',
-		ferritecore    : ':ferritecore:9.0.0-fabric',
-		immediatelyfast: ':ImmediatelyFast-Fabric:1.17.1+26.3',
-	]
-	compileOnly perfMods.sodium
+	def perfMods = ['sodium', 'lithium', 'ferritecore', 'immediatelyfast']
+	compileOnly addonDep('sodium')
 	def perfModsWanted = project.findProperty('withPerfMods')
-	def perfModsInDev = perfModsWanted == null ? [] : (perfModsWanted.toString() in ['', 'true', 'all'] ? perfMods.keySet()
+	def perfModsInDev = perfModsWanted == null ? [] : (perfModsWanted.toString() in ['', 'true', 'all'] ? perfMods
 			: perfModsWanted.toString().split(',').collect { it.trim().toLowerCase() })
 	if (project.hasProperty('withSodium')) {
 		perfModsInDev += 'sodium'
 	}
-	perfMods.each { id, notation ->
+	perfMods.each { id ->
 		if (id in perfModsInDev) {
-			localRuntime notation
+			localRuntime addonDep(id)
 		}
 	}
 
 	// VIA: ViaFabricPlus 5.1.4 for runtime testing of the reflective integration. Never shipped; `-PwithVia` runs it.
 	if (project.hasProperty('withVia')) {
-		localRuntime files('libs/dev/ViaFabricPlus-5.1.4.jar')
+		localRuntime addonDep('viafabricplus')
 	}
 
 	// ---- M3: OptiFine-style visuals mods (integrator-approved 2026-12-13; downloads user-approved, sha512 checked) ----
@@ -106,11 +131,10 @@ dependencies {
 	// Unmodified Modrinth jars, shipped as separate jars (G1, task `bundledMods`). compileOnly for the Visuals page's
 	// bridges (loaded only when the mod is present); localRuntime so runClient has them.
 	// `-PnoVisualsMods` runs without them (the page then says "Needs ...").
-	[':continuity:3.0.1+26.3', ':entity_texture_features:7.2.9-26.3-fabric', ':nuit-fabric:1.0.0+mc26.3',
-			':nuit-interop-fabric:1.0.0+mc26.3'].each { mod ->
-		compileOnly mod
+	['continuity', 'entity_texture_features', 'nuit', 'nuit_interop'].each { mod ->
+		compileOnly addonDep(mod)
 		if (!project.hasProperty('noVisualsMods')) {
-			localRuntime mod
+			localRuntime addonDep(mod)
 		}
 	}
 	// ---- end M3 ----
@@ -149,10 +173,10 @@ java {
 
 // ---- G1: bundled mods as separate jars ----
 // The third-party mods Jello ships are NOT nested in the Jello jar (Fabric cannot switch a nested mod off). `bundledMods`
-// copies the unmodified jars from libs/ (byte for byte, SHA-256 checked) to build/libs/mods/ and writes
-// build/libs/mods/bundled-mods.json, which the launcher reads to list its per-profile switches and to pick the files to
-// put in a profile's mods folder (or pass to -Dfabric.addMods). The same manifest is inside the Jello jar at
-// META-INF/jello/bundled-mods.json so Jello can tell its own copies from ones the player installed.
+// copies the unmodified jars Gradle fetched (byte for byte, SHA-256 checked against libs/<file>.sha256; see `addons`)
+// to build/libs/mods/ and writes build/libs/mods/bundled-mods.json, which the launcher reads to list its per-profile
+// switches and to pick the files to put in a profile's mods folder (or pass to -Dfabric.addMods). The same manifest is
+// inside the Jello jar at META-INF/jello/bundled-mods.json so Jello can tell its own copies from ones the player installed.
 // Not listed here (still nested): MinecraftAuth and its lenni0451 deps, which Jello's alt manager needs.
 // Fields: id (Fabric mod id, checked against the jar's fabric.mod.json), file (name in build/libs/mods/), version (from the
 // jar), sha256, size, license (SPDX), licenseFile (in the Jello jar under META-INF/licenses/), category, title,
@@ -182,11 +206,11 @@ def bundledModList = [
 		requires: ['nuit']],
 ]
 def bundledModsDir = layout.buildDirectory.dir('libs/mods')
-def bundledModsFiles = bundledModList.collect { file("libs/${it.file}") }
+def bundledModsFiles = bundledModList.collect { addons[it.id].jar }
 def bundledMods = tasks.register('bundledMods') {
 	group = 'build'
 	description = 'Copies the unmodified bundled mod jars to build/libs/mods/ with bundled-mods.json (G1).'
-	dependsOn verifyVendoredLibs
+	dependsOn verifyAddonJars
 	inputs.files(bundledModsFiles)
 	inputs.property('bundledModList', bundledModList.toString())
 	outputs.dir(bundledModsDir)
@@ -197,7 +221,7 @@ def bundledMods = tasks.register('bundledMods') {
 		}
 		out.mkdirs()
 		def entries = bundledModList.collect { mod ->
-			def src = bundledModsFiles[bundledModList.indexOf(mod)]
+			def src = bundledModsFiles[bundledModList.indexOf(mod)].singleFile
 			def dest = new File(out, mod.file)
 			java.nio.file.Files.copy(src.toPath(), dest.toPath())
 			def sha = java.security.MessageDigest.getInstance('SHA-256').digest(dest.bytes).encodeHex().toString()

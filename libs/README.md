@@ -1,11 +1,31 @@
-# Vendored libraries (lane W1)
+# Add-on jars: pins and licences
+
+The jars themselves are **not in this repository**. Gradle fetches each one from its authors' own release (the `addons` map in `build.gradle`) into its cache, and `gradlew verifyAddonJars` (run before `compileJava` and `bundledMods`) checks it against the SHA-256 in `<file>.sha256` here, so the build gets exactly the bytes listed below. This folder keeps only Jello's own files: those pins, this README, and the licence texts Jello's jar carries in `META-INF/licenses/`. `.gitignore` keeps jars out of `libs/`.
+
+| Mod id | Gradle coordinates (official source) | Fetched from | Pin (`<file>.sha256`) |
+|---|---|---|---|
+| `baritone` | `cabaletta:baritone-api-fabric:1.20.0` | GitHub release `v1.20.0` of cabaletta/baritone (Ivy repository on `github.com/cabaletta/baritone/releases/download`) | `baritone-api-fabric-1.20.0.jar` |
+| `sodium` | `maven.modrinth:AANobbMI:WpLMZKBh` | Modrinth's Maven, `https://api.modrinth.com/maven` (redirects to the same `cdn.modrinth.com` file the launcher downloads) | `sodium-fabric-0.9.4+mc26.3.jar` |
+| `lithium` | `maven.modrinth:gvQqBUqZ:W9og9eYF` | Modrinth's Maven | `lithium-fabric-0.26.6+mc26.3.jar` |
+| `ferritecore` | `maven.modrinth:uXXizFIs:d5ddUdiB` | Modrinth's Maven | `ferritecore-9.0.0-fabric.jar` |
+| `immediatelyfast` | `maven.modrinth:5ZwdcRci:3MP9UR23` | Modrinth's Maven | `ImmediatelyFast-Fabric-1.17.1+26.3.jar` |
+| `continuity` | `maven.modrinth:1IjD5062:Jt2sCWTQ` | Modrinth's Maven | `continuity-3.0.1+26.3.jar` |
+| `entity_texture_features` | `maven.modrinth:BVzZfTc1:vkh5x5qi` | Modrinth's Maven | `entity_texture_features-7.2.9-26.3-fabric.jar` |
+| `nuit` | `maven.modrinth:YBz7DOs8:HWRWbb4u` | Modrinth's Maven | `nuit-fabric-1.0.0+mc26.3.jar` |
+| `nuit_interop` | `maven.modrinth:HpdHOPOp:Dda2CG1t` | Modrinth's Maven | `nuit-interop-fabric-1.0.0+mc26.3.jar` |
+| `viafabricplus` (dev only) | `maven.modrinth:rIC2XJV4:SEqOLZ4C` | Modrinth's Maven, fetched only for `-PwithVia` | `dev/ViaFabricPlus-5.1.4.jar` |
+
+- A Modrinth coordinate is `maven.modrinth:<project id>:<version id>`; a version id names one upload, whose primary file is the jar. Only that jar is taken (`transitive = false`).
+- The first build on a machine downloads them (about 11 MB; ViaFabricPlus another 10 MB with `-PwithVia`). After that `--offline` works.
+- To change a version: change its coordinate in `build.gradle`, its `.sha256` here (from the source's published hash), the file name in `bundledModList`, and its entry in `launcher/release/addon-sources.json`.
+- The sections below are each jar's history: where and when it was first taken, with the user's approval. "This folder" there means the pins; the jars left the repository on 2026-12-17.
 
 ## Baritone 1.20.0 (Fabric, API build)
 
 | File | What |
 |---|---|
-| `baritone-api-fabric-1.20.0.jar` | Official release asset, **unmodified**. Mod id `baritone`, `depends: minecraft ~26.3, fabricloader >=0.19.5`. `baritone.api.*` is unobfuscated; internals are ProGuard-obfuscated. Nests `nether-pathfinder-1.6.jar`. |
-| `baritone-api-fabric-1.20.0.jar.sha256` | SHA-256 of the jar. `gradlew verifyVendoredLibs` (runs before `compileJava`) fails the build on a mismatch. |
+| `baritone-api-fabric-1.20.0.jar` | Official release asset, **unmodified** (fetched by Gradle, not in the repository). Mod id `baritone`, `depends: minecraft ~26.3, fabricloader >=0.19.5`. `baritone.api.*` is unobfuscated; internals are ProGuard-obfuscated. Nests `nether-pathfinder-1.6.jar`. |
+| `baritone-api-fabric-1.20.0.jar.sha256` | SHA-256 of the jar. `gradlew verifyAddonJars` (runs before `compileJava`) fails the build on a mismatch. |
 | `baritone-1.20.0-checksums.txt` | The release's own `checksums.txt` (SHA-1 per asset), kept for provenance. |
 | `licenses/baritone-LGPL-3.0.txt` | Baritone's `LICENSE` at tag v1.20.0 (LGPL-3.0). |
 | `licenses/GPL-3.0.txt` | GPL-3.0 text from gnu.org (the LGPL incorporates it, so both ship). |
@@ -30,7 +50,7 @@ Since 6.0.0 beta 1, Jello's GitHub releases do **not** redistribute Baritone or 
 4. Corresponding source: the authors publish it with the files the launcher downloads (Baritone's v1.20.0 tag; the commits and tags listed below for Lithium, ImmediatelyFast, Continuity and Entity Texture Features). Jello publishes no source archive of them because it ships no copy. If a release ever attaches one of these jars again, it must attach that version's source archive next to it.
 
 ## Downloads approved by the user, 2026-12-11 ~03:30
-Each jar was checked against its source's published SHA-512 at download time. `verifyVendoredLibs` re-checks the `.sha256` files on every build.
+Each jar was checked against its source's published SHA-512 at download time. `verifyAddonJars` re-checks the `.sha256` files on every build.
 
 | File | Source | Use | Shipped? |
 |---|---|---|---|
@@ -39,7 +59,7 @@ Each jar was checked against its source's published SHA-512 at download time. `v
 | `net.raphimc:MinecraftAuth:5.0.2` + `net.lenni0451.commons:{httpclient,gson}:1.9.2` | Maven Central (resolved by Gradle, not vendored) | Microsoft login in the alt manager (lane C2) | Yes, nested via `include` (LGPL-3.0 / MIT) |
 
 ## Bundled performance mods (lane F2), downloads approved by the user, 2026-12-13
-Each jar's SHA-512 matched Modrinth's at download time. The `.sha256` files hold the SHA-256 that `verifyVendoredLibs` checks on every build. The jars are shipped **unmodified** as separate jars (G1): the copies in `build/libs/mods/` are byte-identical to these files. Licences, authors and source links: `licenses/BUNDLED-MODS.md`. Jello Settings › Performance lists them.
+Each jar's SHA-512 matched Modrinth's at download time. The `.sha256` files hold the SHA-256 that `verifyAddonJars` checks on every build. The jars are shipped **unmodified** as separate jars (G1): the copies in `build/libs/mods/` are byte-identical to the pinned files. Licences, authors and source links: `licenses/BUNDLED-MODS.md`. Jello Settings › Performance lists them.
 
 | File | Modrinth project / version | SHA-256 | Licence |
 |---|---|---|---|
@@ -53,7 +73,7 @@ Each jar's SHA-512 matched Modrinth's at download time. The `.sha256` files hold
 - **One setting changed, not the jar:** `fabric.mod.json` sets `custom."lithium:options"."mixin.entity.collisions.movement": false`. Lithium's movement collision code replaces `Entity.collideBoundingBox` and skips our `EventBlockCollision` hook, which Jesus, AntiCactus and the Phase modes use.
 
 ## OptiFine-style visuals mods (lane M3), approved 2026-12-13
-Bundling approved by the integrator; the download approved by the user in M3's session. Each jar was checked against Modrinth's published SHA-512 at download; `verifyVendoredLibs` re-checks the `.sha256` files on every build. All four are **shipped unmodified**, as separate jars (G1), and `localRuntime` so `runClient` has them (`-PnoVisualsMods` runs without). The Visuals page in Jello Settings drives their own config files (`com.mentalfrostbyte.jello.optivisuals.VisualsMods`); on the first start with a bundled copy their features are turned off once, as vanilla looks.
+Bundling approved by the integrator; the download approved by the user in M3's session. Each jar was checked against Modrinth's published SHA-512 at download; `verifyAddonJars` re-checks the `.sha256` files on every build. All four are **shipped unmodified**, as separate jars (G1), and `localRuntime` so `runClient` has them (`-PnoVisualsMods` runs without). The Visuals page in Jello Settings drives their own config files (`com.mentalfrostbyte.jello.optivisuals.VisualsMods`); on the first start with a bundled copy their features are turned off once, as vanilla looks.
 
 | File | Size | Licence | Modrinth (project / version) | Source of this exact version |
 |---|---|---|---|---|
@@ -67,6 +87,6 @@ Bundling approved by the integrator; the download approved by the user in M3's s
 
 ## Separate jars (G1)
 
-- The mods above (Baritone, the four performance mods, the four visuals mods) are **not** nested in the Jello jar. `gradlew bundledMods` (also part of `assemble` and `build`) copies the jars from `libs/` byte for byte to `build/libs/mods/` and writes `build/libs/mods/bundled-mods.json` (schema 1: id, file, version, sha256, size, license, licenseFile, category, title, description, homepage, defaultOn, requires). The same manifest is inside the Jello jar at `META-INF/jello/bundled-mods.json`.
+- The mods above (Baritone, the four performance mods, the four visuals mods) are **not** nested in the Jello jar. `gradlew bundledMods` (also part of `assemble` and `build`) copies the fetched jars byte for byte to `build/libs/mods/` and writes `build/libs/mods/bundled-mods.json` (schema 1: id, file, version, sha256, size, license, licenseFile, category, title, description, homepage, defaultOn, requires). The same manifest is inside the Jello jar at `META-INF/jello/bundled-mods.json`.
 - Still nested: MinecraftAuth and the lenni0451 libraries (a hard dependency of the alt manager).
 - Jello runs with any of them absent. The launcher (or the player) puts the wanted jars in the mods folder, or passes them with `-Dfabric.addMods`.
