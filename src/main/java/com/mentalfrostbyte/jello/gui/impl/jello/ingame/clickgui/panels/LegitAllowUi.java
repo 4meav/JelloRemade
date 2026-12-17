@@ -50,6 +50,12 @@ public final class LegitAllowUi {
         return GuiUx.alpha(GuiUx.six() ? GuiUx.palette().ink() : ClientColors.DEEP_TEAL.getColor(), alpha);
     }
 
+    /** The palette's hairline at {@code alpha} of its own opacity. */
+    static int divider(float alpha) {
+        int color = GuiUx.palette().divider();
+        return GuiUx.alpha(color, (color >>> 24) / 255.0F * alpha);
+    }
+
     static int muted(float alpha) {
         return GuiUx.alpha(GuiUx.palette().muted(), alpha);
     }
@@ -93,15 +99,15 @@ public final class LegitAllowUi {
         @Override
         public void draw(float partialTicks) {
             GuiUx.rect(this.getXA() + 8.0F, this.getYA() + 4.0F, this.getXA() + this.getWidthA() - 8.0F, this.getYA() + 5.0F,
-                    GuiUx.alpha(GuiUx.palette().divider(), partialTicks));
+                    divider(partialTicks));
             GuiUx.text(ResourceRegistry.JelloLightFont12, this.getXA() + 19.0F, this.getYA() + 14.0F, "JELLO ONLY", muted(partialTicks));
         }
     }
 
     /** The lock at the right of a locked module row. */
     static void lock(float right, float cy, float alpha) {
-        int color = muted(alpha);
-        GuiUx.draw(c -> Ui6Icon.LOCK.draw(c, right - 10.0F, cy, 13.0F, color));
+        int color = ink(alpha * 0.45F);
+        GuiUx.draw(c -> Ui6Icon.LOCK.draw(c, right - 10.0F, cy, 18.0F, color));
     }
 
     // ---- settings popup ---------------------------------------------------------------------------------------------
@@ -292,6 +298,8 @@ public final class LegitAllowUi {
 
         public Confirm(SettingGroup group, Module module, int cardX, int cardY, int cardWidth, int cardHeight, Runnable allow, Runnable keepOff) {
             super(group, "allowConfirm", cardX, cardY, cardWidth, cardHeight);
+            // stays above the settings list, which a click inside it brings to the front
+            this.setReAddChildren(true);
             String server = LegitAllowance.display(LegitAllowance.server());
             this.boxWidth = cardWidth - 60;
             this.title = wrap(ResourceRegistry.JelloMediumFont20, "Allow " + module.getName() + " on " + server + "?", this.boxWidth - 48);
@@ -351,7 +359,7 @@ public final class LegitAllowUi {
             }
             float x = this.getXA();
             float y = this.getYA();
-            GuiUx.rect(x, y, x + this.getWidthA(), y + 1.0F, GuiUx.alpha(GuiUx.palette().divider(), partialTicks));
+            GuiUx.rect(x, y, x + this.getWidthA(), y + 1.0F, divider(partialTicks));
             String count = "Allowed on " + servers.size() + (servers.size() == 1 ? " server:" : " servers:");
             List<String> shown = new ArrayList<>();
             servers.forEach(server -> shown.add(LegitAllowance.display(server)));

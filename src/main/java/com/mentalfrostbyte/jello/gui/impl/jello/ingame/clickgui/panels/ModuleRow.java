@@ -84,7 +84,7 @@ final class ModuleRow extends Button {
                     GuiUx.radius("row"), GuiUx.alpha(GuiUx.palette().ink(), 0.05F * hover * partialTicks));
         }
         GuiUx.text(this.getFont(), this.getXA() + this.method13035(), this.getYA() + this.getHeightA() / 2, this.getText(),
-                GuiUx.alpha(GuiUx.palette().muted(), partialTicks),
+                LegitAllowUi.ink(partialTicks * 0.45F),
                 FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
         LegitAllowUi.lock(this.getXA() + this.getWidthA() - 12.0F, this.getYA() + this.getHeightA() / 2.0F, partialTicks);
     }
