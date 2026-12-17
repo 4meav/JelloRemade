@@ -18,16 +18,17 @@ import java.util.Locale;
  * How fast you move, as a big number with its unit ("5.6 m/s") and an optional thin bar under it. It measures what
  * you (or what you ride) actually moved last tick, at the server's tick rate, so it is right on ice, in water, on a
  * horse or with an elytra. Off by default; legit-safe (it only reads your own position).
- * <p>It starts above the hotbar, centred, clear of the held item's name; when Mini Inventory sits there too, just
- * above it.
+ * <p>It starts beside the hotbar, on the side of the offhand slot, right-aligned to it: that spot is free of the held
+ * item's name, the action bar and the grid of Mini Inventory, which all sit above the hotbar.
  */
 public class Speedometer extends Module {
     static final String UNIT = "Unit";
     static final String SHOW_BAR = "Show bar";
     static final String HORIZONTAL_ONLY = "Horizontal only";
 
-    /** Vanilla draws the held item's name 59 GUI pixels above the bottom (survival). */
-    private static final int ITEM_NAME_GUI = 59;
+    /** The hotbar is 182 GUI pixels wide and its offhand slot sits 29 beyond it; one more for a gap. */
+    private static final int BESIDE_HOTBAR_GUI = 91 + 29 + 1;
+    private static final int ABOVE_BOTTOM_GUI = 3;
     /** The bar is full at this speed on foot (sprint-jumping is about 7 m/s), and at the larger one riding or gliding. */
     private static final float BAR_FULL_ON_FOOT = 10.0F;
     private static final float BAR_FULL_RIDING = 40.0F;
@@ -42,14 +43,17 @@ public class Speedometer extends Module {
         this.registerSetting(new ModeSetting(UNIT, "The unit the speed is shown in", 0, "m/s", "km/h", "blocks/s"));
         this.registerSetting(new BooleanSetting(SHOW_BAR, "A thin bar under the number that fills with speed", true));
         this.registerSetting(new BooleanSetting(HORIZONTAL_ONLY, "Leaves out rising and falling", true));
-        HudRegistry.register(new InfoText(this, "sigma.speedometer", SigmaHudElement.Anchor.BOTTOM_CENTER, () -> 0, Speedometer::offsetY,
+        HudRegistry.register(new InfoText(this, "sigma.speedometer", SigmaHudElement.Anchor.BOTTOM_RIGHT, Speedometer::offsetX, Speedometer::offsetY,
                 25, 14, true, this::line, this::sample));
     }
 
-    /** Above the held item's name, and above Mini Inventory when that sits over the hotbar too. */
+    /** Its right edge ends this far from the window's right edge: left of the hotbar and its offhand slot. */
+    private static int offsetX() {
+        return HudState.width() / 2 + (int) Math.ceil(BESIDE_HOTBAR_GUI * HudState.guiScale());
+    }
+
     private static int offsetY() {
-        int aboveHotbar = (int) Math.ceil(ITEM_NAME_GUI * HudState.guiScale()) + 4;
-        return aboveHotbar + MiniInventory.heightAboveHotbar();
+        return (int) Math.round(ABOVE_BOTTOM_GUI * HudState.guiScale());
     }
 
     private InfoText.Line line() {

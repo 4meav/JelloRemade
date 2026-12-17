@@ -1,0 +1,42 @@
+# Default positions in Jello mode: the crystal HUD, System Resources and the Speedometer on at once, with the usual left
+# column and an action-bar message, Jello 6 then Jello 5. 1920x1080, GUI 2.
+mode jello
+mouse 0 0
+world capture normal creative
+sleep-real 2000
+cmd /difficulty peaceful
+cmd /time set 1000
+cmd /weather clear
+cmd /execute positioned 0 0 0 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ 180 8
+sleep-real 6000
+cmd /fill ~-9 ~-1 ~-18 ~9 ~-1 ~3 minecraft:grass_block
+cmd /fill ~-9 ~ ~-18 ~9 ~9 ~3 minecraft:air
+cmd /item replace entity @s armor.head with minecraft:iron_helmet[minecraft:damage=120]
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate
+cmd /item replace entity @s hotbar.0 with minecraft:diamond_sword[minecraft:damage=400]
+cmd /gamemode survival
+enable Armor Status
+enable FPS
+enable CPS
+enable Coords
+enable Clock
+enable Direction
+enable Saturation
+enable AutoCrystal
+enable System Resources
+enable Speedometer
+sleep-real 3000
+
+ui6 style 6
+cmd /title @s actionbar {text:"Respawn point set"}
+sleep-real 900
+run 600
+frames 4
+capture jello_6
+ui6 style 5
+cmd /title @s actionbar {text:"Respawn point set"}
+sleep-real 900
+run 600
+frames 4
+capture jello_5
+quit
