@@ -63,6 +63,11 @@ public final class HudColumn {
         return PLACES.getOrDefault(element, new int[] {X, WRAP_TOP});
     }
 
+    /** Drops a replaced or removed element's place, so the column does not keep its module alive. */
+    static void forget(SigmaHudElement element) {
+        PLACES.remove(element);
+    }
+
     /** Called by the HUD pass after {@code EventRender2DOffset}, with the column's final offset. */
     static void layout(int startY) {
         int bottom = SigmaFrame.getWindowHeight() - GAP;

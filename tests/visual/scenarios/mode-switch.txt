@@ -1,0 +1,31 @@
+# A runtime mode switch (the mode-select screen, or `mode` here: Client.setupClient) must leave nothing of the old
+# mode drawing. Jello with Kill Feed (its "This session" card) and Graphs on, then Jello Legit in the same world: the
+# second shot has neither card. Back in Jello the two come back when turned on. 1920x1080, GUI 2.
+mode jello
+mouse 0 0
+world capture normal creative
+sleep-real 2000
+cmd /time set 6000
+cmd /weather clear
+cmd /execute positioned 0 0 0 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ 180 8
+sleep-real 4000
+enable Kill Feed
+enable Graphs
+ticks 60
+frames 30
+hud ids
+capture jello_killfeed_graphs
+mode legit
+open none
+ticks 20
+frames 30
+hud ids
+capture legit_after_switch
+mode jello
+open none
+enable Kill Feed
+enable Graphs
+ticks 60
+frames 30
+capture jello_again
+quit
