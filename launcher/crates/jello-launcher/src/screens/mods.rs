@@ -4,6 +4,7 @@
 //! means "allowed in Legit". Other jars switch by renaming to or from `.jar.disabled` (`ModList::set_user_enabled`).
 //! While the game has the files open, every switch still works and waits (`PendingChanges`) until it closes.
 use crate::icons::Icons;
+use crate::screens::mod_icons;
 use crate::launcher::{self, Launcher, Screen};
 use crate::shell::{self, Wall};
 use jello_core::plugins::{self, WriteError};
@@ -44,11 +45,13 @@ pub struct ModsState {
     state: Option<StateFile>,
     /// The row whose details replace Find mods: its file name without `.disabled`.
     selected: Option<String>,
+    /// The built-in mods' own icons (drawn while the rest of the state is borrowed).
+    icons: std::cell::RefCell<mod_icons::ModIcons>,
 }
 
 impl ModsState {
     pub fn new() -> Self {
-        ModsState { list: None, for_profile: String::new(), dirty: true, picking: None, status: None, config: ConfigRead::Missing, state: None, selected: None }
+        ModsState { list: None, for_profile: String::new(), dirty: true, picking: None, status: None, config: ConfigRead::Missing, state: None, selected: None, icons: Default::default() }
     }
 }
 
@@ -89,7 +92,10 @@ fn refresh(l: &mut Launcher) {
         l.mods_ui.status = Some(note);
     }
     match ModList::load(&l.paths, &p) {
-        Ok(m) => l.mods_ui.list = Some(m),
+        Ok(m) => {
+            l.mods_ui.icons.get_mut().refresh(&l.paths, &m, (!l.snapshot).then_some(&l.backend));
+            l.mods_ui.list = Some(m);
+        }
         Err(e) => {
             l.mods_ui.list = None;
             l.mods_ui.status = Some((format!("Could not read the mods folder: {e}"), true));
@@ -482,7 +488,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     }
                     Block::Builtin(i) => {
                         let m = &list.builtin[*i];
-                        tile(ui, &l.icons, ix, y, Some(hex(m.info.tile)), false, false, None);
+                        if !st.icons.borrow_mut().draw(ui, m.info.key, Rect::new(ix, y + 8.0, 30.0, 30.0), 8.0) {
+                            tile(ui, &l.icons, ix, y, Some(hex(m.info.tile)), false, false, None);
+                        }
                         name_and_sub(ui, ix, iw, y, m.info.name, false, false, &[(m.info.description.to_string(), SUB)]);
                         ui.rect(Rect::new(ix, y + ROW_H, iw, 1.0), &BoxStyle::solid(Color::white(0.12)));
                         let mut on = m.enabled;
