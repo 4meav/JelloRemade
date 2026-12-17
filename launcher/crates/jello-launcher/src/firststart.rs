@@ -34,7 +34,9 @@ pub struct FirstStart {
     done: bool,
 }
 
-fn pick(title: &'static str) -> Receiver<Option<PathBuf>> {
+fn pick(ui: &mut Ui, title: &'static str) -> Receiver<Option<PathBuf>> {
+    // the answer is read by poll in a later frame, so ask for one
+    ui.request_frame_in(0.15);
     let (tx, rx) = mpsc::channel();
     // development: JELLO_DEV_PICK answers the folder picker (scripted runs can't click a native dialog)
     if let Some(p) = std::env::var_os("JELLO_DEV_PICK").filter(|v| !v.is_empty()) {
@@ -124,10 +126,6 @@ impl App for FirstStart {
     }
 
     fn frame(&mut self, ui: &mut Ui) {
-        if self.done {
-            ui.window_cmd(WindowCmd::Close);
-            return;
-        }
         if let Some(p) = poll(&mut self.picking, ui) {
             self.target = install::check_target(&p, None, &install::program_files());
             self.folder = p;
@@ -231,12 +229,16 @@ impl App for FirstStart {
         });
         (self.move_exe, self.start_menu, self.desktop) = (move_exe, start_menu, desktop);
         match act {
-            1 if self.picking.is_none() && !self.snapshot => self.picking = Some(pick("Choose a folder for Jello")),
+            1 if self.picking.is_none() && !self.snapshot => self.picking = Some(pick(ui, "Choose a folder for Jello")),
             2 => self.install(),
-            3 if self.adopting.is_none() && !self.snapshot => self.adopting = Some(pick("Choose your Jello folder")),
+            3 if self.adopting.is_none() && !self.snapshot => self.adopting = Some(pick(ui, "Choose your Jello folder")),
             _ => {}
         }
         shell::window_chrome(ui, Rect::new(sz.x - 138.0, 10.0, 0.0, 40.0));
+        // in this frame: nothing may ask for another one once the new launcher is up
+        if self.done {
+            ui.window_cmd(WindowCmd::Close);
+        }
     }
 }
 

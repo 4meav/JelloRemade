@@ -97,7 +97,16 @@ fn gb(b: u64) -> String {
     } else if b >= 1 << 20 {
         format!("{} MB", b >> 20)
     } else {
-        format!("{} KB", (b >> 10).max(1))
+        format!("{} KB", if b == 0 { 0 } else { (b >> 10).max(1) })
+    }
+}
+
+/// "Clear · 3.1 GB"; just "Clear" when there is nothing.
+fn with_size(verb: &str, b: Option<u64>) -> String {
+    match b {
+        None => format!("{verb} · …"),
+        Some(0) => verb.to_string(),
+        Some(b) => format!("{verb} · {}", gb(b)),
     }
 }
 
@@ -161,7 +170,9 @@ impl StorageState {
 }
 
 /// The folder picker on its own thread (it blocks until the user answers).
-fn pick_folder(title: &'static str) -> Receiver<Option<PathBuf>> {
+fn pick_folder(ui: &mut Ui, title: &'static str) -> Receiver<Option<PathBuf>> {
+    // the answer is read by poll_pick in a later frame, so ask for one
+    ui.request_frame_in(0.15);
     let (tx, rx) = mpsc::channel();
     // development: JELLO_DEV_PICK answers the folder picker (scripted runs can't click a native dialog)
     if let Some(p) = std::env::var_os("JELLO_DEV_PICK").filter(|v| !v.is_empty()) {
@@ -353,8 +364,8 @@ pub fn page(l: &mut Launcher, ui: &mut Ui, card_x: f32, card_y: f32) {
         y += 38.0;
         let cleaning = l.storage.cleaning.is_some();
         let rows: [(&str, &str, String, &'static str, bool); 3] = [
-            ("Downloaded files", "Minecraft, Java and libraries. They download again the next time you play.", if cleaning { "Clearing…".into() } else { format!("Clear · {}", u.map_or("…".into(), |u| gb(u.game))) }, "clear", false),
-            ("Trash", "Deleted profiles, skins and screenshots wait here until you empty it.", format!("Empty · {}", u.map_or("…".into(), |u| gb(u.trash))), "trash", false),
+            ("Downloaded files", "Minecraft, Java and libraries. They download again the next time you play.", if cleaning { "Clearing…".into() } else { with_size("Clear", u.map(|u| u.game)) }, "clear", false),
+            ("Trash", "Deleted profiles, skins and screenshots wait here until you empty it.", with_size("Empty", u.map(|u| u.trash)), "trash", false),
             ("Remove Jello", if legacy(l) { "Move into one folder first; then Remove deletes it in one go." } else { "Deletes the Jello folder and its shortcuts. You can keep your worlds." }, "Remove Jello…".into(), "remove", true),
         ];
         for (title, sub, label, key, danger) in rows {
@@ -471,11 +482,21 @@ fn wrap(ui: &mut Ui, r: Rect, s: &str, size: f32, color: Color) -> f32 {
 
 /// Everything above the screen: the open dialog or the copy in progress. Call after the screen is drawn.
 pub fn overlay(l: &mut Launcher, ui: &mut Ui) {
-    l.storage.poll(ui);
+    if !l.storage.closing {
+        overlay_inner(l, ui);
+    }
+    // a copy runs on its own thread: keep frames coming to show its progress and see it end
+    if l.storage.job.is_some() {
+        ui.request_frame_in(0.1);
+    }
+    // closes in the frame that hands off: the helper waits for this window, and nothing may ask for another frame
     if l.storage.closing {
         ui.window_cmd(WindowCmd::Close);
-        return;
     }
+}
+
+fn overlay_inner(l: &mut Launcher, ui: &mut Ui) {
+    l.storage.poll(ui);
     if l.storage.job.is_some() {
         job(l, ui);
         return;
@@ -514,10 +535,15 @@ fn note_box(ui: &mut Ui, icons: &crate::icons::Icons, r: Rect, s: &str, warn: bo
     h
 }
 
+/// Same drive and nothing outside the folder: the helper renames the folder instead of copying it.
+fn renames(l: &Launcher, to: &Path) -> bool {
+    install::same_drive(l.paths.root(), to) && l.settings.general.game_folder.is_none()
+}
+
 /// The rename/copy note under the folder for Move.
 fn move_note(l: &Launcher, to: &Path, leave_game: bool) -> String {
     let u = l.storage.usage.or(l.snapshot.then(Usage::sample));
-    if install::same_drive(l.paths.root(), to) && l.settings.general.game_folder.is_none() {
+    if renames(l, to) {
         "Same drive, so nothing is copied: it takes a few seconds.".into()
     } else {
         let size = u.map(|u| if leave_game { u.total() - u.game } else { u.total() }).map(gb).unwrap_or_else(|| "everything".into());
@@ -557,7 +583,7 @@ fn move_dialog(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> 
         _ => "Choose a folder…".into(),
     };
     if field(ui, &l.icons, Rect::new(x, y, iw, 44.0), &shown, Some(Id::new("st.mv.change"))) && m.picking.is_none() && !l.snapshot {
-        m.picking = Some(pick_folder("Choose a new folder for Jello"));
+        m.picking = Some(pick_folder(ui, "Choose a new folder for Jello"));
     }
     y += 58.0;
     if let Some((s, warn)) = &note {
@@ -573,7 +599,11 @@ fn move_dialog(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> 
         let sub = format!("It is in {at} now. Off: it stays there and finds the new folder.");
         y += checkbox(ui, &l.icons, Id::new("st.mv.exe"), x, y, iw, "Move the launcher too", &sub, &mut m.move_exe) + 14.0;
     }
-    wrap(ui, Rect::new(x, y, iw, 0.0), "Jello copies, checks every file, then deletes the old folder. If anything fails, the old folder stays as it was. Jello then restarts from the new folder and moves its shortcuts.", 12.5, DIM);
+    let how = match &m.target {
+        Some(Ok(t)) if renames(l, &t.path) => "Jello moves the folder in one step. If that fails, nothing changes. Jello then restarts from the new folder and moves its shortcuts.",
+        _ => "Jello copies, checks every file, then deletes the old folder. If anything fails, the old folder stays as it was. Jello then restarts from the new folder and moves its shortcuts.",
+    };
+    wrap(ui, Rect::new(x, y, iw, 0.0), how, 12.5, DIM);
     if let Some(e) = &m.error {
         wrap(ui, Rect::new(x, r.bottom() - 112.0, iw, 0.0), e, 13.0, RED);
     }
@@ -658,7 +688,7 @@ fn one_folder(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> {
         _ => "Choose a folder…".into(),
     };
     if field(ui, &l.icons, Rect::new(x, y, iw, 44.0), &shown, Some(Id::new("st.of.change"))) && m.picking.is_none() && !l.snapshot {
-        m.picking = Some(pick_folder("Choose a folder for Jello"));
+        m.picking = Some(pick_folder(ui, "Choose a folder for Jello"));
     }
     y += 52.0;
     let ns = TextStyle::new(12.5, if note.1 { RED } else { DIM });
@@ -730,8 +760,13 @@ fn start_move(l: &mut Launcher, to: PathBuf, m: MoveDlg) -> Option<Dialog> {
         Some(_) => l.profiles.list().iter().map(|p| (l.paths.profile_dir(&p.id), p.id.clone())).filter(|(d, _)| d.is_dir()).collect(),
         None => Vec::new(),
     };
-    let rename = install::same_drive(&root, &to) && extra.is_empty() && !m.leave_game;
-    let delete: Vec<PathBuf> = extra.iter().map(|(d, _)| d.clone()).collect();
+    let rename = renames(l, &to);
+    let mut delete: Vec<PathBuf> = extra.iter().map(|(d, _)| d.clone()).collect();
+    if rename && m.leave_game {
+        // renamed whole, then Minecraft and Java are deleted from the new place
+        let game = l.paths.game_dir();
+        delete.push(to.join(game.strip_prefix(&root).unwrap_or(&game)));
+    }
     let p = plan(l, Finish::Move { to: to.clone(), rename, delete, move_exe: m.move_exe && exe_outside(l) });
     if rename {
         return match relocate::start_finish(&p) {
@@ -795,7 +830,7 @@ fn remove_dialog(l: &mut Launcher, ui: &mut Ui, mut d: RemoveDlg) -> Option<Dial
     let sub = format!("Copies {n} world{} and screenshots ({}) to {to} first.", if n == 1 { "" } else { "s" }, gb(bytes));
     checkbox(ui, &l.icons, Id::new("st.rm.keep"), x, y, iw - 96.0, "Keep my worlds and screenshots", &sub, &mut d.keep);
     if widgets::button(ui, Id::new("st.rm.where"), Rect::new(x + iw - 84.0, y, 84.0, 30.0), "Change…", ButtonKind::Soft).clicked && d.picking.is_none() && !l.snapshot {
-        d.picking = Some(pick_folder("Where should Jello keep your worlds?"));
+        d.picking = Some(pick_folder(ui, "Where should Jello keep your worlds?"));
     }
     y += 78.0;
     let ns = "Not touched: your Microsoft account, Minecraft itself and your Jello Orbit account. To delete Orbit too, use Settings → Orbit → Your data first.";

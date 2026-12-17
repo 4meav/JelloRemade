@@ -32,7 +32,7 @@ jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|war
   JELLO_NETWORK_MOCK=1 fills the Jello Orbit screens and Media with sample data (=join: not joined yet).
   --snapshot install <out.png>: the first-start \"Where should Jello live?\" window.
   --demo storage-move|storage-remove|one-folder: the Move, Remove and \"one folder\" dialogs with sample folders.
-  JELLO_DEFAULT_HOME, JELLO_LEGACY_HOME, JELLO_START_MENU, JELLO_DESKTOP, JELLO_DOCUMENTS, JELLO_SECRETS_SERVICE: move every place outside the Jello folder (tests). JELLO_DEV_PICK=<folder> answers the folder picker.
+  JELLO_DEFAULT_HOME, JELLO_LEGACY_HOME, JELLO_START_MENU, JELLO_DESKTOP, JELLO_DOCUMENTS, JELLO_SECRETS_SERVICE: move every place outside the Jello folder (tests). JELLO_DEV_PICK=<folder> answers the folder picker. JELLO_DEV_POSTED_INPUT=1 keeps posted mouse messages inside the window.
   --demo update-checking|update-available|update-downloading|update-ready|update-installing|update-current|update-offline|update-bad|update-rolledback|first-start|play-update|play-waiting|play-running|play-safe (sample update and game states)
   JELLO_FAKE_UPDATE=available|current|offline|baddownload: sample update source. JELLO_UPDATE_API=http://127.0.0.1:<port>: a local fake release.
   JELLO_DEV_AUTOQUIT=secs closes the window after that long; JELLO_UPDATE_FAIL_START=1 makes a new launcher on trial never report (rollback test).
