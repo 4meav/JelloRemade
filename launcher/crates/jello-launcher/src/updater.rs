@@ -57,7 +57,8 @@ pub fn short(v: &str) -> String {
     }
     let core = parts.join(".");
     match pre {
-        Some(p) => format!("{core} {}", p.replace('.', " ")),
+        // only the first dot: "beta.1.1" reads "beta 1.1"
+        Some(p) => format!("{core} {}", p.replacen('.', " ", 1)),
         None => core,
     }
 }
@@ -1990,6 +1991,8 @@ mod tests {
         assert_eq!(short("6.0.0"), "6.0");
         assert_eq!(short("6.0.1"), "6.0.1");
         assert_eq!(short("6.1.0-beta.1"), "6.1 beta 1");
+        assert_eq!(short("6.0.0-beta.1"), "6.0 beta 1");
+        assert_eq!(short("6.0.0-beta.1.1"), "6.0 beta 1.1");
         assert_eq!(major_minor("6.0.3"), "6.0");
     }
 
