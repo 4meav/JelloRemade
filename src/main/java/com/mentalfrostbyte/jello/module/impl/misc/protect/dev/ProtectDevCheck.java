@@ -92,12 +92,12 @@ import java.util.function.BooleanSupplier;
  * creative world with cheats and has the integrated server send crafted packets to the client through the real
  * connection (so E02 and the mixins see them as from any server). Each step logs {@code [PROTECTTEST] PASS/FAIL},
  * reported steps save a screenshot to {@code SIGMA_PROTECT_TEST_OUT} (default
- * {@code D:/Projects/SigmaRemade-progress/c2/protect}), and the run ends with {@code protect-test-results.txt}.
+ * {@code jello-dev/c2/protect}), and the run ends with {@code protect-test-results.txt}.
  */
 public final class ProtectDevCheck {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = System.getenv("SIGMA_PROTECT_TEST") != null;
-    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_PROTECT_TEST_OUT", "D:/Projects/SigmaRemade-progress/c2/protect"));
+    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_PROTECT_TEST_OUT", "jello-dev/c2/protect"));
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
 
     private enum Phase { START, LOADING, SETTLE, RUN, DONE }

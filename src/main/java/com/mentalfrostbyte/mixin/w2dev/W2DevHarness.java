@@ -69,7 +69,7 @@ import java.util.stream.Stream;
  * picks Jello, creates a flat peaceful world {@code w2dev-HHmmss} in the run directory (older {@code w2dev-} worlds
  * are deleted first), opens Maps, right-clicks the map to create a waypoint, clicks Add, clicks the new row, clicks
  * Goto, opens the Hub from the editor and watches the path, then visits the Goto, Mine and Settings screens and quits.
- * PNGs go to {@code SIGMA_W2_TEST_OUT} (default {@code D:\Projects\SigmaRemade-progress\w2}) as {@code HHmm-what.png}.
+ * PNGs go to {@code SIGMA_W2_TEST_OUT} (default {@code jello-dev/w2}) as {@code HHmm-what.png}.
  */
 public final class W2DevHarness {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -100,7 +100,7 @@ public final class W2DevHarness {
     private static boolean depositShot;
     private static @Nullable BlockPos chestPos;
     private static boolean waitShot;
-    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "D:/Projects/SigmaRemade-progress/w2"));
+    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_W2_TEST_OUT", "jello-dev/w2"));
     private static final String HUT = "w2dev/hut.schem";
     private static final int TIMEOUT_TICKS = 20 * 60 * (W2Perf.ENABLED ? 16 : 8);
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HHmm");

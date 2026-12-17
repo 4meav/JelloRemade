@@ -59,13 +59,13 @@ import java.util.function.BooleanSupplier;
  * switcher, and with the key again while KillAura's settings are open (the editors must follow the load); shows the
  * profiles popover with the key and the server rule, and the Keybind Manager with the profile on J; then leaves the
  * world (back to the first profile), removes the two profiles and closes the game. It logs {@code [PROFILETEST] PASS/FAIL <step>} and saves screenshots to {@code SIGMA_PROFILE_TEST_OUT}
- * (default D:/Projects/SigmaRemade-progress/profiles). Installed from the {@code .config} command's constructor (it
+ * (default jello-dev/profiles). Installed from the {@code .config} command's constructor (it
  * runs at startup; the harness picks Jello). Inert otherwise.
  */
 public final class ProfileDevHarness {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = System.getenv("SIGMA_PROFILE_TEST") != null;
-    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_PROFILE_TEST_OUT", "D:/Projects/SigmaRemade-progress/profiles"));
+    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_PROFILE_TEST_OUT", "jello-dev/profiles"));
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HHmm");
     private static final String MINING = "Mining";
     private static final String PVP = "PvP";

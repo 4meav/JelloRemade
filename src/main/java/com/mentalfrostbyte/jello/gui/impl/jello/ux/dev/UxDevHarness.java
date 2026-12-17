@@ -43,14 +43,14 @@ import java.util.stream.Stream;
  * is set to a comma list of scenarios (spotlight, pill, tour, music, maps). It picks Jello, makes a flat peaceful
  * world {@code uxdev-HHmmss}, then plays each scenario at 1920x1080 GUI scale 2 and at 1280x720 GUI scale 4 with real
  * key and char events where it matters, saving PNGs to {@code SIGMA_UX_TEST_OUT}
- * (default {@code D:/Projects/SigmaRemade-progress/ux}) as {@code HHmm-<feature>-<n>-<size>.png}, then quits.
+ * (default {@code jello-dev/ux}) as {@code HHmm-<feature>-<n>-<size>.png}, then quits.
  */
 public final class UxDevHarness {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String ENV = System.getenv("SIGMA_UX_TEST");
     private static final boolean ENABLED = ENV != null && !ENV.isBlank();
     private static final Set<String> SCENARIOS = ENABLED ? Set.of(ENV.toLowerCase().split(",")) : Set.of();
-    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_UX_TEST_OUT", "D:/Projects/SigmaRemade-progress/ux"));
+    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_UX_TEST_OUT", "jello-dev/ux"));
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HHmm");
     /** width, height, GUI scale, file tag. */
     private static final int[][] SIZES = {{1920, 1080, 2}, {1280, 720, 4}};

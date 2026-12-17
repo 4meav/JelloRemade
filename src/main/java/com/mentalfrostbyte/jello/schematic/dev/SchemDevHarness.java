@@ -75,14 +75,14 @@ import java.util.function.BooleanSupplier;
  * checks every cell; then writes a Sponge v3 hut, shows its ghost preview and builds it with Baritone (through
  * {@code PathingService.buildSchematic}), pausing, resuming, stopping and restarting the build on the way. It logs
  * {@code [SCHEMTEST] PASS/FAIL <step>}, saves screenshots to {@code SIGMA_SCHEM_TEST_OUT} (default
- * D:/Projects/SigmaRemade-progress/schem) and closes the game. Registered through Fabric's client tick (no mixin)
+ * jello-dev/schem) and closes the game. Registered through Fabric's client tick (no mixin)
  * from the {@code .schematic} command's constructor, which runs at startup before a mode is picked (the harness picks
  * Jello), and from the Printer's. Inert otherwise.
  */
 public final class SchemDevHarness {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = System.getenv("SIGMA_SCHEM_TEST") != null;
-    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_SCHEM_TEST_OUT", "D:/Projects/SigmaRemade-progress/schem"));
+    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_SCHEM_TEST_OUT", "jello-dev/schem"));
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HHmm");
     private static final String PRINT_FILE = "schemtest/printer_test.nbt";
     private static final String HUT_FILE = "schemtest/hut.schem";
