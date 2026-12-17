@@ -79,7 +79,10 @@
     "PvpInfo",
     "TargetCard",
     "DamageNumbers",
-    "MaceHud"
+    "MaceHud",
+    "HitMarkers",
+    "DamageDirection",
+    "JumpReset"
    ]
   },
   "G10": {
@@ -88,7 +91,8 @@
     "Hitbox",
     "ChunkBorders",
     "SpawnProofing",
-    "BlockSelection"
+    "BlockSelection",
+    "HeightLimit"
    ]
   },
   "G11": {
@@ -144,7 +148,10 @@
     "ItemCounter",
     "Cooldowns",
     "Saturation",
-    "DurabilityHalo"
+    "DurabilityHalo",
+    "HeldItemInfo",
+    "HorseStats",
+    "PickupTracker"
    ]
   },
   "G14": {
@@ -209,7 +216,12 @@
     "SmartDisconnect",
     "UnfocusedFPS",
     "BorderlessFullscreen",
-    "ShieldSounds"
+    "ShieldSounds",
+    "SpeechBubbles",
+    "F3Customizer",
+    "SystemResources",
+    "CompactHearts",
+    "LowHealth"
    ]
   },
   "G18": {
@@ -225,9 +237,11 @@
    ]
   },
   "G20": {
-   "name": "Block highlights",
+   "name": "Ore and loot highlights",
    "modules": [
-    "OreOutlines"
+    "OreOutlines",
+    "LootBeams",
+    "UhcOverlay"
    ]
   }
  },
@@ -329,7 +343,7 @@
     },
     "G20": {
      "v": "banned",
-     "why": "Not in its list of allowed mods; highlighting ores is not a listed category"
+     "why": "Not in its list of allowed mods; highlighting ores or loot is not a listed category"
     }
    },
    "modules": {
@@ -478,7 +492,7 @@
     },
     "G20": {
      "v": "banned",
-     "why": "Not in its list of allowed mods; highlighting ores is not a listed category"
+     "why": "Not in its list of allowed mods; highlighting ores or loot is not a listed category"
     }
    },
    "modules": {
@@ -2017,7 +2031,7 @@
     },
     "G20": {
      "v": "banned",
-     "why": "Not in its list of allowed mods; highlighting ores is not a listed category"
+     "why": "Not in its list of allowed mods; highlighting ores or loot is not a listed category"
     }
    },
    "modules": {

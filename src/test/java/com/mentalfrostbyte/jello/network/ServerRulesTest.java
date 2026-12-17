@@ -74,6 +74,10 @@ class ServerRulesTest {
         // others say unclear: on, with a mark
         assertTrue(on("play.wynncraft.com", "Zoom").warns());
         assertFalse(on("play.wynncraft.com", "Zoom").locks());
+        // loot that is pointed out counts as a highlight, like ores
+        assertTrue(on("mc.hypixel.net", "LootBeams").locks());
+        assertEquals(Kind.ALLOWED, on("mc.hypixel.net", "CompactHearts").kind());
+        assertTrue(on("play.cubecraft.net", "HitMarkers").warns());
     }
 
     @Test
