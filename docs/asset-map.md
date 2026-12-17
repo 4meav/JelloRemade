@@ -11,6 +11,7 @@ Lane F2. Every file is a byte-identical copy of the 1.16 client's file (`D:\Proj
 - **Capes** (Cape module) move to `assets/sigma/textures/entity/capes/<lowercase>.png`. The module must build `Identifier.fromNamespaceAndPath("sigma", "textures/entity/capes/" + name.toLowerCase(Locale.ROOT) + ".png")` instead of the 1.16 `new ResourceLocation("textures/entity/capes/" + name + ".png")`.
 - **`ascii.png`** is the vanilla 1.16.4 bitmap font sheet, shipped for `DefaultClientFont` (research doc 04 §6.3).
 - **Not carried over:** vanilla and OptiFine trees (blockstates, models, other textures, lang, font, particles, texts, optifine, data, shaders), `pack.png`, `pack.mcmeta`. `changelog.json` is not read by any code (the changelog screen fetches it online). `profiles/*.profile` are configs (config lane).
+- **Removed later:** the three SF UI Display TTFs (Sigma's font). The client draws those slots in Jello's Helvetica Neue (`regular.ttf` for regular, `helvetica-neue medium.ttf` for bold and medium).
 - Unreferenced but copied for completeness: `sigma/gem.png`, `sigma/uglygui/visuals.png`, `sigma/uglygui/xmark.png` (`Resources` loads `visuals2`/`xmark2` for both fields).
 
 ## Map
@@ -41,9 +42,9 @@ Lane F2. Every file is a byte-identical copy of the 1.16 client's file (`D:\Proj
 | `assets/minecraft/com/mentalfrostbyte/gui/resources/component/verticalscrollbarbottom.png` | `assets/sigma/gui/component/verticalscrollbarbottom.png` | 207 |
 | `assets/minecraft/com/mentalfrostbyte/gui/resources/component/verticalscrollbartop.png` | `assets/sigma/gui/component/verticalscrollbartop.png` | 207 |
 | `assets/minecraft/com/mentalfrostbyte/gui/resources/component/waypoint.png` | `assets/sigma/gui/component/waypoint.png` | 1302 |
-| `assets/minecraft/com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Bold.ttf` | `assets/sigma/gui/font/sf-ui-display-bold.ttf` ✱ | 289304 |
-| `assets/minecraft/com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Medium.ttf` | `assets/sigma/gui/font/sf-ui-display-medium.ttf` ✱ | 286368 |
-| `assets/minecraft/com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Regular.ttf` | `assets/sigma/gui/font/sf-ui-display-regular.ttf` ✱ | 268724 |
+| `assets/minecraft/com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Bold.ttf` | removed (replaced by Helvetica Neue) | 289304 |
+| `assets/minecraft/com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Medium.ttf` | removed (replaced by Helvetica Neue) | 286368 |
+| `assets/minecraft/com/mentalfrostbyte/gui/resources/font/SF-UI-Display-Regular.ttf` | removed (replaced by Helvetica Neue) | 268724 |
 | `assets/minecraft/com/mentalfrostbyte/gui/resources/font/helvetica-neue medium.ttf` | `assets/sigma/gui/font/helvetica-neue-medium.ttf` ✱ | 39656 |
 | `assets/minecraft/com/mentalfrostbyte/gui/resources/font/helvetica-neue-light.ttf` | `assets/sigma/gui/font/helvetica-neue-light.ttf` | 136416 |
 | `assets/minecraft/com/mentalfrostbyte/gui/resources/font/regular.ttf` | `assets/sigma/gui/font/regular.ttf` | 49424 |
