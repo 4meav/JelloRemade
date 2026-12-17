@@ -1,7 +1,9 @@
 <#
 .SYNOPSIS
-  Packages a Jello release into launcher/dist/v<version>/: the launcher exe, the client jar, the bundled mods,
-  their licences, jello-release.json and the release notes. Nothing is uploaded.
+  Packages one Jello version as two GitHub releases, into launcher/dist/:
+  - launcher-v<version>/: the launcher exe (its only asset) and release-notes.md;
+  - client-v<version>/: the client jar, jello-release.json, compatible-mods.json and release-notes.md.
+  Nothing is uploaded, and no file by other authors is in either folder.
 
 .EXAMPLE
   pwsh launcher/release/make-release.ps1 -Version 6.0.0-beta.1 -ClientJar build/libs/sigma-6.0.0.jar -ModsDir build/libs/mods
@@ -9,24 +11,31 @@
 .NOTES
   - The launcher is built with JELLO_VERSION=<version> in its own target folder (target/dist), with every local
     path remapped (--remap-path-prefix) so no folder of the build machine ends up in the exe.
-  - Before it finishes, every file in the release (and every file inside every jar, nested jars too) is searched
-    for the user profile folder, the user name and the folder the checkouts live in, as text and as UTF-16.
-    Those values are read from the environment when the script runs; the script fails if any is found.
-  - Asset names are GitHub-safe ([A-Za-z0-9._-]); a mod file name with '+' keeps it as its install name (Jello's
-    own list of bundled mods knows the jars by that name) and gets '-' in its asset name.
-  - Install names: jello.jar for the client (the name the launcher has always used) and the bundled mods' own file
-    names. The launcher records what it put in place and takes away a name the next release no longer has.
+  - jello-release.json (schema jello-release/2) names the jar (installed as jello.jar), the Minecraft version, the
+    oldest launcher that can install this client (-LauncherMin, by default this version) and compatible-mods.json
+    with its SHA-256.
+  - compatible-mods.json (schema jello-addons/1) lists the add-ons in -ModsDir's bundled-mods.json, each with its
+    authors' own download address (release/addon-sources.json), size and SHA-256. Every address is downloaded once
+    and must give exactly the bytes whose SHA-256 is in bundled-mods.json and libs/<file>.sha256; the script fails
+    otherwise. -SkipAddonCheck skips the downloads (offline packaging tests only) and says so.
+  - Before it finishes, every file (and every file inside every jar, nested jars too) is searched for the user
+    profile folder, the user name and the folder the checkouts live in, as text and as UTF-16. Those values are
+    read from the environment when the script runs; the script fails if any is found.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $Version,
     [Parameter(Mandatory)] [string] $ClientJar,
+    # build/libs/mods: only its bundled-mods.json is read (the add-ons' names, versions, hashes and licences)
     [Parameter(Mandatory)] [string] $ModsDir,
     [string] $Minecraft = '26.3',
+    # The oldest launcher that can install this client; this version by default.
+    [string] $LauncherMin,
     # launcher/dist by default
     [string] $OutRoot,
     # Skip the cargo build and use this exe (for testing the packaging only).
-    [string] $LauncherExe
+    [string] $LauncherExe,
+    [switch] $SkipAddonCheck
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,17 +44,23 @@ Set-StrictMode -Version Latest
 $launcherDir = Split-Path -Parent $PSScriptRoot           # launcher/
 $repoRoot = Split-Path -Parent $launcherDir                # the checkout
 if (-not $OutRoot) { $OutRoot = Join-Path $launcherDir 'dist' }
+if (-not $LauncherMin) { $LauncherMin = $Version }
 
 function Fail([string] $msg) { Write-Host "make-release: $msg" -ForegroundColor Red; exit 1 }
 function Sha256([string] $path) { (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant() }
-function AssetName([string] $name) { $name -replace '[^A-Za-z0-9._-]', '-' }
+function Write-Json([object] $value, [string] $path) { [IO.File]::WriteAllText($path, ($value | ConvertTo-Json -Depth 6) + "`n", [Text.UTF8Encoding]::new($false)) }
 
-if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { Fail "version '$Version' is not like 6.0.0 or 6.0.0-beta.1" }
+$semver = '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$'
+if ($Version -notmatch $semver) { Fail "version '$Version' is not like 6.0.0 or 6.0.0-beta.1" }
+if ($LauncherMin -notmatch $semver) { Fail "launcher version '$LauncherMin' is not like 6.0.0 or 6.0.0-beta.1" }
 $ClientJar = (Resolve-Path -LiteralPath $ClientJar).Path
 $ModsDir = (Resolve-Path -LiteralPath $ModsDir).Path
-$notesSrc = Join-Path $PSScriptRoot "notes/$Version.md"
-if (-not (Test-Path -LiteralPath $notesSrc)) { Fail "no release notes at release/notes/$Version.md" }
-
+$notes = @{}
+foreach ($kind in 'launcher', 'client') {
+    $p = Join-Path $PSScriptRoot "notes/$kind-$Version.md"
+    if (-not (Test-Path -LiteralPath $p)) { Fail "no release notes at release/notes/$kind-$Version.md" }
+    $notes[$kind] = $p
+}
 # ---- what must never be in a release: read from this machine, now ------------------------------------------------
 $profileDir = [Environment]::GetFolderPath('UserProfile')
 $userName = [Environment]::UserName
@@ -95,10 +110,11 @@ function Find-Secrets([byte[]] $bytes, [string] $where, [System.Collections.Gene
     }
 }
 
-# ---- bundled mods ------------------------------------------------------------------------------------------------
+# ---- add-ons -------------------------------------------------------------------------------------------------------
 $bundledJson = Join-Path $ModsDir 'bundled-mods.json'
 if (-not (Test-Path -LiteralPath $bundledJson)) { Fail "no bundled-mods.json in $ModsDir (run gradlew bundledMods)" }
 $bundled = Get-Content -LiteralPath $bundledJson -Raw | ConvertFrom-Json
+$sources = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'addon-sources.json') -Raw | ConvertFrom-Json).mods
 # the launcher's per-profile switches (jello-core BUILTIN_MODS); a mod without one follows what it requires,
 # and one with neither is always put in place
 $modsRs = Get-Content -LiteralPath (Join-Path $launcherDir 'crates/jello-core/src/mods.rs') -Raw
@@ -106,8 +122,45 @@ $switchBlock = [regex]::Match($modsRs, 'BUILTIN_MODS:[^=]*=\s*\[(?s)(.*?)\];').G
 $switches = @([regex]::Matches($switchBlock, 'key:\s*"([a-z0-9_]+)"') | ForEach-Object { $_.Groups[1].Value })
 if ($switches.Count -eq 0) { Fail 'could not read BUILTIN_MODS from jello-core/src/mods.rs' }
 
+$addons = [System.Collections.Generic.List[object]]::new()
+foreach ($m in $bundled.mods) {
+    $src = $sources.PSObject.Properties[$m.id]
+    if (-not $src) { Fail "release/addon-sources.json has no download for $($m.id)" }
+    $src = $src.Value
+    $url = if ($src.PSObject.Properties['url']) { $src.url } else { "https://cdn.modrinth.com/data/$($src.modrinth[0])/versions/$($src.modrinth[1])/$([uri]::EscapeDataString($m.file))" }
+    $pinned = Join-Path $repoRoot "libs/$($m.file).sha256"
+    if (-not (Test-Path -LiteralPath $pinned)) { Fail "no libs/$($m.file).sha256 to check $($m.id) against" }
+    $pinnedSha = ((Get-Content -LiteralPath $pinned -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+    if ($pinnedSha -ne $m.sha256) { Fail "$($m.file): bundled-mods.json and libs/$($m.file).sha256 disagree" }
+    $key = if ($switches -contains $m.id) { $m.id } elseif ($m.requires -and @($m.requires).Count -gt 0 -and $switches -contains @($m.requires)[0]) { @($m.requires)[0] } else { $null }
+    $addons.Add([ordered]@{ id = $m.id; title = $m.title; version = $m.version; file = $m.file; url = $url; sha256 = $m.sha256; size = [long]$m.size; license = $m.license; page = $m.homepage; switch = $key })
+}
+
+# each address once: exactly the pinned bytes, or no release
+if ($SkipAddonCheck) {
+    Write-Host 'make-release: -SkipAddonCheck: the add-on addresses were NOT checked; do not upload this release' -ForegroundColor Yellow
+} else {
+    $check = Join-Path ([IO.Path]::GetTempPath()) "jello-addon-check-$PID"
+    New-Item -ItemType Directory -Force -Path $check | Out-Null
+    try {
+        foreach ($a in $addons) {
+            $dest = Join-Path $check 'addon.jar'
+            Write-Host "make-release: checking $($a.title) at $($a.url)"
+            try {
+                Invoke-WebRequest -Uri $a.url -OutFile $dest -UserAgent 'jello-release-check' -MaximumRedirection 5 -TimeoutSec 120
+            } catch {
+                Fail "$($a.title): $($a.url) could not be downloaded ($($_.Exception.Message))"
+            }
+            $got = Sha256 $dest
+            $len = (Get-Item -LiteralPath $dest).Length
+            if ($got -ne $a.sha256 -or $len -ne $a.size) { Fail "$($a.title): $($a.url) gave different bytes ($len bytes, SHA-256 $got) from the pinned $($a.file)" }
+            Remove-Item -LiteralPath $dest
+        }
+    } finally {
+        Remove-Item -LiteralPath $check -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
 # ---- the launcher --------------------------------------------------------------------------------------------------
-$exeName = "jello-launcher-$Version-windows-x64.exe"
 if (-not $LauncherExe) {
     $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $profileDir '.cargo' }
     $rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $profileDir '.rustup' }
@@ -141,66 +194,56 @@ if (-not $LauncherExe) {
 if (-not (Test-Path -LiteralPath $LauncherExe)) { Fail "no launcher exe at $LauncherExe" }
 
 # ---- assemble ------------------------------------------------------------------------------------------------------
-$out = Join-Path $OutRoot "v$Version"
-if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
-New-Item -ItemType Directory -Path $out | Out-Null
+$exeName = "jello-launcher-$Version-windows-x64.exe"
+$launcherOut = Join-Path $OutRoot "launcher-v$Version"
+$clientOut = Join-Path $OutRoot "client-v$Version"
+foreach ($d in $launcherOut, $clientOut) {
+    if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
+    New-Item -ItemType Directory -Path $d | Out-Null
+}
+# an older single-release folder of this version would only confuse
+$old = Join-Path $OutRoot "v$Version"
+if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
 
-Copy-Item -LiteralPath $LauncherExe -Destination (Join-Path $out $exeName)
+Copy-Item -LiteralPath $LauncherExe -Destination (Join-Path $launcherOut $exeName)
+Copy-Item -LiteralPath $notes.launcher -Destination (Join-Path $launcherOut 'release-notes.md')
 
-$client = [System.Collections.Generic.List[object]]::new()
 $jarAsset = "jello-$Version.jar"
-Copy-Item -LiteralPath $ClientJar -Destination (Join-Path $out $jarAsset)
-$client.Add([ordered]@{ asset = $jarAsset; install = 'jello.jar'; mod = $null; sha256 = (Sha256 (Join-Path $out $jarAsset)); size = (Get-Item (Join-Path $out $jarAsset)).Length })
-
-$licenseDir = Join-Path $repoRoot 'libs/licenses'
-$licenses = [System.Collections.Generic.HashSet[string]]::new()
-foreach ($m in $bundled.mods) {
-    $src = Join-Path $ModsDir $m.file
-    if (-not (Test-Path -LiteralPath $src)) { Fail "bundled-mods.json lists $($m.file), which is not in $ModsDir" }
-    $sha = Sha256 $src
-    if ($sha -ne $m.sha256) { Fail "$($m.file) does not match the SHA-256 in bundled-mods.json" }
-    $asset = AssetName $m.file
-    Copy-Item -LiteralPath $src -Destination (Join-Path $out $asset)
-    $key = if ($switches -contains $m.id) { $m.id } elseif ($m.requires -and @($m.requires).Count -gt 0 -and $switches -contains @($m.requires)[0]) { @($m.requires)[0] } else { $null }
-    $client.Add([ordered]@{ asset = $asset; install = $m.file; mod = $key; sha256 = $sha; size = (Get-Item $src).Length })
-    if ($m.licenseFile) { [void]$licenses.Add($m.licenseFile) }
-    if ($m.license -match 'LGPL|GPL') { [void]$licenses.Add('GPL-3.0.txt') }
+$jarPath = Join-Path $clientOut $jarAsset
+Copy-Item -LiteralPath $ClientJar -Destination $jarPath
+$addonsPath = Join-Path $clientOut 'compatible-mods.json'
+Write-Json ([ordered]@{ schema = 'jello-addons/1'; minecraft = $Minecraft; mods = $addons }) $addonsPath
+$manifest = [ordered]@{
+    schema = 'jello-release/2'
+    version = $Version
+    minecraft = $Minecraft
+    launcher_min = $LauncherMin
+    client = @([ordered]@{ asset = $jarAsset; install = 'jello.jar'; sha256 = (Sha256 $jarPath); size = (Get-Item -LiteralPath $jarPath).Length })
+    addons = [ordered]@{ asset = 'compatible-mods.json'; sha256 = (Sha256 $addonsPath); size = (Get-Item -LiteralPath $addonsPath).Length }
 }
-[void]$licenses.Add('BUNDLED-MODS.md')
-foreach ($l in $licenses) {
-    $src = Join-Path $licenseDir $l
-    if (-not (Test-Path -LiteralPath $src)) { Fail "licence file $l is not in libs/licenses" }
-    Copy-Item -LiteralPath $src -Destination (Join-Path $out (AssetName $l))
-}
-
-$manifest = [ordered]@{ schema = 'jello-release/1'; version = $Version; minecraft = $Minecraft; client = $client }
-$manifestPath = Join-Path $out 'jello-release.json'
-[IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 5) + "`n", [Text.UTF8Encoding]::new($false))
-
-# GitHub publishes a digest for every asset; these two are also checked when it does not
-foreach ($f in @($exeName, 'jello-release.json')) {
-    $p = Join-Path $out $f
-    [IO.File]::WriteAllText("$p.sha256", "$(Sha256 $p)  $f`n", [Text.UTF8Encoding]::new($false))
-}
-Copy-Item -LiteralPath $notesSrc -Destination (Join-Path $out 'release-notes.md')
+Write-Json $manifest (Join-Path $clientOut 'jello-release.json')
+Copy-Item -LiteralPath $notes.client -Destination (Join-Path $clientOut 'release-notes.md')
 
 # ---- checks --------------------------------------------------------------------------------------------------------
-$files = Get-ChildItem -LiteralPath $out -File
-foreach ($f in $files) {
-    if ($f.Name -match 'sigma') { Fail "asset name $($f.Name) says sigma" }
-    if ($f.Name -cnotmatch '^[A-Za-z0-9._-]+$') { Fail "asset name $($f.Name) has characters GitHub would change" }
-}
 $hits = [System.Collections.Generic.List[string]]::new()
-foreach ($f in $files) {
-    Write-Host "make-release: checking $($f.Name)"
-    Find-Secrets ([IO.File]::ReadAllBytes($f.FullName)) $f.Name $hits
+foreach ($d in $launcherOut, $clientOut) {
+    foreach ($f in Get-ChildItem -LiteralPath $d -File) {
+        if ($f.Name -match 'sigma') { Fail "file name $($f.Name) says sigma" }
+        if ($f.Name -cnotmatch '^[A-Za-z0-9._-]+$') { Fail "file name $($f.Name) has characters GitHub would change" }
+        if ($f.Extension -eq '.md' -and (Get-Content -LiteralPath $f.FullName -Raw) -match 'sigma') { Fail "$($f.Name) says sigma" }
+        Write-Host "make-release: checking $(Split-Path -Leaf $d)/$($f.Name)"
+        Find-Secrets ([IO.File]::ReadAllBytes($f.FullName)) "$(Split-Path -Leaf $d)/$($f.Name)" $hits
+    }
 }
 if ($hits.Count -gt 0) {
     $hits | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
-    Remove-Item -LiteralPath $out -Recurse -Force
-    Fail "$($hits.Count) file(s) contain a local path or the user name; the release folder was deleted"
+    Remove-Item -LiteralPath $launcherOut, $clientOut -Recurse -Force
+    Fail "$($hits.Count) file(s) contain a local path or the user name; the release folders were deleted"
 }
 
 Write-Host ''
-Write-Host "make-release: v$Version is in $out" -ForegroundColor Green
-$files | Sort-Object Name | ForEach-Object { '{0,-52} {1,12:N0}  {2}' -f $_.Name, $_.Length, (Sha256 $_.FullName) }
+Write-Host "make-release: $Version is in $OutRoot (launcher-v$Version, client-v$Version)" -ForegroundColor Green
+foreach ($d in $launcherOut, $clientOut) {
+    Write-Host (Split-Path -Leaf $d)
+    Get-ChildItem -LiteralPath $d -File | Sort-Object Name | ForEach-Object { '  {0,-46} {1,12:N0}  {2}' -f $_.Name, $_.Length, (Sha256 $_.FullName) }
+}

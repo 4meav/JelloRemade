@@ -22,11 +22,12 @@
 - Every `baritone.*` import lives in `com.mentalfrostbyte.jello.pathing.baritone`, which is class-loaded only after a runtime probe passes.
 - Without Baritone loaded (switched off by the launcher, or the wrong Minecraft version) Sigma uses `FallbackPathing` (guide mode).
 
-### LGPL-3.0 obligations for releases (MIGRATION_PLAN D10, research 07 §C.5.1)
-1. Ship this jar **unmodified** as a separate jar. Never shade, relocate or edit it, including its `fabric.mod.json`.
-2. Put a prominent notice that Sigma uses Baritone under LGPL-3.0, plus `licenses/baritone-LGPL-3.0.txt` and `licenses/GPL-3.0.txt`, into the release jar (`META-INF/licenses/`) and on the download page.
+### LGPL-3.0 and releases (MIGRATION_PLAN D10, research 07 §C.5.1)
+Since 6.0.0 beta 1, Jello's GitHub releases do **not** redistribute Baritone or any other mod in this folder. The client release lists them in `compatible-mods.json` (optional add-ons, each with its official download address, size and SHA-256), and the launcher downloads the authors' own files from Modrinth's CDN or the project's GitHub release, checks each against that SHA-256, and puts it in the mods folder unmodified. `launcher/release/make-release.ps1` downloads every address once and refuses a release whose bytes differ from the `.sha256` files here. So:
+1. Never shade, relocate or edit Baritone (or any of these jars), including its `fabric.mod.json`. Jello must keep working without it (`FallbackPathing`).
+2. Say that Jello works with Baritone, which is used under LGPL-3.0, and credit it with a link to its source (the client release notes do). `licenses/baritone-LGPL-3.0.txt` and `licenses/GPL-3.0.txt` stay in the Jello jar's `META-INF/licenses/`.
 3. If the credits screen shows copyright notices, include Baritone's.
-4. Publish the corresponding source next to each release: the v1.20.0 tag's source archive (`baritone-1.20.0-sources.zip`), not only a link. Rebuild instructions: the reproducible Docker build in Baritone's `SETUP.md`.
+4. Corresponding source: the authors publish it with the files the launcher downloads (Baritone's v1.20.0 tag; the commits and tags listed below for Lithium, ImmediatelyFast, Continuity and Entity Texture Features). Jello publishes no source archive of them because it ships no copy. If a release ever attaches one of these jars again, it must attach that version's source archive next to it.
 
 ## Downloads approved by the user, 2026-12-11 ~03:30
 Each jar was checked against its source's published SHA-512 at download time. `verifyVendoredLibs` re-checks the `.sha256` files on every build.
@@ -61,7 +62,7 @@ Bundling approved by the integrator; the download approved by the user in M3's s
 | `nuit-fabric-1.0.0+mc26.3.jar` | 797,705 B | MIT (`licenses/nuit-MIT.txt`, the repo's LICENSE at the tag) | `YBz7DOs8` / `HWRWbb4u` | <https://github.com/FlashyReese/nuit/tree/mc26.3-1.0.0> |
 | `nuit-interop-fabric-1.0.0+mc26.3.jar` | 771,911 B | MIT (`licenses/nuit-interop-MIT.txt`) | `HpdHOPOp` / `Dda2CG1t` | <https://github.com/FlashyReese/nuit-interop/tree/mc26.3-1.0.0> |
 
-- **LGPL-3.0 (Continuity, ETF), as for Baritone above:** ship the jars unmodified as separate jars (never shade or edit them); keep the licence texts plus `licenses/GPL-3.0.txt` in `META-INF/licenses/`; publish the corresponding source (the commit/tag above, as an archive) next to each release.
+- **LGPL-3.0 (Continuity, ETF), as for Baritone above:** never shade or edit the jars; keep the licence texts plus `licenses/GPL-3.0.txt` in `META-INF/licenses/`. Releases don't redistribute them: the launcher downloads the authors' files, and the release notes link the source of each exact version (the commit/tag above).
 - **Not bundled:** CIT Resewn (Continuation is a beta fork) and Polytone (its licence forbids it). The page drives a CIT Resewn the player installed (`citresewn`) and shows "Using Polytone" when Polytone is there; otherwise both say "Needs ... / install it yourself".
 
 ## Separate jars (G1)

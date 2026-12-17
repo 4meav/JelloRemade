@@ -1,0 +1,14 @@
+{
+  "about": "Where each add-on in compatible-mods.json is downloaded from: its authors' own release, never a copy of Jello's. Modrinth project and version ids are the ones in libs/README.md; the file name is the one in build/libs/mods/bundled-mods.json. make-release.ps1 downloads each address once and refuses the release unless the bytes match the SHA-256 in bundled-mods.json and libs/<file>.sha256.",
+  "mods": {
+    "sodium": { "modrinth": ["AANobbMI", "WpLMZKBh"] },
+    "lithium": { "modrinth": ["gvQqBUqZ", "W9og9eYF"] },
+    "ferritecore": { "modrinth": ["uXXizFIs", "d5ddUdiB"] },
+    "immediatelyfast": { "modrinth": ["5ZwdcRci", "3MP9UR23"] },
+    "baritone": { "url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-api-fabric-1.20.0.jar" },
+    "continuity": { "modrinth": ["1IjD5062", "Jt2sCWTQ"] },
+    "entity_texture_features": { "modrinth": ["BVzZfTc1", "vkh5x5qi"] },
+    "nuit": { "modrinth": ["YBz7DOs8", "HWRWbb4u"] },
+    "nuit_interop": { "modrinth": ["HpdHOPOp", "Dda2CG1t"] }
+  }
+}
