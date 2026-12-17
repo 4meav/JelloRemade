@@ -53,7 +53,7 @@ public class JelloMainMenu extends CustomGuiScreen {
         this.setListening(false);
         TrueTypeFont font = ResourceRegistry.JelloLightFont20;
         int var17 = 0;
-        String prod = "© Jello";
+        String prod = "© Meav Prod";
         StringBuilder clientInfo = new StringBuilder().append("Jello ");
         this.addToList(
                 this.singleplayerButton = new MainMenuButton(

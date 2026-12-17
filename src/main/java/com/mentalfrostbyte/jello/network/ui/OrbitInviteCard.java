@@ -65,7 +65,7 @@ public class OrbitInviteCard extends CustomGuiScreen {
         float avatar = 24.0F;
         this.acceptW = Math.max(68.0F, body.width("Accept", size) + 30.0F);
         float fixed = 8.0F + avatar + 10.0F + medium.width(who, size) + 14.0F + this.acceptW + 10.0F + 24.0F + 8.0F;
-        // Clear of "© Jello" on the left and the version line on the right, each about a fifth of a small window; a small
+        // Clear of "© Meav Prod" on the left and the version line on the right, each about a fifth of a small window; a small
         // window (board "Fit": 854 x 480) shows no server name at all.
         float room = menu.getWidthA() - 2.0F * Math.max(150.0F, menu.getWidthA() * 0.22F);
         if (!where.isEmpty() && (menu.getWidthA() < 1100 || fixed + body.width(where, size) > room)) {
