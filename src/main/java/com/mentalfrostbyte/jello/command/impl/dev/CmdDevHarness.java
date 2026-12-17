@@ -77,12 +77,12 @@ import java.util.stream.Stream;
  * client-only dummy player ("CmdDummy") in armour, a painted map in the hotbar and one in an item frame, then runs each
  * command through {@link CommandManager#handleChatMessage} (as if typed) and real key presses through
  * {@code KeyboardHandler.keyPress}, checking chat output and game state. Logs {@code [CMDTEST] PASS/FAIL <step>};
- * reported steps save a screenshot to {@code SIGMA_CMD_TEST_OUT} (default {@code D:/Projects/SigmaRemade-progress/cmd})
+ * reported steps save a screenshot to {@code SIGMA_CMD_TEST_OUT} (default {@code jello-dev/cmd})
  * as {@code HHmm-<step>.png}; the run ends with {@code cmd-test-results.txt} and closes the game.
  */
 public final class CmdDevHarness {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_CMD_TEST_OUT", "D:/Projects/SigmaRemade-progress/cmd"));
+    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_CMD_TEST_OUT", "jello-dev/cmd"));
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
     private static final String DUMMY = "CmdDummy";
     private static final int DUMMY_ID = -424242;

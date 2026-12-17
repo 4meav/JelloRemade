@@ -60,14 +60,14 @@ import java.util.function.Function;
  * superflat peaceful survival world with cheats, builds each scenario with commands (netherrack with lava pockets,
  * water, gravel, floor holes and a gap; stone tunnels; an edge over the void), runs the module for N blocks, checks the
  * resulting blocks on the integrated server and logs {@code [HWYTEST] PASS/FAIL <step>}. Screenshots go to
- * {@code SIGMA_HWY_TEST_OUT} (default {@code D:\Projects\SigmaRemade-progress\hwy}) as {@code <HHMM>-<what>.png}, with
+ * {@code SIGMA_HWY_TEST_OUT} (default {@code jello-dev/hwy}) as {@code <HHMM>-<what>.png}, with
  * {@code hwy-test-results.txt}. The game closes when every step ran.
  */
 public final class HwyDevCheck {
 	private static final Logger LOGGER = LogUtils.getLogger();
 	private static final boolean ENABLED = System.getenv("SIGMA_HWY_TEST") != null;
 	private static final String OUT_DIR = System.getenv("SIGMA_HWY_TEST_OUT") != null
-			? System.getenv("SIGMA_HWY_TEST_OUT") : "D:\\Projects\\SigmaRemade-progress\\hwy";
+			? System.getenv("SIGMA_HWY_TEST_OUT") : "jello-dev/hwy";
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
 	/** Feet level of every scenario: ten blocks above the superflat grass. */
 	private static final int Y0 = -50;

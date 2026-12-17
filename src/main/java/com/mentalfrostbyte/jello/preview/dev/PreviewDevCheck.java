@@ -82,13 +82,13 @@ import com.mentalfrostbyte.jello.module.impl.gui.jello.ShulkerInfo;
  * (contents set with {@code /item}), opens the ender chest and a chest once (so they are cached and remembered), and
  * runs the scenarios: it opens screens, moves the cursor over slots through {@code MouseHandler}, and logs
  * {@code [PREVIEWTEST] PASS/FAIL <step>}. Reported steps save a screenshot to {@code SIGMA_PREVIEW_TEST_OUT}
- * (default {@code D:/Projects/SigmaRemade-progress/preview}) as {@code HHmm-<step>.png}, and the run ends with
+ * (default {@code jello-dev/preview}) as {@code HHmm-<step>.png}, and the run ends with
  * {@code preview-test-results.txt} and closes the game.
  */
 public final class PreviewDevCheck {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean ENABLED = System.getenv("SIGMA_PREVIEW_TEST") != null;
-    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_PREVIEW_TEST_OUT", "D:/Projects/SigmaRemade-progress/preview"));
+    private static final Path OUT = Path.of(System.getenv().getOrDefault("SIGMA_PREVIEW_TEST_OUT", "jello-dev/preview"));
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HHmm");
     private static final String SHULKER_CONTENTS = "[container=[{slot:0,item:{id:\"minecraft:diamond\",count:64}},"
             + "{slot:1,item:{id:\"minecraft:golden_apple\",count:12}},{slot:3,item:{id:\"minecraft:diamond_sword\",count:1}},"

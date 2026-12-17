@@ -39,7 +39,7 @@ import java.util.List;
  * next, logging decoded frames and the output line's position; then plays a song from a search that nothing looked up
  * yet (cold), shows the yt-dlp dependency alert (without pressing "Download") and quits. Click-to-first-audio times are
  * logged as {@code [MU-TEST] TIMING}: run it twice to see the second run start from the URLs and lists saved on disk. Screenshots go to
- * {@code SIGMA_MU_TEST_OUT} (default {@code D:/Projects/SigmaRemade-progress/mu}) as {@code <HHMM>-<what>.png}.
+ * {@code SIGMA_MU_TEST_OUT} (default {@code jello-dev/mu}) as {@code <HHMM>-<what>.png}.
  * Results are logged with the prefix {@code [MU-TEST]}.
  */
 public final class MusicTestHarness {
@@ -85,7 +85,7 @@ public final class MusicTestHarness {
         }
 
         String out = System.getenv("SIGMA_MU_TEST_OUT");
-        instance = new MusicTestHarness(music, Path.of(out != null ? out : "D:/Projects/SigmaRemade-progress/mu"));
+        instance = new MusicTestHarness(music, Path.of(out != null ? out : "jello-dev/mu"));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> instance.tick(mc));
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> instance.afterStop());
         LOGGER.info("[MU-TEST] Music test harness enabled; yt-dlp at {}", YtDlp.locate());
