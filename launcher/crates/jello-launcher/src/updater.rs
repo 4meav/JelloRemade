@@ -891,7 +891,7 @@ impl Drop for ClientJob {
 enum CEv {
     Phase(ClientPhase),
     /// The running version's own release, found by the lookup.
-    Target(Release),
+    Target(Box<Release>),
     /// Whether anything changed, or why it could not.
     Done(Result<bool, String>),
 }
@@ -1281,7 +1281,7 @@ impl UpdateState {
                 match ev {
                     CEv::Phase(p) => job.phase = p,
                     CEv::Done(r) => out.client_done = Some(r),
-                    CEv::Target(r) => own = Some(r),
+                    CEv::Target(r) => own = Some(*r),
                 }
             }
         }
@@ -1352,7 +1352,7 @@ impl UpdateState {
                     Some(r) => r,
                     None => match src.release_of(&current).await {
                         Ok(Some(r)) if r.manifest.as_ref().is_some_and(|m| m.minecraft == mc) => {
-                            send(CEv::Target(r.clone()));
+                            send(CEv::Target(Box::new(r.clone())));
                             r
                         }
                         Ok(_) => {
