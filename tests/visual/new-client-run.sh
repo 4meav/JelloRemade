@@ -13,6 +13,8 @@ rm -rf "$ROOT/run/saves/capture"
 rm -rf "$ROOT/run/sigma5" "$ROOT/run/jello" "$ROOT/run/baritone"
 mkdir -p "$ROOT/run"
 cp -r "$ROOT/tests/visual/fixtures/run/sigma5" "$ROOT/tests/visual/fixtures/run/jello"   "$ROOT/tests/visual/fixtures/run/baritone" "$ROOT/run/"
+# CAPTURE_FRESH_PROFILE=1: no sigma5/config.json, as in a launcher profile that has never run.
+if [ "${CAPTURE_FRESH_PROFILE:-}" = "1" ]; then rm -f "$ROOT/run/sigma5/config.json"; fi
 # Fixed options: GUI scale, no first-launch onboarding, English, silent, no "Saving world" indicator
 # (26.x draws it even with the HUD hidden when a pausing screen saves the world; 1.16 has none). The vignette is
 # switched off by CaptureRunner, and so are clouds (26.3 re-applies the graphics preset at startup, which would turn

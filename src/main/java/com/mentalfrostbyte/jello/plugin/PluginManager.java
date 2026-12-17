@@ -32,6 +32,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import team.sdhq.eventBus.EventBus;
 
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.nio.file.Path;
@@ -40,6 +41,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -62,11 +64,19 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Config: {@code config.json} → {@code "plugins"} → {@code "<id>"} → {@code {"enabled": true, "legit": false,
  * "settings": [{"name": ..., "value": ...}]}}. Module state and keybinds of plugin modules are saved with Jello's own
  * modules.
+ * <p>
+ * For the launcher: {@code sigma5/plugins-state.json} says how each plugin is doing ({@link PluginStateFile}), and
+ * {@code -Djello.plugins.off} turns plugins off before a profile's first run ({@link #OFF_PROPERTY}).
  */
 public final class PluginManager {
     public static final Logger LOGGER = LoggerFactory.getLogger("Jello/Plugins");
     /** {@code -Djello.safeMode=true}: start with every plugin off for this session. */
     public static final String SAFE_MODE_PROPERTY = "jello.safeMode";
+    /**
+     * {@code -Djello.plugins.off=<id>,<id>}: these plugins start off and are saved as off. The launcher passes it for
+     * a profile's first run (no {@code config.json} yet), so a switch turned off there holds from the start.
+     */
+    public static final String OFF_PROPERTY = "jello.plugins.off";
     private static final String CONFIG_KEY = "plugins";
 
     private static final List<LoadedPlugin> PLUGINS = new CopyOnWriteArrayList<>();
@@ -108,6 +118,8 @@ public final class PluginManager {
             containers = List.of();
         }
 
+        Set<String> startOff = parseIds(System.getProperty(OFF_PROPERTY));
+        Set<String> turnedOff = new HashSet<>();
         for (EntrypointContainer<JelloPlugin> container : containers) {
             ModMetadata meta = container.getProvider().getMetadata();
             if (!seen.add(meta.getId())) {
@@ -118,6 +130,9 @@ public final class PluginManager {
             PluginInfo info = readInfo(meta);
             String incompatibility = checkCompatible(info);
             LoadedPlugin plugin = new LoadedPlugin(info, container, originsOf(container), incompatibility);
+            if (applyStartOff(Client.getInstance().config, info.id(), startOff)) {
+                turnedOff.add(info.id());
+            }
             plugin.startedWanted = wanted(plugin);
             PLUGINS.add(plugin);
             if (incompatibility == null && config(plugin, false) == null) {
@@ -129,6 +144,19 @@ public final class PluginManager {
                 LOGGER.info("Found plugin {} {} ({}, plugin API {})", info.id(), info.version(), info.name(), info.apiVersion());
             }
         }
+
+        if (!startOff.isEmpty()) {
+            LOGGER.info("Starting off ({}): {}", OFF_PROPERTY, turnedOff.isEmpty() ? "none found" : String.join(", ", turnedOff));
+            for (String id : startOff) {
+                if (!turnedOff.contains(id)) {
+                    LOGGER.warn("{} names {}, which is not an installed plugin", OFF_PROPERTY, id);
+                }
+            }
+            if (!turnedOff.isEmpty()) {
+                Client.getInstance().saveClientData();
+            }
+        }
+        writeState();
 
         if (!PLUGINS.isEmpty()) {
             // Safe mode is also chosen by holding Shift while the game loads; the window exists only from here on.
@@ -244,6 +272,7 @@ public final class PluginManager {
                 stop(plugin, effectiveWanted(plugin) ? "not run in " + mode : "turned off");
             }
         }
+        writeState();
     }
 
     /**
@@ -449,6 +478,7 @@ public final class PluginManager {
             plugin.errorPhase = phase;
         }
         LOGGER.error("Plugin {} {} failed while {}. Jello turned it off for this session.", plugin.info.id(), plugin.info.version(), phase, exception);
+        writeState();
         onClientThread(() -> {
             if (plugin.running) {
                 stop(plugin, "failed");
@@ -590,7 +620,11 @@ public final class PluginManager {
     /* Config */
 
     private static JsonObject config(LoadedPlugin plugin, boolean create) {
-        JsonObject root = Client.getInstance().config;
+        return entry(Client.getInstance().config, plugin.info.id(), create);
+    }
+
+    /** {@code root.plugins.<id>}, made when {@code create} is set, else null when missing. */
+    static JsonObject entry(JsonObject root, String id, boolean create) {
         JsonObject plugins = root.has(CONFIG_KEY) && root.get(CONFIG_KEY).isJsonObject() ? root.getAsJsonObject(CONFIG_KEY) : null;
         if (plugins == null) {
             if (!create) {
@@ -599,7 +633,7 @@ public final class PluginManager {
             plugins = new JsonObject();
             root.add(CONFIG_KEY, plugins);
         }
-        JsonElement own = plugins.get(plugin.info.id());
+        JsonElement own = plugins.get(id);
         if (own != null && own.isJsonObject()) {
             return own.getAsJsonObject();
         }
@@ -607,24 +641,79 @@ public final class PluginManager {
             return null;
         }
         JsonObject fresh = new JsonObject();
-        plugins.add(plugin.info.id(), fresh);
+        plugins.add(id, fresh);
         return fresh;
     }
 
-    private static boolean flag(LoadedPlugin plugin, String key, boolean fallback) {
-        JsonObject own = config(plugin, false);
+    private static boolean flag(JsonObject root, String id, String key, boolean fallback) {
+        JsonObject own = entry(root, id, false);
         JsonElement value = own != null ? own.get(key) : null;
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean() ? value.getAsBoolean() : fallback;
     }
 
+    /** The on/off choice saved in {@code root}; a new plugin is on. */
+    static boolean enabledIn(JsonObject root, String id) {
+        return flag(root, id, "enabled", true);
+    }
+
     /** The user's on/off choice; a new plugin is on. */
     static boolean wanted(LoadedPlugin plugin) {
-        return flag(plugin, "enabled", true);
+        return enabledIn(Client.getInstance().config, plugin.info.id());
     }
 
     /** The user allowed this plugin in Jello Legit; off until they do. */
     static boolean allowedInLegit(LoadedPlugin plugin) {
-        return flag(plugin, "legit", false);
+        return flag(Client.getInstance().config, plugin.info.id(), "legit", false);
+    }
+
+    /** The ids in {@code -Djello.plugins.off}: comma-separated, spaces and empty items ignored. */
+    static Set<String> parseIds(String value) {
+        Set<String> ids = new LinkedHashSet<>();
+        if (value != null) {
+            for (String part : value.split(",")) {
+                if (!part.isBlank()) {
+                    ids.add(part.strip());
+                }
+            }
+        }
+        return ids;
+    }
+
+    /** Saves {@code id} as off in {@code root} when {@code startOff} names it; true when it did. */
+    static boolean applyStartOff(JsonObject root, String id, Set<String> startOff) {
+        if (!startOff.contains(id)) {
+            return false;
+        }
+        entry(root, id, true).addProperty("enabled", false);
+        return true;
+    }
+
+    /** Writes {@code sigma5/plugins-state.json} for the launcher (see {@link PluginStateFile}). */
+    private static void writeState() {
+        List<PluginStateFile.Entry> entries = new ArrayList<>();
+        List<String> summary = new ArrayList<>();
+        for (LoadedPlugin plugin : PLUGINS) {
+            LoadedPlugin.State state = stateOf(plugin);
+            String error = switch (state) {
+                case FAILED -> {
+                    Throwable thrown = plugin.error;
+                    yield thrown != null ? PluginStateFile.errorLine(thrown, plugin.errorPhase) : null;
+                }
+                case INCOMPATIBLE -> plugin.incompatibility;
+                default -> null;
+            };
+            String name = PluginStateFile.stateName(state, plugin.running);
+            entries.add(new PluginStateFile.Entry(plugin.info.id(), name, error));
+            summary.add(plugin.info.id() + " " + name);
+        }
+        try {
+            Path file = FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve(PluginStateFile.FILE_NAME);
+            if (PluginStateFile.write(file, PluginStateFile.toJson(JelloPluginApi.VERSION, entries)) && !summary.isEmpty()) {
+                LOGGER.info("Plugin states for the launcher: {}", String.join(", ", summary));
+            }
+        } catch (IOException | RuntimeException exception) {
+            LOGGER.warn("Could not write {}", PluginStateFile.FILE_NAME, exception);
+        }
     }
 
     /**
@@ -694,6 +783,7 @@ public final class PluginManager {
             plugin.errorPhase = null;
         }
         LOGGER.info("Plugin {}: trying again", plugin.info.id());
+        writeState();
         Client client = Client.getInstance();
         if (currentMode != ClientMode.INDETERMINATE) {
             onClientThread(() -> client.setupClient(currentMode));

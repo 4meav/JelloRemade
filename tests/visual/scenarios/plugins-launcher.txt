@@ -1,0 +1,29 @@
+# The launcher's first-run off switch (lane j6-plugins): a profile with no config.json, the example plugin on the
+# classpath, and the flag the launcher passes for it:
+# CAPTURE_FRESH_PROFILE=1 ORG_GRADLE_PROJECT_withExamplePlugin=true JAVA_TOOL_OPTIONS=-Djello.plugins.off=jello-example-plugin \
+#   tests/visual/new-client-run.sh tests/visual/scenarios/plugins-launcher.txt 1920 1080 2 <out>
+# The plugin starts off (no "New plugin is on" notice), the Plugins page shows it off, then its switch turns it on.
+# sigma5/plugins-state.json follows each change; the log has a "Plugin states for the launcher" line for each.
+ui6 style 6
+mouse 0 0
+mode jello
+run 1500
+frames 2
+capture fresh-no-notice
+screen settings
+run 800
+mouse 340 579
+click
+run 700
+mouse 0 0
+frames 2
+capture fresh-list-off
+log plugins: switch on
+mouse 1553 437
+click
+run 1500
+mouse 0 0
+frames 2
+capture fresh-list-on
+log plugins: done
+quit

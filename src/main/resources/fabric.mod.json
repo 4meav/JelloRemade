@@ -65,6 +65,10 @@
 		"baritone-meteor": "*"
 	},
 	"custom": {
+		"jello:pluginApi": {
+			"version": 1,
+			"minSupported": 1
+		},
 		"lithium:options": {
 			"mixin.entity.collisions.movement": false
 		}
