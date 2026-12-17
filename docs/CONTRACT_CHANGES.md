@@ -837,3 +837,32 @@ The integrator's task, from the approved mockup (Jello Settings: Visuals). New M
   2. **Rewrite history** with `git filter-repo --invert-paths --path-glob 'libs/*.jar' --path-glob 'libs/dev/*.jar'`, then force-push `main` and re-point and force-push the four tags. Every commit from `c0869ca5` on gets a new SHA. Every worktree, lane branch and clone must be re-cloned or rebased, and SHAs quoted in docs and notes go stale. GitHub keeps old commits reachable by SHA (and in forks and `refs/pull/*`) until GitHub Support purges them ("Removing sensitive data from a repository").
   3. **One fresh commit:** force-push an orphan commit of the current tree as `main` and re-create the tags. Simplest, but drops all public history; same caveat about old SHAs until GitHub purges them.
   4. **Delete and re-create the GitHub repository** from (2) or (3). This is the only way that doesn't need GitHub Support to make the old objects unreachable. It loses stars, issues and release pages, so the releases must be uploaded again under the same tag names the launcher reads.
+
+## CR-VIA-1: ViaFabricPlus becomes a compatible add-on, off by default (build.gradle; 2026-12-17, the user's request via the integrator)
+- **Why:** the user asked to "add Via mods to the compatible mods". ViaFabricPlus 5.1.4 (`maven.modrinth:rIC2XJV4:SEqOLZ4C`, pinned since CR-LIBS-1) is the only jar needed. It nests ViaVersion 5.12.3, ViaBackwards 5.12.3, ViaAprilFools 4.2.4, ViaLegacy 3.1.1-SNAPSHOT and their libraries (`provides: viaversion, viabackwards`), and depends only on Fabric API modules, Minecraft 26.3 and Java 25. No other Via jar is added.
+- **Request, `build.gradle` (frozen):**
+  - In `addons`, `viafabricplus.file` becomes `ViaFabricPlus-5.1.4.jar`; its pin moved from `libs/dev/` to `libs/ViaFabricPlus-5.1.4.jar.sha256` (same hash, `43e23213…`), where `make-release.ps1` looks for it.
+  - `verifyAddonJars` now checks it on every build (no longer only with `-PwithVia`). Dev `runClient` still loads it only with `-PwithVia`.
+  - `bundledModList` gains `viafabricplus` (category `multiplayer`, `GPL-3.0-or-later`, licence file `GPL-3.0.txt`, which is byte-identical to the jar's own `LICENSE_viafabricplus` apart from a final newline, `defaultOn: false`). `bundledMods` writes an entry's `defaultOn` when it has one, else `true` as before.
+- **`bundled-mods.json`:** one new entry at the end. The nine others are unchanged, byte for byte; `build/libs/mods/` gains `ViaFabricPlus-5.1.4.jar` (10,420,655 B).
+- **Launcher (not frozen):**
+  - `launcher/release/addon-sources.json` gains `"viafabricplus": { "modrinth": ["rIC2XJV4", "SEqOLZ4C"] }`, which `make-release.ps1` turns into `https://cdn.modrinth.com/data/rIC2XJV4/versions/SEqOLZ4C/ViaFabricPlus-5.1.4.jar`.
+  - `jello-core/src/mods.rs` `BUILTIN_MODS` gains ViaFabricPlus ("Join servers on other Minecraft versions", tile `#21618c` from its icon) with `default_on: false`, so `make-release.ps1` gives it the `viafabricplus` switch. The `shots_mods` test lists it.
+  - Its icon comes from the jar or Modrinth like the others.
+  - `screens/mods.rs` `managed()` now also hides a player's own `viafabricplus` jar from "Your mods", as it does for Sodium and the rest.
+- **Off by default, because:**
+  1. It changes how the game talks to every server.
+  2. Some servers ban it by name: Jello's own `server-rules.json` notes "Multi-version mods (ViaFabric) are banned by name" for one server.
+  3. It was never loaded before, so no profile changes behaviour.
+  4. It is the largest add-on (10 MB, as much as the other nine together).
+- **Client:** no change needed. `compat/via/ViaCompat` already detects it with `FabricLoader.isModLoaded("viafabricplus")` and falls back to the native version without it. Gaps (reported, not built):
+  - Jello Multiplayer has no version slider; only vanilla's multiplayer screen gets the Jello Portal (`JelloPortal.shouldShow`).
+  - Nothing says "Needs ViaFabricPlus" when it is off.
+  - `ServerRules` ignores the protocol version and never reads that server's "ViaFabric banned" note, so Legit mode doesn't warn.
+  - Movement modules' older-version adaptations (`ViaGates`, `MovementVersions`) don't look at Legit mode.
+- **Release notes:** `launcher/release/notes/client-next.md` is a draft for the next client release, with ViaFabricPlus in "Compatible add-ons" (licence and source link at commit `a6b1bf58`, the jar's `vfp:implVersion`).
+- **Tested:**
+  - `./gradlew build -x test` passes.
+  - `bundled-mods.json` differs from the CR-LIBS-1 baseline only by the new entry; the copy in the Jello jar matches.
+  - `cargo test -p jello-core` and `cargo test -p jello-launcher` pass.
+  - `make-release.ps1`'s switch and address parsing, run on the new files, gives `viafabricplus` and the address above.

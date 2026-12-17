@@ -71,14 +71,14 @@ fn screenshots_missing_folder_is_empty_and_delete_goes_to_trash() {
 #[test]
 fn builtin_mod_list_is_fixed_and_matches_the_mock() {
     let names: Vec<_> = BUILTIN_MODS.iter().map(|m| m.name).collect();
-    assert_eq!(names, ["Sodium", "Lithium", "FerriteCore", "ImmediatelyFast", "Continuity", "Entity Texture Features", "Nuit"]);
+    assert_eq!(names, ["Sodium", "Lithium", "FerriteCore", "ImmediatelyFast", "Continuity", "Entity Texture Features", "Nuit", "ViaFabricPlus"]);
     let on: Vec<_> = BUILTIN_MODS.iter().map(|m| m.default_on).collect();
-    assert_eq!(on, [true, true, true, true, true, false, true]);
+    assert_eq!(on, [true, true, true, true, true, false, true, false]);
     assert_eq!(BUILTIN_MODS[0].description, "Draws the world much faster");
     let mut keys: Vec<_> = BUILTIN_MODS.iter().map(|m| m.key).collect();
     keys.sort();
     keys.dedup();
-    assert_eq!(keys.len(), 7);
+    assert_eq!(keys.len(), 8);
 }
 
 #[test]
@@ -97,7 +97,7 @@ fn mod_list_reads_fabric_mod_json_and_toggles_by_renaming() {
     std::fs::create_dir_all(dir.join("dir.jar")).unwrap();
 
     let list = ModList::load(&paths, &profile).unwrap();
-    assert_eq!(list.builtin.len(), 7);
+    assert_eq!(list.builtin.len(), 8);
     assert!(list.builtin.iter().all(|m| m.enabled == m.info.default_on));
     let rows: Vec<_> = list.user.iter().map(|m| (m.name.as_str(), m.id.as_deref(), m.version.as_deref(), m.enabled)).collect();
     assert_eq!(

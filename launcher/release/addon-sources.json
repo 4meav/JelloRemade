@@ -9,6 +9,7 @@
     "continuity": { "modrinth": ["1IjD5062", "Jt2sCWTQ"] },
     "entity_texture_features": { "modrinth": ["BVzZfTc1", "vkh5x5qi"] },
     "nuit": { "modrinth": ["YBz7DOs8", "HWRWbb4u"] },
-    "nuit_interop": { "modrinth": ["HpdHOPOp", "Dda2CG1t"] }
+    "nuit_interop": { "modrinth": ["HpdHOPOp", "Dda2CG1t"] },
+    "viafabricplus": { "modrinth": ["rIC2XJV4", "SEqOLZ4C"] }
   }
 }

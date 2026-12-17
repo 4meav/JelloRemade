@@ -40,7 +40,7 @@ repositories {
 // asset). `file` is its name in build/libs/mods/ and bundled-mods.json; libs/<file>.sha256 pins its bytes, and
 // verifyAddonJars checks every jar the build uses against its pin before anything compiles. Sources, licences and sizes:
 // libs/README.md. make-release.ps1 checks the release's download addresses against the same pins.
-// W1: Baritone. F2: the performance mods. M3: the visuals mods. VIA: ViaFabricPlus, dev runtime only, never shipped.
+// W1: Baritone. F2: the performance mods. M3: the visuals mods. VIA: ViaFabricPlus (shipped since CR-VIA-1, off by default).
 def addons = [
 	baritone               : [dep: 'cabaletta:baritone-api-fabric:1.20.0', file: 'baritone-api-fabric-1.20.0.jar'],
 	sodium                 : [dep: 'maven.modrinth:AANobbMI:WpLMZKBh', file: 'sodium-fabric-0.9.4+mc26.3.jar'],
@@ -51,16 +51,14 @@ def addons = [
 	entity_texture_features: [dep: 'maven.modrinth:BVzZfTc1:vkh5x5qi', file: 'entity_texture_features-7.2.9-26.3-fabric.jar'],
 	nuit                   : [dep: 'maven.modrinth:YBz7DOs8:HWRWbb4u', file: 'nuit-fabric-1.0.0+mc26.3.jar'],
 	nuit_interop           : [dep: 'maven.modrinth:HpdHOPOp:Dda2CG1t', file: 'nuit-interop-fabric-1.0.0+mc26.3.jar'],
-	viafabricplus          : [dep: 'maven.modrinth:rIC2XJV4:SEqOLZ4C', file: 'dev/ViaFabricPlus-5.1.4.jar'],
+	viafabricplus          : [dep: 'maven.modrinth:rIC2XJV4:SEqOLZ4C', file: 'ViaFabricPlus-5.1.4.jar'],
 ]
 // Just that jar, never what its POM lists.
 def addonDep = { String id -> dependencies.create(addons[id].dep) { transitive = false } }
 addons.each { id, a ->
 	a.jar = files(configurations.detachedConfiguration(addonDep(id)))   // resolved when a task reads it
 }
-// ViaFabricPlus is fetched and checked only for `-PwithVia` runs.
-def addonChecks = addons.findAll { id, a -> id != 'viafabricplus' || project.hasProperty('withVia') }
-		.collect { id, a -> [a.jar, file("libs/${a.file}.sha256")] }
+def addonChecks = addons.collect { id, a -> [a.jar, file("libs/${a.file}.sha256")] }
 def verifyAddonJars = tasks.register('verifyAddonJars') {
 	inputs.files(addonChecks.flatten())
 	doLast {
@@ -120,7 +118,8 @@ dependencies {
 		}
 	}
 
-	// VIA: ViaFabricPlus 5.1.4 for runtime testing of the reflective integration. Never shipped; `-PwithVia` runs it.
+	// VIA: ViaFabricPlus 5.1.4, Jello's reflective integration (version selector). Shipped as a separate jar (G1, off by
+	// default in the launcher); dev runClient loads it only with `-PwithVia`.
 	if (project.hasProperty('withVia')) {
 		localRuntime addonDep('viafabricplus')
 	}
@@ -180,7 +179,8 @@ java {
 // Not listed here (still nested): MinecraftAuth and its lenni0451 deps, which Jello's alt manager needs.
 // Fields: id (Fabric mod id, checked against the jar's fabric.mod.json), file (name in build/libs/mods/), version (from the
 // jar), sha256, size, license (SPDX), licenseFile (in the Jello jar under META-INF/licenses/), category, title,
-// description, homepage, defaultOn (what Jello shipped before: loaded), requires (mod ids that must be loaded with it).
+// description, homepage, defaultOn (what Jello shipped before: loaded; `defaultOn: false` for one it never loaded before),
+// requires (mod ids that must be loaded with it).
 def bundledModList = [
 	[id: 'sodium', file: 'sodium-fabric-0.9.4+mc26.3.jar', title: 'Sodium', category: 'performance', license: 'LicenseRef-PolyForm-Shield-1.0.0',
 		licenseFile: 'sodium-PolyForm-Shield-1.0.0.md', description: 'Draws the world much faster', homepage: 'https://modrinth.com/mod/sodium'],
@@ -204,6 +204,10 @@ def bundledModList = [
 	[id: 'nuit_interop', file: 'nuit-interop-fabric-1.0.0+mc26.3.jar', title: 'Nuit Interop', category: 'visuals', license: 'MIT',
 		licenseFile: 'nuit-interop-MIT.txt', description: 'Lets Nuit read OptiFine and MCPatcher sky packs', homepage: 'https://modrinth.com/mod/nuit-interop',
 		requires: ['nuit']],
+	// CR-VIA-1: one jar; it nests ViaVersion, ViaBackwards, ViaAprilFools and ViaLegacy and needs only Fabric API.
+	[id: 'viafabricplus', file: 'ViaFabricPlus-5.1.4.jar', title: 'ViaFabricPlus', category: 'multiplayer', license: 'GPL-3.0-or-later',
+		licenseFile: 'GPL-3.0.txt', description: 'Join servers on other Minecraft versions', homepage: 'https://modrinth.com/mod/viafabricplus',
+		defaultOn: false],
 ]
 def bundledModsDir = layout.buildDirectory.dir('libs/mods')
 def bundledModsFiles = bundledModList.collect { addons[it.id].jar }
@@ -233,7 +237,7 @@ def bundledMods = tasks.register('bundledMods') {
 				throw new GradleException("${mod.file} has mod id '${meta.id}', expected '${mod.id}'")
 			}
 			[id: mod.id, file: mod.file, version: meta.version, sha256: sha, size: dest.length(), license: mod.license, licenseFile: mod.licenseFile,
-				category: mod.category, title: mod.title, description: mod.description, homepage: mod.homepage, defaultOn: true,
+				category: mod.category, title: mod.title, description: mod.description, homepage: mod.homepage, defaultOn: mod.containsKey('defaultOn') ? mod.defaultOn : true,
 				requires: mod.requires ?: []]
 		}
 		new File(out, 'bundled-mods.json').setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(
