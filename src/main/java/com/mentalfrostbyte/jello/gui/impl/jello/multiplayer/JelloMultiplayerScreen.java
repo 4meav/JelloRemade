@@ -14,7 +14,9 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.gui.impl.jello.settings.JelloUiPrefs;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.theme.ColorHelper;
@@ -1386,15 +1388,17 @@ public class JelloMultiplayerScreen extends Screen {
         float ink = offline ? 0.55F : 1.0F;
         GuiUx.text(Fonts.CARD_NAME, x + 107, y + 20, e.cardName, RenderUtil2.applyAlpha(INK, ink));
         int countLeft = x + w - 23 - (e.countText.isEmpty() ? 0 : GuiUx.width(Fonts.COUNT, e.countText) + GuiUx.width(Fonts.BODY, e.countUnit));
+        int chipX = x + 107 + GuiUx.width(Fonts.CARD_NAME, e.cardName) + 16;
         if (e.chip != null) {
-            int chipX = x + 107 + GuiUx.width(Fonts.CARD_NAME, e.cardName) + 16;
             int chipW = GuiUx.width(Fonts.SMALL, e.chip) + 16;
             // The profile chip shows only where it clears the player count (not on a narrow card).
             if (chipX + chipW <= countLeft - 16) {
                 UxRender.round(chipX, y + 27, chipW, 21, 6, CHIP);
                 GuiUx.text(Fonts.SMALL, chipX + 8, y + 29, e.chip, ACCENT);
+                chipX += chipW + 8;
             }
         }
+        this.drawRulesPill(e, chipX, y + 27, countLeft - 16, offline ? 0.55F : 1.0F);
         if (offline) {
             GuiUx.text(Fonts.BODY, x + 107, y + 60, e.cardDetail, RenderUtil2.applyAlpha(UxRender.RED, 0.85F));
         } else {
@@ -1417,6 +1421,49 @@ public class JelloMultiplayerScreen extends Screen {
         int statusW = GuiUx.width(Fonts.BODY, e.statusText);
         GuiUx.text(Fonts.BODY, statusRight - statusW, y + 56, e.statusText, GREY);
         UxRender.circle(statusRight - statusW - 10, y + 66, 4.5F, e.dotColor);
+    }
+
+    /**
+     * Jello Legit: what the server's own rules mean for the modules you have on, as one pill after the name (only for a
+     * server on file, and only where it clears the player count).
+     */
+    private void drawRulesPill(ServerEntry e, int x, int y, int limit, float alpha) {
+        ServerLocks.Summary s = ServerLocks.summary(e.data.ip);
+        if (s == null) {
+            return;
+        }
+        String text;
+        int color;
+        UxIcons icon = null;
+        if (s.server().unchecked()) {
+            text = "Rules not checked";
+            color = GREY;
+        } else if (!s.off().isEmpty()) {
+            text = s.off().size() + " of your mods off here";
+            color = UxRender.RED;
+            icon = UxIcons.LOCK;
+        } else if (s.noList()) {
+            text = "No mod list published";
+            color = GREY;
+        } else if (s.unclear() > 0) {
+            text = s.unclear() + " not covered by its rules";
+            color = UxRender.ORANGE;
+            icon = UxIcons.ALERT;
+        } else {
+            text = "Your mods are allowed";
+            color = UxRender.GREEN;
+        }
+        int pad = 8;
+        int iconW = icon == null ? 0 : 16;
+        int w = GuiUx.width(Fonts.SMALL, text) + 2 * pad + iconW;
+        if (x + w > limit) {
+            return;
+        }
+        UxRender.round(x, y, w, 21, 6, RenderUtil2.applyAlpha(color, 0.12F * alpha));
+        if (icon != null) {
+            icon.draw(x + pad + 6, y + 10.5F, 12, RenderUtil2.applyAlpha(color, alpha));
+        }
+        GuiUx.text(Fonts.SMALL, x + pad + iconW, y + 2, text, RenderUtil2.applyAlpha(color, alpha));
     }
 
     /** The server icon with rounded corners (masked with the background colour), or a placeholder initial. */
@@ -1611,6 +1658,19 @@ public class JelloMultiplayerScreen extends Screen {
         boolean overPack = e.saved && this.mouseX >= this.packX1 && this.mouseX <= this.packX2 && this.mouseY >= cy - 2 && this.mouseY <= cy + 20;
         this.text(lx, cy, e.packLabel, overPack ? ACCENT : INK);
         cy += 28;
+        ServerLocks.Summary rules = ServerLocks.summary(e.data.ip);
+        if (rules != null && !rules.server().unchecked() && !rules.off().isEmpty()) {
+            // Jello Legit: the modules its rules ban, off while there and back on as you leave.
+            String names = String.join(", ", rules.off());
+            String line = "Turns off " + names + " (" + rules.server().name() + "'s rules)";
+            int room = innerW;
+            while (GuiUx.width(Fonts.BODY, line) > room && names.contains(", ")) {
+                names = names.substring(0, names.lastIndexOf(", "));
+                line = "Turns off " + names + " and more (" + rules.server().name() + "'s rules)";
+            }
+            this.text(inner, cy, line, RenderUtil2.applyAlpha(UxRender.RED, 0.9F));
+            cy += 28;
+        }
         if (e.lastPlayedText != null) {
             lx = this.text(inner, cy, "Last played ", INK);
             lx = this.text(lx, cy, e.lastPlayedText, INK);

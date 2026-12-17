@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.configs.ConfigSc
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.PanelGroup;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.groups.SettingGroup;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels.PluginBadge;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels.ServerRuleNote;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.musicplayer.MusicPlayer;
 import com.mentalfrostbyte.jello.module.Module;
@@ -406,5 +407,7 @@ public class ClickGuiScreen extends Screen {
         this.method13234(this.blurOverlay);
         // A plugin module's note (which plugin it comes from), over the panels.
         PluginBadge.draw(partialTicks * Math.max(0.0F, Math.min(1.0F, alphaFactor)));
+        // Jello Legit: why a module is locked or marked on this server.
+        ServerRuleNote.draw(partialTicks * Math.max(0.0F, Math.min(1.0F, alphaFactor)));
     }
 }

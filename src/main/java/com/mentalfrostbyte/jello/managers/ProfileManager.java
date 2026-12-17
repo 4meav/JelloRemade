@@ -51,6 +51,8 @@ public class ProfileManager {
 	public ProfileManager() {
 		this(FabricLoader.getInstance().getGameDir().resolve("sigma5").resolve("profiles"));
 		ProfileAutoSwitch.install();
+		// Jello Legit: modules a server's rules ban are off while there (same join and leave events).
+		com.mentalfrostbyte.jello.network.ServerLocks.install();
 	}
 
 	/** The live profile manager, or null before a mode is picked. */

@@ -308,6 +308,10 @@ public class JelloSettingsScreen extends Screen {
         this.toggle(notifications, "Totem pops", "Show totem pops in the status pill", true, UxStore::pillTotems, UxStore::setPillTotems);
         this.toggle(notifications, "Module toggles", "Show modules turning on and off in the status pill", true, UxStore::pillToggles,
                 UxStore::setPillToggles);
+        if (Client.getInstance().clientMode == com.mentalfrostbyte.jello.util.client.ClientMode.LEGIT) {
+            this.toggle(notifications, "Server rules marks", "Amber dots on modules a server's rules don't mention", true,
+                    com.mentalfrostbyte.jello.network.ServerLocks::marks, com.mentalfrostbyte.jello.network.ServerLocks::setMarks);
+        }
         notifications.rows.add(new Row(Kind.NOTE, "Toasts, chat lines and Do Not Disturb are in the Notifier module.", ""));
 
         Category performance = this.category("Performance", "Speed-up mods that come with Jello. Changes need a restart.");

@@ -128,6 +128,7 @@ import java.nio.file.attribute.FileTime;
  *   <li>{@code screen hub|goto|mine|bsettings|chains|multiplayer|schematics|skins|settings|classicalt|nowplaying|
  *       emptystate|stats|screenshots|quickplay|wardrobe|emotes|placeholder}: a screen no other command opens</li>
  *   <li>{@code servers demo|clear}: the saved server list, three made-up loopback servers or none</li>
+ *   <li>{@code rules <address>|off}: Jello Legit as if on that server (its rules lock modules, the toast shows), no connection</li>
  *   <li>{@code fixture shots|schematics|skins}: made-up screenshots, schematic files and library skins</li>
  *   <li>{@code player demo|off}: Now Playing's stand-in player (a queue of songs, no stream)</li>
  * </ul>
@@ -156,6 +157,7 @@ final class PortCommands {
             }
             case "screen" -> SigmaScreenHost.open(screen(arg));
             case "servers" -> servers(arg.equals("demo"));
+            case "rules" -> com.mentalfrostbyte.jello.network.ServerLocks.devJoin(arg.equals("off") ? null : arg);
             case "fixture" -> fixture(arg);
             case "esp" -> esp(arg.split("\\s+"));
             case "player" -> NowPlayingSource.install(arg.equals("demo") ? new DemoMusicSource() : null);

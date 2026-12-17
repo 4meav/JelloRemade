@@ -11,11 +11,13 @@ import com.mentalfrostbyte.jello.network.NetModels.SharedWaypoint;
 import com.mentalfrostbyte.jello.network.NetModels.UserRef;
 import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
+import com.mentalfrostbyte.jello.network.ServerRules;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.layout.Ui6Rect;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Icon;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Screen;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toast;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Toasts;
@@ -27,11 +29,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -133,6 +139,55 @@ public final class Toasts {
                 .action("Not now", false, () -> LegitServers.set(address, false, LegitServers.How.NOT_NOW));
         hint(toast, "to answer");
         show("legit:" + LegitServers.host(address), toast);
+    }
+
+    /**
+     * Jello Legit, the first time on a server with rules on file (again only when the file changes): which of your modules
+     * are off here, or how many its rules don't cover, or that it publishes no mod list or was not checked. A server that
+     * may judge the whole client says so too.
+     */
+    public static void serverRules(ServerRules.Server server, List<String> off, int unclear, boolean noList) {
+        String title;
+        String body;
+        if (server.unchecked()) {
+            title = server.name() + "'s rules were not checked";
+            body = "Jello has not read its rules on client mods, so nothing is turned off. Play at your own risk.";
+        } else if (!off.isEmpty()) {
+            title = (off.size() == 1 ? off.get(0) + " is" : off.size() + " mods are") + " off until you leave";
+            // Two lines at most: the first three names, then a count (the ClickGUI shows them all).
+            String names = off.size() > 4 ? String.join(", ", off.subList(0, 3)) + " and " + (off.size() - 3) + " more"
+                    : off.size() == 1 ? off.get(0) : String.join(", ", off.subList(0, off.size() - 1)) + " and " + off.get(off.size() - 1);
+            body = server.name() + "'s rules don't allow " + names + ".";
+        } else if (noList) {
+            title = server.name() + " publishes no mod list";
+            body = "Only a ban on unfair advantages. Your mods stay on, at your own risk.";
+        } else if (unclear > 0) {
+            title = unclear == 1 ? "1 mod not covered by its rules" : unclear + " mods not covered by its rules";
+            body = server.name() + "'s rules don't mention them. They stay on, marked in the ClickGUI.";
+        } else {
+            title = "Your mods are allowed on " + server.name();
+            body = "Its rules allow every module you have on.";
+        }
+        Ui6Toast toast = new Ui6Toast(title)
+                .kicker("JELLO LEGIT · " + server.hosts().get(0).toUpperCase(Locale.ROOT))
+                .body(body)
+                .icon(off.isEmpty() ? Ui6Icon.BELL : Ui6Icon.LOCK)
+                .seconds(server.wholeClient() != null || !off.isEmpty() ? 12.0F : 8.0F);
+        if (!server.sources().isEmpty()) {
+            String url = server.sources().get(0).url();
+            toast.action("Rules page", false, () -> Blaze3D.openUri(URI.create(url)));
+        }
+        toast.action("OK", true, () -> { });
+        show("rules:" + server.id(), toast);
+        if (server.wholeClient() != null) {
+            // Its own card: the server may judge the whole jar, not only the modules that are on.
+            show("rules-whole:" + server.id(), new Ui6Toast(server.name() + " may judge the whole client")
+                    .kicker("JELLO LEGIT · " + server.hosts().get(0).toUpperCase(Locale.ROOT))
+                    .body(server.wholeClient())
+                    .icon(Ui6Icon.FLAG)
+                    .seconds(12.0F)
+                    .action("OK", true, () -> { }));
+        }
     }
 
     public static void notice(String text) {
