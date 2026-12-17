@@ -193,6 +193,15 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.ChorusControl());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.PotionSaver());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.EndermanLook());
+			// Jello Legit visuals (lane j6-legit-visuals): combat feedback and world overlays. Crosshair (above) got the
+			// attack indicator looks. Also in Jello Legit.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.LowHealth());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.HitMarkers());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.DamageDirection());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.HeightLimit());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.UhcOverlay());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.LootBeams());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.SpeechBubbles());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -523,6 +532,15 @@ public final class ModuleRegistry {
 		// Damage numbers and Mace HUD (lane HUD-TRIO)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.DamageNumbers());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MaceHud());
+		// Jello Legit visuals (lane j6-legit-visuals): combat feedback and world overlays. Crosshair (above) got the
+		// attack indicator looks. Also in Jello Legit.
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.LowHealth());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.HitMarkers());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.DamageDirection());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.HeightLimit());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.UhcOverlay());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.LootBeams());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.SpeechBubbles());
 
 		return modules;
 	}

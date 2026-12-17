@@ -1,0 +1,99 @@
+# Legit visuals build check B: UHC overlay, loot beams, height limit (Custom y 72)
+mode legit
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /difficulty normal
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule advance_time false
+cmd /gamerule show_advancement_messages false
+cmd /tp @s -1649.5 63 838.5 100 22
+sleep-real 8000
+frames 30
+
+cmd /gamemode survival
+cmd /clear @s
+cmd /attribute @s minecraft:knockback_resistance base set 1
+cmd /item replace entity @s hotbar.0 with minecraft:blue_wool 64
+cmd /item replace entity @s hotbar.3 with minecraft:diamond_sword
+cmd /fill -1665 63 829 -1647 70 848 minecraft:air
+cmd /fill -1665 62 829 -1647 62 848 minecraft:grass_block
+cmd /fill -1665 57 829 -1647 61 848 minecraft:dirt replace minecraft:air
+sleep-real 2500
+
+# UHC overlay
+enable UHC Overlay
+cmd /tp @s -1649.5 63 838.5 100 22
+clear-chat
+cmd /summon minecraft:item -1652.83 63.00 838.93 {Item:{id:"minecraft:gold_ingot",count:8},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1652.38 63.00 837.59 {Item:{id:"minecraft:golden_apple",count:3},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1653.67 63.00 837.97 {Item:{id:"minecraft:player_head",count:1},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1653.82 63.00 836.52 {Item:{id:"minecraft:player_head",count:1,components:{custom_name:{text:"Golden Head",color:"gold",italic:false}}},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1652.82 63.00 836.59 {Item:{id:"minecraft:gold_nugget",count:5},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1653.77 63.00 839.68 {Item:{id:"minecraft:cobblestone",count:24},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1651.78 63.00 836.47 {Item:{id:"minecraft:arrow",count:12},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1654.57 63.00 837.30 {Item:{id:"minecraft:iron_sword",count:1},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+sleep-real 1500
+run 400
+frames 3
+capture vb-uhc-j6
+ui6 style 5
+frames 3
+capture vb-uhc-j5
+ui6 style 6
+disable UHC Overlay
+frames 3
+capture vb-uhc-off
+cmd /kill @e[type=minecraft:item]
+
+# loot beams at sunset
+enable Loot Beams
+cmd /time set 12350
+cmd /tp @s -1649.5 63 838.5 100 8
+cmd /summon minecraft:item -1654.81 63.00 839.80 {Item:{id:"minecraft:diamond",count:3},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1656.61 63.00 835.62 {Item:{id:"minecraft:diamond_sword",count:1,components:{enchantments:{"minecraft:sharpness":5}}},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1659.03 63.00 837.84 {Item:{id:"minecraft:totem_of_undying",count:1},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1655.02 63.00 834.08 {Item:{id:"minecraft:enchanted_golden_apple",count:1},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1660.41 63.00 834.14 {Item:{id:"minecraft:netherite_ingot",count:1},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1653.43 63.00 836.59 {Item:{id:"minecraft:ender_pearl",count:4},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1662.82 63.00 839.20 {Item:{id:"minecraft:golden_apple",count:2},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1661.45 63.00 835.99 {Item:{id:"minecraft:diamond_chestplate",count:1,components:{enchantments:{"minecraft:protection":4}}},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1658.03 63.00 839.64 {Item:{id:"minecraft:arrow",count:9},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+clear-chat
+sleep-real 1500
+run 400
+frames 3
+capture vb-loot-j6
+ui6 style 5
+frames 3
+capture vb-loot-j5
+ui6 style 6
+disable Loot Beams
+cmd /kill @e[type=minecraft:item]
+cmd /time set 6000
+
+# height limit: Custom y 72, bridging out from a pillar at y 67
+enable Height Limit
+setting Height Limit|Limit|Custom y
+setting Height Limit|Custom y|72
+cmd /fill -1656 63 832 -1648 72 840 minecraft:air
+cmd /fill -1650 60 838 -1650 67 838 minecraft:blue_wool
+cmd /fill -1655 67 838 -1651 67 838 minecraft:blue_wool
+cmd /fill -1655 60 834 -1655 71 834 minecraft:blue_wool
+cmd /tp @s -1649.5 68 838.5 100 -8
+clear-chat
+sleep-real 2500
+run 600
+frames 3
+capture vb-height-j6
+ui6 style 5
+frames 3
+capture vb-height-j5
+ui6 style 6
+setting Height Limit|Look|Plane
+frames 3
+capture vb-height-plane-j6
+frames 2
+quit

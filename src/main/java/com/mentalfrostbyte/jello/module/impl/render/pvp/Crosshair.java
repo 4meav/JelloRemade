@@ -1,18 +1,34 @@
 package com.mentalfrostbyte.jello.module.impl.render.pvp;
 
+import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
+import com.mentalfrostbyte.jello.gui.host.SigmaClock;
+import com.mentalfrostbyte.jello.hud.combat.CombatDraw;
+import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
+import com.mentalfrostbyte.jello.module.impl.render.legit.HitMarkers;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.level.GameType;
 import org.jspecify.annotations.Nullable;
+import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
  * Crosshair (PvP visuals, cosmetic only): a custom crosshair in the HUD layer, drawn with plain GUI fills at the
  * moment vanilla would draw its own ({@code mixin.pvpvisuals.PvpHudMixin}). Styles: Cross (four arms), Dot, Circle,
- * Cross + Dot. "Dynamic" opens the gap while you move. The attack indicator stays vanilla's.
+ * Cross + Dot. "Dynamic" opens the gap while you move.
+ * <p>Attack indicator (Jello Legit visuals): "Indicator" replaces vanilla's crosshair attack indicator (the small sword
+ * bar under the crosshair) with a ring around the crosshair, a bar or a dot that fills as your weapon charges, or hides
+ * it. It is drawn in the HUD layer in UI 6, in "Indicator colour" over a light track with round ends in Jello 6 and
+ * a dark track with square ends in Jello 5; "Ready flash" rings once when the charge is full. While a Hit Markers mark
+ * is on screen the indicator waits, as the mark sits where the ring is. Only where vanilla would draw its crosshair indicator: with vanilla's option on Hotbar
+ * or Off nothing changes ({@code mixin.pvpvisuals.PvpHudMixin}).
  */
 public class Crosshair extends Module {
     /** The module while it is on, for the HUD mixin. */
@@ -27,8 +43,15 @@ public class Crosshair extends Module {
     private final BooleanSetting hideVanilla;
     private final BooleanSetting dynamic;
     private final NumberSetting<Float> spread;
+    private final ModeSetting indicator;
+    private final ColorSetting indicatorColor;
+    private final ModeSetting indicatorShow;
+    private final BooleanSetting readyFlash;
 
     private float dynamicGap;
+    /** The charge seen last frame, and when it last reached full: for the ready flash. */
+    private float lastCharge = 1.0F;
+    private long readyAt;
 
     public Crosshair() {
         super(ModuleCategory.RENDER, "Crosshair", "Draws a custom crosshair");
@@ -41,6 +64,16 @@ public class Crosshair extends Module {
         this.registerSetting(this.hideVanilla = new BooleanSetting("Hide Vanilla", "Hides the vanilla crosshair", true));
         this.registerSetting(this.dynamic = new BooleanSetting("Dynamic", "The gap grows while you move", false));
         this.registerSetting(this.spread = new NumberSetting<Float>("Spread", "How far the gap grows when moving", 1.0F, 0.2F, 3.0F, 0.1F));
+        this.registerSetting(this.indicator = new ModeSetting("Indicator", "The attack indicator's look", "Ring", "Vanilla", "Ring", "Bar", "Dot", "Hidden"));
+        this.registerSetting(this.indicatorColor = new ColorSetting("Indicator colour", "The attack indicator's fill", 0xFF3D99F6));
+        this.registerSetting(this.indicatorShow = new ModeSetting("Show", "When the attack indicator shows", "While charging", "While charging", "Always"));
+        this.registerSetting(this.readyFlash = new BooleanSetting("Ready flash", "A short flash when the attack is fully charged", true));
+    }
+
+    /** For the HUD mixin: whether vanilla's crosshair attack indicator gives way to this module's. */
+    public static boolean replacesIndicator() {
+        Crosshair module = active;
+        return module != null && module.isEnabled() && !module.indicator.getCurrentValue().equals("Vanilla");
     }
 
     @Override
@@ -154,6 +187,85 @@ public class Crosshair extends Module {
             } else if (xo > 0) {
                 g.fill(cx - xo, cy + dy, cx + xo, cy + dy + 1, color);
             }
+        }
+    }
+
+    @EventTarget
+    public void onRender2D(EventRender2DCustom event) {
+        String look = this.indicator.getCurrentValue();
+        if (look.equals("Vanilla") || look.equals("Hidden") || mc.player == null || mc.gameMode == null
+                || mc.options.attackIndicator().get() != AttackIndicatorStatus.CROSSHAIR || !mc.options.getCameraType().isFirstPerson()
+                || mc.gameMode.getPlayerMode() == GameType.SPECTATOR) {
+            return;
+        }
+        float charge = Math.min(1.0F, mc.player.getAttackStrengthScale(0.0F));
+        long now = SigmaClock.millis();
+        if (charge >= 1.0F && this.lastCharge < 1.0F) {
+            this.readyAt = now;
+        }
+        this.lastCharge = charge;
+        boolean flash = this.readyFlash.getCurrentValue() && now - this.readyAt < 250L;
+        boolean always = this.indicatorShow.getCurrentValue().equals("Always");
+        // a hit mark sits where the ring is: the ring waits for it
+        if (charge >= 1.0F && !always && !flash || HitMarkers.showing()) {
+            return;
+        }
+        HudUx.frame(() -> {
+            Ui6Canvas c = HudUx.canvas();
+            float cx = c.rootWidth() / 2.0F;
+            float cy = c.rootHeight() / 2.0F;
+            if (flash) {
+                float fade = 1.0F - (now - this.readyAt) / 250.0F;
+                this.flash(cx, cy, fade);
+            } else {
+                this.indicator(c, look, cx, cy, charge);
+            }
+        });
+    }
+
+    /** The charge as a ring, bar or dot, in window pixels around the crosshair. */
+    private void indicator(Ui6Canvas c, String look, float cx, float cy, float charge) {
+        boolean six = HudLook.six();
+        int fill = this.indicatorColor.getCurrentValue() | 0xFF000000;
+        int track = six ? 0x47FFFFFF : 0x73010101;
+        switch (look) {
+            case "Ring" -> {
+                float width = six ? 2.6F : 2.0F;
+                HudUx.arc(cx, cy, 14.0F, width, 0.0F, 360.0F, track);
+                if (charge > 0.0F) {
+                    HudUx.arc(cx, cy, 14.0F, width, 0.0F, 360.0F * charge, fill);
+                }
+            }
+            case "Bar" -> {
+                float w = 26.0F;
+                float h = 3.0F;
+                float top = cy + 14.0F;
+                float radius = six ? 1.5F : 0.0F;
+                c.roundRect(cx - w / 2.0F, top, w, h, radius, track);
+                if (charge > 0.0F) {
+                    c.roundRect(cx - w / 2.0F, top, Math.max(radius * 2.0F, w * charge), h, radius, fill);
+                }
+            }
+            case "Dot" -> {
+                float r = 5.5F;
+                float y = cy + 17.0F;
+                c.circle(cx, y, r, track);
+                if (charge > 0.0F) {
+                    HudUx.sector(cx, y, 0.0F, r, 0.0F, 360.0F * charge, 1.0F, fill);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** The full ring: a glow and a white ring in Jello 6, a plain white ring in Jello 5. */
+    private void flash(float cx, float cy, float fade) {
+        if (HudLook.six()) {
+            HudUx.arc(cx, cy, 14.0F, 5.0F, 0.0F, 360.0F, HudUx.alpha(this.indicatorColor.getCurrentValue() | 0xFF000000, 0.55F * fade));
+            HudUx.arc(cx, cy, 14.0F, 2.6F, 0.0F, 360.0F, CombatDraw.alpha(0xFFFFFF, fade));
+        } else {
+            HudUx.arc(cx, cy, 14.0F, 2.4F, 0.0F, 360.0F, CombatDraw.alpha(0xFEFEFE, fade));
         }
     }
 
