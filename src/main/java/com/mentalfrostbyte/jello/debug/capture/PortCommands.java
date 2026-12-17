@@ -158,6 +158,9 @@ final class PortCommands {
             case "screen" -> SigmaScreenHost.open(screen(arg));
             case "servers" -> servers(arg.equals("demo"));
             case "rules" -> com.mentalfrostbyte.jello.network.ServerLocks.devJoin(arg.equals("off") ? null : arg);
+            case "serverrules" -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(
+                    new com.mentalfrostbyte.jello.network.ui.ServerRulesScreen(arg.isBlank() ? null : arg,
+                            net.minecraft.client.Minecraft.getInstance().gui.screen()));
             case "fixture" -> fixture(arg);
             case "esp" -> esp(arg.split("\\s+"));
             case "player" -> NowPlayingSource.install(arg.equals("demo") ? new DemoMusicSource() : null);
