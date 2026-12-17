@@ -3,9 +3,11 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::error::{Error, IoContext, Result};
 use crate::paths::Paths;
+use crate::plugins::{self, PluginApi, PluginMeta};
 use crate::profile::Profile;
 
 /// A mod that ships inside Jello, as listed under "Built into Jello" on the Mods screen.
@@ -49,6 +51,12 @@ pub struct UserMod {
     pub name: String,
     pub version: Option<String>,
     pub size_bytes: u64,
+    pub description: Option<String>,
+    pub authors: Vec<String>,
+    /// Set when the jar is a Jello plugin (`entrypoints.jello`).
+    pub plugin: Option<PluginMeta>,
+    /// Jello's own jar: the plugin APIs it runs (`custom."jello:pluginApi"`).
+    pub plugin_api: Option<PluginApi>,
 }
 
 #[derive(Debug)]
@@ -63,6 +71,11 @@ struct FabricModJson {
     id: Option<String>,
     name: Option<String>,
     version: Option<String>,
+    description: Option<String>,
+    /// Strings or `{"name": ...}` objects.
+    authors: Option<Vec<Value>>,
+    entrypoints: Option<Value>,
+    custom: Option<Value>,
 }
 
 const DISABLED_SUFFIX: &str = ".disabled";
@@ -170,27 +183,38 @@ fn read_user_mod(path: PathBuf, file_name: String, enabled: bool) -> UserMod {
         .trim_end_matches(DISABLED_SUFFIX)
         .trim_end_matches(".jar")
         .to_string();
-    let (id, name, version) = match meta {
-        Some(m) => {
-            let id = m.id.filter(|s| !s.trim().is_empty());
-            let name = m
-                .name
-                .filter(|s| !s.trim().is_empty())
-                .or_else(|| id.clone())
-                .unwrap_or_else(|| stem.clone());
-            (id, name, m.version.filter(|s| !s.trim().is_empty()))
-        }
-        None => (None, stem, None),
-    };
-    UserMod {
+    let mut m = UserMod {
         file_name,
         path,
         enabled,
-        id,
-        name,
-        version,
+        id: None,
+        name: stem,
+        version: None,
         size_bytes,
+        description: None,
+        authors: Vec::new(),
+        plugin: None,
+        plugin_api: None,
+    };
+    if let Some(j) = meta {
+        let some = |s: Option<String>| s.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        m.id = some(j.id);
+        if let Some(n) = some(j.name).or_else(|| m.id.clone()) {
+            m.name = n;
+        }
+        m.version = some(j.version);
+        m.description = some(j.description);
+        m.authors = j
+            .authors
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|a| a.as_str().or_else(|| a.get("name").and_then(Value::as_str)))
+            .map(str::to_string)
+            .collect();
+        m.plugin = plugins::plugin_meta(j.entrypoints.as_ref(), j.custom.as_ref());
+        m.plugin_api = plugins::plugin_api(j.custom.as_ref());
     }
+    m
 }
 
 /// `fabric.mod.json` from inside the jar; `None` if it is not a jar, has none, or has
