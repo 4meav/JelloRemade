@@ -17,7 +17,9 @@
 //!   deletes everything. Installing: only on "Restart to update" or when the user quits (see `selfupdate.rs`).
 //! - **Client**: when Play is pressed, the jar and the add-ons the profile has switched on are fetched, checked
 //!   and swapped into its mods folder, never while the game has them open. An add-on that can't be fetched or
-//!   doesn't match is left out and the game starts without it.
+//!   doesn't match is left out and the game starts without it. The Java libraries the add-on list names
+//!   (MinecraftAuth, for Microsoft login) come from Maven Central into the shared `game/libraries` and go on the
+//!   game's classpath (`jello_game::LIBRARY_RECORD`); one that can't be fetched is left out the same way.
 //!
 //! Snapshots and `JELLO_FAKE_UPDATE` use [`FakeSource`] and never touch the network.
 use jello_core::UpdateChannel;
@@ -188,12 +190,39 @@ pub struct Addon {
     pub switch: Option<String>,
 }
 
+/// One Java library in `compatible-mods.json` that the client needs on the game's classpath (MinecraftAuth, for
+/// Microsoft login). A plain library, not a mod: Play puts it under `game/libraries`, with Mojang's and Fabric's.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Library {
+    /// Its Maven name, `group:artifact:version`.
+    pub name: String,
+    /// Maven Central, at the path `name` gives.
+    pub url: String,
+    pub sha256: String,
+    pub size: u64,
+    #[serde(default)]
+    pub license: Option<String>,
+    /// The project's page, for credits.
+    #[serde(default)]
+    pub page: Option<String>,
+}
+
+impl Library {
+    /// The artifact ("MinecraftAuth"), for the line that says it was left out.
+    pub fn title(&self) -> &str {
+        self.name.split(':').nth(1).unwrap_or(&self.name)
+    }
+}
+
 /// `compatible-mods.json` of a client release.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AddonList {
     pub schema: String,
     pub minecraft: String,
     pub mods: Vec<Addon>,
+    /// Not in lists made before the client stopped nesting its libraries: then there are none.
+    #[serde(default)]
+    pub libraries: Vec<Library>,
 }
 
 impl AddonList {
@@ -207,6 +236,11 @@ impl AddonList {
         for a in &l.mods {
             if a.id.is_empty() || !jar_name(&a.file) || !is_sha256(&a.sha256) || !allowed_addon_url(&a.url, local) {
                 return Err(UpdateError::BadData(format!("The add-on list names {} in a way Jello won't accept.", a.id)));
+            }
+        }
+        for b in &l.libraries {
+            if !is_sha256(&b.sha256) || !allowed_library_url(&b.name, &b.url, local) {
+                return Err(UpdateError::BadData(format!("The add-on list names the library {} in a way Jello won't accept.", b.name)));
             }
         }
         Ok(l)
@@ -490,6 +524,18 @@ fn allowed_addon_url(url: &str, local: Option<&str>) -> bool {
     !rest.is_empty() && !rest.contains("..") && !rest.contains(['@', '\\', '?', '#', ' ']) && !rest.to_ascii_lowercase().contains("%2e")
 }
 
+/// Where the client's Java libraries come from.
+const MAVEN_CENTRAL: &str = "https://repo1.maven.org/maven2/";
+
+/// Where a library may be downloaded from: Maven Central, at exactly the path of its Maven name (plain parts only,
+/// see `jello_game::library_path`), so a list can't put a file anywhere but that library's own place under
+/// `game/libraries`. The loopback test server serves the same paths under `/maven2/`.
+fn allowed_library_url(name: &str, url: &str, local: Option<&str>) -> bool {
+    let Some(path) = jello_game::library_path(name) else { return false };
+    let rest = url.strip_prefix(MAVEN_CENTRAL).or_else(|| local.and_then(|l| url.strip_prefix(l.trim_end_matches('/'))?.strip_prefix("/maven2/")));
+    rest == Some(path.as_str())
+}
+
 /// The host of an address, for messages ("cdn.modrinth.com").
 fn host_of(url: &str) -> &str {
     url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or(url)
@@ -760,7 +806,9 @@ impl UpdateSource for GithubReleases {
 
     fn fetch<'a>(&'a self, asset: &'a Asset, sha256: &'a str, dest: &'a Path, progress: Progress<'a>) -> BoxFuture<'a, Result<(), UpdateError>> {
         Box::pin(async move {
-            if !allowed_url(&asset.url, self.local.as_deref()) && !allowed_addon_url(&asset.url, self.local.as_deref()) {
+            // a library's asset is named by its Maven name
+            let local = self.local.as_deref();
+            if !allowed_url(&asset.url, local) && !allowed_addon_url(&asset.url, local) && !allowed_library_url(&asset.name, &asset.url, local) {
                 return Err(UpdateError::BadData("The download address was not one Jello trusts.".into()));
             }
             if already_there(dest, sha256).await {
@@ -913,6 +961,7 @@ impl FakeSource {
                     page: None,
                     switch: Some("sodium".into()),
                 }],
+                libraries: Vec::new(),
             }),
             assets: vec![jar],
         }
@@ -1050,6 +1099,29 @@ pub fn plan_client(files: &[ClientFile], addons_known: bool, mods: &Path, enable
         }
     }
     plan
+}
+
+/// The libraries of `list` that are missing under `libs` (`game/libraries`) or differ from the list.
+pub fn missing_libraries(list: &[Library], libs: &Path) -> Vec<Library> {
+    list.iter()
+        .filter(|l| {
+            let Some(rel) = jello_game::library_path(&l.name) else { return false };
+            let p = libs.join(rel);
+            !(std::fs::metadata(&p).is_ok_and(|m| m.len() == l.size) && file_sha256(&p).is_ok_and(|h| h == l.sha256))
+        })
+        .cloned()
+        .collect()
+}
+
+/// Record in `mods` the libraries of `list` that are in place (all but `left_out`): the game is started with them on
+/// its classpath (`jello_game::LIBRARY_RECORD`).
+fn record_libraries(mods: &Path, list: &[Library], left_out: &[String]) {
+    let names: Vec<String> = list.iter().map(|l| l.name.clone()).filter(|n| !left_out.contains(n) && jello_game::library_path(n).is_some()).collect();
+    if jello_game::read_library_record(mods) != names
+        && let Err(e) = jello_game::write_library_record(mods, &names)
+    {
+        eprintln!("update: could not record the client's libraries in {}: {e}", mods.display());
+    }
 }
 
 /// Is a file held open by another program (the game has its jars open while it runs)?
@@ -1644,10 +1716,11 @@ impl UpdateState {
     }
 
     /// Press Play: put the newest client release this launcher can install, and the add-ons the profile has
-    /// switched on, in `mods` first. The first Play of a session looks at the client releases unless a check did
-    /// already; offline it uses the release found before. Returns false when there is nothing to do (no client
-    /// release known, or one for another Minecraft version), so the game starts straight away.
-    pub fn start_client(&mut self, mc_version: &str, mods: PathBuf, enabled: Vec<String>, chan: UpdateChannel) -> bool {
+    /// switched on, in `mods` first, and the release's libraries in `libs` (the shared `game/libraries`). The first
+    /// Play of a session looks at the client releases unless a check did already; offline it uses the release found
+    /// before. Returns false when there is nothing to do (no client release known, or one for another Minecraft
+    /// version), so the game starts straight away.
+    pub fn start_client(&mut self, mc_version: &str, mods: PathBuf, libs: PathBuf, enabled: Vec<String>, chan: UpdateChannel) -> bool {
         if self.client.is_some() {
             return false;
         }
@@ -1714,15 +1787,25 @@ impl UpdateState {
                 let cache = dir.join(&release.version);
                 let files = release.files();
                 let known_addons = release.addons.is_some();
-                let mo = mods.clone();
-                let mut plan = tokio::task::spawn_blocking(move || plan_client(&files, known_addons, &mo, &|k| enabled.iter().any(|e| e == k))).await.map_err(|e| e.to_string())?;
-                if plan.is_empty() {
+                // `None`: the add-on list could not be read, so the libraries recorded last stay as they are
+                let libraries = release.addons.as_ref().map(|l| l.libraries.clone());
+                let (mo, lb, ls) = (mods.clone(), libs.clone(), libraries.clone());
+                let (mut plan, fetch_libs) = tokio::task::spawn_blocking(move || {
+                    let plan = plan_client(&files, known_addons, &mo, &|k| enabled.iter().any(|e| e == k));
+                    (plan, ls.map(|l| missing_libraries(&l, &lb)).unwrap_or_default())
+                })
+                .await
+                .map_err(|e| e.to_string())?;
+                if plan.is_empty() && fetch_libs.is_empty() {
                     if installed_client(&mods).as_deref() != Some(release.version.as_str()) {
                         let _ = write_record(&mods, &plan.record, &release.version);
                     }
+                    if let Some(l) = &libraries {
+                        record_libraries(&mods, l, &[]);
+                    }
                     return Ok(ClientDone::default());
                 }
-                let total: u64 = plan.install.iter().map(|f| f.size).sum();
+                let total: u64 = plan.install.iter().map(|f| f.size).sum::<u64>() + fetch_libs.iter().map(|l| l.size).sum::<u64>();
                 send(CEv::Phase(ClientPhase::Downloading { done: 0, total }));
                 let mut base = 0u64;
                 let mut got = Vec::new();
@@ -1758,9 +1841,36 @@ impl UpdateState {
                     }
                     base += f.size;
                 }
+                // the libraries, from Maven Central into the shared libraries folder; like an add-on, one that can't
+                // be fetched is left out (the game starts, without Microsoft login)
+                let mut left_out = Vec::new();
+                for l in fetch_libs {
+                    let Some(rel) = jello_game::library_path(&l.name) else { continue };
+                    let asset = Asset { name: l.name.clone(), url: l.url.clone(), size: l.size, sha256: Some(l.sha256.clone()) };
+                    let (t, w) = (tx.clone(), waker.clone());
+                    let progress = move |d: u64| {
+                        let _ = t.send(CEv::Phase(ClientPhase::Downloading { done: base + d, total }));
+                        if let Some(w) = &w {
+                            w.wake();
+                        }
+                    };
+                    if let Err(e) = src.fetch(&asset, &l.sha256, &libs.join(rel), &progress).await {
+                        eprintln!("update: library {} left out: {e:?}", l.name);
+                        skipped.push((l.title().to_string(), addon_why(&e, &l.url)));
+                        left_out.push(l.name.clone());
+                    }
+                    base += l.size;
+                }
+                // the game gets the libraries that are in place, once its client files are
+                let record_libs = || {
+                    if let Some(l) = &libraries {
+                        record_libraries(&mods, l, &left_out);
+                    }
+                };
                 plan.install = got;
                 if plan.is_empty() {
                     let _ = write_record(&mods, &plan.record, &release.version);
+                    record_libs();
                     return Ok(ClientDone { changed: false, skipped });
                 }
                 // never while the game has the files open
@@ -1782,6 +1892,7 @@ impl UpdateState {
                 send(CEv::Phase(ClientPhase::Swapping));
                 let (p, c, mo, v) = (plan.clone(), cache.clone(), mods.clone(), release.version.clone());
                 tokio::task::spawn_blocking(move || swap_client(&p, &c, &mo, &v)).await.map_err(|e| e.to_string())?.map_err(|e| format!("Could not put the new files in place ({e})."))?;
+                record_libs();
                 eprintln!("update: Jello client {} files updated in {}", release.version, mods.display());
                 Ok::<ClientDone, String>(ClientDone { changed: true, skipped })
             }
@@ -1966,7 +2077,7 @@ mod tests {
                 client: vec![file(&format!("jello-{version}.jar"), "jello.jar", None, jar)],
                 addons: None,
             },
-            addons: addons.map(|mods| AddonList { schema: "jello-addons/1".into(), minecraft: "26.3".into(), mods }),
+            addons: addons.map(|mods| AddonList { schema: "jello-addons/1".into(), minecraft: "26.3".into(), mods, libraries: Vec::new() }),
             assets: Vec::new(),
         }
     }
@@ -2072,6 +2183,112 @@ mod tests {
         assert!(AddonList::parse(list("sodium.jar", "https://example.com/sodium.jar").as_bytes(), None).is_err());
         assert!(AddonList::parse(list("../sodium.jar", "https://cdn.modrinth.com/data/a/b/sodium.jar").as_bytes(), None).is_err());
         assert!(AddonList::parse(list("sodium.exe", "https://cdn.modrinth.com/data/a/b/sodium.exe").as_bytes(), None).is_err());
+    }
+
+    fn library(name: &str, bytes: &[u8]) -> Library {
+        let url = format!("{MAVEN_CENTRAL}{}", jello_game::library_path(name).unwrap());
+        Library { name: name.into(), url, sha256: sha_of(bytes), size: bytes.len() as u64, license: Some("MIT".into()), page: None }
+    }
+
+    #[test]
+    fn libraries_come_only_from_maven_central_at_their_own_path() {
+        let auth = "net.raphimc:MinecraftAuth:5.0.2";
+        assert!(allowed_library_url(auth, "https://repo1.maven.org/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar", None));
+        assert!(allowed_library_url("net.lenni0451.commons:httpclient:1.9.2", "https://repo1.maven.org/maven2/net/lenni0451/commons/httpclient/1.9.2/httpclient-1.9.2.jar", None));
+        for bad in [
+            // another library's path, or another version's
+            "https://repo1.maven.org/maven2/net/raphimc/MinecraftAuth/5.0.1/MinecraftAuth-5.0.1.jar",
+            "https://repo1.maven.org/maven2/net/lenni0451/commons/gson/1.9.2/gson-1.9.2.jar",
+            "https://repo1.maven.org/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar?x=1",
+            "https://repo1.maven.org/maven2/net/raphimc/MinecraftAuth/5.0.2/../5.0.2/MinecraftAuth-5.0.2.jar",
+            "http://repo1.maven.org/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar",
+            "https://repo1.maven.org.evil.example/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar",
+            "https://repo.maven.apache.org/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar",
+            "https://cdn.modrinth.com/data/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar",
+        ] {
+            assert!(!allowed_library_url(auth, bad, None), "{bad}");
+        }
+        // a name that isn't a plain Maven name is never fetched, wherever it points
+        for name in ["..:x:1", "a:b:c:natives-windows", "a:b:c@zip", "a/b:c:1"] {
+            assert!(!allowed_library_url(name, "https://repo1.maven.org/maven2/a/b/c/b-c.jar", None), "{name}");
+        }
+        // the loopback test server, under /maven2/
+        let local = Some("http://127.0.0.1:18765");
+        assert!(allowed_library_url(auth, "http://127.0.0.1:18765/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar", local));
+        assert!(!allowed_library_url(auth, "http://127.0.0.1:18765/addons/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar", local));
+        // Jello's own files and the add-ons don't come from Maven Central
+        assert!(!allowed_url("https://repo1.maven.org/maven2/x.jar", None) && !allowed_addon_url("https://repo1.maven.org/maven2/x.jar", None));
+        assert_eq!(library(auth, b"x").title(), "MinecraftAuth");
+    }
+
+    #[test]
+    fn the_add_on_list_may_name_libraries() {
+        let h = "c".repeat(64);
+        let base = r#"{"schema":"jello-addons/1","minecraft":"26.3","mods":[]}"#;
+        // a list from before libraries: none, and an older launcher reads a list with them
+        assert!(AddonList::parse(base.as_bytes(), None).unwrap().libraries.is_empty());
+        let with = |name: &str, url: &str| base.replace("\"mods\":[]", &format!(r#""mods":[],"libraries":[{{"name":"{name}","url":"{url}","sha256":"{h}","size":175855,"license":"LGPL-3.0","page":"https://github.com/RaphiMC/MinecraftAuth"}}]"#));
+        let ok = AddonList::parse(with("net.raphimc:MinecraftAuth:5.0.2", "https://repo1.maven.org/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar").as_bytes(), None).unwrap();
+        assert_eq!(ok.libraries[0].size, 175855);
+        assert_eq!(ok.libraries[0].license.as_deref(), Some("LGPL-3.0"));
+        assert!(AddonList::parse(with("net.raphimc:MinecraftAuth:5.0.2", "https://example.com/MinecraftAuth-5.0.2.jar").as_bytes(), None).is_err());
+        assert!(AddonList::parse(with("..:MinecraftAuth:5.0.2", "https://repo1.maven.org/maven2/../MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar").as_bytes(), None).is_err());
+        assert!(AddonList::parse(with("net.raphimc:MinecraftAuth:5.0.2", "https://repo1.maven.org/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar").replace(&h, "abc").as_bytes(), None).is_err());
+    }
+
+    #[test]
+    fn play_puts_the_libraries_in_place_and_records_them_for_the_classpath() {
+        let d = tmp("libraries");
+        let (mods, libs) = (d.join("mods"), d.join("game/libraries"));
+        // the sample source: nothing goes on the network, and each file arrives as `fake_bytes(<its asset name>)`
+        let mut u = UpdateState::new(d.join("updates"), true);
+        let jar = fake_bytes("jello-6.0.0.jar");
+        let auth = library("net.raphimc:MinecraftAuth:5.0.2", &fake_bytes("net.raphimc:MinecraftAuth:5.0.2"));
+        let gson = library("net.lenni0451.commons:gson:1.9.2", b"not what arrives");
+        let mut c = client("6.0.0", "6.0.0", &jar, Some(Vec::new()));
+        c.addons.as_mut().unwrap().libraries = vec![auth.clone(), gson.clone()];
+        // the client files are in place already: only the libraries are missing
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::write(mods.join("jello.jar"), &jar).unwrap();
+        write_record(&mods, &["jello.jar".into()], "6.0.0").unwrap();
+        assert_eq!(missing_libraries(&c.addons.as_ref().unwrap().libraries, &libs).len(), 2);
+        u.target = Some(c.clone());
+        let play = |u: &mut UpdateState| {
+            assert!(u.start_client("26.3", mods.clone(), libs.clone(), Vec::new(), UpdateChannel::Beta));
+            let t = Instant::now();
+            loop {
+                if let Some(r) = u.pump(0, None, false).client_done {
+                    break r.unwrap();
+                }
+                assert!(t.elapsed() < Duration::from_secs(30), "Play never finished");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        };
+        let done = play(&mut u);
+        let auth_jar = libs.join("net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar");
+        assert_eq!(std::fs::read(&auth_jar).unwrap(), fake_bytes(&auth.name));
+        // the one that didn't match is left out, said in the line under Play, and not recorded
+        assert!(!libs.join("net/lenni0451/commons/gson/1.9.2/gson-1.9.2.jar").exists());
+        assert_eq!(done.skipped, [("gson".to_string(), "its file didn't match the list".to_string())]);
+        assert_eq!(jello_game::read_library_record(&mods), [auth.name.clone()]);
+        assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), jar, "the client files are not touched");
+
+        // a release that names no libraries: the record goes empty, the shared files stay
+        let mut none = c.clone();
+        none.addons.as_mut().unwrap().libraries.clear();
+        u.target = Some(none);
+        play(&mut u);
+        assert!(jello_game::read_library_record(&mods).is_empty());
+        assert!(auth_jar.is_file());
+
+        // an add-on list that couldn't be read: the record stays as it was
+        jello_game::write_library_record(&mods, std::slice::from_ref(&auth.name)).unwrap();
+        let mut unknown = c.clone();
+        unknown.addons = None;
+        u.target = Some(unknown);
+        play(&mut u);
+        assert_eq!(jello_game::read_library_record(&mods), [auth.name.clone()]);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

@@ -115,3 +115,8 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Still open from CR-VIA-1: no "Needs ViaFabricPlus" hint when it is off.
 - [ ] `SpotlightSearchTest` fails on main 0adf06aa (2 of 8): a blank query now adds a SUGGESTED "quick:try" row, and `settingsMatchByNameAndDescriptionsRankLast` hits a null `W2Services.mc`. Found 2026-12-17 while checking the VIA gaps branch; not caused by it.
 - [ ] Capture runs are not offline for server pings: `-PcaptureOffline`'s dead SOCKS proxy stops authlib, but the server list pinged pvplegacy.net and mc.hypixel.net for real (netty ignores the JVM proxy). A scenario that joins a real address would really connect.
+- [ ] Client gaps found, not built: Jello Multiplayer has no version slider (only vanilla's screen gets the Jello Portal); no "Needs ViaFabricPlus" hint when it is off; Legit mode ignores the protocol version and the "ViaFabric banned" server note in server-rules.json; ViaGates/MovementVersions adaptations don't look at Legit mode.
+
+## MinecraftAuth on the launcher's classpath (CR-LIBS-2 launcher half, branch claude/wonderful-hermann-0a5e11, 2026-12-17)
+- [ ] Integrator: merge this before or with CR-LIBS-2's client branch (claude/dreamy-grothendieck-02c235); the first client release without nested jars sets `launcher_min` to the launcher release that has this.
+- [ ] `JELLO_DEV_JAR` runs skip Play's client update, so they get no libraries unless a release Play already recorded them in that mods folder.

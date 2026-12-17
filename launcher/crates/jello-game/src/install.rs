@@ -262,9 +262,19 @@ fn find_fabric_id(paths: &GamePaths, spec: &InstallSpec) -> Result<String> {
 fn assemble(spec: &InstallSpec, paths: &GamePaths, vanilla: &VersionJson, fabric: &VersionJson, java_exe: PathBuf) -> Result<Prepared> {
     let version = merge(vanilla, fabric);
     let mut classpath: Vec<PathBuf> = Vec::new();
+    let mut keys = std::collections::HashSet::new();
     for lib in applicable_libs(&version, &spec.os) {
         let (_, dest) = lib_target(spec, paths, lib);
         classpath.push(dest);
+        keys.insert(lib_key(&lib.name));
+    }
+    // the Jello client's own libraries that are in place; the game's own version of a library always wins
+    for name in read_library_record(&spec.mods_folder()) {
+        let Some(rel) = library_path(&name) else { continue };
+        let p = paths.libraries().join(rel);
+        if !keys.contains(&lib_key(&name)) && p.is_file() && !classpath.contains(&p) {
+            classpath.push(p);
+        }
     }
     classpath.push(paths.version_jar(&vanilla.id));
     let asset_index_id = version
@@ -675,6 +685,39 @@ fn remove_stale_fabric_api(spec: &InstallSpec) {
     }
 }
 
+// ---------------------------------------------------------------- Jello's libraries
+
+/// In a mods folder: the Java libraries the Jello client there needs on the classpath (MinecraftAuth, for Microsoft
+/// login), as Maven names. They are plain libraries, not mods, so they are kept with Mojang's and Fabric's under
+/// `game/libraries`. The Jello launcher writes this when Play puts the client in place, and the game starts with
+/// those of them that are there.
+pub const LIBRARY_RECORD: &str = ".jello-libraries.json";
+
+/// `group:artifact:version` -> its path under `game/libraries` (`group/path/artifact/version/artifact-version.jar`).
+/// `None` for any other shape, or a part with something besides letters, digits, `.`, `_` and `-`, so the path
+/// can't leave its own folder.
+pub fn library_path(name: &str) -> Option<String> {
+    let word = |s: &str| {
+        !s.is_empty() && !s.starts_with('.') && !s.ends_with('.') && !s.contains("..") && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    };
+    let [group, artifact, version] = name.split(':').collect::<Vec<_>>()[..] else { return None };
+    (word(group) && word(artifact) && word(version)).then(|| maven_path(name)).flatten()
+}
+
+/// The library names recorded in `mods` (any that isn't a plain Maven name is left out).
+pub fn read_library_record(mods: &Path) -> Vec<String> {
+    std::fs::read(mods.join(LIBRARY_RECORD))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v.get("libraries")?.as_array().map(|a| a.iter().filter_map(|s| s.as_str()).filter(|s| library_path(s).is_some()).map(String::from).collect()))
+        .unwrap_or_default()
+}
+
+pub fn write_library_record(mods: &Path, names: &[String]) -> std::io::Result<()> {
+    std::fs::create_dir_all(mods)?;
+    std::fs::write(mods.join(LIBRARY_RECORD), serde_json::json!({ "libraries": names }).to_string())
+}
+
 // ---------------------------------------------------------------- Jello jar
 
 async fn install_jello(spec: &InstallSpec) -> Result<()> {
@@ -799,6 +842,46 @@ mod tests {
         let p2 = Prepared::load(&s).unwrap();
         assert_eq!(p2.classpath, p.classpath);
         assert_eq!(p2.java_exe, p.java_exe);
+    }
+
+    #[test]
+    fn library_names_stay_in_their_folder() {
+        assert_eq!(library_path("net.raphimc:MinecraftAuth:5.0.2").as_deref(), Some("net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar"));
+        assert_eq!(library_path("net.lenni0451.commons:httpclient:1.9.2").as_deref(), Some("net/lenni0451/commons/httpclient/1.9.2/httpclient-1.9.2.jar"));
+        for bad in ["", "a:b", "a:b:c:natives", "a:b:c@zip", "..:b:c", "a:..:c", "a:b:..", ".a:b:c", "a.:b:c", "a..b:c:d", "a::c", "a/b:c:d", "a:b\\c:d", "a:b:c d", "a:b:%2e%2e"] {
+            assert_eq!(library_path(bad), None, "{bad}");
+        }
+    }
+
+    #[tokio::test]
+    async fn recorded_libraries_join_the_classpath() {
+        let (srv, _) = world().await;
+        let dir = tempfile::tempdir().unwrap();
+        let s = spec(dir.path(), &srv);
+        let before = Installer::prepare(&s, |_| {}).await.unwrap().classpath;
+        let libs = GamePaths::new(dir.path()).libraries();
+        let mods = s.mods_folder();
+        let auth = libs.join("net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar");
+        let clash = libs.join("com/example/liba/9.9/liba-9.9.jar");
+        for p in [&auth, &clash] {
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, b"jar").unwrap();
+        }
+        // one in place, one missing, one that would replace a library of the game's own, one that isn't a Maven name
+        let names = ["net.raphimc:MinecraftAuth:5.0.2", "net.lenni0451.commons:gson:1.9.2", "com.example:liba:9.9", "..:x:1"].map(String::from);
+        write_library_record(&mods, &names).unwrap();
+        assert_eq!(read_library_record(&mods), names[..3]);
+
+        let p = Installer::prepare(&s, |_| {}).await.unwrap();
+        assert_eq!(p.classpath.len(), before.len() + 1, "{:?}", p.classpath);
+        assert_eq!(p.classpath[p.classpath.len() - 2], auth);
+        assert!(p.classpath.last().unwrap().ends_with("26.3.jar"));
+        assert!(!p.classpath.contains(&clash));
+        // a quick start reads the same record
+        assert_eq!(Prepared::load(&s).unwrap().classpath, p.classpath);
+        // without the record the game starts as before
+        std::fs::remove_file(mods.join(LIBRARY_RECORD)).unwrap();
+        assert_eq!(Prepared::load(&s).unwrap().classpath, before);
     }
 
     #[tokio::test]

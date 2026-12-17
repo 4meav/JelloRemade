@@ -1,0 +1,8 @@
+{
+  "about": "The Java libraries the Jello client needs on the game's classpath (Microsoft login in the alt manager). They are not nested in the Jello jar (CR-LIBS-2): compatible-mods.json lists them, and the launcher downloads the authors' own jars from Maven Central into game/libraries. make-release.ps1 builds each address from the Maven name (https://repo1.maven.org/maven2/<path>), downloads it once and refuses the release unless the bytes match the size here and the SHA-256 in libs/<artifact>-<version>.jar.sha256.",
+  "libraries": [
+    { "name": "net.raphimc:MinecraftAuth:5.0.2", "size": 175855, "license": "LGPL-3.0", "page": "https://github.com/RaphiMC/MinecraftAuth" },
+    { "name": "net.lenni0451.commons:httpclient:1.9.2", "size": 103371, "license": "MIT", "page": "https://github.com/Lenni0451/commons" },
+    { "name": "net.lenni0451.commons:gson:1.9.2", "size": 16973, "license": "MIT", "page": "https://github.com/Lenni0451/commons" }
+  ]
+}
