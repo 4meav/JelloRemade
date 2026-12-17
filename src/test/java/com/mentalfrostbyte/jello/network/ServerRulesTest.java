@@ -69,13 +69,26 @@ class ServerRulesTest {
         assertTrue(on("mc.hypixel.net", "MiniMap").locks());
         assertEquals(Kind.ALLOWED, on("mc.hypixel.net", "Fullbright").kind());
         assertEquals(Kind.ALLOWED, on("mc.hypixel.net", "Hitbox").kind());
-        // allowlist servers read strictly: what their list does not name is off
-        assertTrue(on("mc.hypixel.net", "Zoom").locks());
+        // allowlist servers, loosened for visuals: what their list does not name only warns if it just changes
+        // what you see, and stays off if it acts for you or shows what the game hides
+        for (String host : List.of("mc.hypixel.net", "play.mccisland.net", "mc-complex.com")) {
+            assertTrue(on(host, "Zoom").warns(), host);
+            assertFalse(on(host, "Zoom").locks(), host);
+            assertTrue(on(host, "BlockSelection").warns(), host);
+            assertTrue(on(host, "AutoGG").locks(), host);
+            assertTrue(on(host, "ToggleSprint").locks(), host);
+            assertTrue(on(host, "HorseStats").locks(), host);
+            // loot that is pointed out counts as a highlight, like ores
+            assertTrue(on(host, "LootBeams").locks(), host);
+        }
+        assertTrue(on("mc.hypixel.net", "CPSCounter").warns());
+        assertTrue(on("mc.hypixel.net", "PvpInfo").locks(), "reach is information the game does not show");
+        // a ban the server's rules name stays a ban
+        assertTrue(on("mc.hypixel.net", "FreeLook").locks());
+        assertTrue(on("play.mccisland.net", "MobSize").locks());
         // others say unclear: on, with a mark
         assertTrue(on("play.wynncraft.com", "Zoom").warns());
         assertFalse(on("play.wynncraft.com", "Zoom").locks());
-        // loot that is pointed out counts as a highlight, like ores
-        assertTrue(on("mc.hypixel.net", "LootBeams").locks());
         assertEquals(Kind.ALLOWED, on("mc.hypixel.net", "CompactHearts").kind());
         assertTrue(on("play.cubecraft.net", "HitMarkers").warns());
     }

@@ -1,6 +1,6 @@
 {
  "format": 1,
- "revision": 1,
+ "revision": 2,
  "checked": "2026-12-16",
  "comment": "Jello Legit: which modules each server's own rules allow. Modules by class simple name. Verdicts: allowed, banned, unclear. Bump revision with every change; re-check each server every three months.",
  "staleDays": 183,
@@ -278,8 +278,8 @@
      "why": "Cosmetic HUD with information you already have"
     },
     "G3": {
-     "v": "banned",
-     "why": "Fits no allowed category, so disallowed by default"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G4": {
      "v": "banned",
@@ -290,48 +290,48 @@
      "why": "Brightness and gamma is an allowed category"
     },
     "G6": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not named)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G7": {
      "v": "banned",
      "why": "Aesthetic mods must not change your perspective"
     },
     "G8": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (auto-sprint is banned; toggle sneak is not named)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G9": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (your own input counters are not named)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G10": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (only vanilla F3+B is named)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G11": {
      "v": "allowed",
      "why": "Aesthetic mods and 1.7 animations are allowed"
     },
     "G12": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not named; some removal can raise visibility)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G13": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (only armour and effect status is named)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G14": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (chat automation is not named; gameplay automation is banned)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G15": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not named)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G16": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not named)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G17": {
      "v": "allowed",
@@ -343,17 +343,109 @@
     },
     "G20": {
      "v": "banned",
-     "why": "Not in its list of allowed mods; highlighting ores or loot is not a listed category"
+     "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
     }
    },
    "modules": {
+    "ToggleSneak": {
+     "v": "banned",
+     "why": "Holds sneak for you; its list of allowed mods doesn't name it"
+    },
+    "PvpInfo": {
+     "v": "banned",
+     "why": "Shows your reach, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "DamageNumbers": {
+     "v": "banned",
+     "why": "Shows exact damage, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "MaceHud": {
+     "v": "banned",
+     "why": "Shows smash damage before it lands; its list of allowed mods doesn't name it"
+    },
+    "SpawnProofing": {
+     "v": "banned",
+     "why": "Shows light levels, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "OverlaysTweaks": {
+     "v": "banned",
+     "why": "Removes overlays that limit what you see; its list of allowed mods doesn't name it"
+    },
+    "FogCustomizer": {
+     "v": "banned",
+     "why": "Less fog lets you see further; its list of allowed mods doesn't name it"
+    },
+    "ContainerSearch": {
+     "v": "banned",
+     "why": "Remembers chests after you close them; its list of allowed mods doesn't name it"
+    },
+    "ChestContents": {
+     "v": "banned",
+     "why": "Remembers chests after you close them; its list of allowed mods doesn't name it"
+    },
+    "LockSlots": {
+     "v": "banned",
+     "why": "Stops items being dropped or moved; its list of allowed mods doesn't name it"
+    },
+    "AntiBreakingTools": {
+     "v": "banned",
+     "why": "Can stop you breaking blocks; its list of allowed mods doesn't name it"
+    },
+    "LookInfo": {
+     "v": "banned",
+     "why": "Shows break times, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "Saturation": {
+     "v": "banned",
+     "why": "Shows saturation, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "HorseStats": {
+     "v": "banned",
+     "why": "Shows a horse's speed and jump, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "AutoGG": {
+     "v": "banned",
+     "why": "Sends chat for you; its list of allowed mods doesn't name it"
+    },
+    "AutoTip": {
+     "v": "banned",
+     "why": "Sends commands for you; its list of allowed mods doesn't name it"
+    },
+    "AutoFriend": {
+     "v": "banned",
+     "why": "Sends commands for you; its list of allowed mods doesn't name it"
+    },
+    "Quickplay": {
+     "v": "banned",
+     "why": "Sends game commands from a key; its list of allowed mods doesn't name it"
+    },
+    "AutoBoop": {
+     "v": "banned",
+     "why": "Sends commands for you; its list of allowed mods doesn't name it"
+    },
+    "AutoReconnect": {
+     "v": "banned",
+     "why": "Rejoins the server for you; its list of allowed mods doesn't name it"
+    },
+    "BedwarsHud": {
+     "v": "banned",
+     "why": "Shows team upgrades and beds beyond what the game shows; its list of allowed mods doesn't name it"
+    },
+    "LevelHead": {
+     "v": "banned",
+     "why": "Shows other players' stats; its list of allowed mods doesn't name it"
+    },
+    "TntCountdown": {
+     "v": "banned",
+     "why": "Shows fuse timers, which the game does not; its list of allowed mods doesn't name it"
+    },
     "ToggleSprint": {
      "v": "banned",
      "why": "“Auto-sprint” is named as banned automation"
     },
     "Speedometer": {
      "v": "banned",
-     "why": "Not in its list of allowed mods (speed is information vanilla does not show)"
+     "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
     },
     "ReachDisplay": {
      "v": "banned",
@@ -423,12 +515,12 @@
      "why": "Minimaps are named as disallowed"
     },
     "G2": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (uI mods are allowed only if listed; these are not)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G3": {
-     "v": "banned",
-     "why": "Fits no allowed category"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G4": {
      "v": "banned",
@@ -439,48 +531,48 @@
      "why": "Gamma and brightness are allowed"
     },
     "G6": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not named)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G7": {
      "v": "banned",
      "why": "Mods that alter your point of view and Better F5 are disallowed"
     },
     "G8": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not named; auto-movement is banned)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G9": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not listed)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G10": {
      "v": "allowed",
      "why": "Vanilla F3 tools are allowed"
     },
     "G11": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (mixed: see each module)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G12": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (mixed: see each module)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G13": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (only your own inventory, armour and effects are named)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G14": {
      "v": "banned",
      "why": "Mods that automate a player's action are not allowed"
     },
     "G15": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not named)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G16": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (mixed: see each module)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G17": {
      "v": "allowed",
@@ -492,17 +584,93 @@
     },
     "G20": {
      "v": "banned",
-     "why": "Not in its list of allowed mods; highlighting ores or loot is not a listed category"
+     "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
     }
    },
    "modules": {
+    "Speedometer": {
+     "v": "banned",
+     "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "ToggleSprint": {
+     "v": "banned",
+     "why": "Sprints for you; its list of allowed mods doesn't name it"
+    },
+    "ToggleSneak": {
+     "v": "banned",
+     "why": "Holds sneak for you; its list of allowed mods doesn't name it"
+    },
+    "ReachDisplay": {
+     "v": "banned",
+     "why": "Shows reach, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "PvpInfo": {
+     "v": "banned",
+     "why": "Shows your reach, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "DamageNumbers": {
+     "v": "banned",
+     "why": "Shows exact damage, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "MaceHud": {
+     "v": "banned",
+     "why": "Shows smash damage before it lands; its list of allowed mods doesn't name it"
+    },
+    "DespawnFlash": {
+     "v": "banned",
+     "why": "Shows despawn timers, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "OverlaysTweaks": {
+     "v": "banned",
+     "why": "Removes overlays that limit what you see; its list of allowed mods doesn't name it"
+    },
+    "FogCustomizer": {
+     "v": "banned",
+     "why": "Less fog lets you see further; its list of allowed mods doesn't name it"
+    },
+    "ContainerSearch": {
+     "v": "banned",
+     "why": "Remembers chests after you close them; its list of allowed mods doesn't name it"
+    },
+    "ChestContents": {
+     "v": "banned",
+     "why": "Remembers chests after you close them; its list of allowed mods doesn't name it"
+    },
+    "LockSlots": {
+     "v": "banned",
+     "why": "Stops items being dropped or moved; its list of allowed mods doesn't name it"
+    },
+    "AntiBreakingTools": {
+     "v": "banned",
+     "why": "Can stop you breaking blocks; its list of allowed mods doesn't name it"
+    },
+    "LookInfo": {
+     "v": "banned",
+     "why": "Shows break times, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "HorseStats": {
+     "v": "banned",
+     "why": "Shows a horse's speed and jump, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "AutoReconnect": {
+     "v": "banned",
+     "why": "Rejoins the server for you; its list of allowed mods doesn't name it"
+    },
+    "BedwarsHud": {
+     "v": "banned",
+     "why": "Shows team upgrades and beds beyond what the game shows; its list of allowed mods doesn't name it"
+    },
+    "TeamView": {
+     "v": "banned",
+     "why": "Shows teammates through walls; its list of allowed mods doesn't name it"
+    },
     "SpawnProofing": {
      "v": "banned",
-     "why": "Not in its list of allowed mods (not a vanilla F3 view)"
+     "why": "Shows light levels, which the game does not; its list of allowed mods doesn't name it"
     },
     "BlockSelection": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not named)"
+     "v": "unclear",
+     "why": "Not named"
     },
     "OldHitting": {
      "v": "allowed",
@@ -593,8 +761,12 @@
      "why": "In-game statistics viewers are disallowed"
     },
     "NameTagTweaks": {
+     "v": "unclear",
+     "why": "Red or brightened name tags are not allowed"
+    },
+    "MobSize": {
      "v": "banned",
-     "why": "Not in its list of allowed mods (red or brightened name tags are not allowed)"
+     "why": "Altering models beyond vanilla is not allowed"
     }
    },
    "notes": [
@@ -1966,8 +2138,8 @@
      "why": "HUD mods are allowed"
     },
     "G3": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not listed)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G4": {
      "v": "banned",
@@ -1978,24 +2150,24 @@
      "why": "Fullbright is named"
     },
     "G6": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not listed)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G7": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not listed; Free Cam is banned)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G8": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not listed)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G9": {
      "v": "allowed",
      "why": "HUD mods are allowed"
     },
     "G10": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (mixed: see each module)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G11": {
      "v": "allowed",
@@ -2006,20 +2178,20 @@
      "why": "Visual tweaks such as low fire are allowed"
     },
     "G13": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (mixed: see each module)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G14": {
      "v": "banned",
      "why": "Any form of macro is punished"
     },
     "G15": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (not listed)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G16": {
-     "v": "banned",
-     "why": "Not in its list of allowed mods (no minigames)"
+     "v": "unclear",
+     "why": "Not on its list of allowed mods, but it only changes what you see"
     },
     "G17": {
      "v": "allowed",
@@ -2031,13 +2203,73 @@
     },
     "G20": {
      "v": "banned",
-     "why": "Not in its list of allowed mods; highlighting ores or loot is not a listed category"
+     "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
     }
    },
    "modules": {
+    "FreeLook": {
+     "v": "banned",
+     "why": "Shows what is behind you without turning; its list of allowed mods doesn't name it"
+    },
+    "RearView": {
+     "v": "banned",
+     "why": "Shows what is behind you; its list of allowed mods doesn't name it"
+    },
+    "ToggleSprint": {
+     "v": "banned",
+     "why": "Sprints for you; its list of allowed mods doesn't name it"
+    },
+    "ToggleSneak": {
+     "v": "banned",
+     "why": "Holds sneak for you; its list of allowed mods doesn't name it"
+    },
+    "SpawnProofing": {
+     "v": "banned",
+     "why": "Shows light levels, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "ContainerSearch": {
+     "v": "banned",
+     "why": "Remembers chests after you close them; its list of allowed mods doesn't name it"
+    },
+    "ChestContents": {
+     "v": "banned",
+     "why": "Remembers chests after you close them; its list of allowed mods doesn't name it"
+    },
+    "AntiBreakingTools": {
+     "v": "banned",
+     "why": "Can stop you breaking blocks; its list of allowed mods doesn't name it"
+    },
+    "LookInfo": {
+     "v": "banned",
+     "why": "Shows break times, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "Saturation": {
+     "v": "banned",
+     "why": "Shows saturation, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "HorseStats": {
+     "v": "banned",
+     "why": "Shows a horse's speed and jump, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "AutoReconnect": {
+     "v": "banned",
+     "why": "Rejoins the server for you; its list of allowed mods doesn't name it"
+    },
+    "BedwarsHud": {
+     "v": "banned",
+     "why": "Shows team upgrades and beds beyond what the game shows; its list of allowed mods doesn't name it"
+    },
+    "LevelHead": {
+     "v": "banned",
+     "why": "Shows other players' stats; its list of allowed mods doesn't name it"
+    },
+    "TntCountdown": {
+     "v": "banned",
+     "why": "Shows fuse timers, which the game does not; its list of allowed mods doesn't name it"
+    },
     "TargetCard": {
      "v": "banned",
-     "why": "Not in its list of allowed mods (seeing an enemy's items is banned; health bars are allowed)"
+     "why": "Shows another player's health and armour; its list of allowed mods doesn't name it"
     },
     "Hitbox": {
      "v": "allowed",
