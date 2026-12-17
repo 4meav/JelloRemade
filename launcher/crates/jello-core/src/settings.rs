@@ -121,6 +121,9 @@ pub struct JavaSettings {
 #[serde(default)]
 pub struct UpdateSettings {
     pub channel: UpdateChannel,
+    /// The user picked a channel in Settings > Updates. Until then the channel follows the build
+    /// (see [`UpdateSettings::follow_build`]); a file from before this field counts as not picked.
+    pub channel_chosen: bool,
     /// "Update automatically": a quiet check once a day when the launcher starts, and the download
     /// that follows. Installing always waits for the user. (Was `background` before Jello 6.)
     #[serde(alias = "background")]
@@ -137,11 +140,28 @@ impl Default for UpdateSettings {
     fn default() -> Self {
         UpdateSettings {
             channel: UpdateChannel::Stable,
+            channel_chosen: false,
             auto_update: true,
             last_checked: None,
             seen_version: None,
             skipped_version: None,
         }
+    }
+}
+
+impl UpdateSettings {
+    /// A channel the user never picked follows the running build: Beta for a pre-release
+    /// ("6.0.0-beta.1"), Stable otherwise. A picked channel is kept whatever the build.
+    pub fn follow_build(&mut self, version: &str) {
+        if !self.channel_chosen {
+            self.channel = if version.contains('-') { UpdateChannel::Beta } else { UpdateChannel::Stable };
+        }
+    }
+
+    /// The user picked `channel` in Settings > Updates.
+    pub fn choose(&mut self, channel: UpdateChannel) {
+        self.channel = channel;
+        self.channel_chosen = true;
     }
 }
 

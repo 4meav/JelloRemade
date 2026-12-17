@@ -239,6 +239,10 @@ pub trait UpdateSource: Send + Sync {
     /// The newest release on `channel` with a launcher for this computer (Beta also sees pre-releases), its
     /// launcher's SHA-256 and its client file list resolved; `None` when there is none.
     fn latest(&self, channel: UpdateChannel) -> BoxFuture<'_, Result<Option<Release>, UpdateError>>;
+    /// The release of exactly `version`, for the client files of the running launcher (a new install has none).
+    fn release_of<'a>(&'a self, _version: &'a str) -> BoxFuture<'a, Result<Option<Release>, UpdateError>> {
+        Box::pin(async { Ok(None) })
+    }
     /// Fetch `asset` to `dest`, resuming `dest.part` if there is one, and check it against `sha256`. Reports bytes
     /// of this file so far.
     fn fetch<'a>(&'a self, asset: &'a Asset, sha256: &'a str, dest: &'a Path, progress: Progress<'a>) -> BoxFuture<'a, Result<(), UpdateError>>;
@@ -430,57 +434,84 @@ pub fn launcher_asset(assets: &[Asset]) -> Option<&Asset> {
     })
 }
 
+impl GithubReleases {
+    /// The newest releases that are not drafts and have a launcher for this computer, as (version, json).
+    async fn list(&self) -> Result<Vec<(String, serde_json::Value)>, UpdateError> {
+        let url = format!("{}/repos/{}/releases?per_page=10", self.api, self.repo);
+        let resp = self.client.get(url).timeout(Duration::from_secs(20)).header("Accept", "application/vnd.github+json").send().await.map_err(map_err)?;
+        let status = resp.status();
+        if !status.is_success() {
+            let msg = match status.as_u16() {
+                403 | 429 => "it is limiting requests right now.".to_string(),
+                404 => "the release list was not found.".to_string(),
+                c => format!("HTTP {c}."),
+            };
+            return Err(UpdateError::Server(msg));
+        }
+        let json: serde_json::Value = resp.json().await.map_err(map_err)?;
+        let list = json.as_array().ok_or_else(|| UpdateError::BadData("GitHub's release list was not a list.".into()))?;
+        Ok(list
+            .iter()
+            .filter(|r| !r.get("draft").and_then(|d| d.as_bool()).unwrap_or(false))
+            .filter(|r| launcher_asset(&assets_from_json(r)).is_some())
+            .filter_map(|r| Some((r.get("tag_name")?.as_str()?.trim_start_matches(['v', 'V']).to_string(), r.clone())))
+            .collect())
+    }
+
+    /// A release from the list, with its launcher's SHA-256 and its client file list resolved.
+    async fn resolve(&self, version: String, r: &serde_json::Value) -> Result<Release, UpdateError> {
+        let assets = assets_from_json(r);
+        let mut launcher = launcher_asset(&assets).cloned().ok_or_else(|| UpdateError::BadData("The release has no launcher for this computer.".into()))?;
+        launcher.sha256 = self.resolve_sha(&launcher, &assets).await?;
+        let manifest = match assets.iter().find(|a| a.name == MANIFEST) {
+            None => None,
+            Some(a) => {
+                let want = self.resolve_sha(a, &assets).await?.ok_or(UpdateError::NoChecksum)?;
+                let bytes = self.get_small(&a.url).await?;
+                let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
+                ctx.update(&bytes);
+                if hex(ctx.finish().as_ref()) != want {
+                    return Err(UpdateError::Checksum);
+                }
+                Some(Manifest::parse(&bytes)?)
+            }
+        };
+        Ok(Release {
+            version,
+            notes: parse_notes(r.get("body").and_then(|b| b.as_str()).unwrap_or("")),
+            prerelease: r.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false),
+            launcher,
+            manifest,
+            assets,
+        })
+    }
+}
+
 impl UpdateSource for GithubReleases {
     fn latest(&self, channel: UpdateChannel) -> BoxFuture<'_, Result<Option<Release>, UpdateError>> {
         Box::pin(async move {
-            let url = format!("{}/repos/{}/releases?per_page=10", self.api, self.repo);
-            let resp = self.client.get(url).timeout(Duration::from_secs(20)).header("Accept", "application/vnd.github+json").send().await.map_err(map_err)?;
-            let status = resp.status();
-            if !status.is_success() {
-                let msg = match status.as_u16() {
-                    403 | 429 => "it is limiting requests right now.".to_string(),
-                    404 => "the release list was not found.".to_string(),
-                    c => format!("HTTP {c}."),
-                };
-                return Err(UpdateError::Server(msg));
-            }
-            let json: serde_json::Value = resp.json().await.map_err(map_err)?;
-            let list = json.as_array().ok_or_else(|| UpdateError::BadData("GitHub's release list was not a list.".into()))?;
+            let list = self.list().await?;
             let best = list
                 .iter()
-                .filter(|r| !r.get("draft").and_then(|d| d.as_bool()).unwrap_or(false))
-                .filter(|r| channel == UpdateChannel::Beta || !r.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false))
-                .filter(|r| launcher_asset(&assets_from_json(r)).is_some())
-                .filter_map(|r| Some((r.get("tag_name")?.as_str()?.trim_start_matches(['v', 'V']).to_string(), r)))
-                .fold(None::<(String, &serde_json::Value)>, |best, (v, r)| match best {
-                    Some(b) if !is_newer(&v, &b.0) => Some(b),
-                    _ => Some((v, r)),
+                .filter(|(_, r)| channel == UpdateChannel::Beta || !r.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false))
+                .fold(None::<&(String, serde_json::Value)>, |best, item| match best {
+                    Some(b) if !is_newer(&item.0, &b.0) => Some(b),
+                    _ => Some(item),
                 });
-            let Some((version, r)) = best else { return Ok(None) };
-            let assets = assets_from_json(r);
-            let mut launcher = launcher_asset(&assets).cloned().expect("filtered above");
-            launcher.sha256 = self.resolve_sha(&launcher, &assets).await?;
-            let manifest = match assets.iter().find(|a| a.name == MANIFEST) {
-                None => None,
-                Some(a) => {
-                    let want = self.resolve_sha(a, &assets).await?.ok_or(UpdateError::NoChecksum)?;
-                    let bytes = self.get_small(&a.url).await?;
-                    let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
-                    ctx.update(&bytes);
-                    if hex(ctx.finish().as_ref()) != want {
-                        return Err(UpdateError::Checksum);
-                    }
-                    Some(Manifest::parse(&bytes)?)
-                }
-            };
-            Ok(Some(Release {
-                version,
-                notes: parse_notes(r.get("body").and_then(|b| b.as_str()).unwrap_or("")),
-                prerelease: r.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false),
-                launcher,
-                manifest,
-                assets,
-            }))
+            match best {
+                None => Ok(None),
+                Some((version, r)) => self.resolve(version.clone(), r).await.map(Some),
+            }
+        })
+    }
+
+    fn release_of<'a>(&'a self, version: &'a str) -> BoxFuture<'a, Result<Option<Release>, UpdateError>> {
+        Box::pin(async move {
+            let list = self.list().await?;
+            match list.iter().find(|(v, _)| v == version) {
+                None => Ok(None),
+                Some((v, r)) => self.resolve(v.clone(), r).await.map(Some),
+            }
         })
     }
 
@@ -679,8 +710,23 @@ pub fn source_from_env(current: &str, snapshot: bool) -> Arc<dyn UpdateSource> {
 pub struct ClientPlan {
     /// Files that are missing or differ.
     pub install: Vec<ClientFile>,
-    /// Bundled mods the profile turned off.
+    /// Bundled mods the profile turned off, and files an earlier release put there that this one doesn't have
+    /// (a bundled mod's file name carries its version).
     pub remove: Vec<PathBuf>,
+    /// The release's files this profile has once the plan is done: the record for the next release.
+    pub record: Vec<String>,
+}
+
+/// In a mods folder: the file names Jello's client files were put in place under, so the next release can take
+/// away what it no longer has without touching the player's own jars.
+pub const CLIENT_RECORD: &str = ".jello-client.json";
+
+fn read_record(mods: &Path) -> Vec<String> {
+    std::fs::read(mods.join(CLIENT_RECORD))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v.get("files").and_then(|f| f.as_array()).map(|a| a.iter().filter_map(|s| s.as_str().map(String::from)).collect()))
+        .unwrap_or_default()
 }
 
 impl ClientPlan {
@@ -692,6 +738,12 @@ impl ClientPlan {
 /// Compare a mods folder with the release's client files.
 pub fn plan_client(m: &Manifest, mods: &Path, enabled: &dyn Fn(&str) -> bool) -> ClientPlan {
     let mut plan = ClientPlan::default();
+    for old in read_record(mods) {
+        let ours = safe_file_name(&old) && old.to_ascii_lowercase().ends_with(".jar");
+        if ours && !m.client.iter().any(|f| f.install.eq_ignore_ascii_case(&old)) && mods.join(&old).is_file() {
+            plan.remove.push(mods.join(&old));
+        }
+    }
     for f in &m.client {
         let dest = mods.join(&f.install);
         if f.mod_key.as_deref().is_some_and(|k| !enabled(k)) {
@@ -700,6 +752,7 @@ pub fn plan_client(m: &Manifest, mods: &Path, enabled: &dyn Fn(&str) -> bool) ->
             }
             continue;
         }
+        plan.record.push(f.install.clone());
         let same = std::fs::metadata(&dest).is_ok_and(|md| md.len() == f.size || f.size == 0) && file_sha256(&dest).is_ok_and(|h| h == f.sha256);
         if !same {
             plan.install.push(f.clone());
@@ -748,6 +801,8 @@ pub fn swap_client(plan: &ClientPlan, cache: &Path, mods: &Path) -> std::io::Res
     for p in &plan.remove {
         std::fs::remove_file(p)?;
     }
+    let record = serde_json::json!({ "files": plan.record }).to_string();
+    std::fs::write(mods.join(CLIENT_RECORD), record)?;
     Ok(())
 }
 
@@ -805,6 +860,8 @@ impl Drop for ClientJob {
 
 enum CEv {
     Phase(ClientPhase),
+    /// The running version's own release, found by the lookup.
+    Target(Release),
     /// Whether anything changed, or why it could not.
     Done(Result<bool, String>),
 }
@@ -832,7 +889,7 @@ pub struct Pumped {
 #[derive(Serialize, Deserialize)]
 struct Saved {
     version: String,
-    /// "downloading" or "ready".
+    /// "downloading", "ready", or "installed" (the running version's own release, for its client files).
     stage: String,
 }
 
@@ -854,6 +911,8 @@ pub struct UpdateState {
     dl_started: Option<(Instant, u64)>,
     /// The background download Play paused to update the client; it carries on afterwards.
     resume_after_client: Option<Release>,
+    /// Play asked GitHub for the running version's own release this session (a new install has no client files).
+    own_looked_up: bool,
     /// `<JELLO_HOME>/updates`.
     pub dir: PathBuf,
     /// Filled while an update is ready, so quitting the launcher installs it (read in `main` after the window closes).
@@ -880,6 +939,7 @@ impl UpdateState {
             pop_open: false,
             dl_started: None,
             resume_after_client: None,
+            own_looked_up: false,
             dir,
             on_quit: Arc::new(Mutex::new(None)),
             rx,
@@ -1185,18 +1245,35 @@ impl UpdateState {
                 }
             }
         }
+        let mut own = None;
         if let Some(job) = &mut self.client {
             while let Ok(ev) = job.rx.try_recv() {
                 match ev {
                     CEv::Phase(p) => job.phase = p,
                     CEv::Done(r) => out.client_done = Some(r),
+                    CEv::Target(r) => own = Some(r),
                 }
             }
-            if out.client_done.is_some() {
-                self.client = None;
-                if let Some(r) = self.resume_after_client.take() {
-                    self.download(r);
+        }
+        if let Some(r) = own {
+            // the running version's own release: kept, so the next start knows it without asking
+            let dir = self.release_dir(&r.version);
+            if std::fs::create_dir_all(&dir).is_ok()
+                && let Ok(j) = serde_json::to_vec_pretty(&r)
+            {
+                let _ = std::fs::write(dir.join("release.json"), j);
+                if self.target.is_none() && matches!(self.phase, Phase::Idle | Phase::UpToDate | Phase::Checking { .. } | Phase::Failed(Fail::Check(_))) {
+                    self.save_stage(&r.version, "installed");
                 }
+            }
+            if self.target.is_none() {
+                self.target = Some(r);
+            }
+        }
+        if out.client_done.is_some() {
+            self.client = None;
+            if let Some(r) = self.resume_after_client.take() {
+                self.download(r);
             }
         }
         out
@@ -1204,12 +1281,21 @@ impl UpdateState {
 
     /// Press Play: put the release's client files in `mods` first. Returns false when there is nothing to do
     /// (no release with client files, or one for another Minecraft version), so the game starts straight away.
+    /// With no release known yet (a new install), the running version's own release is looked up first, once.
     pub fn start_client(&mut self, mc_version: &str, mods: PathBuf, enabled: Vec<String>) -> bool {
-        let Some(release) = self.target.clone() else { return false };
-        let Some(m) = release.manifest.clone() else { return false };
-        if m.minecraft != mc_version || self.client.is_some() {
+        if self.client.is_some() {
             return false;
         }
+        let known = self.target.clone();
+        match &known {
+            Some(r) if r.manifest.as_ref().is_none_or(|m| m.minecraft != mc_version) => return false,
+            None if self.own_looked_up || self.source.is_demo() => return false,
+            _ => {}
+        }
+        if known.is_none() {
+            self.own_looked_up = true;
+        }
+        let (current, mc) = (self.current.clone(), mc_version.to_string());
         // the background download would write the same files
         let resume = match &self.phase {
             Phase::Downloading { release: r, .. } => {
@@ -1222,8 +1308,8 @@ impl UpdateState {
         let (tx, rx) = channel();
         let waker = self.waker.clone();
         let src = self.source.clone();
-        let cache = self.release_dir(&release.version).join("client");
-        let version = release.version.clone();
+        let dir = self.dir.clone();
+        let version = known.as_ref().map_or_else(|| current.clone(), |r| r.version.clone());
         let task = self.handle().spawn(async move {
             let send = |e: CEv| {
                 let _ = tx.send(e);
@@ -1232,6 +1318,25 @@ impl UpdateState {
                 }
             };
             let r = async {
+                let release = match known {
+                    Some(r) => r,
+                    None => match src.release_of(&current).await {
+                        Ok(Some(r)) if r.manifest.as_ref().is_some_and(|m| m.minecraft == mc) => {
+                            send(CEv::Target(r.clone()));
+                            r
+                        }
+                        Ok(_) => {
+                            eprintln!("update: no client files published for Jello {current} on Minecraft {mc}");
+                            return Ok(false);
+                        }
+                        Err(e) => {
+                            eprintln!("update: could not look up Jello {current}'s client files: {e:?}");
+                            return Ok(false);
+                        }
+                    },
+                };
+                let Some(m) = release.manifest.clone() else { return Ok(false) };
+                let cache = dir.join(&release.version).join("client");
                 let (mm, mo) = (m.clone(), mods.clone());
                 let plan = tokio::task::spawn_blocking(move || plan_client(&mm, &mo, &|k| enabled.iter().any(|e| e == k))).await.map_err(|e| e.to_string())?;
                 if plan.is_empty() {
@@ -1256,8 +1361,9 @@ impl UpdateState {
                 let mut told = false;
                 loop {
                     let mo = mods.clone();
-                    let names: Vec<String> = plan.install.iter().map(|f| f.install.clone()).collect();
-                    let busy = tokio::task::spawn_blocking(move || names.iter().any(|n| in_use(&mo.join(n)))).await.unwrap_or(false);
+                    let mut paths: Vec<PathBuf> = plan.install.iter().map(|f| mo.join(&f.install)).collect();
+                    paths.extend(plan.remove.iter().cloned());
+                    let busy = tokio::task::spawn_blocking(move || paths.iter().any(|p| in_use(p))).await.unwrap_or(false);
                     if !busy {
                         break;
                     }
@@ -1421,6 +1527,40 @@ mod tests {
         let plan = plan_client(&m, &mods, &|_| true);
         assert!(swap_client(&plan, &cache, &mods).is_err());
         assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"old jello");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_next_release_takes_away_files_only_the_last_one_put_there() {
+        let file = |asset: &str, install: &str, key: Option<&str>, body: &[u8]| ClientFile { asset: asset.into(), install: install.into(), mod_key: key.map(String::from), sha256: sha_of(body), size: body.len() as u64 };
+        let man = |v: &str, client: Vec<ClientFile>| Manifest { schema: "jello-release/1".into(), version: v.into(), minecraft: "26.3".into(), client };
+        let d = tmp("record");
+        let (mods, cache) = (d.join("mods"), d.join("cache"));
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(mods.join("my-own-mod.jar"), b"the player's").unwrap();
+        // beta.1 ships sodium 0.9.4
+        let one = man("6.0.0-beta.1", vec![file("jello-6.0.0-beta.1.jar", "jello.jar", None, b"j1"), file("sodium-0.9.4.jar", "sodium-0.9.4.jar", Some("sodium"), b"s94")]);
+        std::fs::write(cache.join("jello-6.0.0-beta.1.jar"), b"j1").unwrap();
+        std::fs::write(cache.join("sodium-0.9.4.jar"), b"s94").unwrap();
+        let plan = plan_client(&one, &mods, &|_| true);
+        swap_client(&plan, &cache, &mods).unwrap();
+        assert!(mods.join(CLIENT_RECORD).is_file());
+        // beta.2 ships sodium 0.9.5 under its own name: 0.9.4 goes, the player's jar stays
+        let two = man("6.0.0-beta.2", vec![file("jello-6.0.0-beta.2.jar", "jello.jar", None, b"j2"), file("sodium-0.9.5.jar", "sodium-0.9.5.jar", Some("sodium"), b"s95")]);
+        std::fs::write(cache.join("jello-6.0.0-beta.2.jar"), b"j2").unwrap();
+        std::fs::write(cache.join("sodium-0.9.5.jar"), b"s95").unwrap();
+        let plan = plan_client(&two, &mods, &|_| true);
+        assert_eq!(plan.remove, [mods.join("sodium-0.9.4.jar")]);
+        swap_client(&plan, &cache, &mods).unwrap();
+        let mut names: Vec<String> = std::fs::read_dir(&mods).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        assert_eq!(names, [CLIENT_RECORD, "jello.jar", "my-own-mod.jar", "sodium-0.9.5.jar"]);
+        assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"j2");
+        assert!(plan_client(&two, &mods, &|_| true).is_empty());
+        // a record naming something outside the folder is ignored
+        std::fs::write(mods.join(CLIENT_RECORD), r#"{"files":["..\\my-own-mod.jar","my-own-mod.jar.txt"]}"#).unwrap();
+        assert!(plan_client(&two, &mods, &|_| true).remove.is_empty());
         let _ = std::fs::remove_dir_all(&d);
     }
 

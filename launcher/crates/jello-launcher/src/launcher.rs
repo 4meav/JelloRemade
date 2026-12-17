@@ -256,6 +256,8 @@ impl Launcher {
         };
         let one_folder = matches!(located, Located::Folder { .. }) && !snapshot;
         let mut settings = Settings::load(&base);
+        // a beta build starts on Beta until the user picks a channel
+        settings.updates.follow_build(crate::updater::VERSION);
         // in the one folder, profiles always live in <folder>\profiles (a move brought the others in)
         let game_folder_gone = one_folder && settings.general.game_folder.take().is_some();
         let paths = settings.apply_to(&base);

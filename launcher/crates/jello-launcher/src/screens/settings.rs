@@ -204,7 +204,7 @@ fn apply(l: &mut Launcher, ui: &mut Ui, key: &str, c: Change) {
         }
         ("window", Change::Seg(i)) => s.game.window_mode = [WindowMode::Window, WindowMode::FullScreen][i],
         ("logs", Change::Toggle(on)) => s.game.open_logs_on_start = on,
-        ("channel", Change::Seg(i)) => s.updates.channel = [UpdateChannel::Stable, UpdateChannel::Beta][i],
+        ("channel", Change::Seg(i)) => s.updates.choose([UpdateChannel::Stable, UpdateChannel::Beta][i]),
         ("auto", Change::Toggle(on)) => s.updates.auto_update = on,
         ("checknow", Change::Click) => {
             l.check_updates_now();
