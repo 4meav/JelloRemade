@@ -18,7 +18,7 @@ pub mod settings;
 pub mod skins;
 
 pub use error::{Error, Result};
-pub use mods::{BUILTIN_MODS, BuiltinMod, BuiltinModState, ModList, UserMod};
+pub use mods::{BUILTIN_MODS, BuiltinMod, BuiltinModState, ModList, UserMod, jar_icon};
 pub use paths::Paths;
 pub use plugins::{Choice, ConfigRead, Hold, Incompatible, PendingChanges, PluginApi, PluginMeta, PluginRun, RunState, StateFile};
 pub use profile::{

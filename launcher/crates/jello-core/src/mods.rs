@@ -217,6 +217,33 @@ fn read_user_mod(path: PathBuf, file_name: String, enabled: bool) -> UserMod {
     m
 }
 
+/// The icon a mod's own jar names in `fabric.mod.json` ("icon": a path, or sizes to paths, the largest taken), as
+/// PNG bytes. `None` if the jar names none, or the file is missing, over 1 MiB or not a PNG.
+pub fn jar_icon(path: &Path) -> Option<Vec<u8>> {
+    let mut zip = zip::ZipArchive::new(File::open(path).ok()?).ok()?;
+    let json: Value = {
+        let mut entry = zip.by_name("fabric.mod.json").ok()?;
+        if entry.size() > 4 * 1024 * 1024 {
+            return None;
+        }
+        let mut text = String::new();
+        entry.read_to_string(&mut text).ok()?;
+        parse_fabric_json(&text)?
+    };
+    let name = match json.get("icon")? {
+        Value::String(s) => s.clone(),
+        Value::Object(sizes) => sizes.iter().filter_map(|(k, v)| Some((k.parse::<u32>().ok()?, v.as_str()?))).max_by_key(|(k, _)| *k)?.1.to_string(),
+        _ => return None,
+    };
+    let mut entry = zip.by_name(name.trim_start_matches('/')).ok()?;
+    if entry.size() > 1024 * 1024 {
+        return None;
+    }
+    let mut png = Vec::new();
+    entry.read_to_end(&mut png).ok()?;
+    png.starts_with(b"\x89PNG\r\n\x1a\n").then_some(png)
+}
+
 /// `fabric.mod.json` from inside the jar; `None` if it is not a jar, has none, or has
 /// unreadable JSON.
 fn read_fabric_json(path: &Path) -> Option<FabricModJson> {
@@ -227,5 +254,29 @@ fn read_fabric_json(path: &Path) -> Option<FabricModJson> {
     }
     let mut text = String::new();
     entry.read_to_string(&mut text).ok()?;
-    serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()
+    parse_fabric_json(&text)
+}
+
+/// Fabric reads `fabric.mod.json` leniently, and some mods ship raw line breaks or tabs inside its strings
+/// (Entity Texture Features does). Those are escaped before a second try.
+fn parse_fabric_json<T: serde::de::DeserializeOwned>(text: &str) -> Option<T> {
+    let text = text.trim_start_matches('\u{feff}');
+    if let Ok(v) = serde_json::from_str(text) {
+        return Some(v);
+    }
+    let (mut out, mut in_str, mut escaped) = (String::with_capacity(text.len()), false, false);
+    for c in text.chars() {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' if in_str => escaped = true,
+            '"' => in_str = !in_str,
+            c if in_str && (c as u32) < 0x20 => {
+                out.push_str(&format!("\\u{:04x}", c as u32));
+                continue;
+            }
+            _ => {}
+        }
+        out.push(c);
+    }
+    serde_json::from_str(&out).ok()
 }
