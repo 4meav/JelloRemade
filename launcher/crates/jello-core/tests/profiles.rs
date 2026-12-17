@@ -188,6 +188,23 @@ fn builtin_mod_toggles_are_per_profile() {
 }
 
 #[test]
+fn via_mods_are_never_on_together() {
+    let (_t, paths) = common::temp_paths();
+    let mut store = ProfileStore::open(&paths).unwrap();
+    store.set_builtin_mod("default", "viafabricplus", true).unwrap();
+    store.set_builtin_mod("default", "viafabric", true).unwrap();
+    let p = store.get("default").unwrap();
+    assert!(p.builtin_enabled("viafabric") && !p.builtin_enabled("viafabricplus"));
+    store.set_builtin_mod("default", "viafabricplus", true).unwrap();
+    let p = store.get("default").unwrap();
+    assert!(p.builtin_enabled("viafabricplus") && !p.builtin_enabled("viafabric"));
+    // turning one off leaves the other off
+    store.set_builtin_mod("default", "viafabricplus", false).unwrap();
+    let p = store.get("default").unwrap();
+    assert!(!p.builtin_enabled("viafabricplus") && !p.builtin_enabled("viafabric"));
+}
+
+#[test]
 fn profiles_json_is_tolerant() {
     let (_t, paths) = common::temp_paths();
     paths.ensure_layout().unwrap();

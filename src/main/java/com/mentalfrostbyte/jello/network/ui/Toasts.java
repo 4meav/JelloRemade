@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.network.ui;
 
+import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.network.LegitServers;
 import com.mentalfrostbyte.jello.network.NetModels;
@@ -195,7 +196,7 @@ public final class Toasts {
      * this card. "Join anyway" connects; "Cancel", or letting it time out, does nothing.
      */
     public static void viaBanned(ServerRules.Server server, String host, Runnable joinAnyway) {
-        show("via-banned:" + server.id(), new Ui6Toast(server.name() + " bans ViaFabricPlus")
+        show("via-banned:" + server.id(), new Ui6Toast(server.name() + " bans " + ViaCompat.modName())
                 .kicker("JELLO LEGIT · " + (server.hosts().isEmpty() ? host : server.hosts().get(0)).toUpperCase(Locale.ROOT))
                 .body("Its rules ban multi-version mods. Turn it off for this profile in the launcher.")
                 .icon(Ui6Icon.FLAG)

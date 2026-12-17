@@ -21,7 +21,7 @@ const WHITE: Color = Color::WHITE;
 const ROW_H: f32 = 46.0;
 const PITCH: f32 = 51.0;
 /// Fabric ids of jars the launcher installs and keeps itself: never shown as "your mods", never removable.
-const MANAGED_IDS: [&str; 3] = ["sigma", "jello", "fabric-api"];
+const MANAGED_IDS: [&str; 5] = ["sigma", "jello", "fabric-api", "viaversion", "viabackwards"];
 const RED: Color = Color::rgba(0xff, 0xb4, 0xab, 1.0);
 const AMBER: Color = Color::rgba(0xff, 0xd2, 0x7a, 1.0);
 const GREEN: Color = Color::rgba(0x9b, 0xe8, 0xad, 1.0);
@@ -561,8 +561,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 if let Err(e) = l.profiles.set_builtin_mod(&profile.id, key, on) {
                     l.mods_ui.status = Some((format!("Could not save: {e}"), true));
                 }
-                if let Some(m) = l.mods_ui.list.as_mut().and_then(|x| x.builtin.get_mut(i)) {
-                    m.enabled = on;
+                if let Some(list) = l.mods_ui.list.as_mut() {
+                    for m in list.builtin.iter_mut() {
+                        if m.info.key == key {
+                            m.enabled = on;
+                        } else if on && jello_core::excluded_by(key).any(|k| k == m.info.key) {
+                            m.enabled = false;
+                        }
+                    }
                 }
             }
             Act::Plugin(id, change, cfg) => {

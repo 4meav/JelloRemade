@@ -40,7 +40,8 @@ repositories {
 // asset). `file` is its name in build/libs/mods/ and bundled-mods.json; libs/<file>.sha256 pins its bytes, and
 // verifyAddonJars checks every jar the build uses against its pin before anything compiles. Sources, licences and sizes:
 // libs/README.md. make-release.ps1 checks the release's download addresses against the same pins.
-// W1: Baritone. F2: the performance mods. M3: the visuals mods. VIA: ViaFabricPlus (shipped since CR-VIA-1, off by default).
+// W1: Baritone. F2: the performance mods. M3: the visuals mods. VIA: ViaFabricPlus (shipped since CR-VIA-1, off by default);
+// ViaFabric + ViaBackwards, the other way to join other versions (CR-VIA-2, off by default).
 def addons = [
 	baritone               : [dep: 'cabaletta:baritone-api-fabric:1.20.0', file: 'baritone-api-fabric-1.20.0.jar'],
 	sodium                 : [dep: 'maven.modrinth:AANobbMI:WpLMZKBh', file: 'sodium-fabric-0.9.4+mc26.3.jar'],
@@ -52,6 +53,9 @@ def addons = [
 	nuit                   : [dep: 'maven.modrinth:YBz7DOs8:HWRWbb4u', file: 'nuit-fabric-1.0.0+mc26.3.jar'],
 	nuit_interop           : [dep: 'maven.modrinth:HpdHOPOp:Dda2CG1t', file: 'nuit-interop-fabric-1.0.0+mc26.3.jar'],
 	viafabricplus          : [dep: 'maven.modrinth:rIC2XJV4:SEqOLZ4C', file: 'ViaFabricPlus-5.1.4.jar'],
+	viafabric              : [dep: 'maven.modrinth:YlKdE5VK:wNLPnJK1', file: 'ViaFabric-0.4.22+203-26.x.jar'],
+	viaversion             : [dep: 'maven.modrinth:P1OZGk5p:XHMZp9nz', file: 'ViaVersion-5.13.2.jar'],
+	viabackwards           : [dep: 'maven.modrinth:NpvuJQoq:nNseUa6j', file: 'ViaBackwards-5.13.2.jar'],
 ]
 // Just that jar, never what its POM lists.
 def addonDep = { String id -> dependencies.create(addons[id].dep) { transitive = false } }
@@ -122,6 +126,12 @@ dependencies {
 	// default in the launcher); dev runClient loads it only with `-PwithVia`.
 	if (project.hasProperty('withVia')) {
 		localRuntime addonDep('viafabricplus')
+	}
+	// CR-VIA-2: `-PwithViaFabric` runs with ViaFabric and ViaBackwards instead (the two mods refuse to load together).
+	if (project.hasProperty('withViaFabric')) {
+		localRuntime addonDep('viafabric')
+		localRuntime addonDep('viaversion')
+		localRuntime addonDep('viabackwards')
 	}
 
 	// ---- M3: OptiFine-style visuals mods (integrator-approved 2026-12-13; downloads user-approved, sha512 checked) ----
@@ -211,6 +221,18 @@ def bundledModList = [
 	[id: 'viafabricplus', file: 'ViaFabricPlus-5.1.4.jar', title: 'ViaFabricPlus', category: 'multiplayer', license: 'GPL-3.0-or-later',
 		licenseFile: 'GPL-3.0.txt', description: 'Join servers on other Minecraft versions', homepage: 'https://modrinth.com/mod/viafabricplus',
 		defaultOn: false],
+	// CR-VIA-2: ViaFabric nests ViaVersion 5.13.1-SNAPSHOT, older than ViaBackwards 5.13.2 accepts, so ViaVersion 5.13.2
+	// ships too (Fabric loads the newest copy). ViaBackwards (older servers) loads only with ViaFabric. The launcher's
+	// one ViaFabric switch installs all three and is never on together with ViaFabricPlus, which breaks it.
+	[id: 'viafabric', file: 'ViaFabric-0.4.22+203-26.x.jar', title: 'ViaFabric', category: 'multiplayer', license: 'GPL-3.0-only',
+		licenseFile: 'GPL-3.0.txt', description: 'Join servers on other Minecraft versions (ViaVersion)', homepage: 'https://modrinth.com/mod/viafabric',
+		defaultOn: false],
+	[id: 'viaversion', file: 'ViaVersion-5.13.2.jar', title: 'ViaVersion', category: 'multiplayer', license: 'GPL-3.0-or-later',
+		licenseFile: 'GPL-3.0.txt', description: 'The protocol translator ViaFabric runs', homepage: 'https://modrinth.com/mod/viaversion',
+		defaultOn: false, requires: ['viafabric']],
+	[id: 'viabackwards', file: 'ViaBackwards-5.13.2.jar', title: 'ViaBackwards', category: 'multiplayer', license: 'GPL-3.0-only',
+		licenseFile: 'GPL-3.0.txt', description: 'Lets ViaFabric join older servers', homepage: 'https://modrinth.com/mod/viabackwards',
+		defaultOn: false, requires: ['viafabric']],
 ]
 def bundledModsDir = layout.buildDirectory.dir('libs/mods')
 def bundledModsFiles = bundledModList.collect { addons[it.id].jar }

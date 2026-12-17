@@ -126,7 +126,7 @@ public final class JelloPortal {
             this.shownPinFor = selected;
             this.shownPin = pin;
             this.slider.setTooltip(pin == null ? null : Tooltip.create(Component.literal(
-                    "\"" + selected.name + "\" connects with " + pin.name() + " (set in ViaFabricPlus' server settings)")));
+                    "\"" + selected.name + "\" connects with " + pin.name() + " (set for this server in " + ViaCompat.modName() + ")")));
         }
     }
 

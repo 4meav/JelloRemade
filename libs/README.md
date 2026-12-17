@@ -14,9 +14,12 @@ The jars themselves are **not in this repository**. Gradle fetches each one from
 | `nuit` | `maven.modrinth:YBz7DOs8:HWRWbb4u` | Modrinth's Maven | `nuit-fabric-1.0.0+mc26.3.jar` |
 | `nuit_interop` | `maven.modrinth:HpdHOPOp:Dda2CG1t` | Modrinth's Maven | `nuit-interop-fabric-1.0.0+mc26.3.jar` |
 | `viafabricplus` | `maven.modrinth:rIC2XJV4:SEqOLZ4C` | Modrinth's Maven | `ViaFabricPlus-5.1.4.jar` |
+| `viafabric` | `maven.modrinth:YlKdE5VK:wNLPnJK1` | Modrinth's Maven | `ViaFabric-0.4.22+203-26.x.jar` |
+| `viaversion` | `maven.modrinth:P1OZGk5p:XHMZp9nz` | Modrinth's Maven | `ViaVersion-5.13.2.jar` |
+| `viabackwards` | `maven.modrinth:NpvuJQoq:nNseUa6j` | Modrinth's Maven | `ViaBackwards-5.13.2.jar` |
 
 - A Modrinth coordinate is `maven.modrinth:<project id>:<version id>`; a version id names one upload, whose primary file is the jar. Only that jar is taken (`transitive = false`).
-- The first build on a machine downloads them (about 22 MB, half of it ViaFabricPlus). After that `--offline` works.
+- The first build on a machine downloads them (about 37 MB, a quarter of it ViaFabricPlus). After that `--offline` works.
 - To change a version: change its coordinate in `build.gradle`, its `.sha256` here (from the source's published hash), the file name in `bundledModList`, and its entry in `launcher/release/addon-sources.json`.
 - The sections below are each jar's history: where and when it was first taken, with the user's approval. "This folder" there means the pins; the jars left the repository on 2026-12-17.
 
@@ -94,6 +97,18 @@ A compatible add-on like the others since the user asked for it ("Add Via mods t
 
 - **One jar is enough:** it nests ViaVersion 5.12.3, ViaBackwards 5.12.3, ViaAprilFools 4.2.4, ViaLegacy 3.1.1-SNAPSHOT and its libraries (`provides: viaversion, viabackwards`), and needs only Fabric API modules and Minecraft 26.3.
 - **GPL-3.0:** Jello only talks to it by reflection (`compat/via/ReflectiveViaBackend`), never compiles against it, ships no copy, and copies none of its code (dev rule 11). The release notes link its source.
+
+## ViaFabric and ViaBackwards (CR-VIA-2), 2026-12-17
+The other way to join other versions, since the user asked for it ("make it support ViaFabric"). One launcher switch, **off** by default, installs both; it is never on together with ViaFabricPlus (each mod's `breaks` names the other).
+
+| File | Size | Licence | Modrinth (project / version) | Source |
+|---|---|---|---|---|
+| `ViaFabric-0.4.22+203-26.x.jar` | 6,093,948 B | GPL-3.0-only, as on Modrinth (`licenses/GPL-3.0.txt`) | `YlKdE5VK` / `wNLPnJK1` | <https://github.com/ViaVersion/ViaFabric> (build 203 of 0.4.22) |
+| `ViaVersion-5.13.2.jar` | 6,612,292 B | GPL-3.0-or-later, as on Modrinth (`licenses/GPL-3.0.txt`; the jar's own `LICENSE` is the same text) | `P1OZGk5p` / `XHMZp9nz` | <https://github.com/ViaVersion/ViaVersion> (release 5.13.2) |
+| `ViaBackwards-5.13.2.jar` | 1,442,227 B | GPL-3.0-only, as on Modrinth (`licenses/GPL-3.0.txt`; the jar's own `LICENSE` is the same text) | `NpvuJQoq` / `nNseUa6j` | <https://github.com/ViaVersion/ViaBackwards> (release 5.13.2) |
+
+- **ViaFabric** nests ViaVersion 5.13.1-SNAPSHOT and its 26.1, 26.2 (for 26.2 and 26.3) and 26.4 modules; it needs Fabric API. Alone it joins newer servers. **ViaBackwards** (`depends: viafabric`) adds older ones, but refuses a ViaVersion older than its own version ("VIABACKWARDS WILL NOW DISABLE", seen in a dev run), so **ViaVersion 5.13.2** ships as well: Fabric loads the newest copy. When updating, keep ViaVersion and ViaBackwards on the same version.
+- **GPL-3.0:** Jello only talks to ViaFabric by reflection (`compat/via/ViaFabricBackend`), ships no copy, and copies none of its code. Modrinth's SHA-512 of both downloads matched before the pins were taken.
 - **Off by default:** it changes how the game talks to every server, some servers ban it by name, and it was never loaded before.
 
 ## Separate jars (G1)

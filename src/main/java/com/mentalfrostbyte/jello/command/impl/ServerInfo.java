@@ -70,11 +70,12 @@ public class ServerInfo extends SuggestingCommand {
 			return server.version.getString() + " (protocol " + server.protocol + ")";
 		}
 		TargetVersion target = local ? TargetVersion.NATIVE : ViaCompat.targetVersion();
-		return describe(target.name(), target.protocol(), !target.isNative());
+		return describe(target.name(), target.protocol(), !target.isNative() ? ViaCompat.modName() : null);
 	}
 
-	static String describe(String name, int protocol, boolean viaFabricPlus) {
-		return name + " (protocol " + protocol + ")" + (viaFabricPlus ? " via ViaFabricPlus" : "");
+	/** {@code via}: the multi-version mod translating, or null. */
+	static String describe(String name, int protocol, String via) {
+		return name + " (protocol " + protocol + ")" + (via != null ? " via " + via : "");
 	}
 
 	/** "3 online" or "3 online / 20 max" when the server list ping gave a maximum. */

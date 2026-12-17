@@ -162,7 +162,7 @@ public abstract class LocalPlayerMixin {
     @ModifyExpressionValue(method = "sendPosition", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;lastOnGround:Z", opcode = Opcodes.GETFIELD, ordinal = 0))
     private boolean sigma$idlePacketOnGround(boolean original, @Share("motion") LocalRef<EventMotion> motion) {
         EventMotion event = motion.get();
-        if (event != null && ViaGates.idlePacketFollowsEvent(ViaCompat.targetVersion(), ViaGates.legit())) {
+        if (event != null && ViaGates.idlePacketFollowsEvent(ViaCompat.emulatedVersion(), ViaGates.legit())) {
             return !event.isOnGround();
         }
         return original;
@@ -302,7 +302,7 @@ public abstract class LocalPlayerMixin {
         if (impulseChanged || directionsChanged) {
             Vec2 moveVector = new Vec2(move.strafe, move.forward);
             // VIA A7: 1.21.4 and older keep the diagonal at sqrt(2) (ViaFabricPlus's input tick does too).
-            if (moveVector.lengthSquared() > 1.0F && ViaGates.normalizesDiagonal(ViaCompat.targetVersion())) {
+            if (moveVector.lengthSquared() > 1.0F && ViaGates.normalizesDiagonal(ViaCompat.emulatedVersion())) {
                 moveVector = moveVector.normalized();
             }
             ((ClientInputAccessor) input).sigma$setMoveVector(moveVector);
@@ -357,7 +357,7 @@ public abstract class LocalPlayerMixin {
     private void sigma$sprintBlockUnderVia(CallbackInfo ci) {
         if (this.sigma$sprintBlocked) {
             LocalPlayer self = this.sigma$self();
-            if (ViaGates.forceSprintOff(ViaCompat.targetVersion(), ViaGates.legit(), true, self.isSprinting(), self.isSwimming())) {
+            if (ViaGates.forceSprintOff(ViaCompat.emulatedVersion(), ViaGates.legit(), true, self.isSprinting(), self.isSwimming())) {
                 self.setSprinting(false);
             }
         }

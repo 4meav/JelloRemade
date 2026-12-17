@@ -1492,7 +1492,7 @@ public class JelloMultiplayerScreen extends Screen {
         UxIcons icon = null;
         if (ViaJoinWarning.bannedHere(e.data.ip) != null) {
             // ViaFabricPlus is loaded and its rules ban it: joining asks first.
-            text = "Bans ViaFabricPlus";
+            text = "Bans " + ViaCompat.modName();
             color = UxRender.RED;
             icon = UxIcons.LOCK;
         } else if (s.server().unchecked()) {
@@ -1780,14 +1780,14 @@ public class JelloMultiplayerScreen extends Screen {
         this.versionAt = current;
         this.versionAtMillis = now;
         ServerRules.Server ban = ViaJoinWarning.bannedHere(e.data.ip);
-        this.viaBanLine = ban == null ? null : GuiUx.fit(Fonts.BODY, ban.name() + "'s rules ban ViaFabricPlus, which is on", room);
+        this.viaBanLine = ban == null ? null : GuiUx.fit(Fonts.BODY, ban.name() + "'s rules ban " + ViaCompat.modName() + ", which is on", room);
         if (current == null) {
             return;
         }
         TargetVersion pin = ViaCompat.serverVersion(e.data);
         this.versionValue = VersionPicker.joinsWith(current, pin);
         int left = room - GuiUx.width(Fonts.BODY, "Version: ") - GuiUx.width(Fonts.BODY, this.versionValue);
-        this.versionNote = pin == null ? "" : GuiUx.fit(Fonts.BODY, " (set for this server in ViaFabricPlus)", Math.max(0, left));
+        this.versionNote = pin == null ? "" : GuiUx.fit(Fonts.BODY, " (set for this server in " + ViaCompat.modName() + ")", Math.max(0, left));
     }
 
     private int text(int x, int y, String text, int color) {

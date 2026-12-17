@@ -6,7 +6,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * What {@link ViaCompat} needs from a protocol translator. {@link ReflectiveViaBackend} talks to ViaFabricPlus;
+ * What {@link ViaCompat} needs from a protocol translator. {@link ReflectiveViaBackend} talks to ViaFabricPlus,
+ * {@link ViaFabricBackend} to ViaFabric;
  * {@link #NATIVE} is the absent case. Implementations never throw: a failing call reports the native version.
  */
 interface ViaBackend {
@@ -47,7 +48,7 @@ interface ViaBackend {
 
         @Override
         public String status() {
-            return "ViaFabricPlus is not installed";
+            return "Neither ViaFabricPlus nor ViaFabric is installed";
         }
 
         @Override

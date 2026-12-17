@@ -144,7 +144,7 @@ class CmdCommandsTest {
 
 	@Test
 	void serverInfoFormatting() {
-		assertEquals("1.8.x (protocol 47) via ViaFabricPlus", ServerInfo.describe("1.8.x", 47, true));
+		assertEquals("1.8.x (protocol 47) via ViaFabricPlus", ServerInfo.describe("1.8.x", 47, "ViaFabricPlus"));
 		assertEquals("3 online", ServerInfo.players(3, null));
 	}
 }

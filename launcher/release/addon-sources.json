@@ -10,6 +10,9 @@
     "entity_texture_features": { "modrinth": ["BVzZfTc1", "vkh5x5qi"] },
     "nuit": { "modrinth": ["YBz7DOs8", "HWRWbb4u"] },
     "nuit_interop": { "modrinth": ["HpdHOPOp", "Dda2CG1t"] },
-    "viafabricplus": { "modrinth": ["rIC2XJV4", "SEqOLZ4C"] }
+    "viafabricplus": { "modrinth": ["rIC2XJV4", "SEqOLZ4C"] },
+    "viafabric": { "modrinth": ["YlKdE5VK", "wNLPnJK1"] },
+    "viaversion": { "modrinth": ["P1OZGk5p", "XHMZp9nz"] },
+    "viabackwards": { "modrinth": ["NpvuJQoq", "nNseUa6j"] }
   }
 }

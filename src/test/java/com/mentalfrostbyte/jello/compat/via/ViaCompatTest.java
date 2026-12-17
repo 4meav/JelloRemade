@@ -223,7 +223,7 @@ class ViaCompatTest {
         assertEquals(List.of(TargetVersion.NATIVE), ViaCompat.availableVersions());
         assertFalse(ViaCompat.setTargetVersion(TargetVersion.V1_8));
         assertNull(ViaCompat.serverVersion(new ServerData("a", "b", ServerData.Type.OTHER)));
-        assertEquals("ViaFabricPlus is not installed", ViaCompat.status());
+        assertEquals("Neither ViaFabricPlus nor ViaFabric is installed", ViaCompat.status());
     }
 
     // -----------------------------------------------------------------------------------------------------------------

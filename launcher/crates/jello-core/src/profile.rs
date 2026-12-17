@@ -324,13 +324,19 @@ impl ProfileStore {
         self.update(id, |p| p.name = name)
     }
 
-    /// Turn a built-in mod on or off for one profile.
+    /// Turn a built-in mod on or off for one profile. Turning one on turns off those it cannot load with
+    /// ([`crate::mods::EXCLUSIVE_MODS`]).
     pub fn set_builtin_mod(&mut self, id: &str, key: &str, enabled: bool) -> Result<()> {
         if !BUILTIN_MODS.iter().any(|m| m.key == key) {
             return Err(Error::NotFound(format!("built-in mod {key}")));
         }
         self.update(id, |p| {
             p.builtin_mods.insert(key.to_string(), enabled);
+            if enabled {
+                for other in crate::mods::excluded_by(key) {
+                    p.builtin_mods.insert(other.to_string(), false);
+                }
+            }
         })?;
         Ok(())
     }

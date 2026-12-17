@@ -1,0 +1,34 @@
+# The Jello Portal on Jello Multiplayer with ViaFabric and ViaBackwards instead of ViaFabricPlus (CR-VIA-2).
+# CAPTURE_GRADLE_ARGS=-PwithViaFabric tests/visual/new-client-run.sh tests/visual/scenarios/via-fabric.txt 1920 1080 2 <out>
+# "servers viafabric": "Old Survival" has 1.12.2 pinned in its address, as ViaFabric pins a server. No network: nothing joins.
+mode jello
+mouse 0 0
+ui6 style 6
+servers viafabric
+run 2000
+screen multiplayer
+run 6000
+frames 4
+capture 1_portal
+mouse 1683 66
+frames 2
+click
+run 900
+mouse 1660 182
+frames 4
+capture 2_portal_open
+click
+run 900
+mouse 0 0
+frames 4
+capture 3_picked
+key escape
+run 600
+mouse 300 210
+frames 2
+click
+run 900
+mouse 0 0
+frames 4
+capture 4_pinned_server
+quit

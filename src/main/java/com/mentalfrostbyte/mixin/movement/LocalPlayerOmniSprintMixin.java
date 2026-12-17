@@ -40,7 +40,7 @@ public abstract class LocalPlayerOmniSprintMixin {
         boolean canSprint = access.sigma$isSprintingPossible(self.getAbilities().flying) && !access.sigma$isSlowDueToUsingItem()
                 && (!self.isFallFlying() || self.isUnderWater()) && (!self.isMovingSlowly() || self.isUnderWater());
         Vec2 move = this.input.getMoveVector();
-        if (MovementVersions.omniStartsSprint(ViaCompat.targetVersion(), true, false, this.input.keyPresses.sprint(), move.x,
+        if (MovementVersions.omniStartsSprint(ViaCompat.emulatedVersion(), true, false, this.input.keyPresses.sprint(), move.x,
                 move.y, canSprint)) {
             self.setSprinting(true);
         }

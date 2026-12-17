@@ -62,7 +62,7 @@ public abstract class EntityMixin {
      */
     @WrapMethod(method = "collide")
     private Vec3 sigma$stepUnderVia(Vec3 movement, Operation<Vec3> original) {
-        if (!((Object) this instanceof LocalPlayer player) || !ViaGates.firesStepUnderVia(ViaCompat.targetVersion(), ViaGates.legit())
+        if (!((Object) this instanceof LocalPlayer player) || !ViaGates.firesStepUnderVia(ViaCompat.emulatedVersion(), ViaGates.legit())
                 || !EventBus.hasListeners(EventStep.class)) {
             return original.call(movement);
         }

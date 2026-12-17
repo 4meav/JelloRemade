@@ -22,7 +22,7 @@ pub struct BuiltinMod {
     pub default_on: bool,
 }
 
-pub const BUILTIN_MODS: [BuiltinMod; 8] = [
+pub const BUILTIN_MODS: [BuiltinMod; 9] = [
     BuiltinMod { key: "sodium", name: "Sodium", description: "Draws the world much faster", tile: "#3b8b5a", default_on: true },
     BuiltinMod { key: "lithium", name: "Lithium", description: "Faster game logic", tile: "#5aa9ff", default_on: true },
     BuiltinMod { key: "ferritecore", name: "FerriteCore", description: "Uses less memory", tile: "#b07a4a", default_on: true },
@@ -32,7 +32,17 @@ pub const BUILTIN_MODS: [BuiltinMod; 8] = [
     BuiltinMod { key: "nuit", name: "Nuit", description: "Custom skies from resource packs", tile: "#5b4bb3", default_on: true },
     // Off by default: it changes how the game talks to every server, and it was never loaded before.
     BuiltinMod { key: "viafabricplus", name: "ViaFabricPlus", description: "Join servers on other Minecraft versions", tile: "#21618c", default_on: false },
+    // Installs ViaVersion and ViaBackwards (older servers) with it. Never on together with ViaFabricPlus: see EXCLUSIVE_MODS.
+    BuiltinMod { key: "viafabric", name: "ViaFabric", description: "Join other versions, with ViaBackwards", tile: "#084868", default_on: false },
 ];
+
+/// Built-in mods that refuse to load together (each one's `breaks` names the other): turning one on turns the other off.
+pub const EXCLUSIVE_MODS: [(&str, &str); 1] = [("viafabricplus", "viafabric")];
+
+/// The built-in mods that turning `key` on turns off.
+pub fn excluded_by(key: &str) -> impl Iterator<Item = &'static str> + '_ {
+    EXCLUSIVE_MODS.iter().filter_map(move |&(a, b)| if a == key { Some(b) } else if b == key { Some(a) } else { None })
+}
 
 #[derive(Debug)]
 pub struct BuiltinModState {

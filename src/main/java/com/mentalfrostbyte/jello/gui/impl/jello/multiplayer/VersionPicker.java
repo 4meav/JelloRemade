@@ -268,7 +268,7 @@ final class VersionPicker {
         if (ViaCompat.setTargetVersion(version)) {
             this.current = version;
         } else {
-            this.notice.accept("ViaFabricPlus didn't take " + name(version));
+            this.notice.accept(ViaCompat.modName() + " didn't take " + name(version));
         }
     }
 

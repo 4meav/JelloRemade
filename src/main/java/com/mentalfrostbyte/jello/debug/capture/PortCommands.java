@@ -177,7 +177,10 @@ final class PortCommands {
         return true;
     }
 
-    /** {@code servers demo}: three local servers; {@code servers via}: two with rules on file, one banning ViaFabricPlus. */
+    /**
+     * {@code servers demo}: three local servers; {@code servers via}: two with rules on file, one banning ViaFabricPlus;
+     * {@code servers viafabric}: one with a version pinned in its address, as ViaFabric pins them.
+     */
     private static void servers(String preset) {
         ServerList list = new ServerList(Minecraft.getInstance());
         list.load();
@@ -187,6 +190,7 @@ final class PortCommands {
         String[][] made = switch (preset) {
             case "demo" -> new String[][]{{"Jello Test", "127.0.0.1:25601"}, {"Friends SMP", "127.0.0.1:25602"}, {"Creative", "127.0.0.1:9"}};
             case "via" -> new String[][]{{"PvP Legacy", "pvplegacy.net"}, {"Hypixel", "mc.hypixel.net"}, {"Jello Test", "127.0.0.1:25601"}};
+            case "viafabric" -> new String[][]{{"Old Survival", "old.example.org._v1_12_2.viafabric"}, {"Jello Test", "127.0.0.1:25601"}};
             default -> new String[0][];
         };
         for (String[] server : made) {

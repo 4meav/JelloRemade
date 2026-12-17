@@ -44,7 +44,7 @@ public abstract class LivingEntityMixin {
     @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(DD)D"))
     private double sigma$jumpYUnderVia(double value, @Share("jump") LocalRef<EventJump> jump, @Share("jumpY") LocalDoubleRef initialY) {
         EventJump event = jump.get();
-        return event == null ? value : ViaGates.jumpY(ViaCompat.targetVersion(), ViaGates.legit(), value, event.getY(), initialY.get());
+        return event == null ? value : ViaGates.jumpY(ViaCompat.emulatedVersion(), ViaGates.legit(), value, event.getY(), initialY.get());
     }
 
     @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"))

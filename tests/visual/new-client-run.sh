@@ -29,7 +29,8 @@ cd "$ROOT"
 # is slim Alex (hash 18). Without these, every run is a random "Player###" with a random skin (the first-person hand).
 # -PcaptureOffline asks build.gradle's client run to start the JVM with the network off (dead local proxy), as the old
 # fork's run.sh does; Gradle ignores it until build.gradle defines that switch.
-./gradlew runClient --console=plain -PcaptureOffline \
+# CAPTURE_GRADLE_ARGS: extra Gradle switches, e.g. -PwithViaFabric.
+./gradlew runClient --console=plain -PcaptureOffline ${CAPTURE_GRADLE_ARGS:-} \
   --args="--width $W --height $H --username Capture --uuid 00000000-0000-0000-0000-000000000012" \
   > "$OUT/client.log" 2>&1 || true
 echo "captured=$(grep -ac '\[capture\] captured' "$OUT/client.log") finished=$(grep -ac '\[capture\] scenario finished' "$OUT/client.log") skipped=$(grep -ac '\[capture\] SKIPPED' "$OUT/client.log")"

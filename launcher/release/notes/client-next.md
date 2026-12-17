@@ -4,6 +4,7 @@
 ## What's new
 
 - **ViaFabricPlus as an add-on**: The launcher can install ViaFabricPlus, to join servers on other Minecraft versions. It is off by default; switch it on per profile under "Built into Jello" on the launcher's Mods screen.
+- **ViaFabric as an add-on**: The other way to join servers on other Minecraft versions: ViaFabric with ViaVersion and ViaBackwards, under one switch on the Mods screen, off by default. Only one of ViaFabric and ViaFabricPlus can be on: turning one on turns the other off. The Jello Portal version picker works with either.
 
 ## Compatible add-ons
 
@@ -19,5 +20,6 @@ These mods are made by their own authors and are not part of Jello. Jello doesn'
 - **Nuit** 1.0.0 by FlashyReese, MIT: https://modrinth.com/mod/nuit
 - **Nuit Interop** 1.0.0 by FlashyReese, MIT: https://modrinth.com/mod/nuit-interop
 - **ViaFabricPlus** 5.1.4 by Florian Reuth (EnZaXD), RK_01 and the ViaVersion contributors, GPL-3.0: https://modrinth.com/mod/viafabricplus, source https://github.com/ViaVersion/ViaFabricPlus/tree/a6b1bf58699eba58f7fe41b44bc16c75c371ee50. It lets you join servers on other Minecraft versions and includes ViaVersion, ViaBackwards, ViaAprilFools and ViaLegacy. It is off by default: switch it on per profile in the launcher. Some servers don't allow version-changing mods.
+- **ViaFabric** 0.4.22+203-26.x by creeper123123321, Florian Reuth (EnZaXD), kennytv, Kichura and the ViaVersion contributors, GPL-3.0: https://modrinth.com/mod/viafabric, source https://github.com/ViaVersion/ViaFabric. With **ViaVersion** 5.13.2 (https://modrinth.com/mod/viaversion, source https://github.com/ViaVersion/ViaVersion) and **ViaBackwards** 5.13.2 (https://modrinth.com/mod/viabackwards, source https://github.com/ViaVersion/ViaBackwards), both GPL-3.0. Off by default, and never on together with ViaFabricPlus. Some servers don't allow version-changing mods.
 
 Jello does not redistribute these files: each download comes from its authors, and the LGPL-3.0 and GPL-3.0 mods' corresponding source is at the links above.

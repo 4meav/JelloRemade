@@ -27,10 +27,15 @@ import java.util.concurrent.Executor;
  * </ul>
  * Cheap enough to call every tick: with ViaFabricPlus' change listener the version is cached.
  * Thread-safe; listeners run on the game thread.
+ * <p>
+ * ViaFabric (with ViaBackwards) works too, through {@link ViaFabricBackend}: same version, selector and pins (in the
+ * server's address there). ViaFabric only translates packets, so {@link #emulatedVersion()} stays native with it. The
+ * two mods refuse to load together.
  */
 public final class ViaCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
     static final String MOD_ID = "viafabricplus";
+    static final String VIAFABRIC_ID = "viafabric";
 
     private static final List<VersionListener> LISTENERS = new CopyOnWriteArrayList<>();
 
@@ -64,7 +69,21 @@ public final class ViaCompat {
      * cares about. Jello Legit's join warning reads this ({@code network.ViaJoinWarning}).
      */
     public static boolean isLoaded() {
-        return FabricLoader.getInstance().isModLoaded(MOD_ID);
+        FabricLoader loader = FabricLoader.getInstance();
+        return loader.isModLoaded(MOD_ID) || loader.isModLoaded(VIAFABRIC_ID);
+    }
+
+    /** The multi-version mod that is installed, for messages: "ViaFabric" or "ViaFabricPlus" (also when neither is). */
+    public static String modName() {
+        return FabricLoader.getInstance().isModLoaded(VIAFABRIC_ID) ? "ViaFabric" : "ViaFabricPlus";
+    }
+
+    /**
+     * The version whose client behaviour the translator emulates: {@link #targetVersion()} under ViaFabricPlus, native
+     * under ViaFabric, which only translates packets. The mixins that work around ViaFabricPlus' emulation read this.
+     */
+    public static TargetVersion emulatedVersion() {
+        return backend() instanceof ViaFabricBackend ? TargetVersion.NATIVE : targetVersion();
     }
 
     /** The version the client speaks to the server; {@link TargetVersion#NATIVE} without ViaFabricPlus. */
@@ -126,8 +145,10 @@ public final class ViaCompat {
     public static String status() {
         ViaBackend via = backend();
         if (via.available()) {
-            String version = via instanceof ReflectiveViaBackend reflective ? reflective.displayVersion() : "";
-            return version.isEmpty() ? "ViaFabricPlus" : "ViaFabricPlus " + version;
+            String version = via instanceof ReflectiveViaBackend reflective ? reflective.displayVersion()
+                    : FabricLoader.getInstance().getModContainer(VIAFABRIC_ID)
+                            .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
+            return version.isEmpty() ? modName() : modName() + " " + version;
         }
         return via.status();
     }
@@ -160,7 +181,10 @@ public final class ViaCompat {
     private static ViaBackend createDefaultBackend() {
         FabricLoader loader = FabricLoader.getInstance();
         if (!loader.isModLoaded(MOD_ID)) {
-            LOGGER.info("[Via] ViaFabricPlus not installed; Sigma reports the native version");
+            if (loader.isModLoaded(VIAFABRIC_ID)) {
+                return new ViaFabricBackend(ViaCompat.class.getClassLoader());
+            }
+            LOGGER.info("[Via] neither ViaFabricPlus nor ViaFabric is installed; Jello reports the native version");
             return ViaBackend.NATIVE;
         }
         return new ReflectiveViaBackend(ReflectiveViaBackend.Names.VIAFABRICPLUS, ViaCompat.class.getClassLoader(),
