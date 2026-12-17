@@ -33,3 +33,6 @@ tests/visual/output/
 
 # test / runtime logs
 logs/
+
+# add-on jars: Gradle fetches them from their authors' releases; never commit them (libs/README.md)
+/libs/**/*.jar
