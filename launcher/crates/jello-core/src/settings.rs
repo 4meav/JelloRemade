@@ -60,8 +60,11 @@ pub struct GeneralSettings {
     pub start_with_computer: bool,
     /// Language tag such as "en"; empty follows the system.
     pub language: String,
-    /// "Game folder": where profile folders live. `None` = `<data root>/profiles`.
+    /// The old "Game folder": where profile folders lived. Only an install from before the one Jello
+    /// folder still uses it; moving into one folder brings those profiles in and clears it.
     pub game_folder: Option<PathBuf>,
+    /// The "Jello now keeps everything in one folder" prompt was answered (moved, or Not now).
+    pub one_folder_asked: bool,
 }
 
 impl Default for GeneralSettings {
@@ -73,6 +76,7 @@ impl Default for GeneralSettings {
             start_with_computer: false,
             language: String::new(),
             game_folder: None,
+            one_folder_asked: false,
         }
     }
 }

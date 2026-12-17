@@ -1,4 +1,3 @@
-use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -32,17 +31,15 @@ impl Paths {
         }
     }
 
-    /// `JELLO_HOME` if set and not empty, else `<platform data dir>/Jello`.
+    /// The Jello folder as [`crate::install::Probe`] finds it (`JELLO_HOME` first), else the default folder.
     pub fn from_env() -> Result<Self> {
-        Self::from_env_value(std::env::var_os("JELLO_HOME"))
+        Self::from_probe(&crate::install::Probe::from_env())
     }
 
-    pub(crate) fn from_env_value(home: Option<OsString>) -> Result<Self> {
-        match home.filter(|h| !h.is_empty()) {
-            Some(h) => Ok(Self::new(h)),
-            None => dirs::data_dir()
-                .map(|d| Self::new(d.join("Jello")))
-                .ok_or(Error::NoDataDir),
+    pub(crate) fn from_probe(probe: &crate::install::Probe) -> Result<Self> {
+        match probe.locate() {
+            crate::install::Located::Fresh(d) => Ok(Self::new(d)),
+            l => l.root().map(Self::new).ok_or(Error::NoDataDir),
         }
     }
 
@@ -169,14 +166,16 @@ fn dir_size(dir: &Path) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::ffi::OsString;
 
     #[test]
-    fn jello_home_wins_then_data_dir_fallback() {
-        let p = Paths::from_env_value(Some("X:/custom".into())).unwrap();
+    fn jello_home_wins_then_default_folder() {
+        use crate::install::Probe;
+        let p = Paths::from_probe(&Probe { env_home: Some("X:/custom".into()), ..Probe::default() }).unwrap();
         assert_eq!(p.root(), Path::new("X:/custom"));
         for unset in [None, Some(OsString::new())] {
-            let p = Paths::from_env_value(unset).unwrap();
-            assert_eq!(p.root(), dirs::data_dir().unwrap().join("Jello"));
+            let probe = Probe { env_home: unset, default: Some("Y:/Jello".into()), ..Probe::default() };
+            assert_eq!(Paths::from_probe(&probe).unwrap().root(), Path::new("Y:/Jello"));
         }
     }
 }
