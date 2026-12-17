@@ -228,7 +228,11 @@ fn choices_of(root: &Map<String, Value>) -> BTreeMap<String, Choice> {
     out
 }
 
-fn read_object(path: &Path) -> std::result::Result<Option<(Map<String, Value>, Option<SystemTime>)>, ()> {
+/// A JSON object read from disk, and the file's modified time when it was read.
+type Read = (Map<String, Value>, Option<SystemTime>);
+
+/// `Ok(None)`: no such file. `Err(())`: there, but not a readable JSON object.
+fn read_object(path: &Path) -> std::result::Result<Option<Read>, ()> {
     let modified = fs::metadata(path).and_then(|m| m.modified()).ok();
     let bytes = match fs::read(path) {
         Ok(b) => b,
@@ -404,7 +408,7 @@ impl PendingChanges {
 
     /// Make what can be made for one profile now. Returns why plugin switches still wait, if they do.
     pub fn apply(&mut self, paths: &Paths, profile: &Profile, hold: Hold) -> Option<WriteError> {
-        let Some(c) = self.profiles.get(&profile.id).cloned() else { return None };
+        let c = self.profiles.get(&profile.id).cloned()?;
         let mut left = c.clone();
         let mut why = None;
         if !hold.config && !c.plugins.is_empty() {
