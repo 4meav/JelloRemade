@@ -28,7 +28,7 @@ const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin
 jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync|trust> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
   extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right|esc|escape  --wait secs  --drop file.png  --drag x0,y0,x1,y1
   JELLO_NETWORK_MOCK=1 fills the Jello Orbit screens and Media with sample data (=join: not joined yet).
-  --demo update-checking|update-available|update-downloading|update-ready|update-installing|update-current|update-offline|update-bad|update-rolledback|first-start|play-update|play-waiting (sample update states)
+  --demo update-checking|update-available|update-downloading|update-ready|update-installing|update-current|update-offline|update-bad|update-rolledback|first-start|play-update|play-waiting|play-running|play-safe (sample update and game states)
   JELLO_FAKE_UPDATE=available|current|offline|baddownload: sample update source. JELLO_UPDATE_API=http://127.0.0.1:<port>: a local fake release.
   JELLO_DEV_AUTOQUIT=secs closes the window after that long; JELLO_UPDATE_FAIL_START=1 makes a new launcher on trial never report (rollback test).
   Internal: --apply-update <pid> <new exe> <target> <updates dir> <version> [--no-start] (the update helper), --update-probe";

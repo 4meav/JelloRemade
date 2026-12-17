@@ -9,6 +9,7 @@ mod error;
 mod fsutil;
 pub mod mods;
 pub mod paths;
+pub mod plugins;
 pub mod profile;
 pub mod runlog;
 pub mod screenshots;
@@ -18,6 +19,7 @@ pub mod skins;
 pub use error::{Error, Result};
 pub use mods::{BUILTIN_MODS, BuiltinMod, BuiltinModState, ModList, UserMod};
 pub use paths::Paths;
+pub use plugins::{Choice, ConfigRead, Hold, Incompatible, PendingChanges, PluginApi, PluginMeta, PluginRun, RunState, StateFile};
 pub use profile::{
     Client, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_STEP_MB, MEMORY_SUGGEST_MAX_MB,
     MEMORY_SUGGEST_MIN_MB, PALETTE, Profile, ProfileStore, Sharing,
