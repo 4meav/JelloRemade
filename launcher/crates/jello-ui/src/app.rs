@@ -76,7 +76,8 @@ struct State {
     last_press: Option<(Instant, Vec2)>,
     edge: Option<ResizeDirection>,
     shown: bool,
-    cursor: Cursor,
+    /// The cursor the window shows; None while it shows a resize arrow (at an edge, and after leaving by one).
+    cursor: Option<Cursor>,
     // keep last: dropped after the surface
     window: Arc<Window>,
 }
@@ -193,7 +194,7 @@ impl<A: App> ApplicationHandler<()> for Runner<A> {
             last_press: None,
             edge: None,
             shown: false,
-            cursor: Cursor::Default,
+            cursor: Some(Cursor::Default),
             window,
         });
         // a hidden window gets no RedrawRequested, so draw the first frame here; it then shows the window
@@ -223,7 +224,7 @@ impl<A: App> ApplicationHandler<()> for Runner<A> {
                 s.edge = if s.window.is_maximized() { None } else { edge_dir(position, ps.width as f64, ps.height as f64, scale) };
                 if let Some(d) = s.edge {
                     s.window.set_cursor(resize_cursor(d));
-                    s.cursor = Cursor::Default;
+                    s.cursor = None;
                 }
                 s.window.request_redraw();
             }
@@ -385,9 +386,10 @@ impl<A: App> Runner<A> {
         if let Some(t) = s.ui.take_clipboard_request() {
             crate::platform::clipboard_set(&t);
         }
-        if s.edge.is_none() && s.ui.cursor() != s.cursor {
-            s.cursor = s.ui.cursor();
-            s.window.set_cursor(match s.cursor {
+        if s.edge.is_none() && s.cursor != Some(s.ui.cursor()) {
+            let c = s.ui.cursor();
+            s.cursor = Some(c);
+            s.window.set_cursor(match c {
                 Cursor::Default => CursorIcon::Default,
                 Cursor::Pointer => CursorIcon::Pointer,
                 Cursor::Text => CursorIcon::Text,
