@@ -866,3 +866,31 @@ The integrator's task, from the approved mockup (Jello Settings: Visuals). New M
   - `bundled-mods.json` differs from the CR-LIBS-1 baseline only by the new entry; the copy in the Jello jar matches.
   - `cargo test -p jello-core` and `cargo test -p jello-launcher` pass.
   - `make-release.ps1`'s switch and address parsing, run on the new files, gives `viafabricplus` and the address above.
+
+## CR-LIBS-2, launcher half: MinecraftAuth and the lenni0451 libraries go on the game's classpath (launcher only, nothing frozen; 2026-12-17, branch claude/wonderful-hermann-0a5e11)
+- **What it delivers:** the launcher side of the CR-LIBS-2 proposal (branch `claude/dreamy-grothendieck-02c235`). Merge it first or together with that branch. The first client release without the nested jars sets `launcher_min` to the launcher release that has this.
+- **`compatible-mods.json`** (still `jello-addons/1`): an optional `libraries` array of `{name, url, sha256, size, license, page}`.
+  - `AddonList.libraries` defaults to empty, so older lists read as before, and older launchers ignore the array.
+  - `allowed_library_url` accepts exactly `https://repo1.maven.org/maven2/` plus the Maven path of `name`, nothing else. The loopback test server of `JELLO_UPDATE_API` uses its own `/maven2/`.
+  - `name` must be a plain `group:artifact:version`: letters, digits, `.`, `_` and `-`, with no part starting or ending with `.` and no `..` (`jello_game::library_path`). A bad entry makes the whole list unreadable, the same as a bad add-on.
+- **Play** (`UpdateState::start_client`, which now also takes the shared `game/libraries` folder):
+  - The libraries that are missing or differ are fetched with the existing SHA-256-checked download, straight into `game/libraries/<maven path>`.
+  - The release's list goes into `<mods>/.jello-libraries.json` (`jello_game::LIBRARY_RECORD`), written after the client files are in place.
+  - A library that can't be fetched is left out the way an add-on is ("Playing without MinecraftAuth: repo1.maven.org didn't answer. Jello tries again next time."), and the game starts without Microsoft login.
+  - When the add-on list can't be read, the record stays as it was.
+  - A `JELLO_DEV_JAR` run skips Play's client update, so it only has the libraries a release already recorded in that mods folder.
+- **`jello-game` `assemble`** (`prepare` and `Prepared::load`):
+  - The recorded libraries that are on disk go on the classpath, before the game jar.
+  - If the game's version JSON already has a library with the same group and artifact, the game's version is kept.
+  - Fabric Loader loads them as plain classpath libraries (they are not in the mod list).
+- **`make-release.ps1`:**
+  - It builds `libraries` from `launcher/release/library-sources.json` (name, size, licence, page), using pins `libs/<artifact>-<version>.jar.sha256`: `MinecraftAuth-5.0.2`, `httpclient-1.9.2`, `gson-1.9.2`, with the SHA-256s of CR-LIBS-2's pins table.
+  - The release fails unless each Maven Central address gives exactly those bytes and that size, with no redirect (the launcher follows none to Maven Central).
+  - `-SkipAddonCheck` skips these checks too.
+- **Tested:**
+  - `cargo test -p jello-game -p jello-launcher` passes (29 + 41). The new tests cover the URL rule, list parsing, a whole Play on the sample source, and the classpath from the record.
+  - `make-release.ps1 -SkipAddonCheck` writes the `libraries` array shown in the proposal.
+  - **End to end:** a sandbox Jello home (copy of the game files) and a loopback fake client release with the client jar built from `claude/dreamy-grothendieck-02c235` (no `META-INF/jars/`). The libraries were served from the Gradle cache's jars, the same bytes as the pins, under `/maven2/`. The launcher was run with `--autoplay` and an offline name.
+    - Play fetched the jar and the three libraries and wrote the record. The game started with "Jello 6.0.0 loaded".
+    - The alt manager's device-code DevShot showed a real Microsoft device code instead of "Microsoft login is not installed" (`SigmaRemade-progress/libs-2/launcher-devicecode.png`).
+  - **Not done yet:** fetching the three `repo1.maven.org` addresses themselves. That waits for the user's OK, and `make-release.ps1` checks them at every release anyway.

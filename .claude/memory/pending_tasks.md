@@ -112,3 +112,8 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 ## ViaFabricPlus add-on (CR-VIA-1, branch claude/via-addon, 2026-12-17)
 - [ ] Integrator: merge CR-VIA-1; rename launcher/release/notes/client-next.md to the next client version's notes.
 - [ ] Client gaps found, not built: Jello Multiplayer has no version slider (only vanilla's screen gets the Jello Portal); no "Needs ViaFabricPlus" hint when it is off; Legit mode ignores the protocol version and the "ViaFabric banned" server note in server-rules.json; ViaGates/MovementVersions adaptations don't look at Legit mode.
+
+## MinecraftAuth on the launcher's classpath (CR-LIBS-2 launcher half, branch claude/wonderful-hermann-0a5e11, 2026-12-17)
+- [ ] Integrator: merge this before or with CR-LIBS-2's client branch (claude/dreamy-grothendieck-02c235); the first client release without nested jars sets `launcher_min` to the launcher release that has this.
+- [ ] Not checked against Maven Central itself yet (needs the user's OK to download about 296 KB): the three repo1.maven.org addresses against the pins. `make-release.ps1` without `-SkipAddonCheck` checks them at every release.
+- [ ] `JELLO_DEV_JAR` runs skip Play's client update, so they get no libraries unless a release Play already recorded them in that mods folder.
