@@ -154,7 +154,7 @@ fn main() -> Result<()> {
         }
         return Ok(());
     }
-    let cfg = Config { title: "Jello Launcher".into(), size: (1280.0, 800.0), min_size: (960.0, 600.0), platform, report_timing: timing };
+    let cfg = Config { title: "Jello Launcher".into(), size: (1280.0, 800.0), min_size: (960.0, 600.0), platform, report_timing: timing, icon_resource: Some(assets::ICON_RESOURCE) };
     if let Some((screen, out)) = snapshot {
         if screen == "install" {
             let mut f = firststart::FirstStart::new(std::path::PathBuf::from("C:\\Users\\Nova\\AppData\\Local\\Jello"), true);

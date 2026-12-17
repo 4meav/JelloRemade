@@ -826,7 +826,8 @@ impl Launcher {
     /// The shared sidebar. Handles profile selection; returns the screen a nav click asks for.
     pub fn sidebar(&mut self, ui: &mut Ui, active: Option<usize>, animate: bool, new_profile: bool) -> Option<Screen> {
         let data = self.sidebar_data();
-        let opts = shell::SidebarOpts { active, animate, new_profile, dev_nav: self.dev_nav, data: &data };
+        let mark = self.assets.as_ref().map(|a| a.mark(ui.scale()));
+        let opts = shell::SidebarOpts { active, animate, new_profile, dev_nav: self.dev_nav, data: &data, mark };
         // the account card's head is the real one once it is known
         let head = self.net.state.account.clone().map(|a| (a, self.net.state.name.clone()));
         let faces = &mut self.faces;
