@@ -12,6 +12,8 @@ view in Render). Its element registers with M6's `HudRegistry`, so the HUD edito
 | Target card | `TargetCard` | `jello.target-card` | under the crosshair | Jello and Legit (Legit-safe) |
 | Durability halo | `DurabilityHalo` | `jello.durability-halo` | left of the hotbar | Jello and Legit (Legit-safe) |
 | Spawn-proofing view | `SpawnProofing` | `jello.spawn-proofing` (the chip) | in the world, chip above the hotbar | Jello and Legit (Legit-safe) |
+| Crystal HUD (crystals, obsidian, totems, target, crystal modules) | `AutoCrystal` ("Crystal HUD") | `jello.crystal-hud` | top left, under the watermark | Jello only, **not Legit-safe** |
+| Allowed-here tag ("Surround · allowed on ...") | `Surround` | `jello.legit-allowed` | top centre | Legit only, while an allowed Jello-only module runs |
 
 ## Family rules
 

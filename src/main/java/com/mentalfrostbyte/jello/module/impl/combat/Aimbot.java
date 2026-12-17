@@ -38,7 +38,7 @@ public class Aimbot extends ModuleWithModuleSettings {
                 target = entity;
             }
         }
-        return target;
+        return TargetLock.pick(target, entity -> this.isValidTarget(player, entity, maxDistance));
     }
 
     private boolean isValidTarget(LocalPlayer player, Entity entity, float maxDistance) {

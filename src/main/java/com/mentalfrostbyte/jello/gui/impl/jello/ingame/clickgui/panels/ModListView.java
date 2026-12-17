@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels;
 
+import com.mentalfrostbyte.jello.module.impl.combat.crystal.LegitAllowance;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.dropdown.Class7262;
@@ -36,8 +37,21 @@ public class ModListView extends ScrollableContentPanel implements Class4342 {
 
     public void method13511() {
         int var3 = 0;
+        // Jello Legit lists its Jello-only modules last, under "Jello only" (LegitAllowance)
+        List<Module> modules = new ArrayList<>();
+        List<Module> jelloOnly = new ArrayList<>();
+        for (Module module : Client.getInstance().moduleManager.getModulesByCategory(this.field21214)) {
+            (LegitAllowance.jelloOnly(module) ? jelloOnly : modules).add(module);
+        }
+        modules.addAll(jelloOnly);
 
-        for (Module var5 : Client.getInstance().moduleManager.getModulesByCategory(this.field21214)) {
+        for (Module var5 : modules) {
+            if (!jelloOnly.isEmpty() && var5 == jelloOnly.getFirst()) {
+                LegitAllowUi.Header header = new LegitAllowUi.Header(this.getButton(), var3 * 30, this.getWidthA());
+                header.setSize(new ModListViewSize());
+                this.getButton().addToList(header);
+                var3++;
+            }
             int var9 = RenderUtil2.applyAlpha(-3487030, 0.0F);
             ColorHelper var12 = new ColorHelper(!var5.isEnabled() ? 1895167477 : -14047489, !var5.isEnabled() ? var9 : -14042881)
                     .setTextColor(!var5.isEnabled() ? ClientColors.DEEP_TEAL.getColor() : ClientColors.LIGHT_GREYISH_BLUE.getColor());
@@ -59,7 +73,10 @@ public class ModListView extends ScrollableContentPanel implements Class4342 {
             var13.onClick(
                     (var3x, var4) -> {
                         Button var7 = (Button) var3x;
-                        if (var4 != 0) {
+                        if (var4 == 0 && LegitAllowance.locked(var5)) {
+                            // a locked module cannot be turned on: open it, where it can be allowed
+                            ((PanelGroup) this.getParent()).method13508(var5);
+                        } else if (var4 != 0) {
                             if (var4 == 1) {
                                 PanelGroup var8 = (PanelGroup) this.getParent();
                                 var8.method13508(var5);
@@ -132,6 +149,10 @@ public class ModListView extends ScrollableContentPanel implements Class4342 {
             if (var6.getName().equals(var1.getName() + "Button")) {
                 break;
             }
+        }
+        if (LegitAllowance.jelloOnly(var1)) {
+            // the "Jello only" header row above it
+            var4++;
         }
 
         return var4 * 30;

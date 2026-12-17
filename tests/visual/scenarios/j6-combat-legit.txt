@@ -1,0 +1,93 @@
+# Lane j6-combat: Jello Legit's "Allowed here" flow for Surround (legit-allow mockup boards 15-16): the locked row
+# under "Jello only", the module off by default, the one-time confirm, allowed on this server with the footer, the
+# HUD tag while it runs, then "Forget". Jello 6 then Jello 5. Run at 1920x1080, GUI scale 2. In the capture world the
+# "server" is singleplayer.
+mode legit
+mouse 0 0
+world capture
+cmd /gamemode creative
+cmd /time set 6000
+cmd /fill -4 79 -4 4 79 4 minecraft:obsidian
+cmd /tp @s 0.5 80 0.5 0 20
+cmd /item replace entity @s hotbar.1 with minecraft:obsidian 64
+frames 20
+backdrop true
+run 1500
+frames 2
+clear-chat
+
+ui6 style 6
+open clickgui
+run 1500
+frames 2
+capture legit6/clickgui_locked
+point SurroundButton
+frames 2
+click right
+run 1500
+frames 2
+capture legit6/surround_off
+point allowedHereSwitch
+frames 2
+click
+run 1000
+frames 2
+capture legit6/surround_confirm
+point allowHere
+frames 2
+click
+run 1500
+frames 2
+capture legit6/surround_allowed
+open none
+run 500
+enable Surround
+run 2000
+frames 2
+capture legit6/hud_tag
+disable Surround
+open clickgui
+run 1500
+point SurroundButton
+frames 2
+click right
+run 1500
+point forget
+frames 2
+click
+run 1500
+frames 2
+capture legit6/after_forget
+open none
+run 500
+
+ui6 style 5
+open clickgui
+run 1500
+frames 2
+capture legit5/clickgui_locked
+point SurroundButton
+frames 2
+click right
+run 1500
+frames 2
+capture legit5/surround_off
+point allowedHereSwitch
+frames 2
+click
+run 1000
+frames 2
+capture legit5/surround_confirm
+point allowHere
+frames 2
+click
+run 1500
+frames 2
+capture legit5/surround_allowed
+open none
+run 500
+enable Surround
+run 2000
+frames 2
+capture legit5/hud_tag
+quit

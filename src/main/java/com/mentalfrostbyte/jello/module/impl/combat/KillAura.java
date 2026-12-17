@@ -427,7 +427,7 @@ public class KillAura extends Module {
     private void updateTargetSelection() {
         float range = this.getNumberValueBySettingName("Range");
         String mode = this.getStringSettingValueByName("Mode");
-        List<TimedEntity> sorted = autoBlock.sortTargets(autoBlock.getPotentialTargets(range));
+        List<TimedEntity> sorted = TargetLock.filter(autoBlock.sortTargets(autoBlock.getPotentialTargets(range)), TimedEntity::getEntity);
         if (sorted.isEmpty()) {
             this.resetTargets();
             return;
@@ -437,7 +437,8 @@ public class KillAura extends Module {
         targetEntity = sorted.get(0).getEntity();
 
         // Switch and Multi2 walk the targets in world order, as upstream did.
-        List<TimedEntity> list = mode.equals("Single") || mode.equals("Multi") ? sorted : autoBlock.getPotentialTargets(range);
+        List<TimedEntity> list = mode.equals("Single") || mode.equals("Multi") ? sorted
+                : TargetLock.filter(autoBlock.getPotentialTargets(range), TimedEntity::getEntity);
         if (list.isEmpty()) {
             this.resetTargets();
             return;

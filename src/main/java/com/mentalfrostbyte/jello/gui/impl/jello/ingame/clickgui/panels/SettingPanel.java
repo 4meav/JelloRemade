@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels;
 
+import com.mentalfrostbyte.jello.module.impl.combat.crystal.LegitAllowance;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.*;
@@ -356,11 +357,21 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
 
     private void method13511() {
         int var4 = 20;
+        boolean jelloOnly = LegitAllowance.jelloOnly(this.module);
+        if (jelloOnly) {
+            var4 = LegitAllowUi.addBlock(this, this.module);
+        }
+        int settingsTop = var4;
 
         for (Setting<?> setting : this.module.getSettingMap().values()) {
             if(setting.isHidden()) continue;
 
             var4 = this.method13531(this, setting, 20, var4, 20);
+        }
+
+        if (jelloOnly && !LegitAllowance.allowedHere(this.module)) {
+            // greyed and out of reach until "Allowed here" is on
+            this.addToList(new LegitAllowUi.Wash(this, settingsTop - 6, var4));
         }
 
         int var17 = var4;
