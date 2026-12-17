@@ -7,7 +7,7 @@
 use super::config::{dashed, undashed};
 use super::types::{Challenge, DeviceInfo, Session, SessionReply, SignedUrl, WirePrivacy};
 use jello_auth::{Account, AuthConfig, AuthError, Authenticator, SecretStore};
-use reqwest::{Method, Url};
+use reqwest::Method;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -56,16 +56,9 @@ impl ApiError {
 }
 
 /// `https` anywhere, plain `http` only on this PC (a local development server).
+/// [`super::config::safety`]: https, or plain http to this computer or a home-network address.
 pub fn is_safe_url(url: &str) -> bool {
-    let Ok(u) = Url::parse(url) else { return false };
-    if !u.username().is_empty() || u.password().is_some() {
-        return false;
-    }
-    match u.scheme() {
-        "https" => u.host_str().is_some(),
-        "http" => matches!(u.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
-        _ => false,
-    }
+    super::config::safety(url).allowed()
 }
 
 /// `SHA-1("jello-network:" + nonce)` in lowercase hex. Computed here, never taken from the server, so
@@ -113,7 +106,7 @@ pub struct Api {
 impl Api {
     pub fn new(origin: String, secrets: Arc<dyn SecretStore>, account: Account, device: DeviceInfo) -> Result<Api, ApiError> {
         if !is_safe_url(&origin) {
-            return Err(ApiError::SignIn("The Jello Orbit address must start with https://.".into()));
+            return Err(ApiError::SignIn("Orbit server address not allowed: Jello signs in over https, or http to this PC or your home network.".into()));
         }
         let http = reqwest::Client::builder()
             .user_agent(concat!("JelloLauncher/", env!("CARGO_PKG_VERSION")))

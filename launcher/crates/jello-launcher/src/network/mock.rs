@@ -141,7 +141,8 @@ fn cloud() -> SyncView {
 pub fn state(joined: bool) -> NetState {
     let mut cfg = AccountCfg { name: "Nova_K".into(), joined, joined_at: now_ms() - 60 * DAY, ..AccountCfg::default() };
     cfg.sync.enabled = joined;
-    let mut s = NetState { account: Some(ME.into()), name: "Nova_K".into(), cfg, ..NetState::default() };
+    let server = Some(super::ServerInfo { url: "https://orbit.mybox.net".into(), name: "Home server".into(), safety: super::config::Safety::Secure, from_env: false });
+    let mut s = NetState { server, account: Some(ME.into()), name: "Nova_K".into(), cfg, ..NetState::default() };
     if joined {
         fill(&mut s);
     }
@@ -241,6 +242,11 @@ pub fn apply(s: &mut NetState, c: Cmd, events: &mpsc::Sender<UiEv>) {
             toast("Your cloud data is deleted and sync is off.");
         }
         Cmd::Export(_) => toast("Mock mode: nothing to download."),
+        Cmd::Check(url) => {
+            let ms = if url == super::config::THIS_PC { 3 } else { 42 };
+            let _ = events.send(UiEv::Checked(url, super::Checked::Orbit { ms, signups: true, off: Vec::new() }));
+        }
+        Cmd::ServerChanged | Cmd::Forget(_) => {}
         Cmd::Waker(_) | Cmd::Account(_) | Cmd::SetPrivacy(_) | Cmd::SetSync(_) | Cmd::Refresh | Cmd::Profile(_) | Cmd::BeforePlay(_) | Cmd::Playing(_) => {}
     }
 }

@@ -61,6 +61,12 @@ pub enum Cmd {
     RemoveDevice(String),
     Export(PathBuf),
     DeleteCloudData,
+    /// network.json names another server (or none): sign in there instead.
+    ServerChanged,
+    /// Ask an address for `/v1/status`; the answer comes back as [`UiEv::Checked`].
+    Check(String),
+    /// A server was removed: forget this account's sign-in there.
+    Forget(String),
 }
 
 /// What this PC last had in step with the cloud, per account and kind.
@@ -128,6 +134,9 @@ pub struct Service {
     events: mpsc::Sender<UiEv>,
     waker: Option<Waker>,
     api: Option<Arc<Api>>,
+    /// The account and server the session is for.
+    account: Option<Account>,
+    server: Option<String>,
     state: NetState,
     ws: Option<Ws>,
     connect_at: Option<Instant>,
@@ -145,6 +154,8 @@ impl Service {
             events,
             waker: None,
             api: None,
+            account: None,
+            server: None,
             state: NetState::default(),
             ws: None,
             connect_at: None,
@@ -210,14 +221,14 @@ impl Service {
     /// The game writes some privacy switches back to the shared file, so read it again rather than overwrite them.
     fn reload_cfg(&mut self) {
         if let Some(uuid) = self.uuid() {
-            self.state.cfg = self.file.account(&uuid);
+            self.state.cfg = self.file.account_on(&uuid, self.server.as_deref());
         }
     }
 
     fn save_cfg(&mut self) {
         if let Some(uuid) = self.uuid() {
             self.state.cfg.name = self.state.name.clone();
-            if let Err(e) = self.file.set_account(&uuid, &self.state.cfg) {
+            if let Err(e) = self.file.set_account_on(&uuid, &self.state.cfg, self.server.as_deref()) {
                 self.toast(format!("Could not save your Jello Orbit choices: {e}"));
             }
         }
@@ -448,8 +459,16 @@ impl Service {
 
     // ---- cloud sync --------------------------------------------------------------------------
 
+    /// What this PC last had in step with the cloud of the server in use (beta 1's file is This PC's).
     fn marks_file(&self) -> PathBuf {
-        self.paths.root().join("network").join("sync-state.json")
+        let name = match self.server.as_deref() {
+            None | Some(super::config::THIS_PC) => "sync-state.json".to_string(),
+            Some(s) => {
+                let d = ring::digest::digest(&ring::digest::SHA256, s.as_bytes());
+                format!("sync-state-{}.json", d.as_ref()[..6].iter().map(|b| format!("{b:02x}")).collect::<String>())
+            }
+        };
+        self.paths.root().join("network").join(name)
     }
 
     fn marks(&self) -> Marks {
@@ -660,21 +679,32 @@ impl Service {
 
     async fn set_account(&mut self, account: Option<Account>) {
         let uuid = account.as_ref().map(|a| dashed(&a.uuid));
-        if uuid == self.state.account && self.api.is_some() {
+        let server = self.file.server();
+        if uuid == self.state.account && server == self.server && (self.api.is_some() || server.is_none()) && self.account.is_some() == uuid.is_some() {
             return;
         }
         self.ws = None;
         self.connect_at = None;
         self.api = None;
+        self.server = server.clone();
+        self.account = account.clone();
         self.state = NetState::default();
+        self.state.server = server.as_ref().map(|s| super::ServerInfo {
+            url: s.clone(),
+            name: self.file.name_of(s),
+            safety: super::config::safety(s),
+            from_env: super::config::env_server().is_some(),
+        });
         if let Some(a) = account {
             let uuid = dashed(&a.uuid);
-            self.state.cfg = self.file.account(&uuid);
+            self.state.cfg = self.file.account_on(&uuid, server.as_deref());
             self.state.name = a.name.clone();
             self.state.account = Some(uuid);
-            match Api::new(self.file.server(), self.secrets.clone(), a, device(&self.paths)) {
-                Ok(api) => self.api = Some(Arc::new(api)),
-                Err(e) => self.state.error = Some(e.message()),
+            if let Some(s) = server {
+                match Api::new(s, self.secrets.clone(), a, device(&self.paths)) {
+                    Ok(api) => self.api = Some(Arc::new(api)),
+                    Err(e) => self.state.error = Some(e.message()),
+                }
             }
             if self.state.cfg.joined && self.api.is_some() {
                 self.connect_at = Some(Instant::now());
@@ -682,9 +712,26 @@ impl Service {
         }
     }
 
+    /// `GET <url>/v1/status` with a short timeout, off the command loop; the answer goes straight to the UI.
+    fn check_address(&self, url: String) {
+        let events = self.events.clone();
+        let waker = self.waker.clone();
+        tokio::spawn(async move {
+            let answer = status(&url).await;
+            let _ = events.send(UiEv::Checked(url, answer));
+            if let Some(w) = waker {
+                w.wake();
+            }
+        });
+    }
+
     async fn join(&mut self) {
         let Some(api) = self.api.clone() else {
-            self.state.error = Some("Sign in with a Microsoft account first.".into());
+            self.state.error = Some(match (&self.server, &self.state.error) {
+                (None, _) => "Add an Orbit server first, in Settings → Orbit.".into(),
+                (Some(_), Some(e)) => e.clone(),
+                _ => "Sign in with a Microsoft account first.".into(),
+            });
             return;
         };
         self.state.joining = true;
@@ -754,6 +801,18 @@ impl Service {
         match c {
             Cmd::Waker(w) => self.waker = Some(w),
             Cmd::Account(a) => self.set_account(a).await,
+            Cmd::ServerChanged => {
+                let a = self.account.clone();
+                self.account = None;
+                self.state.account = None;
+                self.set_account(a).await;
+            }
+            Cmd::Check(url) => self.check_address(url),
+            Cmd::Forget(url) => {
+                if let Some(a) = &self.account {
+                    let _ = self.secrets.delete(&format!("network:{}:{}", super::config::origin(&url), super::config::undashed(&a.uuid)));
+                }
+            }
             Cmd::Join => self.join().await,
             Cmd::Leave { delete } => self.leave(delete).await,
             Cmd::SetPrivacy(p) => {
@@ -926,5 +985,73 @@ impl Service {
             }
         }
         self.publish();
+    }
+}
+
+/// Ask an address what it is: `GET /v1/status`, no sign-in, 5 seconds at most.
+async fn status(url: &str) -> super::Checked {
+    use super::Checked;
+    let host = super::config::host_of(url);
+    let Ok(http) = reqwest::Client::builder()
+        .user_agent(concat!("JelloLauncher/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(5))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+    else {
+        return Checked::Nothing("This PC could not make the request.".into());
+    };
+    let start = std::time::Instant::now();
+    let r = match http.get(format!("{}/v1/status", super::config::origin(url))).send().await {
+        Ok(r) => r,
+        Err(e) if e.is_timeout() => return Checked::Nothing(format!("{host} didn’t answer within 5 seconds. Check the address, and that the server is running and reachable from this PC.")),
+        Err(e) if format!("{e:?}").to_ascii_lowercase().contains("certificate") => {
+            return Checked::Nothing(format!("{host} answered, but this PC doesn’t trust its certificate."));
+        }
+        Err(_) => return Checked::Nothing(format!("Nothing answered at {host}. Check the address, and that the server is running and reachable from this PC.")),
+    };
+    let ms = start.elapsed().as_millis().min(u32::MAX as u128) as u32;
+    let Ok(v) = r.json::<serde_json::Value>().await else { return Checked::NotOrbit };
+    let (Some(true), Some(features)) = (v.get("ok").and_then(serde_json::Value::as_bool), v.get("features").and_then(serde_json::Value::as_object)) else {
+        return Checked::NotOrbit;
+    };
+    let off = features.iter().filter(|(_, on)| on.as_bool() == Some(false)).map(|(k, _)| k.clone()).collect();
+    Checked::Orbit { ms, signups: features.get("signups").and_then(serde_json::Value::as_bool).unwrap_or(true), off }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::status;
+    use crate::network::Checked;
+    use std::io::{Read, Write};
+
+    /// One plain-http answer on a free local port; returns the address.
+    fn answer_once(body: &'static str) -> String {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = format!("http://{}", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            if let Ok((mut s, _)) = l.accept() {
+                let mut buf = [0u8; 2048];
+                let _ = s.read(&mut buf);
+                let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        addr
+    }
+
+    #[tokio::test]
+    async fn status_tells_orbit_from_the_rest() {
+        let orbit = answer_once(r#"{"ok":true,"server_time":1,"features":{"signups":false,"messages":true,"sync":false}}"#);
+        match status(&orbit).await {
+            Checked::Orbit { signups, off, .. } => {
+                assert!(!signups);
+                assert_eq!(off, vec!["signups".to_string(), "sync".to_string()]);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(status(&answer_once(r#"{"hello":"not orbit"}"#)).await, Checked::NotOrbit);
+        // a port nothing listens on
+        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        assert!(matches!(status(&format!("http://{free}")).await, Checked::Nothing(_)));
     }
 }

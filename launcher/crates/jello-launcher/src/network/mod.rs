@@ -92,8 +92,31 @@ pub struct SyncView {
     pub error: Option<String>,
 }
 
+/// The Orbit server in use, as the screens name it.
+#[derive(Clone, Debug)]
+pub struct ServerInfo {
+    pub url: String,
+    pub name: String,
+    pub safety: config::Safety,
+    /// `JELLO_NETWORK_URL` chose it, so the screens can't change it.
+    pub from_env: bool,
+}
+
+/// What `GET /v1/status` said about an address.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Checked {
+    /// A Jello Orbit server: how fast it answered, whether it takes new players, and what it has switched off.
+    Orbit { ms: u32, signups: bool, off: Vec<String> },
+    /// Something answered, not as Orbit.
+    NotOrbit,
+    /// Nothing usable answered; why, in a sentence.
+    Nothing(String),
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct NetState {
+    /// The server in use; None until the player adds one.
+    pub server: Option<ServerInfo>,
     /// The selected account's uuid (with dashes).
     pub account: Option<String>,
     pub name: String,
@@ -137,6 +160,8 @@ pub enum UiEv {
     /// Cloud sync changed `profiles.json`: read it again.
     ProfilesChanged,
     Exported(PathBuf),
+    /// The answer to [`Cmd::Check`] for this address.
+    Checked(String, Checked),
 }
 
 enum Driver {

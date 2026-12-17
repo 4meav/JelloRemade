@@ -14,11 +14,13 @@ pub struct SettingsState {
     confirm_delete: bool,
     /// The list of add-ons and credits is open (Updates "See list", About "Credits and licences").
     addons_open: bool,
+    /// The Orbit server sheet (Orbit > Server > Change).
+    pub server: Option<crate::screens::orbit_server::Sheet>,
 }
 
 impl SettingsState {
     pub fn new() -> Self {
-        SettingsState { tab: 0, confirm_delete: false, addons_open: false }
+        SettingsState { tab: 0, confirm_delete: false, addons_open: false, server: None }
     }
 }
 
@@ -42,10 +44,26 @@ struct Row {
     name: String,
     hint: String,
     kind: Kind,
+    /// The hint is a warning (amber).
+    warn: bool,
 }
 
 fn row(key: &str, name: &str, hint: impl Into<String>, kind: Kind) -> Row {
-    Row { key: key.into(), name: name.into(), hint: hint.into(), kind }
+    Row { key: key.into(), name: name.into(), hint: hint.into(), kind, warn: false }
+}
+
+/// Orbit's first row: the server in use, and Change (or Add server).
+fn server_row(l: &Launcher) -> Row {
+    use crate::network::config::Safety;
+    match &l.net.state.server {
+        None => row("n-srv", "Server", "Add one to use Jello Orbit: your own, or a friend’s.", Kind::Value("No server".into(), Some(("n-srv", "Add server")))),
+        Some(s) if s.from_env => row("n-srv", "Server", "Set by JELLO_NETWORK_URL", Kind::Value(s.name.clone(), None)),
+        Some(s) if s.safety == Safety::Unencrypted => Row {
+            warn: true,
+            ..row("n-srv", "Server", "Not encrypted on your network · Sign-in is kept for each server.", Kind::Value(s.name.clone(), Some(("n-srv", "Change"))))
+        },
+        Some(s) => row("n-srv", "Server", "Where Jello Orbit runs. Sign-in is kept for each server.", Kind::Value(s.name.clone(), Some(("n-srv", "Change")))),
+    }
 }
 
 /// "Last checked today at 09:12 · Launcher 6.0 beta 2 is ready".
@@ -160,18 +178,23 @@ fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
                 row("trust", "How updates stay safe", "Where files come from, how they are checked and what is never touched.", Kind::Button("Read")),
             ]
         }
-        5 if !l.net.joined() => vec![row("netjoin", "Jello Orbit", "Friends, parties, one-click join and cloud sync. Optional.", Kind::Button("Join"))],
+        5 if l.net.state.server.is_none() && !l.net.is_mock() => vec![
+            server_row(l),
+            row("netjoin", "Jello Orbit", "Friends, parties, one-click join and cloud sync. Optional.", Kind::Text("Add a server first".into())),
+        ],
+        5 if !l.net.joined() => vec![server_row(l), row("netjoin", "Jello Orbit", "Friends, parties, one-click join and cloud sync. Optional.", Kind::Button("Join"))],
         5 => {
             let p = l.net.state.cfg.privacy;
             let delete = if l.settings_ui.confirm_delete { "Click again to delete" } else { "Delete" };
             vec![
+                server_row(l),
                 row("n-offline", "Appear offline", "Friends see you as offline. You still see them.", Kind::Toggle(p.appear_offline)),
                 row("n-server", "Show my server to friends", "Friends see server and dimension, never coordinates.", Kind::Toggle(p.show_server)),
                 row("n-position", "Share my position with my party only", "Stops when you leave the party.", Kind::Toggle(p.share_position)),
                 row("n-cosmetics", "Show my cosmetics to Jello users", "Everyone else sees your normal skin.", Kind::Toggle(p.show_cosmetics)),
                 row("n-sync", "Cloud sync", "Settings, keybinds, HUD layouts and waypoints between PCs.", Kind::Toggle(l.net.state.cfg.sync.enabled)),
                 row("n-data", "Your data", "A copy of everything, or delete your account and all of it.", Kind::Two([("n-export", "Download"), ("n-delete", delete)])),
-                row("n-leave", "Leave Jello Orbit", "Signs this PC out. Your friends list stays for next time.", Kind::Button("Leave")),
+                row("n-leave", "Leave Jello Orbit", "Signs this PC out of this server. Your friends list stays for next time.", Kind::Button("Leave")),
             ]
         }
         _ => vec![
@@ -197,6 +220,10 @@ fn apply_network(l: &mut Launcher, key: &str, c: Change) -> Option<Screen> {
     }
     match (key, c) {
         ("netjoin", Change::Click) => return Some(Screen::Join),
+        ("n-srv", Change::Click) => {
+            crate::screens::orbit_server::open(l);
+            return None;
+        }
         ("n-offline", Change::Toggle(on)) => p.appear_offline = on,
         ("n-server", Change::Toggle(on)) => p.show_server = on,
         ("n-position", Change::Toggle(on)) => p.share_position = on,
@@ -318,7 +345,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             ui.text(Rect::new(r.x, r.y + 11.0, r.w * 0.6, 20.0), &row.name, &TextStyle::new(15.0, Color::WHITE).ellipsis());
             // a toggle leaves the hint more room than a button or a choice
             let hint_w = if matches!(row.kind, Kind::Toggle(_)) { r.w - 64.0 } else { r.w * 0.66 };
-            ui.text(Rect::new(r.x, r.y + 33.0, hint_w, 16.0), &row.hint, &TextStyle::new(12.0, Color::white(0.7)).ellipsis());
+            let hint_c = if row.warn { Color::hex(0xffd28a) } else { Color::white(0.7) };
+            ui.text(Rect::new(r.x, r.y + 33.0, hint_w, 16.0), &row.hint, &TextStyle::new(12.0, hint_c).ellipsis());
             if !last {
                 ui.rect(Rect::new(r.x, r.y + 60.0, r.w, 1.0), &BoxStyle::solid(Color::white(0.12)));
             }
@@ -413,6 +441,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     }
     if l.settings_ui.addons_open {
         addons_card(l, ui);
+    }
+    if l.settings_ui.server.is_some() {
+        crate::screens::orbit_server::draw(l, ui);
     }
     shell::window_chrome(ui, tb);
     go

@@ -229,11 +229,18 @@ fn real_secrets() -> Arc<dyn SecretStore> {
 #[cfg(any(windows, target_os = "macos"))]
 fn move_sign_ins(paths: &Paths, accounts: Option<&AccountStore>, to: &dyn SecretStore) {
     let Some(accounts) = accounts else { return };
-    let server = network::config::NetFile::new(paths.root()).server();
+    let file = network::config::NetFile::new(paths.root());
+    let mut servers: Vec<String> = file.servers().into_iter().map(|s| s.url).collect();
+    servers.extend(file.server());
+    servers.push(network::config::THIS_PC.into());
+    servers.dedup();
     let keys: Vec<String> = accounts
         .list()
         .iter()
-        .flat_map(|a| [a.id.clone(), format!("network:{server}:{}", network::config::undashed(&a.uuid))])
+        .flat_map(|a| {
+            let u = network::config::undashed(&a.uuid);
+            std::iter::once(a.id.clone()).chain(servers.iter().map(move |s| format!("network:{s}:{u}")))
+        })
         .collect();
     match jello_auth::migrate_secrets(&keyring(), to, &keys) {
         Ok(0) => {}
@@ -397,17 +404,17 @@ impl Launcher {
         }
     }
 
-    /// "Jello Orbit · online", once this account has joined.
+    /// "Orbit · Home server", once this account has joined the server in use.
     fn network_line(&self) -> Option<String> {
         if !self.net.joined() {
             return None;
         }
         let s = &self.net.state;
         Some(match s.link {
-            network::Link::Online { .. } if s.cfg.privacy.appear_offline => "Jello Orbit · hidden".into(),
-            network::Link::Online { .. } => "Jello Orbit · online".into(),
-            network::Link::Connecting => "Jello Orbit · connecting".into(),
-            _ => "Jello Orbit · offline".into(),
+            network::Link::Online { .. } if s.cfg.privacy.appear_offline => "Orbit · hidden".into(),
+            network::Link::Online { .. } => format!("Orbit · {}", s.server.as_ref().map_or("online", |v| v.name.as_str())),
+            network::Link::Connecting => "Orbit · connecting".into(),
+            _ => "Orbit · offline".into(),
         })
     }
 
@@ -727,6 +734,11 @@ impl Launcher {
                 UiEv::Exported(path) => {
                     self.show_toast("Your cloud data is saved.");
                     backend::show_in_folder(&path);
+                }
+                UiEv::Checked(url, c) => {
+                    if let Some(s) = self.settings_ui.server.as_mut() {
+                        s.checked(&url, c);
+                    }
                 }
             }
         }

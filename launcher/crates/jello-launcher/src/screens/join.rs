@@ -108,7 +108,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
         });
 
         // buttons
-        let label = if s.joining { "Joining…" } else { "Join Jello Orbit" };
+        let no_server = s.server.is_none() && !l.net.is_mock();
+        let label = if no_server { "Add a server" } else if s.joining { "Joining…" } else { "Join Jello Orbit" };
         let jw = paper::pill_width(ui, "Join Jello Orbit", 16.0, 28.0);
         let jr = Rect::new(x, bottom, jw, 48.0);
         ui.rect(jr, &BoxStyle::solid(paper::blue()).radius(24.0).shadow(8.0, 22.0, Color::rgba(27, 116, 214, 0.32)));
@@ -118,7 +119,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
         not_now = paper::pill(ui, Id::new("join.not"), nr, "Not now", 16.0, Pill::Outline, true);
         let tx = nr.right() + 18.0;
         let tw = x + w - tx;
-        if let Some(e) = &s.error {
+        if no_server {
+            ui.text(Rect::new(tx, bottom + 2.0, tw.max(120.0), 48.0), "Jello Orbit runs on a server you pick: your own, or a friend’s.", &TextStyle::new(13.0, paper::muted()).line(18.0).wrap().top());
+        } else if let Some(e) = &s.error {
             ui.text(Rect::new(tx, bottom + 2.0, tw.max(120.0), 48.0), e, &TextStyle::new(13.0, paper::red()).line(18.0).wrap().top());
         } else if tw >= 230.0 {
             ui.text(Rect::new(tx, bottom + 6.0, tw, 18.0), "Nothing is sent until you press Join.", &TextStyle::new(13.0, paper::muted()));
@@ -132,7 +135,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
     if let Some(sp) = sync {
         l.net.send(Cmd::SetSync(sp));
     }
-    if join {
+    if join && l.net.state.server.is_none() && !l.net.is_mock() {
+        l.settings_ui.tab = crate::data::SETTINGS_TABS.iter().position(|t| *t == "Orbit").unwrap_or(5);
+        crate::screens::orbit_server::open(l);
+        go = Some(Screen::Settings);
+    } else if join {
         if l.net.state.account.is_some() {
             l.net.send(Cmd::Join);
         } else if l.dev_offline.is_some() {

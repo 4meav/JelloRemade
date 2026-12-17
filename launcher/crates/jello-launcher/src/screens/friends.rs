@@ -72,12 +72,14 @@ pub fn presence_dot(ui: &mut Ui, head: Rect, state: PresenceState, ring: Color) 
     ui.rect(r, &BoxStyle::solid(c).radius(7.5).border(2.0, ring));
 }
 
+/// "Home server · 34 ms": the link, named by the server it is to.
 pub fn link_line(s: &NetState) -> (String, Color) {
+    let name = s.server.as_ref().map_or("Jello Orbit", |v| v.name.as_str());
     match s.link {
-        Link::Online { ping_ms: Some(p) } => (format!("Connected · {p} ms"), paper::green()),
-        Link::Online { ping_ms: None } => ("Connected".into(), paper::green()),
-        Link::Connecting => ("Connecting…".into(), paper::muted()),
-        _ => ("Offline · Play works as usual".into(), Color::hex(0x8a919e)),
+        Link::Online { ping_ms: Some(p) } => (format!("{name} · {p} ms"), paper::green()),
+        Link::Online { ping_ms: None } => (name.to_string(), paper::green()),
+        Link::Connecting => (format!("Connecting to {name}…"), paper::muted()),
+        _ => (format!("Can’t reach {name} · Play works as usual"), Color::hex(0x8a919e)),
     }
 }
 
