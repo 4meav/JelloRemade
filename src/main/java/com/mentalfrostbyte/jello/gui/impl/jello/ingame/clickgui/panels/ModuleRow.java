@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels;
 
+import com.mentalfrostbyte.jello.module.impl.combat.crystal.LegitAllowance;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.button.Button;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
@@ -23,6 +24,10 @@ final class ModuleRow extends Button {
 
     @Override
     protected void drawFace(float partialTicks) {
+        if (LegitAllowance.locked(this.module)) {
+            this.drawLocked(partialTicks);
+            return;
+        }
         if (!GuiUx.six()) {
             super.drawFace(partialTicks);
             return;
@@ -43,5 +48,18 @@ final class ModuleRow extends Button {
         GuiUx.text(this.getFont(), this.getXA() + this.method13035(), this.getYA() + this.getHeightA() / 2, this.getText(),
                 GuiUx.alpha(on ? 0xFFFFFFFF : GuiUx.palette().ink(), partialTicks),
                 FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
+    }
+
+    /** A Jello-only module Jello Legit keeps off here: greyed, with a lock; a click opens it (LegitAllowance). */
+    private void drawLocked(float partialTicks) {
+        float hover = this.field20584;
+        if (GuiUx.six() && hover > 0.0F) {
+            GuiUx.round(this.getXA() + 6.0F, this.getYA() + 1.0F, this.getWidthA() - 12.0F, this.getHeightA() - 2.0F,
+                    GuiUx.radius("row"), GuiUx.alpha(GuiUx.palette().ink(), 0.05F * hover * partialTicks));
+        }
+        GuiUx.text(this.getFont(), this.getXA() + this.method13035(), this.getYA() + this.getHeightA() / 2, this.getText(),
+                GuiUx.alpha(GuiUx.palette().muted(), partialTicks),
+                FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
+        LegitAllowUi.lock(this.getXA() + this.getWidthA() - 12.0F, this.getYA() + this.getHeightA() / 2.0F, partialTicks);
     }
 }

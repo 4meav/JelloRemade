@@ -132,6 +132,29 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.UnfocusedFPS());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.BorderlessFullscreen());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.replay.Replay());
+			// Combat modules (lane j6-combat): attack helpers, then the crystal set (crystal mockup boards 10-14)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.TriggerBot());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.TargetLock());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.NoMissCooldown());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.ShieldBypass());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.AttributeSwap());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.MaceKill());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.SpearKill());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.ArrowDodge());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.AutoPearl());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.AutoRod());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.Quiver());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.BowSpam());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AutoCrystal());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.Surround());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AutoTrap());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.HoleFiller());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.SelfTrap());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AutoWeb());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AutoCity());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AutoAnvil());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AnchorAura());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.BedAura());
 		}
 
 		if (mode == ClientMode.CLASSIC) {
@@ -446,6 +469,10 @@ public final class ModuleRegistry {
 
 		// Replay recorder and experimental viewer (lane PVP-REPLAY)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.replay.Replay());
+
+		// Jello only (lane j6-combat, legit-allow boards 15-16): Surround, locked and off unless allowed per server
+		// (LegitAllowance). The other crystal modules are not in Jello Legit at all.
+		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.Surround());
 
 		return modules;
 	}

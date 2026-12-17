@@ -7,6 +7,8 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels.SettingPa
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels.LegitAllowUi;
+import com.mentalfrostbyte.jello.module.impl.combat.crystal.LegitAllowance;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
@@ -31,17 +33,75 @@ public class SettingGroup extends Element {
       this.x = (var5 - this.width) / 2;
       this.y = (var6 - this.height) / 2 + 20;
       this.module = var7;
-      int var10 = 10;
-      int var11 = 59;
-      this.addToList(
-         this.field20668 = new SettingPanel(
-            this, "mods", this.x + var10, this.y + var11, this.width - var10 * 2, this.height - var11 - var10, var7
-         )
-      );
+      this.addToList(this.field20668 = this.newPanel());
+      if (LegitAllowance.jelloOnly(var7)) {
+         this.addToList(new LegitAllowUi.Footer(this, var7, this.x + 30, this.y + this.height - FOOTER, this.width - 60, FOOTER, () -> {
+            LegitAllowance.forget(this.module);
+            this.rebuildSettings();
+         }));
+      }
       this.setListening(false);
       // Start the open here, after building the settings (which can take a frame or more), so it plays from 0.
       this.presence.setTarget(1.0F);
       this.backdrop.setTarget(1.0F);
+   }
+
+   /** Height of the allowed-servers footer of a Jello-only module in Jello Legit. */
+   private static final int FOOTER = 92;
+   /** The one-time "Allow ... on ...?" over the card, while open. */
+   private LegitAllowUi.Confirm confirm;
+
+   /** The settings list: under a two-line description and over the footer for a Jello-only module in Jello Legit. */
+   private SettingPanel newPanel() {
+      boolean legit = LegitAllowance.jelloOnly(this.module);
+      int side = 10;
+      int top = legit ? 86 : 59;
+      return new SettingPanel(
+         this, "mods", this.x + side, this.y + top, this.width - side * 2, this.height - top - side - (legit ? FOOTER : 0), this.module
+      );
+   }
+
+   /** Builds the settings again after "Allowed here" changed (on the next frame, outside the click being handled). */
+   public void rebuildSettings() {
+      this.runThisOnDimensionUpdate(() -> {
+         this.closeConfirm();
+         this.removeChildren(this.field20668);
+         this.addToList(this.field20668 = this.newPanel());
+      });
+   }
+
+   /** Asks once before allowing a Jello-only module on this server. */
+   public void confirmAllow() {
+      this.runThisOnDimensionUpdate(() -> {
+         if (this.confirm != null) {
+            return;
+         }
+         this.addToList(this.confirm = new LegitAllowUi.Confirm(this, this.module, this.x, this.y, this.width, this.height, () -> {
+            LegitAllowance.allowHere(this.module);
+            this.rebuildSettings();
+         }, () -> this.runThisOnDimensionUpdate(this::closeConfirm)));
+      });
+   }
+
+   private void closeConfirm() {
+      if (this.confirm != null) {
+         this.removeChildren(this.confirm);
+         this.confirm = null;
+      }
+   }
+
+   /** The module's description under its name; a Jello-only module's in Jello Legit says whether it is allowed here. */
+   private void drawDescription(float alpha) {
+      int color = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), alpha * 0.7F);
+      if (!LegitAllowance.jelloOnly(this.module)) {
+         GuiUx.text(ResourceRegistry.JelloLightFont20, (float)(30 + this.x), (float)(30 + this.y), this.module.getDescription(), color);
+         return;
+      }
+      float lineY = 30 + this.y;
+      for (String line : LegitAllowUi.wrap(ResourceRegistry.JelloLightFont20, LegitAllowUi.description(this.module), this.width - 60)) {
+         GuiUx.text(ResourceRegistry.JelloLightFont20, (float)(30 + this.x), lineY, line, color);
+         lineY += 27.0F;
+      }
    }
 
    @Override
@@ -115,13 +175,7 @@ public class SettingGroup extends Element {
               RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), partialTicks)
       );
       RenderUtil.startScissor((float)this.x, (float)this.y, (float)(this.width - 30), (float)this.height);
-      GuiUx.text(
-         ResourceRegistry.JelloLightFont20,
-         (float)(30 + this.x),
-         (float)(30 + this.y),
-         this.module.getDescription(),
-              RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), partialTicks * 0.7F)
-      );
+      this.drawDescription(partialTicks);
       RenderUtil.restoreScissor();
       super.draw(partialTicks);
    }
@@ -160,13 +214,7 @@ public class SettingGroup extends Element {
               RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), content)
       );
       RenderUtil.startScissor((float)this.x, (float)this.y, (float)(this.width - 30), (float)this.height);
-      GuiUx.text(
-         ResourceRegistry.JelloLightFont20,
-         (float)(30 + this.x),
-         (float)(30 + this.y),
-         this.module.getDescription(),
-              RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), content * 0.7F)
-      );
+      this.drawDescription(content);
       RenderUtil.restoreScissor();
       super.draw(content);
    }
