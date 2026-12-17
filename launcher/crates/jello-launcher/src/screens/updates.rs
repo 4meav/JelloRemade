@@ -411,6 +411,9 @@ fn client_stream<'a>(l: &'a Launcher, installed: Option<&str>) -> Stream<'a> {
             _ if u.prefetched.as_ref() == Some(&r.version) => (s.state, s.tone) = ("Downloaded: goes in when you press Play".into(), Tone::Green),
             _ => (s.state, s.tone) = ("Goes in when you press Play".into(), Tone::Blue),
         }
+    } else if let (None, Some((v, _))) = (installed, &u.client_needs) {
+        s.sub = format!("{} · Minecraft {mc}", updater::short(v));
+        (s.state, s.tone) = ("Waits for the launcher update".into(), Tone::Amber);
     } else if let Some(i) = installed {
         s.sub = format!("You have {} · Minecraft {mc}", updater::short(i));
         let st = if u.client_needs.is_some() { "Up to date for this launcher" } else { "Up to date" };
@@ -422,7 +425,9 @@ fn client_stream<'a>(l: &'a Launcher, installed: Option<&str>) -> Stream<'a> {
 }
 
 /// The left card: the two release streams, what's new, and Check now. Returns its height and what was clicked.
-fn left(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, installed: Option<&str>, dry: bool) -> (f32, Left) {
+/// `shown`: at most this many notes under What's new (fewer when the window is short).
+#[allow(clippy::too_many_arguments)]
+fn left(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, installed: Option<&str>, shown: usize, dry: bool) -> (f32, Left) {
     let mut c = Col { x: x + PAD_X, w: w - 2.0 * PAD_X, y: y + PAD_Y, dry };
     let right = x + w - PAD_X;
     let mut act = Left::None;
@@ -490,11 +495,10 @@ fn left(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, installed: Option<&st
             }
         }
         c.y += 34.0 + 12.0;
-        const SHOWN: usize = 3;
-        c.y = note_rows(l, ui, c.x, c.y, c.w, &notes[..notes.len().min(SHOWN)], dry);
-        if notes.len() > SHOWN {
+        c.y = note_rows(l, ui, c.x, c.y, c.w, &notes[..notes.len().min(shown)], dry);
+        if notes.len() > shown {
             if !dry {
-                ui.text(Rect::new(c.x + 52.0, c.y - 4.0, c.w, 18.0), &format!("and {} more", notes.len() - SHOWN), &TextStyle::new(13.0, Color::white(0.75)));
+                ui.text(Rect::new(c.x + 52.0, c.y - 4.0, c.w, 18.0), &format!("and {} more", notes.len() - shown), &TextStyle::new(13.0, Color::white(0.75)));
             }
             c.y += 20.0;
         }
@@ -635,14 +639,22 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let (lx, rx) = (268.0, 268.0 + w + 28.0);
 
     // left card
-    let (h, _) = left(l, ui, lx, 0.0, w, installed, true);
+    // three notes when they fit, else fewer
+    let (mut shown, mut h) = (3, 0.0);
+    while shown >= 1 {
+        h = left(l, ui, lx, 0.0, w, installed, shown, true).0;
+        if 64.0 + h <= sz.y - 24.0 || shown == 1 {
+            break;
+        }
+        shown -= 1;
+    }
     let top = 110.0f32.min(sz.y - 24.0 - h).max(64.0);
     let lr = Rect::new(lx, top, w, h);
     let xf = ui.pop(lr.center(), 0.0, 0.55);
     let mut lact = Left::None;
     ui.with_xf(xf, |ui| {
         card(ui, lr);
-        lact = left(l, ui, lx, lr.y, w, installed, false).1;
+        lact = left(l, ui, lx, lr.y, w, installed, shown, false).1;
     });
     // right card
     let (h, _) = right_card(l, ui, rx, 0.0, w, installed, true);

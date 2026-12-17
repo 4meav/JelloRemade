@@ -1388,7 +1388,7 @@ impl UpdateState {
         }
         if let Some(v) = &rolled {
             self.phase = Phase::Failed(Fail::RolledBack { version: v.clone() });
-            eprintln!("update: Jello {v} did not start, the helper put this version back");
+            eprintln!("update: launcher {v} did not start, the helper put this version back");
             return rolled;
         }
         let (Some(saved), Some(release)) = (saved, release) else { return None };
@@ -1533,7 +1533,7 @@ impl UpdateState {
                     self.dismissed = false;
                     self.phase = match result {
                         Ok(Some(rel)) if is_newer(&rel.version, &self.current) && (manual || skipped != Some(rel.version.as_str())) => {
-                            eprintln!("update: Jello {} is available", rel.version);
+                            eprintln!("update: launcher {} is available", rel.version);
                             if auto {
                                 self.phase = Phase::Idle;
                                 self.download(rel);
@@ -1567,7 +1567,7 @@ impl UpdateState {
                     let release = release.clone();
                     self.phase = match r {
                         Ok(file) => {
-                            eprintln!("update: Jello {} downloaded and checked", release.version);
+                            eprintln!("update: launcher {} downloaded and checked", release.version);
                             self.save_stage(&release.version, "ready");
                             Phase::Ready { release, file }
                         }
