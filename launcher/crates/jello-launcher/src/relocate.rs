@@ -130,8 +130,24 @@ pub fn install(c: &InstallChoice, exe: &Path, links: &ShortcutDirs) -> io::Resul
         install::write_pointer(exe.parent().ok_or_else(|| io::Error::other("no folder"))?, &c.root)?;
         exe.to_path_buf()
     };
+    clear_download_mark(&target);
     links.create(&target, c.start_menu, c.desktop)?;
     Ok(target)
+}
+
+/// Windows marks a file downloaded from the internet (its `Zone.Identifier` stream), and Explorer then checks an
+/// unsigned exe with SmartScreen before every start, so a double-click or a shortcut can be stopped while a
+/// terminal start isn't. `fs::copy` carries the mark along. The player already chose to run this launcher, so the
+/// one the shortcuts start loses the mark. No mark, or not Windows: nothing happens.
+pub fn clear_download_mark(exe: &Path) {
+    #[cfg(windows)]
+    {
+        let mut stream = exe.as_os_str().to_os_string();
+        stream.push(":Zone.Identifier");
+        let _ = fs::remove_file(PathBuf::from(stream));
+    }
+    #[cfg(not(windows))]
+    let _ = exe;
 }
 
 /// "I already have a Jello folder": the launcher that folder should start with.
@@ -361,6 +377,7 @@ fn finish(plan: &Plan, log: &mut String) -> io::Result<()> {
             } else if *move_exe {
                 let t = to.join(EXE_NAME);
                 retry(|| fs::copy(&plan.exe, &t))?;
+                clear_download_mark(&t);
                 if plan.delete_exe {
                     let _ = install::remove_file_retry(&plan.exe);
                     let _ = fs::remove_file(crate::selfupdate::old_path(&plan.exe));
@@ -455,6 +472,33 @@ mod tests {
         assert_eq!(install::pointer_at(&t.join("Downloads")), Some(t.join("D/Jello")));
         links.remove();
         assert!(links.existing().is_empty());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn installed_launcher_loses_the_download_mark() {
+        let t = tempfile::tempdir().unwrap();
+        let t = t.path();
+        fs::create_dir_all(t.join("Downloads")).unwrap();
+        let exe = t.join("Downloads/jello-launcher-6.0.0.exe");
+        fs::write(&exe, b"exe").unwrap();
+        let mark = |p: &Path| {
+            let mut s = p.as_os_str().to_os_string();
+            s.push(":Zone.Identifier");
+            PathBuf::from(s)
+        };
+        fs::write(mark(&exe), "[ZoneTransfer]\r\nZoneId=3\r\n").unwrap();
+        let links = ShortcutDirs { start: None, desktop: None };
+        let c = InstallChoice { root: t.join("Local/Jello"), move_exe: true, start_menu: false, desktop: false };
+        let next = install(&c, &exe, &links).unwrap();
+        assert!(next.is_file() && !mark(&next).exists(), "the copy in the Jello folder keeps no mark");
+        assert!(mark(&exe).exists(), "the download itself is left alone");
+        // left where it is, the download is the launcher the shortcuts start
+        let c = InstallChoice { root: t.join("D/Jello"), move_exe: false, start_menu: false, desktop: false };
+        assert_eq!(install(&c, &exe, &links).unwrap(), exe);
+        assert!(!mark(&exe).exists());
+        // no mark: nothing to do
+        clear_download_mark(&exe);
     }
 
     #[test]

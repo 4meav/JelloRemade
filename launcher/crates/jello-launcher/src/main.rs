@@ -58,6 +58,12 @@ fn main() -> Result<()> {
     if all.first().map(String::as_str) == Some("--finish") {
         std::process::exit(relocate::run_finish(&all[1..]));
     }
+    // the launcher in a Jello folder that an older build copied there with the download mark (relocate.rs)
+    if let Ok(me) = std::env::current_exe() {
+        if me.parent().is_some_and(jello_core::install::is_jello_folder) {
+            relocate::clear_download_mark(&me);
+        }
+    }
     let mut all = all;
     // started from the Jello folder by the downloaded launcher: delete that one once it has closed
     if all.first().map(String::as_str) == Some("--delete-download") && all.len() >= 3 {
