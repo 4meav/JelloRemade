@@ -200,29 +200,64 @@ pub struct Launcher {
     pub plugin_changes: PendingChanges,
     /// The menu on the Play button (Start in safe mode).
     pub play_menu_open: bool,
+    /// Where the data root came from (Settings → Storage, the one-folder prompt).
+    pub located: jello_core::install::Located,
+    /// Settings → Storage: sizes, Move and Remove.
+    pub storage: crate::screens::storage::StorageState,
 }
 
 fn env_nonempty(k: &str) -> Option<String> {
     std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
 }
 
+/// The Credential Manager name. `JELLO_SECRETS_SERVICE` gives tests their own.
+#[cfg(any(windows, target_os = "macos"))]
+pub fn keyring() -> jello_auth::KeyringSecretStore {
+    jello_auth::KeyringSecretStore::with_service(env_nonempty("JELLO_SECRETS_SERVICE").unwrap_or_else(|| "Jello Launcher".into()))
+}
+
 #[cfg(any(windows, target_os = "macos"))]
 fn real_secrets() -> Arc<dyn SecretStore> {
-    Arc::new(jello_auth::KeyringSecretStore::new())
+    Arc::new(keyring())
 }
 #[cfg(not(any(windows, target_os = "macos")))]
 fn real_secrets() -> Arc<dyn SecretStore> {
     Arc::new(MemorySecretStore::new())
 }
 
+/// Sign-ins still in Credential Manager move into the folder's secrets.dat (each start: a few lookups).
+#[cfg(any(windows, target_os = "macos"))]
+fn move_sign_ins(paths: &Paths, accounts: Option<&AccountStore>, to: &dyn SecretStore) {
+    let Some(accounts) = accounts else { return };
+    let server = network::config::NetFile::new(paths.root()).server();
+    let keys: Vec<String> = accounts
+        .list()
+        .iter()
+        .flat_map(|a| [a.id.clone(), format!("network:{server}:{}", network::config::undashed(&a.uuid))])
+        .collect();
+    match jello_auth::migrate_secrets(&keyring(), to, &keys) {
+        Ok(0) => {}
+        Ok(n) => eprintln!("moved {n} sign-ins into the Jello folder"),
+        Err(e) => eprintln!("sign-ins stay in Credential Manager for now: {e}"),
+    }
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn move_sign_ins(_: &Paths, _: Option<&AccountStore>, _: &dyn SecretStore) {}
+
 impl Launcher {
     /// `snapshot`: never touch the Credential Manager, and use a temp data folder if `JELLO_HOME` is unset.
     pub fn new(screen: Screen, dev_nav: bool, snapshot: bool) -> Launcher {
-        let base = match Paths::from_env() {
-            Ok(p) if !snapshot || std::env::var_os("JELLO_HOME").is_some_and(|v| !v.is_empty()) => p,
-            _ => Paths::new(std::env::temp_dir().join("jello-launcher-snapshot")),
+        use jello_core::install::{Located, Probe};
+        let located = Probe::from_env().locate();
+        let base = match &located {
+            Located::Env(p) => Paths::new(p),
+            _ if snapshot => Paths::new(std::env::temp_dir().join("jello-launcher-snapshot")),
+            Located::Folder { root, .. } | Located::Legacy(root) | Located::Fresh(root) => Paths::new(root),
         };
-        let settings = Settings::load(&base);
+        let one_folder = matches!(located, Located::Folder { .. }) && !snapshot;
+        let mut settings = Settings::load(&base);
+        // in the one folder, profiles always live in <folder>\profiles (a move brought the others in)
+        let game_folder_gone = one_folder && settings.general.game_folder.take().is_some();
         let paths = settings.apply_to(&base);
         let _ = paths.ensure_layout();
         let profiles = ProfileStore::open(&paths).unwrap_or_else(|e| {
@@ -232,8 +267,18 @@ impl Launcher {
         });
         let mock_auth = if cfg!(feature = "mock") { env_nonempty("JELLO_DEV_MOCK_AUTH") } else { None };
         // snapshots and the mock never touch the Windows Credential Manager
-        let secrets: Arc<dyn SecretStore> = if snapshot || mock_auth.is_some() { Arc::new(MemorySecretStore::new()) } else { real_secrets() };
+        // in the one folder, sign-ins are in its secrets.dat (moved there from Credential Manager)
+        let secrets: Arc<dyn SecretStore> = if snapshot || mock_auth.is_some() {
+            Arc::new(MemorySecretStore::new())
+        } else if one_folder {
+            Arc::new(jello_auth::FileSecretStore::in_folder(paths.root()))
+        } else {
+            real_secrets()
+        };
         let accounts = AccountStore::open(paths.accounts_file(), secrets.clone()).map_err(|e| eprintln!("accounts: {e}")).ok();
+        if one_folder && mock_auth.is_none() {
+            move_sign_ins(&paths, accounts.as_ref(), secrets.as_ref());
+        }
         let media = media::MediaState::new(&paths, snapshot);
         let backend = Backend::new();
         // screenshots never talk to the network (the mock does not either)
@@ -289,7 +334,12 @@ impl Launcher {
             pending_play: None,
             plugin_changes,
             play_menu_open: false,
+            located,
+            storage: crate::screens::storage::StorageState::default(),
         };
+        if game_folder_gone {
+            l.save_settings();
+        }
         l.logs.dirty = true;
         l.network_account();
         if !snapshot {
@@ -304,6 +354,10 @@ impl Launcher {
                 l.screen = Screen::Updates;
             }
             l.whats_new_open = l.whats_new_due();
+            // an install from before the one folder: ask once
+            if matches!(l.located, Located::Legacy(_)) && !l.settings.general.one_folder_asked {
+                crate::screens::storage::open_first_prompt(&mut l);
+            }
         }
         if screen == Screen::Launching && snapshot {
             l.play = Some(Play::demo());
@@ -818,6 +872,9 @@ impl Launcher {
 
     /// `--demo <state>`: sample update states for screenshots (see `UpdateState::demo`).
     pub fn demo_update(&mut self, name: &str) -> bool {
+        if crate::screens::storage::demo(self, name) {
+            return true;
+        }
         // the game running for the selected profile, as a normal run or in safe mode
         if name == "play-running" || name == "play-safe" {
             let profile = self.profiles.selected().clone();
@@ -1062,6 +1119,7 @@ impl App for Launcher {
         if let Some(s) = update_overlay::draw(self, ui, tb) {
             self.screen = s;
         }
+        crate::screens::storage::overlay(self, ui);
         if self.updates.client.is_some() || self.updates.busy() {
             ui.request_frame_in(0.25);
         }

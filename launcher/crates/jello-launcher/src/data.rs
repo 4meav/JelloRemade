@@ -11,4 +11,6 @@ pub const NAV_TOP: [usize; 3] = [0, 3, 4];
 /// because they are your profile, but they work without joining.
 pub const NAV_ORBIT: [usize; 5] = [6, 7, 1, 2, 8];
 
-pub const SETTINGS_TABS: [&str; 7] = ["General", "Game", "Java", "Accounts", "Updates", "Orbit", "About"];
+pub const SETTINGS_TABS: [&str; 8] = ["General", "Game", "Java", "Accounts", "Updates", "Orbit", "Storage", "About"];
+/// The Storage tab (Settings → Storage).
+pub const STORAGE_TAB: usize = 6;

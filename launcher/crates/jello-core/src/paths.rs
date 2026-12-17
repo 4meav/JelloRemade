@@ -16,6 +16,9 @@ use crate::profile::{Profile, Sharing};
 ///   logs/<id>/             run logs per profile
 ///   skins/                 skin library
 ///   trash/                 deleted profiles, skins and screenshots
+///   temp/                  the game's temp files, emptied before each launch
+///   secrets.dat            sign-ins, encrypted for this Windows user
+///   jello-folder.json      marks the folder (see `install`)
 /// ```
 #[derive(Clone, Debug)]
 pub struct Paths {
@@ -99,6 +102,11 @@ impl Paths {
     }
     pub fn trash_dir(&self) -> PathBuf {
         self.root.join("trash")
+    }
+    /// The game's temp folder (`-Djava.io.tmpdir`): emptied before each launch, so font copies and
+    /// unpacked native libraries stay in the Jello folder and don't pile up.
+    pub fn temp_dir(&self) -> PathBuf {
+        self.root.join("temp")
     }
 
     /// The profile's game folder (what `--gameDir` points at).

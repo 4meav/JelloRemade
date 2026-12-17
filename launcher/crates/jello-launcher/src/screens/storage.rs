@@ -1,0 +1,904 @@
+//! Settings → Storage (board I3), Move Jello (I4), Remove Jello (I5) and the one-time "Jello now keeps
+//! everything in one folder" prompt for an install from before (I2). The work itself is in `relocate.rs`.
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver};
+
+use crate::launcher::Launcher;
+use crate::relocate::{self, Finish, Plan, ShortcutDirs};
+use crate::screens::update_overlay::{dim, modal_card, spinner};
+use crate::screens::updates::{btn, btn_w, progress_bar};
+use jello_core::install::{self, Located, Target};
+use jello_ui::style::BoxStyle;
+use jello_ui::widgets::{self, ButtonKind};
+use jello_ui::{Align, Color, Ease, Id, Rect, TextStyle, Ui, WindowCmd};
+
+const WHITE: Color = Color::WHITE;
+const DIM: Color = Color::rgba(255, 255, 255, 0.72);
+const RED: Color = Color::rgba(255, 180, 171, 1.0);
+
+/// What takes the space in the Jello folder.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Usage {
+    pub game: u64,
+    pub profiles: u64,
+    pub media: u64,
+    pub rest: u64,
+    pub trash: u64,
+    pub free: Option<u64>,
+}
+
+impl Usage {
+    fn total(&self) -> u64 {
+        self.game + self.profiles + self.media + self.rest
+    }
+    fn sample() -> Usage {
+        let g = 1u64 << 30;
+        Usage { game: 31 * g / 10, profiles: 58 * g / 10, media: 4 * g / 10, rest: g / 10, trash: 120 << 20, free: Some(214 * g) }
+    }
+}
+
+pub struct MoveDlg {
+    /// The one-time prompt (I2) rather than Move… (I4).
+    pub first: bool,
+    pub picked: Option<PathBuf>,
+    pub target: Option<Result<Target, String>>,
+    pub leave_game: bool,
+    pub move_exe: bool,
+    pub error: Option<String>,
+    picking: Option<Receiver<Option<PathBuf>>>,
+}
+
+pub struct RemoveDlg {
+    pub keep: bool,
+    /// Worlds and bytes to keep, measured when the dialog opens.
+    pub worlds: Option<(usize, u64)>,
+    pub keep_to: Option<PathBuf>,
+    pub error: Option<String>,
+    picking: Option<Receiver<Option<PathBuf>>>,
+}
+
+pub enum Dialog {
+    Move(MoveDlg),
+    Remove(RemoveDlg),
+}
+
+/// A copy running before the hand-off: Move to another drive, or keeping worlds before Remove.
+struct Job {
+    title: &'static str,
+    done: Arc<AtomicU64>,
+    total: u64,
+    rx: Receiver<Result<(), String>>,
+    plan: Plan,
+    /// Back to this dialog if the copy fails.
+    back: Dialog,
+}
+
+#[derive(Default)]
+pub struct StorageState {
+    pub usage: Option<Usage>,
+    usage_rx: Option<Receiver<Usage>>,
+    pub dialog: Option<Dialog>,
+    job: Option<Job>,
+    /// The helper has the plan: close the window.
+    closing: bool,
+    /// Sizes for the prompt's rows: (profiles and settings, Minecraft and Java, the launcher).
+    sizes: Option<(u64, u64, u64)>,
+    sizes_rx: Option<Receiver<(u64, u64, u64)>>,
+    cleaning: Option<Receiver<()>>,
+}
+
+fn gb(b: u64) -> String {
+    if b >= 1 << 30 {
+        format!("{:.1} GB", b as f64 / (1u64 << 30) as f64)
+    } else if b >= 1 << 20 {
+        format!("{} MB", b >> 20)
+    } else {
+        format!("{} KB", (b >> 10).max(1))
+    }
+}
+
+fn drive_of(p: &Path) -> String {
+    match p.components().next() {
+        Some(std::path::Component::Prefix(x)) => x.as_os_str().to_string_lossy().to_string(),
+        _ => "this drive".into(),
+    }
+}
+
+impl StorageState {
+    /// Measure the folder in the background (opening the tab, after Clear or Empty).
+    pub fn measure(&mut self, l_paths: &jello_core::Paths, snapshot: bool) {
+        if snapshot {
+            self.usage = Some(Usage::sample());
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        let p = l_paths.clone();
+        std::thread::spawn(move || {
+            let root = p.root();
+            let (_, all) = install::tree_size(root);
+            let (_, game) = install::tree_size(&p.game_dir());
+            let (_, trash) = install::tree_size(&p.trash_dir());
+            let (_, profiles_all) = install::tree_size(&p.profiles_dir());
+            let mut media = 0;
+            if let Ok(rd) = std::fs::read_dir(p.profiles_dir()) {
+                for e in rd.flatten() {
+                    media += install::tree_size(&e.path().join("screenshots")).1;
+                }
+            }
+            let profiles = profiles_all.saturating_sub(media);
+            let rest = all.saturating_sub(game + profiles_all);
+            let _ = tx.send(Usage { game, profiles, media, rest, trash, free: install::free_space(root) });
+        });
+        self.usage_rx = Some(rx);
+    }
+
+    fn poll(&mut self, ui: &mut Ui) {
+        if let Some(rx) = &self.usage_rx {
+            match rx.try_recv() {
+                Ok(u) => {
+                    self.usage = Some(u);
+                    self.usage_rx = None;
+                }
+                Err(mpsc::TryRecvError::Empty) => ui.request_frame_in(0.2),
+                Err(_) => self.usage_rx = None,
+            }
+        }
+        if let Some(rx) = &self.sizes_rx {
+            match rx.try_recv() {
+                Ok(s) => {
+                    self.sizes = Some(s);
+                    self.sizes_rx = None;
+                }
+                Err(mpsc::TryRecvError::Empty) => ui.request_frame_in(0.2),
+                Err(_) => self.sizes_rx = None,
+            }
+        }
+    }
+}
+
+/// The folder picker on its own thread (it blocks until the user answers).
+fn pick_folder(title: &'static str) -> Receiver<Option<PathBuf>> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(rfd::FileDialog::new().set_title(title).pick_folder());
+    });
+    rx
+}
+
+fn poll_pick(rx: &mut Option<Receiver<Option<PathBuf>>>, ui: &mut Ui) -> Option<PathBuf> {
+    let r = rx.as_ref()?.try_recv();
+    match r {
+        Ok(p) => {
+            *rx = None;
+            p
+        }
+        Err(mpsc::TryRecvError::Empty) => {
+            ui.request_frame_in(0.15);
+            None
+        }
+        Err(_) => {
+            *rx = None;
+            None
+        }
+    }
+}
+
+/// Is the launcher running from outside its folder?
+fn exe_outside(l: &Launcher) -> bool {
+    !matches!(l.located, Located::Folder { exe_inside: true, .. })
+}
+
+fn current_exe() -> PathBuf {
+    std::env::current_exe().unwrap_or_default()
+}
+
+fn exe_label() -> String {
+    current_exe().display().to_string()
+}
+
+/// Move and Remove only work on a real Jello folder, or the old folder (Move into one folder).
+fn can_relocate(l: &Launcher) -> bool {
+    match &l.located {
+        Located::Folder { .. } | Located::Legacy(_) => true,
+        Located::Env(p) => install::is_jello_folder(p),
+        Located::Fresh(_) => false,
+    }
+}
+
+fn legacy(l: &Launcher) -> bool {
+    matches!(l.located, Located::Legacy(_))
+}
+
+/// Open the one-time prompt (start of a launcher that still uses the old folder).
+pub fn open_first_prompt(l: &mut Launcher) {
+    let target = install::default_folder().map(|d| install::check_target(&d, Some(l.paths.root()), &install::program_files()));
+    l.storage.dialog = Some(Dialog::Move(MoveDlg { first: true, picked: install::default_folder(), target, leave_game: false, move_exe: true, error: None, picking: None }));
+    measure_prompt_sizes(l);
+}
+
+fn measure_prompt_sizes(l: &mut Launcher) {
+    if l.snapshot {
+        l.storage.sizes = Some((63 * (1 << 30) / 10, 31 * (1 << 30) / 10, 24 << 20));
+        return;
+    }
+    let (tx, rx) = mpsc::channel();
+    let (root, game, profiles) = (l.paths.root().to_path_buf(), l.paths.game_dir(), l.paths.profiles_dir());
+    let outside_profiles = !profiles.starts_with(&root);
+    std::thread::spawn(move || {
+        let all = install::tree_size(&root).1 + if outside_profiles { install::tree_size(&profiles).1 } else { 0 };
+        let g = install::tree_size(&game).1;
+        let exe = std::fs::metadata(current_exe()).map(|m| m.len()).unwrap_or(0);
+        let _ = tx.send((all.saturating_sub(g), g, exe));
+    });
+    l.storage.sizes_rx = Some(rx);
+}
+
+// ---- the Storage tab -----------------------------------------------------------------------------
+
+/// The Storage tab's card. Drawn by the Settings screen in place of its rows.
+pub fn page(l: &mut Launcher, ui: &mut Ui, card_x: f32, card_y: f32) {
+    if l.storage.usage.is_none() && l.storage.usage_rx.is_none() {
+        let p = l.paths.clone();
+        l.storage.measure(&p, l.snapshot);
+    }
+    l.storage.poll(ui);
+    if let Some(rx) = &l.storage.cleaning {
+        if rx.try_recv().is_ok() {
+            l.storage.cleaning = None;
+            let p = l.paths.clone();
+            l.storage.measure(&p, l.snapshot);
+        } else {
+            ui.request_frame_in(0.2);
+        }
+    }
+    let running = l.game_running();
+    let usable = can_relocate(l);
+    let (w, h) = (740.0, 528.0);
+    let card = Rect::new(card_x, card_y, w, h);
+    let mut clicked: Option<&'static str> = None;
+    let xf = ui.rise(12.0, 0.0, 0.5, Ease::SPRING);
+    ui.with_xf(xf, |ui| {
+        ui.rect(card, &jello_ui::style::glass(24.0));
+        let (x, iw) = (card.x + 25.0, w - 50.0);
+        let mut y = card.y + 20.0;
+        ui.text(Rect::new(x, y, 400.0, 20.0), "Jello folder", &TextStyle::new(15.0, WHITE));
+        let hint = match &l.located {
+            Located::Legacy(_) => "Jello still uses the old folder. Move it into one folder to remove it in one go.",
+            Located::Env(_) if !usable => "A development folder (JELLO_HOME). Move and Remove are off here.",
+            _ => "Everything Jello keeps on this PC is in here.",
+        };
+        ui.text(Rect::new(x, y + 22.0, iw - 240.0, 16.0), hint, &TextStyle::new(12.0, DIM).ellipsis());
+        let move_label = if legacy(l) { "Move into one folder" } else { "Move…" };
+        let mw = widgets::button_width(ui, move_label, 18.0);
+        let ow = widgets::button_width(ui, "Open folder", 18.0);
+        let mr = Rect::new(x + iw - mw, y + 4.0, mw, 34.0);
+        if widgets::button(ui, Id::new("st.open"), Rect::new(mr.x - 8.0 - ow, mr.y, ow, 34.0), "Open folder", ButtonKind::Soft).clicked {
+            clicked = Some("open");
+        }
+        if usable && !running && widgets::button(ui, Id::new("st.move"), mr, move_label, ButtonKind::Soft).clicked {
+            clicked = Some("move");
+        } else if !usable || running {
+            ui.rect(mr, &BoxStyle::solid(Color::white(0.08)).radius(17.0));
+            ui.text(mr, move_label, &TextStyle::new(13.0, Color::white(0.4)).align(Align::Center));
+        }
+        y += 52.0;
+        field(ui, &l.icons, Rect::new(x, y, iw, 40.0), &l.paths.root().display().to_string(), None);
+        y += 62.0;
+        // what takes the space
+        let u = l.storage.usage;
+        let segs = [
+            (Color::hex(0x5ba6f5), u.map_or(0, |u| u.game), "Minecraft and Java"),
+            (Color::hex(0x9be8ad), u.map_or(0, |u| u.profiles), "Profiles and worlds"),
+            (Color::hex(0xffd27a), u.map_or(0, |u| u.media), "Screenshots and media"),
+            (Color::hex(0xc9b6ff), u.map_or(0, |u| u.rest), "Skins, logs and the launcher"),
+        ];
+        let bar = Rect::new(x, y, iw, 10.0);
+        ui.rect(bar, &BoxStyle::solid(Color::white(0.15)).radius(5.0));
+        if let Some(u) = u {
+            let tot = u.total().max(1) as f32;
+            let mut bx = bar.x;
+            for (i, (c, v, _)) in segs.iter().enumerate() {
+                let sw = (iw * *v as f32 / tot).max(if *v > 0 { 3.0 } else { 0.0 });
+                if sw > 0.0 {
+                    let r = Rect::new(bx, bar.y, (sw - 2.0).max(1.0).min(bar.right() - bx), 10.0);
+                    ui.rect(r, &BoxStyle::solid(*c).radius(if i == 0 { 5.0 } else { 1.5 }));
+                }
+                bx += sw;
+            }
+        }
+        y += 22.0;
+        for (i, (c, v, name)) in segs.iter().enumerate() {
+            let (cx, cy) = (x + (i % 2) as f32 * (iw * 0.5), y + (i / 2) as f32 * 22.0);
+            ui.rect(Rect::new(cx, cy + 5.0, 9.0, 9.0), &BoxStyle::solid(*c).radius(4.5));
+            let ts = TextStyle::new(12.5, Color::white(0.86));
+            ui.text(Rect::new(cx + 17.0, cy, 220.0, 18.0), name, &ts);
+            let nw = ui.measure(name, &ts);
+            if u.is_some() {
+                ui.text(Rect::new(cx + 17.0 + nw + 6.0, cy, 90.0, 18.0), &gb(*v), &TextStyle::new(12.5, DIM));
+            }
+        }
+        y += 50.0;
+        let total = match u {
+            Some(u) => {
+                let free = u.free.map(|f| format!(" · {} free on {}", gb(f), drive_of(l.paths.root()))).unwrap_or_default();
+                format!("{} in all{free}", gb(u.total()))
+            }
+            None => "Measuring…".into(),
+        };
+        ui.text(Rect::new(x, y, iw, 18.0), &total, &TextStyle::new(12.5, DIM));
+        y += 38.0;
+        let cleaning = l.storage.cleaning.is_some();
+        let rows: [(&str, &str, String, &'static str, bool); 3] = [
+            ("Downloaded files", "Minecraft, Java and libraries. They download again the next time you play.", if cleaning { "Clearing…".into() } else { format!("Clear · {}", u.map_or("…".into(), |u| gb(u.game))) }, "clear", false),
+            ("Trash", "Deleted profiles, skins and screenshots wait here until you empty it.", format!("Empty · {}", u.map_or("…".into(), |u| gb(u.trash))), "trash", false),
+            ("Remove Jello", if legacy(l) { "Move into one folder first; then Remove deletes it in one go." } else { "Deletes the Jello folder and its shortcuts. You can keep your worlds." }, "Remove Jello…".into(), "remove", true),
+        ];
+        for (title, sub, label, key, danger) in rows {
+            ui.rect(Rect::new(x, y, iw, 1.0), &BoxStyle::solid(Color::white(0.13)));
+            ui.text(Rect::new(x, y + 18.0, 480.0, 20.0), title, &TextStyle::new(15.0, if danger { RED } else { WHITE }).weight(500));
+            ui.text(Rect::new(x, y + 40.0, iw - 190.0, 16.0), sub, &TextStyle::new(12.5, DIM).ellipsis());
+            let bw = widgets::button_width(ui, &label, 18.0).max(130.0);
+            let br = Rect::new(x + iw - bw, y + 20.0, bw, 34.0);
+            let off = cleaning || running && key != "trash" || (key == "remove" && (!usable || legacy(l))) || (key != "remove" && u.is_none());
+            if off {
+                ui.rect(br, &BoxStyle::solid(Color::white(0.08)).radius(17.0));
+                ui.text(br, &label, &TextStyle::new(13.0, Color::white(0.4)).align(Align::Center));
+            } else if danger {
+                if widgets::button(ui, Id::new("st.remove"), br, &label, ButtonKind::Danger).clicked {
+                    clicked = Some(key);
+                }
+            } else if widgets::button(ui, Id::new("st.row").with(key), br, &label, ButtonKind::Soft).clicked {
+                clicked = Some(key);
+            }
+            y += 80.0;
+        }
+        let foot = if running { "Close Minecraft first to move or remove Jello: the game keeps files in the folder open." } else { "Minecraft is closed, so you can move or remove Jello." };
+        ui.text(Rect::new(x, card.bottom() - 30.0, iw, 16.0), foot, &TextStyle::new(12.0, Color::white(0.5)));
+    });
+    match clicked {
+        Some("open") => crate::launcher::show_in_folder(l.paths.root()),
+        Some("move") => {
+            if legacy(l) {
+                open_first_prompt(l);
+            } else {
+                l.storage.dialog = Some(Dialog::Move(MoveDlg { first: false, picked: None, target: None, leave_game: false, move_exe: true, error: None, picking: None }));
+            }
+        }
+        Some("remove") => open_remove(l),
+        Some("clear") if !l.snapshot => {
+            let p = l.paths.clone();
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = p.clear_downloaded_files();
+                let _ = tx.send(());
+            });
+            l.storage.cleaning = Some(rx);
+        }
+        Some("trash") if !l.snapshot => {
+            let t = l.paths.trash_dir();
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = std::fs::remove_dir_all(&t);
+                let _ = tx.send(());
+            });
+            l.storage.cleaning = Some(rx);
+        }
+        _ => {}
+    }
+}
+
+/// The profiles' names and folders (for Keep my worlds).
+fn profile_dirs(l: &Launcher) -> Vec<(String, PathBuf)> {
+    l.profiles.list().iter().map(|p| (p.name.clone(), l.paths.profile_dir(&p.id))).collect()
+}
+
+fn open_remove(l: &mut Launcher) {
+    let worlds = if l.snapshot { Some((3, 16 * (1u64 << 30) / 10)) } else { Some(relocate::worlds_size(&profile_dirs(l))) };
+    let keep_to = if l.snapshot { Some(PathBuf::from("C:\\Users\\Nova\\Documents").join(relocate::WORLDS_FOLDER)) } else { relocate::worlds_dir() };
+    l.storage.dialog = Some(Dialog::Remove(RemoveDlg { keep: true, worlds, keep_to, error: None, picking: None }));
+}
+
+/// The path box with a folder icon, and Change… when `change` is given. True when Change… was clicked.
+fn field(ui: &mut Ui, icons: &crate::icons::Icons, r: Rect, path: &str, change: Option<Id>) -> bool {
+    ui.rect(r, &BoxStyle::solid(Color::rgba(0, 20, 32, 0.30)).radius(14.0).border(1.0, Color::white(0.22)));
+    ui.icon(&icons.folder, Rect::new(r.x + 14.0, r.y, 17.0, r.h), 17.0, Color::white(0.85));
+    let bw = if change.is_some() { 96.0 } else { 0.0 };
+    ui.text(Rect::new(r.x + 42.0, r.y, r.w - 52.0 - bw, r.h), path, &TextStyle::new(14.0, WHITE).ellipsis());
+    match change {
+        Some(id) => widgets::button(ui, id, Rect::new(r.right() - 6.0 - 88.0, r.y + (r.h - 32.0) * 0.5, 88.0, 32.0), "Change…", ButtonKind::Soft).clicked,
+        None => false,
+    }
+}
+
+/// A checkbox with a line under it. Returns its height. (Also the first-start window's.)
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn checkbox(ui: &mut Ui, icons: &crate::icons::Icons, id: Id, x: f32, y: f32, w: f32, label: &str, sub: &str, on: &mut bool) -> f32 {
+    let sub_st = TextStyle::new(12.5, DIM).wrap().top().line(17.0);
+    let sub_h = if sub.is_empty() { 0.0 } else { ui.text_height(sub, &sub_st, w - 28.0).1 + 2.0 };
+    let h = 20.0 + sub_h;
+    let r = Rect::new(x, y, w, h);
+    let resp = ui.interact(id, r);
+    if resp.clicked {
+        *on = !*on;
+    }
+    let bx = Rect::new(x, y + 1.0, 18.0, 18.0);
+    if *on {
+        ui.rect(bx, &BoxStyle::solid(Color::hex(0x3D99F6)).radius(5.0));
+        ui.icon(&icons.check, bx, 13.0, WHITE);
+    } else {
+        let hv = ui.hover_t(id, resp.hovered);
+        ui.rect(bx, &BoxStyle::solid(Color::rgba(0, 0, 0, 0.0)).radius(5.0).border(1.5, Color::white(0.55 + 0.2 * hv)));
+    }
+    ui.text(Rect::new(x + 28.0, y, w - 28.0, 20.0), label, &TextStyle::new(14.0, WHITE));
+    if !sub.is_empty() {
+        ui.text(Rect::new(x + 28.0, y + 21.0, w - 28.0, sub_h), sub, &sub_st);
+    }
+    h
+}
+
+fn wrap(ui: &mut Ui, r: Rect, s: &str, size: f32, color: Color) -> f32 {
+    let st = TextStyle::new(size, color).wrap().top().line(size * 1.42);
+    let h = ui.text_height(s, &st, r.w).1;
+    ui.text(Rect::new(r.x, r.y, r.w, h), s, &st);
+    h
+}
+
+// ---- the dialogs ---------------------------------------------------------------------------------
+
+/// Everything above the screen: the open dialog or the copy in progress. Call after the screen is drawn.
+pub fn overlay(l: &mut Launcher, ui: &mut Ui) {
+    l.storage.poll(ui);
+    if l.storage.closing {
+        ui.window_cmd(WindowCmd::Close);
+        return;
+    }
+    if l.storage.job.is_some() {
+        job(l, ui);
+        return;
+    }
+    let Some(d) = l.storage.dialog.take() else { return };
+    ui.layer();
+    dim(ui, 0.5);
+    let sz = ui.size();
+    ui.interact(Id::new("st.block"), Rect::new(0.0, 0.0, sz.x, sz.y));
+    let keep = match d {
+        Dialog::Move(m) if m.first => one_folder(l, ui, m),
+        Dialog::Move(m) => move_dialog(l, ui, m),
+        Dialog::Remove(r) => remove_dialog(l, ui, r),
+    };
+    if l.storage.dialog.is_none() && l.storage.job.is_none() {
+        l.storage.dialog = keep;
+    }
+}
+
+fn card(ui: &mut Ui, w: f32, h: f32) -> Rect {
+    let sz = ui.size();
+    let r = Rect::new(((sz.x - w) * 0.5).round(), ((sz.y - h) * 0.5).round().max(20.0), w, h);
+    modal_card(ui, r);
+    ui.interact(Id::new("st.card"), r);
+    r
+}
+
+fn note_box(ui: &mut Ui, icons: &crate::icons::Icons, r: Rect, s: &str, warn: bool) -> f32 {
+    let st = TextStyle::new(13.0, Color::white(0.9)).wrap().top().line(18.5);
+    let h = ui.text_height(s, &st, r.w - 52.0).1 + 22.0;
+    let (fill, border) = if warn { (Color::rgba(255, 180, 80, 0.14), Color::rgba(255, 200, 120, 0.4)) } else { (Color::rgba(61, 153, 246, 0.14), Color::rgba(120, 180, 255, 0.35)) };
+    let b = Rect::new(r.x, r.y, r.w, h);
+    ui.rect(b, &BoxStyle::solid(fill).radius(12.0).border(1.0, border));
+    ui.icon(if warn { &icons.warn } else { &icons.refresh }, Rect::new(b.x + 14.0, b.y + 11.0, 17.0, 18.0), 16.0, Color::hex(0x9fcbff));
+    ui.text(Rect::new(b.x + 40.0, b.y + 11.0, r.w - 52.0, h - 22.0), s, &st);
+    h
+}
+
+/// The rename/copy note under the folder for Move.
+fn move_note(l: &Launcher, to: &Path, leave_game: bool) -> String {
+    let u = l.storage.usage.or(l.snapshot.then(Usage::sample));
+    if install::same_drive(l.paths.root(), to) && l.settings.general.game_folder.is_none() {
+        "Same drive, so nothing is copied: it takes a few seconds.".into()
+    } else {
+        let size = u.map(|u| if leave_game { u.total() - u.game } else { u.total() }).map(gb).unwrap_or_else(|| "everything".into());
+        let free = install::free_space(to).or(if l.snapshot { Some(812 * (1u64 << 30)) } else { None }).map(|f| format!(" {} free on {}.", gb(f), drive_of(to))).unwrap_or_default();
+        format!("{} is another drive, so {size} is copied. That takes a few minutes, and you can't play until it is done.{free}", drive_of(to))
+    }
+}
+
+/// I4: Move Jello.
+fn move_dialog(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> {
+    if let Some(p) = poll_pick(&mut m.picking, ui) {
+        m.target = Some(install::check_target(&p, Some(l.paths.root()), &install::program_files()));
+        m.picked = Some(p);
+        m.error = None;
+    }
+    let outside = exe_outside(l);
+    let (w, x_pad) = (540.0, 32.0);
+    let iw = w - x_pad * 2.0;
+    // measure first: the card grows with the text
+    let note = match &m.target {
+        Some(Ok(t)) => Some((move_note(l, &t.path, m.leave_game), false)),
+        Some(Err(e)) => Some((e.clone(), true)),
+        None => None,
+    };
+    let h = 520.0 + if outside { 54.0 } else { 0.0 } + if note.is_none() { -40.0 } else { 0.0 } + if m.error.is_some() { 40.0 } else { 0.0 };
+    let r = card(ui, w, h);
+    let (x, mut y) = (r.x + x_pad, r.y + 28.0);
+    let mut act = 0;
+    ui.text(Rect::new(x, y, iw, 30.0), "Move Jello", &TextStyle::new(22.0, WHITE).weight(600));
+    y += 36.0;
+    y += wrap(ui, Rect::new(x, y, iw, 0.0), "Everything moves: the launcher, Minecraft, your profiles and sign-ins.", 14.0, Color::white(0.86)) + 22.0;
+    ui.text(Rect::new(x, y, iw, 16.0), "NEW FOLDER", &TextStyle::new(11.5, Color::white(0.7)).weight(600));
+    y += 20.0;
+    let shown = match (&m.target, &m.picked) {
+        (Some(Ok(t)), _) => t.path.display().to_string(),
+        (_, Some(p)) => p.display().to_string(),
+        _ => "Choose a folder…".into(),
+    };
+    if field(ui, &l.icons, Rect::new(x, y, iw, 44.0), &shown, Some(Id::new("st.mv.change"))) && m.picking.is_none() && !l.snapshot {
+        m.picking = Some(pick_folder("Choose a new folder for Jello"));
+    }
+    y += 58.0;
+    if let Some((s, warn)) = &note {
+        y += note_box(ui, &l.icons, Rect::new(x, y, iw, 0.0), s, *warn) + 14.0;
+    }
+    if let Some(Ok(Target { warning: Some(wn), .. })) = &m.target {
+        y += wrap(ui, Rect::new(x, y, iw, 0.0), wn, 12.5, RED) + 10.0;
+    }
+    let game = l.storage.usage.or(l.snapshot.then(Usage::sample)).map(|u| format!(" ({})", gb(u.game))).unwrap_or_default();
+    y += checkbox(ui, &l.icons, Id::new("st.mv.leave"), x, y, iw, &format!("Leave Minecraft and Java behind{game}"), "They download again the next time you play. Makes the move about a third faster.", &mut m.leave_game) + 14.0;
+    if outside {
+        let sub = format!("It is in {} now. Off: it stays there and finds the new folder.", current_exe().parent().map(|p| p.display().to_string()).unwrap_or_default());
+        y += checkbox(ui, &l.icons, Id::new("st.mv.exe"), x, y, iw, "Move the launcher too", &sub, &mut m.move_exe) + 14.0;
+    }
+    wrap(ui, Rect::new(x, y, iw, 0.0), "Jello copies, checks every file, then deletes the old folder. If anything fails, the old folder stays as it was. Jello then restarts from the new folder and moves its shortcuts.", 12.5, DIM);
+    if let Some(e) = &m.error {
+        wrap(ui, Rect::new(x, r.bottom() - 112.0, iw, 0.0), e, 13.0, RED);
+    }
+    let by = r.bottom() - 28.0 - 42.0;
+    let ok = matches!(m.target, Some(Ok(_)));
+    let mw = btn_w(ui, "Move", false);
+    let cw = btn_w(ui, "Cancel", false);
+    if btn(ui, Id::new("st.mv.cancel"), Rect::new(r.right() - x_pad - mw - 12.0 - cw, by, cw, 42.0), None, "Cancel", false) {
+        act = 1;
+    }
+    let mr = Rect::new(r.right() - x_pad - mw, by, mw, 42.0);
+    if ok {
+        if btn(ui, Id::new("st.mv.go"), mr, None, "Move", true) {
+            act = 2;
+        }
+    } else {
+        ui.rect(mr, &BoxStyle::solid(Color::white(0.08)).radius(21.0));
+        ui.text(mr, "Move", &TextStyle::new(15.0, Color::white(0.4)).weight(600).align(Align::Center));
+    }
+    match act {
+        1 => None,
+        2 => {
+            let t = match &m.target {
+                Some(Ok(t)) => t.path.clone(),
+                _ => return Some(Dialog::Move(m)),
+            };
+            start_move(l, t, m)
+        }
+        _ => Some(Dialog::Move(m)),
+    }
+}
+
+/// I2: the one-time prompt for an install from before the one folder.
+fn one_folder(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> {
+    if let Some(p) = poll_pick(&mut m.picking, ui) {
+        m.target = Some(install::check_target(&p, Some(l.paths.root()), &install::program_files()));
+        m.picked = Some(p);
+        m.error = None;
+    }
+    let (w, pad) = (700.0, 44.0);
+    let iw = w - pad * 2.0;
+    let note = match &m.target {
+        Some(Ok(t)) => (move_note(l, &t.path, false), false),
+        Some(Err(e)) => (e.clone(), true),
+        None => ("Choose a folder.".into(), true),
+    };
+    let r = card(ui, w, 716.0 + if m.error.is_some() { 30.0 } else { 0.0 });
+    let (x, mut y) = (r.x + pad, r.y + 30.0);
+    ui.text(Rect::new(x, y, iw, 32.0), "Jello now keeps everything in one folder", &TextStyle::new(24.0, WHITE).weight(600));
+    y += 40.0;
+    y += wrap(ui, Rect::new(x, y, iw, 0.0), "On this PC Jello is spread over a few places. Choose a folder and Jello moves it all there, so removing Jello later is one delete.", 14.5, Color::white(0.86)) + 16.0;
+    ui.text(Rect::new(x, y, iw, 16.0), "WHAT MOVES", &TextStyle::new(11.5, Color::white(0.7)).weight(600));
+    y += 22.0;
+    let s = l.storage.sizes;
+    let n_acc = l.accounts.as_ref().map_or(0, |a| a.list().len());
+    let gf = l.settings.general.game_folder.clone();
+    let rows: Vec<(&jello_ui::Icon, String, String, String)> = vec![
+        (&l.icons.puzzle, "Profiles, worlds and settings".into(), match &gf {
+            Some(g) => format!("{} and {}", l.paths.root().display(), g.display()),
+            None => l.paths.root().display().to_string(),
+        }, s.map_or("…".into(), |s| gb(s.0))),
+        (&l.icons.download, "Minecraft and Java".into(), "Downloaded files, in the same folder".into(), s.map_or("…".into(), |s| gb(s.1))),
+        (&l.icons.monitor, "The launcher".into(), exe_label(), s.map_or("…".into(), |s| gb(s.2))),
+        (&l.icons.lock, "Your sign-ins".into(), "Windows Credential Manager → an encrypted file in the folder".into(), format!("{n_acc} account{}", if n_acc == 1 { "" } else { "s" })),
+    ];
+    for (ic, name, from, size) in rows {
+        let tile = Rect::new(x, y + 9.0, 32.0, 32.0);
+        ui.rect(tile, &BoxStyle::solid(Color::white(0.14)).radius(9.0));
+        ui.icon(ic, tile, 17.0, WHITE);
+        ui.text(Rect::new(x + 44.0, y + 7.0, iw - 160.0, 19.0), &name, &TextStyle::new(14.0, WHITE).weight(500));
+        ui.text(Rect::new(x + 44.0, y + 25.0, iw - 160.0, 17.0), &from, &TextStyle::new(12.5, DIM).ellipsis());
+        ui.text(Rect::new(x + iw - 110.0, y, 110.0, 50.0), &size, &TextStyle::new(13.0, Color::white(0.85)).align(Align::Right));
+        ui.rect(Rect::new(x, y + 50.0, iw, 1.0), &BoxStyle::solid(Color::white(0.12)));
+        y += 56.0;
+    }
+    y += 16.0;
+    ui.text(Rect::new(x, y, iw, 16.0), "MOVE TO", &TextStyle::new(11.5, Color::white(0.7)).weight(600));
+    y += 20.0;
+    let shown = match (&m.target, &m.picked) {
+        (Some(Ok(t)), _) => t.path.display().to_string(),
+        (_, Some(p)) => p.display().to_string(),
+        _ => "Choose a folder…".into(),
+    };
+    if field(ui, &l.icons, Rect::new(x, y, iw, 44.0), &shown, Some(Id::new("st.of.change"))) && m.picking.is_none() && !l.snapshot {
+        m.picking = Some(pick_folder("Choose a folder for Jello"));
+    }
+    y += 52.0;
+    let ns = TextStyle::new(12.5, if note.1 { RED } else { DIM });
+    ui.text(Rect::new(x + 2.0, y, iw, 18.0), &note.0, &ns.ellipsis());
+    y += 32.0;
+    y += checkbox(ui, &l.icons, Id::new("st.of.exe"), x, y, iw, "Move the launcher into this folder", "Jello.exe leaves where it was downloaded; the old copy is deleted after the move.", &mut m.move_exe) + 22.0;
+    if let Some(e) = &m.error {
+        ui.text(Rect::new(x, y - 12.0, iw, 18.0), e, &TextStyle::new(13.0, RED).ellipsis());
+        y += 22.0;
+    }
+    let ok = matches!(m.target, Some(Ok(_)));
+    let go = Rect::new(x, y, 300.0, 46.0);
+    let mut act = 0;
+    if ok {
+        if btn(ui, Id::new("st.of.go"), go, None, "Move into one folder", true) {
+            act = 2;
+        }
+    } else {
+        ui.rect(go, &BoxStyle::solid(Color::white(0.08)).radius(23.0));
+        ui.text(go, "Move into one folder", &TextStyle::new(15.0, Color::white(0.4)).weight(600).align(Align::Center));
+    }
+    if btn(ui, Id::new("st.of.later"), Rect::new(x + 316.0, y, 140.0, 46.0), None, "Not now", false) {
+        act = 1;
+    }
+    y += 62.0;
+    ui.text(Rect::new(x, y, iw, 18.0), "Not now keeps everything where it is today. Settings → Storage offers this again whenever you like.", &TextStyle::new(12.5, DIM).ellipsis());
+    ui.text(Rect::new(x, y + 40.0, iw, 18.0), "Close Minecraft before moving. The launcher restarts from the new folder when it is done.", &TextStyle::new(12.5, Color::white(0.6)).ellipsis());
+    match act {
+        1 => {
+            l.settings.general.one_folder_asked = true;
+            l.save_settings();
+            None
+        }
+        2 if l.game_running() => {
+            m.error = Some("Close Minecraft first.".into());
+            Some(Dialog::Move(m))
+        }
+        2 => {
+            let t = match &m.target {
+                Some(Ok(t)) => t.path.clone(),
+                _ => return Some(Dialog::Move(m)),
+            };
+            l.settings.general.one_folder_asked = true;
+            l.save_settings();
+            start_move(l, t, m)
+        }
+        _ => Some(Dialog::Move(m)),
+    }
+}
+
+/// The plan for the helper (Move or Remove).
+fn plan(l: &Launcher, finish: Finish) -> Plan {
+    let exe = current_exe();
+    let exe_inside = matches!(l.located, Located::Folder { exe_inside: true, .. });
+    let root = l.paths.root().to_path_buf();
+    let pointer = exe.parent().and_then(install::pointer_at);
+    let delete_exe = !exe_inside && (legacy(l) || pointer.as_deref() == Some(root.as_path()));
+    Plan { pid: std::process::id(), root, exe, exe_inside, delete_exe, links: ShortcutDirs::from_env(), finish }
+}
+
+/// Move: same drive is a rename by the helper; another drive is copied here first, with progress.
+fn start_move(l: &mut Launcher, to: PathBuf, m: MoveDlg) -> Option<Dialog> {
+    if l.snapshot {
+        return Some(Dialog::Move(m));
+    }
+    let root = l.paths.root().to_path_buf();
+    // profiles from the old "Game folder" come in too
+    let extra: Vec<(PathBuf, String)> = match &l.settings.general.game_folder {
+        Some(_) => l.profiles.list().iter().map(|p| (l.paths.profile_dir(&p.id), p.id.clone())).filter(|(d, _)| d.is_dir()).collect(),
+        None => Vec::new(),
+    };
+    let rename = install::same_drive(&root, &to) && extra.is_empty() && !m.leave_game;
+    let delete: Vec<PathBuf> = extra.iter().map(|(d, _)| d.clone()).collect();
+    let p = plan(l, Finish::Move { to: to.clone(), rename, delete, move_exe: m.move_exe && exe_outside(l) });
+    if rename {
+        return match relocate::start_finish(&p) {
+            Ok(()) => {
+                l.storage.closing = true;
+                None
+            }
+            Err(e) => Some(Dialog::Move(MoveDlg { error: Some(format!("Jello could not start the move ({e}).")), ..m })),
+        };
+    }
+    let done = Arc::new(AtomicU64::new(0));
+    let total = install::tree_size(&root).1 + extra.iter().map(|(d, _)| install::tree_size(d).1).sum::<u64>();
+    let skip_game = if m.leave_game { install::tree_size(&l.paths.game_dir()).1 } else { 0 };
+    let (tx, rx) = mpsc::channel();
+    let d2 = done.clone();
+    let leave = m.leave_game;
+    std::thread::spawn(move || {
+        let _ = tx.send(relocate::copy_for_move(&root, &to, leave, &extra, &d2).map_err(|e| e.to_string()));
+    });
+    l.storage.job = Some(Job { title: "Moving Jello", done, total: total.saturating_sub(skip_game).max(1), rx, plan: p, back: Dialog::Move(m) });
+    None
+}
+
+/// I5: Remove Jello.
+fn remove_dialog(l: &mut Launcher, ui: &mut Ui, mut d: RemoveDlg) -> Option<Dialog> {
+    if let Some(p) = poll_pick(&mut d.picking, ui) {
+        d.keep_to = Some(p.join(relocate::WORLDS_FOLDER));
+    }
+    let (w, pad) = (540.0, 32.0);
+    let iw = w - pad * 2.0;
+    let r = card(ui, w, 560.0 + if d.error.is_some() { 30.0 } else { 0.0 });
+    let (x, mut y) = (r.x + pad, r.y + 28.0);
+    ui.text(Rect::new(x, y, iw, 30.0), "Remove Jello from this PC?", &TextStyle::new(22.0, WHITE).weight(600));
+    y += 36.0;
+    ui.text(Rect::new(x, y, iw, 20.0), "Jello closes and deletes:", &TextStyle::new(14.0, Color::white(0.86)));
+    y += 32.0;
+    let total = l.storage.usage.map(|u| format!(" · {}", gb(u.total()))).unwrap_or_default();
+    let outside = exe_outside(l) && plan(l, Finish::Remove).delete_exe;
+    let folder_sub = format!("{}\nThe launcher, Minecraft, profiles, logs and sign-ins{}", l.paths.root().display(), if outside { format!(", and {}", exe_label()) } else { String::new() });
+    let items = [(&l.icons.folder, format!("The Jello folder{total}"), folder_sub), (&l.icons.monitor, "Its Start menu shortcut".to_string(), "And the desktop shortcut, if you turned it on".to_string())];
+    for (ic, t, s) in items {
+        ui.icon(ic, Rect::new(x, y + 1.0, 18.0, 20.0), 18.0, WHITE);
+        ui.text(Rect::new(x + 30.0, y, iw - 30.0, 20.0), &t, &TextStyle::new(14.0, WHITE).weight(500));
+        let st = TextStyle::new(12.5, DIM).wrap().top().line(18.0);
+        let hh = ui.text_height(&s, &st, iw - 30.0).1;
+        ui.text(Rect::new(x + 30.0, y + 21.0, iw - 30.0, hh), &s, &st);
+        y += 74.0;
+    }
+    ui.rect(Rect::new(x, y - 4.0, iw, 1.0), &BoxStyle::solid(Color::white(0.14)));
+    y += 14.0;
+    let (n, bytes) = d.worlds.unwrap_or((0, 0));
+    let to = d.keep_to.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "Documents".into());
+    let sub = format!("Copies {n} world{} and screenshots ({}) to {to} first.", if n == 1 { "" } else { "s" }, gb(bytes));
+    checkbox(ui, &l.icons, Id::new("st.rm.keep"), x, y, iw - 96.0, "Keep my worlds and screenshots", &sub, &mut d.keep);
+    if widgets::button(ui, Id::new("st.rm.where"), Rect::new(x + iw - 84.0, y, 84.0, 30.0), "Change…", ButtonKind::Soft).clicked && d.picking.is_none() && !l.snapshot {
+        d.picking = Some(pick_folder("Where should Jello keep your worlds?"));
+    }
+    y += 78.0;
+    let ns = "Not touched: your Microsoft account, Minecraft itself and your Jello Orbit account. To delete Orbit too, use Settings → Orbit → Your data first.";
+    let st = TextStyle::new(12.5, Color::white(0.8)).wrap().top().line(18.0);
+    let nh = ui.text_height(ns, &st, iw - 54.0).1 + 22.0;
+    ui.rect(Rect::new(x, y, iw, nh), &BoxStyle::solid(Color::rgba(0, 0, 0, 0.18)).radius(12.0).border(1.0, Color::white(0.14)));
+    ui.icon(&l.icons.shield, Rect::new(x + 14.0, y + 11.0, 16.0, 18.0), 16.0, Color::white(0.8));
+    ui.text(Rect::new(x + 40.0, y + 11.0, iw - 54.0, nh - 22.0), ns, &st);
+    y += nh + 16.0;
+    ui.text(Rect::new(x, y, iw, 18.0), "This can't be undone.", &TextStyle::new(12.5, RED).weight(500));
+    if let Some(e) = &d.error {
+        wrap(ui, Rect::new(x, y + 24.0, iw, 0.0), e, 13.0, RED);
+    }
+    let by = r.bottom() - 28.0 - 42.0;
+    let rw = btn_w(ui, "Remove Jello", false);
+    let cw = btn_w(ui, "Cancel", false);
+    let mut act = 0;
+    if btn(ui, Id::new("st.rm.cancel"), Rect::new(r.right() - pad - rw - 12.0 - cw, by, cw, 42.0), None, "Cancel", false) {
+        act = 1;
+    }
+    let rr = Rect::new(r.right() - pad - rw, by, rw, 42.0);
+    if widgets::button(ui, Id::new("st.rm.go"), rr, "Remove Jello", ButtonKind::Danger).clicked {
+        act = 2;
+    }
+    match act {
+        1 => None,
+        2 if l.snapshot => Some(Dialog::Remove(d)),
+        2 if l.game_running() => Some(Dialog::Remove(RemoveDlg { error: Some("Close Minecraft first.".into()), ..d })),
+        2 => start_remove(l, d),
+        _ => Some(Dialog::Remove(d)),
+    }
+}
+
+fn start_remove(l: &mut Launcher, d: RemoveDlg) -> Option<Dialog> {
+    let p = plan(l, Finish::Remove);
+    if !install::is_jello_folder(&p.root) {
+        return Some(Dialog::Remove(RemoveDlg { error: Some("This folder has no jello-folder.json, so Jello won't delete it.".into()), ..d }));
+    }
+    // sign-ins left in Credential Manager (from before the move) go too
+    #[cfg(any(windows, target_os = "macos"))]
+    if let Some(a) = &l.accounts {
+        use jello_auth::SecretStore;
+        let k = crate::launcher::keyring();
+        let server = crate::network::config::NetFile::new(l.paths.root()).server();
+        for acc in a.list() {
+            let _ = k.delete(&acc.id);
+            let _ = k.delete(&format!("network:{server}:{}", crate::network::config::undashed(&acc.uuid)));
+        }
+    }
+    if !d.keep {
+        return match relocate::start_finish(&p) {
+            Ok(()) => {
+                l.storage.closing = true;
+                None
+            }
+            Err(e) => Some(Dialog::Remove(RemoveDlg { error: Some(format!("Jello could not start removing itself ({e}).")), ..d })),
+        };
+    }
+    let Some(to) = d.keep_to.clone() else {
+        return Some(Dialog::Remove(RemoveDlg { error: Some("Choose where to keep your worlds.".into()), ..d }));
+    };
+    let profiles = profile_dirs(l);
+    let done = Arc::new(AtomicU64::new(0));
+    let total = d.worlds.map_or(1, |w| w.1.max(1));
+    let (tx, rx) = mpsc::channel();
+    let d2 = done.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(relocate::keep_worlds(&profiles, &to, &d2).map(|_| ()).map_err(|e| e.to_string()));
+    });
+    l.storage.job = Some(Job { title: "Keeping your worlds", done, total, rx, plan: p, back: Dialog::Remove(d) });
+    None
+}
+
+/// The copy in progress; then the hand-off to the helper and the window closes.
+fn job(l: &mut Launcher, ui: &mut Ui) {
+    let Some(j) = l.storage.job.take() else { return };
+    match j.rx.try_recv() {
+        Ok(Ok(())) => {
+            match relocate::start_finish(&j.plan) {
+                Ok(()) => l.storage.closing = true,
+                Err(e) => l.storage.dialog = Some(with_error(j.back, format!("Jello could not finish ({e})."))),
+            }
+            return;
+        }
+        Ok(Err(e)) => {
+            l.storage.dialog = Some(with_error(j.back, format!("Nothing was changed: {e}")));
+            return;
+        }
+        Err(mpsc::TryRecvError::Disconnected) => {
+            l.storage.dialog = Some(with_error(j.back, "Nothing was changed: the copy stopped.".into()));
+            return;
+        }
+        Err(mpsc::TryRecvError::Empty) => {}
+    }
+    ui.layer();
+    dim(ui, 0.5);
+    let sz = ui.size();
+    ui.interact(Id::new("st.block"), Rect::new(0.0, 0.0, sz.x, sz.y));
+    let r = card(ui, 440.0, 200.0);
+    let done = j.done.load(Ordering::Relaxed).min(j.total);
+    ui.text(Rect::new(r.x, r.y + 30.0, r.w, 28.0), &format!("{}…", j.title), &TextStyle::new(21.0, WHITE).weight(600).align(Align::Center));
+    ui.text(Rect::new(r.x, r.y + 66.0, r.w, 20.0), &format!("{} of {}", gb(done), gb(j.total)), &TextStyle::new(14.0, Color::white(0.85)).align(Align::Center));
+    progress_bar(ui, Rect::new(r.x + 40.0, r.y + 106.0, r.w - 80.0, 6.0), Some(done as f32 / j.total as f32));
+    spinner(ui, jello_ui::vec2(r.x + r.w * 0.5, r.y + 150.0), 9.0, WHITE);
+    ui.text(Rect::new(r.x, r.y + 168.0, r.w, 18.0), "Nothing is deleted until every file is checked.", &TextStyle::new(12.5, DIM).align(Align::Center));
+    ui.request_frame_in(0.1);
+    l.storage.job = Some(j);
+}
+
+fn with_error(d: Dialog, e: String) -> Dialog {
+    match d {
+        Dialog::Move(m) => Dialog::Move(MoveDlg { error: Some(e), ..m }),
+        Dialog::Remove(r) => Dialog::Remove(RemoveDlg { error: Some(e), ..r }),
+    }
+}
+
+/// `--demo storage-move | storage-remove | one-folder`: the dialogs with sample folders, for captures.
+pub fn demo(l: &mut Launcher, name: &str) -> bool {
+    match name {
+        "storage-move" => {
+            l.storage.usage = Some(Usage::sample());
+            let to = PathBuf::from("D:\\Games\\Jello");
+            l.storage.dialog = Some(Dialog::Move(MoveDlg { first: false, target: Some(Ok(Target { path: to.clone(), warning: None })), picked: Some(to), leave_game: false, move_exe: true, error: None, picking: None }));
+        }
+        "storage-remove" => {
+            l.storage.usage = Some(Usage::sample());
+            open_remove(l);
+        }
+        "one-folder" => {
+            let to = PathBuf::from("C:\\Users\\Nova\\AppData\\Local\\Jello");
+            l.storage.dialog = Some(Dialog::Move(MoveDlg { first: true, target: Some(Ok(Target { path: to.clone(), warning: None })), picked: Some(to), leave_game: false, move_exe: true, error: None, picking: None }));
+            measure_prompt_sizes(l);
+        }
+        _ => return false,
+    }
+    true
+}

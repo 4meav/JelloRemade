@@ -41,13 +41,13 @@ fn log(updates: &Path, msg: &str) {
 }
 
 #[cfg(windows)]
-fn no_window(c: &mut Command) {
+pub(crate) fn no_window(c: &mut Command) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     c.creation_flags(CREATE_NO_WINDOW);
 }
 #[cfg(not(windows))]
-fn no_window(_c: &mut Command) {}
+pub(crate) fn no_window(_c: &mut Command) {}
 
 /// Step 1: start the helper. The caller closes the window right after (or is closing already).
 pub fn start(updates: &Path, new_exe: &Path, version: &str, relaunch: bool) -> std::io::Result<()> {
@@ -68,7 +68,7 @@ pub fn start(updates: &Path, new_exe: &Path, version: &str, relaunch: bool) -> s
 }
 
 /// Wait for a process to end. False if it is still running after `max`.
-fn wait_for_exit(pid: u32, max: Duration) -> bool {
+pub(crate) fn wait_for_exit(pid: u32, max: Duration) -> bool {
     #[cfg(windows)]
     {
         use windows_sys::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};

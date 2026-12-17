@@ -12,13 +12,11 @@ pub struct SettingsState {
     pub tab: usize,
     /// "Delete" on the Network tab was pressed once.
     confirm_delete: bool,
-    /// Size of `game/`, measured when the About tab is opened (walking it every frame is too slow).
-    downloaded: Option<u64>,
 }
 
 impl SettingsState {
     pub fn new() -> Self {
-        SettingsState { tab: 0, confirm_delete: false, downloaded: None }
+        SettingsState { tab: 0, confirm_delete: false }
     }
 }
 
@@ -72,11 +70,7 @@ fn gb(mb: u32) -> String {
     if mb.is_multiple_of(1024) { format!("{} GB", mb / 1024) } else { format!("{:.1} GB", mb as f32 / 1024.0) }
 }
 
-fn mb_text(bytes: u64) -> String {
-    if bytes >= 1 << 30 { format!("{:.1} GB", bytes as f64 / (1u64 << 30) as f64) } else { format!("{} MB", bytes >> 20) }
-}
-
-fn rows(l: &Launcher, tab: usize, downloaded: Option<u64>) -> Vec<Row> {
+fn rows(l: &Launcher, tab: usize) -> Vec<Row> {
     let s = &l.settings;
     match tab {
         0 => vec![
@@ -85,7 +79,6 @@ fn rows(l: &Launcher, tab: usize, downloaded: Option<u64>) -> Vec<Row> {
             row("motion", "Motion", "Animations in the launcher", Kind::Seg(&["Full", "Reduced"], s.general.motion as usize)),
             row("autostart", "Open Jello when your computer starts", "Starts hidden in the tray", Kind::Toggle(s.general.start_with_computer)),
             row("lang", "Language", "Follows your system", Kind::Text(if s.general.language.is_empty() { "English".into() } else { s.general.language.clone() })),
-            row("folder", "Game folder", "Worlds, packs and screenshots", Kind::Text(s.general.game_folder.as_ref().map_or("Default".into(), |p| p.display().to_string()))),
         ],
         1 => vec![
             row("memory", "Memory", "Used by profiles that do not set their own", Kind::Stepper(gb(s.game.memory_mb))),
@@ -145,7 +138,6 @@ fn rows(l: &Launcher, tab: usize, downloaded: Option<u64>) -> Vec<Row> {
         _ => vec![
             row("ver2", "Jello Launcher", "Native app, no browser engine inside", Kind::Text(crate::updater::short(crate::updater::VERSION))),
             row("credits", "Credits and licences", "Jello and the mods built into it", Kind::Text("Open".into())),
-            row("clear", "Downloaded files", "Frees space; files download again when needed", Kind::Text(downloaded.map_or("…".into(), mb_text))),
         ],
     }
 }
@@ -249,13 +241,18 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let tabs: Vec<Tab> = data::SETTINGS_TABS.iter().map(|n| Tab::new(n)).collect();
     if let Some(i) = widgets::pill_tabs(ui, Id::new("stabs"), vec2(262.0, 96.0), &tabs, l.settings_ui.tab, TabsLook::SETTINGS) {
         l.settings_ui.tab = i;
-        l.settings_ui.downloaded = None;
+        if i == data::STORAGE_TAB {
+            // measure again each time the tab is opened
+            l.storage.usage = None;
+        }
     }
     let page = l.settings_ui.tab;
-    if page == 6 && l.settings_ui.downloaded.is_none() {
-        l.settings_ui.downloaded = Some(l.paths.downloaded_size());
+    if page == data::STORAGE_TAB {
+        crate::screens::storage::page(l, ui, 262.0, 152.0);
+        shell::window_chrome(ui, tb);
+        return go;
     }
-    let rows = rows(l, page, l.settings_ui.downloaded);
+    let rows = rows(l, page);
     let n = rows.len();
     let h = 2.0 + 16.0 + n as f32 * 61.0 - 1.0;
     let card = Rect::new(262.0, 152.0, 740.0, h);

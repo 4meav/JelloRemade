@@ -32,7 +32,14 @@ ring = "0.17"
 sha1 = "0.10"
 base64 = "0.22"
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+# Known folders (Start menu, desktop, Documents) for the one-folder install; already in the lock file through jello-core.
+dirs = "7"
 
 # The update helper waits for the old launcher's process to end (already in the lock file through jello-ui).
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
+# Start menu and desktop shortcuts (IShellLinkW). windows 0.62 is already in the lock file through rfd/wgpu.
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+
+[dev-dependencies]
+tempfile = "3"
