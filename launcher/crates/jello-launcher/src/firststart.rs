@@ -36,6 +36,11 @@ pub struct FirstStart {
 
 fn pick(title: &'static str) -> Receiver<Option<PathBuf>> {
     let (tx, rx) = mpsc::channel();
+    // development: JELLO_DEV_PICK answers the folder picker (scripted runs can't click a native dialog)
+    if let Some(p) = std::env::var_os("JELLO_DEV_PICK").filter(|v| !v.is_empty()) {
+        let _ = tx.send(Some(PathBuf::from(p)));
+        return rx;
+    }
     std::thread::spawn(move || {
         let _ = tx.send(rfd::FileDialog::new().set_title(title).pick_folder());
     });
@@ -141,7 +146,7 @@ impl App for FirstStart {
         let bst = TextStyle::new(14.5, Color::white(0.86)).wrap().top().line(20.5).align(Align::Center);
         let bh = ui.text_height(body, &bst, iw).1;
         let extra = if self.error.is_some() { 26.0 } else { 0.0 } + if matches!(&self.target, Ok(Target { warning: Some(_), .. })) { 34.0 } else { 0.0 };
-        let ch = 600.0 + bh + extra;
+        let ch = 630.0 + bh + extra;
         let card = Rect::new(((sz.x - cw) * 0.5).round(), ((sz.y - ch) * 0.5).round().max(44.0), cw, ch);
         let mut act = 0;
         let xf = ui.pop(card.center(), 0.0, 0.65);
