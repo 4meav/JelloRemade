@@ -6,7 +6,7 @@
 //! - `sessionserver.mojang.com` (id -> textures property),
 //! - `textures.minecraft.net` (the PNG; the address comes from the previous answer and is only followed when it is that host).
 //!
-//! No account, token or other data of the user is sent. Uploading a skin to the user's own Minecraft account is not done.
+//! No account, token or other data of the user is sent. The account's own skin is read and set in `account_skin.rs`.
 use serde_json::Value;
 use std::time::Duration;
 

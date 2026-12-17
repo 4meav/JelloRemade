@@ -1109,6 +1109,9 @@ impl App for Launcher {
             if self.screen == Screen::Mods {
                 self.mods_ui.dirty = true;
             }
+            if self.screen == Screen::Skins {
+                self.skins.reread();
+            }
             if self.screen == Screen::Shots {
                 self.media.enter();
             }

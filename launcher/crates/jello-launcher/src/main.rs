@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 //! Jello Launcher: native app. `jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync> <out.png> [--size 1280x800]`
 //! renders a screen off-screen to a PNG.
+mod account_skin;
 mod assets;
 mod backend;
 mod cape_tex;
