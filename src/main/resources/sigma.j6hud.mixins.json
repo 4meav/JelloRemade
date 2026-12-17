@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.j6hud",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"InventorySortScreenMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

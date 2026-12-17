@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -197,6 +198,13 @@ public class SigmaScreenHost extends Screen {
         super.resize(width, height);
         GuiManager.updateScaleFactor();
         this.rebuildRoot();
+    }
+
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        if (this.root instanceof FileDrop target) {
+            target.onFilesDrop(files);
+        }
     }
 
     @Override
