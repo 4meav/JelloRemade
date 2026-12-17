@@ -1,0 +1,29 @@
+# Waypoints and party members on the Jello 5 compass (user, 2026-12-17): a row under the labels, each at its bearing
+# with its distance. Run with SIGMA_ATLASHUD_DEMO=1 (the demo party) at 1920x1080, GUI scale 2:
+# SIGMA_ATLASHUD_DEMO=1 tests/visual/new-client-run.sh tests/visual/scenarios/compass-marks.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+atlas waypoint-clear
+atlas waypoint Village 40 66 120 d9a21b flag
+atlas waypoint Old_Mine -30 72 200 ef8a1d star
+atlas waypoint Lake_Camp 150 64 60 14998a pin
+atlas waypoint Home -120 66 160 3d99f6 home
+enable Compass
+enable ActiveMods
+run 4000
+frames 2
+capture compass-marks
+cmd /tp @s 0.5 80 0.5 -40 0
+run 1500
+frames 2
+capture compass-marks-turned
+quit

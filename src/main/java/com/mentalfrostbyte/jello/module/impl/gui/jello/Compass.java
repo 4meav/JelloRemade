@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
+import com.mentalfrostbyte.jello.atlas.hud.CompassMarks;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.pill.StatusPill;
@@ -28,7 +29,8 @@ import java.util.List;
  * wide, centred on the window, labels from y = 30 (+60 with F3 open).
  * <p>
  * The 1.16 strip draws again for this module (user, 2026-12-17: the old compass, shorter than the Atlas strip that had
- * replaced it). New: while the status pill shows over it, the strip slides down under the pill, as the Atlas strip did.
+ * replaced it). New: while the status pill shows over it, the strip slides down under the pill, as the Atlas strip did,
+ * and waypoints and party members show in a row under the labels ({@link CompassMarks}).
  */
 public class Compass extends Module {
     private final ModuleHudElement hudElement = new ModuleHudElement(this, "sigma.compass");
@@ -68,7 +70,7 @@ public class Compass extends Module {
                 float var9 = 7.0F + yaw - (float) var8;
                 double var10 = var9 / 15.0F * (float) var5;
                 float centre = HudState.width() / 2;
-                HudCanvas.draw(c -> this.draw(c, var7, var10, centre, var6));
+                HudCanvas.draw(c -> this.draw(c, var7, var10, centre, var6, yaw));
                 this.hudElement.popPlacement();
             }
         }
@@ -89,7 +91,7 @@ public class Compass extends Module {
     }
 
     /** The strip. The labels sit in the same places in both styles; only what is behind them differs. */
-    private void draw(Ui6Canvas c, List<Integer> headings, double scroll, float centre, int debugShift) {
+    private void draw(Ui6Canvas c, List<Integer> headings, double scroll, float centre, int debugShift, float yaw) {
         int var4 = 5;
         int var5 = 60;
         if (HudLook.six()) {
@@ -108,6 +110,7 @@ public class Compass extends Module {
             float x = centre + var12 * var5 - (int) scroll - (var4 + 1) * var5 - 2;
             this.method16658(c, x, 30 + debugShift, var5, var14, var19 * 0.8F);
         }
+        CompassMarks.draw(c, centre, 30 + debugShift, yaw);
     }
 
     /** The label of a heading on the strip: a compass point at the eighths, otherwise the number (0 is south). */

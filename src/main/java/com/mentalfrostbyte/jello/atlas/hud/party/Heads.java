@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.atlas.hud.party;
 
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudTextures;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Texture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -53,6 +54,26 @@ public final class Heads {
             }
         }
         painter.noMask();
+    }
+
+    /** Draws the face in the square (x, y, size), rounded by {@code radius}, on a plain canvas (the 1.16 compass). */
+    public static void draw(Ui6Canvas canvas, UUID uuid, float x, float y, float size, float radius, int tint) {
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        PlayerInfo info = connection == null ? null : connection.getPlayerInfo(uuid);
+        if (info != null) {
+            Identifier skin = info.getSkin().body().texturePath();
+            AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(skin);
+            // face (8,8)-(16,16) and hat (40,8)-(48,16) of the 64 x 64 skin
+            canvas.texture(texture.getTextureView(), HudTextures.nearest(), 8 / 64.0F, 8 / 64.0F, 16 / 64.0F, 16 / 64.0F,
+                    x, y, size, size, radius, tint);
+            canvas.texture(texture.getTextureView(), HudTextures.nearest(), 40 / 64.0F, 8 / 64.0F, 48 / 64.0F, 16 / 64.0F,
+                    x, y, size, size, radius, tint);
+        } else {
+            Ui6Texture face = STAND_INS.computeIfAbsent(uuid, Heads::standIn);
+            if (face.view() != null) {
+                canvas.texture(face.view(), HudTextures.nearest(), 0.0F, 0.0F, 1.0F, 1.0F, x, y, size, size, radius, tint);
+            }
+        }
     }
 
     private static float[] quad(int u, int v) {
