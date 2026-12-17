@@ -108,3 +108,7 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 - [ ] Integrator: review and merge CR-LIBS-1 (`build.gradle` is frozen). Other sessions' first build after the merge downloads about 11 MB once.
 - [ ] User decision: the jars stay in git history and in the four public release tags' source archives. Options in docs/CONTRACT_CHANGES.md (keep, filter-repo, one fresh commit, re-create the repo).
 - [ ] Still other authors' files in the release jar: MinecraftAuth 5.0.2 and lenni0451 httpclient/gson 1.9.2 are nested (`include`).
+
+## ViaFabricPlus add-on (CR-VIA-1, branch claude/via-addon, 2026-12-17)
+- [ ] Integrator: merge CR-VIA-1; rename launcher/release/notes/client-next.md to the next client version's notes.
+- [ ] Client gaps found, not built: Jello Multiplayer has no version slider (only vanilla's screen gets the Jello Portal); no "Needs ViaFabricPlus" hint when it is off; Legit mode ignores the protocol version and the "ViaFabric banned" server note in server-rules.json; ViaGates/MovementVersions adaptations don't look at Legit mode.

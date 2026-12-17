@@ -13,10 +13,10 @@ The jars themselves are **not in this repository**. Gradle fetches each one from
 | `entity_texture_features` | `maven.modrinth:BVzZfTc1:vkh5x5qi` | Modrinth's Maven | `entity_texture_features-7.2.9-26.3-fabric.jar` |
 | `nuit` | `maven.modrinth:YBz7DOs8:HWRWbb4u` | Modrinth's Maven | `nuit-fabric-1.0.0+mc26.3.jar` |
 | `nuit_interop` | `maven.modrinth:HpdHOPOp:Dda2CG1t` | Modrinth's Maven | `nuit-interop-fabric-1.0.0+mc26.3.jar` |
-| `viafabricplus` (dev only) | `maven.modrinth:rIC2XJV4:SEqOLZ4C` | Modrinth's Maven, fetched only for `-PwithVia` | `dev/ViaFabricPlus-5.1.4.jar` |
+| `viafabricplus` | `maven.modrinth:rIC2XJV4:SEqOLZ4C` | Modrinth's Maven | `ViaFabricPlus-5.1.4.jar` |
 
 - A Modrinth coordinate is `maven.modrinth:<project id>:<version id>`; a version id names one upload, whose primary file is the jar. Only that jar is taken (`transitive = false`).
-- The first build on a machine downloads them (about 11 MB; ViaFabricPlus another 10 MB with `-PwithVia`). After that `--offline` works.
+- The first build on a machine downloads them (about 22 MB, half of it ViaFabricPlus). After that `--offline` works.
 - To change a version: change its coordinate in `build.gradle`, its `.sha256` here (from the source's published hash), the file name in `bundledModList`, and its entry in `launcher/release/addon-sources.json`.
 - The sections below are each jar's history: where and when it was first taken, with the user's approval. "This folder" there means the pins; the jars left the repository on 2026-12-17.
 
@@ -55,7 +55,7 @@ Each jar was checked against its source's published SHA-512 at download time. `v
 | File | Source | Use | Shipped? |
 |---|---|---|---|
 | `sodium-fabric-0.9.4+mc26.3.jar` (1,918,734 B) | Modrinth, project `AANobbMI`, version `WpLMZKBh` | `compileOnly` for lane A's `@Pseudo` Sodium XRay hook; `-PwithSodium` adds it to `runClient` | Yes since lane F2 (below), as a separate jar (G1) |
-| `dev/ViaFabricPlus-5.1.4.jar` (10,420,655 B) | Modrinth, project `rIC2XJV4`, version `SEqOLZ4C` | `-PwithVia` adds it to `runClient` to test the reflective Via integration | No |
+| `ViaFabricPlus-5.1.4.jar` (10,420,655 B) | Modrinth, project `rIC2XJV4`, version `SEqOLZ4C` | `-PwithVia` adds it to `runClient` to test the reflective Via integration | Yes since CR-VIA-1 (below), as a separate jar, off by default |
 | `net.raphimc:MinecraftAuth:5.0.2` + `net.lenni0451.commons:{httpclient,gson}:1.9.2` | Maven Central (resolved by Gradle, not vendored) | Microsoft login in the alt manager (lane C2) | Yes, nested via `include` (LGPL-3.0 / MIT) |
 
 ## Bundled performance mods (lane F2), downloads approved by the user, 2026-12-13
@@ -85,8 +85,19 @@ Bundling approved by the integrator; the download approved by the user in M3's s
 - **LGPL-3.0 (Continuity, ETF), as for Baritone above:** never shade or edit the jars; keep the licence texts plus `licenses/GPL-3.0.txt` in `META-INF/licenses/`. Releases don't redistribute them: the launcher downloads the authors' files, and the release notes link the source of each exact version (the commit/tag above).
 - **Not bundled:** CIT Resewn (Continuation is a beta fork) and Polytone (its licence forbids it). The page drives a CIT Resewn the player installed (`citresewn`) and shows "Using Polytone" when Polytone is there; otherwise both say "Needs ... / install it yourself".
 
+## ViaFabricPlus (CR-VIA-1), 2026-12-17
+A compatible add-on like the others since the user asked for it ("Add Via mods to the compatible mods"); the launcher lists it under "Built into Jello" with its switch **off** by default.
+
+| File | Size | Licence | Modrinth (project / version) | Source of this exact version |
+|---|---|---|---|---|
+| `ViaFabricPlus-5.1.4.jar` | 10,420,655 B | GPL-3.0-or-later (`licenses/GPL-3.0.txt`; the jar's own `LICENSE_viafabricplus` is the same text) | `rIC2XJV4` / `SEqOLZ4C` | <https://github.com/ViaVersion/ViaFabricPlus/tree/a6b1bf58699eba58f7fe41b44bc16c75c371ee50> (the jar's `vfp:implVersion` is `git-viafabricplus-5.1.4:a6b1bf58`; tag `5.1.4` is a later commit) |
+
+- **One jar is enough:** it nests ViaVersion 5.12.3, ViaBackwards 5.12.3, ViaAprilFools 4.2.4, ViaLegacy 3.1.1-SNAPSHOT and its libraries (`provides: viaversion, viabackwards`), and needs only Fabric API modules and Minecraft 26.3.
+- **GPL-3.0:** Jello only talks to it by reflection (`compat/via/ReflectiveViaBackend`), never compiles against it, ships no copy, and copies none of its code (dev rule 11). The release notes link its source.
+- **Off by default:** it changes how the game talks to every server, some servers ban it by name, and it was never loaded before.
+
 ## Separate jars (G1)
 
-- The mods above (Baritone, the four performance mods, the four visuals mods) are **not** nested in the Jello jar. `gradlew bundledMods` (also part of `assemble` and `build`) copies the fetched jars byte for byte to `build/libs/mods/` and writes `build/libs/mods/bundled-mods.json` (schema 1: id, file, version, sha256, size, license, licenseFile, category, title, description, homepage, defaultOn, requires). The same manifest is inside the Jello jar at `META-INF/jello/bundled-mods.json`.
+- The mods above (Baritone, the four performance mods, the four visuals mods, ViaFabricPlus) are **not** nested in the Jello jar. `gradlew bundledMods` (also part of `assemble` and `build`) copies the fetched jars byte for byte to `build/libs/mods/` and writes `build/libs/mods/bundled-mods.json` (schema 1: id, file, version, sha256, size, license, licenseFile, category, title, description, homepage, defaultOn, requires). The same manifest is inside the Jello jar at `META-INF/jello/bundled-mods.json`.
 - Still nested: MinecraftAuth and the lenni0451 libraries (a hard dependency of the alt manager).
 - Jello runs with any of them absent. The launcher (or the player) puts the wanted jars in the mods folder, or passes them with `-Dfabric.addMods`.

@@ -1,6 +1,6 @@
 # Mods bundled with Jello
 
-Jello ships the four performance mods below as separate jars next to its own jar (`build/libs/mods/`, listed in `bundled-mods.json`). (The Visuals page's mods, Continuity, Entity Texture Features, Nuit and Nuit Interop, and Baritone are shipped the same way; their licences are next to this file.) Each jar is **unmodified**, exactly as its authors published it on Modrinth. The launcher chooses which of them are loaded.
+Jello ships the four performance mods below as separate jars next to its own jar (`build/libs/mods/`, listed in `bundled-mods.json`). (The Visuals page's mods, Continuity, Entity Texture Features, Nuit and Nuit Interop, Baritone, and ViaFabricPlus (GPL-3.0-or-later, `GPL-3.0.txt`) are shipped the same way; their licences are next to this file.) Each jar is **unmodified**, exactly as its authors published it on Modrinth. The launcher chooses which of them are loaded.
 - Jello does not change, shade, rename or rebuild any of them.
 - They are ordinary jars: you can replace one with another build of the same mod.
 - They are listed in Jello Settings › Performance. That page drives each mod's own config switches where the mod has them.

@@ -22,7 +22,7 @@ pub struct BuiltinMod {
     pub default_on: bool,
 }
 
-pub const BUILTIN_MODS: [BuiltinMod; 7] = [
+pub const BUILTIN_MODS: [BuiltinMod; 8] = [
     BuiltinMod { key: "sodium", name: "Sodium", description: "Draws the world much faster", tile: "#3b8b5a", default_on: true },
     BuiltinMod { key: "lithium", name: "Lithium", description: "Faster game logic", tile: "#5aa9ff", default_on: true },
     BuiltinMod { key: "ferritecore", name: "FerriteCore", description: "Uses less memory", tile: "#b07a4a", default_on: true },
@@ -30,6 +30,8 @@ pub const BUILTIN_MODS: [BuiltinMod; 7] = [
     BuiltinMod { key: "continuity", name: "Continuity", description: "Connected textures", tile: "#7ee8c6", default_on: true },
     BuiltinMod { key: "entity_texture_features", name: "Entity Texture Features", description: "Random and glowing mob textures", tile: "#f5c542", default_on: false },
     BuiltinMod { key: "nuit", name: "Nuit", description: "Custom skies from resource packs", tile: "#5b4bb3", default_on: true },
+    // Off by default: it changes how the game talks to every server, and it was never loaded before.
+    BuiltinMod { key: "viafabricplus", name: "ViaFabricPlus", description: "Join servers on other Minecraft versions", tile: "#21618c", default_on: false },
 ];
 
 #[derive(Debug)]
