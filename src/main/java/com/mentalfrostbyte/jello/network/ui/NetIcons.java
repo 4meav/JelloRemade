@@ -67,7 +67,9 @@ public enum NetIcons {
     ARROW_RIGHT(1.9F, "M5 12h14M12 5l7 7-7 7"),
     PLUS(2.0F, "M12 5v14M5 12h14"),
     EYE(1.8F, "M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"),
-    LOCK(1.9F, "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4");
+    LOCK(1.9F, "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4"),
+    ALERT(1.9F, "M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"),
+    EXTERNAL(1.9F, "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3");
 
     private static final int SIZE = 96;
     private static final Map<NetIcons, Ui6Texture> CACHE = new EnumMap<>(NetIcons.class);

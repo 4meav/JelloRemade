@@ -190,6 +190,10 @@ public class JelloMultiplayerScreen extends Screen {
     private int packX1;
     private int packX2;
     private int packY = -1;
+    /** "Show allowed mods" under a server on file, in Jello Legit; -1 when not drawn. */
+    private int rulesX1;
+    private int rulesX2;
+    private int rulesY = -1;
 
     // The selected server's player heads (rebuilt when it changes).
     private final List<NameAndId> heads = new ArrayList<>();
@@ -1141,6 +1145,10 @@ public class JelloMultiplayerScreen extends Screen {
                 this.cyclePack(entry);
                 return true;
             }
+            if (this.rulesY >= 0 && y >= this.rulesY && y <= this.rulesY + 22 && x >= this.rulesX1 && x <= this.rulesX2) {
+                this.mc.gui.setScreen(new com.mentalfrostbyte.jello.network.ui.ServerRulesScreen(entry.data.ip, this.mc.gui.screen()));
+                return true;
+            }
         }
         return false;
     }
@@ -1544,6 +1552,7 @@ public class JelloMultiplayerScreen extends Screen {
         this.actionsY = -1;
         this.joinY = -1;
         this.packY = -1;
+        this.rulesY = -1;
         if (e == null) {
             String text = "Select a server";
             GuiUx.text(Fonts.TAB, x + (w - GuiUx.width(Fonts.TAB, text)) / 2.0F, y + this.panelH / 2.0F - 12, text, GREY);
@@ -1669,6 +1678,18 @@ public class JelloMultiplayerScreen extends Screen {
                 line = "Turns off " + names + " and more (" + rules.server().name() + "'s rules)";
             }
             this.text(inner, cy, line, RenderUtil2.applyAlpha(UxRender.RED, 0.9F));
+            cy += 28;
+        }
+        if (rules != null) {
+            // The whole list for this server, on the Server rules page.
+            String label = "Show allowed mods";
+            this.rulesX1 = inner;
+            this.rulesX2 = inner + GuiUx.width(Fonts.BODY, label) + 20;
+            this.rulesY = cy - 2;
+            boolean over = this.mouseX >= this.rulesX1 && this.mouseX <= this.rulesX2 && this.mouseY >= cy - 2 && this.mouseY <= cy + 20;
+            int color = over ? RenderUtil2.applyAlpha(ACCENT, 0.75F) : ACCENT;
+            int end = this.text(inner, cy, label, color);
+            UxIcons.CHEVRON_RIGHT.draw(end + 10, cy + 11, 14, color);
             cy += 28;
         }
         if (e.lastPlayedText != null) {

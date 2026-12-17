@@ -1,0 +1,74 @@
+# The Server rules page: Hypixel and a server with no rules on file, in Jello Legit (both styles) and in Jello mode, plus
+# "Show allowed mods" in Jello Multiplayer. Run at 1920x1080, GUI scale 2. "serverrules <address>" opens the page on that
+# server; "rules <address>" acts as if the player joined it (Jello Legit only, no connection).
+mode legit
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /tp @s 6.5 66 -7.5 -55 10
+sleep-real 6000
+run 4000
+clear-chat
+enable MiniMap
+enable Beacons
+enable ToggleSprint
+enable KeyStrokes
+enable AutoGG
+enable Fullbright
+enable Coords
+enable BlockSelection
+run 1500
+rules mc.hypixel.net
+run 16000
+serverrules mc.hypixel.net
+run 2500
+frames 4
+capture 1_legit_hypixel
+open none
+run 800
+serverrules play.pinegrove-smp.net
+run 2500
+frames 4
+capture 2_legit_unlisted
+open none
+run 800
+ui6 style 5
+serverrules mc.hypixel.net
+run 2500
+frames 4
+capture 3_legit_hypixel_j5
+open none
+run 800
+ui6 style 6
+serverrules blocksmc.com
+run 2500
+frames 4
+capture 4_legit_unchecked
+open none
+run 800
+rules off
+screen multiplayer
+run 4000
+frames 4
+capture 5_legit_multiplayer
+open none
+run 1500
+mode jello
+run 4000
+serverrules mc.hypixel.net
+run 2500
+frames 4
+capture 6_jello_hypixel
+open none
+run 800
+serverrules play.pinegrove-smp.net
+run 2500
+frames 4
+capture 7_jello_unlisted
+open none
+run 800
+quit

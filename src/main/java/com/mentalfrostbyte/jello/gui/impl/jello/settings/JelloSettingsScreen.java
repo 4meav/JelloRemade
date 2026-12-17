@@ -312,6 +312,11 @@ public class JelloSettingsScreen extends Screen {
             this.toggle(notifications, "Server rules marks", "Amber dots on modules a server's rules don't mention", true,
                     com.mentalfrostbyte.jello.network.ServerLocks::marks, com.mentalfrostbyte.jello.network.ServerLocks::setMarks);
         }
+        Row serverRules = new Row(Kind.LINK, "Server rules", "What each server's own rules say about Jello Legit's modules");
+        serverRules.link = "Open";
+        serverRules.action = () -> Minecraft.getInstance().gui.setScreen(
+                com.mentalfrostbyte.jello.network.ui.ServerRulesScreen.here(Minecraft.getInstance().gui.screen()));
+        notifications.rows.add(serverRules);
         notifications.rows.add(new Row(Kind.NOTE, "Toasts, chat lines and Do Not Disturb are in the Notifier module.", ""));
 
         Category performance = this.category("Performance", "Speed-up mods that come with Jello. Changes need a restart.");

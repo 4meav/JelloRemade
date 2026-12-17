@@ -133,4 +133,61 @@ class ServerRulesTest {
         assertFalse(book.partyBanned("blocksmc.com"), "rules not checked");
         assertFalse(book.partyBanned("play.example.net"));
     }
+
+    // ------------------------------------------------------------------------------------------------ the page
+
+    private static final List<ServerRulesView.Mod> PAGE_MODS = List.of(
+            new ServerRulesView.Mod("CPSCounter", "CPS", false),
+            new ServerRulesView.Mod("ToggleSprint", "ToggleSprint", true),
+            new ServerRulesView.Mod("Fullbright", "Fullbright", true),
+            new ServerRulesView.Mod("ArmorStatus", "Armor Status", false),
+            new ServerRulesView.Mod("AutoGG", "AutoGG", false),
+            new ServerRulesView.Mod("Surround", "Surround", false));
+
+    private static List<String> names(List<ServerRulesView.Row> rows) {
+        return rows.stream().map(r -> r.mod().cls()).toList();
+    }
+
+    @Test
+    void pageSortsAServersModules() {
+        ServerRules.Book book = book();
+        ServerRulesView.Sections all = ServerRulesView.sections(book, book.server("hypixel.net"), PAGE_MODS, DAY, false);
+        assertEquals(List.of("ToggleSprint", "AutoGG", "Surround"), names(all.off()), "the player's own first, then by name");
+        assertEquals(List.of("CPSCounter"), names(all.unclear()));
+        assertEquals(List.of("Fullbright", "ArmorStatus"), names(all.allowed()));
+        assertEquals(6, all.total());
+
+        // "Mods I use": only what the player has on
+        ServerRulesView.Sections mine = ServerRulesView.sections(book, book.server("hypixel.net"), PAGE_MODS, DAY, true);
+        assertEquals(List.of("ToggleSprint"), names(mine.off()));
+        assertTrue(mine.unclear().isEmpty());
+        assertEquals(List.of("Fullbright"), names(mine.allowed()));
+    }
+
+    @Test
+    void pageShowsNothingButAllowOnlyModulesForUnreadRules() {
+        ServerRules.Book book = book();
+        ServerRulesView.Sections s = ServerRulesView.sections(book, book.server("blocksmc.com"), PAGE_MODS, DAY, false);
+        assertEquals(List.of("Surround"), names(s.off()));
+        assertTrue(s.unclear().isEmpty());
+        assertTrue(s.allowed().isEmpty());
+    }
+
+    @Test
+    void pageSearchFindsNamesAndHosts() {
+        ServerRules.Server hypixel = book().server("hypixel.net");
+        assertTrue(ServerRulesView.matches(hypixel, ""));
+        assertTrue(ServerRulesView.matches(hypixel, "  HYP "));
+        assertTrue(ServerRulesView.matches(hypixel, "hypixel.io"));
+        assertFalse(ServerRulesView.matches(hypixel, "wynn"));
+        assertTrue(ServerRulesView.matches(book().server("mc-complex.com"), "complex"));
+    }
+
+    @Test
+    void pageNamesModulesThisModeDoesNotLoad() {
+        assertEquals("Toggle Sprint", ServerRulesView.readable("ToggleSprint"));
+        assertEquals("CPS Counter", ServerRulesView.readable("CPSCounter"));
+        assertEquals("F3 Customizer", ServerRulesView.readable("F3Customizer"));
+        assertEquals("Fullbright", ServerRulesView.readable("Fullbright"));
+    }
 }
