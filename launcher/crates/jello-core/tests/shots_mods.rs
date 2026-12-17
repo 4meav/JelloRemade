@@ -155,3 +155,26 @@ fn add_user_mod_copies_valid_jars_only() {
     assert!(ModList::add_user_mod(&paths, &p, &src.join("x.zip")).is_err());
     assert_eq!(ModList::load(&paths, &p).unwrap().user.len(), 1);
 }
+
+#[test]
+fn jar_icon_is_the_one_fabric_mod_json_names() {
+    let (_t, paths) = common::temp_paths();
+    let dir = paths.root().join("jars");
+    let small = common::png_bytes(16, 16);
+    let big = common::png_bytes(64, 64);
+    common::write_jar_with(&dir.join("a.jar"), r#"{"id":"a","icon":"assets/a/icon.png"}"#, &[("assets/a/icon.png", &big)]);
+    assert_eq!(jar_icon(&dir.join("a.jar")), Some(big.clone()));
+    // sizes to paths: the largest
+    common::write_jar_with(&dir.join("b.jar"), r#"{"id":"b","icon":{"16":"s.png","64":"/b.png"}}"#, &[("s.png", &small), ("b.png", &big)]);
+    assert_eq!(jar_icon(&dir.join("b.jar")), Some(big));
+    // none named, missing, or not a PNG
+    common::write_jar_with(&dir.join("c.jar"), r#"{"id":"c"}"#, &[("icon.png", &small)]);
+    common::write_jar_with(&dir.join("d.jar"), r#"{"id":"d","icon":"gone.png"}"#, &[]);
+    common::write_jar_with(&dir.join("e.jar"), r#"{"id":"e","icon":"icon.png"}"#, &[("icon.png", b"GIF89a")]);
+    // a raw line break inside a string, as Entity Texture Features ships it
+    common::write_jar_with(&dir.join("f.jar"), "{\"id\":\"f\",\"description\":\"two\n\tlines \\\"quoted\\\"\",\"icon\":\"i.png\"}", &[("i.png", &small)]);
+    assert_eq!(jar_icon(&dir.join("f.jar")), Some(small.clone()));
+    for j in ["c.jar", "d.jar", "e.jar", "missing.jar"] {
+        assert_eq!(jar_icon(&dir.join(j)), None, "{j}");
+    }
+}

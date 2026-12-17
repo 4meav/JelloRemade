@@ -43,3 +43,17 @@ pub fn write_jar(path: &Path, fabric_mod_json: Option<&str>) {
     }
     zip.finish().unwrap();
 }
+
+/// A jar with `fabric.mod.json` and other files (name, bytes).
+pub fn write_jar_with(path: &Path, fabric_mod_json: &str, files: &[(&str, &[u8])]) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    zip.start_file("fabric.mod.json", opts).unwrap();
+    zip.write_all(fabric_mod_json.as_bytes()).unwrap();
+    for (name, bytes) in files {
+        zip.start_file(*name, opts).unwrap();
+        zip.write_all(bytes).unwrap();
+    }
+    zip.finish().unwrap();
+}

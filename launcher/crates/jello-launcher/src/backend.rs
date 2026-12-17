@@ -134,6 +134,19 @@ impl Backend {
         rx
     }
 
+    /// Run `f` on the background runtime; the window wakes when its answer is in the receiver.
+    pub fn fetch<T: Send + 'static>(&self, f: impl std::future::Future<Output = T> + Send + 'static) -> mpsc::Receiver<T> {
+        let (tx, rx) = mpsc::channel();
+        let waker = self.waker.clone();
+        self.rt.spawn(async move {
+            let _ = tx.send(f.await);
+            if let Some(w) = waker {
+                w.wake();
+            }
+        });
+        rx
+    }
+
     pub fn play(&self, job: PlayJob) -> PlayHandle {
         let (tx, rx) = mpsc::channel();
         let (ctx, crx) = tokio::sync::mpsc::unbounded_channel();

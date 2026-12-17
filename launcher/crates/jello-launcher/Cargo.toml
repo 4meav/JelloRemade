@@ -12,7 +12,7 @@ mock = ["jello-auth/mock"]
 [dependencies]
 jello-ui = { path = "../jello-ui" }
 anyhow = "1"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 
 jello-core = { path = "../jello-core" }
 jello-auth = { path = "../jello-auth" }

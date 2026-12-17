@@ -5,6 +5,7 @@ pub mod launching;
 pub mod logs;
 pub mod settings;
 pub mod signin;
+pub mod mod_icons;
 pub mod mods;
 pub mod profiles;
 pub mod skins;
