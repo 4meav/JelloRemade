@@ -47,7 +47,7 @@ pub const LAUNCHER_TAG: &str = "launcher-v";
 pub const CLIENT_TAG: &str = "client-v";
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
-/// "6.0.0" -> "6.0", "6.0.1" -> "6.0.1", "v6.1.0-beta.1" -> "6.1 beta.1".
+/// "6.0.0" -> "6.0", "6.0.1" -> "6.0.1", "v6.1.0-beta.1" -> "6.1 beta 1".
 pub fn short(v: &str) -> String {
     let v = v.trim().trim_start_matches(['v', 'V']);
     let (core, pre) = v.split_once('-').map_or((v, None), |(c, p)| (c, Some(p)));
@@ -57,7 +57,7 @@ pub fn short(v: &str) -> String {
     }
     let core = parts.join(".");
     match pre {
-        Some(p) => format!("{core} {p}"),
+        Some(p) => format!("{core} {}", p.replace('.', " ")),
         None => core,
     }
 }
@@ -582,11 +582,15 @@ fn map_err(e: reqwest::Error) -> UpdateError {
     }
 }
 
-/// "- **Jello Atlas**: A map." / "* Jello Atlas - A map." / "- A map." -> notes.
+/// "- **Jello Atlas**: A map." / "* Jello Atlas - A map." / "- A map." -> notes. Only the first list: a heading
+/// after it starts another section (known issues, the add-ons' credits).
 pub fn parse_notes(body: &str) -> Vec<Note> {
     let mut out = Vec::new();
     for line in body.lines() {
         let t = line.trim();
+        if t.starts_with('#') && !out.is_empty() {
+            break;
+        }
         let Some(t) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")) else { continue };
         let t = t.trim();
         if t.is_empty() {
@@ -998,6 +1002,18 @@ fn read_record(mods: &Path) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The client version Play last put in `mods` (from the record).
+pub fn installed_client(mods: &Path) -> Option<String> {
+    std::fs::read(mods.join(CLIENT_RECORD))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v.get("version").and_then(|s| s.as_str()).map(String::from))
+}
+
+fn write_record(mods: &Path, files: &[String], version: &str) -> std::io::Result<()> {
+    std::fs::write(mods.join(CLIENT_RECORD), serde_json::json!({ "files": files, "version": version }).to_string())
+}
+
 impl ClientPlan {
     pub fn is_empty(&self) -> bool {
         self.install.is_empty() && self.remove.is_empty()
@@ -1057,7 +1073,7 @@ pub fn in_use(p: &Path) -> bool {
 
 /// Put the plan's files (verified copies in `cache`) into `mods`. Everything is copied next to its place first,
 /// then renamed over the old file, so a failure part way leaves whole files only.
-pub fn swap_client(plan: &ClientPlan, cache: &Path, mods: &Path) -> std::io::Result<()> {
+pub fn swap_client(plan: &ClientPlan, cache: &Path, mods: &Path, version: &str) -> std::io::Result<()> {
     std::fs::create_dir_all(mods)?;
     let mut staged = Vec::new();
     for f in &plan.install {
@@ -1075,9 +1091,7 @@ pub fn swap_client(plan: &ClientPlan, cache: &Path, mods: &Path) -> std::io::Res
     for p in &plan.remove {
         std::fs::remove_file(p)?;
     }
-    let record = serde_json::json!({ "files": plan.record }).to_string();
-    std::fs::write(mods.join(CLIENT_RECORD), record)?;
-    Ok(())
+    write_record(mods, &plan.record, version)
 }
 
 // ---- state kept by the app --------------------------------------------------------------------------
@@ -1179,6 +1193,9 @@ enum Ev {
     Progress { client: bool, done: u64 },
     Downloaded(Result<PathBuf, UpdateError>),
     Verified(Result<(), String>),
+    /// The background client download: bytes so far, then whether the Jello jar arrived.
+    Prefetch { version: String, done: u64 },
+    Prefetched { version: String, ok: bool },
 }
 
 /// What the app should do after [`UpdateState::pump`].
@@ -1206,8 +1223,6 @@ pub struct UpdateState {
     pub source: Arc<dyn UpdateSource>,
     /// The running version (sample data may pretend to be older).
     pub current: String,
-    /// The Jello client's version from its jar in the profile's mods folder (read when the screen opens).
-    pub client_version: Option<String>,
     /// The client release Play installs: the newest this launcher can, as last found (kept in
     /// `updates/client/release.json`, so Play works offline with what was found before).
     pub target: Option<ClientRelease>,
@@ -1224,6 +1239,15 @@ pub struct UpdateState {
     resume_after_client: Option<Release>,
     /// The client releases were looked at this session (by a check, or by Play).
     client_looked: bool,
+    /// The background download of the client release Play installs next: (version, done, total) while it runs.
+    pub prefetch: Option<(String, u64, u64)>,
+    prefetch_task: Option<tokio::task::JoinHandle<()>>,
+    /// The client release whose files are downloaded and checked, waiting for Play.
+    pub prefetched: Option<String>,
+    /// Versions the background download was started for this session (once each).
+    prefetch_tried: Vec<String>,
+    /// The client version in the selected profile's mods folder, with that folder (the app fills it).
+    pub installed: Option<(PathBuf, Option<String>)>,
     /// `<JELLO_HOME>/updates`.
     pub dir: PathBuf,
     /// Filled while an update is ready, so quitting the launcher installs it (read in `main` after the window closes).
@@ -1243,7 +1267,6 @@ impl UpdateState {
             phase: Phase::Idle,
             source: source_from_env(&current, snapshot),
             current,
-            client_version: None,
             target: None,
             client_needs: None,
             client: None,
@@ -1252,6 +1275,11 @@ impl UpdateState {
             dl_started: None,
             resume_after_client: None,
             client_looked: false,
+            prefetch: None,
+            prefetch_task: None,
+            prefetched: None,
+            prefetch_tried: Vec::new(),
+            installed: None,
             dir,
             on_quit: Arc::new(Mutex::new(None)),
             rx,
@@ -1555,6 +1583,21 @@ impl UpdateState {
                     };
                     self.sync_quit();
                 }
+                Ev::Prefetch { version, done } => {
+                    if let Some((v, d, _)) = &mut self.prefetch
+                        && *v == version
+                    {
+                        *d = done;
+                    }
+                }
+                Ev::Prefetched { version, ok } => {
+                    self.prefetch = None;
+                    self.prefetch_task = None;
+                    if ok {
+                        eprintln!("update: Jello client {version} downloaded and checked");
+                        self.prefetched = Some(version);
+                    }
+                }
                 Ev::Verified(r) => {
                     let Phase::Installing { release, .. } = &self.phase else { continue };
                     match r {
@@ -1612,6 +1655,13 @@ impl UpdateState {
         }
         // once a session: offline, every Play would wait for the same timeout again
         self.client_looked = true;
+        // Play takes over the background client download (its .part files carry on)
+        if let Some(t) = self.prefetch_task.take() {
+            t.abort();
+        }
+        self.prefetch = None;
+        // the record changes
+        self.installed = None;
         let (current, mc) = (self.current.clone(), mc_version.to_string());
         // the background download would write the same files
         let resume = match &self.phase {
@@ -1664,6 +1714,9 @@ impl UpdateState {
                 let mo = mods.clone();
                 let mut plan = tokio::task::spawn_blocking(move || plan_client(&files, known_addons, &mo, &|k| enabled.iter().any(|e| e == k))).await.map_err(|e| e.to_string())?;
                 if plan.is_empty() {
+                    if installed_client(&mods).as_deref() != Some(release.version.as_str()) {
+                        let _ = write_record(&mods, &plan.record, &release.version);
+                    }
                     return Ok(ClientDone::default());
                 }
                 let total: u64 = plan.install.iter().map(|f| f.size).sum();
@@ -1704,6 +1757,7 @@ impl UpdateState {
                 }
                 plan.install = got;
                 if plan.is_empty() {
+                    let _ = write_record(&mods, &plan.record, &release.version);
                     return Ok(ClientDone { changed: false, skipped });
                 }
                 // never while the game has the files open
@@ -1723,8 +1777,8 @@ impl UpdateState {
                     tokio::time::sleep(Duration::from_secs(1)).await;
                 }
                 send(CEv::Phase(ClientPhase::Swapping));
-                let (p, c, mo) = (plan.clone(), cache.clone(), mods.clone());
-                tokio::task::spawn_blocking(move || swap_client(&p, &c, &mo)).await.map_err(|e| e.to_string())?.map_err(|e| format!("Could not put the new files in place ({e})."))?;
+                let (p, c, mo, v) = (plan.clone(), cache.clone(), mods.clone(), release.version.clone());
+                tokio::task::spawn_blocking(move || swap_client(&p, &c, &mo, &v)).await.map_err(|e| e.to_string())?.map_err(|e| format!("Could not put the new files in place ({e})."))?;
                 eprintln!("update: Jello client {} files updated in {}", release.version, mods.display());
                 Ok::<ClientDone, String>(ClientDone { changed: true, skipped })
             }
@@ -1734,6 +1788,71 @@ impl UpdateState {
         self.client = Some(ClientJob { version, phase: ClientPhase::Planning, rx, task });
         self.resume_after_client = resume;
         true
+    }
+
+    /// The client version in the selected profile's mods folder: what Play put there last.
+    pub fn installed_client(&mut self, mods: &Path) -> Option<String> {
+        match &self.installed {
+            Some((p, v)) if p == mods => v.clone(),
+            _ => {
+                let v = installed_client(mods);
+                self.installed = Some((mods.to_path_buf(), v.clone()));
+                v
+            }
+        }
+    }
+
+    /// The client releases were looked at this session.
+    pub fn looked(&self) -> bool {
+        self.client_looked
+    }
+
+    /// Is there a client release newer than `installed` for Play to put in place?
+    pub fn client_waiting(&self, installed: Option<&str>) -> Option<&ClientRelease> {
+        self.target.as_ref().filter(|r| installed.is_none_or(|v| is_newer(&r.version, v)))
+    }
+
+    /// With automatic updates on: download the client release Play installs next, so Play only puts it in place.
+    /// Once a session per version; Play takes over a download that is still running.
+    pub fn prefetch_client(&mut self, installed: Option<&str>) {
+        let Some(r) = self.client_waiting(installed).cloned() else { return };
+        if self.source.is_demo() || self.client.is_some() || self.prefetch.is_some() || self.prefetch_tried.contains(&r.version) || self.prefetched.as_ref() == Some(&r.version) {
+            return;
+        }
+        self.prefetch_tried.push(r.version.clone());
+        let files = r.files();
+        let total: u64 = files.iter().map(|f| f.size).sum();
+        self.prefetch = Some((r.version.clone(), 0, total));
+        let cache = self.client_dir().join(&r.version);
+        let (src, tx, waker) = (self.source.clone(), self.tx.clone(), self.waker.clone());
+        self.prefetch_task = Some(self.handle().spawn(async move {
+            let mut base = 0u64;
+            let mut ok = true;
+            for f in files {
+                let asset = match &f.url {
+                    Some(u) => Asset { name: f.asset.clone(), url: u.clone(), size: f.size, sha256: Some(f.sha256.clone()) },
+                    None => match r.asset(&f.asset) {
+                        Some(a) if a.sha256.as_ref().is_none_or(|s| *s == f.sha256) => a.clone(),
+                        _ => {
+                            ok = false;
+                            break;
+                        }
+                    },
+                };
+                let (t, w, v) = (tx.clone(), waker.clone(), r.version.clone());
+                let progress = move |d: u64| Self::send(&t, &w, Ev::Prefetch { version: v.clone(), done: base + d });
+                if let Err(e) = src.fetch(&asset, &f.sha256, &cache.join(&f.asset), &progress).await {
+                    eprintln!("update: background download of {} stopped: {e:?}", f.asset);
+                    // an add-on is tried again at Play; without the jar there is nothing to put in place
+                    if f.url.is_none() {
+                        ok = false;
+                        break;
+                    }
+                }
+                base += f.size;
+            }
+            Self::send(&tx, &waker, Ev::Prefetched { version: r.version.clone(), ok });
+        }));
     }
 
     /// Stop the background download but keep its `.part` files, to carry on later.
@@ -1752,8 +1871,18 @@ impl UpdateState {
         let file = self.dir.join("6.0.0").join(&rel.launcher.name);
         let l = rel.launcher.size;
         self.current = "5.1.0".into();
+        // the client release Play installs next, as a check would have found it
+        if name.starts_with("update-") {
+            let mut c = FakeSource::client_release();
+            c.manifest.launcher_min = "5.1.0".into();
+            self.target = Some(c);
+            self.client_looked = true;
+            if name == "update-needs" {
+                self.client_needs = Some(("6.1.0".into(), "6.1.0".into()));
+            }
+        }
         self.phase = match name {
-            "update-current" => Phase::UpToDate,
+            "update-current" | "update-needs" => Phase::UpToDate,
             "update-checking" => Phase::Checking { manual: false },
             "update-available" => Phase::Available(rel),
             "update-downloading" => {
@@ -1858,8 +1987,16 @@ mod tests {
         assert_eq!(version_cmp("6.0.0", "6.0"), std::cmp::Ordering::Equal);
         assert_eq!(short("6.0.0"), "6.0");
         assert_eq!(short("6.0.1"), "6.0.1");
-        assert_eq!(short("6.1.0-beta.1"), "6.1 beta.1");
+        assert_eq!(short("6.1.0-beta.1"), "6.1 beta 1");
         assert_eq!(major_minor("6.0.3"), "6.0");
+    }
+
+    #[test]
+    fn notes_are_the_first_list_only() {
+        let body = "Intro.\n\n## What's new\n\n- **Jello Atlas**: A map.\n- **Add-ons**: From their pages.\n\n## Known issues\n\nNo server yet.\n\n## Compatible add-ons\n\n- **Sodium** 0.9.4 by JellySquid\n";
+        let n = parse_notes(body);
+        assert_eq!(n.iter().map(|n| n.title.as_str()).collect::<Vec<_>>(), ["Jello Atlas", "Add-ons"]);
+        assert_eq!(n[0].body, "A map.");
     }
 
     #[test]
@@ -1985,7 +2122,7 @@ mod tests {
         let cache = d.join("cache");
         std::fs::create_dir_all(&cache).unwrap();
         std::fs::write(cache.join("jello-6.0.0.jar"), b"new jello").unwrap();
-        swap_client(&plan, &cache, &mods).unwrap();
+        swap_client(&plan, &cache, &mods, "6.0.0").unwrap();
         assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"new jello");
         assert!(!mods.join("jello-nuit.jar").exists());
         assert!(plan_client(&m, true, &mods, &|k| k != "nuit").is_empty());
@@ -1994,7 +2131,7 @@ mod tests {
         std::fs::write(mods.join("jello.jar"), b"old jello").unwrap();
         std::fs::write(cache.join("jello-6.0.0.jar"), b"tampered").unwrap();
         let plan = plan_client(&m, true, &mods, &|_| true);
-        assert!(swap_client(&plan, &cache, &mods).is_err());
+        assert!(swap_client(&plan, &cache, &mods, "6.0.0").is_err());
         assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"old jello");
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -2011,15 +2148,16 @@ mod tests {
         std::fs::write(cache.join("jello-6.0.0-beta.1.jar"), b"j1").unwrap();
         std::fs::write(cache.join("sodium-0.9.4.jar"), b"s94").unwrap();
         let plan = plan_client(&one.files(), true, &mods, &|_| true);
-        swap_client(&plan, &cache, &mods).unwrap();
+        swap_client(&plan, &cache, &mods, "6.0.0").unwrap();
         assert!(mods.join(CLIENT_RECORD).is_file());
+        assert_eq!(installed_client(&mods).as_deref(), Some("6.0.0"));
         // beta.2 lists sodium 0.9.5 under its own name: 0.9.4 goes, the player's jar stays
         let two = client("6.0.0-beta.2", "6.0.0-beta.1", b"j2", Some(vec![addon("sodium", "sodium-0.9.5.jar", Some("sodium"), b"s95")]));
         std::fs::write(cache.join("jello-6.0.0-beta.2.jar"), b"j2").unwrap();
         std::fs::write(cache.join("sodium-0.9.5.jar"), b"s95").unwrap();
         let plan = plan_client(&two.files(), true, &mods, &|_| true);
         assert_eq!(plan.remove, [mods.join("sodium-0.9.4.jar")]);
-        swap_client(&plan, &cache, &mods).unwrap();
+        swap_client(&plan, &cache, &mods, "6.0.0").unwrap();
         let mut names: Vec<String> = std::fs::read_dir(&mods).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         names.sort();
         assert_eq!(names, [CLIENT_RECORD, "jello.jar", "my-own-mod.jar", "sodium-0.9.5.jar"]);

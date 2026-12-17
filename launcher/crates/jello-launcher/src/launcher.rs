@@ -925,6 +925,12 @@ impl Launcher {
         self.start_play_with(profile, None, true, false);
     }
 
+    /// The Jello client version in the selected profile's mods folder, as Play recorded it.
+    pub fn installed_client(&mut self) -> Option<String> {
+        let mods = self.paths.mods_dir_for(self.profiles.selected());
+        self.updates.installed_client(&mods)
+    }
+
     /// Check now (Updates, Settings): also offers a version that was rolled back.
     pub fn check_updates_now(&mut self) {
         self.updates.check(self.settings.updates.channel, true);
@@ -959,6 +965,11 @@ impl Launcher {
         }
         if out.install_ready {
             self.install_update();
+        }
+        // with automatic updates on, the client Play installs next is downloaded quietly too
+        if self.settings.updates.auto_update && self.updates.target.is_some() && !self.snapshot {
+            let installed = self.installed_client();
+            self.updates.prefetch_client(installed.as_deref());
         }
     }
 
