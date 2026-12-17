@@ -264,10 +264,16 @@ public class AltManagerScreen extends Screen {
         // thread, since 26.3's sound engine and the component tree are not thread-safe.
         new Thread(() -> {
             boolean success = this.accountManager.login(account.selectedAccount);
+            // A Microsoft alt in a game without MinecraftAuth (not started from the Jello launcher): say why, not
+            // only the grey cross. Its saved session is kept for when the library is there.
+            boolean noMicrosoftLogin = !success && MicrosoftLogin.UNAVAILABLE.equals(this.accountManager.getLastError());
             Minecraft.getInstance().execute(() -> {
                 if (!success) {
                     account.setErrorState(114);
                     Client.getInstance().soundManager.play("error");
+                    if (noMicrosoftLogin) {
+                        this.showMicrosoftAlert(List.of(MicrosoftLogin.UNAVAILABLE), "Ok");
+                    }
                 } else {
                     this.method13368();
                     account.setAccountListRefreshing(true);

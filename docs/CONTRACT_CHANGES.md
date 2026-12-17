@@ -837,3 +837,76 @@ The integrator's task, from the approved mockup (Jello Settings: Visuals). New M
   2. **Rewrite history** with `git filter-repo --invert-paths --path-glob 'libs/*.jar' --path-glob 'libs/dev/*.jar'`, then force-push `main` and re-point and force-push the four tags. Every commit from `c0869ca5` on gets a new SHA. Every worktree, lane branch and clone must be re-cloned or rebased, and SHAs quoted in docs and notes go stale. GitHub keeps old commits reachable by SHA (and in forks and `refs/pull/*`) until GitHub Support purges them ("Removing sensitive data from a repository").
   3. **One fresh commit:** force-push an orphan commit of the current tree as `main` and re-create the tags. Simplest, but drops all public history; same caveat about old SHAs until GitHub purges them.
   4. **Delete and re-create the GitHub repository** from (2) or (3). This is the only way that doesn't need GitHub Support to make the old objects unreachable. It loses stars, issues and release pages, so the releases must be uploaded again under the same tag names the launcher reads.
+
+## CR-LIBS-2: MinecraftAuth and the lenni0451 libraries leave the Jello jar (build.gradle; 2026-12-17, the integrator's task)
+- **Why:** this follows CR-LIBS-1. The release jar still nests `net.raphimc:MinecraftAuth:5.0.2` (LGPL-3.0) and `net.lenni0451.commons:httpclient` / `gson` `1.9.2` (MIT) under `META-INF/jars/`. Loom also rewrites each nested jar by adding a generated `fabric.mod.json`, so the copies Jello ships aren't even the authors' bytes. MinecraftAuth, for example, is 175,855 bytes on Maven Central and 178,595 bytes nested.
+- **How hard the dependency was, from reading the code (not run on the old build):**
+  - Only `MicrosoftLogin` imported MinecraftAuth, and startup never touches it, so Jello boots without the jars.
+  - The first Microsoft action, however, threw `NoClassDefFoundError`. That is an Error, not the `AccountLoginException` every caller catches.
+  - "Device code" / "Web login" would kill the login thread and leave the dialog waiting forever.
+  - Double-clicking a saved Microsoft alt would kill the alt-login thread with its spinner stuck.
+  - Offline alts and the launcher's own session were not affected.
+- **Request, `build.gradle` (frozen):**
+  - Replace `implementation` plus the three `include` lines with:
+    ```groovy
+    compileOnly 'net.raphimc:MinecraftAuth:5.0.2'
+    if (!project.hasProperty('noMicrosoftLogin')) {
+        localRuntime 'net.raphimc:MinecraftAuth:5.0.2'   // dev runClient only; `-PnoMicrosoftLogin` runs without it
+    }
+    ```
+    `mavenCentral()` stays. The flag follows the `-PnoBaritone` pattern.
+  - Reword the G1 comment ("still nested").
+  - Result: the jar has no `META-INF/jars/` and the built `fabric.mod.json` has no `"jars"`. The jar shrinks from 20,859,085 to 20,600,964 bytes. The only class in it that names `net/raphimc` or `net/lenni0451` is `MinecraftAuthBackend`.
+- **Jello side (lane C2's files, done on the branch):**
+  - `MicrosoftLogin` keeps its API but no longer imports MinecraftAuth.
+    - `isAvailable()` looks for one class from each jar, without loading it.
+    - Without the jars, `deviceCodeLogin` and `refresh` throw `AccountLoginException(MicrosoftLogin.UNAVAILABLE)`: "Microsoft login is not installed. Start Jello from the Jello launcher to use Microsoft alts."
+    - A `LinkageError` from a broken or wrong-version jar becomes the same message.
+  - New package-private `MinecraftAuthBackend` holds all the MinecraftAuth code. The JVM loads it only after that check passes.
+  - `AltManagerScreen.loginToAccount`: when a saved Microsoft alt fails for that reason, an alert says why. Before, it showed only the grey cross.
+  - A failed login never changes an alt's `msaSession`, so saved alts work again once the jars are there.
+  - New test `MicrosoftLoginWithoutLibrariesTest`: a class loader hides `net.raphimc` and `net.lenni0451`.
+  - The `libs/README.md` rows are updated.
+- **Getting the jars to players: proposal for the launcher lane, not built on the branch:**
+  1. **Release.**
+     - `compatible-mods.json` gets an optional `libraries` array. Each entry is `{ "name": "net.raphimc:MinecraftAuth:5.0.2", "url": "https://repo1.maven.org/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar", "sha256": "…", "size": 175855, "license": "LGPL-3.0-only", "page": "https://github.com/RaphiMC/MinecraftAuth" }`.
+     - The schema stays `jello-addons/1`. serde ignores unknown fields, so an older launcher reads the list and simply installs no libraries.
+     - `make-release.ps1` builds the array from a source list next to `addon-sources.json`. Exactly as for add-ons, it refuses the release unless each address gives the bytes pinned in `libs/<artifact>-<version>.jar.sha256`.
+  2. **Launcher, `jello-launcher/src/updater.rs`.**
+     - `AddonList` gets `libraries` (empty by default).
+     - A new `allowed_library_url` accepts only `https://repo1.maven.org/maven2/` and requires the path to be the Maven path of `name`, so the list can't write outside the libraries folder.
+     - Play fetches each jar with the existing SHA-256-checked download into the shared `game/libraries/<maven path>`, where Mojang's and Fabric's libraries already are. It records the profile's list next to the client record in the mods folder.
+  3. **`jello-game/src/install.rs`.**
+     - `InstallSpec` gets the recorded library paths, and `assemble()` appends them to `classpath`. `Prepared::load` reads the same record, so a quick start keeps them.
+     - Fabric Loader treats a classpath jar that is neither the game nor a mod as a game library visible to mods. That is how Mojang's Gson and Guava reach mods, and dev `runClient` loads MinecraftAuth the same way (plain classpath, not nested).
+     - Still to test once: a game started by the launcher.
+  4. **Order.** The launcher change ships first. The first client release without the nested jars sets `launcher_min` to that launcher, so an older launcher keeps the previous client instead of installing one without Microsoft login.
+  - **Not the mods folder or `-Dfabric.addMods`:** these are plain Java libraries with no `fabric.mod.json`. Fabric loads them as mods only when Loom wraps them, which is what `include` did.
+- **Without the Jello launcher** (Prism, MultiMC, the vanilla launcher with a Fabric profile):
+  - Jello starts, and everything except Microsoft login works.
+  - "Device code", "Web login" and double-clicking a Microsoft alt show the message above.
+  - Offline alts and the session the player's own launcher signed in with are unaffected.
+  - Ways to close the gap later, if wanted:
+    - **(a)** The player adds the three jars to their launcher's classpath (in Prism or MultiMC, a custom library component). This works with this branch as it is, but isn't friendly.
+    - **(b)** Jello downloads the jars itself the first time the player presses "Device code": Maven Central, the same pins, into the game folder, then loads the backend in its own class loader. This is a runtime download, not redistribution. It needs a small class-loader shim and a line telling the player what is being fetched.
+    - **(c)** Replace MinecraftAuth with Jello's own device-code flow: Microsoft device code, then Xbox Live, XSTS and Minecraft services, about 200 lines on `java.net.http` and Minecraft's Gson.
+      - Gains: no third-party library anywhere, and it works in every launcher.
+      - Costs: writing and keeping auth code, and reading MinecraftAuth's saved `msaSession` JSON once so existing alts keep working.
+  - Recommendation: the launcher route now, and (c) if Microsoft login outside the Jello launcher matters.
+- **Pins:** computed from the jars Gradle fetched from Maven Central (`mavenCentral()`, checked by Gradle against Central's `.sha1`). The `repo1.maven.org` addresses were not fetched here.
+
+  | Coordinate | Address | Bytes | SHA-256 | SHA-1 | Licence |
+  |---|---|---|---|---|---|
+  | `net.raphimc:MinecraftAuth:5.0.2` | `https://repo1.maven.org/maven2/net/raphimc/MinecraftAuth/5.0.2/MinecraftAuth-5.0.2.jar` | 175,855 | `5bb0bb27c423dbe627f637dc5e3db54abd929137d39546b5e3fed762c2dab6a8` | `ad5f5f55c37178e13fdc67a6fac37287e353d0fb` | LGPL-3.0 |
+  | `net.lenni0451.commons:httpclient:1.9.2` | `https://repo1.maven.org/maven2/net/lenni0451/commons/httpclient/1.9.2/httpclient-1.9.2.jar` | 103,371 | `d8b2a49a536d9e9294e39292827f9978f304438081d7726bc5395d2dae8a0e5c` | `6222a51fecb7197cecd09216b5a95765df504065` | MIT |
+  | `net.lenni0451.commons:gson:1.9.2` | `https://repo1.maven.org/maven2/net/lenni0451/commons/gson/1.9.2/gson-1.9.2.jar` | 16,973 | `62e171daa022de3929ba4898f290dfe1a98e482b9f719db34e1da57970f84617` | `63d22a3ffda0e280ef30e48ff52bde3700e675f2` | MIT |
+
+  MinecraftAuth's POM also lists `com.google.code.gson:gson:2.14.0`. Minecraft supplies Gson, as it did when the jars were nested.
+- **Tested** with JDK 25.0.5.1+2, offline from the Gradle cache (nothing downloaded):
+  - `./gradlew build -x test` passes, and `unzip -l build/libs/sigma-6.0.0.jar` lists no `META-INF/jars/`.
+  - `./gradlew test`: the 4 new tests pass. 2 `SpotlightSearchTest` tests fail with `main`'s `build.gradle` too.
+  - `runClient -PnoMicrosoftLogin`: "Jello 6.0.0 loaded" with no class errors.
+    - The `altmanager-devicecode` DevShot shows "Login failed: Microsoft login is not installed…".
+    - Double-clicking a saved Microsoft alt shows the new alert, and its `msaSession` in `alts.json` is byte-for-byte unchanged.
+  - Control run without the flag: the same alt reaches MinecraftAuth and fails as an ordinary bad session ("Microsoft session expired…"), with no alert.
+  - Shots are in `D:\Projects\SigmaRemade-progress\libs-2\`.

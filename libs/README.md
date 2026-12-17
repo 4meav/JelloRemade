@@ -56,7 +56,7 @@ Each jar was checked against its source's published SHA-512 at download time. `v
 |---|---|---|---|
 | `sodium-fabric-0.9.4+mc26.3.jar` (1,918,734 B) | Modrinth, project `AANobbMI`, version `WpLMZKBh` | `compileOnly` for lane A's `@Pseudo` Sodium XRay hook; `-PwithSodium` adds it to `runClient` | Yes since lane F2 (below), as a separate jar (G1) |
 | `dev/ViaFabricPlus-5.1.4.jar` (10,420,655 B) | Modrinth, project `rIC2XJV4`, version `SEqOLZ4C` | `-PwithVia` adds it to `runClient` to test the reflective Via integration | No |
-| `net.raphimc:MinecraftAuth:5.0.2` + `net.lenni0451.commons:{httpclient,gson}:1.9.2` | Maven Central (resolved by Gradle, not vendored) | Microsoft login in the alt manager (lane C2) | Yes, nested via `include` (LGPL-3.0 / MIT) |
+| `net.raphimc:MinecraftAuth:5.0.2` + `net.lenni0451.commons:{httpclient,gson}:1.9.2` | Maven Central (resolved by Gradle, not vendored) | Microsoft login in the alt manager (lane C2); `compileOnly`, and `runClient` unless `-PnoMicrosoftLogin` | No (LIBS-2): the Jello launcher puts the unmodified jars from Maven Central on the game's classpath (LGPL-3.0 / MIT) |
 
 ## Bundled performance mods (lane F2), downloads approved by the user, 2026-12-13
 Each jar's SHA-512 matched Modrinth's at download time. The `.sha256` files hold the SHA-256 that `verifyAddonJars` checks on every build. The jars are shipped **unmodified** as separate jars (G1): the copies in `build/libs/mods/` are byte-identical to the pinned files. Licences, authors and source links: `licenses/BUNDLED-MODS.md`. Jello Settings › Performance lists them.
@@ -88,5 +88,5 @@ Bundling approved by the integrator; the download approved by the user in M3's s
 ## Separate jars (G1)
 
 - The mods above (Baritone, the four performance mods, the four visuals mods) are **not** nested in the Jello jar. `gradlew bundledMods` (also part of `assemble` and `build`) copies the fetched jars byte for byte to `build/libs/mods/` and writes `build/libs/mods/bundled-mods.json` (schema 1: id, file, version, sha256, size, license, licenseFile, category, title, description, homepage, defaultOn, requires). The same manifest is inside the Jello jar at `META-INF/jello/bundled-mods.json`.
-- Still nested: MinecraftAuth and the lenni0451 libraries (a hard dependency of the alt manager).
+- Nothing is nested in the Jello jar (LIBS-2). MinecraftAuth and the lenni0451 libraries are plain libraries, not mods: the Jello launcher downloads them from Maven Central and adds them to the classpath. Without them Jello runs and only the alt manager's Microsoft login is off (it says so).
 - Jello runs with any of them absent. The launcher (or the player) puts the wanted jars in the mods folder, or passes them with `-Dfabric.addMods`.

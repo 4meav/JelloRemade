@@ -107,4 +107,9 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 ## Add-on jars out of the repository (CR-LIBS-1, branch claude/loving-curie-745e76, 2026-12-17)
 - [ ] Integrator: review and merge CR-LIBS-1 (`build.gradle` is frozen). Other sessions' first build after the merge downloads about 11 MB once.
 - [ ] User decision: the jars stay in git history and in the four public release tags' source archives. Options in docs/CONTRACT_CHANGES.md (keep, filter-repo, one fresh commit, re-create the repo).
-- [ ] Still other authors' files in the release jar: MinecraftAuth 5.0.2 and lenni0451 httpclient/gson 1.9.2 are nested (`include`).
+- [ ] Still other authors' files in the release jar: MinecraftAuth 5.0.2 and lenni0451 httpclient/gson 1.9.2 are nested (`include`). Prototype: CR-LIBS-2 below.
+
+## MinecraftAuth out of the Jello jar (CR-LIBS-2, branch claude/dreamy-grothendieck-02c235, 2026-12-17)
+- [ ] Launcher lane: `libraries` in compatible-mods.json (Maven Central, SHA-256 pins), download to game/libraries, add to the classpath (`jello-game` `assemble`/`Prepared::load`), and a make-release.ps1 check. Test Microsoft login in a launcher-started game.
+- [ ] Integrator: merge CR-LIBS-2 only together with or after that launcher change, with `launcher_min` raised; merged alone, Microsoft login says "not installed" for every player.
+- [ ] User decision: Microsoft login outside the Jello launcher (other launchers): leave off, Jello downloads the jars on first use, or Jello's own device-code flow instead of MinecraftAuth (options in docs/CONTRACT_CHANGES.md).
