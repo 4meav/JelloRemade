@@ -39,7 +39,7 @@ class ModuleRegistryTest {
 	@Test
 	void modeSpecificModules() {
 		int shared = ModuleRegistry.create(ClientMode.NOADDONS).size();
-		assertEquals(shared + 183, ModuleRegistry.create(ClientMode.JELLO).size());
+		assertEquals(shared + 205, ModuleRegistry.create(ClientMode.JELLO).size());
 		assertEquals(shared + 3, ModuleRegistry.create(ClientMode.CLASSIC).size());
 	}
 
