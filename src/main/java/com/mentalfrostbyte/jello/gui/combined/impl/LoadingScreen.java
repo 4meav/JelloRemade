@@ -1,7 +1,12 @@
 package com.mentalfrostbyte.jello.gui.combined.impl;
 
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
+import com.mentalfrostbyte.jello.plugin.PluginManager;
+import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
+import org.newdawn.slick.TrueTypeFont;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil2;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mojang.blaze3d.platform.Window;
@@ -145,6 +150,47 @@ public class LoadingScreen extends LoadingOverlay {
 
         GuiUx.round(var6 + 2, barY + 2, (int)((float)(var4 - 4) * var9), 16.0F, 8.0F,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.9F * bgOpacity));
+        safeModeLine(screenWidth / 2.0F, barY + 55, bgOpacity);
         GL11.glPopMatrix();
+    }
+
+    /**
+     * Under the bar while plugins are installed (lane j6-plugins): "Hold Shift to start with plugins off" until the mode
+     * is picked, or, once Shift was held (or the launcher asked), that this start is in safe mode.
+     */
+    private static void safeModeLine(float centerX, float y, float opacity) {
+        if (!PluginManager.hasPlugins() || opacity <= 0.0F) {
+            return;
+        }
+        int white = ClientColors.LIGHT_GREYISH_BLUE.getColor();
+        if (PluginManager.safeModeAsked()) {
+            TrueTypeFont title = ResourceRegistry.JelloLightFont20;
+            TrueTypeFont line = ResourceRegistry.JelloLightFont18;
+            String head = "Safe mode: plugins stay off this time";
+            String sub = PluginManager.safeModeByFlag() ? "Started in safe mode. A normal start runs them again."
+                    : "Shift was held. The next start is normal again.";
+            int icon = 22;
+            float headW = icon + 10 + GuiUx.width(title, head);
+            float x = centerX - headW / 2.0F;
+            UxIcons.SHIELD.draw(x + icon / 2.0F, y + title.getHeight() / 2.0F, icon, RenderUtil2.applyAlpha(0xFF8CC4FF, opacity));
+            GuiUx.text(title, x + icon + 10, y, head, RenderUtil2.applyAlpha(white, opacity));
+            GuiUx.text(line, centerX - GuiUx.width(line, sub) / 2.0F, y + title.getHeight() + 8, sub, RenderUtil2.applyAlpha(white, 0.62F * opacity));
+        } else if (PluginManager.safeModeOpen()) {
+            TrueTypeFont font = ResourceRegistry.JelloLightFont18;
+            String before = "Hold ";
+            String key = "Shift";
+            String after = " to start with plugins off";
+            float capPad = 8.0F;
+            float capW = GuiUx.width(font, key) + 2 * capPad;
+            float total = GuiUx.width(font, before) + capW + GuiUx.width(font, after);
+            float x = centerX - total / 2.0F;
+            int dim = RenderUtil2.applyAlpha(white, 0.62F * opacity);
+            GuiUx.text(font, x, y, before, dim);
+            x += GuiUx.width(font, before);
+            UxRender.roundStroke(x, y - 2, capW, font.getHeight() + 4, 5.0F, 1.0F, RenderUtil2.applyAlpha(white, 0.35F * opacity));
+            GuiUx.text(font, x + capPad, y, key, RenderUtil2.applyAlpha(white, 0.85F * opacity));
+            x += capW;
+            GuiUx.text(font, x, y, after, dim);
+        }
     }
 }

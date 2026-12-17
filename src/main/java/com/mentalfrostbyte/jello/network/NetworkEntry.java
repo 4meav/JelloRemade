@@ -6,6 +6,9 @@ import com.mentalfrostbyte.jello.hud.party.PartyHud;
 import com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen;
 import com.mentalfrostbyte.jello.network.ui.OrbitHubScreen;
 import com.mentalfrostbyte.jello.network.ui.NetworkOverlay;
+import com.mentalfrostbyte.jello.network.ui.Toasts;
+import java.util.HashSet;
+import java.util.Set;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -25,6 +28,8 @@ public final class NetworkEntry {
 
     /** Set while Skins or the Wardrobe is open from the hub: the hub opens again on this page when they close. */
     private static OrbitHubScreen.@Nullable Page reopen;
+    /** Servers asked about (or found decided) in this game, so the Legit ask comes once. */
+    private static final Set<String> ASKED = new HashSet<>();
 
     private NetworkEntry() {
     }
@@ -78,6 +83,10 @@ public final class NetworkEntry {
         }
 
         client.tick(mc, active);
+        if (active) {
+            askLegit(mc, client);
+        }
+
         while (FRIENDS.consumeClick()) {
             if (active && mc.player != null && mc.gui.screen() == null) {
                 mc.gui.setScreen(new OrbitHubScreen(OrbitHubScreen.Page.HOME, null));
@@ -96,5 +105,36 @@ public final class NetworkEntry {
                 mc.gui.setScreen(new OrbitHubScreen(page, mc.gui.screen()));
             }
         }
+    }
+
+    /**
+     * Jello Legit, in a party on a server not decided yet: asks once ("Share party positions here?"), unless the player
+     * turned the ask off. A server in {@link ServerRules}' list is noted as off by its rules and not asked about.
+     */
+    private static void askLegit(Minecraft mc, NetworkClient client) {
+        NetModels.Party party = client.party();
+        NetModels.ServerRef server = NetworkClient.currentServer();
+        if (!NetworkClient.legit() || mc.level == null || party == null || party.members().size() < 2
+                || client.status() != NetworkClient.Status.ONLINE || server == null || server.address().isEmpty()) {
+            return;
+        }
+
+        String address = server.address();
+        if (!ASKED.add(LegitServers.host(address))) {
+            return;
+        }
+
+        if (ServerRules.restricted(address)) {
+            if (!LegitServers.decided(address)) {
+                LegitServers.set(address, false, LegitServers.How.RULES);
+            }
+        } else if (!LegitServers.decided(address) && LegitServers.ask()) {
+            Toasts.askPositions(address);
+        }
+    }
+
+    /** For dev shots: ask again on every server. */
+    public static void forgetAsked() {
+        ASKED.clear();
     }
 }

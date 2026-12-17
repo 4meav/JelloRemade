@@ -1,0 +1,92 @@
+# Render wave (lane j6-render): TrueSight, CityESP, SpawnerESP, SoundESP, RangeCircle, Ambience, AspectRatio,
+# SmoothCamera and DeathCam in the void capture world, at noon, facing south. Baseline for every shot: j6render/scene.
+# Marker is not here: it is placed with a key or a .marker command, and the runner sends neither in-world.
+mode jello
+mouse 0 0
+world capture
+cmd /difficulty easy
+cmd /gamemode creative
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+# TrueSight: an invisible husk on the left
+cmd /summon minecraft:husk -2.5 80 6.5 {NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /effect give @e[type=minecraft:husk] minecraft:invisibility infinite 0 true
+# CityESP: a surround around the fake player's feet (0 80 5): obsidian north and west, an ender chest east (on air, so
+# no crystal fits), bedrock south (unbreakable, left out)
+cmd /setblock 0 79 5 minecraft:obsidian
+cmd /setblock -1 79 5 minecraft:obsidian
+cmd /setblock -1 80 5 minecraft:obsidian
+cmd /setblock 0 80 4 minecraft:obsidian
+cmd /setblock 1 80 5 minecraft:ender_chest
+cmd /setblock 0 80 6 minecraft:bedrock
+fakeplayer SigmaTester 0.5 80 5.5 180
+# SpawnerESP: one in range of you (active), one far away (inactive)
+cmd /setblock 4 80 9 minecraft:spawner{SpawnData:{entity:{id:"minecraft:pig"}}}
+cmd /setblock 30 80 50 minecraft:spawner{SpawnData:{entity:{id:"minecraft:pig"}}}
+ticks 140
+frames 20
+run 1000
+frames 2
+capture j6render/scene
+
+enable TrueSight
+frames 3
+capture j6render/truesight
+disable TrueSight
+
+enable CityESP
+ticks 4
+frames 3
+capture j6render/cityesp
+disable CityESP
+
+enable SpawnerESP
+setting SpawnerESP|Show range|true
+ticks 12
+frames 3
+capture j6render/spawneresp
+disable SpawnerESP
+
+enable RangeCircle
+frames 3
+capture j6render/rangecircle
+disable RangeCircle
+
+enable SoundESP
+cmd /playsound minecraft:block.note_block.bell master @a 2 80 8 1 1
+cmd /playsound minecraft:entity.pig.ambient master @a -3 81 7 1 1
+ticks 4
+frames 3
+capture j6render/soundesp
+disable SoundESP
+
+enable Ambience
+frames 3
+capture j6render/ambience_sky
+setting Ambience|End sky|true
+frames 3
+capture j6render/ambience_endsky
+disable Ambience
+
+enable AspectRatio
+frames 3
+capture j6render/aspectratio
+disable AspectRatio
+
+enable SmoothCamera
+frames 3
+capture j6render/smoothcamera
+disable SmoothCamera
+
+# DeathCam last: you die, the death screen waits and the world stays in view
+enable DeathCam
+cmd /kill @s
+ticks 20
+frames 3
+capture j6render/deathcam
+# a second later, once the client has the player's health at 0 too (Gui.tick would reopen the screen then)
+ticks 40
+frames 3
+capture j6render/deathcam_later
+quit

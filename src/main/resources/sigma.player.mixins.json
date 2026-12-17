@@ -18,7 +18,10 @@
 		"visuals.ModelManagerVisualsMixin",
 		"visuals.ParticleEngineVisualsMixin",
 		"visuals.SpriteContentsVisualsMixin",
-		"visuals.WaterFogEnvironmentVisualsMixin"
+		"visuals.WaterFogEnvironmentVisualsMixin",
+		"wave.LivingEntityWaveMixin",
+		"wave.LocalPlayerPickWaveMixin",
+		"wave.MinecraftWaveMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

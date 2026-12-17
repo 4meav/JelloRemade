@@ -23,7 +23,7 @@ import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
  * <p>Sizes run from Minecraft's default 854x480 window ({@code k} = 0) to 1920x1080 and up ({@code k} = 1), as the
  * rest of the screen; the screen gives the page its place, its fade and the mouse.
  */
-final class VisualsPage {
+final class VisualsPage implements SettingsPage {
     private static final int INK = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.86F);
     private static final int SUB = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F);
     private static final int WHITE = ClientColors.LIGHT_GREYISH_BLUE.getColor();
@@ -181,7 +181,8 @@ final class VisualsPage {
     }
 
     /** Sizes the page for the window and the content's width; returns its height. */
-    int measure(float k, int width) {
+    @Override
+    public int measure(float k, int width) {
         this.k = k;
         this.width = width;
         this.headerFont = this.light(12, 18);
@@ -230,7 +231,8 @@ final class VisualsPage {
     // =====================================================================================================
 
     /** The page with its top-left at ({@code x}, {@code top}); {@code hover} false while something covers it. */
-    void draw(int x, int top, float alpha, int mouseX, int mouseY, boolean hover) {
+    @Override
+    public void draw(int x, int top, float alpha, int mouseX, int mouseY, boolean hover) {
         int colW = (this.width - this.colGap) / 2;
         this.drawColumn("TEXTURES", this.left, x, top, colW, alpha, mouseX, mouseY, hover);
         this.drawColumn("SKY AND LIGHT", this.right, x + colW + this.colGap, top, colW, alpha, mouseX, mouseY, hover);
@@ -367,7 +369,8 @@ final class VisualsPage {
     // =====================================================================================================
 
     /** A click at the page (after it was drawn): a mode, a toggle's row or a chip. True when it changed something. */
-    boolean click(int mouseX, int mouseY) {
+    @Override
+    public boolean click(int mouseX, int mouseY) {
         if (this.clickRows(this.left, mouseX, mouseY, this.lastX, (this.width - this.colGap) / 2)
                 || this.clickRows(this.right, mouseX, mouseY, this.lastX + (this.width - this.colGap) / 2 + this.colGap, (this.width - this.colGap) / 2)) {
             return true;

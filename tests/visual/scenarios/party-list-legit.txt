@@ -1,0 +1,77 @@
+# Jello Legit's per-server switch (boards LegitAskJ6/J5, LegitSwitch, LegitSeenJ6/J5) with Orbit's mock party, in both
+# styles. The world counts as a server (net server). Run with tests/visual/new-client-run.sh at 1920x1080 GUI scale 2,
+# JAVA_TOOL_OPTIONS=-Djello.network.mock=true.
+mode legit
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /tp @s 6.5 66 -7.5 135 8
+sleep-real 3000
+clear-chat
+open none
+net server bluecove-smp.net
+net legit reset
+net hudshow
+net partylist
+run 1800
+frames 2
+capture legit-ask-j6
+net gear
+run 1000
+frames 2
+capture legit-gear-off-j6
+net legit allow
+run 600
+frames 2
+capture legit-gear-on-j6
+open none
+net partylist
+run 1500
+frames 2
+capture legit-allowed-j6
+net server hypixel.net
+net gear
+run 1000
+frames 2
+capture legit-gear-locked-j6
+open none
+net server bluecove-smp.net
+net legit reset
+net legit sample
+net page legit
+run 1200
+frames 2
+capture legit-privacy-j6
+open none
+ui6 style 5
+clear-chat
+net legit reset
+net partylist
+run 1800
+frames 2
+capture legit-ask-j5
+net gear
+run 1000
+frames 2
+capture legit-gear-off-j5
+open none
+net legit allow
+net partylist
+run 1500
+frames 2
+capture legit-allowed-j5
+net legit reset
+net legit sample
+net page legit
+run 1200
+frames 2
+capture legit-privacy-j5
+open none
+net legit reset
+net server none
+ui6 style 6
+quit

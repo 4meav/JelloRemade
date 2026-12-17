@@ -62,7 +62,7 @@ public final class PosterRenderer {
         if (light == null) {
             light = font("helvetica-neue-light.ttf", Font.PLAIN);
             medium = font("helvetica-neue-medium.ttf", Font.PLAIN);
-            bold = font("sf-ui-display-bold.ttf", Font.BOLD);
+            bold = font("helvetica-neue-medium.ttf", Font.BOLD);
         }
     }
 

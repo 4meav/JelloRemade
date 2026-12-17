@@ -101,6 +101,8 @@ public final class NetworkClient {
     final List<Invite> invites = new ArrayList<>();
     final Map<UUID, List<Message>> threads = new HashMap<>();
     final Map<UUID, Position> positions = new HashMap<>();
+    /** When each member's shared position last moved, for "Away". */
+    private final Map<UUID, Long> movedAt = new HashMap<>();
     final Map<UUID, FriendProfile> profiles = new HashMap<>();
     final Map<UUID, Loadout> loadouts = new HashMap<>();
     final Map<UUID, RemoteEmote> emotes = new HashMap<>();
@@ -571,7 +573,7 @@ public final class NetworkClient {
             case "party.pos" -> {
                 UUID from = NetJson.uuid(frame, "from");
                 if (from != null && !isMe(from)) {
-                    this.positions.put(from, Position.read(frame));
+                    putPosition(from, Position.read(frame));
                 }
             }
             case "party.pos_clear" -> {
@@ -636,7 +638,7 @@ public final class NetworkClient {
                 if (entry.isJsonObject()) {
                     UUID from = NetJson.uuid(entry.getAsJsonObject(), "from");
                     if (from != null && !isMe(from)) {
-                        this.positions.put(from, Position.read(entry.getAsJsonObject()));
+                        putPosition(from, Position.read(entry.getAsJsonObject()));
                     }
                 }
             });
@@ -777,7 +779,7 @@ public final class NetworkClient {
                 SharedWaypoint waypoint = SharedWaypoint.read(NetJson.obj(frame, "waypoint"));
                 if (waypoint != null) {
                     this.folders.replaceAll(folder -> folder.id().equals(waypoint.folder()) ? folder.with(waypoint) : folder);
-                    if (!isMe(waypoint.owner().uuid())) {
+                    if (!isMe(waypoint.owner().uuid()) && !legitPositionsOff()) {
                         Toasts.waypoint(waypoint);
                     }
                 }
@@ -917,11 +919,12 @@ public final class NetworkClient {
 
     /**
      * How far away another player is in blocks: from their entity when it is loaded, else from the position their party
-     * shares on this server and dimension. Null when unknown.
+     * shares on this server and dimension. Null when unknown, and in Jello Legit where positions are off.
      */
     public @Nullable Double distanceTo(UUID uuid) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || isMe(uuid)) {
+        // Jello Legit on a server not allowed yet: no distances at all, as with no positions
+        if (mc.player == null || mc.level == null || isMe(uuid) || legitPositionsOff()) {
             return null;
         }
 
@@ -1028,6 +1031,11 @@ public final class NetworkClient {
     /** Puts a waypoint in the party's folder, making the folder on first use. */
     public void shareWaypoint(Waypoint waypoint) {
         Party current = this.party;
+        if (current != null && legitPositionsOff()) {
+            Toasts.notice("Party positions are off on this server. Allow them with " + NetworkEntry.friendsKeyLabel() + ".");
+            return;
+        }
+
         List<WaypointFolder> own = partyFolders();
         if (current == null || own.stream().flatMap(folder -> folder.waypoints().stream())
                 .anyMatch(shared -> waypoint.id().equals(this.sharedFromHere.get(shared.id())))) {
@@ -1102,21 +1110,58 @@ public final class NetworkClient {
     }
 
     /**
-     * Whether the party gets this player's position: the launcher's switch, not while appearing offline, never in a Jello
-     * Legit profile, and not on a server that bans maps unless the player turned it on for that server.
+     * Whether the party gets this player's position: the launcher's switch, not while appearing offline, and only where
+     * {@link #positionAllowedHere()}.
      */
     public boolean sharingPosition() {
-        return this.choices.sharePosition() && !this.choices.appearOffline()
-                && Client.getInstance().clientMode != ClientMode.LEGIT && positionAllowedHere();
+        return this.choices.sharePosition() && !this.choices.appearOffline() && positionAllowedHere();
     }
 
+    public static boolean legit() {
+        return Client.getInstance().clientMode == ClientMode.LEGIT;
+    }
+
+    /**
+     * Whether party positions, shared pins and pings go both ways here. Jello: on, except a server in {@link ServerRules}'
+     * list that the player did not turn on. Jello Legit: only on a server the player allowed ({@link LegitServers}), never
+     * on one in that list. Singleplayer and LAN worlds have no address and are always on.
+     */
     public boolean positionAllowedHere() {
         ServerRef server = currentServer();
         if (server == null || server.address().isEmpty()) {
             return true;
         }
 
-        return ServerRules.allowsPosition(server.address());
+        return legit() ? LegitServers.allowed(server.address()) : ServerRules.allowsPosition(server.address());
+    }
+
+    /** In Jello Legit on a server not allowed yet: the party list shows names and online or away only. */
+    public boolean legitPositionsOff() {
+        return legit() && !positionAllowedHere();
+    }
+
+    private void putPosition(UUID uuid, Position position) {
+        Position old = this.positions.put(uuid, position);
+        boolean still = old != null && old.dimension().equals(position.dimension()) && old.server().equals(position.server())
+                && Math.abs(old.x() - position.x()) < 2.0 && Math.abs(old.z() - position.z()) < 2.0;
+        if (!still) {
+            this.movedAt.put(uuid, position.at());
+        }
+    }
+
+    /**
+     * Whole minutes a member's shared position has not moved, once that is 5 or more ("Away · n min"); -1 otherwise, and
+     * when they share no position. Worked out here: the service has no idle time.
+     */
+    public int awayMinutes(UUID uuid) {
+        Position position = this.positions.get(uuid);
+        if (position == null) {
+            return -1;
+        }
+
+        long since = this.movedAt.getOrDefault(uuid, position.at());
+        long minutes = (System.currentTimeMillis() - since) / 60_000L;
+        return minutes >= 5 ? (int) Math.min(minutes, 999) : -1;
     }
 
     // ------------------------------------------------------------------------------------------------ what screens do

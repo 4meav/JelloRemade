@@ -154,7 +154,7 @@ public final class Overlay {
 				if (since >= 0.0) {
 					pop += (float) (0.16 * Math.exp(-since * 14.0));
 				}
-				g.setFont(font("sf-ui-display-bold", size * pop));
+				g.setFont(font("helvetica-neue-medium", size * pop));
 				float tw = g.getFontMetrics().stringWidth(title.text);
 				shadowed(g, title.text, x - tw / 2.0F, y + size * 0.35F, a, unit);
 			}

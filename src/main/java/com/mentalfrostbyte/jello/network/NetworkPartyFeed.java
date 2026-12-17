@@ -5,6 +5,8 @@ import com.mentalfrostbyte.jello.atlas.hud.party.DemoParty;
 import com.mentalfrostbyte.jello.atlas.hud.party.Heads;
 import com.mentalfrostbyte.jello.atlas.hud.party.PartySource;
 import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
+import com.mentalfrostbyte.jello.hud.party.PartyHud;
+import com.mentalfrostbyte.jello.hud.party.PartyListOptions;
 import com.mentalfrostbyte.jello.network.NetModels.Party;
 import com.mentalfrostbyte.jello.network.NetModels.PartyPing;
 import com.mentalfrostbyte.jello.network.NetModels.Position;
@@ -86,8 +88,9 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
         boolean allowed = client.positionAllowedHere();
         Player here = mc.level.getPlayerByUUID(member.uuid());
         if (here != null) {
-            // No looking through walls for anyone where maps are banned.
-            boolean seen = !here.isInvisible() && !here.isDiscrete() && !here.isSpectator()
+            // No looking through walls for anyone where maps are banned; in Jello Legit nothing at all until the player
+            // allows the server.
+            boolean seen = !NetworkClient.legit() && !here.isInvisible() && !here.isDiscrete() && !here.isSpectator()
                     && mc.player.distanceToSqr(here) <= PLAIN_SIGHT * PLAIN_SIGHT && mc.player.hasLineOfSight(here);
             return allowed || seen ? new Place(mc.level.dimension(), here.position()) : null;
         }
@@ -151,7 +154,7 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
 
     @Override
     public List<Folder> folders() {
-        if (party() == null) {
+        if (party() == null || NetworkClient.get().legitPositionsOff()) {
             return List.of();
         }
 
@@ -248,6 +251,12 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
             }
 
             return out;
+        }
+
+        /** While the party list is shown it says who and how far, unless "Party on the compass" keeps both. */
+        @Override
+        public boolean compassHeads() {
+            return !PartyHud.shownNow() || PartyListOptions.compass();
         }
 
         @Override

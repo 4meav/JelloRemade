@@ -132,6 +132,67 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.UnfocusedFPS());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.qol.BorderlessFullscreen());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.replay.Replay());
+			// Render wave (lane j6-render, 2026-12-16): new Render modules from the other-clients comparison
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.TrueSight());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.DeathCam());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.CityESP());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.SpawnerESP());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.SoundESP());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.RangeCircle());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.Marker());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.AspectRatio());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.SmoothCamera());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.Ambience());
+			// Settings-only PvP-client modules, also in Jello Legit (lane j6-legit-modules). AutoPerspective is Jello's AutoF5
+			// too; Particle Changer (above) got the particle multiplier.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.EntityToggles());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.MobSize());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.OreOutlines());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.DespawnFlash());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.AutoPerspective());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.AfkCamera());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.ShieldSounds());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoBoop());
+
+			// Damage numbers and Mace HUD (lane HUD-TRIO)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.DamageNumbers());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MaceHud());
+			// Jello 6 world modules (lane j6-world): mining, farming, villagers, survival, building, workstations, base hunting.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.mining.VeinMiner());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.mining.LiquidFiller());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.TreeBot());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.farming.BonemealAura());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.villager.AutoLibrarian());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.villager.AutoTrader());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.survival.EChestFarmer());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.survival.Extinguish());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.survival.NoGhostBlocks());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.AutoPortal());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.InstantBunker());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.BlockIn());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.Collisions());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.BuildHeight());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.building.AutoSign());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.workstation.AutoEnchant());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.workstation.AutoGrind());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.workstation.AutoRename());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.workstation.AutoNametag());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.AutoMount());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.hunting.BaseFinder());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.hunting.StrongholdFinder());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.hunting.Lavacast());
+			// Module wave, player lane (j6-player-modules): placing, mining, gear and server-override modules.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.AirPlace());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.MultiTask());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.PacketMine());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.LiquidInteract());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.NoMiningTrace());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.item.ElytraReplace());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.item.AutoUpgrade());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.NoSlotSet());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.ChorusControl());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.PotionSaver());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.player.EndermanLook());
 			// Combat modules (lane j6-combat): attack helpers, then the crystal set (crystal mockup boards 10-14)
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.TriggerBot());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.TargetLock());
@@ -470,6 +531,21 @@ public final class ModuleRegistry {
 		// Replay recorder and experimental viewer (lane PVP-REPLAY)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.replay.Replay());
 
+		// Render wave (lane j6-render, 2026-12-16): Ambience, the PvP clients' "custom sky" (cosmetic, client side)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.j6.Ambience());
+		// Settings-only PvP-client modules (lane j6-legit-modules): FPS toggles, mob size, visible-ore outlines, despawn flash,
+		// auto perspective, AFK camera, shield sounds, AutoBoop. Particle Changer (above) got the particle multiplier.
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.EntityToggles());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.MobSize());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.OreOutlines());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.DespawnFlash());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.AutoPerspective());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.legit.AfkCamera());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.ShieldSounds());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.hypixel.AutoBoop());
+		// Damage numbers and Mace HUD (lane HUD-TRIO)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.pvp.DamageNumbers());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.MaceHud());
 		// Jello only (lane j6-combat, legit-allow boards 15-16): Surround, locked and off unless allowed per server
 		// (LegitAllowance). The other crystal modules are not in Jello Legit at all.
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.Surround());

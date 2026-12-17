@@ -7,6 +7,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.command.Command;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteIndex;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.PaletteItem;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.managers.CommandManager;
@@ -77,6 +78,9 @@ public final class PluginManager {
         }
     };
 
+    /** Plugins seen for the first time this launch (no entry in the config yet): told about once, at the first mode. */
+    private static final List<LoadedPlugin> NEW_PLUGINS = new ArrayList<>();
+
     private static boolean discovered;
     /** Null until the first mode is applied. */
     private static volatile Boolean safeMode;
@@ -116,6 +120,9 @@ public final class PluginManager {
             LoadedPlugin plugin = new LoadedPlugin(info, container, originsOf(container), incompatibility);
             plugin.startedWanted = wanted(plugin);
             PLUGINS.add(plugin);
+            if (incompatibility == null && config(plugin, false) == null) {
+                NEW_PLUGINS.add(plugin);
+            }
             if (incompatibility != null) {
                 LOGGER.warn("Plugin {} {} will not run: {}", info.id(), info.version(), incompatibility);
             } else {
@@ -223,7 +230,9 @@ public final class PluginManager {
             safeMode = on;
             if (on && !PLUGINS.isEmpty()) {
                 LOGGER.info("Safe mode: {} plugin(s) stay off this session", PLUGINS.size());
-                notifyUser("Safe mode", "Plugins are off this session. Restart normally to turn them back on.");
+                notifyUser("Safe mode", "Plugins stay off until the next start.");
+            } else {
+                announceNew();
             }
         }
 
@@ -232,9 +241,29 @@ public final class PluginManager {
             if (run && !plugin.running) {
                 start(plugin);
             } else if (!run && plugin.running) {
-                stop(plugin, "not in " + mode);
+                stop(plugin, effectiveWanted(plugin) ? "not run in " + mode : "turned off");
             }
         }
+    }
+
+    /**
+     * A plugin found for the first time starts on; this tells the player once, and writes its entry (with
+     * {@code "enabled": true}) so the next start does not tell again. In safe mode it waits for a normal start.
+     */
+    private static void announceNew() {
+        if (NEW_PLUGINS.isEmpty()) {
+            return;
+        }
+        for (LoadedPlugin plugin : NEW_PLUGINS) {
+            config(plugin, true).addProperty("enabled", true);
+        }
+        if (NEW_PLUGINS.size() == 1) {
+            notifyUser("New plugin is on", NEW_PLUGINS.getFirst().info.name() + ". Turn it off in Settings.");
+        } else {
+            notifyUser(NEW_PLUGINS.size() + " new plugins are on", "Turn them off in Jello Settings.");
+        }
+        NEW_PLUGINS.clear();
+        Client.getInstance().saveClientData();
     }
 
     /** The modules of the running plugins, leaving out any whose name a module in {@code builtIn} already has. */
@@ -329,6 +358,24 @@ public final class PluginManager {
         return Boolean.TRUE.equals(safeMode);
     }
 
+    /**
+     * True when this session will be (or is) in safe mode: the flag is set or Shift was held. Live while the game loads,
+     * before {@link #isSafeMode} is decided; the loading screen shows it.
+     */
+    public static boolean safeModeAsked() {
+        return Boolean.getBoolean(SAFE_MODE_PROPERTY) || shiftSeen || Boolean.TRUE.equals(safeMode);
+    }
+
+    /** True when safe mode came from the {@code -Djello.safeMode=true} flag (the launcher), not from Shift. */
+    public static boolean safeModeByFlag() {
+        return Boolean.getBoolean(SAFE_MODE_PROPERTY);
+    }
+
+    /** True until the first mode is picked: holding Shift now still starts in safe mode. */
+    public static boolean safeModeOpen() {
+        return safeMode == null;
+    }
+
     /* Start and stop */
 
     private static void start(LoadedPlugin plugin) {
@@ -414,7 +461,7 @@ public final class PluginManager {
                     }
                 }
             }
-            notifyUser("Plugin turned off", plugin.info.name() + " had an error. Details are in the log.");
+            notifyUser("Plugin turned off", plugin.info.name() + " had an error.");
         });
     }
 
@@ -522,18 +569,22 @@ public final class PluginManager {
     }
 
     static void addSpotlightAction(LoadedPlugin plugin, String key, String title, String subtitle, Runnable action) {
-        plugin.spotlightActions.add(key);
-        String shownSubtitle = subtitle.isEmpty() ? plugin.info.name() : subtitle;
-        PaletteIndex.registerAction(() -> plugin.running
-                ? PaletteIndex.action("plugin." + plugin.info.id() + "." + key, title, shownSubtitle, UxIcons.CHEVRON_RIGHT, () -> {
-                    try {
-                        action.run();
-                    } catch (Throwable exception) {
-                        rethrowFatal(exception);
-                        fail(plugin, "running Spotlight action \"" + title + "\"", exception);
-                    }
-                })
-                : null);
+        plugin.spotlightActions.add(title);
+        PaletteIndex.registerAction(() -> {
+            if (!plugin.running) {
+                return null;
+            }
+            PaletteItem item = PaletteIndex.action("plugin." + plugin.info.id() + "." + key, title, subtitle, UxIcons.CHEVRON_RIGHT, () -> {
+                try {
+                    action.run();
+                } catch (Throwable exception) {
+                    rethrowFatal(exception);
+                    fail(plugin, "running Spotlight action \"" + title + "\"", exception);
+                }
+            });
+            item.chip = plugin.info.name();
+            return item;
+        });
     }
 
     /* Config */
@@ -630,7 +681,61 @@ public final class PluginManager {
         config(plugin, true).add("settings", settings);
     }
 
+    /**
+     * "Try again" on the Plugins page: starts a plugin that failed while running again now. False when it failed while
+     * loading, which only a restart can retry (its first {@code onLoad} may have left half its parts registered).
+     */
+    public static boolean retry(LoadedPlugin plugin) {
+        synchronized (plugin) {
+            if (plugin.error == null || !plugin.loaded) {
+                return plugin.error == null;
+            }
+            plugin.error = null;
+            plugin.errorPhase = null;
+        }
+        LOGGER.info("Plugin {}: trying again", plugin.info.id());
+        Client client = Client.getInstance();
+        if (currentMode != ClientMode.INDETERMINATE) {
+            onClientThread(() -> client.setupClient(currentMode));
+        }
+        return true;
+    }
+
+    /** Where plugins are installed: the game's {@code mods} folder (plugins are Fabric mods). */
+    public static Path pluginsFolder() {
+        return FabricLoader.getInstance().getGameDir().resolve("mods");
+    }
+
+    /** The game's current log, where plugin errors are written in full. */
+    public static Path logFile() {
+        return FabricLoader.getInstance().getGameDir().resolve("logs").resolve("latest.log");
+    }
+
     /* Lookups */
+
+    /** The plugin with the mod id {@code id}, or null. */
+    public static LoadedPlugin byId(String id) {
+        for (LoadedPlugin plugin : PLUGINS) {
+            if (plugin.info.id().equals(id)) {
+                return plugin;
+            }
+        }
+        return null;
+    }
+
+    /** The plugin's modules in the current module list. */
+    public static List<Module> modulesOf(LoadedPlugin plugin) {
+        List<Module> modules = new ArrayList<>();
+        Client client = Client.getInstance();
+        if (client.moduleManager != null) {
+            for (Module module : client.moduleManager.getModules()) {
+                if (module instanceof PluginModule own && own.plugin() == plugin.info) {
+                    modules.add(module);
+                }
+            }
+        }
+        return modules;
+    }
 
     /** Every plugin found at launch, in load order. */
     public static List<LoadedPlugin> plugins() {

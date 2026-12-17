@@ -5,6 +5,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -18,6 +19,23 @@ public interface PartySource {
     /** "Ping here" marks that are still showing. */
     default List<Ping> pings() {
         return List.of();
+    }
+
+    /** False keeps party heads off the compass strip (the party list says who and how far); waypoints and pings stay. */
+    default boolean compassHeads() {
+        return true;
+    }
+
+    /** The members whose in-world tag was on screen last frame, for the party list's "In view". */
+    static Set<UUID> onScreen() {
+        // the markers did not draw lately (their module is off, or a screen covers the world)
+        return System.currentTimeMillis() - Holder.markedAt > 500L ? Set.of() : Holder.onScreen;
+    }
+
+    /** Set by the in-world markers each frame. */
+    static void markOnScreen(Set<UUID> shown) {
+        Holder.onScreen = Set.copyOf(shown);
+        Holder.markedAt = System.currentTimeMillis();
     }
 
     /** {@code pos} is the member's feet. */
@@ -42,6 +60,8 @@ public interface PartySource {
 
     final class Holder {
         private static volatile PartySource source = List::of;
+        private static volatile Set<UUID> onScreen = Set.of();
+        private static volatile long markedAt;
 
         private Holder() {
         }
