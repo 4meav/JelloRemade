@@ -9,7 +9,8 @@ use crate::selfupdate;
 use crate::updater;
 use crate::shell::{self, SidebarClick, SidebarData, SidebarProfile, ToolbarClick};
 use jello_auth::{AccountStore, MemorySecretStore, SecretStore};
-use jello_core::{Client, Paths, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
+use jello_core::plugins::{self, WriteError};
+use jello_core::{Client, Hold, Paths, PendingChanges, Profile, ProfileStore, RunLine, RunLogStore, Settings, WhilePlaying};
 use jello_game::Step;
 use jello_ui::{App, Ease, Gfx, Id, Rect, Ui, Waker, WindowCmd};
 use std::path::PathBuf;
@@ -92,6 +93,11 @@ pub struct Play {
     pub started_ms: Option<i64>,
     pub lines: Vec<RunLine>,
     handle: Option<PlayHandle>,
+    /// The profile being played and the mods folder its game loaded: what must not be written until it closes.
+    pub profile_id: Option<String>,
+    pub mods_dir: Option<PathBuf>,
+    /// Started with "Start in safe mode": plugins stay off this run.
+    pub safe_mode: bool,
 }
 
 impl Play {
@@ -104,6 +110,9 @@ impl Play {
             started_ms: None,
             lines: Vec::new(),
             handle,
+            profile_id: None,
+            mods_dir: None,
+            safe_mode: false,
         }
     }
     /// Mid-install with made-up numbers, for `--snapshot launching`.
@@ -185,8 +194,12 @@ pub struct Launcher {
     first_frame_done: bool,
     /// The helper has been started: close the window at this moment.
     install_close_at: Option<std::time::Instant>,
-    /// Play was pressed and the client files are being updated first: profile, server, show what's new.
-    pending_play: Option<(Profile, Option<String>, bool)>,
+    /// Play was pressed and the client files are being updated first: profile, server, show what's new, safe mode.
+    pending_play: Option<(Profile, Option<String>, bool, bool)>,
+    /// Plugin and mod switches that wait to be written (the game is running, or Jello has not run yet).
+    pub plugin_changes: PendingChanges,
+    /// The menu on the Play button (Start in safe mode).
+    pub play_menu_open: bool,
 }
 
 fn env_nonempty(k: &str) -> Option<String> {
@@ -226,6 +239,7 @@ impl Launcher {
         // screenshots never talk to the network (the mock does not either)
         let net = Network::new(&paths, secrets.clone(), (!snapshot).then(|| backend.runtime()));
         let updates_dir = paths.root().join("updates");
+        let plugin_changes = PendingChanges::open(&paths);
         let mut l = Launcher {
             screen,
             shown: None,
@@ -273,10 +287,14 @@ impl Launcher {
             first_frame_done: false,
             install_close_at: None,
             pending_play: None,
+            plugin_changes,
+            play_menu_open: false,
         };
         l.logs.dirty = true;
         l.network_account();
         if !snapshot {
+            // switches flipped while a game ran, before the launcher was closed
+            l.apply_plugin_changes();
             selfupdate::tidy(&l.updates.dir);
             let skipped = l.settings.updates.skipped_version.clone();
             if let Some(v) = l.updates.restore(skipped.as_deref()) {
@@ -351,6 +369,32 @@ impl Launcher {
         self.play.as_ref().is_some_and(|p| !matches!(p.phase, Phase::Finished))
     }
 
+    /// What of this profile the game we started has open: its config.json, its mods folder.
+    pub fn hold_for(&self, p: &Profile) -> Hold {
+        match self.play.as_ref().filter(|x| !matches!(x.phase, Phase::Finished)) {
+            Some(play) => Hold {
+                config: play.profile_id.as_deref() == Some(p.id.as_str()),
+                files: play.mods_dir.as_deref() == Some(self.paths.mods_dir_for(p).as_path()),
+            },
+            None => Hold::default(),
+        }
+    }
+
+    /// Write the switches that waited, for every profile whose files are free now. Returns why the selected
+    /// profile's plugin switches still wait, if they do (a missing config.json is not news).
+    pub fn apply_plugin_changes(&mut self) -> Option<WriteError> {
+        let mut why = None;
+        for id in self.plugin_changes.profile_ids() {
+            let Some(p) = self.profiles.get(&id).cloned() else { continue };
+            let hold = self.hold_for(&p);
+            let e = self.plugin_changes.apply(&self.paths, &p, hold);
+            if id == self.profiles.selected().id {
+                why = e.filter(|e| !matches!(e, WriteError::Missing));
+            }
+        }
+        why
+    }
+
     /// A profile as a party sees it.
     pub fn launch_profile_of(p: &Profile) -> LaunchProfile {
         LaunchProfile { name: p.name.clone(), version: p.version.clone(), client: if p.client == Client::JelloLegit { "jello_legit" } else { "jello" }.into() }
@@ -396,7 +440,7 @@ impl Launcher {
             None => self.profiles.selected().clone(),
         };
         let server = p.server.as_ref().map(|s| s.address.clone()).filter(|a| network::safe_address(a));
-        self.start_play_with(profile, server, false);
+        self.start_play_with(profile, server, false, false);
     }
 
     /// "Open in Studio": leave Studio a note (`jello/studio/open.json`) and start that profile.
@@ -418,7 +462,7 @@ impl Launcher {
             self.show_toast(format!("Could not open it: {e}"));
             return None;
         }
-        self.start_play_with(profile, None, false);
+        self.start_play_with(profile, None, false, false);
         Some(self.screen)
     }
 
@@ -430,7 +474,7 @@ impl Launcher {
         if !network::safe_address(address) {
             return self.show_toast("That server address did not look right.");
         }
-        self.start_play_with(self.profiles.selected().clone(), Some(address.to_string()), false);
+        self.start_play_with(self.profiles.selected().clone(), Some(address.to_string()), false, false);
     }
 
     /// The native "pick a mod .jar" dialog, off the UI thread (see `Backend::pick_mod_file`).
@@ -441,29 +485,38 @@ impl Launcher {
     /// Press Play: start the flow and show the Launching screen.
     pub fn start_play(&mut self) {
         let profile = self.profiles.selected().clone();
-        self.start_play_with(profile, None, false);
+        self.start_play_with(profile, None, false, false);
+    }
+
+    /// "Start in safe mode" (or Shift+Play): this run only, every plugin stays off. Nothing is saved.
+    pub fn start_play_safe(&mut self) {
+        let profile = self.profiles.selected().clone();
+        self.start_play_with(profile, None, false, true);
     }
 
     /// Start the game. When the release has newer Jello client files for this profile they are put in place
     /// first, on Home (the Play button shows it); `whats_new` asks the game to open its changelog.
-    fn start_play_with(&mut self, profile: Profile, server: Option<String>, whats_new: bool) {
+    fn start_play_with(&mut self, profile: Profile, server: Option<String>, whats_new: bool, safe: bool) {
         if self.game_running() || self.updates.client.is_some() {
             return;
         }
+        self.play_menu_open = false;
+        // anything that waited goes in before the game reads it
+        self.apply_plugin_changes();
         // a development jar wins, and sample data never writes into a real mods folder
         if self.dev_jar.is_none() && !self.updates.source.is_demo() {
             let mods = self.paths.mods_dir_for(&profile);
             let enabled = jello_core::BUILTIN_MODS.iter().filter(|b| profile.builtin_enabled(b.key)).map(|b| b.key.to_string()).collect();
             if self.updates.start_client(&profile.version, mods, enabled) {
-                self.pending_play = Some((profile, server, whats_new));
+                self.pending_play = Some((profile, server, whats_new, safe));
                 self.notice = None;
                 return;
             }
         }
-        self.launch_now(profile, server, whats_new);
+        self.launch_now(profile, server, whats_new, safe);
     }
 
-    fn launch_now(&mut self, profile: Profile, server: Option<String>, whats_new: bool) {
+    fn launch_now(&mut self, profile: Profile, server: Option<String>, whats_new: bool, safe: bool) {
         // cloud sync pulls while the game is being checked; the launch waits for it, briefly
         let (synced_tx, synced) = tokio::sync::oneshot::channel();
         self.net.send(network::Cmd::BeforePlay(synced_tx));
@@ -475,12 +528,20 @@ impl Launcher {
             secrets: self.secrets.clone(),
             jello_jar: self.dev_jar.clone(),
             server,
-            jvm_args: network::game_args(&self.paths),
+            jvm_args: {
+                let mut a = network::game_args(&self.paths);
+                a.extend(plugins::launch_args(&self.paths, &profile, &self.plugin_changes, safe));
+                a
+            },
             game_args: if whats_new { vec!["--jello-show-whats-new".into()] } else { Vec::new() },
             synced: Some(synced),
         };
         let handle = self.backend.play(job);
-        self.play = Some(Play::new(Some(handle)));
+        let mut play = Play::new(Some(handle));
+        play.mods_dir = Some(self.paths.mods_dir_for(&profile));
+        play.profile_id = Some(profile.id);
+        play.safe_mode = safe;
+        self.play = Some(play);
         self.notice = None;
         self.screen = Screen::Launching;
     }
@@ -529,6 +590,8 @@ impl Launcher {
                     p.started_ms = Some(started_ms);
                     p.lines.clear();
                     self.logs.select_live(run_id);
+                    // Jello's report on this run ("Running") is read again
+                    self.mods_ui.dirty = true;
                     let open_logs = self.settings.game.open_logs_on_start;
                     if open_logs {
                         self.screen = Screen::Logs;
@@ -566,7 +629,9 @@ impl Launcher {
                     }
                     p.phase = Phase::Finished;
                     self.logs.dirty = true;
+                    self.mods_ui.dirty = true;
                     self.net.send(network::Cmd::Playing(false));
+                    self.apply_plugin_changes();
                     if std::mem::take(&mut self.hidden_by_us) {
                         cmds.push(WindowCmd::Restore);
                     }
@@ -574,6 +639,7 @@ impl Launcher {
                 Ev::Failed(m) | Ev::SignIn(m) => {
                     self.notice = Some(Notice { text: m, error: true, sign_in: sign_in_needed });
                     self.play = None;
+                    self.apply_plugin_changes();
                     self.net.send(network::Cmd::Playing(false));
                     if self.screen == Screen::Launching {
                         self.screen = Screen::Home;
@@ -581,6 +647,7 @@ impl Launcher {
                 }
                 Ev::Cancelled => {
                     self.play = None;
+                    self.apply_plugin_changes();
                     self.net.send(network::Cmd::Playing(false));
                     if self.screen == Screen::Launching {
                         self.screen = Screen::Home;
@@ -751,6 +818,17 @@ impl Launcher {
 
     /// `--demo <state>`: sample update states for screenshots (see `UpdateState::demo`).
     pub fn demo_update(&mut self, name: &str) -> bool {
+        // the game running for the selected profile, as a normal run or in safe mode
+        if name == "play-running" || name == "play-safe" {
+            let profile = self.profiles.selected().clone();
+            let mut p = Play::new(None);
+            p.phase = Phase::Running;
+            p.mods_dir = Some(self.paths.mods_dir_for(&profile));
+            p.profile_id = Some(profile.id);
+            p.safe_mode = name == "play-safe";
+            self.play = Some(p);
+            return true;
+        }
         if !self.updates.demo(name) {
             return false;
         }
@@ -785,7 +863,7 @@ impl Launcher {
             return self.show_toast("The game is open already: its changelog is in Jello settings, About.");
         }
         let profile = self.profiles.selected().clone();
-        self.start_play_with(profile, None, true);
+        self.start_play_with(profile, None, true, false);
     }
 
     /// Check now (Updates, Settings): also offers a version that was rolled back.
@@ -806,13 +884,13 @@ impl Launcher {
             }
         }
         if let Some(r) = out.client_done
-            && let Some((profile, server, whats_new)) = self.pending_play.take()
+            && let Some((profile, server, whats_new, safe)) = self.pending_play.take()
         {
             if let Err(m) = r {
                 // the old files stay and the game still starts
                 self.notice = Some(Notice { text: format!("Couldn't update Jello: {m} The game starts with the files you have."), error: true, sign_in: false });
             }
-            self.launch_now(profile, server, whats_new);
+            self.launch_now(profile, server, whats_new, safe);
         }
         if out.install_ready {
             self.install_update();

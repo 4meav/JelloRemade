@@ -43,19 +43,47 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     };
     let btn_y = if network && sz.y >= 720.0 { 244.0 } else { logo_r.bottom() + if network { 10.0 } else { 26.0 } };
     let client = l.updates.client.as_ref().map(|j| (j.version.clone(), j.phase.clone()));
-    let btn = if client.is_some() { Rect::new((cx - 191.0).round(), btn_y, 382.0, 60.0) } else { Rect::new((cx - 118.0).round(), btn_y, 236.0, 60.0) };
+    let safe_run = l.play.as_ref().is_some_and(|p| p.running() && p.safe_mode);
+    let btn = if client.is_some() {
+        Rect::new((cx - 191.0).round(), btn_y, 382.0, 60.0)
+    } else if safe_run {
+        Rect::new((cx - 195.0).round(), btn_y, 390.0, 60.0)
+    } else {
+        Rect::new((cx - 118.0).round(), btn_y, 236.0, 60.0)
+    };
+    let idle = l.play.as_ref().is_none_or(|p| matches!(p.phase, Phase::Finished));
     let xf = ui.pop(btn.center(), 0.25, 0.65);
+    let (mut play, mut safe, mut more) = (false, false, false);
     ui.with_xf(xf, |ui| {
         if let Some((v, phase)) = &client {
             updating_button(l, ui, btn, v, phase);
+        } else if safe_run {
+            if safe_mode_pill(l, ui, btn) {
+                go = Some(Screen::Logs);
+            }
+        } else if idle {
+            // Play, and a chevron for its menu; Shift+click is safe mode, as Shift held while the game loads is
+            let (p, m) = split_play_button(l, ui, btn);
+            (play, more) = (p && !ui.input.shift, m);
+            safe = p && ui.input.shift;
         } else if widgets::primary_button(ui, Id::new("play"), btn, Some(&l.icons.play), label).clicked {
             match l.play.as_ref().map(|p| &p.phase) {
                 Some(Phase::Preparing) => go = Some(Screen::Launching),
-                Some(Phase::Running) => go = Some(Screen::Logs),
-                _ => l.start_play(),
+                _ => go = Some(Screen::Logs),
             }
         }
     });
+    if more {
+        l.play_menu_open = !l.play_menu_open;
+    }
+    if play {
+        l.start_play();
+    } else if safe {
+        l.start_play_safe();
+    }
+    if !idle || client.is_some() {
+        l.play_menu_open = false;
+    }
     let cap = Rect::new(252.0, btn.bottom() + if network && sz.y < 720.0 { 8.0 } else { 20.0 }, sz.x - 252.0, 17.0);
     let profile = l.selected_profile().name.clone();
     let running = l.play.as_ref().is_some_and(|p| p.running());
@@ -68,6 +96,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             } else {
                 "Updating happens before the game starts. Close this window and it stops safely.".to_string()
             }
+        } else if safe_run {
+            "Plugins stay off until you close the game. Next time you press Play they start as usual.".to_string()
         } else if running {
             format!("{profile} profile · Minecraft is running")
         } else if network && let Some(p) = &l.net.state.party {
@@ -82,10 +112,18 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         ui.text(cap.translate(0.0, 1.0), &s, &TextStyle::new(13.0, Color::black(0.12)).align(Align::Center));
         ui.text(cap, &s, &TextStyle::new(13.0, Color::white(0.86)).align(Align::Center));
     });
-    notice(l, ui, Rect::new(252.0, cap.bottom() + 14.0, sz.x - 252.0, 0.0));
+    let below = Rect::new(252.0, cap.bottom() + 14.0, sz.x - 252.0, 0.0);
+    if l.notice.is_some() {
+        notice(l, ui, below);
+    } else if safe_run && safe_mode_notice(l, ui, below) {
+        go = Some(Screen::Mods);
+    }
 
     if network {
         go = network_cards(l, ui).or(go);
+        if l.play_menu_open {
+            go = play_menu(l, ui, btn).or(go);
+        }
         shell::window_chrome(ui, tb);
         return go;
     }
@@ -139,8 +177,142 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         }
     });
 
+    if l.play_menu_open {
+        go = play_menu(l, ui, btn).or(go);
+    }
     shell::window_chrome(ui, tb);
     go
+}
+
+/// The Play button with a chevron on its right end. Returns (Play clicked, chevron clicked).
+fn split_play_button(l: &Launcher, ui: &mut Ui, r: Rect) -> (bool, bool) {
+    let chev = Rect::new(r.right() - 54.0, r.y, 54.0, r.h);
+    let main = Rect::new(r.x, r.y, r.w - chev.w, r.h);
+    let pm = ui.interact(Id::new("play"), main);
+    let pc = ui.interact(Id::new("play.more"), chev);
+    let h = ui.tween(Id::new("play").with("grow"), if pm.hovered || pc.hovered { 1.0 } else { 0.0 }, 0.16, Ease::SPRING);
+    let hc = ui.hover_t(Id::new("play.more"), pc.hovered);
+    let xf = Xf::scale_about(r.center(), 1.0 + 0.05 * h);
+    ui.with_xf(xf, |ui| {
+        let mut st = style::primary(r.h * 0.5);
+        let hv = h.clamp(0.0, 1.0);
+        st.hi_top = 0.6 + 0.1 * hv;
+        st.shadow_blur = 34.0 + 10.0 * hv;
+        st.shadow_dy = 12.0 + 4.0 * hv;
+        st.shadow = Color::rgba(20, 90, 180, 0.45 + 0.15 * hv);
+        ui.rect(r, &st);
+        // the chevron's end: a lighter cap with only its right side rounded
+        ui.with_clip(chev, |ui| ui.rect(r, &BoxStyle::solid(Color::white(0.14 + 0.08 * hc)).radius(r.h * 0.5)));
+        ui.rect(Rect::new(chev.x, r.y + 12.0, 1.0, r.h - 24.0), &BoxStyle::solid(Color::white(0.38)));
+        ui.icon(&l.icons.chevron_down, chev, 20.0, WHITE);
+        let ts = TextStyle::new(21.0, WHITE).weight(600).spacing(0.2);
+        let tw = ui.measure("Play", &ts);
+        let x0 = main.x + (main.w - tw - 26.0) * 0.5;
+        ui.icon(&l.icons.play, Rect::new(x0, r.y, 16.0, r.h), 16.0, WHITE);
+        ui.text(Rect::new(x0 + 26.0, r.y, tw + 2.0, r.h), "Play", &ts);
+    });
+    (pm.clicked, pc.clicked)
+}
+
+/// The chevron's menu under the Play button: Play, Start in safe mode, and the Shift hint.
+fn play_menu(l: &mut Launcher, ui: &mut Ui, btn: Rect) -> Option<Screen> {
+    ui.layer();
+    let sz = ui.size();
+    let w = 320.0;
+    let p = l.selected_profile().clone();
+    let sub_safe = "Plugins stay off this time. Use it when a plugin stops the game from working.";
+    let sub_st = TextStyle::new(12.0, Color::white(0.72)).wrap().top().line(17.0);
+    let safe_h = ui.text_height(sub_safe, &sub_st, w - 12.0 - 53.0 - 12.0).1;
+    let items = [(&l.icons.play, "Play".to_string(), format!("{} profile · Jello {}", p.name, p.version), 18.0), (&l.icons.shield, "Start in safe mode".to_string(), sub_safe.to_string(), safe_h)];
+    let h = 6.0 + (10.0 + 19.0 + 2.0 + 18.0 + 10.0) + (10.0 + 19.0 + 2.0 + safe_h + 10.0) + 13.0 + 28.0 + 6.0;
+    let r = Rect::new((btn.x - 84.0).max(262.0), btn.bottom() + 8.0, w, h);
+    // a click anywhere else closes it and goes no further (the top strip stays free for the window buttons; the
+    // chevron toggles it itself)
+    let chev = Rect::new(btn.right() - 54.0, btn.y, 54.0, btn.h);
+    if !chev.contains(ui.input.mouse) {
+        let away = ui.interact(Id::new("play.menu.away"), Rect::new(0.0, 32.0, sz.x, sz.y - 32.0));
+        if ui.input.pressed && away.hovered && !r.contains(ui.input.mouse) {
+            l.play_menu_open = false;
+        }
+    }
+    if ui.input.keys.contains(&jello_ui::Key::Escape) {
+        l.play_menu_open = false;
+    }
+    ui.interact(Id::new("play.menu"), r);
+    let t = ui.tween(Id::new("play.menu.t"), 1.0, 0.25, Ease::OUT);
+    let mut pick = None;
+    ui.with_xf(Xf::offset(0.0, -8.0 * (1.0 - t)), |ui| {
+        ui.rect(r, &BoxStyle::solid(Color::rgba(8, 26, 38, 0.86)).radius(16.0).border(1.0, Color::white(0.22)).shadow(16.0, 40.0, Color::rgba(0, 10, 20, 0.45)).backdrop(1.5));
+        let mut y = r.y + 6.0;
+        for (i, (icon, title, sub, sub_h)) in items.iter().enumerate() {
+            let item = Rect::new(r.x + 6.0, y, w - 12.0, 10.0 + 19.0 + 2.0 + sub_h + 10.0);
+            let id = Id::new("play.menu.item").with(i);
+            let resp = ui.interact(id, item);
+            let hv = ui.hover_t(id, resp.hovered);
+            if hv > 0.001 {
+                ui.rect(item, &BoxStyle::solid(Color::white(0.12 * hv)).radius(10.0));
+            }
+            ui.icon(icon, Rect::new(item.x + 12.0, item.y + 11.0, 17.0, 17.0), 17.0, WHITE);
+            ui.text(Rect::new(item.x + 41.0, item.y + 10.0, item.w - 53.0, 19.0), title, &TextStyle::new(14.0, WHITE).weight(500));
+            ui.text(Rect::new(item.x + 41.0, item.y + 31.0, item.w - 53.0, *sub_h), sub, &if i == 0 { TextStyle::new(12.0, Color::white(0.65)).ellipsis() } else { sub_st });
+            if resp.clicked {
+                pick = Some(i);
+            }
+            y = item.bottom();
+        }
+        ui.rect(Rect::new(r.x + 14.0, y + 6.0, w - 28.0, 1.0), &BoxStyle::solid(Color::white(0.14)));
+        ui.text(Rect::new(r.x + 47.0, y + 13.0, w - 59.0, 28.0), "Or hold Shift and click Play.", &TextStyle::new(12.0, Color::white(0.62)));
+    });
+    match pick {
+        Some(0) => l.start_play(),
+        Some(_) => l.start_play_safe(),
+        None => {}
+    }
+    if pick.is_some() {
+        l.play_menu_open = false;
+        return Some(l.screen);
+    }
+    None
+}
+
+/// "Playing in safe mode" in place of the Play button, for a run the launcher started in safe mode.
+fn safe_mode_pill(l: &Launcher, ui: &mut Ui, r: Rect) -> bool {
+    let resp = ui.interact(Id::new("play.safe"), r);
+    let h = ui.hover_t(Id::new("play.safe"), resp.hovered);
+    ui.rect(r, &BoxStyle::solid(Color::white(0.14 + 0.04 * h)).radius(r.h * 0.5).border(1.0, Color::white(0.32)));
+    let label = "Playing in safe mode";
+    let ts = TextStyle::new(22.0, Color::white(0.92)).weight(500);
+    let tw = ui.measure(label, &ts).ceil();
+    let x0 = r.x + (r.w - tw - 32.0) * 0.5;
+    ui.icon(&l.icons.shield, Rect::new(x0, r.y, 20.0, r.h), 20.0, Color::white(0.92));
+    ui.text(Rect::new(x0 + 32.0, r.y, tw + 2.0, r.h), label, &ts);
+    resp.clicked
+}
+
+/// Under the caption during a safe-mode run: the way out is switching the plugin off. True = Open Mods.
+fn safe_mode_notice(l: &Launcher, ui: &mut Ui, area: Rect) -> bool {
+    let w = 520.0_f32.min(area.w - 40.0);
+    let link = "Open Mods";
+    let lst = TextStyle::new(13.0, WHITE).weight(600);
+    let lw = ui.measure(link, &lst).ceil();
+    let text = "Found the plugin that caused trouble? Switch it off on the Mods page; it stays off after safe mode.";
+    let ts = TextStyle::new(12.5, Color::white(0.88)).wrap().top().line(18.0);
+    let tw = w - 16.0 - 17.0 - 12.0 - 12.0 - lw - 16.0;
+    let th = ui.text_height(text, &ts, tw).1.max(18.0);
+    let r = Rect::new((area.x + (area.w - w) * 0.5).round(), area.y, w, th + 22.0);
+    let xf = ui.rise(14.0, 0.35, 0.5, Ease::SPRING);
+    let mut open = false;
+    ui.with_xf(xf, |ui| {
+        ui.rect(r, &BoxStyle::solid(Color::rgba(4, 14, 22, 0.55)).radius(14.0).border(1.0, Color::white(0.2)).backdrop(1.5));
+        ui.icon(&l.icons.puzzle, Rect::new(r.x + 16.0, r.y, 17.0, r.h), 17.0, WHITE);
+        ui.text(Rect::new(r.x + 45.0, r.y + 11.0, tw, th), text, &ts);
+        let lr = Rect::new(r.right() - 16.0 - lw, r.y, lw, r.h);
+        let resp = ui.interact(Id::new("play.safe.mods"), lr);
+        let h = ui.hover_t(Id::new("play.safe.mods"), resp.hovered);
+        ui.text(lr, link, &TextStyle::new(13.0, Color::white(0.88 + 0.12 * h)).weight(600));
+        open = resp.clicked;
+    });
+    open
 }
 
 /// Play while Jello's own files are updated first (`autoupdate-PlayUpdate`): the progress fills the button; while
