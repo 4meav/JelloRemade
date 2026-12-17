@@ -193,6 +193,22 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.ChorusControl());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.PotionSaver());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.EndermanLook());
+			// Module wave, movement lane (j6-movement-modules): new movement modules. AvoidHazards is AntiCactus's new
+			// settings, the Elytra helpers are ElytraFly's Assist mode, BoatPhase is BoatFly's Phase setting, and
+			// NoJumpDelay is AutoSprint's existing setting.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.TridentBoost());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.EntityControl());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.HoleSnap());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.ReverseStep());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.IceSpeed());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.FastSwim());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.NoPush());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.TickShift());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.AirJump());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.SnapTap());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.NoPose());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.AutoWindCharge());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.movement.RotationLock());
 		}
 
 		if (mode == ClientMode.CLASSIC) {

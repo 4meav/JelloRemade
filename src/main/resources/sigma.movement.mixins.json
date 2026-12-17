@@ -9,6 +9,12 @@
 		"LocalPlayerAccessor",
 		"LocalPlayerOmniSprintMixin",
 		"PlayerKeepSprintMixin",
+		"EntityControlSaddleMixin",
+		"EntityControlStickMixin",
+		"NoPoseMixin",
+		"NoPushEntityMixin",
+		"NoPushFluidMixin",
+		"TridentBoostMixin",
 		"dev.MinecraftM2DevMixin"
 	],
 	"injectors": {
