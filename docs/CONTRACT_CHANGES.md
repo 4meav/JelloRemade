@@ -967,3 +967,8 @@ The integrator's task, from the approved mockup (Jello Settings: Visuals). New M
     - Double-clicking a saved Microsoft alt shows the new alert, and its `msaSession` in `alts.json` is byte-for-byte unchanged.
   - Control run without the flag: the same alt reaches MinecraftAuth and fails as an ordinary bad session ("Microsoft session expired…"), with no alert.
   - Shots are in `D:\Projects\SigmaRemade-progress\libs-2\`.
+
+## CR-J5HUD-1: the Jello 5 HUD lane's own mixin config (fabric.mod.json; 2026-12-17, the user's request via the integrator)
+- **Change:** one line in `fabric.mod.json`, `{ "config": "sigma.j5hud.mixins.json", "environment": "client" }`, after `sigma.j6icons`.
+- **Why:** the user asked for the in-game HUD, the ClickGUI with its music player and the music spectrum to keep their Jello 5 look in Jello and Jello Legit, whichever style is chosen. `GuiHudStyleMixin` wraps two HUD calls inside `Gui.extractRenderState` in `JelloUi.jello5(...)`: `Hud.extractRenderState`, and `Hud.extractDeferredSubtitles`, which carries Fabric's last HUD layer (so the Sigma HUD pass) and which 26.3 runs after the screen. The screen drawn between them keeps the chosen style. Two `@WrapOperation`s (MixinExtras), no `@Overwrite`.
+- **Nothing else frozen is touched:** `ModuleRegistry` (not frozen) loses the 29 Legit-only GUI modules from its Jello block; `ModuleRegistryTest`'s Jello count drops by 29.

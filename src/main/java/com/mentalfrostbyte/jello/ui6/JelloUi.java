@@ -44,12 +44,47 @@ public final class JelloUi {
     private static final String GLASS_TINTED = "glassTinted";
     private static final List<Consumer<Style>> LISTENERS = new CopyOnWriteArrayList<>();
     private static volatile Style current = Style.JELLO6;
+    /** The thread inside {@link #jello5}, or null: style and token reads on it see Jello 5. */
+    private static volatile @Nullable Thread pinned;
 
     private JelloUi() {
     }
 
+    /**
+     * Runs {@code draw} in the Jello 5 style whatever style is chosen: the in-game HUD, its editor, the ClickGUI with its
+     * music player and the music spectrum keep their Jello 5 look in both Jello modes (user, 2026-12-17). Inside it,
+     * {@link #style()}, {@link #isUi6()} and {@link Ui6Tokens} read Jello 5 on this thread only; nothing is saved and no
+     * listener is called. Nesting is fine.
+     */
+    public static void jello5(Runnable draw) {
+        Thread thread = Thread.currentThread();
+        if (pinned == thread) {
+            draw.run();
+            return;
+        }
+
+        style(); // a style saved meanwhile is taken up (and its listeners run) outside the pin
+        pinned = thread;
+        Ui6Tokens.pin(thread);
+        try {
+            draw.run();
+        } finally {
+            pinned = null;
+            Ui6Tokens.pin(null);
+        }
+    }
+
+    /** True inside {@link #jello5} on this thread. */
+    public static boolean isPinned() {
+        return pinned == Thread.currentThread();
+    }
+
     /** The active style. Cheap; also notices a config that changed under it and tells the listeners. */
     public static Style style() {
+        if (pinned == Thread.currentThread()) {
+            return Style.JELLO5;
+        }
+
         Style saved = saved();
         if (saved != current) {
             current = saved;

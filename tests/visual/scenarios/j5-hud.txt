@@ -1,0 +1,60 @@
+# Jello 5 HUD restore (user, 2026-12-17): the in-game HUD (TabGUI, keystrokes, compass, coords, server info, active
+# mods, the music spectrum and its pill), the ClickGUI and its music player keep the Jello 5 look whichever style is
+# chosen. Shot with the Jello 6 style chosen, then the Jello 5 style. The music pill shows, so the compass slides under it.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/j5-hud.txt 1920 1080 2 <out>
+# "backdrop true" puts the fixed photo behind the HUD, as in the 5.1 reference shots. Legit: j5-hud-legit.txt.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+enable TabGUI
+enable ActiveMods
+enable KeyStrokes
+enable Compass
+enable Coords
+enable ServerInfo HUD
+enable AutoRespawn
+enable ChatCleaner
+enable NoHurtCam
+enable Fullbright
+music fake Capture Artist - Capture Song
+sleep-real 3000
+run 9000
+frames 2
+capture hud_6
+open clickgui
+run 3000
+frames 2
+capture clickgui_6
+point reShowView
+click
+run 2500
+frames 2
+capture music_6
+mouse 0 0
+open none
+frames 2
+ui6 style 5
+run 3000
+frames 2
+capture hud_5
+open clickgui
+run 3000
+frames 2
+capture clickgui_5
+point reShowView
+click
+run 2500
+frames 2
+capture music_5
+mouse 0 0
+open none
+quit

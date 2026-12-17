@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.gui.host;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.ClickGuiScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.managers.GuiManager;
@@ -236,6 +239,18 @@ public class SigmaScreenHost extends Screen {
             return;
         }
 
+        if (this.root instanceof ClickGuiScreen || this.root instanceof NowPlayingScreen) {
+            // the ClickGUI and the music player keep their Jello 5 look in either style (user, 2026-12-17); input is
+            // drained and laid out here too, so hit boxes match what is drawn
+            JelloUi.jello5(() -> this.frame(graphics));
+        } else {
+            this.frame(graphics);
+        }
+
+        this.syncTextInput();
+    }
+
+    private void frame(GuiGraphicsExtractor graphics) {
         SigmaFrame.begin(graphics, false);
         GuiManager.scaleFactor = SigmaFrame.scaleFactor;
         try {
@@ -246,8 +261,6 @@ public class SigmaScreenHost extends Screen {
         } finally {
             SigmaFrame.end();
         }
-
-        this.syncTextInput();
     }
 
     /** The old {@code GuiManager.endTick}: clamp the mouse, drain the queues in order, lay out once. */

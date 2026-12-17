@@ -9,7 +9,6 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.impl.gui.jello.Compass;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.MiniMap;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -30,9 +29,10 @@ import team.sdhq.eventBus.EventBus;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 /**
- * Entry point of the Atlas HUD: MiniMap 2, the compass strip and the in-world markers, which draw for the MiniMap,
- * Compass, Beacons and Waypoints modules. They look like whichever style is on because they take their colours, fonts,
- * radii, shadows and glass from the UI 6 tokens (see {@link HudStyle}).
+ * Entry point of the Atlas HUD: MiniMap 2 and the in-world markers, which draw for the MiniMap, Beacons and Waypoints
+ * modules. The compass strip ({@link CompassStrip}) is no longer drawn: the Compass module draws the 1.16 one. They
+ * take their colours, fonts, radii, shadows and glass from the UI 6 tokens (see {@link HudStyle}); the HUD draws in the
+ * Jello 5 style.
  */
 public final class AtlasHudEntry {
     private static final Logger LOGGER = LoggerFactory.getLogger("Sigma");
@@ -136,11 +136,10 @@ public final class AtlasHudEntry {
         if (!active() || failed) {
             return;
         }
+        // The Compass module draws its 1.16 strip itself again (user, 2026-12-17), so the Atlas strip is not drawn.
         MiniMap map = module(MiniMap.class);
-        Compass compass = module(Compass.class);
         boolean showMap = map != null && map.isEnabled() && !HudState.isDebugOpen();
-        boolean showCompass = compass != null && compass.isEnabled();
-        if (!showMap && !showCompass) {
+        if (!showMap) {
             return;
         }
         float partial = delta.getGameTimeDeltaPartialTick(false);
@@ -148,12 +147,7 @@ public final class AtlasHudEntry {
             if (!painter.enabled()) {
                 return;
             }
-            if (showCompass) {
-                CompassStrip.draw(painter, compass, partial);
-            }
-            if (showMap) {
-                MiniMapView.draw(painter, map, partial);
-            }
+            MiniMapView.draw(painter, map, partial);
         } catch (RuntimeException e) {
             fail(e);
         }

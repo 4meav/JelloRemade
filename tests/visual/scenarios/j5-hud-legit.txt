@@ -1,0 +1,41 @@
+# Jello 5 HUD restore in Jello Legit (user, 2026-12-17: "legit gets the same treatment"): the HUD, the ClickGUI and its
+# music player in the Jello 5 look with the Jello 6 style chosen. CPS stays a Legit module.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/j5-hud-legit.txt 1920 1080 2 <out>
+mode legit
+ui6 style 6
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+enable TabGUI
+enable ActiveMods
+enable KeyStrokes
+enable CPS
+enable Compass
+enable Coords
+enable ServerInfo HUD
+enable NoHurtCam
+enable Fullbright
+enable ToggleSprint
+music fake Capture Artist - Capture Song
+sleep-real 3000
+run 9000
+frames 2
+capture hud_legit
+open clickgui
+run 3000
+frames 2
+point reShowView
+click
+run 2500
+frames 2
+capture music_legit
+mouse 0 0
+open none
+quit

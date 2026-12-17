@@ -46,6 +46,8 @@ public final class Ui6Tokens {
     private static final Sheet JELLO6 = new Sheet("assets/sigma/ui6/tokens.json");
     private static final Sheet JELLO5 = new Sheet("assets/sigma/ui6/tokens-jello5.json");
     private static volatile Sheet active = JELLO6;
+    /** The thread inside {@link JelloUi#jello5}, or null: its reads use the Jello 5 sheet whatever the active style. */
+    private static volatile Thread pinned;
 
     static {
         checkKeys();
@@ -57,6 +59,16 @@ public final class Ui6Tokens {
     /** Called by {@link JelloUi} when the style changes. */
     static void use(JelloUi.Style style) {
         active = style == JelloUi.Style.JELLO5 ? JELLO5 : JELLO6;
+    }
+
+    /** Called by {@link JelloUi#jello5}: {@code thread} reads the Jello 5 sheet until it is unpinned (null). */
+    static void pin(Thread thread) {
+        pinned = thread;
+    }
+
+    /** The sheet this thread reads: Jello 5 inside {@link JelloUi#jello5}, else the active style's. */
+    private static Sheet sheet() {
+        return pinned == Thread.currentThread() ? JELLO5 : active;
     }
 
     /** A font entry: {@code key} is the token name, {@code file} the TTF in {@code assets/sigma/gui/font/}. */
@@ -120,12 +132,13 @@ public final class Ui6Tokens {
     /** Something built from tokens, made once per style and reload. {@code build} must not call {@code derived}. */
     @SuppressWarnings("unchecked")
     public static <T> T derived(String key, Supplier<T> build) {
-        return (T) active.cache.computeIfAbsent("derived." + key, k -> build.get());
+        return (T) sheet().cache.computeIfAbsent("derived." + key, k -> build.get());
     }
 
     private static JsonElement find(String path) {
-        JsonElement found = find(active.root, path);
-        return found != null || active == JELLO6 ? found : find(JELLO6.root, path);
+        Sheet sheet = sheet();
+        JsonElement found = find(sheet.root, path);
+        return found != null || sheet == JELLO6 ? found : find(JELLO6.root, path);
     }
 
     private static JsonElement find(JsonObject root, String path) {
@@ -170,7 +183,7 @@ public final class Ui6Tokens {
 
     /** An array of colours, e.g. {@code color.avatar}. */
     public static int[] colors(String path, int... fallback) {
-        return (int[]) active.cache.computeIfAbsent("colors." + path, key -> {
+        return (int[]) sheet().cache.computeIfAbsent("colors." + path, key -> {
             JsonElement e = find(path);
             if (e == null || !e.isJsonArray() || e.getAsJsonArray().isEmpty()) {
                 return fallback;
@@ -257,7 +270,7 @@ public final class Ui6Tokens {
 
     /** {@code motion.spring.<name>}: response and damping ratio as {@link Spring.Params}. */
     public static Spring.Params spring(String name) {
-        return (Spring.Params) active.cache.computeIfAbsent("spring." + name, key -> {
+        return (Spring.Params) sheet().cache.computeIfAbsent("spring." + name, key -> {
             Spring.Params fallback = switch (name) {
                 case "bouncy" -> Spring.BOUNCY;
                 case "gentle" -> Spring.GENTLE;
@@ -272,7 +285,7 @@ public final class Ui6Tokens {
 
     /** {@code shadow.<name>}. */
     public static ShadowStyle shadow(String name) {
-        return (ShadowStyle) active.cache.computeIfAbsent("shadow." + name, key -> {
+        return (ShadowStyle) sheet().cache.computeIfAbsent("shadow." + name, key -> {
             String p = "shadow." + name + ".";
             return new ShadowStyle(number(p + "dx", 0.0F), number(p + "dy", 4.0F), number(p + "blur", 16.0F),
                     number(p + "spread", 0.0F), color(p + "color", 0x26001628));
@@ -282,7 +295,7 @@ public final class Ui6Tokens {
     /** {@code glass.<name>} ("default", "tinted", "dark", "scrim" or "sheet"). */
     public static GlassStyle glass(String name) {
         // Not computeIfAbsent: the shadow lookup below uses the same map.
-        Sheet sheet = active;
+        Sheet sheet = sheet();
         GlassStyle cached = (GlassStyle) sheet.cache.get("glass." + name);
         if (cached == null) {
             String p = "glass." + name + ".";
@@ -312,7 +325,7 @@ public final class Ui6Tokens {
 
     /** {@code font.<key>}. */
     public static FontSpec font(String key) {
-        return (FontSpec) active.cache.computeIfAbsent("font." + key, k -> {
+        return (FontSpec) sheet().cache.computeIfAbsent("font." + key, k -> {
             String[] defaults = switch (key) {
                 case "bodyMedium" -> new String[]{"Helvetica Neue", "500", "helvetica-neue-medium.ttf"};
                 case "title", "ui" -> new String[]{"Helvetica Neue", "500", "helvetica-neue-medium.ttf"};
@@ -327,7 +340,7 @@ public final class Ui6Tokens {
 
     /** {@code type.<name>}: caption, body, bodyLarge, label, title, headline or display. */
     public static TypeStyle type(String name) {
-        return (TypeStyle) active.cache.computeIfAbsent("type." + name, key -> {
+        return (TypeStyle) sheet().cache.computeIfAbsent("type." + name, key -> {
             String p = "type." + name + ".";
             String fallbackFont = switch (name) {
                 case "label", "micro", "control", "button", "tab", "field" -> "ui";
