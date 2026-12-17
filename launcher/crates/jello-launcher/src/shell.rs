@@ -214,6 +214,8 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts, mut head: impl FnMut(&m
 
 pub enum ToolbarClick {
     None,
+    /// The "Jello 26.3" part: opens the version menu.
+    Version,
     News,
     Settings,
 }
@@ -237,6 +239,15 @@ pub fn toolbar(ui: &mut Ui, ic: &Icons, animate: bool, label: &str, dot: bool) -
     let mut click = ToolbarClick::None;
     ui.with_xf(xf, |ui| {
         ui.rect(r, &style::glass(20.0));
+        // the version and its arrow are one button that opens the version menu
+        let vr = Rect::new(r.x + 5.0, r.y + 5.0, 12.0 + tw + 4.0 + 12.0 + 8.0, 30.0);
+        let vid = Id::new("toolbar.version");
+        let vresp = ui.interact(vid, vr);
+        let vh = ui.hover_t(vid, vresp.hovered);
+        ui.rect(vr, &BoxStyle::solid(Color::white(0.14 * vh)).radius(15.0));
+        if vresp.clicked {
+            click = ToolbarClick::Version;
+        }
         let mut x = r.x + 17.0;
         ui.text(Rect::new(x, r.y, tw + 2.0, r.h), label, &ts);
         x += tw + 4.0;

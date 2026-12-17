@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod version_menu;
 pub mod orbit_server;
 pub mod home;
 pub mod launching;

@@ -26,6 +26,9 @@ pub const MEMORY_SUGGEST_MIN_MB: u32 = 4096;
 pub const MEMORY_SUGGEST_MAX_MB: u32 = 8192;
 
 pub const DEFAULT_VERSION: &str = "26.3";
+/// The Minecraft versions Jello can play, newest first: the toolbar's version menu lists these. A new one (26.4) is
+/// added here when Jello supports it.
+pub const MINECRAFT_VERSIONS: &[&str] = &["26.3"];
 const NAME_MAX_CHARS: usize = 32;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

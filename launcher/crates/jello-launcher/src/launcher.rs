@@ -159,6 +159,8 @@ pub struct Launcher {
     pub signin: signin::SignInState,
     /// The accounts popup above the sidebar's account card is open.
     pub accounts_open: bool,
+    /// The toolbar's version menu is open.
+    pub versions_open: bool,
     /// `--snapshot`: no browser, no clipboard, and frames wait for the background sign-in task.
     pub snapshot: bool,
     /// `JELLO_DEV_MOCK_AUTH` (needs `--features mock`): scenario for the local mock server.
@@ -316,6 +318,7 @@ impl Launcher {
             logs: logs::LogsState::new(),
             signin: signin::SignInState::new(),
             accounts_open: false,
+            versions_open: false,
             snapshot,
             mock_auth,
             profiles_ui: profiles::ProfilesState::new(),
@@ -875,6 +878,10 @@ impl Launcher {
         let mut go = match click {
             ToolbarClick::Settings => Some(Screen::Settings),
             ToolbarClick::News => Some(Screen::Updates),
+            ToolbarClick::Version => {
+                self.versions_open = !self.versions_open;
+                None
+            }
             ToolbarClick::None => None,
         };
         if update_overlay::pill(self, ui, r.x, r.y) {
@@ -1102,6 +1109,7 @@ impl App for Launcher {
             self.shown = Some(self.screen);
             ui.restart_entrance();
             self.accounts_open = false;
+            self.versions_open = false;
             self.logs.list_t0 = ui.time();
             if self.screen == Screen::Logs {
                 self.logs.dirty = true;
@@ -1150,6 +1158,11 @@ impl App for Launcher {
         let tb = shell::toolbar_rect(ui, &format!("Jello {}", self.profiles.selected().version));
         if let Some(s) = update_overlay::draw(self, ui, tb) {
             self.screen = s;
+        }
+        if self.versions_open {
+            crate::screens::version_menu::overlay(self, ui, tb);
+        } else {
+            ui.tween(Id::new("versionspop"), 0.0, 0.0, Ease::Linear);
         }
         crate::screens::storage::overlay(self, ui);
         if self.updates.client.is_some() || self.updates.busy() {
