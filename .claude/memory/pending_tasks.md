@@ -115,5 +115,4 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 
 ## MinecraftAuth on the launcher's classpath (CR-LIBS-2 launcher half, branch claude/wonderful-hermann-0a5e11, 2026-12-17)
 - [ ] Integrator: merge this before or with CR-LIBS-2's client branch (claude/dreamy-grothendieck-02c235); the first client release without nested jars sets `launcher_min` to the launcher release that has this.
-- [ ] Not checked against Maven Central itself yet (needs the user's OK to download about 296 KB): the three repo1.maven.org addresses against the pins. `make-release.ps1` without `-SkipAddonCheck` checks them at every release.
 - [ ] `JELLO_DEV_JAR` runs skip Play's client update, so they get no libraries unless a release Play already recorded them in that mods folder.

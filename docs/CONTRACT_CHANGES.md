@@ -893,4 +893,4 @@ The integrator's task, from the approved mockup (Jello Settings: Visuals). New M
   - **End to end:** a sandbox Jello home (copy of the game files) and a loopback fake client release with the client jar built from `claude/dreamy-grothendieck-02c235` (no `META-INF/jars/`). The libraries were served from the Gradle cache's jars, the same bytes as the pins, under `/maven2/`. The launcher was run with `--autoplay` and an offline name.
     - Play fetched the jar and the three libraries and wrote the record. The game started with "Jello 6.0.0 loaded".
     - The alt manager's device-code DevShot showed a real Microsoft device code instead of "Microsoft login is not installed" (`SigmaRemade-progress/libs-2/launcher-devicecode.png`).
-  - **Not done yet:** fetching the three `repo1.maven.org` addresses themselves. That waits for the user's OK, and `make-release.ps1` checks them at every release anyway.
+  - **Maven Central (user-approved, 2026-12-17):** `make-release.ps1` without `-SkipAddonCheck`, on an empty add-on list, downloaded the three `repo1.maven.org` addresses. Each gave exactly the pinned SHA-256 and size with no redirect, and the release check passed.
