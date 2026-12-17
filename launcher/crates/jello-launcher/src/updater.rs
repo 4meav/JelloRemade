@@ -1633,6 +1633,8 @@ impl UpdateState {
         }
         if out.client_done.is_some() {
             self.client = None;
+            // the mods folder's record changed: read it again
+            self.installed = None;
             if let Some(r) = self.resume_after_client.take() {
                 self.download(r);
             }

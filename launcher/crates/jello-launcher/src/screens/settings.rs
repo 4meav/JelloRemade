@@ -146,8 +146,8 @@ fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
                 format!("For Minecraft {mc} · updates when you press Play")
             };
             let addons = match addon_names(l) {
-                Some(n) => format!("{n}, from their authors' own pages. Switch them per profile in Mods."),
-                None => "Mods Jello works with, from their authors' own pages. Switch them per profile in Mods.".into(),
+                Some(n) => format!("{n}, from their authors' pages. Switch them in Mods."),
+                None => "Mods Jello works with, from their authors' pages. Switch them in Mods.".into(),
             };
             vec![
                 row("auto", "Update automatically", "Checks once a day and downloads quietly, for the launcher and the client. Installing waits for you.", Kind::Toggle(s.updates.auto_update)),
