@@ -226,6 +226,18 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.PickupTracker());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.legit.CompactHearts());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.pvp.JumpReset());
+			// Jello HUD pieces (lane j6-jello-hud): info cards, text lines, hole and map HUDs, graphs, kill feed,
+			// bed plates and the chest sort buttons. The lag meter is in ServerInfo and the other dimension in Coords.
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.KeybindsHud());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.BiomeHud());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.ChestCounter());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.TextHud());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.HoleHud());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.MapHud());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.GraphsHud());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.KillFeed());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.BedPlates());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.item.sort.InventorySort());
 		}
 
 		if (mode == ClientMode.CLASSIC) {

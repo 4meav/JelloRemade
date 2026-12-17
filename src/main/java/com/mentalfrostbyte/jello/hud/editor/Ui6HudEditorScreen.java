@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.elements.TextElement;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.panel.TextHud;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.managers.GuiManager;
@@ -334,7 +335,11 @@ public class Ui6HudEditorScreen extends Screen {
                 this.lastClicked = hit.element;
                 this.lastClickTime = now;
                 if (doubleClick && hit.element instanceof TextElement text) {
-                    this.openField(hit, text);
+                    if (Client.getInstance().moduleManager.getModuleByClass(TextHud.class) != null) {
+                        TextHud.openEditor();
+                    } else {
+                        this.openField(hit, text);
+                    }
                     return true;
                 }
                 this.dragging = hit.element;

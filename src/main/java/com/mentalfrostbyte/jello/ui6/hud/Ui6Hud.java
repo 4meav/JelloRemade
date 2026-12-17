@@ -138,19 +138,46 @@ public final class Ui6Hud {
     private record Place(int x, int y, float scale, long millis) {
     }
 
+    /** What Coords adds to its line: the other dimension after it or under it. */
+    private record Extra(String after, String under, boolean dot, int dotColour, boolean whole) {
+    }
+
+    private static final Extra NO_EXTRA = new Extra(null, null, false, 0, true);
+    private static final float UNDER_SIZE = 14.0F;
+    private static final float UNDER_HEIGHT = 18.0F;
+    private static Extra extra = NO_EXTRA;
+
+    /** Coords: what goes with the line this frame. Call before {@link #coordsBox}. */
+    public static void setCoordsExtra(String after, String under, boolean dot, int dotColour, boolean whole) {
+        extra = new Extra(after, under, dot, dotColour, whole);
+    }
+
+    private static float underWidth() {
+        if (extra.under() == null) {
+            return 0.0F;
+        }
+        Ui6Font font = Ui6Font.get(Ui6Tokens.string("hud.coords.font", "body"));
+        return font.width(extra.under(), UNDER_SIZE, Ui6Scale.pixelRatio()) + (extra.dot() ? 13.0F : 0.0F);
+    }
+
     /** The coordinates line as the active style shows it, in logical units. */
     private record Line(String text, Ui6Font font, float size, float width, float height, boolean pill) {
         static Line of(LocalPlayer player) {
             boolean pill = "pill".equals(Ui6Tokens.string("hud.coords.look", "text"));
+            String number = extra.whole() ? "%.0f" : "%.1f";
             String text = Ui6Tokens.string("hud.coords.format", "{x} {y} {z}")
-                    .replace("{x}", String.format("%.0f", player.getX()))
-                    .replace("{y}", String.format("%.0f", player.getY()))
-                    .replace("{z}", String.format("%.0f", player.getZ()));
+                    .replace("{x}", String.format(number, player.getX()))
+                    .replace("{y}", String.format(number, player.getY()))
+                    .replace("{z}", String.format(number, player.getZ()));
+            if (extra.after() != null) {
+                text += "  (" + extra.after() + ")";
+            }
             Ui6Font font = Ui6Font.get(Ui6Tokens.string("hud.coords.font", "body"));
             float size = Ui6Tokens.number("hud.coords.size", 18.0F);
             float unit = Ui6Scale.pixelRatio(); // physical px per Sigma unit
             float natural = font.width(text, size, unit);
-            float fit = Math.min(1.0F, Ui6Tokens.number("hud.coords.maxWidth", 150.0F) / Math.max(natural, 1.0F));
+            float most = Ui6Tokens.number("hud.coords.maxWidth", 150.0F) + (extra.after() == null ? 0.0F : 110.0F);
+            float fit = Math.min(1.0F, most / Math.max(natural, 1.0F));
             float padding = Ui6Tokens.number("hud.coords.padding", 0.0F);
             float height = pill ? Ui6Tokens.number("hud.coords.height", 28.0F) : font.lineHeight(size, unit);
             return new Line(text, font, size * fit, natural * fit + padding * 2.0F, height, pill);
@@ -183,15 +210,15 @@ public final class Ui6Hud {
      */
     public static Box coordsBox(LocalPlayer player, int stackY) {
         Line line = Line.of(player);
-        int width = Math.round(line.width());
-        int height = Math.round(line.height());
+        int width = Math.round(Math.max(line.width(), underWidth() + 24.0F));
+        int height = Math.round(line.height() + (extra.under() == null ? 0.0F : UNDER_HEIGHT));
         int x = Math.round(Ui6Tokens.number("hud.coords.centerX", 85.0F) - width * 0.5F);
-        if (line.pill()) {
+        if (line.pill() || extra.after() != null) {
             x = Math.max(8, x); // a long pill grows to the right, not off the screen
         }
 
         float centerY = stackY + Ui6Tokens.number("hud.coords.centerY", 109.0F) - STACK_TOP;
-        return new Box(x, Math.round(centerY - height * 0.5F), width, height);
+        return new Box(x, Math.round(centerY - line.height() * 0.5F), width, height);
     }
 
     /** Coords: draw the line with its top left here (Sigma units), at the HUD editor's size. Call every frame it shows. */
@@ -253,7 +280,8 @@ public final class Ui6Hud {
         Line line = Line.of(player);
         float left = place.x();
         float top = place.y();
-        float centerX = left + line.width() * 0.5F;
+        float boxWidth = Math.max(line.width(), underWidth() + 24.0F);
+        float centerX = left + boxWidth * 0.5F;
         float centerY = top + line.height() * 0.5F;
         float textTop = centerY - c.lineHeight(line.font(), line.size()) * 0.5F;
         // On a pill the text stays strong at rest (the glass dims what is behind it); bare text fades as it always did.
@@ -266,7 +294,9 @@ public final class Ui6Hud {
         if (line.pill()) {
             String name = Ui6Tokens.string("hud.coords.glass", "dark");
             GlassStyle glass = JelloUi.isGlassTinted() ? Ui6Theme.glassTinted() : Ui6Tokens.glass(name);
-            c.glass(left, top, line.width(), line.height(), line.height() * 0.5F, glass);
+            float height = line.height() + (extra.under() == null ? 0.0F : UNDER_HEIGHT);
+            float radius = extra.under() == null ? line.height() * 0.5F : 14.0F;
+            c.glass(left, top, boxWidth, height, radius, glass);
         }
 
         int shadow = Ui6Color.mulAlpha(Ui6Tokens.color("hud.coords.shadow", 0x26000000), strength);
@@ -278,6 +308,16 @@ public final class Ui6Hud {
         }
 
         c.text(line.font(), line.text(), centerX, textTop, line.size(), color, Ui6Canvas.Align.CENTER);
+        if (extra.under() != null) {
+            float underTop = top + line.height() - 3.0F;
+            float underLeft = centerX - underWidth() * 0.5F;
+            if (extra.dot()) {
+                float middle = underTop + c.lineHeight(line.font(), UNDER_SIZE) * 0.5F;
+                c.roundRect(underLeft, middle - 3.5F, 7.0F, 7.0F, 3.5F, Ui6Color.mulAlpha(extra.dotColour(), textStrength));
+                underLeft += 13.0F;
+            }
+            c.text(line.font(), extra.under(), underLeft, underTop, UNDER_SIZE, Ui6Color.mulAlpha(color, 0.8F), Ui6Canvas.Align.LEFT);
+        }
         c.pop();
     }
 }

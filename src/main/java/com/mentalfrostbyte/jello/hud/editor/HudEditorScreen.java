@@ -16,6 +16,7 @@ import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.ModuleHudElement;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.elements.TextElement;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.panel.TextHud;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
@@ -245,7 +246,11 @@ public class HudEditorScreen extends Screen {
                 this.lastClicked = hit.element;
                 this.lastClickTime = now;
                 if (doubleClick && hit.element instanceof TextElement text) {
-                    this.openTextField(hit, text);
+                    if (Client.getInstance().moduleManager.getModuleByClass(TextHud.class) != null) {
+                        TextHud.openEditor();
+                    } else {
+                        this.openTextField(hit, text);
+                    }
                     return true;
                 }
                 this.dragging = hit.element;

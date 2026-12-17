@@ -80,6 +80,14 @@ public class ActiveMods extends Module {
     }
     private final ModuleHudElement hudElement = new ModuleHudElement(this, "sigma.activemods");
 
+    /** Where the list ended on screen last frame (window pixels). */
+    private int listBottom;
+
+    /** The bottom of the list when it is showing in its own place, else 0: what sits under it moves down with it. */
+    public int listBottom() {
+        return this.isEnabled() && this.hudElement.isShown() && !this.hudElement.isMoved() ? this.listBottom : 0;
+    }
+
     public ActiveMods() {
         super(ModuleCategory.GUI, "ActiveMods", "Renders active mods");
         this.registerSetting(new ModeSetting("Size", "The font size", 0, "Normal", "Small", "Tiny"));
@@ -238,6 +246,7 @@ public class ActiveMods extends Module {
                 }
                 this.hudElement.track(screenWidth - Math.round(margin + maxWidth), startY, Math.round(maxWidth),
                         Math.max(1, Math.round(listHeight)));
+                this.listBottom = startY + Math.round(listHeight);
 
                 List<ActiveModsView.Row> drawn = new ArrayList<>();
                 for (Module module : this.activeModules) {

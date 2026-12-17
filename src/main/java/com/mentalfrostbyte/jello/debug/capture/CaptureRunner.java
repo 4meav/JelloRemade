@@ -532,6 +532,10 @@ public final class CaptureRunner {
                 CombatCapture.run(mc, arg);
                 return false;
             }
+            case "pieces" -> {
+                HudPiecesCapture.run(mc, arg);
+                return false;
+            }
             case "net" -> {
                 com.mentalfrostbyte.jello.network.dev.NetworkCapture.run(mc, arg);
                 return false;

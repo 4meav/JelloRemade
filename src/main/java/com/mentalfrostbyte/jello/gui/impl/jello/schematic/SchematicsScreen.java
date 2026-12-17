@@ -88,12 +88,16 @@ public class SchematicsScreen extends JelloCardScreen {
 
         // Files.
         this.card.addToList(this.search = field(this.card, "search", 20, 62, SIDEBAR - 40, "Search"));
-        this.card.addToList(this.files = new PickList(this.card, "files", 14, 104, SIDEBAR - 20, h - 104 - 50));
+        this.card.addToList(this.files = new PickList(this.card, "files", 14, 104, SIDEBAR - 20, h - 104 - 76));
         this.files.emptyText = "No schematics yet";
         this.files.onPick = entry -> {
             this.error = null;
             this.manager.select(entry.key(), null);
         };
+        String picture = "+ From picture";
+        add(this.card, new TextButton(this.card, "picture", 30, h - 66, GuiUx.width(ResourceRegistry.JelloLightFont14, picture), 20,
+                ColorHelper.field27961, picture, ResourceRegistry.JelloLightFont14))
+                .onClick((screen, button) -> this.navigate(new MapArtScreen()));
         String folder = "Open folder";
         add(this.card, new TextButton(this.card, "folder", 30, h - 40, GuiUx.width(ResourceRegistry.JelloLightFont14, folder), 20,
                 ColorHelper.field27961, folder, ResourceRegistry.JelloLightFont14))
