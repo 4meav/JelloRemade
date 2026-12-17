@@ -1,0 +1,95 @@
+# Legit visuals build check C: the fixes (low health with the clock running, bubbles by name, ring waits for a hit mark, soft glow, UHC labels)
+mode legit
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /difficulty normal
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule advance_time false
+cmd /gamerule show_advancement_messages false
+cmd /tp @s -1649.5 63 838.5 100 4
+sleep-real 8000
+frames 30
+
+cmd /gamemode survival
+cmd /clear @s
+cmd /attribute @s minecraft:knockback_resistance base set 1
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate
+cmd /item replace entity @s hotbar.0 with minecraft:diamond_sword
+enable Low Health
+setting Low Health|Hearts label|true
+enable Crosshair
+enable Hit Markers
+enable Speech Bubbles
+clear-chat
+
+# low health at 2.5 hearts, with the clock running so it fades in
+cmd /damage @s 15
+sleep-real 400
+run 700
+frames 3
+capture vc-low-j6
+ui6 style 5
+frames 3
+capture vc-low-j5
+ui6 style 6
+cmd /effect give @s minecraft:instant_health 1 3
+sleep-real 1000
+run 1500
+
+# a hit: the ring waits while the mark shows
+cmd /summon minecraft:husk -1652.0 63 838.06 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[-80f,0f]}
+sleep-real 1500
+run 300
+combat click
+sleep-real 300
+frames 2
+capture vc-hit-j6
+run 400
+frames 2
+capture vc-hit-after-j6
+cmd /kill @e[type=minecraft:husk]
+sleep-real 1000
+run 1500
+
+# speech bubbles, two players
+fakeplayer Mossbyte -1655.0 63 839.9 -52
+fakeplayer TallowFinch -1655.7 63 835.7 -112
+clear-chat
+frames 5
+cmd /tellraw @s "<Mossbyte> 1v1 by the cherry hill?"
+sleep-real 300
+cmd /tellraw @s "[MVP+] TallowFinch: give me a sec, eating"
+sleep-real 500
+frames 3
+capture vc-speech-j6
+frames 2
+
+# UHC labels and loot glow
+cmd /fill -1665 63 829 -1647 70 848 minecraft:air
+cmd /fill -1665 62 829 -1647 62 848 minecraft:grass_block
+enable UHC Overlay
+cmd /tp @s -1649.5 63 838.5 100 22
+cmd /summon minecraft:item -1652.83 63.00 838.93 {Item:{id:"minecraft:gold_ingot",count:8},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1652.38 63.00 837.59 {Item:{id:"minecraft:golden_apple",count:3},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1653.82 63.00 836.52 {Item:{id:"minecraft:player_head",count:1,components:{custom_name:{text:"Golden Head",color:"gold",italic:false}}},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+sleep-real 1500
+run 400
+frames 3
+capture vc-uhc-j6
+disable UHC Overlay
+cmd /kill @e[type=minecraft:item]
+enable Loot Beams
+cmd /time set 12350
+cmd /tp @s -1649.5 63 838.5 100 8
+cmd /summon minecraft:item -1654.81 63.00 839.80 {Item:{id:"minecraft:diamond",count:3},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1659.03 63.00 837.84 {Item:{id:"minecraft:totem_of_undying",count:1},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+cmd /summon minecraft:item -1662.82 63.00 839.20 {Item:{id:"minecraft:golden_apple",count:2},PickupDelay:32767,Age:-32768,Motion:[0d,0d,0d]}
+sleep-real 1500
+run 400
+frames 3
+capture vc-loot-j6
+frames 2
+quit
