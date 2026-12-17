@@ -236,10 +236,90 @@ def bundledModList = [
 ]
 def bundledModsDir = layout.buildDirectory.dir('libs/mods')
 def bundledModsFiles = bundledModList.collect { addons[it.id].jar }
+// CR-VIA-2: ViaBackwards disables itself at startup when the ViaVersion Fabric loads is older than the one it names
+// (ViaBackwardsPlatform.MINIMUM_VV_VERSION; seen with ViaFabric's nested 5.13.1-SNAPSHOT and ViaBackwards 5.13.2).
+// Fabric loads the newest ViaVersion it is given: the viaversion add-on or the one ViaFabric nests. This refuses a set
+// where that is older, so updating one of the three without the others fails the build, not the player's game.
+def viaSetJars = [viafabric: addons.viafabric.jar, viaversion: addons.viaversion.jar, viabackwards: addons.viabackwards.jar]
+def verifyViaSet = tasks.register('verifyViaSet') {
+	group = 'verification'
+	description = 'Checks that the newest ViaVersion shipped is one ViaBackwards accepts (CR-VIA-2).'
+	inputs.files(viaSetJars.values())
+	doLast {
+		def modJson = { java.util.zip.ZipFile zip ->
+			new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('fabric.mod.json')), 'UTF-8')
+		}
+		// [major, minor, patch, release?]: 5.13.1-SNAPSHOT sorts before 5.13.1
+		def key = { String v ->
+			def m = v =~ /^(\d+)(?:\.(\d+))?(?:\.(\d+))?(.*)$/
+			if (!m.matches()) {
+				throw new GradleException("verifyViaSet: cannot read version '${v}'")
+			}
+			[m.group(1) as int, (m.group(2) ?: '0') as int, (m.group(3) ?: '0') as int, m.group(4).startsWith('-') ? 0 : 1]
+		}
+		def older = { String a, String b ->
+			def x = key(a), y = key(b)
+			for (int i = 0; i < x.size(); i++) {
+				if (x[i] != y[i]) {
+					return x[i] < y[i]
+				}
+			}
+			false
+		}
+		String nested = null
+		new java.util.zip.ZipFile(viaSetJars.viafabric.singleFile).withCloseable { zip ->
+			(modJson(zip).jars ?: []).each { jar ->
+				new java.util.zip.ZipInputStream(zip.getInputStream(zip.getEntry(jar.file))).withCloseable { inner ->
+					for (def e = inner.nextEntry; e != null; e = inner.nextEntry) {
+						if (e.name == 'fabric.mod.json') {
+							def meta = new groovy.json.JsonSlurper().parse(inner.readAllBytes(), 'UTF-8')
+							if (meta.id == 'viaversion') {
+								nested = meta.version
+							}
+							break
+						}
+					}
+				}
+			}
+		}
+		String shipped = new java.util.zip.ZipFile(viaSetJars.viaversion.singleFile).withCloseable { modJson(it).version }
+		String backwards = null
+		String minimum = null
+		new java.util.zip.ZipFile(viaSetJars.viabackwards.singleFile).withCloseable { zip ->
+			backwards = modJson(zip).version
+			def platform = zip.getEntry('com/viaversion/viabackwards/api/ViaBackwardsPlatform.class')
+			if (platform != null) {
+				new org.objectweb.asm.ClassReader(zip.getInputStream(platform).readAllBytes()).accept(
+						new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+							@Override
+							org.objectweb.asm.FieldVisitor visitField(int access, String name, String desc, String signature, Object value) {
+								if (name == 'MINIMUM_VV_VERSION' && value instanceof String) {
+									minimum = value
+								}
+								return null
+							}
+						}, org.objectweb.asm.ClassReader.SKIP_CODE)
+			}
+		}
+		// without the constant, ViaBackwards has always asked for its own version
+		minimum = minimum ?: backwards
+		String loaded = nested != null && older(shipped, nested) ? nested : shipped
+		if (older(loaded, minimum)) {
+			throw new GradleException("ViaBackwards ${backwards} needs ViaVersion ${minimum} or newer, but the newest one here is ${loaded} " +
+					"(the viaversion add-on is ${shipped}, ViaFabric nests ${nested ?: 'none'}). In-game it would switch itself off. " +
+					"Update the viaversion add-on (build.gradle addons, libs/<file>.sha256, addon-sources.json) to ${minimum} or newer.")
+		}
+		logger.lifecycle("verifyViaSet: ViaVersion ${loaded} loads; ViaBackwards ${backwards} needs ${minimum}")
+	}
+}
+if (project.hasProperty('withViaFabric')) {
+	tasks.matching { it.name == 'runClient' }.configureEach { dependsOn verifyViaSet }
+}
+
 def bundledMods = tasks.register('bundledMods') {
 	group = 'build'
 	description = 'Copies the unmodified bundled mod jars to build/libs/mods/ with bundled-mods.json (G1).'
-	dependsOn verifyAddonJars
+	dependsOn verifyAddonJars, verifyViaSet
 	inputs.files(bundledModsFiles)
 	inputs.property('bundledModList', bundledModList.toString())
 	outputs.dir(bundledModsDir)

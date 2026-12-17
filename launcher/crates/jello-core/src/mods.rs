@@ -20,20 +20,22 @@ pub struct BuiltinMod {
     /// Tile colour on the mock, `#rrggbb`.
     pub tile: &'static str,
     pub default_on: bool,
+    /// Its Modrinth project, where the launcher gets the row's icon before the jar is installed.
+    pub modrinth: &'static str,
 }
 
 pub const BUILTIN_MODS: [BuiltinMod; 9] = [
-    BuiltinMod { key: "sodium", name: "Sodium", description: "Draws the world much faster", tile: "#3b8b5a", default_on: true },
-    BuiltinMod { key: "lithium", name: "Lithium", description: "Faster game logic", tile: "#5aa9ff", default_on: true },
-    BuiltinMod { key: "ferritecore", name: "FerriteCore", description: "Uses less memory", tile: "#b07a4a", default_on: true },
-    BuiltinMod { key: "immediatelyfast", name: "ImmediatelyFast", description: "Faster HUD and text drawing", tile: "#d6456b", default_on: true },
-    BuiltinMod { key: "continuity", name: "Continuity", description: "Connected textures", tile: "#7ee8c6", default_on: true },
-    BuiltinMod { key: "entity_texture_features", name: "Entity Texture Features", description: "Random and glowing mob textures", tile: "#f5c542", default_on: false },
-    BuiltinMod { key: "nuit", name: "Nuit", description: "Custom skies from resource packs", tile: "#5b4bb3", default_on: true },
+    BuiltinMod { key: "sodium", name: "Sodium", description: "Draws the world much faster", tile: "#3b8b5a", default_on: true, modrinth: "AANobbMI" },
+    BuiltinMod { key: "lithium", name: "Lithium", description: "Faster game logic", tile: "#5aa9ff", default_on: true, modrinth: "gvQqBUqZ" },
+    BuiltinMod { key: "ferritecore", name: "FerriteCore", description: "Uses less memory", tile: "#b07a4a", default_on: true, modrinth: "uXXizFIs" },
+    BuiltinMod { key: "immediatelyfast", name: "ImmediatelyFast", description: "Faster HUD and text drawing", tile: "#d6456b", default_on: true, modrinth: "5ZwdcRci" },
+    BuiltinMod { key: "continuity", name: "Continuity", description: "Connected textures", tile: "#7ee8c6", default_on: true, modrinth: "1IjD5062" },
+    BuiltinMod { key: "entity_texture_features", name: "Entity Texture Features", description: "Random and glowing mob textures", tile: "#f5c542", default_on: false, modrinth: "BVzZfTc1" },
+    BuiltinMod { key: "nuit", name: "Nuit", description: "Custom skies from resource packs", tile: "#5b4bb3", default_on: true, modrinth: "YBz7DOs8" },
     // Off by default: it changes how the game talks to every server, and it was never loaded before.
-    BuiltinMod { key: "viafabricplus", name: "ViaFabricPlus", description: "Join servers on other Minecraft versions", tile: "#21618c", default_on: false },
+    BuiltinMod { key: "viafabricplus", name: "ViaFabricPlus", description: "Join servers on other Minecraft versions", tile: "#21618c", default_on: false, modrinth: "rIC2XJV4" },
     // Installs ViaVersion and ViaBackwards (older servers) with it. Never on together with ViaFabricPlus: see EXCLUSIVE_MODS.
-    BuiltinMod { key: "viafabric", name: "ViaFabric", description: "Join other versions, with ViaBackwards", tile: "#084868", default_on: false },
+    BuiltinMod { key: "viafabric", name: "ViaFabric", description: "Join other versions, with ViaBackwards", tile: "#084868", default_on: false, modrinth: "YlKdE5VK" },
 ];
 
 /// Built-in mods that refuse to load together (each one's `breaks` names the other): turning one on turns the other off.

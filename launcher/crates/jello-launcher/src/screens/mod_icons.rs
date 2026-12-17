@@ -1,10 +1,10 @@
 //! Icons for the "Built into Jello" rows. Jello ships none of them: each is the icon the mod's own jar names
-//! (`jello_core::jar_icon`) once that jar is in the profile's mods folder, else the icon of the Modrinth project
-//! the add-on list downloads the mod from, fetched once. A copy is kept in `<Jello folder>/icons/mods/<key>.png`,
+//! (`jello_core::jar_icon`) once that jar is in the profile's mods folder, else the icon of its Modrinth project
+//! (`BuiltinMod::modrinth`), fetched once. That needs no client release, so a switch the downloaded release does not
+//! list yet still gets its icon. A copy is kept in `<Jello folder>/icons/mods/<key>.png`,
 //! so an icon stays after its mod is switched off (which takes the jar away). Until one exists, the row keeps
 //! its colour tile.
 use crate::backend::Backend;
-use crate::updater::ClientRelease;
 use jello_core::{BUILTIN_MODS, ModList, Paths};
 use jello_ui::{Color, Image, Rect, Ui};
 use std::collections::{HashMap, HashSet};
@@ -58,11 +58,9 @@ impl ModIcons {
         if missing.is_empty() {
             return;
         }
-        let Some(release) = std::fs::read(paths.root().join("updates").join("client").join("release.json")).ok().and_then(|b| serde_json::from_slice::<ClientRelease>(&b).ok()) else { return };
-        for key in missing {
-            let Some(project) = release.addons.iter().flat_map(|l| &l.mods).find(|a| a.switch.as_deref() == Some(key)).and_then(|a| modrinth_project(&a.url)) else { continue };
-            self.asked.insert(key);
-            self.pending.push((key, backend.fetch(from_modrinth(project))));
+        for m in BUILTIN_MODS.iter().filter(|m| missing.contains(&m.key)) {
+            self.asked.insert(m.key);
+            self.pending.push((m.key, backend.fetch(from_modrinth(m.modrinth.to_string()))));
         }
     }
 
@@ -117,12 +115,6 @@ fn decode(bytes: &[u8]) -> Option<Vec<u8>> {
     Some(image::imageops::resize(&img, SIDE, SIDE, filter).into_raw())
 }
 
-/// "https://cdn.modrinth.com/data/AANobbMI/versions/..." -> "AANobbMI".
-fn modrinth_project(url: &str) -> Option<String> {
-    let id = url.strip_prefix(MODRINTH_CDN)?.split('/').next()?;
-    (!id.is_empty() && id.len() <= 32 && id.chars().all(|c| c.is_ascii_alphanumeric())).then(|| id.to_string())
-}
-
 /// The project's icon from Modrinth: its `icon_url`, only from Modrinth's own file host, and only if it decodes.
 async fn from_modrinth(project: String) -> Option<Vec<u8>> {
     let c = reqwest::Client::builder()
@@ -152,11 +144,32 @@ async fn from_modrinth(project: String) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
 
+    fn addon_sources() -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../release/addon-sources.json")).unwrap()).unwrap()
+    }
+
+    /// The icon comes from the same Modrinth project the release downloads the mod from.
     #[test]
-    fn modrinth_project_comes_from_the_cdn_address_only() {
-        assert_eq!(modrinth_project("https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium.jar").as_deref(), Some("AANobbMI"));
-        for bad in ["https://github.com/x/y/releases/download/a.jar", "https://cdn.modrinth.com/data//x.jar", "https://cdn.modrinth.com/data/a..b/x.jar", "http://cdn.modrinth.com/data/AANobbMI/x.jar"] {
-            assert_eq!(modrinth_project(bad), None, "{bad}");
+    fn icon_projects_match_the_add_on_sources() {
+        let sources = addon_sources();
+        for m in BUILTIN_MODS.iter() {
+            assert_eq!(sources["mods"][m.key]["modrinth"][0].as_str(), Some(m.modrinth), "{}", m.key);
+        }
+    }
+
+    /// Live: every built-in mod's icon from Modrinth, the way the Mods screen fetches it. `cargo test -p jello-launcher -- --ignored modrinth_icons_live`;
+    /// `JELLO_ICON_KEEP=<folder>` keeps them as `<key>.png` there (a Jello folder's `icons/mods`).
+    #[test]
+    #[ignore = "network: fetches from Modrinth"]
+    fn modrinth_icons_live() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let keep_in = std::env::var_os("JELLO_ICON_KEEP").map(PathBuf::from);
+        for m in BUILTIN_MODS.iter() {
+            let png = rt.block_on(from_modrinth(m.modrinth.to_string())).unwrap_or_else(|| panic!("no icon for {}", m.key));
+            assert!(decode(&png).is_some(), "{} does not decode", m.key);
+            if let Some(dir) = &keep_in {
+                keep(&dir.join(format!("{}.png", m.key)), &png);
+            }
         }
     }
 
