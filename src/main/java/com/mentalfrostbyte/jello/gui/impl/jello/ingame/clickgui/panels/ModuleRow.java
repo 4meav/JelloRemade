@@ -5,6 +5,8 @@ import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.network.ServerLocks;
+import com.mentalfrostbyte.jello.network.ServerRules;
 import com.mentalfrostbyte.jello.plugin.LoadedPlugin;
 import com.mentalfrostbyte.jello.plugin.PluginManager;
 import com.mentalfrostbyte.jello.util.client.render.FontSizeAdjust;
@@ -14,7 +16,8 @@ import org.newdawn.slick.TrueTypeFont;
 /**
  * A module's row in a ClickGUI panel. Jello 5 is the plain button: a flat blue row when the module is on. Jello 6 draws
  * an inset accent pill for a module that is on and a faint wash under the pointer. A plugin's module carries a small
- * puzzle piece after its name; hovering it names the plugin ({@link PluginBadge}).
+ * puzzle piece after its name; hovering it names the plugin ({@link PluginBadge}). In Jello Legit on a server with rules on
+ * file, a module its rules ban is faded with a lock, and one they don't mention carries an amber dot ({@link ServerRuleNote}).
  */
 final class ModuleRow extends Button {
     private final Module module;
@@ -33,13 +36,25 @@ final class ModuleRow extends Button {
         if (this.plugin != null && this.method13298()) {
             PluginBadge.hover(this.module, this.plugin, mouseX, mouseY);
         }
+        ServerRules.Verdict verdict = this.marked();
+        if (verdict != null && this.method13298()) {
+            ServerRuleNote.hover(this.module, verdict, mouseX, mouseY);
+        }
+    }
+
+    /** Jello Legit on a server with rules on file: a verdict to mark this row with, or null. */
+    private ServerRules.Verdict marked() {
+        ServerRules.Verdict verdict = ServerLocks.verdict(this.module);
+        return verdict != null && (verdict.locks() || verdict.warns() && ServerLocks.marks()) ? verdict : null;
     }
 
     @Override
     protected void drawFace(float partialTicks) {
+        ServerRules.Verdict verdict = this.marked();
         if (!GuiUx.six()) {
             super.drawFace(partialTicks);
             this.drawBadge(this.textColor.getTextColor(), partialTicks);
+            this.drawRuleMark(verdict, this.textColor.getTextColor(), partialTicks);
             return;
         }
 
@@ -56,9 +71,33 @@ final class ModuleRow extends Button {
             GuiUx.round(x, y, width, height, radius, GuiUx.alpha(GuiUx.palette().ink(), 0.07F * hover * partialTicks));
         }
         int ink = on ? 0xFFFFFFFF : GuiUx.palette().ink();
+        float fade = verdict != null && verdict.locks() ? 0.4F : 1.0F;
         GuiUx.text(this.getFont(), this.getXA() + this.method13035(), this.getYA() + this.getHeightA() / 2, this.getText(),
-                GuiUx.alpha(ink, partialTicks), FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
-        this.drawBadge(ink, partialTicks);
+                GuiUx.alpha(ink, fade * partialTicks), FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
+        this.drawBadge(ink, fade * partialTicks);
+        this.drawRuleMark(verdict, ink, partialTicks);
+    }
+
+    /** At the row's right end: a lock where the server's rules ban the module, an amber dot where they don't say. */
+    private void drawRuleMark(ServerRules.Verdict verdict, int ink, float alpha) {
+        if (verdict == null) {
+            return;
+        }
+        float cy = this.getYA() + this.getHeightA() / 2.0F;
+        float right = this.getXA() + this.getWidthA() - 16.0F;
+        float nameEnd = this.getXA() + this.method13035() + (this.getText() == null ? 0 : GuiUx.width(this.getFont(), this.getText()));
+        if (verdict.locks()) {
+            float size = Math.max(12.0F, this.getHeightA() * 0.5F);
+            // A name that runs into the lock keeps only its fade; the note on hover still says why.
+            if (nameEnd + 4.0F <= right - size) {
+                UxIcons.LOCK.draw(right - size / 2.0F, cy, size, GuiUx.alpha(ink, 0.55F * alpha));
+            }
+        } else {
+            float r = Math.max(3.0F, this.getHeightA() * 0.12F);
+            // Beside the name; in the row's left margin when the name is too long for the right end.
+            float x = nameEnd + 4.0F <= right - 2 * r ? right - 2 * r : this.getXA() + this.method13035() / 2.0F - r;
+            GuiUx.round(x, cy - r, 2 * r, 2 * r, r, GuiUx.alpha(ServerRuleNote.AMBER, alpha));
+        }
     }
 
     /** The puzzle piece after the name of a plugin's module, in the name's colour. */

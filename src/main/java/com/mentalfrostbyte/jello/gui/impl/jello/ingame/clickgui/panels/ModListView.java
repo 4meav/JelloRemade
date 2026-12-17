@@ -64,6 +64,9 @@ public class ModListView extends ScrollableContentPanel implements Class4342 {
                                 PanelGroup var8 = (PanelGroup) this.getParent();
                                 var8.method13508(var5);
                             }
+                        } else if (com.mentalfrostbyte.jello.network.ServerLocks.locked(var5)) {
+                            // Off here by the server's rules: the row's note says why; nothing to toggle.
+                            ServerRuleNote.nudge(var5);
                         } else {
                             var5.toggle();
                             ColorHelper var9x = new ColorHelper(!var5.isEnabled() ? 1895167477 : -14047489, !var5.isEnabled() ? var9 : -14042881)

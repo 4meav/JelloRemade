@@ -1,0 +1,75 @@
+# Jello Legit server rules: what Hypixel's rules lock, and that the modules come back on leaving. Run at 1920x1080, GUI
+# scale 2. "rules <address>" acts as if the player joined that server (no connection); "rules off" leaves.
+mode legit
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /tp @s 6.5 66 -7.5 -55 10
+sleep-real 6000
+run 4000
+clear-chat
+enable ActiveMods
+enable MiniMap
+enable Beacons
+enable FreeLook
+enable ToggleSprint
+enable KeyStrokes
+enable AutoGG
+enable Fullbright
+enable Coords
+run 1500
+frames 4
+capture 1_before
+# Hypixel: MiniMap, Beacons, FreeLook and ToggleSprint go off; KeyStrokes and AutoGG are not in its list (strict).
+rules mc.hypixel.net
+run 2500
+frames 4
+capture 2_joined_toast
+# Turning a locked module on is held until leaving.
+enable TargetCard
+run 6000
+frames 4
+capture 3_on_hypixel
+open clickgui
+run 2500
+frames 4
+capture 4_clickgui
+mouse 300 526
+run 1200
+frames 4
+capture 5_clickgui_note
+open none
+mouse 0 0
+run 800
+rules off
+run 1500
+frames 4
+capture 6_left
+rules play.wynncraft.com
+run 2500
+open clickgui
+run 2500
+mouse 90 466
+run 1200
+frames 4
+capture 7_wynncraft_unclear
+open none
+mouse 0 0
+run 800
+ui6 style 5
+open clickgui
+run 2500
+frames 4
+capture 8_wynncraft_j5
+open none
+rules off
+run 800
+screen multiplayer
+run 4000
+frames 4
+capture 9_multiplayer
+quit

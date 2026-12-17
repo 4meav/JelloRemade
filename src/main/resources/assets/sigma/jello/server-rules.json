@@ -1,0 +1,2206 @@
+{
+ "format": 1,
+ "revision": 1,
+ "checked": "2026-12-16",
+ "comment": "Jello Legit: which modules each server's own rules allow. Modules by class simple name. Verdicts: allowed, banned, unclear. Bump revision with every change; re-check each server every three months.",
+ "staleDays": 183,
+ "allowOnly": [
+  "Surround"
+ ],
+ "partyGroup": "G4",
+ "groups": {
+  "G1": {
+   "name": "Minimap",
+   "modules": [
+    "MiniMap"
+   ]
+  },
+  "G2": {
+   "name": "Coordinates and direction",
+   "modules": [
+    "Coords",
+    "Direction",
+    "Compass",
+    "InfoHUD",
+    "Speedometer",
+    "DayCounter"
+   ]
+  },
+  "G3": {
+   "name": "Waypoints and trails",
+   "modules": [
+    "Beacons",
+    "Breadcrumbs",
+    "Timeline"
+   ]
+  },
+  "G4": {
+   "name": "Party positions (Orbit)",
+   "modules": []
+  },
+  "G5": {
+   "name": "Fullbright",
+   "modules": [
+    "Fullbright"
+   ]
+  },
+  "G6": {
+   "name": "Zoom and FOV",
+   "modules": [
+    "Zoom",
+    "CustomFOV"
+   ]
+  },
+  "G7": {
+   "name": "Free look and look behind",
+   "modules": [
+    "FreeLook",
+    "Snaplook",
+    "RearView",
+    "AfkCamera",
+    "AutoPerspective"
+   ]
+  },
+  "G8": {
+   "name": "Toggle sprint and sneak",
+   "modules": [
+    "ToggleSprint",
+    "ToggleSneak"
+   ]
+  },
+  "G9": {
+   "name": "PvP info HUDs",
+   "modules": [
+    "CPSCounter",
+    "KeyStrokes",
+    "MouseStrokes",
+    "ReachDisplay",
+    "ComboCounter",
+    "PvpInfo",
+    "TargetCard",
+    "DamageNumbers",
+    "MaceHud"
+   ]
+  },
+  "G10": {
+   "name": "Hitboxes and debug views",
+   "modules": [
+    "Hitbox",
+    "ChunkBorders",
+    "SpawnProofing",
+    "BlockSelection"
+   ]
+  },
+  "G11": {
+   "name": "Animations and visuals",
+   "modules": [
+    "OldHitting",
+    "HitColor",
+    "ParticleChanger",
+    "FlatItems",
+    "ItemPhysics",
+    "ItemCustomizer",
+    "ShinyPots",
+    "GlintColorizer",
+    "ClearGlass",
+    "MotionBlur",
+    "ColorSaturation",
+    "Crosshair",
+    "DespawnFlash",
+    "MobSize"
+   ]
+  },
+  "G12": {
+   "name": "Overlays, fog, weather, time",
+   "modules": [
+    "NoHurtCam",
+    "LowFire",
+    "OverlaysTweaks",
+    "FogCustomizer",
+    "Weather",
+    "TimeChanger",
+    "MinimalBobbing",
+    "Ambience",
+    "EntityToggles"
+   ]
+  },
+  "G13": {
+   "name": "Inventory and container helpers",
+   "modules": [
+    "InventoryPreview",
+    "ShulkerInfo",
+    "ItemHighlight",
+    "ContainerSearch",
+    "ChestContents",
+    "InventorySearch",
+    "ScrollableTooltips",
+    "LockSlots",
+    "AntiBreakingTools",
+    "MiniInventory",
+    "LookInfo",
+    "BlockInfo",
+    "ArmorStatus",
+    "PotionStatus",
+    "ItemCounter",
+    "Cooldowns",
+    "Saturation",
+    "DurabilityHalo"
+   ]
+  },
+  "G14": {
+   "name": "Automatic chat and commands",
+   "modules": [
+    "AutoGG",
+    "AutoTip",
+    "AutoFriend",
+    "Quickplay",
+    "AutoBoop"
+   ]
+  },
+  "G15": {
+   "name": "Auto reconnect",
+   "modules": [
+    "AutoReconnect"
+   ]
+  },
+  "G16": {
+   "name": "Server-specific overlays",
+   "modules": [
+    "BedwarsHud",
+    "LevelHead",
+    "TeamView",
+    "TntCountdown"
+   ]
+  },
+  "G17": {
+   "name": "Cosmetics and HUD restyles",
+   "modules": [
+    "ActiveMods",
+    "BrainFreeze",
+    "MusicParticles",
+    "ServerInfoHUD",
+    "TabGUI",
+    "ScoreboardRestyle",
+    "TitlesRestyle",
+    "HitSounds",
+    "Cape",
+    "Streaming",
+    "NameProtect",
+    "DVDSimulator",
+    "Blur",
+    "BetterTab",
+    "BossBarStack",
+    "DiscordPresence",
+    "Fps",
+    "Ping",
+    "Memory",
+    "Clock",
+    "ServerAddress",
+    "Playtime",
+    "Stopwatch",
+    "PackDisplay",
+    "ScoreboardTweaks",
+    "BossBarTweaks",
+    "TitlesTweaks",
+    "NameTagTweaks",
+    "BetterSounds",
+    "ChatTweaks",
+    "ToggleChat",
+    "SmartDisconnect",
+    "UnfocusedFPS",
+    "BorderlessFullscreen",
+    "ShieldSounds"
+   ]
+  },
+  "G18": {
+   "name": "Replay recording",
+   "modules": [
+    "Replay"
+   ]
+  },
+  "G19": {
+   "name": "Combat automation",
+   "modules": [
+    "Surround"
+   ]
+  },
+  "G20": {
+   "name": "Block highlights",
+   "modules": [
+    "OreOutlines"
+   ]
+  }
+ },
+ "servers": [
+  {
+   "id": "hypixel",
+   "name": "Hypixel",
+   "hosts": [
+    "hypixel.net",
+    "hypixel.io"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://support.hypixel.net/hc/en-us/articles/6472550754962",
+     "title": "Allowed Modifications (official; read in a browser, the page says updated 3 years ago)"
+    },
+    {
+     "url": "https://support.hypixel.net/hc/en-us/articles/4427624493330",
+     "title": "Server Rules (official; 403 to automated fetch)"
+    }
+   ],
+   "policy": "Allowlist of mod categories; anything that fits none is assumed disallowed; any automation of gameplay is banned.",
+   "default": "banned",
+   "wholeClient": "It needs every mod in a client to be allowed. Jello mode ships in this jar.",
+   "rules": {
+    "G1": {
+     "v": "banned",
+     "why": "Minimaps are named as not allowed"
+    },
+    "G2": {
+     "v": "allowed",
+     "why": "Cosmetic HUD with information you already have"
+    },
+    "G3": {
+     "v": "banned",
+     "why": "Fits no allowed category, so disallowed by default"
+    },
+    "G4": {
+     "v": "banned",
+     "why": "Minimaps and player distance are named as not allowed"
+    },
+    "G5": {
+     "v": "allowed",
+     "why": "Brightness and gamma is an allowed category"
+    },
+    "G6": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not named)"
+    },
+    "G7": {
+     "v": "banned",
+     "why": "Aesthetic mods must not change your perspective"
+    },
+    "G8": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (auto-sprint is banned; toggle sneak is not named)"
+    },
+    "G9": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (your own input counters are not named)"
+    },
+    "G10": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (only vanilla F3+B is named)"
+    },
+    "G11": {
+     "v": "allowed",
+     "why": "Aesthetic mods and 1.7 animations are allowed"
+    },
+    "G12": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not named; some removal can raise visibility)"
+    },
+    "G13": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (only armour and effect status is named)"
+    },
+    "G14": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (chat automation is not named; gameplay automation is banned)"
+    },
+    "G15": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not named)"
+    },
+    "G16": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not named)"
+    },
+    "G17": {
+     "v": "allowed",
+     "why": "Aesthetic and cosmetic HUD categories"
+    },
+    "G18": {
+     "v": "allowed",
+     "why": "Gameplay recorders (Replay Mod) are allowed"
+    },
+    "G20": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods; highlighting ores is not a listed category"
+    }
+   },
+   "modules": {
+    "ToggleSprint": {
+     "v": "banned",
+     "why": "“Auto-sprint” is named as banned automation"
+    },
+    "Speedometer": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (speed is information vanilla does not show)"
+    },
+    "ReachDisplay": {
+     "v": "banned",
+     "why": "Player distance and range is named as not allowed"
+    },
+    "TargetCard": {
+     "v": "banned",
+     "why": "Other players' health and armour indicators are named as not allowed"
+    },
+    "Hitbox": {
+     "v": "allowed",
+     "why": "F3+B hitboxes are named as allowed"
+    },
+    "Weather": {
+     "v": "allowed",
+     "why": "Look and feel only"
+    },
+    "TimeChanger": {
+     "v": "allowed",
+     "why": "Look and feel only"
+    },
+    "MinimalBobbing": {
+     "v": "allowed",
+     "why": "Look and feel only"
+    },
+    "NoHurtCam": {
+     "v": "allowed",
+     "why": "Look and feel only"
+    },
+    "ArmorStatus": {
+     "v": "allowed",
+     "why": "Armor Status is a named example"
+    },
+    "PotionStatus": {
+     "v": "allowed",
+     "why": "Effect Status is a named example"
+    },
+    "TeamView": {
+     "v": "banned",
+     "why": "Teammates through walls fits no allowed category"
+    }
+   },
+   "notes": [
+    "Cheat or hack clients are excluded from the allowed clients; Hypixel may judge Jello as a whole (see open questions).",
+    "All mods are at your own risk; replays are not accepted as report evidence."
+   ]
+  },
+  {
+   "id": "mccisland",
+   "name": "MCC Island",
+   "hosts": [
+    "mccisland.net"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://mcchampionship.com/help/mods",
+     "title": "Approved Mods (official; read in a browser, last updated 27 Aug 2026)"
+    }
+   ],
+   "policy": "Allowlist of mod categories (UI mods only if listed); anything else is assumed not allowed; no automation.",
+   "default": "banned",
+   "rules": {
+    "G1": {
+     "v": "banned",
+     "why": "Minimaps are named as disallowed"
+    },
+    "G2": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (uI mods are allowed only if listed; these are not)"
+    },
+    "G3": {
+     "v": "banned",
+     "why": "Fits no allowed category"
+    },
+    "G4": {
+     "v": "banned",
+     "why": "Minimaps; fits no allowed category"
+    },
+    "G5": {
+     "v": "allowed",
+     "why": "Gamma and brightness are allowed"
+    },
+    "G6": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not named)"
+    },
+    "G7": {
+     "v": "banned",
+     "why": "Mods that alter your point of view and Better F5 are disallowed"
+    },
+    "G8": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not named; auto-movement is banned)"
+    },
+    "G9": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not listed)"
+    },
+    "G10": {
+     "v": "allowed",
+     "why": "Vanilla F3 tools are allowed"
+    },
+    "G11": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (mixed: see each module)"
+    },
+    "G12": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (mixed: see each module)"
+    },
+    "G13": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (only your own inventory, armour and effects are named)"
+    },
+    "G14": {
+     "v": "banned",
+     "why": "Mods that automate a player's action are not allowed"
+    },
+    "G15": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not named)"
+    },
+    "G16": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (mixed: see each module)"
+    },
+    "G17": {
+     "v": "allowed",
+     "why": "Look and feel without changing how the game is played"
+    },
+    "G18": {
+     "v": "allowed",
+     "why": "Gameplay recorders are allowed"
+    },
+    "G20": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods; highlighting ores is not a listed category"
+    }
+   },
+   "modules": {
+    "SpawnProofing": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not a vanilla F3 view)"
+    },
+    "BlockSelection": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not named)"
+    },
+    "OldHitting": {
+     "v": "allowed",
+     "why": "Cosmetic animations are allowed"
+    },
+    "MotionBlur": {
+     "v": "allowed",
+     "why": "Look and feel only"
+    },
+    "ColorSaturation": {
+     "v": "allowed",
+     "why": "Look and feel only"
+    },
+    "GlintColorizer": {
+     "v": "allowed",
+     "why": "Look and feel only"
+    },
+    "ShinyPots": {
+     "v": "allowed",
+     "why": "Look and feel only"
+    },
+    "HitColor": {
+     "v": "allowed",
+     "why": "Look and feel only"
+    },
+    "Crosshair": {
+     "v": "allowed",
+     "why": "Look and feel only"
+    },
+    "ParticleChanger": {
+     "v": "banned",
+     "why": "Making particles more visible is named as not allowed"
+    },
+    "FlatItems": {
+     "v": "banned",
+     "why": "Altering models beyond vanilla is not allowed"
+    },
+    "ItemPhysics": {
+     "v": "banned",
+     "why": "Altering models beyond vanilla is not allowed"
+    },
+    "TimeChanger": {
+     "v": "allowed",
+     "why": "Changing the time of day is named as allowed"
+    },
+    "LowFire": {
+     "v": "allowed",
+     "why": "A smaller fire texture is named as allowed"
+    },
+    "ArmorStatus": {
+     "v": "allowed",
+     "why": "Your own armour and effects"
+    },
+    "PotionStatus": {
+     "v": "allowed",
+     "why": "Your own armour and effects"
+    },
+    "Saturation": {
+     "v": "allowed",
+     "why": "Saturation is named"
+    },
+    "MiniInventory": {
+     "v": "allowed",
+     "why": "Your own inventory"
+    },
+    "ItemCounter": {
+     "v": "allowed",
+     "why": "Your own inventory"
+    },
+    "InventoryPreview": {
+     "v": "allowed",
+     "why": "Your own inventory"
+    },
+    "DurabilityHalo": {
+     "v": "allowed",
+     "why": "Your own armour"
+    },
+    "TargetCard": {
+     "v": "banned",
+     "why": "Health indicator mods and other players' statuses are disallowed"
+    },
+    "TntCountdown": {
+     "v": "banned",
+     "why": "A TNT timer is named as disallowed"
+    },
+    "LevelHead": {
+     "v": "banned",
+     "why": "In-game statistics viewers are disallowed"
+    },
+    "NameTagTweaks": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (red or brightened name tags are not allowed)"
+    }
+   },
+   "notes": [
+    "Ships an official Lunar modpack; replays may not be used for an advantage in hubs and persistent games."
+   ]
+  },
+  {
+   "id": "wynncraft",
+   "name": "Wynncraft",
+   "hosts": [
+    "wynncraft.com"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://forums.wynncraft.com/threads/game-forum-rules.111874/",
+     "title": "Game & Forum Rules with moderators' clarifications (official; fetched)"
+    }
+   ],
+   "policy": "Mods with no gameplay advantage are allowed; minimaps and waypoints are allowed; player radar only for friends, party or guild.",
+   "default": "unclear",
+   "rules": {
+    "G1": {
+     "v": "allowed",
+     "why": "Minimaps are allowed (no caves, entities or chests)"
+    },
+    "G2": {
+     "v": "allowed",
+     "why": "No advantage; vanilla F3 information"
+    },
+    "G3": {
+     "v": "allowed",
+     "why": "Waypoints are allowed"
+    },
+    "G4": {
+     "v": "unclear",
+     "why": "Player radar only for in-game friends, party or guild"
+    },
+    "G5": {
+     "v": "unclear",
+     "why": "Not named; removing blindness or darkness is banned"
+    },
+    "G6": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G7": {
+     "v": "unclear",
+     "why": "Limited camera displacement allowed; big changes are not"
+    },
+    "G8": {
+     "v": "allowed",
+     "why": "No advantage; vanilla has toggles"
+    },
+    "G9": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G10": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G11": {
+     "v": "allowed",
+     "why": "No gameplay advantage"
+    },
+    "G12": {
+     "v": "unclear",
+     "why": "Blindness and darkness removal is banned"
+    },
+    "G13": {
+     "v": "unclear",
+     "why": "Inventory HUDs allowed; the rest not named"
+    },
+    "G14": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G15": {
+     "v": "unclear",
+     "why": "AFK benefits are banned"
+    },
+    "G16": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G17": {
+     "v": "allowed",
+     "why": "No gameplay advantage"
+    },
+    "G18": {
+     "v": "allowed",
+     "why": "Replay Mod is on the allowed list"
+    }
+   },
+   "modules": {
+    "MiniInventory": {
+     "v": "allowed",
+     "why": "Inventory HUDs are allowed"
+    },
+    "InventoryPreview": {
+     "v": "allowed",
+     "why": "Inventory HUDs are allowed"
+    }
+   },
+   "notes": [
+    "Not a whitelist: moderators decide edge cases. Wynntils is not mentioned."
+   ]
+  },
+  {
+   "id": "cubecraft",
+   "name": "CubeCraft",
+   "hosts": [
+    "cubecraft.net",
+    "cubecraftgames.com"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://www.cubecraft.net/threads/allowed-mods-and-clients.228596/",
+     "title": "Allowed Mods and Clients (official staff list; read in a browser, updated 30 Nov 2026)"
+    },
+    {
+     "url": "https://help.cubecraft.net/en/article/cubecraft-rules-1403lij/",
+     "title": "CubeCraft Rules (official; fetched)"
+    }
+   ],
+   "policy": "A staff list of allowed and banned mods; similar mods are generally allowed, unlisted ones at your own risk.",
+   "default": "unclear",
+   "wholeClient": "It bans clients with cheat modules, even unused. Jello mode ships in this jar.",
+   "rules": {
+    "G1": {
+     "v": "allowed",
+     "why": "Minimaps without players are allowed"
+    },
+    "G2": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G3": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G4": {
+     "v": "banned",
+     "why": "Minimaps with players are banned"
+    },
+    "G5": {
+     "v": "allowed",
+     "why": "Gamma and brightness mods are listed"
+    },
+    "G6": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G7": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G8": {
+     "v": "allowed",
+     "why": "Toggle sprint and toggle sneak are listed"
+    },
+    "G9": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G10": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G11": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G12": {
+     "v": "unclear",
+     "why": "Not listed; anti-blindness mods are banned"
+    },
+    "G13": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G14": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G15": {
+     "v": "unclear",
+     "why": "Not listed (auto-respawn is)"
+    },
+    "G16": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G17": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G18": {
+     "v": "allowed",
+     "why": "Replay mod is listed"
+    }
+   },
+   "modules": {
+    "Coords": {
+     "v": "allowed",
+     "why": "Coordinate HUDs are listed"
+    },
+    "Direction": {
+     "v": "allowed",
+     "why": "Direction HUD is listed"
+    },
+    "Beacons": {
+     "v": "allowed",
+     "why": "Waypoints are listed"
+    },
+    "Zoom": {
+     "v": "allowed",
+     "why": "WI Zoom is listed"
+    },
+    "FreeLook": {
+     "v": "allowed",
+     "why": "Freelook mod is listed"
+    },
+    "Snaplook": {
+     "v": "allowed",
+     "why": "Perspective mods are listed"
+    },
+    "KeyStrokes": {
+     "v": "allowed",
+     "why": "Keystrokes is listed"
+    },
+    "TargetCard": {
+     "v": "allowed",
+     "why": "Health and damage indicators are listed"
+    },
+    "ItemPhysics": {
+     "v": "allowed",
+     "why": "ItemPhysics is listed"
+    },
+    "ParticleChanger": {
+     "v": "allowed",
+     "why": "MoreParticles is listed"
+    },
+    "OldHitting": {
+     "v": "allowed",
+     "why": "1.7 animations are listed"
+    },
+    "Crosshair": {
+     "v": "allowed",
+     "why": "Custom crosshairs are listed"
+    },
+    "ArmorStatus": {
+     "v": "allowed",
+     "why": "Armor Status HUD is listed"
+    },
+    "PotionStatus": {
+     "v": "allowed",
+     "why": "Effect Status is listed"
+    },
+    "AutoGG": {
+     "v": "allowed",
+     "why": "AutoGG is listed (mind the spam rule)"
+    },
+    "Cape": {
+     "v": "allowed",
+     "why": "Cape mods are listed"
+    }
+   },
+   "notes": [
+    "Bans “clients with cheat modules, even if you don't use them”: this may cover Jello as a whole (see open questions)."
+   ]
+  },
+  {
+   "id": "minemen",
+   "name": "Minemen Club",
+   "hosts": [
+    "minemen.club"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://minemen.club/rules",
+     "title": "Server Rules (official; read in a browser)"
+    }
+   ],
+   "policy": "Only a general ban on cheats or programs for an unfair advantage; no mod list.",
+   "default": "unclear",
+   "rules": {
+    "G1": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G2": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G3": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G4": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G5": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G6": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G7": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G8": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G9": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G10": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G11": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G12": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G13": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G14": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G15": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G16": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G17": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    },
+    "G18": {
+     "v": "unclear",
+     "why": "Only the general unfair-advantage rule"
+    }
+   },
+   "modules": {},
+   "notes": []
+  },
+  {
+   "id": "pvplegacy",
+   "name": "PvP Legacy",
+   "hosts": [
+    "pvplegacy.net"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://pvplegacy.net/mods",
+     "title": "Mod Policy (official; fetched)"
+    }
+   ],
+   "policy": "Mods with no combat advantage are allowed; visual mods unless they reveal players, ores or easter eggs; nothing that acts for you.",
+   "default": "unclear",
+   "rules": {
+    "G1": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G2": {
+     "v": "allowed",
+     "why": "No combat advantage"
+    },
+    "G3": {
+     "v": "allowed",
+     "why": "No combat advantage; your own points"
+    },
+    "G4": {
+     "v": "banned",
+     "why": "Reveals other players' locations"
+    },
+    "G5": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G6": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G7": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G8": {
+     "v": "unclear",
+     "why": "Not named; mods acting for you are banned"
+    },
+    "G9": {
+     "v": "unclear",
+     "why": "Combat information not named"
+    },
+    "G10": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G11": {
+     "v": "allowed",
+     "why": "Visual mods that reveal nothing"
+    },
+    "G12": {
+     "v": "allowed",
+     "why": "Visual mods that reveal nothing"
+    },
+    "G13": {
+     "v": "allowed",
+     "why": "Visual item aids are allowed"
+    },
+    "G14": {
+     "v": "banned",
+     "why": "Mods that perform actions on your behalf"
+    },
+    "G15": {
+     "v": "banned",
+     "why": "Mods that perform actions on your behalf"
+    },
+    "G16": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G17": {
+     "v": "allowed",
+     "why": "No combat advantage"
+    },
+    "G18": {
+     "v": "allowed",
+     "why": "No combat advantage"
+    }
+   },
+   "modules": {
+    "CPSCounter": {
+     "v": "allowed",
+     "why": "Your own input only"
+    },
+    "KeyStrokes": {
+     "v": "allowed",
+     "why": "Your own input only"
+    },
+    "MouseStrokes": {
+     "v": "allowed",
+     "why": "Your own input only"
+    },
+    "OldHitting": {
+     "v": "unclear",
+     "why": "The animation mod Punchy! is banned by name"
+    },
+    "LockSlots": {
+     "v": "unclear",
+     "why": "A non-visual item aid"
+    },
+    "Quickplay": {
+     "v": "unclear",
+     "why": "You press the key yourself"
+    },
+    "TeamView": {
+     "v": "banned",
+     "why": "Seeing entities behind walls is banned"
+    }
+   },
+   "notes": [
+    "Multi-version mods (ViaFabric) are banned by name."
+   ]
+  },
+  {
+   "id": "blocksmc",
+   "name": "BlocksMC",
+   "hosts": [
+    "blocksmc.com"
+   ],
+   "checked": "2026-12-16",
+   "status": "unchecked",
+   "sources": [
+    {
+     "url": "https://blocksmc.com/rules",
+     "title": "Server Rules (official; 403 and a Cloudflare check, read from search results only)"
+    }
+   ],
+   "policy": "Advantage mods banned; performance, aesthetic, armour/effect status and brightness mods allowed.",
+   "default": "unclear",
+   "notes": [
+    "Every verdict is from the search engine's copy of the official page: re-read it in a browser."
+   ]
+  },
+  {
+   "id": "2b2t",
+   "name": "2b2t",
+   "hosts": [
+    "2b2t.org"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://www.2b2t.org/mods/",
+     "title": "Modifications (official; fetched)"
+    },
+    {
+     "url": "https://www.2b2t.org/terms/",
+     "title": "Terms (official; fetched)"
+    }
+   ],
+   "policy": "Anarchy: cheats and modifications are allowed; the Terms ban automated chat messages.",
+   "default": "unclear",
+   "rules": {
+    "G1": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G2": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G3": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G4": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G5": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G6": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G7": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G8": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G9": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G10": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G11": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G12": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G13": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G14": {
+     "v": "unclear",
+     "why": "Mixed: see each module"
+    },
+    "G15": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G16": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G17": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G18": {
+     "v": "allowed",
+     "why": "Cheats and modifications are allowed"
+    },
+    "G19": {
+     "v": "allowed",
+     "why": "Anarchy: no rules on clients or mods"
+    },
+    "G20": {
+     "v": "allowed",
+     "why": "Anarchy: no rules on clients or mods"
+    }
+   },
+   "modules": {
+    "AutoGG": {
+     "v": "banned",
+     "why": "The Terms ban automated chat messages"
+    },
+    "AutoTip": {
+     "v": "unclear",
+     "why": "Hypixel only"
+    },
+    "AutoFriend": {
+     "v": "unclear",
+     "why": "Not covered"
+    },
+    "Quickplay": {
+     "v": "unclear",
+     "why": "Commands are not covered"
+    }
+   },
+   "notes": [
+    "The server hides other players' health and equipment, so TargetCard shows little."
+   ]
+  },
+  {
+   "id": "mineplex",
+   "name": "Mineplex",
+   "hosts": [
+    "mineplex.com"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://www.mineplex.com/rules/",
+     "title": "Rules: Client Offenses and Generally Permitted Modifications (official; fetched)"
+    }
+   ],
+   "policy": "Mods that are cosmetic, improve performance or passively provide information are generally permitted, unless unfair.",
+   "default": "unclear",
+   "rules": {
+    "G1": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G2": {
+     "v": "allowed",
+     "why": "Passively provides information you already have"
+    },
+    "G3": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G4": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G5": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G6": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G7": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G8": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G9": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G10": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G11": {
+     "v": "allowed",
+     "why": "Purely cosmetic"
+    },
+    "G12": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G13": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G14": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G15": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G16": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    },
+    "G17": {
+     "v": "allowed",
+     "why": "Purely cosmetic"
+    },
+    "G18": {
+     "v": "unclear",
+     "why": "Not named; unfair-advantage test"
+    }
+   },
+   "modules": {
+    "CPSCounter": {
+     "v": "allowed",
+     "why": "Passive display of your own input"
+    },
+    "KeyStrokes": {
+     "v": "allowed",
+     "why": "Passive display of your own input"
+    },
+    "MouseStrokes": {
+     "v": "allowed",
+     "why": "Passive display of your own input"
+    },
+    "ComboCounter": {
+     "v": "allowed",
+     "why": "Passive display of your own hits"
+    },
+    "ArmorStatus": {
+     "v": "allowed",
+     "why": "Passive display of your own state"
+    },
+    "PotionStatus": {
+     "v": "allowed",
+     "why": "Passive display of your own state"
+    },
+    "ItemCounter": {
+     "v": "allowed",
+     "why": "Passive display of your own state"
+    },
+    "Cooldowns": {
+     "v": "allowed",
+     "why": "Passive display of your own state"
+    },
+    "Saturation": {
+     "v": "allowed",
+     "why": "Passive display of your own state"
+    },
+    "InventoryPreview": {
+     "v": "allowed",
+     "why": "Passive display of your own state"
+    }
+   },
+   "notes": [
+    "Even “allowed” sits under “generally”; Mineplex may disallow any mod."
+   ]
+  },
+  {
+   "id": "timolia",
+   "name": "Timolia",
+   "hosts": [
+    "timolia.de"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://howto.timolia.de/en/rules/mods/",
+     "title": "Allowed/Forbidden Mods (official; fetched, updated 11 Oct 2026)"
+    },
+    {
+     "url": "https://howto.timolia.de/en/rules/games/",
+     "title": "Rules - Games §2 (official; fetched)"
+    }
+   ],
+   "policy": "Aesthetic mods and own-stats HUDs allowed; minimaps, radar, ESP, damage indicators, hitbox highlights and macros banned.",
+   "default": "unclear",
+   "rules": {
+    "G1": {
+     "v": "banned",
+     "why": "All minimaps are banned"
+    },
+    "G2": {
+     "v": "allowed",
+     "why": "Own-stats HUDs, coordinates named"
+    },
+    "G3": {
+     "v": "unclear",
+     "why": "Not covered"
+    },
+    "G4": {
+     "v": "banned",
+     "why": "Radar and minimaps showing players are banned"
+    },
+    "G5": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G6": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G7": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G8": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G9": {
+     "v": "unclear",
+     "why": "Mixed: see each module"
+    },
+    "G10": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G11": {
+     "v": "allowed",
+     "why": "Visual and cosmetic changes"
+    },
+    "G12": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G13": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G14": {
+     "v": "banned",
+     "why": "Macros and automation are banned"
+    },
+    "G15": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G16": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G17": {
+     "v": "allowed",
+     "why": "Cosmetics and own-stats HUDs"
+    },
+    "G18": {
+     "v": "unclear",
+     "why": "Not named"
+    }
+   },
+   "modules": {
+    "CPSCounter": {
+     "v": "allowed",
+     "why": "CPS is a named HUD"
+    },
+    "TargetCard": {
+     "v": "banned",
+     "why": "Damage indicators are banned"
+    },
+    "Hitbox": {
+     "v": "banned",
+     "why": "Highlighting player hitboxes is banned"
+    },
+    "Crosshair": {
+     "v": "allowed",
+     "why": "Custom crosshairs are named"
+    },
+    "ClearGlass": {
+     "v": "unclear",
+     "why": "Transparent packs are banned"
+    },
+    "ArmorStatus": {
+     "v": "allowed",
+     "why": "Named HUD"
+    },
+    "PotionStatus": {
+     "v": "allowed",
+     "why": "Named HUD"
+    },
+    "Saturation": {
+     "v": "allowed",
+     "why": "Named HUD"
+    },
+    "TeamView": {
+     "v": "banned",
+     "why": "ESP: players through walls"
+    },
+    "AutoFriend": {
+     "v": "unclear",
+     "why": "Not gameplay"
+    }
+   },
+   "notes": [
+    "When in doubt, ask Support or play vanilla."
+   ]
+  },
+  {
+   "id": "pika",
+   "name": "Pika Network",
+   "hosts": [
+    "pika-network.net"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://support.pika-network.net/articles/modifications",
+     "title": "Allowed and Disallowed Modifications (official; fetched, no date)"
+    },
+    {
+     "url": "https://pika-network.net/rules",
+     "title": "Rules (official; fetched)"
+    }
+   ],
+   "policy": "Anything without an unfair advantage is allowed, in named categories; unlisted automations are generally not allowed.",
+   "default": "unclear",
+   "rules": {
+    "G1": {
+     "v": "unclear",
+     "why": "Minimaps may show nothing but blocks; terrain-only is implied, not stated"
+    },
+    "G2": {
+     "v": "allowed",
+     "why": "Coordinates and Direction HUD are named"
+    },
+    "G3": {
+     "v": "unclear",
+     "why": "Not mentioned"
+    },
+    "G4": {
+     "v": "banned",
+     "why": "A minimap that shows players is banned"
+    },
+    "G5": {
+     "v": "allowed",
+     "why": "Brightness mods are allowed"
+    },
+    "G6": {
+     "v": "unclear",
+     "why": "Not mentioned"
+    },
+    "G7": {
+     "v": "unclear",
+     "why": "Not mentioned"
+    },
+    "G8": {
+     "v": "allowed",
+     "why": "Toggle Sprint and Toggle Sneak are named"
+    },
+    "G9": {
+     "v": "allowed",
+     "why": "Cosmetic display HUDs, including other players' health, are allowed"
+    },
+    "G10": {
+     "v": "unclear",
+     "why": "Not mentioned"
+    },
+    "G11": {
+     "v": "allowed",
+     "why": "Aesthetic mods are allowed"
+    },
+    "G12": {
+     "v": "unclear",
+     "why": "Not named; some removal can raise visibility"
+    },
+    "G13": {
+     "v": "unclear",
+     "why": "Only status HUDs are named"
+    },
+    "G14": {
+     "v": "unclear",
+     "why": "Mixed: see each module"
+    },
+    "G15": {
+     "v": "banned",
+     "why": "Automations not listed are generally not allowed"
+    },
+    "G16": {
+     "v": "unclear",
+     "why": "Not mentioned"
+    },
+    "G17": {
+     "v": "allowed",
+     "why": "Aesthetic and cosmetic display mods are allowed"
+    },
+    "G18": {
+     "v": "allowed",
+     "why": "Replay Mod is named"
+    }
+   },
+   "modules": {
+    "FreeLook": {
+     "v": "allowed",
+     "why": "Free Look Mod is named"
+    },
+    "ClearGlass": {
+     "v": "unclear",
+     "why": "Changing block transparency is excluded"
+    },
+    "TimeChanger": {
+     "v": "allowed",
+     "why": "Appearance only"
+    },
+    "Weather": {
+     "v": "allowed",
+     "why": "Appearance only"
+    },
+    "MinimalBobbing": {
+     "v": "allowed",
+     "why": "Appearance only"
+    },
+    "ArmorStatus": {
+     "v": "allowed",
+     "why": "Armor Status HUD is named"
+    },
+    "PotionStatus": {
+     "v": "allowed",
+     "why": "Status Effect HUD is named"
+    },
+    "ItemCounter": {
+     "v": "allowed",
+     "why": "Cosmetic display"
+    },
+    "Saturation": {
+     "v": "allowed",
+     "why": "Cosmetic display"
+    },
+    "Cooldowns": {
+     "v": "allowed",
+     "why": "Cosmetic display"
+    },
+    "AutoGG": {
+     "v": "allowed",
+     "why": "Chat macros that send messages are allowed"
+    },
+    "Quickplay": {
+     "v": "allowed",
+     "why": "Key-press command macros are allowed"
+    },
+    "AutoTip": {
+     "v": "unclear",
+     "why": "Hypixel only"
+    },
+    "AutoFriend": {
+     "v": "unclear",
+     "why": "Not covered"
+    }
+   },
+   "notes": [
+    "Banned features stay banned inside approved clients; replay footage is not accepted in reports."
+   ]
+  },
+  {
+   "id": "jartex",
+   "name": "Jartex Network",
+   "hosts": [
+    "jartexnetwork.com"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://jartexnetwork.com/rules",
+     "title": "Rules with the Mods tab (official; fetched, list read from the page's data)"
+    },
+    {
+     "url": "https://jartexnetwork.com/threads/rules-explained",
+     "title": "Rules explained (official forum; 403)"
+    }
+   ],
+   "policy": "A per-mod allow/deny list (about 80 entries); anything giving a notable advantage is blacklisted, macros included.",
+   "default": "unclear",
+   "rules": {
+    "G1": {
+     "v": "allowed",
+     "why": "Xaero's Minimap is allowed terrain-only"
+    },
+    "G2": {
+     "v": "allowed",
+     "why": "Batty's Coordinates and DirectionHUD are allowed"
+    },
+    "G3": {
+     "v": "unclear",
+     "why": "Not mentioned"
+    },
+    "G4": {
+     "v": "banned",
+     "why": "Minimaps must not include entities; tracers are banned"
+    },
+    "G5": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G6": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G7": {
+     "v": "allowed",
+     "why": "FreeLook and Rearview mods are allowed"
+    },
+    "G8": {
+     "v": "allowed",
+     "why": "ToggleSneak and BetterSprint are allowed"
+    },
+    "G9": {
+     "v": "unclear",
+     "why": "Not named"
+    },
+    "G10": {
+     "v": "unclear",
+     "why": "Not mentioned"
+    },
+    "G11": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G12": {
+     "v": "unclear",
+     "why": "Not mentioned"
+    },
+    "G13": {
+     "v": "unclear",
+     "why": "Not listed"
+    },
+    "G14": {
+     "v": "unclear",
+     "why": "Mixed: see each module"
+    },
+    "G15": {
+     "v": "unclear",
+     "why": "Not named; AutoJoin is banned"
+    },
+    "G16": {
+     "v": "unclear",
+     "why": "Not mentioned"
+    },
+    "G17": {
+     "v": "unclear",
+     "why": "No general cosmetic clause"
+    },
+    "G18": {
+     "v": "allowed",
+     "why": "Replay Mod is allowed"
+    }
+   },
+   "modules": {
+    "TargetCard": {
+     "v": "allowed",
+     "why": "Damage Indicators are allowed"
+    },
+    "OldHitting": {
+     "v": "allowed",
+     "why": "1.7 animations are allowed"
+    },
+    "Crosshair": {
+     "v": "allowed",
+     "why": "Custom Crosshair Mod is allowed"
+    },
+    "ArmorStatus": {
+     "v": "allowed",
+     "why": "ArmorStatusHUD is allowed"
+    },
+    "PotionStatus": {
+     "v": "allowed",
+     "why": "StatusEffectHUD is allowed"
+    },
+    "ShulkerInfo": {
+     "v": "allowed",
+     "why": "Shulker Tooltips is allowed"
+    },
+    "Quickplay": {
+     "v": "banned",
+     "why": "Macro mods and AutoJoin are banned"
+    }
+   },
+   "notes": [
+    "The list contradicts itself on Schematica printers in Survival."
+   ]
+  },
+  {
+   "id": "manacube",
+   "name": "ManaCube",
+   "hosts": [
+    "manacube.com"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://wiki.manacube.com/in-game/allowed-mods",
+     "title": "Allowed/Illegal Mods (official wiki; fetched, no date)"
+    }
+   ],
+   "policy": "Listed cosmetic, PvP-support and utility mods allowed; mods that show extra information players can't normally see are illegal.",
+   "default": "unclear",
+   "rules": {
+    "G1": {
+     "v": "allowed",
+     "why": "Minimaps are allowed without showing players"
+    },
+    "G2": {
+     "v": "allowed",
+     "why": "Coordinates and Direction HUD are listed"
+    },
+    "G3": {
+     "v": "allowed",
+     "why": "Waypoints and Breadcrumbs are listed"
+    },
+    "G4": {
+     "v": "banned",
+     "why": "Minimaps can't show players; extra-information mods are illegal"
+    },
+    "G5": {
+     "v": "allowed",
+     "why": "Fullbright is listed"
+    },
+    "G6": {
+     "v": "unclear",
+     "why": "Mixed: see each module"
+    },
+    "G7": {
+     "v": "unclear",
+     "why": "Not mentioned"
+    },
+    "G8": {
+     "v": "allowed",
+     "why": "Toggle Sprint/Sneak is listed"
+    },
+    "G9": {
+     "v": "unclear",
+     "why": "Mixed: see each module"
+    },
+    "G10": {
+     "v": "unclear",
+     "why": "Mixed: see each module"
+    },
+    "G11": {
+     "v": "allowed",
+     "why": "Cosmetic mods are allowed"
+    },
+    "G12": {
+     "v": "unclear",
+     "why": "Mixed: see each module"
+    },
+    "G13": {
+     "v": "unclear",
+     "why": "Only status HUDs are named"
+    },
+    "G14": {
+     "v": "unclear",
+     "why": "Mixed: see each module"
+    },
+    "G15": {
+     "v": "allowed",
+     "why": "Auto-reconnect is named as allowed"
+    },
+    "G16": {
+     "v": "unclear",
+     "why": "Not covered"
+    },
+    "G17": {
+     "v": "allowed",
+     "why": "Cosmetic mods and FPS or ping displays are allowed"
+    },
+    "G18": {
+     "v": "allowed",
+     "why": "Replay Mod is listed"
+    }
+   },
+   "modules": {
+    "Zoom": {
+     "v": "allowed",
+     "why": "OptiFine's zoom is named"
+    },
+    "CPSCounter": {
+     "v": "allowed",
+     "why": "CPS Mod is listed"
+    },
+    "KeyStrokes": {
+     "v": "allowed",
+     "why": "Keystrokes is listed"
+    },
+    "ReachDisplay": {
+     "v": "allowed",
+     "why": "Reach Display is listed"
+    },
+    "BlockSelection": {
+     "v": "allowed",
+     "why": "Block Overlay is listed"
+    },
+    "TimeChanger": {
+     "v": "allowed",
+     "why": "Time Changer is listed"
+    },
+    "FogCustomizer": {
+     "v": "allowed",
+     "why": "Removing fog is named"
+    },
+    "ArmorStatus": {
+     "v": "allowed",
+     "why": "Armor Status is listed"
+    },
+    "PotionStatus": {
+     "v": "allowed",
+     "why": "Status Effect HUD is listed"
+    },
+    "AutoGG": {
+     "v": "allowed",
+     "why": "Chat macros are allowed (not while AFK)"
+    },
+    "Quickplay": {
+     "v": "allowed",
+     "why": "Server switchers are allowed"
+    },
+    "TeamView": {
+     "v": "banned",
+     "why": "Teammates through walls is extra information"
+    }
+   },
+   "notes": [
+    "All mods are at your own risk; rules may differ per realm."
+   ]
+  },
+  {
+   "id": "complex",
+   "name": "Complex Gaming",
+   "hosts": [
+    "mc-complex.com"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://www.mc-complex.com/forums/vanilla/threads/%E2%AD%90-allowed-game-modifications.9/",
+     "title": "Allowed Game Modifications (official forum; fetched)"
+    },
+    {
+     "url": "https://www.mc-complex.com/forums/vanilla/threads/%E2%AD%90-complex-vanilla-network-rules.8/",
+     "title": "Network Rules (official; fetched)"
+    }
+   ],
+   "policy": "Listed categories only; anything unlisted is illegal unless staff approve it; any macro is banned.",
+   "default": "banned",
+   "rules": {
+    "G1": {
+     "v": "allowed",
+     "why": "Minimaps must show terrain only"
+    },
+    "G2": {
+     "v": "allowed",
+     "why": "HUD mods are allowed"
+    },
+    "G3": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not listed)"
+    },
+    "G4": {
+     "v": "banned",
+     "why": "Minimaps can't show players; through-wall name tags are banned"
+    },
+    "G5": {
+     "v": "allowed",
+     "why": "Fullbright is named"
+    },
+    "G6": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not listed)"
+    },
+    "G7": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not listed; Free Cam is banned)"
+    },
+    "G8": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not listed)"
+    },
+    "G9": {
+     "v": "allowed",
+     "why": "HUD mods are allowed"
+    },
+    "G10": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (mixed: see each module)"
+    },
+    "G11": {
+     "v": "allowed",
+     "why": "Aesthetic mods are allowed"
+    },
+    "G12": {
+     "v": "allowed",
+     "why": "Visual tweaks such as low fire are allowed"
+    },
+    "G13": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (mixed: see each module)"
+    },
+    "G14": {
+     "v": "banned",
+     "why": "Any form of macro is punished"
+    },
+    "G15": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (not listed)"
+    },
+    "G16": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (no minigames)"
+    },
+    "G17": {
+     "v": "allowed",
+     "why": "Aesthetic and HUD mods are allowed"
+    },
+    "G18": {
+     "v": "allowed",
+     "why": "Replay Mod is named"
+    },
+    "G20": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods; highlighting ores is not a listed category"
+    }
+   },
+   "modules": {
+    "TargetCard": {
+     "v": "banned",
+     "why": "Not in its list of allowed mods (seeing an enemy's items is banned; health bars are allowed)"
+    },
+    "Hitbox": {
+     "v": "allowed",
+     "why": "Vanilla F3+B is fine"
+    },
+    "ArmorStatus": {
+     "v": "allowed",
+     "why": "Armour and effect HUDs are allowed"
+    },
+    "PotionStatus": {
+     "v": "allowed",
+     "why": "Armour and effect HUDs are allowed"
+    },
+    "LockSlots": {
+     "v": "allowed",
+     "why": "Sorting within the normal GUI is allowed"
+    },
+    "TeamView": {
+     "v": "banned",
+     "why": "Through-wall markers are banned"
+    }
+   },
+   "notes": [
+    "The brief's complexmc.net does not resolve; the network is mc-complex.com (hub.mc-complex.com)."
+   ]
+  },
+  {
+   "id": "purpleprison",
+   "name": "Purple Prison",
+   "hosts": [
+    "purpleprison.net"
+   ],
+   "checked": "2026-12-16",
+   "status": "unchecked",
+   "sources": [
+    {
+     "url": "https://purpleprison.co/rules/",
+     "title": "Rules (official site; fetched)"
+    }
+   ],
+   "policy": "Only “play fair”: no cheating or hacked clients; no mod list on the site.",
+   "default": "unclear",
+   "notes": [
+    "Details may be in its Discord rules, which need a sign-in and were not read."
+   ]
+  },
+  {
+   "id": "minehut",
+   "name": "Minehut",
+   "hosts": [
+    "minehut.com",
+    "minehut.gg"
+   ],
+   "checked": "2026-12-16",
+   "status": "checked",
+   "sources": [
+    {
+     "url": "https://support.minehut.com/hc/en-us/articles/27075816947731-Minehut-Rules",
+     "title": "Minehut Rules (official; updated 16 Oct 2026, read through its help-centre API)"
+    }
+   ],
+   "policy": "Host network: no mod list; cheats banned in its SMP, events and minigames; player servers set their own rules.",
+   "default": "unclear",
+   "rules": {
+    "G1": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G2": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G3": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G4": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G5": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G6": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G7": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G8": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G9": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G10": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G11": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G12": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G13": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G14": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G15": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G16": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G17": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    },
+    "G18": {
+     "v": "unclear",
+     "why": "No mod list; player servers decide"
+    }
+   },
+   "modules": {},
+   "notes": [
+    "/join keeps you on mc.minehut.com, so the client cannot tell the lobby from a player server."
+   ]
+  },
+  {
+   "id": "gommehd",
+   "name": "GommeHD",
+   "hosts": [
+    "gommehd.net"
+   ],
+   "checked": "2026-12-16",
+   "status": "unchecked",
+   "sources": [],
+   "policy": "Its rules on client mods were not read.",
+   "notes": []
+  },
+  {
+   "id": "hoplite",
+   "name": "Hoplite",
+   "hosts": [
+    "hoplite.gg"
+   ],
+   "checked": "2026-12-16",
+   "status": "unchecked",
+   "sources": [],
+   "policy": "Its rules on client mods were not read.",
+   "notes": []
+  },
+  {
+   "id": "lifesteal",
+   "name": "Lifesteal SMP",
+   "hosts": [
+    "lifestealsmp.com"
+   ],
+   "checked": "2026-12-16",
+   "status": "unchecked",
+   "sources": [],
+   "policy": "Its rules on client mods were not read.",
+   "notes": []
+  }
+ ]
+}

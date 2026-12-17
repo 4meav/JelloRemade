@@ -11,6 +11,7 @@ import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.module.settings.impl.SubOptionSetting2;
+import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -134,6 +135,7 @@ public class Module {
 
         this.enabled = false;
         this.allowed = true;
+        ServerLocks.release(this);
 
         for (Setting setting : this.settingMap.values()) {
             setting.resetToDefault();
@@ -180,6 +182,11 @@ public class Module {
      */
     public JsonObject initialize(JsonObject config) throws JsonParseException {
         boolean enabled = readBoolean(config, "enabled", false) && !this.isInDevelopment();
+        ServerLocks.release(this);
+        if (enabled && ServerLocks.hold(this)) {
+            // Jello Legit on a server whose rules ban it: off while here, kept as on for the profile.
+            enabled = false;
+        }
         this.allowed = readBoolean(config, "allowed", true);
 
         JsonElement optionsElement = config.get("options");
@@ -220,7 +227,7 @@ public class Module {
 
     public JsonObject buildUpModuleData(JsonObject obj) {
         obj.addProperty("name", this.getName());
-        obj.addProperty("enabled", this.enabled);
+        obj.addProperty("enabled", this.enabled || ServerLocks.wanted(this));
         obj.addProperty("allowed", this.isAllowed());
         JsonArray jsonArray = new JsonArray();
 
@@ -355,7 +362,7 @@ public class Module {
      * Enables or disables with callbacks and bus registration, but without the toggle sound.
      */
     public void setState(boolean enabled) {
-        if (enabled && this.isInDevelopment()) {
+        if (enabled && this.isInDevelopment() || this.heldByServer(enabled)) {
             return;
         }
 
@@ -374,7 +381,7 @@ public class Module {
      * Sets the flag and bus registration only; no callbacks, no sound.
      */
     public void setEnabledBasic(boolean enabled) {
-        if (enabled && this.isInDevelopment()) {
+        if (enabled && this.isInDevelopment() || this.heldByServer(enabled)) {
             return;
         }
 
@@ -390,7 +397,7 @@ public class Module {
      * Enables or disables with bus registration, the toggle sound and {@link #onEnable()}/{@link #onDisable()}.
      */
     public void setEnabled(boolean newEnabled) {
-        if (newEnabled && this.isInDevelopment()) {
+        if (newEnabled && this.isInDevelopment() || this.heldByServer(newEnabled)) {
             return;
         }
 
@@ -431,6 +438,18 @@ public class Module {
         } else if (client.clientMode == ClientMode.CLASSIC && mc != null) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.STONE_BUTTON_CLICK_ON, enabled ? 0.7F : 0.6F));
         }
+    }
+
+    /**
+     * Jello Legit on a server whose rules ban this module ({@link ServerLocks}): turning it on is held (it comes on as you
+     * leave); turning it off means it stays off after leaving too.
+     */
+    private boolean heldByServer(boolean enabled) {
+        if (!enabled) {
+            ServerLocks.release(this);
+            return false;
+        }
+        return ServerLocks.hold(this);
     }
 
     public void toggle() {
