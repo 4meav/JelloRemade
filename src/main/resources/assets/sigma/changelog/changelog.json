@@ -16,7 +16,7 @@
    "title": [
     "A new look."
    ],
-   "text": "Jello's menus, screens and HUD are redrawn on a brand new engine, with soft glass, smooth motion and sharper text. Prefer the classic look? It is one switch away.",
+   "text": "Jello's menus and screens are redrawn on a brand new engine, with soft glass, smooth motion and sharper text. The HUD and Click GUI keep the Jello 5 look you know. Prefer the classic look everywhere? It is one switch away.",
    "chips": [
     "Jello 6 look",
     "Jello 5 look",
@@ -210,7 +210,7 @@
  "new": [
   {
    "title": "A new look",
-   "text": "Jello's menus, screens and HUD are redrawn on a new engine. Pick the Jello 6 look or the classic Jello 5 look. Same features, same keys."
+   "text": "Jello's menus and screens are redrawn on a new engine. Pick the Jello 6 look or the classic Jello 5 look; the HUD and Click GUI keep the Jello 5 look in both. Same features, same keys."
   },
   {
    "title": "Jello Atlas, MiniMap 2 and compass",
@@ -233,18 +233,26 @@
    "text": "A short first-start tour to pick your look and set things up. Skip it any time."
   },
   {
+   "title": "Join other Minecraft versions",
+   "text": "Switch on ViaFabricPlus or ViaFabric in the launcher, then pick a version in the Jello Portal on Jello Multiplayer, or set one for a single server. Jello Legit warns before you join a server that bans them."
+  },
+  {
    "title": "The new Jello Launcher",
    "text": "A small native app: sign in with Microsoft, press Play. It handles Java, Fabric and the game, with profiles, mods, skins and screenshots."
   }
  ],
  "improved": [
   {
-   "title": "The HUD on the new engine",
-   "text": "Tab menu, module list, keystrokes, CPS, info boxes, notifications, status pill and the HUD editor are redrawn in both looks, in their usual places."
+   "title": "The Jello 5 HUD",
+   "text": "The HUD, Click GUI, music player and spectrum keep the Jello 5 look in Jello and Jello Legit, whichever look you pick."
   },
   {
-   "title": "More boxes redrawn",
-   "text": "Armor, inventory, info lines, target card, PvP and combat boxes, scoreboard and the music player."
+   "title": "Compass markers",
+   "text": "Waypoints and party members show on the compass, with how far away they are."
+  },
+  {
+   "title": "Legit modules stay in Legit",
+   "text": "29 HUD modules made for strict servers, like CPS, FPS, Ping and Armor Status, are in Jello Legit only, so the Jello module list is shorter."
   },
   {
    "title": "Toasts and notifications",
@@ -252,7 +260,7 @@
   },
   {
    "title": "A lighter download",
-   "text": "Built-in extras now ship as separate files, so the Jello jar shrank from 27 MB to 19 MB."
+   "text": "Built-in extras and libraries now ship as separate files, so the Jello jar shrank from 27 MB to about 20 MB."
   },
   {
    "title": "Auto GUI scale",
@@ -279,6 +287,10 @@
   {
    "title": "Resource packs",
    "text": "They are no longer dropped when the game reloads resources."
+  },
+  {
+   "title": "Disconnect screen",
+   "text": "Every button on it now matches Jello's look, not just Reconnect."
   }
  ],
  "older": [
