@@ -87,19 +87,38 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let cap = Rect::new(252.0, btn.bottom() + if network && sz.y < 720.0 { 8.0 } else { 20.0 }, sz.x - 252.0, 17.0);
     let profile = l.selected_profile().name.clone();
     let running = l.play.as_ref().is_some_and(|p| p.running());
+    // a newer Jello client goes in at Play (board R3)
+    let installed = l.installed_client();
+    let waiting = l.updates.client_waiting(installed.as_deref()).map(|r| r.version.clone());
+    let addons_from = l.updates.target.as_ref().and_then(|r| r.addons.as_ref()).map(|a| {
+        let mut hosts: Vec<&str> = Vec::new();
+        for m in &a.mods {
+            let h = if m.url.starts_with("https://cdn.modrinth.com/") { "Modrinth" } else { "GitHub" };
+            if !hosts.contains(&h) {
+                hosts.push(h);
+            }
+        }
+        hosts.join(", ")
+    });
     let xf = ui.rise(28.0, 0.35, 0.7, Ease::OUT);
     ui.with_xf(xf, |ui| {
         // text-shadow: 0 1px 6px rgba(0,0,0,.25), approximated with a soft dark copy
-        let s = if let Some((_, phase)) = &client {
+        let s = if let Some((v, phase)) = &client {
             if *phase == ClientPhase::WaitingForGame {
                 "Jello never changes files while Minecraft is open. The update waits and starts when you close the game.".to_string()
             } else {
-                "Updating happens before the game starts. Close this window and it stops safely.".to_string()
+                // board R4: the jar from Jello's releases, then the add-ons from their own sites
+                match addons_from.as_deref() {
+                    Some(h) if !h.is_empty() => format!("{}, then add-ons from their own sites ({h})", crate::screens::updates::client(v)),
+                    _ => format!("{} from Jello's releases on GitHub", crate::screens::updates::client(v)),
+                }
             }
         } else if safe_run {
             "Plugins stay off until you close the game. Next time you press Play they start as usual.".to_string()
         } else if running {
             format!("{profile} profile · Minecraft is running")
+        } else if let Some(v) = &waiting {
+            format!("{profile} profile · {} goes in when you press Play", crate::screens::updates::client(v))
         } else if network && let Some(p) = &l.net.state.party {
             let version = l.selected_profile().version.clone();
             match &p.server {
@@ -343,8 +362,8 @@ fn updating_button(l: &Launcher, ui: &mut Ui, r: Rect, version: &str, phase: &Cl
     }
     let label = match phase {
         ClientPhase::Planning => "Checking Jello's files".to_string(),
-        ClientPhase::Swapping => format!("Installing Jello {}", crate::updater::short(version)),
-        _ => format!("Updating Jello to {} · {:.0}%", crate::updater::short(version), (frac * 100.0).floor()),
+        ClientPhase::Swapping => format!("Installing {}", crate::screens::updates::client(version)),
+        _ => format!("Updating Jello client · {:.0}%", (frac * 100.0).floor()),
     };
     let tw = ui.measure(&label, &ts).ceil();
     let x0 = r.x + (r.w - tw - 26.0) * 0.5;

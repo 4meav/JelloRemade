@@ -1,12 +1,14 @@
-//! Updates: the left card follows the update (`autoupdate-Check`, `-Available`, `-Downloading`, `-UpToDate`, the
-//! three cards of `-Problems`); the right card is "Minecraft closed unexpectedly" after a crash, else Versions.
-//! Reached from the bell, the pill while it checks or downloads, and Settings.
+//! Updates (boards R1, R2): the left card has a row for each release stream, the launcher and the Jello client,
+//! each with its own version, state and action, then what's new; the right card is "Minecraft closed
+//! unexpectedly" after a crash, else Versions. Reached from the bell, the pill while it checks or downloads, and
+//! Settings.
 use crate::launcher::{Launcher, Screen};
 use crate::shell::{self, Wall};
 use crate::timefmt;
-use crate::updater::{self, Fail, Phase, Release, UpdateError};
-use jello_core::{ModList, RunRecord, UpdateChannel};
+use crate::updater::{self, ClientPhase, Fail, Phase, Release, UpdateError};
+use jello_core::{RunRecord, UpdateChannel};
 use jello_ui::style::{self, BoxStyle};
+use jello_ui::widgets;
 use jello_ui::{Align, Color, Icon, Id, Rect, TextStyle, Ui};
 
 const WHITE: Color = Color::WHITE;
@@ -20,30 +22,37 @@ pub struct UpdatesUi {
     /// The newest run of the selected profile when it crashed.
     pub crash: Option<RunRecord>,
     copied: Option<f32>,
+    /// What's new shows the client's notes (0) or the launcher's (1); `None` until the switch is used.
+    pub notes_tab: Option<usize>,
 }
 
 impl UpdatesUi {
     pub fn new() -> Self {
-        UpdatesUi { crash: None, copied: None }
+        UpdatesUi { crash: None, copied: None, notes_tab: None }
     }
 }
 
-/// Opening the screen: look up the crash and the client's version.
+/// Opening the screen: look up the crash, and read the client's version again.
 pub fn enter(l: &mut Launcher) {
     let pid = l.profiles.selected().id.clone();
     l.updates_ui.crash = l.runlogs.list(&pid).into_iter().next().filter(|r| r.crashed);
     l.updates_ui.copied = None;
-    let profile = l.profiles.selected().clone();
-    l.updates.client_version = ModList::load(&l.paths, &profile).ok().and_then(|m| m.user.into_iter().find(|u| matches!(u.id.as_deref(), Some("sigma" | "jello"))).and_then(|u| u.version));
+    l.updates_ui.notes_tab = None;
+    l.updates.installed = None;
 }
 
 pub fn channel_name(c: UpdateChannel) -> &'static str {
     if c == UpdateChannel::Beta { "Beta" } else { "Stable" }
 }
 
-/// "Jello 6.0".
-pub fn jello(v: &str) -> String {
-    format!("Jello {}", updater::short(v))
+/// "Launcher 6.0 beta 2".
+pub fn launcher(v: &str) -> String {
+    format!("Launcher {}", updater::short(v))
+}
+
+/// "Jello client 6.0 beta 2".
+pub fn client(v: &str) -> String {
+    format!("Jello client {}", updater::short(v))
 }
 
 /// The tile icon and colours for a note, by what it is about.
@@ -221,17 +230,6 @@ pub fn note_rows(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, notes: &[upd
     y
 }
 
-enum Left {
-    None,
-    Check,
-    Download(Release),
-    Later,
-    Cancel,
-    Restart,
-    Details,
-    Dismiss,
-}
-
 fn last_checked_line(l: &Launcher) -> String {
     let now = timefmt::now_ms();
     match l.settings.updates.last_checked {
@@ -241,190 +239,296 @@ fn last_checked_line(l: &Launcher) -> String {
     }
 }
 
-/// The left card's content. Returns its height (including padding) and what was clicked.
-fn left(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, dry: bool) -> (f32, Left) {
+enum Left {
+    None,
+    Check,
+    Download(Release),
+    Cancel,
+    Restart,
+    Details,
+    Notes(usize),
+}
+
+/// How a row's state line reads: done, on its way, needs a look, or nothing to say.
+#[derive(Clone, Copy, PartialEq)]
+enum Tone {
+    Green,
+    Blue,
+    Amber,
+    Grey,
+}
+
+fn tone(t: Tone) -> Color {
+    match t {
+        Tone::Green => Color::hex(0x8fe3b0),
+        Tone::Blue => Color::hex(0xa9d2ff),
+        Tone::Amber => Color::hex(0xffd27a),
+        Tone::Grey => Color::white(0.72),
+    }
+}
+
+/// One release stream on the Updates card: the launcher or the Jello client.
+struct Stream<'a> {
+    icon: &'a Icon,
+    tile: (u32, u32),
+    name: &'static str,
+    sub: String,
+    state: String,
+    tone: Tone,
+    /// A download in this row: (done, total) bytes.
+    bar: Option<(u64, u64)>,
+    button: Option<(&'static str, bool)>,
+}
+
+/// Draws a stream row at `y`; returns its height and whether its button was clicked.
+fn stream_row(ui: &mut Ui, c: &Col, y: f32, s: &Stream, id: &str) -> (f32, bool) {
+    let bw = s.button.map_or(0.0, |(label, _)| btn_w(ui, label, false) + 14.0);
+    let tx = c.x + 36.0 + 16.0;
+    let tw = c.w - 36.0 - 16.0 - bw;
+    let h = if s.bar.is_some() { 78.0 } else { 64.0 };
+    let mut clicked = false;
+    if !c.dry {
+        let tile = Rect::new(c.x, y + 3.0, 36.0, 36.0);
+        ui.rect(tile, &BoxStyle::gradient(135.0, Color::hex(s.tile.0), Color::hex(s.tile.1)).radius(10.0).border(1.0, Color::white(0.32)));
+        ui.icon(s.icon, tile, 18.0, WHITE);
+        ui.text(Rect::new(tx, y, tw, 22.0), s.name, &TextStyle::new(16.5, WHITE).weight(600).ellipsis());
+        ui.text(Rect::new(tx, y + 22.0, tw, 19.0), &s.sub, &TextStyle::new(13.5, Color::white(0.86)).ellipsis());
+        ui.text(Rect::new(tx, y + 42.0, tw, 19.0), &s.state, &TextStyle::new(13.5, tone(s.tone)).weight(600).ellipsis());
+        if let Some((done, total)) = s.bar {
+            progress_bar(ui, Rect::new(tx, y + 68.0, tw, 6.0), Some(if total > 0 { done as f32 / total as f32 } else { 0.0 }));
+        }
+        if let Some((label, primary)) = s.button {
+            let w = bw - 14.0;
+            clicked = btn(ui, Id::new(id), Rect::new(c.x + c.w - w, y + (h - 38.0) * 0.5 - 4.0, w, 38.0), None, label, primary);
+        }
+    }
+    (h, clicked)
+}
+
+fn divider(ui: &mut Ui, c: &Col, y: f32) {
+    if !c.dry {
+        ui.rect(Rect::new(c.x, y, c.w, 1.0), &BoxStyle::solid(Color::white(0.16)));
+    }
+}
+
+/// "6.0 beta 1 → 6.0 beta 2".
+fn arrow(from: &str, to: &str) -> String {
+    format!("{} → {}", updater::short(from), updater::short(to))
+}
+
+fn time_left(l: &Launcher) -> String {
+    l.updates.seconds_left().map_or("Downloading".to_string(), |s| match s as u64 {
+        0..=9 => "Downloading · a few seconds left".to_string(),
+        10..=59 => format!("Downloading · about {} seconds left", ((s / 10.0).round() as u64 * 10).max(10)),
+        n => format!("Downloading · about {} minutes left", n.div_ceil(60)),
+    })
+}
+
+/// The launcher's row, and what its button does; plus a sentence for a problem.
+fn launcher_stream<'a>(l: &'a Launcher) -> (Stream<'a>, Left, Option<String>) {
+    let cur = l.updates.current.clone();
+    let mut s = Stream { icon: &l.icons.app, tile: (0x6aa8ff, 0x3f7be6), name: "Jello Launcher", sub: updater::short(&cur), state: String::new(), tone: Tone::Grey, bar: None, button: None };
+    let mut act = Left::None;
+    let mut problem = None;
+    match &l.updates.phase {
+        Phase::Idle => s.state = last_checked_line(l),
+        Phase::UpToDate => (s.state, s.tone) = ("Up to date".into(), Tone::Green),
+        Phase::Checking { manual } => (s.state, s.tone) = (if *manual { "Checking for updates" } else { "Checking for updates (the daily check)" }.into(), Tone::Blue),
+        Phase::Available(rel) => {
+            s.sub = format!("{} · {}", arrow(&cur, &rel.version), mb(rel.size()));
+            (s.state, s.tone) = ("Available".into(), Tone::Blue);
+            s.button = Some(("Download", true));
+            act = Left::Download(rel.clone());
+        }
+        Phase::Downloading { release, launcher, .. } => {
+            s.sub = format!("{} · {} of {} MB", arrow(&cur, &release.version), mb_n(launcher.0), mb_n(launcher.1));
+            (s.state, s.tone) = (time_left(l), Tone::Blue);
+            s.bar = Some(*launcher);
+            s.button = Some(("Cancel", false));
+            act = Left::Cancel;
+        }
+        Phase::Ready { release, .. } | Phase::Installing { release, .. } => {
+            s.sub = format!("{} · {}", arrow(&cur, &release.version), mb(release.size()));
+            (s.state, s.tone) = ("Ready: restart to finish".into(), Tone::Green);
+            s.button = Some(("Restart", true));
+            act = Left::Restart;
+        }
+        Phase::Failed(Fail::Check(e)) => {
+            let what = if *e == UpdateError::Offline { "you're offline" } else { "GitHub didn't answer" };
+            (s.state, s.tone) = (format!("Couldn't check: {what}"), Tone::Amber);
+            problem = Some(format!("{} Nothing was changed.", e.message()));
+        }
+        Phase::Failed(Fail::Download { error, release }) => {
+            s.sub = format!("{} · {}", arrow(&cur, &release.version), mb(release.size()));
+            let st = if error.is_bad_file() { "The download didn't check out" } else { "The download stopped" };
+            (s.state, s.tone) = (st.into(), Tone::Amber);
+            s.button = Some(("Download again", true));
+            act = Left::Download(release.clone());
+            problem = Some(format!("{} You are still on launcher {} and everything works as before.", error.message(), updater::short(&cur)));
+        }
+        Phase::Failed(Fail::RolledBack { version }) => {
+            (s.state, s.tone) = (format!("{} didn't start, so Jello went back", updater::short(version)), Tone::Amber);
+            s.button = Some(("Details", false));
+            act = Left::Details;
+            problem = Some(format!(
+                "The new launcher could not open, so Jello put launcher {} back. The Jello client, saves, settings and accounts were not touched. Jello won't retry this version until you press Check now.",
+                updater::short(&cur)
+            ));
+        }
+    }
+    (s, act, problem)
+}
+
+/// The Jello client's row for the selected profile.
+fn client_stream<'a>(l: &'a Launcher, installed: Option<&str>) -> Stream<'a> {
+    let u = &l.updates;
+    let mc = u.target.as_ref().map_or_else(|| l.selected_profile().version.clone(), |r| r.manifest.minecraft.clone());
+    let mut s = Stream { icon: &l.icons.cube, tile: (0xa48cff, 0x7a5be6), name: "Jello client", sub: format!("Minecraft {mc}"), state: String::new(), tone: Tone::Grey, bar: None, button: None };
+    let from = |to: &str| match installed {
+        Some(i) => arrow(i, to),
+        None => updater::short(to),
+    };
+    if let Some(job) = &u.client {
+        s.sub = format!("{} · Minecraft {mc}", from(&job.version));
+        s.tone = Tone::Blue;
+        s.state = match &job.phase {
+            ClientPhase::Planning => "Checking Jello's files".into(),
+            ClientPhase::Downloading { done, total } => {
+                s.bar = Some((*done, *total));
+                format!("Updating · {:.0}%", if *total > 0 { (*done as f32 / *total as f32 * 100.0).floor() } else { 0.0 })
+            }
+            ClientPhase::WaitingForGame => "Waits until you close the game".into(),
+            ClientPhase::Swapping => "Putting it in place".into(),
+        };
+    } else if let Some(r) = u.client_waiting(installed) {
+        let size: u64 = r.files().iter().map(|f| f.size).sum();
+        s.sub = format!("{} · {} · Minecraft {mc}", from(&r.version), mb(size));
+        match &u.prefetch {
+            Some((v, done, total)) if *v == r.version => {
+                (s.state, s.tone) = (format!("Downloading · {} of {} MB", mb_n(*done), mb_n(*total)), Tone::Blue);
+                s.bar = Some((*done, *total));
+            }
+            _ if u.prefetched.as_ref() == Some(&r.version) => (s.state, s.tone) = ("Downloaded: goes in when you press Play".into(), Tone::Green),
+            _ => (s.state, s.tone) = ("Goes in when you press Play".into(), Tone::Blue),
+        }
+    } else if let (None, Some((v, _))) = (installed, &u.client_needs) {
+        s.sub = format!("{} · Minecraft {mc}", updater::short(v));
+        (s.state, s.tone) = ("Waits for the launcher update".into(), Tone::Amber);
+    } else if let Some(i) = installed {
+        s.sub = format!("You have {} · Minecraft {mc}", updater::short(i));
+        let st = if u.client_needs.is_some() { "Up to date for this launcher" } else { "Up to date" };
+        (s.state, s.tone) = (st.into(), Tone::Green);
+    } else {
+        s.state = if u.looked() { "No client release on this channel yet".into() } else { "Jello looks for it when you press Play".into() };
+    }
+    s
+}
+
+/// The left card: the two release streams, what's new, and Check now. Returns its height and what was clicked.
+/// `shown`: at most this many notes under What's new (fewer when the window is short).
+#[allow(clippy::too_many_arguments)]
+fn left(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, installed: Option<&str>, shown: usize, dry: bool) -> (f32, Left) {
     let mut c = Col { x: x + PAD_X, w: w - 2.0 * PAD_X, y: y + PAD_Y, dry };
     let right = x + w - PAD_X;
     let mut act = Left::None;
-    let phase = l.updates.phase.clone();
-    let channel = channel_name(l.settings.updates.channel);
-    let current = jello(&l.updates.current);
-    let ic = &l.icons;
-    match &phase {
-        Phase::Checking { manual } => {
-            c.eyebrow(ui, "CHECKING");
-            c.h1(ui, "Looking for a new Jello");
-            c.body(ui, if *manual { "Nothing is downloaded yet and you can keep using the launcher." } else { "This is the quiet check Jello makes once a day. Nothing is downloaded yet and you can keep using the launcher." });
-            c.y += 6.0;
-            if !c.dry {
-                progress_bar(ui, Rect::new(c.x, c.y, c.w, 8.0), None);
-            }
-            c.y += 8.0 + 12.0;
-            let src = if l.updates.source.is_demo() { "Sample data: nothing is asked" } else { "Asking github.com, the Jello releases page" };
-            c.small(ui, src);
-            c.y += 18.0;
-            if btn_row(ui, right, c.y, "upcancel", &[(None, "Cancel", false)], dry).is_some() {
-                act = Left::Cancel;
-            }
-            c.y += 38.0;
+    let channel = channel_name(l.settings.updates.channel).to_uppercase();
+    c.eyebrow(ui, &format!("UPDATES · {channel} CHANNEL"));
+
+    let (ls, lact, problem) = launcher_stream(l);
+    let (h, hit) = stream_row(ui, &c, c.y, &ls, "up.launcher");
+    if hit {
+        act = lact;
+    }
+    c.y += h + 10.0;
+    if let Some(p) = &problem {
+        c.note_box(ui, &[p]);
+    }
+    divider(ui, &c, c.y);
+    c.y += 16.0;
+    let cs = client_stream(l, installed);
+    let (h, _) = stream_row(ui, &c, c.y, &cs, "up.client");
+    c.y += h + 10.0;
+
+    // a newer client waits for a newer launcher
+    if let Some((v, need)) = &l.updates.client_needs {
+        let keep = installed.or(l.updates.target.as_ref().map(|r| r.version.as_str()));
+        let head = format!("Jello client {} needs launcher {}.", updater::short(v), updater::short(need));
+        let body = match keep {
+            Some(k) => format!("Update the launcher and the new client comes with the next Play. Until then you keep {}, which works as before.", updater::short(k)),
+            None => "Update the launcher and the new client comes with the next Play.".to_string(),
+        };
+        let hs = TextStyle::new(13.5, WHITE).weight(700).wrap().top().line(20.0);
+        let bs = TextStyle::new(13.5, Color::white(0.9)).wrap().top().line(20.0);
+        let iw = c.w - 16.0 - 22.0 - 14.0;
+        let hh = ui.text_height(&head, &hs, iw).1;
+        let bh = ui.text_height(&body, &bs, iw).1;
+        let r = Rect::new(c.x, c.y, c.w, hh + bh + 26.0);
+        if !dry {
+            ui.rect(r, &BoxStyle::solid(Color::rgba(255, 196, 90, 0.13)).radius(14.0).border(1.0, Color::rgba(255, 210, 122, 0.5)));
+            ui.icon(&l.icons.alert, Rect::new(r.x + 14.0, r.y + 13.0, 18.0, 20.0), 16.0, Color::hex(0xffd27a));
+            ui.text(Rect::new(r.x + 16.0 + 22.0, r.y + 13.0, iw, hh), &head, &hs);
+            ui.text(Rect::new(r.x + 16.0 + 22.0, r.y + 13.0 + hh, iw, bh), &body, &bs);
         }
-        Phase::Idle | Phase::UpToDate => {
-            let checked = matches!(phase, Phase::UpToDate);
-            let b = c.badge(ui, &ic.check_circle, Color::rgba(110, 200, 170, 0.32));
+        c.y += r.h + GAP;
+    }
+
+    // what's new: the client's notes, the launcher's, or a switch between the two
+    let client_notes = l.updates.target.as_ref().map(|r| r.notes.clone()).filter(|n| !n.is_empty());
+    let launcher_notes = l.updates.newer().map(|r| r.notes.clone()).filter(|n| !n.is_empty());
+    let both = client_notes.is_some() && launcher_notes.is_some();
+    let tab = match (l.updates_ui.notes_tab, &client_notes, &launcher_notes) {
+        (Some(t), Some(_), Some(_)) => t,
+        (_, Some(_), Some(_)) => usize::from(l.updates.client_waiting(installed).is_none()),
+        (_, None, Some(_)) => 1,
+        _ => 0,
+    };
+    if let Some(notes) = if tab == 1 { launcher_notes.as_ref() } else { client_notes.as_ref() } {
+        divider(ui, &c, c.y);
+        c.y += 16.0;
+        if !dry {
+            ui.text(Rect::new(c.x, c.y, c.w, 34.0), "What's new", &TextStyle::new(17.0, WHITE).weight(600));
+            if both {
+                let mut sel = tab;
+                if widgets::segmented(ui, Id::new("up.notes"), right, c.y + 17.0, &["Jello client", "Launcher"], &mut sel) {
+                    act = Left::Notes(sel);
+                }
+            }
+        }
+        c.y += 34.0 + 12.0;
+        c.y = note_rows(l, ui, c.x, c.y, c.w, &notes[..notes.len().min(shown)], dry);
+        if notes.len() > shown {
             if !dry {
-                ui.text(Rect::new(b.right() + 10.0, b.y, 300.0, b.h), if checked { "UP TO DATE" } else { "UPDATES" }, &TextStyle::new(12.0, Color::white(0.78)).weight(600).spacing(1.0));
+                ui.text(Rect::new(c.x + 52.0, c.y - 4.0, c.w, 18.0), &format!("and {} more", notes.len() - shown), &TextStyle::new(13.0, Color::white(0.75)));
             }
-            c.y += 48.0 + 18.0;
-            c.h1(ui, if checked { "Jello is up to date" } else { "Check for a new Jello" });
-            let body = if checked {
-                format!("{current} is the newest {channel} version. Jello checks again tomorrow, or any time you press Check now.")
-            } else {
-                format!("You have {current}. Jello looks once a day when automatic updates are on, or any time you press Check now.")
-            };
-            c.body(ui, &body);
-            let next = if l.settings.updates.auto_update { "Next automatic check: tomorrow" } else { "Automatic checks are off" };
-            c.note_box(ui, &[&last_checked_line(l), next]);
-            c.y += 6.0;
-            if btn_row(ui, right, c.y, "upcheck", &[(Some(&ic.refresh), "Check now", false)], dry).is_some() {
-                act = Left::Check;
-            }
-            c.y += 38.0;
+            c.y += 20.0;
         }
-        Phase::Available(rel) => {
-            c.eyebrow(ui, if rel.prerelease { "BETA AVAILABLE" } else { "UPDATE AVAILABLE" });
-            c.h1(ui, &format!("What's new in {}", jello(&rel.version)));
-            let notes = if rel.notes.is_empty() { updater::jello6_notes() } else { rel.notes.clone() };
-            c.y = note_rows(l, ui, c.x, c.y, c.w, &notes, dry) + 4.0;
-            let r = Rect::new(c.x, c.y, c.w, 46.0);
-            if !dry {
-                ui.rect(r, &BoxStyle::solid(Color::white(0.13)).radius(14.0));
-                ui.text(r.pad(14.0, 0.0, 14.0, 0.0), "Download size", &TextStyle::new(14.0, Color::white(0.9)));
-                ui.text(r.pad(14.0, 0.0, 14.0, 0.0), &mb(rel.size()), &TextStyle::new(14.0, WHITE).weight(700).align(Align::Right));
-            }
-            c.y += 46.0 + 12.0;
-            let split = if rel.client_size() > 0 {
-                format!("Launcher {} and Jello client with bundled mods {}. Saves, settings and accounts are not touched.", mb(rel.launcher.size), mb(rel.client_size()))
-            } else {
-                "Saves, settings and accounts are not touched.".to_string()
-            };
-            c.small(ui, &split);
-            match btn_row(ui, right, c.y, "upready", &[(None, "Later", false), (Some(&ic.download), "Download now", true)], dry) {
-                Some(0) => act = Left::Later,
-                Some(_) => act = Left::Download(rel.clone()),
-                None => {}
-            }
-            c.y += 38.0;
+        c.y += 4.0;
+    }
+
+    let foot = if l.settings.updates.auto_update {
+        "The launcher and the client update on their own. Saves, settings and accounts are not touched."
+    } else {
+        "Automatic updates are off: the client still updates when you press Play. Saves, settings and accounts are not touched."
+    };
+    c.small(ui, foot);
+    c.y += 4.0;
+    let checking = matches!(l.updates.phase, Phase::Checking { .. });
+    let label = if checking {
+        "Cancel"
+    } else if matches!(l.updates.phase, Phase::Failed(Fail::Check(_))) {
+        "Try again"
+    } else {
+        "Check now"
+    };
+    let busy = matches!(l.updates.phase, Phase::Downloading { .. } | Phase::Installing { .. });
+    if !busy {
+        let icon = if checking { &l.icons.close } else { &l.icons.refresh };
+        if btn_row(ui, right, c.y, "up.check", &[(Some(icon), label, false)], dry).is_some() {
+            act = if checking { Left::Cancel } else { Left::Check };
         }
-        Phase::Downloading { release, launcher, client } => {
-            c.eyebrow(ui, "DOWNLOADING");
-            c.h1(ui, &format!("Getting {}", jello(&release.version)));
-            c.body(ui, "In the background. Keep using the launcher, or close the game as usual.");
-            let part = |ui: &mut Ui, c: &mut Col, name: &str, (done, total): (u64, u64), waiting: bool, note: &str| {
-                let value = if waiting {
-                    format!("Waiting, {}", mb(total))
-                } else if done >= total && total > 0 {
-                    format!("Checked, {}", mb(total))
-                } else {
-                    format!("{} of {} MB", mb_n(done), mb_n(total))
-                };
-                if !c.dry {
-                    ui.text(Rect::new(c.x, c.y, c.w, 20.0), name, &TextStyle::new(15.0, WHITE).weight(600));
-                    ui.text(Rect::new(c.x, c.y, c.w, 20.0), &value, &TextStyle::new(14.5, Color::white(0.9)).align(Align::Right));
-                }
-                c.y += 20.0 + 10.0;
-                if !c.dry {
-                    progress_bar(ui, Rect::new(c.x, c.y, c.w, 8.0), Some(if total > 0 { done as f32 / total as f32 } else { 0.0 }));
-                }
-                c.y += 8.0 + 8.0;
-                c.small(ui, note);
-            };
-            part(ui, &mut c, "Jello Launcher", *launcher, false, "Checked as it arrives, installed only when you restart");
-            if release.manifest.is_some() {
-                let waiting = launcher.0 < launcher.1 && client.0 == 0;
-                part(ui, &mut c, "Jello client and bundled mods", *client, waiting, "Waits its turn. Installed only just before you press Play");
-            }
-            let left_s = l.updates.seconds_left().map_or("Working out the time left".to_string(), |s| match s as u64 {
-                0..=9 => "A few seconds left".to_string(),
-                10..=59 => format!("About {} seconds left", ((s / 10.0).round() as u64 * 10).max(10)),
-                n => format!("About {} minutes left", n.div_ceil(60)),
-            });
-            c.y += 2.0;
-            c.body(ui, &left_s);
-            let src = if l.updates.source.is_demo() { "Sample data: nothing is downloaded" } else { "Only from github.com over HTTPS" };
-            if !dry {
-                ui.text(Rect::new(c.x, c.y, c.w - 140.0, 38.0), src, &TextStyle::new(13.0, Color::white(0.82)));
-            }
-            if btn_row(ui, right, c.y, "upcancel", &[(Some(&ic.close), "Cancel", false)], dry).is_some() {
-                act = Left::Cancel;
-            }
-            c.y += 38.0;
-        }
-        Phase::Ready { release, .. } | Phase::Installing { release, .. } => {
-            c.eyebrow(ui, "UPDATE READY");
-            c.h1(ui, &format!("{} is ready", jello(&release.version)));
-            c.body(ui, "Downloaded and checked. Restart the launcher to finish. It takes a few seconds and the game and your saves stay as they are.");
-            c.y += 4.0;
-            match btn_row(ui, right, c.y, "uprestart", &[(None, "Later", false), (Some(&ic.refresh), "Restart to update", true)], dry) {
-                Some(0) => act = Left::Later,
-                Some(_) => act = Left::Restart,
-                None => {}
-            }
-            c.y += 38.0;
-        }
-        Phase::Failed(fail) => {
-            let (icon, tint, eyebrow, title, body, boxed, buttons): (&Icon, Color, &str, String, String, String, Vec<(Option<&Icon>, &str, bool)>) = match fail {
-                Fail::Check(e) => {
-                    let offline = *e == UpdateError::Offline;
-                    (
-                        &ic.wifi_off,
-                        Color::rgba(196, 190, 120, 0.42),
-                        "CAN'T CHECK",
-                        if offline { "You're offline".into() } else { "GitHub didn't answer".into() },
-                        if offline { e.message() } else { format!("{} Jello could not look for a new version.", e.message()) },
-                        "Nothing was changed. Jello tries again next time the launcher starts, or when you press Try again.".into(),
-                        vec![(Some(&ic.refresh), "Try again", true)],
-                    )
-                }
-                Fail::Download { error, .. } => {
-                    let bad = error.is_bad_file();
-                    (
-                        &ic.warn,
-                        Color::rgba(196, 190, 120, 0.42),
-                        if bad { "BAD DOWNLOAD" } else { "DOWNLOAD STOPPED" },
-                        if bad { "That download didn't check out".into() } else { "The download stopped".into() },
-                        error.message(),
-                        format!("Nothing was changed. You are still on {current} and everything works as before."),
-                        vec![(Some(&ic.download), "Download again", true)],
-                    )
-                }
-                Fail::RolledBack { version } => (
-                    &ic.undo,
-                    Color::rgba(110, 160, 230, 0.45),
-                    "ROLLED BACK",
-                    format!("{} didn't start, so we went back", jello(version)),
-                    format!("The new launcher could not open, so Jello put {current} back. You are on your old version again."),
-                    "Saves, settings and accounts were not touched. Jello won't retry this version until you ask.".into(),
-                    vec![(None, "Details", false), (None, "Try later", false)],
-                ),
-            };
-            c.badge(ui, icon, tint);
-            c.y += 48.0 + 22.0;
-            c.eyebrow(ui, eyebrow);
-            c.y -= 6.0;
-            c.h1(ui, &title);
-            c.body(ui, &body);
-            c.note_box(ui, &[&boxed]);
-            c.y += 6.0;
-            if let Some(i) = btn_row(ui, right, c.y, "uperr", &buttons, dry) {
-                act = match (fail, i) {
-                    (Fail::Check(_), _) => Left::Check,
-                    (Fail::Download { release, .. }, _) => Left::Download(release.clone()),
-                    (Fail::RolledBack { .. }, 0) => Left::Details,
-                    (Fail::RolledBack { .. }, _) => Left::Dismiss,
-                };
-            }
-            c.y += 38.0;
-        }
+        c.y += 38.0;
+    } else {
+        c.y -= GAP;
     }
     (c.y + PAD_Y - y, act)
 }
@@ -437,7 +541,7 @@ enum Right {
     Settings,
 }
 
-fn right_card(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, dry: bool) -> (f32, Right) {
+fn right_card(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, installed: Option<&str>, dry: bool) -> (f32, Right) {
     let mut c = Col { x: x + 26.0, w: w - 52.0, y: y + 26.0, dry };
     let right = x + w - 26.0;
     let mut act = Right::None;
@@ -468,24 +572,30 @@ fn right_card(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, dry: bool) -> (
     let channel = channel_name(s.channel);
     let last = s.last_checked.map_or("Not yet".to_string(), |ms| timefmt::run_label(ms, timefmt::now_ms()));
     let mut rows = vec![
-        ("Jello".to_string(), jello(&l.updates.current), false),
-        ("Minecraft".to_string(), l.profiles.selected().version.clone(), false),
-        ("Channel".to_string(), channel.to_string(), false),
-        ("Automatic updates".to_string(), if s.auto_update { "On" } else { "Off" }.to_string(), false),
-        ("Last checked".to_string(), last, false),
+        ("Launcher".to_string(), updater::short(&l.updates.current), Tone::Grey),
+        ("Jello client".to_string(), installed.map_or("Not installed yet".into(), updater::short), Tone::Grey),
+        ("Minecraft".to_string(), l.profiles.selected().version.clone(), Tone::Grey),
+        ("Channel".to_string(), channel.to_string(), Tone::Grey),
+        ("Automatic updates".to_string(), if s.auto_update { "On" } else { "Off" }.to_string(), Tone::Grey),
+        ("Last checked".to_string(), last, Tone::Grey),
     ];
     if let Some(r) = l.updates.newer() {
-        rows.push((format!("Newest {channel}"), jello(&r.version), true));
+        rows.push(("Newest launcher".into(), updater::short(&r.version), Tone::Blue));
+    }
+    if let Some((v, need)) = &l.updates.client_needs {
+        rows.push(("Newest client".into(), format!("{} · needs launcher {}", updater::short(v), updater::short(need)), Tone::Amber));
+    } else if let Some(r) = l.updates.client_waiting(installed) {
+        rows.push(("Newest client".into(), updater::short(&r.version), Tone::Blue));
     }
     if l.updates.source.is_demo() && !l.snapshot {
-        rows.push(("Update source".into(), "Sample data".into(), false));
+        rows.push(("Update source".into(), "Sample data".into(), Tone::Grey));
     }
-    for (n, v, accent) in &rows {
+    for (n, v, t) in &rows {
         if !dry {
             ui.rect(Rect::new(c.x, c.y, c.w, 1.0), &BoxStyle::solid(Color::white(0.18)));
-            ui.text(Rect::new(c.x, c.y, c.w * 0.6, 38.0), n, &TextStyle::new(14.0, Color::white(0.88)));
-            let color = if *accent { Color::hex(0xa9d2ff) } else { WHITE };
-            ui.text(Rect::new(c.x + c.w * 0.4, c.y, c.w * 0.6, 38.0), v, &TextStyle::new(14.0, color).weight(700).align(Align::Right).ellipsis());
+            ui.text(Rect::new(c.x, c.y, c.w * 0.45, 38.0), n, &TextStyle::new(14.0, Color::white(0.88)));
+            let color = if *t == Tone::Grey { WHITE } else { tone(*t) };
+            ui.text(Rect::new(c.x + c.w * 0.3, c.y, c.w * 0.7, 38.0), v, &TextStyle::new(14.0, color).weight(700).align(Align::Right).ellipsis());
         }
         c.y += 38.0;
     }
@@ -519,42 +629,51 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     if l.updates.busy() {
         ui.request_frame_in(0.25);
     }
+    if l.updates.prefetch.is_some() || l.updates.client.is_some() {
+        ui.request_frame_in(0.25);
+    }
+    let installed = l.installed_client();
+    let installed = installed.as_deref();
     let sz = ui.size();
     let w = ((sz.x - 268.0 - 28.0 - 44.0) / 2.0).clamp(320.0, 470.0);
     let (lx, rx) = (268.0, 268.0 + w + 28.0);
 
     // left card
-    let (h, _) = left(l, ui, lx, 0.0, w, true);
-    let top = 110.0f32.min(sz.y - 30.0 - h).max(70.0);
+    // three notes when they fit, else fewer
+    let (mut shown, mut h) = (3, 0.0);
+    while shown >= 1 {
+        h = left(l, ui, lx, 0.0, w, installed, shown, true).0;
+        if 64.0 + h <= sz.y - 24.0 || shown == 1 {
+            break;
+        }
+        shown -= 1;
+    }
+    let top = 110.0f32.min(sz.y - 24.0 - h).max(64.0);
     let lr = Rect::new(lx, top, w, h);
     let xf = ui.pop(lr.center(), 0.0, 0.55);
     let mut lact = Left::None;
     ui.with_xf(xf, |ui| {
         card(ui, lr);
-        lact = left(l, ui, lx, lr.y, w, false).1;
+        lact = left(l, ui, lx, lr.y, w, installed, shown, false).1;
     });
     // right card
-    let (h, _) = right_card(l, ui, rx, 0.0, w, true);
-    let rr = Rect::new(rx, 130.0, w, h);
+    let (h, _) = right_card(l, ui, rx, 0.0, w, installed, true);
+    let rr = Rect::new(rx, top + 20.0, w, h);
     let xf = ui.pop(rr.center(), 0.1, 0.55);
     let mut ract = Right::None;
     ui.with_xf(xf, |ui| {
         card(ui, rr);
-        ract = right_card(l, ui, rx, rr.y, w, false).1;
+        ract = right_card(l, ui, rx, rr.y, w, installed, false).1;
     });
 
     match lact {
         Left::None => {}
         Left::Check => l.check_updates_now(),
         Left::Download(rel) => l.updates.download(rel),
-        Left::Later => {
-            l.updates.dismissed = true;
-            go = Some(Screen::Home);
-        }
         Left::Cancel => l.updates.cancel(),
         Left::Restart => l.updates.begin_install(),
         Left::Details => crate::launcher::show_in_folder(&l.updates.dir.join("update.log")),
-        Left::Dismiss => l.updates.phase = Phase::Idle,
+        Left::Notes(t) => l.updates_ui.notes_tab = Some(t),
     }
     match ract {
         Right::None => {}

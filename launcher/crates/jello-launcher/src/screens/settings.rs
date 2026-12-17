@@ -12,11 +12,13 @@ pub struct SettingsState {
     pub tab: usize,
     /// "Delete" on the Network tab was pressed once.
     confirm_delete: bool,
+    /// The list of add-ons and credits is open (Updates "See list", About "Credits and licences").
+    addons_open: bool,
 }
 
 impl SettingsState {
     pub fn new() -> Self {
-        SettingsState { tab: 0, confirm_delete: false }
+        SettingsState { tab: 0, confirm_delete: false, addons_open: false }
     }
 }
 
@@ -31,6 +33,8 @@ enum Kind {
     Account(bool),
     /// Two buttons, each with its own change key.
     Two([(&'static str, &'static str); 2]),
+    /// A value, and a button with its own change key left of it when there is something to do.
+    Value(String, Option<(&'static str, &'static str)>),
 }
 
 struct Row {
@@ -44,7 +48,7 @@ fn row(key: &str, name: &str, hint: impl Into<String>, kind: Kind) -> Row {
     Row { key: key.into(), name: name.into(), hint: hint.into(), kind }
 }
 
-/// "Last checked today at 09:12 · nothing new".
+/// "Last checked today at 09:12 · Launcher 6.0 beta 2 is ready".
 fn check_hint(l: &Launcher) -> String {
     use crate::updater::Phase;
     let now = crate::timefmt::now_ms();
@@ -53,12 +57,15 @@ fn check_hint(l: &Launcher) -> String {
         Some(ms) => format!("Last checked {}", crate::timefmt::run_label(ms, now).to_lowercase()),
         None => "Not checked yet".into(),
     };
+    let launcher = |v: &str| crate::screens::updates::launcher(v);
     let what = match &l.updates.phase {
         Phase::Checking { .. } => "checking now".to_string(),
+        Phase::Ready { release, .. } => format!("{} is ready", launcher(&release.version)),
+        Phase::Downloading { release, .. } => format!("downloading {}", launcher(&release.version).to_lowercase()),
         Phase::UpToDate => "nothing new".to_string(),
         Phase::Failed(crate::updater::Fail::Check(_)) => "couldn't reach GitHub".to_string(),
         _ => match l.updates.newer() {
-            Some(r) => format!("{} is available", crate::screens::updates::jello(&r.version)),
+            Some(r) => format!("{} is available", launcher(&r.version)),
             None if l.settings.updates.last_checked.is_some() => "nothing new".to_string(),
             None => return when,
         },
@@ -70,8 +77,22 @@ fn gb(mb: u32) -> String {
     if mb.is_multiple_of(1024) { format!("{} GB", mb / 1024) } else { format!("{:.1} GB", mb as f32 / 1024.0) }
 }
 
-fn rows(l: &Launcher, tab: usize) -> Vec<Row> {
+/// "Sodium, Lithium and 7 more".
+fn addon_names(l: &Launcher) -> Option<String> {
+    let mods = &l.updates.target.as_ref()?.addons.as_ref()?.mods;
+    Some(match mods.as_slice() {
+        [] => return None,
+        [a] => a.title.clone(),
+        [a, b] => format!("{} and {}", a.title, b.title),
+        [a, b, rest @ ..] => format!("{}, {} and {} more", a.title, b.title, rest.len()),
+    })
+}
+
+fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
     let s = &l.settings;
+    let short = crate::updater::short;
+    let mc = l.updates.target.as_ref().map_or_else(|| l.selected_profile().version.clone(), |r| r.manifest.minecraft.clone());
+    let client_value = installed.map_or("Not installed yet".to_string(), short);
     match tab {
         0 => vec![
             row("while", "While you play", "What the launcher does once the game starts", Kind::Seg(&["Hide", "Close", "Stay open"], s.general.while_playing as usize)),
@@ -111,13 +132,31 @@ fn rows(l: &Launcher, tab: usize) -> Vec<Row> {
             v
         }
         4 => {
-            let v = crate::updater::short(&l.updates.current);
+            use crate::updater::Phase;
+            let lbtn = match &l.updates.phase {
+                Phase::Ready { .. } => Some(("l-restart", "Restart")),
+                Phase::Available(_) | Phase::Failed(crate::updater::Fail::Download { .. }) => Some(("l-download", "Download")),
+                _ => None,
+            };
+            let client_hint = if let Some((v, need)) = &l.updates.client_needs {
+                format!("For Minecraft {mc} · {} needs launcher {}", short(v), short(need))
+            } else if let Some(r) = l.updates.client_waiting(installed) {
+                format!("For Minecraft {mc} · {} goes in at the next Play", short(&r.version))
+            } else {
+                format!("For Minecraft {mc} · updates when you press Play")
+            };
+            let addons = match addon_names(l) {
+                Some(n) => format!("{n}, from their authors' pages. Switch them in Mods."),
+                None => "Mods Jello works with, from their authors' pages. Switch them in Mods.".into(),
+            };
             vec![
-                row("auto", "Update automatically", "Checks once a day when the launcher starts and downloads quietly. Installing waits for you.", Kind::Toggle(s.updates.auto_update)),
-                row("channel", "Channel", "Beta gets new versions earlier and can be less steady. You can switch back any time.", Kind::Seg(&["Stable", "Beta"], s.updates.channel as usize)),
+                row("auto", "Update automatically", "Checks once a day and downloads quietly, for the launcher and the client. Installing waits for you.", Kind::Toggle(s.updates.auto_update)),
+                row("channel", "Channel", "Beta gets new versions earlier, for both the launcher and the client.", Kind::Seg(&["Stable", "Beta"], s.updates.channel as usize)),
                 row("checknow", "Check now", check_hint(l), Kind::Button("Check now")),
-                row("ver", "Current version", format!("Jello {v} · launcher and client together · Minecraft {}", l.profiles.selected().version), Kind::Text(v.clone())),
-                row("whatsnew", "What's new in Jello 6", "Opens the launcher card again, then the full list in the game.", Kind::Button("Show what's new again")),
+                row("ver", "Jello Launcher", "Windows · updates itself after a restart", Kind::Value(short(&l.updates.current), lbtn)),
+                row("cver", "Jello client", client_hint, Kind::Value(client_value, None)),
+                row("addons", "Compatible add-ons", addons, Kind::Button("See list")),
+                row("whatsnew", "What's new", "Opens the notes of the newest client and launcher.", Kind::Button("Show what's new")),
                 row("trust", "How updates stay safe", "Where files come from, how they are checked and what is never touched.", Kind::Button("Read")),
             ]
         }
@@ -136,8 +175,9 @@ fn rows(l: &Launcher, tab: usize) -> Vec<Row> {
             ]
         }
         _ => vec![
-            row("ver2", "Jello Launcher", "Native app, no browser engine inside", Kind::Text(crate::updater::short(crate::updater::VERSION))),
-            row("credits", "Credits and licences", "Jello and the mods built into it", Kind::Text("Open".into())),
+            row("ver2", "Jello Launcher", "Native app for Windows, no browser engine inside", Kind::Text(short(crate::updater::VERSION))),
+            row("cver2", "Jello client", format!("A Fabric mod for Minecraft {mc}"), Kind::Text(client_value)),
+            row("credits", "Credits and licences", "Jello, and the add-ons it works with", Kind::Button("Open")),
         ],
     }
 }
@@ -204,14 +244,24 @@ fn apply(l: &mut Launcher, ui: &mut Ui, key: &str, c: Change) {
         }
         ("window", Change::Seg(i)) => s.game.window_mode = [WindowMode::Window, WindowMode::FullScreen][i],
         ("logs", Change::Toggle(on)) => s.game.open_logs_on_start = on,
-        ("channel", Change::Seg(i)) => s.updates.channel = [UpdateChannel::Stable, UpdateChannel::Beta][i],
+        ("channel", Change::Seg(i)) => s.updates.choose([UpdateChannel::Stable, UpdateChannel::Beta][i]),
         ("auto", Change::Toggle(on)) => s.updates.auto_update = on,
         ("checknow", Change::Click) => {
             l.check_updates_now();
             return;
         }
-        ("whatsnew", Change::Click) => {
-            l.whats_new_open = true;
+        ("l-restart", Change::Click) => {
+            l.updates.begin_install();
+            return;
+        }
+        ("l-download", Change::Click) => {
+            if let Some(r) = l.updates.newer().cloned() {
+                l.updates.download(r);
+            }
+            return;
+        }
+        ("addons" | "credits", Change::Click) => {
+            l.settings_ui.addons_open = true;
             return;
         }
         (k, Change::Click) if k.starts_with("signout:") => {
@@ -252,7 +302,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         shell::window_chrome(ui, tb);
         return go;
     }
-    let rows = rows(l, page);
+    let installed = l.installed_client();
+    let rows = rows(l, page, installed.as_deref());
     let n = rows.len();
     let h = 2.0 + 16.0 + n as f32 * 61.0 - 1.0;
     let card = Rect::new(262.0, 152.0, 740.0, h);
@@ -332,18 +383,99 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                         changes.push((row.key.clone(), Change::Click));
                     }
                 }
+                Kind::Value(v, button) => {
+                    let mut x = right;
+                    if let Some((key, label)) = button {
+                        let w = crate::screens::updates::btn_w(ui, label, false);
+                        x -= w;
+                        if crate::screens::updates::btn(ui, id.with("b"), Rect::new(x, cy - 18.0, w, 36.0), None, label, true) {
+                            changes.push((key.to_string(), Change::Click));
+                        }
+                        x -= 16.0;
+                    }
+                    let w = (r.w * 0.3).max(120.0);
+                    ui.text(Rect::new(x - w, r.y, w, r.h), v, &TextStyle::new(15.0, Color::WHITE).weight(700).align(Align::Right).ellipsis());
+                }
             }
         }
     });
     for (k, c) in changes {
         if k == "trust" {
             go = Some(Screen::Trust);
+        } else if k == "whatsnew" {
+            crate::screens::updates::enter(l);
+            go = Some(Screen::Updates);
         } else if k.starts_with("n-") || k == "netjoin" {
             go = apply_network(l, &k, c).or(go);
         } else {
             apply(l, ui, &k, c);
         }
     }
+    if l.settings_ui.addons_open {
+        addons_card(l, ui);
+    }
     shell::window_chrome(ui, tb);
     go
+}
+
+/// The add-ons Jello works with, and their credits: each with its version, licence and page. They are not part
+/// of Jello; the launcher downloads them from their authors (`compatible-mods.json` of the client release).
+fn addons_card(l: &mut Launcher, ui: &mut Ui) {
+    use crate::screens::update_overlay::{dim, modal_card};
+    ui.layer();
+    dim(ui, 0.4);
+    let sz = ui.size();
+    let mods = l.updates.target.as_ref().and_then(|r| r.addons.as_ref()).map(|a| a.mods.clone()).unwrap_or_default();
+    let w = 560.0;
+    let row_h = 46.0;
+    let list_h = if mods.is_empty() { 60.0 } else { mods.len() as f32 * row_h };
+    let h = (28.0 + 30.0 + 8.0 + 40.0 + 14.0 + list_h + 18.0 + 38.0 + 24.0).min(sz.y - 40.0);
+    let r = Rect::new(((sz.x - w) * 0.5).round(), ((sz.y - h) * 0.5).round(), w, h);
+    let mut close = false;
+    let mut open = None;
+    let xf = ui.pop(r.center(), 0.0, 0.5);
+    ui.with_xf(xf, |ui| {
+        modal_card(ui, r);
+        ui.interact(Id::new("addons.bg"), Rect::new(0.0, 0.0, sz.x, sz.y));
+        let x = r.x + 28.0;
+        let iw = w - 56.0;
+        let mut y = r.y + 28.0;
+        ui.text(Rect::new(x, y, iw, 30.0), "Credits and add-ons", &TextStyle::new(21.0, Color::WHITE).weight(600));
+        y += 38.0;
+        let intro = "These add-ons are made by their own authors and are not part of Jello. The launcher downloads each one, unmodified, from its own page and checks it; Jello runs without them.";
+        let st = TextStyle::new(13.0, Color::white(0.86)).wrap().top().line(19.0);
+        let ih = ui.text_height(intro, &st, iw).1;
+        ui.text(Rect::new(x, y, iw, ih), intro, &st);
+        y += ih + 14.0;
+        if mods.is_empty() {
+            ui.text(Rect::new(x, y, iw, 40.0), "The list comes with the Jello client release. Check for updates to read it.", &TextStyle::new(13.5, Color::white(0.8)).wrap().top().line(20.0));
+        }
+        for (i, m) in mods.iter().enumerate() {
+            let rr = Rect::new(x, y + i as f32 * row_h, iw, row_h);
+            if i > 0 {
+                ui.rect(Rect::new(rr.x, rr.y, rr.w, 1.0), &BoxStyle::solid(Color::white(0.14)));
+            }
+            ui.text(Rect::new(rr.x, rr.y + 5.0, iw * 0.6, 20.0), &format!("{} {}", m.title, m.version), &TextStyle::new(14.5, Color::WHITE).weight(600).ellipsis());
+            let lic = m.license.clone().unwrap_or_default().replace("LicenseRef-", "");
+            ui.text(Rect::new(rr.x + iw * 0.6, rr.y + 5.0, iw * 0.4, 20.0), &lic, &TextStyle::new(12.5, Color::white(0.8)).align(Align::Right).ellipsis());
+            if let Some(p) = &m.page {
+                let lr = Rect::new(rr.x, rr.y + 25.0, iw, 17.0);
+                let resp = ui.interact(Id::new("addons.page").with(i), lr);
+                ui.text(lr, p, &TextStyle::new(12.5, Color::hex(if resp.hovered { 0xd4e8ff } else { 0xa9d2ff })).ellipsis());
+                if resp.clicked {
+                    open = Some(p.clone());
+                }
+            }
+        }
+        let cw = widgets::button_width(ui, "Close", 18.0);
+        if widgets::button(ui, Id::new("addons.close"), Rect::new(r.right() - 28.0 - cw, r.bottom() - 24.0 - 36.0, cw, 36.0), "Close", ButtonKind::Soft).clicked {
+            close = true;
+        }
+    });
+    if let Some(p) = open {
+        crate::backend::open_url(&p);
+    }
+    if close || ui.input.keys.contains(&jello_ui::Key::Escape) {
+        l.settings_ui.addons_open = false;
+    }
 }

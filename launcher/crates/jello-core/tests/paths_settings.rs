@@ -112,6 +112,35 @@ fn settings_load_tolerates_missing_unknown_and_wrong_fields() {
 }
 
 #[test]
+fn a_beta_build_starts_on_beta_until_the_user_picks() {
+    let (_t, paths) = common::temp_paths();
+    paths.ensure_layout().unwrap();
+    // a file from before `channel_chosen`: no record of a choice, so it follows the build
+    std::fs::write(paths.settings_file(), r#"{ "updates": { "channel": "stable", "auto_update": true } }"#).unwrap();
+    let mut s = Settings::load(&paths);
+    assert!(!s.updates.channel_chosen);
+    s.updates.follow_build("6.0.0-beta.1");
+    assert_eq!(s.updates.channel, UpdateChannel::Beta);
+    s.updates.follow_build("6.0.0");
+    assert_eq!(s.updates.channel, UpdateChannel::Stable);
+    // the user picks Stable on a beta build: it stays Stable, also after a save and a restart
+    s.updates.follow_build("6.0.0-beta.1");
+    s.updates.choose(UpdateChannel::Stable);
+    s.save(&paths).unwrap();
+    let mut again = Settings::load(&paths);
+    again.updates.follow_build("6.0.0-beta.2");
+    assert_eq!(again.updates.channel, UpdateChannel::Stable);
+    // and a picked Beta stays Beta on a stable build
+    again.updates.choose(UpdateChannel::Beta);
+    again.updates.follow_build("6.0.0");
+    assert_eq!(again.updates.channel, UpdateChannel::Beta);
+    // a fresh install of a stable build is on Stable
+    let mut fresh = Settings::default();
+    fresh.updates.follow_build("6.0.0");
+    assert_eq!(fresh.updates.channel, UpdateChannel::Stable);
+}
+
+#[test]
 fn settings_load_survives_garbage_files() {
     let (_t, paths) = common::temp_paths();
     paths.ensure_layout().unwrap();

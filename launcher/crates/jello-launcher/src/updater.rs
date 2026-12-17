@@ -1,23 +1,23 @@
-//! Jello's own updates. The launcher and the Jello client ship together as one release with one number
-//! (Jello 6.0 is launcher 6.0.0 and client 6.0.0), published on the project's GitHub releases page.
+//! Jello's own updates. The launcher and the Jello client are released apart, on the project's GitHub releases
+//! page, each with its own number:
+//! - a **launcher release**, tag `launcher-v6.0.0`: `jello-launcher-6.0.0-windows-x64.exe` (and `...-mac...`);
+//! - a **client release**, tag `client-v6.0.0`: the Jello jar, `jello-release.json` ([`Manifest`]: the jar's
+//!   SHA-256, the Minecraft version and the oldest launcher that can install it) and `compatible-mods.json`
+//!   ([`AddonList`]: optional add-ons by other authors, each with its official download address and SHA-256;
+//!   Jello does not ship their files).
+//!
+//! Pre-releases are on Beta, releases on Stable and Beta. Release notes are bullets: `- **Jello Atlas**: A map...`.
 //!
 //! - **Check**: quietly once a day when the launcher starts (Settings, Updates, "Update automatically"), or when
-//!   the user presses Check now. Stable sees releases, Beta also pre-releases. A version that was rolled back is
-//!   not offered again until the user checks by hand.
-//! - **Download**: in the background after a check finds something (or on "Download now"). Every file is hashed
-//!   as it arrives and compared with the SHA-256 the release publishes (GitHub's asset `digest`, or a
+//!   the user presses Check now. A launcher version that was rolled back is not offered again until the user
+//!   checks by hand. The same check looks for the newest client release this launcher can install.
+//! - **Launcher download**: in the background after a check finds something (or on "Download now"). Every file is
+//!   hashed as it arrives and compared with the SHA-256 the release publishes (GitHub's asset `digest`, or a
 //!   `<name>.sha256` asset). A closed launcher leaves `.part` files and resumes them on the next start; Cancel
-//!   deletes everything.
-//! - **Install**: only on "Restart to update" or when the user quits (see `selfupdate.rs`).
-//! - **Client**: the Jello jar and bundled mods listed in the release's `jello-release.json` are swapped into a
-//!   profile's mods folder when Play is pressed, never while the game has them open.
-//!
-//! A release looks like this on GitHub (tag `v6.0.0`, pre-release for Beta):
-//! - `jello-launcher-6.0.0-windows-x64.exe` (and `...-mac...` for macOS): the launcher;
-//! - `jello-release.json`: [`Manifest`], the client files with their SHA-256 and where they go;
-//! - the client files it names (`jello-6.0.0.jar`, `sodium-....jar`, ...);
-//! - optionally `<asset>.sha256` files, when GitHub's `digest` is missing;
-//! - release notes as bullets: `- **Jello Atlas**: A full-screen map...`.
+//!   deletes everything. Installing: only on "Restart to update" or when the user quits (see `selfupdate.rs`).
+//! - **Client**: when Play is pressed, the jar and the add-ons the profile has switched on are fetched, checked
+//!   and swapped into its mods folder, never while the game has them open. An add-on that can't be fetched or
+//!   doesn't match is left out and the game starts without it.
 //!
 //! Snapshots and `JELLO_FAKE_UPDATE` use [`FakeSource`] and never touch the network.
 use jello_core::UpdateChannel;
@@ -40,11 +40,14 @@ pub const VERSION: &str = match option_env!("JELLO_VERSION") {
 
 /// The repository whose releases are Jello's.
 const REPO: &str = "4meav/JelloRemade";
-/// The release asset that lists the client files.
+/// The client release's asset that lists the client files.
 pub const MANIFEST: &str = "jello-release.json";
+/// Tag prefixes of the two release streams.
+pub const LAUNCHER_TAG: &str = "launcher-v";
+pub const CLIENT_TAG: &str = "client-v";
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
-/// "6.0.0" -> "6.0", "6.0.1" -> "6.0.1", "v6.1.0-beta.1" -> "6.1 beta.1".
+/// "6.0.0" -> "6.0", "6.0.1" -> "6.0.1", "v6.1.0-beta.1" -> "6.1 beta 1".
 pub fn short(v: &str) -> String {
     let v = v.trim().trim_start_matches(['v', 'V']);
     let (core, pre) = v.split_once('-').map_or((v, None), |(c, p)| (c, Some(p)));
@@ -54,7 +57,7 @@ pub fn short(v: &str) -> String {
     }
     let core = parts.join(".");
     match pre {
-        Some(p) => format!("{core} {p}"),
+        Some(p) => format!("{core} {}", p.replace('.', " ")),
         None => core,
     }
 }
@@ -96,73 +99,201 @@ pub struct Asset {
     pub sha256: Option<String>,
 }
 
-/// A file of the Jello client: the jar or a bundled mod.
+/// A file Play puts in a profile's mods folder: the Jello jar (a release asset) or an add-on (from its own site).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientFile {
-    /// The release asset's name.
+    /// The release asset's name, or the add-on's file name; also its name in the download cache.
     pub asset: String,
-    /// The file name in the profile's mods folder ("jello.jar", "jello-sodium.jar").
+    /// The file name in the profile's mods folder ("jello.jar", "sodium-fabric-0.9.4+mc26.3.jar").
     pub install: String,
     /// The bundled mod's key (`jello_core::BUILTIN_MODS`); a profile that turned it off gets no file.
     #[serde(default, rename = "mod")]
     pub mod_key: Option<String>,
     pub sha256: String,
     pub size: u64,
+    /// An add-on's official download address. `None`: a file of the client release.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// An add-on's name, for the line that says it was left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
-/// `jello-release.json`.
+/// Where the client release's add-on list is, and its SHA-256.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddonsRef {
+    pub asset: String,
+    pub sha256: String,
+    pub size: u64,
+}
+
+/// `jello-release.json` of a client release.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Manifest {
     pub schema: String,
     pub version: String,
     /// The Minecraft version the client files are for; other profiles are left alone.
     pub minecraft: String,
+    /// The oldest launcher that can install this client. A launcher older than that keeps the client it has.
+    pub launcher_min: String,
+    /// The Jello jar (release assets only).
     pub client: Vec<ClientFile>,
+    /// `compatible-mods.json`, when the release has one.
+    #[serde(default)]
+    pub addons: Option<AddonsRef>,
 }
 
 impl Manifest {
     /// Parse and refuse anything that could write outside the mods folder.
     pub fn parse(bytes: &[u8]) -> Result<Manifest, UpdateError> {
         let m: Manifest = serde_json::from_slice(bytes).map_err(|_| UpdateError::BadData("The release's file list could not be read.".into()))?;
-        if m.schema != "jello-release/1" {
+        if m.schema != "jello-release/2" {
             return Err(UpdateError::BadData("The release's file list is in a newer format. Update the launcher by hand once.".into()));
         }
+        let bad = || UpdateError::BadData("The release's file list names a file Jello won't write.".into());
         for f in &m.client {
-            if !safe_file_name(&f.install) || !f.install.to_ascii_lowercase().ends_with(".jar") || !safe_file_name(&f.asset) || !is_sha256(&f.sha256) {
-                return Err(UpdateError::BadData("The release's file list names a file Jello won't write.".into()));
+            if !jar_name(&f.install) || !safe_file_name(&f.asset) || !is_sha256(&f.sha256) || f.url.is_some() {
+                return Err(bad());
             }
+        }
+        if let Some(a) = &m.addons
+            && (!safe_file_name(&a.asset) || !is_sha256(&a.sha256))
+        {
+            return Err(bad());
         }
         Ok(m)
     }
 }
 
+/// One add-on in `compatible-mods.json`: a mod by other authors that this client works with. Never required.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Addon {
+    pub id: String,
+    pub title: String,
+    pub version: String,
+    /// Its file name in the mods folder: the authors' own, which is how the game recognises the copy Jello put there.
+    pub file: String,
+    /// The authors' official download (Modrinth's CDN, or the project's GitHub release).
+    pub url: String,
+    pub sha256: String,
+    pub size: u64,
+    #[serde(default)]
+    pub license: Option<String>,
+    /// The project's page, for credits.
+    #[serde(default)]
+    pub page: Option<String>,
+    /// The launcher's per-profile switch for it (`jello_core::BUILTIN_MODS`); none: always installed.
+    #[serde(default, rename = "switch")]
+    pub switch: Option<String>,
+}
+
+/// `compatible-mods.json` of a client release.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddonList {
+    pub schema: String,
+    pub minecraft: String,
+    pub mods: Vec<Addon>,
+}
+
+impl AddonList {
+    /// Parse and refuse a file name outside the mods folder or a download from anywhere but the allowed sites
+    /// (`local`: the loopback test server of `JELLO_UPDATE_API`).
+    pub fn parse(bytes: &[u8], local: Option<&str>) -> Result<AddonList, UpdateError> {
+        let l: AddonList = serde_json::from_slice(bytes).map_err(|_| UpdateError::BadData("The add-on list could not be read.".into()))?;
+        if l.schema != "jello-addons/1" {
+            return Err(UpdateError::BadData("The add-on list is in a newer format.".into()));
+        }
+        for a in &l.mods {
+            if a.id.is_empty() || !jar_name(&a.file) || !is_sha256(&a.sha256) || !allowed_addon_url(&a.url, local) {
+                return Err(UpdateError::BadData(format!("The add-on list names {} in a way Jello won't accept.", a.id)));
+            }
+        }
+        Ok(l)
+    }
+}
+
+/// A launcher release.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Release {
-    /// "6.0.0" (no leading v).
+    /// "6.0.0" (no tag prefix).
     pub version: String,
     pub notes: Vec<Note>,
     pub prerelease: bool,
     /// The launcher for this computer.
     pub launcher: Asset,
-    pub manifest: Option<Manifest>,
-    /// Every asset, to find the client files in.
-    pub assets: Vec<Asset>,
 }
 
 impl Release {
+    pub fn size(&self) -> u64 {
+        self.launcher.size
+    }
+}
+
+/// A client release, with its add-on list when it has one that could be fetched and checked.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClientRelease {
+    pub version: String,
+    pub notes: Vec<Note>,
+    pub prerelease: bool,
+    pub manifest: Manifest,
+    /// `None`: no list, or it could not be fetched. Then no add-on is added or taken away.
+    pub addons: Option<AddonList>,
+    pub assets: Vec<Asset>,
+}
+
+impl ClientRelease {
     pub fn asset(&self, name: &str) -> Option<&Asset> {
         self.assets.iter().find(|a| a.name == name)
     }
-    pub fn client_size(&self) -> u64 {
-        self.manifest.as_ref().map_or(0, |m| m.client.iter().map(|f| f.size).sum())
+    /// The jar, then the add-ons (an add-on can never take the jar's place).
+    pub fn files(&self) -> Vec<ClientFile> {
+        let mut out = self.manifest.client.clone();
+        for a in self.addons.iter().flat_map(|l| &l.mods) {
+            if out.iter().any(|f| f.install.eq_ignore_ascii_case(&a.file)) {
+                continue;
+            }
+            out.push(ClientFile { asset: a.file.clone(), install: a.file.clone(), mod_key: a.switch.clone(), sha256: a.sha256.clone(), size: a.size, url: Some(a.url.clone()), title: Some(a.title.clone()) });
+        }
+        out
     }
-    pub fn size(&self) -> u64 {
-        self.launcher.size + self.client_size()
+    /// Can a launcher of version `launcher` install it?
+    pub fn fits(&self, launcher: &str) -> bool {
+        !is_newer(&self.manifest.launcher_min, launcher)
     }
+}
+
+/// What the check found on the client stream.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClientLookup {
+    /// The newest client release on the channel that this launcher can install.
+    pub usable: Option<ClientRelease>,
+    /// A newer one that needs a newer launcher: (its version, the launcher it needs).
+    pub needs_launcher: Option<(String, String)>,
+}
+
+/// From client releases on one channel, newest first or not: the newest this launcher can install, and the newest
+/// that needs a newer launcher (if it is newer than that).
+pub fn pick_client(mut all: Vec<ClientRelease>, launcher: &str) -> ClientLookup {
+    all.sort_by(|a, b| version_cmp(&b.version, &a.version));
+    let mut out = ClientLookup::default();
+    for r in all {
+        if r.fits(launcher) {
+            out.usable = Some(r);
+            break;
+        }
+        if out.needs_launcher.is_none() {
+            out.needs_launcher = Some((r.version.clone(), r.manifest.launcher_min.clone()));
+        }
+    }
+    out
 }
 
 fn safe_file_name(n: &str) -> bool {
     !n.is_empty() && n.len() < 200 && !n.starts_with('.') && !n.contains(['/', '\\', ':', '\0']) && n != ".."
+}
+
+fn jar_name(n: &str) -> bool {
+    safe_file_name(n) && n.to_ascii_lowercase().ends_with(".jar")
 }
 
 fn is_sha256(s: &str) -> bool {
@@ -236,9 +367,11 @@ pub trait UpdateSource: Send + Sync {
     fn is_demo(&self) -> bool {
         false
     }
-    /// The newest release on `channel` with a launcher for this computer (Beta also sees pre-releases), its
-    /// launcher's SHA-256 and its client file list resolved; `None` when there is none.
+    /// The newest launcher release on `channel` with a launcher for this computer (Beta also sees pre-releases),
+    /// its SHA-256 resolved; `None` when there is none.
     fn latest(&self, channel: UpdateChannel) -> BoxFuture<'_, Result<Option<Release>, UpdateError>>;
+    /// The newest client release on `channel` that launcher `launcher` can install, its file lists fetched and checked.
+    fn latest_client<'a>(&'a self, channel: UpdateChannel, launcher: &'a str) -> BoxFuture<'a, Result<ClientLookup, UpdateError>>;
     /// Fetch `asset` to `dest`, resuming `dest.part` if there is one, and check it against `sha256`. Reports bytes
     /// of this file so far.
     fn fetch<'a>(&'a self, asset: &'a Asset, sha256: &'a str, dest: &'a Path, progress: Progress<'a>) -> BoxFuture<'a, Result<(), UpdateError>>;
@@ -246,17 +379,54 @@ pub trait UpdateSource: Send + Sync {
 
 // ---- version compare -------------------------------------------------------------------------------
 
-/// `"v0.2.0-beta.1"` -> ([0, 2, 0], is_prerelease). Missing or odd parts count as 0.
-fn parse_version(v: &str) -> (Vec<u64>, bool) {
+/// `"v0.2.0-beta.1+build"` -> ([0, 2, 0], Some("beta.1")). Missing or odd parts count as 0; build metadata
+/// after `+` is ignored.
+fn parse_version(v: &str) -> (Vec<u64>, Option<&str>) {
     let v = v.trim().trim_start_matches(['v', 'V']);
-    let (core, pre) = match v.split_once(['-', '+']) {
-        Some((c, rest)) => (c, !rest.is_empty() && v.contains('-')),
-        None => (v, false),
+    let v = v.split_once('+').map_or(v, |(a, _)| a);
+    let (core, pre) = match v.split_once('-') {
+        Some((c, rest)) => (c, Some(rest).filter(|r| !r.is_empty())),
+        None => (v, None),
     };
     (core.split('.').map(|p| p.trim().parse().unwrap_or(0)).collect(), pre)
 }
 
-/// Is `candidate` a later version than `current`? A prerelease ranks below its release.
+/// Semantic Versioning's order of pre-release tags: dot by dot, numbers as numbers and below words, and a tag
+/// that is a prefix of another below it ("beta" < "beta.1" < "beta.2" < "beta.10" < "rc.1").
+fn pre_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let (mut x, mut y) = (a.split('.'), b.split('.'));
+    loop {
+        let o = match (x.next(), y.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(p), Some(q)) => match (p.parse::<u64>(), q.parse::<u64>()) {
+                (Ok(m), Ok(n)) => m.cmp(&n),
+                (Ok(_), Err(_)) => Ordering::Less,
+                (Err(_), Ok(_)) => Ordering::Greater,
+                (Err(_), Err(_)) => p.cmp(q),
+            },
+        };
+        if o != Ordering::Equal {
+            return o;
+        }
+    }
+}
+
+/// The order of two versions, as [`is_newer`] sees it.
+pub fn version_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    if is_newer(a, b) {
+        std::cmp::Ordering::Greater
+    } else if is_newer(b, a) {
+        std::cmp::Ordering::Less
+    } else {
+        std::cmp::Ordering::Equal
+    }
+}
+
+/// Is `candidate` a later version than `current`? A prerelease ranks below its release, and prereleases of one
+/// version rank by their tag (6.0.0-beta.1 < 6.0.0-beta.2 < 6.0.0).
 pub fn is_newer(candidate: &str, current: &str) -> bool {
     let (mut a, pa) = parse_version(candidate);
     let (mut b, pb) = parse_version(current);
@@ -266,7 +436,11 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
     match a.cmp(&b) {
         std::cmp::Ordering::Greater => true,
         std::cmp::Ordering::Less => false,
-        std::cmp::Ordering::Equal => pb && !pa,
+        std::cmp::Ordering::Equal => match (pa, pb) {
+            (None, _) => pb.is_some(),
+            (Some(_), None) => false,
+            (Some(x), Some(y)) => pre_cmp(x, y) == std::cmp::Ordering::Greater,
+        },
     }
 }
 
@@ -307,6 +481,19 @@ fn allowed_url(url: &str, local: Option<&str>) -> bool {
     HOSTS.iter().any(|h| url.starts_with(h)) || local.is_some_and(|l| url.starts_with(l))
 }
 
+/// Where an add-on may be downloaded from: Modrinth's file CDN and Baritone's GitHub releases (which send the
+/// download on to GitHub's file host, allowed by [`allowed_url`]), plus the loopback test server.
+fn allowed_addon_url(url: &str, local: Option<&str>) -> bool {
+    const PREFIXES: [&str; 2] = ["https://cdn.modrinth.com/data/", "https://github.com/cabaletta/baritone/releases/download/"];
+    let Some(rest) = PREFIXES.iter().chain(local.iter()).find_map(|p| url.strip_prefix(*p)) else { return false };
+    !rest.is_empty() && !rest.contains("..") && !rest.contains(['@', '\\', '?', '#', ' ']) && !rest.to_ascii_lowercase().contains("%2e")
+}
+
+/// The host of an address, for messages ("cdn.modrinth.com").
+fn host_of(url: &str) -> &str {
+    url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or(url)
+}
+
 /// `JELLO_UPDATE_API=http://127.0.0.1:8765`: only plain loopback addresses count.
 fn local_api() -> Option<String> {
     let v = std::env::var("JELLO_UPDATE_API").ok()?;
@@ -333,7 +520,7 @@ impl GithubReleases {
         let policy = reqwest::redirect::Policy::custom(move |a| {
             if a.previous().len() > 5 {
                 a.error("too many redirects")
-            } else if allowed_url(a.url().as_str(), allow.as_deref()) {
+            } else if allowed_url(a.url().as_str(), allow.as_deref()) || allowed_addon_url(a.url().as_str(), allow.as_deref()) {
                 a.follow()
             } else {
                 a.error("redirect outside GitHub")
@@ -365,6 +552,15 @@ impl GithubReleases {
         Ok(b.to_vec())
     }
 
+    /// A small release file whose SHA-256 is known: fetched and compared.
+    async fn get_checked(&self, a: &Asset, want: &str) -> Result<Vec<u8>, UpdateError> {
+        let bytes = self.get_small(&a.url).await?;
+        if sha_of(&bytes) != want {
+            return Err(UpdateError::Checksum);
+        }
+        Ok(bytes)
+    }
+
     /// The asset's SHA-256: GitHub's digest, else its `.sha256` file, else none.
     async fn resolve_sha(&self, a: &Asset, all: &[Asset]) -> Result<Option<String>, UpdateError> {
         if a.sha256.is_some() {
@@ -386,11 +582,15 @@ fn map_err(e: reqwest::Error) -> UpdateError {
     }
 }
 
-/// "- **Jello Atlas**: A map." / "* Jello Atlas - A map." / "- A map." -> notes.
+/// "- **Jello Atlas**: A map." / "* Jello Atlas - A map." / "- A map." -> notes. Only the first list: a heading
+/// after it starts another section (known issues, the add-ons' credits).
 pub fn parse_notes(body: &str) -> Vec<Note> {
     let mut out = Vec::new();
     for line in body.lines() {
         let t = line.trim();
+        if t.starts_with('#') && !out.is_empty() {
+            break;
+        }
         let Some(t) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")) else { continue };
         let t = t.trim();
         if t.is_empty() {
@@ -430,64 +630,137 @@ pub fn launcher_asset(assets: &[Asset]) -> Option<&Asset> {
     })
 }
 
+/// `launcher-v6.0.0` with prefix `launcher-v` -> "6.0.0".
+fn tag_version<'a>(tag: &'a str, prefix: &str) -> Option<&'a str> {
+    let t = tag.trim();
+    (t.len() > prefix.len() && t[..prefix.len()].eq_ignore_ascii_case(prefix)).then(|| &t[prefix.len()..])
+}
+
+fn on_channel(r: &serde_json::Value, channel: UpdateChannel) -> bool {
+    channel == UpdateChannel::Beta || !r.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false)
+}
+
+impl GithubReleases {
+    /// The newest releases of one stream (tag prefix) that are not drafts, as (version, json).
+    async fn list(&self, prefix: &str) -> Result<Vec<(String, serde_json::Value)>, UpdateError> {
+        let url = format!("{}/repos/{}/releases?per_page=30", self.api, self.repo);
+        let resp = self.client.get(url).timeout(Duration::from_secs(20)).header("Accept", "application/vnd.github+json").send().await.map_err(map_err)?;
+        let status = resp.status();
+        if !status.is_success() {
+            let msg = match status.as_u16() {
+                403 | 429 => "it is limiting requests right now.".to_string(),
+                404 => "the release list was not found.".to_string(),
+                c => format!("HTTP {c}."),
+            };
+            return Err(UpdateError::Server(msg));
+        }
+        let json: serde_json::Value = resp.json().await.map_err(map_err)?;
+        let list = json.as_array().ok_or_else(|| UpdateError::BadData("GitHub's release list was not a list.".into()))?;
+        Ok(list
+            .iter()
+            .filter(|r| !r.get("draft").and_then(|d| d.as_bool()).unwrap_or(false))
+            .filter_map(|r| Some((tag_version(r.get("tag_name")?.as_str()?, prefix)?.to_string(), r.clone())))
+            .collect())
+    }
+
+    /// A launcher release from the list, with its launcher's SHA-256 resolved.
+    async fn resolve(&self, version: String, r: &serde_json::Value) -> Result<Release, UpdateError> {
+        let assets = assets_from_json(r);
+        let mut launcher = launcher_asset(&assets).cloned().ok_or_else(|| UpdateError::BadData("The release has no launcher for this computer.".into()))?;
+        launcher.sha256 = self.resolve_sha(&launcher, &assets).await?;
+        Ok(Release {
+            version,
+            notes: parse_notes(r.get("body").and_then(|b| b.as_str()).unwrap_or("")),
+            prerelease: r.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false),
+            launcher,
+        })
+    }
+
+    /// A client release from the list: its file list fetched and checked, then its add-on list. An add-on list
+    /// that can't be fetched or doesn't match only means no add-ons.
+    async fn resolve_client(&self, version: String, r: &serde_json::Value) -> Result<ClientRelease, UpdateError> {
+        let assets = assets_from_json(r);
+        let a = assets.iter().find(|a| a.name == MANIFEST).ok_or_else(|| UpdateError::BadData("The client release has no file list.".into()))?;
+        let want = self.resolve_sha(a, &assets).await?.ok_or(UpdateError::NoChecksum)?;
+        let manifest = Manifest::parse(&self.get_checked(a, &want).await?)?;
+        if manifest.version != version {
+            return Err(UpdateError::BadData("The client release's file list is for another version.".into()));
+        }
+        let addons = match &manifest.addons {
+            None => None,
+            Some(ar) => {
+                let got = async {
+                    let a = assets.iter().find(|a| a.name == ar.asset).ok_or_else(|| UpdateError::BadData(format!("The release is missing {}.", ar.asset)))?;
+                    if a.sha256.as_ref().is_some_and(|s| *s != ar.sha256) {
+                        return Err(UpdateError::Checksum);
+                    }
+                    AddonList::parse(&self.get_checked(a, &ar.sha256).await?, self.local.as_deref())
+                }
+                .await;
+                match got {
+                    Ok(l) => Some(l),
+                    Err(e) => {
+                        eprintln!("update: no add-ons for Jello client {version}: {e:?}");
+                        None
+                    }
+                }
+            }
+        };
+        Ok(ClientRelease {
+            version,
+            notes: parse_notes(r.get("body").and_then(|b| b.as_str()).unwrap_or("")),
+            prerelease: r.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false),
+            manifest,
+            addons,
+            assets,
+        })
+    }
+}
+
 impl UpdateSource for GithubReleases {
     fn latest(&self, channel: UpdateChannel) -> BoxFuture<'_, Result<Option<Release>, UpdateError>> {
         Box::pin(async move {
-            let url = format!("{}/repos/{}/releases?per_page=10", self.api, self.repo);
-            let resp = self.client.get(url).timeout(Duration::from_secs(20)).header("Accept", "application/vnd.github+json").send().await.map_err(map_err)?;
-            let status = resp.status();
-            if !status.is_success() {
-                let msg = match status.as_u16() {
-                    403 | 429 => "it is limiting requests right now.".to_string(),
-                    404 => "the release list was not found.".to_string(),
-                    c => format!("HTTP {c}."),
-                };
-                return Err(UpdateError::Server(msg));
-            }
-            let json: serde_json::Value = resp.json().await.map_err(map_err)?;
-            let list = json.as_array().ok_or_else(|| UpdateError::BadData("GitHub's release list was not a list.".into()))?;
+            let list = self.list(LAUNCHER_TAG).await?;
             let best = list
                 .iter()
-                .filter(|r| !r.get("draft").and_then(|d| d.as_bool()).unwrap_or(false))
-                .filter(|r| channel == UpdateChannel::Beta || !r.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false))
-                .filter(|r| launcher_asset(&assets_from_json(r)).is_some())
-                .filter_map(|r| Some((r.get("tag_name")?.as_str()?.trim_start_matches(['v', 'V']).to_string(), r)))
-                .fold(None::<(String, &serde_json::Value)>, |best, (v, r)| match best {
-                    Some(b) if !is_newer(&v, &b.0) => Some(b),
-                    _ => Some((v, r)),
+                .filter(|(_, r)| on_channel(r, channel) && launcher_asset(&assets_from_json(r)).is_some())
+                .fold(None::<&(String, serde_json::Value)>, |best, item| match best {
+                    Some(b) if !is_newer(&item.0, &b.0) => Some(b),
+                    _ => Some(item),
                 });
-            let Some((version, r)) = best else { return Ok(None) };
-            let assets = assets_from_json(r);
-            let mut launcher = launcher_asset(&assets).cloned().expect("filtered above");
-            launcher.sha256 = self.resolve_sha(&launcher, &assets).await?;
-            let manifest = match assets.iter().find(|a| a.name == MANIFEST) {
-                None => None,
-                Some(a) => {
-                    let want = self.resolve_sha(a, &assets).await?.ok_or(UpdateError::NoChecksum)?;
-                    let bytes = self.get_small(&a.url).await?;
-                    let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
-                    ctx.update(&bytes);
-                    if hex(ctx.finish().as_ref()) != want {
-                        return Err(UpdateError::Checksum);
+            match best {
+                None => Ok(None),
+                Some((version, r)) => self.resolve(version.clone(), r).await.map(Some),
+            }
+        })
+    }
+
+    fn latest_client<'a>(&'a self, channel: UpdateChannel, launcher: &'a str) -> BoxFuture<'a, Result<ClientLookup, UpdateError>> {
+        Box::pin(async move {
+            let mut list: Vec<_> = self.list(CLIENT_TAG).await?.into_iter().filter(|(_, r)| on_channel(r, channel)).collect();
+            list.sort_by(|a, b| version_cmp(&b.0, &a.0));
+            // newest first, until one fits this launcher (each needs its small file list)
+            let mut found = Vec::new();
+            for (v, r) in list.iter().take(6) {
+                match self.resolve_client(v.clone(), r).await {
+                    Ok(c) => {
+                        let fits = c.fits(launcher);
+                        found.push(c);
+                        if fits {
+                            break;
+                        }
                     }
-                    Some(Manifest::parse(&bytes)?)
+                    Err(e) => eprintln!("update: client release {v} skipped: {e:?}"),
                 }
-            };
-            Ok(Some(Release {
-                version,
-                notes: parse_notes(r.get("body").and_then(|b| b.as_str()).unwrap_or("")),
-                prerelease: r.get("prerelease").and_then(|p| p.as_bool()).unwrap_or(false),
-                launcher,
-                manifest,
-                assets,
-            }))
+            }
+            Ok(pick_client(found, launcher))
         })
     }
 
     fn fetch<'a>(&'a self, asset: &'a Asset, sha256: &'a str, dest: &'a Path, progress: Progress<'a>) -> BoxFuture<'a, Result<(), UpdateError>> {
         Box::pin(async move {
-            if !allowed_url(&asset.url, self.local.as_deref()) {
-                return Err(UpdateError::BadData("The download address was not GitHub's.".into()));
+            if !allowed_url(&asset.url, self.local.as_deref()) && !allowed_addon_url(&asset.url, self.local.as_deref()) {
+                return Err(UpdateError::BadData("The download address was not one Jello trusts.".into()));
             }
             if already_there(dest, sha256).await {
                 progress(asset.size);
@@ -600,24 +873,47 @@ fn sha_of(b: &[u8]) -> String {
 }
 
 impl FakeSource {
+    fn asset(tag: &str, name: &str, mb: u64) -> Asset {
+        Asset { name: name.into(), url: format!("https://github.com/{REPO}/releases/download/{tag}/{name}"), size: mb << 20, sha256: Some(sha_of(&fake_bytes(name))) }
+    }
+
     pub fn release() -> Release {
-        let asset = |name: &str, mb: u64| Asset { name: name.into(), url: format!("https://github.com/{REPO}/releases/download/v6.0.0/{name}"), size: mb << 20, sha256: Some(sha_of(&fake_bytes(name))) };
-        let launcher = asset(if cfg!(target_os = "macos") { "jello-launcher-6.0.0-mac.zip" } else { "jello-launcher-6.0.0-windows-x64.exe" }, 31);
-        let client = [("jello-6.0.0.jar", "jello.jar", None, 12u64), ("sodium-mc26.3-0.7.0.jar", "jello-sodium.jar", Some("sodium"), 6)];
-        let mut assets = vec![launcher.clone()];
-        let mut files = Vec::new();
-        for (name, install, key, mb) in client {
-            let a = asset(name, mb);
-            files.push(ClientFile { asset: name.into(), install: install.into(), mod_key: key.map(String::from), sha256: a.sha256.clone().unwrap_or_default(), size: a.size });
-            assets.push(a);
-        }
-        Release {
+        let launcher = Self::asset("launcher-v6.0.0", if cfg!(target_os = "macos") { "jello-launcher-6.0.0-mac.zip" } else { "jello-launcher-6.0.0-windows-x64.exe" }, 16);
+        Release { version: "6.0.0".into(), notes: jello6_notes(), prerelease: false, launcher }
+    }
+
+    pub fn client_release() -> ClientRelease {
+        let jar = Self::asset("client-v6.0.0", "jello-6.0.0.jar", 12);
+        let sodium = sha_of(&fake_bytes("sodium-fabric-0.9.4+mc26.3.jar"));
+        ClientRelease {
             version: "6.0.0".into(),
             notes: jello6_notes(),
             prerelease: false,
-            launcher,
-            manifest: Some(Manifest { schema: "jello-release/1".into(), version: "6.0.0".into(), minecraft: "26.3".into(), client: files }),
-            assets,
+            manifest: Manifest {
+                schema: "jello-release/2".into(),
+                version: "6.0.0".into(),
+                minecraft: "26.3".into(),
+                launcher_min: "6.0.0".into(),
+                client: vec![ClientFile { asset: jar.name.clone(), install: "jello.jar".into(), mod_key: None, sha256: jar.sha256.clone().unwrap_or_default(), size: jar.size, url: None, title: None }],
+                addons: None,
+            },
+            addons: Some(AddonList {
+                schema: "jello-addons/1".into(),
+                minecraft: "26.3".into(),
+                mods: vec![Addon {
+                    id: "sodium".into(),
+                    title: "Sodium".into(),
+                    version: "0.9.4+mc26.3".into(),
+                    file: "sodium-fabric-0.9.4+mc26.3.jar".into(),
+                    url: "https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar".into(),
+                    sha256: sodium,
+                    size: 6 << 20,
+                    license: None,
+                    page: None,
+                    switch: Some("sodium".into()),
+                }],
+            }),
+            assets: vec![jar],
         }
     }
 }
@@ -633,6 +929,14 @@ impl UpdateSource for FakeSource {
                 FakeMode::Offline => Err(UpdateError::Offline),
                 FakeMode::UpToDate => Ok(None),
                 FakeMode::Available | FakeMode::BadDownload => Ok(Some(Self::release()).filter(|r| is_newer(&r.version, &self.current))),
+            }
+        })
+    }
+    fn latest_client<'a>(&'a self, _channel: UpdateChannel, launcher: &'a str) -> BoxFuture<'a, Result<ClientLookup, UpdateError>> {
+        Box::pin(async move {
+            match self.mode {
+                FakeMode::Offline => Err(UpdateError::Offline),
+                _ => Ok(pick_client(vec![Self::client_release()], launcher)),
             }
         })
     }
@@ -679,8 +983,35 @@ pub fn source_from_env(current: &str, snapshot: bool) -> Arc<dyn UpdateSource> {
 pub struct ClientPlan {
     /// Files that are missing or differ.
     pub install: Vec<ClientFile>,
-    /// Bundled mods the profile turned off.
+    /// Bundled mods the profile turned off, and files an earlier release put there that this one doesn't have
+    /// (a bundled mod's file name carries its version).
     pub remove: Vec<PathBuf>,
+    /// The release's files this profile has once the plan is done: the record for the next release.
+    pub record: Vec<String>,
+}
+
+/// In a mods folder: the file names Jello's client files were put in place under, so the next release can take
+/// away what it no longer has without touching the player's own jars.
+pub const CLIENT_RECORD: &str = ".jello-client.json";
+
+fn read_record(mods: &Path) -> Vec<String> {
+    std::fs::read(mods.join(CLIENT_RECORD))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v.get("files").and_then(|f| f.as_array()).map(|a| a.iter().filter_map(|s| s.as_str().map(String::from)).collect()))
+        .unwrap_or_default()
+}
+
+/// The client version Play last put in `mods` (from the record).
+pub fn installed_client(mods: &Path) -> Option<String> {
+    std::fs::read(mods.join(CLIENT_RECORD))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v.get("version").and_then(|s| s.as_str()).map(String::from))
+}
+
+fn write_record(mods: &Path, files: &[String], version: &str) -> std::io::Result<()> {
+    std::fs::write(mods.join(CLIENT_RECORD), serde_json::json!({ "files": files, "version": version }).to_string())
 }
 
 impl ClientPlan {
@@ -689,10 +1020,21 @@ impl ClientPlan {
     }
 }
 
-/// Compare a mods folder with the release's client files.
-pub fn plan_client(m: &Manifest, mods: &Path, enabled: &dyn Fn(&str) -> bool) -> ClientPlan {
+/// Compare a mods folder with the release's client files. `addons_known`: the add-on list could be read, so a
+/// file the last release put there and this one doesn't list goes; without it those files stay as they are.
+pub fn plan_client(files: &[ClientFile], addons_known: bool, mods: &Path, enabled: &dyn Fn(&str) -> bool) -> ClientPlan {
     let mut plan = ClientPlan::default();
-    for f in &m.client {
+    for old in read_record(mods) {
+        if !jar_name(&old) || files.iter().any(|f| f.install.eq_ignore_ascii_case(&old)) || !mods.join(&old).is_file() {
+            continue;
+        }
+        if addons_known {
+            plan.remove.push(mods.join(&old));
+        } else {
+            plan.record.push(old);
+        }
+    }
+    for f in files {
         let dest = mods.join(&f.install);
         if f.mod_key.as_deref().is_some_and(|k| !enabled(k)) {
             if dest.exists() {
@@ -700,6 +1042,7 @@ pub fn plan_client(m: &Manifest, mods: &Path, enabled: &dyn Fn(&str) -> bool) ->
             }
             continue;
         }
+        plan.record.push(f.install.clone());
         let same = std::fs::metadata(&dest).is_ok_and(|md| md.len() == f.size || f.size == 0) && file_sha256(&dest).is_ok_and(|h| h == f.sha256);
         if !same {
             plan.install.push(f.clone());
@@ -730,7 +1073,7 @@ pub fn in_use(p: &Path) -> bool {
 
 /// Put the plan's files (verified copies in `cache`) into `mods`. Everything is copied next to its place first,
 /// then renamed over the old file, so a failure part way leaves whole files only.
-pub fn swap_client(plan: &ClientPlan, cache: &Path, mods: &Path) -> std::io::Result<()> {
+pub fn swap_client(plan: &ClientPlan, cache: &Path, mods: &Path, version: &str) -> std::io::Result<()> {
     std::fs::create_dir_all(mods)?;
     let mut staged = Vec::new();
     for f in &plan.install {
@@ -748,7 +1091,7 @@ pub fn swap_client(plan: &ClientPlan, cache: &Path, mods: &Path) -> std::io::Res
     for p in &plan.remove {
         std::fs::remove_file(p)?;
     }
-    Ok(())
+    write_record(mods, &plan.record, version)
 }
 
 // ---- state kept by the app --------------------------------------------------------------------------
@@ -797,6 +1140,39 @@ pub struct ClientJob {
     task: tokio::task::JoinHandle<()>,
 }
 
+/// How Play's client update went.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClientDone {
+    /// Something in the mods folder changed.
+    pub changed: bool,
+    /// Add-ons left out this time: (title, why).
+    pub skipped: Vec<(String, String)>,
+}
+
+impl ClientDone {
+    /// The quiet line under Play: "Playing without Baritone: github.com didn't answer."
+    pub fn skipped_line(&self) -> Option<String> {
+        match self.skipped.as_slice() {
+            [] => None,
+            [(t, why)] => Some(format!("Playing without {t}: {why}. Jello tries again next time.")),
+            more => {
+                let names: Vec<&str> = more.iter().map(|(t, _)| t.as_str()).collect();
+                Some(format!("Playing without {}: their downloads didn't work. Jello tries again next time.", names.join(", ")))
+            }
+        }
+    }
+}
+
+/// Why an add-on download didn't work, in a few words.
+fn addon_why(e: &UpdateError, url: &str) -> String {
+    match e {
+        UpdateError::Offline => format!("{} didn't answer", host_of(url)),
+        UpdateError::Checksum | UpdateError::NoChecksum => "its file didn't match the list".into(),
+        UpdateError::Server(_) => format!("{} didn't have the file", host_of(url)),
+        UpdateError::BadData(_) => "the download didn't arrive whole".into(),
+    }
+}
+
 impl Drop for ClientJob {
     fn drop(&mut self) {
         self.task.abort();
@@ -805,15 +1181,21 @@ impl Drop for ClientJob {
 
 enum CEv {
     Phase(ClientPhase),
-    /// Whether anything changed, or why it could not.
-    Done(Result<bool, String>),
+    /// What Play's own look at the client releases found.
+    Looked(Box<ClientLookup>),
+    /// What changed, or why it could not.
+    Done(Result<ClientDone, String>),
 }
 
 enum Ev {
     Checked { result: Result<Option<Release>, UpdateError>, manual: bool },
+    ClientChecked(Result<Box<ClientLookup>, UpdateError>),
     Progress { client: bool, done: u64 },
     Downloaded(Result<PathBuf, UpdateError>),
     Verified(Result<(), String>),
+    /// The background client download: bytes so far, then whether the Jello jar arrived.
+    Prefetch { version: String, done: u64 },
+    Prefetched { version: String, ok: bool },
 }
 
 /// What the app should do after [`UpdateState::pump`].
@@ -824,7 +1206,7 @@ pub struct Pumped {
     /// A check by hand clears a skipped (rolled back) version.
     pub clear_skip: bool,
     /// The client update finished: start the game (with the reason it could not update, if any).
-    pub client_done: Option<Result<bool, String>>,
+    pub client_done: Option<Result<ClientDone, String>>,
     /// The launcher file was checked again before installing: start the helper.
     pub install_ready: bool,
 }
@@ -841,10 +1223,11 @@ pub struct UpdateState {
     pub source: Arc<dyn UpdateSource>,
     /// The running version (sample data may pretend to be older).
     pub current: String,
-    /// The Jello client's version from its jar in the profile's mods folder (read when the screen opens).
-    pub client_version: Option<String>,
-    /// The release whose client files Play installs (the one downloaded, or being downloaded).
-    pub target: Option<Release>,
+    /// The client release Play installs: the newest this launcher can, as last found (kept in
+    /// `updates/client/release.json`, so Play works offline with what was found before).
+    pub target: Option<ClientRelease>,
+    /// A newer client release needs a newer launcher: (its version, the launcher it needs).
+    pub client_needs: Option<(String, String)>,
     pub client: Option<ClientJob>,
     /// "Later" on an available update: no dot on the bell until the next check.
     pub dismissed: bool,
@@ -854,6 +1237,17 @@ pub struct UpdateState {
     dl_started: Option<(Instant, u64)>,
     /// The background download Play paused to update the client; it carries on afterwards.
     resume_after_client: Option<Release>,
+    /// The client releases were looked at this session (by a check, or by Play).
+    client_looked: bool,
+    /// The background download of the client release Play installs next: (version, done, total) while it runs.
+    pub prefetch: Option<(String, u64, u64)>,
+    prefetch_task: Option<tokio::task::JoinHandle<()>>,
+    /// The client release whose files are downloaded and checked, waiting for Play.
+    pub prefetched: Option<String>,
+    /// Versions the background download was started for this session (once each).
+    prefetch_tried: Vec<String>,
+    /// The client version in the selected profile's mods folder, with that folder (the app fills it).
+    pub installed: Option<(PathBuf, Option<String>)>,
     /// `<JELLO_HOME>/updates`.
     pub dir: PathBuf,
     /// Filled while an update is ready, so quitting the launcher installs it (read in `main` after the window closes).
@@ -873,13 +1267,19 @@ impl UpdateState {
             phase: Phase::Idle,
             source: source_from_env(&current, snapshot),
             current,
-            client_version: None,
             target: None,
+            client_needs: None,
             client: None,
             dismissed: false,
             pop_open: false,
             dl_started: None,
             resume_after_client: None,
+            client_looked: false,
+            prefetch: None,
+            prefetch_task: None,
+            prefetched: None,
+            prefetch_tried: Vec::new(),
+            installed: None,
             dir,
             on_quit: Arc::new(Mutex::new(None)),
             rx,
@@ -922,6 +1322,41 @@ impl UpdateState {
         self.dir.join(version)
     }
 
+    /// `updates/client`: the client release found last (`release.json`) and its downloads (`<version>/`).
+    fn client_dir(&self) -> PathBuf {
+        self.dir.join("client")
+    }
+
+    /// Take what a look at the client releases found. A newer usable release replaces the one kept, and the
+    /// downloads of others go.
+    fn take_lookup(&mut self, found: ClientLookup) {
+        self.client_looked = true;
+        self.client_needs = found.needs_launcher.filter(|(v, _)| found.usable.as_ref().is_none_or(|u| is_newer(v, &u.version)));
+        if let Some((v, need)) = &self.client_needs {
+            eprintln!("update: Jello client {v} needs launcher {need} or newer");
+        }
+        let Some(r) = found.usable else { return };
+        if self.target.as_ref().is_some_and(|t| *t == r) {
+            return;
+        }
+        eprintln!("update: Jello client {} is the newest this launcher can install", r.version);
+        let dir = self.client_dir();
+        if std::fs::create_dir_all(&dir).is_ok()
+            && let Ok(j) = serde_json::to_vec_pretty(&r)
+        {
+            let tmp = dir.join("release.json.tmp");
+            let _ = std::fs::write(&tmp, j).and_then(|_| std::fs::rename(&tmp, dir.join("release.json")));
+        }
+        if let Ok(rd) = std::fs::read_dir(&dir) {
+            for e in rd.flatten() {
+                if e.path().is_dir() && e.file_name().to_string_lossy() != r.version {
+                    let _ = std::fs::remove_dir_all(e.path());
+                }
+            }
+        }
+        self.target = Some(r);
+    }
+
     fn save_stage(&self, version: &str, stage: &str) {
         let s = Saved { version: version.into(), stage: stage.into() };
         if let Ok(j) = serde_json::to_vec_pretty(&s) {
@@ -931,9 +1366,10 @@ impl UpdateState {
         }
     }
 
-    /// Back to where the last run left off: a download to resume, an update ready to install, the client files Play
-    /// still has to put in place, or the notice that the helper rolled an update back. Returns the rolled back version.
+    /// Back to where the last run left off: a download to resume, an update ready to install, the client release
+    /// Play installs, or the notice that the helper rolled an update back. Returns the rolled back version.
     pub fn restore(&mut self, skipped: Option<&str>) -> Option<String> {
+        self.target = std::fs::read(self.client_dir().join("release.json")).ok().and_then(|b| serde_json::from_slice::<ClientRelease>(&b).ok()).filter(|r| r.fits(&self.current));
         let rolled = std::fs::read(self.dir.join("rolled-back.json"))
             .ok()
             .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
@@ -952,18 +1388,11 @@ impl UpdateState {
         }
         if let Some(v) = &rolled {
             self.phase = Phase::Failed(Fail::RolledBack { version: v.clone() });
-            eprintln!("update: Jello {v} did not start, the helper put this version back");
+            eprintln!("update: launcher {v} did not start, the helper put this version back");
             return rolled;
         }
         let (Some(saved), Some(release)) = (saved, release) else { return None };
-        if skipped == Some(release.version.as_str()) {
-            return None;
-        }
-        if release.manifest.is_some() {
-            self.target = Some(release.clone());
-        }
-        if !is_newer(&release.version, &self.current) {
-            // installed: only the client files (if any) are left for Play
+        if skipped == Some(release.version.as_str()) || !is_newer(&release.version, &self.current) {
             return None;
         }
         let file = self.release_dir(&release.version).join(&release.launcher.name);
@@ -988,14 +1417,16 @@ impl UpdateState {
             return;
         }
         self.phase = Phase::Checking { manual };
-        let (src, tx, waker) = (self.source.clone(), self.tx.clone(), self.waker.clone());
+        let (src, tx, waker, current) = (self.source.clone(), self.tx.clone(), self.waker.clone(), self.current.clone());
         self.task = Some(self.handle().spawn(async move {
             let result = src.latest(channel).await;
             Self::send(&tx, &waker, Ev::Checked { result, manual });
+            let found = src.latest_client(channel, &current).await;
+            Self::send(&tx, &waker, Ev::ClientChecked(found.map(Box::new)));
         }));
     }
 
-    /// Fetch the launcher, then the client files, into `updates/<version>/`.
+    /// Fetch the launcher into `updates/<version>/`.
     pub fn download(&mut self, release: Release) {
         if self.busy() {
             return;
@@ -1007,12 +1438,9 @@ impl UpdateState {
             let _ = std::fs::write(dir.join("release.json"), j);
         }
         self.save_stage(&release.version, "downloading");
-        if release.manifest.is_some() {
-            self.target = Some(release.clone());
-        }
         self.dismissed = false;
         self.dl_started = Some((Instant::now(), 0));
-        self.phase = Phase::Downloading { release: release.clone(), launcher: (0, release.launcher.size), client: (0, release.client_size()) };
+        self.phase = Phase::Downloading { release: release.clone(), launcher: (0, release.launcher.size), client: (0, 0) };
         let (src, tx, waker) = (self.source.clone(), self.tx.clone(), self.waker.clone());
         self.task = Some(self.handle().spawn(async move {
             let r = async {
@@ -1020,16 +1448,6 @@ impl UpdateState {
                 let file = dir.join(&release.launcher.name);
                 let (t, w) = (tx.clone(), waker.clone());
                 src.fetch(&release.launcher, &sha, &file, &move |d| Self::send(&t, &w, Ev::Progress { client: false, done: d })).await?;
-                let mut base = 0u64;
-                for f in release.manifest.iter().flat_map(|m| &m.client) {
-                    let a = release.asset(&f.asset).ok_or_else(|| UpdateError::BadData(format!("The release is missing {}.", f.asset)))?;
-                    if a.sha256.as_ref().is_some_and(|s| *s != f.sha256) {
-                        return Err(UpdateError::Checksum);
-                    }
-                    let (t, w) = (tx.clone(), waker.clone());
-                    src.fetch(a, &f.sha256, &dir.join("client").join(&f.asset), &move |d| Self::send(&t, &w, Ev::Progress { client: true, done: base + d })).await?;
-                    base += f.size;
-                }
                 Ok(file)
             }
             .await;
@@ -1047,9 +1465,6 @@ impl UpdateState {
             Phase::Downloading { release, .. } => {
                 let _ = std::fs::remove_dir_all(self.release_dir(&release.version));
                 let _ = std::fs::remove_file(self.dir.join("state.json"));
-                if self.target.as_ref().is_some_and(|t| t.version == release.version) {
-                    self.target = None;
-                }
                 Phase::Available(release)
             }
             Phase::Installing { release, .. } => {
@@ -1118,7 +1533,7 @@ impl UpdateState {
                     self.dismissed = false;
                     self.phase = match result {
                         Ok(Some(rel)) if is_newer(&rel.version, &self.current) && (manual || skipped != Some(rel.version.as_str())) => {
-                            eprintln!("update: Jello {} is available", rel.version);
+                            eprintln!("update: launcher {} is available", rel.version);
                             if auto {
                                 self.phase = Phase::Idle;
                                 self.download(rel);
@@ -1133,6 +1548,10 @@ impl UpdateState {
                         }
                     };
                 }
+                Ev::ClientChecked(r) => match r {
+                    Ok(found) => self.take_lookup(*found),
+                    Err(e) => eprintln!("update: could not look at the client releases: {e:?}"),
+                },
                 Ev::Progress { client, done } => {
                     if let Phase::Downloading { launcher, client: c, .. } = &mut self.phase {
                         let p = if client { c } else { launcher };
@@ -1148,7 +1567,7 @@ impl UpdateState {
                     let release = release.clone();
                     self.phase = match r {
                         Ok(file) => {
-                            eprintln!("update: Jello {} downloaded and checked", release.version);
+                            eprintln!("update: launcher {} downloaded and checked", release.version);
                             self.save_stage(&release.version, "ready");
                             Phase::Ready { release, file }
                         }
@@ -1158,12 +1577,26 @@ impl UpdateState {
                                 // nothing of a file that can't be trusted stays
                                 let _ = std::fs::remove_dir_all(self.release_dir(&release.version));
                                 let _ = std::fs::remove_file(self.dir.join("state.json"));
-                                self.target = None;
                             }
                             Phase::Failed(Fail::Download { error, release })
                         }
                     };
                     self.sync_quit();
+                }
+                Ev::Prefetch { version, done } => {
+                    if let Some((v, d, _)) = &mut self.prefetch
+                        && *v == version
+                    {
+                        *d = done;
+                    }
+                }
+                Ev::Prefetched { version, ok } => {
+                    self.prefetch = None;
+                    self.prefetch_task = None;
+                    if ok {
+                        eprintln!("update: Jello client {version} downloaded and checked");
+                        self.prefetched = Some(version);
+                    }
                 }
                 Ev::Verified(r) => {
                     let Phase::Installing { release, .. } = &self.phase else { continue };
@@ -1185,31 +1618,53 @@ impl UpdateState {
                 }
             }
         }
+        let mut looked = None;
         if let Some(job) = &mut self.client {
             while let Ok(ev) = job.rx.try_recv() {
                 match ev {
                     CEv::Phase(p) => job.phase = p,
                     CEv::Done(r) => out.client_done = Some(r),
+                    CEv::Looked(l) => looked = Some(l),
                 }
             }
-            if out.client_done.is_some() {
-                self.client = None;
-                if let Some(r) = self.resume_after_client.take() {
-                    self.download(r);
-                }
+        }
+        if let Some(l) = looked {
+            self.take_lookup(*l);
+        }
+        if out.client_done.is_some() {
+            self.client = None;
+            // the mods folder's record changed: read it again
+            self.installed = None;
+            if let Some(r) = self.resume_after_client.take() {
+                self.download(r);
             }
         }
         out
     }
 
-    /// Press Play: put the release's client files in `mods` first. Returns false when there is nothing to do
-    /// (no release with client files, or one for another Minecraft version), so the game starts straight away.
-    pub fn start_client(&mut self, mc_version: &str, mods: PathBuf, enabled: Vec<String>) -> bool {
-        let Some(release) = self.target.clone() else { return false };
-        let Some(m) = release.manifest.clone() else { return false };
-        if m.minecraft != mc_version || self.client.is_some() {
+    /// Press Play: put the newest client release this launcher can install, and the add-ons the profile has
+    /// switched on, in `mods` first. The first Play of a session looks at the client releases unless a check did
+    /// already; offline it uses the release found before. Returns false when there is nothing to do (no client
+    /// release known, or one for another Minecraft version), so the game starts straight away.
+    pub fn start_client(&mut self, mc_version: &str, mods: PathBuf, enabled: Vec<String>, chan: UpdateChannel) -> bool {
+        if self.client.is_some() {
             return false;
         }
+        let look = !self.client_looked && !self.source.is_demo();
+        let known = self.target.clone();
+        if !look && known.as_ref().is_none_or(|r| r.manifest.minecraft != mc_version) {
+            return false;
+        }
+        // once a session: offline, every Play would wait for the same timeout again
+        self.client_looked = true;
+        // Play takes over the background client download (its .part files carry on)
+        if let Some(t) = self.prefetch_task.take() {
+            t.abort();
+        }
+        self.prefetch = None;
+        // the record changes
+        self.installed = None;
+        let (current, mc) = (self.current.clone(), mc_version.to_string());
         // the background download would write the same files
         let resume = match &self.phase {
             Phase::Downloading { release: r, .. } => {
@@ -1222,8 +1677,8 @@ impl UpdateState {
         let (tx, rx) = channel();
         let waker = self.waker.clone();
         let src = self.source.clone();
-        let cache = self.release_dir(&release.version).join("client");
-        let version = release.version.clone();
+        let dir = self.client_dir();
+        let version = known.as_ref().map_or_else(|| current.clone(), |r| r.version.clone());
         let task = self.handle().spawn(async move {
             let send = |e: CEv| {
                 let _ = tx.send(e);
@@ -1232,16 +1687,57 @@ impl UpdateState {
                 }
             };
             let r = async {
-                let (mm, mo) = (m.clone(), mods.clone());
-                let plan = tokio::task::spawn_blocking(move || plan_client(&mm, &mo, &|k| enabled.iter().any(|e| e == k))).await.map_err(|e| e.to_string())?;
+                let mut release = known;
+                if look {
+                    match src.latest_client(chan, &current).await {
+                        Ok(l) => {
+                            if let Some(u) = &l.usable {
+                                release = Some(u.clone());
+                            }
+                            send(CEv::Looked(Box::new(l)));
+                        }
+                        Err(e) => eprintln!("update: could not look at the client releases: {e:?}"),
+                    }
+                }
+                let release = match release {
+                    Some(r) if r.manifest.minecraft == mc => r,
+                    Some(r) => {
+                        eprintln!("update: Jello client {} is for Minecraft {}, not {mc}", r.version, r.manifest.minecraft);
+                        return Ok(ClientDone::default());
+                    }
+                    None => {
+                        eprintln!("update: no Jello client release for launcher {current} yet");
+                        return Ok(ClientDone::default());
+                    }
+                };
+                let cache = dir.join(&release.version);
+                let files = release.files();
+                let known_addons = release.addons.is_some();
+                let mo = mods.clone();
+                let mut plan = tokio::task::spawn_blocking(move || plan_client(&files, known_addons, &mo, &|k| enabled.iter().any(|e| e == k))).await.map_err(|e| e.to_string())?;
                 if plan.is_empty() {
-                    return Ok(false);
+                    if installed_client(&mods).as_deref() != Some(release.version.as_str()) {
+                        let _ = write_record(&mods, &plan.record, &release.version);
+                    }
+                    return Ok(ClientDone::default());
                 }
                 let total: u64 = plan.install.iter().map(|f| f.size).sum();
                 send(CEv::Phase(ClientPhase::Downloading { done: 0, total }));
                 let mut base = 0u64;
-                for f in &plan.install {
-                    let a = release.asset(&f.asset).ok_or_else(|| format!("The release is missing {}.", f.asset))?;
+                let mut got = Vec::new();
+                let mut skipped = Vec::new();
+                for f in std::mem::take(&mut plan.install) {
+                    let asset = match &f.url {
+                        // an add-on, from its authors' own site
+                        Some(u) => Asset { name: f.asset.clone(), url: u.clone(), size: f.size, sha256: Some(f.sha256.clone()) },
+                        None => {
+                            let a = release.asset(&f.asset).cloned().ok_or_else(|| format!("The release is missing {}.", f.asset))?;
+                            if a.sha256.as_ref().is_some_and(|s| *s != f.sha256) {
+                                return Err(UpdateError::Checksum.message());
+                            }
+                            a
+                        }
+                    };
                     let (t, w) = (tx.clone(), waker.clone());
                     let progress = move |d: u64| {
                         let _ = t.send(CEv::Phase(ClientPhase::Downloading { done: base + d, total }));
@@ -1249,15 +1745,30 @@ impl UpdateState {
                             w.wake();
                         }
                     };
-                    src.fetch(a, &f.sha256, &cache.join(&f.asset), &progress).await.map_err(|e| e.message())?;
+                    match src.fetch(&asset, &f.sha256, &cache.join(&f.asset), &progress).await {
+                        Ok(()) => got.push(f.clone()),
+                        // an add-on is never worth not playing for
+                        Err(e) if f.url.is_some() => {
+                            eprintln!("update: add-on {} left out: {e:?}", f.asset);
+                            skipped.push((f.title.clone().unwrap_or_else(|| f.asset.clone()), addon_why(&e, &asset.url)));
+                            plan.record.retain(|n| !n.eq_ignore_ascii_case(&f.install));
+                        }
+                        Err(e) => return Err(e.message()),
+                    }
                     base += f.size;
+                }
+                plan.install = got;
+                if plan.is_empty() {
+                    let _ = write_record(&mods, &plan.record, &release.version);
+                    return Ok(ClientDone { changed: false, skipped });
                 }
                 // never while the game has the files open
                 let mut told = false;
                 loop {
                     let mo = mods.clone();
-                    let names: Vec<String> = plan.install.iter().map(|f| f.install.clone()).collect();
-                    let busy = tokio::task::spawn_blocking(move || names.iter().any(|n| in_use(&mo.join(n)))).await.unwrap_or(false);
+                    let mut paths: Vec<PathBuf> = plan.install.iter().map(|f| mo.join(&f.install)).collect();
+                    paths.extend(plan.remove.iter().cloned());
+                    let busy = tokio::task::spawn_blocking(move || paths.iter().any(|p| in_use(p))).await.unwrap_or(false);
                     if !busy {
                         break;
                     }
@@ -1268,10 +1779,10 @@ impl UpdateState {
                     tokio::time::sleep(Duration::from_secs(1)).await;
                 }
                 send(CEv::Phase(ClientPhase::Swapping));
-                let (p, c, mo) = (plan.clone(), cache.clone(), mods.clone());
-                tokio::task::spawn_blocking(move || swap_client(&p, &c, &mo)).await.map_err(|e| e.to_string())?.map_err(|e| format!("Could not put the new files in place ({e})."))?;
-                eprintln!("update: Jello client files updated in {}", mods.display());
-                Ok::<bool, String>(true)
+                let (p, c, mo, v) = (plan.clone(), cache.clone(), mods.clone(), release.version.clone());
+                tokio::task::spawn_blocking(move || swap_client(&p, &c, &mo, &v)).await.map_err(|e| e.to_string())?.map_err(|e| format!("Could not put the new files in place ({e})."))?;
+                eprintln!("update: Jello client {} files updated in {}", release.version, mods.display());
+                Ok::<ClientDone, String>(ClientDone { changed: true, skipped })
             }
             .await;
             send(CEv::Done(r));
@@ -1279,6 +1790,71 @@ impl UpdateState {
         self.client = Some(ClientJob { version, phase: ClientPhase::Planning, rx, task });
         self.resume_after_client = resume;
         true
+    }
+
+    /// The client version in the selected profile's mods folder: what Play put there last.
+    pub fn installed_client(&mut self, mods: &Path) -> Option<String> {
+        match &self.installed {
+            Some((p, v)) if p == mods => v.clone(),
+            _ => {
+                let v = installed_client(mods);
+                self.installed = Some((mods.to_path_buf(), v.clone()));
+                v
+            }
+        }
+    }
+
+    /// The client releases were looked at this session.
+    pub fn looked(&self) -> bool {
+        self.client_looked
+    }
+
+    /// Is there a client release newer than `installed` for Play to put in place?
+    pub fn client_waiting(&self, installed: Option<&str>) -> Option<&ClientRelease> {
+        self.target.as_ref().filter(|r| installed.is_none_or(|v| is_newer(&r.version, v)))
+    }
+
+    /// With automatic updates on: download the client release Play installs next, so Play only puts it in place.
+    /// Once a session per version; Play takes over a download that is still running.
+    pub fn prefetch_client(&mut self, installed: Option<&str>) {
+        let Some(r) = self.client_waiting(installed).cloned() else { return };
+        if self.source.is_demo() || self.client.is_some() || self.prefetch.is_some() || self.prefetch_tried.contains(&r.version) || self.prefetched.as_ref() == Some(&r.version) {
+            return;
+        }
+        self.prefetch_tried.push(r.version.clone());
+        let files = r.files();
+        let total: u64 = files.iter().map(|f| f.size).sum();
+        self.prefetch = Some((r.version.clone(), 0, total));
+        let cache = self.client_dir().join(&r.version);
+        let (src, tx, waker) = (self.source.clone(), self.tx.clone(), self.waker.clone());
+        self.prefetch_task = Some(self.handle().spawn(async move {
+            let mut base = 0u64;
+            let mut ok = true;
+            for f in files {
+                let asset = match &f.url {
+                    Some(u) => Asset { name: f.asset.clone(), url: u.clone(), size: f.size, sha256: Some(f.sha256.clone()) },
+                    None => match r.asset(&f.asset) {
+                        Some(a) if a.sha256.as_ref().is_none_or(|s| *s == f.sha256) => a.clone(),
+                        _ => {
+                            ok = false;
+                            break;
+                        }
+                    },
+                };
+                let (t, w, v) = (tx.clone(), waker.clone(), r.version.clone());
+                let progress = move |d: u64| Self::send(&t, &w, Ev::Prefetch { version: v.clone(), done: base + d });
+                if let Err(e) = src.fetch(&asset, &f.sha256, &cache.join(&f.asset), &progress).await {
+                    eprintln!("update: background download of {} stopped: {e:?}", f.asset);
+                    // an add-on is tried again at Play; without the jar there is nothing to put in place
+                    if f.url.is_none() {
+                        ok = false;
+                        break;
+                    }
+                }
+                base += f.size;
+            }
+            Self::send(&tx, &waker, Ev::Prefetched { version: r.version.clone(), ok });
+        }));
     }
 
     /// Stop the background download but keep its `.part` files, to carry on later.
@@ -1295,15 +1871,25 @@ impl UpdateState {
     pub fn demo(&mut self, name: &str) -> bool {
         let rel = FakeSource::release();
         let file = self.dir.join("6.0.0").join(&rel.launcher.name);
-        let (l, c) = (rel.launcher.size, rel.client_size());
+        let l = rel.launcher.size;
         self.current = "5.1.0".into();
+        // the client release Play installs next, as a check would have found it
+        if name.starts_with("update-") {
+            let mut c = FakeSource::client_release();
+            c.manifest.launcher_min = "5.1.0".into();
+            self.target = Some(c);
+            self.client_looked = true;
+            if name == "update-needs" {
+                self.client_needs = Some(("6.1.0".into(), "6.1.0".into()));
+            }
+        }
         self.phase = match name {
-            "update-current" => Phase::UpToDate,
+            "update-current" | "update-needs" => Phase::UpToDate,
             "update-checking" => Phase::Checking { manual: false },
             "update-available" => Phase::Available(rel),
             "update-downloading" => {
                 self.dl_started = Some((Instant::now() - Duration::from_secs(16), 0));
-                Phase::Downloading { release: rel, launcher: (18 << 20, l), client: (0, c) }
+                Phase::Downloading { release: rel, launcher: (9 << 20, l), client: (0, 0) }
             }
             "update-ready" => {
                 self.pop_open = true;
@@ -1314,13 +1900,15 @@ impl UpdateState {
             "update-bad" => Phase::Failed(Fail::Download { error: UpdateError::Checksum, release: rel }),
             "update-rolledback" => Phase::Failed(Fail::RolledBack { version: "6.0.0".into() }),
             "play-update" | "play-waiting" => {
-                self.target = Some(rel.clone());
+                let c = FakeSource::client_release();
+                let total: u64 = c.files().iter().map(|f| f.size).sum();
                 // after the restart: the launcher is new, the client files come at Play
                 self.current = rel.version.clone();
-                let phase = if name == "play-update" { ClientPhase::Downloading { done: (rel.client_size() * 46) / 100, total: rel.client_size() } } else { ClientPhase::WaitingForGame };
+                let phase = if name == "play-update" { ClientPhase::Downloading { done: (total * 46) / 100, total } } else { ClientPhase::WaitingForGame };
                 let (_tx, rx) = channel();
                 let task = self.handle().spawn(async {});
-                self.client = Some(ClientJob { version: rel.version.clone(), phase, rx, task });
+                self.client = Some(ClientJob { version: c.version.clone(), phase, rx, task });
+                self.target = Some(c);
                 let _ = file;
                 Phase::UpToDate
             }
@@ -1346,7 +1934,40 @@ mod tests {
     }
 
     fn file(name: &str, install: &str, key: Option<&str>, bytes: &[u8]) -> ClientFile {
-        ClientFile { asset: name.into(), install: install.into(), mod_key: key.map(String::from), sha256: sha_of(bytes), size: bytes.len() as u64 }
+        ClientFile { asset: name.into(), install: install.into(), mod_key: key.map(String::from), sha256: sha_of(bytes), size: bytes.len() as u64, url: None, title: None }
+    }
+
+    fn addon(id: &str, file: &str, switch: Option<&str>, bytes: &[u8]) -> Addon {
+        Addon {
+            id: id.into(),
+            title: id.into(),
+            version: "1".into(),
+            file: file.into(),
+            url: format!("https://cdn.modrinth.com/data/abc/versions/def/{file}"),
+            sha256: sha_of(bytes),
+            size: bytes.len() as u64,
+            license: None,
+            page: None,
+            switch: switch.map(String::from),
+        }
+    }
+
+    fn client(version: &str, launcher_min: &str, jar: &[u8], addons: Option<Vec<Addon>>) -> ClientRelease {
+        ClientRelease {
+            version: version.into(),
+            notes: Vec::new(),
+            prerelease: true,
+            manifest: Manifest {
+                schema: "jello-release/2".into(),
+                version: version.into(),
+                minecraft: "26.3".into(),
+                launcher_min: launcher_min.into(),
+                client: vec![file(&format!("jello-{version}.jar"), "jello.jar", None, jar)],
+                addons: None,
+            },
+            addons: addons.map(|mods| AddonList { schema: "jello-addons/1".into(), minecraft: "26.3".into(), mods }),
+            assets: Vec::new(),
+        }
     }
 
     #[test]
@@ -1355,10 +1976,38 @@ mod tests {
         assert!(is_newer("v6.0.1", "6.0"));
         assert!(!is_newer("6.0.0-beta.2", "6.0.0"));
         assert!(is_newer("6.0.0", "6.0.0-beta.2"));
+        // one beta to the next (a beta tester must be offered the next beta)
+        assert!(is_newer("6.0.0-beta.1", "6.0.0-beta.0"));
+        assert!(is_newer("6.0.0-beta.10", "6.0.0-beta.2"));
+        assert!(is_newer("6.0.0-rc.1", "6.0.0-beta.9"));
+        assert!(is_newer("6.0.0-beta.1", "6.0.0-beta"));
+        assert!(!is_newer("6.0.0-beta.1", "6.0.0-beta.1"));
+        assert!(!is_newer("6.0.0-beta.0", "6.0.0-beta.1"));
+        assert!(!is_newer("6.0.0+build.5", "6.0.0"));
+        assert!(is_newer("6.0.1-beta.1", "6.0.0"));
+        assert_eq!(version_cmp("6.0.0-beta.2", "6.0.0-beta.10"), std::cmp::Ordering::Less);
+        assert_eq!(version_cmp("6.0.0", "6.0"), std::cmp::Ordering::Equal);
         assert_eq!(short("6.0.0"), "6.0");
         assert_eq!(short("6.0.1"), "6.0.1");
-        assert_eq!(short("6.1.0-beta.1"), "6.1 beta.1");
+        assert_eq!(short("6.1.0-beta.1"), "6.1 beta 1");
         assert_eq!(major_minor("6.0.3"), "6.0");
+    }
+
+    #[test]
+    fn notes_are_the_first_list_only() {
+        let body = "Intro.\n\n## What's new\n\n- **Jello Atlas**: A map.\n- **Add-ons**: From their pages.\n\n## Known issues\n\nNo server yet.\n\n## Compatible add-ons\n\n- **Sodium** 0.9.4 by JellySquid\n";
+        let n = parse_notes(body);
+        assert_eq!(n.iter().map(|n| n.title.as_str()).collect::<Vec<_>>(), ["Jello Atlas", "Add-ons"]);
+        assert_eq!(n[0].body, "A map.");
+    }
+
+    #[test]
+    fn tags_name_their_stream() {
+        assert_eq!(tag_version("launcher-v6.0.0-beta.1", LAUNCHER_TAG), Some("6.0.0-beta.1"));
+        assert_eq!(tag_version("Client-V6.0.0", CLIENT_TAG), Some("6.0.0"));
+        assert_eq!(tag_version("client-v6.0.0", LAUNCHER_TAG), None);
+        assert_eq!(tag_version("v6.0.0", LAUNCHER_TAG), None);
+        assert_eq!(tag_version("launcher-v", LAUNCHER_TAG), None);
     }
 
     #[test]
@@ -1372,13 +2021,160 @@ mod tests {
 
     #[test]
     fn manifest_refuses_paths_outside_the_mods_folder() {
-        let ok = r#"{"schema":"jello-release/1","version":"6.0.0","minecraft":"26.3","client":[{"asset":"jello-6.0.0.jar","install":"jello.jar","sha256":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","size":3}]}"#;
-        assert!(Manifest::parse(ok.as_bytes()).is_ok());
+        let h = "A".repeat(64);
+        let ok = format!(
+            r#"{{"schema":"jello-release/2","version":"6.0.0","minecraft":"26.3","launcher_min":"6.0.0-beta.1","client":[{{"asset":"jello-6.0.0.jar","install":"jello.jar","sha256":"{h}","size":3}}],"addons":{{"asset":"compatible-mods.json","sha256":"{h}","size":9}}}}"#
+        );
+        let m = Manifest::parse(ok.as_bytes()).unwrap();
+        assert_eq!(m.launcher_min, "6.0.0-beta.1");
+        assert_eq!(m.addons.unwrap().asset, "compatible-mods.json");
         for bad in ["../jello.jar", "mods\\\\x.jar", "C:x.jar", "jello.exe", ".hidden.jar"] {
             let j = ok.replace("\"install\":\"jello.jar\"", &format!("\"install\":\"{bad}\""));
             assert!(Manifest::parse(j.as_bytes()).is_err(), "{bad}");
         }
-        assert!(Manifest::parse(ok.replace("jello-release/1", "jello-release/2").as_bytes()).is_err());
+        // the old one-release format, a client file with an address, an add-on list outside the release
+        assert!(Manifest::parse(ok.replace("jello-release/2", "jello-release/1").as_bytes()).is_err());
+        assert!(Manifest::parse(ok.replace("\"size\":3", "\"size\":3,\"url\":\"https://cdn.modrinth.com/data/x/y.jar\"").as_bytes()).is_err());
+        assert!(Manifest::parse(ok.replace("\"asset\":\"compatible-mods.json\"", "\"asset\":\"../x.json\"").as_bytes()).is_err());
+        // a client release without launcher_min is not read
+        assert!(Manifest::parse(ok.replace("\"launcher_min\":\"6.0.0-beta.1\",", "").as_bytes()).is_err());
+    }
+
+    #[test]
+    fn add_ons_come_only_from_their_official_sites() {
+        assert!(allowed_addon_url("https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar", None));
+        assert!(allowed_addon_url("https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-api-fabric-1.20.0.jar", None));
+        for bad in [
+            "https://github.com/someone/else/releases/download/v1/x.jar",
+            "https://cdn.modrinth.com/other/x.jar",
+            "http://cdn.modrinth.com/data/a/x.jar",
+            "https://cdn.modrinth.com.evil.example/data/a/x.jar",
+            "https://cdn.modrinth.com/data/../../x.jar",
+            "https://cdn.modrinth.com/data/%2E%2E/x.jar",
+            "https://cdn.modrinth.com/data/a/x.jar?u=1",
+            "https://cdn.modrinth.com/data/",
+            "https://example.com/x.jar",
+        ] {
+            assert!(!allowed_addon_url(bad, None), "{bad}");
+        }
+        assert!(allowed_addon_url("http://127.0.0.1:18765/addons/x.jar", Some("http://127.0.0.1:18765/")));
+        // Jello's own files stay GitHub-only
+        assert!(!allowed_url("https://cdn.modrinth.com/data/a/x.jar", None));
+        assert_eq!(host_of("https://cdn.modrinth.com/data/a/x.jar"), "cdn.modrinth.com");
+
+        let h = "b".repeat(64);
+        let list = |file: &str, url: &str| format!(r#"{{"schema":"jello-addons/1","minecraft":"26.3","mods":[{{"id":"sodium","title":"Sodium","version":"0.9.4","file":"{file}","url":"{url}","sha256":"{h}","size":5,"switch":"sodium"}}]}}"#);
+        let ok = AddonList::parse(list("sodium-fabric-0.9.4+mc26.3.jar", "https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar").as_bytes(), None).unwrap();
+        assert_eq!(ok.mods[0].switch.as_deref(), Some("sodium"));
+        assert!(AddonList::parse(list("sodium.jar", "https://example.com/sodium.jar").as_bytes(), None).is_err());
+        assert!(AddonList::parse(list("../sodium.jar", "https://cdn.modrinth.com/data/a/b/sodium.jar").as_bytes(), None).is_err());
+        assert!(AddonList::parse(list("sodium.exe", "https://cdn.modrinth.com/data/a/b/sodium.exe").as_bytes(), None).is_err());
+    }
+
+    #[test]
+    fn the_newest_client_this_launcher_can_install_is_picked() {
+        let all = vec![client("6.0.0-beta.1", "6.0.0-beta.1", b"1", None), client("6.0.0-beta.3", "6.0.0-beta.3", b"3", None), client("6.0.0-beta.2", "6.0.0-beta.1", b"2", None)];
+        // launcher beta.2 can install beta.2 but not beta.3, and says so
+        let got = pick_client(all.clone(), "6.0.0-beta.2");
+        assert_eq!(got.usable.map(|r| r.version), Some("6.0.0-beta.2".into()));
+        assert_eq!(got.needs_launcher, Some(("6.0.0-beta.3".into(), "6.0.0-beta.3".into())));
+        // a new enough launcher takes the newest and waits for nothing
+        let got = pick_client(all.clone(), "6.0.0-beta.3");
+        assert_eq!(got.usable.map(|r| r.version), Some("6.0.0-beta.3".into()));
+        assert_eq!(got.needs_launcher, None);
+        // too old for all of them: nothing to install
+        let got = pick_client(all, "6.0.0-beta.0");
+        assert!(got.usable.is_none());
+        assert_eq!(got.needs_launcher.map(|n| n.0), Some("6.0.0-beta.3".into()));
+    }
+
+    #[test]
+    fn add_ons_join_the_jar_but_never_replace_it() {
+        let c = client("6.0.0", "6.0.0", b"jar", Some(vec![addon("sodium", "sodium-fabric-0.9.4+mc26.3.jar", Some("sodium"), b"s"), addon("evil", "jello.jar", None, b"x"), addon("baritone", "baritone-api-fabric-1.20.0.jar", None, b"b")]));
+        let files = c.files();
+        assert_eq!(files.iter().map(|f| f.install.as_str()).collect::<Vec<_>>(), ["jello.jar", "sodium-fabric-0.9.4+mc26.3.jar", "baritone-api-fabric-1.20.0.jar"]);
+        assert_eq!(files[0].sha256, sha_of(b"jar"));
+        assert_eq!(files[1].mod_key.as_deref(), Some("sodium"));
+        assert!(files[1].url.as_deref().is_some_and(|u| u.starts_with("https://cdn.modrinth.com/")));
+        assert_eq!(files[2].mod_key, None);
+    }
+
+    #[test]
+    fn a_skipped_add_on_is_said_in_one_line() {
+        assert_eq!(ClientDone::default().skipped_line(), None);
+        let one = ClientDone { changed: true, skipped: vec![("Baritone".into(), addon_why(&UpdateError::Offline, "https://github.com/cabaletta/baritone/releases/download/v1.20.0/x.jar"))] };
+        assert_eq!(one.skipped_line().unwrap(), "Playing without Baritone: github.com didn't answer. Jello tries again next time.");
+        let two = ClientDone { changed: false, skipped: vec![("Sodium".into(), "x".into()), ("Lithium".into(), "y".into())] };
+        assert!(two.skipped_line().unwrap().starts_with("Playing without Sodium, Lithium:"));
+    }
+
+    #[test]
+    fn client_plan_installs_what_differs_and_removes_turned_off_mods() {
+        let d = tmp("plan");
+        let mods = d.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let m = vec![file("jello-6.0.0.jar", "jello.jar", None, b"new jello"), file("sodium.jar", "jello-sodium.jar", Some("sodium"), b"sodium"), file("nuit.jar", "jello-nuit.jar", Some("nuit"), b"nuit")];
+        std::fs::write(mods.join("jello.jar"), b"old jello").unwrap();
+        std::fs::write(mods.join("jello-sodium.jar"), b"sodium").unwrap();
+        std::fs::write(mods.join("jello-nuit.jar"), b"nuit").unwrap();
+        let plan = plan_client(&m, true, &mods, &|k| k != "nuit");
+        assert_eq!(plan.install.iter().map(|f| f.install.as_str()).collect::<Vec<_>>(), ["jello.jar"]);
+        assert_eq!(plan.remove, [mods.join("jello-nuit.jar")]);
+
+        let cache = d.join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("jello-6.0.0.jar"), b"new jello").unwrap();
+        swap_client(&plan, &cache, &mods, "6.0.0").unwrap();
+        assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"new jello");
+        assert!(!mods.join("jello-nuit.jar").exists());
+        assert!(plan_client(&m, true, &mods, &|k| k != "nuit").is_empty());
+
+        // a cached file that changed after it was checked is not put in place
+        std::fs::write(mods.join("jello.jar"), b"old jello").unwrap();
+        std::fs::write(cache.join("jello-6.0.0.jar"), b"tampered").unwrap();
+        let plan = plan_client(&m, true, &mods, &|_| true);
+        assert!(swap_client(&plan, &cache, &mods, "6.0.0").is_err());
+        assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"old jello");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_next_release_takes_away_files_only_the_last_one_put_there() {
+        let d = tmp("record");
+        let (mods, cache) = (d.join("mods"), d.join("cache"));
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(mods.join("my-own-mod.jar"), b"the player's").unwrap();
+        // beta.1 lists sodium 0.9.4
+        let one = client("6.0.0-beta.1", "6.0.0-beta.1", b"j1", Some(vec![addon("sodium", "sodium-0.9.4.jar", Some("sodium"), b"s94")]));
+        std::fs::write(cache.join("jello-6.0.0-beta.1.jar"), b"j1").unwrap();
+        std::fs::write(cache.join("sodium-0.9.4.jar"), b"s94").unwrap();
+        let plan = plan_client(&one.files(), true, &mods, &|_| true);
+        swap_client(&plan, &cache, &mods, "6.0.0").unwrap();
+        assert!(mods.join(CLIENT_RECORD).is_file());
+        assert_eq!(installed_client(&mods).as_deref(), Some("6.0.0"));
+        // beta.2 lists sodium 0.9.5 under its own name: 0.9.4 goes, the player's jar stays
+        let two = client("6.0.0-beta.2", "6.0.0-beta.1", b"j2", Some(vec![addon("sodium", "sodium-0.9.5.jar", Some("sodium"), b"s95")]));
+        std::fs::write(cache.join("jello-6.0.0-beta.2.jar"), b"j2").unwrap();
+        std::fs::write(cache.join("sodium-0.9.5.jar"), b"s95").unwrap();
+        let plan = plan_client(&two.files(), true, &mods, &|_| true);
+        assert_eq!(plan.remove, [mods.join("sodium-0.9.4.jar")]);
+        swap_client(&plan, &cache, &mods, "6.0.0").unwrap();
+        let mut names: Vec<String> = std::fs::read_dir(&mods).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        assert_eq!(names, [CLIENT_RECORD, "jello.jar", "my-own-mod.jar", "sodium-0.9.5.jar"]);
+        assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"j2");
+        assert!(plan_client(&two.files(), true, &mods, &|_| true).is_empty());
+        // beta.3's add-on list could not be read: the jar updates, the add-ons already there stay and stay recorded
+        let three = client("6.0.0-beta.3", "6.0.0-beta.1", b"j3", None);
+        let plan = plan_client(&three.files(), three.addons.is_some(), &mods, &|_| true);
+        assert!(plan.remove.is_empty());
+        assert_eq!(plan.install.iter().map(|f| f.install.as_str()).collect::<Vec<_>>(), ["jello.jar"]);
+        assert!(plan.record.iter().any(|n| n == "sodium-0.9.5.jar"));
+        // a record naming something outside the folder is ignored
+        std::fs::write(mods.join(CLIENT_RECORD), r#"{"files":["..\\my-own-mod.jar","my-own-mod.jar.txt"]}"#).unwrap();
+        assert!(plan_client(&two.files(), true, &mods, &|_| true).remove.is_empty());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
@@ -1387,41 +2183,6 @@ mod tests {
         let list = [a("jello-release.json"), a("jello-launcher-6.0.0-windows-x64.exe.sha256"), a("jello-launcher-6.0.0-windows-x64.exe"), a("jello-launcher-6.0.0-mac.zip")];
         let want = if cfg!(target_os = "macos") { "jello-launcher-6.0.0-mac.zip" } else { "jello-launcher-6.0.0-windows-x64.exe" };
         assert_eq!(launcher_asset(&list).map(|x| x.name.as_str()), Some(want));
-    }
-
-    #[test]
-    fn client_plan_installs_what_differs_and_removes_turned_off_mods() {
-        let d = tmp("plan");
-        let mods = d.join("mods");
-        std::fs::create_dir_all(&mods).unwrap();
-        let m = Manifest {
-            schema: "jello-release/1".into(),
-            version: "6.0.0".into(),
-            minecraft: "26.3".into(),
-            client: vec![file("jello-6.0.0.jar", "jello.jar", None, b"new jello"), file("sodium.jar", "jello-sodium.jar", Some("sodium"), b"sodium"), file("nuit.jar", "jello-nuit.jar", Some("nuit"), b"nuit")],
-        };
-        std::fs::write(mods.join("jello.jar"), b"old jello").unwrap();
-        std::fs::write(mods.join("jello-sodium.jar"), b"sodium").unwrap();
-        std::fs::write(mods.join("jello-nuit.jar"), b"nuit").unwrap();
-        let plan = plan_client(&m, &mods, &|k| k != "nuit");
-        assert_eq!(plan.install.iter().map(|f| f.install.as_str()).collect::<Vec<_>>(), ["jello.jar"]);
-        assert_eq!(plan.remove, [mods.join("jello-nuit.jar")]);
-
-        let cache = d.join("cache");
-        std::fs::create_dir_all(&cache).unwrap();
-        std::fs::write(cache.join("jello-6.0.0.jar"), b"new jello").unwrap();
-        swap_client(&plan, &cache, &mods).unwrap();
-        assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"new jello");
-        assert!(!mods.join("jello-nuit.jar").exists());
-        assert!(plan_client(&m, &mods, &|k| k != "nuit").is_empty());
-
-        // a cached file that changed after it was checked is not put in place
-        std::fs::write(mods.join("jello.jar"), b"old jello").unwrap();
-        std::fs::write(cache.join("jello-6.0.0.jar"), b"tampered").unwrap();
-        let plan = plan_client(&m, &mods, &|_| true);
-        assert!(swap_client(&plan, &cache, &mods).is_err());
-        assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"old jello");
-        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[cfg(windows)]

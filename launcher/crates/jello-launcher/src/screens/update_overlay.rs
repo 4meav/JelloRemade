@@ -1,8 +1,9 @@
 //! The update pieces that sit on top of every screen: the top-bar pill ("Checking for updates", "Downloading 36%",
-//! "Update ready"), the "Jello 6.0 is ready" popover under it (`autoupdate-Ready`), the install window
-//! (`autoupdate-Installing`) and the first-start "Jello 6 is here" card (`autoupdate-FirstStart`).
+//! "Update ready"), the "Launcher 6.0 beta 2 is ready" popover under it (board R3), the install window (board R7)
+//! and the first-start "Jello 6 is here" card (`autoupdate-FirstStart`). Only the launcher needs a restart, so
+//! only it gets the pill; the Jello client goes in when Play is pressed.
 use crate::launcher::{Launcher, Screen};
-use crate::screens::updates::{btn, btn_w, jello, note_rows, progress_bar};
+use crate::screens::updates::{btn, btn_w, launcher, note_rows, progress_bar};
 use crate::updater::{self, Phase};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::{Align, Color, Ease, Id, Rect, TextStyle, Ui};
@@ -116,7 +117,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, toolbar: Rect) -> Option<Screen> {
     None
 }
 
-/// "Jello 6.0 is ready": under the pill, centred on it.
+/// "Launcher 6.0 beta 2 is ready": under the pill, centred on it.
 fn popover(l: &mut Launcher, ui: &mut Ui, toolbar: Rect) {
     let Phase::Ready { release, .. } = l.updates.phase.clone() else {
         l.updates.pop_open = false;
@@ -129,7 +130,7 @@ fn popover(l: &mut Launcher, ui: &mut Ui, toolbar: Rect) {
     let pill_w = 18.0 + 16.0 + 10.0 + ui.measure("Update ready", &TextStyle::new(14.0, WHITE).weight(500)).ceil() + 18.0;
     let cx = toolbar.x - 25.0 - pill_w * 0.5;
     let x = (cx - w * 0.5).clamp(262.0, sz.x - 20.0 - w).round();
-    let body = "Restart the launcher to finish. It takes a few seconds and the game and your saves stay as they are.";
+    let body = "Restart the launcher to finish. The game and your saves stay as they are; the Jello client isn't touched.";
     let bst = TextStyle::new(14.0, Color::white(0.9)).wrap().top().line(20.0);
     let bh = ui.text_height(body, &bst, w - 42.0).1;
     let h = 21.0 + 44.0 + 14.0 + bh + 18.0 + 38.0 + 21.0;
@@ -145,8 +146,8 @@ fn popover(l: &mut Launcher, ui: &mut Ui, toolbar: Rect) {
         ui.interact(Id::new("update.pop.bg"), r);
         let tile = Rect::new(r.x + 21.0, r.y + 21.0, 36.0, 36.0);
         ui.rect(tile, &BoxStyle::gradient(135.0, Color::hex(0x6aa8ff), Color::hex(0x3f7be6)).radius(10.0).border(1.0, Color::white(0.35)));
-        ui.icon(&l.icons.sparkle, tile, 18.0, WHITE);
-        ui.text(Rect::new(tile.right() + 14.0, tile.y - 1.0, w - 100.0, 21.0), &format!("{} is ready", jello(&release.version)), &TextStyle::new(16.0, WHITE).weight(600));
+        ui.icon(&l.icons.app, tile, 18.0, WHITE);
+        ui.text(Rect::new(tile.right() + 14.0, tile.y - 1.0, w - 100.0, 21.0), &format!("{} is ready", launcher(&release.version)), &TextStyle::new(16.0, WHITE).weight(600));
         ui.text(Rect::new(tile.right() + 14.0, tile.y + 20.0, w - 100.0, 18.0), "Downloaded and checked", &TextStyle::new(13.0, Color::white(0.82)));
         let by = tile.bottom() + 22.0;
         ui.text(Rect::new(r.x + 21.0, by, w - 42.0, bh), body, &bst);
@@ -185,10 +186,10 @@ fn installing(l: &mut Launcher, ui: &mut Ui) {
         ui.interact(Id::new("update.install.bg"), Rect::new(0.0, 0.0, sz.x, sz.y));
         // the logo image loses its thin strokes this small, so the word is set as light text
         ui.text(Rect::new(r.x, r.y + 28.0, w, 46.0), "Jello", &TextStyle::new(36.0, WHITE).weight(300).align(Align::Center));
-        let v = jello(&release.version);
+        let v = launcher(&release.version);
         ui.text(Rect::new(r.x, r.y + 84.0, w, 28.0), &format!("Installing {v}"), &TextStyle::new(21.0, WHITE).weight(600).align(Align::Center));
         ui.text(Rect::new(r.x, r.y + 114.0, w, 20.0), "The window closes and opens again by itself.", &TextStyle::new(13.5, Color::white(0.85)).align(Align::Center));
-        let steps = ["Checked the file", "Closing the launcher", "Replacing the files", &format!("Starting {v}")];
+        let steps = ["Checked the file", "Closing the launcher", "Replacing the launcher", &format!("Starting {v}")];
         // step 0 is "checking the file", so the first row turns into a tick once it is past
         let done = step;
         for (i, s) in steps.iter().enumerate() {
@@ -211,7 +212,9 @@ fn installing(l: &mut Launcher, ui: &mut Ui) {
         let target = (done as f32 + 0.5) / 4.0;
         let f = ui.tween(Id::new("update.install.bar"), target, 0.6, Ease::OUT);
         progress_bar(ui, bar, Some(f));
-        ui.text(Rect::new(r.x, r.y + 342.0, w, 18.0), &format!("If {v} does not start, Jello puts the old version back."), &TextStyle::new(12.5, Color::white(0.78)).align(Align::Center));
+        let old = updater::short(&l.updates.current);
+        let foot = format!("If it doesn't start, Jello puts launcher {old} back.\nThe Jello client and your profiles aren't touched.");
+        ui.text(Rect::new(r.x + 20.0, r.y + 340.0, w - 40.0, 38.0), &foot, &TextStyle::new(12.5, Color::white(0.78)).align(Align::Center).wrap().top().line(18.0));
     });
 }
 
