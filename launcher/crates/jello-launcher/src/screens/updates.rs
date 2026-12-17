@@ -302,12 +302,7 @@ fn left(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, dry: bool) -> (f32, L
                 ui.text(r.pad(14.0, 0.0, 14.0, 0.0), &mb(rel.size()), &TextStyle::new(14.0, WHITE).weight(700).align(Align::Right));
             }
             c.y += 46.0 + 12.0;
-            let split = if rel.client_size() > 0 {
-                format!("Launcher {} and Jello client with bundled mods {}. Saves, settings and accounts are not touched.", mb(rel.launcher.size), mb(rel.client_size()))
-            } else {
-                "Saves, settings and accounts are not touched.".to_string()
-            };
-            c.small(ui, &split);
+            c.small(ui, "The launcher only. The Jello client updates on its own when you press Play. Saves, settings and accounts are not touched.");
             match btn_row(ui, right, c.y, "upready", &[(None, "Later", false), (Some(&ic.download), "Download now", true)], dry) {
                 Some(0) => act = Left::Later,
                 Some(_) => act = Left::Download(rel.clone()),
@@ -315,7 +310,7 @@ fn left(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, dry: bool) -> (f32, L
             }
             c.y += 38.0;
         }
-        Phase::Downloading { release, launcher, client } => {
+        Phase::Downloading { release, launcher, .. } => {
             c.eyebrow(ui, "DOWNLOADING");
             c.h1(ui, &format!("Getting {}", jello(&release.version)));
             c.body(ui, "In the background. Keep using the launcher, or close the game as usual.");
@@ -339,10 +334,7 @@ fn left(l: &Launcher, ui: &mut Ui, x: f32, y: f32, w: f32, dry: bool) -> (f32, L
                 c.small(ui, note);
             };
             part(ui, &mut c, "Jello Launcher", *launcher, false, "Checked as it arrives, installed only when you restart");
-            if release.manifest.is_some() {
-                let waiting = launcher.0 < launcher.1 && client.0 == 0;
-                part(ui, &mut c, "Jello client and bundled mods", *client, waiting, "Waits its turn. Installed only just before you press Play");
-            }
+
             let left_s = l.updates.seconds_left().map_or("Working out the time left".to_string(), |s| match s as u64 {
                 0..=9 => "A few seconds left".to_string(),
                 10..=59 => format!("About {} seconds left", ((s / 10.0).round() as u64 * 10).max(10)),

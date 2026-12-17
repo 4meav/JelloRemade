@@ -563,7 +563,7 @@ impl Launcher {
         if self.dev_jar.is_none() && !self.updates.source.is_demo() {
             let mods = self.paths.mods_dir_for(&profile);
             let enabled = jello_core::BUILTIN_MODS.iter().filter(|b| profile.builtin_enabled(b.key)).map(|b| b.key.to_string()).collect();
-            if self.updates.start_client(&profile.version, mods, enabled) {
+            if self.updates.start_client(&profile.version, mods, enabled, self.settings.updates.channel) {
                 self.pending_play = Some((profile, server, whats_new, safe));
                 self.notice = None;
                 return;
@@ -945,11 +945,17 @@ impl Launcher {
         if let Some(r) = out.client_done
             && let Some((profile, server, whats_new, safe)) = self.pending_play.take()
         {
-            if let Err(m) = r {
+            let notice = match r {
                 // the old files stay and the game still starts
-                self.notice = Some(Notice { text: format!("Couldn't update Jello: {m} The game starts with the files you have."), error: true, sign_in: false });
-            }
+                Err(m) => Some(Notice { text: format!("Couldn't update Jello: {m} The game starts with the files you have."), error: true, sign_in: false }),
+                // an add-on that couldn't be fetched: one quiet line, and the game starts without it
+                Ok(done) => done.skipped_line().map(|line| Notice { text: line, error: false, sign_in: false }),
+            };
             self.launch_now(profile, server, whats_new, safe);
+            // after launch_now, which clears the last notice
+            if notice.is_some() {
+                self.notice = notice;
+            }
         }
         if out.install_ready {
             self.install_update();
