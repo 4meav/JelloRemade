@@ -76,6 +76,8 @@ struct State {
     last_press: Option<(Instant, Vec2)>,
     edge: Option<ResizeDirection>,
     shown: bool,
+    /// Frames still to draw after a click, key or scroll, so what it changed shows without waiting for the mouse.
+    settle: u8,
     /// The cursor the window shows; None while it shows a resize arrow (at an edge, and after leaving by one).
     cursor: Option<Cursor>,
     // keep last: dropped after the surface
@@ -194,6 +196,7 @@ impl<A: App> ApplicationHandler<()> for Runner<A> {
             last_press: None,
             edge: None,
             shown: false,
+            settle: 0,
             cursor: Some(Cursor::Default),
             window,
         });
@@ -355,6 +358,12 @@ impl<A: App> Runner<A> {
         let mut input = s.input.clone();
         input.ctrl = s.ctrl;
         input.shift = s.shift;
+        // a click, key or scroll handled in this frame may change what is drawn only later (a stepper's value is drawn
+        // before its click is applied; some screens apply a change on the frame after), so two more frames follow it;
+        // without them the change waited for the next mouse move
+        if input.pressed || input.released || input.double_click || input.wheel != 0.0 || !input.text.is_empty() || !input.keys.is_empty() {
+            s.settle = 2;
+        }
         s.input.end_frame();
         s.ui.begin_frame(size, scale, self.t0.elapsed().as_secs_f32(), input, maximized);
         self.app.frame(&mut s.ui);
@@ -394,6 +403,10 @@ impl<A: App> Runner<A> {
                 Cursor::Pointer => CursorIcon::Pointer,
                 Cursor::Text => CursorIcon::Text,
             });
+        }
+        if s.settle > 0 {
+            s.settle -= 1;
+            s.window.request_redraw();
         }
         if s.ui.animating() {
             el.set_control_flow(ControlFlow::Wait);
