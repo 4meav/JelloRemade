@@ -1091,6 +1091,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1129,6 +1130,7 @@ version = "6.0.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
+ "dirs 7.0.0",
  "image",
  "jello-auth",
  "jello-core",
@@ -1141,9 +1143,11 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "tempfile",
  "tokio",
  "tokio-rustls",
  "webpki-roots",
+ "windows",
  "windows-sys 0.61.2",
  "zip 9.9.0",
 ]

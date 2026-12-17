@@ -8,10 +8,12 @@ mod cosmetics;
 mod data;
 #[cfg(feature = "mock")]
 mod devmock;
+mod firststart;
 mod icons;
 mod launcher;
 mod mojang;
 mod network;
+mod relocate;
 mod screens;
 mod selfupdate;
 mod shell;
@@ -28,10 +30,13 @@ const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin
 jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync|trust> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac] [--dev-nav]
   extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right|esc|escape  --wait secs  --drop file.png  --drag x0,y0,x1,y1
   JELLO_NETWORK_MOCK=1 fills the Jello Orbit screens and Media with sample data (=join: not joined yet).
+  --snapshot install <out.png>: the first-start \"Where should Jello live?\" window.
+  --demo storage-move|storage-remove|one-folder: the Move, Remove and \"one folder\" dialogs with sample folders.
+  JELLO_DEFAULT_HOME, JELLO_LEGACY_HOME, JELLO_START_MENU, JELLO_DESKTOP, JELLO_DOCUMENTS, JELLO_SECRETS_SERVICE: move every place outside the Jello folder (tests). JELLO_DEV_PICK=<folder> answers the folder picker. JELLO_DEV_POSTED_INPUT=1 keeps posted mouse messages inside the window.
   --demo update-checking|update-available|update-downloading|update-ready|update-installing|update-current|update-offline|update-bad|update-rolledback|first-start|play-update|play-waiting|play-running|play-safe (sample update and game states)
   JELLO_FAKE_UPDATE=available|current|offline|baddownload: sample update source. JELLO_UPDATE_API=http://127.0.0.1:<port>: a local fake release.
   JELLO_DEV_AUTOQUIT=secs closes the window after that long; JELLO_UPDATE_FAIL_START=1 makes a new launcher on trial never report (rollback test).
-  Internal: --apply-update <pid> <new exe> <target> <updates dir> <version> [--no-start] (the update helper), --update-probe";
+  Internal: --finish <plan.json> (the Move / Remove helper), --delete-download <pid> <exe>, --apply-update <pid> <new exe> <target> <updates dir> <version> [--no-start] (the update helper), --update-probe";
 
 fn xy(v: &str) -> Result<(f32, f32)> {
     let (x, y) = v.split_once(',').context("expected x,y")?;
@@ -48,6 +53,18 @@ fn main() -> Result<()> {
     if all.first().map(String::as_str) == Some("--update-probe") {
         selfupdate::report_started();
         return Ok(());
+    }
+    // the Move / Remove helper (relocate.rs)
+    if all.first().map(String::as_str) == Some("--finish") {
+        std::process::exit(relocate::run_finish(&all[1..]));
+    }
+    let mut all = all;
+    // started from the Jello folder by the downloaded launcher: delete that one once it has closed
+    if all.first().map(String::as_str) == Some("--delete-download") && all.len() >= 3 {
+        if let Ok(pid) = all[1].parse() {
+            relocate::delete_download_later(pid, std::path::PathBuf::from(&all[2]));
+        }
+        all.drain(..3);
     }
     let mut args = all.into_iter();
     let mut snapshot: Option<(String, String)> = None;
@@ -139,6 +156,12 @@ fn main() -> Result<()> {
     }
     let cfg = Config { title: "Jello Launcher".into(), size: (1280.0, 800.0), min_size: (960.0, 600.0), platform, report_timing: timing };
     if let Some((screen, out)) = snapshot {
+        if screen == "install" {
+            let mut f = firststart::FirstStart::new(std::path::PathBuf::from("C:\\Users\\Nova\\AppData\\Local\\Jello"), true);
+            jello_ui::snapshot(&cfg, &mut f, size, scale, &events, 2.0, std::path::Path::new(&out))?;
+            println!("wrote {out}");
+            return Ok(());
+        }
         let s = Screen::parse(&screen).with_context(|| format!("unknown screen {screen}"))?;
         let mut l = Launcher::new(s, dev_nav.unwrap_or(false), true);
         if let Some(d) = &demo
@@ -149,6 +172,12 @@ fn main() -> Result<()> {
         jello_ui::snapshot(&cfg, &mut l, size, scale, &events, 2.0, std::path::Path::new(&out))?;
         println!("wrote {out}");
         return Ok(());
+    }
+    // no Jello folder yet: "Where should Jello live?" first
+    if !screen_given && demo.is_none()
+        && let jello_core::install::Located::Fresh(default) = jello_core::install::Probe::from_env().locate()
+    {
+        return jello_ui::run(cfg, firststart::FirstStart::new(default, false));
     }
     let mut l = Launcher::new(start, dev_nav.unwrap_or(true), false);
     if !screen_given && l.needs_sign_in() {

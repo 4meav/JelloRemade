@@ -22,6 +22,7 @@ mod auth;
 mod b64;
 mod config;
 mod error;
+mod filestore;
 mod secrets;
 mod types;
 
@@ -33,5 +34,6 @@ pub use config::{
 pub use error::{AuthError, Result};
 #[cfg(any(windows, target_os = "macos"))]
 pub use secrets::KeyringSecretStore;
+pub use filestore::{FileSecretStore, SECRETS_FILE, migrate_secrets};
 pub use secrets::{MemorySecretStore, SecretStore};
 pub use types::{Account, AccountKind, DeviceCode, Session};

@@ -213,6 +213,9 @@ impl<A: App> ApplicationHandler<()> for Runner<A> {
                 }
                 s.window.request_redraw();
             }
+            // JELLO_DEV_POSTED_INPUT: scripted runs post mouse messages to the window without moving the real
+            // cursor, and Windows answers the first one with a leave because the cursor is elsewhere.
+            WindowEvent::CursorLeft { .. } if std::env::var_os("JELLO_DEV_POSTED_INPUT").is_some() => {}
             WindowEvent::CursorLeft { .. } => {
                 s.input.mouse_inside = false;
                 s.window.request_redraw();

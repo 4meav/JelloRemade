@@ -7,6 +7,7 @@
 
 mod error;
 mod fsutil;
+pub mod install;
 pub mod mods;
 pub mod paths;
 pub mod plugins;

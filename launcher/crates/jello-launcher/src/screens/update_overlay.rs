@@ -90,12 +90,12 @@ pub fn pill_clicked(l: &mut Launcher) -> Option<Screen> {
 }
 
 /// Dim everything under a modal.
-fn dim(ui: &mut Ui, a: f32) {
+pub(crate) fn dim(ui: &mut Ui, a: f32) {
     let sz = ui.size();
     ui.rect(Rect::new(0.0, 0.0, sz.x, sz.y), &BoxStyle::solid(Color::rgba(2, 14, 24, a)));
 }
 
-fn modal_card(ui: &mut Ui, r: Rect) {
+pub(crate) fn modal_card(ui: &mut Ui, r: Rect) {
     let mut s = style::glass(28.0).border(1.0, Color::white(0.36)).shadow(24.0, 80.0, Color::rgba(0, 8, 20, 0.5));
     s.fill = [Color::rgba(60, 100, 130, 0.55), Color::rgba(40, 80, 110, 0.5), Color::rgba(30, 60, 90, 0.5)];
     ui.rect(r, &s);

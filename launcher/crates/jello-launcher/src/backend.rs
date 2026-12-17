@@ -342,7 +342,12 @@ async fn run(mut job: PlayJob, out: &Out, mut cmds: UnboundedReceiver<Cmd>) -> R
     let mut ls = LaunchSpec::new(prepared, auth, profile.effective_memory_mb(&job.settings));
     ls.launcher_name = "Jello".into();
     let args = profile.java_args.as_deref().unwrap_or(&job.settings.java.args);
-    ls.extra_jvm_args = args.split_whitespace().map(String::from).collect();
+    // the game's temp files stay in the Jello folder, and what the last run left is cleared first
+    let temp = job.paths.temp_dir();
+    let _ = std::fs::remove_dir_all(&temp);
+    let _ = std::fs::create_dir_all(&temp);
+    ls.extra_jvm_args = vec![format!("-Djava.io.tmpdir={}", temp.display())];
+    ls.extra_jvm_args.extend(args.split_whitespace().map(String::from));
     ls.extra_jvm_args.extend(job.jvm_args.iter().cloned());
     ls.quick_play_server = job.server.clone();
     ls.extra_game_args.extend(job.game_args.iter().cloned());
