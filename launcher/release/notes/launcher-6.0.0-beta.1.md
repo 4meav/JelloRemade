@@ -13,7 +13,7 @@ Beta builds look for updates on the Beta channel. To get only stable releases, p
 ## What's new
 
 - **The new Jello Launcher**: A small native app that sets up Java, Fabric and the game, with profiles, mods, skins and screenshots.
-- **Client and launcher apart**: The launcher updates itself after a restart; the Jello client updates when you press Play, from its own releases.
+- **Client and launcher apart**: The launcher updates itself after a restart; the Jello client downloads in the background and goes in when you press Play, from its own releases. Updates, Settings and About show each one's version.
 - **Add-ons from their own pages**: Mods Jello works with, such as Sodium and Baritone, are downloaded from their authors' own pages and checked against their published hashes. If one can't be downloaded, Jello starts without it and says so.
 - **Beta channel**: Beta builds start on the Beta channel until you pick one.
 
@@ -22,5 +22,3 @@ Beta builds look for updates on the Beta channel. To get only stable releases, p
 The launcher isn't signed yet, so Windows SmartScreen may say it doesn't recognise the app. Choose More info, then Run anyway.
 
 "Open Jello when your computer starts" in Settings is saved but doesn't do anything yet.
-
-The Updates screen still shows one version; it will show the launcher and the client separately in a later beta.
