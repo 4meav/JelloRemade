@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.combat.crystal;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
+import com.mentalfrostbyte.jello.hud.HudColumn;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.impl.combat.util.CombatHelper;
@@ -22,9 +23,10 @@ import java.util.Locale;
  * The small crystal HUD of the crystal mockup boards (10 Jello 6, 11 Jello 5): your end crystals, obsidian and totems,
  * the target's name, health and distance with a health bar, and each crystal module with its status. Owned by
  * AutoCrystal ("Crystal HUD"); shown while any of AutoCrystal, Surround, AutoTrap and HoleFiller is on. Movable in the
- * HUD editor (id {@code jello.crystal-hud}, top left under the watermark by default).
+ * HUD editor (id {@code jello.crystal-hud}). Unmoved, it takes the next free place of the left module column, so the info
+ * lines and boxes there (CPS, FPS, System Resources...) stack around it instead of lying under it.
  */
-final class CrystalHud extends JelloHudElement {
+final class CrystalHud extends JelloHudElement implements HudColumn.Member {
     private static final float W = 260.0F;
     private static final float H = 220.0F;
     private static final float PAD = 14.0F;
@@ -46,17 +48,17 @@ final class CrystalHud extends JelloHudElement {
 
     @Override
     public Anchor defaultAnchor() {
-        return Anchor.TOP_LEFT;
+        return HudColumn.Member.super.defaultAnchor();
     }
 
     @Override
     public int defaultOffsetX() {
-        return 25;
+        return HudColumn.Member.super.defaultOffsetX();
     }
 
     @Override
     public int defaultOffsetY() {
-        return 133;
+        return HudColumn.Member.super.defaultOffsetY();
     }
 
     @Override
