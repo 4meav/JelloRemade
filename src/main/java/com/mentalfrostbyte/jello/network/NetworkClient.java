@@ -66,7 +66,7 @@ public final class NetworkClient {
     static final String LOCAL_WORLD = "local";
 
     public enum Status {
-        /** Not joined, or nothing to sign in with. */
+        /** Not joined, nothing to sign in with, or no usable server ({@link #orbitServer()} says which). */
         OFF,
         CONNECTING,
         ONLINE,
@@ -93,6 +93,8 @@ public final class NetworkClient {
     Status status = Status.OFF;
     @Nullable UserRef me;
     NetworkConfig.Account choices = NetworkConfig.Account.NOT_JOINED;
+    /** The Orbit server in use, as the shared config names it. */
+    NetworkConfig.Server orbitServer = NetworkConfig.Server.NONE;
     final Map<UUID, Friend> friends = new LinkedHashMap<>();
     List<FriendRequest> incoming = new ArrayList<>();
     List<FriendRequest> outgoing = new ArrayList<>();
@@ -142,6 +144,8 @@ public final class NetworkClient {
     private @Nullable HttpClient http;
     private @Nullable NetworkIdentity identity;
     private @Nullable UUID account;
+    /** The origin the worker last saw in use, to notice when it changes. */
+    private @Nullable String origin;
     private NetworkConfig.@Nullable Account serverChoices;
     private long accessExpiresAt;
     private long retryAt;
@@ -156,6 +160,7 @@ public final class NetworkClient {
             return;
         }
 
+        readOrbitServer();
         this.worker = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "Jello Network");
             thread.setDaemon(true);
@@ -177,8 +182,17 @@ public final class NetworkClient {
             }
 
             this.config.refresh();
+            NetworkConfig.Server inUse = this.config.current();
             NetworkConfig.Account wanted = this.config.account(uuid);
-            String server = this.config.server();
+            String server = inUse.usable() ? inUse.origin() : null;
+            onClient(() -> this.orbitServer = inUse);
+            if (this.origin != null && !this.origin.equals(inUse.origin())) {
+                // Another server: drop this one's session and lists, then connect to the new one if joined there.
+                disconnect();
+                onClient(() -> reset(Status.OFF));
+            }
+
+            this.origin = inUse.origin();
             if (!this.enabled || !this.signInPossible || !wanted.joined() || server == null) {
                 disconnect();
                 onClient(() -> {
@@ -887,9 +901,20 @@ public final class NetworkClient {
         return this.mock ? !this.mockNoAccount : this.signInPossible;
     }
 
-    /** True once the player has joined, whether or not the service can be reached. */
+    /** True once the player has joined the server in use, whether or not it can be reached. */
     public boolean joined() {
         return this.choices.joined();
+    }
+
+    /** The Orbit server in use: none, refused, or its address and name. */
+    public NetworkConfig.Server orbitServer() {
+        return this.orbitServer;
+    }
+
+    /** The server in use as the shared config names it now; the worker keeps it current after this. */
+    void readOrbitServer() {
+        this.config.refresh();
+        this.orbitServer = this.config.current();
     }
 
     public @Nullable UserRef me() {
@@ -1439,7 +1464,13 @@ public final class NetworkClient {
     public void join(NetworkConfig.Account choices) {
         Minecraft mc = Minecraft.getInstance();
         if (!this.mock && !this.config.join(mc.getUser().getProfileId(), mc.getUser().getName(), choices)) {
-            Toasts.notice("Could not join Orbit.");
+            this.config.refresh();
+            this.orbitServer = this.config.current();
+            Toasts.notice(switch (this.orbitServer.kind()) {
+                case NONE -> "No Orbit server. Add one in the launcher, Settings → Orbit.";
+                case REFUSED -> "Orbit server address not allowed.";
+                default -> "Could not join Orbit.";
+            });
             return;
         }
 

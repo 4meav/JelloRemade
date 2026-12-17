@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -22,16 +23,48 @@ import java.util.UUID;
  * {@code appearOffline} and {@code showCosmetics} switches, and its opt-in when the player presses Join in the welcome
  * tour. No token is ever stored in it.
  *
+ * <p>The Orbit server in use is the player's own: there is no built-in one. An account joins per server, in its
+ * {@code joinedOn} (server origin to the time it joined).
+ *
  * <p>The file is re-read when it changes on disk. A file that is missing, unreadable or half written reads as "not joined".
  * It is never renamed or rewritten as a whole.
  */
 public final class NetworkConfig {
-    public static final String DEFAULT_SERVER = "http://127.0.0.1:8787";
+    /** The launcher's "This PC" server, and the only one beta 1 could use: a legacy {@code joined} counts only here. */
+    public static final String THIS_PC = "http://127.0.0.1:8787";
 
-    /** One account's choices. */
+    /** One account's choices. {@code joined} is "joined on the server in use". */
     public record Account(boolean joined, boolean appearOffline, boolean showServer, boolean sharePosition,
                           boolean showCosmetics, boolean cloudSync) {
         public static final Account NOT_JOINED = new Account(false, false, true, true, true, false);
+    }
+
+    /** An address by the rule the launcher shares. */
+    public enum Kind {
+        /** No server is set. */
+        NONE,
+        /** https, to any host. */
+        SECURE,
+        /** Plain http to this computer. */
+        THIS_PC,
+        /** Plain http to a private IPv4 address: not encrypted on your network. */
+        UNENCRYPTED,
+        /** Anything else. Nothing is sent to it. */
+        REFUSED
+    }
+
+    /** The server in use: its origin (trimmed, no trailing slash; empty when none), its kind and its display name. */
+    public record Server(String origin, Kind kind, String name) {
+        public static final Server NONE = new Server("", Kind.NONE, "");
+
+        public boolean usable() {
+            return this.kind == Kind.SECURE || this.kind == Kind.THIS_PC || this.kind == Kind.UNENCRYPTED;
+        }
+
+        /** {@code host[:port]}. */
+        public String host() {
+            return NetworkConfig.host(this.origin);
+        }
     }
 
     private final Path file;
@@ -112,10 +145,10 @@ public final class NetworkConfig {
     }
 
     /**
-     * The service's origin, without a trailing slash: {@code -Djello.network.url}, {@code JELLO_NETWORK_URL}, the file, else
-     * the local default. Null when it is not a safe place to send a session: only https, or plain http to this computer.
+     * The server in use: {@code -Djello.network.url}, {@code JELLO_NETWORK_URL}, else the file's {@code server}. None of
+     * them set is no server.
      */
-    public synchronized @Nullable String server() {
+    public synchronized Server current() {
         String url = System.getProperty("jello.network.url");
         if (url == null || url.isBlank()) {
             url = System.getenv("JELLO_NETWORK_URL");
@@ -125,8 +158,21 @@ public final class NetworkConfig {
             url = string(this.root, "server");
         }
 
-        if (url == null || url.isBlank()) {
-            url = DEFAULT_SERVER;
+        String origin = clean(url);
+        Kind kind = kind(origin);
+        return kind == Kind.NONE ? Server.NONE : new Server(origin, kind, name(origin, kind));
+    }
+
+    /** The origin of the server in use, or null when there is none or its address is refused. */
+    public @Nullable String server() {
+        Server server = current();
+        return server.usable() ? server.origin() : null;
+    }
+
+    /** Trimmed, without trailing slashes; empty for none. */
+    static String clean(@Nullable String url) {
+        if (url == null) {
+            return "";
         }
 
         url = url.trim();
@@ -134,19 +180,112 @@ public final class NetworkConfig {
             url = url.substring(0, url.length() - 1);
         }
 
+        return url;
+    }
+
+    /**
+     * The address rule: https to any host; plain http only to this computer or to a private IPv4 address typed as numbers
+     * (10/8, 172.16/12, 192.168/16, 100.64/10). User info, no host or another scheme is refused.
+     */
+    static Kind kind(String origin) {
+        if (origin.isEmpty()) {
+            return Kind.NONE;
+        }
+
+        URI uri;
         try {
-            URI uri = URI.create(url);
-            String scheme = uri.getScheme();
-            String host = uri.getHost();
-            if (host == null) {
+            uri = new URI(origin);
+        } catch (URISyntaxException e) {
+            return Kind.REFUSED;
+        }
+
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (scheme == null || host == null || host.isEmpty() || uri.getRawUserInfo() != null) {
+            return Kind.REFUSED;
+        }
+
+        if (scheme.equalsIgnoreCase("https")) {
+            return Kind.SECURE;
+        }
+
+        if (!scheme.equalsIgnoreCase("http")) {
+            return Kind.REFUSED;
+        }
+
+        if (host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1") || host.equals("[::1]")) {
+            return Kind.THIS_PC;
+        }
+
+        int[] ip = ipv4(host);
+        if (ip == null) {
+            return Kind.REFUSED;
+        }
+
+        boolean home = ip[0] == 10 || ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31 || ip[0] == 192 && ip[1] == 168
+                || ip[0] == 100 && ip[1] >= 64 && ip[1] <= 127;
+        return home ? Kind.UNENCRYPTED : Kind.REFUSED;
+    }
+
+    /** Four decimal numbers 0-255 without leading zeros, else null. */
+    private static int @Nullable [] ipv4(String host) {
+        String[] parts = host.split("\\.", -1);
+        if (parts.length != 4) {
+            return null;
+        }
+
+        int[] ip = new int[4];
+        for (int i = 0; i < 4; i++) {
+            String part = parts[i];
+            if (part.isEmpty() || part.length() > 3 || part.length() > 1 && part.charAt(0) == '0') {
                 return null;
             }
 
-            boolean loopback = host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1") || host.equals("[::1]");
-            return "https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme) && loopback ? url : null;
-        } catch (IllegalArgumentException e) {
-            return null;
+            for (int j = 0; j < part.length(); j++) {
+                if (part.charAt(j) < '0' || part.charAt(j) > '9') {
+                    return null;
+                }
+            }
+
+            ip[i] = Integer.parseInt(part);
+            if (ip[i] > 255) {
+                return null;
+            }
         }
+
+        return ip;
+    }
+
+    /** {@code host[:port]} of an origin, else the origin itself. */
+    static String host(String origin) {
+        try {
+            URI uri = new URI(origin);
+            if (uri.getHost() == null) {
+                return origin;
+            }
+
+            return uri.getPort() == -1 ? uri.getHost() : uri.getHost() + ":" + uri.getPort();
+        } catch (URISyntaxException e) {
+            return origin;
+        }
+    }
+
+    /** The {@code servers} entry's name, else "This PC" for this computer, else the host. */
+    private String name(String origin, Kind kind) {
+        JsonElement servers = this.root.get("servers");
+        if (servers != null && servers.isJsonArray()) {
+            for (JsonElement entry : servers.getAsJsonArray()) {
+                if (entry.isJsonObject()) {
+                    String url = string(entry.getAsJsonObject(), "url");
+                    String name = string(entry.getAsJsonObject(), "name");
+                    if (url != null && name != null && !name.isBlank() && clean(url).equals(origin)) {
+                        return name.trim();
+                    }
+                }
+            }
+        }
+
+        return kind == Kind.THIS_PC ? "This PC" : host(origin);
     }
 
     public synchronized Account account(UUID uuid) {
@@ -159,11 +298,39 @@ public final class NetworkConfig {
             return Account.NOT_JOINED;
         }
 
+        Server server = current();
         JsonObject privacy = object(account, "privacy");
         JsonObject sync = object(account, "sync");
-        return new Account(flag(account, "joined", false), flag(privacy, "appearOffline", false),
+        return new Account(server.usable() && joinedOn(account, server.origin()), flag(privacy, "appearOffline", false),
                 flag(privacy, "showServer", true), flag(privacy, "sharePosition", true),
                 flag(privacy, "showCosmetics", true), flag(sync, "enabled", false));
+    }
+
+    /** Joined on that server: its {@code joinedOn} has it, or, in a file from before {@code joinedOn}, beta 1's flag. */
+    static boolean joinedOn(JsonObject account, String origin) {
+        JsonObject on = object(account, "joinedOn");
+        if (on != null) {
+            return on.has(origin);
+        }
+
+        return flag(account, "joined", false) && origin.equals(THIS_PC);
+    }
+
+    /** The account's {@code joinedOn}, made when missing (with beta 1's join on This PC carried over). */
+    private static JsonObject joinedOn(JsonObject account) {
+        JsonObject on = object(account, "joinedOn");
+        if (on == null) {
+            on = new JsonObject();
+            if (flag(account, "joined", false)) {
+                JsonElement at = account.get("joinedAt");
+                on.addProperty(THIS_PC, at != null && at.isJsonPrimitive() && at.getAsJsonPrimitive().isNumber()
+                        ? at.getAsLong() : System.currentTimeMillis());
+            }
+
+            account.add("joinedOn", on);
+        }
+
+        return on;
     }
 
     /**
@@ -193,10 +360,15 @@ public final class NetworkConfig {
     }
 
     /**
-     * Leaves: the account stays in the file with {@code joined} off and its switches kept, so joining again starts from
-     * them. Returns false when it could not.
+     * Leaves the server in use: it goes from the account's {@code joinedOn}, and the account stays in the file with its
+     * switches kept, so joining again starts from them. Returns false when it could not.
      */
     public synchronized boolean leave(UUID uuid) {
+        String origin = server();
+        if (origin == null) {
+            return false;
+        }
+
         JsonObject fresh = read();
         JsonObject accounts = object(fresh, "accounts");
         JsonObject account = object(accounts, uuid.toString());
@@ -212,7 +384,7 @@ public final class NetworkConfig {
             return true;
         }
 
-        account.addProperty("joined", false);
+        joinedOn(account).remove(origin);
         return replace(fresh);
     }
 
@@ -240,11 +412,16 @@ public final class NetworkConfig {
     }
 
     /**
-     * Writes an account's opt-in and privacy switches in the launcher's format, for a Join pressed in the game (the welcome
-     * tour). Every other key is kept. Returns false when it could not: the file is there but unreadable, or cannot be
-     * replaced.
+     * Writes an account's opt-in on the server in use and its privacy switches in the launcher's format, for a Join
+     * pressed in the game (the welcome tour). Every other key is kept. Returns false when it could not: no usable server,
+     * or the file is there but unreadable, or cannot be replaced.
      */
     public synchronized boolean join(UUID uuid, String name, Account choices) {
+        String origin = server();
+        if (origin == null) {
+            return false;
+        }
+
         JsonObject fresh = read();
         if (fresh == null) {
             if (Files.exists(this.file)) {
@@ -270,11 +447,11 @@ public final class NetworkConfig {
         }
 
         account.addProperty("name", name);
-        if (!flag(account, "joined", false)) {
-            account.addProperty("joinedAt", System.currentTimeMillis());
+        JsonObject on = joinedOn(account);
+        if (!on.has(origin)) {
+            on.addProperty(origin, System.currentTimeMillis());
         }
 
-        account.addProperty("joined", true);
         JsonObject privacy = object(account, "privacy");
         if (privacy == null) {
             privacy = new JsonObject();

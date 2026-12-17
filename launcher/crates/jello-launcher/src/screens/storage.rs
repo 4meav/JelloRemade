@@ -874,10 +874,15 @@ fn start_remove(l: &mut Launcher, d: RemoveDlg) -> Option<Dialog> {
     if let Some(a) = &l.accounts {
         use jello_auth::SecretStore;
         let k = crate::launcher::keyring();
-        let server = crate::network::config::NetFile::new(l.paths.root()).server();
+        let file = crate::network::config::NetFile::new(l.paths.root());
+        let mut servers: Vec<String> = file.servers().into_iter().map(|s| s.url).collect();
+        servers.extend(file.server());
+        servers.push(crate::network::config::THIS_PC.into());
         for acc in a.list() {
             let _ = k.delete(&acc.id);
-            let _ = k.delete(&format!("network:{server}:{}", crate::network::config::undashed(&acc.uuid)));
+            for s in &servers {
+                let _ = k.delete(&format!("network:{s}:{}", crate::network::config::undashed(&acc.uuid)));
+            }
         }
     }
     if !d.keep {

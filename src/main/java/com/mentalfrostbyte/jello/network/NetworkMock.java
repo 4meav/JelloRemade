@@ -91,6 +91,7 @@ public final class NetworkMock {
         client.me = NOVA;
         client.selfPlace = "Pinegrove SMP · Overworld";
         client.choices = new NetworkConfig.Account(true, false, true, true, true, true);
+        client.readOrbitServer();
         long now = System.currentTimeMillis();
         long october = LocalDate.of(2026, 10, 3).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
         friend(client, MIRA, october, new Presence(State.IN_GAME, "multiplayer", PINEGROVE, OVERWORLD, 4, now));
