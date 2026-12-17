@@ -50,11 +50,13 @@ pub struct Config {
     pub platform: Platform,
     /// Print "first frame" timing to stdout.
     pub report_timing: bool,
+    /// Windows: the id of the exe's icon resource, shown on the taskbar and in Alt+Tab. Other platforms ignore it.
+    pub icon_resource: Option<u16>,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { title: "Jello".into(), size: (1280.0, 800.0), min_size: (960.0, 640.0), platform: default_platform(), report_timing: false }
+        Config { title: "Jello".into(), size: (1280.0, 800.0), min_size: (960.0, 640.0), platform: default_platform(), report_timing: false, icon_resource: None }
     }
 }
 
@@ -153,6 +155,18 @@ impl<A: App> ApplicationHandler<()> for Runner<A> {
             attrs = attrs.with_undecorated_shadow(true);
         }
         let window = Arc::new(el.create_window(attrs).expect("window"));
+        #[cfg(windows)]
+        if let Some(id) = self.cfg.icon_resource {
+            // the icon at the window's own scale: 16 px small (Alt+Tab, title) and 32 px big (taskbar) at 100%
+            use winit::platform::windows::{IconExtWindows, WindowExtWindows};
+            use winit::window::Icon;
+            let px = |n: f64| {
+                let v = (n * window.scale_factor()).round() as u32;
+                Some(winit::dpi::PhysicalSize::new(v, v))
+            };
+            window.set_window_icon(Icon::from_resource(id, px(16.0)).ok());
+            window.set_taskbar_icon(Icon::from_resource(id, px(32.0)).ok());
+        }
         #[cfg(windows)]
         {
             use raw_window_handle::{HasWindowHandle, RawWindowHandle};

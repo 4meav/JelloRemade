@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.j6icons",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"MinecraftTitleMixin",
+		"WindowIconMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

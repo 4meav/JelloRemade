@@ -4,7 +4,7 @@ use crate::data;
 use crate::icons::Icons;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets;
-use jello_ui::{Align, Color, Ease, Id, Platform, Rect, TextStyle, Ui, Xf, chrome};
+use jello_ui::{Align, Color, Ease, Id, Image, Platform, Rect, TextStyle, Ui, Xf, chrome};
 
 const WHITE: Color = Color::WHITE;
 
@@ -86,6 +86,8 @@ pub struct SidebarOpts<'a> {
     pub new_profile: bool,
     pub dev_nav: bool,
     pub data: &'a SidebarData,
+    /// The Jello icon mark beside "Jello Launcher", once the assets are loaded.
+    pub mark: Option<Image>,
 }
 
 /// A nav row's label by its number.
@@ -111,7 +113,11 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts, mut head: impl FnMut(&m
         if mac {
             y += 28.0; // room for the traffic lights, which live in the window chrome layer
         } else {
-            ui.rect(Rect::new(x + 8.0, y, 16.0, 16.0), &BoxStyle::gradient(135.0, Color::hex(0x7cc0ff), Color::hex(0x2f6fd6)).radius(4.0).highlight(0.5, 0.0));
+            let slot = Rect::new(x + 8.0, y, 16.0, 16.0);
+            match o.mark {
+                Some(mark) => ui.image(mark, slot, [0.0, 0.0, 1.0, 1.0], WHITE, 3.0),
+                None => ui.rect(slot, &BoxStyle::gradient(135.0, Color::hex(0x7cc0ff), Color::hex(0x2f6fd6)).radius(4.0).highlight(0.5, 0.0)),
+            }
             ui.text(Rect::new(x + 32.0, y, w, 16.0), "Jello Launcher", &TextStyle::new(12.0, Color::white(0.78)));
             y += 36.0;
         }
