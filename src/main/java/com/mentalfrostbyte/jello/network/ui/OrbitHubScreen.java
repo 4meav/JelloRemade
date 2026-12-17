@@ -247,7 +247,8 @@ public class OrbitHubScreen extends NetScreen {
             default -> NetStyle.offlineRing();
         };
         c.circle(x + 21.0F, y + 555.0F, 3.0F, dot);
-        NetStyle.line(c, NetStyle.body(), footerLine(), x + 29.0F, y + 555.0F, 9.5F, NetStyle.sub());
+        NetStyle.line(c, NetStyle.body(), NetStyle.body().fit(footerLine(), NetStyle.size(9.5F), RAIL - 41.0F), x + 29.0F,
+                y + 555.0F, 9.5F, NetStyle.sub());
         float at = x + 18.0F;
         String key = NetworkEntry.friendsKeyLabel();
         if (!key.isEmpty()) {
@@ -279,14 +280,27 @@ public class OrbitHubScreen extends NetScreen {
     }
 
     private String footerLine() {
+        NetworkConfig.Server server = this.client.orbitServer();
+        switch (server.kind()) {
+            case NONE -> {
+                return "No Orbit server";
+            }
+            case REFUSED -> {
+                return "Orbit server address not allowed";
+            }
+            default -> {
+            }
+        }
+
         if (!joined()) {
             return "Nothing is sent until you join";
         }
 
+        String name = server.name();
         return switch (this.client.status()) {
-            case ONLINE -> this.client.latency() >= 0 ? "Connected · " + this.client.latency() + " ms" : "Connected";
-            case CONNECTING -> "Signing in...";
-            case OFFLINE -> "Offline · retrying";
+            case ONLINE -> this.client.latency() >= 0 ? name + " · " + this.client.latency() + " ms" : name;
+            case CONNECTING -> "Connecting to " + name;
+            case OFFLINE -> "Can’t reach " + name;
             case OFF -> "Not connected";
         };
     }
@@ -1046,21 +1060,57 @@ public class OrbitHubScreen extends NetScreen {
 
             this.armed = "delete";
         }
+
+        // The server in use: read only, the launcher changes it.
+        NetworkConfig.Server server = this.client.orbitServer();
+        String name;
+        String text;
+        switch (server.kind()) {
+            case NONE -> {
+                name = "No Orbit server";
+                text = "Add one in the launcher, Settings → Orbit.";
+            }
+            case REFUSED -> {
+                name = "Orbit server address not allowed";
+                text = "Jello signs in over https, or http to this PC or your home network.";
+            }
+            default -> {
+                name = "Orbit server: " + server.name();
+                text = server.host() + " · " + switch (server.kind()) {
+                    case THIS_PC -> "this PC";
+                    case UNENCRYPTED -> "not encrypted on your network";
+                    default -> "private";
+                } + ". Change it in the launcher, Settings → Orbit.";
+            }
+        }
+
+        row(ui, "server", NetIcons.SERVER, name, text, false, false, x, top + 224.0F);
     }
 
     /** An Account row; true when clicked. */
     private boolean action(NetStyle.Ui ui, String id, NetIcons icon, String name, String text, boolean danger, float x,
                            float y) {
+        return row(ui, id, icon, name, text, danger, true, x, y);
+    }
+
+    /** An Account row; one that is not {@code clickable} has no hover and no arrow, and is never clicked. */
+    private boolean row(NetStyle.Ui ui, String id, NetIcons icon, String name, String text, boolean danger,
+                        boolean clickable, float x, float y) {
         Ui6Canvas c = ui.c();
-        Ui6Input.State state = ui.widget("hub.account." + id, x, y, MAIN_W, 47.0F);
-        float hover = ui.hover("hub.account." + id, state.hovered());
+        Ui6Input.@Nullable State state = clickable ? ui.widget("hub.account." + id, x, y, MAIN_W, 47.0F) : null;
+        float hover = state != null ? ui.hover("hub.account." + id, state.hovered()) : 0.0F;
         c.roundRect(x, y, MAIN_W, 47.0F, NetStyle.cardRadius(),
                 Ui6Color.lerp(NetStyle.soft(), danger ? NetStyle.dangerWash() : NetStyle.softHover(), hover));
         c.roundRect(x + 12.0F, y + 9.0F, 29.0F, 29.0F, NetStyle.cardRadius() * 0.6F, NetStyle.white());
         int ink = danger ? NetStyle.danger() : NetStyle.accentInk();
         icon.draw(c, x + 19.0F, y + 16.0F, 15.0F, ink);
         NetStyle.line(c, NetStyle.body(), name, x + 52.0F, y + 17.0F, 11.3F, danger ? NetStyle.danger() : NetStyle.text());
-        NetStyle.line(c, NetStyle.body(), text, x + 52.0F, y + 32.0F, 9.3F, NetStyle.sub());
+        NetStyle.line(c, NetStyle.body(), NetStyle.body().fit(text, NetStyle.size(9.3F), MAIN_W - 64.0F), x + 52.0F,
+                y + 32.0F, 9.3F, NetStyle.sub());
+        if (state == null) {
+            return false;
+        }
+
         NetIcons.ARROW_RIGHT.draw(c, x + MAIN_W - 28.0F, y + 18.0F, 11.0F, NetStyle.sub());
         return state.clicked();
     }
