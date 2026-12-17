@@ -37,13 +37,14 @@ public abstract class LivingEntityMixin {
 
     /**
      * VIA A7: on 1.21 and older ViaFabricPlus redirects this {@code Math.max(jumpPower, y)} to {@code jumpPower},
-     * dropping the event's y; a y a listener changed takes part again ({@code ViaGates.jumpY}). Native: unchanged.
+     * dropping the event's y; a y a listener changed takes part again ({@code ViaGates.jumpY}). Native and Jello Legit:
+     * unchanged.
      * Not behaviour-tested on an old server.
      */
     @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(DD)D"))
     private double sigma$jumpYUnderVia(double value, @Share("jump") LocalRef<EventJump> jump, @Share("jumpY") LocalDoubleRef initialY) {
         EventJump event = jump.get();
-        return event == null ? value : ViaGates.jumpY(ViaCompat.targetVersion(), value, event.getY(), initialY.get());
+        return event == null ? value : ViaGates.jumpY(ViaCompat.targetVersion(), ViaGates.legit(), value, event.getY(), initialY.get());
     }
 
     @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"))

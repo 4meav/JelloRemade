@@ -103,6 +103,24 @@ class ServerRulesTest {
         assertTrue(on("blocksmc.com", "Surround").locks(), "rules not checked");
     }
 
+    /** Jello Legit's ViaFabricPlus warning reads versionMods: PvP Legacy bans multi-version mods by name. */
+    @Test
+    void versionModBans() {
+        ServerRules.Server pvpLegacy = book().server("pvplegacy.net");
+        assertNotNull(pvpLegacy);
+        assertNotNull(pvpLegacy.versionMods());
+        assertEquals(Kind.BANNED, pvpLegacy.versionMods().kind());
+        assertTrue(pvpLegacy.bansVersionMods());
+        assertFalse(book().server("mc.hypixel.net").bansVersionMods(), "its rules say nothing on them");
+        assertFalse(book().server("blocksmc.com").bansVersionMods(), "rules not checked");
+
+        assertTrue(ViaJoinWarning.warns(true, true, pvpLegacy));
+        assertFalse(ViaJoinWarning.warns(false, true, pvpLegacy), "Jello mode is not warned");
+        assertFalse(ViaJoinWarning.warns(true, false, pvpLegacy), "ViaFabricPlus is not loaded");
+        assertFalse(ViaJoinWarning.warns(true, true, book().server("mc.hypixel.net")));
+        assertFalse(ViaJoinWarning.warns(true, true, null), "no server on file");
+    }
+
     @Test
     void uncheckedServersLockNothing() {
         Verdict v = on("blocksmc.com", "MiniMap");

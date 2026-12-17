@@ -111,4 +111,7 @@ On each completion: merge the branch (ownership check plus build), apply its rep
 
 ## ViaFabricPlus add-on (CR-VIA-1, branch claude/via-addon, 2026-12-17)
 - [ ] Integrator: merge CR-VIA-1; rename launcher/release/notes/client-next.md to the next client version's notes.
-- [ ] Client gaps found, not built: Jello Multiplayer has no version slider (only vanilla's screen gets the Jello Portal); no "Needs ViaFabricPlus" hint when it is off; Legit mode ignores the protocol version and the "ViaFabric banned" server note in server-rules.json; ViaGates/MovementVersions adaptations don't look at Legit mode.
+- [ ] Integrator: merge the CR-VIA-1 client gaps (branch claude/strange-lichterman-2f63db): Jello Multiplayer's Jello Portal, Legit warning for servers that ban ViaFabricPlus (server-rules.json revision 3, `versionMods`), Legit gates in ViaGates.
+- [ ] Still open from CR-VIA-1: no "Needs ViaFabricPlus" hint when it is off.
+- [ ] `SpotlightSearchTest` fails on main 0adf06aa (2 of 8): a blank query now adds a SUGGESTED "quick:try" row, and `settingsMatchByNameAndDescriptionsRankLast` hits a null `W2Services.mc`. Found 2026-12-17 while checking the VIA gaps branch; not caused by it.
+- [ ] Capture runs are not offline for server pings: `-PcaptureOffline`'s dead SOCKS proxy stops authlib, but the server list pinged pvplegacy.net and mc.hypixel.net for real (netty ignores the JVM proxy). A scenario that joins a real address would really connect.

@@ -157,12 +157,12 @@ public abstract class LocalPlayerMixin {
     /**
      * VIA A5: on 1.8 and older, ViaFabricPlus redirects this read to {@code !onGround()} so the status packet (1.8's
      * idle flying packet) goes out every tick. Its handler reads the real ground state, which turns the packet off
-     * while {@code EventMotion} spoofs it; compare against the event's value instead. Native: unchanged.
+     * while {@code EventMotion} spoofs it; compare against the event's value instead. Native and Jello Legit: unchanged.
      */
     @ModifyExpressionValue(method = "sendPosition", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;lastOnGround:Z", opcode = Opcodes.GETFIELD, ordinal = 0))
     private boolean sigma$idlePacketOnGround(boolean original, @Share("motion") LocalRef<EventMotion> motion) {
         EventMotion event = motion.get();
-        if (event != null && ViaGates.viaSendsIdlePacket(ViaCompat.targetVersion())) {
+        if (event != null && ViaGates.idlePacketFollowsEvent(ViaCompat.targetVersion(), ViaGates.legit())) {
             return !event.isOnGround();
         }
         return original;
@@ -349,14 +349,15 @@ public abstract class LocalPlayerMixin {
     /**
      * VIA A1: on 1.21.9 and older ViaFabricPlus redirects the sprint checks in {@code aiStep} (and returns early from
      * them), so the two hooks above may not run. A blocked sprint is stopped here instead, before the movement
-     * ({@code super.aiStep()}); swimming is left alone, as in vanilla's run-sprint check. Native: never applies.
+     * ({@code super.aiStep()}); swimming is left alone, as in vanilla's run-sprint check. Native and Jello Legit: never
+     * applies.
      * Not behaviour-tested on an old server.
      */
     @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;aiStep()V"))
     private void sigma$sprintBlockUnderVia(CallbackInfo ci) {
         if (this.sigma$sprintBlocked) {
             LocalPlayer self = this.sigma$self();
-            if (ViaGates.forceSprintOff(ViaCompat.targetVersion(), true, self.isSprinting(), self.isSwimming())) {
+            if (ViaGates.forceSprintOff(ViaCompat.targetVersion(), ViaGates.legit(), true, self.isSprinting(), self.isSwimming())) {
                 self.setSprinting(false);
             }
         }

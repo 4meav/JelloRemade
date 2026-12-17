@@ -127,7 +127,8 @@ import java.nio.file.attribute.FileTime;
  *   <li>{@code profile duplicate}: a second profile, so the ClickGUI shows its profile switcher</li>
  *   <li>{@code screen hub|goto|mine|bsettings|chains|multiplayer|schematics|skins|settings|classicalt|nowplaying|
  *       emptystate|stats|screenshots|quickplay|wardrobe|emotes|placeholder}: a screen no other command opens</li>
- *   <li>{@code servers demo|clear}: the saved server list, three made-up loopback servers or none</li>
+ *   <li>{@code servers demo|via|clear}: the saved server list: three made-up loopback servers, two servers with rules on
+ *   file (PvP Legacy bans ViaFabricPlus) and one loopback, or none</li>
  *   <li>{@code rules <address>|off}: Jello Legit as if on that server (its rules lock modules, the toast shows), no connection</li>
  *   <li>{@code fixture shots|schematics|skins}: made-up screenshots, schematic files and library skins</li>
  *   <li>{@code player demo|off}: Now Playing's stand-in player (a queue of songs, no stream)</li>
@@ -156,7 +157,7 @@ final class PortCommands {
                 profiles.duplicateConfig(profiles.getCurrentConfig());
             }
             case "screen" -> SigmaScreenHost.open(screen(arg));
-            case "servers" -> servers(arg.equals("demo"));
+            case "servers" -> servers(arg);
             case "rules" -> com.mentalfrostbyte.jello.network.ServerLocks.devJoin(arg.equals("off") ? null : arg);
             case "serverrules" -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(
                     new com.mentalfrostbyte.jello.network.ui.ServerRulesScreen(arg.isBlank() ? null : arg,
@@ -176,17 +177,20 @@ final class PortCommands {
         return true;
     }
 
-    private static void servers(boolean demo) {
+    /** {@code servers demo}: three local servers; {@code servers via}: two with rules on file, one banning ViaFabricPlus. */
+    private static void servers(String preset) {
         ServerList list = new ServerList(Minecraft.getInstance());
         list.load();
         while (list.size() > 0) {
             list.remove(list.get(0));
         }
-        if (demo) {
-            String[][] made = {{"Jello Test", "127.0.0.1:25601"}, {"Friends SMP", "127.0.0.1:25602"}, {"Creative", "127.0.0.1:9"}};
-            for (String[] server : made) {
-                list.add(new ServerData(server[0], server[1], ServerData.Type.OTHER), false);
-            }
+        String[][] made = switch (preset) {
+            case "demo" -> new String[][]{{"Jello Test", "127.0.0.1:25601"}, {"Friends SMP", "127.0.0.1:25602"}, {"Creative", "127.0.0.1:9"}};
+            case "via" -> new String[][]{{"PvP Legacy", "pvplegacy.net"}, {"Hypixel", "mc.hypixel.net"}, {"Jello Test", "127.0.0.1:25601"}};
+            default -> new String[0][];
+        };
+        for (String[] server : made) {
+            list.add(new ServerData(server[0], server[1], ServerData.Type.OTHER), false);
         }
         list.save();
     }

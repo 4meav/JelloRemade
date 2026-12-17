@@ -59,6 +59,14 @@ public final class ViaCompat {
         return backend().available();
     }
 
+    /**
+     * ViaFabricPlus is installed (Fabric loaded it), whether or not Jello can talk to it: what a server that bans it by name
+     * cares about. Jello Legit's join warning reads this ({@code network.ViaJoinWarning}).
+     */
+    public static boolean isLoaded() {
+        return FabricLoader.getInstance().isModLoaded(MOD_ID);
+    }
+
     /** The version the client speaks to the server; {@link TargetVersion#NATIVE} without ViaFabricPlus. */
     public static TargetVersion targetVersion() {
         ViaBackend via = backend();

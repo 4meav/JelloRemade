@@ -2,6 +2,7 @@ package com.mentalfrostbyte.mixin.movement;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
+import com.mentalfrostbyte.jello.hooks.ViaGates;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MovementVersions;
 import com.mentalfrostbyte.jello.module.impl.player.AutoSprint;
 import net.minecraft.client.player.ClientInput;
@@ -18,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * true for any movement, but there ViaFabricPlus' sprint start wants a forward input of at least 0.8 and never asks
  * {@code hasForwardImpulse} alone ({@link MovementVersions#omniStartsSprint}). So this starts the sprint itself, after
  * all of {@code aiStep}'s sprint checks and before the movement ({@code super.aiStep()}), under vanilla's other start
- * conditions. Native and newer versions: never applies.
+ * conditions. Native, newer versions and Jello Legit ({@link ViaGates#legit}): never applies.
  * <p>Priority 900: applied before lane A's {@code LocalPlayerMixin}, whose stop for a cancelled {@code EventSprint}
  * (VIA A1) at the same call then runs after this and still wins.
  */
@@ -31,7 +32,7 @@ public abstract class LocalPlayerOmniSprintMixin {
     private void sigma$omniSprintUnderVia(CallbackInfo ci) {
         AutoSprint sprint = Client.getInstance().getModule(AutoSprint.class);
         LocalPlayer self = (LocalPlayer) (Object) this;
-        if (sprint == null || !sprint.omni() || self.isSprinting()) {
+        if (sprint == null || !sprint.omni() || self.isSprinting() || ViaGates.legit()) {
             return;
         }
 

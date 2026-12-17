@@ -3,6 +3,7 @@
 	"package": "com.mentalfrostbyte.mixin.via",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"ConnectScreenViaMixin",
 		"JoinMultiplayerScreenMixin",
 		"dev.MinecraftViaDevMixin"
 	],

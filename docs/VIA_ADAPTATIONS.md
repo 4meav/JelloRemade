@@ -135,6 +135,16 @@ Baritone simulates 26.3 movement. VFP makes the client move like the old version
 
 - The Jello main menu showed the supported range ("Jello for Sigma 5.1 - 1.8 to 1.16.4"). With VFP present, show `availableVersions()` from the oldest to native; without it, show 26.3 only.
 - The Jello Portal (version slider) is lane VIA's, added by `mixin.via.JoinMultiplayerScreenMixin`. It is shown in Jello mode only.
+- Jello Multiplayer has its own Jello Portal (`multiplayer/VersionPicker`), in Jello and Jello Legit, only while VFP is present:
+  - "Jello Portal" and a box in the sort dropdown's style in the header, left of "Add +". The label goes when there's no room.
+  - Its list is Auto-detect, then the releases from 26.3 down to 1.7.2, newest first (`PortalLayout.sliderVersions` reversed). It opens on the current version; the wheel scrolls it; Escape or a click outside closes it.
+  - Picking calls `ViaCompat.setTargetVersion`, as VFP's own version screen does. A version pinned to a server in VFP's server settings still wins on connect.
+  - The side panel's ON JOIN says "Version: …": the server's pin ("set for this server in ViaFabricPlus"), the global choice, or "found when you join" for auto-detect.
+- **Jello Legit, servers that ban VFP.** `server-rules.json` (revision 3) gives a server `versionMods`: what its rules say about multi-version mods. PvP Legacy bans them by name. With VFP loaded, in Jello Legit (`network.ViaJoinWarning`):
+  - Jello Multiplayer marks such a server: a red "Bans ViaFabricPlus" pill on its card and a red line in ON JOIN.
+  - Every join to it waits for a Legit card: "<name> bans ViaFabricPlus", "Join anyway" or "Cancel". It is checked at the head of `ConnectScreen.startConnecting` (`mixin.via.ConnectScreenViaMixin`), so the server list, direct connect, Orbit invites, quick play and AutoReconnect all go through it. Transfers are not stopped.
+  - "Join anyway" holds for that host until the game restarts. Cancel, or letting the card time out, does nothing.
+  - The selected version doesn't matter: the rules ban having the mod. Jello mode is not warned, like every other server-rules notice.
 
 ## Lane A: hook fixes from the VIA mixin audit
 
@@ -158,6 +168,7 @@ Lane A status (2026-12-11). The version checks are in `jello.hooks.ViaGates`, un
 - **A6 done, tested natively** (one middle click, one `EventClick(MID)`): fired from the `pickBlockOrEntity()` call in `handleKeybinds`.
 - **A7 done, not behaviour-tested on an old server.** On ≤1.21.4 the `EventMoveInput` write-back keeps the diagonal at √2. On ≤1.21 a `@ModifyExpressionValue` on the jump's `Math.max` (chained onto VFP's redirect) lets a y a listener changed take part again (`max(VFP's value, y)`); an unchanged y keeps VFP's value.
 - **A3, A4, A8:** module, tracker and `RotationService` changes, not lane A hooks.
+- **Jello Legit:** the fixes that carry a module's movement change through VFP's emulation stand down (`ViaGates.legit()`, passed into each check): A1's sprint stop, A2's `EventStep` under VFP, A5's ground state for the idle packet, A7's jump y, and M2's Sprint "Omni" start (`LocalPlayerOmniSprintMixin`). An older server then gets VFP's own emulation of its version, untouched. A7's √2 diagonal stays: it matches the old version's input, not anything a module asked for. `ViaGatesTest` covers each with Legit on. The `MovementVersions` checks used inside modules (BlockFly, BoatFly, ElytraFly, FastLadder, VanillaFly, VanillaPhase) are version facts and need no Legit check: none of those modules is in Jello Legit, and Legit's server rules already lock what a server bans.
 
 Checked and fine:
 - **Packet events:** `EventReceivePacket` and `EventSendPacket` see native 26.3 packets. Via's codecs sit below Minecraft's in the pipeline, and VFP has no mixin on `channelRead0` or `send`.

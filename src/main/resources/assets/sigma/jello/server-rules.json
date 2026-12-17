@@ -1,8 +1,8 @@
 {
  "format": 1,
- "revision": 2,
+ "revision": 3,
  "checked": "2026-12-16",
- "comment": "Jello Legit: which modules each server's own rules allow. Modules by class simple name. Verdicts: allowed, banned, unclear. Bump revision with every change; re-check each server every three months.",
+ "comment": "Jello Legit: which modules each server's own rules allow. Modules by class simple name. Verdicts: allowed, banned, unclear. versionMods: what its rules say about multi-version mods (ViaFabricPlus). Bump revision with every change; re-check each server every three months.",
  "staleDays": 183,
  "allowOnly": [
   "Surround"
@@ -1152,6 +1152,10 @@
    ],
    "policy": "Mods with no combat advantage are allowed; visual mods unless they reveal players, ores or easter eggs; nothing that acts for you.",
    "default": "unclear",
+   "versionMods": {
+    "v": "banned",
+    "why": "Multi-version mods (ViaFabric) are banned by name"
+   },
    "rules": {
     "G1": {
      "v": "unclear",
