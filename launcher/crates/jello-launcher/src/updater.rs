@@ -250,17 +250,43 @@ pub trait UpdateSource: Send + Sync {
 
 // ---- version compare -------------------------------------------------------------------------------
 
-/// `"v0.2.0-beta.1"` -> ([0, 2, 0], is_prerelease). Missing or odd parts count as 0.
-fn parse_version(v: &str) -> (Vec<u64>, bool) {
+/// `"v0.2.0-beta.1+build"` -> ([0, 2, 0], Some("beta.1")). Missing or odd parts count as 0; build metadata
+/// after `+` is ignored.
+fn parse_version(v: &str) -> (Vec<u64>, Option<&str>) {
     let v = v.trim().trim_start_matches(['v', 'V']);
-    let (core, pre) = match v.split_once(['-', '+']) {
-        Some((c, rest)) => (c, !rest.is_empty() && v.contains('-')),
-        None => (v, false),
+    let v = v.split_once('+').map_or(v, |(a, _)| a);
+    let (core, pre) = match v.split_once('-') {
+        Some((c, rest)) => (c, Some(rest).filter(|r| !r.is_empty())),
+        None => (v, None),
     };
     (core.split('.').map(|p| p.trim().parse().unwrap_or(0)).collect(), pre)
 }
 
-/// Is `candidate` a later version than `current`? A prerelease ranks below its release.
+/// Semantic Versioning's order of pre-release tags: dot by dot, numbers as numbers and below words, and a tag
+/// that is a prefix of another below it ("beta" < "beta.1" < "beta.2" < "beta.10" < "rc.1").
+fn pre_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let (mut x, mut y) = (a.split('.'), b.split('.'));
+    loop {
+        let o = match (x.next(), y.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(p), Some(q)) => match (p.parse::<u64>(), q.parse::<u64>()) {
+                (Ok(m), Ok(n)) => m.cmp(&n),
+                (Ok(_), Err(_)) => Ordering::Less,
+                (Err(_), Ok(_)) => Ordering::Greater,
+                (Err(_), Err(_)) => p.cmp(q),
+            },
+        };
+        if o != Ordering::Equal {
+            return o;
+        }
+    }
+}
+
+/// Is `candidate` a later version than `current`? A prerelease ranks below its release, and prereleases of one
+/// version rank by their tag (6.0.0-beta.1 < 6.0.0-beta.2 < 6.0.0).
 pub fn is_newer(candidate: &str, current: &str) -> bool {
     let (mut a, pa) = parse_version(candidate);
     let (mut b, pb) = parse_version(current);
@@ -270,7 +296,11 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
     match a.cmp(&b) {
         std::cmp::Ordering::Greater => true,
         std::cmp::Ordering::Less => false,
-        std::cmp::Ordering::Equal => pb && !pa,
+        std::cmp::Ordering::Equal => match (pa, pb) {
+            (None, _) => pb.is_some(),
+            (Some(_), None) => false,
+            (Some(x), Some(y)) => pre_cmp(x, y) == std::cmp::Ordering::Greater,
+        },
     }
 }
 
@@ -1461,6 +1491,15 @@ mod tests {
         assert!(is_newer("v6.0.1", "6.0"));
         assert!(!is_newer("6.0.0-beta.2", "6.0.0"));
         assert!(is_newer("6.0.0", "6.0.0-beta.2"));
+        // one beta to the next (a beta tester must be offered the next beta)
+        assert!(is_newer("6.0.0-beta.1", "6.0.0-beta.0"));
+        assert!(is_newer("6.0.0-beta.10", "6.0.0-beta.2"));
+        assert!(is_newer("6.0.0-rc.1", "6.0.0-beta.9"));
+        assert!(is_newer("6.0.0-beta.1", "6.0.0-beta"));
+        assert!(!is_newer("6.0.0-beta.1", "6.0.0-beta.1"));
+        assert!(!is_newer("6.0.0-beta.0", "6.0.0-beta.1"));
+        assert!(!is_newer("6.0.0+build.5", "6.0.0"));
+        assert!(is_newer("6.0.1-beta.1", "6.0.0"));
         assert_eq!(short("6.0.0"), "6.0");
         assert_eq!(short("6.0.1"), "6.0.1");
         assert_eq!(short("6.1.0-beta.1"), "6.1 beta.1");
