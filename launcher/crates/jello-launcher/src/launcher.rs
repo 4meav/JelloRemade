@@ -573,7 +573,8 @@ impl Launcher {
         if self.dev_jar.is_none() && !self.updates.source.is_demo() {
             let mods = self.paths.mods_dir_for(&profile);
             let enabled = jello_core::BUILTIN_MODS.iter().filter(|b| profile.builtin_enabled(b.key)).map(|b| b.key.to_string()).collect();
-            if self.updates.start_client(&profile.version, mods, enabled, self.settings.updates.channel) {
+            let libs = jello_game::GamePaths::new(self.paths.root()).libraries();
+            if self.updates.start_client(&profile.version, mods, libs, enabled, self.settings.updates.channel) {
                 self.pending_play = Some((profile, server, whats_new, safe));
                 self.notice = None;
                 return;

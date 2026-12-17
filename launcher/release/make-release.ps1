@@ -18,6 +18,10 @@
     authors' own download address (release/addon-sources.json), size and SHA-256. Every address is downloaded once
     and must give exactly the bytes whose SHA-256 is in bundled-mods.json and libs/<file>.sha256; the script fails
     otherwise. -SkipAddonCheck skips the downloads (offline packaging tests only) and says so.
+  - compatible-mods.json also lists, under "libraries", the Java libraries the client needs on the game's classpath
+    (release/library-sources.json: MinecraftAuth and the lenni0451 libraries, which the Jello jar no longer nests).
+    Each address is Maven Central's for its Maven name and must give exactly the size in the source list and the
+    SHA-256 in libs/<artifact>-<version>.jar.sha256, checked like the add-ons (and skipped with them).
   - Before it finishes, every file (and every file inside every jar, nested jars too) is searched for the user
     profile folder, the user name and the folder the checkouts live in, as text and as UTF-16. Those values are
     read from the environment when the script runs; the script fails if any is found.
@@ -136,9 +140,26 @@ foreach ($m in $bundled.mods) {
     $addons.Add([ordered]@{ id = $m.id; title = $m.title; version = $m.version; file = $m.file; url = $url; sha256 = $m.sha256; size = [long]$m.size; license = $m.license; page = $m.homepage; switch = $key })
 }
 
+# ---- libraries: Maven Central, at the path of each Maven name (the launcher accepts no other address) ------------
+# a part is letters, digits, '.', '_' and '-', never starting or ending with '.' nor holding '..' (as the launcher checks)
+$plainPart = '^(?!.*\.\.)[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$'
+$libraries = [System.Collections.Generic.List[object]]::new()
+foreach ($l in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'library-sources.json') -Raw | ConvertFrom-Json).libraries) {
+    $parts = @($l.name -split ':')
+    if ($parts.Count -ne 3 -or @($parts | Where-Object { $_ -cnotmatch $plainPart }).Count -gt 0) { Fail "release/library-sources.json: '$($l.name)' is not a plain group:artifact:version" }
+    $file = "$($parts[1])-$($parts[2]).jar"
+    $pinned = Join-Path $repoRoot "libs/$file.sha256"
+    if (-not (Test-Path -LiteralPath $pinned)) { Fail "no libs/$file.sha256 to check $($l.name) against" }
+    $pinnedSha = ((Get-Content -LiteralPath $pinned -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+    if ($pinnedSha -notmatch '^[0-9a-f]{64}$') { Fail "libs/$file.sha256 does not hold a SHA-256" }
+    if ([long]$l.size -le 0) { Fail "release/library-sources.json: $($l.name) has no size" }
+    $url = "https://repo1.maven.org/maven2/$($parts[0].Replace('.', '/'))/$($parts[1])/$($parts[2])/$file"
+    $libraries.Add([ordered]@{ name = $l.name; url = $url; sha256 = $pinnedSha; size = [long]$l.size; license = $l.license; page = $l.page })
+}
+
 # each address once: exactly the pinned bytes, or no release
 if ($SkipAddonCheck) {
-    Write-Host 'make-release: -SkipAddonCheck: the add-on addresses were NOT checked; do not upload this release' -ForegroundColor Yellow
+    Write-Host 'make-release: -SkipAddonCheck: the add-on and library addresses were NOT checked; do not upload this release' -ForegroundColor Yellow
 } else {
     $check = Join-Path ([IO.Path]::GetTempPath()) "jello-addon-check-$PID"
     New-Item -ItemType Directory -Force -Path $check | Out-Null
@@ -154,6 +175,20 @@ if ($SkipAddonCheck) {
             $got = Sha256 $dest
             $len = (Get-Item -LiteralPath $dest).Length
             if ($got -ne $a.sha256 -or $len -ne $a.size) { Fail "$($a.title): $($a.url) gave different bytes ($len bytes, SHA-256 $got) from the pinned $($a.file)" }
+            Remove-Item -LiteralPath $dest
+        }
+        foreach ($l in $libraries) {
+            $dest = Join-Path $check 'library.jar'
+            $file = Split-Path -Leaf $l.url
+            Write-Host "make-release: checking $($l.name) at $($l.url)"
+            try {
+                Invoke-WebRequest -Uri $l.url -OutFile $dest -UserAgent 'jello-release-check' -MaximumRedirection 0 -TimeoutSec 120
+            } catch {
+                Fail "$($l.name): $($l.url) could not be downloaded ($($_.Exception.Message))"
+            }
+            $got = Sha256 $dest
+            $len = (Get-Item -LiteralPath $dest).Length
+            if ($got -ne $l.sha256 -or $len -ne $l.size) { Fail "$($l.name): $($l.url) gave different bytes ($len bytes, SHA-256 $got) from libs/$file.sha256 and its size in release/library-sources.json" }
             Remove-Item -LiteralPath $dest
         }
     } finally {
@@ -212,7 +247,7 @@ $jarAsset = "jello-$Version.jar"
 $jarPath = Join-Path $clientOut $jarAsset
 Copy-Item -LiteralPath $ClientJar -Destination $jarPath
 $addonsPath = Join-Path $clientOut 'compatible-mods.json'
-Write-Json ([ordered]@{ schema = 'jello-addons/1'; minecraft = $Minecraft; mods = $addons }) $addonsPath
+Write-Json ([ordered]@{ schema = 'jello-addons/1'; minecraft = $Minecraft; mods = $addons; libraries = $libraries }) $addonsPath
 $manifest = [ordered]@{
     schema = 'jello-release/2'
     version = $Version
