@@ -79,8 +79,21 @@ public final class CompassMarks {
                 placed.add(mark);
             }
         }
+        // a distance that would run into a nearer one's is left out
+        boolean[] says = new boolean[placed.size()];
+        List<float[]> spans = new ArrayList<>();
+        for (int i = 0; i < placed.size(); i++) {
+            Mark mark = placed.get(i);
+            float half = HudLook.text().width(W2Services.formatDistance(Math.round(mark.distance())), 14) / 2.0F + 3.0F;
+            float from = mark.off() - half;
+            float to = mark.off() + half;
+            says[i] = spans.stream().noneMatch(span -> from < span[1] && to > span[0]);
+            if (says[i]) {
+                spans.add(new float[]{from, to});
+            }
+        }
         for (int i = placed.size() - 1; i >= 0; i--) {
-            mark(c, placed.get(i), centre + placed.get(i).off(), top + ROW);
+            mark(c, placed.get(i), centre + placed.get(i).off(), top + ROW, says[i]);
         }
     }
 
@@ -113,7 +126,7 @@ public final class CompassMarks {
         return Math.min(in, out);
     }
 
-    private static void mark(Ui6Canvas c, Mark mark, float x, float y) {
+    private static void mark(Ui6Canvas c, Mark mark, float x, float y, boolean distance) {
         float fade = fade(mark.off());
         if (fade <= 0.05F) {
             return;
@@ -134,9 +147,11 @@ public final class CompassMarks {
             c.roundRect(x - r, y - r, SIZE, SIZE, 4.0F, 0xFFFFFFFF);
             Heads.draw(c, mark.member().uuid(), x - r + 1.5F, y - r + 1.5F, SIZE - 3.0F, 3.0F, 0xFFFFFFFF);
         }
-        String distance = W2Services.formatDistance(Math.round(mark.distance()));
-        c.text(HudLook.text(), distance, x, y + r + 4.0F, 14, 0x66000000, Ui6Canvas.Align.CENTER);
-        c.text(HudLook.text(), distance, x, y + r + 3.0F, 14, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
+        if (distance) {
+            String text = W2Services.formatDistance(Math.round(mark.distance()));
+            c.text(HudLook.text(), text, x, y + r + 4.0F, 14, 0x66000000, Ui6Canvas.Align.CENTER);
+            c.text(HudLook.text(), text, x, y + r + 3.0F, 14, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
+        }
         c.pop();
     }
 }

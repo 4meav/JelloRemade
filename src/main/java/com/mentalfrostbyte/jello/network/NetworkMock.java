@@ -257,10 +257,11 @@ public final class NetworkMock {
                 }
             }
             case "stack" -> {
-                ping(client, mc, MIRA, PingKind.GO, 150.0, 3.0, 0.0, null, now - 3_000L);
-                ping(client, mc, ALT, PingKind.DANGER, 152.0, 4.2, 0.0, PingTarget.entity("minecraft:skeleton", -1),
+                // close enough to the crosshair that the stack's list opens (board 03: within 160 px)
+                ping(client, mc, MIRA, PingKind.GO, 62.0, 1.0, 0.0, null, now - 3_000L);
+                ping(client, mc, ALT, PingKind.DANGER, 64.0, 1.8, 0.0, PingTarget.entity("minecraft:skeleton", -1),
                         now - 2_000L);
-                ping(client, mc, PIXEL, PingKind.LOOT, 148.0, 5.0, 0.0, PingTarget.block("minecraft:chest"), now - 1_000L);
+                ping(client, mc, PIXEL, PingKind.LOOT, 60.0, 2.6, 0.0, PingTarget.block("minecraft:chest"), now - 1_000L);
                 ping(client, mc, MIRA, PingKind.LOOK, 40.0, -18.0, 0.0, null, now - 4_000L);
             }
             case "edge" -> {

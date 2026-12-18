@@ -48,13 +48,14 @@ public final class PingStatus {
             float restW = rest.isEmpty() ? 0.0F : HudStyle.light().width(rest, size);
             float h = 30.0F;
             float w = 14.0F + 16.0F + 8.0F + mainW + restW + 16.0F;
-            float width = mc.getWindow().getWidth() / p.unit();
-            float height = mc.getWindow().getHeight() / p.unit();
+            float width = mc.getWindow().getWidth() / p.pixels();
+            float height = mc.getWindow().getHeight() / p.pixels();
             float cx = width / 2.0F;
             float top = height / 2.0F + 50.0F;
             float left = cx - w / 2.0F;
             p.push();
             p.opacity(alpha);
+            p.scale(PingMarks.BOARD, cx, height / 2.0F); // board 06's size, under the crosshair
             c.roundRect(left, top, w, h, h / 2.0F, 0xD92A2E36);
             float middle = top + h / 2.0F;
             int ink = switch (status.tone()) {

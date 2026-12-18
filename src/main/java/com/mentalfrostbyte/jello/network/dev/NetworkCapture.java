@@ -127,6 +127,12 @@ public final class NetworkCapture {
                             Toasts.closeAsk(here.address());
                         }
                     }
+                    case "quiet" -> {
+                        // close the ask without answering it, for shots it would cover
+                        if (here != null) {
+                            Toasts.closeAsk(here.address());
+                        }
+                    }
                     case "sample" -> {
                         long now = System.currentTimeMillis();
                         LegitServers.put("hypixel.net", false, now - 26 * 3_600_000L, LegitServers.How.RULES);

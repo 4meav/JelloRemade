@@ -18,6 +18,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -34,6 +35,15 @@ final class PingMarks {
     private static final float BADGE = 30.0F;
     private static final float LABEL_H = 52.0F;
     private static final int LABEL_BG = 0xE62A2E36;
+    /** Room between two edge arrows' badges, so their distances do not overlap. */
+    private static final float SPREAD = 44.0F;
+    /** Room between two near labels. */
+    private static final float GAP = 4.0F;
+    /**
+     * The Orbit boards are drawn 1920 px wide and the painter's unit is a pixel of a 1280-wide board, so the sizes here
+     * (taken from the boards) draw at 2/3, each about its own anchor.
+     */
+    static final float BOARD = 1280.0F / 1920.0F;
 
     private PingMarks() {
     }
@@ -47,6 +57,8 @@ final class PingMarks {
         float x;
         float y;
         boolean near;
+        /** Where a near mark's label sits (its bottom), after lifting it clear of nearer ones; NaN when unseen. */
+        float top;
         boolean behind;
         boolean past;
         float k;
@@ -151,27 +163,28 @@ final class PingMarks {
         if (placed.isEmpty()) {
             return;
         }
-        float cx = projection.width() / 2.0F;
-        float cy = projection.height() / 2.0F;
         List<Placed> on = new ArrayList<>();
+        List<Placed> off = new ArrayList<>();
         for (Placed s : placed) {
             if (s.onScreen) {
                 on.add(s);
             } else if (labels && PingOptions.arrows() != PingOptions.Arrows.OFF) {
-                arrow(p, projection, s);
+                off.add(s);
             }
         }
+        arrows(p, projection, off);
         if (on.isEmpty()) {
             return;
         }
-        // near marks keep their own labels; far badges that touch on screen stack
+        // near marks keep their own labels, lifted clear of each other; far badges that touch on screen stack
+        List<Placed> near = new ArrayList<>();
         List<Placed> far = new ArrayList<>();
         for (Placed s : on) {
-            if (s.near) {
-                near(p, projection, s, labels);
-            } else {
-                far.add(s);
-            }
+            (s.near ? near : far).add(s);
+        }
+        lift(projection, near, labels);
+        for (int i = near.size() - 1; i >= 0; i--) {
+            near(p, near.get(i), labels); // the nearest last, on top
         }
         float[] xs = new float[far.size()];
         float[] ys = new float[far.size()];
@@ -179,37 +192,102 @@ final class PingMarks {
             xs[i] = far.get(i).x;
             ys[i] = far.get(i).y;
         }
-        for (List<Integer> group : PingCluster.groups(xs, ys, PingCluster.RADIUS)) {
+        // badges whose distances would run into each other stack (28 painter units, about 42 screen pixels)
+        List<List<Integer>> groups = PingCluster.groups(xs, ys, PingCluster.RADIUS);
+        // only the one nearest the crosshair opens, so the screen stays quiet
+        float cx = projection.width() / 2.0F;
+        float cy = projection.height() / 2.0F;
+        int open = -1;
+        double best = OPEN * BOARD;
+        for (int g = 0; labels && g < groups.size(); g++) {
+            float gx = 0.0F;
+            float gy = 0.0F;
+            for (int i : groups.get(g)) {
+                gx += xs[i] / groups.get(g).size();
+                gy += ys[i] / groups.get(g).size();
+            }
+            double d = Math.hypot(gx - cx, gy - cy);
+            if (d <= best) {
+                best = d;
+                open = g;
+            }
+        }
+        for (int g = 0; g < groups.size(); g++) {
+            List<Integer> group = groups.get(g);
             if (group.size() == 1) {
-                Placed s = far.get(group.getFirst());
-                boolean open = labels && Math.hypot(s.x - cx, s.y - cy) <= OPEN;
-                badge(p, s, open);
+                badge(p, far.get(group.getFirst()), g == open);
             } else {
                 List<Placed> stack = new ArrayList<>();
                 group.forEach(i -> stack.add(far.get(i)));
-                stack(p, stack, cx, cy, labels);
+                stack(p, stack, g == open);
             }
         }
     }
 
-    /** Ground point, stem and the two-line label above it. */
-    private static void near(HudPainter p, HudProjection projection, Placed s, boolean labels) {
-        Vec3 pos = s.mark.pos();
+    /**
+     * Where each near label sits: above its ground point, and raised over the label of a nearer mark it would cover.
+     * Sorts {@code near} nearest first.
+     */
+    private static void lift(HudProjection projection, List<Placed> near, boolean labels) {
+        near.sort(Comparator.comparingDouble(s -> s.distance));
         float[] point = new float[2];
-        float lift = s.mark.following() ? 2.6F : 1.9F;
-        if (!projection.project(pos.x, pos.y + lift, pos.z, point)) {
+        List<float[]> taken = new ArrayList<>();
+        for (Placed s : near) {
+            Vec3 pos = s.mark.pos();
+            float lift = s.mark.following() ? 2.6F : 1.9F;
+            if (!projection.project(pos.x, pos.y + lift, pos.z, point)) {
+                s.top = Float.NaN;
+                continue;
+            }
+            float top = Math.min(point[1], s.y - 60.0F);
+            float w = (labels ? labelWidth(s) : BADGE) * BOARD;
+            float h = (labels ? LABEL_H : BADGE) * BOARD;
+            float left = labels ? s.x - (BADGE / 2.0F + 12.0F) * BOARD : s.x - w / 2.0F;
+            for (int tries = 0; tries < 6; tries++) {
+                float[] hit = null;
+                for (float[] r : taken) {
+                    if (left < r[2] + GAP && left + w > r[0] - GAP && top - h < r[3] + GAP && top > r[1] - GAP) {
+                        hit = r;
+                        break;
+                    }
+                }
+                if (hit == null) {
+                    break;
+                }
+                top = hit[1] - GAP;
+            }
+            s.top = top;
+            taken.add(new float[]{left, top - h, left + w, top});
+        }
+    }
+
+    /** Ground point, stem and the two-line label above it. */
+    private static void near(HudPainter p, Placed s, boolean labels) {
+        if (Float.isNaN(s.top)) {
             return;
         }
-        float top = Math.min(point[1], s.y - 60.0F);
         p.push();
         p.opacity(s.alpha);
-        p.canvas().rect(s.x - 1.0F, top, 2.0F, s.y - top - 6.0F, Ui6Color.withAlpha(s.mark.color(), 0.9F));
+        p.canvas().rect(s.x - 0.7F, s.top, 1.4F, s.y - s.top - 6.0F, Ui6Color.withAlpha(s.mark.color(), 0.9F));
+        p.scale(BOARD, s.x, s.top);
         if (labels) {
-            label(p, s, s.x, top, true);
+            label(p, s, s.x, s.top, true);
         } else {
-            PingBadge.draw(p.canvas(), p.pixels(), s.x, top - BADGE / 2.0F, BADGE, s.mark.kind(), s.mark.color(), 1.0F);
+            PingBadge.draw(p.canvas(), p.pixels(), s.x, s.top - BADGE / 2.0F, BADGE, s.mark.kind(), s.mark.color(), 1.0F);
         }
         p.pop();
+    }
+
+    /** The label's width, board pixels. */
+    private static float labelWidth(Placed s) {
+        String chip = s.mark.following() ? JelloText.t("orbit.ping.following", "following") : null;
+        float chipW = chip == null ? 0.0F : HudStyle.light().width(chip, 12.0F) + 16.0F;
+        return 12.0F + BADGE + 12.0F + labelText(s) + (chip == null ? 0.0F : 12.0F + chipW) + 18.0F;
+    }
+
+    private static float labelText(Placed s) {
+        String second = s.mark.who() + " · " + PingText.distance(s.distance, s.past);
+        return Math.max(HudStyle.medium().width(s.mark.title(), 18.0F), HudStyle.light().width(second, 14.0F));
     }
 
     /** The dark two-line pill: badge, "Kind · what", "who · distance", and "following" on a mob it follows. */
@@ -220,9 +298,9 @@ final class PingMarks {
         String first = s.mark.title();
         String second = s.mark.who() + " · " + PingText.distance(s.distance, s.past);
         String chip = s.mark.following() ? JelloText.t("orbit.ping.following", "following") : null;
-        float textW = Math.max(HudStyle.medium().width(first, title), HudStyle.light().width(second, line));
+        float textW = labelText(s);
         float chipW = chip == null ? 0.0F : HudStyle.light().width(chip, 12.0F) + 16.0F;
-        float w = 12.0F + BADGE + 12.0F + textW + (chip == null ? 0.0F : 12.0F + chipW) + 18.0F;
+        float w = labelWidth(s);
         float left = x - (stem ? BADGE / 2.0F + 12.0F : w / 2.0F);
         float top = bottom - LABEL_H;
         c.roundRect(left, top, w, LABEL_H, LABEL_H / 2.0F, LABEL_BG);
@@ -245,13 +323,13 @@ final class PingMarks {
         float size = BADGE * s.k;
         p.push();
         p.opacity(s.alpha);
+        p.scale(BOARD, s.x, s.y);
         PingBadge.draw(c, p.pixels(), s.x, s.y, size, s.mark.kind(), s.mark.color(), s.behind ? 0.75F : 1.0F);
         if (s.behind) {
             dashed(c, s.x, s.y, size / 2.0F + 3.0F);
         }
         if (open) {
             c.ring(s.x, s.y, size / 2.0F + 8.0F, 1.5F, Ui6Color.withAlpha(s.mark.color(), 0.6F));
-            label(p, s, s.x, s.y - size / 2.0F - 14.0F, false);
         }
         float chipY = s.y + size / 2.0F + 6.0F;
         chip(p, PingText.distance(s.distance, s.past), s.x, chipY);
@@ -264,6 +342,14 @@ final class PingMarks {
             AtlasIcons.draw(c, p.pixels(), s.past ? "flag" : "pin", s.x - w / 2.0F, iy, 13.0F, 0xFFFFFFFF);
         }
         p.pop();
+        if (open) {
+            // the open label is what you are looking at: never see-through, even behind blocks
+            p.push();
+            p.opacity(s.mark.alpha(System.currentTimeMillis()));
+            p.scale(BOARD, s.x, s.y);
+            label(p, s, s.x, s.y - size / 2.0F - 14.0F, false);
+            p.pop();
+        }
     }
 
     /** A dashed white ring: the ping is behind blocks. */
@@ -282,7 +368,7 @@ final class PingMarks {
     }
 
     /** Several badges in one place: overlapped, with a count; near the crosshair a list opens beside them. */
-    private static void stack(HudPainter p, List<Placed> stack, float cx, float cy, boolean labels) {
+    private static void stack(HudPainter p, List<Placed> stack, boolean open) {
         Ui6Canvas c = p.canvas();
         float x = 0.0F;
         float y = 0.0F;
@@ -294,6 +380,8 @@ final class PingMarks {
         }
         Placed first = stack.getFirst();
         float size = BADGE * first.k;
+        p.push();
+        p.scale(BOARD, x, y);
         int shown = Math.min(3, stack.size());
         float step = size * 0.45F;
         float left = x - step * (shown - 1) / 2.0F;
@@ -308,9 +396,10 @@ final class PingMarks {
         p.text(HudStyle.medium(), count, bx, by - HudStyle.medium().lineHeight(12.0F) / 2.0F, 12.0F, 0xFF1F2330,
                 Ui6Canvas.Align.CENTER);
         chip(p, PingText.distance(nearest, first.past), x, y + size / 2.0F + 6.0F);
-        if (labels && Math.hypot(x - cx, y - cy) <= OPEN) {
+        if (open) {
             list(p, stack, x + size + 24.0F, y);
         }
+        p.pop();
     }
 
     /** "N PINGS HERE · CROSSHAIR NEAR", one row a ping. */
@@ -336,26 +425,64 @@ final class PingMarks {
 
     // ------------------------------------------------------------------------------------------------ arrows
 
-    /** A ping off screen: its badge on the oval round the crosshair (or at the edge), a chevron pointing the way. */
-    private static void arrow(HudPainter p, HudProjection projection, Placed s) {
-        Vec3 pos = s.mark.pos();
-        float[] dir = new float[2];
-        projection.direction(pos.x, pos.y + 0.6, pos.z, dir);
+    /** Pings off screen, nearest first: one that would sit on a nearer one's arrow slides along the oval. */
+    private static void arrows(HudPainter p, HudProjection projection, List<Placed> off) {
+        if (off.isEmpty()) {
+            return;
+        }
+        off.sort(Comparator.comparingDouble(s -> s.distance));
         float w = projection.width();
         float h = projection.height();
+        float[] point = new float[2];
+        List<float[]> taken = new ArrayList<>();
+        for (Placed s : off) {
+            Vec3 pos = s.mark.pos();
+            float[] dir = new float[2];
+            projection.direction(pos.x, pos.y + 0.6, pos.z, dir);
+            boolean behindYou = !projection.project(pos.x, pos.y, pos.z, point);
+            if (behindYou) {
+                dir[1] = Math.abs(dir[1]); // what is behind you comes round the bottom (board 04)
+            }
+            float[] at = spot(dir[0], dir[1], w, h);
+            double base = Math.atan2(dir[1], dir[0]);
+            for (int i = 1; i <= 12 && clash(at, taken); i++) {
+                double a = base + Math.toRadians(7.0 * ((i + 1) / 2) * (i % 2 == 0 ? -1 : 1));
+                at = spot((float) Math.cos(a), (float) Math.sin(a), w, h);
+            }
+            taken.add(at);
+            arrow(p, s, dir, at[0], at[1], behindYou, w, h);
+        }
+    }
+
+    /** Where an arrow pointing (dx, dy) sits: on the oval round the crosshair, or at the screen edge. */
+    private static float[] spot(float dx, float dy, float w, float h) {
         float[] at;
         if (PingOptions.arrows() == PingOptions.Arrows.EDGE) {
-            at = EdgeArrowMath.onBox(dir[0], dir[1], w / 2.0F - 46.0F, h / 2.0F - 46.0F);
+            // clear of the compass at the top and the hotbar at the bottom
+            at = EdgeArrowMath.onBox(dx, dy, w / 2.0F - 60.0F, h / 2.0F - 100.0F);
         } else {
             float[] oval = EdgeArrowMath.oval(h);
-            at = EdgeArrowMath.onOval(dir[0], dir[1], oval[0], oval[1]);
+            at = EdgeArrowMath.onOval(dx, dy, oval[0], oval[1]);
         }
-        float x = w / 2.0F + at[0];
-        float y = h / 2.0F + at[1];
+        return new float[]{w / 2.0F + at[0], h / 2.0F + at[1]};
+    }
+
+    private static boolean clash(float[] at, List<float[]> taken) {
+        for (float[] t : taken) {
+            if (Math.hypot(at[0] - t[0], at[1] - t[1]) < SPREAD) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A ping off screen: its badge at (x, y), a chevron pointing the way {@code dir} says, and its distance. */
+    private static void arrow(HudPainter p, Placed s, float[] dir, float x, float y, boolean behindYou, float w, float h) {
         float size = BADGE * PingOptions.size().scale;
         Ui6Canvas c = p.canvas();
         p.push();
         p.opacity(s.mark.alpha(System.currentTimeMillis()));
+        p.scale(BOARD, x, y);
         PingBadge.draw(c, p.pixels(), x, y, size, s.mark.kind(), s.mark.color(), 1.0F);
         // the chevron, just outside the badge, pointing away from the crosshair
         float ux = dir[0];
@@ -369,15 +496,17 @@ final class PingMarks {
                 tipX - ux * arm + uy * arm, tipY - uy * arm - ux * arm};
         p.stroke(chevron, 3, 3.5F, s.mark.color(), false);
 
-        boolean behindYou = !projection.project(pos.x, pos.y, pos.z, new float[2]);
         String text = PingText.distance(s.distance, s.past);
         if (s.mark.kind() == PingKind.DANGER || s.mark.kind() == PingKind.HELP) {
             text += " · " + s.mark.who();
         } else if (behindYou) {
             text += " · " + JelloText.t("orbit.ping.behind_you", "behind you");
         }
+        // the distance stays on screen at the edges
+        float half = (HudStyle.medium().width(text, 14.0F) + 14.0F) * BOARD / 2.0F + 6.0F;
+        float chipX = Math.max(half, Math.min(w - half, x));
         float chipTop = y < h / 2.0F ? y + size / 2.0F + 8.0F : y - size / 2.0F - 28.0F;
-        chip(p, text, x, chipTop);
+        chip(p, text, x + (chipX - x) / BOARD, chipTop);
         p.pop();
     }
 }

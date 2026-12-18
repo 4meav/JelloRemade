@@ -121,6 +121,7 @@ net pings demo
 run 900
 frames 2
 capture pings-legit-off
+net legit quiet
 net pings settings
 run 1200
 frames 2

@@ -9,6 +9,7 @@ import com.mentalfrostbyte.jello.network.ping.PingOptions;
 import com.mentalfrostbyte.jello.network.ping.PingRules.Route;
 import com.mentalfrostbyte.jello.network.ping.Pings;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
+import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Controls;
@@ -152,8 +153,9 @@ public final class PingsPage {
         String[] arrows = {JelloText.t("orbit.ping.settings.arrows_round", "Round the crosshair"),
                 JelloText.t("orbit.ping.settings.arrows_edge", "Screen edge"), JelloText.t("orbit.ping.settings.off", "Off")};
         int arrow = PingOptions.arrows().ordinal();
-        int pickedArrow = Ui6Controls.segmented(kit, "orbit.ping.arrows", arrows, arrow, x + W - 14.7F - 213.0F,
-                top + 9.5F, 213.0F, 23.0F);
+        float arrowsW = fit(arrows, 213.0F);
+        int pickedArrow = Ui6Controls.segmented(kit, "orbit.ping.arrows", arrows, arrow, x + W - 14.7F - arrowsW,
+                top + 9.5F, arrowsW, 23.0F);
         if (pickedArrow != arrow) {
             PingOptions.setArrows(PingOptions.Arrows.values()[pickedArrow]);
         }
@@ -182,8 +184,10 @@ public final class PingsPage {
         String[] palettes = {JelloText.t("orbit.ping.settings.party_colours", "Party colours"),
                 JelloText.t("orbit.ping.settings.colour_blind", "Colour-blind safe")};
         int palette = PingOptions.colourBlind() ? 1 : 0;
-        float px = x + W - 14.7F - 169.0F;
-        int pickedPalette = Ui6Controls.segmented(kit, "orbit.ping.palette", palettes, palette, px, top + 9.5F, 169.0F, 23.0F);
+        float palettesW = fit(palettes, 169.0F);
+        float px = x + W - 14.7F - palettesW;
+        int pickedPalette = Ui6Controls.segmented(kit, "orbit.ping.palette", palettes, palette, px, top + 9.5F, palettesW,
+                23.0F);
         if (pickedPalette != palette) {
             PingOptions.setColourBlind(pickedPalette == 1);
         }
@@ -446,5 +450,15 @@ public final class PingsPage {
                 action.run();
             }
         }
+    }
+
+    /** Wide enough that no label of a segmented control is cut short (its segments are equal). */
+    private static float fit(String[] labels, float least) {
+        float size = Ui6Tokens.type("control").size() - 1.0F; // the control's size at 23 high
+        float widest = 0.0F;
+        for (String label : labels) {
+            widest = Math.max(widest, Ui6Context.medium().width(label, size));
+        }
+        return Math.max(least, labels.length * (widest + 14.0F) + 4.0F);
     }
 }
