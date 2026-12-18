@@ -245,6 +245,8 @@
   "language.built_in": "Eingebaut",
   "language.cjk_fonts": "Braucht eine CJK-Schrift: installiere fonts-noto-cjk (Fedora: google-noto-sans-cjk-fonts).",
   "language.draft": "Entwurf · {{percent}} % geprüft",
+  "language.font.downloading": "Schrift wird heruntergeladen…",
+  "language.font.failed": "Die Schrift konnte nicht heruntergeladen werden. Es werden Systemschriften verwendet.",
   "language.footer": "Noch nicht übersetzte Wörter erscheinen auf Englisch.",
   "language.from.linux": "Von deinem System übernommen",
   "language.from.mac": "Von macOS übernommen",

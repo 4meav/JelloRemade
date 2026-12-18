@@ -257,6 +257,8 @@
   "language.built_in": "Встроенный",
   "language.cjk_fonts": "Нужен шрифт CJK: установите fonts-noto-cjk (Fedora: google-noto-sans-cjk-fonts).",
   "language.draft": "Черновик · проверено {{percent}}%",
+  "language.font.downloading": "Загрузка шрифта…",
+  "language.font.failed": "Не удалось скачать шрифт. Используются системные шрифты.",
   "language.footer": "Непереведённый текст показывается на английском.",
   "language.from.linux": "Из настроек системы",
   "language.from.mac": "Из настроек macOS",

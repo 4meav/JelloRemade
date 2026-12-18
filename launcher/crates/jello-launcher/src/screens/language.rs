@@ -82,6 +82,8 @@ pub fn sheet(l: &mut Launcher, ui: &mut Ui) {
     let setting = l.settings.general.language.clone();
     let chosen = if setting.is_empty() { None } else { i18n::resolve(&setting) };
     let shown: Vec<usize> = (1..LANGUAGES.len()).filter(|&i| !i18n::progress(i).hidden()).collect();
+    // "Downloading font…" / "Couldn't download the font…" for the language whose font is being fetched
+    let fonts: Vec<Option<&'static str>> = (0..LANGUAGES.len()).map(|i| l.fonts.status(i).map(|s| s.text())).collect();
     ui.layer();
     let sz = ui.size();
     let w = 460.0;
@@ -134,18 +136,20 @@ pub fn sheet(l: &mut Launcher, ui: &mut Ui) {
         jello_ui::widgets::scroll_view(ui, Id::new("lang.list"), list, content_h, |ui, off| {
             let mut ry = list.y - off;
             // (tag, title, sub, note, greyed, selected)
-            let mut entries: Vec<(String, String, String, Option<(String, bool)>, bool)> = Vec::new();
+            let mut entries: Vec<(String, String, String, Option<String>, bool, bool)> = Vec::new();
             let now = i18n::system().map_or_else(|| LANGUAGES[0].native, |(i, _)| LANGUAGES[i].native);
-            entries.push((String::new(), t!("language.match").into(), t!("language.match.now", language = now), None, chosen.is_none()));
-            entries.push(("en".into(), LANGUAGES[0].native.into(), t!("language.built_in").into(), None, chosen == Some(0)));
+            entries.push((String::new(), t!("language.match").into(), t!("language.match.now", language = now), None, false, chosen.is_none()));
+            entries.push(("en".into(), LANGUAGES[0].native.into(), t!("language.built_in").into(), None, false, chosen == Some(0)));
             for &i in &shown {
-                let sub = match font_hint(ui, i) {
-                    Some(h) => h.to_string(),
-                    None => name(i).to_string(),
+                let (note, greyed) = note(i).map_or((None, false), |(s, g)| (Some(s), g));
+                // the language's font being fetched (or that it failed) takes the line, and the note's room
+                let (sub, note) = match fonts[i] {
+                    Some(s) => (s.to_string(), None),
+                    None => (font_hint(ui, i).unwrap_or_else(|| name(i)).to_string(), note),
                 };
-                entries.push((LANGUAGES[i].tag.into(), LANGUAGES[i].native.into(), sub, note(i), chosen == Some(i)));
+                entries.push((LANGUAGES[i].tag.into(), LANGUAGES[i].native.into(), sub, note, greyed, chosen == Some(i)));
             }
-            for (n, (tag, title, sub, note, on)) in entries.iter().enumerate() {
+            for (n, (tag, title, sub, note, greyed, on)) in entries.iter().enumerate() {
                 let rr = Rect::new(list.x, ry, list.w - 10.0, row_h - 2.0);
                 ry += row_h;
                 if rr.bottom() < list.y || rr.y > list.bottom() {
@@ -154,17 +158,16 @@ pub fn sheet(l: &mut Launcher, ui: &mut Ui) {
                 let id = Id::new("lang.row").with(n);
                 let resp = ui.interact(id, rr);
                 let hv = ui.hover_t(id, resp.hovered && !on);
-                let greyed = note.as_ref().is_some_and(|(_, g)| *g);
-                let a = if greyed { 0.55 } else { 1.0 };
+                let a = if *greyed { 0.55 } else { 1.0 };
                 if *on || hv > 0.001 {
                     ui.rect(rr, &BoxStyle::solid(Color::white(if *on { 0.16 } else { 0.08 * hv })).radius(12.0));
                 }
                 radio(ui, rr.x + 22.0, rr.y + rr.h * 0.5, *on, a);
                 let tx = rr.x + 44.0;
-                let note_w = note.as_ref().map_or(0.0, |(s, _)| ui.measure(s, &TextStyle::new(12.0, Color::WHITE)) + 16.0);
+                let note_w = note.as_ref().map_or(0.0, |s| ui.measure(s, &TextStyle::new(12.0, Color::WHITE)) + 16.0);
                 ui.text(Rect::new(tx, rr.y + 3.0, rr.w - 44.0 - note_w - 8.0, 20.0), title, &TextStyle::new(15.0, Color::white(a)).weight(500).ellipsis());
                 ui.text(Rect::new(tx, rr.y + 21.0, rr.w - 44.0 - note_w - 8.0, 15.0), sub, &TextStyle::new(11.5, Color::white(0.7 * a)).ellipsis());
-                if let Some((s, _)) = note {
+                if let Some(s) = note {
                     ui.text(Rect::new(rr.right() - note_w - 4.0, rr.y, note_w, rr.h), s, &TextStyle::new(12.0, Color::white(0.62)).align(Align::Right));
                 }
                 if resp.clicked && !on {

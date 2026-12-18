@@ -212,6 +212,8 @@ pub struct Launcher {
     pub located: jello_core::install::Located,
     /// Settings → Storage: sizes, Move and Remove.
     pub storage: crate::screens::storage::StorageState,
+    /// The UI language's font (Polish, Russian, Chinese, Japanese), fetched the first time it is used.
+    pub fonts: crate::fonts::Fonts,
 }
 
 /// See [`Launcher::party_profile`].
@@ -392,6 +394,7 @@ impl Launcher {
             play_menu_open: false,
             located,
             storage: crate::screens::storage::StorageState::default(),
+            fonts: crate::fonts::Fonts::default(),
         };
         if game_folder_gone {
             l.save_settings();
@@ -1054,7 +1057,7 @@ impl Launcher {
 
     /// `--demo <state>`: sample update states for screenshots (see `UpdateState::demo`).
     pub fn demo_update(&mut self, name: &str) -> bool {
-        if crate::screens::storage::demo(self, name) {
+        if crate::screens::storage::demo(self, name) || self.fonts.demo(name) {
             return true;
         }
         if let Some(rest) = name.strip_prefix("version-") {
@@ -1249,6 +1252,7 @@ impl App for Launcher {
 
     fn frame(&mut self, ui: &mut Ui) {
         crate::screens::language::sync(ui);
+        self.fonts.frame(ui, &self.backend, self.snapshot);
         if !self.motion_applied {
             self.motion_applied = true;
             ui.set_reduced_motion(self.settings.general.motion == jello_core::Motion::Reduced);

@@ -1,0 +1,45 @@
+# Language fonts (lane b5-l-i18n): the client downloads Inter for Russian, then Noto Sans SC for Chinese, shown in Jello
+# Settings' Language list while it downloads and after. Run against a local test server, never the real source:
+# JELLO_FONT_BASE_URL=http://127.0.0.1:<port> (serving <dir>/<file> like google/fonts' ofl folder, slowly) and
+# JELLO_FONT_CACHE=<an empty scratch folder>. Run at 1280x720 GUI scale 2.
+mode jello
+ui6 style 6
+mouse 0 0
+language en
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 8000
+language ru
+language list
+run 900
+frames 2
+capture ru-language-downloading
+sleep-real 20000
+open none
+language list
+run 900
+frames 2
+capture ru-language-inter
+language cuts ru-language-inter
+open none
+open clickgui
+run 1200
+frames 2
+capture ru-clickgui-inter
+open none
+language zh-Hans
+language list
+run 900
+frames 2
+capture zh-Hans-language-downloading
+sleep-real 30000
+open none
+language list
+run 900
+frames 2
+capture zh-Hans-language-noto
+language cuts zh-Hans-language-noto
+open none
+quit

@@ -9,6 +9,9 @@ description = "GPU UI engine for the Jello launcher: glass panels, text, icons, 
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "wgsl"] }
 winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
 glyphon = "0.12"
+# The script type of cosmic-text's font fallback lists (fonts the launcher downloads go first). Already in the lock
+# file through cosmic-text.
+unicode-script = "0.5"
 image = { version = "0.25", default-features = false, features = ["png"] }
 bytemuck = { version = "1", features = ["derive"] }
 pollster = "0.4"

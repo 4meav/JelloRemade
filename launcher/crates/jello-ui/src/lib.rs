@@ -25,5 +25,5 @@ pub use input::{Input, Key};
 pub use model3d::{Attach, ColorBox, MeshBlend, MeshPart, MeshVertex, PlayerModel, SkinTexture};
 pub use render::Gfx;
 pub use style::BoxStyle;
-pub use text::{Align, Cjk, TextStyle};
+pub use text::{Align, Cjk, FontRole, TextStyle};
 pub use ui::{Id, Image, Platform, Response, Ui, WindowCmd, Xf};

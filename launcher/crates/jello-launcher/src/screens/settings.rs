@@ -612,21 +612,31 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 }
 
 /// The add-ons Jello works with, and their credits: each with its version, licence and page. They are not part
-/// of Jello; the launcher downloads them from their authors (`compatible-mods.json` of the client release).
+/// of Jello; the launcher downloads them from their authors (`compatible-mods.json` of the client release). The
+/// fonts the launcher fetches for its own languages follow them.
 fn addons_card(l: &mut Launcher, ui: &mut Ui) {
     use crate::screens::update_overlay::{dim, modal_card};
     ui.layer();
     dim(ui, 0.4);
     let sz = ui.size();
     let mods = l.updates.target.as_ref().and_then(|r| r.addons.as_ref()).map(|a| a.mods.clone()).unwrap_or_default();
+    // (name, licence, page)
+    let mut rows: Vec<(String, String, Option<String>)> =
+        mods.iter().map(|m| (format!("{} {}", m.title, m.version), m.license.clone().unwrap_or_default().replace("LicenseRef-", ""), m.page.clone())).collect();
+    rows.extend(crate::fonts::PACKS.iter().map(|p| (p.name.to_string(), "OFL-1.1".to_string(), Some(crate::fonts::page(p)))));
     let w = 560.0;
     let row_h = 46.0;
     let empty = t!("settings.addons.empty");
     let empty_st = TextStyle::new(13.5, Color::white(0.8)).wrap().top().line(20.0);
-    // two lines in English; a longer translation makes room for its own
-    let empty_h = ui.text_height(empty, &empty_st, w - 56.0).1.max(40.0);
-    let list_h = if mods.is_empty() { empty_h + 20.0 } else { mods.len() as f32 * row_h };
-    let h = (28.0 + 30.0 + 8.0 + 40.0 + 14.0 + list_h + 18.0 + 38.0 + 24.0).min(sz.y - 40.0);
+    // the font rows follow it
+    let empty_h = ui.text_height(empty, &empty_st, w - 56.0).1;
+    let empty_room = if mods.is_empty() { empty_h + 14.0 } else { 0.0 };
+    let list_h = empty_room + rows.len() as f32 * row_h;
+    let intro = t!("settings.addons.intro");
+    let st = TextStyle::new(13.0, Color::white(0.86)).wrap().top().line(19.0);
+    // two lines in English
+    let ih = ui.text_height(intro, &st, w - 56.0).1;
+    let h = (28.0 + 30.0 + 8.0 + ih.max(40.0) + 14.0 + list_h + 18.0 + 38.0 + 24.0).min(sz.y - 40.0);
     let r = Rect::new(((sz.x - w) * 0.5).round(), ((sz.y - h) * 0.5).round(), w, h);
     let mut close = false;
     let mut open = None;
@@ -639,34 +649,40 @@ fn addons_card(l: &mut Launcher, ui: &mut Ui) {
         let mut y = r.y + 28.0;
         ui.text(Rect::new(x, y, iw, 30.0), t!("settings.addons.title"), &TextStyle::new(21.0, Color::WHITE).weight(600).ellipsis());
         y += 38.0;
-        let intro = t!("settings.addons.intro");
-        let st = TextStyle::new(13.0, Color::white(0.86)).wrap().top().line(19.0);
-        let ih = ui.text_height(intro, &st, iw).1;
         ui.text(Rect::new(x, y, iw, ih), intro, &st);
         y += ih + 14.0;
-        if mods.is_empty() {
-            ui.text(Rect::new(x, y, iw, empty_h), empty, &empty_st);
-        }
-        for (i, m) in mods.iter().enumerate() {
-            let rr = Rect::new(x, y + i as f32 * row_h, iw, row_h);
-            if i > 0 {
-                ui.rect(Rect::new(rr.x, rr.y, rr.w, 1.0), &BoxStyle::solid(Color::white(0.14)));
+        // the list scrolls when the window is too short for it
+        let close_y = r.bottom() - 24.0 - 36.0;
+        let list = Rect::new(x, y, iw, (close_y - 18.0 - y).max(row_h));
+        let iw = if list_h > list.h { iw - 16.0 } else { iw };
+        widgets::scroll_view(ui, Id::new("addons.list"), list, list_h, |ui, off| {
+            let y = list.y - off;
+            if mods.is_empty() {
+                ui.text(Rect::new(x, y, iw, empty_h), empty, &empty_st);
             }
-            ui.text(Rect::new(rr.x, rr.y + 5.0, iw * 0.6, 20.0), &format!("{} {}", m.title, m.version), &TextStyle::new(14.5, Color::WHITE).weight(600).ellipsis());
-            let lic = m.license.clone().unwrap_or_default().replace("LicenseRef-", "");
-            ui.text(Rect::new(rr.x + iw * 0.6, rr.y + 5.0, iw * 0.4, 20.0), &lic, &TextStyle::new(12.5, Color::white(0.8)).align(Align::Right).ellipsis());
-            if let Some(p) = &m.page {
-                let lr = Rect::new(rr.x, rr.y + 25.0, iw, 17.0);
-                let resp = ui.interact(Id::new("addons.page").with(i), lr);
-                ui.text(lr, p, &TextStyle::new(12.5, Color::hex(if resp.hovered { 0xd4e8ff } else { 0xa9d2ff })).ellipsis());
-                if resp.clicked {
-                    open = Some(p.clone());
+            for (i, (name, lic, page)) in rows.iter().enumerate() {
+                let rr = Rect::new(x, y + empty_room + i as f32 * row_h, iw, row_h);
+                if rr.bottom() < list.y || rr.y > list.bottom() {
+                    continue;
+                }
+                if i > 0 {
+                    ui.rect(Rect::new(rr.x, rr.y, rr.w, 1.0), &BoxStyle::solid(Color::white(0.14)));
+                }
+                ui.text(Rect::new(rr.x, rr.y + 5.0, iw * 0.6, 20.0), name, &TextStyle::new(14.5, Color::WHITE).weight(600).ellipsis());
+                ui.text(Rect::new(rr.x + iw * 0.6, rr.y + 5.0, iw * 0.4, 20.0), lic, &TextStyle::new(12.5, Color::white(0.8)).align(Align::Right).ellipsis());
+                if let Some(p) = page {
+                    let lr = Rect::new(rr.x, rr.y + 25.0, iw, 17.0);
+                    let resp = ui.interact(Id::new("addons.page").with(i), lr);
+                    ui.text(lr, p, &TextStyle::new(12.5, Color::hex(if resp.hovered { 0xd4e8ff } else { 0xa9d2ff })).ellipsis());
+                    if resp.clicked {
+                        open = Some(p.clone());
+                    }
                 }
             }
-        }
+        });
         let close_label = t!("common.close");
         let cw = widgets::button_width(ui, close_label, 18.0);
-        if widgets::button(ui, Id::new("addons.close"), Rect::new(r.right() - 28.0 - cw, r.bottom() - 24.0 - 36.0, cw, 36.0), close_label, ButtonKind::Soft).clicked {
+        if widgets::button(ui, Id::new("addons.close"), Rect::new(r.right() - 28.0 - cw, close_y, cw, 36.0), close_label, ButtonKind::Soft).clicked {
             close = true;
         }
     });

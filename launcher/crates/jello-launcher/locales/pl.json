@@ -257,6 +257,8 @@
   "language.built_in": "Wbudowany",
   "language.cjk_fonts": "Wymaga czcionki CJK: zainstaluj fonts-noto-cjk (Fedora: google-noto-sans-cjk-fonts).",
   "language.draft": "Szkic · sprawdzono {{percent}}%",
+  "language.font.downloading": "Pobieranie czcionki…",
+  "language.font.failed": "Nie udało się pobrać czcionki. Jello używa czcionek systemowych.",
   "language.footer": "Nieprzetłumaczone teksty są wyświetlane po angielsku.",
   "language.from.linux": "Z ustawień systemu",
   "language.from.mac": "Z ustawień macOS",

@@ -790,4 +790,10 @@ impl Ui {
     pub fn has_cjk_font(&mut self, c: crate::text::Cjk) -> bool {
         self.text.has_cjk(c)
     }
+
+    /// Draw with the font in `data` from now on, as `role` says (see [`crate::text::TextSys::add_font`]). Text is
+    /// shaped again on the next frame.
+    pub fn add_font(&mut self, role: crate::text::FontRole, data: Vec<u8>) -> bool {
+        self.text.add_font(role, data)
+    }
 }
