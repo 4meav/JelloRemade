@@ -3,9 +3,10 @@ package com.mentalfrostbyte.mixin.preview;
 import com.mentalfrostbyte.jello.preview.ItemHighlightRenderer;
 import com.mentalfrostbyte.jello.preview.PreviewHooks;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.world.inventory.Slot;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,16 +18,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(AbstractContainerScreen.class)
 abstract class AbstractContainerScreenPreviewMixin {
     @Shadow
-    protected Slot hoveredSlot;
+    protected int leftPos;
+    @Shadow
+    protected int topPos;
+
+    @Shadow
+    protected abstract @Nullable SlotWidget getHoveredSlot();
 
     @Inject(method = "extractSlots", at = @At("HEAD"))
-    private void sigmaPreview$highlight(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
-        ItemHighlightRenderer.containerSlots(((AbstractContainerScreen<?>) (Object) this).getMenu(), graphics);
+    private void sigmaPreview$highlight(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        // 26.4.1 draws the slots outside the panel's translation; the marks use panel coordinates.
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(this.leftPos, this.topPos);
+        try {
+            ItemHighlightRenderer.containerSlots(((AbstractContainerScreen<?>) (Object) this).getMenu(), graphics);
+        } finally {
+            graphics.pose().popMatrix();
+        }
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void sigmaPreview$peek(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-        if (PreviewHooks.middleClickPeek(this.hoveredSlot, event)) {
+        SlotWidget hovered = this.getHoveredSlot();
+        if (PreviewHooks.middleClickPeek(hovered == null ? null : hovered.slot(), event)) {
             cir.setReturnValue(true);
         }
     }

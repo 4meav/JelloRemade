@@ -18,6 +18,7 @@ import team.sdhq.eventBus.EventBus;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * The Sigma HUD pass (plan 3.2, research 04 6.8), registered as the last Fabric HUD element so it draws over the
@@ -55,7 +56,7 @@ public final class SigmaHudPass {
         }
         initialized = true;
         HudLayoutStore.load();
-        HudElementRegistry.addLast(ID, SigmaHudPass::extract);
+        HudCompat.addLast(ID, SigmaHudPass::extract);
         HudElements.register();
         HudEditorScreen.registerScreen();
         HudCapture.init();

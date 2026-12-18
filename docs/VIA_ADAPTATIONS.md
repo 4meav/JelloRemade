@@ -10,13 +10,19 @@ Sources:
 
 "Not verified" means the claim comes from reading source and has not been tested against a running VFP.
 
+**Minecraft 26.4.1 (Jello 6.0 beta 5):** the native version is now 26.4.1 (protocol 779; `TargetVersion.NATIVE`,
+also `V26_4_1`), with `V26_3` (777) and `V26_4` (778) below it. ViaFabricPlus has no 26.4.1 release yet (5.2.0 is for
+26.4 only; 5.2.1 is awaited), so on 26.4.1 `ViaCompat.targetVersion()` is always `NATIVE` and `-PwithVia` stops the
+build with a message. Everything below was written against VFP 5.1.4 on 26.3: re-check it when 5.2.1 ships, and
+read "26.3" as "the native version".
+
 ## The API
 
 ```java
 import com.mentalfrostbyte.jello.compat.via.TargetVersion;
 import com.mentalfrostbyte.jello.compat.via.ViaCompat;
 
-TargetVersion v = ViaCompat.targetVersion();     // NATIVE (26.3) without VFP or in singleplayer
+TargetVersion v = ViaCompat.targetVersion();     // NATIVE (26.4.1) without VFP or in singleplayer
 if (v.olderThanOrEqualTo(TargetVersion.V1_8)) { ... }
 if (v.newerThanOrEqualTo(TargetVersion.V1_9)) { ... }
 ViaCompat.addListener((previous, current) -> ...); // runs on the game thread

@@ -43,6 +43,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * The installed C5 {@link PathingService} (W1). Owns the backend (Baritone or guide mode) and the active
@@ -466,7 +467,7 @@ public final class SigmaPathingService implements PathingService {
         if (finished.state() == PathStatus.State.ARRIVED) {
             PathingNotifier.send("Arrived", "Arrived at " + finished.request().label() + " (" + finished.elapsed() + ")");
             if (this.config.arrivalSound()) {
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
+                Minecraft.getInstance().getSoundManager().play(SoundCompat.ui(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
             }
         } else if (finished.state() == PathStatus.State.FAILED) {
             PathingNotifier.send("Goto failed", Objects.requireNonNullElse(finished.failureReason(), "Unknown reason"));

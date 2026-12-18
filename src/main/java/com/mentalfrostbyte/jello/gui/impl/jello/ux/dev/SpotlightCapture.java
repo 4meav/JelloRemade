@@ -128,7 +128,7 @@ public final class SpotlightCapture {
     }
 
     private static void key(Minecraft mc, int code, int action) {
-        mc.keyboardHandler.keyPress(mc.getWindow().handle(), action, new KeyEvent(code, 0, 0));
+        mc.keyboardHandler.keyPress(mc.getWindow().handle(), action, new KeyEvent(code, 0, 0, false));
     }
 
     private static void focus(Minecraft mc, boolean value) {

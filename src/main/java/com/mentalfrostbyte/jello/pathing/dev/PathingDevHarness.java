@@ -449,7 +449,7 @@ public final class PathingDevHarness {
                     log("death waypoint: " + (death == null ? "none" : death.name() + " at " + death.pos().toShortString()));
                     for (AbstractWidget widget : Screens.getWidgets(screen)) {
                         if (widget instanceof Button button && button.getMessage().getString().equals("Go back")) {
-                            button.onPress(new KeyEvent(257, 0, 0));
+                            button.onPress(new KeyEvent(257, 0, 0, false));
                             log("pressed Go back");
                             this.next2(3);
                             return true;

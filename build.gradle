@@ -42,16 +42,19 @@ repositories {
 // libs/README.md. make-release.ps1 checks the release's download addresses against the same pins.
 // W1: Baritone. F2: the performance mods. M3: the visuals mods. VIA: ViaFabricPlus (shipped since CR-VIA-1, off by default);
 // ViaFabric + ViaBackwards, the other way to join other versions (CR-VIA-2, off by default).
+// CR-B5-MC (Minecraft 26.4.1): Baritone, Continuity, ViaFabricPlus and the ViaFabric set have no build for 26.4.1 yet. Their
+// 26.3 jars stay here, pinned, only as compile-time APIs (Baritone, Continuity) or not at all; none of them runs or ships
+// (each pins minecraft ~26.3 or an exact list, so Fabric would refuse to start). See `notOn264` below.
 def addons = [
 	baritone               : [dep: 'cabaletta:baritone-api-fabric:1.20.0', file: 'baritone-api-fabric-1.20.0.jar'],
-	sodium                 : [dep: 'maven.modrinth:AANobbMI:WpLMZKBh', file: 'sodium-fabric-0.9.4+mc26.3.jar'],
-	lithium                : [dep: 'maven.modrinth:gvQqBUqZ:W9og9eYF', file: 'lithium-fabric-0.26.6+mc26.3.jar'],
+	sodium                 : [dep: 'maven.modrinth:AANobbMI:Q5eO2uNw', file: 'sodium-fabric-0.9.4+mc26.4.jar'],
+	lithium                : [dep: 'maven.modrinth:gvQqBUqZ:8yeb3Imo', file: 'lithium-fabric-0.27.1+mc26.4.jar'],
 	ferritecore            : [dep: 'maven.modrinth:uXXizFIs:d5ddUdiB', file: 'ferritecore-9.0.0-fabric.jar'],
-	immediatelyfast        : [dep: 'maven.modrinth:5ZwdcRci:3MP9UR23', file: 'ImmediatelyFast-Fabric-1.17.1+26.3.jar'],
+	immediatelyfast        : [dep: 'maven.modrinth:5ZwdcRci:VMPIPJjH', file: 'ImmediatelyFast-Fabric-1.18.0+26.4.jar'],
 	continuity             : [dep: 'maven.modrinth:1IjD5062:Jt2sCWTQ', file: 'continuity-3.0.1+26.3.jar'],
-	entity_texture_features: [dep: 'maven.modrinth:BVzZfTc1:vkh5x5qi', file: 'entity_texture_features-7.2.9-26.3-fabric.jar'],
-	nuit                   : [dep: 'maven.modrinth:YBz7DOs8:HWRWbb4u', file: 'nuit-fabric-1.0.0+mc26.3.jar'],
-	nuit_interop           : [dep: 'maven.modrinth:HpdHOPOp:Dda2CG1t', file: 'nuit-interop-fabric-1.0.0+mc26.3.jar'],
+	entity_texture_features: [dep: 'maven.modrinth:BVzZfTc1:LHoVj4ck', file: 'entity_texture_features-7.2.10-26.4-fabric.jar'],
+	nuit                   : [dep: 'maven.modrinth:YBz7DOs8:EIBY5Qn5', file: 'nuit-fabric-1.0.0+mc26.4.jar'],
+	nuit_interop           : [dep: 'maven.modrinth:HpdHOPOp:JdCRaFdB', file: 'nuit-interop-fabric-1.0.2+mc26.4.1.jar'],
 	viafabricplus          : [dep: 'maven.modrinth:rIC2XJV4:SEqOLZ4C', file: 'ViaFabricPlus-5.1.4.jar'],
 	viafabric              : [dep: 'maven.modrinth:YlKdE5VK:wNLPnJK1', file: 'ViaFabric-0.4.22+203-26.x.jar'],
 	viaversion             : [dep: 'maven.modrinth:P1OZGk5p:XHMZp9nz', file: 'ViaVersion-5.13.2.jar'],
@@ -98,10 +101,9 @@ dependencies {
 
 	// W1: official Baritone (LGPL-3.0, unmodified; fetched, see `addons`). API compile-time only. G1: shipped as a separate jar
 	// (task `bundledMods`), not nested: the launcher decides whether it loads, and Jello falls back to guide mode without it.
+	// CR-B5-MC: Baritone 1.20.0 pins minecraft ~26.3, so on 26.4.1 dev runs never load it and Jello uses FallbackPathing (guide
+	// mode). Put `localRuntime addonDep('baritone')` back (and Baritone in bundledModList) once an official 26.4.1 build is pinned.
 	compileOnly addonDep('baritone')
-	if (!project.hasProperty('noBaritone')) {
-		localRuntime addonDep('baritone')   // dev runClient only; `-PnoBaritone` tests the fallback
-	}
 
 	// F2: performance mods, shipped unmodified (licences and sources: libs/licenses/BUNDLED-MODS.md). G1: as separate jars
 	// next to the Jello jar (task `bundledMods`), not nested; Jello runs with any of them absent.
@@ -124,15 +126,11 @@ dependencies {
 
 	// VIA: ViaFabricPlus 5.1.4, Jello's reflective integration (version selector). Shipped as a separate jar (G1, off by
 	// default in the launcher); dev runClient loads it only with `-PwithVia`.
-	if (project.hasProperty('withVia')) {
-		localRuntime addonDep('viafabricplus')
+	// CR-B5-MC: ViaFabricPlus 5.2.1 (the first build for 26.4.1) is not released yet; 5.1.4 is for 26.3 and would stop the game.
+	if (project.hasProperty('withVia') || project.hasProperty('withViaFabric')) {
+		throw new GradleException('-PwithVia / -PwithViaFabric: no ViaFabricPlus or ViaFabric build for Minecraft 26.4.1 is pinned yet (CR-B5-MC)')
 	}
-	// CR-VIA-2: `-PwithViaFabric` runs with ViaFabric and ViaBackwards instead (the two mods refuse to load together).
-	if (project.hasProperty('withViaFabric')) {
-		localRuntime addonDep('viafabric')
-		localRuntime addonDep('viaversion')
-		localRuntime addonDep('viabackwards')
-	}
+	// CR-VIA-2: `-PwithViaFabric` ran with ViaFabric and ViaBackwards instead (the two mods refuse to load together).
 
 	// ---- M3: OptiFine-style visuals mods (integrator-approved 2026-12-13; downloads user-approved, sha512 checked) ----
 	// Continuity 3.0.1+26.3 (LGPL-3.0): connected + emissive block textures. Entity Texture Features 7.2.9 (LGPL-3.0):
@@ -140,9 +138,10 @@ dependencies {
 	// Unmodified Modrinth jars, shipped as separate jars (G1, task `bundledMods`). compileOnly for the Visuals page's
 	// bridges (loaded only when the mod is present); localRuntime so runClient has them.
 	// `-PnoVisualsMods` runs without them (the page then says "Needs ...").
+	// CR-B5-MC: Continuity has no 26.4.1 build; it stays compileOnly (the bridge is reflective) and never runs or ships.
 	['continuity', 'entity_texture_features', 'nuit', 'nuit_interop'].each { mod ->
 		compileOnly addonDep(mod)
-		if (!project.hasProperty('noVisualsMods')) {
+		if (!project.hasProperty('noVisualsMods') && mod != 'continuity') {
 			localRuntime addonDep(mod)
 		}
 	}
@@ -195,13 +194,13 @@ java {
 // description, homepage, defaultOn (what Jello shipped before: loaded; `defaultOn: false` for one it never loaded before),
 // requires (mod ids that must be loaded with it).
 def bundledModList = [
-	[id: 'sodium', file: 'sodium-fabric-0.9.4+mc26.3.jar', title: 'Sodium', category: 'performance', license: 'LicenseRef-PolyForm-Shield-1.0.0',
+	[id: 'sodium', file: 'sodium-fabric-0.9.4+mc26.4.jar', title: 'Sodium', category: 'performance', license: 'LicenseRef-PolyForm-Shield-1.0.0',
 		licenseFile: 'sodium-PolyForm-Shield-1.0.0.md', description: 'Draws the world much faster', homepage: 'https://modrinth.com/mod/sodium'],
-	[id: 'lithium', file: 'lithium-fabric-0.26.6+mc26.3.jar', title: 'Lithium', category: 'performance', license: 'LGPL-3.0-only',
+	[id: 'lithium', file: 'lithium-fabric-0.27.1+mc26.4.jar', title: 'Lithium', category: 'performance', license: 'LGPL-3.0-only',
 		licenseFile: 'lithium-LGPL-3.0.txt', description: 'Faster game logic in singleplayer', homepage: 'https://modrinth.com/mod/lithium'],
 	[id: 'ferritecore', file: 'ferritecore-9.0.0-fabric.jar', title: 'FerriteCore', category: 'performance', license: 'MIT',
 		licenseFile: 'ferritecore-MIT.txt', description: 'Uses less memory', homepage: 'https://modrinth.com/mod/ferrite-core'],
-	[id: 'immediatelyfast', file: 'ImmediatelyFast-Fabric-1.17.1+26.3.jar', title: 'ImmediatelyFast', category: 'performance',
+	[id: 'immediatelyfast', file: 'ImmediatelyFast-Fabric-1.18.0+26.4.jar', title: 'ImmediatelyFast', category: 'performance',
 		license: 'LGPL-3.0-or-later', licenseFile: 'immediatelyfast-LGPL-3.0.txt', description: 'Faster HUD, text and map drawing',
 		homepage: 'https://modrinth.com/mod/immediatelyfast'],
 	[id: 'baritone', file: 'baritone-api-fabric-1.20.0.jar', title: 'Baritone', category: 'pathing', license: 'LGPL-3.0-only',
@@ -209,12 +208,12 @@ def bundledModList = [
 		homepage: 'https://github.com/cabaletta/baritone'],
 	[id: 'continuity', file: 'continuity-3.0.1+26.3.jar', title: 'Continuity', category: 'visuals', license: 'LGPL-3.0-only',
 		licenseFile: 'continuity-LGPL-3.0.txt', description: 'Connected and emissive block textures', homepage: 'https://modrinth.com/mod/continuity'],
-	[id: 'entity_texture_features', file: 'entity_texture_features-7.2.9-26.3-fabric.jar', title: 'Entity Texture Features', category: 'visuals',
+	[id: 'entity_texture_features', file: 'entity_texture_features-7.2.10-26.4-fabric.jar', title: 'Entity Texture Features', category: 'visuals',
 		license: 'LGPL-3.0-only', licenseFile: 'entity_texture_features-LGPL-3.0.txt', description: 'Random and emissive mob textures',
 		homepage: 'https://modrinth.com/mod/entitytexturefeatures'],
-	[id: 'nuit', file: 'nuit-fabric-1.0.0+mc26.3.jar', title: 'Nuit', category: 'visuals', license: 'MIT',
+	[id: 'nuit', file: 'nuit-fabric-1.0.0+mc26.4.jar', title: 'Nuit', category: 'visuals', license: 'MIT',
 		licenseFile: 'nuit-MIT.txt', description: 'Custom skies', homepage: 'https://modrinth.com/mod/nuit'],
-	[id: 'nuit_interop', file: 'nuit-interop-fabric-1.0.0+mc26.3.jar', title: 'Nuit Interop', category: 'visuals', license: 'MIT',
+	[id: 'nuit_interop', file: 'nuit-interop-fabric-1.0.2+mc26.4.1.jar', title: 'Nuit Interop', category: 'visuals', license: 'MIT',
 		licenseFile: 'nuit-interop-MIT.txt', description: 'Lets Nuit read OptiFine and MCPatcher sky packs', homepage: 'https://modrinth.com/mod/nuit-interop',
 		requires: ['nuit']],
 	// CR-VIA-1: one jar; it nests ViaVersion, ViaBackwards, ViaAprilFools and ViaLegacy and needs only Fabric API.
@@ -234,6 +233,10 @@ def bundledModList = [
 		licenseFile: 'GPL-3.0.txt', description: 'Lets ViaFabric join older servers', homepage: 'https://modrinth.com/mod/viabackwards',
 		defaultOn: false, requires: ['viafabric']],
 ]
+// CR-B5-MC: not out for Minecraft 26.4.1 yet, so not shipped (their rows above stay for when they are; also drop the id here
+// and pin the new jar in `addons`, libs/ and addon-sources.json).
+def notOn264 = ['baritone', 'continuity', 'viafabricplus', 'viafabric', 'viaversion', 'viabackwards']
+bundledModList = bundledModList.findAll { !(it.id in notOn264) }
 def bundledModsDir = layout.buildDirectory.dir('libs/mods')
 def bundledModsFiles = bundledModList.collect { addons[it.id].jar }
 // CR-VIA-2: ViaBackwards disables itself at startup when the ViaVersion Fabric loads is older than the one it names
@@ -312,14 +315,14 @@ def verifyViaSet = tasks.register('verifyViaSet') {
 		logger.lifecycle("verifyViaSet: ViaVersion ${loaded} loads; ViaBackwards ${backwards} needs ${minimum}")
 	}
 }
-if (project.hasProperty('withViaFabric')) {
-	tasks.matching { it.name == 'runClient' }.configureEach { dependsOn verifyViaSet }
-}
 
 def bundledMods = tasks.register('bundledMods') {
 	group = 'build'
 	description = 'Copies the unmodified bundled mod jars to build/libs/mods/ with bundled-mods.json (G1).'
-	dependsOn verifyAddonJars, verifyViaSet
+	dependsOn verifyAddonJars
+	if (bundledModList.any { it.id in viaSetJars.keySet() }) {
+		dependsOn verifyViaSet
+	}
 	inputs.files(bundledModsFiles)
 	inputs.property('bundledModList', bundledModList.toString())
 	outputs.dir(bundledModsDir)
@@ -361,6 +364,43 @@ jar {
 test {
 	useJUnitPlatform()
 }
+
+// ---- MIXCHECK (b5-port, CR-B5-MC): `check`, so `build`, fails when a mixin target is missing in this Minecraft ----
+// tools/mc264/mixcheck.py reads the mixin sources and the game, Fabric API and add-on jars from the Gradle cache (nothing
+// is downloaded) and exits 1 on MISSING findings, each listed with its file:line. WARN and AMBIGUOUS findings are only
+// printed. Needs Python 3: `py -3` on Windows, `python3` elsewhere, or `-Pmixcheck.python=<command>`.
+// `-PskipMixcheck` skips it on purpose for a local run; nothing sets it by default.
+def mixcheckSkip = providers.gradleProperty('skipMixcheck').isPresent()
+def mixcheckPython = providers.gradleProperty('mixcheck.python')
+		.getOrElse(System.getProperty('os.name').toLowerCase().contains('windows') ? 'py -3' : 'python3').tokenize(' ')
+def mixcheckMc = minecraft_version
+def mixcheckReport = layout.buildDirectory.file('reports/mixcheck/mixcheck.json').get().asFile
+def mixcheck = tasks.register('mixcheck', Exec) {
+	group = 'verification'
+	description = "Checks every mixin target against Minecraft ${mixcheckMc} (tools/mc264/mixcheck.py)."
+	onlyIf { !mixcheckSkip }
+	inputs.file('tools/mc264/mixcheck.py')
+	inputs.files(fileTree('src/main/resources') { include '*.mixins.json' })
+	inputs.files(fileTree('src/main/java'))
+	inputs.files(sourceSets.main.compileClasspath).withNormalizer(ClasspathNormalizer)
+	inputs.property('minecraft', mixcheckMc)
+	outputs.file(mixcheckReport)
+	commandLine(mixcheckPython + ['tools/mc264/mixcheck.py', '--mc', mixcheckMc,
+			'--jdk', System.getProperty('java.home'), '--json', mixcheckReport.path])
+	ignoreExitValue = true
+	doLast {
+		int code = executionResult.get().exitValue
+		if (code == 1) {
+			throw new GradleException("mixcheck: mixin targets are missing in Minecraft ${mixcheckMc}, listed above "
+					+ "(report: ${mixcheckReport}). Fix them, or skip this check on purpose with -PskipMixcheck.")
+		}
+		if (code != 0) {
+			throw new GradleException("mixcheck could not run (exit ${code}, see above). It needs Python 3: "
+					+ "-Pmixcheck.python=<command> picks one, -PskipMixcheck skips the check.")
+		}
+	}
+}
+tasks.named('check') { dependsOn mixcheck }
 
 // ---- PLUGINS: example Jello plugin (src/examplePlugin, docs/jello6/PLUGINS.md) ----
 // A plugin is an ordinary Fabric mod with a "jello" entrypoint. This source set builds the example one against Jello's

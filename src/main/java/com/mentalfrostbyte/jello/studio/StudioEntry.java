@@ -34,6 +34,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import com.mentalfrostbyte.compat.HudCompat;
+import com.mentalfrostbyte.compat.ScreenCompat;
 
 /**
  * Where Jello Studio is entered: the save and open keys, the pause menu button, the instant replay's HUD, the Replays
@@ -72,13 +74,13 @@ public final class StudioEntry {
 			}
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(StudioEntry::tick);
-		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("sigma", "studio_buffer"),
+		HudCompat.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("sigma", "studio_buffer"),
 				(graphics, deltaTracker) -> BufferHud.hud(graphics));
 		ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
 			if (!active() || screen instanceof StudioScreen) {
 				return;
 			}
-			ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> BufferHud.overScreen(graphics));
+			ScreenCompat.afterExtract(screen).register((s, graphics, mouseX, mouseY, delta) -> BufferHud.overScreen(graphics));
 			ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !BufferHud.click());
 			if (screen instanceof PauseScreen pause && pause.showsPauseMenu()) {
 				// under the Screenshots button

@@ -27,6 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import team.sdhq.eventBus.annotations.EventTarget;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Port of upstream {@code movement/ElytraFly}, extended for Meteor parity (07 §B.3).
@@ -314,7 +315,7 @@ public class ElytraFly extends Module {
 
         if (this.getBooleanValueFromSettingName("Autopilot")) {
             double below = this.getNumberValueBySettingName("Cruise height") - mc.player.getY();
-            float pitch = Mth.clamp((float) (-below * 4.0), -30.0F, 20.0F);
+            float pitch = MthCompat.clamp((float) (-below * 4.0), -30.0F, 20.0F);
             if (speed < 0.5 && !this.rocketAttached()) {
                 pitch = Math.max(pitch, 10.0F);
             }
