@@ -1125,5 +1125,5 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - `setting` is the setting's id when the value is a setting's value, so a slider can move the chip. It is null for a value written in the script.
   - Values are numbers, items, keys, module names, text a condition looks for, and settings' values. Messages a script shows or sends are not values.
   - Example: the IF row "Health is below 6 and no menu is open" has one value, ("6", "below", 16, 17). The SETTING row "Health below 6 · 3 hearts" has ("6", "below", 13, 14); the hearts stay as words.
-  - Only `Block`'s constructor changes, so code that reads `Block` keeps working.
+  - Code that reads `Block` keeps working. `Block(kind, text, line, depth)` stays as a constructor and gives no values, so a stand-in facade in tests still compiles (asked by b5-tell-jello).
 

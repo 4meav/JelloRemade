@@ -114,6 +114,11 @@ public interface ScriptModules {
             values = List.copyOf(values);
         }
 
+        /** A row with no values (a stand-in facade's rows, in tests). */
+        public Block(Kind kind, String text, int line, int depth) {
+            this(kind, text, line, depth, List.of());
+        }
+
         /**
          * A value in {@link Block#text()}: {@code text.substring(start, end)} is {@link #text()} (end exclusive, without
          * quotes: "6", "golden apple", "R"). {@code setting} is the setting's id when the value is a setting's
