@@ -379,7 +379,7 @@ fn launcher_stream<'a>(l: &'a Launcher) -> (Stream<'a>, Left, Option<String>) {
         && matches!(act, Left::Download(_))
     {
         let flatpak = *b == crate::selfbuild::Blocked::Flatpak;
-        (s.state, s.tone) = if flatpak { ("Updates come from Flathub".into(), Tone::Grey) } else { ("Can't update itself here".into(), Tone::Amber) };
+        (s.state, s.tone) = if flatpak { (t!("updates.state.flathub").into(), Tone::Grey) } else { (t!("updates.state.cant_update").into(), Tone::Amber) };
         s.button = None;
         act = Left::None;
         problem = (!flatpak).then(|| crate::selfbuild::blocked_sentence(b, crate::selfbuild::shown().os));

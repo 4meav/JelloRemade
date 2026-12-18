@@ -16,6 +16,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::updater::Asset;
+use jello_core::t;
 
 /// The release asset that says which file is which.
 pub const MANIFEST_ASSET: &str = "jello-launcher.json";
@@ -191,10 +192,10 @@ impl This {
     pub fn platform_line(&self) -> String {
         match &self.install {
             Install::Exe(_) => "Windows".into(),
-            Install::MacApp(_) | Install::MacBinary(_) => "macOS · Apple silicon and Intel".into(),
+            Install::MacApp(_) | Install::MacBinary(_) => t!("selfbuild.platform.mac").into(),
             Install::AppImage(_) => "Linux · AppImage".into(),
             Install::Binary(_) => format!("Linux · {}", self.arch),
-            Install::Flatpak => "Flatpak · updates come from Flathub".into(),
+            Install::Flatpak => t!("selfbuild.platform.flatpak").into(),
         }
     }
 
@@ -247,12 +248,13 @@ pub fn shown_blocked() -> Option<&'static Blocked> {
 
 /// The sentence under the launcher's row when it can't update itself (boards P4, P5).
 pub fn blocked_sentence(b: &Blocked, os: &str) -> String {
-    let fix = if os == "macos" { "Move it to Applications" } else { "Move Jello into its folder" };
     match b {
-        Blocked::Flatpak => "Updates for this copy come from Flathub.".into(),
-        Blocked::DiskImage => format!("It is running from the disk image. {fix} and updates work again."),
-        Blocked::Translocated => format!("macOS runs it from a hidden read-only copy because it was opened from Downloads. {fix} and updates work again."),
-        Blocked::ReadOnly(dir) => format!("{} is read-only for you. {fix} to get updates.", dir.display()),
+        Blocked::Flatpak => t!("selfbuild.blocked.flatpak").into(),
+        // only a Mac runs from a disk image or a translocated copy
+        Blocked::DiskImage => t!("selfbuild.blocked.disk_image").into(),
+        Blocked::Translocated => t!("selfbuild.blocked.translocated").into(),
+        Blocked::ReadOnly(dir) if os == "macos" => t!("selfbuild.blocked.read_only.mac", folder = dir.display().to_string()),
+        Blocked::ReadOnly(dir) => t!("selfbuild.blocked.read_only", folder = dir.display().to_string()),
     }
 }
 
