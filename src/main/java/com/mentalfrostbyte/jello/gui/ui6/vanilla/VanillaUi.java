@@ -62,7 +62,7 @@ public final class VanillaUi {
         float x = widget.getX(), y = widget.getY(), w = widget.getWidth(), h = widget.getHeight();
         c.push();
         c.opacity(widget.getAlpha() * (widget.active ? 1.0F : DISABLED));
-        pill(c, x, y, w, h, widget.active && widget.isHoveredOrFocused());
+        pill(c, x, y, w, h, widget.active && (widget.isHovered() || widget.isFocused()));
         centered(c, widget.getMessage().getString(), x + w / 2.0F, y, h, Ui6Palette.glass().ink());
         c.pop();
     }
@@ -75,7 +75,7 @@ public final class VanillaUi {
         float at = x + inset + (float) value * (w - handle - inset * 2.0F);
         c.push();
         c.opacity(widget.getAlpha() * (widget.active ? 1.0F : DISABLED));
-        pill(c, x, y, w, h, widget.active && widget.isHoveredOrFocused());
+        pill(c, x, y, w, h, widget.active && (widget.isHovered() || widget.isFocused()));
         c.roundRect(x + inset, y + inset, at + handle - x - inset, h - inset * 2.0F, (h - inset * 2.0F) / 2.0F,
                 Ui6Color.withAlpha(Ui6Theme.accent(), 0.6F));
         c.roundRect(at, y + inset + 1.0F, handle, h - inset * 2.0F - 2.0F, handle / 2.0F, Ui6Tokens.color("knob"));

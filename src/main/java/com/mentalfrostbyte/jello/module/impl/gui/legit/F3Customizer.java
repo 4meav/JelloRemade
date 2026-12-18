@@ -8,6 +8,7 @@ import com.mentalfrostbyte.jello.module.settings.impl.DebugLinesSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntry;
 import net.minecraft.client.gui.screens.debug.DebugOptionsScreen;
@@ -79,13 +80,13 @@ public class F3Customizer extends Module {
 
     /** In "Full": whether Minecraft's own entry is replaced by one of these lines, and so is not run. */
     public static boolean replaces(@Nullable DebugScreenEntry entry) {
-        return entry != null && (entry == DebugScreenEntries.getEntry(DebugScreenEntries.FPS)
-                || entry == DebugScreenEntries.getEntry(DebugScreenEntries.BIOME)
-                || entry == DebugScreenEntries.getEntry(DebugScreenEntries.LIGHT_LEVELS)
-                || entry == DebugScreenEntries.getEntry(DebugScreenEntries.MEMORY)
-                || entry == DebugScreenEntries.getEntry(DebugScreenEntries.LOOKING_AT_BLOCK_STATE)
-                || entry == DebugScreenEntries.getEntry(DebugScreenEntries.GPU_UTILIZATION)
-                || entry == DebugScreenEntries.getEntry(DebugScreenEntries.GAME_VERSION));
+        return entry != null && (entry == BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(DebugScreenEntries.FPS)
+                || entry == BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(DebugScreenEntries.BIOME)
+                || entry == BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(DebugScreenEntries.LIGHT_LEVELS)
+                || entry == BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(DebugScreenEntries.MEMORY)
+                || entry == BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(DebugScreenEntries.LOOKING_AT_BLOCK_STATE)
+                || entry == BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(DebugScreenEntries.GPU_UTILIZATION)
+                || entry == BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(DebugScreenEntries.GAME_VERSION));
     }
 
     /** One column's lines: the card's for that side, then (in "Full") Minecraft's remaining ones. */

@@ -82,7 +82,7 @@ abstract class ContainerSearchScreenMixin extends Screen {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void sigmaSearch$keys(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         SearchBar bar = this.sigmaSearch$bar;
-        if (bar == null || !bar.visible) {
+        if (bar == null || !bar.isVisible()) {
             return;
         }
 
@@ -116,7 +116,7 @@ abstract class ContainerSearchScreenMixin extends Screen {
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void sigmaSearch$click(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         SearchBar bar = this.sigmaSearch$bar;
-        if (bar == null || !bar.visible) {
+        if (bar == null || !bar.isVisible()) {
             return;
         }
 
@@ -158,8 +158,8 @@ abstract class ContainerSearchScreenMixin extends Screen {
         // Follows the screen (the recipe book moves it after init) and the module's state.
         bar.setX(this.leftPos);
         bar.setY(this.topPos - SearchBar.HEIGHT - sigmaSearch$GAP);
-        bar.visible = sigmaSearch$wanted();
-        if (!bar.visible) {
+        bar.setVisible(sigmaSearch$wanted());
+        if (!bar.isVisible()) {
             bar.menuOpen = false;
             return;
         }
