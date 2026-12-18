@@ -4,11 +4,14 @@ import com.mentalfrostbyte.jello.atlas.Atlas;
 import com.mentalfrostbyte.jello.atlas.data.ChunkData;
 import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
 import com.mentalfrostbyte.jello.atlas.route.RouteSession;
+import com.mentalfrostbyte.jello.atlas.ui.AtlasScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 /**
- * Portal Linker's only window into the Atlas map store: the surface colours of an area of any dimension. Kept in one
+ * Portal Linker's only window into Atlas: the surface colours of an area of any dimension, and centring the open map
+ * on a place. Kept in one
  * class because the store is being reworked; nothing else in this package touches it.
  */
 final class AtlasPeek {
@@ -64,5 +67,12 @@ final class AtlasPeek {
     }
 
     record Fill(boolean complete, int seen) {
+    }
+
+    /** Centres an open Atlas on a column of {@code dimension}, through its public {@code showAt}. */
+    static void showAt(Screen screen, ResourceKey<Level> dimension, double x, double z) {
+        if (screen instanceof AtlasScreen atlas) {
+            atlas.showAt(dimension, x, z);
+        }
     }
 }

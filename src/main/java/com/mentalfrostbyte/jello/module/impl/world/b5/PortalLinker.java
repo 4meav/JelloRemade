@@ -13,6 +13,7 @@ import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -28,7 +29,9 @@ import java.util.Locale;
 /**
  * Portal Linker (board 03): near a nether portal, a card says where the portal leads, which of your known portals on
  * the other side will catch you, and where the game will build one if none will, with a small Atlas map of the other
- * side. It reads only what the client already knows (your position and your own portal waypoints) and sends nothing.
+ * side; the maps key then opens Atlas on the exit point. The client's auto waypoints save both ends of every trip, so
+ * the card knows a portal next time; when a portal moved, its waypoint moves with it ({@link PortalMoves}). It reads
+ * only what the client already knows (your position and your own portal waypoints) and sends nothing.
  */
 public class PortalLinker extends Module {
     private static final int SCAN_EVERY = 5;
@@ -39,6 +42,7 @@ public class PortalLinker extends Module {
 
     private final NumberSetting<Float> within;
     final BooleanSetting miniMap;
+    private final PortalMoves moves = new PortalMoves();
 
     private volatile @Nullable Shown shown;
     private int ticks;
@@ -53,6 +57,7 @@ public class PortalLinker extends Module {
     @Override
     public void onDisable() {
         this.shown = null;
+        this.moves.reset();
     }
 
     @EventTarget
@@ -62,10 +67,23 @@ public class PortalLinker extends Module {
 
     @EventTarget
     public void onUpdate(EventUpdate event) {
-        if (mc.player == null || mc.level == null || ++this.ticks % SCAN_EVERY != 0) {
+        if (mc.player == null || mc.level == null) {
             return;
         }
-        this.shown = this.scan();
+        this.moves.tick(mc);
+        if (++this.ticks % SCAN_EVERY == 0) {
+            this.shown = this.scan();
+        }
+    }
+
+    /** The maps key opened {@code atlas} (no screen was open): while the card shows, centre it on the exit point. */
+    public static void onMapsKey(Screen atlas) {
+        Client client = Client.getInstance();
+        Module module = client == null || client.moduleManager == null ? null : client.moduleManager.getModuleMap().get(PortalLinker.class);
+        if (module instanceof PortalLinker linker && linker.isEnabled() && linker.shown != null) {
+            Shown shown = linker.shown;
+            AtlasPeek.showAt(atlas, shown.to(), shown.link().exit().getX() + 0.5, shown.link().exit().getZ() + 0.5);
+        }
     }
 
     @Nullable Shown shown() {
