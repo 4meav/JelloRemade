@@ -249,6 +249,7 @@ public final class ModuleRegistry {
 			// B5-QOL begin (beta 5 module lane; only that lane writes between these lines)
 			// B5-QOL end
 			// B5-WORLD begin (beta 5 module lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.world.b5.PortalLinker());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.world.b5.AutoLight());
 			// B5-WORLD end
 			// B5-COMBAT begin (beta 5 module lane; only that lane writes between these lines)
@@ -618,6 +619,7 @@ public final class ModuleRegistry {
 		// B5-QOL begin (beta 5 module lane; only that lane writes between these lines)
 		// B5-QOL end
 		// B5-WORLD begin (beta 5 module lane; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.world.b5.PortalLinker());
 		// B5-WORLD end
 		// B5-COMBAT begin (beta 5 module lane; only that lane writes between these lines)
 		// B5-COMBAT end
