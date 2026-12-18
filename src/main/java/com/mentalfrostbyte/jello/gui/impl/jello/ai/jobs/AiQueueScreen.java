@@ -194,7 +194,7 @@ public final class AiQueueScreen extends AiScreen {
         if (job instanceof JobSpec.Mine m) {
             parts.add(AiWords.mineHow(m));
             if (st.mining() != null && st.mining().wanted() > 0) {
-                parts.add(AiWords.t("ai.hub.of", "{0} of {1}", st.mining().gained(), st.mining().wanted()));
+                parts.add(AiWords.t("ai.queue.n_of", "{0} of {1}", st.mining().gained(), st.mining().wanted()));
                 frac = st.mining().gained() / (float) st.mining().wanted();
             }
         } else {
@@ -389,7 +389,7 @@ public final class AiQueueScreen extends AiScreen {
                 String how = r.dimension() != null && !r.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)
                         ? AiWords.dimension(r.dimension()) : AiWords.pattern(m.pattern());
                 yield r.mining() != null && r.mining().wanted() > 0
-                        ? how + " · " + AiWords.t("ai.hub.of", "{0} of {1}", r.mining().gained(), r.mining().wanted()) : how;
+                        ? how + " · " + AiWords.t("ai.queue.n_of", "{0} of {1}", r.mining().gained(), r.mining().wanted()) : how;
             }
             case JobSpec.Area a -> AiWords.t("ai.area.blocks", "{0} blocks", AiWords.num(a.volume()));
             default -> AiWords.jobDetail(r.spec());

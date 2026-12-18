@@ -227,9 +227,9 @@ public final class AiHubScreen extends AiScreen {
     private static String precision(JobSpec job) {
         if (job instanceof JobSpec.GoTo g) {
             return switch (g.precision()) {
-                case EXACT -> AiWords.t("ai.goto.exact", "on the block");
-                case NEAR -> AiWords.t("ai.goto.near", "within {0} blocks", g.radius());
-                case COLUMN -> AiWords.t("ai.goto.column", "any height");
+                case EXACT -> AiWords.t("ai.hub.exact", "on the block");
+                case NEAR -> AiWords.t("ai.hub.near", "within {0} blocks", g.radius());
+                case COLUMN -> AiWords.t("ai.hub.column", "any height");
             };
         }
 

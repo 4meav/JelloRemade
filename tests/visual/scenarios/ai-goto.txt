@@ -109,6 +109,18 @@ capture spotgo_coords_j6
 ai open spotgo diam|0
 frames 30
 capture spotgo_block_j6
+# Tell Jello ready (its canned model): the last Do row hands the words over; Up (SDL 82) from the first row wraps to it, and
+# Enter (SDL 40) opens the Hub with them typed in Tell Jello's box
+tell fake
+ai open spotgo vill|0
+frames 40
+capture spotgo_tell_j6
+ui6 key 82
+frames 10
+capture spotgo_tell_sel_j6
+ui6 key 40
+frames 40
+capture spotgo_tell_hub_j6
 ai fake guide
 ai preview ready
 ai open spotgo vill|0
