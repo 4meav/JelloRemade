@@ -9,6 +9,8 @@ import com.mentalfrostbyte.jello.hud.party.PartyHud;
 import com.mentalfrostbyte.jello.hud.party.PartyListOptions;
 import com.mentalfrostbyte.jello.network.NetModels.Party;
 import com.mentalfrostbyte.jello.network.NetModels.PartyPing;
+import com.mentalfrostbyte.jello.network.ping.PingColors;
+import com.mentalfrostbyte.jello.network.ping.Pings;
 import com.mentalfrostbyte.jello.network.NetModels.Position;
 import com.mentalfrostbyte.jello.network.NetModels.SharedWaypoint;
 import com.mentalfrostbyte.jello.network.NetModels.WaypointFolder;
@@ -39,7 +41,6 @@ import java.util.UUID;
  * thread.
  */
 public final class NetworkPartyFeed implements AtlasPartyFeed {
-    private static final int[] COLORS = {0xFF3D99F6, 0xFF1FA463, 0xFFD9A21B, 0xFF8E3FE0, 0xFFE5532D, 0xFF14998A, 0xFFD6437A};
     private static final double PLAIN_SIGHT = 64.0;
 
     private NetworkPartyFeed() {
@@ -145,7 +146,7 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
             out.add(new Member(member.uuid(), member.name(), member.online(),
                     place == null ? Member.NOWHERE : place.dimension(),
                     place == null ? BlockPos.ZERO : BlockPos.containing(place.feet()),
-                    place == null ? whyUnplaced(member) : "", COLORS[out.size() % COLORS.length],
+                    place == null ? whyUnplaced(member) : "", PingColors.of(member.uuid()),
                     Avatars.image(member.uuid())));
         }
 
@@ -198,14 +199,14 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
 
     @Override
     public List<Ping> pings() {
-        return party() == null ? List.of() : NetworkClient.get().pings().stream()
-                .filter(ping -> dimension(ping.dimension()) != null).map(NetworkPartyFeed::ping).toList();
+        // the player's own pings show without a party too: they stay on this PC
+        return Pings.visible().stream().filter(ping -> dimension(ping.dimension()) != null).map(NetworkPartyFeed::ping).toList();
     }
 
     private static Ping ping(PartyPing ping) {
-        boolean mine = NetworkClient.get().isMe(ping.from());
-        return new Ping(ping.id(), mine ? null : ping.from(), mine ? "You" : nameOf(ping.from()), dimension(ping.dimension()),
-                BlockPos.containing(ping.x(), ping.y(), ping.z()), ping.at(), ping.at() + PartyPing.SHOW_MILLIS);
+        boolean mine = ping.local() || NetworkClient.get().isMe(ping.from());
+        return new Ping(ping.id(), mine ? null : ping.from(), mine ? Pings.nameOf(ping.from()) : nameOf(ping.from()),
+                dimension(ping.dimension()), BlockPos.containing(ping.x(), ping.y(), ping.z()), ping.at(), ping.expiresAt());
     }
 
     @Override

@@ -16,6 +16,7 @@ import com.mentalfrostbyte.jello.network.NetModels.SharedFolder;
 import com.mentalfrostbyte.jello.network.NetModels.SharedWaypoint;
 import com.mentalfrostbyte.jello.network.NetModels.WaypointFolder;
 import com.mentalfrostbyte.jello.network.NetModels.PartyPing;
+import com.mentalfrostbyte.jello.network.ping.PingKind;
 import com.mentalfrostbyte.jello.network.NetModels.State;
 import com.mentalfrostbyte.jello.network.NetModels.UserRef;
 import com.mentalfrostbyte.jello.network.ui.Avatars;
@@ -229,7 +230,7 @@ public final class NetworkMock {
         client.party = null;
         client.positions.clear();
         client.folders.clear();
-        client.pings.clear();
+        client.pings.clearAll();
         client.loadouts.clear();
         client.emotes.clear();
         waving = false;
@@ -319,8 +320,9 @@ public final class NetworkMock {
         client.folders.add(new WaypointFolder("pinegrove", "Pinegrove crew", "mock", pins));
         Spot ping = spot(mc, 30.0, -14.0);
         if (ping != null) {
-            client.pings.add(new PartyPing(UUID.randomUUID(), MIRA.uuid(), OVERWORLD, ping.x, ping.y, ping.z, "",
-                    System.currentTimeMillis()));
+            long now = System.currentTimeMillis();
+            client.pings.put(new PartyPing(UUID.randomUUID(), MIRA.uuid(), PingKind.GO, OVERWORLD, ping.x, ping.y, ping.z, "",
+                    null, false, now, PingKind.GO.lifetimeMillis(), false), now);
         }
     }
 
