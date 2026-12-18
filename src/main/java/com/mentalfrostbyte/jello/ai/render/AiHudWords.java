@@ -266,7 +266,7 @@ public final class AiHudWords {
 
         String what = switch (stop.reason()) {
             case LAVA -> t("ai.toast.lava", "Jello AI stopped before breaking into lava.");
-            case WATER -> t("ai.toast.water", "Jello AI stopped before breaking into water.");
+            case WATER -> t("ai.toast.air", "Jello AI paused the job and is swimming up for air.");
             case FALL -> t("ai.toast.fall", "Jello AI stopped before a drop it can’t land safely.");
             case LOW_HEALTH -> t("ai.toast.health", "Jello AI paused the job: your health is low.");
             case HOSTILE -> t("ai.toast.hostile", "Jello AI paused the job: a hostile mob is close.");
@@ -276,12 +276,12 @@ public final class AiHudWords {
             case INVENTORY_FULL -> t("ai.toast.full", "Jello AI paused the job: your inventory is full.");
             case NO_FOOD -> t("ai.toast.food", "Jello AI paused the job: you are out of food.");
         };
-        // Jello AI's own note for this stop follows the reason's line. A WATER stop is the air running out ("Out of
-        // air: swimming up"), not breaking into water, so there the note stands alone.
+        // Jello AI's own note for this stop follows the reason's line. A WATER stop is the air running out: its note
+        // ("Out of air: swimming up") says what the title and the line above already say, so it isn't repeated.
         String note = stop.detail();
-        if (note != null && !note.isBlank()) {
+        if (note != null && !note.isBlank() && stop.reason() != AiStatus.SafetyStop.Reason.WATER) {
             note = Character.toUpperCase(note.charAt(0)) + note.substring(1) + (note.endsWith(".") ? "" : ".");
-            what = stop.reason() == AiStatus.SafetyStop.Reason.WATER ? note : what + " " + note;
+            what += " " + note;
         }
         if (!s.choices().isEmpty() && s.choices().getFirst() == AiChoice.SEAL_AND_GO) {
             AiStatus.Supplies supplies = s.supplies();

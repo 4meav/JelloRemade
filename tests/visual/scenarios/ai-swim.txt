@@ -1,0 +1,68 @@
+# Jello AI swimming as the player sees it (b5-ai-ux): Jello AI swims across a 33-block lake in a glass box in the sky
+# (b5-ai-swim.txt's lake): the amber swim sign ahead of the water, the HUD card's amber "Swimming across" (Jello 6 then
+# Jello 5) and the Atlas. The world path itself stays one colour, as on the r2-w boards. Then the out-of-air safety
+# stop: "Out of air" in its toast and the Hub. Real engine, then the fake one.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-swim.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=20261218 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+sleep-real 10000
+cmd /difficulty peaceful
+cmd /tp @s 4 240 7
+sleep-real 3000
+cmd /fill 0 200 0 63 211 14 glass hollow
+cmd /fill 1 201 1 8 204 13 stone
+cmd /fill 42 201 1 62 204 13 stone
+cmd /fill 9 201 1 41 204 13 water
+sleep-real 2000
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:cooked_beef 16
+cmd /tp @s 4 205 7 -90 0
+sleep-real 3000
+ai real
+ai engine exec goto 50 205 7
+sleep-real 300
+frames 2
+capture swim_sign_j6
+sleep-real 900
+ai engine status
+frames 2
+capture swim_route_j6
+sleep-real 2800
+ai engine status
+frames 2
+capture swim_swimming_j6
+ui6 style 5
+frames 2
+capture swim_swimming_j5
+ui6 style 6
+atlas open
+frames 30
+capture swim_atlas_j6
+gamekey 256
+frames 10
+ai engine exec stop
+sleep-real 1000
+ai fake idle
+frames 10
+ai fake air
+frames 40
+capture air_toast_j6
+ai open hub
+frames 40
+capture air_hub_j6
+ui6 key 41
+frames 10
+ui6 style 5
+ai fake idle
+frames 10
+ai fake air
+frames 40
+capture air_toast_j5
+quit
