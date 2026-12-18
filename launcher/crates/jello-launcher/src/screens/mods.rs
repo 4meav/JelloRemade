@@ -10,7 +10,7 @@ use crate::launcher::{self, Launcher, Screen};
 use crate::shell::{self, Wall};
 use jello_core::plugins::{self, WriteError};
 use jello_core::plugins::ProfileChanges;
-use jello_core::{BUILTIN_MODS, Choice, Client, ConfigRead, Hold, ModList, PluginApi, RunState, Sharing, StateFile, UserMod};
+use jello_core::{BUILTIN_MODS, Choice, Client, ConfigRead, Hold, ModList, PluginApi, RunState, Sharing, StateFile, UserMod, t};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets;
 use jello_ui::{Align, Color, Ease, Icon, Id, Rect, TextStyle, Ui, Xf};
@@ -90,9 +90,9 @@ fn base_name(file_name: &str) -> &str {
 fn write_note(e: &WriteError) -> Option<(String, bool)> {
     match e {
         WriteError::Missing => None,
-        WriteError::ChangedMeanwhile => Some(("Jello is using this profile right now. Your change waits and is made when it closes.".into(), false)),
-        WriteError::Unreadable => Some(("This profile's Jello settings could not be read, so your change waits. Jello repairs the file next time it starts.".into(), true)),
-        WriteError::Io(e) => Some((format!("Could not save: {e}"), true)),
+        WriteError::ChangedMeanwhile => Some((t!("mods.note.in_use").into(), false)),
+        WriteError::Unreadable => Some((t!("mods.note.unreadable").into(), true)),
+        WriteError::Io(e) => Some((t!("mods.error.save", error = e.to_string()), true)),
     }
 }
 
@@ -114,7 +114,7 @@ fn refresh(l: &mut Launcher) {
         }
         Err(e) => {
             l.mods_ui.list = None;
-            l.mods_ui.status = Some((format!("Could not read the mods folder: {e}"), true));
+            l.mods_ui.status = Some((t!("mods.error.read_folder", error = e.to_string()), true));
         }
     }
     l.mods_ui.installed = updater::client_files(&l.paths.mods_dir_for(&p)).iter().map(|n| n.to_ascii_lowercase()).collect();
@@ -128,7 +128,7 @@ fn add_picked(l: &mut Launcher, src: &std::path::Path) {
     let p = l.profiles.selected().clone();
     let name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     l.mods_ui.status = Some(match ModList::add_user_mod(&l.paths, &p, src) {
-        Ok(_) => (format!("Added {name}. It loads next time you press Play."), false),
+        Ok(_) => (t!("mods.added", file = name), false),
         Err(e) => (format!("{e}"), true),
     });
     l.mods_ui.dirty = true;
@@ -205,7 +205,7 @@ struct Ctx<'a> {
 }
 
 fn version_part(v: &Option<String>) -> String {
-    v.as_ref().map_or("version unknown".into(), |v| format!("version {v}"))
+    v.as_ref().map_or(t!("mods.version.unknown").into(), |v| t!("mods.version.known", version = v))
 }
 
 /// "Made for Jello 6.2.0, you have 6.0.0." → "made for Jello 6.2.0, you have 6.0.0" for the end of a row.
@@ -232,7 +232,7 @@ fn plugin_row(m: &UserMod, cx: &Ctx) -> RowView {
     let run = cx.state.filter(fresh).and_then(|s| s.plugins.get(&id));
     let api = cx.api.or_else(|| cx.state.and_then(|s| s.plugin_api).map(|v| PluginApi { version: v, min_supported: 1 }));
     let incompatible = plugins::check(&meta, cx.jello_version.as_deref(), api).map(|i| (i.newer_jello, i.reason)).or_else(|| {
-        run.filter(|r| r.state == RunState::Incompatible).map(|r| (false, r.error.clone().unwrap_or_else(|| "Jello could not run it.".into())))
+        run.filter(|r| r.state == RunState::Incompatible).map(|r| (false, r.error.clone().unwrap_or_else(|| t!("mods.row.could_not_run").into())))
     });
     let failed = run.filter(|r| r.state == RunState::Failed).map(|r| r.error.clone().unwrap_or_default());
     let running = cx.hold.config && run.is_some_and(|r| r.state == RunState::Running);
@@ -240,36 +240,36 @@ fn plugin_row(m: &UserMod, cx: &Ctx) -> RowView {
 
     let on = if cx.legit { want.enabled() && want.legit() } else { want.enabled() };
     let changed = cx.hold.config && if cx.legit { !pend.is_empty() } else { pend.enabled.is_some() };
-    let says_safe = "says it is Legit-safe".to_string();
+    let says_safe = t!("mods.row.says_safe").to_string();
     let (sub, switch, dim): (Vec<(String, Color)>, Switch, bool) = if cx.legit && !meta.legit_safe {
-        (vec![("Off in Legit · not marked Legit-safe, runs in Jello profiles".into(), SUB)], Switch::Lock, true)
+        (vec![(t!("mods.row.off_in_legit").into(), SUB)], Switch::Lock, true)
     } else if let Some((newer, reason)) = &incompatible {
-        let head = if *newer { "Needs a newer Jello" } else { "Can't run on this Jello" };
+        let head = if *newer { t!("mods.incompatible.newer") } else { t!("mods.incompatible.cant") };
         let tail = if cx.legit { says_safe.clone() } else { inline(reason) };
         (vec![(head.into(), AMBER), (tail, SUB)], Switch::Disabled, false)
     } else if changed {
-        let s = if on { "Starts next time you press Play" } else { "Turns off when you close the game" };
+        let s = if on { t!("mods.row.starts_next") } else { t!("mods.row.turns_off") };
         (vec![(s.into(), AMBER)], Switch::Toggle(on), false)
     } else if cx.legit && on && matches!(cx.config, ConfigRead::Missing) {
-        (vec![("Allowed after this profile's first run".into(), AMBER)], Switch::Toggle(on), false)
+        (vec![(t!("mods.row.after_first_run").into(), AMBER)], Switch::Toggle(on), false)
     } else if on && cx.hold.config && cx.safe_run {
-        (vec![("Off for this run · safe mode".into(), SUB)], Switch::Toggle(on), false)
+        (vec![(t!("mods.row.safe_mode").into(), SUB)], Switch::Toggle(on), false)
     } else if on && running {
-        let head = if cx.legit { ("Running in Legit".to_string(), GREEN) } else { ("Running".to_string(), SUB) };
+        let head = if cx.legit { (t!("mods.row.running_legit").to_string(), GREEN) } else { (t!("mods.row.running").to_string(), SUB) };
         (vec![head, (ver.clone(), SUB)], Switch::Toggle(on), false)
     } else if on && !cx.hold.config && failed.is_some() {
-        (vec![("Failed last time".into(), RED), ("it gets another try next time you press Play".into(), SUB)], Switch::Toggle(on), false)
+        (vec![(t!("mods.failed.title").into(), RED), (t!("mods.row.another_try").into(), SUB)], Switch::Toggle(on), false)
     } else if cx.legit {
-        let head = if on { ("Allowed in Legit".to_string(), GREEN) } else { ("Not allowed".to_string(), SUB) };
+        let head = if on { (t!("mods.row.allowed").to_string(), GREEN) } else { (t!("mods.row.not_allowed").to_string(), SUB) };
         (vec![head, (says_safe.clone(), SUB)], Switch::Toggle(on), false)
     } else if on {
-        let mut v = vec![("On".to_string(), SUB), (ver.clone(), SUB)];
+        let mut v = vec![(t!("mods.row.on").to_string(), SUB), (ver.clone(), SUB)];
         if meta.legit_safe {
-            v.push(("Legit-safe".into(), SUB));
+            v.push((t!("mods.row.legit_safe").into(), SUB));
         }
         (v, Switch::Toggle(on), false)
     } else {
-        (vec![("Off".into(), SUB), (ver.clone(), SUB)], Switch::Toggle(on), false)
+        (vec![(t!("mods.row.off").into(), SUB), (ver.clone(), SUB)], Switch::Toggle(on), false)
     };
     let change = match (cx.legit, on) {
         (false, now) => Choice { enabled: Some(!now), legit: None },
@@ -301,13 +301,13 @@ fn file_row(m: &UserMod, cx: &Ctx) -> RowView {
     let pend = cx.pending.and_then(|p| p.files.get(&key)).copied();
     let on = pend.unwrap_or(m.enabled);
     let mut sub = match (pend, on) {
-        (Some(_), true) => vec![("Loads next time you press Play".to_string(), AMBER)],
-        (Some(_), false) => vec![("Stops loading when you close the game".to_string(), AMBER)],
-        (None, true) => vec![(m.version.as_ref().map_or("Version unknown".into(), |v| format!("Version {v}")), SUB)],
-        (None, false) => vec![("Off".to_string(), SUB)].into_iter().chain(m.version.as_ref().map(|v| (format!("version {v}"), SUB))).collect(),
+        (Some(_), true) => vec![(t!("mods.row.loads_next").to_string(), AMBER)],
+        (Some(_), false) => vec![(t!("mods.row.stops_loading").to_string(), AMBER)],
+        (None, true) => vec![(m.version.as_ref().map_or(t!("mods.version.unknown_first").into(), |v| t!("mods.version.known_first", version = v)), SUB)],
+        (None, false) => vec![(t!("mods.row.off").to_string(), SUB)].into_iter().chain(m.version.as_ref().map(|v| (t!("mods.version.known", version = v), SUB))).collect(),
     };
     if m.plugin.is_some() && pend.is_none() && !on {
-        sub.push(("Jello plugin".into(), SUB));
+        sub.push((t!("mods.kind.plugin").into(), SUB));
     }
     RowView {
         key,
@@ -335,7 +335,8 @@ enum Block {
     Empty,
     Note(&'static str, f32),
     Gap(f32),
-    Hidden,
+    /// The text's height (one line: 15).
+    Hidden(f32),
 }
 
 impl Block {
@@ -346,13 +347,10 @@ impl Block {
             Block::Builtin(_) | Block::Row(_) | Block::Empty => PITCH,
             Block::Note(_, h) => h + 6.0,
             Block::Gap(g) => *g,
-            Block::Hidden => 22.0,
+            Block::Hidden(h) => h + 7.0,
         }
     }
 }
-
-const NOTE_JELLO: &str = "A plugin's switch turns off what it adds to Jello. Its file still loads with the game.";
-const NOTE_LEGIT: &str = "Legit-safe is the author's promise, and Jello cannot check it. Allow only plugins you trust to follow server rules.";
 
 pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let sz = ui.size();
@@ -378,7 +376,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let (tb, to) = l.toolbar(ui, false);
     go = to.or(go);
     let profile = l.profiles.selected().clone();
-    shell::page_title(ui, "Mods", &format!("For the {} profile. Changes apply next time you press Play.", profile.name));
+    shell::page_title(ui, t!("mods.title"), &t!("mods.subtitle", profile = profile.name));
 
     let hold = l.hold_for(&profile);
     let held = hold.config || hold.files;
@@ -422,33 +420,34 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         blocks.push(Block::Banner { lock, title, body, h });
     };
     if held {
-        banner(ui, false, "Minecraft is running", "Jello never changes files while Minecraft is open. Your changes are kept and made when you close the game.");
+        banner(ui, false, t!("mods.banner.running.title"), t!("mods.banner.running.body"));
     } else if legit && n_plugins > 0 {
-        banner(ui, true, "Jello Legit: plugins are off unless you allow them", "This profile runs Jello Legit. Only plugins that say they are Legit-safe can run here, and only after you allow each one.");
+        banner(ui, true, t!("mods.banner.legit.title"), t!("mods.banner.legit.body"));
     }
-    blocks.push(Block::Head { left: "BUILT INTO JELLO", right: "" });
+    blocks.push(Block::Head { left: t!("mods.head.builtin"), right: "" });
     if let Some(list) = &st.list {
         blocks.extend((0..list.builtin.len()).map(Block::Builtin));
     }
     blocks.push(Block::Gap(16.0));
-    let where_ = if profile.mods == Sharing::Shared { "Shared with other profiles" } else { "Only for this profile" };
+    let where_ = if profile.mods == Sharing::Shared { t!("mods.head.shared") } else { t!("mods.head.own") };
     if n_plugins > 0 {
-        blocks.push(Block::Head { left: "JELLO PLUGINS", right: if legit { "Allowed in Legit, for this profile" } else { "On or off for this profile" } });
+        blocks.push(Block::Head { left: t!("mods.head.plugins"), right: if legit { t!("mods.head.plugins.legit") } else { t!("mods.head.plugins.jello") } });
         blocks.extend((0..n_plugins).map(Block::Row));
-        let note = if legit { NOTE_LEGIT } else { NOTE_JELLO };
+        let note = if legit { t!("mods.note.legit") } else { t!("mods.note.jello") };
         let h = ui.text_height(note, &TextStyle::new(11.5, WHITE).wrap().top().line(16.0), iw).1;
         blocks.push(Block::Note(note, h));
         blocks.push(Block::Gap(16.0));
-        blocks.push(Block::Head { left: "OTHER MODS", right: where_ });
+        blocks.push(Block::Head { left: t!("mods.head.other"), right: where_ });
     } else {
-        blocks.push(Block::Head { left: "YOUR MODS", right: where_ });
+        blocks.push(Block::Head { left: t!("mods.head.yours"), right: where_ });
     }
     if rows.len() == n_plugins {
         blocks.push(Block::Empty);
     }
     blocks.extend((n_plugins..rows.len()).map(Block::Row));
+    let hidden_st = TextStyle::new(11.0, Color::white(0.55)).wrap();
     if hidden > 0 {
-        blocks.push(Block::Hidden);
+        blocks.push(Block::Hidden(ui.text_height(t!("mods.hidden"), &hidden_st, iw).1));
     }
     let content_h: f32 = blocks.iter().map(Block::height).sum();
 
@@ -461,9 +460,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let foot = Rect::new(ix, card.bottom() - 18.0 - 24.0, iw, 24.0);
         let line = Rect::new(ix, foot.y - 22.0, iw, 16.0);
         let status_h = if held && pending_n > 0 {
-            let s = if pending_n == 1 { "1 change waits for Minecraft to close".to_string() } else { format!("{pending_n} changes wait for Minecraft to close") };
-            ui.text(line, &s, &TextStyle::new(12.0, Color::white(0.8)));
-            if link(ui, Id::new("mods-undo"), line, "Undo all", 12.0, Align::Right) {
+            let s = t!("mods.pending", count = pending_n);
+            let undo = t!("mods.undo_all");
+            let uw = ui.measure(undo, &TextStyle::new(12.0, WHITE).weight(500)).ceil();
+            ui.text(Rect::new(line.x, line.y, line.w - uw - 12.0, line.h), &s, &TextStyle::new(12.0, Color::white(0.8)).ellipsis());
+            if link(ui, Id::new("mods-undo"), line, undo, 12.0, Align::Right) {
                 acts.push(Act::UndoAll);
             }
             24.0
@@ -474,13 +475,13 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         } else {
             0.0
         };
-        let add_label = if picking { "Choosing a file…" } else { "Add a mod file…" };
+        let add_label = if picking { t!("mods.add.choosing") } else { t!("mods.add.file") };
         if !picking && link(ui, Id::new("mods-add"), foot, add_label, 13.0, Align::Left) {
             acts.push(Act::Add);
         } else if picking {
             ui.text(foot, add_label, &TextStyle::new(13.0, Color::white(0.85)).weight(500));
         }
-        if link(ui, Id::new("mods-open"), foot, "Open folder", 13.0, Align::Right) {
+        if link(ui, Id::new("mods-open"), foot, t!("mods.open_folder"), 13.0, Align::Right) {
             acts.push(Act::OpenFolder);
         }
 
@@ -505,8 +506,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                         ui.text(Rect::new(r.x + 41.0, r.y + 32.0, r.w - 55.0, h - 43.0), body, &banner_st);
                     }
                     Block::Head { left, right } => {
-                        ui.text(Rect::new(ix, y, iw, 14.0), left, &head);
-                        ui.text(Rect::new(ix, y, iw, 14.0), right, &TextStyle::new(11.0, Color::white(0.55)).align(Align::Right));
+                        let lw = ui.text(Rect::new(ix, y, iw, 14.0), left, &head);
+                        let rx = ix + (lw + 12.0).ceil();
+                        ui.text(Rect::new(rx, y, ix + iw - rx, 14.0), right, &TextStyle::new(11.0, Color::white(0.55)).align(Align::Right).ellipsis());
                     }
                     Block::Builtin(i) => {
                         let m = &list.builtin[*i];
@@ -522,7 +524,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                             }
                         });
                         let sub = if later { Color::white(0.5) } else { SUB };
-                        name_and_sub(ui, ix, iw, y, m.info.name, false, later, &[(m.info.description.to_string(), sub)]);
+                        name_and_sub(ui, ix, iw, y, m.info.name, false, later, &[(m.info.describe().to_string(), sub)]);
                         ui.rect(Rect::new(ix, y + ROW_H, iw, 1.0), &BoxStyle::solid(Color::white(0.12)));
                         if later {
                             let ts = TextStyle::new(12.0, WHITE).weight(600).align(Align::Center);
@@ -563,15 +565,15 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                         }
                     }
                     Block::Empty => {
-                        ui.text(Rect::new(ix, y, iw, ROW_H), "Nothing here yet. Add a .jar below, or put one in the mods folder.", &TextStyle::new(13.0, Color::white(0.7)));
+                        ui.text(Rect::new(ix, y, iw, ROW_H), t!("mods.empty"), &TextStyle::new(13.0, Color::white(0.7)).wrap());
                         ui.rect(Rect::new(ix, y + ROW_H, iw, 1.0), &BoxStyle::solid(Color::white(0.12)));
                     }
                     Block::Note(text, h) => {
                         ui.text(Rect::new(ix, y + 6.0, iw, *h), text, &TextStyle::new(11.5, Color::white(0.6)).wrap().top().line(16.0));
                     }
                     Block::Gap(_) => {}
-                    Block::Hidden => {
-                        ui.text(Rect::new(ix, y + 4.0, iw, 14.0), "Jello, Fabric API and the mods Jello comes with are installed and updated by the launcher.", &TextStyle::new(11.0, Color::white(0.55)));
+                    Block::Hidden(h) => {
+                        ui.text(Rect::new(ix, y + 4.0, iw, h - 1.0), t!("mods.hidden"), &hidden_st);
                     }
                 }
                 y += h;
@@ -599,7 +601,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             Act::Builtin(i, on) => {
                 let key = BUILTIN_MODS[i].key;
                 if let Err(e) = l.profiles.set_builtin_mod(&profile.id, key, on) {
-                    l.mods_ui.status = Some((format!("Could not save: {e}"), true));
+                    l.mods_ui.status = Some((t!("mods.error.save", error = e.to_string()), true));
                 }
                 if let Some(list) = l.mods_ui.list.as_mut() {
                     for m in list.builtin.iter_mut() {
@@ -613,14 +615,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             }
             Act::Plugin(id, change, cfg) => {
                 l.mods_ui.status = match l.plugin_changes.set_plugin(&profile.id, &id, change, cfg) {
-                    Err(e) => Some((format!("Could not save: {e}"), true)),
+                    Err(e) => Some((t!("mods.error.save", error = e.to_string()), true)),
                     Ok(()) => l.plugin_changes.apply(&l.paths, &profile, hold).as_ref().and_then(write_note),
                 };
                 l.mods_ui.config = plugins::read_config(&l.paths.profile_dir(&profile.id));
             }
             Act::File(file, load, on_disk) => {
                 l.mods_ui.status = if hold.files {
-                    l.plugin_changes.set_file(&profile.id, &file, load, on_disk).err().map(|e| (format!("Could not save: {e}"), true))
+                    l.plugin_changes.set_file(&profile.id, &file, load, on_disk).err().map(|e| (t!("mods.error.save", error = e.to_string()), true))
                 } else {
                     ModList::set_user_enabled(&l.paths, &profile, &file, load).err().map(|e| (format!("{e}"), true))
                 };
@@ -630,13 +632,13 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             Act::Back => l.mods_ui.selected = None,
             Act::UndoAll => {
                 if let Err(e) = l.plugin_changes.undo_all(&profile.id) {
-                    l.mods_ui.status = Some((format!("Could not save: {e}"), true));
+                    l.mods_ui.status = Some((t!("mods.error.save", error = e.to_string()), true));
                 }
             }
             Act::OpenLog => go = Some(Screen::Logs),
             Act::Copy(text) => {
                 ui.copy_to_clipboard(text);
-                l.show_toast("Copied the error.");
+                l.show_toast(t!("mods.copied_error"));
             }
             Act::ShowFile(p) => launcher::show_in_folder(&p),
             Act::Add => {
@@ -689,14 +691,14 @@ fn tile(ui: &mut Ui, icons: &Icons, x: f32, y: f32, colour: Option<Color>, big: 
 fn name_and_sub(ui: &mut Ui, x: f32, w: f32, y: f32, name: &str, chip: bool, dim: bool, sub: &[(String, Color)]) {
     let room = w - 42.0 - 52.0;
     let nst = TextStyle::new(15.0, if dim { Color::white(0.6) } else { WHITE }).weight(500).ellipsis();
-    let chip_w = if chip { 8.0 + ui.measure("PLUGIN", &TextStyle::new(10.5, WHITE).weight(600).spacing(0.3)).ceil() + 14.0 } else { 0.0 };
+    let chip_w = if chip { 8.0 + ui.measure(t!("mods.chip.plugin"), &TextStyle::new(10.5, WHITE).weight(600).spacing(0.3)).ceil() + 14.0 } else { 0.0 };
     // measured without the ellipsis (a bounded style measures as "…")
     let nw = ui.measure(name, &TextStyle::new(15.0, WHITE).weight(500)).ceil().min(room - chip_w);
     ui.text(Rect::new(x + 42.0, y + 8.0, nw + 1.0, 19.0), name, &nst);
     if chip {
         let c = Rect::new(x + 42.0 + nw + 8.0, y + 9.0, chip_w - 8.0, 17.0);
         ui.rect(c, &BoxStyle::solid(Color::white(0.16)).radius(8.5));
-        ui.text(c, "PLUGIN", &TextStyle::new(10.5, Color::white(0.9)).weight(600).spacing(0.3).align(Align::Center));
+        ui.text(c, t!("mods.chip.plugin"), &TextStyle::new(10.5, Color::white(0.9)).weight(600).spacing(0.3).align(Align::Center));
     }
     sub_line(ui, Rect::new(x + 42.0, y + 25.0, room, 15.0), sub, 12.0);
 }
@@ -738,21 +740,20 @@ fn find_mods(ui: &mut Ui, icons: &Icons, panel: Rect, version: &str) {
     let search = Rect::new(x, panel.y + 16.0, w, 38.0);
     ui.rect(search, &BoxStyle::solid(Color::black(0.22)).radius(19.0));
     ui.icon(&icons.search, Rect::new(search.x + 14.0, search.y, 15.0, 38.0), 15.0, Color::white(0.65));
-    ui.text(Rect::new(search.x + 37.0, search.y, w - 50.0, 38.0), "Find mods on Modrinth", &TextStyle::new(14.0, Color::white(0.55)));
-    ui.text(Rect::new(x, search.bottom() + 12.0, w, 14.0), &format!("WORKS WITH JELLO {version}"), &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
+    ui.text(Rect::new(search.x + 37.0, search.y, w - 50.0, 38.0), t!("mods.find.search"), &TextStyle::new(14.0, Color::white(0.55)).ellipsis());
+    ui.text(Rect::new(x, search.bottom() + 12.0, w, 14.0), &t!("mods.find.works_with", version = version), &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5).ellipsis());
     let body = Rect::new(x, search.bottom() + 40.0, w, 120.0);
     ui.rect(body, &BoxStyle::solid(Color::white(0.08)).radius(16.0));
-    ui.text(Rect::new(body.x, body.y + 28.0, body.w, 22.0), "Coming soon", &TextStyle::new(16.0, WHITE).weight(500).align(Align::Center));
+    ui.text(Rect::new(body.x, body.y + 28.0, body.w, 22.0), t!("mods.find.soon"), &TextStyle::new(16.0, WHITE).weight(500).align(Align::Center));
     ui.text(
         Rect::new(body.x + 24.0, body.y + 56.0, body.w - 48.0, 40.0),
-        "Searching Modrinth from here is not built yet. Use Add a mod file for now.",
+        t!("mods.find.not_built"),
         &TextStyle::new(13.0, Color::white(0.72)).wrap().top().line(18.0).align(Align::Center),
     );
-    ui.text(
-        Rect::new(x, panel.bottom() - 16.0 - 32.0, w, 32.0),
-        "Mods go in this profile's folder and load next time you press Play.",
-        &TextStyle::new(11.0, Color::white(0.68)).wrap().top().line(16.0),
-    );
+    // two lines' room; a longer translation starts higher
+    let (note, nst) = (t!("mods.find.where"), TextStyle::new(11.0, Color::white(0.68)).wrap().top().line(16.0));
+    let nh = ui.text_height(note, &nst, w).1.max(32.0);
+    ui.text(Rect::new(x, panel.bottom() - 16.0 - nh, w, nh), note, &nst);
 }
 
 /// A coloured box: icon and title, then text, then optional links under it. Returns its height.
@@ -792,12 +793,14 @@ fn callout(ui: &mut Ui, icon: Option<&Icon>, r: Rect, title: &str, body: &str, t
 fn details(ui: &mut Ui, icons: &Icons, panel: Rect, r: &RowView, legit: bool, held: bool, acts: &mut Vec<Act>) {
     let (x, w) = (panel.x + 20.0, panel.w - 40.0);
     // back to Find mods
-    let back = Rect::new(x, panel.y + 18.0, 110.0, 22.0);
+    let back_label = t!("mods.find.back");
+    let bw = ui.measure(back_label, &TextStyle::new(13.0, WHITE).weight(500)).ceil();
+    let back = Rect::new(x, panel.y + 18.0, (17.0 + bw + 3.0).max(110.0), 22.0);
     let resp = ui.interact(Id::new("mods-back"), back);
     let hv = ui.hover_t(Id::new("mods-back"), resp.hovered);
     let c = Color::white(0.85 + 0.15 * hv);
     ui.icon(&icons.chevron_left, Rect::new(back.x - 2.0, back.y, 15.0, back.h), 15.0, c);
-    ui.text(Rect::new(back.x + 17.0, back.y, 90.0, back.h), "Find mods", &TextStyle::new(13.0, c).weight(500));
+    ui.text(Rect::new(back.x + 17.0, back.y, back.w - 20.0, back.h), back_label, &TextStyle::new(13.0, c).weight(500));
     if resp.clicked {
         acts.push(Act::Back);
     }
@@ -806,7 +809,7 @@ fn details(ui: &mut Ui, icons: &Icons, panel: Rect, r: &RowView, legit: bool, he
     let initial = r.name.chars().next().map(|c| c.to_uppercase().to_string());
     tile(ui, icons, x, y, r.tile, true, r.plugin, initial.as_deref());
     ui.text(Rect::new(x + 62.0, y, w - 62.0, 26.0), &r.name, &TextStyle::new(20.0, WHITE).weight(600).ellipsis());
-    let mut what = vec![if r.plugin { "Jello plugin".to_string() } else { "Fabric mod".to_string() }, version_part(&r.version)];
+    let mut what = vec![if r.plugin { t!("mods.kind.plugin").to_string() } else { t!("mods.kind.fabric").to_string() }, version_part(&r.version)];
     if let Some(a) = r.authors.first() {
         what.push(a.clone());
     }
@@ -825,12 +828,13 @@ fn details(ui: &mut Ui, icons: &Icons, panel: Rect, r: &RowView, legit: bool, he
     // what happened last time, or why it cannot run
     if let Some(p) = p {
         if let Some(err) = &p.failed {
-            let body = "Jello turned it off for that session after an error. It gets another try next time you press Play.";
+            let body = t!("mods.failed.body");
             let body = if err.is_empty() { body.to_string() } else { format!("{body}\n{err}") };
-            y += callout(ui, Some(&icons.alert), Rect::new(x, y, w, 0.0), "Failed last time", &body, Some(RED), &[("Open log", Act::OpenLog), ("Copy error", Act::Copy(err.clone()))], acts) + 14.0;
+            let links = [(t!("mods.failed.open_log"), Act::OpenLog), (t!("mods.failed.copy"), Act::Copy(err.clone()))];
+            y += callout(ui, Some(&icons.alert), Rect::new(x, y, w, 0.0), t!("mods.failed.title"), &body, Some(RED), &links, acts) + 14.0;
         } else if let Some((newer, reason)) = &p.incompatible {
-            let title = if *newer { "Needs a newer Jello" } else { "Can't run on this Jello" };
-            let body = if *newer { format!("{reason} It runs again after Jello updates.") } else { reason.clone() };
+            let title = if *newer { t!("mods.incompatible.newer") } else { t!("mods.incompatible.cant") };
+            let body = if *newer { t!("mods.incompatible.newer.body", reason = reason) } else { reason.clone() };
             y += callout(ui, Some(&icons.alert), Rect::new(x, y, w, 0.0), title, &body, Some(AMBER), &[], acts) + 14.0;
         }
     }
@@ -838,26 +842,26 @@ fn details(ui: &mut Ui, icons: &Icons, panel: Rect, r: &RowView, legit: bool, he
     // facts, one per line
     let mut facts: Vec<(&str, String)> = Vec::new();
     let sw_label = match (p.is_some(), legit) {
-        (true, false) => "On in Jello",
-        (true, true) => "Allowed in Jello Legit",
-        (false, _) => "Loads with the game",
+        (true, false) => t!("mods.fact.switch.jello"),
+        (true, true) => t!("mods.fact.switch.legit"),
+        (false, _) => t!("mods.fact.switch.file"),
     };
     let first = y;
     y += 41.0;
     if let Some(p) = p {
-        facts.push(("In Jello Legit", if p.legit_safe { "Legit-safe, by its author".into() } else { "Not marked Legit-safe".into() }));
+        facts.push((t!("mods.fact.legit"), if p.legit_safe { t!("mods.fact.legit.safe").into() } else { t!("mods.fact.legit.not_safe").into() }));
         let works = match (p.api, &p.min_jello) {
-            (a, _) if a <= 0 => "Does not say".to_string(),
-            (a, Some(m)) => format!("Jello {m} or newer · API {a}"),
-            (a, None) => format!("Jello 6 · API {a}"),
+            (a, _) if a <= 0 => t!("mods.fact.works.unknown").to_string(),
+            (a, Some(m)) => t!("mods.fact.works.min", min = m, api = a),
+            (a, None) => t!("mods.fact.works.api", api = a),
         };
-        facts.push(("Works with", works));
-        let when = if held { "When you close the game" } else if p.needs_restart { "Next time you press Play (it needs a restart)" } else { "Next time you press Play" };
-        facts.push(("Changes apply", when.into()));
+        facts.push((t!("mods.fact.works"), works));
+        let when = if held { t!("mods.fact.applies.closed") } else if p.needs_restart { t!("mods.fact.applies.restart") } else { t!("mods.fact.applies.next") };
+        facts.push((t!("mods.fact.applies"), when.into()));
     } else if held {
-        facts.push(("Changes apply", "When you close the game".into()));
+        facts.push((t!("mods.fact.applies"), t!("mods.fact.applies.closed").into()));
     }
-    facts.push(("File", r.file_name.clone()));
+    facts.push((t!("mods.fact.file"), r.file_name.clone()));
     let row = |ui: &mut Ui, y: f32, k: &str| {
         ui.text(Rect::new(x, y + 11.0, 150.0, 18.0), k, &TextStyle::new(13.0, Color::white(0.72)));
         ui.rect(Rect::new(x, y + 40.0, w, 1.0), &BoxStyle::solid(Color::white(0.12)));
@@ -868,28 +872,30 @@ fn details(ui: &mut Ui, icons: &Icons, panel: Rect, r: &RowView, legit: bool, he
     }
     for (k, v) in &facts {
         row(ui, y, k);
-        ui.text(Rect::new(x + 120.0, y + 11.0, w - 120.0, 18.0), v, &TextStyle::new(13.0, WHITE).weight(500).align(Align::Right).ellipsis());
+        // the value starts after its label (a longer translation pushes it right)
+        let vx = (ui.measure(k, &TextStyle::new(13.0, WHITE)).ceil() + 16.0).max(120.0);
+        ui.text(Rect::new(x + vx, y + 11.0, w - vx, 18.0), v, &TextStyle::new(13.0, WHITE).weight(500).align(Align::Right).ellipsis());
         y += 41.0;
     }
 
     // bottom: the full-access note for plugins, then the file's own buttons
     let by = panel.bottom() - 18.0 - 34.0;
     if r.plugin {
-        let body = "Plugins are Fabric mods. Off in Jello stops what it adds to Jello, but its file still loads with the game. To take it out completely, stop loading the file.";
+        let body = t!("mods.full_access.body");
         let bst = TextStyle::new(12.0, Color::white(0.86)).wrap().top().line(17.0);
         let h = 11.0 + 18.0 + 5.0 + ui.text_height(body, &bst, w - 28.0).1 + 11.0;
         let top = (by - 16.0 - h).max(y + 12.0);
-        callout(ui, None, Rect::new(x, top, w, 0.0), "Full access", body, None, &[], acts);
-        let label = "Don't load this file";
+        callout(ui, None, Rect::new(x, top, w, 0.0), t!("mods.full_access.title"), body, None, &[], acts);
+        let label = t!("mods.unload");
         let bw = widgets::button_width(ui, label, 18.0).ceil();
         if widgets::button(ui, Id::new("mods-unload"), Rect::new(x, by, bw, 34.0), label, widgets::ButtonKind::Soft).clicked {
             acts.push(Act::File(r.file_name.clone(), false, true));
             acts.push(Act::Back);
         }
-        if link(ui, Id::new("mods-show"), Rect::new(x + bw + 16.0, by, 140.0, 34.0), "Show in folder", 13.0, Align::Left) {
+        if link(ui, Id::new("mods-show"), Rect::new(x + bw + 16.0, by, 140.0, 34.0), t!("common.show_in_folder"), 13.0, Align::Left) {
             acts.push(Act::ShowFile(r.path.clone()));
         }
-    } else if link(ui, Id::new("mods-show"), Rect::new(x, by, 140.0, 34.0), "Show in folder", 13.0, Align::Left) {
+    } else if link(ui, Id::new("mods-show"), Rect::new(x, by, 140.0, 34.0), t!("common.show_in_folder"), 13.0, Align::Left) {
         acts.push(Act::ShowFile(r.path.clone()));
     }
 }
