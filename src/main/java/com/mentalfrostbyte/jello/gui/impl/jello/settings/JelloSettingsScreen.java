@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
+import com.mentalfrostbyte.jello.i18n.JelloLanguage;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.base.alerts.AlertComponent;
 import com.mentalfrostbyte.jello.gui.base.alerts.ComponentType;
@@ -150,8 +151,12 @@ public class JelloSettingsScreen extends Screen {
         int footer;
         /** A page that draws its own content instead of rows (Visuals, Plugins). */
         @Nullable SettingsPage page;
-        /** Where the rows end, from the card's top. */
+        /** A page opened from one of the rows and shown instead of them until it goes back (Interface's language choice). */
+        @Nullable SettingsPage sub;
+        /** Where the content ends, from the card's top. */
         int bottom;
+        /** Where the rows end, from the card's top (bottom again when the sub page closes). */
+        int rowsBottom;
 
         Category(String id, String name, String description) {
             this.id = id;
@@ -165,6 +170,9 @@ public class JelloSettingsScreen extends Screen {
 
     private final List<Category> categories = new ArrayList<>();
     private int current;
+    /** Interface, where the language choice opens. */
+    private final Category interfaceCategory;
+    private final LanguagePage languages = new LanguagePage(this::closeLanguages, this::chooseLanguage);
     private long switchedAt;
     private final String footerVersion;
     private String spotlightKey = "";
@@ -297,8 +305,19 @@ public class JelloSettingsScreen extends Screen {
                 JelloText.t("settings.screens.backgroundBlur.sub", "Blur the world behind Jello screens"), true, gui::getGuiBlur, gui::setGuiBlur);
 
         Category ui = this.category("Interface", JelloText.t("settings.interface", "Interface"),
-                JelloText.t("settings.interface.description", "Blur and keys for the client's own screens."));
+                JelloText.t("settings.interface.description", "Language, blur and keys for the client's own screens."));
         ui.resettable = true;
+        this.interfaceCategory = ui;
+        this.header(ui, JelloText.t("settings.language", "Language"));
+        Row language = new Row(Kind.LINK, JelloText.t("settings.language", "Language"),
+                JelloText.t("settings.interface.language.sub", "Jello's menus, settings and messages. Module names stay English."));
+        language.value = languageValue();
+        language.link = JelloText.t("settings.change", "Change");
+        language.action = () -> {
+            UxRender.sound("clicksound");
+            this.openLanguages(true);
+        };
+        ui.rows.add(language);
         this.header(ui, JelloText.t("settings.interface.blur", "Blur"));
         this.toggle(ui, JelloText.t("settings.interface.gpuBlur", "GPU-accelerated blur"),
                 JelloText.t("settings.interface.gpuBlur.sub", "Higher quality blur behind in-game panels"), true, gui::getHqIngameBlur, gui::setHqIngameBlur);
@@ -362,11 +381,9 @@ public class JelloSettingsScreen extends Screen {
                 JelloText.t("settings.visuals.description", "OptiFine-style options. Resource packs made for OptiFine work too."));
         visuals.page = new VisualsPage();
 
-        // Plugins (lane j6-plugins): only when a plugin was found.
-        if (PluginManager.hasPlugins()) {
-            this.plugins = new PluginsPage(this::askRestart);
-            this.category("Plugins", JelloText.t("settings.plugins", "Plugins"), "").page = this.plugins;
-        }
+        // Plugins (lane j6-plugins): always, for Made by Jello (Studio, Orbit, Spotify), then any plugins by other people.
+        this.plugins = new PluginsPage(this::askRestart);
+        this.category("Plugins", JelloText.t("settings.plugins", "Plugins"), "").page = this.plugins;
 
         Category about = this.category("About", JelloText.t("settings.about", "About"),
                 JelloText.t("settings.about.description", "This client, and where its settings live."));
@@ -560,10 +577,11 @@ public class JelloSettingsScreen extends Screen {
 
     /** The bottom of the scrolling content's window, from the card's top: above "Reset to defaults" when it is shown. */
     private int viewBottom(Category category) {
-        if (category.page != null && category.page.footer() > 0) {
-            return this.cardH - category.page.footer() - this.m(4, 8);
+        SettingsPage page = shown(category);
+        if (page != null && page.footer() > 0) {
+            return this.cardH - page.footer() - this.m(4, 8);
         }
-        if (category.resettable) {
+        if (category.resettable && category.sub == null) {
             return this.cardH - this.resetUp - this.m(4, 8);
         }
         // Performance keeps room for its restart bar only while a change waits for a restart.
@@ -590,6 +608,67 @@ public class JelloSettingsScreen extends Screen {
             width += this.statsColumn(i);
         }
         return width;
+    }
+
+    // ---- the language choice (lane b5-settings, boards S02 and S03) ----
+
+    /** The Language row's value: the language picked, or "Same as Minecraft" and what that shows. */
+    private static String languageValue() {
+        JelloLanguage chosen = JelloLanguage.byTag(JelloText.choice());
+        if (chosen != null) {
+            return chosen.nativeName();
+        }
+        JelloLanguage mapped = JelloLanguage.forMinecraft(JelloText.minecraftCode());
+        JelloLanguage shown = JelloText.translated(mapped) > 0.0F ? mapped : JelloLanguage.ENGLISH;
+        return JelloText.t("settings.language.sameAs", "Same as Minecraft · {0}", shown.nativeName());
+    }
+
+    /** Shows the language choice in place of Interface's rows; {@code fade}: with the category fade. */
+    private void openLanguages(boolean fade) {
+        this.interfaceCategory.sub = this.languages;
+        this.layout(this.interfaceCategory);
+        this.subChanged(fade);
+    }
+
+    private void closeLanguages() {
+        Category ui = this.interfaceCategory;
+        if (ui.sub != null) {
+            ui.sub = null;
+            ui.bottom = ui.rowsBottom;
+            this.subChanged(true);
+        }
+    }
+
+    private void subChanged(boolean fade) {
+        this.switchedAt = fade ? Util.getMillis() : Util.getMillis() - FADE_MS;
+        this.scroll = 0.0F;
+        this.scrollTarget = 0.0F;
+        this.select(this.current);
+    }
+
+    /** A pick in the language choice: saved at once, then this screen again in that language, still on the choice. */
+    private void chooseLanguage(@Nullable JelloLanguage language) {
+        this.applyLanguage(language, true);
+    }
+
+    /** Saves {@code language} and, when it changed, opens this screen again in it on Interface ({@code list}: with the choice open). */
+    private void applyLanguage(@Nullable JelloLanguage language, boolean list) {
+        String before = JelloText.choice();
+        JelloText.choose(language);
+        if (before.equals(JelloText.choice())) {
+            return;
+        }
+        JelloSettingsScreen next = new JelloSettingsScreen();
+        next.showCategory(next.categoryIndex("Interface"));
+        if (list) {
+            next.openLanguages(false);
+        }
+        SigmaScreenHost.open(next);
+    }
+
+    /** The page a category shows: its sub page while one is open, else its own page, or null for rows. */
+    private static @Nullable SettingsPage shown(Category category) {
+        return category.sub != null ? category.sub : category.page;
     }
 
     /** The restart question; Plugins asks it for "Restart now", "Restart normally" and "Try again". */
@@ -651,8 +730,9 @@ public class JelloSettingsScreen extends Screen {
 
     /** Places a category's rows and makes the checks of its toggles (shown only while it is the current one). */
     private void layout(Category category) {
-        if (category.page != null) {
-            category.bottom = (category.page.ownHeading() ? 0 : this.rowsTop) + category.page.measure(this.k, this.contentRight - this.contentX);
+        SettingsPage page = shown(category);
+        if (page != null) {
+            category.bottom = (page.ownHeading() ? 0 : this.rowsTop) + page.measure(this.k, this.contentRight - this.contentX);
             return;
         }
         int y = this.rowsTop;
@@ -694,6 +774,7 @@ public class JelloSettingsScreen extends Screen {
             y += row.height;
         }
         category.bottom = y;
+        category.rowsBottom = y;
     }
 
     // =====================================================================================================
@@ -734,6 +815,10 @@ public class JelloSettingsScreen extends Screen {
             }
         }
         save();
+        if (category == this.interfaceCategory && !JelloText.choice().isEmpty()) {
+            // Interface's Language goes back to Same as Minecraft too; the screen comes again in that language.
+            this.applyLanguage(null, false);
+        }
     }
 
     /** Settings are saved as they change ("Saved automatically"); UxStore keeps its own file. */
@@ -804,12 +889,18 @@ public class JelloSettingsScreen extends Screen {
             this.switchedAt = Util.getMillis();
             this.scroll = 0.0F;
             this.scrollTarget = 0.0F;
+            Category left = this.categories.get(this.current);
+            if (left.sub != null) {
+                left.sub = null;
+                left.bottom = left.rowsBottom;
+            }
         }
         this.current = index;
         for (int c = 0; c < this.categories.size(); c++) {
-            for (Row row : this.categories.get(c).rows) {
+            Category category = this.categories.get(c);
+            for (Row row : category.rows) {
                 if (row.box != null) {
-                    row.box.setSelfVisible(c == index);
+                    row.box.setSelfVisible(c == index && category.sub == null);
                 }
             }
         }
@@ -867,14 +958,15 @@ public class JelloSettingsScreen extends Screen {
             this.restartAlert.method13603(true);
             return true;
         }
-        if (category.page != null && category.page.clickFooter(mouseX, mouseY)) {
+        SettingsPage page = shown(category);
+        if (page != null && page.clickFooter(mouseX, mouseY)) {
             return true;
         }
         if (mouseY < this.cardY || mouseY >= this.cardY + this.viewBottom(category)) {
             return false;
         }
-        if (category.page != null) {
-            return category.page.click(mouseX, mouseY);
+        if (page != null) {
+            return page.click(mouseX, mouseY);
         }
         int scrolled = Math.round(this.scroll);
         for (Row row : category.rows) {
@@ -919,7 +1011,7 @@ public class JelloSettingsScreen extends Screen {
                 this.restartAlert.method13603(false);
                 return;
             }
-            SettingsPage page = this.categories.get(this.current).page;
+            SettingsPage page = shown(this.categories.get(this.current));
             if (page != null && page.keyPressed(keyCode)) {
                 return;
             }
@@ -964,10 +1056,11 @@ public class JelloSettingsScreen extends Screen {
         this.drawCategories();
 
         Category category = this.categories.get(this.current);
-        if (category.page != null) {
+        SettingsPage page = shown(category);
+        if (page != null) {
             // A page's height changes with what it shows (a plugin's page, an error opened under its row).
             this.layout(category);
-            if (category.page.takeViewChange()) {
+            if (page.takeViewChange()) {
                 this.switchedAt = Util.getMillis();
                 this.scroll = 0.0F;
                 this.scrollTarget = 0.0F;
@@ -990,7 +1083,7 @@ public class JelloSettingsScreen extends Screen {
         }
         boolean stats = category == this.performance && this.statsBeside;
         int headWidth = stats ? width - this.statsWidth() - this.textGap : width;
-        boolean ownHeading = category.page != null && category.page.ownHeading();
+        boolean ownHeading = page != null && page.ownHeading();
         if (!ownHeading) {
             GuiUx.text(this.headingFont, this.contentX, this.cardY + this.headingY + dy, fit(this.headingFont, category.name, headWidth),
                     UxRender.alpha(INK, alpha));
@@ -1000,19 +1093,21 @@ public class JelloSettingsScreen extends Screen {
         if (stats) {
             this.drawStats(this.contentRight - this.statsWidth(), this.cardY + this.headingY + dy, alpha);
         }
-        if (category.page != null) {
+        if (page != null) {
             boolean hover = !this.alertOpen() && this.mouseY >= this.cardY && this.mouseY < this.cardY + viewBottom;
-            category.page.draw(this.contentX, this.cardY + (ownHeading ? 0 : this.rowsTop) + dy, alpha, this.mouseX, this.mouseY, hover);
+            page.draw(this.contentX, this.cardY + (ownHeading ? 0 : this.rowsTop) + dy, alpha, this.mouseX, this.mouseY, hover);
         }
-        List<Row> rows = category.rows;
-        for (int i = 0; i < rows.size(); i++) {
-            this.drawRow(rows.get(i), dy, alpha, viewBottom, clipped);
+        if (category.sub == null) {
+            List<Row> rows = category.rows;
+            for (int i = 0; i < rows.size(); i++) {
+                this.drawRow(rows.get(i), dy, alpha, viewBottom, clipped);
+            }
         }
         if (clipped) {
             UxRender.unclip();
             this.drawScrollbar(category, viewBottom, max, alpha);
         }
-        if (category.resettable) {
+        if (category.resettable && category.sub == null) {
             String reset = JelloText.t("settings.reset", "Reset to defaults");
             this.resetX2 = this.contentRight;
             this.resetX1 = this.contentRight - GuiUx.width(this.linkFont, reset);
@@ -1027,8 +1122,8 @@ public class JelloSettingsScreen extends Screen {
         } else {
             this.restartY = -1;
         }
-        if (category.page != null && category.page.footer() > 0) {
-            category.page.drawFooter(this.contentX, this.contentRight, this.cardY + this.cardH, alpha, this.mouseX, this.mouseY, !this.alertOpen());
+        if (page != null && page.footer() > 0) {
+            page.drawFooter(this.contentX, this.contentRight, this.cardY + this.cardH, alpha, this.mouseX, this.mouseY, !this.alertOpen());
         }
         super.draw(alpha);
     }
@@ -1179,6 +1274,11 @@ public class JelloSettingsScreen extends Screen {
                 } else if (row.kind == Kind.LINK) {
                     this.drawLink(row, this.contentRight, sideTop, alpha, sideInView);
                     right = row.linkX1 - this.textGap;
+                    if (!row.value.isEmpty()) {
+                        int valueX = row.linkX1 - this.capGap - GuiUx.width(this.linkFont, row.value);
+                        GuiUx.text(this.linkFont, valueX, sideTop, row.value, UxRender.alpha(SUB, alpha));
+                        right = valueX - this.textGap;
+                    }
                 } else if (row.kind == Kind.INFO) {
                     int valueX = this.contentRight - GuiUx.width(this.linkFont, row.value);
                     GuiUx.text(this.linkFont, valueX, sideTop, row.value, UxRender.alpha(SUB, alpha));

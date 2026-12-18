@@ -262,7 +262,7 @@ public final class PluginManager {
                 // Jello Studio, Jello Orbit and Spotify are off in safe mode too, so it is always worth saying.
                 LOGGER.info("Safe mode: Studio, Orbit, Spotify and {} plugin(s) stay off this session", PLUGINS.size());
                 notifyUser(JelloText.t("plugins.safeMode.toast.title", "Safe mode"),
-                        JelloText.t("plugins.safeMode.toast.body", "Studio, Orbit, Spotify and plugins stay off until the next start."));
+                        JelloText.t("plugins.safeMode.toast.body", "Jello's parts and plugins are off for now."));
             } else {
                 announceNew();
             }

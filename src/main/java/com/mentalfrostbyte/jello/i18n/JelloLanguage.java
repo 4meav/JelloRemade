@@ -44,9 +44,19 @@ public enum JelloLanguage {
         return this.nativeName;
     }
 
-    /** The language's name in the player's language ("German" in English). */
+    /** The language's name in the player's language ("German" in English). Literal keys, so en.json lists them. */
     public String displayName() {
-        return JelloText.t("language." + this.tag, this.englishName);
+        return switch (this) {
+            case ENGLISH -> JelloText.t("language.en", "English");
+            case GERMAN -> JelloText.t("language.de", "German");
+            case SPANISH -> JelloText.t("language.es", "Spanish");
+            case FRENCH -> JelloText.t("language.fr", "French");
+            case PORTUGUESE_BRAZIL -> JelloText.t("language.pt-BR", "Portuguese (Brazil)");
+            case POLISH -> JelloText.t("language.pl", "Polish");
+            case RUSSIAN -> JelloText.t("language.ru", "Russian");
+            case CHINESE_SIMPLIFIED -> JelloText.t("language.zh-Hans", "Chinese (Simplified)");
+            case JAPANESE -> JelloText.t("language.ja", "Japanese");
+        };
     }
 
     /** The language's English name. */
