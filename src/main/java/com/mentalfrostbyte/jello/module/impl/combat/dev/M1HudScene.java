@@ -13,11 +13,11 @@ import com.mentalfrostbyte.jello.module.impl.gui.ChestContents;
 import com.mentalfrostbyte.jello.module.impl.gui.info.DayCounter;
 import com.mentalfrostbyte.jello.module.impl.gui.info.LookInfo;
 import com.mentalfrostbyte.jello.module.impl.gui.info.MiniInventory;
-import com.mentalfrostbyte.jello.module.impl.gui.info.ScoreboardRestyle;
 import com.mentalfrostbyte.jello.module.impl.gui.info.Speedometer;
-import com.mentalfrostbyte.jello.module.impl.gui.info.TitlesRestyle;
 import com.mentalfrostbyte.jello.module.impl.gui.info.ToggleSneak;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
+import com.mentalfrostbyte.jello.module.impl.render.tweaks.ScoreboardTweaks;
+import com.mentalfrostbyte.jello.module.impl.render.tweaks.TitlesTweaks;
 import com.mentalfrostbyte.mixin.misc.MultiPlayerGameModeAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -26,6 +26,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.awt.Rectangle;
@@ -92,7 +93,10 @@ final class M1HudScene {
                 "scoreboard players set site sw 1",
                 "scoreboard players display name site sw {\"text\":\"play.example.net\",\"color\":\"yellow\"}"), null, 30, false);
         shot("Scoreboard vanilla", () -> mc.level.getScoreboard().getObjective("sw") != null);
-        M1DevCheck.add("restyle scoreboard", () -> M1DevCheck.enable(ScoreboardRestyle.class), null, 40, false);
+        M1DevCheck.add("restyle scoreboard", () -> {
+            M1DevCheck.module(ScoreboardTweaks.class).setSetting("Style", "Jello"); // beta 5: Scoreboard's Jello style
+            M1DevCheck.enable(ScoreboardTweaks.class);
+        }, null, 40, false);
         shot("Scoreboard restyle", () -> mc.level.getScoreboard().getObjective("sw") != null);
 
         // ---- Titles: vanilla, then restyled (the restyle follows the server's fade times). ----
@@ -102,7 +106,8 @@ final class M1HudScene {
         shot("Title vanilla", () -> true);
         M1DevCheck.add("restyled title", () -> {
             M1DevCheck.cmd("title @s clear");
-            M1DevCheck.enable(TitlesRestyle.class);
+            M1DevCheck.module(TitlesTweaks.class).setSetting("Style", "Jello"); // beta 5: Titles' Jello style
+            M1DevCheck.enable(TitlesTweaks.class);
             M1DevCheck.cmd("title @s times 10 100 20", "title @s subtitle {\"text\":\"You were the last one standing · 3 kills\"}",
                     "title @s title {\"text\":\"Victory\"}");
         }, null, 40, false);
@@ -148,11 +153,18 @@ final class M1HudScene {
                 mc.resizeGui();
                 look(mc, 0.0F);
             }, null, 40, false);
+            // An action bar message, which the grid must not cover (beta 5).
+            M1DevCheck.add("action bar " + label, () -> M1DevCheck.cmd("title @s actionbar {\"text\":\"Action bar: 3 coins collected\"}"),
+                    null, 10, false);
             shot(label + " Mini inventory", () -> mc.getWindow().getWidth() == size[0] && mc.getWindow().getHeight() == size[1]);
             breakRing(mc, label + " ");
             M1DevCheck.add("look at the chest " + label, () -> look(mc, 22.0F), null, 30, false);
             shot(label + " chest with Look Info and Chest Contents", () -> mc.hitResult instanceof BlockHitResult hit
                     && hit.getBlockPos().equals(chest) && ChestCard.showingCard());
+            // Over the chest, at its tag (1.45 above the floor, 3 blocks ahead): the tag must not sit on the crosshair (beta 5).
+            M1DevCheck.add("look over the chest " + label, () -> look(mc, 3.2F), null, 30, false);
+            shot(label + " Chest Contents tag at the crosshair", () -> !(mc.hitResult instanceof BlockHitResult hit
+                    && hit.getType() == HitResult.Type.BLOCK));
             M1DevCheck.add("look up " + label, () -> look(mc, 0.0F), null, 20, false);
         }
 

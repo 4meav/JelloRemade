@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.info;
 
+import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
@@ -7,6 +8,8 @@ import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
+import com.mentalfrostbyte.jello.module.impl.player.Sneak;
+import com.mentalfrostbyte.jello.module.impl.player.ToggleSprint;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.multiplayer.ClientLevel;
 import team.sdhq.eventBus.annotations.EventTarget;
@@ -27,6 +30,8 @@ public class ToggleSneak extends Module {
     /** True while this module holds the key. */
     private boolean holding;
     private ClientLevel level;
+    /** True while a profile loads into this module: then {@link #onEnable} leaves Sneak to the load. */
+    private boolean loading;
 
     public ToggleSneak() {
         super(ModuleCategory.GUI, "Toggle Sneak", "Tap sneak to start or stop sneaking");
@@ -61,6 +66,28 @@ public class ToggleSneak extends Module {
             MovementKeys.release(sneak);
         }
         this.holding = hold;
+    }
+
+    /** Sneak and Toggle Sneak each turn the other off (beta 5); a profile that has both on loads with this one. */
+    @Override
+    public JsonObject initialize(JsonObject config) {
+        this.loading = true;
+        try {
+            config = super.initialize(config);
+        } finally {
+            this.loading = false;
+        }
+        if (this.isEnabled()) {
+            ToggleSprint.turnOff(Sneak.class);
+        }
+        return config;
+    }
+
+    @Override
+    public void onEnable() {
+        if (!this.loading) {
+            ToggleSprint.turnOff(Sneak.class);
+        }
     }
 
     @Override

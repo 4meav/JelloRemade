@@ -2,7 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.render.visx.dev;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.impl.render.visx.BossBarStack;
+import com.mentalfrostbyte.jello.module.impl.render.tweaks.BossBarTweaks;
 import com.mentalfrostbyte.jello.module.impl.render.visx.CustomFOV;
 import com.mentalfrostbyte.jello.module.impl.render.visx.TimeChanger;
 import com.mentalfrostbyte.jello.module.impl.render.visx.TotemPopGhosts;
@@ -198,7 +198,7 @@ public final class VisxDevCheck {
      */
     private static void ensureModules() {
         var map = Client.getInstance().moduleManager.getModuleMap();
-        List<Module> wanted = List.of(new TotemPopNotify(), new TotemPopGhosts(), new VisualRange(), new BossBarStack(),
+        List<Module> wanted = List.of(new TotemPopNotify(), new TotemPopGhosts(), new VisualRange(), new BossBarTweaks(),
                 new CustomFOV(), new TimeChanger());
         for (Module module : wanted) {
             if (map.putIfAbsent(module.getClass(), module) == null) {
@@ -287,7 +287,7 @@ public final class VisxDevCheck {
             disable(VisualRange.class);
         }, 5, null);
 
-        // ---- BossBarStack ----
+        // ---- BossBar, Stacked style (was BossBarStack) ----
         add("bossbars vanilla", () -> {
             List<String> commands = new ArrayList<>();
             for (int i = 1; i <= 4; i++) {
@@ -304,21 +304,23 @@ public final class VisxDevCheck {
             int events = bossEvents(mc);
             return (events == 5 ? "ok " : "bad ") + events + " boss events";
         });
-        add("bossbars stacked", () -> enable(BossBarStack.class), 5,
-                () -> VisxHooks.bossBars && VisxHooks.bossStack ? "ok stacking on" : "bad hooks off");
-        add("bossbars scaled", () -> setting(BossBarStack.class, "Scale", 0.6F), 5,
-                () -> Math.abs(VisxHooks.bossScale - 0.6F) < 0.001F ? "ok scale 0.6" : "bad scale " + VisxHooks.bossScale);
+        add("bossbars stacked", () -> {
+            setting(BossBarTweaks.class, "Style", "Stacked");
+            enable(BossBarTweaks.class);
+        }, 5, () -> VisxHooks.bossBars && VisxHooks.bossStack ? "ok stacking on" : "bad hooks off");
+        add("bossbars scaled", () -> setting(BossBarTweaks.class, "Scale", 0.6F), 5,
+                () -> Math.abs(module(BossBarTweaks.class).getNumberValueBySettingName("Scale") - 0.6F) < 0.001F && VisxHooks.bossScale == 1.0F
+                        ? "ok scale 0.6 around the stack" : "bad scale " + VisxHooks.bossScale);
         add("bossbars unstacked", () -> {
-            setting(BossBarStack.class, "Stack", false);
-            setting(BossBarStack.class, "Scale", 0.8F);
-        }, 5, () -> !VisxHooks.bossStack ? "ok five bars at 0.8" : "bad");
-        add("bossbars hidden", () -> setting(BossBarStack.class, "Hide", true), 5,
-                () -> VisxHooks.bossHide ? "ok hidden" : "bad");
+            setting(BossBarTweaks.class, "Style", "Vanilla");
+            setting(BossBarTweaks.class, "Scale", 0.8F);
+        }, 5, () -> !VisxHooks.bossBars ? "ok five vanilla bars at 0.8" : "bad");
+        add("bossbars hidden", () -> setting(BossBarTweaks.class, "Hide", true), 5,
+                () -> module(BossBarTweaks.class).getBooleanValueFromSettingName("Hide") ? "ok hidden" : "bad");
         add("bossbars off", () -> {
-            setting(BossBarStack.class, "Hide", false);
-            setting(BossBarStack.class, "Stack", true);
-            setting(BossBarStack.class, "Scale", 1.0F);
-            disable(BossBarStack.class);
+            setting(BossBarTweaks.class, "Hide", false);
+            setting(BossBarTweaks.class, "Scale", 1.0F);
+            disable(BossBarTweaks.class);
             List<String> commands = new ArrayList<>();
             for (int i = 1; i <= 4; i++) {
                 commands.add("bossbar remove visx:w" + i);

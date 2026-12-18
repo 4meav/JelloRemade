@@ -1,8 +1,7 @@
 package com.mentalfrostbyte.jello.cosmetics;
 
+import com.mentalfrostbyte.compat.DynamicTextures;
 import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -33,7 +32,7 @@ public final class CosmeticTextures {
                     image.setPixel(x, y, pixels[y * size + x]);
                 }
             }
-            Minecraft.getInstance().getTextureManager().register(ATLAS, new DynamicTexture(() -> "sigma cosmetics atlas", image));
+            DynamicTextures.register(ATLAS, () -> "sigma cosmetics atlas", image);
         }
         return ATLAS;
     }
@@ -45,7 +44,7 @@ public final class CosmeticTextures {
         }
         return CAPES.computeIfAbsent(cape.id(), id -> {
             Identifier location = Identifier.fromNamespaceAndPath("sigma", "dynamic/cosmetics/cape_" + id);
-            Minecraft.getInstance().getTextureManager().register(location, new DynamicTexture(() -> "sigma cape " + id, drawCape(cape)));
+            DynamicTextures.register(location, () -> "sigma cape " + id, drawCape(cape));
             return location;
         });
     }

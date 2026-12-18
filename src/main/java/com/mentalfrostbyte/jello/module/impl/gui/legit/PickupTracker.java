@@ -83,10 +83,10 @@ public class PickupTracker extends Module {
         Client client = Client.getInstance();
         PickupTracker module = client == null ? null : client.getModule(PickupTracker.class);
         Minecraft mc = Minecraft.getInstance();
-        if (module == null || !module.isEnabled() || mc.player == null || mc.level == null || packet.getPlayerId() != mc.player.getId()) {
+        if (module == null || !module.isEnabled() || mc.player == null || mc.level == null || packet.playerId() != mc.player.getId()) {
             return;
         }
-        Entity entity = mc.level.getEntity(packet.getItemId());
+        Entity entity = mc.level.getEntity(packet.itemId());
         ItemStack stack = ItemStack.EMPTY;
         if (entity instanceof ItemEntity item) {
             stack = item.getItem().copy();
@@ -94,7 +94,7 @@ public class PickupTracker extends Module {
             stack = arrow.getPickupItemStackOrigin().copy();
         }
         if (!stack.isEmpty()) {
-            module.add(stack, Math.max(1, packet.getAmount()));
+            module.add(stack, Math.max(1, packet.amount()));
         }
     }
 

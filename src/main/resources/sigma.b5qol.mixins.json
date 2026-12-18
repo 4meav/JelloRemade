@@ -1,0 +1,20 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.b5qol",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AbstractContainerScreenQuickMoveMixin",
+		"AbstractContainerScreenSizeAccessor",
+		"GuiGraphicsGuiScaleMixin",
+		"HudGuiScaleMixin",
+		"MouseHandlerGuiScaleMixin",
+		"ScreenGuiScaleMixin",
+		"SlotWidgetQuickMoveMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

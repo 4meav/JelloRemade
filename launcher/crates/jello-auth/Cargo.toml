@@ -15,6 +15,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["time"] }
+# Mac and Linux: secrets.dat is sealed with ChaCha20-Poly1305. Already in the lock file through jello-launcher; built
+# on Windows too, so the sealing is tested there.
+ring = "0.17"
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
@@ -23,6 +26,11 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
+
+# Linux: the key for secrets.dat in the Secret Service (GNOME Keyring, KWallet). Approved for beta 5 (Q1, Q14).
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust", "vendored"] }
+
 
 [dev-dependencies]
 anyhow = "1"

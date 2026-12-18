@@ -11,6 +11,7 @@ import com.mojang.datafixers.util.Pair;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
@@ -61,9 +62,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * with a rate-limited "Blocked X from server" notification.
  * <ul>
  * <li>Particles: count clamped to "Max particles"; NaN packets and floods (over 500 packets a second) dropped.</li>
- * <li>Explosions: NaN dropped; radius, block count and knockback clamped; floods dropped.</li>
+ * <li>Explosions: NaN dropped; radius, block count and knockback clamped; floods dropped. Since 26.4 the player's
+ * knockback comes in its own packet (ClientboundAddEntityMotionPacket); the flood limit counts explode packets only.</li>
  * <li>Entities: velocities clamped to "Max velocity"; NaN or out-of-world positions dropped (spawn, teleport,
- * position sync, player position).</li>
+ * position sync, player position). Explosion knockback the server sends for a vehicle the player controls counts as
+ * entity velocity.</li>
  * <li>Items and books: inventory, container, cursor, equipment and entity-data items lose oversized names, lore and
  * book contents (books on lecterns and in book screens come through these); entity names are shortened.</li>
  * <li>Signs and NBT: block entity data that nests too deep or is too large is dropped, in chunk packets too.</li>
@@ -161,6 +164,9 @@ public class AntiCrash extends Module {
         if (this.explosions.getCurrentValue() && packet instanceof ClientboundExplodePacket explosion) {
             return this.guardExplosion(explosion);
         }
+        if (packet instanceof ClientboundAddEntityMotionPacket knockback && isLocalPlayer(knockback.id())) {
+            return this.explosions.getCurrentValue() ? this.guardExplosionKnockback(knockback) : packet;
+        }
         if (this.entities.getCurrentValue()) {
             Packet<?> result = this.guardEntity(packet);
             if (result != packet) {
@@ -208,8 +214,7 @@ public class AntiCrash extends Module {
     }
 
     private Packet<?> guardExplosion(ClientboundExplodePacket p) {
-        Optional<Vec3> knockback = p.playerKnockback();
-        if (!finite(p.center()) || !Float.isFinite(p.radius()) || knockback.map(v -> !finite(v)).orElse(false)) {
+        if (!finite(p.center()) || !Float.isFinite(p.radius())) {
             return this.blocked("invalid explosion");
         }
         if (!this.explosionRate.tryAcquire(MAX_EXPLOSIONS_PER_SECOND)) {
@@ -217,13 +222,30 @@ public class AntiCrash extends Module {
         }
         float radius = Math.min(p.radius(), MAX_EXPLOSION_RADIUS);
         int blockCount = Math.clamp(p.blockCount(), 0, MAX_EXPLOSION_BLOCKS);
-        Optional<Vec3> clampedKnockback = knockback.map(this::clampVelocity);
-        if (radius == p.radius() && blockCount == p.blockCount() && clampedKnockback.equals(knockback)) {
+        if (radius == p.radius() && blockCount == p.blockCount()) {
             return p;
         }
         this.clamped("huge explosion", "huge explosion");
-        return new ClientboundExplodePacket(p.center(), radius, blockCount, clampedKnockback, p.explosionParticle(),
-                p.explosionSound(), p.blockParticles(), p.playSound());
+        return new ClientboundExplodePacket(p.center(), radius, blockCount, p.explosionParticle(), p.explosionSound(),
+                p.blockParticles());
+    }
+
+    /** The local player's explosion knockback (in the explode packet until 26.3): NaN dropped, size clamped. */
+    private Packet<?> guardExplosionKnockback(ClientboundAddEntityMotionPacket p) {
+        if (!finite(p.impulse())) {
+            return this.blocked("invalid explosion");
+        }
+        Vec3 clamped = this.clampVelocity(p.impulse());
+        if (clamped == p.impulse()) {
+            return p;
+        }
+        this.clamped("huge explosion", "huge explosion");
+        return new ClientboundAddEntityMotionPacket(p.id(), clamped);
+    }
+
+    /** Netty thread: reads the id only, as the AntiKB modes do. */
+    private static boolean isLocalPlayer(int id) {
+        return mc.player != null && mc.player.getId() == id;
     }
 
     // ---- entities --------------------------------------------------------------------------------------------------
@@ -237,6 +259,15 @@ public class AntiCrash extends Module {
             if (clamped != motion.movement()) {
                 this.clamped("absurd entity velocity", "absurd entity velocity");
                 return new ClientboundSetEntityMotionPacket(motion.id(), clamped);
+            }
+        } else if (packet instanceof ClientboundAddEntityMotionPacket impulse && !isLocalPlayer(impulse.id())) {
+            if (!finite(impulse.impulse())) {
+                return this.blocked("invalid entity velocity");
+            }
+            Vec3 clamped = this.clampVelocity(impulse.impulse());
+            if (clamped != impulse.impulse()) {
+                this.clamped("absurd entity velocity", "absurd entity velocity");
+                return new ClientboundAddEntityMotionPacket(impulse.id(), clamped);
             }
         } else if (packet instanceof ClientboundAddEntityPacket add) {
             if (!inWorld(add.getX(), add.getY(), add.getZ()) || !finite(add.getMovement())

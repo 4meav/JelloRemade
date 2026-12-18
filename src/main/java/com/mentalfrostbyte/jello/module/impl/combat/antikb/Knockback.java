@@ -1,7 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.combat.antikb;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.world.phys.Vec3;
 
@@ -25,16 +25,19 @@ final class Knockback {
         return new ClientboundSetEntityMotionPacket(packet.id(), new Vec3(motion.x * horizontal, motion.y * vertical, motion.z * horizontal));
     }
 
-    /** Scales only the knockback the explosion gives the local player; the explosion itself is kept. */
-    static ClientboundExplodePacket scale(ClientboundExplodePacket packet, double horizontal, double vertical) {
-        return new ClientboundExplodePacket(
-                packet.center(),
-                packet.radius(),
-                packet.blockCount(),
-                packet.playerKnockback().map(kb -> new Vec3(kb.x * horizontal, kb.y * vertical, kb.z * horizontal)),
-                packet.explosionParticle(),
-                packet.explosionSound(),
-                packet.blockParticles(),
-                packet.playSound());
+    /**
+     * True for explosion knockback aimed at the local player. 26.4 moved the knockback out of the explode packet into
+     * this one (the explosion's sound and particles still come in {@code ClientboundExplodePacket}); the server also
+     * sends it for a vehicle the player controls, with the vehicle's id, which this leaves alone, as 26.3 had no
+     * client-side vehicle knockback. Safe on the Netty thread (reads the id only).
+     */
+    static boolean isSelf(ClientboundAddEntityMotionPacket packet) {
+        return mc.player != null && packet.id() == mc.player.getId();
+    }
+
+    /** Scales the explosion knockback the local player gets. */
+    static ClientboundAddEntityMotionPacket scale(ClientboundAddEntityMotionPacket packet, double horizontal, double vertical) {
+        Vec3 impulse = packet.impulse();
+        return new ClientboundAddEntityMotionPacket(packet.id(), new Vec3(impulse.x * horizontal, impulse.y * vertical, impulse.z * horizontal));
     }
 }

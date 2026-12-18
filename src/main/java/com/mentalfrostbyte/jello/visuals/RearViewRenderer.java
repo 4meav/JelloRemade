@@ -33,7 +33,8 @@ import org.slf4j.Logger;
  * {@code GameRenderer.mainRenderTarget()} answers with it.
  * <p>
  * Everything the pass writes that the main frame also wrote this frame is its own: projection matrix buffer, fog
- * renderer (its uniform ring rotates per frame) and sky renderer (which draws into the target it was built with). The
+ * renderer (its uniform ring rotates per frame) and sky renderer (26.3's drew into the target it was built with; 26.4.1's
+ * draws into the pass it is given, but its buffers are kept apart from the main frame's all the same). The
  * level render state is shared, but the main frame has finished with it when the pass runs.
  */
 public final class RearViewRenderer {
@@ -143,7 +144,7 @@ public final class RearViewRenderer {
         }
 
         if (sky == null) {
-            sky = new SkyRenderer(mc.getTextureManager(), mc.getAtlasManager(), out);
+            sky = new SkyRenderer(mc.getTextureManager(), mc.getAtlasManager());
         }
 
         DeltaTracker deltaTracker = mc.getDeltaTracker();
@@ -170,9 +171,10 @@ public final class RearViewRenderer {
         LevelRenderState levelState = gameRenderer.gameRenderState().levelRenderState;
         CameraRenderState cameraState = levelState.cameraRenderState;
         CAMERA.extractRenderState(cameraState, deltaTracker);
-        cameraState.fogType = CAMERA.getFluidInCamera();
+        cameraState.fogType = CAMERA.getFogType();
+        boolean bossFog = mc.gui.hud.getBossOverlay().shouldCreateWorldFog();
         cameraState.fogData = fog.setupFog(CAMERA, mc.options.getEffectiveRenderDistance(), deltaTracker,
-                gameRenderer.bossOverlayWorldDarkening(worldPartialTicks), mc.level);
+                gameRenderer.bossOverlayWorldDarkening(worldPartialTicks), mc.level, bossFog);
 
         LevelRenderer levelRenderer = mc.levelRenderer;
         LevelRendererAccessor skyAccess = (LevelRendererAccessor) levelRenderer;
@@ -185,7 +187,7 @@ public final class RearViewRenderer {
             if (levelState.shouldResetSkyRenderer) {
                 // A reload asked for new sky renderers between the main extraction and this one: renew both.
                 RearViewRenderer.sky.close();
-                RearViewRenderer.sky = new SkyRenderer(mc.getTextureManager(), mc.getAtlasManager(), out);
+                RearViewRenderer.sky = new SkyRenderer(mc.getTextureManager(), mc.getAtlasManager());
                 skyAccess.sigma$setSkyRenderer(RearViewRenderer.sky);
                 levelState.shouldResetSkyRenderer = false;
                 mainSkyStale = true;
@@ -194,9 +196,9 @@ public final class RearViewRenderer {
             RenderSystem.setProjectionMatrix(projection.getBuffer(cameraState.projectionMatrix), ProjectionType.PERSPECTIVE);
             fog.updateBuffer(cameraState.fogData);
             GpuBufferSlice terrainFog = fog.getBuffer(FogRenderer.FogMode.WORLD);
-            boolean bossFog = mc.gui.hud.getBossOverlay().shouldCreateWorldFog();
-            // No block outline, no consistent depth (no post effects on the rear view).
-            levelRenderer.render(resources, false, cameraState, terrainFog, cameraState.fogData.color, !bossFog, false);
+            // No block outline, no consistent depth (no post effects on the rear view). 26.4.1 takes the fog colour and
+            // whether to draw the sky (boss fog) from cameraState.fogData.
+            levelRenderer.render(resources, false, cameraState, terrainFog, false);
         } finally {
             redirect = null;
             if (mainSkyStale && mainSky != null) {

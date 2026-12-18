@@ -307,10 +307,8 @@ public class TextField extends AnimatedIconPanel {
    }
 
    public boolean isModifierKeyPressed() {
-      long handle = Minecraft.getInstance().getWindow().handle();
-      return InputMappings.isKeyDown(handle, GLFW.GLFW_KEY_LEFT_CONTROL)
-         || InputMappings.isKeyDown(handle, GLFW.GLFW_KEY_RIGHT_CONTROL)
-         || InputMappings.isKeyDown(handle, GLFW.GLFW_KEY_LEFT_SUPER);
+      // Command on a Mac, Ctrl elsewhere
+      return com.mentalfrostbyte.jello.util.client.Shortcuts.down();
    }
 
    @Override

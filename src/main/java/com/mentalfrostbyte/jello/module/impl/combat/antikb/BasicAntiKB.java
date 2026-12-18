@@ -5,7 +5,7 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
-import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -34,7 +34,8 @@ public class BasicAntiKB extends Module {
             } else {
                 event.setPacket(Knockback.scale(packet, horizontal, vertical));
             }
-        } else if (event.getPacket() instanceof ClientboundExplodePacket packet && this.getBooleanValueFromSettingName("Explosions")) {
+        } else if (event.getPacket() instanceof ClientboundAddEntityMotionPacket packet && Knockback.isSelf(packet)
+                && this.getBooleanValueFromSettingName("Explosions")) {
             event.setPacket(Knockback.scale(packet, horizontal, vertical));
         }
     }

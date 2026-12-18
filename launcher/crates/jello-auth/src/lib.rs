@@ -32,8 +32,8 @@ pub use config::{
     AuthConfig, CLIENT_ID_ENV, DEFAULT_CLIENT_ID, Endpoints, MSA_SCOPE, PLACEHOLDER_CLIENT_ID,
 };
 pub use error::{AuthError, Result};
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 pub use secrets::KeyringSecretStore;
-pub use filestore::{FileSecretStore, SECRETS_FILE, migrate_secrets};
+pub use filestore::{FileSecretStore, KEY_FILE, KEY_ITEM, KeyPlace, SECRETS_FILE, migrate_secrets};
 pub use secrets::{MemorySecretStore, SecretStore};
 pub use types::{Account, AccountKind, DeviceCode, Session};

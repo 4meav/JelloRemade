@@ -82,7 +82,7 @@ abstract class ContainerSearchScreenMixin extends Screen {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void sigmaSearch$keys(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         SearchBar bar = this.sigmaSearch$bar;
-        if (bar == null || !bar.visible) {
+        if (bar == null || !bar.isVisible()) {
             return;
         }
 
@@ -116,7 +116,7 @@ abstract class ContainerSearchScreenMixin extends Screen {
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void sigmaSearch$click(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         SearchBar bar = this.sigmaSearch$bar;
-        if (bar == null || !bar.visible) {
+        if (bar == null || !bar.isVisible()) {
             return;
         }
 
@@ -150,7 +150,7 @@ abstract class ContainerSearchScreenMixin extends Screen {
     }
 
     @Inject(method = "extractSlots", at = @At("TAIL"))
-    private void sigmaSearch$slots(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+    private void sigmaSearch$slots(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         SearchBar bar = this.sigmaSearch$bar;
         if (bar == null) {
             return;
@@ -158,8 +158,8 @@ abstract class ContainerSearchScreenMixin extends Screen {
         // Follows the screen (the recipe book moves it after init) and the module's state.
         bar.setX(this.leftPos);
         bar.setY(this.topPos - SearchBar.HEIGHT - sigmaSearch$GAP);
-        bar.visible = sigmaSearch$wanted();
-        if (!bar.visible) {
+        bar.setVisible(sigmaSearch$wanted());
+        if (!bar.isVisible()) {
             bar.menuOpen = false;
             return;
         }
@@ -167,6 +167,9 @@ abstract class ContainerSearchScreenMixin extends Screen {
         String query = SearchText.normalize(bar.getValue());
         if (!query.isEmpty()) {
             graphics.nextStratum();
+            // 26.4.1 draws the slots outside the panel's translation; the marks use panel coordinates.
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(this.leftPos, this.topPos);
             for (Slot slot : this.menu.slots) {
                 if (!slot.isActive()) {
                     continue;
@@ -192,9 +195,10 @@ abstract class ContainerSearchScreenMixin extends Screen {
                     graphics.fill(x + 15, y, x + 16, y + 4, 0xFF000000 | accent);
                 }
             }
+            graphics.pose().popMatrix();
         }
 
-        bar.menuHover = bar.menuRowAt(mouseX, mouseY);
+        bar.menuHover = bar.menuRowAt(graphics.mouseX(), graphics.mouseY());
         if (bar.menuOpen) {
             graphics.nextStratum();
             bar.drawMenu(graphics, !query.isEmpty());

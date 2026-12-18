@@ -6,7 +6,7 @@ import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
-import com.mentalfrostbyte.jello.module.impl.gui.jello.panel.GraphsHud;
+import com.mentalfrostbyte.jello.module.impl.gui.jello.panel.HoleHud;
 import com.mentalfrostbyte.jello.module.impl.gui.jello.panel.KillFeed;
 import com.mentalfrostbyte.jello.util.client.ClientMode;
 import net.minecraft.SharedConstants;
@@ -55,7 +55,7 @@ class ModeSwitchTest {
         Set<String> jello = hudIds();
         Set<String> jelloOnly = new LinkedHashSet<>(jello);
         jelloOnly.removeAll(legit);
-        for (String id : List.of("jello.killfeed", "jello.killstats", "jello.graphs")) {
+        for (String id : List.of("jello.killfeed", "jello.killstats", "jello.hole")) {
             assertTrue(jelloOnly.contains(id), id + " is a Jello-only element");
         }
 
@@ -88,9 +88,9 @@ class ModeSwitchTest {
         ModuleManager jello = new ModuleManager();
         jello.register(ClientMode.JELLO);
         KillFeed killFeed = jello.getModuleByClass(KillFeed.class);
-        GraphsHud graphs = jello.getModuleByClass(GraphsHud.class);
+        HoleHud hole = jello.getModuleByClass(HoleHud.class); // Graphs came to Jello Legit in beta 5
         killFeed.setState(true);
-        graphs.setState(true);
+        hole.setState(true);
         assertTrue(HudRegistry.get("jello.killstats").isVisible(), "the session card shows while Kill Feed is on");
 
         jello.reset();
@@ -98,11 +98,11 @@ class ModeSwitchTest {
         legit.register(ClientMode.LEGIT);
 
         assertFalse(killFeed.isEnabled());
-        assertFalse(graphs.isEnabled());
+        assertFalse(hole.isEnabled());
         assertNull(legit.getModuleByClass(KillFeed.class));
         assertNull(HudRegistry.get("jello.killstats"));
         assertNull(HudRegistry.get("jello.killfeed"));
-        assertNull(HudRegistry.get("jello.graphs"));
+        assertNull(HudRegistry.get("jello.hole"));
         legit.reset();
     }
 

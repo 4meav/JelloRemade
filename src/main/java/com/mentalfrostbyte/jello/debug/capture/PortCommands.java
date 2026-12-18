@@ -166,6 +166,7 @@ final class PortCommands {
             case "fixture" -> fixture(arg);
             case "esp" -> esp(arg.split("\\s+"));
             case "player" -> NowPlayingSource.install(arg.equals("demo") ? new DemoMusicSource() : null);
+            case "spotify" -> SpotifyCaptures.run(arg); // b5-spotify: the demo Spotify account and its states
             case "gamekey" -> EventBus.call(new EventKeyPress(key(arg), false, null));
             case "cosmetics" -> com.mentalfrostbyte.jello.cosmetics.CosmeticsCapture.run(arg);
             case "pill" -> {

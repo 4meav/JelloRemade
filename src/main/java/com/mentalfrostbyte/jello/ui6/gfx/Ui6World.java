@@ -8,7 +8,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
@@ -26,6 +26,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * The Jello UI 6 world-space canvas: lines, shapes and textured quads in the level, drawn from {@code EventRender3D}.
@@ -565,14 +566,15 @@ public final class Ui6World implements AutoCloseable {
                     }
 
                     pass = batch.intoMask
-                            ? RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sigma UI 6 world mask", mask, Optional.empty())
+                            ? RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sigma UI 6 world mask", RenderPassLayouts.COLOR_ONLY, mask, Optional.empty())
                             : RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Sigma UI 6 world",
+                                    main.hasDepth() ? RenderPassLayouts.COLOR_DEPTH : RenderPassLayouts.COLOR_ONLY,
                                     main.getColorTextureView(), Optional.empty(), main.hasDepth() ? main.getDepthTextureView() : null, OptionalDouble.empty());
                     passOnMask = batch.intoMask;
                     RenderSystem.bindDefaultUniforms(pass);
                 }
 
-                pass.setPipeline(RenderSystem.getCompiledPipeline(batch.pipeline));
+                pass.setPipeline(RenderSystem.getCompiledPipeline(batch.pipeline, pass.activeSubpass()));
                 pass.setVertexBuffer(0, info.vertexBuffer().slice());
                 if (!batch.intoMask) {
                     boolean textured = batch.texture != null;

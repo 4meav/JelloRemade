@@ -8,7 +8,6 @@ import com.mentalfrostbyte.jello.module.impl.render.tweaks.OverlaysTweaks;
 import com.mentalfrostbyte.jello.module.impl.render.tweaks.ScoreboardTweaks;
 import com.mentalfrostbyte.jello.module.impl.render.tweaks.TitlesTweaks;
 import com.mentalfrostbyte.jello.module.impl.render.tweaks.TweakHooks;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
@@ -26,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /**
  * Scoreboard, BossBar, Titles and Overlays (vignette) tweaks. Every hook wraps a vanilla call, so with the modules off
- * the calls go through unchanged. The wraps sit around the {@code Hud} methods NoRender and BossBarStack already
+ * the calls go through unchanged. The wraps sit around the {@code Hud} methods NoRender and BossBar's Stacked style already
  * replace or cancel, so those keep working.
  */
 @Mixin(Hud.class)
@@ -45,48 +44,48 @@ public abstract class HudTweaksMixin {
 
     @WrapOperation(
         method = "extractRenderState",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractBossOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractBossOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
     )
-    private void sigmaTweaks$bossBar(Hud hud, GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
+    private void sigmaTweaks$bossBar(Hud hud, GuiGraphicsExtractor graphics, Operation<Void> original) {
         BossBarTweaks module = TweakHooks.bossBar();
         if (module == null) {
-            original.call(hud, graphics, deltaTracker);
+            original.call(hud, graphics);
             return;
         }
 
         int count = ((BossHealthOverlayAccessor) this.bossOverlay).sigmaTweaks$events().size();
-        module.draw(graphics, count, () -> original.call(hud, graphics, deltaTracker));
+        module.draw(graphics, count, () -> original.call(hud, graphics));
     }
 
     // ---- Titles -----------------------------------------------------------------------------------------------------
 
     @WrapOperation(
         method = "extractRenderState",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractTitle(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractTitle(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
     )
-    private void sigmaTweaks$title(Hud hud, GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
+    private void sigmaTweaks$title(Hud hud, GuiGraphicsExtractor graphics, Operation<Void> original) {
         TitlesTweaks module = TweakHooks.titles();
         if (module == null) {
-            original.call(hud, graphics, deltaTracker);
+            original.call(hud, graphics);
             return;
         }
 
-        module.drawTitle(graphics, () -> original.call(hud, graphics, deltaTracker));
+        module.drawTitle(graphics, () -> original.call(hud, graphics));
     }
 
     @WrapOperation(
         method = "extractRenderState",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractOverlayMessage(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractOverlayMessage(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
     )
-    private void sigmaTweaks$actionBar(Hud hud, GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
+    private void sigmaTweaks$actionBar(Hud hud, GuiGraphicsExtractor graphics, Operation<Void> original) {
         TitlesTweaks module = TweakHooks.titles();
         if (module == null) {
-            original.call(hud, graphics, deltaTracker);
+            original.call(hud, graphics);
             return;
         }
 
         int width = this.overlayMessageString == null || this.overlayMessageTime <= 0 ? 0 : hud.getFont().width(this.overlayMessageString);
-        module.drawActionBar(graphics, width, () -> original.call(hud, graphics, deltaTracker));
+        module.drawActionBar(graphics, width, () -> original.call(hud, graphics));
     }
 
     @ModifyArg(

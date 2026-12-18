@@ -34,13 +34,35 @@ fn ensure_layout_creates_folders() {
 #[test]
 fn mods_folder_follows_sharing() {
     let (_t, paths) = common::temp_paths();
-    let mut p = Profile { id: "pvp".into(), name: "PvP".into(), ..Profile::default() };
+    let mut p = Profile { id: "pvp".into(), name: "PvP".into(), version: "26.3".into(), ..Profile::default() };
     assert_eq!(paths.mods_dir_for(&p), paths.shared_mods_dir());
     assert_eq!(paths.packs_dir_for(&p), paths.shared_packs_dir());
     p.mods = Sharing::Own;
     p.packs = Sharing::Own;
     assert_eq!(paths.mods_dir_for(&p), paths.profile_dir("pvp").join("mods"));
     assert_eq!(paths.packs_dir_for(&p), paths.profile_dir("pvp").join("resourcepacks"));
+}
+
+#[test]
+fn each_minecraft_version_has_its_own_mods_folder() {
+    let (_t, paths) = common::temp_paths();
+    let mut p = Profile { id: "pvp".into(), name: "PvP".into(), version: "26.4.1".into(), ..Profile::default() };
+    // 26.3 keeps shared/mods, so nothing moves when the launcher updates
+    let shared = paths.shared_mods_dir().parent().unwrap().to_path_buf();
+    assert_eq!(paths.mods_dir_for(&p), shared.join("mods-26.4"));
+    p.version = "26.4".into();
+    assert_eq!(paths.mods_dir_for(&p), shared.join("mods-26.4"));
+    p.mods = Sharing::Own;
+    assert_eq!(paths.mods_dir_for(&p), paths.profile_dir("pvp").join("mods-26.4"));
+    p.version = "26.3".into();
+    assert_eq!(paths.mods_dir_for(&p), paths.profile_dir("pvp").join("mods"));
+    // packs are not per version
+    assert_eq!(paths.packs_dir_for(&p), paths.shared_packs_dir());
+    p.version = "26.4.1".into();
+    assert_eq!(paths.packs_dir_for(&p), paths.shared_packs_dir());
+    // a new profile starts on the newest version
+    assert_eq!(Profile::default().version, jello_core::DEFAULT_VERSION);
+    assert_eq!(jello_core::DEFAULT_VERSION, "26.4.1");
 }
 
 #[test]

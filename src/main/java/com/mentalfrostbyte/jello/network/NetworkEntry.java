@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.network;
 
 import com.mentalfrostbyte.jello.cosmetics.CosmeticsClient;
 import com.mentalfrostbyte.jello.cosmetics.EmoteWheel;
+import com.mentalfrostbyte.jello.features.BuiltInFeature;
 import com.mentalfrostbyte.jello.hud.party.PartyHud;
 import com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen;
 import com.mentalfrostbyte.jello.network.ui.OrbitHubScreen;
@@ -21,6 +22,11 @@ import com.mentalfrostbyte.Client;
 /**
  * The one way into Orbit (the client's name for Jello Network): the J key, the HUD, the toasts and the tags all ask
  * {@link #active()} first. J opens the Orbit hub, in a world and in the main menu.
+ * <p>
+ * The player can turn Orbit off in Jello Settings ({@link BuiltInFeature#ORBIT}): then {@link #active()} is false, so
+ * this game signs out of Orbit, J does nothing (it stays bound), and the tags, toasts, party feed, Spotlight entries,
+ * welcome step and the main menu's Orbit button go; the party list leaves the HUD editor. Friends, party and
+ * messages stay on the server, and {@code network.json} and the session file stay.
  */
 public final class NetworkEntry {
     private static final KeyMapping FRIENDS = new KeyMapping("key.sigma.jello_friends", InputConstants.Type.KEYBOARD,
@@ -49,9 +55,12 @@ public final class NetworkEntry {
         return key.getType() == InputConstants.Type.KEYBOARD && key.getValue() == keyCode;
     }
 
-    /** Jello mode, in either style: the style only changes how the Network looks. Nothing is sent before joining. */
+    /**
+     * Jello mode, in either style, with Orbit on: the style only changes how the Network looks. Nothing is sent before
+     * joining.
+     */
     public static boolean active() {
-        return CosmeticsClient.active();
+        return CosmeticsClient.active() && BuiltInFeature.ORBIT.isEnabled();
     }
 
     public static void init() {
@@ -59,6 +68,7 @@ public final class NetworkEntry {
         NetworkCosmetics.install();
         NetworkOverlay.register();
         PartyHud.register();
+        BuiltInFeature.ORBIT.addListener(PartyHud::setAvailable);
         NetworkPartyFeed.install();
         if (Boolean.getBoolean("jello.network.mock")) {
             NetworkMock.install();

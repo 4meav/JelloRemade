@@ -38,12 +38,15 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.music.spotify.client.SpotifyHub;
 
 /**
  * The Jello ClickGUI's music player panel: the playlist tabs, the song grid or search, the controls and the
@@ -97,6 +100,11 @@ public class MusicPlayer extends AnimatedIconPanel {
     private final LoadingIndicator loadingRing;
     /** The songs last handed to {@link MusicManager#prefetchStreams}, so it is called only when the view changes. */
     private List<String> prefetched = List.of();
+    /** b5-spotify: Spotify's side of the panel and the "Jello Music / Spotify" switch (boards 11, 12). */
+    private final SpotifyLibraryView spotifyView;
+    private final SpotifyLibraryView.SourceSwitch sourceSwitch;
+    /** Jello Music's parts hidden while Spotify's side shows, shown again when it goes. */
+    private final Set<CustomGuiScreen> hiddenForSpotify = new HashSet<>();
 
     public MusicPlayer(ClickGuiScreen parent, String var2) {
         super(parent, var2, 875, 55, 800, 600, false);
@@ -125,6 +133,10 @@ public class MusicPlayer extends AnimatedIconPanel {
                         this, "musiccontrols", this.width, this.getHeightA() - this.field20848, this.getWidthA() - this.width, this.field20848
                 )
         );
+        this.addToList(this.spotifyView = new SpotifyLibraryView(this));
+        this.addToList(this.sourceSwitch = new SpotifyLibraryView.SourceSwitch(this));
+        this.spotifyView.setSelfVisible(false);
+        this.sourceSwitch.setSelfVisible(false);
         this.addToList(this.field20865 = new CustomGuiScreen(this, "reShowView", 0, 0, 1, this.getHeightA()));
         SpectrumButton var5;
         this.addToList(var5 = new SpectrumButton(this, "spectrumButton", 15, this.heightA - 140, 40, 40, this.musicManager.isSpectrum()));
@@ -255,6 +267,7 @@ public class MusicPlayer extends AnimatedIconPanel {
             task.run();
         }
 
+        this.showSpotify(SpotifyLibraryView.showing());
         super.updatePanelDimensions(newHeight, newWidth);
         if (this.parent != null) {
             if (!this.method13216()) {
@@ -329,8 +342,39 @@ public class MusicPlayer extends AnimatedIconPanel {
         }
     }
 
+    /**
+     * Swaps the panel between Jello Music and Spotify: Spotify's side hides Jello Music's tabs, songs, search, controls
+     * and spectrum toggle (no mixed lists), and the switch shows on both sides while Spotify is on.
+     */
+    private void showSpotify(boolean spotify) {
+        boolean allowed = SpotifyHub.allowed();
+        this.sourceSwitch.setSelfVisible(allowed);
+        if (spotify) {
+            for (CustomGuiScreen child : this.getChildren()) {
+                if (child != this.spotifyView && child != this.sourceSwitch && child != this.field20865 && child.isSelfVisible()) {
+                    child.setSelfVisible(false);
+                    this.hiddenForSpotify.add(child);
+                }
+            }
+        } else if (!this.hiddenForSpotify.isEmpty()) {
+            for (CustomGuiScreen child : this.hiddenForSpotify) {
+                child.setSelfVisible(true);
+            }
+            this.hiddenForSpotify.clear();
+        }
+        this.spotifyView.setSelfVisible(spotify);
+        // the playlist tabs start under the switch while it shows
+        int tabsTop = this.field20847 + 14 + (allowed ? 46 : 0);
+        if (this.musicTabs.getYA() != tabsTop) {
+            this.musicTabs.setYA(tabsTop);
+            this.musicTabs.setHeightA(this.getHeightA() - 64 - this.field20848 - (allowed ? 46 : 0));
+        }
+    }
+
     @Override
     public void draw(float partialTicks) {
+        boolean spotify = SpotifyLibraryView.showing();
+        this.showSpotify(spotify);
         super.method13224();
         super.method13225();
         this.field20865.setWidthA(this.getXA() + this.getWidthA() <= this.parent.getWidthA() ? 0 : 41);
@@ -350,12 +394,16 @@ public class MusicPlayer extends AnimatedIconPanel {
             this.pause.setSelfVisible(false);
         }
 
-        this.prefetchVisibleSongs();
+        if (!spotify) {
+            this.prefetchVisibleSongs();
+        }
 
         this.drawColumns(partialTicks);
-        this.method13193(partialTicks);
-        this.method13194(partialTicks);
-        this.method13192(partialTicks);
+        if (!spotify) {
+            this.method13193(partialTicks);
+            this.method13194(partialTicks);
+            this.method13192(partialTicks);
+        }
         float var4 = 55;
         GuiUx.text(
                 ResourceRegistry.JelloLightFont40,
@@ -376,7 +424,7 @@ public class MusicPlayer extends AnimatedIconPanel {
             GuiUx.shadow(this.getXA(), this.getYA(), this.getWidthA(), this.getHeightA(), 14.0F, partialTicks);
         }
         super.draw(partialTicks);
-        if (this.field20852 != null) {
+        if (this.field20852 != null && !spotify) {
             this.method13196(partialTicks);
         }
     }

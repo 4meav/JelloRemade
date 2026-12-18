@@ -105,7 +105,7 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
             pose.rootZ = 2.45F + (armour ? 1.0F : 0.0F) + (cape ? 1.1F : 0.0F);
             if (cape) {
                 float capeAngle = (6.0F + state.capeLean / 2.0F + state.capeFlap) * Mth.DEG_TO_RAD;
-                pose.lift = Mth.clamp(capeAngle - 0.1F, 0.0F, 0.6F) * (1.0F - pose.spread);
+                pose.lift = CosmeticAtlas.clamp(capeAngle - 0.1F, 0.0F, 0.6F) * (1.0F - pose.spread);
             }
             poseStack.pushPose();
             model.root().translateAndRotate(poseStack);

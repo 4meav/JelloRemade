@@ -6,16 +6,13 @@ import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
-import com.mentalfrostbyte.jello.module.data.ModuleCategory;
-import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
-import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
-import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.mixin.combat.HudTitleAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * Server titles and subtitles in thin, widely tracked Jello type with a soft glow, fading in and out slowly, instead
@@ -24,23 +21,28 @@ import java.util.List;
  * <p>Opt-in and Legit-safe. While it is on, {@code mixin.combat.HudRestyleMixin} skips vanilla's title (the action
  * bar stays vanilla); off, vanilla is untouched. It is a movable HUD element: "Position" picks the place until it is
  * moved in the HUD editor, and the editor's place wins from then on.
+ * <p>Beta 5: the Jello style of the Titles module ({@code render.tweaks.TitlesTweaks}), which owns the settings
+ * ({@value #SIZE}, {@value #POSITION}, {@value #KEEP_COLORS}); it was the "Titles Restyle" module before, whose "Size"
+ * is now the shared "Title scale".
  */
-public class TitlesRestyle extends Module {
-    static final String SIZE = "Size";
-    static final String POSITION = "Position";
-    static final String KEEP_COLORS = "Keep server colours";
+public final class TitlesRestyle {
+    public static final String SIZE = "Title scale";
+    public static final String POSITION = "Position";
+    public static final String KEEP_COLORS = "Keep server colours";
 
-    public TitlesRestyle() {
-        super(ModuleCategory.GUI, "Titles Restyle", "Draws server titles in thin Jello type with a slow fade");
-        this.registerSetting(new NumberSetting<Float>(SIZE, "Size of the title", 1.0F, 0.5F, 1.5F, 0.05F));
-        this.registerSetting(new ModeSetting(POSITION, "Where the title sits until you move it in the HUD editor", 0, "Centre", "High", "Low"));
-        this.registerSetting(new BooleanSetting(KEEP_COLORS, "Keeps the server's text colours", true));
+    private final Module module;
+    private final BooleanSupplier on;
+
+    /** Registers the title element; {@code on} says when {@code module} (on) draws in this style. Call from its constructor. */
+    public TitlesRestyle(Module module, BooleanSupplier on) {
+        this.module = module;
+        this.on = on;
         HudRegistry.register(new Title(this));
     }
 
     /** True while the restyle replaces vanilla's title. */
-    boolean replacesVanilla() {
-        return InfoStyle.live(this);
+    public boolean replacesVanilla() {
+        return InfoStyle.live(this.module) && this.on.getAsBoolean();
     }
 
     /** The title, a movable HUD element. */
@@ -82,7 +84,7 @@ public class TitlesRestyle extends Module {
         @Override
         public int defaultOffsetY() {
             int height = HudState.height();
-            return switch (this.module.getStringSettingValueByName(POSITION)) {
+            return switch (this.module.module.getStringSettingValueByName(POSITION)) {
                 case "High" -> -height / 4;
                 case "Low" -> height / 6;
                 default -> -height / 9;
@@ -95,7 +97,7 @@ public class TitlesRestyle extends Module {
         }
 
         private float textScale() {
-            return InfoStyle.scale() * this.module.getNumberValueBySettingName(SIZE);
+            return InfoStyle.scale() * this.module.module.getNumberValueBySettingName(SIZE);
         }
 
         private static float tracking(HudUx.Font font) {
@@ -202,7 +204,7 @@ public class TitlesRestyle extends Module {
         }
 
         private void draw(List<InfoStyle.Run> title, List<InfoStyle.Run> subtitle, float w, float rise, float a) {
-            boolean keep = this.module.getBooleanValueFromSettingName(KEEP_COLORS);
+            boolean keep = this.module.module.getBooleanValueFromSettingName(KEEP_COLORS);
             HudUx.Font big = HudUx.LIGHT50;
             float y = MARGIN + rise;
             float tw = trackedWidth(big, title);

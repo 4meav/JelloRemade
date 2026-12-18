@@ -27,6 +27,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * The proof HUD element on UI 6: Jello's watermark and the coordinates line, as {@code Watermark} and the {@code Coords} module
@@ -102,7 +103,7 @@ public final class Ui6Hud {
     public static void register() {
         if (!registered) {
             registered = true;
-            HudElementRegistry.addLast(ID, Ui6Hud::extract);
+            HudCompat.addLast(ID, Ui6Hud::extract);
         }
     }
 

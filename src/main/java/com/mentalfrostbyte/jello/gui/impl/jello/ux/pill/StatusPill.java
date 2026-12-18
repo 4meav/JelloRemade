@@ -12,12 +12,14 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.NowPlayingSource;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.SpotifySource;
 import com.mentalfrostbyte.jello.hud.HudLayoutStore;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.music.spotify.client.SpotifyMarks;
 import com.mentalfrostbyte.jello.pathing.PathListener;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingService;
@@ -264,7 +266,7 @@ public final class StatusPill implements SigmaHudElement {
         } else if (chain.isRunning()) {
             next = Kind.CHAIN;
             nextKey = "chain:" + chain.key();
-        } else if (NowPlayingSource.get().isPlaying()) {
+        } else if (NowPlayingSource.get().showInPill()) {
             next = Kind.MUSIC;
             nextKey = "music";
         } else if (editorOpen()) {
@@ -619,23 +621,37 @@ public final class StatusPill implements SigmaHudElement {
         NowPlayingSource src = NowPlayingSource.get();
         float cy = h / 2.0F;
         float art = h - 14;
-        Texture texture = preview ? null : src.artwork();
+        // Spotify: art still, 4 px corners, nothing over it; the Spotify icon instead of the bars
+        SpotifySource spotify = !preview && src instanceof SpotifySource s ? s : null;
+        Texture texture = preview ? null : spotify != null ? spotify.smallArtwork() : src.artwork();
         if (texture != null) {
-            HudLook.image(c, texture, x + 9, 7, art, art, 0.0F, alpha(UxRender.WHITE, a));
+            HudLook.image(c, texture, x + 9, 7, art, art, spotify != null ? 4.0F : 0.0F, alpha(UxRender.WHITE, a));
+        } else if (spotify != null) {
+            c.roundRect(x + 9, 7, art, art, 4, alpha(UxRender.WHITE, 0.12F * a));
         } else {
             c.roundRect(x + 9, 7, art, art, 8, alpha(UxRender.ACCENT, 0.3F * a));
             UxIcons.MUSIC.draw(c, x + 9 + art / 2, cy, art * 0.55F, alpha(UxRender.WHITE, a));
         }
         float tx = x + 9 + art + 10;
-        float barsW = BARS * 5;
+        float barsW = spotify != null ? 22 : BARS * 5;
         int maxW = (int) (w - (tx - x) - barsW - 26);
         String title = preview ? "Status pill" : src.title();
         String artist = preview ? "Paths, music and events show here" : src.artist();
+        if (spotify != null) {
+            spotify.seen();
+            String[] lines = spotify.pillLines();
+            title = lines[0];
+            artist = lines[1];
+        }
         if (artist.isEmpty()) {
             fit(c, 14, tx, cy - 9, title, maxW, alpha(UxRender.WHITE, a));
         } else {
             fit(c, 14, tx, cy - 16, title, maxW, alpha(UxRender.WHITE, a));
             fit(c, 12, tx, cy + 1, artist, maxW, alpha(UxRender.WHITE, 0.55F * a));
+        }
+        if (spotify != null) {
+            SpotifyMarks.drawIcon(c, x + w - 18 - 11, cy, 22, (spotify.stale() ? 0.5F : 1.0F) * a);
+            return;
         }
         boolean live = !preview && src.spectrum(this.bands);
         long t = SigmaClock.millis();
