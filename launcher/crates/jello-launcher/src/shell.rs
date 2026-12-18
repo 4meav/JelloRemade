@@ -50,7 +50,8 @@ pub fn wallpaper(ui: &mut Ui, a: &Assets, wall: Wall) {
 
 pub struct SidebarProfile {
     pub name: String,
-    pub mode: &'static str,
+    /// On the right: the client, or with profiles on different Minecraft versions, the version (board V8).
+    pub mode: String,
     pub dot: u32,
     pub selected: bool,
 }
@@ -165,7 +166,9 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts, mut head: impl FnMut(&m
                 ui.rect(r, &BoxStyle::solid(Color::white(0.07 * h)).radius(11.0));
             }
             ui.rect(Rect::new(r.x + 12.0, r.y + 12.5, 9.0, 9.0), &BoxStyle::solid(Color::hex(p.dot)).radius(4.5));
-            ui.text(Rect::new(r.x + 32.0, r.y, w - 60.0 - 28.0, r.h), &p.name, &TextStyle::new(14.0, WHITE).ellipsis());
+            // the name gives way to a longer label ("Legit 26.4.1")
+            let label_w = ui.measure(&p.mode, &TextStyle::new(12.0, WHITE)).ceil();
+            ui.text(Rect::new(r.x + 32.0, r.y, (w - 60.0 - 28.0).min(w - 52.0 - label_w), r.h), &p.name, &TextStyle::new(14.0, WHITE).ellipsis());
             if resp.hovered {
                 // the mode label gives way to a pencil that opens the profile editor
                 let b = Rect::new(r.right() - 12.0 - 24.0, r.y + 5.0, 24.0, 24.0);
@@ -179,7 +182,7 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts, mut head: impl FnMut(&m
                     continue;
                 }
             } else {
-                ui.text(Rect::new(r.x, r.y, w - 12.0, r.h), p.mode, &TextStyle::new(12.0, Color::white(0.62)).align(Align::Right));
+                ui.text(Rect::new(r.x, r.y, w - 12.0, r.h), &p.mode, &TextStyle::new(12.0, Color::white(0.62)).align(Align::Right));
             }
             if resp.clicked {
                 clicked.profile = Some(i);

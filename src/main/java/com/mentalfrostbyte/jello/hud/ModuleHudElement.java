@@ -3,6 +3,8 @@ package com.mentalfrostbyte.jello.hud;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.module.Module;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * Registry entry for a ported 1.16 HUD module (Coords, TabGUI, KeyStrokes, ...). M6-internal (not part of C8).
  * <p>
@@ -18,6 +20,8 @@ public final class ModuleHudElement implements SigmaHudElement {
     private final Module module;
     private final String id;
     private final String displayName;
+    /** Also needed for the element to show: false while the module draws in a style with its own element. */
+    private final BooleanSupplier visible;
     private int defaultX;
     private int defaultY;
     private int width;
@@ -27,9 +31,18 @@ public final class ModuleHudElement implements SigmaHudElement {
     private boolean stacked;
 
     public ModuleHudElement(Module module, String id) {
+        this(module, id, () -> true);
+    }
+
+    /**
+     * For a module with another style that draws its own element (beta 5: Scoreboard's Jello style): the editor lists
+     * this element only while {@code visible} is true.
+     */
+    public ModuleHudElement(Module module, String id, BooleanSupplier visible) {
         this.module = module;
         this.id = id;
         this.displayName = module.getName();
+        this.visible = visible;
     }
 
     /**
@@ -213,7 +226,7 @@ public final class ModuleHudElement implements SigmaHudElement {
 
     @Override
     public boolean isVisible() {
-        return this.module.isEnabled();
+        return this.module.isEnabled() && this.visible.getAsBoolean();
     }
 
     /** Drawn by the module itself from {@code EventRender2DOffset}. */

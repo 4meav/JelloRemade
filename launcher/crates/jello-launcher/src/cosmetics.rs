@@ -80,7 +80,7 @@ pub static ITEMS: [Item; 24] = [
     it("night_sky", "Night Sky", Category::Capes, 0x22264A, 0x5B4BB3, 0xFFF4C8),
     it("snow", "Snow", Category::Capes, 0xFFFFFF, 0xCFD8E3, 0x8FB8E8),
     it("ember", "Ember", Category::Capes, 0xFFCF5A, 0xE0492B, 0xFFF1B8),
-    it("feather", "Feather", Category::Wings, 0xF7F8FB, 0xC9D2DE, 0xE6EBF2),
+    it("feather", "Feather", Category::Wings, 0xFBFCFE, 0xD9E0EA, 0xE9EEF4),
     it("dragon", "Dragon", Category::Wings, 0x5B4BB3, 0x22264A, 0x2A2540),
     it("butterfly", "Butterfly", Category::Wings, 0xFF9A5A, 0x3D99F6, 0x26262B),
     it("frost", "Frost", Category::Wings, 0xCFEFFF, 0x6FB7FF, 0xFFFFFF),

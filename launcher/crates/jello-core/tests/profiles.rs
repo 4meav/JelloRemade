@@ -112,7 +112,7 @@ fn duplicate_copies_options_and_own_folders_only() {
         })
         .unwrap();
     store.set_builtin_mod("pvp", "sodium", false).unwrap();
-    common::write_jar(&paths.profile_dir("pvp").join("mods").join("a.jar"), None);
+    common::write_jar(&paths.mods_dir_for(store.get("pvp").unwrap()).join("a.jar"), None);
     std::fs::write(paths.profile_dir("pvp").join("options.txt"), "fov:90").unwrap();
     std::fs::create_dir_all(paths.profile_dir("pvp").join("saves").join("w")).unwrap();
 
@@ -122,7 +122,7 @@ fn duplicate_copies_options_and_own_folders_only() {
     assert_eq!(copy.client, Client::JelloLegit);
     assert_eq!(copy.memory_mb, Some(4096));
     assert!(!copy.builtin_enabled("sodium"));
-    assert!(paths.profile_dir("pvp-copy").join("mods").join("a.jar").is_file());
+    assert!(paths.mods_dir_for(&copy).join("a.jar").is_file());
     assert_eq!(std::fs::read_to_string(paths.profile_dir("pvp-copy").join("options.txt")).unwrap(), "fov:90");
     assert!(!paths.profile_dir("pvp-copy").join("saves").exists());
     // Placed right after the original.
@@ -241,4 +241,70 @@ fn palette_and_memory_constants_match_the_mock() {
     assert_eq!((MEMORY_MIN_MB, MEMORY_MAX_MB), (2048, 16384));
     assert_eq!((MEMORY_SUGGEST_MIN_MB, MEMORY_SUGGEST_MAX_MB), (4096, 8192));
     assert_eq!(Client::JelloLegit.label(), "Jello Legit");
+}
+
+#[test]
+fn no_addons_and_the_graphics_choice_are_kept_and_older_files_still_read() {
+    let (_t, paths) = common::temp_paths();
+    paths.ensure_layout().unwrap();
+    let file = serde_json::json!({
+        "selected": "plain",
+        "profiles": [
+            { "id": "plain", "name": "Plain", "client": "no_addons", "graphics": "opengl" },
+            { "id": "fast", "name": "Fast", "client": "jello_legit", "graphics": "vulkan" },
+            { "id": "old", "name": "Old", "client": "jello" },
+            { "id": "future", "name": "Future", "client": "something_new", "graphics": "metal" }
+        ]
+    });
+    std::fs::write(paths.profiles_file(), file.to_string()).unwrap();
+    let mut store = ProfileStore::open(&paths).unwrap();
+    let got = |s: &ProfileStore, id: &str| {
+        let p = s.get(id).unwrap();
+        (p.client, p.graphics)
+    };
+    assert_eq!(got(&store, "plain"), (Client::NoAddons, Some(Graphics::OpenGl)));
+    assert_eq!(got(&store, "fast"), (Client::JelloLegit, Some(Graphics::Vulkan)));
+    // a file from before has no graphics choice: Jello Settings decides
+    assert_eq!(got(&store, "old"), (Client::Jello, None));
+    // a value this launcher doesn't know falls back, the rest of the profile stays
+    assert_eq!(got(&store, "future"), (Client::Jello, None));
+    assert_eq!(store.get("future").unwrap().name, "Future");
+
+    store.update("old", |p| p.graphics = Some(Graphics::OpenGl)).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(paths.profiles_file()).unwrap()).unwrap();
+    let ps = saved["profiles"].as_array().unwrap();
+    assert_eq!(ps[0]["client"], "no_addons");
+    assert_eq!(ps[0]["graphics"], "opengl");
+    assert_eq!(ps[1]["graphics"], "vulkan");
+    assert_eq!(ps[2]["graphics"], "opengl");
+
+    let again = ProfileStore::open(&paths).unwrap();
+    assert_eq!(got(&again, "plain"), (Client::NoAddons, Some(Graphics::OpenGl)));
+    assert_eq!(got(&again, "old"), (Client::Jello, Some(Graphics::OpenGl)));
+    // a copy for another version keeps both
+    let copy = again.version_copy("plain", "26.3").unwrap();
+    assert_eq!((copy.client, copy.graphics), (Client::NoAddons, Some(Graphics::OpenGl)));
+
+    assert_eq!(Client::ALL.map(Client::mode), ["jello", "legit", "noaddons"]);
+    assert_eq!(Client::ALL.map(Client::label), ["Jello", "Jello Legit", "No Addons"]);
+    assert_eq!([Graphics::Vulkan, Graphics::OpenGl].map(Graphics::arg), ["vulkan", "opengl"]);
+}
+
+#[test]
+fn a_party_profile_is_fresh_on_the_party_version_and_named_like_a_copy() {
+    let (_t, paths) = common::temp_paths();
+    let mut store = ProfileStore::open(&paths).unwrap();
+    store.update("default", |p| p.version = "26.3".into()).unwrap();
+    std::fs::create_dir_all(paths.profile_dir("default").join("saves").join("Home")).unwrap();
+    let made = store.create_for_version("Default", "26.4.1", Client::JelloLegit).unwrap().clone();
+    assert_eq!((made.name.as_str(), made.version.as_str(), made.client), ("Default 26.4.1", "26.4.1", Client::JelloLegit));
+    assert!(!paths.profile_dir(&made.id).join("saves").exists(), "fresh: no worlds come along");
+    assert_eq!(store.list().last().unwrap().id, made.id);
+    assert_eq!(store.get("default").unwrap().version, "26.3", "the others stay as they are");
+    // a second one gets its own name, and only versions Jello plays are made
+    assert_eq!(store.create_for_version("Default", "26.4.1", Client::Jello).unwrap().name, "Default 26.4.1 2");
+    assert!(store.create_for_version("Default", "1.8.9", Client::Jello).is_err());
+    assert!(store.create_for_version("   ", "26.4.1", Client::Jello).is_ok(), "a blank name still makes one");
+    let again = ProfileStore::open(&paths).unwrap();
+    assert_eq!(again.get(&made.id).unwrap().client, Client::JelloLegit);
 }

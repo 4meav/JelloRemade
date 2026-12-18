@@ -2,17 +2,25 @@ package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
+import com.mentalfrostbyte.jello.ai.api.FlightEstimate;
+import com.mentalfrostbyte.jello.ai.api.FlightView;
 import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.ModuleManager;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
+
+import java.lang.ref.WeakReference;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * {@link ElytraFlight} for Jello AI's "Fly there": Elytra Autopilot behind the facade. The module is looked up on each
@@ -68,6 +76,50 @@ final class AutopilotFlight implements ElytraFlight {
     public boolean flying() {
         ElytraAutopilot autopilot = module();
         return autopilot != null && autopilot.flying();
+    }
+
+    /** One estimate per place, kept this long (the Go to list asks every frame for every row). */
+    private static final long KEEP_MS = 1000L;
+    private static final int KEEP_MAX = 256;
+
+    private record Place(int x, int y, int z, boolean yKnown, ResourceKey<Level> dim) {
+    }
+
+    private record Kept(long at, FlightEstimate estimate) {
+    }
+
+    private final Map<Place, Kept> kept = new HashMap<>();
+    /** The world {@link #kept} belongs to; weak, so a world left behind isn't held. */
+    private WeakReference<ClientLevel> keptLevel = new WeakReference<>(null);
+
+    @Override
+    public FlightEstimate estimate(BlockPos pos, boolean yKnown, ResourceKey<Level> dim) {
+        ElytraAutopilot autopilot = module();
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        ClientLevel level = mc.level;
+        if (autopilot == null || player == null || level == null || !player.level().dimension().equals(dim)) {
+            return FlightEstimate.UNAVAILABLE;
+        }
+        if (this.keptLevel.get() != level || this.kept.size() >= KEEP_MAX) {
+            this.kept.clear();
+            this.keptLevel = new WeakReference<>(level);
+        }
+        Place place = new Place(pos.getX(), yKnown ? pos.getY() : 0, pos.getZ(), yKnown, dim);
+        long now = Util.getMillis();
+        Kept k = this.kept.get(place);
+        if (k == null || now - k.at() >= KEEP_MS) {
+            k = new Kept(now, autopilot.estimate(pos.getX() + 0.5, pos.getZ() + 0.5, yKnown ? pos.getY() : FlightView.UNKNOWN,
+                    pos.getX() + " " + pos.getZ()));
+            this.kept.put(place, k);
+        }
+        return k.estimate();
+    }
+
+    @Override
+    public FlightView view() {
+        ElytraAutopilot autopilot = module();
+        return autopilot == null ? FlightView.NONE : autopilot.view();
     }
 
     @Override

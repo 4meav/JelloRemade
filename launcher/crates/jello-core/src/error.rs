@@ -23,6 +23,9 @@ pub enum Error {
     Invalid(String),
     #[error("a launcher needs at least one profile")]
     LastProfile,
+    /// A copy the player stopped (what it had copied is taken away again).
+    #[error("stopped")]
+    Stopped,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

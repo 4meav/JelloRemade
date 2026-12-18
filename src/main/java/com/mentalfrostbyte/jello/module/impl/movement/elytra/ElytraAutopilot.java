@@ -2,6 +2,8 @@ package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
+import com.mentalfrostbyte.jello.ai.api.FlightEstimate;
+import com.mentalfrostbyte.jello.ai.api.FlightView;
 import com.mentalfrostbyte.jello.command.impl.b5elytra.FlyCommand;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
@@ -25,6 +27,7 @@ import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -52,6 +55,10 @@ public class ElytraAutopilot extends Module {
     private static final int ALREADY_THERE = 16;
     /** The Nether roof's top, where flying "above the roof" starts. */
     private static final int NETHER_ROOF = 128;
+    /** How long the view takes to level out after touchdown. */
+    private static final long LEVEL_MS = 500L;
+    /** Out of the water this long (not just bobbing clear of it at the surface) ends keeping you afloat. */
+    private static final int DRY_TICKS = 20;
 
     private final InputSetting target;
     private final NumberSetting<Float> cruiseHeight;
@@ -64,6 +71,10 @@ public class ElytraAutopilot extends Module {
     /** Where {@link #start} asked to go; used by the next {@link #onEnable()} instead of the Target setting. */
     private @Nullable Destination pending;
     private @Nullable Flight flight;
+    /** After touchdown: the view levels out, and after a water landing the player is kept at the surface. */
+    private @Nullable Settle settle;
+    /** The flight for drawing, rebuilt each tick ({@link ElytraFlight#view()}). */
+    private FlightView view = FlightView.NONE;
 
     /** Where to fly: the column {@code (x, z)}, named {@code label} for messages. */
     public record Destination(double x, double z, String label) {
@@ -95,6 +106,31 @@ public class ElytraAutopilot extends Module {
             this.pausedElytraFly = pausedElytraFly;
             this.yaw = this.lastYaw = yaw;
             this.pitch = this.lastPitch = pitch;
+        }
+    }
+
+    /**
+     * The moments after touchdown, with the module still on: the view eases from the landing pitch to level (a mouse
+     * turn cancels it), and in water jump is held so you stay at the surface until you press a movement key, jump or
+     * sneak. The module turns off when both are over.
+     */
+    private static final class Settle {
+        final ClientLevel level;
+        boolean afloat;
+        /** Ticks in a row out of the water. */
+        int dryTicks;
+        boolean levelling = true;
+        final float fromPitch;
+        final long start = Util.getMillis();
+        /** The look this module set last, to tell a mouse turn from its own. */
+        float setPitch;
+        float setYaw;
+
+        Settle(ClientLevel level, boolean afloat, float pitch, float yaw) {
+            this.level = level;
+            this.afloat = afloat;
+            this.fromPitch = this.setPitch = pitch;
+            this.setYaw = yaw;
         }
     }
 
@@ -149,6 +185,10 @@ public class ElytraAutopilot extends Module {
             this.begin(player, to, current.pausedElytraFly);
             return null;
         }
+        if (this.settle != null) {
+            // still levelling out or afloat from the last trip: that ends, the new trip starts from scratch
+            this.setState(false);
+        }
         this.pending = to;
         this.setEnabled(true);
         String why = this.lastRefusal;
@@ -187,6 +227,7 @@ public class ElytraAutopilot extends Module {
     @Override
     public void onDisable() {
         this.stopFlight(true);
+        this.settle = null;
     }
 
     private void refuse(String why) {
@@ -268,13 +309,14 @@ public class ElytraAutopilot extends Module {
     private void stopFlight(boolean fromDisable) {
         Flight flight = this.flight;
         this.flight = null;
+        this.view = FlightView.NONE;
         if (flight != null && flight.pausedElytraFly) {
             ElytraFly elytraFly = module(ElytraFly.class);
             if (elytraFly != null && !elytraFly.isEnabled()) {
                 elytraFly.setState(true);
             }
         }
-        if (!fromDisable && flight != null && this.isEnabled() && this.pending == null) {
+        if (!fromDisable && flight != null && this.isEnabled() && this.pending == null && this.settle == null) {
             this.setState(false);
         }
     }
@@ -294,6 +336,7 @@ public class ElytraAutopilot extends Module {
         Flight flight = this.flight;
         LocalPlayer player = mc.player;
         if (flight == null) {
+            this.settleTick(player);
             return;
         }
         if (player == null || mc.level != flight.level || !player.isAlive() || player.isPassenger()) {
@@ -329,9 +372,37 @@ public class ElytraAutopilot extends Module {
         if (out.fireRocket()) {
             ElytraGear.fireRocket(mc);
         }
+        this.view = FlightViews.of(flight.pilot, flight.terrain, player.getX(), player.getY(), player.getZ(), flight.to.label(),
+                ElytraGear.allRockets(player), this.rocketsKept(), this.elytraSeconds(player));
         this.showNote(flight);
         if (flight.pilot.phase() == FlightPilot.Phase.DONE) {
             this.finish(player, flight);
+        }
+    }
+
+    /** After touchdown: ends the settle when it is over or the world changed, and the module with it. */
+    private void settleTick(@Nullable LocalPlayer player) {
+        Settle settle = this.settle;
+        if (settle == null) {
+            return;
+        }
+        if (settle.levelling && Util.getMillis() - settle.start > 2 * LEVEL_MS) {
+            // levelling runs in frames; with none drawn (a minimized window) it ends here
+            settle.levelling = false;
+        }
+        if (player == null || mc.level != settle.level || !player.isAlive() || player.isPassenger()) {
+            settle.afloat = false;
+            settle.levelling = false;
+        } else if (settle.afloat) {
+            // jump held at the surface bobs you clear of the water now and then; ashore is on dry ground, or out for a while
+            settle.dryTicks = player.isInWater() ? 0 : settle.dryTicks + 1;
+            if (!player.isInWater() && player.onGround() || settle.dryTicks > DRY_TICKS) {
+                settle.afloat = false;
+            }
+        }
+        if (!settle.afloat && !settle.levelling) {
+            this.settle = null;
+            this.setState(false);
         }
     }
 
@@ -358,7 +429,17 @@ public class ElytraAutopilot extends Module {
     @EventTarget
     public void onMoveInput(EventMoveInput event) {
         Flight flight = this.flight;
+        Settle settle = this.settle;
         if (flight == null) {
+            if (settle != null && settle.afloat) {
+                if (event.forward != 0.0F || event.strafe != 0.0F || event.jumping || event.sneaking) {
+                    // the player moves: they swim from here
+                    settle.afloat = false;
+                } else {
+                    // jump held in water keeps you at the surface
+                    event.jumping = true;
+                }
+            }
             return;
         }
         event.forward = 0.0F;
@@ -374,6 +455,10 @@ public class ElytraAutopilot extends Module {
     public void onFrame(EventRender3D event) {
         Flight flight = this.flight;
         LocalPlayer player = mc.player;
+        if (flight == null && player != null) {
+            this.levelFrame(player);
+            return;
+        }
         if (flight == null || player == null || flight.pilot.phase() == FlightPilot.Phase.DONE) {
             return;
         }
@@ -381,6 +466,26 @@ public class ElytraAutopilot extends Module {
         float yawStep = GlideModel.angleDiff(flight.lastYaw, flight.yaw);
         player.setYRot(flight.yaw + yawStep * partial);
         player.setXRot(Math.max(-90.0F, Math.min(90.0F, flight.pitch + (flight.pitch - flight.lastPitch) * partial)));
+    }
+
+    /** Eases the view level after touchdown (ease-out over {@link #LEVEL_MS}); a mouse turn stops it where it is. */
+    private void levelFrame(LocalPlayer player) {
+        Settle settle = this.settle;
+        if (settle == null || !settle.levelling) {
+            return;
+        }
+        if (Math.abs(player.getXRot() - settle.setPitch) > 0.01F || Math.abs(GlideModel.angleDiff(settle.setYaw, player.getYRot())) > 0.01F) {
+            settle.levelling = false;
+            return;
+        }
+        float t = Math.min(1.0F, (Util.getMillis() - settle.start) / (float) LEVEL_MS);
+        float left = 1.0F - t;
+        float pitch = settle.fromPitch * left * left * left;
+        player.setXRot(pitch);
+        settle.setPitch = pitch;
+        if (t >= 1.0F) {
+            settle.levelling = false;
+        }
     }
 
     private void showNote(Flight flight) {
@@ -415,11 +520,13 @@ public class ElytraAutopilot extends Module {
         switch (flight.pilot.result()) {
             case LANDED -> {
                 int off = (int) Math.round(Math.hypot(flight.to.x() - player.getX(), flight.to.z() - player.getZ()));
-                if (player.isInWater()) {
-                    // no land near the target: you sink unless you swim
+                boolean water = player.isInWater();
+                this.settle = new Settle(flight.level, water, player.getXRot(), player.getYRot());
+                if (water) {
+                    // no land near the target: kept at the surface until you move
                     this.tell(off <= 2
-                            ? JelloText.t("elytra.done.water", "Landed in water at {0}: swim up", flight.to.label())
-                            : JelloText.t("elytra.done.waterNear", "Landed in water {0} blocks from {1}: swim up", off, flight.to.label()));
+                            ? JelloText.t("elytra.done.water", "Landed in water at {0}: keeping you afloat until you move", flight.to.label())
+                            : JelloText.t("elytra.done.waterNear", "Landed in water {0} blocks from {1}: keeping you afloat until you move", off, flight.to.label()));
                 } else {
                     this.tell(off <= 2
                             ? JelloText.t("elytra.done.there", "Landed at {0}", flight.to.label())
@@ -438,6 +545,44 @@ public class ElytraAutopilot extends Module {
 
     public boolean flying() {
         return this.flight != null;
+    }
+
+    /** The flight for drawing; {@link FlightView#NONE} when not flying. */
+    public FlightView view() {
+        return this.view;
+    }
+
+    /**
+     * What a trip to {@code (x, z)} would take from here, before take-off; {@link FlightEstimate#UNAVAILABLE} with no
+     * world. Not cached: {@link AutopilotFlight#estimate} keeps one per place.
+     *
+     * @param knownY the place's height when known, else {@link FlightView#UNKNOWN}
+     */
+    public FlightEstimate estimate(double x, double z, int knownY, String label) {
+        LocalPlayer player = mc.player;
+        ClientLevel level = mc.level;
+        if (player == null || level == null) {
+            return FlightEstimate.UNAVAILABLE;
+        }
+        String refusal = this.preflight(player, new Destination(x, z, label));
+        return FlightViews.estimate(new WorldTerrain(level), player.getX(), player.getY(), player.getZ(), x, z, knownY,
+                this.cruiseHeight.getCurrentValue().intValue(), ElytraGear.allRockets(player), this.rocketsKept(),
+                this.elytraSeconds(player), refusal);
+    }
+
+    /** The rockets kept back: Keep spare, or none when it may not fire any. */
+    private int rocketsKept() {
+        return this.fireworks.getCurrentValue() ? this.keepSpare.getCurrentValue().intValue() : 0;
+    }
+
+    /** Gliding seconds left: the worn elytra, and a spare that Swap spare or ElytraReplace will put on. */
+    private int elytraSeconds(LocalPlayer player) {
+        int worn = ElytraGear.elytraUses(player);
+        ElytraReplace replace = module(ElytraReplace.class);
+        boolean swaps = replace != null && replace.isEnabled()
+                ? ItemModuleUtil.canUseInventory(replace.getStringSettingValueByName("Inv Mode"))
+                : this.swapSpare.getCurrentValue();
+        return worn + (swaps ? ElytraGear.spareUses(player) : 0);
     }
 
     /** One line about the trip, for {@code .fly}. */
