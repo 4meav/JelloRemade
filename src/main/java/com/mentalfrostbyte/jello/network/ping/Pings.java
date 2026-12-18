@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.network.ping;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticsClient;
 import com.mentalfrostbyte.jello.cosmetics.EmoteWheel;
 import com.mentalfrostbyte.jello.features.BuiltInFeature;
+import com.mentalfrostbyte.jello.atlas.hud.PingStatus;
 import com.mentalfrostbyte.jello.hud.party.PingFeed;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.impl.movement.util.MovementKeys;
@@ -58,6 +59,7 @@ public final class Pings {
         KeyMappingHelper.registerKeyMapping(KEY);
         // after the party list, so the feed's place in the left column is under it
         PingFeed.register();
+        PingStatus.register();
     }
 
     public static String keyLabel() {

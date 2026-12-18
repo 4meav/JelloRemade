@@ -9,7 +9,11 @@ import com.mentalfrostbyte.jello.hud.party.PartyHud;
 import com.mentalfrostbyte.jello.hud.party.PartyListOptions;
 import com.mentalfrostbyte.jello.network.NetModels.Party;
 import com.mentalfrostbyte.jello.network.NetModels.PartyPing;
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.network.ping.PingAim;
 import com.mentalfrostbyte.jello.network.ping.PingColors;
+import com.mentalfrostbyte.jello.network.ping.PingKind;
+import com.mentalfrostbyte.jello.network.ping.PingText;
 import com.mentalfrostbyte.jello.network.ping.Pings;
 import com.mentalfrostbyte.jello.network.NetModels.Position;
 import com.mentalfrostbyte.jello.network.NetModels.SharedWaypoint;
@@ -22,6 +26,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -260,20 +265,38 @@ public final class NetworkPartyFeed implements AtlasPartyFeed {
             return !PartyHud.shownNow() || PartyListOptions.compass();
         }
 
+        /** Pings draw as {@link #marks()} (kind, sender colour, target) since beta 5; the old pulse is not used. */
         @Override
         public List<PartySource.Ping> pings() {
-            if (party() == null) {
+            return List.of();
+        }
+
+        @Override
+        public List<PartySource.Mark> marks() {
+            List<PartyPing> pings = Pings.visible();
+            if (pings.isEmpty()) {
                 return List.of();
             }
 
+            Minecraft mc = Minecraft.getInstance();
             NetworkClient client = NetworkClient.get();
-            List<PartySource.Ping> out = new ArrayList<>();
-            for (PartyPing ping : client.pings()) {
+            float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            List<PartySource.Mark> out = new ArrayList<>(pings.size());
+            for (PartyPing ping : pings) {
                 ResourceKey<Level> dimension = dimension(ping.dimension());
-                if (dimension != null) {
-                    out.add(new PartySource.Ping(ping.from(), client.isMe(ping.from()) ? "You" : nameOf(ping.from()),
-                            new Vec3(ping.x(), ping.y(), ping.z()), dimension, ping.at()));
+                if (dimension == null) {
+                    continue;
                 }
+
+                boolean mine = ping.local() || client.isMe(ping.from());
+                Entity followed = PingAim.followed(mc, ping);
+                Vec3 pos = followed != null ? followed.getPosition(partial) : new Vec3(ping.x(), ping.y(), ping.z());
+                String who = Pings.nameOf(ping.from());
+                String title = ping.kind() != PingKind.OMW ? PingText.title(ping)
+                        : mine ? JelloText.t("orbit.ping.omw.you", "You are on the way")
+                        : JelloText.t("orbit.ping.omw.them", "{0} is on the way", who);
+                out.add(new PartySource.Mark(ping.id(), ping.from(), who, ping.kind(), title, pos, dimension,
+                        PingColors.of(ping.from()), ping.at(), ping.expiresAt(), mine, ping.far(), followed != null));
             }
 
             return out;

@@ -50,6 +50,7 @@ public final class AtlasIcons {
                 List.of());
         glyph("ping.omw", List.of("M6.5 7l5 5-5 5", "M12.5 7l5 5-5 5"), List.of(), List.of());
         glyph("ping.help", List.of("M12 6v12", "M6 12h12"), List.of(), List.of());
+        glyph("ping.check", List.of("M5.5 12.5 10 17l8.5-9.5"), List.of(), List.of());
         glyph("ping.look", List.of("M2.8 12C5.2 7.9 8.4 6 12 6C15.6 6 18.8 7.9 21.2 12C18.8 16.1 15.6 18 12 18C8.4 18 5.2 16.1 2.8 12z"),
                 List.of(), List.of(new float[]{12, 12, 2.9F, 2.9F}));
     }
