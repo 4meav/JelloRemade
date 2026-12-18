@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.dev;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiListener;
 import com.mentalfrostbyte.jello.ai.api.AiSettings;
@@ -511,16 +512,19 @@ public final class AiFakeEngine implements JelloAi {
         return List.of(
                 new EngineCard(AiSettings.Engine.JELLO_AI, "Jello AI", "1.0", true, running ? EngineCard.State.IN_USE : EngineCard.State.READY,
                         14_200_000L, 1240, 40, 412),
-                new EngineCard(AiSettings.Engine.BARITONE, "Baritone", "1.20.0", false,
-                        this.legit ? EngineCard.State.OFF_HERE : EngineCard.State.STANDBY, 0, 0, -1, 0));
+                new EngineCard(AiSettings.Engine.BARITONE, "Baritone", W2Services.hasBaritone() ? "1.20.0" : null, false,
+                        !W2Services.hasBaritone() ? EngineCard.State.NOT_INSTALLED : this.legit ? EngineCard.State.OFF_HERE : EngineCard.State.STANDBY,
+                        0, 0, -1, 0));
     }
 
     @Override
     public EngineCard.Assignment assignment(EngineCard.Capability capability) {
         return switch (capability) {
             case GOTO, MINE, AREA -> new EngineCard.Assignment(EngineCard.Doer.JELLO_AI, EngineCard.Doer.JELLO_AI);
-            case FARM, ELYTRA, CONSOLE -> new EngineCard.Assignment(EngineCard.Doer.BARITONE, EngineCard.Doer.NOBODY);
-            case BUILD -> new EngineCard.Assignment(EngineCard.Doer.BARITONE, EngineCard.Doer.PRINTER);
+            case FARM, ELYTRA, CONSOLE -> new EngineCard.Assignment(W2Services.hasBaritone() ? EngineCard.Doer.BARITONE : EngineCard.Doer.NOBODY,
+                    EngineCard.Doer.NOBODY);
+            case BUILD -> new EngineCard.Assignment(W2Services.hasBaritone() ? EngineCard.Doer.BARITONE : EngineCard.Doer.PRINTER,
+                    EngineCard.Doer.PRINTER);
         };
     }
 

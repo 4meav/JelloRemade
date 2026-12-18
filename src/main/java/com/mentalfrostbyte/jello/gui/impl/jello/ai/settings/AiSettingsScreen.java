@@ -202,7 +202,9 @@ public final class AiSettingsScreen extends AiScreen {
         AiKit.h2(ui, AiWords.t("ai.set.engine", "Engine"), x, y + 26.0F, Ui6Canvas.Align.LEFT);
         String[] engines = {AiWords.t("ai.engine.auto", "Auto"), AiWords.t("ai.engine.jello", "Jello AI"), AiWords.t("ai.engine.baritone", "Baritone")};
         String sub = switch (s.engine()) {
-            case AUTO -> AiWords.t("ai.set.engine_auto", "Auto uses Jello AI, and hands a job to Baritone only when Jello AI can’t do it yet");
+            case AUTO -> W2Services.hasBaritone()
+                    ? AiWords.t("ai.set.engine_auto", "Auto uses Jello AI, and hands a job to Baritone only when Jello AI can’t do it yet")
+                    : AiWords.t("ai.set.engine_auto_alone", "Auto uses Jello AI; Baritone isn’t running, so it takes no jobs");
             case JELLO_AI -> AiWords.t("ai.set.engine_jello", "Jello AI does every job it can; the rest wait for Baritone");
             case BARITONE -> AiWords.t("ai.set.engine_baritone", "Baritone does every job while its add-on is on; Jello AI steps in when it is off");
         };
@@ -276,7 +278,7 @@ public final class AiSettingsScreen extends AiScreen {
 
         AiKit.chip(ui, state, kind, true, x + 20.0F + tw + 10.0F, y + 17.0F, 22.0F, 12.0F);
         String sub = e.builtIn() ? AiWords.t("ai.engine.built_in", "Built in")
-                : e.state() == EngineCard.State.NOT_INSTALLED ? AiWords.t("ai.engine.addon_off", "Add-on, switch it on in the launcher")
+                : e.state() == EngineCard.State.NOT_INSTALLED ? AiWords.t("ai.engine.addon_not_running", "Add-on, not running")
                 : AiWords.t("ai.engine.addon", "Add-on, switched on in the launcher");
         AiKit.text(ui, AiLook.ui(), sub, x + 20.0F, y + 39.0F, 13.0F, AiLook.muted());
         String[] lines;

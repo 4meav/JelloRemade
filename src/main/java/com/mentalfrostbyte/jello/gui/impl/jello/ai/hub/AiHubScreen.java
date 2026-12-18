@@ -915,10 +915,13 @@ public final class AiHubScreen extends AiScreen {
             ry += 32.0F;
         }
 
+        boolean hasBaritone = W2Services.hasBaritone();
         String foot = switch (mode) {
-            case AUTO -> AiWords.t("ai.engine.auto_line", "Auto: Jello AI first, Baritone for what it can’t do yet.");
+            case AUTO -> hasBaritone ? AiWords.t("ai.engine.auto_line", "Auto: Jello AI first, Baritone for what it can’t do yet.")
+                    : AiWords.t("ai.engine.auto_line_alone", "Auto: Jello AI does every job it can; Baritone isn’t running.");
             case JELLO_AI -> AiWords.t("ai.engine.jello_line", "Jello AI does every job; Baritone is not used.");
-            case BARITONE -> AiWords.t("ai.engine.baritone_line", "Baritone does every job it can.");
+            case BARITONE -> hasBaritone ? AiWords.t("ai.engine.baritone_line", "Baritone does every job it can.")
+                    : AiWords.t("ai.engine.baritone_line_alone", "Baritone isn’t running, so Jello AI does the jobs.");
         };
         AiKit.textFit(ui, AiLook.ui(), foot, x + 16.0F, y + 78.0F, 12.0F, AiLook.muted(), 354.0F);
         if (st.clicked()) {
