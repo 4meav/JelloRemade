@@ -37,7 +37,7 @@ import java.util.List;
  * </ul>
  * It fades out near the crosshair (flying straight on, the course meets it) and within 30 blocks of the camera. The course is worked out once
  * a tick from {@link FlightView}; a frame only moves its start to where you are and runs the pulses. Shown when Jello
- * AI's "Show the path" is on.
+ * AI's "Show the path" is on; a flight preview ({@link FlightPreview}) shows either way.
  */
 final class SkyRibbon {
     static final double HALF_WIDTH = 0.85;
@@ -272,15 +272,23 @@ final class SkyRibbon {
         return module != null && module.isEnabled() && module.ribbon() != null && JelloAi.get().settings().showPath();
     }
 
+    /** What to draw: the flight when one flies and paths are shown, else a flight preview (shown whatever the setting). */
+    private static @Nullable Plan drawn(@Nullable ElytraAutopilot module) {
+        if (module != null && module.isEnabled() && module.ribbon() != null) {
+            return shown(module) ? module.ribbon() : null;
+        }
+        return FlightPreview.plan(module);
+    }
+
     /** The world pass: the strip and beads hidden behind the world, the landing ring and pin through it. */
     private static void drawInWorld() {
         ElytraAutopilot module = owner;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || !shown(module)) {
+        Plan plan = player == null ? null : drawn(module);
+        if (plan == null) {
             return;
         }
-        Plan plan = module.ribbon();
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 me = player.getPosition(partial);
         Vec3 cam = UxRender.camera();
