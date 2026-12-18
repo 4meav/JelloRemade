@@ -24,6 +24,8 @@ import java.util.List;
  *   <li>{@code goto x y z}: the pathing service's goto (the Atlas and Waypoints path)</li>
  *   <li>{@code fly x y z [high] [queue]} / {@code walk x y z [queue]}: a Fly or Go to job, started or queued</li>
  *   <li>{@code status}: Jello AI's and the pathing service's state, and the last job in history, to the log</li>
+ *   <li>{@code blocks x y z x y z}: each block state in a box (but air) counted, the player's items and what the
+ *   containers in the box hold</li>
  * </ul>
  */
 public final class AiEngineDev {
@@ -67,6 +69,49 @@ public final class AiEngineDev {
                 LOGGER.info("walk {} -> {} reason={}", pos, result.outcome(), result.reason());
             }
             case "status" -> status(mc);
+            case "blocks" -> {
+                // blocks x y z x y z: counts of each block state in a box but air, and the player's items (a farm check).
+                String[] c = rest.split("\\s+");
+                BlockPos feet = mc.player.blockPosition();
+                BlockPos from = new BlockPos(coord(c[0], feet.getX()), coord(c[1], feet.getY()), coord(c[2], feet.getZ()));
+                BlockPos to = new BlockPos(coord(c[3], feet.getX()), coord(c[4], feet.getY()), coord(c[5], feet.getZ()));
+                java.util.Map<String, Integer> counts = new java.util.TreeMap<>();
+                for (BlockPos p : BlockPos.betweenClosed(from, to)) {
+                    var state = mc.level.getBlockState(p);
+                    if (!state.isAir()) {
+                        String name = state.toString().replace("Block{minecraft:", "").replace("}", "");
+                        counts.merge(name.replaceAll("moisture=\\d,?|,?distance=\\d", "").replace("[]", ""), 1, Integer::sum);
+                    }
+                }
+                LOGGER.info("blocks {}..{}: {}", from, to, counts);
+                java.util.Map<String, Integer> items = new java.util.TreeMap<>();
+                for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+                    var stack = mc.player.getInventory().getItem(i);
+                    if (!stack.isEmpty()) {
+                        items.merge(stack.getItem().toString(), stack.getCount(), Integer::sum);
+                    }
+                }
+                LOGGER.info("items: {}", items);
+                var server = mc.getSingleplayerServer();
+                var dim = mc.level.dimension();
+                if (server != null) {
+                    server.execute(() -> {
+                        var level = server.getLevel(dim);
+                        for (BlockPos p : BlockPos.betweenClosed(from, to)) {
+                            if (level != null && level.getBlockEntity(p) instanceof net.minecraft.world.Container box) {
+                                java.util.Map<String, Integer> in = new java.util.TreeMap<>();
+                                for (int i = 0; i < box.getContainerSize(); i++) {
+                                    var stack = box.getItem(i);
+                                    if (!stack.isEmpty()) {
+                                        in.merge(stack.getItem().toString(), stack.getCount(), Integer::sum);
+                                    }
+                                }
+                                LOGGER.info("container {}: {}", p, in);
+                            }
+                        }
+                    });
+                }
+            }
             default -> throw new UnsupportedOperationException("ai engine " + a[0]);
         }
     }

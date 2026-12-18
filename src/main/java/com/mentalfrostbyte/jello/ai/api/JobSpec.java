@@ -17,9 +17,13 @@ public sealed interface JobSpec {
     /** Short name of the target for lists and the HUD ("Village", "32 diamonds", "13 × 12 × 13"), never null. */
     String label();
 
-    /** Which server rule covers this job: Mine and Area are {@link Permission.Activity#MINE}, the rest WALK. */
+    /**
+     * Which server rule covers this job: Mine and Area are {@link Permission.Activity#MINE}, Farm is
+     * {@link Permission.Activity#FARM}, the rest WALK.
+     */
     default Permission.Activity activity() {
-        return this instanceof Mine || this instanceof Area ? Permission.Activity.MINE : Permission.Activity.WALK;
+        return this instanceof Mine || this instanceof Area ? Permission.Activity.MINE
+                : this instanceof Farm ? Permission.Activity.FARM : Permission.Activity.WALK;
     }
 
     /** How close a goto has to get (board 07 "How close"). */
@@ -157,6 +161,57 @@ public sealed interface JobSpec {
      */
     record Fly(BlockPos pos, ResourceKey<Level> dimension, boolean yKnown, String label, ElytraFlight.TakeOff takeOff)
             implements JobSpec {
+    }
+
+    /**
+     * Farm a box (CR-B5-AI-FARM): harvest the crops in it that are fully grown, replant the same crop from the
+     * inventory, pick up the drops. Never tramples farmland and never breaks a crop that isn't grown. Corners are
+     * inclusive; {@link #around} makes the box for "around me". The job runs in the player's dimension.
+     *
+     * @param crops    what to farm; empty means every {@link Crop}
+     * @param store    when the inventory is full, put the harvest in a chest; without it the job stops there
+     * @param chest    the chest for the harvest; null means the nearest chest in the box
+     * @param boneMeal use bone meal on crops that aren't grown yet (off by default)
+     * @param keep     keep farming: wait for regrowth and go round again; false is once round
+     */
+    record Farm(BlockPos corner1, BlockPos corner2, List<Crop> crops, boolean store, @Nullable BlockPos chest,
+                boolean boneMeal, boolean keep, String label) implements JobSpec {
+        /** Blocks above and below the player that "around me" takes in, at most. */
+        public static final int AROUND_HEIGHT = 4;
+
+        /** The box {@code radius} blocks across from {@code centre} (and up to {@link #AROUND_HEIGHT} up and down). */
+        public static Farm around(BlockPos centre, int radius, List<Crop> crops, boolean store, @Nullable BlockPos chest,
+                                  boolean boneMeal, boolean keep, String label) {
+            int r = Math.max(1, radius);
+            int h = Math.min(r, AROUND_HEIGHT);
+            return new Farm(centre.offset(-r, -h, -r), centre.offset(r, h, r), crops, store, chest, boneMeal, keep, label);
+        }
+
+        /** True when {@code crop} is farmed ({@link #crops} empty: every one). */
+        public boolean farms(Crop crop) {
+            return this.crops.isEmpty() || this.crops.contains(crop);
+        }
+
+        public int sizeX() {
+            return Math.abs(this.corner1.getX() - this.corner2.getX()) + 1;
+        }
+
+        public int sizeY() {
+            return Math.abs(this.corner1.getY() - this.corner2.getY()) + 1;
+        }
+
+        public int sizeZ() {
+            return Math.abs(this.corner1.getZ() - this.corner2.getZ()) + 1;
+        }
+
+        public long volume() {
+            return (long) this.sizeX() * this.sizeY() * this.sizeZ();
+        }
+    }
+
+    /** What a {@link Farm} job harvests. */
+    enum Crop {
+        WHEAT, CARROTS, POTATOES, BEETROOT, NETHER_WART, SUGAR_CANE, MELON, PUMPKIN, COCOA, SWEET_BERRIES
     }
 
     /**

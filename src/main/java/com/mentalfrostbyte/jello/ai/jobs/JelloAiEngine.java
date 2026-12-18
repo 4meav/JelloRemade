@@ -554,6 +554,12 @@ public final class JelloAiEngine implements JelloAi {
                     return JelloText.t("ai.area.tooBig", "That area is too big (a million blocks at most)");
                 }
             }
+            case JobSpec.Farm f -> {
+                if (f.sizeX() > FarmJob.MAX_ACROSS || f.sizeZ() > FarmJob.MAX_ACROSS || f.sizeY() > FarmJob.MAX_HEIGHT) {
+                    return JelloText.t("ai.farm.tooBig", "That farm is too big ({0} × {1} × {2} at most)",
+                            FarmJob.MAX_ACROSS, FarmJob.MAX_HEIGHT, FarmJob.MAX_ACROSS);
+                }
+            }
             case JobSpec.GoToBlock g -> {
                 if (KnownBlocks.block(g.blockId()) == null) {
                     return JelloText.t("ai.mine.unknownBlock", "Not a block: {0}", g.blockId());
@@ -622,6 +628,7 @@ public final class JelloAiEngine implements JelloAi {
             case JobSpec.Area a -> new DigJob(this, a);
             case JobSpec.Stash s -> new StashJob(this, s);
             case JobSpec.Fly f -> new FlyJob(this, f);
+            case JobSpec.Farm f -> new FarmJob(this, f);
         };
     }
 
@@ -1248,7 +1255,11 @@ public final class JelloAiEngine implements JelloAi {
     @Override
     public Permission permission(Permission.Activity activity) {
         String host = host();
-        ServerRules.Verdict verdict = ServerLocks.aiVerdict(activity == Permission.Activity.WALK ? "JelloAiWalk" : "JelloAiMine");
+        ServerRules.Verdict verdict = ServerLocks.aiVerdict(switch (activity) {
+            case WALK -> "JelloAiWalk";
+            case MINE -> "JelloAiMine";
+            case FARM -> "JelloAiFarm";
+        });
         if (verdict == null || host == null) {
             return Permission.ALLOWED;
         }
