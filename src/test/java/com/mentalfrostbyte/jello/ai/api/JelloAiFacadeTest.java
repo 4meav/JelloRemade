@@ -11,7 +11,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class JelloAiFacadeTest {
@@ -159,6 +161,22 @@ class JelloAiFacadeTest {
         assertEquals(StartResult.Outcome.REFUSED, ai.check(mine).verdict().outcome());
         rules[0] = new Permission(Permission.Value.AGAINST_RULES, "smp.example.net", null);
         assertTrue(ai.check(mine).runs());
+    }
+
+    @Test
+    void originsForQueueAndHistory() {
+        JobSpec walk = JobSpec.GoTo.near(BlockPos.ZERO, Level.OVERWORLD, "Spawn");
+        assertSame(Origin.PLAYER, new QueuedJob(1, walk, 0).origin());
+        Origin agent = Origin.agent("Planner bot");
+        assertEquals("Planner bot", new QueuedJob(2, walk, 0, agent).origin().displayName());
+        JobRecord record = new JobRecord(3, walk, JobRecord.Outcome.DONE, null, "Jello AI", 0, 10, null, 4,
+                java.util.Map.of(), null, List.of());
+        assertSame(Origin.PLAYER, record.origin());
+        assertEquals("Tell Jello", Origin.TELL_JELLO.displayName());
+        assertNull(new Origin(Origin.Kind.PLAYER, "ignored").name());
+        assertThrows(IllegalArgumentException.class, () -> Origin.agent(" "));
+        assertEquals(StartResult.Outcome.REFUSED, JelloAi.IDLE.start(walk, agent).outcome());
+        assertEquals(StartResult.Outcome.REFUSED, JelloAi.IDLE.enqueue(walk, Origin.TELL_JELLO).outcome());
     }
 
     @Test

@@ -77,6 +77,20 @@ public interface JelloAi {
     /** Adds {@code spec} to the end of the queue; starts it at once when nothing runs. */
     StartResult enqueue(JobSpec spec);
 
+    /**
+     * {@link #start(JobSpec)} for someone other than the player (Tell Jello, an approved agent); the queue and history
+     * keep {@code origin}. {@code start(spec)} is {@code start(spec, Origin.PLAYER)}. The engine overrides this; the
+     * default only starts the job.
+     */
+    default StartResult start(JobSpec spec, Origin origin) {
+        return this.start(spec);
+    }
+
+    /** {@link #enqueue(JobSpec)} with who asked; see {@link #start(JobSpec, Origin)}. */
+    default StartResult enqueue(JobSpec spec, Origin origin) {
+        return this.enqueue(spec);
+    }
+
     /** Pauses the running job (owner "user"). */
     void pause();
 
