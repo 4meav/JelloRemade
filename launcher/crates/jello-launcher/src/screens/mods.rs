@@ -211,8 +211,8 @@ fn version_part(v: &Option<String>) -> String {
 /// "Made for Jello 6.2.0, you have 6.0.0." → "made for Jello 6.2.0, you have 6.0.0" for the end of a row.
 fn inline(reason: &str) -> String {
     let r = reason.trim_end_matches(['.', '。']);
-    // German capitalises nouns, so a reason may start with one: leave its first letter as it is
-    if jello_core::i18n::language().tag == "de" {
+    // German capitalises nouns, so a reason may start with one; names keep their capital in every language
+    if jello_core::i18n::language().tag == "de" || ["Jello", "Minecraft"].iter().any(|n| r.starts_with(n)) {
         return r.to_string();
     }
     let mut c = r.chars();
@@ -932,6 +932,12 @@ mod tests {
 
     fn words(r: &RowView) -> String {
         r.sub.iter().map(|(s, _)| s.as_str()).collect::<Vec<_>>().join(" · ")
+    }
+
+    #[test]
+    fn a_reason_at_the_end_of_a_row_keeps_names_capitalised() {
+        assert_eq!(inline("Made for Jello 6.2.0, you have 6.0.0."), "made for Jello 6.2.0, you have 6.0.0");
+        assert_eq!(inline("Jello could not run it."), "Jello could not run it");
     }
 
     #[test]
