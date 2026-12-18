@@ -329,7 +329,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     go = to.or(go);
     shell::page_title(ui, "Settings", "For the launcher and every profile. Changes save as you make them.");
 
-    let tabs: Vec<Tab> = data::SETTINGS_TABS.iter().map(|n| Tab::new(n)).collect();
+    let tabs: Vec<Tab> = data::settings_tabs().into_iter().map(Tab::new).collect();
     if let Some(i) = widgets::pill_tabs(ui, Id::new("stabs"), vec2(262.0, 96.0), &tabs, l.settings_ui.tab, TabsLook::SETTINGS) {
         l.settings_ui.tab = i;
         if i == data::STORAGE_TAB {

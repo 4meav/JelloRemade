@@ -1,6 +1,7 @@
 //! What every screen shares: wallpaper, sidebar, toolbar pill and window chrome.
 use crate::assets::Assets;
 use crate::data;
+use jello_core::t;
 use crate::icons::Icons;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets;
@@ -93,9 +94,9 @@ pub struct SidebarOpts<'a> {
 /// A nav row's label by its number.
 fn nav_name(i: usize) -> &'static str {
     match i {
-        0..5 => data::NAV[i],
-        5 => "Logs",
-        _ => data::NAV_NETWORK.get(i - data::NAV_NETWORK_FIRST).copied().unwrap_or(""),
+        0..5 => data::nav(i),
+        5 => t!("nav.logs"),
+        _ => data::nav_network(i - data::NAV_NETWORK_FIRST).unwrap_or(""),
     }
 }
 
@@ -149,7 +150,7 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts, mut head: impl FnMut(&m
             }
         }
         y += data::NAV_ORBIT.len() as f32 * row_h;
-        ui.text(Rect::new(x + 12.0, y + gap, w, 15.0), "PROFILES", &section);
+        ui.text(Rect::new(x + 12.0, y + gap, w, 15.0), t!("nav.section.profiles"), &section);
         y += gap + 15.0 + 8.0;
         let card_top = rect.bottom() - 17.0 - 55.0;
         let rows = o.data.profiles.len() + usize::from(o.new_profile);
@@ -191,7 +192,7 @@ pub fn sidebar(ui: &mut Ui, ic: &Icons, o: &SidebarOpts, mut head: impl FnMut(&m
             let resp = ui.interact(id, r);
             let h = ui.hover_t(id, resp.hovered);
             ui.rect(r, &BoxStyle::solid(Color::white(0.07 * h)).radius(11.0));
-            ui.text(Rect::new(r.x + 12.0, r.y, w, r.h), "+ New profile", &TextStyle::new(14.0, Color::white(0.75 + 0.2 * h)));
+            ui.text(Rect::new(r.x + 12.0, r.y, w, r.h), t!("nav.new_profile"), &TextStyle::new(14.0, Color::white(0.75 + 0.2 * h)));
             clicked.new_profile = resp.clicked;
         }
         // account card
