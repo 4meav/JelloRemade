@@ -40,31 +40,73 @@ public final class ChunkData {
     public static final int KINDS = 8;
 
     /** Surface height (Y of the top block) of each column. */
-    public final short[] height = new short[COLUMNS];
+    public final short[] height;
     /** 0xRRGGBB of the top block, with biome tint. */
-    public final int[] color = new int[COLUMNS];
+    public final int[] color;
     /** Water depth in blocks, 0 when dry. */
-    public final byte[] depth = new byte[COLUMNS];
+    public final byte[] depth;
     /** Block light above the surface, 0..15. */
-    public final byte[] light = new byte[COLUMNS];
-    public final byte[] flags = new byte[COLUMNS];
+    public final byte[] light;
+    public final byte[] flags;
     /** Index into the store's biome table, one per 4x4 columns ({@code (x >> 2) + (z >> 2) * 4}). */
-    public final short[] biome = new short[16];
+    public final short[] biome;
 
     /** Counts of each build kind on the surface, and the sum of their column offsets for a centroid. */
-    public final short[] kindCount = new short[KINDS];
-    public final short[] kindX = new short[KINDS];
-    public final short[] kindZ = new short[KINDS];
+    public final short[] kindCount;
+    public final short[] kindX;
+    public final short[] kindZ;
 
-    /** Deflated slice masks (air, fluid, built), or null when this dimension does not keep them. */
+    /** Deflated slice masks (air, fluid, built), or null when this dimension does not keep them or they aren't loaded. */
     private final byte[] slices;
 
     public ChunkData(byte[] slices) {
+        this.height = new short[COLUMNS];
+        this.color = new int[COLUMNS];
+        this.depth = new byte[COLUMNS];
+        this.light = new byte[COLUMNS];
+        this.flags = new byte[COLUMNS];
+        this.biome = new short[16];
+        this.kindCount = new short[KINDS];
+        this.kindX = new short[KINDS];
+        this.kindZ = new short[KINDS];
         this.slices = slices;
+    }
+
+    /** Shares every surface array of {@code from}; only the slices differ. */
+    private ChunkData(ChunkData from, byte[] slices) {
+        this.height = from.height;
+        this.color = from.color;
+        this.depth = from.depth;
+        this.light = from.light;
+        this.flags = from.flags;
+        this.biome = from.biome;
+        this.kindCount = from.kindCount;
+        this.kindX = from.kindX;
+        this.kindZ = from.kindZ;
+        this.slices = slices;
+    }
+
+    /** The same surface with these slices ({@link #packSlices} form, or null for none). The arrays are shared. */
+    public ChunkData withSlices(byte[] slices) {
+        return slices == this.slices ? this : new ChunkData(this, slices);
     }
 
     public boolean hasSlices() {
         return this.slices != null;
+    }
+
+    /** The packed slices as stored ({@link #packSlices} form), or null. Shared: do not change. */
+    public byte[] sliceBlob() {
+        return this.slices;
+    }
+
+    /** True when the surfaces (everything but the slices) are the same. */
+    public boolean sameSurfaceAs(ChunkData other) {
+        return java.util.Arrays.equals(this.height, other.height) && java.util.Arrays.equals(this.color, other.color)
+                && java.util.Arrays.equals(this.depth, other.depth) && java.util.Arrays.equals(this.light, other.light)
+                && java.util.Arrays.equals(this.flags, other.flags) && java.util.Arrays.equals(this.biome, other.biome)
+                && java.util.Arrays.equals(this.kindCount, other.kindCount) && java.util.Arrays.equals(this.kindX, other.kindX)
+                && java.util.Arrays.equals(this.kindZ, other.kindZ);
     }
 
     /** True when the two chunks would draw the same. */
@@ -139,7 +181,8 @@ public final class ChunkData {
         }
     }
 
-    void write(DataOutputStream out) throws IOException {
+    /** The v1 chunk record (the {@code r.X.Z.bin} region stream). */
+    public void write(DataOutputStream out) throws IOException {
         for (short v : this.height) {
             out.writeShort(v);
         }
@@ -165,7 +208,8 @@ public final class ChunkData {
         }
     }
 
-    static ChunkData read(DataInputStream in) throws IOException {
+    /** Reads one v1 chunk record. */
+    public static ChunkData read(DataInputStream in) throws IOException {
         short[] height = new short[COLUMNS];
         for (int i = 0; i < COLUMNS; i++) {
             height[i] = in.readShort();

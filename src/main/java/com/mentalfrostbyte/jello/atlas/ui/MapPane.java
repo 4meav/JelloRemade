@@ -332,7 +332,7 @@ final class MapPane {
                     store.request(dimension, cx, cz);
                     continue;
                 }
-                ChunkData chunk = store.chunk(dimension, cx, cz);
+                ChunkData chunk = store.peek(dimension, cx, cz);
                 if (chunk == null) {
                     continue;
                 }
@@ -818,7 +818,7 @@ final class MapPane {
             store.request(dimension, bx >> 4, bz >> 4);
             return "…";
         }
-        ChunkData chunk = store.chunk(dimension, bx >> 4, bz >> 4);
+        ChunkData chunk = store.peek(dimension, bx >> 4, bz >> 4);
         if (chunk == null) {
             return "Not explored";
         }

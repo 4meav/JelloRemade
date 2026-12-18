@@ -59,6 +59,7 @@ public final class Icons {
         icon("chevleft", "<path d=\"M15 6l-6 6 6 6\"></path>");
         icon("close", "<path d=\"M6 6l12 12M18 6 6 18\"></path>");
         icon("check", "<path d=\"M5 12.5l4.5 4.5L19 7.5\"></path>");
+        icon("server", "<rect x=\"4\" y=\"4\" width=\"16\" height=\"7\" rx=\"1.5\"></rect><rect x=\"4\" y=\"13\" width=\"16\" height=\"7\" rx=\"1.5\"></rect><path d=\"M8 7.5h.01M8 16.5h.01\"></path>");
         icon("disk", "<ellipse cx=\"12\" cy=\"6.5\" rx=\"7\" ry=\"3\"></ellipse><path d=\"M5 6.5v11c0 1.7 3.1 3 7 3s7-1.3 7-3v-11\"></path><path d=\"M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3\"></path>");
         icon("users", "<circle cx=\"9\" cy=\"9\" r=\"3.2\"></circle><path d=\"M3.5 19c.4-3 2.6-4.8 5.5-4.8s5.1 1.8 5.5 4.8\"></path><circle cx=\"17\" cy=\"9.5\" r=\"2.5\"></circle><path d=\"M16.5 14.4c2.4 0 4 1.4 4.5 4\"></path>");
         icon("folder", "<path d=\"M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.2h8A1.5 1.5 0 0 1 20.5 9.7v7.8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z\"></path>");
