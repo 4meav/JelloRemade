@@ -6,7 +6,7 @@ import com.mentalfrostbyte.jello.atlas.data.TerrainStore;
 import com.mentalfrostbyte.jello.atlas.route.RoutePlanner;
 import com.mentalfrostbyte.jello.atlas.route.RouteSession;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
-import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
@@ -313,7 +313,7 @@ final class RouteView extends View {
                 12, Style.ink3(), Paint.Weight.LIGHT);
         float hubX = x + w - 74;
         this.screen.widgets.button(p, "route-hub", hubX, y + 89, 60, 28, null, "Hub »", Ui6Widgets.ButtonKind.TONAL,
-                () -> Client.getInstance().guiManager.handleScreen(new BaritoneHubScreen()));
+                AiScreens::openHub); // B5-AI: the Jello AI Hub
         if (route.isGoing()) {
             this.screen.widgets.button(p, "route-stop", hubX - 79, y + 89, 71, 28, "stop", "Stop", Ui6Widgets.ButtonKind.DANGER, route::stop);
         } else {

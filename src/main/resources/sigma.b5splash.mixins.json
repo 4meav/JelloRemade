@@ -1,0 +1,29 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.b5splash",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ConfirmScreenAccessor",
+		"ConnectScreenAccessor",
+		"LevelLoadTrackerAccessor",
+		"LevelLoadingScreenAccessor",
+		"LoadingConfirmScreenMixin",
+		"LoadingConnectMixin",
+		"LoadingConnectThreadMixin",
+		"LoadingDisconnectMixin",
+		"LoadingOverlayMixin",
+		"LoadingPackSourceMixin",
+		"LoadingPacketListenerMixin",
+		"LoadingSaveMixin",
+		"LoadingScreenMixin",
+		"LoadingWorldListMixin",
+		"PackConfirmScreenAccessor",
+		"ProgressScreenAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

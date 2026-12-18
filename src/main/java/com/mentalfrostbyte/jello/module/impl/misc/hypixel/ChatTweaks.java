@@ -7,6 +7,7 @@ import com.google.gson.JsonPrimitive;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRenderChat;
 import com.mentalfrostbyte.jello.module.Module;
+import com.mentalfrostbyte.jello.module.impl.misc.b5chat.ChatSender;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.misc.ChatCleaner;
@@ -82,7 +83,7 @@ public class ChatTweaks extends Module {
 		this.registerSetting(new ModeSetting("Highlight color", "Colour of highlighted words", "Gold", COLOR_NAMES));
 		this.registerSetting(new BooleanSetting("Player heads", "Draw the sender's head before each message", true));
 		this.registerSetting(new BooleanSetting("Hat layer", "Include the hat on the head", true));
-		this.registerSetting(new BooleanSetting("Indent other lines", "Leave the same room before lines with no sender", false));
+		this.registerSetting(new BooleanSetting("Indent other lines", "Leave the same room before lines with no sender", true));
 		this.registerSetting(new BooleanSetting("Click to copy", "Click a line to copy its text", false));
 		this.registerSetting(new BooleanSetting("Open animation", "Slide the chat in when you open it", true));
 		this.registerSetting(new NumberSetting<Float>("Background opacity", "Chat line background, in percent of vanilla", 100.0F, 0.0F, 200.0F, 5.0F));
@@ -203,14 +204,13 @@ public class ChatTweaks extends Module {
 
 	// ---- player heads ----
 
-	private static final Pattern NAME = Pattern.compile("\\w{1,16}");
-
 	/**
-	 * The line with its sender's head in front: the first word before the message's ": " or "> " that is a player on
-	 * the tab list. Lines with no sender are left alone, or indented by the same width.
+	 * The line with its sender's head in front, found by {@link ChatSender}: signed chat by its sender, other lines by
+	 * the one tab-list player named just before ": " (ranks, tags and "Party >" skipped), never a guess. Lines with no
+	 * sender are indented by the same width so that they line up, or left alone.
 	 */
 	private MutableComponent withHead(MutableComponent line, String raw) {
-		PlayerInfo sender = sender(raw);
+		PlayerInfo sender = ChatSender.of(line, raw);
 		MutableComponent head;
 		if (sender != null) {
 			head = Component.object(new PlayerSprite(ResolvableProfile.createResolved(sender.getProfile()),
@@ -221,21 +221,6 @@ public class ChatTweaks extends Module {
 			return line;
 		}
 		return Component.empty().append(head).append(line);
-	}
-
-	private static @Nullable PlayerInfo sender(String raw) {
-		int end = bodyStart(raw);
-		if (end <= 0 || mc.getConnection() == null) {
-			return null;
-		}
-		Matcher words = NAME.matcher(raw.substring(0, end));
-		while (words.find()) {
-			PlayerInfo info = mc.getConnection().getPlayerInfo(words.group());
-			if (info != null) {
-				return info;
-			}
-		}
-		return null;
 	}
 
 	// ---- highlighting ----

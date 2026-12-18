@@ -202,21 +202,33 @@ fn storage_lists_world_backups_newest_first_and_trashes_only_backups() {
     assert!(all[1].dir.ends_with("saves-26.3-2026-12-02") && all[2].dir.ends_with("saves-26.3-2026-12-02-2"));
     assert_eq!(all[1].bytes, 2 * (6 + 11));
 
-    // Delete moves it to Jello's Trash, worlds and all
+    // Delete hands the backup to the system's bin, worlds and all (here a stand-in that keeps it in a folder)
     let gone = all[1].clone();
-    let to = version_move::trash_backup(&paths, &gone).unwrap();
-    assert!(to.starts_with(paths.trash_dir().join("backups")));
+    let bin = paths.root().join("bin");
+    let to = bin.join("saves-26.3-2026-12-02");
+    version_move::remove_backup(&paths, &gone, |dir| {
+        std::fs::create_dir_all(&bin)?;
+        std::fs::rename(dir, &to)
+    })
+    .unwrap();
     assert!(!gone.dir.exists());
     assert_eq!(std::fs::read(to.join("Pinegrove/level.dat")).unwrap(), b"blocks");
+    // nothing goes to Jello's own Trash
+    assert!(!paths.trash_dir().join("backups").exists());
+    // the bin's own failure comes back as it is, and the backup stays
+    let kept = version_move::remove_backup(&paths, &all[2], |_| Err(std::io::ErrorKind::Interrupted.into()));
+    assert!(matches!(kept, Err(jello_core::Error::Io { ref source, .. }) if source.kind() == std::io::ErrorKind::Interrupted));
+    assert!(all[2].dir.is_dir());
     assert_eq!(version_move::world_backups(&paths, store.list()).len(), 2);
     // the profile's own worlds are untouched
     assert_eq!(jello_core::versions::worlds(&paths.profile_dir("default")), ["Pinegrove", "Skyblock"]);
 
-    // anything else is refused, even when it looks like one
+    // anything else is refused, even when it looks like one, and never reaches the bin
+    let never = |_: &std::path::Path| -> std::io::Result<()> { panic!("not a backup") };
     let saves = WorldBackup { dir: paths.profile_dir("default").join("saves"), ..all[2].clone() };
-    assert!(version_move::trash_backup(&paths, &saves).is_err());
+    assert!(version_move::remove_backup(&paths, &saves, never).is_err());
     let elsewhere = WorldBackup { profile_id: other.id.clone(), ..all[2].clone() };
-    assert!(version_move::trash_backup(&paths, &elsewhere).is_err());
+    assert!(version_move::remove_backup(&paths, &elsewhere, never).is_err());
     assert!(paths.profile_dir("default").join("saves/Pinegrove/level.dat").is_file());
     assert!(all[2].dir.is_dir());
 }

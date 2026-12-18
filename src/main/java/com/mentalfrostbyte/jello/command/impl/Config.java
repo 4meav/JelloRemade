@@ -27,6 +27,7 @@ import java.util.Locale;
  *   <li>{@code server <name> [add|remove <address|here>]}: server rules; {@code *.hypixel.net} and
  *   {@code singleplayer} work, and {@code here} is the server you are on</li>
  *   <li>{@code modulesonly <name> [on|off]}: loading turns modules on and off without changing their settings</li>
+ *   <li>{@code code [name] [keybinds]}, {@code import [code]}: config codes ({@code ConfigCodeCommand})</li>
  * </ul>
  * Fixes vs upstream: {@code save} stored the same JSON object in the current profile and the new one, so later
  * changes to one leaked into the other; the new profile gets its own copy. Saving over an existing profile removed it
@@ -36,11 +37,11 @@ import java.util.Locale;
 public class Config extends SuggestingCommand {
 	private static final List<String> SAVE = List.of("add", "create", "new", "save");
 	private static final List<String> REMOVE = List.of("remove", "delete", "del", "rem");
-	private static final List<String> SUBCOMMANDS = List.of("load", "save", "remove", "list", "rename", "copy", "bind", "server", "modulesonly");
+	private static final List<String> SUBCOMMANDS = List.of("load", "save", "remove", "list", "rename", "copy", "bind", "server", "modulesonly", "code", "import");
 
 	public Config() {
 		super("config", "Manage configs", "configs", "profiles", "profile");
-		this.registerSubCommands("load", "save", "remove", "list", "rename", "copy", "bind", "server", "modulesonly");
+		this.registerSubCommands("load", "save", "remove", "list", "rename", "copy", "bind", "server", "modulesonly", "code", "import");
 		// TODO(release-remove): the module presets dev harness (SIGMA_PROFILE_TEST, development launches only).
 		ProfileDevHarness.installIfRequested();
 	}
@@ -59,6 +60,9 @@ public class Config extends SuggestingCommand {
 			case "bind" -> this.bind(profiles, args, executor);
 			case "server", "servers" -> this.server(profiles, args, executor);
 			case "modulesonly" -> this.modulesOnly(profiles, args, executor);
+			// Config codes (b5-modules-b): .config code [name] [keybinds] and .config import [code].
+			case "code" -> com.mentalfrostbyte.jello.module.impl.player.b5qol.ConfigCodeCommand.code(profiles, args, executor);
+			case "import" -> com.mentalfrostbyte.jello.module.impl.player.b5qol.ConfigCodeCommand.importCode(args);
 			default -> this.legacy(profiles, action, args, executor);
 		}
 	}

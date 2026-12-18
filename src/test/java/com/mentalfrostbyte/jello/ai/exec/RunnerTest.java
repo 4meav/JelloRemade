@@ -1,0 +1,302 @@
+package com.mentalfrostbyte.jello.ai.exec;
+
+import com.mentalfrostbyte.jello.ai.plan.BreakTime;
+import com.mentalfrostbyte.jello.ai.plan.Goals;
+import com.mentalfrostbyte.jello.ai.plan.MoveKind;
+import com.mentalfrostbyte.jello.ai.plan.NavReader;
+import com.mentalfrostbyte.jello.ai.plan.PathResult;
+import com.mentalfrostbyte.jello.ai.plan.PathStep;
+import com.mentalfrostbyte.jello.ai.plan.PlanOptions;
+import com.mentalfrostbyte.jello.ai.plan.Planner;
+import com.mentalfrostbyte.jello.ai.plan.Pos;
+import com.mentalfrostbyte.jello.ai.plan.TestWorld;
+import com.mentalfrostbyte.jello.ai.world.Nav;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The runner walking real plans with a crude body (plan 3.5): walk, step up, dig, bridge, doors, changes, stuck. */
+class RunnerTest {
+    private static final PlanOptions WALK = PlanOptions.defaults().withBreak(false).withPlace(false, 0).withBudget(500_000, 5_000);
+    private static final PlanOptions BREAKING = PlanOptions.defaults().withPlace(false, 0).withBudget(500_000, 5_000)
+            .withTools(BreakTime.with(Nav.TOOL_PICKAXE, 8f, 3));
+
+    /** Feet-level physics good enough for steering: 0.2 blocks a tick, one-block jumps, instant falls, sneak edges. */
+    private static final class Sim {
+        final TestWorld world;
+        final List<String> acts = new ArrayList<>();
+        double x;
+        double y;
+        double z;
+        float yaw;
+        float pitch;
+        long working = Long.MIN_VALUE;
+        int workTicks;
+
+        Sim(TestWorld world, int bx, int by, int bz) {
+            this.world = world;
+            this.x = bx + 0.5;
+            this.y = by;
+            this.z = bz + 0.5;
+        }
+
+        Probe probe() {
+            NavReader reader = new NavReader(this.world);
+            return reader::entry;
+        }
+
+        Body body() {
+            return new Body(this.x, this.y, this.z, this.yaw, this.pitch, 1.62, true, false, false, false);
+        }
+
+        boolean solid(int bx, int by, int bz) {
+            int e = this.probe().entry(bx, by, bz);
+            return Nav.shape(e) != Nav.SHAPE_OPEN && !Nav.passable(e, false);
+        }
+
+        void step(Intent in) {
+            if (!Float.isNaN(in.lookYaw)) {
+                this.yaw = in.lookYaw;
+            } else if (in.moving()) {
+                this.yaw = in.moveYaw;
+            }
+            if (!Float.isNaN(in.lookPitch)) {
+                this.pitch = in.lookPitch;
+            }
+            switch (in.act) {
+                case BREAK, USE -> this.work(in);
+                case PLACE -> {
+                    int f = in.actFace;
+                    int cx = Pos.x(in.actPos) + Aim.DX[f];
+                    int cy = Pos.y(in.actPos) + Aim.DY[f];
+                    int cz = Pos.z(in.actPos) + Aim.DZ[f];
+                    this.world.set(cx, cy, cz, '#');
+                    this.acts.add("place " + cx + " " + cy + " " + cz);
+                }
+                default -> {
+                }
+            }
+            if (in.moving()) {
+                double r = Math.toRadians(in.moveYaw);
+                double nx = this.x - Math.sin(r) * 0.2;
+                double nz = this.z + Math.cos(r) * 0.2;
+                int fx = (int) Math.floor(nx);
+                int fz = (int) Math.floor(nz);
+                int fy = (int) Math.floor(this.y + 0.01);
+                boolean feet = this.solid(fx, fy, fz);
+                boolean head = this.solid(fx, fy + 1, fz);
+                boolean edge = in.sneak && !this.solid(fx, fy - 1, fz);
+                if (!feet && !head && !edge) {
+                    this.x = nx;
+                    this.z = nz;
+                } else if (feet && !head && in.jump && !this.solid(fx, fy + 2, fz)) {
+                    this.y = fy + 1;
+                    this.x = nx;
+                    this.z = nz;
+                }
+            }
+            int fy = (int) Math.floor(this.y + 0.01);
+            while (fy > -16 && !this.solid((int) Math.floor(this.x), fy - 1, (int) Math.floor(this.z))) {
+                fy--;
+            }
+            this.y = fy;
+        }
+
+        /** Breaking or opening takes 3 ticks of hitting the same block. */
+        private void work(Intent in) {
+            if (in.actPos != this.working) {
+                this.working = in.actPos;
+                this.workTicks = 0;
+            }
+            if (++this.workTicks < 3) {
+                return;
+            }
+            int bx = Pos.x(in.actPos);
+            int by = Pos.y(in.actPos);
+            int bz = Pos.z(in.actPos);
+            if (in.act == Intent.Act.USE) {
+                this.world.set(bx, by, bz, '.').set(bx, by + 1, bz, '.');
+                this.acts.add("use " + bx + " " + by + " " + bz);
+            } else {
+                this.world.set(bx, by, bz, '.');
+                this.acts.add("break " + bx + " " + by + " " + bz);
+            }
+            this.working = Long.MIN_VALUE;
+        }
+    }
+
+    private static PathResult plan(TestWorld w, int x, int y, int z, int gx, int gy, int gz, PlanOptions options) {
+        PathResult r = new Planner().plan(w, Pos.pack(x, y, z), Goals.block(gx, gy, gz), options);
+        assertEquals(PathResult.Status.FOUND, r.status());
+        return r;
+    }
+
+    private static PathRunner.State run(Sim sim, PathRunner runner, int maxTicks) {
+        Intent in = new Intent();
+        for (int t = 0; t < maxTicks; t++) {
+            Probe probe = sim.probe();
+            PathRunner.State state = runner.tick(sim.body(), probe, probe, in);
+            if (state != PathRunner.State.RUNNING) {
+                return state;
+            }
+            sim.step(in);
+        }
+        return PathRunner.State.RUNNING;
+    }
+
+    private static PathRunner runner(PathResult path) {
+        return new PathRunner(path.steps(), new MoveSteer(true, Aim.REACH), true);
+    }
+
+    @Test
+    void walksFlat() {
+        TestWorld w = new TestWorld().floor(0);
+        Sim sim = new Sim(w, 0, 1, 0);
+        assertEquals(PathRunner.State.DONE, run(sim, runner(plan(w, 0, 1, 0, 8, 1, 3, WALK)), 400));
+        assertTrue(sim.body().at(Pos.pack(8, 1, 3)));
+    }
+
+    @Test
+    void stepsUp() {
+        TestWorld w = new TestWorld().floor(0).fill(4, 1, -32, 32, 1, 32, '#');
+        Sim sim = new Sim(w, 0, 1, 0);
+        PathResult path = plan(w, 0, 1, 0, 8, 2, 0, WALK);
+        assertTrue(path.steps().stream().anyMatch(s -> s.kind() == MoveKind.ASCEND));
+        assertEquals(PathRunner.State.DONE, run(sim, runner(path), 400));
+        assertTrue(sim.body().at(Pos.pack(8, 2, 0)));
+    }
+
+    @Test
+    void digsThroughAWall() {
+        TestWorld w = new TestWorld().floor(0).fill(3, 1, -32, 3, 4, 32, '#');
+        Sim sim = new Sim(w, 0, 1, 0);
+        assertEquals(PathRunner.State.DONE, run(sim, runner(plan(w, 0, 1, 0, 6, 1, 0, BREAKING)), 400));
+        assertTrue(sim.acts.contains("break 3 1 0"), sim.acts.toString());
+        assertTrue(sim.acts.contains("break 3 2 0"), sim.acts.toString());
+        assertTrue(sim.body().at(Pos.pack(6, 1, 0)));
+    }
+
+    @Test
+    void bridgesAGap() {
+        TestWorld w = new TestWorld().floor(0).fill(-32, -16, 3, 32, 0, 3, '.');
+        Sim sim = new Sim(w, 0, 1, 0);
+        assertEquals(PathRunner.State.DONE, run(sim, runner(plan(w, 0, 1, 0, 0, 1, 6, WALK.withPlace(true, 64))), 400));
+        assertEquals(List.of("place 0 0 3"), sim.acts);
+        assertTrue(sim.body().at(Pos.pack(0, 1, 6)));
+    }
+
+    @Test
+    void opensADoor() {
+        TestWorld w = new TestWorld().floor(0).fill(-32, 1, 3, 32, 3, 3, 'B');
+        w.set(0, 1, 3, 'D').set(0, 2, 3, 'D');
+        Sim sim = new Sim(w, 0, 1, 0);
+        assertEquals(PathRunner.State.DONE, run(sim, runner(plan(w, 0, 1, 0, 0, 1, 6, WALK)), 400));
+        assertEquals(List.of("use 0 1 3"), sim.acts);
+    }
+
+    @Test
+    void noticesABlockOnTheWay() {
+        TestWorld w = new TestWorld().floor(0);
+        Sim sim = new Sim(w, 0, 1, 0);
+        PathRunner runner = runner(plan(w, 0, 1, 0, 12, 1, 0, WALK));
+        assertEquals(PathRunner.State.RUNNING, run(sim, runner, 5));
+        w.set(6, 1, 0, '#').set(6, 2, 0, '#');
+        assertEquals(PathRunner.State.CHANGED, run(sim, runner, 1));
+        assertEquals(PathRunner.Why.CHANGED, runner.why());
+        assertTrue(runner.changedAt() >= runner.index());
+    }
+
+    @Test
+    void noticesAHoleInTheFloor() {
+        TestWorld w = new TestWorld().floor(0);
+        Sim sim = new Sim(w, 0, 1, 0);
+        PathRunner runner = runner(plan(w, 0, 1, 0, 12, 1, 0, WALK));
+        assertEquals(PathRunner.State.RUNNING, run(sim, runner, 5));
+        w.fill(5, -16, 0, 5, 0, 0, '.');
+        assertEquals(PathRunner.State.CHANGED, run(sim, runner, 1));
+    }
+
+    @Test
+    void ownBreaksAreNoChange() {
+        TestWorld w = new TestWorld().floor(0).fill(3, 1, -32, 3, 4, 32, '#');
+        PathRunner runner = runner(plan(w, 0, 1, 0, 6, 1, 0, BREAKING));
+        Sim sim = new Sim(w, 0, 1, 0);
+        // Someone else digs the wall out first: those were planned breaks, so the path still holds.
+        Intent in = new Intent();
+        Probe probe = sim.probe();
+        runner.tick(sim.body(), probe, probe, in);
+        w.set(3, 1, 0, '.').set(3, 2, 0, '.');
+        assertEquals(PathRunner.State.DONE, run(sim, runner, 400));
+        assertFalse(sim.acts.stream().anyMatch(a -> a.startsWith("break")));
+    }
+
+    @Test
+    void stuckWithoutProgress() {
+        TestWorld w = new TestWorld().floor(0);
+        Sim sim = new Sim(w, 0, 1, 0);
+        PathRunner runner = runner(plan(w, 0, 1, 0, 8, 1, 0, WALK));
+        Intent in = new Intent();
+        PathRunner.State state = PathRunner.State.RUNNING;
+        for (int t = 0; t < PathRunner.STUCK_TICKS + 5 && state == PathRunner.State.RUNNING; t++) {
+            Probe probe = sim.probe();
+            state = runner.tick(sim.body(), probe, probe, in);
+        }
+        assertEquals(PathRunner.State.STUCK, state);
+        assertEquals(PathRunner.Why.NO_PROGRESS, runner.why());
+    }
+
+    @Test
+    void skipsStepsAlreadyWalked() {
+        TestWorld w = new TestWorld().floor(0);
+        PathRunner runner = runner(plan(w, 0, 1, 0, 8, 1, 0, WALK));
+        Sim sim = new Sim(w, 3, 1, 0);
+        Intent in = new Intent();
+        Probe probe = sim.probe();
+        runner.tick(sim.body(), probe, probe, in);
+        assertTrue(runner.index() >= 3, "index " + runner.index());
+    }
+
+    @Test
+    void towerJumpsThenPlacesUnderTheFeet() {
+        TestWorld w = new TestWorld().floor(0);
+        Probe probe = new NavReader(w)::entry;
+        PathStep tower = new PathStep(Pos.pack(0, 1, 0), Pos.pack(0, 2, 0), MoveKind.TOWER, new long[0],
+                new long[]{Pos.pack(0, 1, 0)}, 10);
+        MoveSteer steer = new MoveSteer(true, Aim.REACH);
+        Intent in = new Intent();
+        Body standing = new Body(0.5, 1, 0.5, 0, 0, 1.62, true, false, false, false);
+        assertEquals(MoveSteer.Result.ACTING, steer.steer(standing, tower, null, probe, in));
+        assertTrue(in.jump);
+        assertEquals(90f, in.lookPitch);
+        assertEquals(Intent.Act.NONE, in.act);
+        Body jumping = new Body(0.5, 2.1, 0.5, 0, 90, 1.62, false, false, false, false);
+        steer.steer(jumping, tower, null, probe, in);
+        assertEquals(Intent.Act.PLACE, in.act);
+        assertEquals(Pos.pack(0, 0, 0), in.actPos);
+        assertEquals(1, in.actFace);
+    }
+
+    @Test
+    void breaksFromTheStartWhenOutOfReach() {
+        TestWorld w = new TestWorld().floor(0).set(3, 1, 0, '#');
+        Probe probe = new NavReader(w)::entry;
+        PathStep dig = new PathStep(Pos.pack(2, 1, 0), Pos.pack(3, 1, 0), MoveKind.WALK, new long[]{Pos.pack(3, 1, 0)},
+                new long[0], 10);
+        MoveSteer steer = new MoveSteer(true, Aim.REACH);
+        Intent in = new Intent();
+        Body far = new Body(-4.5, 1, 0.5, 0, 0, 1.62, true, false, false, false);
+        assertEquals(MoveSteer.Result.MOVING, steer.steer(far, dig, null, probe, in));
+        assertEquals(Intent.Act.NONE, in.act);
+        assertTrue(in.moving());
+        Body near = new Body(2.5, 1, 0.5, 0, 0, 1.62, true, false, false, false);
+        assertEquals(MoveSteer.Result.ACTING, steer.steer(near, dig, null, probe, in));
+        assertEquals(Intent.Act.BREAK, in.act);
+        // From standing height the top of a feet-level block is nearer than its side.
+        assertEquals(1, in.actFace);
+    }
+}

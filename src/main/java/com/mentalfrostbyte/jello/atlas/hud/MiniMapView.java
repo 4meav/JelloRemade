@@ -4,6 +4,9 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.AtlasIcons;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudPainter;
+import com.mentalfrostbyte.jello.atlas.hud.gfx.PingBadge;
+import com.mentalfrostbyte.jello.network.ping.PingKind;
+import com.mentalfrostbyte.jello.network.ping.PingOptions;
 import com.mentalfrostbyte.jello.atlas.hud.gfx.HudTextures;
 import com.mentalfrostbyte.jello.atlas.hud.map.HudMapTexture;
 import com.mentalfrostbyte.jello.atlas.hud.party.Heads;
@@ -185,7 +188,40 @@ final class MiniMapView {
                 }
             }
         }
+        // Orbit pings: the same badges as in the world, pulsing; one off the map waits on the rim with an arrow
+        List<PartySource.Mark> offPings = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (PartySource.Mark mark : PartySource.current().marks()) {
+            if (!mark.dimension().equals(level.dimension()) || mark.kind() == PingKind.OMW) {
+                continue;
+            }
+            float x = sx(mark.pos().x, mark.pos().z), y = sy(mark.pos().x, mark.pos().z);
+            if (!inside(round, x, y, 10.0F)) {
+                offPings.add(mark);
+                continue;
+            }
+            if (!PingOptions.calm()) {
+                float t = (now - mark.at()) % 1600L / 1600.0F;
+                int rim = Ui6Color.withAlpha(mark.color(), 0.6F * (1.0F - t));
+                p.ring(x, y, 8.0F + 10.0F * t, 9.5F + 10.0F * t, rim, rim, true);
+            }
+            PingBadge.draw(p.canvas(), p.pixels(), x, y, 16.0F * PingOptions.size().scale, mark.kind(), mark.color(),
+                    mark.alpha(now));
+            p.mask(0, 0, SIZE, SIZE, radius);
+        }
         p.noMask();
+        for (PartySource.Mark mark : offPings) {
+            float x = sx(mark.pos().x, mark.pos().z), y = sy(mark.pos().x, mark.pos().z);
+            float dx = x - HALF, dy = y - HALF;
+            float length = (float) Math.hypot(dx, dy);
+            if (length < 1.0F) {
+                continue;
+            }
+            float[] at = edgePoint(round, dx / length, dy / length);
+            edgeArrow(p, round, x, y, mark.color());
+            PingBadge.draw(p.canvas(), p.pixels(), at[0] - dx / length * 14.0F, at[1] - dy / length * 14.0F, 15.0F,
+                    mark.kind(), mark.color(), mark.alpha(now));
+        }
 
         // ---- the view cone and you
         playerMark(p, rotate ? 0.0F : (float) Math.toRadians(bearing));

@@ -12,7 +12,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloDraw;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.NavList;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.PickList;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.WaypointIconItems;
-import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.pathing.GotoHandle;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
@@ -96,7 +96,7 @@ public class GotoScreen extends JelloCardScreen {
         String back = "« Hub";
         add(this.card, new TextButton(this.card, "back", 30, h - 44, GuiUx.width(ResourceRegistry.JelloLightFont18, back), 24,
                 ColorHelper.field27961, back, ResourceRegistry.JelloLightFont18))
-                .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
+                .onClick((screen, button) -> { this.onClose(); AiScreens.openHub(); }); // B5-AI
 
         // Options strip, shared by every tab; the labels draw under the chips and checkboxes.
         int optionsY = h - 128;
@@ -147,7 +147,7 @@ public class GotoScreen extends JelloCardScreen {
 
         GotoHandle handle = tab.go();
         if (handle.accepted()) {
-            this.navigate(new BaritoneHubScreen());
+            this.onClose(); AiScreens.openHub(); // B5-AI
         } else {
             this.error = handle.failureReason() != null ? handle.failureReason() : "Couldn't start";
         }

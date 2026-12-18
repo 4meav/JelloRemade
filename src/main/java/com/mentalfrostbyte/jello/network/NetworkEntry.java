@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.cosmetics.EmoteWheel;
 import com.mentalfrostbyte.jello.features.BuiltInFeature;
 import com.mentalfrostbyte.jello.hud.party.PartyHud;
 import com.mentalfrostbyte.jello.gui.impl.jello.mainmenu.MainMenuScreen;
+import com.mentalfrostbyte.jello.network.ping.Pings;
 import com.mentalfrostbyte.jello.network.ui.OrbitHubScreen;
 import com.mentalfrostbyte.jello.network.ui.NetworkOverlay;
 import com.mentalfrostbyte.jello.network.ui.Toasts;
@@ -70,6 +71,7 @@ public final class NetworkEntry {
         PartyHud.register();
         BuiltInFeature.ORBIT.addListener(PartyHud::setAvailable);
         NetworkPartyFeed.install();
+        Pings.register();
         if (Boolean.getBoolean("jello.network.mock")) {
             NetworkMock.install();
         }
@@ -93,6 +95,7 @@ public final class NetworkEntry {
         }
 
         client.tick(mc, active);
+        Pings.tick(mc);
         if (active) {
             askLegit(mc, client);
         }

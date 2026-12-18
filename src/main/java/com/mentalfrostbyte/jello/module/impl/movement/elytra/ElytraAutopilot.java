@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.movement.elytra;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
+import com.mentalfrostbyte.jello.ai.api.FlightEstimate;
 import com.mentalfrostbyte.jello.ai.api.FlightView;
 import com.mentalfrostbyte.jello.command.impl.b5elytra.FlyCommand;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
@@ -371,13 +372,8 @@ public class ElytraAutopilot extends Module {
         if (out.fireRocket()) {
             ElytraGear.fireRocket(mc);
         }
-        // a spare that Swap spare will put on counts (ElytraReplace's is in the pilot's count already)
-        ElytraReplace replace = module(ElytraReplace.class);
-        int elytraSeconds = in.elytraUses() + (this.swapSpare.getCurrentValue() && (replace == null || !replace.isEnabled())
-                ? ElytraGear.spareUses(player) : 0);
         this.view = FlightViews.of(flight.pilot, flight.terrain, player.getX(), player.getY(), player.getZ(), flight.to.label(),
-                ElytraGear.allRockets(player), this.fireworks.getCurrentValue() ? this.keepSpare.getCurrentValue().intValue() : 0,
-                elytraSeconds);
+                ElytraGear.allRockets(player), this.rocketsKept(), this.elytraSeconds(player));
         this.showNote(flight);
         if (flight.pilot.phase() == FlightPilot.Phase.DONE) {
             this.finish(player, flight);
@@ -554,6 +550,39 @@ public class ElytraAutopilot extends Module {
     /** The flight for drawing; {@link FlightView#NONE} when not flying. */
     public FlightView view() {
         return this.view;
+    }
+
+    /**
+     * What a trip to {@code (x, z)} would take from here, before take-off; {@link FlightEstimate#UNAVAILABLE} with no
+     * world. Not cached: {@link AutopilotFlight#estimate} keeps one per place.
+     *
+     * @param knownY the place's height when known, else {@link FlightView#UNKNOWN}
+     */
+    public FlightEstimate estimate(double x, double z, int knownY, String label) {
+        LocalPlayer player = mc.player;
+        ClientLevel level = mc.level;
+        if (player == null || level == null) {
+            return FlightEstimate.UNAVAILABLE;
+        }
+        String refusal = this.preflight(player, new Destination(x, z, label));
+        return FlightViews.estimate(new WorldTerrain(level), player.getX(), player.getY(), player.getZ(), x, z, knownY,
+                this.cruiseHeight.getCurrentValue().intValue(), ElytraGear.allRockets(player), this.rocketsKept(),
+                this.elytraSeconds(player), refusal);
+    }
+
+    /** The rockets kept back: Keep spare, or none when it may not fire any. */
+    private int rocketsKept() {
+        return this.fireworks.getCurrentValue() ? this.keepSpare.getCurrentValue().intValue() : 0;
+    }
+
+    /** Gliding seconds left: the worn elytra, and a spare that Swap spare or ElytraReplace will put on. */
+    private int elytraSeconds(LocalPlayer player) {
+        int worn = ElytraGear.elytraUses(player);
+        ElytraReplace replace = module(ElytraReplace.class);
+        boolean swaps = replace != null && replace.isEnabled()
+                ? ItemModuleUtil.canUseInventory(replace.getStringSettingValueByName("Inv Mode"))
+                : this.swapSpare.getCurrentValue();
+        return worn + (swaps ? ElytraGear.spareUses(player) : 0);
     }
 
     /** One line about the trip, for {@code .fly}. */

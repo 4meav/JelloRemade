@@ -89,8 +89,7 @@ final class PlaceItems {
 
     private static void menu(PaletteItem item, Waypoint waypoint, boolean own) {
         item.more.add(new PaletteItem.Action("Show on Atlas", UxIcons.MAP, "Return", item.run));
-        boolean baritone = W2Services.hasBaritone();
-        item.more.add(new PaletteItem.Action(baritone ? "Go there with Baritone" : "Guide there", UxIcons.GO, "Shift+Return", item.second));
+        item.more.add(new PaletteItem.Action(PaletteIndex.goThereLabel(), UxIcons.GO, "Shift+Return", item.second));
         AtlasPartyFeed feed = AtlasParty.current();
         if (own && feed != null && feed.connected()) {
             // the count the party panel shows

@@ -1,0 +1,183 @@
+package com.mentalfrostbyte.jello.ai.render;
+
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.JobRecord;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.ai.api.Permission;
+import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.testutil.MinecraftBootstrap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The in-game card's and toasts' words, as HUD boards 20 to 26 write them. */
+class AiHudWordsTest {
+    private static final long NOW = 1_800_000_000_000L;
+    // built after the bootstrap: Level and the registries must not load before it
+    private static JobSpec.GoTo VILLAGE;
+    private static JobSpec.Mine DIAMONDS;
+
+    @BeforeAll
+    static void bootstrap() {
+        MinecraftBootstrap.init();
+        VILLAGE = JobSpec.GoTo.near(new BlockPos(412, 64, -180), Level.OVERWORLD, "Village");
+        DIAMONDS = new JobSpec.Mine(List.of("minecraft:deepslate_diamond_ore"), 32, JobSpec.Pattern.BRANCH, -58, 3, 24, 1, 2, null, true,
+                MineRules.DEFAULTS, "32 diamonds");
+    }
+
+    private static AiStatus status(AiStatus.Phase phase, JobSpec job, double eta, double left, int toBreak, AiStatus.Mining mining,
+                                   AiStatus.SafetyStop stop, AiStatus.Stuck stuck, List<AiChoice> choices) {
+        return new AiStatus(phase, 7, job, "Jello AI 1.0", job instanceof JobSpec.Mine ? AiStatus.StepKind.BRANCH : AiStatus.StepKind.SEGMENT,
+                job instanceof JobSpec.Mine ? 5 : 2, job instanceof JobSpec.Mine ? 12 : 4, eta, left, toBreak, 0, NOW - 60_000L, null,
+                mining, null, stop, stuck, null, false, choices);
+    }
+
+    private static RouteView route(double distance, String note) {
+        return new RouteView(RouteView.State.READY, Level.OVERWORLD, List.of(BlockPos.ZERO, BlockPos.ZERO.east()), List.of(), 0, List.of(),
+                List.of(), null, List.of(), List.of(), null, List.of(), distance, -1, 0, 0, false, false, 40, note, null);
+    }
+
+    private static AiStatus.Mining mining(int gained) {
+        Map<String, Integer> kept = new LinkedHashMap<>();
+        kept.put("minecraft:raw_iron", 23);
+        kept.put("minecraft:raw_gold", 6);
+        kept.put("minecraft:redstone", 41);
+        kept.put("minecraft:coal", 12);
+        return new AiStatus.Mining("minecraft:diamond", gained, 32, kept, 512, 14, 0, 0, 0, -58);
+    }
+
+    @Test
+    void goingSomewhere() {
+        AiStatus s = status(AiStatus.Phase.RUNNING, VILLAGE, 1440, 287, 2, null, null, null, List.of());
+        AiHudWords.Card card = AiHudWords.card(s, route(412, "Crosses the river at the ford; no drops over 3."), false, Permission.ALLOWED, NOW);
+        assertEquals("Going to Village", card.title());
+        assertEquals("Walking", card.status());
+        assertEquals("Segment 2 of 4 · crosses the river at the ford", card.sub());
+        assertEquals("287 m · 1:12 left · 2 to break", card.facts());
+        assertEquals(1.0F - 287.0F / 412.0F, card.fraction(), 1.0E-4);
+        assertEquals(AiHudWords.Tone.ACCENT, card.tone());
+        assertTrue(card.keys());
+        assertFalse(card.miningBlock());
+    }
+
+    @Test
+    void miningShowsTheCountsBlock() {
+        AiStatus s = status(AiStatus.Phase.RUNNING, DIAMONDS, -1, -1, 0, mining(14), null, null, List.of());
+        AiHudWords.Card card = AiHudWords.card(s, RouteView.NONE, false, Permission.ALLOWED, NOW);
+        assertEquals("Mine 32 diamonds", card.title());
+        assertEquals("Mining", card.status());
+        assertEquals("Branch mine · keeps iron, gold, redstone", card.sub());
+        assertEquals(14 / 32.0F, card.fraction(), 1.0E-4);
+        assertTrue(card.miningBlock());
+        assertEquals("", card.facts());
+    }
+
+    @Test
+    void safetyStopIsPausedAndOrange() {
+        AiStatus.SafetyStop stop = new AiStatus.SafetyStop(AiStatus.SafetyStop.Reason.LAVA, null, "Lava in the next block");
+        AiStatus s = status(AiStatus.Phase.SAFETY_STOP, DIAMONDS, -1, -1, 0, mining(15), stop, null,
+                List.of(AiChoice.SEAL_AND_GO, AiChoice.DIG_AROUND, AiChoice.GO_HOME, AiChoice.STOP));
+        AiHudWords.Card card = AiHudWords.card(s, RouteView.NONE, false, Permission.ALLOWED, NOW);
+        assertEquals("Paused", card.status());
+        assertEquals("Safety stop · lava in the next block", card.sub());
+        assertEquals("15 / 32 · branch 5 of 12", card.facts());
+        assertEquals(AiHudWords.Tone.WARN, card.tone());
+
+        List<AiHudWords.Action> actions = AiHudWords.actions(s);
+        assertEquals(3, actions.size());
+        assertEquals("R", actions.get(0).key());
+        assertEquals("Seal and go on", actions.get(0).label());
+        assertEquals("H", actions.get(1).key());
+        assertEquals("Go home", actions.get(1).label());
+        assertEquals("X", actions.get(2).key());
+        assertEquals(AiChoice.STOP, actions.get(2).choice());
+        assertTrue(AiHudWords.safetyBody(s).startsWith("Jello AI stopped before breaking into lava."));
+    }
+
+    @Test
+    void stuckOnAWalkOnlyTrip() {
+        JobSpec.GoTo oldMine = new JobSpec.GoTo(new BlockPos(-640, 23, 410), Level.OVERWORLD, true, "Old Mine", JobSpec.Precision.NEAR, 2,
+                true, false);
+        AiStatus.Stuck stuck = new AiStatus.Stuck("The cave mouth is fenced in.", true,
+                List.of(new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.AGAIN, 2), new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.WIDER, 4),
+                        new AiStatus.Stuck.Attempt(AiStatus.Stuck.Attempt.Kind.COLUMN, 0)), null, 1204);
+        AiStatus s = status(AiStatus.Phase.STUCK, oldMine, -1, -1, 0, null, null, stuck,
+                List.of(AiChoice.ALLOW_BREAKING, AiChoice.GUIDE_ME, AiChoice.STOP));
+        AiHudWords.Card card = AiHudWords.card(s, RouteView.NONE, false, Permission.ALLOWED, NOW);
+        assertEquals("Can’t reach Old Mine", card.title());
+        assertEquals("Stuck", card.status());
+        assertEquals("Tried 3 ways · the cave mouth is fenced in", card.sub());
+        assertEquals("1.2 km left", card.facts());
+        assertTrue(card.fraction() < 0);
+        assertEquals(AiHudWords.Tone.BAD, card.tone());
+        assertEquals("No way to Old Mine without breaking blocks, and Walk only is on.", AiHudWords.stuckBody(s));
+
+        List<AiHudWords.Action> actions = AiHudWords.actions(s);
+        assertEquals(List.of("R", "G", "X"), actions.stream().map(AiHudWords.Action::key).toList());
+        assertEquals("Allow breaking", actions.get(0).label());
+    }
+
+    @Test
+    void guidingWhereBotsAreBanned() {
+        AiStatus s = status(AiStatus.Phase.GUIDING, VILLAGE, 2600, 412, 0, null, null, null, List.of());
+        Permission ban = new Permission(Permission.Value.GUIDE_ONLY, "hypixel.net", null);
+        AiHudWords.Card card = AiHudWords.card(s, route(468, null), true, ban, NOW);
+        assertEquals("Guiding to Village", card.title());
+        assertEquals("Guide", card.status());
+        assertEquals("412 m · about 2:10 on foot", card.facts());
+        assertEquals("Jello Legit · this server bans bots", card.footnote());
+    }
+
+    @Test
+    void finishedJobLingersThenGoes() {
+        JobRecord r = new JobRecord(5, DIAMONDS, JobRecord.Outcome.DONE, null, "Jello AI 1.0", NOW - 600_000L, NOW - 1000L, Level.OVERWORLD, 640,
+                Map.of(), mining(32), List.of());
+        AiStatus done = new AiStatus(AiStatus.Phase.DONE, 5, DIAMONDS, "Jello AI 1.0", AiStatus.StepKind.NONE, 0, 0, -1, -1, 0, 0, NOW - 600_000L,
+                null, null, null, null, null, r, false, List.of());
+        AiHudWords.Card card = AiHudWords.card(done, RouteView.NONE, false, Permission.ALLOWED, NOW);
+        assertEquals("Nothing running", card.title());
+        assertEquals("Idle", card.status());
+        assertTrue(card.sub().startsWith("Last: Mine 32 diamonds · done "));
+        assertFalse(card.keys());
+        assertNull(AiHudWords.card(done, RouteView.NONE, false, Permission.ALLOWED, NOW + AiHudWords.LINGER_MS));
+        assertNull(AiHudWords.card(AiStatus.IDLE, RouteView.NONE, false, Permission.ALLOWED, NOW));
+    }
+
+    @Test
+    void doneToastWords() {
+        Map<String, Integer> loot = new LinkedHashMap<>();
+        loot.put("minecraft:diamond", 32);
+        loot.put("minecraft:raw_iron", 41);
+        loot.put("minecraft:raw_gold", 12);
+        loot.put("minecraft:redstone", 30);
+        loot.put("minecraft:coal", 9);
+        assertEquals("also 41 iron, 12 gold, 30 redstone.", AiHudWords.also(loot, DIAMONDS.blocks(), mining(32)));
+        JobRecord home = new JobRecord(6, JobSpec.GoTo.near(BlockPos.ZERO, Level.OVERWORLD, "Home"), JobRecord.Outcome.DONE, null, "Jello AI 1.0",
+                NOW - 1000L, NOW, Level.OVERWORLD, 30, Map.of(), null, List.of());
+        assertEquals("Arrived at Home", AiHudWords.doneTitle(home));
+        assertEquals("Within 2 blocks", AiHudWords.doneBody(home));
+        assertEquals("Stashed 1,652 items", AiHudWords.stashTitle(1652));
+    }
+
+    @Test
+    void helpers() {
+        assertEquals("Crosses the river at the ford", AiHudWords.firstClause("Crosses the river at the ford; no drops over 3."));
+        assertEquals("a · c", AiHudWords.join("a", "", "c"));
+        assertEquals("Straight on", AiHudWords.turn(5.0F));
+        assertEquals("Bear right", AiHudWords.turn(35.0F));
+        assertEquals("Turn left", AiHudWords.turn(-90.0F));
+        assertEquals("Turn around", AiHudWords.turn(170.0F));
+    }
+}

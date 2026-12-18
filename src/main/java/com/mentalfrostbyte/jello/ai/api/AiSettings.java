@@ -21,7 +21,7 @@ public final class AiSettings {
         HUMAN, QUICK
     }
 
-    /** What to do when lava shows up ahead. ASK is the board's "Stop": a safety stop that asks. */
+    /** What to do when lava shows up ahead. SEAL is the default (board 13). ASK is the board's "Stop": a safety stop that asks. */
     public enum LavaAction {
         SEAL, GO_AROUND, ASK
     }
@@ -56,7 +56,7 @@ public final class AiSettings {
     private int lowHealthHearts = 6;
     private boolean eat = true;
     private int eatBelow = 6;
-    private LavaAction lava = LavaAction.ASK;
+    private LavaAction lava = LavaAction.SEAL;
     private HostileAction hostiles = HostileAction.PAUSE;
     private int hostileRange = 5;
     private boolean pauseOnInput = true;

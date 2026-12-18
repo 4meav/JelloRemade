@@ -104,9 +104,42 @@ shared / Offline / On <server>, with the way and distance, an eye and the distan
 - Singleplayer and LAN worlds have no address, so a shared position, ping or waypoint from another game never matches
   one. LAN members still show while their entity is loaded.
 - On a `ServerRules` server members are placed only while in plain sight, and no pings are sent or shown.
-- Ping here: at most one per 2 s and 20 a minute, shown 10 s. Taking one back only removes it here (no such message).
+- Pings on the Atlas are Orbit pings (below): the Party board's kind chips pick the kind for Ping here and right-click.
 - Shared pins are the waypoint folders linked to the party, filtered to this server. Sharing makes a "Party waypoints"
   folder when there is none. A pin shared from a world with no address is filed under `local`.
+
+## Pings (look and ping, beta 5)
+
+Look at something and press Z (`key.sigma.orbit_ping`, in Controls › Jello beside the friends key and the emote wheel).
+Code in `network/ping/` (rules, key, aim, book, wire, options, sounds, text), the HUD in `atlas/hud/PingMarks`,
+`PingStatus`, `CompassMarks`, `MiniMapView` and `hud/party/PingFeed`, the wheel in `network/ui/PingWheelScreen`, the Atlas
+in `atlas/ui/AtlasPings`, the settings in `network/ui/PingsPage` (Orbit › Pings).
+
+- The key (`PingKey`): a tap under 200 ms pings what you look at; holding opens the wheel (Go here, Danger, Loot, On my
+  way, Help, Look; middle, Esc or right-click cancels); a second tap within 350 ms turns the ping just sent into Danger
+  (the same id, so every marker changes). A tap aimed at a ping (24 px or 2.5 blocks): a member's toggles On my way,
+  your own takes it back.
+- Smart kind (`PingRules.smart`): hostile mob or non-party player Danger; item, chest, barrel, shulker, ore or spawner
+  Loot; party member or passive mob Look; any other block Go here; nothing "Nothing to ping there".
+- Aim (`PingAim`): the crosshair's target, an entity within 128 m in a small cone with line of sight, the blocks in loaded
+  chunks, then in Jello (never Legit) the Atlas heights past the render distance (Overworld, reach 256/512/1024 m),
+  marked "≈". Legit stops at the render distance and follows a mob only while it is in sight.
+- Where it goes (`PingRules.route`): the party (2+ members, Orbit online, positions allowed here), or only you (no party,
+  offline, appear offline, Legit server not allowed yet). Off: not Jello/Legit, Orbit off, Legit on a server whose rules
+  ban waypoints (G3, module "Beacons"); a server whose rules ban positions keeps them local.
+- Limits: 3 live per member (a 4th replaces the oldest), new pings 3 per 3 s and 20 a minute, On my way and changes 10
+  per 10 s ("Slow down: a few pings at a time"). Kinds last 8 s (Danger) to 30 s (Loot, Help). Never saved.
+- Seen: markers (near: ring, stem and label; far: badge and distance, shrinking to 60%; behind blocks dashed; badges
+  within 28 px stack with a count and a list near the crosshair), edge arrows round the crosshair or at the screen edge,
+  the compass row, MiniMap 2, the feed under the party list (last 4, 6 s, movable), the line under the crosshair, a
+  toast for a ping in another dimension when the feed is off, and the Atlas (badges, a card with On my way and Copy
+  coordinates, the live list with time left and who is on the way, Clear mine).
+- Options (`orbitPings` in the Jello config): wheel, double tap, reach, party pings, arrows, sound and volume, colour-blind
+  palette, size, Calm (no pulsing), feed. Colours follow party order (board 11).
+- Contracts, additive only: `PartySource.marks()` and `Mark`; `AtlasPartyFeed.livePings()`, `ping(pos, dim, kind)`,
+  `onMyWay`, `clearMine`, `pingColor`, `pingKey` (defaults keep a plain feed as it was).
+- Shots: `tests/visual/scenarios/orbit-pings.txt`; `net pings demo|near|far|walls|stack|edge|feed|local|solo [keep]`,
+  `net pings wheel|settings|key-wait|key-clash`, `net pings opts reset|calm|large|cb|edge|nofeed`.
 
 ## Trying it
 

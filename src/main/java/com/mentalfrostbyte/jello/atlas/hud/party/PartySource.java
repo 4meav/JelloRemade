@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.atlas.hud.party;
 
+import com.mentalfrostbyte.jello.network.ping.PingKind;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -18,6 +19,14 @@ public interface PartySource {
 
     /** "Ping here" marks that are still showing. */
     default List<Ping> pings() {
+        return List.of();
+    }
+
+    /**
+     * Orbit pings to draw (board 11): the player's own and, where party positions are allowed, the party's. Additive
+     * (b5-orbit); a source without pings keeps the default.
+     */
+    default List<Mark> marks() {
         return List.of();
     }
 
@@ -46,6 +55,21 @@ public interface PartySource {
     record Ping(UUID from, String name, Vec3 pos, ResourceKey<Level> dimension, long at) {
         /** How long a ping shows. */
         public static final long SHOW_MS = 10_000L;
+    }
+
+    /**
+     * An Orbit ping as the HUD draws it. {@code pos} is where it is now (on the entity it follows while that is loaded and
+     * near), {@code title} "Kind · what", {@code who} the sender's name ("You" for the player's own), {@code color} the
+     * sender's party colour; {@code far}: found on the Atlas map past the render distance, so its height is a guess.
+     */
+    record Mark(UUID id, UUID from, String who, PingKind kind, String title, Vec3 pos, ResourceKey<Level> dimension,
+                int color, long at, long expiresAt, boolean mine, boolean far, boolean following) {
+        /** Fades in over 150 ms and out over the last second. */
+        public float alpha(long now) {
+            float in = Math.min(1.0F, Math.max(0.0F, (now - this.at) / 150.0F));
+            float out = Math.min(1.0F, Math.max(0.0F, (this.expiresAt - now) / 1000.0F));
+            return Math.min(in, out);
+        }
     }
 
     /** The installed source; an empty party when none. */

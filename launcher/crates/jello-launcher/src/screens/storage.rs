@@ -68,6 +68,8 @@ pub struct BackupsDlg {
     /// The backup a Delete asks about.
     pub confirm: Option<PathBuf>,
     pub error: Option<String>,
+    /// The backup on its way to the system's bin, and the answer of the thread that moves it.
+    pub moving: Option<(PathBuf, Receiver<jello_core::Result<()>>)>,
 }
 
 pub enum Dialog {
@@ -1043,11 +1045,45 @@ fn with_error(d: Dialog, e: String) -> Dialog {
     }
 }
 
+/// What a backup that didn't reach the bin says: Windows' No to deleting it for good, or why it failed.
+fn bin_error(e: &jello_core::Error, os: &str) -> String {
+    match e {
+        jello_core::Error::Io { source, .. } if source.kind() == std::io::ErrorKind::Interrupted => t!("storage.backups.not_moved").to_string(),
+        jello_core::Error::Io { source, .. } => words::trash_failed(&source.to_string(), os),
+        e => words::trash_failed(&e.to_string(), os),
+    }
+}
+
 /// Old world backups (V10): each with its size, a folder button and Delete, which asks first on the same row and
-/// moves the backup to Jello's Trash.
+/// moves the backup to the system's bin: the Recycle Bin on Windows, the Trash on macOS and Linux.
 fn backups_dialog(l: &mut Launcher, ui: &mut Ui, mut d: BackupsDlg) -> Option<Dialog> {
+    let os = crate::selfbuild::shown().os;
+    // the bin's answer for the backup on its way there
+    let answer = d.moving.as_ref().and_then(|(dir, rx)| match rx.try_recv() {
+        Ok(r) => Some(r),
+        Err(mpsc::TryRecvError::Empty) => None,
+        Err(mpsc::TryRecvError::Disconnected) => Some(Err(jello_core::Error::Io { path: dir.clone(), source: std::io::ErrorKind::Interrupted.into() })),
+    });
+    if let Some(r) = answer {
+        let dir = d.moving.take().map(|(dir, _)| dir).unwrap_or_default();
+        match r {
+            Ok(()) => {
+                d.confirm = None;
+                if let Some(b) = &mut l.storage.backups {
+                    b.retain(|x| x.dir != dir);
+                }
+                // the profile's folder shrank: measure again
+                l.storage.usage = None;
+            }
+            Err(e) => d.error = Some(bin_error(&e, os)),
+        }
+    }
+    if d.moving.is_some() {
+        ui.request_frame_in(0.05);
+    }
     let list = l.storage.backups.clone().unwrap_or_default();
-    let (w, pad, row_h) = (600.0, 32.0, 66.0);
+    // 640 wide: Windows' "Move to Recycle Bin" leaves the question room
+    let (w, pad, row_h) = (640.0, 32.0, 66.0);
     let iw = w - pad * 2.0;
     let intro = t!("storage.backups.intro");
     let ist = TextStyle::new(13.5, Color::white(0.82)).wrap().top().line(19.0);
@@ -1071,15 +1107,17 @@ fn backups_dialog(l: &mut Launcher, ui: &mut Ui, mut d: BackupsDlg) -> Option<Di
             let (name, colour) = l.profiles.get(&b.profile_id).map_or((b.profile_id.clone(), 0x5aa9ff), |p| (p.name.clone(), u32::from_str_radix(p.colour.trim_start_matches('#'), 16).unwrap_or(0x5aa9ff)));
             let id = Id::new("st.bk").with(i);
             if d.confirm.as_deref() == Some(b.dir.as_path()) {
-                ui.text(Rect::new(x, ry + 14.0, iw - 250.0, 20.0), &words::trash_backup_ask(&name), &TextStyle::new(14.5, WHITE).weight(500).ellipsis());
-                ui.text(Rect::new(x, ry + 35.0, iw - 250.0, 16.0), &words::trash_frees(&gb(b.bytes)), &TextStyle::new(12.5, DIM).ellipsis());
-                let mw = widgets::button_width(ui, t!("storage.backups.to_trash"), 18.0);
+                let go = if d.moving.is_some() { t!("storage.backups.moving") } else { words::to_bin(os) };
+                let mw = widgets::button_width(ui, words::to_bin(os), 18.0).max(widgets::button_width(ui, t!("storage.backups.moving"), 18.0));
                 let cw = widgets::button_width(ui, t!("storage.backups.cancel"), 18.0);
+                let tw = iw - mw - 8.0 - cw - 16.0;
+                ui.text(Rect::new(x, ry + 14.0, tw, 20.0), &words::trash_backup_ask(&name, os), &TextStyle::new(14.5, WHITE).weight(500).ellipsis());
+                ui.text(Rect::new(x, ry + 35.0, tw, 16.0), &words::trash_frees(&gb(b.bytes), os), &TextStyle::new(12.5, DIM).ellipsis());
                 let mr = Rect::new(x + iw - mw, ry + 16.0, mw, 34.0);
                 if widgets::button(ui, id.with("cancel"), Rect::new(mr.x - 8.0 - cw, mr.y, cw, 34.0), t!("storage.backups.cancel"), ButtonKind::Soft).clicked {
                     act = Some((i, "cancel"));
                 }
-                if widgets::button(ui, id.with("go"), mr, t!("storage.backups.to_trash"), ButtonKind::Danger).clicked {
+                if widgets::button(ui, id.with("go"), mr, go, ButtonKind::Danger).clicked {
                     act = Some((i, "trash"));
                 }
                 continue;
@@ -1124,6 +1162,11 @@ fn backups_dialog(l: &mut Launcher, ui: &mut Ui, mut d: BackupsDlg) -> Option<Di
             None => close = true,
         }
     }
+    // while a backup is on its way to the bin, the list waits for the answer (Windows may be asking something)
+    if d.moving.is_some() {
+        close = false;
+        act = act.filter(|(_, a)| *a == "open");
+    }
     match act {
         Some((i, "open")) => crate::launcher::show_in_folder(&list[i].dir),
         Some((i, "ask")) => {
@@ -1131,18 +1174,23 @@ fn backups_dialog(l: &mut Launcher, ui: &mut Ui, mut d: BackupsDlg) -> Option<Di
             d.error = None;
         }
         Some((_, "cancel")) => d.confirm = None,
-        // a move into Jello's Trash, which Empty clears: it runs in snapshot captures too, like the move sheet's copy
-        Some((i, "trash")) => match version_move::trash_backup(&l.paths, &list[i]) {
-            Ok(_) => {
-                d.confirm = None;
-                if let Some(b) = &mut l.storage.backups {
-                    b.retain(|x| x.dir != list[i].dir);
-                }
-                // the Trash grew: measure again
-                l.storage.usage = None;
+        // captures never touch this PC's bin: there the backup only leaves the list
+        Some((i, "trash")) if l.snapshot => {
+            d.confirm = None;
+            if let Some(b) = &mut l.storage.backups {
+                b.retain(|x| x.dir != list[i].dir);
             }
-            Err(e) => d.error = Some(words::trash_failed(&e.to_string())),
-        },
+        }
+        // off the UI thread: the bin may take a moment, and Windows asks before deleting anything for good
+        Some((i, "trash")) => {
+            let (paths, b) = (l.paths.clone(), list[i].clone());
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(version_move::remove_backup(&paths, &b, crate::system_bin::move_to_bin));
+            });
+            d.moving = Some((list[i].dir.clone(), rx));
+            d.error = None;
+        }
         _ => {}
     }
     (!close).then_some(Dialog::Backups(d))
@@ -1162,7 +1210,7 @@ pub fn demo(l: &mut Launcher, name: &str) -> bool {
             let (p, list) = (l.paths.clone(), l.profiles.list().to_vec());
             l.storage.measure(&p, list, true);
             let confirm = if name.ends_with("-ask") { l.storage.backups.as_ref().and_then(|b| b.first()).map(|b| b.dir.clone()) } else { None };
-            l.storage.dialog = Some(Dialog::Backups(BackupsDlg { confirm, error: None }));
+            l.storage.dialog = Some(Dialog::Backups(BackupsDlg { confirm, ..Default::default() }));
         }
         "storage-remove" => {
             l.settings_ui.tab = crate::data::STORAGE_TAB;

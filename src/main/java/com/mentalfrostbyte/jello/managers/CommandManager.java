@@ -107,6 +107,7 @@ public class CommandManager extends Manager {
 		this.register(new Panic());
 		this.register(new Enchant());
 		this.register(new Baritone());
+		this.register(new com.mentalfrostbyte.jello.command.impl.AiCommand()); // B5-AI: .ai, Jello AI in chat
 		this.register(new Waypoints());
 		this.register(new Hud());
 		this.register(new ServerInfo());

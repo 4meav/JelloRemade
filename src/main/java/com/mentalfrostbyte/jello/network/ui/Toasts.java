@@ -13,6 +13,12 @@ import com.mentalfrostbyte.jello.network.NetModels.UserRef;
 import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.network.NetworkEntry;
 import com.mentalfrostbyte.jello.network.ServerRules;
+import com.mentalfrostbyte.jello.network.ping.PingColors;
+import com.mentalfrostbyte.jello.network.ping.PingKind;
+import com.mentalfrostbyte.jello.network.ping.Pings;
+import com.mentalfrostbyte.jello.atlas.hud.gfx.PingBadge;
+import com.mentalfrostbyte.jello.hud.party.PingFeed;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -210,6 +216,29 @@ public final class Toasts {
                 .body(text)
                 .art((ui, rect) -> NetStyle.orbitTile(ui.canvas(), rect.x(), rect.y(), rect.w()))
                 .seconds(4.0F));
+    }
+
+    /**
+     * A party member's ping the world cannot show: in another dimension or on another server, while the ping feed is off.
+     */
+    public static void ping(NetModels.PartyPing ping, String name) {
+        PingKind kind = ping.kind();
+        String title = switch (kind) {
+            case HELP -> JelloText.t("orbit.ping.toast.help", "{0} needs help", name);
+            case DANGER -> JelloText.t("orbit.ping.toast.danger", "{0} sees danger", name);
+            case OMW -> JelloText.t("orbit.ping.toast.omw", "{0} is on the way", name);
+            default -> JelloText.t("orbit.ping.toast.kind", "{0} pinged: {1}", name, kind.label());
+        };
+        Ui6Toast toast = new Ui6Toast(title)
+                .body(PingFeed.where(ping))
+                .art((ui, rect) -> PingBadge.draw(ui.canvas(), rect.x() + rect.w() / 2.0F, rect.y() + rect.h() / 2.0F,
+                        rect.w() * 0.5F, kind, PingColors.of(ping.from()), 1.0F))
+                .seconds(6.0F);
+        String key = Pings.keyLabel();
+        if (kind != PingKind.OMW && !key.isEmpty() && !(Minecraft.getInstance().gui.screen() instanceof Ui6Screen)) {
+            toast.hint(JelloText.t("orbit.ping.toast.hint", "Hold {0} › On my way", key));
+        }
+        show("ping:" + ping.from(), toast);
     }
 
     /** Takes down the "Share party positions here?" card once the server is decided elsewhere. */

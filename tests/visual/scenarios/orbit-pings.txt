@@ -1,0 +1,129 @@
+# Orbit look and ping (b5-orbit, boards 02 to 10): world markers near, far, behind blocks and past the render distance,
+# stacks, edge arrows (round the crosshair and the screen edge), the compass row and MiniMap 2, the ping feed and the
+# status line, the wheel, local pings, the Atlas (both styles), Orbit › Pings (both styles, key row states, server card)
+# and Jello Legit on a server not allowed yet. Run with tests/visual/new-client-run.sh at 1920x1080 GUI scale 2,
+# JAVA_TOOL_OPTIONS=-Djello.network.mock=true.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+sleep-real 7000
+frames 30
+cmd /tp @s 6.5 66 -7.5 135 8
+sleep-real 3000
+clear-chat
+atlas hold-snapshots
+atlas open party
+run 5000
+atlas wait
+open none
+enable MiniMap
+enable Compass
+net pings opts reset
+clear-chat
+net pings near
+run 900
+frames 2
+capture pings-near
+net pings far
+run 900
+frames 2
+capture pings-far
+net pings walls
+run 900
+frames 2
+capture pings-walls
+net pings stack
+run 900
+frames 2
+capture pings-stack
+net pings edge
+run 900
+frames 2
+capture pings-edge
+net pings opts edge
+net pings edge
+run 900
+frames 2
+capture pings-edge-screen
+net pings opts reset
+net pings feed
+run 700
+frames 2
+capture pings-feed
+net pings wheel
+run 900
+frames 2
+capture pings-wheel
+open none
+net pings local
+run 700
+frames 2
+capture pings-local
+atlas open party
+run 1500
+atlas wait
+net pings demo keep
+run 1200
+frames 2
+capture pings-atlas-j6
+open none
+net pings demo
+net pings settings
+run 1200
+frames 2
+capture pings-settings-j6
+net pings key-wait
+run 800
+frames 2
+capture pings-key-wait
+net pings key-clash
+run 800
+frames 2
+capture pings-key-clash
+net pings solo
+net pings settings
+run 1000
+frames 2
+capture pings-settings-solo
+open none
+ui6 style 5
+net pings near
+run 900
+frames 2
+capture pings-near-j5
+net pings feed
+run 700
+frames 2
+capture pings-feed-j5
+atlas open party
+run 1500
+atlas wait
+net pings demo keep
+run 1200
+frames 2
+capture pings-atlas-j5
+open none
+net pings demo
+net pings settings
+run 1200
+frames 2
+capture pings-settings-j5
+open none
+ui6 style 6
+mode legit
+run 2000
+net server bluecove-smp.net
+net legit reset
+net pings demo
+run 900
+frames 2
+capture pings-legit-off
+net legit quiet
+net pings settings
+run 1200
+frames 2
+capture pings-settings-legit-off
+open none

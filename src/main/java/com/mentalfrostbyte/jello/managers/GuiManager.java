@@ -279,6 +279,7 @@ public class GuiManager {
     public static net.minecraft.client.gui.screens.Screen replaceVanillaScreen(net.minecraft.client.gui.screens.Screen screen) {
         screen = com.mentalfrostbyte.jello.studio.StudioEntry.swap(screen);
         screen = com.mentalfrostbyte.jello.hud.editor.Ui6HudEditorScreen.swap(screen);
+        screen = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens.swap(screen); // B5-AI-UX: the Baritone Hub holder opens the Jello AI Hub
         if (screen == null || screen instanceof SigmaScreenHost) {
             return screen;
         }
@@ -348,6 +349,10 @@ public class GuiManager {
      */
     public static Overlay replaceVanillaOverlay(Overlay overlay) {
         if (VANILLA_LOADING || !(overlay instanceof LoadingOverlay) || overlay instanceof LoadingScreen) {
+            return overlay;
+        }
+        // b5-splash, question U5-2 (switched off): a server pack's reload shows in the joining screen's bar instead
+        if (com.mentalfrostbyte.jello.gui.loading.LoadingScreens.applyInBar(overlay)) {
             return overlay;
         }
 
