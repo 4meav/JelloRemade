@@ -40,7 +40,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
         let y = r.y + 30.0;
         ui.text(Rect::new(x, y, w, 32.0), t!("join.title"), &TextStyle::new(26.0, paper::ink()).weight(300).ellipsis());
         ui.text(Rect::new(x, y + 36.0, w, 20.0), t!("join.sub"), &TextStyle::new(14.0, paper::muted()).ellipsis());
-        chip(l, ui, x + w, y, w, &s.account, &s.name);
+        // the chip steps aside when the title or the line under it needs its room
+        let words = ui.measure(t!("join.title"), &TextStyle::new(26.0, paper::ink()).weight(300)).max(ui.measure(t!("join.sub"), &TextStyle::new(14.0, paper::muted())));
+        chip(l, ui, x + w, y, w, (words.ceil() + 24.0).max(290.0), &s.account, &s.name);
 
         let bottom = r.bottom() - 28.0 - 48.0;
         let area = Rect::new(x, y + 70.0, w, bottom - 10.0 - (y + 70.0));
@@ -161,7 +163,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui, nav: usize) -> Option<Screen> {
 }
 
 /// "Nova_K / Minecraft Java owned" in the top right of the sheet.
-fn chip(l: &mut Launcher, ui: &mut Ui, right: f32, y: f32, room: f32, account: &Option<String>, name: &str) {
+fn chip(l: &mut Launcher, ui: &mut Ui, right: f32, y: f32, room: f32, beside: f32, account: &Option<String>, name: &str) {
     let (title, sub) = match account {
         Some(_) => (name, t!("join.chip.owned")),
         None => (t!("join.chip.signed_out"), t!("join.chip.sign_in")),
@@ -169,7 +171,7 @@ fn chip(l: &mut Launcher, ui: &mut Ui, right: f32, y: f32, room: f32, account: &
     let tw = ui.measure(sub, &TextStyle::new(12.0, paper::muted())).max(ui.measure(title, &TextStyle::new(14.0, paper::ink()).weight(500))).ceil();
     let w = 8.0 + 28.0 + 10.0 + tw + 10.0 + 16.0 + 14.0;
     // no room beside the heading on a small window
-    if room < w + 290.0 {
+    if room < w + beside {
         return;
     }
     let r = Rect::new(right - w, y, w, 44.0);
@@ -258,7 +260,9 @@ fn left(l: &mut Launcher, ui: &mut Ui, c: Rect, account: &Option<String>, name: 
     // the heading wraps to a second line when a language needs it
     let how = t!("join.how.heading");
     let how_st = TextStyle::new(12.0, paper::muted()).weight(600).spacing(0.6).line(16.0).wrap().top();
-    let how_extra = if ui.measure(how, &how_st) > w { ui.text_height(how, &how_st, w).1 - 15.0 } else { 0.0 };
+    // measured on one line: a wrapping style measures its longest word
+    let how_one = TextStyle::new(12.0, paper::muted()).weight(600).spacing(0.6);
+    let how_extra = if ui.measure(how, &how_one) > w { ui.text_height(how, &how_st, w).1 - 15.0 } else { 0.0 };
     let steps_h = 31.0 + how_extra + heights.iter().map(|h| h.max(24.0) + 12.0).sum::<f32>();
 
     // the lock note sits at the foot of the column; a short column scrolls and the note follows the steps
