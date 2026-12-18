@@ -61,6 +61,13 @@ class BiomesTest {
     }
 
     @Test
+    void everyJelloLanguageMapsToTheLanguageMinecraftShowsItFor() {
+        for (com.mentalfrostbyte.jello.i18n.JelloLanguage language : com.mentalfrostbyte.jello.i18n.JelloLanguage.values()) {
+            assertEquals(language, com.mentalfrostbyte.jello.i18n.JelloLanguage.forMinecraft(Biomes.minecraftCode(language)));
+        }
+    }
+
+    @Test
     void biomesWithoutATranslationUseTheId() {
         assertEquals("Glow Marsh", Biomes.name("examplemod:glow_marsh"));
         assertEquals("Glow Marsh", Biomes.plain("examplemod:glow_marsh"));
