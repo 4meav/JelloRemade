@@ -1,0 +1,44 @@
+# Beta 5 lane b5-modules-b: Skin Layers 3D. Three mannequins in vanilla default skins with outer layers, seen with the
+# module off, then on (same frame of the world); then its option card in the Jello 6 and Jello 5 styles.
+# tests/visual/new-client-run.sh tests/visual/scenarios/b5-modules-b-render.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /fill -4 119 -2 5 119 8 minecraft:smooth_stone
+cmd /fill -4 120 -2 5 124 8 minecraft:air
+cmd /summon minecraft:mannequin -1.0 120 3.0 {profile:{texture:"entity/player/wide/kai"},Rotation:[180f,0f]}
+cmd /summon minecraft:mannequin 0.5 120 3.0 {profile:{texture:"entity/player/slim/sunny"},Rotation:[180f,0f]}
+cmd /summon minecraft:mannequin 2.0 120 3.0 {profile:{texture:"entity/player/wide/zuri"},Rotation:[180f,0f]}
+cmd /tp @s 0.5 120 0.2 0 8
+sleep-real 6000
+frames 30
+capture b5-render/skinlayers-off
+enable SkinLayers3D
+run 800
+frames 4
+capture b5-render/skinlayers-on
+cmd /tp @s 0.5 120 1.6 0 20
+run 800
+frames 4
+capture b5-render/skinlayers-close
+open clickgui
+run 5000
+clickgui settings SkinLayers3D
+run 3000
+frames 2
+capture b5-render/skinlayers-card-jello6
+open none
+ui6 style 5
+frames 2
+open clickgui
+run 5000
+clickgui settings SkinLayers3D
+run 3000
+frames 2
+capture b5-render/skinlayers-card-jello5
+open none
+log b5-render: done
+quit

@@ -126,7 +126,7 @@ public final class M1DevCheck {
     private static boolean sprintAfterHit;
     private static boolean sawFakeTarget;
     private static final List<Identifier> heard = new CopyOnWriteArrayList<>();
-    private static final SoundEventListener SOUNDS = (sound, events, range) -> heard.add(sound.getIdentifier());
+    private static final SoundEventListener SOUNDS = (sound, events, range, engineLoaded) -> heard.add(sound.getIdentifier());
     private static double controlDistance;
 
     private M1DevCheck() {

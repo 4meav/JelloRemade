@@ -29,7 +29,7 @@ public abstract class PlayerTabOverlayTweaksMixin {
     private Minecraft minecraft;
 
     @ModifyExpressionValue(
-        method = "extractRenderState",
+        method = "extractContents",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Options;getBackgroundColor(I)I")
     )
     private int sigmaTweaks$rowColor(int color) {
@@ -61,7 +61,7 @@ public abstract class PlayerTabOverlayTweaksMixin {
     }
 
     @ModifyExpressionValue(
-        method = "extractRenderState",
+        method = "extractContents",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;onlineMode()Z")
     )
     private boolean sigmaTweaks$heads(boolean showHeads) {
@@ -70,7 +70,7 @@ public abstract class PlayerTabOverlayTweaksMixin {
     }
 
     @ModifyExpressionValue(
-        method = "extractRenderState",
+        method = "extractContents",
         at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;header:Lnet/minecraft/network/chat/Component;", opcode = 180)
     )
     private @Nullable Component sigmaTweaks$header(@Nullable Component header) {
@@ -79,7 +79,7 @@ public abstract class PlayerTabOverlayTweaksMixin {
     }
 
     @ModifyExpressionValue(
-        method = "extractRenderState",
+        method = "extractContents",
         at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;footer:Lnet/minecraft/network/chat/Component;", opcode = 180)
     )
     private @Nullable Component sigmaTweaks$footer(@Nullable Component footer) {

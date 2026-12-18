@@ -249,6 +249,7 @@ pub fn build_world(srv: &MockServer, mc_version: &str, client_jar: Vec<u8>, main
     let rt_files: Vec<(&str, Vec<u8>, bool)> = vec![
         ("bin/java.exe", vec![9u8; 5000], true),
         ("bin/java", vec![9u8; 5000], true),
+        ("jre.bundle/Contents/Home/bin/java", vec![9u8; 5000], true),
         ("lib/modules", vec![7u8; 120_000], false),
         ("lib/jvm.cfg", b"-server KNOWN\n".to_vec(), false),
     ];

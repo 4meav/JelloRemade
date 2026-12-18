@@ -46,8 +46,14 @@ impl OsInfo {
         }
     }
 
+    /// Where `java` sits inside one of Mojang's runtimes. The Mac runtimes are a JDK bundle, so there it is
+    /// `jre.bundle/Contents/Home/bin/java`, not `bin/java`.
     pub fn java_exe_rel(&self) -> &'static str {
-        if self.name == "windows" { "bin/java.exe" } else { "bin/java" }
+        match self.name.as_str() {
+            "windows" => "bin/java.exe",
+            "osx" => "jre.bundle/Contents/Home/bin/java",
+            _ => "bin/java",
+        }
     }
 
     pub fn classpath_sep(&self) -> &'static str {
@@ -158,6 +164,18 @@ mod tests {
 
     fn args_of(json: &str) -> Vec<Argument> {
         serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn java_path_per_os() {
+        let os = |name: &str, arch: &str| OsInfo { name: name.into(), arch: arch.into(), version: None };
+        assert_eq!(os("windows", "x86_64").java_exe_rel(), "bin/java.exe");
+        assert_eq!(os("osx", "arm64").java_exe_rel(), "jre.bundle/Contents/Home/bin/java");
+        assert_eq!(os("osx", "x86_64").java_exe_rel(), "jre.bundle/Contents/Home/bin/java");
+        assert_eq!(os("linux", "x86_64").java_exe_rel(), "bin/java");
+        assert_eq!(os("osx", "arm64").runtime_platform(), "mac-os-arm64");
+        assert_eq!(os("osx", "x86_64").runtime_platform(), "mac-os");
+        assert_eq!(os("linux", "x86_64").runtime_platform(), "linux");
     }
 
     #[test]

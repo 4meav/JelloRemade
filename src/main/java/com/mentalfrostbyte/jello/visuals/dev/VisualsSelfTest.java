@@ -1357,8 +1357,9 @@ public final class VisualsSelfTest {
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-            super.extractRenderState(graphics, mouseX, mouseY, a);
+        public void extractRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float a = graphics.partialTicks();
+            super.extractRenderState(graphics);
             graphics.setTooltipForNextFrame(this.font, this.stack, this.width / 2 - 80, this.height / 2 - 40);
         }
 

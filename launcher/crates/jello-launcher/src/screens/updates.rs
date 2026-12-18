@@ -374,6 +374,16 @@ fn launcher_stream<'a>(l: &'a Launcher) -> (Stream<'a>, Left, Option<String>) {
             ));
         }
     }
+    // a copy that can't replace itself never downloads (boards P4, P5)
+    if let Some(b) = crate::selfbuild::shown_blocked()
+        && matches!(act, Left::Download(_))
+    {
+        let flatpak = *b == crate::selfbuild::Blocked::Flatpak;
+        (s.state, s.tone) = if flatpak { ("Updates come from Flathub".into(), Tone::Grey) } else { ("Can't update itself here".into(), Tone::Amber) };
+        s.button = None;
+        act = Left::None;
+        problem = (!flatpak).then(|| crate::selfbuild::blocked_sentence(b, crate::selfbuild::shown().os));
+    }
     (s, act, problem)
 }
 

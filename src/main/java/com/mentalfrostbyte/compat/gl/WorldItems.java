@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import net.minecraft.client.renderer.RenderPassLayouts;
 
 /**
  * Items drawn in world mode (R5, 1.16 {@code drawItem} on a billboard): 1.16 flattened the item into the billboard
@@ -110,7 +111,7 @@ final class WorldItems {
                 item.submit(poseStack, this.submitNodeStorage, LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
                 try (FeatureRenderDispatcher.PreparedFrame prepared = mc.gameRenderer.featureRenderDispatcher().prepareFrame(this.submitNodeStorage);
                      RenderPass renderPass = device.createCommandEncoder()
-                             .createRenderPass(() -> "Sigma world item", this.colorView, Optional.empty(), this.depthView, OptionalDouble.empty())) {
+                             .createRenderPass(() -> "Sigma world item", RenderPassLayouts.COLOR_DEPTH, this.colorView, Optional.empty(), this.depthView, OptionalDouble.empty())) {
                     RenderSystem.bindDefaultUniforms(renderPass);
                     FeatureRenderDispatcher.renderAllFeatures(renderPass, prepared);
                 }

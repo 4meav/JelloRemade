@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.player;
 
+import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.module.Module;
@@ -21,6 +22,9 @@ import team.sdhq.eventBus.annotations.EventTarget;
  * </ul>
  */
 public class AutoSprint extends Module {
+    /** True while a profile loads into this module (see {@link ToggleSprint}). */
+    private boolean loading;
+
     public AutoSprint() {
         super(ModuleCategory.PLAYER, "AutoSprint", "Sprints for you");
         this.addLegacyName("Sprint");
@@ -41,6 +45,28 @@ public class AutoSprint extends Module {
 
         if (this.getBooleanValueFromSettingName("NoJumpDelay")) {
             ((LivingEntityAccessor) mc.player).sigma$setNoJumpDelay(0);
+        }
+    }
+
+    /** A profile with ToggleSprint on too loads with ToggleSprint (beta 5: the two turn each other off). */
+    @Override
+    public JsonObject initialize(JsonObject config) {
+        this.loading = true;
+        try {
+            config = super.initialize(config);
+        } finally {
+            this.loading = false;
+        }
+        if (this.isEnabled() && ToggleSprint.on(ToggleSprint.class)) {
+            this.setState(false);
+        }
+        return config;
+    }
+
+    @Override
+    public void onEnable() {
+        if (!this.loading) {
+            ToggleSprint.turnOff(ToggleSprint.class);
         }
     }
 

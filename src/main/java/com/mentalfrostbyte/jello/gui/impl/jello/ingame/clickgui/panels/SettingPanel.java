@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.settings.UnfinishedModes;
 import com.mentalfrostbyte.jello.module.impl.combat.crystal.LegitAllowance;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
@@ -24,6 +25,7 @@ import com.mentalfrostbyte.compat.gl.GL11;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map.Entry;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 
@@ -142,6 +144,10 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                 break;
             case MODE:
                 Text var34 = new Text(panel, setting.getName() + "lbl", var3, var4 + 2, this.field21222, 27, Text.defaultColorHelper, setting.getName());
+                // Beta 5: unfinished modes are left out unless Jello Settings' "Show unfinished" is on (UnfinishedModes);
+                // the dropdown's index is into this list.
+                ModeSetting modes = (ModeSetting) setting;
+                List<String> listed = UnfinishedModes.listed(this.module, modes);
                 Dropdown var42 = new Dropdown(
                         panel,
                         setting.getName() + "btn",
@@ -149,18 +155,19 @@ public class SettingPanel extends ScrollableContentPanel implements Class4342 {
                         var4 + 6 - 1,
                         123,
                         27,
-                        ((ModeSetting) setting).getAvailableModes(),
-                        ((ModeSetting) setting).getModeIndex()
+                        UnfinishedModes.labels(this.module, listed),
+                        Math.max(0, listed.indexOf(modes.getCurrentValue()))
                 );
                 this.field21223.put(var34, setting);
                 setting.addObserver(var2x -> {
-                    if (var42.getIndex() != ((ModeSetting) setting).getModeIndex()) {
-                        var42.method13656(((ModeSetting) setting).getModeIndex());
+                    int at = listed.indexOf(modes.getCurrentValue());
+                    if (at >= 0 && var42.getIndex() != at) {
+                        var42.method13656(at);
                     }
                 });
                 var42.onPress(var2x -> {
-                    ((ModeSetting) setting).setModeByIndex(((Dropdown) var2x).getIndex());
-                    var42.method13656(((ModeSetting) setting).getModeIndex());
+                    modes.setModeByIndex(modes.getAvailableModes().indexOf(listed.get(((Dropdown) var2x).getIndex())));
+                    var42.method13656(Math.max(0, listed.indexOf(modes.getCurrentValue())));
                 });
                 var42.setSize((var2x, var3x) -> var2x.setXA(panel.getWidthA() - 123 - var5));
                 panel.addToList(var34);

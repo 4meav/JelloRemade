@@ -39,6 +39,8 @@ pub struct Image {
 pub enum Platform {
     Windows,
     Mac,
+    /// GNOME, KDE and the rest: Jello draws round window buttons on the right.
+    Linux,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

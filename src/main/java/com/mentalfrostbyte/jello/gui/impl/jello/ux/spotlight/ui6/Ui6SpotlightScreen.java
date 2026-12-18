@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * The Spotlight, the client's one search (a tap of Left Alt by default; old "Spotlight" and "Command Palette" binds open
@@ -1076,7 +1077,7 @@ public class Ui6SpotlightScreen extends Ui6Screen implements SpotlightHost {
     private static void installCrosshairHook() {
         if (!crosshairHook) {
             crosshairHook = true;
-            HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, crosshair -> (graphics, deltaTracker) -> {
+            HudCompat.replaceElement(VanillaHudElements.CROSSHAIR, crosshair -> (graphics, deltaTracker) -> {
                 if (!hidesCrosshair()) {
                     crosshair.extractRenderState(graphics, deltaTracker);
                 }

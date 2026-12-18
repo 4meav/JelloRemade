@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * The compass strip and heading pill at the top of the Hud board: 160 degrees of bearings on dark glass with faded
@@ -148,7 +149,7 @@ final class CompassStrip {
 
     private static float fade(float x) {
         float edge = Math.min(x, WIDTH - x);
-        return Mth.clamp(edge / FADE, 0.0F, 1.0F);
+        return MthCompat.clamp(edge / FADE, 0.0F, 1.0F);
     }
 
     private static float offset(Vec3 from, double x, double z, float bearing) {

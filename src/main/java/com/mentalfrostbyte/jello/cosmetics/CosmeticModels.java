@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.cosmetics;
 
 import net.minecraft.util.Mth;
 import org.joml.Vector3f;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * The cosmetics' shapes, drawn in model pixels (y down, the face towards -z), all from {@link Cosmetic}'s colours.
@@ -23,7 +24,7 @@ final class CosmeticModels {
     }
 
     static int alpha(int color, float a) {
-        return Math.round(Mth.clamp(a, 0.0F, 1.0F) * 255.0F) << 24 | color & 0xFFFFFF;
+        return Math.round(MthCompat.clamp(a, 0.0F, 1.0F) * 255.0F) << 24 | color & 0xFFFFFF;
     }
 
     // =================================================================================================================

@@ -547,7 +547,7 @@ fn party_card(l: &mut Launcher, ui: &mut Ui, r: Rect, s: &NetState, go: &mut Opt
     let info = Rect::new(x, ay + 54.0, w, (button.y - 18.0 - ay - 54.0).clamp(0.0, 60.0));
     if info.h >= 44.0 {
         ui.rect(info, &BoxStyle::solid(Color::rgba(0, 10, 25, 0.22)).radius(14.0));
-        let profile = p.profile.as_ref().map_or("Not picked".into(), |q| format!("{} · {} {}", q.name, if q.client == "jello_legit" { "Jello Legit" } else { "Jello" }, q.version));
+        let profile = p.profile.as_ref().map_or(t!("home.party.not_picked").into(), |q| format!("{} · {} {}", q.name, jello_core::Client::from_key(&q.client).label(), q.version));
         let server = p.server.as_ref().map_or(t!("home.party.no_server").into(), |sv| sv.label().to_string());
         for (k, (name, value)) in [(t!("home.party.profile"), profile), (t!("home.party.server"), server)].iter().enumerate() {
             let row = Rect::new(info.x + 12.0, info.y + info.h * 0.5 - 21.0 + k as f32 * 24.0, info.w - 24.0, 18.0);

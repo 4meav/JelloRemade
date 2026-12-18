@@ -12,8 +12,9 @@ use futures_util::{SinkExt, StreamExt};
 use jello_network_proto::catalog;
 use jello_network_proto::error::ErrorCode;
 use jello_network_proto::limits::{
-    COSMETICS_BATCH_MAX, WS_AUTH_SECS, WS_FRAME_MAX_BYTES, WS_FRAMES_PER_SEC, WS_IDLE_SECS,
+    COSMETICS_BATCH_MAX, PING_COUNT_MAX, WS_AUTH_SECS, WS_FRAME_MAX_BYTES, WS_FRAMES_PER_SEC, WS_IDLE_SECS,
 };
+use jello_network_proto::ping::{PingKind, PingSend, PingTarget, PingWhat};
 use jello_network_proto::social::PresenceState;
 use jello_network_proto::ws::{
     ClientMessage, FriendPresence, MemberPosition, Position, PresenceSet, Ready, ServerMessage, close,
@@ -25,7 +26,7 @@ use uuid::Uuid;
 use crate::auth::{Account, authenticate};
 use crate::error::{Error, Result};
 use crate::features::Feature;
-use crate::hub::{ConnId, Out};
+use crate::hub::{ConnId, Out, PingCost, PingRefused};
 use crate::ratelimit::rules;
 use crate::routes::{presence_of, set_ready};
 use crate::state::Shared;
@@ -126,8 +127,9 @@ async fn ready(state: &Shared, account: &Account) -> Result<ServerMessage> {
         })
     })
     .collect::<Result<Vec<_>>>()?;
+    // Refreshing tells the hub who is in the party, which it forgets on a restart.
     let party = match party::id_of(&state.db, me).await? {
-        Some(id) => party::load(state, id).await?,
+        Some(id) => party::refresh(state, id).await?,
         None => None,
     };
     Ok(ServerMessage::Ready(Box::new(Ready {
@@ -136,6 +138,7 @@ async fn ready(state: &Shared, account: &Account) -> Result<ServerMessage> {
         party,
         invites: party::invites_to(&state.db, me).await?,
         positions: state.hub.positions_for(me),
+        pings: state.hub.pings_for(me, util::now_ms()),
         features: state.flags.snapshot(),
         server_time: util::now_ms(),
     })))
@@ -292,6 +295,48 @@ fn checked_position(position: Position) -> Result<Position> {
     })
 }
 
+fn checked_target(target: PingTarget) -> Result<PingTarget> {
+    if target.what == PingWhat::Unknown {
+        return Err(Error::bad("Unknown ping target"));
+    }
+    if target.count.is_some_and(|c| !(1..=PING_COUNT_MAX).contains(&c)) {
+        return Err(Error::bad(format!("count is 1 to {PING_COUNT_MAX}")));
+    }
+    Ok(PingTarget {
+        what: target.what,
+        key: target.key.as_deref().map(validate::registry_key).transpose()?,
+        entity: target.entity,
+        uuid: target.uuid,
+        count: target.count,
+        ping: target.ping,
+    })
+}
+
+/// A ping as the hub takes it: a known kind, a position in range, a target with a registry id and no free text.
+fn checked_ping(ping: PingSend) -> Result<PingSend> {
+    if ping.kind == Some(PingKind::Unknown) {
+        return Err(Error::bad("Unknown ping kind"));
+    }
+    Ok(PingSend {
+        id: ping.id,
+        kind: ping.kind,
+        position: checked_position(ping.position)?,
+        target: ping.target.map(checked_target).transpose()?,
+        far: ping.far,
+    })
+}
+
+fn refused(why: PingRefused) -> Error {
+    match why {
+        PingRefused::NoParty => Error::msg(ErrorCode::NotFound, "You are not in a party"),
+        PingRefused::Hidden => Error::msg(ErrorCode::Forbidden, "Pings are off while you appear offline"),
+        PingRefused::NotYours => Error::msg(ErrorCode::Conflict, "That ping id is taken"),
+        PingRefused::TargetGone => Error::msg(ErrorCode::NotFound, "That ping has ended"),
+        PingRefused::BadTarget => Error::bad("Only another member's ping can be joined"),
+        PingRefused::AlreadyOnWay => Error::msg(ErrorCode::Conflict, "You are already on your way to that ping"),
+    }
+}
+
 fn checked_presence(presence: PresenceSet) -> Result<PresenceSet> {
     if presence.state == PresenceState::Offline {
         return Err(Error::bad("state is online or in_game"));
@@ -328,18 +373,25 @@ async fn handle(state: &Shared, conn: ConnId, account: &Account, message: Client
                 at: util::now_ms(),
             });
         }
-        ClientMessage::Ping(position) => {
+        ClientMessage::Ping(ping) => {
             state.flags.require(Feature::Positions)?;
-            state.limiter.check(rules::PING_BURST, me)?;
-            state.limiter.check(rules::PING_MINUTE, me)?;
-            let sent = state.hub.ping(MemberPosition {
-                from: me,
-                position: checked_position(position)?,
-                at: util::now_ms(),
-            });
-            if !sent {
-                return Err(Error::msg(ErrorCode::NotFound, "You are not in a party"));
+            state.flags.require(Feature::Pings)?;
+            let ping = checked_ping(ping)?;
+            let now = util::now_ms();
+            let kind = ping.kind.unwrap_or(PingKind::Go);
+            match state.hub.ping_cost(me, ping.id, kind, now) {
+                PingCost::New => {
+                    state.limiter.check(rules::PING_BURST, me)?;
+                    state.limiter.check(rules::PING_MINUTE, me)?;
+                }
+                PingCost::Light => state.limiter.check(rules::PING_UPDATE, me)?,
             }
+            state.hub.ping(me, ping, now).map_err(refused)?;
+        }
+        ClientMessage::PingClear { id } => {
+            // Allowed with the switches off: there is nothing live then, and a take-back never hurts.
+            state.limiter.check(rules::PING_UPDATE, me)?;
+            state.hub.ping_clear(me, id, util::now_ms());
         }
         ClientMessage::EmotePlay { emote } => {
             state.flags.require(Feature::Cosmetics)?;
@@ -381,4 +433,138 @@ async fn handle(state: &Shared, conn: ConnId, account: &Account, message: Client
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use jello_network_proto::ping::{PingKind, PingSend, PingTarget, PingWhat};
+    use jello_network_proto::ws::Position;
+
+    use super::*;
+
+    fn target(what: PingWhat) -> PingTarget {
+        PingTarget {
+            what,
+            key: None,
+            entity: None,
+            uuid: None,
+            count: None,
+            ping: None,
+        }
+    }
+
+    fn ping(kind: PingKind, x: f64, target: Option<PingTarget>) -> PingSend {
+        PingSend {
+            id: Some(Uuid::new_v4()),
+            kind: Some(kind),
+            position: Position {
+                dim: "minecraft:overworld".into(),
+                x,
+                y: 64.0,
+                z: -88.5,
+                yaw: None,
+                server: Some("play.example.net".into()),
+            },
+            target,
+            far: None,
+        }
+    }
+
+    #[test]
+    fn a_good_ping_passes_unchanged() {
+        let t = PingTarget {
+            key: Some("minecraft:zombie".into()),
+            entity: Some(4211),
+            ..target(PingWhat::Entity)
+        };
+        let checked = checked_ping(ping(PingKind::Danger, 412.5, Some(t.clone()))).unwrap();
+        assert_eq!(checked.target, Some(t));
+        assert_eq!(checked.kind, Some(PingKind::Danger));
+        let item = PingTarget {
+            key: Some("minecraft:diamond".into()),
+            count: Some(999),
+            ..target(PingWhat::Item)
+        };
+        assert!(checked_ping(ping(PingKind::Loot, 0.0, Some(item))).is_ok());
+        assert!(checked_ping(ping(PingKind::Help, 0.0, Some(target(PingWhat::Myself)))).is_ok());
+    }
+
+    #[test]
+    fn refuses_an_unknown_kind_or_target() {
+        assert!(checked_ping(ping(PingKind::Unknown, 0.0, None)).is_err());
+        assert!(checked_ping(ping(PingKind::Go, 0.0, Some(target(PingWhat::Unknown)))).is_err());
+    }
+
+    #[test]
+    fn refuses_out_of_range_positions_and_bad_dimensions() {
+        assert!(checked_ping(ping(PingKind::Go, 30_000_001.0, None)).is_err());
+        assert!(checked_ping(ping(PingKind::Go, f64::NAN, None)).is_err());
+        assert!(checked_ping(ping(PingKind::Go, f64::INFINITY, None)).is_err());
+        let mut high = ping(PingKind::Go, 0.0, None);
+        high.position.y = 100_001.0;
+        assert!(checked_ping(high).is_err());
+        let mut dim = ping(PingKind::Go, 0.0, None);
+        dim.position.dim = "Overworld".into();
+        assert!(checked_ping(dim).is_err());
+        let mut server = ping(PingKind::Go, 0.0, None);
+        server.position.server = Some("play.example.net; rm -rf".into());
+        assert!(checked_ping(server).is_err());
+    }
+
+    #[test]
+    fn refuses_free_text_in_the_target_key() {
+        for key in [
+            "Zombie",
+            "minecraft:zombie ",
+            "minecraft:Zombie",
+            "zombie",
+            "minecraft:",
+            ":zombie",
+            "hello world:x",
+            "minecraft:zombie\u{202e}",
+            "§cminecraft:zombie",
+        ] {
+            let t = PingTarget {
+                key: Some(key.into()),
+                ..target(PingWhat::Entity)
+            };
+            assert!(checked_ping(ping(PingKind::Danger, 0.0, Some(t))).is_err(), "{key:?} passed");
+        }
+        let long = PingTarget {
+            key: Some(format!("minecraft:{}", "a".repeat(87))),
+            ..target(PingWhat::Block)
+        };
+        assert!(checked_ping(ping(PingKind::Go, 0.0, Some(long))).is_err(), "97 characters");
+        let max = PingTarget {
+            key: Some(format!("minecraft:{}", "a".repeat(86))),
+            ..target(PingWhat::Block)
+        };
+        assert!(checked_ping(ping(PingKind::Go, 0.0, Some(max))).is_ok(), "96 characters");
+        let path = PingTarget {
+            key: Some("mymod:ores/deep_iron.v2".into()),
+            ..target(PingWhat::Block)
+        };
+        assert!(checked_ping(ping(PingKind::Loot, 0.0, Some(path))).is_ok());
+    }
+
+    #[test]
+    fn refuses_counts_outside_1_to_999() {
+        for count in [0, 1_000, u32::MAX] {
+            let t = PingTarget {
+                count: Some(count),
+                ..target(PingWhat::Item)
+            };
+            assert!(checked_ping(ping(PingKind::Loot, 0.0, Some(t))).is_err(), "{count}");
+        }
+    }
+
+    #[test]
+    fn refusals_say_why_with_the_right_code() {
+        assert_eq!(refused(PingRefused::NoParty).code, ErrorCode::NotFound);
+        assert_eq!(refused(PingRefused::Hidden).code, ErrorCode::Forbidden);
+        assert_eq!(refused(PingRefused::NotYours).code, ErrorCode::Conflict);
+        assert_eq!(refused(PingRefused::TargetGone).code, ErrorCode::NotFound);
+        assert_eq!(refused(PingRefused::BadTarget).code, ErrorCode::BadRequest);
+        assert_eq!(refused(PingRefused::AlreadyOnWay).code, ErrorCode::Conflict);
+    }
 }

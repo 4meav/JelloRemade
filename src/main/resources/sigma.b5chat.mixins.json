@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.b5chat",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ChatComponentTabsMixin",
+		"ChatScreenInputAccessor",
+		"ChatScreenTabsMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

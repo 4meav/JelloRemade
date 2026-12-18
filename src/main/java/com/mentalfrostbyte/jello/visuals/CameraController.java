@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.visuals;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * A camera detached from the player (Freecam, FreeLook). Installed in {@link VisualsHooks#camera}; the visuals mixins
@@ -55,7 +56,7 @@ public final class CameraController {
         this.y = this.prevY = position.y;
         this.z = this.prevZ = position.z;
         this.yaw = yaw;
-        this.pitch = Mth.clamp(pitch, -90.0F, 90.0F);
+        this.pitch = MthCompat.clamp(pitch, -90.0F, 90.0F);
         this.speed = speed;
     }
 
@@ -120,7 +121,7 @@ public final class CameraController {
             return 0.0F;
         }
 
-        float t = Mth.clamp((System.nanoTime() - this.returnStartNanos) / (float) RETURN_NANOS, 0.0F, 1.0F);
+        float t = MthCompat.clamp((System.nanoTime() - this.returnStartNanos) / (float) RETURN_NANOS, 0.0F, 1.0F);
         float inverse = 1.0F - t;
         return 1.0F - inverse * inverse * inverse;
     }
@@ -139,7 +140,7 @@ public final class CameraController {
 
     /** Mouse look, same maths as {@code Entity.turn}. */
     public void turn(double xo, double yo) {
-        this.pitch = Mth.clamp(this.pitch + (float) yo * 0.15F, -90.0F, 90.0F);
+        this.pitch = MthCompat.clamp(this.pitch + (float) yo * 0.15F, -90.0F, 90.0F);
         this.yaw += (float) xo * 0.15F;
     }
 
@@ -217,7 +218,7 @@ public final class CameraController {
 
     public void setRotation(float yaw, float pitch) {
         this.yaw = yaw;
-        this.pitch = Mth.clamp(pitch, -90.0F, 90.0F);
+        this.pitch = MthCompat.clamp(pitch, -90.0F, 90.0F);
     }
 
     public void setPosition(Vec3 position) {

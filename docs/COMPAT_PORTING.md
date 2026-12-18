@@ -13,6 +13,13 @@ How to port 1.16 GUI, HUD and render code onto the compat GL layer (`com.mentalf
 | `mc.getMainWindow().getFramebufferHeight()` | `Minecraft.getInstance().getWindow().getHeight()` (fb px); window px = `getScreenWidth/Height()` or `SigmaFrame.getWindowWidth/Height()` |
 | `Client.getInstance().guiManager.getGuiBlur()` inside RenderUtil2 | `RenderUtil2.guiBlurSetting` (BooleanSupplier) - GuiManager installs its getter on startup |
 
+## Minecraft 26.4.1
+The layer works the same on 26.4.1; what changed underneath (render pass layouts, `GuiPipeline` in the GUI element
+states, `TextureHandle`, `DynamicTextures`, slot widgets) is in `docs/PORTING_GUIDE.md`, section "Minecraft 26.4.1".
+Inside the layer: every render pass names its layout (masks and the GUI are `COLOR_ONLY`, world passes with depth
+`COLOR_DEPTH`), `SigmaGuiElement` and `Ui6Element` carry a `GuiPipeline` (`GuiPipelines.of`), and
+`FramebufferReadback` copies with a fenced task. Check both backends: Vulkan is the default, OpenGL the fallback.
+
 ## Drawing must happen inside a frame
 Every compat draw call must run between `SigmaFrame.begin(graphicsExtractor, hudContext)` and `SigmaFrame.end()`.
 - Screens: in `extractRenderState(GuiGraphicsExtractor g, ...)` wrap the old `draw()` body; `hudContext=false` (1.16 CustomGuiScreen: alpha test ALWAYS).
@@ -45,6 +52,7 @@ Restored: `method11415`/`method11414(CustomGuiScreen)` (replace the inlined TODO
 
 ## Startup reload
 Sigma pipelines are compiled into the startup pipeline cache at the end of `GameRenderer.preloadUiShader` (`mixin.render.GameRendererMixin` -> `SigmaPipelines.preloadForStartup`), so Sigma can draw during the first resource reload (the loading screen). A new Sigma pipeline must be added to the list in `preloadForStartup`.
+Since 26.4.1 the cache is keyed by pipeline and subpass, so the preload compiles each one for `RenderPassLayouts.COLOR_ONLY.subpass(0)` (vanilla's GUI pass); a pipeline used in another layout (a depth pass) compiles on first use, as every mod pipeline does in 26.4.1.
 
 ## Stubs (Phase 1 lane B)
 - GUI stencil (`initStencilBuffer` -> mask shapes -> `configureStencilTest` -> draws -> `restorePreviousStencilBuffer`; `method11476/8` outside world mode) is emulated as in world mode, with one framebuffer-sized mask texture per stencil state the frame's draws test against (`compat.gl.GuiMasks`), drawn when the Sigma frame ends. Mask writes honour scissor and alpha test, not textures. Items and entities (picture-in-picture) are not masked.

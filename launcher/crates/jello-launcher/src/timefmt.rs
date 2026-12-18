@@ -114,6 +114,12 @@ pub fn clock(ms: i64) -> String {
     format!("{h:02}:{m:02}")
 }
 
+/// "2026-12-17": a date that sorts, for folder names.
+pub fn iso_date(ms: i64) -> String {
+    let (y, m, d, ..) = parts(ms);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
 /// "October 2026".
 pub fn month_year(ms: i64) -> String {
     let (y, m, ..) = parts(ms);

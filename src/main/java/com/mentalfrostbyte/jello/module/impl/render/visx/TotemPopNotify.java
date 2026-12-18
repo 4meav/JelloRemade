@@ -29,7 +29,7 @@ public class TotemPopNotify extends Module implements TotemPops.Listener {
     private final BooleanSetting deaths;
 
     public TotemPopNotify() {
-        super(ModuleCategory.COMBAT, "TotemPopNotify", "Tells you when players pop totems");
+        super(ModuleCategory.MISC, "TotemPopNotify", "Tells you when players pop totems");
         this.registerSetting(this.chat = new BooleanSetting("Chat", "Also write pops in chat", false));
         this.registerSetting(this.notification = new BooleanSetting("Notification", "Report pops (where: Notifier's Totem pops setting)", true));
         this.registerSetting(this.self = new BooleanSetting("Self", "Also report your own pops", true));

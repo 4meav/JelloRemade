@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import team.sdhq.eventBus.EventBus;
 import team.sdhq.eventBus.annotations.EventTarget;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * Entry point of the Atlas HUD: MiniMap 2 and the in-world markers, which draw for the MiniMap, Beacons and Waypoints
@@ -47,9 +48,9 @@ public final class AtlasHudEntry {
             return;
         }
         initialized = true;
-        HudElementRegistry.attachElementBefore(VanillaHudElements.CROSSHAIR,
+        HudCompat.attachElementBefore(VanillaHudElements.CROSSHAIR,
                 Identifier.fromNamespaceAndPath("sigma", "atlas_markers"), AtlasHudEntry::markers);
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("sigma", "atlas_hud"), AtlasHudEntry::hud);
+        HudCompat.addLast(Identifier.fromNamespaceAndPath("sigma", "atlas_hud"), AtlasHudEntry::hud);
         EventBus.register(new Keys());
         // with chat open (the mouse is free), a click on the minimap opens its options
         ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {

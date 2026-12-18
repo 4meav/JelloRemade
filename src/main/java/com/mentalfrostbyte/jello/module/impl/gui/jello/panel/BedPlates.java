@@ -35,6 +35,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.mentalfrostbyte.compat.DyeCompat;
 
 /**
  * A card over every bed in range showing what covers it, outermost layer first. A layer is the blocks a given number of
@@ -265,7 +266,7 @@ public class BedPlates extends Module {
         HudUx.canvas().translate(placed.x() - width * scale / 2.0F, placed.y() - (height + 8.0F) * scale);
         HudUx.canvas().scaleAbout(scale, 0.0F, 0.0F);
         Panels.card(0.0F, 0.0F, width, height);
-        HudUx.circle(16.0F, 15.0F, 5.0F, 0xFF000000 | bed.colour().getTextureDiffuseColor());
+        HudUx.circle(16.0F, 15.0F, 5.0F, 0xFF000000 | DyeCompat.textureDiffuse(bed.colour()));
         Panels.strong(26.0F, 6.0F, name, 16.0F, Panels.white(0.95F));
         Panels.right(width - 12.0F, 7.0F, distance, 14.0F, Panels.white(0.55F));
         if (cover.isEmpty()) {

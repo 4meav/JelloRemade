@@ -7,9 +7,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PolygonMode;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
@@ -28,7 +30,7 @@ import java.util.Optional;
  * <ul>
  *     <li>Textured: the vanilla entity shader ({@code core/entity}, ALPHA_CUTOUT, per-face lighting, lightmap and
  *     overlay) over the part's own texture, translucent blend; the alpha comes from the vertex tint.</li>
- *     <li>Flat: {@code core/position_color} with the debug-filled snippet; the model writes the tint as vertex
+ *     <li>Flat: {@code core/position_color} as 26.3's debug-filled snippet; the model writes the tint as vertex
  *     colour, so colour and alpha are the chams colour.</li>
  * </ul>
  * "Fill" off swaps in a wireframe polygon mode (when the device supports it; quads show their diagonal).
@@ -62,7 +64,7 @@ public final class ChamsRenderTypes {
             RenderType flat = FLAT[wire];
             if (flat == null) {
                 flat = RenderType.create("sigma_espe_chams_flat" + (wire == 1 ? "_wire" : ""),
-                        RenderSetup.builder(pipeline(wire == 1, false)).createRenderSetup());
+                        RenderSetup.nonOitBuilder(pipeline(wire == 1, false)).createRenderSetup());
                 FLAT[wire] = flat;
             }
             return flat;
@@ -74,7 +76,7 @@ public final class ChamsRenderTypes {
         Identifier texture = ((TextureBindingAccessor) binding).sigma$location();
         return TEXTURED[wire].computeIfAbsent(texture, location -> RenderType.create(
                 "sigma_espe_chams_textured" + (wire == 1 ? "_wire" : ""),
-                RenderSetup.builder(pipeline(wire == 1, true))
+                RenderSetup.nonOitBuilder(pipeline(wire == 1, true))
                         .withTexture("Sampler0", location)
                         .useLightmap()
                         .useOverlay()
@@ -82,7 +84,7 @@ public final class ChamsRenderTypes {
     }
 
     public static boolean isTextured(RenderType type) {
-        return type.pipeline() == PIPELINES[0][1] || type.pipeline() == PIPELINES[1][1];
+        return TEXTURED[0].containsValue(type) || TEXTURED[1].containsValue(type);
     }
 
     private static RenderPipeline pipeline(boolean wire, boolean textured) {
@@ -92,13 +94,29 @@ public final class ChamsRenderTypes {
         if (pipeline == null) {
             RenderPipeline.Builder builder;
             if (textured) {
-                builder = RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
-                        .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+                // 26.3's ENTITY_SNIPPET, as 26.4.1's RenderPipelines.entity builds it: lightmap (SAMPLER2), overlay (SAMPLER1)
+                builder = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+                        .withVertexShader("core/entity")
+                        .withFragmentShader("core/entity")
+                        .withVertexBinding(0, DefaultVertexFormat.ENTITY)
+                        .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                        .withBindGroupLayout(BindGroupLayouts.LIGHTING)
                         .withShaderDefine("PER_FACE_LIGHTING")
+                        .withShaderDefine("ALPHA_CUTOUT", 0.1F)
                         .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+                        .withBindGroupLayout(BindGroupLayouts.SAMPLER2)
                         .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT));
             } else {
-                builder = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET);
+                // 26.3's DEBUG_FILLED_SNIPPET
+                builder = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                        .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+                        .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+                        .withVertexShader("core/position_color")
+                        .withFragmentShader("core/position_color")
+                        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                        .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+                        .withPrimitiveTopology(PrimitiveTopology.QUADS);
             }
             builder.withLocation(Identifier.fromNamespaceAndPath(NAMESPACE,
                             "pipeline/espe_chams_" + (textured ? "textured" : "flat") + (wire ? "_wire" : "")))
