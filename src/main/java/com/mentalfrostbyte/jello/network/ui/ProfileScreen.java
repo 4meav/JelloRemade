@@ -285,7 +285,7 @@ public final class ProfileScreen extends NetScreen {
             if (Ui6Widgets.button(kit(), "profile.wardrobe", Ui6Icon.STAR, "Edit wardrobe", x, buttons, edit, 42.0F,
                     ButtonKind.TONAL)) {
                 com.mentalfrostbyte.jello.network.NetworkEntry.reopenHubAfter(OrbitHubScreen.Page.HOME);
-                com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens.open(com.mentalfrostbyte.jello.cosmetics.WardrobeScreen::new);
+                com.mentalfrostbyte.jello.cosmetics.WardrobeScreen.open();
             }
 
             return;

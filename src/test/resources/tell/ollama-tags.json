@@ -1,0 +1,6 @@
+{
+  "models": [
+    {"name": "qwen3:8b", "model": "qwen3:8b", "size": 5225388164, "details": {"family": "qwen3", "parameter_size": "8.2B"}},
+    {"name": "llama3.1:8b", "model": "llama3.1:8b", "size": 4920753328, "details": {"family": "llama", "parameter_size": "8.0B"}}
+  ]
+}

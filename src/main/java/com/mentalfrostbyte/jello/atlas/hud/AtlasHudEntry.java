@@ -119,7 +119,7 @@ public final class AtlasHudEntry {
             LookCard.INSTANCE.place(beacons);
         }
         PartySource party = PartySource.current();
-        if (!HudWaypoints.anyWorldMarkers() && party.members().isEmpty() && party.pings().isEmpty()) {
+        if (!HudWaypoints.anyWorldMarkers() && party.members().isEmpty() && party.pings().isEmpty() && party.marks().isEmpty()) {
             return;
         }
         Screen screen = Minecraft.getInstance().gui.screen();

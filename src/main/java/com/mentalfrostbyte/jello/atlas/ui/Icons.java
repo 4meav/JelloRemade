@@ -59,6 +59,7 @@ public final class Icons {
         icon("chevleft", "<path d=\"M15 6l-6 6 6 6\"></path>");
         icon("close", "<path d=\"M6 6l12 12M18 6 6 18\"></path>");
         icon("check", "<path d=\"M5 12.5l4.5 4.5L19 7.5\"></path>");
+        icon("server", "<rect x=\"4\" y=\"4\" width=\"16\" height=\"7\" rx=\"1.5\"></rect><rect x=\"4\" y=\"13\" width=\"16\" height=\"7\" rx=\"1.5\"></rect><path d=\"M8 7.5h.01M8 16.5h.01\"></path>");
         icon("disk", "<ellipse cx=\"12\" cy=\"6.5\" rx=\"7\" ry=\"3\"></ellipse><path d=\"M5 6.5v11c0 1.7 3.1 3 7 3s7-1.3 7-3v-11\"></path><path d=\"M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3\"></path>");
         icon("users", "<circle cx=\"9\" cy=\"9\" r=\"3.2\"></circle><path d=\"M3.5 19c.4-3 2.6-4.8 5.5-4.8s5.1 1.8 5.5 4.8\"></path><circle cx=\"17\" cy=\"9.5\" r=\"2.5\"></circle><path d=\"M16.5 14.4c2.4 0 4 1.4 4.5 4\"></path>");
         icon("folder", "<path d=\"M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.2h8A1.5 1.5 0 0 1 20.5 9.7v7.8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z\"></path>");
@@ -78,6 +79,9 @@ public final class Icons {
         icon("walk", "<circle cx=\"13.5\" cy=\"4.5\" r=\"1.8\"></circle><path d=\"M10 21l2.2-6.5L9.5 12l1.5-4.5 3 2 3 1.5M11 7.5 8 9v3.5M12.2 14.5 15 16.5V21\"></path>");
         icon("drag", "<circle cx=\"9\" cy=\"7\" r=\"1.2\" fill=\"currentColor\"></circle><circle cx=\"15\" cy=\"7\" r=\"1.2\" fill=\"currentColor\"></circle><circle cx=\"9\" cy=\"12\" r=\"1.2\" fill=\"currentColor\"></circle><circle cx=\"15\" cy=\"12\" r=\"1.2\" fill=\"currentColor\"></circle><circle cx=\"9\" cy=\"17\" r=\"1.2\" fill=\"currentColor\"></circle><circle cx=\"15\" cy=\"17\" r=\"1.2\" fill=\"currentColor\"></circle>");
         icon("eye", "<path d=\"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z\"></path><circle cx=\"12\" cy=\"12\" r=\"2.8\"></circle>");
+        icon("ping.danger", "<path d=\"M12 7.5v6\"></path><circle cx=\"12\" cy=\"17\" r=\"1.3\" fill=\"currentColor\"></circle>");
+        icon("ping.loot", "<path d=\"M7.5 5.5h9l3 4L12 19 4.5 9.5z\"></path><path d=\"M4.5 9.5h15\"></path>");
+        icon("ping.omw", "<path d=\"M6 7l5 5-5 5M13 7l5 5-5 5\"></path>");
         icon("bolt", "<path d=\"M13 3 5 13.5h6L10 21l8-10.5h-6z\"></path>");
 
         // the white glyphs inside map pins, keyed by waypoint icon name

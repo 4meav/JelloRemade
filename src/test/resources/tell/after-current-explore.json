@@ -1,0 +1,14 @@
+{
+  "id": "msg_fixture_04",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-sonnet-5-5",
+  "content": [
+    {"type": "tool_use", "id": "toolu_fixture_05", "name": "queue_options", "input": {"start": "after_current_job"}},
+    {"type": "tool_use", "id": "toolu_fixture_06", "name": "explore", "input": {"direction": "north", "blocks": 500}},
+    {"type": "tool_use", "id": "toolu_fixture_07", "name": "stash", "input": {"place": "home"}}
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": {"input_tokens": 175, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 2349, "output_tokens": 140}
+}

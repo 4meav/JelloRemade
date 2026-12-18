@@ -72,12 +72,15 @@ final class WorldMarkers {
         for (PartySource.Ping ping : PartySource.current().pings()) {
             ping(p, projection, ping, level);
         }
+        List<PingMarks.Placed> pings = PingMarks.place(projection, level);
+        PingMarks.ground(p, projection, pings);
 
         Beacons beacons = HudWaypoints.beacons();
         LookCard card = LookCard.INSTANCE;
         if (!labels) {
             PartySource.markOnScreen(java.util.Set.of());
             card.update(null);
+            PingMarks.labels(p, projection, pings, false);
             return;
         }
         stack(shown);
@@ -98,6 +101,7 @@ final class WorldMarkers {
         for (PartySource.Ping ping : PartySource.current().pings()) {
             pingLabel(p, projection, ping, level, shown);
         }
+        PingMarks.labels(p, projection, pings, true);
         card.update(beacons == null || looked == null ? null : looked.marked.waypoint());
         card.draw(p, projection, marked);
     }

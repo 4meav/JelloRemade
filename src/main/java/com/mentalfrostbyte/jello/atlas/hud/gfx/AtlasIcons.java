@@ -42,6 +42,17 @@ public final class AtlasIcons {
         glyph("portal", List.of(), List.of(), List.of(new float[]{12, 12, 5.2F, 8.5F}, new float[]{12, 12, 2.0F, 4.6F}));
         glyph("stash", List.of("M12 3 4 7.5v9L12 21l8-4.5v-9z", "M4 7.5 12 12l8-4.5M12 12v9"), List.of(), List.of());
         glyph("return", List.of("M9 10 4 15l5 5", "M20 4v7a4 4 0 0 1-4 4H4"), List.of(), List.of());
+        // Orbit pings (board 11): Go here, Danger, Loot, On my way, Help, Look
+        glyph("ping.go", List.of("M12 20.5C12 20.5 6.2 15.3 6.2 10.3A5.8 5.8 0 0 1 17.8 10.3C17.8 15.3 12 20.5 12 20.5z"),
+                List.of(), List.of(new float[]{12, 10.3F, 2.1F, 2.1F}));
+        glyph("ping.danger", List.of("M12 6.5v7.5"), List.of(new float[]{12, 17.8F, 1.45F}), List.of());
+        glyph("ping.loot", List.of("M7.5 5.5h9l3 3.8-7.5 9.2-7.5-9.2z", "M4.5 9.3h15", "M9.6 9.3 12 18.5l2.4-9.2"), List.of(),
+                List.of());
+        glyph("ping.omw", List.of("M6.5 7l5 5-5 5", "M12.5 7l5 5-5 5"), List.of(), List.of());
+        glyph("ping.help", List.of("M12 6v12", "M6 12h12"), List.of(), List.of());
+        glyph("ping.check", List.of("M5.5 12.5 10 17l8.5-9.5"), List.of(), List.of());
+        glyph("ping.look", List.of("M2.8 12C5.2 7.9 8.4 6 12 6C15.6 6 18.8 7.9 21.2 12C18.8 16.1 15.6 18 12 18C8.4 18 5.2 16.1 2.8 12z"),
+                List.of(), List.of(new float[]{12, 12, 2.9F, 2.9F}));
     }
 
     private AtlasIcons() {

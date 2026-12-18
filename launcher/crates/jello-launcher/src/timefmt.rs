@@ -80,6 +80,13 @@ pub fn iso_date(ms: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// "2026-12-17T21:14:05" in local time, no zone: the freedesktop.org Trash's DeletionDate.
+#[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
+pub fn iso_local(ms: i64) -> String {
+    let (y, mo, d, h, mi) = parts(ms);
+    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{:02}", ms.div_euclid(1000).rem_euclid(60))
+}
+
 /// "October 2026".
 pub fn month_year(ms: i64) -> String {
     const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

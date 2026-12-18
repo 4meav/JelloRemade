@@ -52,6 +52,8 @@ public class OrbitHubScreen extends NetScreen {
     /** The side menu's pages that draw here; the other rows open a screen. */
     public enum Page {
         HOME, PARTY, PRIVACY, ACCOUNT,
+        /** Settings > Pings (b5-orbit). */
+        PINGS,
         /** Privacy > Jello Legit: the servers decided so far. */
         LEGIT
     }
@@ -64,6 +66,7 @@ public class OrbitHubScreen extends NetScreen {
     private static final float MAIN_W = 667.0F;
 
     private final NetworkClient client = NetworkClient.get();
+    private final PingsPage pings = new PingsPage();
     private final @Nullable Screen parent;
     private Page page;
     private @Nullable String armed;
@@ -91,6 +94,15 @@ public class OrbitHubScreen extends NetScreen {
         } else {
             mc.gui.setScreen(mc.level == null ? new TitleScreen() : null);
         }
+    }
+
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (this.page == Page.PINGS && this.pings.key(event)) {
+            return true;
+        }
+
+        return super.keyPressed(event);
     }
 
     @Override
@@ -159,6 +171,7 @@ public class OrbitHubScreen extends NetScreen {
             case PRIVACY -> drawPrivacy(ui, main, y);
             case LEGIT -> drawLegit(ui, main, y);
             case ACCOUNT -> drawAccount(ui, main, y);
+            case PINGS -> this.pings.draw(ui, kit(), this, () -> this.page = Page.PARTY, main, y);
         }
     }
 
@@ -236,7 +249,12 @@ public class OrbitHubScreen extends NetScreen {
             this.page = Page.PRIVACY;
         }
 
-        if (navRow(ui, "account", NetIcons.KEY, "Account", 0, this.page == Page.ACCOUNT, on, x, y + 435.0F)) {
+        if (navRow(ui, "pings", NetIcons.PING, "Pings", 0, this.page == Page.PINGS, true, x, y + 434.0F)) {
+            this.page = Page.PINGS;
+        }
+        newBadge(c, x + RAIL - 32.0F, y + 434.0F, this.page == Page.PINGS && !six);
+
+        if (navRow(ui, "account", NetIcons.KEY, "Account", 0, this.page == Page.ACCOUNT, on, x, y + 465.0F)) {
             this.page = Page.ACCOUNT;
         }
 
@@ -310,6 +328,16 @@ public class OrbitHubScreen extends NetScreen {
     }
 
     /** One side-menu row; true when it was clicked. A row that waits for Join is faded and does nothing. */
+    /** The "NEW" chip on the Pings row, right-aligned at {@code right}. */
+    private static void newBadge(Ui6Canvas c, float right, float centerY, boolean onAccent) {
+        String text = "NEW";
+        float w = NetStyle.width(c, NetStyle.medium(), text, 7.3F) + 10.0F;
+        c.roundRect(right - w + 7.0F, centerY - 6.5F, w, 13.0F, NetStyle.chipRadius(13.0F),
+                onAccent ? NetStyle.white() : NetStyle.accentWash());
+        NetStyle.line(c, NetStyle.medium(), text, right + 7.0F - w / 2.0F, centerY, 7.3F, NetStyle.accentInk(),
+                Ui6Canvas.Align.CENTER);
+    }
+
     private boolean navRow(NetStyle.Ui ui, String id, NetIcons icon, String label, int count, boolean selected,
                            boolean enabled, float x, float centerY) {
         Ui6Canvas c = ui.c();
@@ -1145,6 +1173,6 @@ public class OrbitHubScreen extends NetScreen {
 
     private void openWardrobe() {
         NetworkEntry.reopenHubAfter(this.page);
-        UxScreens.open(WardrobeScreen::new);
+        WardrobeScreen.open();
     }
 }

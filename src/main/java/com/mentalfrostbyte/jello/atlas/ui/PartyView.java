@@ -57,7 +57,7 @@ final class PartyView extends View {
             this.screen.toast("Join a party to ping the map");
             return;
         }
-        AtlasPartyFeed.Ping ping = feed.ping(pos, dimension);
+        AtlasPartyFeed.Ping ping = feed.ping(pos, dimension, AtlasPings.kind());
         if (ping == null) {
             this.screen.toast("Could not ping right now");
             return;
@@ -107,7 +107,7 @@ final class PartyView extends View {
 
         float top = y + 98;
         float height = h - 98 - 58;
-        float content = listed.size() * ROW + (shared.isEmpty() ? 0 : 34 + shared.size() * ROW) + 6;
+        float content = listed.size() * ROW + AtlasPings.height(feed) + (shared.isEmpty() ? 0 : 34 + shared.size() * ROW) + 6;
         float max = Math.max(0, content - height);
         this.scroll = Math.max(0, Math.min(max, this.scroll));
         this.screen.hits.add("party-list", x, top, w, height)
@@ -123,6 +123,7 @@ final class PartyView extends View {
             p.mid("Nobody here right now.", x + 20, at + 14, 13, Style.ink3(), Paint.Weight.LIGHT);
             at += 30;
         }
+        at = AtlasPings.list(this.screen, p, feed, members, x, at, w, top, height, amount -> this.scroll -= (float) amount * ROW);
         if (!shared.isEmpty()) {
             p.icon("folder", x + 21, at + 11, 13, Style.ink3(), 2);
             this.screen.widgets.section(p, "Shared with party · " + shared.size(), x + 40, at + 18);
@@ -162,8 +163,7 @@ final class PartyView extends View {
         int px = Math.round(32 * p.pixels());
         p.sprite(Icons.head(member.face(), member.color() | 0xFF000000, px, member.name()), x + 18, y + 7, 1);
         p.mid(p.fit(member.name(), 15, Paint.Weight.MEDIUM, w - 150), x + 61, y + 16, 15, Style.ink(), Paint.Weight.MEDIUM);
-        boolean pinged = feed.pings().stream().anyMatch(ping -> member.id().equals(ping.by()));
-        String doing = pinged ? "pinged the map" : member.status();
+        String doing = AtlasPings.doing(feed, member);
         String line = !member.located() ? doing
                 : DimensionMath.displayName(member.dimension()) + (doing.isEmpty() ? "" : " · " + doing);
         p.mid(p.fit(line, 12, Paint.Weight.LIGHT, w - 130), x + 61, y + 33, 12, Style.ink3(), Paint.Weight.LIGHT);
@@ -233,7 +233,7 @@ final class PartyView extends View {
         this.targetRing(p);
         this.partyPill(p, members, x + 16, y + 16);
         this.sentPill(p, feed, x, y, w);
-        this.pingCard(p, x + w - 410, y + h - 62);
+        this.pingCard(p, feed, x + w - 28, y + h - 62);
         map.coords(p, x + 16, y + h - 16, "Ping target");
     }
 
@@ -354,16 +354,24 @@ final class PartyView extends View {
                 });
     }
 
-    private void pingCard(Paint p, float x, float y) {
+    private void pingCard(Paint p, AtlasPartyFeed feed, float right, float y) {
+        if (!feed.livePings().isEmpty() || feed.pingKey() != null) {
+            AtlasPings.bar(this.screen, p, right, y, feed, () -> this.pingHere());
+            return;
+        }
+        float x = right - 382;
         this.screen.hits.block("party-card", x, y, 382, 46);
         this.screen.widgets.pill(p, x, y, 382, 46);
         p.mid("Right-click the map to ping.", x + 19, y + 15, 12.5F, Style.ink(), Paint.Weight.LIGHT);
         p.mid("Party members see it for 10 s.", x + 19, y + 31, 12.5F, Style.ink2(), Paint.Weight.LIGHT);
-        this.screen.widgets.tinted(p, "party-ping", x + 258, y + 6, 121, 34, "ping", "Ping here", Style.accent(), Style.onAccent(), () -> {
-            BlockPos at = this.target != null ? this.target
-                    : BlockPos.containing(this.screen.camera.x, this.screen.surfaceY((int) this.screen.camera.x,
-                            (int) this.screen.camera.z, this.screen.dim), this.screen.camera.z);
-            this.ping(at, this.screen.dim);
-        });
+        this.screen.widgets.tinted(p, "party-ping", x + 258, y + 6, 121, 34, "ping", "Ping here", Style.accent(), Style.onAccent(),
+                this::pingHere);
+    }
+
+    private void pingHere() {
+        BlockPos at = this.target != null ? this.target
+                : BlockPos.containing(this.screen.camera.x, this.screen.surfaceY((int) this.screen.camera.x,
+                        (int) this.screen.camera.z, this.screen.dim), this.screen.camera.z);
+        this.ping(at, this.screen.dim);
     }
 }

@@ -1,7 +1,7 @@
 package com.mentalfrostbyte.jello.pathing.impl;
 
 import com.mentalfrostbyte.Client;
-import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.managers.NotificationManager;
@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 /**
  * Pathing notices through M6's {@code NotificationManager.post} (kind PATHING, or BARITONE for Baritone's own messages),
  * which routes them to the status pill, a toast or nowhere per Notifier's settings (CR-M6-8). The pill shows a goto's
- * arrival and failure itself, so those add nothing on the pill route. A click on the toast opens the Baritone Hub.
+ * arrival and failure itself, so those add nothing on the pill route. A click on the toast opens the Jello AI Hub.
  * Safe from any thread: Baritone logs from its calculation thread, so the send is moved onto the client thread.
  */
 public final class PathingNotifier {
@@ -36,7 +36,7 @@ public final class PathingNotifier {
                     .pill(bad ? UxIcons.ALERT : title.equals("Arrived") ? UxIcons.CHECK : UxIcons.GO,
                             bad ? UxRender.RED : title.equals("Arrived") ? UxRender.GREEN : UxRender.ACCENT, 3200L)
                     .priority(title.equals("You died") ? Notice.Priority.HIGH : Notice.Priority.NORMAL)
-                    .onClick(() -> Client.getInstance().guiManager.handleScreen(new BaritoneHubScreen())));
+                    .onClick(AiScreens::openHub));
         }
     }
 }
