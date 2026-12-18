@@ -72,6 +72,34 @@ public final class AiGoToScreen extends AiScreen {
         }
     }
 
+    /**
+     * Filled in from {@code spec} when its spot is a saved place (the place within 3 blocks in its dimension, else the
+     * place with its label): returns false when it is none, since Go to's other sources wait for their boards.
+     */
+    public boolean fill(JobSpec.GoTo spec) {
+        AiPlaces.Place match = null;
+        for (AiPlaces.Place t : this.places()) {
+            if (t.dim().equals(spec.dimension()) && t.pos().distManhattan(spec.pos()) <= 3) {
+                match = t;
+                break;
+            }
+            if (match == null && t.name().equalsIgnoreCase(spec.label())) {
+                match = t;
+            }
+        }
+
+        if (match == null) {
+            return false;
+        }
+
+        this.source = Source.PLACE;
+        this.target = match;
+        this.precision = spec.precision();
+        this.walkOnly = spec.walkOnly();
+        this.avoidWater = spec.avoidWater();
+        return true;
+    }
+
     // ------------------------------------------------------------------------------------------------ places
 
     private List<AiPlaces.Place> places() {

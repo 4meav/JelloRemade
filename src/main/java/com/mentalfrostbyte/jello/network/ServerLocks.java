@@ -270,11 +270,10 @@ public final class ServerLocks {
 
     // ---- B5-AI begin: Jello AI's rule groups (G21 bots and auto walking, G22 auto mining) ----------------------------
 
-    private static final String AI_ANSWERS = "jelloAiRuleAnswers";
-
     /**
      * What the rules of the server the player is on say about a Jello AI activity ("JelloAiWalk", "JelloAiMine"), in
-     * either client mode: null in singleplayer, on a server not on file, or for a name no group lists.
+     * either client mode: null in singleplayer, on a server not on file, or for a name no group lists. The player's
+     * ask-once answers are the engine's ({@code JelloAi.answerServer}, {@code AiSettings.serverAnswers}).
      */
     public static ServerRules.@Nullable Verdict aiVerdict(String name) {
         Minecraft mc = Minecraft.getInstance();
@@ -284,57 +283,6 @@ public final class ServerLocks {
         }
         ServerRules.Server server = ServerRules.server(data.ip);
         return server == null ? null : ServerRules.book().verdict(server, name, LocalDate.now());
-    }
-
-    /**
-     * The player's answer to "this server's rules don't say" about {@code name} on this server: null when not asked yet,
-     * or asked under an older rules file. Jello AI asks once per server and file revision.
-     */
-    public static @Nullable Boolean aiAnswer(String name) {
-        JsonObject answers = aiAnswers(false);
-        if (answers == null || NetJson.num(answers, "revision", -1L) != ServerRules.book().revision || !answers.has(name)) {
-            return null;
-        }
-        return NetJson.bool(answers, name, false);
-    }
-
-    /** Keeps the player's answer about {@code name} for this server (see {@link #aiAnswer}). */
-    public static void setAiAnswer(String name, boolean allow) {
-        JsonObject answers = aiAnswers(true);
-        if (answers == null) {
-            return;
-        }
-        if (NetJson.num(answers, "revision", -1L) != ServerRules.book().revision) {
-            answers.entrySet().clear();
-            answers.addProperty("revision", ServerRules.book().revision);
-        }
-        answers.addProperty(name, allow);
-    }
-
-    /** This server's answers in the config, made when {@code create}; null in singleplayer or without a config. */
-    private static @Nullable JsonObject aiAnswers(boolean create) {
-        Minecraft mc = Minecraft.getInstance();
-        JsonObject config = Client.getInstance().config;
-        ServerData data = mc.getCurrentServer();
-        if (config == null || data == null || mc.isLocalServer()) {
-            return null;
-        }
-        ServerRules.Server server = ServerRules.server(data.ip);
-        String id = server != null ? server.id() : data.ip.toLowerCase(java.util.Locale.ROOT);
-        JsonObject all = NetJson.obj(config, AI_ANSWERS);
-        if (all == null) {
-            if (!create) {
-                return null;
-            }
-            all = new JsonObject();
-            config.add(AI_ANSWERS, all);
-        }
-        JsonObject here = NetJson.obj(all, id);
-        if (here == null && create) {
-            here = new JsonObject();
-            all.add(id, here);
-        }
-        return here;
     }
 
     // ---- B5-AI end -------------------------------------------------------------------------------------------------

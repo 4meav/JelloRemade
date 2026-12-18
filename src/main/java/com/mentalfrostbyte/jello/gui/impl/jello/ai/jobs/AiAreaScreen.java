@@ -81,6 +81,16 @@ public final class AiAreaScreen extends AiScreen {
         this.syncFields();
     }
 
+    /** Everything set from {@code spec} (Tell Jello's Edit): corners, order, what to keep, staircase, seal. */
+    public AiAreaScreen fill(JobSpec.Area spec) {
+        this.corners(spec.corner1(), spec.corner2());
+        this.order = spec.order();
+        this.keep = spec.keep();
+        this.staircase = spec.staircase();
+        this.seal = spec.seal();
+        return this;
+    }
+
     /** Sets both corners (the Atlas's area pick, commands). */
     public void corners(BlockPos a, BlockPos b) {
         this.corner1 = a;

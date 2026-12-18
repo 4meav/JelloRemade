@@ -122,6 +122,22 @@ public final class AiMineScreen extends AiScreen {
         return this;
     }
 
+    /** Everything set from {@code spec} (Tell Jello's Edit): blocks, how many, pattern and its numbers, rules. */
+    public AiMineScreen fill(JobSpec.Mine spec) {
+        this.blocks.clear();
+        this.blocks.addAll(spec.blocks());
+        this.quantity = spec.quantity();
+        this.keepOther = spec.keepOtherOres();
+        this.pattern = spec.pattern();
+        this.y = spec.y();
+        this.every = spec.branchEvery();
+        this.length = spec.branchLength();
+        this.width = spec.width();
+        this.height = spec.height();
+        this.rules = spec.rules();
+        return this;
+    }
+
     // ------------------------------------------------------------------------------------------------ the job
 
     private @Nullable Ore ore() {

@@ -292,6 +292,11 @@ public final class SpotlightSearch {
         if (!ai.isEmpty()) {
             this.header(PaletteItem.Kind.ACTION, "JELLO AI");
             ai.forEach(item -> this.item(item, 0, NONE));
+            for (com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.Section section
+                    : com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.related(typed, all)) {
+                this.header(section.kind(), section.kind().header);
+                section.items().forEach(item -> this.item(item, 0, NONE));
+            }
         }
         Map<String, Integer> recentRank = new HashMap<>();
         for (int i = 0; i < recents.size(); i++) {
@@ -370,7 +375,7 @@ public final class SpotlightSearch {
         if (quick != null) {
             this.header(PaletteItem.Kind.QUICK, "ALSO TRY");
             this.chips(quick.tries());
-        } else if (order.isEmpty()) {
+        } else if (order.isEmpty() && ai.isEmpty()) { // B5-AI: Jello AI's answer is a result
             this.nothing(typed, all);
         }
     }

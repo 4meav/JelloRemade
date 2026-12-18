@@ -33,10 +33,8 @@ frames 3
 capture ai_spot_screens_j6
 spotlight close
 frames 5
-open chat
+ui6 chat
 frames 5
-type .ai mine diamond 32 bra
-frames 40
+ui6 type .ai mine diamond 32 bra
+frames 30
 capture ai_chat_complete
-escape
-frames 4

@@ -26,18 +26,29 @@ public final class AiRulesDialog implements AiScreen.AiDialog {
         this.retry = retry;
     }
 
-    /** Shows the question {@code ask} calls for; anything else just runs nothing. */
+    /** Shows the question {@code ask} calls for over the screen that is open; anything else just runs nothing. */
     public static void ask(Permission.@Nullable Value ask, Runnable retry) {
+        ask(ask, retry, Minecraft.getInstance().gui.screen());
+    }
+
+    /**
+     * The same over {@code parent}: on it when it is a Jello AI screen (opened if it is not showing), else on a plain
+     * holder that goes back to it.
+     */
+    static void ask(Permission.@Nullable Value ask, Runnable retry, @Nullable Screen parent) {
         if (ask != Permission.Value.ASK && ask != Permission.Value.WARN) {
             return;
         }
 
         AiRulesDialog dialog = new AiRulesDialog(ask == Permission.Value.WARN, retry);
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gui.screen() instanceof AiScreen host) {
+        if (parent instanceof AiScreen host) {
             host.showDialog(dialog);
+            if (mc.gui.screen() != host) {
+                mc.gui.setScreen(host);
+            }
         } else {
-            AiDialogScreen host = new AiDialogScreen(mc.gui.screen());
+            AiDialogScreen host = new AiDialogScreen(parent);
             host.showDialog(dialog);
             mc.gui.setScreen(host);
         }

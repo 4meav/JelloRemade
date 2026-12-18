@@ -28,7 +28,8 @@ import java.util.regex.Pattern;
  */
 public final class AiSpotlight {
     private static final Pattern MINE = Pattern.compile("^(?:mine|dig|get)\\s+(?:(\\d{1,4})\\s+)?([a-z ]+?)$");
-    private static final Pattern GO = Pattern.compile("^(?:go|goto|go to|walk to|take me to)\\s+(.+)$");
+    // longest first: "go to village" is "village", not "to village"
+    private static final Pattern GO = Pattern.compile("^(?:go to|goto|go|walk to|take me to)\\s+(.+)$");
     private static final Pattern FOLLOW = Pattern.compile("^follow\\s+(\\S+)$");
     private static final int ACCENT = 0xFF3D99F6;
 
@@ -61,9 +62,8 @@ public final class AiSpotlight {
             }
         }
 
-        Matcher go = GO.matcher(q);
-        if (go.matches()) {
-            String where = go.group(1).replaceFirst("^the ", "");
+        String where = goWhere(q);
+        if (where != null) {
             for (AiPlaces.Place place : AiPlaces.all()) {
                 if (place.name().toLowerCase(Locale.ROOT).startsWith(where)) {
                     JobSpec.GoTo spec = new JobSpec.GoTo(place.pos(), place.dim(), place.yKnown(), place.name(), JobSpec.Precision.NEAR, 2,
@@ -90,6 +90,12 @@ public final class AiSpotlight {
         }
 
         return out;
+    }
+
+    /** The place a go phrase names ("go to the village" is "village"), or null when it is not one. */
+    static @Nullable String goWhere(String q) {
+        Matcher go = GO.matcher(q);
+        return go.matches() ? go.group(1).replaceFirst("^the ", "") : null;
     }
 
     /** "Mine 32 diamonds", "Go to the nearest diamond ore", "Mine diamonds until I stop". */
@@ -161,6 +167,41 @@ public final class AiSpotlight {
         }
 
         return item;
+    }
+
+    /** A section under the Jello AI rows: its kind's header and the rows. */
+    public record Section(PaletteItem.Kind kind, List<PaletteItem> items) {
+    }
+
+    /**
+     * Board 18's sections under a mine phrase: the hub and Mine setup, then the Torches switch, taken from the index
+     * so pins and recents work as everywhere else. Empty for any other phrase.
+     */
+    public static List<Section> related(String typed, List<PaletteItem> all) {
+        String q = typed.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        Matcher mine = MINE.matcher(q);
+        if (!JelloAi.get().available() || !mine.matches() || ore(mine.group(2)) == null) {
+            return List.of();
+        }
+
+        List<Section> out = new ArrayList<>();
+        List<PaletteItem> screens = pick(all, "action:open:hub", "action:ai:mine"); // PaletteIndex.screen's keys
+        if (!screens.isEmpty()) {
+            out.add(new Section(PaletteItem.Kind.SCREEN, screens));
+        }
+        List<PaletteItem> settings = pick(all, "action:ai-set:torches");
+        if (!settings.isEmpty()) {
+            out.add(new Section(PaletteItem.Kind.SETTING, settings));
+        }
+        return out;
+    }
+
+    private static List<PaletteItem> pick(List<PaletteItem> all, String... keys) {
+        List<PaletteItem> out = new ArrayList<>();
+        for (String key : keys) {
+            all.stream().filter(item -> key.equals(item.key)).findFirst().ifPresent(out::add);
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------------------------------------ index
