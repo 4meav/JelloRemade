@@ -60,7 +60,7 @@ impl ModsState {
 
 /// `jello.jar` and `fabric-api-*.jar` (by file name), a jar Play put there with Jello (its add-ons, `installed`), or
 /// any jar whose Fabric id is Jello's, Fabric API's or one of the built-in mods.
-fn managed(m: &UserMod, installed: &[String]) -> bool {
+pub(crate) fn managed(m: &UserMod, installed: &[String]) -> bool {
     let n = m.file_name.to_ascii_lowercase();
     let n = n.strip_suffix(".disabled").unwrap_or(&n);
     n == "jello.jar"
@@ -560,13 +560,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
     // right: one row's details, or Find mods (not built yet, so the panel only says so)
     if sz.x >= 1100.0 {
+        let version = l.profiles.selected().version.clone();
         let panel = Rect::new(838.0, 76.0, sz.x - 838.0 - 20.0, sz.y - 76.0 - 20.0);
         let xf = ui.rise(12.0, 0.06, 0.5, Ease::SPRING);
         ui.with_xf(xf, |ui| {
             ui.rect(panel, &style::glass(24.0));
             match selected.map(|i| &rows[i]) {
                 Some(r) => details(ui, &l.icons, panel, r, legit, held, &mut acts),
-                None => find_mods(ui, &l.icons, panel),
+                None => find_mods(ui, &l.icons, panel, &version),
             }
         });
     }
@@ -711,13 +712,13 @@ fn switch(ui: &mut Ui, icons: &Icons, id: Id, r: Rect, sw: Switch, flip: Option<
     }
 }
 
-fn find_mods(ui: &mut Ui, icons: &Icons, panel: Rect) {
+fn find_mods(ui: &mut Ui, icons: &Icons, panel: Rect, version: &str) {
     let (x, w) = (panel.x + 18.0, panel.w - 36.0);
     let search = Rect::new(x, panel.y + 16.0, w, 38.0);
     ui.rect(search, &BoxStyle::solid(Color::black(0.22)).radius(19.0));
     ui.icon(&icons.search, Rect::new(search.x + 14.0, search.y, 15.0, 38.0), 15.0, Color::white(0.65));
     ui.text(Rect::new(search.x + 37.0, search.y, w - 50.0, 38.0), "Find mods on Modrinth", &TextStyle::new(14.0, Color::white(0.55)));
-    ui.text(Rect::new(x, search.bottom() + 12.0, w, 14.0), "WORKS WITH JELLO 26.3", &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
+    ui.text(Rect::new(x, search.bottom() + 12.0, w, 14.0), &format!("WORKS WITH JELLO {version}"), &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
     let body = Rect::new(x, search.bottom() + 40.0, w, 120.0);
     ui.rect(body, &BoxStyle::solid(Color::white(0.08)).radius(16.0));
     ui.text(Rect::new(body.x, body.y + 28.0, body.w, 22.0), "Coming soon", &TextStyle::new(16.0, WHITE).weight(500).align(Align::Center));

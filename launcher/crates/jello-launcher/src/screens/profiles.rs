@@ -37,11 +37,14 @@ struct Form {
     java: String,
     width: String,
     height: String,
+    /// Shown only: a version changes through the toolbar's version menu (`Launcher::switch_version`), never by
+    /// saving this form, so no world is opened in another Minecraft by surprise.
+    version: String,
 }
 
 impl Form {
     fn blank(colour: usize) -> Form {
-        Form { name: String::new(), colour: colour % PALETTE.len(), client: Client::Jello, mods: Sharing::Shared, packs: Sharing::Shared, memory: None, java: String::new(), width: String::new(), height: String::new() }
+        Form { name: String::new(), colour: colour % PALETTE.len(), client: Client::Jello, mods: Sharing::Shared, packs: Sharing::Shared, memory: None, java: String::new(), width: String::new(), height: String::new(), version: jello_core::DEFAULT_VERSION.to_string() }
     }
 
     fn from_profile(p: &Profile) -> Form {
@@ -56,6 +59,7 @@ impl Form {
             java: p.java_args.clone().unwrap_or_default(),
             width: w,
             height: h,
+            version: p.version.clone(),
         }
     }
 
@@ -277,10 +281,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 }
             }
 
-            // Minecraft version: 26.3 is the only one the launcher can install, so this is not a menu
+            // Minecraft version: shown here, changed in the toolbar's version menu (a picker here waits for its board)
             let y = take(34.0);
             ui.text(Rect::new(ix, y, 300.0, 34.0), "Minecraft version", &TextStyle::new(15.0, WHITE));
-            let vt = "26.3 (latest)";
+            let vt = if jello_core::versions::is_latest(&f.version) { format!("{} (latest)", f.version) } else { f.version.clone() };
+            let vt = vt.as_str();
             let vw = ui.measure(vt, &TextStyle::new(14.0, WHITE)).ceil() + 14.0 + 8.0 + 11.0 + 14.0;
             let pr = Rect::new(ix + iw - vw, y, vw, 34.0);
             ui.rect(pr, &BoxStyle::solid(Color::white(0.14)).radius(17.0));

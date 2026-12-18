@@ -204,8 +204,11 @@ fn launch_side(l: &mut Launcher, ui: &mut Ui, c: Rect, s: &NetState, p: &Party, 
         ui.text(Rect::new(x, y, w, 19.0), &label, &TextStyle::new(15.0, paper::ink()).weight(500).ellipsis());
         y += 24.0;
         if let Some(q) = &p.profile {
-            let mine = l.party_profile_name(q);
-            ui.text(Rect::new(x, y, w, 16.0), &format!("You will start your “{mine}” profile."), &TextStyle::new(12.0, paper::muted()).ellipsis());
+            let line = match l.party_profile_name(q) {
+                Some(mine) => format!("You will start your “{mine}” profile."),
+                None => crate::version_words::party_no_profile(&q.version),
+            };
+            ui.text(Rect::new(x, y, w, 16.0), &line, &TextStyle::new(12.0, paper::muted()).ellipsis());
             y += 20.0;
         }
     }
