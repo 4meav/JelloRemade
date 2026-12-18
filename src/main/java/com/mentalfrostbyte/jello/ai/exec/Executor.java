@@ -16,6 +16,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -402,7 +403,10 @@ public final class Executor {
     public static Body body(LocalPlayer player) {
         return new Body(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
                 player.getEyeHeight(), player.onGround(), player.isInWater(), player.onClimbable(),
-                player.horizontalCollision);
+                player.horizontalCollision, player.isUnderWater(), player.isSwimming(),
+                (player.getFoodData().getFoodLevel() > 6 || player.getAbilities().mayfly)
+                        && !player.hasEffect(MobEffects.BLINDNESS),
+                player.getAirSupply(), player.getMaxAirSupply());
     }
 
     /** The runner, or null when idle (for the route view: index, steps). */

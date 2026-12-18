@@ -190,7 +190,8 @@ final class DigJob extends Job {
                 case BRANCH -> new BranchPattern(feet, fx, fz, this.mine.y() == Integer.MIN_VALUE ? Pos.y(feet) : this.mine.y(),
                         Math.max(2, this.mine.branchEvery()),
                         Math.max(1, this.mine.branchLength()));
-                case TUNNEL -> new TunnelPattern(feet, fx, fz, Math.max(1, this.mine.width()), Math.max(2, this.mine.height()), true);
+                case TUNNEL -> new TunnelPattern(feet, fx, fz, Math.max(1, this.mine.width()), Math.max(2, this.mine.height()), true,
+                        this.mine.length());
                 default -> TunnelPattern.strip(feet, fx, fz);
             };
         }

@@ -26,6 +26,9 @@ final class Moves {
     private final NavReader r;
     private final PlanOptions o;
     private final double flat;
+    /** A level step in water at the surface and under it (sprint-swimming when sprinting is on). */
+    private final double swim;
+    private final double dive;
 
     private boolean record;
     private final LongList breaks = new LongList();
@@ -42,6 +45,8 @@ final class Moves {
         this.r = reader;
         this.o = options;
         this.flat = options.sprint() ? Costs.SPRINT : Costs.WALK;
+        this.swim = options.sprint() ? Costs.SWIM_SPRINT : Costs.SWIM;
+        this.dive = options.sprint() ? Costs.DIVE_SPRINT : Costs.DIVE;
     }
 
     double flatCost() {
@@ -194,9 +199,10 @@ final class Moves {
                 this.places.add(Pos.pack(nx, y - 1, nz));
             }
         }
-        double base = headWater ? Costs.DIVE : feetWater ? Costs.SWIM : this.flat;
+        double base = headWater ? this.dive : feetWater ? this.swim : this.flat;
         if (feetWater && this.o.avoidWater()) {
-            base *= Costs.AVOID_WATER_FACTOR;
+            // "Keep out of water" prices water as it always has, sprinting or not: a last resort.
+            base = (headWater ? Costs.DIVE : Costs.SWIM) * Costs.AVOID_WATER_FACTOR;
         }
         if (Nav.has(floor, Nav.F_SLOW) || Nav.has(feet, Nav.F_SLOW)) {
             base *= Costs.SLOW_FACTOR;
@@ -223,7 +229,7 @@ final class Moves {
         if (!Nav.floor(floor) && !(feetWater && this.o.swim()) && !Nav.has(feet, Nav.F_CLIMB)) {
             return INF;
         }
-        double base = feetWater ? Costs.SWIM * (this.o.avoidWater() ? Costs.AVOID_WATER_FACTOR : 1) : this.flat;
+        double base = feetWater ? this.swimCost() : this.flat;
         if (Nav.has(floor, Nav.F_SLOW) || Nav.has(feet, Nav.F_SLOW)) {
             base *= Costs.SLOW_FACTOR;
         }
@@ -328,7 +334,7 @@ final class Moves {
         }
         this.destY = ny;
         int feet = this.r.entry(nx, ny, nz);
-        double base = Nav.has(feet, Nav.F_WATER) ? Costs.SWIM * (this.o.avoidWater() ? Costs.AVOID_WATER_FACTOR : 1) : this.flat;
+        double base = Nav.has(feet, Nav.F_WATER) ? this.swimCost() : this.flat;
         return c + base + this.hazard(nx, ny, nz);
     }
 
@@ -355,6 +361,11 @@ final class Moves {
             return INF;
         }
         return Costs.LADDER_DOWN + this.hazard(x, y - 1, z);
+    }
+
+    /** A level step at the surface: sprint-swimming when sprinting is on; "Keep out of water" as always. */
+    private double swimCost() {
+        return this.o.avoidWater() ? Costs.SWIM * Costs.AVOID_WATER_FACTOR : this.swim;
     }
 
     private double swimUp(int x, int y, int z) {

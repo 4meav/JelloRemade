@@ -1055,3 +1055,7 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 
   Sneaking still hands the player the controls at once. A quiet flight (`flyTo(..., true)`) says nothing extra. A new `flyTo` during that landing sets a new course.
 - **Why:** b5-ai-engine found that after Stop mid-air nobody steered. The player glided into water and was under water when their run ended. The user picked "Land safely, then stop".
+## CR-B5-AI-TUNNEL-LENGTH: `JobSpec.Mine` gets a tunnel length (lane b5-ai-engine, 2026-12-18)
+- **What:** `JobSpec.Mine` gets a 13th component at the end, `int length`. It is the TUNNEL pattern's length in blocks; 0 means "until stopped", which is how every tunnel dug before. The record keeps a 12-argument constructor that passes 0, so no existing `new JobSpec.Mine(…)` call changes. Other patterns ignore it.
+- **Why:** `.ai tunnel height width length` takes the length again (the user said yes to idea 3). Before, the third number was read but not used.
+- **For other lanes:** nothing to change. Code that copies a Mine with the 12-argument constructor drops the length: a copied tunnel then digs until stopped. AiChat's "then" copy keeps it. Owners of other copies (Tell Jello's `then`, the Mine screen) may pass `m.length()` when they want it.

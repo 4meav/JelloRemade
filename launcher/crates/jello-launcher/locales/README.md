@@ -20,7 +20,10 @@ The files are built into the launcher, so a change shows up in the next build.
 
 1. Fork the repository on GitHub and edit your language's file (the GitHub web editor is fine).
 2. Fix the words you know are wrong or clumsy. When you have read a word and it is right, add its key to
-   `status/<language>.json` under `"reviewed"`.
+   `status/<language>.json` under `"reviewed"` with an empty value, like `"skins.wear": ""`. The build's
+   language test fills in a short hash of the English text you checked (`JELLO_I18N_WRITE=1 cargo test -p
+   jello-core --test i18n_files`); a maintainer can run it for you. When the English text changes later, the
+   hash no longer matches and that key counts as a draft again until someone reviews it once more.
 3. Open a pull request. Say which part of the launcher you checked.
 
 Every language started as a machine draft. The Settings → Language list shows "Draft · 12% reviewed" until a

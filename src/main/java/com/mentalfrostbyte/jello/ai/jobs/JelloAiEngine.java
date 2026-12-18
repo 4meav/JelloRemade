@@ -1474,9 +1474,14 @@ public final class JelloAiEngine implements JelloAi {
         boolean places = this.settings.placeBlocks() && !walkOnly && !noPlacing;
         PlanOptions defaults = PlanOptions.defaults();
         return new PlanOptions(breaks, places, throwaways, this.settings.effectiveParkour(legit), this.settings.maxDrop(),
-                this.settings.doors(), this.settings.swim(), avoidWater, this.settings.sprint(), breaks,
+                this.settings.doors(), this.settings.swim(), avoidWater, this.settings.sprint() && canSprint(player), breaks,
                 player == null ? defaults.breakTime() : ToolPicker.breakTime(player.getInventory(), legit, floor),
                 400_000, 1500, defaults.minPartial(), null, null);
+    }
+
+    /** Fed enough to sprint (and so to sprint-swim): what the planner prices moves for. */
+    private static boolean canSprint(@Nullable LocalPlayer player) {
+        return player == null || player.getFoodData().getFoodLevel() > 6 || player.getAbilities().mayfly;
     }
 
     ExecOptions execOptions() {

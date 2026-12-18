@@ -59,6 +59,17 @@ class PatternsTest {
     }
 
     @Test
+    void tunnelWithALengthStopsThere() {
+        TunnelPattern tunnel = new TunnelPattern(p(0, 10, 0), 1, 0, 1, 2, true, 11);
+        assertEquals(11, tunnel.steps());
+        assertEquals(TunnelPattern.LEG, tunnel.next().steps().size());
+        List<PathStep> rest = tunnel.next().steps();
+        assertEquals(3, rest.size());
+        assertEquals(p(11, 10, 0), rest.get(2).to());
+        assertNull(tunnel.next());
+    }
+
+    @Test
     void blockedTunnelTurnsRightThenGivesUp() {
         TunnelPattern strip = TunnelPattern.strip(p(0, 10, 0), 0, 1);
         strip.next();

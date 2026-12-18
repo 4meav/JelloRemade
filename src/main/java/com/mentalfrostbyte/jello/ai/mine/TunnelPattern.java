@@ -22,6 +22,8 @@ public final class TunnelPattern implements DigPattern {
     private final int width;
     private final int height;
     private final boolean fillWidth;
+    /** Blocks to dig in all; 0 = until stopped (or {@link #MAX_RUN} straight on). */
+    private final int length;
     private long origin;
     private int fx;
     private int fz;
@@ -35,6 +37,11 @@ public final class TunnelPattern implements DigPattern {
      * @param fillWidth fill the floor across the whole width (Tunnel); the middle only (Strip)
      */
     public TunnelPattern(long start, int fx, int fz, int width, int height, boolean fillWidth) {
+        this(start, fx, fz, width, height, fillWidth, 0);
+    }
+
+    /** @param length blocks to dig in all before it is done; 0 = until stopped */
+    public TunnelPattern(long start, int fx, int fz, int width, int height, boolean fillWidth, int length) {
         if (Math.abs(fx) + Math.abs(fz) != 1) {
             throw new IllegalArgumentException("Facing must be one step on X or Z");
         }
@@ -44,6 +51,7 @@ public final class TunnelPattern implements DigPattern {
         this.width = Math.max(1, width);
         this.height = Math.max(2, height);
         this.fillWidth = fillWidth;
+        this.length = Math.max(0, length);
     }
 
     public static TunnelPattern strip(long start, int fx, int fz) {
@@ -52,12 +60,12 @@ public final class TunnelPattern implements DigPattern {
 
     @Override
     public @Nullable DigLeg next() {
-        if (this.turns >= 4 || this.dug >= MAX_RUN) {
+        if (this.turns >= 4 || this.dug >= MAX_RUN || this.length > 0 && this.total >= this.length) {
             this.last = null;
             return null;
         }
         List<PathStep> steps = new ArrayList<>(LEG);
-        for (int i = 0; i < LEG && this.dug < MAX_RUN; i++) {
+        for (int i = 0; i < LEG && this.dug < MAX_RUN && (this.length == 0 || this.total < this.length); i++) {
             long from = Dig.ahead(this.origin, this.fx, this.fz, this.dug);
             long to = Dig.ahead(this.origin, this.fx, this.fz, this.dug + 1);
             steps.add(Dig.step(from, to, MoveKind.WALK,
@@ -104,7 +112,7 @@ public final class TunnelPattern implements DigPattern {
 
     @Override
     public int steps() {
-        return 0;
+        return this.length;
     }
 
     @Override

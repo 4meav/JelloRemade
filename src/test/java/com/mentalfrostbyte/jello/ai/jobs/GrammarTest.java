@@ -170,9 +170,12 @@ class GrammarTest {
         assertTrue(tunnel.blocks().isEmpty());
         assertEquals(1, tunnel.width());
         assertEquals(2, tunnel.height());
+        assertEquals(0, tunnel.length());
         JobSpec.Mine big = (JobSpec.Mine) this.job("tunnel 3 4 100");
         assertEquals(3, big.height());
         assertEquals(4, big.width());
+        assertEquals(100, big.length());
+        assertEquals(0, ((JobSpec.Mine) this.job("tunnel 3 4")).length());
 
         JobSpec.Area area = (JobSpec.Area) this.job("area 100 60 -200 112 49 -188");
         assertEquals(13 * 12 * 13, area.volume());
