@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use jello_core::install::{self, EXE_NAME, MARKER};
+use jello_core::t;
 #[cfg(target_os = "linux")]
 use std::os::unix::fs::PermissionsExt;
 use serde::{Deserialize, Serialize};
@@ -104,7 +105,7 @@ fn make_link(link: &Path, exe: &Path) -> io::Result<()> {
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, IPersistFile};
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
     use windows::core::{HSTRING, Interface};
-    let err = |e: windows::core::Error| io::Error::other(format!("shortcut: {e}"));
+    let err = |e: windows::core::Error| io::Error::other(t!("relocate.shortcut", error = e.to_string()));
     // SAFETY: COM calls on this thread; the interfaces are released when they drop.
     unsafe {
         // S_FALSE (already initialised) is fine; a different apartment is also fine for an in-proc object
@@ -195,7 +196,7 @@ pub fn install(c: &InstallChoice, exe: &Path, links: &ShortcutDirs) -> io::Resul
         copy_exe(exe, &t)?;
         t
     } else {
-        install::write_pointer(&install::pointer_dir(exe).ok_or_else(|| io::Error::other("no folder"))?, &c.root)?;
+        install::write_pointer(&install::pointer_dir(exe).ok_or_else(|| io::Error::other(t!("relocate.no_folder")))?, &c.root)?;
         exe.to_path_buf()
     };
     links.create(&target, c.start_menu, c.desktop)?;
@@ -229,7 +230,7 @@ pub fn app_to_applications(app: &Path) -> io::Result<PathBuf> {
         let _ = fs::create_dir_all(d);
         crate::selfbuild::writable(d)
     })
-    .ok_or_else(|| io::Error::other("no Applications folder can be written"))?;
+    .ok_or_else(|| io::Error::other(t!("relocate.no_applications")))?;
     let dest = dir.join("Jello.app");
     if dest == app {
         return Ok(dest);
@@ -238,14 +239,14 @@ pub fn app_to_applications(app: &Path) -> io::Result<PathBuf> {
         // only ever over an older Jello
         let plist = fs::read_to_string(dest.join("Contents/Info.plist")).unwrap_or_default();
         if crate::selfbuild::plist_bundle_id(&plist).as_deref() != Some(crate::selfbuild::BUNDLE_ID) {
-            return Err(io::Error::other(format!("{} is another app, so Jello left it alone", dest.display())));
+            return Err(io::Error::other(t!("relocate.app_taken", path = dest.display().to_string())));
         }
         fs::remove_dir_all(&dest)?;
     }
     let ok = Command::new("ditto").arg(app).arg(&dest).status()?;
     if !ok.success() {
         let _ = fs::remove_dir_all(&dest);
-        return Err(io::Error::other("ditto could not copy Jello.app"));
+        return Err(io::Error::other(t!("relocate.copy_app_failed")));
     }
     let _ = Command::new("xattr").args(["-dr", "com.apple.quarantine"]).arg(&dest).status();
     Ok(dest)
@@ -263,7 +264,7 @@ pub fn move_home(root: &Path, links: &ShortcutDirs) -> io::Result<PathBuf> {
             links.retarget(&t)?;
             Ok(t)
         }
-        _ => Err(io::Error::other("this copy of Jello can't be moved")),
+        _ => Err(io::Error::other(t!("relocate.cant_move"))),
     }
 }
 
@@ -284,7 +285,7 @@ fn trash_app(app: &Path) -> io::Result<()> {
 /// "I already have a Jello folder": the launcher that folder should start with.
 pub fn adopt(root: &Path, exe: &Path) -> io::Result<PathBuf> {
     if !install::is_jello_folder(root) {
-        return Err(io::Error::other("That folder has no jello-folder.json, so it isn't a Jello folder."));
+        return Err(io::Error::other(t!("relocate.not_jello_folder")));
     }
     for name in [install::name_in_folder(exe), EXE_NAME] {
         let own = root.join(name);
@@ -292,7 +293,7 @@ pub fn adopt(root: &Path, exe: &Path) -> io::Result<PathBuf> {
             return Ok(own);
         }
     }
-    install::write_pointer(&install::pointer_dir(exe).ok_or_else(|| io::Error::other("no folder"))?, root)?;
+    install::write_pointer(&install::pointer_dir(exe).ok_or_else(|| io::Error::other(t!("relocate.no_folder")))?, root)?;
     Ok(exe.to_path_buf())
 }
 
