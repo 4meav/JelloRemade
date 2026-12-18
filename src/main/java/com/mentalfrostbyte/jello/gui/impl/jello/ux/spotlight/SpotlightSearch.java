@@ -287,6 +287,12 @@ public final class SpotlightSearch {
                 }
             }
         }
+        // B5-AI: Jello AI's answer to a phrase ("mine 32 diamonds", "go home"), above the ranked results
+        List<PaletteItem> ai = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.answer(typed);
+        if (!ai.isEmpty()) {
+            this.header(PaletteItem.Kind.ACTION, "JELLO AI");
+            ai.forEach(item -> this.item(item, 0, NONE));
+        }
         Map<String, Integer> recentRank = new HashMap<>();
         for (int i = 0; i < recents.size(); i++) {
             recentRank.putIfAbsent(recents.get(i), i);

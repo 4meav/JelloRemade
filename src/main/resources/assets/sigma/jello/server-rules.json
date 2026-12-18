@@ -1,6 +1,6 @@
 {
  "format": 1,
- "revision": 3,
+ "revision": 4,
  "checked": "2026-12-16",
  "comment": "Jello Legit: which modules each server's own rules allow. Modules by class simple name. Verdicts: allowed, banned, unclear. versionMods: what its rules say about multi-version mods (ViaFabricPlus). Bump revision with every change; re-check each server every three months.",
  "staleDays": 183,
@@ -243,6 +243,26 @@
     "LootBeams",
     "UhcOverlay"
    ]
+  },
+  "G21": {
+   "name": "Bots and auto walking",
+   "modules": [
+    "JelloAiWalk",
+    "AutoWalk",
+    "TreeBot",
+    "AutoFarm",
+    "HighwayBuilder",
+    "SchematicBuilder"
+   ]
+  },
+  "G22": {
+   "name": "Auto mining",
+   "modules": [
+    "JelloAiMine",
+    "InfinityMiner",
+    "Tunneler",
+    "Excavator"
+   ]
   }
  },
  "servers": [
@@ -344,6 +364,14 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G21": {
+     "v": "banned",
+     "why": "Any automation of gameplay is banned"
+    },
+    "G22": {
+     "v": "banned",
+     "why": "Any automation of gameplay is banned"
     }
    },
    "modules": {
@@ -585,6 +613,14 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G21": {
+     "v": "banned",
+     "why": "Mods that automate a player's actions are not allowed"
+    },
+    "G22": {
+     "v": "banned",
+     "why": "Mods that automate a player's actions are not allowed"
     }
    },
    "modules": {
@@ -2208,6 +2244,14 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G21": {
+     "v": "banned",
+     "why": "Any form of macro is punished"
+    },
+    "G22": {
+     "v": "banned",
+     "why": "Any form of macro is punished"
     }
    },
    "modules": {

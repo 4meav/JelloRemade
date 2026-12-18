@@ -48,6 +48,7 @@
 		{ "config": "sigma.j6render.mixins.json", "environment": "client" },
 		{ "config": "sigma.legitmods.mixins.json", "environment": "client" },
 		{ "config": "sigma.world.mixins.json", "environment": "client" },
+		{ "config": "sigma.b5ai.mixins.json", "environment": "client" },
 		{ "config": "sigma.legithud.mixins.json", "environment": "client" },
 		{ "config": "sigma.j6hud.mixins.json", "environment": "client" },
 		{ "config": "sigma.j6icons.mixins.json", "environment": "client" },

@@ -51,8 +51,12 @@ final class ScreenItems {
             items.add(replays);
         }
 
-        items.add(screen("open:hub", "Open Baritone Hub", "Goto, mine and pathing settings", "baritone hub goto mine", UxIcons.GO,
-                () -> UxScreens.openByName(UxScreens.BARITONE_HUB)));
+        // B5-AI: the hub is Jello AI's now (same key, so pins and recents carry over)
+        PaletteItem hub = screen("open:hub", "Open Jello AI", "Go to, mine, queue and settings", "jello ai hub baritone goto mine pathing",
+                UxIcons.GO, com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens::openHub);
+        hub.right = com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText::hub;
+        hub.rightKeycap = true;
+        items.add(hub);
         items.add(screen("music:now-playing", "Now Playing", "Music player with Up Next", "music player", UxIcons.MUSIC,
                 NowPlayingScreen::open));
         items.add(screen("tour", "Welcome tour", "Look, HUD, Orbit, replay and keys", "tour introduction help welcome", UxIcons.INFO, Welcome::open));

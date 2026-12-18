@@ -48,6 +48,12 @@ public final class AiScreens {
         Minecraft.getInstance().gui.setScreen(new AiMineScreen(parent, queue));
     }
 
+    /** Mine set up for {@code blockId} (the Mine key: the block the player looks at). */
+    public static void mineBlock(String blockId) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.gui.setScreen(new AiMineScreen(mc.gui.screen(), false).pick(blockId));
+    }
+
     public static void area(Screen parent, boolean queue) {
         Minecraft.getInstance().gui.setScreen(new AiAreaScreen(parent, queue));
     }

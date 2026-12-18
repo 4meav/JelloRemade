@@ -21,6 +21,7 @@ import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -53,10 +54,10 @@ public final class AiMineScreen extends AiScreen {
             "minecraft:nether_gold_ore", "minecraft:oak_log", "minecraft:obsidian");
 
     /** A quick pick: its chip, its blocks, what it drops, and where it is found. */
-    record Ore(String key, String chip, List<String> blocks, String drop, int minY, int maxY, int bestY) {
+    public record Ore(String key, String chip, List<String> blocks, String drop, int minY, int maxY, int bestY) {
     }
 
-    static final List<Ore> PICKS = List.of(
+    public static final List<Ore> PICKS = List.of(
             new Ore("diamonds", "Diamonds", List.of("minecraft:diamond_ore", "minecraft:deepslate_diamond_ore"), "minecraft:diamond", -64, 16, -58),
             new Ore("iron", "Iron", List.of("minecraft:iron_ore", "minecraft:deepslate_iron_ore"), "minecraft:raw_iron", -64, 72, 16),
             new Ore("gold", "Gold", List.of("minecraft:gold_ore", "minecraft:deepslate_gold_ore"), "minecraft:raw_gold", -64, 32, -16),
@@ -96,6 +97,29 @@ public final class AiMineScreen extends AiScreen {
         }
 
         this.rules = base;
+    }
+
+    /**
+     * Mining set up for one block, as the Mine key does for the block the player looks at: its quick pick (both ore
+     * variants, the best Y) when it has one, else that block alone at the player's height.
+     */
+    public AiMineScreen pick(String blockId) {
+        this.blocks.clear();
+        for (Ore ore : PICKS) {
+            if (ore.blocks().contains(blockId)) {
+                this.blocks.addAll(ore.blocks());
+                this.y = ore.bestY();
+                return this;
+            }
+        }
+
+        this.blocks.add(blockId);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            this.y = mc.player.getBlockY();
+        }
+
+        return this;
     }
 
     // ------------------------------------------------------------------------------------------------ the job
