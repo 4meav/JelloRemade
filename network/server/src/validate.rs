@@ -1,5 +1,6 @@
 //! Checks on everything a player types that other players see.
 
+use jello_network_proto::limits::PING_KEY_MAX_CHARS;
 use jello_network_proto::party::LaunchProfile;
 use jello_network_proto::social::ServerRef;
 
@@ -48,19 +49,32 @@ pub fn server(value: &ServerRef) -> Result<ServerRef> {
     })
 }
 
-/// A resource location such as `minecraft:overworld`.
-pub fn dimension(value: &str) -> Result<String> {
+/// `namespace:path` in Minecraft's resource location characters, at most `max` long.
+fn resource_location(value: &str, max: usize) -> bool {
     let part = |s: &str, slash: bool| {
         !s.is_empty()
             && s.chars().all(|c| {
                 c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '.' | '-') || (slash && c == '/')
             })
     };
-    let ok = value.len() <= 128
+    value.len() <= max
         && value
             .split_once(':')
-            .is_some_and(|(ns, path)| part(ns, false) && part(path, true));
-    ok.then(|| value.to_string()).ok_or_else(|| Error::bad("That is not a dimension"))
+            .is_some_and(|(ns, path)| part(ns, false) && part(path, true))
+}
+
+/// A resource location such as `minecraft:overworld`.
+pub fn dimension(value: &str) -> Result<String> {
+    resource_location(value, 128)
+        .then(|| value.to_string())
+        .ok_or_else(|| Error::bad("That is not a dimension"))
+}
+
+/// A registry id such as `minecraft:zombie`: what a ping was aimed at. Never free text.
+pub fn registry_key(value: &str) -> Result<String> {
+    resource_location(value, PING_KEY_MAX_CHARS)
+        .then(|| value.to_string())
+        .ok_or_else(|| Error::bad("That is not a registry id"))
 }
 
 pub fn profile(value: &LaunchProfile) -> Result<LaunchProfile> {

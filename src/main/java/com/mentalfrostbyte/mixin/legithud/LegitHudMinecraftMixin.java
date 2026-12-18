@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(Minecraft.class)
 public abstract class LegitHudMinecraftMixin {
     @ModifyExpressionValue(method = "renderFrame", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/components/debug/DebugScreenEntryList;isCurrentlyEnabled(Lnet/minecraft/resources/Identifier;)Z"))
+            target = "Lnet/minecraft/client/gui/components/debug/DebugScreenEntryList;isCurrentlyEnabled(Lnet/minecraft/resources/ResourceKey;)Z"))
     private boolean sigmaLegitHud$gpuTimer(boolean enabled) {
         return enabled || SystemResources.wantsGpuTimer() || F3Customizer.wantsGpuTimer();
     }

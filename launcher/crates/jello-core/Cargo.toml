@@ -10,6 +10,8 @@ dirs = "7.0.0"
 png = "0.18.1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+# The computer's language for "Match this computer" (i18n). Already in the lock file through cosmic-text.
+sys-locale = "0.3.2"
 thiserror = "2.0.21"
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 

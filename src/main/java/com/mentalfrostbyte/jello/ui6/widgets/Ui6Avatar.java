@@ -30,7 +30,7 @@ public final class Ui6Avatar {
      */
     public static void head(Ui6Context ui, Identifier skin, float x, float y, float size) {
         Ui6Canvas c = ui.canvas();
-        GpuTextureView view = Minecraft.getInstance().getTextureManager().getTexture(skin).getTextureView();
+        GpuTextureView view = Minecraft.getInstance().getTextureManager().getTexture(skin).textureView();
         GpuSampler nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         c.texture(view, nearest, 8.0F / 64.0F, 8.0F / 64.0F, 16.0F / 64.0F, 16.0F / 64.0F, x, y, size, size, radius(size),
                 0xFFFFFFFF);

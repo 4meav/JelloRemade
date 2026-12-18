@@ -26,6 +26,7 @@ import org.newdawn.slick.util.BufferedImageUtil;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
+import com.mentalfrostbyte.compat.MouseCompat;
 
 /**
  * Jello's screenshots: the ways in (Spotlight, the "Screenshots" bind, a pause-menu button) and the toast after F2.
@@ -150,8 +151,8 @@ public final class Screenshots {
 
     private static String wordUnderCursor() {
         Minecraft mc = Minecraft.getInstance();
-        float mx = (float) (mc.mouseHandler.xpos() * SigmaFrame.getWindowWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
-        float my = (float) (mc.mouseHandler.ypos() * SigmaFrame.getWindowHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
+        float mx = (float) (MouseCompat.xpos(mc.mouseHandler) * SigmaFrame.getWindowWidth() / Math.max(1, mc.getWindow().getScreenWidth()));
+        float my = (float) (MouseCompat.ypos(mc.mouseHandler) * SigmaFrame.getWindowHeight() / Math.max(1, mc.getWindow().getScreenHeight()));
         for (Notification n : Client.getInstance().notificationManager.getNotifications()) {
             if (!TOAST_TITLE.equals(n.title) || n.drawnW <= 0) {
                 continue;

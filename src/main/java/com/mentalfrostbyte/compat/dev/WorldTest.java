@@ -43,6 +43,8 @@ import org.slf4j.Logger;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import com.mentalfrostbyte.compat.SoundCompat;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /**
  * Development-only check of the compat world mode ({@code EventRender3D}): a filled box with its wireframe drawn
@@ -84,7 +86,7 @@ public final class WorldTest {
         if (!registered) {
             registered = true;
             SigmaFrame.addWorldPassListener(WorldTest::draw);
-            HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("sigma", "dev_world_test"),
+            HudCompat.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("sigma", "dev_world_test"),
                     (graphics, deltaTracker) -> drawHud(graphics));
         }
 
@@ -129,7 +131,7 @@ public final class WorldTest {
             // Every Sigma UI sound once (sounds.json): the log shows "unknown soundEvent" for any that is missing.
             for (int i = 0; i < SoundManager.VALID_SOUNDS.size(); i++) {
                 String name = SoundManager.VALID_SOUNDS.get(i);
-                mc.getSoundManager().playDelayed(SimpleSoundInstance.forUI(
+                mc.getSoundManager().playDelayed(SoundCompat.ui(
                         SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("sigma", "ui." + name)), 1.0F), i * 8);
             }
         }

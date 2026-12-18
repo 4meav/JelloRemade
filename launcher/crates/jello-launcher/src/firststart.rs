@@ -13,7 +13,9 @@ use crate::selfbuild::{self, Install};
 use crate::screens::storage::checkbox;
 use crate::screens::updates::btn;
 use crate::shell::{self, Wall};
+use jello_core::i18n::fmt;
 use jello_core::install::{self, Target};
+use jello_core::{Paths, Settings, t};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets::{self, ButtonKind};
 use jello_ui::{Align, App, Color, Gfx, Id, Rect, TextStyle, Ui, WindowCmd};
@@ -42,58 +44,58 @@ pub struct FirstStart {
     in_applications: bool,
     /// Shown as `~` in folder paths off Windows.
     home: Option<PathBuf>,
-    /// The card's height, measured in the last frame.
+    /// The card's height, measured in the last frame (the boxes differ per system, the words per language).
     card_h: f32,
+    /// The language pill (board L2): what is saved as `general.language` ("" = match this computer).
+    language: String,
+    lang_open: bool,
 }
 
-/// What first start says, per system (boards I1, P2, P3).
+/// What first start says, per system (boards I1, P2, P3), in the language in use.
 struct Words {
     title: &'static str,
     body: &'static str,
     /// The launcher's own box: into the folder (Windows, Linux), to Applications (Mac); `None`: nothing to move.
-    move_box: Option<(&'static str, String)>,
+    move_box: Option<(&'static str, &'static str)>,
     /// Start menu (Windows), apps menu (Linux).
     menu_box: Option<(&'static str, &'static str)>,
     desktop_box: bool,
     note: &'static str,
-    /// "Apple silicon and Intel · no password needed".
-    version_tail: String,
+    /// "Jello 6.0 beta 5 · Apple silicon and Intel · no password needed".
+    version: String,
 }
 
 fn words(os: &str, in_applications: bool, from_downloads: bool, appimage: bool) -> Words {
+    let version = crate::updater::short(crate::updater::VERSION);
     match os {
         "macos" => Words {
-            title: "Where should Jello keep its files?",
-            body: "Jello.app goes in Applications. Everything else Jello keeps goes in one folder: Minecraft, your profiles and worlds, logs and screenshots.",
+            title: t!("firststart.mac.title"),
+            body: t!("firststart.mac.intro"),
             move_box: (!in_applications).then(|| {
-                let at = if from_downloads { "It is running from Downloads. " } else { "" };
-                ("Move Jello to Applications", format!("{at}From Applications, Launchpad and Spotlight find it and it can update itself."))
+                (t!("firststart.mac.move"), if from_downloads { t!("firststart.mac.move.sub.downloads") } else { t!("firststart.mac.move.sub") })
             }),
             menu_box: None,
             desktop_box: false,
-            note: "Only Jello.app is outside the folder, and Remove Jello moves it to the Trash too. Your sign-ins are locked with a key in your Keychain.",
-            version_tail: "Apple silicon and Intel · no password needed".into(),
+            note: t!("firststart.mac.note"),
+            version: t!("firststart.mac.version", version = version),
         },
         "linux" => Words {
-            title: "Where should Jello live?",
-            body: "Everything Jello keeps goes in one folder: the launcher, Minecraft, your profiles and worlds, logs and settings. To remove Jello, use Remove Jello in Settings, or delete that folder.",
-            move_box: Some((
-                "Move the launcher into this folder",
-                format!("{} moves out of Downloads, so it can update itself.", if appimage { "Jello.AppImage" } else { "The launcher" }),
-            )),
-            menu_box: Some(("Add Jello to your apps menu", "So it shows in Activities or your app launcher, with its icon.")),
+            title: t!("firststart.title"),
+            body: t!("firststart.linux.intro"),
+            move_box: Some((t!("firststart.move"), if appimage { t!("firststart.linux.move.sub.appimage") } else { t!("firststart.linux.move.sub") })),
+            menu_box: Some((t!("firststart.linux.apps_menu"), t!("firststart.linux.apps_menu.sub"))),
             desktop_box: false,
-            note: "Only the apps-menu entry is outside the folder, and Remove Jello takes it away too. Sign-ins are locked with a key from your keyring (GNOME Keyring or KWallet).",
-            version_tail: format!("Linux {} · no root needed", selfbuild::shown().arch),
+            note: t!("firststart.linux.note"),
+            version: t!("firststart.linux.version", version = version, arch = selfbuild::shown().arch),
         },
         _ => Words {
-            title: "Where should Jello live?",
-            body: "Everything Jello keeps goes in one folder: the launcher, Minecraft, your profiles and worlds, logs and sign-ins. To remove Jello, delete that folder.",
-            move_box: Some(("Move the launcher into this folder", "The downloaded Jello.exe is deleted once Jello starts from the folder.".into())),
-            menu_box: Some(("Add Jello to the Start menu", "")),
+            title: t!("firststart.title"),
+            body: t!("firststart.intro"),
+            move_box: Some((t!("firststart.move"), t!("firststart.move.sub"))),
+            menu_box: Some((t!("firststart.start_menu"), "")),
             desktop_box: true,
-            note: "Only the shortcuts (and the launcher, if you untick the first box) are outside the folder. Remove Jello takes them away too.",
-            version_tail: "no admin rights needed".into(),
+            note: t!("firststart.note"),
+            version: t!("firststart.version", version = version),
         },
     }
 }
@@ -141,7 +143,7 @@ fn poll(rx: &mut Option<Receiver<Option<PathBuf>>>, ui: &mut Ui) -> Option<PathB
 }
 
 fn gb(b: u64) -> String {
-    format!("{} GB", (b as f64 / (1u64 << 30) as f64).round() as u64)
+    fmt::gb((b as f64 / (1u64 << 30) as f64).round())
 }
 
 impl FirstStart {
@@ -181,6 +183,8 @@ impl FirstStart {
             in_applications,
             home,
             card_h: 0.0,
+            language: String::new(),
+            lang_open: false,
         }
     }
 
@@ -191,11 +195,14 @@ impl FirstStart {
         }
         // the launcher file: Jello.app on a Mac, an AppImage's own file on Linux
         let mac = cfg!(target_os = "macos");
-        let exe = match (&selfbuild::this().install, install::launcher_file()) {
-            (Install::MacApp(app), _) => app.clone(),
-            (_, Some(e)) => e,
-            (_, None) => {
-                self.error = Some("Jello could not find itself.".into());
+        let found = match &selfbuild::this().install {
+            Install::MacApp(app) => Ok(app.clone()),
+            _ => std::env::current_exe().map(|e| install::launcher_file().unwrap_or(e)),
+        };
+        let exe = match found {
+            Ok(e) => e,
+            Err(e) => {
+                self.error = Some(t!("firststart.error.self", error = e.to_string()));
                 return;
             }
         };
@@ -203,13 +210,21 @@ impl FirstStart {
         let into_folder = self.move_exe && !mac;
         let to_applications = self.move_exe && mac && !self.in_applications && exe.extension().is_some_and(|e| e == "app");
         let c = InstallChoice { root: t.path.clone(), move_exe: into_folder, start_menu: self.start_menu && !mac, desktop: self.desktop && cfg!(windows) };
+        let lang = self.language.clone();
         let r = relocate::install(&c, &exe, &ShortcutDirs::from_env()).and_then(|next| {
+            // a language picked with the pill goes in with the rest of the first-start settings
+            if !lang.is_empty() {
+                let paths = Paths::new(&c.root);
+                let mut s = Settings::load(&paths);
+                s.general.language = lang;
+                let _ = s.save(&paths);
+            }
             let next = if to_applications { relocate::app_to_applications(&exe)? } else { next };
             relocate::start_launcher(&next, into_folder.then_some(exe.as_path()))
         });
         match r {
             Ok(()) => self.done = true,
-            Err(e) => self.error = Some(format!("Jello could not install there ({e}). Try another folder.")),
+            Err(e) => self.error = Some(t!("firststart.error.install", error = e.to_string())),
         }
     }
 
@@ -228,6 +243,7 @@ impl App for FirstStart {
     }
 
     fn frame(&mut self, ui: &mut Ui) {
+        crate::screens::language::sync(ui);
         if let Some(p) = poll(&mut self.picking, ui) {
             self.target = install::check_target(&p, None, &install::program_files());
             self.folder = p;
@@ -249,7 +265,8 @@ impl App for FirstStart {
         let bst = TextStyle::new(14.5, Color::white(0.86)).wrap().top().line(20.5).align(Align::Center);
         let bh = ui.text_height(body, &bst, iw).1;
         let extra = if self.error.is_some() { 26.0 } else { 0.0 } + if matches!(&self.target, Ok(Target { warning: Some(_), .. })) { 34.0 } else { 0.0 };
-        // measured in the last frame (the boxes differ per system); Windows' first frame guess
+        // measured in the last frame, so it grows with the boxes of each system and the longer words of a
+        // language (board L2); Windows' English height for the first frame
         let ch = if self.card_h > 0.0 { self.card_h } else { 630.0 + bh + extra };
         let card = Rect::new(((sz.x - cw) * 0.5).round(), ((sz.y - ch) * 0.5).round().max(44.0), cw, ch);
         let mut act = 0;
@@ -272,7 +289,7 @@ impl App for FirstStart {
             y += 44.0;
             ui.text(Rect::new(x, y, iw, bh), body, &bst);
             y += bh + 24.0;
-            ui.text(Rect::new(x, y, iw, 16.0), "JELLO FOLDER", &TextStyle::new(11.5, Color::white(0.7)).weight(600));
+            ui.text(Rect::new(x, y, iw, 16.0), t!("firststart.folder"), &TextStyle::new(11.5, Color::white(0.7)).weight(600));
             y += 20.0;
             let f = Rect::new(x, y, iw, 44.0);
             ui.rect(f, &BoxStyle::solid(Color::rgba(0, 20, 32, 0.30)).radius(14.0).border(1.0, Color::white(0.22)));
@@ -281,20 +298,26 @@ impl App for FirstStart {
                 Ok(t) => tilde(&t.path, home.as_deref()),
                 Err(_) => folder.clone(),
             };
-            ui.text(Rect::new(f.x + 42.0, f.y, f.w - 150.0, f.h), &shown, &TextStyle::new(14.0, WHITE).ellipsis());
-            if widgets::button(ui, Id::new("fs.change"), Rect::new(f.right() - 94.0, f.y + 6.0, 88.0, 32.0), "Change…", ButtonKind::Soft).clicked {
+            let chw = widgets::button_width(ui, t!("firststart.change"), 14.0).max(88.0);
+            ui.text(Rect::new(f.x + 42.0, f.y, (f.w - 150.0).min(f.w - 56.0 - chw), f.h), &shown, &TextStyle::new(14.0, WHITE).ellipsis());
+            if widgets::button(ui, Id::new("fs.change"), Rect::new(f.right() - 6.0 - chw, f.y + 6.0, chw, 32.0), t!("firststart.change"), ButtonKind::Soft).clicked {
                 act = 1;
             }
             y += 50.0;
             let line = match &target {
                 Ok(t) => {
+                    let size = fmt::gb(1.5);
                     let free = match (snapshot, os) {
                         // sample numbers, never the PC the picture was taken on
-                        (true, "macos") => " · 214 GB free on this Mac".to_string(),
-                        (true, "linux") => " · 118 GB free on /home".to_string(),
-                        _ => install::free_space(&t.path).map(|b| format!(" · {} free on {}", gb(b), drive(&t.path))).unwrap_or_default(),
+                        (true, "macos") => Some((fmt::gb(214.0), t!("firststart.this_mac").to_string())),
+                        (true, "linux") => Some((fmt::gb(118.0), "/home".to_string())),
+                        _ => install::free_space(&t.path).map(|b| (gb(b), drive(&t.path))),
                     };
-                    (format!("About 1.5 GB to start, more as you add profiles and worlds{free}"), DIM)
+                    let line = match free {
+                        Some((free, drive)) => t!("firststart.size.free", size = size, free = free, drive = drive),
+                        None => t!("firststart.size", size = size),
+                    };
+                    (line, DIM)
                 }
                 Err(e) => (e.clone(), RED),
             };
@@ -306,14 +329,14 @@ impl App for FirstStart {
                 y += 34.0;
             }
             y += 14.0;
-            if let Some((title, sub)) = &w.move_box {
+            if let Some((title, sub)) = w.move_box {
                 y += checkbox(ui, icons, Id::new("fs.exe"), x, y, iw, title, sub, &mut move_exe) + 14.0;
             }
             if let Some((title, sub)) = w.menu_box {
                 y += checkbox(ui, icons, Id::new("fs.start"), x, y, iw, title, sub, &mut start_menu) + if w.desktop_box { 12.0 } else { 16.0 };
             }
             if w.desktop_box {
-                y += checkbox(ui, icons, Id::new("fs.desk"), x, y, iw, "Add a shortcut to the desktop", "", &mut desktop) + 16.0;
+                y += checkbox(ui, icons, Id::new("fs.desk"), x, y, iw, t!("firststart.desktop"), "", &mut desktop) + 16.0;
             }
             let note = w.note;
             let nst = TextStyle::new(12.5, DIM).wrap().top().line(17.0);
@@ -326,16 +349,16 @@ impl App for FirstStart {
             }
             let go = Rect::new(x, y, iw, 48.0);
             if target.is_ok() {
-                if btn(ui, Id::new("fs.go"), go, None, "Install here", true) {
+                if btn(ui, Id::new("fs.go"), go, None, t!("firststart.install"), true) {
                     act = 2;
                 }
             } else {
                 ui.rect(go, &BoxStyle::solid(Color::white(0.08)).radius(24.0));
-                ui.text(go, "Install here", &TextStyle::new(15.0, Color::white(0.4)).weight(600).align(Align::Center));
+                ui.text(go, t!("firststart.install"), &TextStyle::new(15.0, Color::white(0.4)).weight(600).align(Align::Center));
             }
             y += 48.0 + 18.0;
             let ts = TextStyle::new(13.5, Color::white(0.9)).weight(500).align(Align::Center);
-            let lab = "I already have a Jello folder…";
+            let lab = t!("firststart.have");
             let tw = ui.measure(lab, &ts) + 24.0;
             let lr = Rect::new(card.x + (cw - tw) * 0.5, y, tw, 26.0);
             let resp = ui.interact(Id::new("fs.have"), lr);
@@ -345,17 +368,22 @@ impl App for FirstStart {
                 act = 3;
             }
             end = y + 26.0 + 47.0 - card.y;
-            ui.text(Rect::new(card.x, card.bottom() - 34.0, cw, 18.0), &format!("Jello {} · {}", crate::updater::short(crate::updater::VERSION), w.version_tail), &TextStyle::new(12.0, Color::white(0.55)).align(Align::Center));
+            ui.text(Rect::new(card.x, card.bottom() - 34.0, cw, 18.0), &w.version, &TextStyle::new(12.0, Color::white(0.55)).align(Align::Center));
         });
-        if (end - self.card_h).abs() > 0.5 {
+        // the next frame draws the card in the new language, or at its measured height
+        let picked = crate::screens::language::pill(ui, &self.icons, &mut self.language, &mut self.lang_open);
+        let resized = (end - self.card_h).abs() > 0.5;
+        if resized {
             self.card_h = end;
+        }
+        if picked || resized {
             ui.request_frame_in(0.0);
         }
         (self.move_exe, self.start_menu, self.desktop) = (move_exe, start_menu, desktop);
         match act {
-            1 if self.picking.is_none() && !self.snapshot => self.picking = Some(pick(ui, "Choose a folder for Jello")),
+            1 if self.picking.is_none() && !self.snapshot => self.picking = Some(pick(ui, t!("firststart.pick.folder"))),
             2 => self.install(),
-            3 if self.adopting.is_none() && !self.snapshot => self.adopting = Some(pick(ui, "Choose your Jello folder")),
+            3 if self.adopting.is_none() && !self.snapshot => self.adopting = Some(pick(ui, t!("firststart.pick.have"))),
             _ => {}
         }
         shell::window_chrome(ui, Rect::new(sz.x - 138.0, 10.0, 0.0, 40.0));
@@ -377,21 +405,21 @@ fn drive(p: &Path) -> String {
 #[cfg(unix)]
 fn mount_point(p: &Path) -> String {
     use std::os::unix::fs::MetadataExt;
-    let Some(mut cur) = p.ancestors().find(|a| a.exists()).map(Path::to_path_buf) else { return "this disk".into() };
+    let Some(mut cur) = p.ancestors().find(|a| a.exists()).map(Path::to_path_buf) else { return t!("firststart.this_disk").into() };
     let dev = std::fs::metadata(&cur).map(|m| m.dev()).unwrap_or(0);
     while let Some(up) = cur.parent().filter(|u| std::fs::metadata(u).is_ok_and(|m| m.dev() == dev)) {
         cur = up.to_path_buf();
     }
     match cur.strip_prefix("/Volumes") {
         Ok(name) if cfg!(target_os = "macos") && !name.as_os_str().is_empty() => name.display().to_string(),
-        _ if cfg!(target_os = "macos") => "this Mac".into(),
+        _ if cfg!(target_os = "macos") => t!("firststart.this_mac").into(),
         _ => cur.display().to_string(),
     }
 }
 
 #[cfg(not(unix))]
 fn mount_point(_p: &Path) -> String {
-    "this drive".into()
+    t!("firststart.this_drive").into()
 }
 
 #[cfg(test)]

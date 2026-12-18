@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.visuals;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Switches read by the mixins in {@code com.mentalfrostbyte.mixin.visuals} (lane M5). Every field defaults to vanilla
@@ -149,7 +150,7 @@ public final class VisualsHooks {
 
     /** Clamps and stores the zoom target; values below 1 mean no zoom. */
     public static void setZoom(float divisor) {
-        zoomTarget = Mth.clamp(divisor, 1.0F, 100.0F);
+        zoomTarget = MthCompat.clamp(divisor, 1.0F, 100.0F);
     }
 
     /** Resets every switch to vanilla (used when the client mode changes or on shutdown). */

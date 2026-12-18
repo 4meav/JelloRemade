@@ -32,6 +32,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Danger Radar (new, {@code docs/HUD_ELEMENTS.md}): a small top-down disc for a screen corner
@@ -187,7 +188,7 @@ public class DangerRadar extends Module {
             distances.put(entity.getId(), distance);
             // blocks per second toward you
             double closing = previous == null ? 0.0 : (previous - distance) * 20.0;
-            float closeness = (float) Mth.clamp(1.0 - distance / range, 0.0, 1.0);
+            float closeness = (float) MthCompat.clamp(1.0 - distance / range, 0.0, 1.0);
 
             if (entity instanceof Creeper creeper) {
                 if (this.creepers.getCurrentValue()) {

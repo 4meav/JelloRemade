@@ -73,7 +73,8 @@ public final class SearchBar extends EditBox {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         float s = GuiItems.sigmaPerGui();
         float x = this.getX() * s;
         float y = this.getY() * s;

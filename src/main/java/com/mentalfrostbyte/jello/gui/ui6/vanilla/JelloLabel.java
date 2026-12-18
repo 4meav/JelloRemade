@@ -14,12 +14,13 @@ public final class JelloLabel extends StringWidget {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(); int mouseY = graphics.mouseY(); float partialTick = graphics.partialTicks();
         if (VanillaUi.six()) {
             VanillaUi.draw(graphics, c -> VanillaUi.text(c, this.getMessage().getString(), this.getX(), this.getY(),
                     this.getHeight(), Ui6Palette.glass().ink(), Ui6Canvas.Align.LEFT));
         } else {
-            super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+            super.extractWidgetRenderState(graphics);
         }
     }
 }
