@@ -1,56 +1,87 @@
 package com.mentalfrostbyte.jello.cosmetics;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.joml.Vector3f;
 
 /**
- * Writes vertex-coloured boxes and flat shapes into an entity vertex consumer (position, colour, UV on the white
- * texture, overlay, light, normal). Coordinates are model pixels in whatever space the pose is in; entity lighting
- * shades each face by its normal, so plain colours still read as solid shapes.
+ * Writes the cosmetics' geometry as quads (four vertices each: position, colour, atlas UV, normal) to a {@link Sink}:
+ * Minecraft's entity vertex consumer in game ({@link CosmeticsLayer}), or the offline renderer that bakes the
+ * Wardrobe thumbnails. Coordinates are model pixels in whatever space the caller's pose is in. Plain shapes sample the
+ * white corner of {@link CosmeticAtlas}, so their vertex colour is their colour; textured shapes take a sprite's UVs,
+ * and the vertex colour tints the sprite. Entity lighting shades every face by its normal.
+ * <p>
+ * Nothing here allocates per call except {@link #plate}, which is kept for the pets and only runs on previews.
  */
 final class Mesh {
-    private final PoseStack.Pose pose;
-    private final VertexConsumer out;
-    private final int light;
-    private final int overlay;
-    private final Vector3f normal = new Vector3f();
+    /** Where the vertices go. Every four calls make one quad, wound counter-clockwise seen from its front. */
+    interface Sink {
+        void vertex(float x, float y, float z, int argb, float u, float v, float nx, float ny, float nz);
+    }
+
+    private Sink sink;
     /** Extra multiplier on every colour's alpha (fades). */
     float alpha = 1.0F;
+    private float nx;
+    private float ny;
+    private float nz;
 
-    Mesh(PoseStack.Pose pose, VertexConsumer out, int light, int overlay) {
-        this.pose = pose;
-        this.out = out;
-        this.light = light;
-        this.overlay = overlay;
+    Mesh(Sink sink) {
+        this.sink = sink;
     }
 
-    private void vertex(float x, float y, float z, int color, float nx, float ny, float nz) {
-        int a = Math.round((color >>> 24) * this.alpha);
-        this.out.addVertex(this.pose, x, y, z)
-                .setColor(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF, a)
-                .setUv(0.5F, 0.5F)
-                .setOverlay(this.overlay)
-                .setLight(this.light)
-                .setNormal(this.pose, nx, ny, nz);
+    /** Points this mesh at another sink (reused objects, no allocation per frame). */
+    Mesh to(Sink sink) {
+        this.sink = sink;
+        this.alpha = 1.0F;
+        return this;
     }
+
+    // ---- raw vertices ------------------------------------------------------------------------------------------------
+
+    /** One vertex with its own normal (smooth shapes); call it four times per quad. */
+    void vertex(float x, float y, float z, int color, float u, float v, float nx, float ny, float nz) {
+        int a = this.alpha >= 1.0F ? color >>> 24 : Math.round((color >>> 24) * this.alpha);
+        this.sink.vertex(x, y, z, a << 24 | color & 0xFFFFFF, u, v, nx, ny, nz);
+    }
+
+    /** Works out the face normal of a quad from its corners, for {@link #flat}; false for a degenerate quad. */
+    private boolean faceNormal(float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3, float x4, float y4,
+                               float z4) {
+        // The cross product of the diagonals is the quad's normal, even for a triangle sent as a quad.
+        float ax = x3 - x1, ay = y3 - y1, az = z3 - z1;
+        float bx = x4 - x2, by = y4 - y2, bz = z4 - z2;
+        float cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+        float len = (float) Math.sqrt(cx * cx + cy * cy + cz * cz);
+        if (len < 1.0E-6F) {
+            return false;
+        }
+        this.nx = cx / len;
+        this.ny = cy / len;
+        this.nz = cz / len;
+        return true;
+    }
+
+    /** A textured quad with one colour per corner and a flat normal from its corners. */
+    void flat(float x1, float y1, float z1, int c1, float u1, float v1,
+              float x2, float y2, float z2, int c2, float u2, float v2,
+              float x3, float y3, float z3, int c3, float u3, float v3,
+              float x4, float y4, float z4, int c4, float u4, float v4) {
+        if (!this.faceNormal(x1, y1, z1, x2, y2, z2, x3, y3, z3, x4, y4, z4)) {
+            return;
+        }
+        float nx = this.nx, ny = this.ny, nz = this.nz;
+        this.vertex(x1, y1, z1, c1, u1, v1, nx, ny, nz);
+        this.vertex(x2, y2, z2, c2, u2, v2, nx, ny, nz);
+        this.vertex(x3, y3, z3, c3, u3, v3, nx, ny, nz);
+        this.vertex(x4, y4, z4, c4, u4, v4, nx, ny, nz);
+    }
+
+    // ---- plain shapes (the white texel) -------------------------------------------------------------------------------
 
     /** A quad with one colour per corner; the normal is worked out from the corners (counter-clockwise from the front). */
     void quad(float x1, float y1, float z1, int c1, float x2, float y2, float z2, int c2, float x3, float y3, float z3, int c3,
               float x4, float y4, float z4, int c4) {
-        Vector3f n = this.normal.set(x2 - x1, y2 - y1, z2 - z1).cross(x4 - x1, y4 - y1, z4 - z1);
-        if (n.lengthSquared() < 1.0E-12F) {
-            n.set(x3 - x2, y3 - y2, z3 - z2).cross(x1 - x2, y1 - y2, z1 - z2);
-        }
-        if (n.lengthSquared() < 1.0E-12F) {
-            return;
-        }
-        n.normalize();
-        float nx = n.x, ny = n.y, nz = n.z;
-        this.vertex(x1, y1, z1, c1, nx, ny, nz);
-        this.vertex(x2, y2, z2, c2, nx, ny, nz);
-        this.vertex(x3, y3, z3, c3, nx, ny, nz);
-        this.vertex(x4, y4, z4, c4, nx, ny, nz);
+        float u = CosmeticAtlas.WHITE_U, v = CosmeticAtlas.WHITE_V;
+        this.flat(x1, y1, z1, c1, u, v, x2, y2, z2, c2, u, v, x3, y3, z3, c3, u, v, x4, y4, z4, c4, u, v);
     }
 
     void quad(float x1, float y1, float z1, float x2, float y2, float z2, float x3, float y3, float z3, float x4, float y4, float z4,
@@ -92,7 +123,7 @@ final class Mesh {
     /**
      * A flat shape in a plane, both faces: {@code xy} are 2D points (a convex fan from the first one), mapped to 3D as
      * {@code origin + u * a + v * b}; each point has its own colour. The two faces sit {@code thickness} apart along
-     * the plane's normal, with an edge strip between them.
+     * the plane's normal, with an edge strip between them. (Pets only: it allocates.)
      */
     void plate(float[] xy, int[] colors, Vector3f origin, Vector3f a, Vector3f b, float thickness, int edge) {
         int n = xy.length / 2;

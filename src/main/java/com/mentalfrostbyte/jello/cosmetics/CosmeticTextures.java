@@ -11,29 +11,35 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Textures drawn in code at first use (no image files): a plain white one that the vertex-coloured models
- * ({@link CosmeticModels}) are drawn with, and one per cape. Capes use vanilla's 64x32 cape layout at four times the
+ * Textures drawn in code at first use (no image files): the atlas every cosmetic model is drawn with
+ * ({@link CosmeticAtlas}), and one per cape. Capes use vanilla's 64x32 cape layout at four times the
  * resolution (the cape model's UVs are fractions of the texture, so any multiple maps the same); the elytra corner is
  * filled too, so an elytra worn with a Jello cape takes its colours, as vanilla does with real capes.
  */
 public final class CosmeticTextures {
-    public static final Identifier WHITE = Identifier.fromNamespaceAndPath("sigma", "dynamic/cosmetics/white");
+    public static final Identifier ATLAS = Identifier.fromNamespaceAndPath("sigma", "dynamic/cosmetics/atlas");
     private static final int S = 4;
     private static final Map<String, Identifier> CAPES = new HashMap<>();
-    private static boolean white;
+    private static boolean atlas;
 
     private CosmeticTextures() {
     }
 
-    /** Registers the white texture (render thread, once the texture manager exists). */
-    public static Identifier white() {
-        if (!white) {
-            white = true;
-            NativeImage image = new NativeImage(16, 16, false);
-            image.fillRect(0, 0, 16, 16, 0xFFFFFFFF);
-            Minecraft.getInstance().getTextureManager().register(WHITE, new DynamicTexture(() -> "sigma cosmetics white", image));
+    /** Registers the cosmetics atlas (render thread, once the texture manager exists). */
+    public static Identifier atlas() {
+        if (!atlas) {
+            atlas = true;
+            int size = CosmeticAtlas.SIZE;
+            int[] pixels = CosmeticAtlas.pixels();
+            NativeImage image = new NativeImage(size, size, false);
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    image.setPixel(x, y, pixels[y * size + x]);
+                }
+            }
+            Minecraft.getInstance().getTextureManager().register(ATLAS, new DynamicTexture(() -> "sigma cosmetics atlas", image));
         }
-        return WHITE;
+        return ATLAS;
     }
 
     /** The cape's texture, drawn and registered the first time. */

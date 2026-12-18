@@ -1,12 +1,11 @@
 package com.mentalfrostbyte.jello.cosmetics;
 
-import net.minecraft.util.Mth;
 import org.joml.Vector3f;
 
 /**
  * The cosmetics' shapes, drawn in model pixels (y down, the face towards -z), all from {@link Cosmetic}'s colours.
- * Hats are in head space (the head cube is x -4..4, y -8..0, z -4..4), wings in body space (the back is z = 2), the
- * halo around a point above the head, pets around their own feet.
+ * Hats are in head space (the head cube is x -4..4, y -8..0, z -4..4), and
+ * pets around their own feet. The wings are {@link WingRig}, the halos {@link HaloModel}.
  */
 final class CosmeticModels {
     private static final int BLACK = 0xFF1B1B20;
@@ -15,7 +14,7 @@ final class CosmeticModels {
     }
 
     static int mix(int a, int b, float t) {
-        return CosmeticTextures.mix(a, b, t);
+        return CosmeticAtlas.mix(a, b, t);
     }
 
     static int shade(int color, float k) {
@@ -23,7 +22,7 @@ final class CosmeticModels {
     }
 
     static int alpha(int color, float a) {
-        return Math.round(Mth.clamp(a, 0.0F, 1.0F) * 255.0F) << 24 | color & 0xFFFFFF;
+        return Math.round(CosmeticAtlas.clamp(a, 0.0F, 1.0F) * 255.0F) << 24 | color & 0xFFFFFF;
     }
 
     // =================================================================================================================
@@ -119,56 +118,6 @@ final class CosmeticModels {
         }
     }
 
-    // =================================================================================================================
-    // Halo: a flat ring around (0, 0, 0), in the horizontal plane
-
-    static void halo(Mesh m, Cosmetic halo) {
-        int segments = 28;
-        float r1 = 3.9F;
-        float r2 = 5.5F;
-        float half = 0.35F;
-        int top = halo.accent();
-        int light = halo.light();
-        int dark = halo.dark();
-        for (int i = 0; i < segments; i++) {
-            double a0 = Math.PI * 2 * i / segments;
-            double a1 = Math.PI * 2 * (i + 1) / segments;
-            float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
-            // upper face (towards -y), lower face, outer and inner walls; each wound so its normal points out
-            m.quad(c0 * r2, -half, s0 * r2, light, c1 * r2, -half, s1 * r2, light,
-                    c1 * r1, -half, s1 * r1, mix(top, light, 0.3F), c0 * r1, -half, s0 * r1, mix(top, light, 0.3F));
-            m.quad(c0 * r1, half, s0 * r1, dark, c1 * r1, half, s1 * r1, dark, c1 * r2, half, s1 * r2, dark, c0 * r2, half, s0 * r2, dark);
-            m.quad(c1 * r2, -half, s1 * r2, light, c0 * r2, -half, s0 * r2, light, c0 * r2, half, s0 * r2, dark, c1 * r2, half, s1 * r2, dark);
-            m.quad(c0 * r1, -half, s0 * r1, light, c1 * r1, -half, s1 * r1, light, c1 * r1, half, s1 * r1, dark, c0 * r1, half, s0 * r1, dark);
-        }
-    }
-
-    /** A soft glow around the halo (translucent pass): a wider, faint ring that fades to clear at both edges. */
-    static void haloGlow(Mesh m, Cosmetic halo, float strength) {
-        int segments = 28;
-        float[] radii = {2.6F, 4.7F, 7.4F};
-        float[] alphas = {0.0F, 0.42F * strength, 0.0F};
-        int color = halo.light();
-        for (int i = 0; i < segments; i++) {
-            double a0 = Math.PI * 2 * i / segments;
-            double a1 = Math.PI * 2 * (i + 1) / segments;
-            float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
-            for (int r = 0; r < 2; r++) {
-                int ia = alpha(color, alphas[r]);
-                int oa = alpha(color, alphas[r + 1]);
-                m.quad(c0 * radii[r], 0.0F, s0 * radii[r], ia, c1 * radii[r], 0.0F, s1 * radii[r], ia,
-                        c1 * radii[r + 1], 0.0F, s1 * radii[r + 1], oa, c0 * radii[r + 1], 0.0F, s0 * radii[r + 1], oa);
-            }
-        }
-    }
-
-    // =================================================================================================================
-    // Wings (body space). spread: 0 folded along the back, 1 open; flap: radians, up positive.
-
-    static boolean wingsTranslucent(Cosmetic wings) {
-        return "frost".equals(wings.model()) || "butterfly".equals(wings.model());
-    }
-
     /** The highest point of a hat, in head model units (y is down; the top of the head is -8). */
     static float hatTop(Cosmetic hat) {
         return switch (hat.model()) {
@@ -180,141 +129,6 @@ final class CosmeticModels {
             case "headphones" -> -10.2F;
             default -> -8.0F;
         };
-    }
-
-    static void wings(Mesh m, Cosmetic wings, float spread, float flap) {
-        for (int side = -1; side <= 1; side += 2) {
-            // The wing turns in the plane of the back: folded, it is smaller and its span hangs nearly straight down
-            // the back, ending at the waist; open, it reaches out to the side, a little raised; flaps raise it
-            // further. Both lean back off the body.
-            float theta = Mth.lerp(spread, 1.3F, -0.28F) - flap;
-            float back = Mth.lerp(spread, 0.16F, 0.38F);
-            float size = Mth.lerp(spread, 0.72F, 1.0F);
-            Vector3f span = new Vector3f(side * Mth.cos(theta), Mth.sin(theta), back).normalize().mul(size);
-            Vector3f chord = new Vector3f(-side * Mth.sin(theta), Mth.cos(theta), 0.1F).normalize().mul(size);
-            // Folded wings overlap at the spine: the left one sits a hair further back.
-            Vector3f root = new Vector3f(side * Mth.lerp(spread, 0.9F, 1.4F), 2.4F, 2.6F + (side < 0 ? 0.45F * (1.0F - spread) : 0.0F));
-            wing(m, wings, root, span, chord, side);
-        }
-    }
-
-    private static void wing(Mesh m, Cosmetic wings, Vector3f root, Vector3f span, Vector3f chord, int side) {
-        int light = wings.light();
-        int dark = wings.dark();
-        int accent = wings.accent();
-        switch (wings.model()) {
-            case "feather" -> {
-                float[] outline = {0, 0, 5, -3, 10, -4.6F, 14, -4.2F, 15.6F, -2.6F, 14.6F, 0.6F, 12, 3.6F, 9, 6.6F, 5.8F, 8.6F, 2.8F, 8.4F, 0.4F, 5};
-                plate(m, outline, light, dark, 15.6F, root, span, chord, 0.5F, shade(dark, 0.1F));
-                // Rows of feathers over the trailing edge, a little proud of the wing.
-                Vector3f out = new Vector3f(span).cross(chord).normalize().mul(0.35F * side);
-                for (int i = 0; i < 6; i++) {
-                    float u = 2.2F + i * 2.3F;
-                    float len = 4.0F + (i < 3 ? i * 0.8F : (5 - i) * 0.6F + 2.0F);
-                    float v = 4.5F + (i < 4 ? i * 0.7F : 3.0F - (i - 4) * 1.4F);
-                    float[] feather = {u - 1.0F, v - len * 0.5F, u + 1.0F, v - len * 0.5F, u + 0.8F, v + len * 0.5F, u, v + len * 0.62F,
-                            u - 0.8F, v + len * 0.5F};
-                    plate(m, feather, mix(light, accent, 0.5F), shade(dark, 0.05F), 15.6F, new Vector3f(root).add(out), span, chord, 0.3F,
-                            shade(dark, 0.15F));
-                }
-            }
-            case "dragon" -> {
-                // Fans from the root (0, 0): every corner sits at a larger angle than the last, so no triangles overlap.
-                float[] outline = {0, 0, 6, -4, 14, -6.5F, 12.6F, -1.2F, 14.2F, 3.6F, 10.2F, 3.4F, 10.6F, 7.6F, 6.6F, 5.0F, 5.0F, 9.2F, 2.6F, 5.6F, 0, 6};
-                plate(m, outline, light, dark, 14.5F, root, span, chord, 0.35F, shade(dark, 0.2F));
-                Vector3f out = new Vector3f(span).cross(chord).normalize().mul(0.3F * side);
-                Vector3f boneRoot = new Vector3f(root).add(out);
-                bone(m, boneRoot, span, chord, 0, 0, 14, -6.5F, 0.9F, accent);
-                bone(m, boneRoot, span, chord, 6, -4, 14.2F, 3.6F, 0.6F, accent);
-                bone(m, boneRoot, span, chord, 6, -4, 10.6F, 7.6F, 0.6F, accent);
-                bone(m, boneRoot, span, chord, 6, -4, 5.0F, 9.2F, 0.6F, accent);
-                // a claw at the wrist
-                bone(m, boneRoot, span, chord, 14, -6.5F, 15.4F, -7.6F, 0.5F, shade(accent, 0.2F));
-            }
-            case "butterfly" -> {
-                float[] upper = {0, 0, 4.6F, -6, 10.4F, -8.4F, 14.4F, -6.4F, 13.6F, -1.6F, 8.8F, 1.2F, 3.0F, 1.6F};
-                float[] lower = {0, 1.2F, 5.8F, 2.2F, 9.4F, 5.8F, 8.4F, 10.2F, 4.6F, 10.4F, 1.6F, 7.0F};
-                plate(m, upper, alpha(light, 0.94F), alpha(dark, 0.94F), 14.4F, root, span, chord, 0.2F, alpha(accent, 0.9F));
-                plate(m, lower, alpha(mix(light, dark, 0.35F), 0.94F), alpha(dark, 0.94F), 10.0F, root, span, chord, 0.2F,
-                        alpha(accent, 0.9F));
-                Vector3f out = new Vector3f(span).cross(chord).normalize().mul(0.2F * side);
-                Vector3f spots = new Vector3f(root).add(out);
-                dot(m, spots, span, chord, 11.6F, -5.6F, 1.1F, alpha(0xFFFFFFFF, 0.92F));
-                dot(m, spots, span, chord, 9.0F, -2.2F, 0.8F, alpha(accent, 0.9F));
-                dot(m, spots, span, chord, 6.8F, 7.6F, 0.9F, alpha(0xFFFFFFFF, 0.92F));
-            }
-            case "frost" -> {
-                float[] outline = {0, 0, 4, -6, 8, -8.5F, 11, -10.5F, 11.6F, -6, 15.5F, -6.5F, 14, -2, 16.5F, 1.5F, 13, 3, 14, 7.5F, 10, 6,
-                        9.5F, 10, 6, 7, 3, 9, 0.4F, 4};
-                plate(m, outline, alpha(light, 0.82F), alpha(dark, 0.72F), 16.5F, root, span, chord, 0.3F, alpha(accent, 0.9F));
-                Vector3f out = new Vector3f(span).cross(chord).normalize().mul(0.22F * side);
-                Vector3f vein = new Vector3f(root).add(out);
-                bone(m, vein, span, chord, 0, 0, 11, -10.5F, 0.35F, alpha(accent, 0.95F));
-                bone(m, vein, span, chord, 1, 0.5F, 15, 6, 0.3F, alpha(accent, 0.9F));
-                bone(m, vein, span, chord, 1, 1, 9, 9.4F, 0.3F, alpha(accent, 0.9F));
-            }
-            case "leaf" -> {
-                float[][] leaves = {{0.3F, -0.4F, -0.55F, 15.0F, 4.6F}, {0.3F, 0.4F, -0.05F, 14.0F, 4.2F}, {0.2F, 1.2F, 0.5F, 11.0F, 3.8F}};
-                for (int i = 0; i < leaves.length; i++) {
-                    float[] l = leaves[i];
-                    float angle = l[2];
-                    float len = l[3];
-                    float width = l[4];
-                    float ca = Mth.cos(angle), sa = Mth.sin(angle);
-                    float[] shape = new float[16];
-                    for (int k = 0; k < 8; k++) {
-                        double t = Math.PI * 2 * k / 8;
-                        float lu = (float) ((1 - Math.cos(t)) * 0.5 * len);
-                        float lv = (float) (Math.sin(t) * width * 0.5 * Math.sin(Math.PI * lu / len) + 0.0001);
-                        shape[2 * k] = l[0] + lu * ca - lv * sa;
-                        shape[2 * k + 1] = l[1] + lu * sa + lv * ca;
-                    }
-                    Vector3f layer = new Vector3f(span).cross(chord).normalize().mul(0.25F * i * side);
-                    plate(m, shape, mix(light, dark, i * 0.2F), shade(dark, i * 0.1F), len, new Vector3f(root).add(layer), span, chord,
-                            0.3F, shade(dark, 0.25F));
-                    bone(m, new Vector3f(root).add(layer).add(new Vector3f(span).cross(chord).normalize().mul(0.2F * side)), span, chord,
-                            l[0], l[1], l[0] + len * 0.92F * ca, l[1] + len * 0.92F * sa, 0.3F, accent);
-                }
-            }
-            default -> {
-            }
-        }
-    }
-
-    /** A flat outline in the wing's plane, coloured from {@code root} at the base to {@code tip} at {@code length} out. */
-    private static void plate(Mesh m, float[] outline, int rootColor, int tipColor, float length, Vector3f origin, Vector3f span,
-                              Vector3f chord, float thickness, int edge) {
-        int n = outline.length / 2;
-        int[] colors = new int[n];
-        for (int i = 0; i < n; i++) {
-            colors[i] = mix(rootColor, tipColor, outline[2 * i] / length);
-        }
-        m.plate(outline, colors, origin, span, chord, thickness, edge);
-    }
-
-    /** A thin strip from (u0, v0) to (u1, v1) in the wing's plane. */
-    private static void bone(Mesh m, Vector3f origin, Vector3f span, Vector3f chord, float u0, float v0, float u1, float v1, float width,
-                             int color) {
-        float du = u1 - u0, dv = v1 - v0;
-        float len = (float) Math.sqrt(du * du + dv * dv);
-        if (len < 1.0E-3F) {
-            return;
-        }
-        float nu = -dv / len * width / 2.0F, nv = du / len * width / 2.0F;
-        float[] strip = {u0 + nu, v0 + nv, u1 + nu * 0.4F, v1 + nv * 0.4F, u1 - nu * 0.4F, v1 - nv * 0.4F, u0 - nu, v0 - nv};
-        m.plate(strip, new int[]{color, color, color, color}, origin, span, chord, 0.25F, color);
-    }
-
-    private static void dot(Mesh m, Vector3f origin, Vector3f span, Vector3f chord, float u, float v, float r, int color) {
-        float[] circle = new float[16];
-        for (int k = 0; k < 8; k++) {
-            double t = Math.PI * 2 * k / 8;
-            circle[2 * k] = u + (float) Math.cos(t) * r;
-            circle[2 * k + 1] = v + (float) Math.sin(t) * r;
-        }
-        int[] colors = new int[8];
-        java.util.Arrays.fill(colors, color);
-        m.plate(circle, colors, origin, span, chord, 0.15F, 0);
     }
 
     // =================================================================================================================
@@ -341,12 +155,12 @@ final class CosmeticModels {
                 m.box(-2.2F, -5.8F, -3.75F, -0.8F, -4.2F, -3.6F, BLACK);
                 m.box(0.8F, -5.8F, -3.75F, 2.2F, -4.2F, -3.6F, BLACK);
                 m.box(-0.3F, -4.9F, 3.6F, 0.3F, -4.3F, 4.8F, accent);
-                float sway = 0.25F * Mth.sin(time * 3.0F);
+                float sway = 0.25F * (float) Math.sin(time * 3.0F);
                 m.box(-1.6F + sway, -9.2F, -3.9F, -1.2F + sway, -7.2F, -3.5F, accent);
                 m.box(1.2F + sway, -9.2F, -3.9F, 1.6F + sway, -7.2F, -3.5F, accent);
             }
             case "axolotl" -> {
-                float wiggle = Mth.sin(time * (2.0F + 6.0F * moving)) * (0.4F + 0.6F * moving);
+                float wiggle = (float) Math.sin(time * (2.0F + 6.0F * moving)) * (0.4F + 0.6F * moving);
                 m.box(-3.0F, -4.6F, -5.2F, 3.0F, -0.9F, -1.0F, light, dark);
                 m.box(-2.1F, -3.9F, -1.0F, 2.1F, -1.1F, 5.8F, light, dark);
                 m.box(-0.25F + wiggle * 0.5F, -4.2F, 5.4F, 0.25F + wiggle * 0.5F, -0.8F, 10.0F, mix(light, accent, 0.3F));
@@ -372,9 +186,9 @@ final class CosmeticModels {
         switch (pet.model()) {
             case "slime" -> m.box(-4.0F, -8.0F, -4.0F, 4.0F, 0.0F, 4.0F, alpha(pet.light(), 0.62F), alpha(pet.dark(), 0.7F));
             case "bee" -> {
-                float flap = Mth.sin(time * 48.0F) * 0.5F;
+                float flap = (float) Math.sin(time * 48.0F) * 0.5F;
                 for (int s = -1; s <= 1; s += 2) {
-                    Vector3f span = new Vector3f(s * Mth.cos(0.35F + flap), -Mth.sin(0.35F + flap), 0.0F);
+                    Vector3f span = new Vector3f(s * (float) Math.cos(0.35F + flap), -(float) Math.sin(0.35F + flap), 0.0F);
                     Vector3f chord = new Vector3f(0.0F, 0.0F, 1.0F);
                     float[] wing = {0, -1.0F, 3.4F, -1.6F, 5.0F, 0.6F, 3.6F, 3.2F, 0.6F, 2.6F};
                     int[] colors = {alpha(0xFFFFFFFF, 0.75F), alpha(0xFFE8F4FF, 0.7F), alpha(0xFFE8F4FF, 0.65F), alpha(0xFFE8F4FF, 0.65F),
