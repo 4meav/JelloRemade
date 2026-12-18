@@ -57,8 +57,11 @@ public class ConfigGroup extends Element {
          ConfigScreen var5x = (ConfigScreen)this.getParent();
          var5x.method13610();
       });
-      this.addToList(this.field20707 = new LoadingIndicator(this, "loading", (var5 - 30) / 2, 100, 30, 30));
-      this.addToList(this.field20705 = new ScrollableContentPanel(this, "defaultProfiles", 0, 40, var5, var6 - 40));
+      // Config codes (b5-modules-b): Paste code, Copy code and "Codes include keybinds" under Blank and Duplicate.
+      com.mentalfrostbyte.jello.module.impl.player.b5qol.ConfigCodePanel.install(this, var5, () -> this.method13119(false));
+      int codeRows = com.mentalfrostbyte.jello.module.impl.player.b5qol.ConfigCodePanel.height();
+      this.addToList(this.field20707 = new LoadingIndicator(this, "loading", (var5 - 30) / 2, 100 + codeRows, 30, 30));
+      this.addToList(this.field20705 = new ScrollableContentPanel(this, "defaultProfiles", 0, 40 + codeRows, var5, var6 - 40 - codeRows));
       onlineProfilesManager = new OnlineProfilesManager(
          var2x -> {
             this.field20707.setSelfVisible(false);
@@ -135,7 +138,7 @@ public class ConfigGroup extends Element {
             GuiUx.text(
                ResourceRegistry.JelloLightFont14,
                (float)(this.xA + 40),
-               (float)(this.yA + 110),
+               (float)(this.yA + 110 + com.mentalfrostbyte.jello.module.impl.player.b5qol.ConfigCodePanel.height()),
                "No Default Profiles Available",
                ClientColors.MID_GREY.getColor()
             );

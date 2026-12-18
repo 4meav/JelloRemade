@@ -2,6 +2,8 @@ package com.mentalfrostbyte.jello.network;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.mentalfrostbyte.jello.network.ping.PingKind;
+import com.mentalfrostbyte.jello.network.ping.PingTarget;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -230,9 +232,47 @@ public final class NetModels {
         }
     }
 
-    /** A "Ping here" mark; {@code at} is when it got here, by this PC's clock. */
-    public record PartyPing(UUID id, UUID from, String dimension, double x, double y, double z, String server, long at) {
+    /**
+     * A ping: a party member's, or one of the player's own. {@code at} is when it got here by this PC's clock and it
+     * shows for {@code showMillis} from then, so other PCs' clocks do not matter. A {@code local} ping never left this
+     * PC (no party, Orbit offline, or pings off on this server).
+     */
+    public record PartyPing(UUID id, UUID from, PingKind kind, String dimension, double x, double y, double z,
+                            String server, @Nullable PingTarget target, boolean far, long at, long showMillis,
+                            boolean local) {
+        /** How long a ping shows that came without a lifetime (an older server). */
         public static final long SHOW_MILLIS = 10_000;
+        /** A ping fades out over its last second. */
+        public static final long FADE_MILLIS = 1_000;
+
+        public long expiresAt() {
+            return this.at + this.showMillis;
+        }
+
+        public boolean alive(long now) {
+            return now < this.expiresAt();
+        }
+
+        /** 1 while showing, down to 0 over its last second. */
+        public float fade(long now) {
+            long left = this.expiresAt() - now;
+            return left <= 0 ? 0.0F : Math.min(1.0F, left / (float) FADE_MILLIS);
+        }
+
+        /** The ping an On my way joins, or null. */
+        public @Nullable UUID joins() {
+            return this.kind == PingKind.OMW && this.target != null ? this.target.ping() : null;
+        }
+
+        public PartyPing at(double x, double y, double z) {
+            return new PartyPing(this.id, this.from, this.kind, this.dimension, x, y, z, this.server, this.target, this.far,
+                    this.at, this.showMillis, this.local);
+        }
+
+        public PartyPing lasting(long at, long showMillis) {
+            return new PartyPing(this.id, this.from, this.kind, this.dimension, this.x, this.y, this.z, this.server,
+                    this.target, this.far, at, showMillis, this.local);
+        }
     }
 
     static List<String> strings(@Nullable JsonObject parent, String key) {

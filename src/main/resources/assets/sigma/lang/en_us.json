@@ -2,7 +2,16 @@
 	"key.category.sigma.jello": "Jello",
 	"key.sigma.emote_wheel": "Emote wheel",
 	"key.category.sigma.studio": "Jello Studio",
+	"key.category.sigma.jello_ai": "Jello AI",
+	"key.sigma.ai.hub": "Open Jello AI",
+	"key.sigma.ai.go": "Go to what I look at",
+	"key.sigma.ai.mine": "Mine this kind of block",
+	"key.sigma.ai.pause": "Pause or resume",
+	"key.sigma.ai.stop": "Stop",
+	"key.sigma.ai.path": "Show the path in the world",
+	"key.sigma.ai.next": "Next job",
 	"key.sigma.studio_save": "Save instant replay",
 	"key.sigma.studio_open": "Open Jello Studio",
-	"key.sigma.jello_friends": "Jello friends"
+	"key.sigma.jello_friends": "Jello friends",
+	"key.sigma.orbit_ping": "Orbit ping"
 }

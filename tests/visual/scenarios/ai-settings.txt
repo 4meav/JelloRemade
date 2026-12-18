@@ -1,0 +1,34 @@
+# Jello AI Settings (beta 5, boards 12 to 14) and Area again, on the dev harness's fake engine, Jello 6 then Jello 5.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5
+cmd /give @s cobblestone 61
+cmd /give @s diamond_pickaxe 1
+cmd /give @s iron_pickaxe 1
+sleep-real 8000
+ai fake idle
+ai open settings 0
+frames 30
+capture ai_settings_engine_j6
+ai open settings 2
+frames 30
+capture ai_settings_safety_j6
+ai open settings 5
+frames 30
+capture ai_settings_keys_j6
+ai open area
+frames 30
+capture ai_area_j6
+ui6 style 5
+ai open settings 0
+frames 30
+capture ai_settings_engine_j5
+ai open settings 2
+frames 30
+capture ai_settings_safety_j5
+ai open settings 5
+frames 30
+capture ai_settings_keys_j5
+quit

@@ -30,7 +30,10 @@ import java.util.List;
  * @param swims        the route swims somewhere
  * @param lavaNear     lava within 4 blocks of the route
  * @param planMillis   how long planning took
+ * @param note         one engine line about the route ("crosses water at 120 -40; no drops over 3"), or null
  * @param failure      why planning failed ({@link State#FAILED}), else null
+ * @param detail       per-node moves and times, parts, hazards and the dig plan for {@code path};
+ *                     {@link RouteDetail#NONE} when the engine gives none
  */
 public record RouteView(
         State state,
@@ -52,10 +55,27 @@ public record RouteView(
         boolean swims,
         boolean lavaNear,
         long planMillis,
-        @Nullable String failure
+        @Nullable String note,
+        @Nullable String failure,
+        RouteDetail detail
 ) {
     public static final RouteView NONE = new RouteView(State.NONE, null, List.of(), List.of(), 0, List.of(), List.of(),
-            null, List.of(), List.of(), null, List.of(), -1, -1, 0, 0, false, false, 0, null);
+            null, List.of(), List.of(), null, List.of(), -1, -1, 0, 0, false, false, 0, null, null);
+
+    public RouteView {
+        java.util.Objects.requireNonNull(detail);
+    }
+
+    /** A route without detail ({@link RouteDetail#NONE}). */
+    public RouteView(State state, @Nullable ResourceKey<Level> dimension, List<BlockPos> path, List<BlockPos> rough,
+                     int index, List<BlockPos> toBreak, List<BlockPos> toPlace, @Nullable BlockPos goal,
+                     List<BlockPos> nextDig, List<BlockPos> seenOres, @Nullable BlockPos blockedAt,
+                     List<BlockPos> withBreaking, double distance, double etaTicks, int climb, int maxDrop,
+                     boolean swims, boolean lavaNear, long planMillis, @Nullable String note,
+                     @Nullable String failure) {
+        this(state, dimension, path, rough, index, toBreak, toPlace, goal, nextDig, seenOres, blockedAt, withBreaking,
+                distance, etaTicks, climb, maxDrop, swims, lavaNear, planMillis, note, failure, RouteDetail.NONE);
+    }
 
     public enum State {
         /** Nothing to show. */

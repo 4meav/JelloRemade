@@ -1,0 +1,37 @@
+# Jello AI Area and Queue and history (beta 5, boards 10 and 11), plus Mine setup again, on the dev harness's fake engine.
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /tp @s 6.5 100 -7.5
+cmd /give @s torch 41
+cmd /give @s diamond_pickaxe 1
+cmd /give @s iron_pickaxe 1
+cmd /give @s cobblestone 212
+sleep-real 8000
+ai fake idle
+ai places
+ai open area
+frames 40
+capture ai_area_j6
+ai fake queue
+ai open queue
+frames 30
+capture ai_queue_j6
+ai fake idle
+ai open mine
+frames 30
+capture ai_mine_j6
+ui6 style 5
+ai open area
+frames 30
+capture ai_area_j5
+ai fake queue
+ai open queue
+frames 30
+capture ai_queue_j5
+ai fake legit
+ai open mine
+frames 30
+capture ai_mine_legit_j5
+quit

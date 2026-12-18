@@ -90,6 +90,7 @@ public final class PaletteIndex {
         ScreenItems.add(items);
         PluginItems.add(items);
         PlaceItems.add(items);
+        com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.add(items); // B5-AI: Jello AI's screens and switches
         Set<String> network = NetworkItems.add(items);
         if (client.moduleManager != null) {
             items.addAll(modules(client));
@@ -341,8 +342,22 @@ public final class PaletteIndex {
 
     // ---- places ----
 
-    /** Starts Baritone toward a waypoint and reports a refusal in the pill. */
+    /** "Go there with Jello AI" (B5-AI), "Go there with Baritone", or "Guide there" when nothing can walk. */
+    public static String goThereLabel() {
+        if (com.mentalfrostbyte.jello.ai.api.JelloAi.get().available()) {
+            return "Go there with Jello AI";
+        }
+        return W2Services.hasBaritone() ? "Go there with Baritone" : "Guide there";
+    }
+
+    /** Starts the walk toward a waypoint (Jello AI when it runs, B5-AI) and reports a refusal in the pill. */
     public static void gotoWaypoint(Waypoint waypoint) {
+        if (com.mentalfrostbyte.jello.ai.api.JelloAi.get().available()) {
+            com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions.run(new com.mentalfrostbyte.jello.ai.api.JobSpec.GoTo(waypoint.pos(),
+                    waypoint.dim(), waypoint.yKnown(), waypoint.name(), com.mentalfrostbyte.jello.ai.api.JobSpec.Precision.NEAR, 2, false,
+                    false), false);
+            return;
+        }
         GotoHandle handle = PathingService.get().goTo(waypoint, GotoOptions.defaults(waypoint.name()));
         if (!handle.accepted()) {
             StatusPill.post(UxIcons.ALERT, "Can't go to " + waypoint.name(), handle.failureReason());
@@ -454,7 +469,7 @@ public final class PaletteIndex {
                     WaypointStore.current().add(waypoint);
                     StatusPill.post(UxIcons.WAYPOINT, "Waypoint added", waypoint.name());
                 });
-                PaletteItem go = followUp("go", W2Services.hasBaritone() ? "Go there with Baritone" : "Guide there", name, UxIcons.GO,
+                PaletteItem go = followUp("go", goThereLabel(), name, UxIcons.GO,
                         host -> {
                             host.closeQuietly();
                             gotoWaypoint(place(dimension, coords, name));

@@ -1,0 +1,21 @@
+{
+  "id": "chatcmpl-417",
+  "object": "chat.completion",
+  "created": 1797465600,
+  "model": "llama3.1:8b",
+  "system_fingerprint": "fp_ollama",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {"id": "call_x1", "index": 0, "type": "function", "function": {"name": "follow", "arguments": "{\"target\":\"Steve\",\"kind\":\"player\"}"}}
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {"prompt_tokens": 2800, "completion_tokens": 40, "total_tokens": 2840}
+}

@@ -9,7 +9,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.ActionButton;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloCardScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloDraw;
-import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.buttons.TextField;
 import com.mentalfrostbyte.jello.pathing.PathStatus;
 import com.mentalfrostbyte.jello.pathing.PathingSettings;
@@ -122,7 +122,7 @@ public class MineScreen extends JelloCardScreen {
         String back = "« Hub";
         add(this.card, new TextButton(this.card, "back", 30, h - 44, GuiUx.width(ResourceRegistry.JelloLightFont18, back), 24,
                 ColorHelper.field27961, back, ResourceRegistry.JelloLightFont18))
-                .onClick((screen, button) -> this.navigate(new BaritoneHubScreen()));
+                .onClick((screen, button) -> { this.onClose(); AiScreens.openHub(); }); // B5-AI
     }
 
     private static PathingSettings.@Nullable Entry entry(@Nullable PathingSettings settings, String name) {
@@ -221,7 +221,7 @@ public class MineScreen extends JelloCardScreen {
         if (problem != null) {
             this.error = problem;
         } else if (W2Services.pathing().mine(this.blocks(), this.count())) {
-            this.navigate(new BaritoneHubScreen());
+            this.onClose(); AiScreens.openHub(); // B5-AI
         } else {
             this.error = "Baritone refused to mine those blocks";
         }
