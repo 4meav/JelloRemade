@@ -26,7 +26,7 @@ public final class VersionRange {
         OFF,
         /**
          * An add-on is on but set to the game's own version, so the others need a pick first (ViaFabric's default:
-         * client-side off). The mode screen shows no line for it yet: that line has no approved board.
+         * client-side off). The mode screen's second line says so and points to Auto-detect.
          */
         NATIVE
     }
