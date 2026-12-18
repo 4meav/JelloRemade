@@ -2,6 +2,7 @@
 //! launcher's own copy, written against `network/PROTOCOL.md` v1; the integrator swaps them for
 //! `network/proto` at merge. Every field defaults, so a server that sends less (or more) never breaks a
 //! screen. All names, addresses and profile names are text another player typed: draw them, never run them.
+use jello_core::t;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// `null` or a missing value becomes the default.
@@ -75,23 +76,23 @@ impl Kind {
 
     pub fn title(self) -> &'static str {
         match self {
-            Kind::Settings => "Settings",
-            Kind::Keybinds => "Keybinds",
-            Kind::Hud => "HUD layouts",
-            Kind::Waypoints => "Waypoints",
-            Kind::Atlas => "Atlas maps",
-            Kind::Profiles => "Profiles",
+            Kind::Settings => t!("sync.kind.settings"),
+            Kind::Keybinds => t!("sync.kind.keybinds"),
+            Kind::Hud => t!("sync.kind.hud"),
+            Kind::Waypoints => t!("sync.kind.waypoints"),
+            Kind::Atlas => t!("sync.kind.atlas"),
+            Kind::Profiles => t!("sync.kind.profiles"),
         }
     }
 
     pub fn detail(self) -> &'static str {
         match self {
-            Kind::Settings => "Jello settings and modules",
-            Kind::Keybinds => "Module and emote keys",
-            Kind::Hud => "Where each HUD item sits",
-            Kind::Waypoints => "Yours and shared folders",
-            Kind::Atlas => "Explored area per world",
-            Kind::Profiles => "Launcher profiles only",
+            Kind::Settings => t!("sync.kind.settings.sub"),
+            Kind::Keybinds => t!("sync.kind.keybinds.sub"),
+            Kind::Hud => t!("sync.kind.hud.sub"),
+            Kind::Waypoints => t!("sync.kind.waypoints.sub"),
+            Kind::Atlas => t!("sync.kind.atlas.sub"),
+            Kind::Profiles => t!("sync.kind.profiles.sub"),
         }
     }
 

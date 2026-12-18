@@ -7,6 +7,8 @@ use crate::screens::join;
 use crate::screens::paper::{self, Pill};
 use crate::shell::{self, Wall};
 use crate::timefmt;
+use jello_core::i18n::fmt;
+use jello_core::t;
 use jello_ui::style::BoxStyle;
 use jello_ui::widgets;
 use jello_ui::{Align, Color, Icon, Id, Rect, TextStyle, Ui};
@@ -61,15 +63,15 @@ impl Default for SyncUi {
 
 fn size(bytes: u64) -> String {
     match bytes {
-        0 => "0 KB".into(),
-        1..1_048_576 => format!("{} KB", bytes.div_ceil(1024)),
-        _ => format!("{:.1} MB", bytes as f64 / 1_048_576.0),
+        0..1_048_576 => t!("unit.kb", n = bytes.div_ceil(1024)),
+        _ => t!("unit.mb", n = fmt::dec(bytes as f64 / 1_048_576.0, 1)),
     }
 }
 
 /// The storage bar's "0.2 MB of 50 MB".
 fn storage(used: u64, quota: u64) -> String {
-    format!("{:.1} MB of {} MB", used as f64 / 1_048_576.0, quota >> 20)
+    let used = t!("unit.mb", n = fmt::dec(used as f64 / 1_048_576.0, 1));
+    t!("sync.storage.used", used = used, quota = t!("unit.mb", n = fmt::int((quota >> 20) as i64)))
 }
 
 pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
@@ -124,19 +126,19 @@ fn table(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &
     let (x, w) = (a.x, a.w);
     let prefs = s.cfg.sync;
     let view = &s.sync;
-    ui.text(Rect::new(x, a.y, w, 36.0), "Cloud sync", &TextStyle::new(30.0, paper::ink()).weight(300));
+    ui.text(Rect::new(x, a.y, w, 36.0), t!("sync.title"), &TextStyle::new(30.0, paper::ink()).weight(300));
 
     // the line under the title
     let (line, color, tick) = if let Some(e) = &view.error {
         (e.clone(), paper::red(), false)
     } else if view.busy {
-        ("Syncing…".into(), paper::muted(), false)
+        (t!("sync.line.busy").into(), paper::muted(), false)
     } else if !prefs.enabled {
-        ("Nothing is synced until you turn it on.".into(), paper::muted(), false)
+        (t!("sync.line.off").into(), paper::muted(), false)
     } else if let Some(t) = view.last_sync {
-        (format!("Synced {}", long_ago(t, now)), paper::muted(), true)
+        (t!("sync.line.synced", ago = long_ago(t, now)), paper::muted(), true)
     } else {
-        ("Not synced yet".into(), paper::muted(), false)
+        (t!("sync.line.never").into(), paper::muted(), false)
     };
     let mut lx = x;
     if tick {
@@ -145,7 +147,8 @@ fn table(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &
     }
 
     // the switch and Sync now
-    let bw = paper::pill_width(ui, "Sync now", 14.0, 18.0) + 23.0;
+    let sync_now = t!("sync.now");
+    let bw = paper::pill_width(ui, sync_now, 14.0, 18.0) + 23.0;
     let button = Rect::new(x + w - bw, a.y + 10.0, bw, 40.0);
     let ready = prefs.enabled && !view.busy;
     if paper::pill(ui, Id::new("sync.now"), button, "", 14.0, Pill::Primary, ready) {
@@ -153,14 +156,14 @@ fn table(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &
     }
     let fg = Color::WHITE.mul_alpha(if ready { 1.0 } else { 0.6 });
     ui.icon(&l.sync_ui.icons.refresh, Rect::new(button.x + 18.0, button.y, 15.0, 40.0), 15.0, fg);
-    ui.text(Rect::new(button.x + 41.0, button.y, button.w - 41.0, 40.0), "Sync now", &TextStyle::new(14.0, fg).weight(500));
+    ui.text(Rect::new(button.x + 41.0, button.y, button.w - 41.0, 40.0), sync_now, &TextStyle::new(14.0, fg).weight(500));
     let sx = button.x - 12.0 - 46.0;
     if paper::switch(ui, Id::new("sync.on"), sx, a.y + 16.0, prefs.enabled) {
         let mut p = prefs;
         p.enabled = !p.enabled;
         cmds.push(Cmd::SetSync(p));
     }
-    let state = if prefs.enabled { "Sync is on" } else { "Sync is off" };
+    let state = if prefs.enabled { t!("sync.state.on") } else { t!("sync.state.off") };
     let sw = ui.measure(state, &TextStyle::new(14.0, paper::muted())).ceil();
     ui.text(Rect::new(sx - 12.0 - sw, a.y + 16.0, sw + 2.0, 28.0), state, &TextStyle::new(14.0, paper::muted()));
     ui.text(Rect::new(lx, a.y + 40.0, (sx - 22.0 - sw - lx).max(60.0), 20.0), &line, &TextStyle::new(14.0, color).ellipsis());
@@ -179,7 +182,7 @@ fn table(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &
     let c2 = x + w * 0.608;
     let c3 = x + w * 0.766;
     let head = TextStyle::new(12.0, paper::muted()).weight(600).spacing(0.5);
-    for (cx, t) in [(x + 14.0, "WHAT SYNCS"), (c1, "SYNC"), (c2, "SIZE"), (c3, "LAST SYNCED")] {
+    for (cx, t) in [(x + 14.0, t!("sync.col.what")), (c1, t!("sync.col.sync")), (c2, t!("sync.col.size")), (c3, t!("sync.col.last"))] {
         ui.text(Rect::new(cx, ty, x + w - cx - 8.0, 37.0), t, &head);
     }
     let area = Rect::new(x, ty + 38.0, w, body - 2.0);
@@ -206,13 +209,13 @@ fn table(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &
             }
             ui.text(Rect::new(c2, mid - 10.0, c3 - c2, 20.0), &size(row.bytes), &TextStyle::new(14.0, paper::ink()));
             let when = match (on, row.synced_at) {
-                (false, _) | (true, None) => "Not synced".to_string(),
+                (false, _) | (true, None) => t!("sync.row.never").to_string(),
                 (true, Some(t)) => timefmt::recent_label(t, now),
             };
             let cw = x + w - c3 - 8.0;
             if row.needs_choice {
                 ui.text(Rect::new(c3, mid - 20.0, cw, 18.0), &when, &TextStyle::new(14.0, paper::ink()).ellipsis());
-                paper::tag(ui, c3, mid + 11.0, "Needs a choice", Color::hex(0xffe9cc), Color::hex(0x7a3e00));
+                paper::tag(ui, c3, mid + 11.0, t!("sync.row.needs_choice"), Color::hex(0xffe9cc), Color::hex(0x7a3e00));
             } else {
                 ui.text(Rect::new(c3, mid - 10.0, cw, 20.0), &when, &TextStyle::new(14.0, paper::ink()).ellipsis());
             }
@@ -222,7 +225,7 @@ fn table(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &
     // storage
     let b = Rect::new(x, table.bottom() + 14.0, w, STORAGE_H - 2.0);
     paper::fill(ui, b, paper::soft(), 14.0);
-    ui.text(Rect::new(b.x + 16.0, b.y + 12.0, b.w - 32.0, 18.0), "Cloud storage", &TextStyle::new(13.0, paper::ink()));
+    ui.text(Rect::new(b.x + 16.0, b.y + 12.0, b.w - 32.0, 18.0), t!("sync.storage.title"), &TextStyle::new(13.0, paper::ink()));
     let quota = if view.quota == 0 { 50 << 20 } else { view.quota };
     ui.text(Rect::new(b.x + 16.0, b.y + 12.0, b.w - 32.0, 18.0), &storage(view.used, quota), &TextStyle::new(13.0, paper::ink()).align(Align::Right));
     let bar = Rect::new(b.x + 16.0, b.y + 36.0, b.w - 32.0, 6.0);
@@ -236,13 +239,12 @@ fn table(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &
 /// "just now", "2 minutes ago", "3 hours ago", "4 days ago".
 fn long_ago(then: i64, now: i64) -> String {
     let s = (now - then).max(0) / 1000;
-    let (n, unit) = match s {
-        0..60 => return "just now".into(),
-        60..3600 => (s / 60, "minute"),
-        3600..86400 => (s / 3600, "hour"),
-        _ => (s / 86400, "day"),
-    };
-    format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
+    match s {
+        0..60 => t!("sync.ago.now").into(),
+        60..3600 => t!("sync.ago.minutes", count = s / 60),
+        3600..86400 => t!("sync.ago.hours", count = s / 3600),
+        _ => t!("sync.ago.days", count = s / 86400),
+    }
 }
 
 /// Height of the recent activity list, nothing without entries.
@@ -278,10 +280,10 @@ fn side(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &m
         let mut y = a.y - off;
         let card = Rect::new(x, y, w, devices_h);
         paper::fill(ui, card, paper::soft(), 14.0);
-        paper::heading(ui, Rect::new(x + 16.0, y + 16.0, w - 32.0, 15.0), &format!("YOUR DEVICES · {}", view.devices.len()));
+        paper::heading(ui, Rect::new(x + 16.0, y + 16.0, w - 32.0, 15.0), &format!("{} · {}", t!("sync.devices.heading"), view.devices.len()));
         let mut dy = y + 40.0;
         if view.devices.is_empty() {
-            ui.text(Rect::new(x + 16.0, dy + 8.0, w - 32.0, 36.0), "Your PCs show up here once they have synced.", &TextStyle::new(13.0, paper::muted()).line(18.0).wrap().top());
+            ui.text(Rect::new(x + 16.0, dy + 8.0, w - 32.0, 36.0), t!("sync.devices.empty"), &TextStyle::new(13.0, paper::muted()).line(18.0).wrap().top());
         }
         for (i, d) in view.devices.iter().enumerate() {
             device_row(l, ui, i, d, x + 16.0, dy, w - 32.0, now, cmds);
@@ -294,8 +296,8 @@ fn side(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &m
         }
 
         // download / delete
-        let dl = "Download my cloud data";
-        let del = if l.sync_ui.confirm_delete { "Click again to delete" } else { "Delete cloud data" };
+        let dl = t!("sync.download");
+        let del = if l.sync_ui.confirm_delete { t!("sync.delete.confirm") } else { t!("sync.delete") };
         ui.icon(&l.sync_ui.icons.download, Rect::new(x + 4.0, y, 14.0, 19.0), 14.0, paper::link_blue());
         if paper::link(ui, Id::new("sync.export"), x + 23.0, y, dl, 13.0, paper::link_blue()) {
             *export = true;
@@ -315,7 +317,7 @@ fn side(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &m
 
     if show_activity {
         let mut y = a.bottom() - activity_h - 2.0;
-        paper::heading(ui, Rect::new(x + 4.0, y, w - 8.0, 15.0), "RECENT ACTIVITY");
+        paper::heading(ui, Rect::new(x + 4.0, y, w - 8.0, 15.0), t!("sync.activity.heading"));
         y += 21.0;
         for e in view.activity.iter().take(3) {
             let (what, when) = activity_line(e, now);
@@ -327,13 +329,23 @@ fn side(l: &mut Launcher, ui: &mut Ui, a: Rect, s: &NetState, now: i64, cmds: &m
 }
 
 fn activity_line(e: &SyncActivity, now: i64) -> (String, String) {
-    let kind = Kind::from_wire(&e.kind).map_or(e.kind.clone(), |k| k.title().to_ascii_lowercase());
+    // the kind as it reads inside a sentence ("uploaded keybinds"); a kind this launcher doesn't know shows as sent
+    let kind = match Kind::from_wire(&e.kind) {
+        Some(Kind::Settings) => t!("sync.activity.kind.settings").to_string(),
+        Some(Kind::Keybinds) => t!("sync.activity.kind.keybinds").to_string(),
+        Some(Kind::Hud) => t!("sync.activity.kind.hud").to_string(),
+        Some(Kind::Waypoints) => t!("sync.activity.kind.waypoints").to_string(),
+        Some(Kind::Atlas) => t!("sync.activity.kind.atlas").to_string(),
+        Some(Kind::Profiles) => t!("sync.activity.kind.profiles").to_string(),
+        None => e.kind.clone(),
+    };
+    let device = e.device_name.as_str();
     let what = match e.action.as_str() {
-        "upload" => format!("{} uploaded {kind}", e.device_name),
-        "delete" if kind.is_empty() => format!("{} deleted the cloud data", e.device_name),
-        "delete" => format!("{} deleted {kind}", e.device_name),
-        "quiet" => format!("{} went quiet", e.device_name),
-        other => format!("{}: {other} {kind}", e.device_name),
+        "upload" => t!("sync.activity.uploaded", device = device, kind = kind),
+        "delete" if kind.is_empty() => t!("sync.activity.deleted_all", device = device),
+        "delete" => t!("sync.activity.deleted", device = device, kind = kind),
+        "quiet" => t!("sync.activity.quiet", device = device),
+        other => format!("{device}: {other} {kind}"),
     };
     let when = if timefmt::day_number(e.at) == timefmt::day_number(now) { timefmt::clock(e.at) } else { timefmt::ago(e.at, now) };
     (what, when)
@@ -347,14 +359,15 @@ fn device_row(l: &mut Launcher, ui: &mut Ui, i: usize, d: &Device, x: f32, y: f3
     let icon = if lower.contains("laptop") || lower.contains("book") { &l.sync_ui.icons.laptop } else { &l.sync_ui.icons.monitor };
     ui.icon(icon, tile, 19.0, paper::link_blue());
     let right = if d.current {
-        let tw = ui.measure("This PC", &TextStyle::new(12.0, paper::link_blue()).weight(500)).ceil() + 20.0;
+        let this_pc = t!("common.this_pc");
+        let tw = ui.measure(this_pc, &TextStyle::new(12.0, paper::link_blue()).weight(500)).ceil() + 20.0;
         let r = Rect::new(x + w - tw, y + 14.0, tw, 24.0);
         paper::fill(ui, r, Color::hex(0xeaf3fe), 12.0);
-        ui.text(r, "This PC", &TextStyle::new(12.0, paper::link_blue()).weight(500).align(Align::Center));
+        ui.text(r, this_pc, &TextStyle::new(12.0, paper::link_blue()).weight(500).align(Align::Center));
         tw
     } else {
         let armed = l.sync_ui.confirm_remove.as_deref() == Some(d.id.as_str());
-        let label = if armed { "Sure?" } else { "Remove" };
+        let label = if armed { t!("sync.device.sure") } else { t!("sync.device.remove") };
         let bw = paper::pill_width(ui, label, 13.0, 12.0);
         if paper::pill(ui, Id::new("sync.remove").with(i), Rect::new(x + w - bw, y + 11.0, bw, 30.0), label, 13.0, if armed { Pill::Danger } else { Pill::Outline }, true) {
             if armed {
@@ -369,24 +382,20 @@ fn device_row(l: &mut Launcher, ui: &mut Ui, i: usize, d: &Device, x: f32, y: f3
     let tw = w - 50.0 - right - 8.0;
     ui.text(Rect::new(x + 50.0, y + 8.0, tw, 19.0), &d.name, &TextStyle::new(14.5, paper::ink()).weight(500).ellipsis());
     let age = now - d.last_seen_at;
-    let seen = if age < 86_400_000 { format!("synced {}", timefmt::ago(d.last_seen_at, now)) } else { timefmt::ago(d.last_seen_at, now) };
+    let seen = if age < 86_400_000 { t!("sync.device.synced", ago = timefmt::ago(d.last_seen_at, now)) } else { timefmt::ago(d.last_seen_at, now) };
     let sub = if d.os.is_empty() { seen } else { format!("{} · {seen}", d.os) };
     ui.text(Rect::new(x + 50.0, y + 28.0, tw, 17.0), &sub, &TextStyle::new(12.5, paper::muted()).ellipsis());
 }
 
 /// "Desktop PC changed 3 keys at 21:14. Laptop changed 2 keys at 19:40. Pick what to keep."
 fn conflict_text(c: &Conflict) -> String {
-    let unit = |n: usize| match (c.kind, n) {
-        (Kind::Keybinds, 1) => "key",
-        (Kind::Keybinds, _) => "keys",
-        (_, 1) => "thing",
-        _ => "things",
+    let side = |who: &str, n: usize, at: Option<i64>| match (c.kind == Kind::Keybinds, at) {
+        (true, None) => t!("sync.conflict.keys", device = who, count = n),
+        (true, Some(t)) => t!("sync.conflict.keys_at", device = who, count = n, time = timefmt::clock(t)),
+        (false, None) => t!("sync.conflict.things", device = who, count = n),
+        (false, Some(t)) => t!("sync.conflict.things_at", device = who, count = n, time = timefmt::clock(t)),
     };
-    let side = |who: &str, n: usize, at: Option<i64>| {
-        let when = at.map(|t| format!(" at {}", timefmt::clock(t))).unwrap_or_default();
-        format!("{who} changed {n} {}{when}.", unit(n))
-    };
-    format!("{} {} Pick what to keep.", side(&c.here_device, c.here_changes, c.here_at), side(&c.cloud_device, c.cloud_changes, c.cloud_at))
+    t!("sync.conflict.text", here = side(&c.here_device, c.here_changes, c.here_at), cloud = side(&c.cloud_device, c.cloud_changes, c.cloud_at))
 }
 
 fn conflict_height(ui: &mut Ui, c: &Conflict, w: f32) -> f32 {
@@ -399,10 +408,7 @@ fn conflict_card(ui: &mut Ui, c: &Conflict, r: Rect, busy: bool, cmds: &mut Vec<
     let (x, w) = (r.x + 16.0, r.w - 32.0);
     let dark = Color::hex(0x4a2a00);
     let mut y = r.y + 16.0;
-    let title = match c.kind {
-        Kind::Keybinds => "Keybinds differ between your PCs".to_string(),
-        k => format!("{} differ between your PCs", k.title()),
-    };
+    let title = t!("sync.conflict.title", kind = c.kind.title());
     ui.text(Rect::new(x, y, w, 22.0), &title, &TextStyle::new(16.0, Color::hex(0x5c2e00)).weight(500).ellipsis());
     y += 30.0;
     let text = conflict_text(c);
@@ -419,16 +425,17 @@ fn conflict_card(ui: &mut Ui, c: &Conflict, r: Rect, busy: bool, cmds: &mut Vec<
             right -= tw;
             ui.text(Rect::new(right, y, tw + 2.0, 22.0), s, &st);
         };
-        part(ui, " in cloud", 400);
+        // "R on this PC · G in cloud", drawn in pieces so the values can be bold
+        part(ui, &format!(" {}", t!("sync.conflict.row.in_cloud")), 400);
         part(ui, &d.cloud, 600);
-        part(ui, " on this PC · ", 400);
+        part(ui, &format!(" {} · ", t!("sync.conflict.row.on_this_pc")), 400);
         part(ui, &d.here, 600);
         ui.text(Rect::new(x, y, (right - x - 8.0).max(40.0), 22.0), &d.what, &TextStyle::new(13.0, dark).ellipsis());
         y += 22.0;
     }
     y += 12.0;
     let bw = (w - 16.0) / 3.0;
-    for (i, (label, choice)) in [("Keep this PC", Choice::ThisPc), ("Keep cloud", Choice::Cloud), ("Merge", Choice::Merge)].into_iter().enumerate() {
+    for (i, (label, choice)) in [(t!("sync.conflict.keep_here"), Choice::ThisPc), (t!("sync.conflict.keep_cloud"), Choice::Cloud), (t!("sync.conflict.merge"), Choice::Merge)].into_iter().enumerate() {
         let kind = if choice == Choice::Merge { Pill::Primary } else { Pill::Outline };
         if paper::pill(ui, Id::new("sync.choice").with(i), Rect::new(x + i as f32 * (bw + 8.0), y, bw, 40.0), label, 14.0, kind, !busy) {
             cmds.push(Cmd::Resolve(c.kind, choice));
