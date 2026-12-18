@@ -129,6 +129,13 @@ public final class AiEngineDev {
         if (s.mining() != null) {
             LOGGER.info("jello mining: {}", s.mining());
         }
+        if (s.farming() != null) {
+            var f = s.farming();
+            LOGGER.info("jello farming: {} harvested={} replanted={} ripeFound={} replantsLeft={} crop={} round={} wait={}s ({}) chest={} {}m byCrop={} marks={}/{}",
+                    f.stage(), f.harvested(), f.replanted(), f.ripeFound(), f.replantsLeft(), f.crop(), f.round(),
+                    Math.round(f.waitTicks() / 20), f.waitCrop(), f.chest(), Math.round(f.chestDistance()), f.byCrop(),
+                    JelloAi.get().route().toBreak().size(), JelloAi.get().route().toPlace().size());
+        }
         List<JobRecord> history = JelloAi.get().history();
         if (!history.isEmpty()) {
             JobRecord r = history.getFirst();
