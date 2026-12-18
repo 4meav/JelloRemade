@@ -1,0 +1,29 @@
+# Lane b5-settings, boards S05a-b: Performance's Graphics row at rest (Minecraft's default), then OpenGL picked by
+# clicking it: the sub line waits for a restart and the restart bar says so. 1920x1080, guiScale 2:
+# bash tests/visual/new-client-run.sh tests/visual/scenarios/b5-settings-graphics.txt 1920 1080 2 <out>
+ui6 style 6
+mouse 0 0
+mode jello
+run 1500
+screen settings
+run 800
+mouse 340 457
+click
+run 700
+mouse 0 0
+frames 2
+capture graphics-rest-6
+ui6 style 5
+frames 3
+capture graphics-rest-5
+ui6 style 6
+mouse 1518 483
+click
+run 700
+mouse 0 0
+frames 2
+capture graphics-pending-6
+ui6 style 5
+frames 3
+capture graphics-pending-5
+quit
