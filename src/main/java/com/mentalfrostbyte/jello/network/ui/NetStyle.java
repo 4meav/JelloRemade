@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.network.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels;
 import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
@@ -281,7 +282,7 @@ public final class NetStyle {
 
     /** The "Jello user" chip, 20 high; returns its width. */
     public static float userChip(Ui6Canvas c, float x, float y, int fill, int textColor) {
-        String label = "Jello user";
+        String label = JelloText.t("orbit.userChip", "Jello user");
         float width = 4.0F + 12.0F + 5.0F + width(c, medium(), label, 12.0F) + 8.0F;
         c.roundRect(x, y, width, 20.0F, chipRadius(20.0F), fill);
         badge(c, x + 4.0F, y + 4.0F, 12.0F);

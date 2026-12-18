@@ -63,69 +63,69 @@ public final class Toasts {
 
     public static void friendOnline(Friend friend) {
         ServerRef server = friend.presence().server();
-        Ui6Toast toast = new Ui6Toast(friend.name() + " is online")
-                .kicker("FRIEND ONLINE")
+        Ui6Toast toast = new Ui6Toast(JelloText.t("orbit.toast.friendOnline", "{0} is online", friend.name()))
+                .kicker(JelloText.t("orbit.toast.friendOnlineKicker", "FRIEND ONLINE"))
                 .body(Describe.activity(friend.presence()))
                 .art(face(friend.uuid()))
                 .seconds(7.0F);
         if (server != null && !server.address().isEmpty()) {
-            hint(toast, "to join");
-            toast.action("Join", true, () -> NetworkClient.get().connect(server));
+            hint(toast, JelloText.t("orbit.toast.hintJoin", "to join"));
+            toast.action(JelloText.t("orbit.toast.join", "Join"), true, () -> NetworkClient.get().connect(server));
         }
 
         show("online:" + friend.uuid(), toast);
     }
 
     public static void partyInvite(Invite invite) {
-        String server = invite.server() == null ? "No server yet" : invite.server().name();
-        String profile = invite.profile() == null ? "" : " · " + invite.profile().name() + " profile";
+        String server = invite.server() == null ? JelloText.t("orbit.toast.noServerYet", "No server yet") : invite.server().name();
+        String profile = invite.profile() == null ? "" : " · " + JelloText.t("orbit.toast.profile", "{0} profile", invite.profile().name());
         long left = invite.expiresAt() - System.currentTimeMillis();
-        Ui6Toast toast = new Ui6Toast(invite.from().name() + " invited you")
-                .kicker("PARTY INVITE")
+        Ui6Toast toast = new Ui6Toast(JelloText.t("orbit.invite.invitedYou", "{0} invited you", invite.from().name()))
+                .kicker(JelloText.t("orbit.toast.partyInviteKicker", "PARTY INVITE"))
                 .body(server + profile)
                 .art(face(invite.from().uuid()))
                 .seconds(Math.min(30.0F, Math.max(5.0F, left / 1000.0F)))
-                .action("Accept", true, () -> NetworkClient.get().acceptInvite(invite))
-                .action("Decline", false, () -> NetworkClient.get().declineInvite(invite));
-        hint(toast, "to answer");
+                .action(JelloText.t("orbit.toast.accept", "Accept"), true, () -> NetworkClient.get().acceptInvite(invite))
+                .action(JelloText.t("orbit.toast.decline", "Decline"), false, () -> NetworkClient.get().declineInvite(invite));
+        hint(toast, JelloText.t("orbit.toast.hintAnswer", "to answer"));
         show("invite:" + invite.partyId(), toast);
     }
 
     public static void waypoint(SharedWaypoint waypoint) {
         Ui6Toast toast = new Ui6Toast(waypoint.name())
-                .kicker("WAYPOINT SHARED")
-                .body("From " + waypoint.owner().name() + distance(waypoint))
+                .kicker(JelloText.t("orbit.toast.waypointKicker", "WAYPOINT SHARED"))
+                .body(JelloText.t("orbit.toast.waypointFrom", "From {0}", waypoint.owner().name()) + distance(waypoint))
                 .art(Toasts::pin)
                 .seconds(15.0F)
-                .action("Show on Atlas", true, () -> {
+                .action(JelloText.t("orbit.toast.showOnAtlas", "Show on Atlas"), true, () -> {
                     keep(waypoint);
                     UxScreens.openByName(UxScreens.MAPS);
                 })
-                .action("Goto", false, () -> go(waypoint));
-        hint(toast, "to use it");
+                .action(JelloText.t("orbit.toast.goto", "Goto"), false, () -> go(waypoint));
+        hint(toast, JelloText.t("orbit.toast.hintUse", "to use it"));
         show("waypoint:" + waypoint.id(), toast);
     }
 
     public static void message(UserRef from, String text) {
         Ui6Toast toast = new Ui6Toast(from.name())
-                .kicker("MESSAGE")
+                .kicker(JelloText.t("orbit.toast.messageKicker", "MESSAGE"))
                 .body(text)
                 .art(face(from.uuid()))
                 .seconds(6.0F)
-                .action("Reply", true, () -> Minecraft.getInstance().gui.setScreen(FriendsScreen.openThread(from.uuid())));
-        hint(toast, "to reply");
+                .action(JelloText.t("orbit.toast.reply", "Reply"), true, () -> Minecraft.getInstance().gui.setScreen(FriendsScreen.openThread(from.uuid())));
+        hint(toast, JelloText.t("orbit.toast.hintReply", "to reply"));
         show("message:" + from.uuid(), toast);
     }
 
     public static void friendRequest(FriendRequest request) {
         Ui6Toast toast = new Ui6Toast(request.from().name())
-                .kicker("FRIEND REQUEST")
-                .body("Wants to be your friend")
+                .kicker(JelloText.t("orbit.toast.requestKicker", "FRIEND REQUEST"))
+                .body(JelloText.t("orbit.toast.wantsFriend", "Wants to be your friend"))
                 .art(face(request.from().uuid()))
                 .seconds(15.0F)
-                .action("Accept", true, () -> NetworkClient.get().acceptRequest(request))
-                .action("Decline", false, () -> NetworkClient.get().declineRequest(request));
-        hint(toast, "to answer");
+                .action(JelloText.t("orbit.toast.accept", "Accept"), true, () -> NetworkClient.get().acceptRequest(request))
+                .action(JelloText.t("orbit.toast.decline", "Decline"), false, () -> NetworkClient.get().declineRequest(request));
+        hint(toast, JelloText.t("orbit.toast.hintAnswer", "to answer"));
         show("request:" + request.id(), toast);
     }
 
@@ -134,17 +134,17 @@ public final class Toasts {
      * turns the server's switch on; Not now turns it off and is remembered. A card that times out asks again next time.
      */
     public static void askPositions(String address) {
-        Ui6Toast toast = new Ui6Toast("Share party positions here?")
+        Ui6Toast toast = new Ui6Toast(JelloText.t("orbit.toast.askTitle", "Share party positions here?"))
                 .kicker("JELLO LEGIT")
-                .body("Off in Jello Legit until you allow it. Only your party sees them, on this server.")
+                .body(JelloText.t("orbit.toast.askBody", "Off in Jello Legit until you allow it. Only your party sees them, on this server."))
                 .art(Toasts::pin)
                 .seconds(20.0F)
-                .action("Allow on this server", true, () -> {
+                .action(JelloText.t("orbit.toast.allowHere", "Allow on this server"), true, () -> {
                     LegitServers.set(address, true, LegitServers.How.SWITCH);
-                    notice("Party positions are on for " + LegitServers.host(address) + ".");
+                    notice(JelloText.t("orbit.toast.positionsOn", "Party positions are on for {0}.", LegitServers.host(address)));
                 })
-                .action("Not now", false, () -> LegitServers.set(address, false, LegitServers.How.NOT_NOW));
-        hint(toast, "to answer");
+                .action(JelloText.t("orbit.toast.notNow", "Not now"), false, () -> LegitServers.set(address, false, LegitServers.How.NOT_NOW));
+        hint(toast, JelloText.t("orbit.toast.hintAnswer", "to answer"));
         show("legit:" + LegitServers.host(address), toast);
     }
 
@@ -157,23 +157,25 @@ public final class Toasts {
         String title;
         String body;
         if (server.unchecked()) {
-            title = server.name() + "'s rules were not checked";
-            body = "Jello has not read its rules on client mods, so nothing is turned off. Play at your own risk.";
+            title = JelloText.t("orbit.toast.rulesUnchecked", "{0}'s rules were not checked", server.name());
+            body = JelloText.t("orbit.toast.rulesUncheckedBody", "Jello has not read its rules on client mods, so nothing is turned off. Play at your own risk.");
         } else if (!off.isEmpty()) {
-            title = (off.size() == 1 ? off.get(0) + " is" : off.size() + " mods are") + " off until you leave";
+            title = off.size() == 1 ? JelloText.t("orbit.toast.offOne", "{0} is off until you leave", off.get(0))
+                    : JelloText.t("orbit.toast.offMany", "{0} mods are off until you leave", off.size());
             // Two lines at most: the first three names, then a count (the ClickGUI shows them all).
-            String names = off.size() > 4 ? String.join(", ", off.subList(0, 3)) + " and " + (off.size() - 3) + " more"
-                    : off.size() == 1 ? off.get(0) : String.join(", ", off.subList(0, off.size() - 1)) + " and " + off.get(off.size() - 1);
-            body = server.name() + "'s rules don't allow " + names + ".";
+            String names = off.size() > 4 ? JelloText.t("orbit.toast.namesMore", "{0} and {1} more", String.join(", ", off.subList(0, 3)), off.size() - 3)
+                    : off.size() == 1 ? off.get(0) : JelloText.t("orbit.toast.namesAnd", "{0} and {1}", String.join(", ", off.subList(0, off.size() - 1)), off.get(off.size() - 1));
+            body = JelloText.t("orbit.toast.rulesDontAllow", "{0}'s rules don't allow {1}.", server.name(), names);
         } else if (noList) {
-            title = server.name() + " publishes no mod list";
-            body = "Only a ban on unfair advantages. Your mods stay on, at your own risk.";
+            title = JelloText.t("orbit.toast.noModList", "{0} publishes no mod list", server.name());
+            body = JelloText.t("orbit.toast.noModListBody", "Only a ban on unfair advantages. Your mods stay on, at your own risk.");
         } else if (unclear > 0) {
-            title = unclear == 1 ? "1 mod not covered by its rules" : unclear + " mods not covered by its rules";
-            body = server.name() + "'s rules don't mention them. They stay on, marked in the ClickGUI.";
+            title = unclear == 1 ? JelloText.t("orbit.toast.uncoveredOne", "1 mod not covered by its rules")
+                    : JelloText.t("orbit.toast.uncoveredMany", "{0} mods not covered by its rules", unclear);
+            body = JelloText.t("orbit.toast.uncoveredBody", "{0}'s rules don't mention them. They stay on, marked in the ClickGUI.", server.name());
         } else {
-            title = "Your mods are allowed on " + server.name();
-            body = "Its rules allow every module you have on.";
+            title = JelloText.t("orbit.toast.allowedOn", "Your mods are allowed on {0}", server.name());
+            body = JelloText.t("orbit.toast.allowedBody", "Its rules allow every module you have on.");
         }
         Ui6Toast toast = new Ui6Toast(title)
                 .kicker("JELLO LEGIT · " + server.hosts().get(0).toUpperCase(Locale.ROOT))
@@ -182,18 +184,18 @@ public final class Toasts {
                 .seconds(server.wholeClient() != null || !off.isEmpty() ? 12.0F : 8.0F);
         if (!server.sources().isEmpty()) {
             String url = server.sources().get(0).url();
-            toast.action("Rules page", false, () -> Blaze3D.openUri(URI.create(url)));
+            toast.action(JelloText.t("orbit.toast.rulesPage", "Rules page"), false, () -> Blaze3D.openUri(URI.create(url)));
         }
-        toast.action("OK", true, () -> { });
+        toast.action(JelloText.t("orbit.toast.ok", "OK"), true, () -> { });
         show("rules:" + server.id(), toast);
         if (server.wholeClient() != null) {
             // Its own card: the server may judge the whole jar, not only the modules that are on.
-            show("rules-whole:" + server.id(), new Ui6Toast(server.name() + " may judge the whole client")
+            show("rules-whole:" + server.id(), new Ui6Toast(JelloText.t("orbit.toast.wholeClient", "{0} may judge the whole client", server.name()))
                     .kicker("JELLO LEGIT · " + server.hosts().get(0).toUpperCase(Locale.ROOT))
                     .body(server.wholeClient())
                     .icon(Ui6Icon.FLAG)
                     .seconds(12.0F)
-                    .action("OK", true, () -> { }));
+                    .action(JelloText.t("orbit.toast.ok", "OK"), true, () -> { }));
         }
     }
 
@@ -202,13 +204,13 @@ public final class Toasts {
      * this card. "Join anyway" connects; "Cancel", or letting it time out, does nothing.
      */
     public static void viaBanned(ServerRules.Server server, String host, Runnable joinAnyway) {
-        show("via-banned:" + server.id(), new Ui6Toast(server.name() + " bans " + ViaCompat.modName())
+        show("via-banned:" + server.id(), new Ui6Toast(JelloText.t("orbit.toast.viaBans", "{0} bans {1}", server.name(), ViaCompat.modName()))
                 .kicker("JELLO LEGIT · " + (server.hosts().isEmpty() ? host : server.hosts().get(0)).toUpperCase(Locale.ROOT))
-                .body("Its rules ban multi-version mods. Turn it off for this profile in the launcher.")
+                .body(JelloText.t("orbit.toast.viaBody", "Its rules ban multi-version mods. Turn it off for this profile in the launcher."))
                 .icon(Ui6Icon.FLAG)
                 .seconds(20.0F)
-                .action("Join anyway", false, joinAnyway)
-                .action("Cancel", true, () -> { }));
+                .action(JelloText.t("orbit.toast.joinAnyway", "Join anyway"), false, joinAnyway)
+                .action(JelloText.t("orbit.toast.cancel", "Cancel"), true, () -> { }));
     }
 
     public static void notice(String text) {
@@ -267,7 +269,7 @@ public final class Toasts {
     /** Without a screen there is no pointer for the buttons, so the card says which key opens one. */
     private static void hint(Ui6Toast toast, String what) {
         if (!(Minecraft.getInstance().gui.screen() instanceof Ui6Screen)) {
-            toast.hint("Press " + NetworkEntry.friendsKeyLabel() + " " + what);
+            toast.hint(JelloText.t("orbit.toast.pressKey", "Press {0} {1}", NetworkEntry.friendsKeyLabel(), what));
         }
     }
 
@@ -297,7 +299,7 @@ public final class Toasts {
 
         double dx = waypoint.x() - mc.player.getX();
         double dz = waypoint.z() - mc.player.getZ();
-        return " · " + Describe.distance(Math.sqrt(dx * dx + dz * dz)) + " away";
+        return " · " + JelloText.t("orbit.toast.away", "{0} away", Describe.distance(Math.sqrt(dx * dx + dz * dz)));
     }
 
     private static void go(SharedWaypoint shared) {
@@ -305,7 +307,7 @@ public final class Toasts {
         if (kept != null && PathingService.get().isAvailable()) {
             PathingService.get().goTo(kept.pos(), kept.dim(), GotoOptions.defaults(kept.name()));
         } else {
-            notice("Goto is not available here.");
+            notice(JelloText.t("orbit.toast.gotoUnavailable", "Goto is not available here."));
         }
     }
 

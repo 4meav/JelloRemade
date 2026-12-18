@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.network.ui;
 import com.mentalfrostbyte.jello.cosmetics.Cosmetic;
 import com.mentalfrostbyte.jello.cosmetics.CosmeticCategory;
 import com.mentalfrostbyte.jello.cosmetics.Emote;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels.Party;
 import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.network.NetworkCosmetics;
@@ -148,7 +149,7 @@ public final class PlayerTags {
 
     private static void hoverCard(Ui6Canvas c, NetworkClient client, UUID uuid, String name, Projection screen) {
         Map<CosmeticCategory, Cosmetic> worn = NetworkCosmetics.worn(client.loadoutOf(uuid));
-        float chip = 4.0F + 12.0F + 5.0F + NetStyle.width(c, NetStyle.medium(), "Jello user", 12.0F) + 8.0F;
+        float chip = 4.0F + 12.0F + 5.0F + NetStyle.width(c, NetStyle.medium(), JelloText.t("orbit.userChip", "Jello user"), 12.0F) + 8.0F;
         float width = Math.max(200.0F, 14.0F + NetStyle.width(c, NetStyle.medium(), name, 14.0F) + 8.0F + chip + 14.0F);
         float height = 12.0F + 20.0F + worn.size() * 24.0F + 12.0F;
         float left = Math.round(screen.width / 2.0F - 80.0F);
@@ -164,12 +165,12 @@ public final class PlayerTags {
             }
 
             String kind = switch (category) {
-                case CAPES -> "Cape";
-                case WINGS -> "Wings";
-                case HATS -> "Hat";
-                case HALOS -> "Halo";
-                case PETS -> "Pet";
-                case EMOTES -> "Emote";
+                case CAPES -> JelloText.t("orbit.tag.cape", "Cape");
+                case WINGS -> JelloText.t("orbit.tag.wings", "Wings");
+                case HATS -> JelloText.t("orbit.tag.hat", "Hat");
+                case HALOS -> JelloText.t("orbit.tag.halo", "Halo");
+                case PETS -> JelloText.t("orbit.tag.pet", "Pet");
+                case EMOTES -> JelloText.t("orbit.tag.emote", "Emote");
             };
             NetStyle.line(c, NetStyle.body(), kind, left + 14.0F, row, 13.0F, NetStyle.onDark(0.82F));
             NetStyle.line(c, NetStyle.medium(), cosmetic.name(), left + width - 14.0F, row, 13.0F, NetStyle.onDark(),

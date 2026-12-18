@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.network.ui;
 
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels.Invite;
 import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
@@ -60,10 +61,10 @@ public class OrbitInviteCard extends CustomGuiScreen {
         Ui6Font medium = Ui6Font.get("bodyMedium");
         Ui6Font body = Ui6Font.get("body");
         float size = 15.0F;
-        String who = invite.from().name() + " invited you";
+        String who = JelloText.t("orbit.invite.invitedYou", "{0} invited you", invite.from().name());
         String where = invite.server() == null ? "" : " · " + invite.server().name();
         float avatar = 24.0F;
-        this.acceptW = Math.max(68.0F, body.width("Accept", size) + 30.0F);
+        this.acceptW = Math.max(68.0F, body.width(JelloText.t("orbit.invite.accept", "Accept"), size) + 30.0F);
         float fixed = 8.0F + avatar + 10.0F + medium.width(who, size) + 14.0F + this.acceptW + 10.0F + 24.0F + 8.0F;
         // Clear of "© Meav Prod" on the left and the version line on the right, each about a fifth of a small window; a small
         // window (board "Fit": 854 x 480) shows no server name at all.
@@ -108,7 +109,7 @@ public class OrbitInviteCard extends CustomGuiScreen {
             int fill = overAccept ? Ui6Color.lighten(GuiUx.accent(), 0.12F) : GuiUx.accent();
             float bh = H - 12.0F;
             c.roundRect(this.acceptX, y + 6.0F, this.acceptW, bh, six ? bh / 2.0F : 3.0F, fill);
-            c.text(medium, "Accept", this.acceptX + this.acceptW / 2.0F, y + H / 2.0F - c.lineHeight(medium, size) / 2.0F,
+            c.text(medium, JelloText.t("orbit.invite.accept", "Accept"), this.acceptX + this.acceptW / 2.0F, y + H / 2.0F - c.lineHeight(medium, size) / 2.0F,
                     size, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
             int cross = overClose ? 0xFFFFFFFF : 0xB0FFFFFF;
             float mx = this.closeX + 12.0F;

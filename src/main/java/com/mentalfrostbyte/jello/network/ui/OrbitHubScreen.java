@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.cosmetics.WardrobeScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.skins.SkinsScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxScreens;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels.Friend;
 import com.mentalfrostbyte.jello.network.NetModels.FriendRequest;
 import com.mentalfrostbyte.jello.network.NetModels.Invite;
@@ -141,7 +142,7 @@ public class OrbitHubScreen extends NetScreen {
         }
 
         NetStyle.line(c, Ui6Font.get("body"), "Jello", 16.0F, 32.0F, 30.0F, NetStyle.onDark(0.95F));
-        NetStyle.line(c, NetStyle.body(), "Esc to close", width - 30.0F, 33.0F, 15.0F, NetStyle.onDark(0.88F),
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.escClose", "Esc to close"), width - 30.0F, 33.0F, 15.0F, NetStyle.onDark(0.88F),
                 Ui6Canvas.Align.RIGHT);
 
         float x = Math.round((width - CARD_W) / 2.0F);
@@ -211,50 +212,50 @@ public class OrbitHubScreen extends NetScreen {
             unread += friend.unread();
         }
 
-        if (navRow(ui, "home", NetIcons.HOME, "Home", 0, this.page == Page.HOME, true, x, row)) {
+        if (navRow(ui, "home", NetIcons.HOME, JelloText.t("orbit.hub.home", "Home"), 0, this.page == Page.HOME, true, x, row)) {
             this.page = Page.HOME;
         }
 
-        if (navRow(ui, "friends", NetIcons.USERS, "Friends", on ? this.client.incoming().size() : 0, false, on, x,
+        if (navRow(ui, "friends", NetIcons.USERS, JelloText.t("orbit.hub.friends", "Friends"), on ? this.client.incoming().size() : 0, false, on, x,
                 row + 31.3F)) {
             openFriends();
         }
 
-        if (navRow(ui, "messages", NetIcons.CHAT, "Messages", on ? unread : 0, false, on, x, row + 62.7F)) {
+        if (navRow(ui, "messages", NetIcons.CHAT, JelloText.t("orbit.hub.messages", "Messages"), on ? unread : 0, false, on, x, row + 62.7F)) {
             openMessages();
         }
 
-        if (navRow(ui, "party", NetIcons.USER_PLUS, "Party", on ? this.client.invites().size() : 0, this.page == Page.PARTY,
+        if (navRow(ui, "party", NetIcons.USER_PLUS, JelloText.t("orbit.hub.party", "Party"), on ? this.client.invites().size() : 0, this.page == Page.PARTY,
                 on, x, row + 94.0F)) {
             this.page = Page.PARTY;
         }
 
-        group(c, "YOU", x, y + 263.0F);
-        if (navRow(ui, "profile", NetIcons.USER, "Your profile", 0, false, on, x, y + 287.0F)) {
+        group(c, JelloText.t("orbit.hub.groupYou", "YOU"), x, y + 263.0F);
+        if (navRow(ui, "profile", NetIcons.USER, JelloText.t("orbit.hub.yourProfile", "Your profile"), 0, false, on, x, y + 287.0F)) {
             openProfile();
         }
 
-        if (navRow(ui, "skins", NetIcons.SHIRT, "Skins", 0, false, true, x, y + 319.0F)) {
+        if (navRow(ui, "skins", NetIcons.SHIRT, JelloText.t("orbit.hub.skins", "Skins"), 0, false, true, x, y + 319.0F)) {
             openSkins();
         }
 
-        if (navRow(ui, "wardrobe", NetIcons.SPARKLE, "Wardrobe and emotes", 0, false, true, x, y + 350.0F)) {
+        if (navRow(ui, "wardrobe", NetIcons.SPARKLE, JelloText.t("orbit.hub.wardrobeEmotes", "Wardrobe and emotes"), 0, false, true, x, y + 350.0F)) {
             openWardrobe();
         }
 
-        group(c, "SETTINGS", x, y + 379.0F);
-        if (navRow(ui, "privacy", NetIcons.SHIELD, "Privacy and visibility", 0,
+        group(c, JelloText.t("orbit.hub.groupSettings", "SETTINGS"), x, y + 379.0F);
+        if (navRow(ui, "privacy", NetIcons.SHIELD, JelloText.t("orbit.hub.privacyVisibility", "Privacy and visibility"), 0,
                 this.page == Page.PRIVACY || this.page == Page.LEGIT, on, x,
                 y + 403.0F)) {
             this.page = Page.PRIVACY;
         }
 
-        if (navRow(ui, "pings", NetIcons.PING, "Pings", 0, this.page == Page.PINGS, true, x, y + 434.0F)) {
+        if (navRow(ui, "pings", NetIcons.PING, JelloText.t("orbit.hub.pings", "Pings"), 0, this.page == Page.PINGS, true, x, y + 434.0F)) {
             this.page = Page.PINGS;
         }
         newBadge(c, x + RAIL - 32.0F, y + 434.0F, this.page == Page.PINGS && !six);
 
-        if (navRow(ui, "account", NetIcons.KEY, "Account", 0, this.page == Page.ACCOUNT, on, x, y + 465.0F)) {
+        if (navRow(ui, "account", NetIcons.KEY, JelloText.t("orbit.hub.account", "Account"), 0, this.page == Page.ACCOUNT, on, x, y + 465.0F)) {
             this.page = Page.ACCOUNT;
         }
 
@@ -271,11 +272,11 @@ public class OrbitHubScreen extends NetScreen {
         String key = NetworkEntry.friendsKeyLabel();
         if (!key.isEmpty()) {
             at += Ui6Widgets.keycap(kit(), key, at, y + 575.0F) + 6.0F;
-            at += NetStyle.line(c, NetStyle.body(), "or", at, y + 575.0F, 9.5F, NetStyle.sub()) + 6.0F;
+            at += NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.or", "or"), at, y + 575.0F, 9.5F, NetStyle.sub()) + 6.0F;
         }
 
         at += Ui6Widgets.keycap(kit(), "Esc", at, y + 575.0F) + 6.0F;
-        NetStyle.line(c, NetStyle.body(), "to close", at, y + 575.0F, 9.5F, NetStyle.sub());
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.toClose", "to close"), at, y + 575.0F, 9.5F, NetStyle.sub());
     }
 
     private State selfState() {
@@ -288,12 +289,12 @@ public class OrbitHubScreen extends NetScreen {
 
     private String selfLine() {
         return switch (OrbitMenuButton.look(this.client)) {
-            case NO_ACCOUNT -> "Needs a Microsoft account";
-            case NOT_JOINED -> "Not joined yet";
-            case SIGNING_IN -> "Signing in...";
-            case OFFLINE -> "Offline · retrying";
-            case ONLINE -> this.client.choices().appearOffline() ? "Appearing offline"
-                    : Minecraft.getInstance().level == null ? "Online · in the main menu" : "Online · in game";
+            case NO_ACCOUNT -> JelloText.t("orbit.menu.noAccount", "Needs a Microsoft account");
+            case NOT_JOINED -> JelloText.t("orbit.hub.notJoined", "Not joined yet");
+            case SIGNING_IN -> JelloText.t("orbit.menu.signingIn", "Signing in...");
+            case OFFLINE -> JelloText.t("orbit.menu.offline", "Offline · retrying");
+            case ONLINE -> this.client.choices().appearOffline() ? JelloText.t("orbit.hub.appearingOffline", "Appearing offline")
+                    : Minecraft.getInstance().level == null ? JelloText.t("orbit.hub.onlineMenu", "Online · in the main menu") : JelloText.t("orbit.hub.onlineGame", "Online · in game");
         };
     }
 
@@ -301,25 +302,25 @@ public class OrbitHubScreen extends NetScreen {
         NetworkConfig.Server server = this.client.orbitServer();
         switch (server.kind()) {
             case NONE -> {
-                return "No Orbit server";
+                return JelloText.t("orbit.hub.noServer", "No Orbit server");
             }
             case REFUSED -> {
-                return "Orbit server address not allowed";
+                return JelloText.t("orbit.hub.serverRefused", "Orbit server address not allowed");
             }
             default -> {
             }
         }
 
         if (!joined()) {
-            return "Nothing is sent until you join";
+            return JelloText.t("orbit.hub.nothingSent", "Nothing is sent until you join");
         }
 
         String name = server.name();
         return switch (this.client.status()) {
-            case ONLINE -> this.client.latency() >= 0 ? name + " · " + this.client.latency() + " ms" : name;
-            case CONNECTING -> "Connecting to " + name;
-            case OFFLINE -> "Can’t reach " + name;
-            case OFF -> "Not connected";
+            case ONLINE -> this.client.latency() >= 0 ? JelloText.t("orbit.hub.footerLatency", "{0} · {1} ms", name, this.client.latency()) : name;
+            case CONNECTING -> JelloText.t("orbit.hub.connectingTo", "Connecting to {0}", name);
+            case OFFLINE -> JelloText.t("orbit.hub.cantReach", "Can’t reach {0}", name);
+            case OFF -> JelloText.t("orbit.hub.notConnected", "Not connected");
         };
     }
 
@@ -330,7 +331,7 @@ public class OrbitHubScreen extends NetScreen {
     /** One side-menu row; true when it was clicked. A row that waits for Join is faded and does nothing. */
     /** The "NEW" chip on the Pings row, right-aligned at {@code right}. */
     private static void newBadge(Ui6Canvas c, float right, float centerY, boolean onAccent) {
-        String text = "NEW";
+        String text = JelloText.t("orbit.hub.newBadge", "NEW");
         float w = NetStyle.width(c, NetStyle.medium(), text, 7.3F) + 10.0F;
         c.roundRect(right - w + 7.0F, centerY - 6.5F, w, 13.0F, NetStyle.chipRadius(13.0F),
                 onAccent ? NetStyle.white() : NetStyle.accentWash());
@@ -396,9 +397,9 @@ public class OrbitHubScreen extends NetScreen {
             }
         }
 
-        title(c, "Home", OrbitMenuButton.inOrbit(this.client) + " in orbit · " + inGame + " in game", x, y);
-        float add = Ui6Widgets.buttonWidth(kit(), Ui6Icon.PLUS, "Add friend", 26.0F);
-        if (Ui6Widgets.button(kit(), "hub.add", Ui6Icon.PLUS, "Add friend", x + MAIN_W - add, y + 44.0F, add, 26.0F,
+        title(c, JelloText.t("orbit.hub.home", "Home"), JelloText.t("orbit.hub.homeSub", "{0} in orbit · {1} in game", OrbitMenuButton.inOrbit(this.client), inGame), x, y);
+        float add = Ui6Widgets.buttonWidth(kit(), Ui6Icon.PLUS, JelloText.t("orbit.hub.addFriend", "Add friend"), 26.0F);
+        if (Ui6Widgets.button(kit(), "hub.add", Ui6Icon.PLUS, JelloText.t("orbit.hub.addFriend", "Add friend"), x + MAIN_W - add, y + 44.0F, add, 26.0F,
                 ButtonKind.SECONDARY)) {
             FriendsScreen screen = new FriendsScreen(this);
             this.minecraft.gui.setScreen(screen);
@@ -430,15 +431,15 @@ public class OrbitHubScreen extends NetScreen {
             }
         }
 
-        if (tile(ui, "profile", NetIcons.USER, "Your profile", "How friends see you", x, tile)) {
+        if (tile(ui, "profile", NetIcons.USER, JelloText.t("orbit.hub.yourProfile", "Your profile"), JelloText.t("orbit.hub.tileProfileSub", "How friends see you"), x, tile)) {
             openProfile();
         }
 
-        if (tile(ui, "skins", NetIcons.SHIRT, "Skins", "Your skin library", x + 169.3F, tile)) {
+        if (tile(ui, "skins", NetIcons.SHIRT, JelloText.t("orbit.hub.skins", "Skins"), JelloText.t("orbit.hub.tileSkinsSub", "Your skin library"), x + 169.3F, tile)) {
             openSkins();
         }
 
-        if (tile(ui, "wardrobe", NetIcons.SPARKLE, "Wardrobe", worn == 0 ? "Wings, capes, hats, emotes" : wornLine,
+        if (tile(ui, "wardrobe", NetIcons.SPARKLE, JelloText.t("orbit.hub.wardrobe", "Wardrobe"), worn == 0 ? JelloText.t("orbit.hub.tileWardrobeSub", "Wings, capes, hats, emotes") : wornLine,
                 x + 338.7F, tile)) {
             openWardrobe();
         }
@@ -446,7 +447,7 @@ public class OrbitHubScreen extends NetScreen {
         NetworkConfig.Account choices = this.client.choices();
         int shared = (choices.appearOffline() ? 0 : 1) + (choices.showServer() ? 1 : 0) + (choices.sharePosition() ? 1 : 0)
                 + (choices.showCosmetics() ? 1 : 0) + (choices.cloudSync() ? 1 : 0);
-        if (tile(ui, "privacy", NetIcons.SHIELD, "Privacy", shared + " of 5 shared", x + 508.0F, tile)) {
+        if (tile(ui, "privacy", NetIcons.SHIELD, JelloText.t("orbit.hub.privacy", "Privacy"), JelloText.t("orbit.hub.tilePrivacySub", "{0} of 5 shared", shared), x + 508.0F, tile)) {
             this.page = Page.PRIVACY;
         }
     }
@@ -465,30 +466,29 @@ public class OrbitHubScreen extends NetScreen {
     private void drawInvite(NetStyle.Ui ui, Invite invite, float x, float y, float w) {
         Ui6Canvas c = ui.c();
         c.roundRect(x, y, w, 119.0F, NetStyle.cardRadius(), NetStyle.accentWash());
-        caption(c, "PARTY INVITE", x + 14.0F, y + 20.0F, NetStyle.sub());
+        caption(c, JelloText.t("orbit.hub.partyInvite", "PARTY INVITE"), x + 14.0F, y + 20.0F, NetStyle.sub());
         NetStyle.line(c, NetStyle.body(), ago(invite.expiresAt() - 60_000L), x + w - 14.0F, y + 20.0F, 9.5F, NetStyle.sub(),
                 Ui6Canvas.Align.RIGHT);
         Avatars.draw(c, invite.from().uuid(), x + 14.0F, y + 36.0F, 37.0F, NetStyle.avatarRadius(37.0F), -1);
         NetStyle.statusDot(c, x + 48.0F, y + 70.0F, 7.0F, State.IN_GAME, NetStyle.accentWash());
-        NetStyle.line(c, NetStyle.body(), invite.from().name() + " invited you", x + 62.0F, y + 47.0F, 13.3F, NetStyle.text());
-        String where = invite.server() == null ? "Their party" : invite.server().name();
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.invite.invitedYou", "{0} invited you", invite.from().name()), x + 62.0F, y + 47.0F, 13.3F, NetStyle.text());
+        String where = invite.server() == null ? JelloText.t("orbit.hub.theirParty", "Their party") : invite.server().name();
         NetStyle.line(c, NetStyle.body(), where, x + 62.0F, y + 64.0F, 10.0F, NetStyle.sub());
         float decline = 58.0F;
         float accept = 55.0F;
-        if (Ui6Widgets.button(kit(), "hub.invite.decline", "Decline", x + w - 14.0F - decline, y + 41.0F, decline, 27.0F,
+        if (Ui6Widgets.button(kit(), "hub.invite.decline", JelloText.t("orbit.hub.decline", "Decline"), x + w - 14.0F - decline, y + 41.0F, decline, 27.0F,
                 ButtonKind.SECONDARY)) {
             this.client.declineInvite(invite);
         }
 
-        if (Ui6Widgets.button(kit(), "hub.invite.accept", "Accept", x + w - 14.0F - decline - 8.0F - accept, y + 41.0F, accept,
+        if (Ui6Widgets.button(kit(), "hub.invite.accept", JelloText.t("orbit.hub.accept", "Accept"), x + w - 14.0F - decline - 8.0F - accept, y + 41.0F, accept,
                 27.0F, ButtonKind.PRIMARY)) {
             this.client.acceptInvite(invite);
         }
 
         NetIcons.MAP.draw(c, x + 20.0F, y + 89.0F, 10.0F, NetStyle.sub());
-        String server = invite.server() == null ? "their server" : invite.server().name();
-        List<String> lines = c.wrap(NetStyle.body(), "Accept connects you to " + server
-                + ". Live positions and Ping here start once you are in their world.", NetStyle.size(9.5F), w - 50.0F, 2);
+        String server = invite.server() == null ? JelloText.t("orbit.hub.theirServer", "their server") : invite.server().name();
+        List<String> lines = c.wrap(NetStyle.body(), JelloText.t("orbit.hub.acceptConnects", "Accept connects you to {0}. Live positions and Ping here start once you are in their world.", server), NetStyle.size(9.5F), w - 50.0F, 2);
         for (int i = 0; i < lines.size(); i++) {
             NetStyle.line(c, NetStyle.body(), lines.get(i), x + 32.0F, y + 94.0F + i * 12.0F, 9.5F, NetStyle.sub());
         }
@@ -497,8 +497,8 @@ public class OrbitHubScreen extends NetScreen {
     private void drawPlaying(NetStyle.Ui ui, List<Friend> friends, float x, float y, float w, float h) {
         Ui6Canvas c = ui.c();
         c.roundRect(x, y, w, h, NetStyle.cardRadius(), NetStyle.soft());
-        caption(c, "FRIENDS PLAYING NOW", x + 14.0F, y + 20.0F, NetStyle.sub());
-        if (link(ui, "hub.allfriends", "All friends", x + w - 14.0F, y + 20.0F)) {
+        caption(c, JelloText.t("orbit.hub.playingNow", "FRIENDS PLAYING NOW"), x + 14.0F, y + 20.0F, NetStyle.sub());
+        if (link(ui, "hub.allfriends", JelloText.t("orbit.hub.allFriends", "All friends"), x + w - 14.0F, y + 20.0F)) {
             openFriends();
             return;
         }
@@ -512,8 +512,8 @@ public class OrbitHubScreen extends NetScreen {
         float row = y + 36.0F;
         int fit = Math.max(0, (int) ((h - 36.0F - 44.0F) / 38.7F));
         if (online.isEmpty()) {
-            NetStyle.line(c, NetStyle.body(), friends.isEmpty() ? "No friends yet. Add one by their Minecraft name."
-                    : "No friends online right now.", x + 14.0F, row + 14.0F, 10.0F, NetStyle.sub());
+            NetStyle.line(c, NetStyle.body(), friends.isEmpty() ? JelloText.t("orbit.hub.noFriends", "No friends yet. Add one by their Minecraft name.")
+                    : JelloText.t("orbit.hub.noneOnline", "No friends online right now."), x + 14.0F, row + 14.0F, 10.0F, NetStyle.sub());
         }
 
         for (int i = 0; i < Math.min(fit, online.size()); i++) {
@@ -523,14 +523,14 @@ public class OrbitHubScreen extends NetScreen {
             NetStyle.line(c, NetStyle.body(), friend.name(), x + 53.0F, row + 8.0F, 11.3F, NetStyle.text());
             String place = Describe.place(friend.presence());
             if (invitedBy(friend.uuid())) {
-                place += " · in your invite";
+                place = JelloText.t("orbit.hub.placeInInvite", "{0} · in your invite", place);
             }
 
             NetStyle.line(c, NetStyle.body(), NetStyle.body().fit(place, NetStyle.size(9.5F), w - 120.0F), x + 53.0F,
                     row + 22.0F, 9.5F, NetStyle.sub());
             ServerRef server = friend.presence().server();
             boolean join = friend.presence().state() == State.IN_GAME && server != null && !server.address().isEmpty();
-            String label = join ? "Join" : "Invite";
+            String label = join ? JelloText.t("orbit.hub.join", "Join") : JelloText.t("orbit.hub.invite", "Invite");
             float bw = 42.0F;
             if (Ui6Widgets.button(kit(), "hub.play." + friend.uuid(), label, x + w - 14.0F - bw, row + 2.0F, bw, 24.0F,
                     join ? ButtonKind.PRIMARY : ButtonKind.SECONDARY)) {
@@ -553,9 +553,9 @@ public class OrbitHubScreen extends NetScreen {
                 face += 11.0F;
             }
 
-            String names = offline.size() == 1 ? offline.getFirst().name() + " is offline"
-                    : offline.size() == 2 ? offline.get(0).name() + " and " + offline.get(1).name() + " are offline"
-                    : offline.get(0).name() + " and " + (offline.size() - 1) + " more are offline";
+            String names = offline.size() == 1 ? JelloText.t("orbit.hub.offlineOne", "{0} is offline", offline.getFirst().name())
+                    : offline.size() == 2 ? JelloText.t("orbit.hub.offlineTwo", "{0} and {1} are offline", offline.get(0).name(), offline.get(1).name())
+                    : JelloText.t("orbit.hub.offlineMany", "{0} and {1} more are offline", offline.get(0).name(), offline.size() - 1);
             NetStyle.line(c, NetStyle.body(), names, face + 14.0F, line + 17.0F, 10.0F, NetStyle.sub());
         }
     }
@@ -574,10 +574,10 @@ public class OrbitHubScreen extends NetScreen {
         Ui6Canvas c = ui.c();
         List<FriendRequest> requests = this.client.incoming();
         c.roundRect(x, y, w, 112.0F, NetStyle.cardRadius(), NetStyle.soft());
-        caption(c, requests.isEmpty() ? "FRIEND REQUESTS" : requests.size() == 1 ? "1 FRIEND REQUEST"
-                : requests.size() + " FRIEND REQUESTS", x + 14.0F, y + 20.0F, NetStyle.sub());
+        caption(c, requests.isEmpty() ? JelloText.t("orbit.hub.requestsNone", "FRIEND REQUESTS") : requests.size() == 1 ? JelloText.t("orbit.hub.requestsOne", "1 FRIEND REQUEST")
+                : JelloText.t("orbit.hub.requestsMany", "{0} FRIEND REQUESTS", requests.size()), x + 14.0F, y + 20.0F, NetStyle.sub());
         if (requests.isEmpty()) {
-            NetStyle.line(c, NetStyle.body(), "No requests waiting.", x + 14.0F, y + 52.0F, 10.0F, NetStyle.sub());
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.noRequests", "No requests waiting."), x + 14.0F, y + 52.0F, 10.0F, NetStyle.sub());
             return;
         }
 
@@ -586,7 +586,7 @@ public class OrbitHubScreen extends NetScreen {
             FriendRequest request = requests.get(i);
             Avatars.draw(c, request.from().uuid(), x + 14.0F, row, 27.0F, NetStyle.avatarRadius(27.0F), -1);
             NetStyle.line(c, NetStyle.body(), request.from().name(), x + 50.0F, row + 6.0F, 11.3F, NetStyle.text());
-            NetStyle.line(c, NetStyle.body(), "Asked " + ago(request.createdAt()), x + 50.0F, row + 21.0F, 9.3F,
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.asked", "Asked {0}", ago(request.createdAt())), x + 50.0F, row + 21.0F, 9.3F,
                     NetStyle.sub());
             if (NetStyle.iconButton(kit(), "hub.req.ok." + request.id(), x + w - 55.0F, row + 1.0F, 24.0F, NetIcons.CHECK,
                     13.0F, ButtonKind.PRIMARY, NetStyle.onDark())) {
@@ -605,14 +605,14 @@ public class OrbitHubScreen extends NetScreen {
     private void drawPartyCard(NetStyle.Ui ui, float x, float y, float w) {
         Ui6Canvas c = ui.c();
         c.roundRect(x, y, w, 76.0F, NetStyle.cardRadius(), NetStyle.soft());
-        caption(c, "PARTY", x + 14.0F, y + 19.0F, NetStyle.sub());
+        caption(c, JelloText.t("orbit.hub.partyCaption", "PARTY"), x + 14.0F, y + 19.0F, NetStyle.sub());
         Party party = this.client.party();
         if (party == null) {
-            NetStyle.line(c, NetStyle.body(), "Not in a party", x + 14.0F, y + 41.0F, 11.3F, NetStyle.text());
-            NetStyle.line(c, NetStyle.body(), "Friends you invite join your server.", x + 14.0F, y + 56.0F, 9.3F,
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.notInParty", "Not in a party"), x + 14.0F, y + 41.0F, 11.3F, NetStyle.text());
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.inviteJoin", "Friends you invite join your server."), x + 14.0F, y + 56.0F, 9.3F,
                     NetStyle.sub());
-            float bw = Ui6Widgets.buttonWidth(kit(), null, "Start a party", 24.0F);
-            if (Ui6Widgets.button(kit(), "hub.party.start", "Start a party", x + w - 14.0F - bw, y + 36.0F, bw, 24.0F,
+            float bw = Ui6Widgets.buttonWidth(kit(), null, JelloText.t("orbit.hub.startParty", "Start a party"), 24.0F);
+            if (Ui6Widgets.button(kit(), "hub.party.start", JelloText.t("orbit.hub.startParty", "Start a party"), x + w - 14.0F - bw, y + 36.0F, bw, 24.0F,
                     ButtonKind.SECONDARY)) {
                 openFriends();
             }
@@ -620,9 +620,9 @@ public class OrbitHubScreen extends NetScreen {
             return;
         }
 
-        NetStyle.line(c, NetStyle.body(), party.members().size() + " in your party", x + 14.0F, y + 41.0F, 11.3F,
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.inYourParty", "{0} in your party", party.members().size()), x + 14.0F, y + 41.0F, 11.3F,
                 NetStyle.text());
-        String where = party.server() == null ? "No server yet" : party.server().name();
+        String where = party.server() == null ? JelloText.t("orbit.hub.noServerYet", "No server yet") : party.server().name();
         NetStyle.line(c, NetStyle.body(), where, x + 14.0F, y + 56.0F, 9.3F, NetStyle.sub());
         float face = x + w - 14.0F - 22.0F;
         List<Member> members = party.members();
@@ -632,7 +632,7 @@ public class OrbitHubScreen extends NetScreen {
             face -= 16.0F;
         }
 
-        if (link(ui, "hub.party.open", "Open", x + w - 14.0F, y + 19.0F)) {
+        if (link(ui, "hub.party.open", JelloText.t("orbit.hub.open", "Open"), x + w - 14.0F, y + 19.0F)) {
             this.page = Page.PARTY;
         }
     }
@@ -640,8 +640,8 @@ public class OrbitHubScreen extends NetScreen {
     private void drawMessages(NetStyle.Ui ui, List<Friend> friends, float x, float y, float w, float h) {
         Ui6Canvas c = ui.c();
         c.roundRect(x, y, w, h, NetStyle.cardRadius(), NetStyle.soft());
-        caption(c, "MESSAGES", x + 14.0F, y + 20.0F, NetStyle.sub());
-        if (link(ui, "hub.messages.open", "Open", x + w - 14.0F, y + 20.0F)) {
+        caption(c, JelloText.t("orbit.hub.messagesCaption", "MESSAGES"), x + 14.0F, y + 20.0F, NetStyle.sub());
+        if (link(ui, "hub.messages.open", JelloText.t("orbit.hub.open", "Open"), x + w - 14.0F, y + 20.0F)) {
             openMessages();
             return;
         }
@@ -660,7 +660,7 @@ public class OrbitHubScreen extends NetScreen {
         }
 
         if (rows.isEmpty()) {
-            NetStyle.line(c, NetStyle.body(), "No messages yet.", x + 14.0F, y + 52.0F, 10.0F, NetStyle.sub());
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.noMessages", "No messages yet."), x + 14.0F, y + 52.0F, 10.0F, NetStyle.sub());
             return;
         }
 
@@ -692,10 +692,10 @@ public class OrbitHubScreen extends NetScreen {
         List<Message> thread = this.client.thread(friend.uuid());
         if (!thread.isEmpty()) {
             Message last = thread.getLast();
-            return (this.client.isMe(last.from()) ? "You: " : "") + last.text();
+            return (this.client.isMe(last.from()) ? JelloText.t("orbit.hub.youPrefix", "You: ") : "") + last.text();
         }
 
-        return friend.unread() == 1 ? "1 new message" : friend.unread() + " new messages";
+        return friend.unread() == 1 ? JelloText.t("orbit.hub.newMessageOne", "1 new message") : JelloText.t("orbit.hub.newMessageMany", "{0} new messages", friend.unread());
     }
 
     /** One of the four tiles along the bottom of Home; true when clicked. */
@@ -727,15 +727,15 @@ public class OrbitHubScreen extends NetScreen {
     private static String ago(long at) {
         long minutes = Math.max(0L, (System.currentTimeMillis() - at) / 60_000L);
         if (minutes < 1) {
-            return "just now";
+            return JelloText.t("orbit.hub.agoNow", "just now");
         }
 
         if (minutes < 60) {
-            return minutes + " min ago";
+            return JelloText.t("orbit.hub.agoMin", "{0} min ago", minutes);
         }
 
         long hours = minutes / 60;
-        return hours < 24 ? hours + " h ago" : hours / 24 + (hours / 24 == 1 ? " day ago" : " days ago");
+        return hours < 24 ? JelloText.t("orbit.hub.agoHour", "{0} h ago", hours) : hours / 24 == 1 ? JelloText.t("orbit.hub.agoDay", "1 day ago") : JelloText.t("orbit.hub.agoDays", "{0} days ago", hours / 24);
     }
 
     // ------------------------------------------------------------------------------------------------ the Join step
@@ -743,18 +743,17 @@ public class OrbitHubScreen extends NetScreen {
     private void drawJoin(NetStyle.Ui ui, float x, float y) {
         Ui6Canvas c = ui.c();
         boolean able = this.client.signInPossible();
-        caption(c, "NOT JOINED YET", x + 2.0F, y + 31.0F, NetStyle.accentInk());
-        NetStyle.line(c, NetStyle.body(), "Join Orbit", x + 2.0F, y + 56.0F, 27.0F, NetStyle.text());
-        paragraph(c, "Friends, parties, one-click join and cosmetics other Jello users can see. It is optional, and Jello"
-                + " works the same without it.", x + 2.0F, y + 84.0F, 541.0F);
+        caption(c, JelloText.t("orbit.hub.notJoinedYet", "NOT JOINED YET"), x + 2.0F, y + 31.0F, NetStyle.accentInk());
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.joinOrbit", "Join Orbit"), x + 2.0F, y + 56.0F, 27.0F, NetStyle.text());
+        paragraph(c, JelloText.t("orbit.hub.joinIntro", "Friends, parties, one-click join and cosmetics other Jello users can see. It is optional, and Jello works the same without it."), x + 2.0F, y + 84.0F, 541.0F);
 
         float row = y + 123.0F;
         Minecraft mc = Minecraft.getInstance();
         c.roundRect(x + 2.0F, row, 662.0F, 46.0F, NetStyle.cardRadius(), NetStyle.white(), 1.0F, NetStyle.divider());
         Avatars.draw(c, mc.getUser().getProfileId(), x + 15.0F, row + 10.0F, 27.0F, NetStyle.avatarRadius(27.0F), -1);
         NetStyle.line(c, NetStyle.body(), mc.getUser().getName(), x + 51.0F, row + 16.0F, 11.3F, NetStyle.text());
-        NetStyle.line(c, NetStyle.body(), able ? "Minecraft account from the launcher. No password is typed into Jello."
-                        : "Start the game from the Jello launcher with a Microsoft account to use Orbit.", x + 51.0F,
+        NetStyle.line(c, NetStyle.body(), able ? JelloText.t("orbit.hub.accountNote", "Minecraft account from the launcher. No password is typed into Jello.")
+                        : JelloText.t("orbit.hub.needLauncher", "Start the game from the Jello launcher with a Microsoft account to use Orbit."), x + 51.0F,
                 row + 31.0F, 9.3F, NetStyle.sub());
         if (able) {
             NetIcons.CHECK.draw(c, x + 637.0F, row + 16.0F, 14.0F, NetStyle.online());
@@ -767,18 +766,18 @@ public class OrbitHubScreen extends NetScreen {
             c.opacity(0.5F);
         }
 
-        boolean offline = share(ui, "offline", NetIcons.EYE_OFF, "Appear offline", "Friends see you as offline. You still see them.",
+        boolean offline = share(ui, "offline", NetIcons.EYE_OFF, JelloText.t("orbit.hub.appearOffline", "Appear offline"), JelloText.t("orbit.hub.appearOfflineSub", "Friends see you as offline. You still see them."),
                 d.appearOffline(), able, x + 2.0F, top);
-        boolean server = share(ui, "server", NetIcons.SERVER, "Show my server to friends",
-                "Friends see your server and dimension, never your coordinates.", d.showServer(), able, x + 2.0F,
+        boolean server = share(ui, "server", NetIcons.SERVER, JelloText.t("orbit.hub.showServer", "Show my server to friends"),
+                JelloText.t("orbit.hub.showServerSub", "Friends see your server and dimension, never your coordinates."), d.showServer(), able, x + 2.0F,
                 top + 54.7F);
         boolean legit = NetworkClient.legit();
-        boolean position = share(ui, "position", NetIcons.PIN, "Share my position with my party", legit
-                        ? "In Jello Legit, only on the servers you allow. Each starts off."
-                        : "Only your party sees where you are, and only while you are in it.", d.sharePosition(),
+        boolean position = share(ui, "position", NetIcons.PIN, JelloText.t("orbit.hub.sharePosition", "Share my position with my party"), legit
+                        ? JelloText.t("orbit.hub.sharePositionLegit", "In Jello Legit, only on the servers you allow. Each starts off.")
+                        : JelloText.t("orbit.hub.sharePositionSub", "Only your party sees where you are, and only while you are in it."), d.sharePosition(),
                 able, x + 2.0F, top + 109.3F);
-        boolean cosmetics = share(ui, "cosmetics", NetIcons.SPARKLE, "Show my cosmetics to Jello users",
-                "Wings, capes and emotes. Everyone else sees your normal skin.", d.showCosmetics(), able, x + 2.0F,
+        boolean cosmetics = share(ui, "cosmetics", NetIcons.SPARKLE, JelloText.t("orbit.hub.showCosmetics", "Show my cosmetics to Jello users"),
+                JelloText.t("orbit.hub.showCosmeticsSub", "Wings, capes and emotes. Everyone else sees your normal skin."), d.showCosmetics(), able, x + 2.0F,
                 top + 164.0F);
         c.pop();
         this.draft = new NetworkConfig.Account(false, offline, server, position, cosmetics,
@@ -786,30 +785,30 @@ public class OrbitHubScreen extends NetScreen {
 
         float box = y + 409.0F;
         c.roundRect(x + 2.0F, box, 662.0F, 49.0F, NetStyle.cardRadius(), 0, 1.0F, NetStyle.divider());
-        String first = "Nothing is sent until you press Join. ";
+        String first = JelloText.t("orbit.hub.pressJoin", "Nothing is sent until you press Join. ");
         float lead = NetStyle.line(c, NetStyle.medium(), first, x + 15.0F, box + 16.0F, 10.0F, NetStyle.text());
-        NetStyle.line(c, NetStyle.body(), "Orbit keeps your Minecraft name and your choices. It never keeps passwords,",
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.keeps1", "Orbit keeps your Minecraft name and your choices. It never keeps passwords,"),
                 x + 15.0F + lead, box + 16.0F, 10.0F, NetStyle.sub());
-        NetStyle.line(c, NetStyle.body(), "tokens or chat from servers. Cloud sync stays off until you turn it on in Privacy.",
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.keeps2", "tokens or chat from servers. Cloud sync stays off until you turn it on in Privacy."),
                 x + 15.0F, box + 32.0F, 10.0F, NetStyle.sub());
 
-        caption(c, "WORKS WITHOUT JOINING", x + 2.0F, y + 476.0F, NetStyle.sub());
-        if (wideTile(ui, "join.skins", NetIcons.SHIRT, "Skins", "Your skin library, on this computer", x + 2.0F, y + 488.0F)) {
+        caption(c, JelloText.t("orbit.hub.worksWithout", "WORKS WITHOUT JOINING"), x + 2.0F, y + 476.0F, NetStyle.sub());
+        if (wideTile(ui, "join.skins", NetIcons.SHIRT, JelloText.t("orbit.hub.skins", "Skins"), JelloText.t("orbit.hub.wideSkinsSub", "Your skin library, on this computer"), x + 2.0F, y + 488.0F)) {
             openSkins();
         }
 
-        if (wideTile(ui, "join.wardrobe", NetIcons.SPARKLE, "Wardrobe and emotes", "Others see them only after you join",
+        if (wideTile(ui, "join.wardrobe", NetIcons.SPARKLE, JelloText.t("orbit.hub.wardrobeEmotes", "Wardrobe and emotes"), JelloText.t("orbit.hub.wideWardrobeSub", "Others see them only after you join"),
                 x + 337.0F, y + 488.0F)) {
             openWardrobe();
         }
 
         float buttons = y + 545.0F;
-        if (Ui6Widgets.button(kit(), "hub.join.later", "Not now", x + 504.0F, buttons, 72.0F, 30.0F, ButtonKind.SECONDARY)) {
+        if (Ui6Widgets.button(kit(), "hub.join.later", JelloText.t("orbit.hub.notNow", "Not now"), x + 504.0F, buttons, 72.0F, 30.0F, ButtonKind.SECONDARY)) {
             onClose();
             return;
         }
 
-        if (able && Ui6Widgets.button(kit(), "hub.join", "Join Orbit", x + 584.0F, buttons, 80.0F, 30.0F,
+        if (able && Ui6Widgets.button(kit(), "hub.join", JelloText.t("orbit.hub.joinOrbit", "Join Orbit"), x + 584.0F, buttons, 80.0F, 30.0F,
                 ButtonKind.PRIMARY)) {
             this.client.join(new NetworkConfig.Account(true, this.draft.appearOffline(), this.draft.showServer(),
                     this.draft.sharePosition(), this.draft.showCosmetics(), this.draft.cloudSync()));
@@ -869,9 +868,9 @@ public class OrbitHubScreen extends NetScreen {
     private void drawParty(NetStyle.Ui ui, float x, float y) {
         Ui6Canvas c = ui.c();
         Party party = this.client.party();
-        title(c, "Party", party == null ? "Not in a party" : party.members().size() + " in your party", x, y);
-        float ow = Ui6Widgets.buttonWidth(kit(), null, "Party list options", 26.0F);
-        if (Ui6Widgets.button(kit(), "hub.party.list", "Party list options", x + MAIN_W - ow, y + 37.0F, ow, 26.0F,
+        title(c, JelloText.t("orbit.hub.party", "Party"), party == null ? JelloText.t("orbit.hub.notInParty", "Not in a party") : JelloText.t("orbit.hub.inYourParty", "{0} in your party", party.members().size()), x, y);
+        float ow = Ui6Widgets.buttonWidth(kit(), null, JelloText.t("orbit.hub.partyListOptions", "Party list options"), 26.0F);
+        if (Ui6Widgets.button(kit(), "hub.party.list", JelloText.t("orbit.hub.partyListOptions", "Party list options"), x + MAIN_W - ow, y + 37.0F, ow, 26.0F,
                 ButtonKind.SECONDARY)) {
             PartyListOptionsScreen.open(this);
             return;
@@ -888,11 +887,10 @@ public class OrbitHubScreen extends NetScreen {
 
         if (party == null) {
             c.roundRect(x, top, MAIN_W, 76.0F, NetStyle.cardRadius(), NetStyle.soft());
-            NetStyle.line(c, NetStyle.body(), "Start one from Friends", x + 14.0F, top + 28.0F, 11.3F, NetStyle.text());
-            NetStyle.line(c, NetStyle.body(), "Invite a friend and they join your server. In a world, the party sees each"
-                    + " other on the Atlas and the HUD.", x + 14.0F, top + 46.0F, 9.5F, NetStyle.sub());
-            float bw = Ui6Widgets.buttonWidth(kit(), null, "Open Friends", 26.0F);
-            if (Ui6Widgets.button(kit(), "hub.party.friends", "Open Friends", x + MAIN_W - 14.0F - bw, top + 24.0F, bw, 26.0F,
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.startFromFriends", "Start one from Friends"), x + 14.0F, top + 28.0F, 11.3F, NetStyle.text());
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.startFromFriendsSub", "Invite a friend and they join your server. In a world, the party sees each other on the Atlas and the HUD."), x + 14.0F, top + 46.0F, 9.5F, NetStyle.sub());
+            float bw = Ui6Widgets.buttonWidth(kit(), null, JelloText.t("orbit.hub.openFriends", "Open Friends"), 26.0F);
+            if (Ui6Widgets.button(kit(), "hub.party.friends", JelloText.t("orbit.hub.openFriends", "Open Friends"), x + MAIN_W - 14.0F - bw, top + 24.0F, bw, 26.0F,
                     ButtonKind.SECONDARY)) {
                 openFriends();
             }
@@ -902,15 +900,15 @@ public class OrbitHubScreen extends NetScreen {
 
         float h = 44.0F + party.members().size() * 38.7F;
         c.roundRect(x, top, MAIN_W, h, NetStyle.cardRadius(), NetStyle.soft());
-        String where = party.server() == null ? "No server yet" : party.server().name();
-        caption(c, "MEMBERS · " + where.toUpperCase(java.util.Locale.ROOT), x + 14.0F, top + 20.0F, NetStyle.sub());
+        String where = party.server() == null ? JelloText.t("orbit.hub.noServerYet", "No server yet") : party.server().name();
+        caption(c, JelloText.t("orbit.hub.members", "MEMBERS · {0}", where.toUpperCase(java.util.Locale.ROOT)), x + 14.0F, top + 20.0F, NetStyle.sub());
         float row = top + 36.0F;
         for (Member member : party.members()) {
             Avatars.draw(c, member.uuid(), x + 14.0F, row, 29.0F, NetStyle.avatarRadius(29.0F), member.online() ? -1 : 0x90FFFFFF);
-            String name = member.name() + (this.client.isMe(member.uuid()) ? " (you)" : "");
+            String name = this.client.isMe(member.uuid()) ? JelloText.t("orbit.hub.memberYou", "{0} (you)", member.name()) : member.name();
             NetStyle.line(c, NetStyle.body(), name, x + 53.0F, row + 8.0F, 11.3F, NetStyle.text());
             boolean leader = member.uuid().equals(party.leader());
-            NetStyle.line(c, NetStyle.body(), leader ? "Leader" : member.online() ? "In the party" : "Away", x + 53.0F,
+            NetStyle.line(c, NetStyle.body(), leader ? JelloText.t("orbit.hub.leader", "Leader") : member.online() ? JelloText.t("orbit.hub.inParty", "In the party") : JelloText.t("orbit.hub.away", "Away"), x + 53.0F,
                     row + 22.0F, 9.5F, NetStyle.sub());
             if (leader) {
                 NetIcons.CROWN.draw(c, x + MAIN_W - 30.0F, row + 8.0F, 13.0F, NetStyle.warning());
@@ -919,16 +917,16 @@ public class OrbitHubScreen extends NetScreen {
             row += 38.7F;
         }
 
-        float bw = Ui6Widgets.buttonWidth(kit(), null, "Leave party", 26.0F);
-        if (Ui6Widgets.button(kit(), "hub.party.leave", "Leave party", x + MAIN_W - bw, top + h + 14.0F, bw, 26.0F,
+        float bw = Ui6Widgets.buttonWidth(kit(), null, JelloText.t("orbit.hub.leaveParty", "Leave party"), 26.0F);
+        if (Ui6Widgets.button(kit(), "hub.party.leave", JelloText.t("orbit.hub.leaveParty", "Leave party"), x + MAIN_W - bw, top + h + 14.0F, bw, 26.0F,
                 ButtonKind.SECONDARY)) {
             this.client.leaveParty();
         }
 
         ServerRef server = party.server();
         if (server != null && !server.address().isEmpty()) {
-            float jw = Ui6Widgets.buttonWidth(kit(), null, "Join their server", 26.0F);
-            if (Ui6Widgets.button(kit(), "hub.party.join", "Join their server", x + MAIN_W - bw - 10.0F - jw, top + h + 14.0F,
+            float jw = Ui6Widgets.buttonWidth(kit(), null, JelloText.t("orbit.hub.joinTheirServer", "Join their server"), 26.0F);
+            if (Ui6Widgets.button(kit(), "hub.party.join", JelloText.t("orbit.hub.joinTheirServer", "Join their server"), x + MAIN_W - bw - 10.0F - jw, top + h + 14.0F,
                     jw, 26.0F, ButtonKind.PRIMARY)) {
                 this.client.connect(server);
             }
@@ -939,27 +937,28 @@ public class OrbitHubScreen extends NetScreen {
 
     private void drawPrivacy(NetStyle.Ui ui, float x, float y) {
         Ui6Canvas c = ui.c();
-        title(c, "Privacy and visibility", "What friends and other Jello users see", x, y);
+        title(c, JelloText.t("orbit.hub.privacyVisibility", "Privacy and visibility"), JelloText.t("orbit.hub.privacySub", "What friends and other Jello users see"), x, y);
         NetworkConfig.Account d = this.client.choices();
         float top = y + 85.0F;
-        boolean offline = share(ui, "p.offline", NetIcons.EYE_OFF, "Appear offline",
-                "Friends see you as offline. You still see them.", d.appearOffline(), true, x, top);
-        boolean server = share(ui, "p.server", NetIcons.SERVER, "Show my server to friends",
-                "Friends see your server and dimension, never your coordinates.", d.showServer(), true, x, top + 54.7F);
+        boolean offline = share(ui, "p.offline", NetIcons.EYE_OFF, JelloText.t("orbit.hub.appearOffline", "Appear offline"),
+                JelloText.t("orbit.hub.appearOfflineSub", "Friends see you as offline. You still see them."), d.appearOffline(), true, x, top);
+        boolean server = share(ui, "p.server", NetIcons.SERVER, JelloText.t("orbit.hub.showServer", "Show my server to friends"),
+                JelloText.t("orbit.hub.showServerSub", "Friends see your server and dimension, never your coordinates."), d.showServer(), true, x, top + 54.7F);
         boolean legit = NetworkClient.legit();
-        boolean position = share(ui, "p.position", NetIcons.PIN, "Share my position with my party", legit
-                        ? "In Jello Legit, only on the servers you allow in Jello Legit below."
-                        : "Only your party sees where you are, and only while you are in it.", d.sharePosition(),
+        boolean position = share(ui, "p.position", NetIcons.PIN, JelloText.t("orbit.hub.sharePosition", "Share my position with my party"), legit
+                        ? JelloText.t("orbit.hub.sharePositionLegitBelow", "In Jello Legit, only on the servers you allow in Jello Legit below.")
+                        : JelloText.t("orbit.hub.sharePositionSub", "Only your party sees where you are, and only while you are in it."), d.sharePosition(),
                 true, x, top + 109.3F);
-        boolean cosmetics = share(ui, "p.cosmetics", NetIcons.SPARKLE, "Show my cosmetics to Jello users",
-                "Wings, capes and emotes. Everyone else sees your normal skin.", d.showCosmetics(), true, x, top + 164.0F);
-        boolean sync = share(ui, "p.sync", NetIcons.CLOUD, "Cloud sync",
-                "Keeps your Jello setup in your account for your other computers. Off until you turn it on.",
+        boolean cosmetics = share(ui, "p.cosmetics", NetIcons.SPARKLE, JelloText.t("orbit.hub.showCosmetics", "Show my cosmetics to Jello users"),
+                JelloText.t("orbit.hub.showCosmeticsSub", "Wings, capes and emotes. Everyone else sees your normal skin."), d.showCosmetics(), true, x, top + 164.0F);
+        boolean sync = share(ui, "p.sync", NetIcons.CLOUD, JelloText.t("orbit.hub.cloudSync", "Cloud sync"),
+                JelloText.t("orbit.hub.cloudSyncSub", "Keeps your Jello setup in your account for your other computers. Off until you turn it on."),
                 d.cloudSync(), true, x, top + 218.7F);
         int servers = LegitServers.all().size();
         if (action(ui, "legit", NetIcons.SERVER, "Jello Legit",
-                "Party positions per server in a Jello Legit profile" + (servers == 0 ? ""
-                        : " · " + servers + (servers == 1 ? " server decided" : " servers decided")), false, x,
+                servers == 0 ? JelloText.t("orbit.hub.legitSub", "Party positions per server in a Jello Legit profile")
+                        : servers == 1 ? JelloText.t("orbit.hub.legitSubOne", "Party positions per server in a Jello Legit profile · 1 server decided")
+                        : JelloText.t("orbit.hub.legitSubMany", "Party positions per server in a Jello Legit profile · {0} servers decided", servers), false, x,
                 top + 273.4F)) {
             this.page = Page.LEGIT;
         }
@@ -983,7 +982,7 @@ public class OrbitHubScreen extends NetScreen {
             this.client.setCloudSync(sync);
         }
 
-        NetStyle.line(c, NetStyle.body(), "The launcher shows the same switches. A change here is saved at once.", x,
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.launcherSame", "The launcher shows the same switches. A change here is saved at once."), x,
                 top + 345.0F, 9.5F, NetStyle.sub());
     }
 
@@ -993,11 +992,9 @@ public class OrbitHubScreen extends NetScreen {
      */
     private void drawLegit(NetStyle.Ui ui, float x, float y) {
         Ui6Canvas c = ui.c();
-        caption(c, "ORBIT · PRIVACY AND VISIBILITY", x, y + 22.0F, NetStyle.accentInk());
+        caption(c, JelloText.t("orbit.hub.legitCaption", "ORBIT · PRIVACY AND VISIBILITY"), x, y + 22.0F, NetStyle.accentInk());
         NetStyle.line(c, NetStyle.body(), "Jello Legit", x, y + 46.0F, 22.0F, NetStyle.text());
-        String about = "In a Jello Legit profile, live party positions, shared pins and the party list start off on every"
-                + " server. Turn them on for the servers where your party plays, such as an SMP. Large servers whose rules"
-                + " ban minimaps stay off.";
+        String about = JelloText.t("orbit.hub.legitAbout", "In a Jello Legit profile, live party positions, shared pins and the party list start off on every server. Turn them on for the servers where your party plays, such as an SMP. Large servers whose rules ban minimaps stay off.");
         List<String> lines = c.wrap(NetStyle.body(), about, NetStyle.size(10.7F), MAIN_W - 20.0F, 3);
         for (int i = 0; i < lines.size(); i++) {
             NetStyle.line(c, NetStyle.body(), lines.get(i), x, y + 76.0F + i * 16.0F, 10.7F, NetStyle.sub());
@@ -1007,7 +1004,7 @@ public class OrbitHubScreen extends NetScreen {
         List<LegitServers.Entry> entries = LegitServers.all();
         if (entries.isEmpty()) {
             c.roundRect(x, top, MAIN_W, 47.0F, NetStyle.cardRadius(), NetStyle.soft());
-            NetStyle.line(c, NetStyle.body(), "No server decided yet. Orbit asks when you are in a party on a new server.",
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.legitNone", "No server decided yet. Orbit asks when you are in a party on a new server."),
                     x + 14.0F, top + 23.5F, 10.7F, NetStyle.sub());
             top += 55.0F;
         }
@@ -1015,17 +1012,17 @@ public class OrbitHubScreen extends NetScreen {
         int shown = 0;
         for (LegitServers.Entry entry : entries) {
             if (shown == 6) {
-                NetStyle.line(c, NetStyle.body(), "and " + (entries.size() - 6) + " more", x + 14.0F, top + 8.0F, 9.5F,
+                NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.andMore", "and {0} more", entries.size() - 6), x + 14.0F, top + 8.0F, 9.5F,
                         NetStyle.sub());
                 top += 20.0F;
                 break;
             }
 
             boolean locked = ServerRules.restricted(entry.host());
-            String sub = locked ? "Its rules ban minimaps and radars"
-                    : entry.allowed() ? "Allowed " + ago(entry.at()) + " · positions, pins and the party list"
-                    : entry.how() == LegitServers.How.NOT_NOW ? "Asked once, not now"
-                    : "Turned off " + ago(entry.at());
+            String sub = locked ? JelloText.t("orbit.hub.legitBanned", "Its rules ban minimaps and radars")
+                    : entry.allowed() ? JelloText.t("orbit.hub.legitAllowed", "Allowed {0} · positions, pins and the party list", ago(entry.at()))
+                    : entry.how() == LegitServers.How.NOT_NOW ? JelloText.t("orbit.hub.legitAskedOnce", "Asked once, not now")
+                    : JelloText.t("orbit.hub.legitTurnedOff", "Turned off {0}", ago(entry.at()));
             boolean on = share(ui, "legit." + entry.host(), NetIcons.SERVER, entry.host(), sub, entry.allowed() && !locked,
                     !locked, x, top);
             if (!locked && on != entry.allowed()) {
@@ -1037,7 +1034,7 @@ public class OrbitHubScreen extends NetScreen {
             shown++;
         }
 
-        NetStyle.line(c, NetStyle.body(), "Ask when I join a party on a new server", x + 14.0F, top + 18.0F, 11.3F,
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.legitAsk", "Ask when I join a party on a new server"), x + 14.0F, top + 18.0F, 11.3F,
                 NetStyle.text());
         boolean ask = LegitServers.ask();
         float tx = x + MAIN_W - 16.0F - Ui6Controls.toggleWidth();
@@ -1050,34 +1047,34 @@ public class OrbitHubScreen extends NetScreen {
 
     private void drawAccount(NetStyle.Ui ui, float x, float y) {
         Ui6Canvas c = ui.c();
-        title(c, "Account", "Sign-in stays the launcher's account", x, y);
+        title(c, JelloText.t("orbit.hub.account", "Account"), JelloText.t("orbit.hub.accountSub", "Sign-in stays the launcher's account"), x, y);
         Minecraft mc = Minecraft.getInstance();
         float top = y + 85.0F;
         c.roundRect(x, top, MAIN_W, 46.0F, NetStyle.cardRadius(), NetStyle.white(), 1.0F, NetStyle.divider());
         UUID self = this.client.me() != null ? this.client.me().uuid() : mc.getUser().getProfileId();
         Avatars.draw(c, self, x + 13.0F, top + 10.0F, 27.0F, NetStyle.avatarRadius(27.0F), -1);
-        NetStyle.line(c, NetStyle.body(), "Signed in as " + mc.getUser().getName(), x + 49.0F, top + 16.0F, 11.3F,
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.signedInAs", "Signed in as {0}", mc.getUser().getName()), x + 49.0F, top + 16.0F, 11.3F,
                 NetStyle.text());
-        NetStyle.line(c, NetStyle.body(), "Microsoft account from the launcher. No password is typed into Jello.", x + 49.0F,
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.hub.accountNoteMs", "Microsoft account from the launcher. No password is typed into Jello."), x + 49.0F,
                 top + 31.0F, 9.3F, NetStyle.sub());
 
-        if (action(ui, "signout", NetIcons.LOGOUT, "Sign out of Orbit",
-                "Friends stop seeing you. Skins and Wardrobe keep working, and you can join again.", false, x, top + 60.0F)) {
+        if (action(ui, "signout", NetIcons.LOGOUT, JelloText.t("orbit.hub.signOut", "Sign out of Orbit"),
+                JelloText.t("orbit.hub.signOutSub", "Friends stop seeing you. Skins and Wardrobe keep working, and you can join again."), false, x, top + 60.0F)) {
             this.client.leave();
             this.page = Page.HOME;
-            Toasts.notice("You signed out of Orbit.");
+            Toasts.notice(JelloText.t("orbit.hub.signedOut", "You signed out of Orbit."));
             return;
         }
 
-        if (action(ui, "export", NetIcons.DOWNLOAD, "Download my data",
-                "Everything Orbit keeps about you, saved as a zip in the Jello folder.", false, x, top + 114.7F)) {
+        if (action(ui, "export", NetIcons.DOWNLOAD, JelloText.t("orbit.hub.download", "Download my data"),
+                JelloText.t("orbit.hub.downloadSub", "Everything Orbit keeps about you, saved as a zip in the Jello folder."), false, x, top + 114.7F)) {
             this.client.exportData();
         }
 
         boolean armed = "delete".equals(this.armed);
-        if (action(ui, "delete", NetIcons.CLOSE, armed ? "Click again to delete" : "Delete my Orbit account", armed
-                        ? "This removes your friends, messages and choices from Orbit at once. It cannot be undone."
-                        : "Removes your Orbit account and everything in it. Your game files stay.", true, x,
+        if (action(ui, "delete", NetIcons.CLOSE, armed ? JelloText.t("orbit.hub.deleteSure", "Click again to delete") : JelloText.t("orbit.hub.delete", "Delete my Orbit account"), armed
+                        ? JelloText.t("orbit.hub.deleteSureSub", "This removes your friends, messages and choices from Orbit at once. It cannot be undone.")
+                        : JelloText.t("orbit.hub.deleteSub", "Removes your Orbit account and everything in it. Your game files stay."), true, x,
                 top + 169.3F)) {
             if (armed) {
                 this.armed = null;
@@ -1095,20 +1092,20 @@ public class OrbitHubScreen extends NetScreen {
         String text;
         switch (server.kind()) {
             case NONE -> {
-                name = "No Orbit server";
-                text = "Add one in the launcher, Settings → Orbit.";
+                name = JelloText.t("orbit.hub.noServer", "No Orbit server");
+                text = JelloText.t("orbit.hub.addInLauncher", "Add one in the launcher, Settings → Orbit.");
             }
             case REFUSED -> {
-                name = "Orbit server address not allowed";
-                text = "Jello signs in over https, or http to this PC or your home network.";
+                name = JelloText.t("orbit.hub.serverRefused", "Orbit server address not allowed");
+                text = JelloText.t("orbit.hub.httpsOnly", "Jello signs in over https, or http to this PC or your home network.");
             }
             default -> {
-                name = "Orbit server: " + server.name();
-                text = server.host() + " · " + switch (server.kind()) {
-                    case THIS_PC -> "this PC";
-                    case UNENCRYPTED -> "not encrypted on your network";
-                    default -> "private";
-                } + ". Change it in the launcher, Settings → Orbit.";
+                name = JelloText.t("orbit.hub.serverName", "Orbit server: {0}", server.name());
+                text = JelloText.t("orbit.hub.serverLine", "{0} · {1}. Change it in the launcher, Settings → Orbit.", server.host(), switch (server.kind()) {
+                    case THIS_PC -> JelloText.t("orbit.hub.kindThisPc", "this PC");
+                    case UNENCRYPTED -> JelloText.t("orbit.hub.kindUnencrypted", "not encrypted on your network");
+                    default -> JelloText.t("orbit.hub.kindPrivate", "private");
+                });
             }
         }
 

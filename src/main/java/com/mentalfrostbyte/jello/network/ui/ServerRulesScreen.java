@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.network.ui;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.network.ServerRules;
@@ -167,11 +168,9 @@ public final class ServerRulesScreen extends NetScreen {
         c.shadow(x, y, WIDTH, HEIGHT, NetStyle.cardRadius() * 1.6F, NetStyle.panelShadow());
         c.roundRect(x, y, WIDTH, HEIGHT, NetStyle.cardRadius() * 1.6F, NetStyle.white());
 
-        NetStyle.line(c, NetStyle.medium(), "JELLO LEGIT · SERVER RULES", x + PAD, y + 28.0F, 9.5F, NetStyle.accentInk());
-        String about = "What each server's own rules say about Jello Legit's modules. Pins show party positions.";
-        if (!legit()) {
-            about += " In Jello mode only party positions follow them.";
-        }
+        NetStyle.line(c, NetStyle.medium(), JelloText.t("orbit.rules.kicker", "JELLO LEGIT · SERVER RULES"), x + PAD, y + 28.0F, 9.5F, NetStyle.accentInk());
+        String about = legit() ? JelloText.t("orbit.rules.about", "What each server's own rules say about Jello Legit's modules. Pins show party positions.")
+                : JelloText.t("orbit.rules.aboutJello", "What each server's own rules say about Jello Legit's modules. Pins show party positions. In Jello mode only party positions follow them.");
         NetStyle.line(c, NetStyle.body(), about, x + PAD, y + 42.0F, 10.7F, NetStyle.sub());
 
         drawList(ui, x + PAD, y);
@@ -188,7 +187,7 @@ public final class ServerRulesScreen extends NetScreen {
 
     private void drawList(NetStyle.Ui ui, float x, float y) {
         Ui6Canvas c = ui.c();
-        if (Ui6TextField.draw(kit(), "rules.search", this.search, x, y + 61.0F, LIST_W, 28.0F, "Search servers",
+        if (Ui6TextField.draw(kit(), "rules.search", this.search, x, y + 61.0F, LIST_W, 28.0F, JelloText.t("orbit.rules.search", "Search servers"),
                 Ui6Icon.SEARCH)) {
             Ui6Scroll.of(kit(), "rules.list").scrollTo(0.0F);
         }
@@ -207,7 +206,7 @@ public final class ServerRulesScreen extends NetScreen {
         Ui6Scroll scroll = Ui6Scroll.of(kit(), "rules.list");
         float rowY = top - scroll.begin(kit(), "rules.list", x - 4.0F, top, LIST_W + 8.0F, height, content);
         if (extra) {
-            drawListRow(ui, EXTRA, this.extraHost, "Not on file", x, rowY, top, height, null, ServerRules.Kind.UNCLEAR);
+            drawListRow(ui, EXTRA, this.extraHost, JelloText.t("orbit.rules.notOnFile", "Not on file"), x, rowY, top, height, null, ServerRules.Kind.UNCLEAR);
             rowY += ROW_H;
         }
 
@@ -218,13 +217,13 @@ public final class ServerRulesScreen extends NetScreen {
         }
 
         if (shown.isEmpty() && !extra) {
-            NetStyle.line(c, NetStyle.body(), "No server on file matches", x + 14.0F, top + 18.0F, 11.0F, NetStyle.sub());
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.rules.noMatch", "No server on file matches"), x + 14.0F, top + 18.0F, 11.0F, NetStyle.sub());
         }
 
         scroll.end(kit());
         int servers = ServerRules.book().servers.size();
-        String foot = servers + " servers on file · counts are for "
-                + (legit() ? "the mods you have on" : "all Jello Legit modules");
+        String foot = legit() ? JelloText.t("orbit.rules.footLegit", "{0} servers on file · counts are for the mods you have on", servers)
+                : JelloText.t("orbit.rules.footAll", "{0} servers on file · counts are for all Jello Legit modules", servers);
         NetStyle.line(c, NetStyle.body(), foot, x + 10.0F, y + HEIGHT - 28.0F, 9.5F, NetStyle.sub());
     }
 
@@ -267,17 +266,17 @@ public final class ServerRulesScreen extends NetScreen {
             default -> NetStyle.sub();
         });
         if (server == null) {
-            right = chip(c, "No rules on file", right, cy, NetStyle.soft(), NetStyle.sub());
+            right = chip(c, JelloText.t("orbit.rules.noRules", "No rules on file"), right, cy, NetStyle.soft(), NetStyle.sub());
         } else if (server.unchecked()) {
-            right = chip(c, "Rules not checked", right, cy, NetStyle.soft(), NetStyle.sub());
+            right = chip(c, JelloText.t("orbit.rules.notChecked", "Rules not checked"), right, cy, NetStyle.soft(), NetStyle.sub());
         } else {
             Sections s = this.counts.get(server.id());
             if (s != null && !s.unclear().isEmpty()) {
-                right = chip(c, s.unclear().size() + " unclear", right, cy, warnWash(), warnInk());
+                right = chip(c, JelloText.t("orbit.rules.unclear", "{0} unclear", s.unclear().size()), right, cy, warnWash(), warnInk());
             }
 
             if (s != null && !s.off().isEmpty()) {
-                right = chip(c, s.off().size() + " off", right, cy, NetStyle.dangerWash(), NetStyle.danger());
+                right = chip(c, JelloText.t("orbit.rules.off", "{0} off", s.off().size()), right, cy, NetStyle.dangerWash(), NetStyle.danger());
             }
         }
 
@@ -313,7 +312,7 @@ public final class ServerRulesScreen extends NetScreen {
     private static Party party(ServerRules.Server server) {
         ServerRules.Verdict v = server.rules().get(ServerRules.book().partyGroup);
         if (server.unchecked() || v == null) {
-            return new Party(ServerRules.Kind.UNCLEAR, server.unchecked() ? "Its rules were not read" : "Its rules don't say");
+            return new Party(ServerRules.Kind.UNCLEAR, server.unchecked() ? JelloText.t("orbit.rules.notRead", "Its rules were not read") : JelloText.t("orbit.rules.verdict.dontSay", "Its rules don't say"));
         }
 
         return new Party(v.kind(), v.why());
@@ -330,7 +329,7 @@ public final class ServerRulesScreen extends NetScreen {
         if (legit && !server.unchecked()) {
             float segW = 150.0F;
             int count = all.total();
-            this.filter = Ui6Controls.segmented(kit(), "rules.filter", new String[]{"Mods I use", "All " + count}, this.filter,
+            this.filter = Ui6Controls.segmented(kit(), "rules.filter", new String[]{JelloText.t("orbit.rules.modsIUse", "Mods I use"), JelloText.t("orbit.rules.all", "All {0}", count)}, this.filter,
                     titleRight - segW, y + 62.0F, segW, 23.0F);
             titleRight -= segW + 12.0F;
         }
@@ -339,7 +338,7 @@ public final class ServerRulesScreen extends NetScreen {
                 y + 74.0F, 22.0F, NetStyle.text());
         float mx = x;
         String meta = String.join(", ", server.hosts()) + " · "
-                + (server.unchecked() ? "rules not checked" : "rules checked " + DATE.format(server.checked()));
+                + (server.unchecked() ? JelloText.t("orbit.rules.metaUnchecked", "rules not checked") : JelloText.t("orbit.rules.metaChecked", "rules checked {0}", DATE.format(server.checked())));
         mx += NetStyle.line(c, NetStyle.body(), meta, mx, y + 96.0F, 10.5F, NetStyle.sub());
         if (!server.sources().isEmpty()) {
             mx += NetStyle.line(c, NetStyle.body(), " · ", mx, y + 96.0F, 10.5F, NetStyle.sub());
@@ -358,10 +357,10 @@ public final class ServerRulesScreen extends NetScreen {
 
         String warning = null;
         if (server.wholeClient() != null && legit) {
-            warning = server.name() + " may judge the whole client: " + Character.toLowerCase(server.wholeClient().charAt(0))
-                    + server.wholeClient().substring(1);
+            warning = JelloText.t("orbit.rules.wholeClient", "{0} may judge the whole client: {1}", server.name(), Character.toLowerCase(server.wholeClient().charAt(0))
+                    + server.wholeClient().substring(1));
         } else if (!server.unchecked() && book.stale(server, today)) {
-            warning = "Rules checked over six months ago: they only warn until they are checked again.";
+            warning = JelloText.t("orbit.rules.stale", "Rules checked over six months ago: they only warn until they are checked again.");
         }
         if (warning != null) {
             NetIcons.ALERT.draw(c, x, py - 6.0F, 12.0F, warnInk());
@@ -386,9 +385,9 @@ public final class ServerRulesScreen extends NetScreen {
     private void drawParty(NetStyle.Ui ui, ServerRules.Server server, float x, float y) {
         Party party = party(server);
         String sub = switch (party.kind()) {
-            case BANNED -> "Locked off: " + lower(party.why()) + ". The same entry locks the party panel's switch.";
-            case ALLOWED -> "Its rules allow them (" + lower(party.why()) + "). Turn them on or off here.";
-            default -> party.why() + ": it's up to you.";
+            case BANNED -> JelloText.t("orbit.rules.partyLocked", "Locked off: {0}. The same entry locks the party panel's switch.", lower(party.why()));
+            case ALLOWED -> JelloText.t("orbit.rules.partyAllowed", "Its rules allow them ({0}). Turn them on or off here.", lower(party.why()));
+            default -> JelloText.t("orbit.rules.partyUp", "{0}: it's up to you.", party.why());
         };
         drawPartyCard(ui, x, y, party.kind() == ServerRules.Kind.BANNED, sub, server.hosts().get(0));
     }
@@ -401,7 +400,7 @@ public final class ServerRulesScreen extends NetScreen {
         float tw = Ui6Controls.toggleWidth();
         float th = Ui6Controls.toggleHeight();
         float textW = DETAIL_W - 36.0F - tw - 24.0F;
-        NetStyle.line(c, NetStyle.medium(), "Party positions here", x + 36.0F, y + 13.0F, 11.5F,
+        NetStyle.line(c, NetStyle.medium(), JelloText.t("orbit.friends.positionsHere", "Party positions here"), x + 36.0F, y + 13.0F, 11.5F,
                 locked ? NetStyle.sub() : NetStyle.text());
         NetStyle.line(c, NetStyle.body(), c.fit(NetStyle.body(), sub, NetStyle.size(9.7F), textW), x + 36.0F, y + 28.0F, 9.7F,
                 NetStyle.sub());
@@ -433,22 +432,22 @@ public final class ServerRulesScreen extends NetScreen {
 
         Ui6Scroll scroll = Ui6Scroll.of(kit(), "rules.detail");
         float y = top + 6.0F - scroll.begin(kit(), "rules.detail", x - 6.0F, top, DETAIL_W + 12.0F, height, content);
-        heading(c, NetIcons.LOCK, NetStyle.danger(), "Off here", s.off().size(), x, y + 8.0F);
-        heading(c, NetIcons.CHECK, NetStyle.online(), "Allowed", s.allowed().size(), right, y + 8.0F);
+        heading(c, NetIcons.LOCK, NetStyle.danger(), JelloText.t("orbit.rules.offHere", "Off here"), s.off().size(), x, y + 8.0F);
+        heading(c, NetIcons.CHECK, NetStyle.online(), JelloText.t("orbit.rules.allowed", "Allowed"), s.allowed().size(), right, y + 8.0F);
         rows(ui, "off", s.off(), COLUMN_ROWS, openOff, x, y + 26.0F, colW);
         rows(ui, "allowed", s.allowed(), COLUMN_ROWS, openAllowed, right, y + 26.0F, colW);
         y = y + columns;
         if (!s.unclear().isEmpty()) {
             y += 16.0F;
-            heading(c, NetIcons.ALERT, warnInk(), "Not covered by its rules", s.unclear().size(), x, y + 8.0F);
+            heading(c, NetIcons.ALERT, warnInk(), JelloText.t("orbit.rules.notCovered", "Not covered by its rules"), s.unclear().size(), x, y + 8.0F);
             rows(ui, "unclear", s.unclear(), WIDE_ROWS, openUnclear, x, y + 26.0F, DETAIL_W);
             y += 26.0F + rowsHeight(s.unclear().size(), WIDE_ROWS, openUnclear);
         }
 
         if (!server.sources().isEmpty()) {
             y += 20.0F;
-            float lx = x + NetStyle.line(c, NetStyle.body(), "Rules look wrong? ", x, y, 10.5F, NetStyle.sub());
-            link(ui, "rules.report", "Open " + server.name() + "'s rules page", lx, y, 10.5F, server.sources().get(0).url(), false);
+            float lx = x + NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.rules.lookWrong", "Rules look wrong? "), x, y, 10.5F, NetStyle.sub());
+            link(ui, "rules.report", JelloText.t("orbit.rules.openPage", "Open {0}'s rules page", server.name()), lx, y, 10.5F, server.sources().get(0).url(), false);
         }
 
         scroll.end(kit());
@@ -480,7 +479,7 @@ public final class ServerRulesScreen extends NetScreen {
     private void rows(NetStyle.Ui ui, String key, List<Row> rows, int limit, boolean open, float x, float y, float w) {
         Ui6Canvas c = ui.c();
         if (rows.isEmpty()) {
-            NetStyle.line(c, NetStyle.body(), "None", x, y + MOD_ROW / 2.0F, 10.5F, NetStyle.sub());
+            NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.rules.none", "None"), x, y + MOD_ROW / 2.0F, 10.5F, NetStyle.sub());
             return;
         }
 
@@ -492,14 +491,14 @@ public final class ServerRulesScreen extends NetScreen {
                     x, cy, 11.3F, NetStyle.text());
             float after = x + nameW + 6.0F;
             if (row.mod().on()) {
-                String on = "on";
+                String on = JelloText.t("orbit.rules.on", "on");
                 float cw = NetStyle.width(c, NetStyle.medium(), on, 8.5F) + 10.0F;
                 c.roundRect(after, cy - 6.5F, cw, 13.0F, NetStyle.chipRadius(13.0F), NetStyle.accentWash());
                 NetStyle.line(c, NetStyle.medium(), on, after + cw / 2.0F, cy, 8.5F, NetStyle.accentInk(), Ui6Canvas.Align.CENTER);
                 after += cw + 6.0F;
             }
 
-            String why = row.verdict().stale() ? "Rules may have changed: " + lower(row.verdict().why()) : row.verdict().why();
+            String why = row.verdict().stale() ? JelloText.t("orbit.rules.mayHaveChanged", "Rules may have changed: {0}", lower(row.verdict().why())) : row.verdict().why();
             NetStyle.line(c, NetStyle.body(), c.fit(NetStyle.body(), why, NetStyle.size(9.7F), x + w - after - 4.0F), x + w, cy,
                     9.7F, NetStyle.sub(), Ui6Canvas.Align.RIGHT);
             c.rect(x, y + MOD_ROW - 0.5F, w, 0.7F, NetStyle.divider());
@@ -507,7 +506,7 @@ public final class ServerRulesScreen extends NetScreen {
         }
 
         if (hasLink(rows.size(), limit, open)) {
-            String label = open ? "Show fewer" : (rows.size() - shown) + " more";
+            String label = open ? JelloText.t("orbit.rules.showFewer", "Show fewer") : JelloText.t("orbit.rules.more", "{0} more", rows.size() - shown);
             Ui6Input.State state = ui.widget("rules.more." + key, x, y + 2.0F, NetStyle.width(c, NetStyle.medium(), label, 10.5F) + 4.0F,
                     MOD_ROW - 4.0F);
             NetStyle.line(c, NetStyle.medium(), label, x, y + MOD_ROW / 2.0F, 10.5F,
@@ -526,9 +525,8 @@ public final class ServerRulesScreen extends NetScreen {
     private void drawUnread(NetStyle.Ui ui, ServerRules.Server server, float x, float y) {
         Ui6Canvas c = ui.c();
         y += 8.0F;
-        heading(c, NetIcons.ALERT, NetStyle.sub(), "Rules not checked", -1, x, y);
-        String text = server.name() + "'s rules on client mods were not read, so Jello Legit turns nothing off there. "
-                + "Surround stays off: it only works where a server's rules allow it. Check its own rules before you play.";
+        heading(c, NetIcons.ALERT, NetStyle.sub(), JelloText.t("orbit.rules.notChecked", "Rules not checked"), -1, x, y);
+        String text = JelloText.t("orbit.rules.unreadBody", "{0}'s rules on client mods were not read, so Jello Legit turns nothing off there. Surround stays off: it only works where a server's rules allow it. Check its own rules before you play.", server.name());
         float ly = y + 22.0F;
         for (String line : c.wrap(NetStyle.body(), text, NetStyle.size(11.0F), DETAIL_W, 3)) {
             NetStyle.line(c, NetStyle.body(), line, x, ly, 11.0F, NetStyle.bodyText());
@@ -541,16 +539,15 @@ public final class ServerRulesScreen extends NetScreen {
         Ui6Canvas c = ui.c();
         NetStyle.line(c, NetStyle.medium(), c.fit(NetStyle.medium(), host, NetStyle.size(22.0F), DETAIL_W), x, y + 74.0F, 22.0F,
                 NetStyle.text());
-        NetStyle.line(c, NetStyle.body(), "No rules on file", x, y + 96.0F, 10.5F, NetStyle.sub());
-        String text = "Jello Legit has no rules on file for this server, so it turns nothing off here. "
-                + "Surround stays off: it only works where a server's rules allow it. Check the server's own rules before you play.";
+        NetStyle.line(c, NetStyle.body(), JelloText.t("orbit.rules.noRules", "No rules on file"), x, y + 96.0F, 10.5F, NetStyle.sub());
+        String text = JelloText.t("orbit.rules.unknownBody", "Jello Legit has no rules on file for this server, so it turns nothing off here. Surround stays off: it only works where a server's rules allow it. Check the server's own rules before you play.");
         float ly = y + 116.0F;
         for (String line : c.wrap(NetStyle.body(), text, NetStyle.size(11.0F), DETAIL_W, 3)) {
             NetStyle.line(c, NetStyle.body(), line, x, ly, 11.0F, NetStyle.bodyText());
             ly += 15.0F;
         }
 
-        drawPartyCard(ui, x, Math.max(y + 150.0F, ly + 4.0F), false, "Not on file: it's up to you.", host);
+        drawPartyCard(ui, x, Math.max(y + 150.0F, ly + 4.0F), false, JelloText.t("orbit.rules.notOnFileUp", "Not on file: it's up to you."), host);
     }
 
     private void link(NetStyle.Ui ui, String id, String text, float x, float cy, float size, String url, boolean external) {

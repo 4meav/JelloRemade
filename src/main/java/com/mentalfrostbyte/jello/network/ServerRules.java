@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import org.jspecify.annotations.Nullable;
 
@@ -118,12 +119,12 @@ public final class ServerRules {
             }
 
             if (server == null) {
-                return only ? new Verdict(Kind.BANNED, "Only on servers whose rules allow it, and this server has none on file", false) : null;
+                return only ? new Verdict(Kind.BANNED, JelloText.t("orbit.rules.verdict.noneOnFile", "Only on servers whose rules allow it, and this server has none on file"), false) : null;
             }
 
             if (server.unchecked()) {
-                return only ? new Verdict(Kind.BANNED, "Only on servers whose rules allow it, and this server's rules were not checked", false)
-                        : new Verdict(Kind.UNCHECKED, "Its rules on client mods were not checked", false);
+                return only ? new Verdict(Kind.BANNED, JelloText.t("orbit.rules.verdict.notChecked", "Only on servers whose rules allow it, and this server's rules were not checked"), false)
+                        : new Verdict(Kind.UNCHECKED, JelloText.t("orbit.rules.verdict.modsNotChecked", "Its rules on client mods were not checked"), false);
             }
 
             Verdict v = server.modules().get(module);
@@ -131,13 +132,13 @@ public final class ServerRules {
                 v = server.rules().get(group);
             }
             if (v == null) {
-                v = server.fallback() == Kind.BANNED ? new Verdict(Kind.BANNED, "Not in its list of allowed mods", false)
-                        : new Verdict(server.fallback(), "Its rules don't say", false);
+                v = server.fallback() == Kind.BANNED ? new Verdict(Kind.BANNED, JelloText.t("orbit.rules.verdict.notListed", "Not in its list of allowed mods"), false)
+                        : new Verdict(server.fallback(), JelloText.t("orbit.rules.verdict.dontSay", "Its rules don't say"), false);
             }
 
             if (only) {
                 return v.kind() == Kind.ALLOWED ? v
-                        : new Verdict(Kind.BANNED, v.kind() == Kind.BANNED ? v.why() : "Only on servers whose rules allow it", false);
+                        : new Verdict(Kind.BANNED, v.kind() == Kind.BANNED ? v.why() : JelloText.t("orbit.rules.verdict.onlyWhereAllowed", "Only on servers whose rules allow it"), false);
             }
 
             return v.kind() == Kind.BANNED && this.stale(server, today) ? new Verdict(Kind.BANNED, v.why(), true) : v;

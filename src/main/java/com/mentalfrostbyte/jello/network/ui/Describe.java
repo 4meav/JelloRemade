@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.network.ui;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels.Presence;
 import com.mentalfrostbyte.jello.network.NetModels.State;
 
@@ -17,9 +18,9 @@ public final class Describe {
 
     public static String dimension(String id) {
         return switch (id) {
-            case "minecraft:overworld" -> "Overworld";
-            case "minecraft:the_nether" -> "Nether";
-            case "minecraft:the_end" -> "The End";
+            case "minecraft:overworld" -> JelloText.t("orbit.describe.overworld", "Overworld");
+            case "minecraft:the_nether" -> JelloText.t("orbit.describe.nether", "Nether");
+            case "minecraft:the_end" -> JelloText.t("orbit.describe.end", "The End");
             case "" -> "";
             default -> {
                 String path = id.substring(id.indexOf(':') + 1).replace('_', ' ');
@@ -35,19 +36,19 @@ public final class Describe {
         }
 
         return switch (presence.activity()) {
-            case "launcher" -> "In the launcher";
-            case "menu" -> "In the main menu";
-            case "singleplayer" -> join("Singleplayer", dimension(presence.dimension()));
-            case "multiplayer" -> presence.server() == null ? "In a multiplayer game"
+            case "launcher" -> JelloText.t("orbit.describe.launcher", "In the launcher");
+            case "menu" -> JelloText.t("orbit.describe.menu", "In the main menu");
+            case "singleplayer" -> join(JelloText.t("orbit.describe.singleplayer", "Singleplayer"), dimension(presence.dimension()));
+            case "multiplayer" -> presence.server() == null ? JelloText.t("orbit.describe.multiplayer", "In a multiplayer game")
                     : join(presence.server().name(), dimension(presence.dimension()));
-            default -> presence.state() == State.IN_GAME ? "In game" : "Online";
+            default -> presence.state() == State.IN_GAME ? JelloText.t("orbit.describe.inGame", "In game") : JelloText.t("orbit.describe.online", "Online");
         };
     }
 
     /** "Playing Skyfall Creative", for a toast. */
     public static String activity(Presence presence) {
         if (presence.server() != null) {
-            return "Playing " + presence.server().name();
+            return JelloText.t("orbit.describe.playing", "Playing {0}", presence.server().name());
         }
 
         return place(presence);
@@ -59,23 +60,23 @@ public final class Describe {
 
     public static String lastSeen(long at) {
         if (at <= 0) {
-            return "Offline";
+            return JelloText.t("orbit.describe.offline", "Offline");
         }
 
         long minutes = Math.max(0, (System.currentTimeMillis() - at) / 60_000);
         if (minutes < 2) {
-            return "Last seen just now";
+            return JelloText.t("orbit.describe.lastSeenNow", "Last seen just now");
         }
 
         if (minutes < 60) {
-            return "Last seen " + minutes + " min ago";
+            return JelloText.t("orbit.describe.lastSeenMin", "Last seen {0} min ago", minutes);
         }
 
         if (minutes < 24 * 60) {
-            return "Last seen " + minutes / 60 + " h ago";
+            return JelloText.t("orbit.describe.lastSeenHour", "Last seen {0} h ago", minutes / 60);
         }
 
-        return "Last seen " + day(at).toLowerCase(Locale.ROOT);
+        return JelloText.t("orbit.describe.lastSeen", "Last seen {0}", day(at).toLowerCase(Locale.ROOT));
     }
 
     /** "Today", "Yesterday", "3 days ago" or a date. */
@@ -83,14 +84,14 @@ public final class Describe {
         LocalDate then = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate();
         long days = ChronoUnit.DAYS.between(then, LocalDate.now());
         if (days <= 0) {
-            return "Today";
+            return JelloText.t("orbit.describe.today", "Today");
         }
 
         if (days == 1) {
-            return "Yesterday";
+            return JelloText.t("orbit.describe.yesterday", "Yesterday");
         }
 
-        return days < 14 ? days + " days ago" : DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(then);
+        return days < 14 ? JelloText.t("orbit.describe.daysAgo", "{0} days ago", days) : DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(then);
     }
 
     /** "October 2026". */
