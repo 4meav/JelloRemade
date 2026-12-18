@@ -43,6 +43,11 @@ capture tell_t06_spot_j6
 ui6 key 40
 frames 40
 capture tell_t06_sent_j6
+open spotlight
+run 600
+tell open mine 20 iron then go home
+frames 30
+capture tell_open_with_j6
 tell fake Kaito
 tell nokey
 tell off

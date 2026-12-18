@@ -31,6 +31,7 @@ import java.util.function.Supplier;
 public final class TellJello {
     private static final Logger LOG = LoggerFactory.getLogger("Jello Tell");
     private static @Nullable TellJello instance;
+    private static volatile @Nullable Consumer<String> opener;
 
     /** What the Hub box shows before anything is typed. */
     public enum State {
@@ -122,6 +123,24 @@ public final class TellJello {
     /** Puts {@code tell} in place of the game's Tell Jello (the capture harness's canned model); null goes back. */
     public static void install(@Nullable TellJello tell) {
         instance = tell;
+    }
+
+    /**
+     * Opens the Jello AI Hub with {@code text} already typed in Tell Jello's box, the caret after it. Nothing is sent
+     * until the player presses Enter. When Tell Jello is off or not set up, the box shows what is missing and its
+     * button (Turn on…, Set up…) instead, and the words wait in it. For other screens' "Tell Jello: “…”" rows (Spotlight
+     * Go to, boards g7/g8). Client thread; does nothing before the client has started.
+     */
+    public static void openWith(String text) {
+        Consumer<String> open = opener;
+        if (open != null) {
+            open.accept(text.strip());
+        }
+    }
+
+    /** How {@link #openWith} opens the box: installed by Tell Jello's UI when the client starts. */
+    public static void setOpener(@Nullable Consumer<String> open) {
+        opener = open;
     }
 
     public TellSettings settings() {
