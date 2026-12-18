@@ -1,0 +1,55 @@
+# Jello AI waits for a stopped flight to land (b5-ai-engine with b5-elytra's CR-B5-ELYTRA-5): a flight 300 blocks east
+# with a walk queued behind it; ".ai queue next" mid-air skips the flight, the autopilot lands first, and the walk waits
+# (Planning, nothing pressed) until touchdown, then walks. Same world as b5-ai-fly.txt (seed 20261217).
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-fly-skip.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+sleep-real 10000
+cmd /spreadplayers 0 0 0 1 false @s
+sleep-real 4000
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s armor.chest with minecraft:elytra
+cmd /item replace entity @s hotbar.0 with minecraft:firework_rocket 64
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 1 flight then a queued walk
+ai engine fly ~300 ~ ~0
+ai engine walk ~12 ~ ~0 queue
+sleep-real 7000
+ai engine status
+log step 2 skip mid-air
+ai engine exec queue next
+sleep-real 500
+ai engine status
+frames 2
+capture skip_01_landing
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1000
+ai engine status
+sleep-real 1500
+ai engine status
+sleep-real 1500
+ai engine status
+sleep-real 2000
+ai engine status
+frames 2
+capture skip_02_down
+sleep-real 3000
+ai engine status
+sleep-real 20000
+ai engine status
+frames 2
+capture skip_03_walked
+log step end
+quit

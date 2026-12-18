@@ -219,14 +219,30 @@ public final class JelloAiEngine implements JelloAi {
                     }
                 }
                 case PLANNING, RUNNING, GUIDING -> {
-                    this.track();
-                    this.tickJob(player);
+                    if (waitsForLanding(ElytraFlight.get(), this.job instanceof FlyJob fly && fly.inTheAir())) {
+                        // A flight stopped in mid-air lands before it lets go: the autopilot still has the controls.
+                        this.lastFeet = Long.MIN_VALUE;
+                        this.setPhase(AiStatus.Phase.PLANNING);
+                    } else {
+                        this.track();
+                        this.tickJob(player);
+                    }
                 }
                 default -> {
                 }
             }
         }
         this.refresh(false);
+    }
+
+    /**
+     * The elytra autopilot is still in the air and the flight isn't the job's own. That happens after a skip, a new job
+     * replacing a flight, or a flight that failed in the air: a flight stopped in mid-air lands first. The job waits,
+     * driving nothing (not even the safety monitor's checks), and starts on touchdown, so two things never drive the
+     * controls at once.
+     */
+    static boolean waitsForLanding(ElytraFlight flight, boolean ownFlight) {
+        return !ownFlight && flight.flying();
     }
 
     /** Adds the blocks walked since last tick; keeps a point every {@value #TRAIL_EVERY} blocks (at most 300). */

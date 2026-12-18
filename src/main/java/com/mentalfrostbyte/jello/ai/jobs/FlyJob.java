@@ -118,6 +118,11 @@ final class FlyJob extends WalkJobs.TripJob {
         this.ai.executor().stop();
     }
 
+    /** Taken off: the flight in the air is this job's own. */
+    boolean inTheAir() {
+        return this.stage == Stage.FLY;
+    }
+
     /** True from take-off on: the autopilot flies and keeps the player safe. */
     @Override
     boolean ownSafety() {

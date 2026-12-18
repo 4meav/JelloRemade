@@ -22,6 +22,7 @@ import java.util.List;
  *   <li>{@code exec <line>}: a {@code .ai} line, as typed in chat</li>
  *   <li>{@code b <line>}: a {@code .b} line, through the pathing service's router</li>
  *   <li>{@code goto x y z}: the pathing service's goto (the Atlas and Waypoints path)</li>
+ *   <li>{@code fly x y z [high] [queue]} / {@code walk x y z [queue]}: a Fly or Go to job, started or queued</li>
  *   <li>{@code status}: Jello AI's and the pathing service's state, and the last job in history, to the log</li>
  * </ul>
  */
@@ -55,6 +56,15 @@ public final class AiEngineDev {
                 var result = rest.contains("queue") ? JelloAi.get().enqueue(spec) : JelloAi.get().start(spec);
                 LOGGER.info("fly {} high={} -> {} reason={} spot={}", pos, high, result.outcome(), result.reason(),
                         high ? ElytraFlight.get().takeOffSpot(pos, mc.level.dimension()) : null);
+            }
+            case "walk" -> {
+                // walk x y z [queue]: a Go to job, started or queued.
+                String[] c = rest.split("\\s+");
+                BlockPos feet = mc.player.blockPosition();
+                BlockPos pos = new BlockPos(coord(c[0], feet.getX()), coord(c[1], feet.getY()), coord(c[2], feet.getZ()));
+                var spec = new JobSpec.GoTo(pos, mc.level.dimension(), false, "dev walk", JobSpec.Precision.NEAR, 2, false, false);
+                var result = rest.contains("queue") ? JelloAi.get().enqueue(spec) : JelloAi.get().start(spec);
+                LOGGER.info("walk {} -> {} reason={}", pos, result.outcome(), result.reason());
             }
             case "status" -> status(mc);
             default -> throw new UnsupportedOperationException("ai engine " + a[0]);
