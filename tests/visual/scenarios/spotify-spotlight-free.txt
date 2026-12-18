@@ -1,0 +1,34 @@
+# The Spotlight's Spotify rows for a Premium and then a Free (view-only) account, demo account. Free keeps only the
+# search rows: Spotify lets only Premium control playback.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/spotify-spotlight-free.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+run 4000
+spotify demo
+sleep-real 1500
+run 1500
+open spotlight
+run 1500
+spotlight query spotify
+run 800
+frames 3
+capture spotlight-premium
+open none
+frames 5
+spotify premium off
+run 300
+open spotlight
+run 1500
+spotlight query spotify
+run 800
+frames 3
+capture spotlight-free
+spotlight query spotify night drive
+run 800
+frames 3
+capture spotlight-free-typed
+open none
+frames 5
+log spotify-spotlight-free: done
+quit
