@@ -272,7 +272,7 @@ public final class AiGoToScreen extends AiScreen {
         boolean typing = GoToSources.FIELD.equals(this.ui.input.focus());
         int key = event.key();
         if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
-            this.go(this.queue != event.hasShiftDown());
+            this.go(this.queue != (event.hasShiftDown() && !JelloAi.get().legit())); // Jello Legit has no queue
             return true;
         }
 
@@ -369,10 +369,14 @@ public final class AiGoToScreen extends AiScreen {
         this.map.controls(ui, "map_controls", x + W - 20.0F, y + 20.0F);
         GoToSources.panel(this, ui, this.ox + PX, this.oy + PY);
         this.trip(ui, ai, route, tripX, tripY, tripH);
+        // only the keys that work: a flight can't be queued or previewed yet, and Jello Legit has no queue
+        boolean fly = this.source == Source.FLY;
+        boolean queues = !fly && !JelloAi.get().legit();
         AiKit.footerKeys(ui, x + 4.0F, y + H + 22.0F,
-                "Enter", AiWords.t("ai.goto.key_go", "Go"),
-                "Shift Enter", AiWords.t("ai.goto.key_queue", "Add to queue"),
-                "P", AiWords.t("ai.goto.key_preview", "Preview in world"),
+                "Enter", fly ? AiWords.t("ai.goto.fly_there", "Fly there")
+                        : JelloAi.get().legit() ? AiWords.t("ai.goto.guide", "Guide me") : AiWords.t("ai.goto.key_go", "Go"),
+                queues ? "Shift Enter" : "", queues ? AiWords.t("ai.goto.key_queue", "Add to queue") : "",
+                fly ? "" : "P", fly ? "" : AiWords.t("ai.goto.key_preview", "Preview in world"),
                 "Tab", AiWords.t("ai.goto.key_source", "Next source"),
                 "H", AiWords.t("ai.goto.key_h", "In game: go to what you look at"),
                 "Esc", AiWords.t("ai.goto.key_back", "Back"));
