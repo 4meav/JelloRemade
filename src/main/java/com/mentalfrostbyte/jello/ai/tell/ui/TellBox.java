@@ -9,6 +9,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.hub.AiHubScreen;
 import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
@@ -36,6 +37,8 @@ public final class TellBox implements AiHooks.HubBox {
     private @Nullable Ui6Context lastUi;
     private boolean focusNext;
     private String lastSent = "";
+    private @Nullable TellPlan lastPlan;
+    private long frame;
     float boxX;
     float boxY;
     float boxW;
@@ -53,6 +56,7 @@ public final class TellBox implements AiHooks.HubBox {
     @Override
     public void draw(Ui6Context ui, float x, float y, float w, float h) {
         this.lastUi = ui;
+        this.frame++;
         this.boxX = x;
         this.boxY = y;
         this.boxW = w;
@@ -65,18 +69,43 @@ public final class TellBox implements AiHooks.HubBox {
 
         TellLines.Line state = TellLines.state(tell);
         if (state != null) {
-            ui.input.widget(this.fieldId, x, y, w, h, false); // nothing to type into
-            TellIcons.draw(c, state.icon(), x + 22.0F, y + (h - 22.0F) * 0.5F, 22.0F, TellIcons.ink(state.tone(), true));
-            float titleW = AiKit.textFit(ui, AiLook.ui(), state.title(), x + 60.0F, y + h * 0.5F - 12.0F, 20.0F, AiLook.ink(), w - 260.0F);
-            if (!state.detail().isEmpty()) {
-                AiKit.textFit(ui, AiLook.ui(), "· " + state.detail(), x + 60.0F + titleW + 10.0F, y + h * 0.5F - 9.0F, 15.0F,
-                        AiLook.muted(), w - 120.0F - titleW - 70.0F);
-            }
+            this.stateLine(ui, state, x, y, w, h);
         } else {
             this.field(ui, tell, x, y, w, h);
         }
 
         this.sheet.attach(ui);
+    }
+
+    /** Off, without a key, at the cap, outside a world: what is wrong, and the button that fixes it ("Turn on…"). */
+    private void stateLine(Ui6Context ui, TellLines.Line state, float x, float y, float w, float h) {
+        Ui6Canvas c = ui.canvas();
+        ui.input.widget(this.fieldId, x, y, w, h, false); // nothing to type into
+        float right = x + w - 18.0F;
+        if (TellCapMenu.showing(this.frame)) {
+            float keyW = AiKit.keycapWidth(ui, "Esc");
+            AiKit.keycap(ui, "Esc", right - keyW, y + (h - 26.0F) * 0.5F);
+            right -= keyW + 10.0F;
+        }
+        if (state.action() != TellLines.Action.NONE) {
+            String label = state.action().label();
+            float bw = AiKit.buttonWidth(ui, AiKit.Btn.SEC, label, null, true);
+            right -= bw;
+            if (AiKit.button(ui, AiKit.part(this, "action"), right, y + (h - AiKit.buttonHeight(true)) * 0.5F, AiKit.Btn.SEC, label, null,
+                    true, true)) {
+                TellUi.act(state.action());
+            }
+            right -= 16.0F;
+        }
+
+        TellIcons.draw(c, state.icon(), x + 22.0F, y + (h - 24.0F) * 0.5F, 24.0F, TellIcons.ink(state.tone(), true));
+        float titleW = AiKit.textFit(ui, AiLook.ui(), state.title(), x + 60.0F, y + h * 0.5F - 11.5F, 19.0F, AiLook.ink(), right - x - 60.0F);
+        // The detail only when it fits whole ("No models installed · Run “ollama pull llama3.1” …"); cut short it says little.
+        String detail = "· " + state.detail();
+        float room = right - x - 70.0F - titleW;
+        if (!state.detail().isEmpty() && ui.textWidth(AiLook.ui(), detail, 15.0F) <= room) {
+            AiKit.text(ui, AiLook.ui(), detail, x + 60.0F + titleW + 10.0F, y + h * 0.5F - 9.0F, 15.0F, AiLook.muted());
+        }
     }
 
     private void field(Ui6Context ui, TellJello tell, float x, float y, float w, float h) {
@@ -130,6 +159,7 @@ public final class TellBox implements AiHooks.HubBox {
                 this.sheet.showLine(TellLines.failure(answer.failure()));
             } else if (answer.plan() != null) {
                 TellPlan plan = answer.plan();
+                this.lastPlan = plan;
                 if (plan.cards().isEmpty()) {
                     this.sheet.showLine(TellLines.notUnderstood(plan));
                 } else {
@@ -188,6 +218,25 @@ public final class TellBox implements AiHooks.HubBox {
     public String @Nullable [] footerKey() {
         // Only while the box takes words: off or without a key, Tab does nothing here.
         return TellLines.state(TellJello.get()) == null ? new String[]{"Tab", JelloText.t("ai.tell.key", "Tell Jello")} : null;
+    }
+
+    /** Closes the cards or the line (another sheet is about to take the Hub's dialog). */
+    void clearSheet() {
+        this.sheet.clear();
+    }
+
+    /** The last plan this session, for Settings' "Last: … tokens". */
+    @Nullable TellPlan lastPlan() {
+        return this.lastPlan;
+    }
+
+    /** Counts the box's frames (the cap menu uses it to tell whether it is up). */
+    long frame() {
+        return this.frame;
+    }
+
+    static boolean onHub(AiScreen screen) {
+        return screen instanceof AiHubScreen;
     }
 
     /** The Jello AI screen showing now, or null. */

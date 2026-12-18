@@ -89,8 +89,14 @@ public final class TellLines {
         return switch (tell.state()) {
             case OFF -> failure(TellFailure.off());
             case NO_KEY -> failure(TellFailure.noKey());
-            case NOT_SET_UP -> failure(TellFailure.noModel());
-            case CAP_REACHED -> failure(TellFailure.capReached(TellJello.capText(tell.settings().spendCap())));
+            // Ollama picks the first installed model at Refresh, so none picked means none was found there.
+            case NOT_SET_UP -> failure(tell.provider() == TellProvider.OLLAMA && tell.ollamaModels().isEmpty()
+                    ? TellFailure.noOllamaModels() : TellFailure.noModel());
+            case CAP_REACHED -> {
+                // In the box nothing was sent yet, so no "Nothing was sent…": the title and Raise cap… say it (board t05e).
+                Line cap = failure(TellFailure.capReached(TellJello.capText(tell.settings().spendCap())));
+                yield new Line(cap.icon(), cap.tone(), cap.title(), "", cap.action());
+            }
             case NOT_AVAILABLE -> failure(TellFailure.notAvailable(tell.unavailableReason() != null ? tell.unavailableReason()
                     : JelloText.t("ai.engine.notRunning", "Jello AI is not running")));
             case READY, SENDING -> null;
@@ -150,6 +156,17 @@ public final class TellLines {
         return String.join(" · ", plan.modelName(),
                 JelloText.t("ai.tell.cost.in", "{0} in", count(usage.allInput())),
                 JelloText.t("ai.tell.cost.out", "{0} out", count(usage.outputTokens())), cost);
+    }
+
+    /** Settings' "Last: 2,431 tokens in, 212 out (2,219 read from cache) · Haiku 5.5". */
+    public static String lastRequest(TellPlan plan) {
+        ModelReply.Usage usage = plan.usage();
+        String text = JelloText.t("ai.tell.session.last", "Last: {0} tokens in, {1} out", count(usage.allInput()),
+                count(usage.outputTokens()));
+        if (usage.cacheReadTokens() > 0) {
+            text += " " + JelloText.t("ai.tell.session.cached", "({0} read from cache)", count(usage.cacheReadTokens()));
+        }
+        return text + " · " + plan.modelName();
     }
 
     /** The chip on a card. */

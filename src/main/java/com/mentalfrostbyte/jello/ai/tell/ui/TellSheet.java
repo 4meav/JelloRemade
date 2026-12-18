@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.ai.tell.TellCard;
 import com.mentalfrostbyte.jello.ai.tell.TellJello;
 import com.mentalfrostbyte.jello.ai.tell.TellLines;
 import com.mentalfrostbyte.jello.ai.tell.TellPlan;
+import com.mentalfrostbyte.jello.ai.tell.TellProvider;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
@@ -117,15 +118,15 @@ final class TellSheet implements AiScreen.AiDialog {
         c.shadow(x, y, w, LINE_H, AiLook.rTile(), AiLook.menuShadow());
         c.roundRect(x, y, w, LINE_H, AiLook.rTile(), AiLook.card());
         TellIcons.draw(c, line.icon(), x + 22.0F, y + 18.0F, 22.0F, TellIcons.ink(line.tone(), true));
-        boolean again = line.action() == TellLines.Action.TRY_AGAIN;
+        boolean button = line.action() != TellLines.Action.NONE;
         String label = line.action().label();
-        float buttonW = again ? AiKit.buttonWidth(ui, AiKit.Btn.GHOST, label, null, true) : 0.0F;
+        float buttonW = button ? AiKit.buttonWidth(ui, AiKit.Btn.GHOST, label, null, true) : 0.0F;
         float textW = w - 76.0F - buttonW - 24.0F;
         AiKit.textFit(ui, AiLook.ui(), line.title(), x + 58.0F, y + 10.0F, 16.0F, TellIcons.ink(line.tone(), false), textW);
         AiKit.textFit(ui, AiLook.ui(), line.detail(), x + 58.0F, y + 32.0F, 13.0F, AiLook.muted(), textW);
-        if (again && AiKit.button(ui, AiKit.part(this, "again"), x + w - 18.0F - buttonW, y + (LINE_H - 32.0F) * 0.5F,
+        if (button && AiKit.button(ui, AiKit.part(this, "action"), x + w - 18.0F - buttonW, y + (LINE_H - 32.0F) * 0.5F,
                 AiKit.Btn.GHOST, label, null, true, true)) {
-            this.box.again();
+            TellUi.act(line.action());
         }
     }
 
@@ -163,7 +164,22 @@ final class TellSheet implements AiScreen.AiDialog {
             chipX += 1.0F;
         }
 
-        if (chipX > sx + PAD) {
+        // An OpenAI-compatible service without prices: say so where the cost would be (board t05e's "Cost unknown").
+        boolean unpriced = plan.provider() == TellProvider.OPENAI && !plan.cost().known();
+        if (unpriced) {
+            String hint = JelloText.t("ai.tell.cost.addPrices", "Cost unknown: add {0}’s prices in Settings to count it toward the cap ›",
+                    TellJello.get().serviceName());
+            float hx = sx + sw - PAD - ui.textWidth(AiLook.ui(), hint, 13.0F);
+            AiIcon.WARN.draw(c, hx - 22.0F, sy + 60.0F, 16.0F, AiLook.muted());
+            if (TellUi.link(ui, AiKit.part(this, "prices"), hint, hx, sy + 61.0F, 13.0F)) {
+                this.clear();
+                host.closeDialog();
+                TellSettingsPage.open();
+                return;
+            }
+        }
+
+        if (chipX > sx + PAD || unpriced) {
             top += 30.0F;
         }
 

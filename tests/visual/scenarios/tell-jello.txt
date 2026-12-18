@@ -1,4 +1,4 @@
-# Tell Jello (beta 5, boards t01 to t03 and t06) on the dev harness's fake engine and Tell Jello's canned model
+# Tell Jello (beta 5, boards t01 to t03, t04b, t05b to t05e and t06) on the dev harness's fake engine and Tell Jello's canned model
 # (TellDevModel: no network, no real key), Jello 6 then Jello 5 style.
 # Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/tell-jello.txt 1920 1080 2 <out>
 mode jello
@@ -43,6 +43,61 @@ capture tell_t06_spot_j6
 ui6 key 40
 frames 40
 capture tell_t06_sent_j6
+tell fake Kaito
+tell nokey
+tell off
+ai open hub
+frames 20
+tell firstuse paste
+frames 40
+capture tell_t04b_first_use_j6
+tell fake Kaito
+tell send mine 20 iron then go home
+tell clear
+tell send mine 20 iron then go home
+tell clear
+tell settings
+frames 20
+tell check
+frames 30
+capture tell_t05b_settings_anthropic_j6
+tell provider openai
+run 600
+tell check
+frames 30
+capture tell_t05c_settings_openai_j6
+tell provider ollama
+run 600
+frames 10
+capture tell_t05d_settings_ollama_j6
+tell fake Kaito
+ai open hub
+frames 10
+tell send spend it all on iron
+tell clear
+tell send mine 20 iron then go home
+frames 30
+capture tell_t05e_cap_line_j6
+tell capmenu
+frames 30
+capture tell_t05e_cap_j6
+tell fake Kaito
+ai open hub
+tell provider ollama
+tell ollama down
+frames 30
+capture tell_t05e_no_models_j6
+tell ollama up
+tell refresh
+tell ollama down
+tell send mine 20 iron then go home
+frames 30
+capture tell_t05e_ollama_off_j6
+tell provider openai
+tell noprices
+tell send mine 20 iron then go home
+frames 40
+capture tell_t05e_cost_unknown_j6
 ui6 style 5
 ai fake idle
 tell off
@@ -77,4 +132,59 @@ capture tell_t06_spot_j5
 ui6 key 40
 frames 40
 capture tell_t06_sent_j5
+tell fake Kaito
+tell nokey
+tell off
+ai open hub
+frames 20
+tell firstuse paste
+frames 40
+capture tell_t04b_first_use_j5
+tell fake Kaito
+tell send mine 20 iron then go home
+tell clear
+tell send mine 20 iron then go home
+tell clear
+tell settings
+frames 20
+tell check
+frames 30
+capture tell_t05b_settings_anthropic_j5
+tell provider openai
+run 600
+tell check
+frames 30
+capture tell_t05c_settings_openai_j5
+tell provider ollama
+run 600
+frames 10
+capture tell_t05d_settings_ollama_j5
+tell fake Kaito
+ai open hub
+frames 10
+tell send spend it all on iron
+tell clear
+tell send mine 20 iron then go home
+frames 30
+capture tell_t05e_cap_line_j5
+tell capmenu
+frames 30
+capture tell_t05e_cap_j5
+tell fake Kaito
+ai open hub
+tell provider ollama
+tell ollama down
+frames 30
+capture tell_t05e_no_models_j5
+tell ollama up
+tell refresh
+tell ollama down
+tell send mine 20 iron then go home
+frames 30
+capture tell_t05e_ollama_off_j5
+tell provider openai
+tell noprices
+tell send mine 20 iron then go home
+frames 40
+capture tell_t05e_cost_unknown_j5
 quit

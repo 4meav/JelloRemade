@@ -2,11 +2,15 @@ package com.mentalfrostbyte.jello.ai.tell.ui;
 
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.tell.GameTellWorld;
+import com.mentalfrostbyte.jello.ai.tell.OllamaModel;
 import com.mentalfrostbyte.jello.ai.tell.TellDevModel;
 import com.mentalfrostbyte.jello.ai.tell.TellJello;
 import com.mentalfrostbyte.jello.ai.tell.TellKey;
+import com.mentalfrostbyte.jello.ai.tell.TellModel;
+import com.mentalfrostbyte.jello.ai.tell.TellProvider;
 import com.mentalfrostbyte.jello.ai.tell.TellSettings;
 import com.mentalfrostbyte.jello.ai.tell.TellWorld;
+import com.mentalfrostbyte.jello.ai.tell.Transport;
 import com.mentalfrostbyte.jello.util.vault.MemoryVault;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -15,8 +19,14 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Tell Jello's capture harness, driven by the capture runner's {@code tell} command. Nothing here reaches a provider or
@@ -28,11 +38,23 @@ import java.util.List;
  *   <li>{@code tell text <words>}: the words in the box with the caret after them (board t01).</li>
  *   <li>{@code tell send <words>}: the words sent as if Enter was pressed (boards t02 and t03).</li>
  *   <li>{@code tell real}: back to the game's own Tell Jello.</li>
+ *   <li>{@code tell nokey}: the Anthropic key taken out again.</li>
+ *   <li>{@code tell provider anthropic|openai|ollama}: that provider, filled in as boards t05b–d show it.</li>
+ *   <li>{@code tell noprices}: the OpenAI-compatible service's prices taken out (cost unknown).</li>
+ *   <li>{@code tell ollama up|down}: whether the made-up Ollama answers; {@code tell refresh} asks it for models.</li>
+ *   <li>{@code tell firstuse [paste]}: the first-use sheet, optionally with the made-up key pasted (board t04b).</li>
+ *   <li>{@code tell settings}: Settings › Tell Jello; {@code tell check} checks the key there (boards t05b–d).</li>
+ *   <li>{@code tell capmenu}: Raise cap…'s menu; {@code tell clear}: the cards or the line closed (board t05e).</li>
  * </ul>
  */
 public final class TellDev {
     /** A made-up key in the right shape, so the box counts as set up. It reaches no provider. */
     private static final String DEV_KEY = "sk-ant-dev-" + "0".repeat(40);
+    /** The same for the OpenAI-compatible service. */
+    private static final String DEV_OPENAI_KEY = "sk-or-dev-" + "0".repeat(24);
+    /** The made-up Ollama's models (board t05d). */
+    private static final String TAGS = "{\"models\":[{\"name\":\"llama3.1:8b\"},{\"name\":\"qwen3:8b\"},{\"name\":\"mistral-nemo:12b\"}]}";
+    private static boolean ollamaUp = true;
 
     private TellDev() {
     }
@@ -47,6 +69,22 @@ public final class TellDev {
             case "text" -> TellBox.get().type(rest);
             case "send" -> TellBox.get().send(rest);
             case "real" -> TellJello.install(null);
+            case "nokey" -> TellJello.get().removeKey(TellProvider.ANTHROPIC);
+            case "provider" -> provider(rest.trim());
+            case "noprices" -> TellJello.get().settings().setOpenaiPrices(null, null);
+            case "ollama" -> ollamaUp = !"down".equals(rest.trim());
+            case "refresh" -> TellJello.get().refreshOllamaModels(list -> {
+            });
+            case "firstuse" -> {
+                TellFirstUse.open();
+                if ("paste".equals(rest.trim())) {
+                    TellFirstUse.pasteForCapture(DEV_KEY);
+                }
+            }
+            case "settings" -> TellSettingsPage.open();
+            case "check" -> TellSettingsPage.get().checkKey();
+            case "capmenu" -> TellCapMenu.open();
+            case "clear" -> TellBox.get().clearSheet();
             default -> {
             }
         }
@@ -57,9 +95,49 @@ public final class TellDev {
         settings.setEnabled(true);
         MemoryVault vault = new MemoryVault();
         vault.write(TellKey.TARGET, DEV_KEY);
-        TellJello tell = new TellJello(settings, vault, new TellDevModel(), new DevWorld(new GameTellWorld(), players),
+        Map<TellProvider, TellModel> models = new EnumMap<>(TellProvider.class);
+        models.put(TellProvider.ANTHROPIC, new TellDevModel());
+        models.put(TellProvider.OPENAI, new TellDevModel(TellProvider.OPENAI, "openrouter.ai"));
+        models.put(TellProvider.OLLAMA, new OllamaModel(new DevOllama(), settings::ollamaBase, millis -> {
+        }));
+        ollamaUp = true;
+        TellJello tell = new TellJello(settings, vault, models, new DevWorld(new GameTellWorld(), players),
                 JelloAi::get, Runnable::run, Minecraft.getInstance()::execute);
         TellJello.install(tell);
+    }
+
+    private static void provider(String name) {
+        TellJello tell = TellJello.get();
+        TellSettings settings = tell.settings();
+        switch (name) {
+            case "openai" -> {
+                settings.setProvider(TellProvider.OPENAI);
+                settings.setOpenaiBase("https://openrouter.ai/api/v1");
+                settings.setOpenaiModel("meta-llama/llama-3.3-70b-instruct");
+                settings.setOpenaiPrices(0.12, 0.30);
+                tell.setKey(TellProvider.OPENAI, DEV_OPENAI_KEY);
+            }
+            case "ollama" -> {
+                settings.setProvider(TellProvider.OLLAMA);
+                settings.setOllamaModel("");
+            }
+            default -> settings.setProvider(TellProvider.ANTHROPIC);
+        }
+    }
+
+    /** A made-up Ollama on this computer: lists three models, or isn't running. Nothing goes over the network. */
+    private static final class DevOllama implements Transport {
+        @Override
+        public Response send(String method, URI uri, Map<String, String> headers, @Nullable String body, Duration timeout)
+                throws IOException {
+            if (!ollamaUp) {
+                throw new ConnectException("not running");
+            }
+            if (uri.getPath().endsWith("/api/tags")) {
+                return new Response(200, Map.of(), TAGS);
+            }
+            return new Response(503, Map.of(), "{}");
+        }
     }
 
     /** The game's world, with a few more players online (the capture world has nobody else in it). */
