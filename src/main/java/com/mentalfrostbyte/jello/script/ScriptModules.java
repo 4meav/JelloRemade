@@ -108,15 +108,28 @@ public interface ScriptModules {
      * {@code if} block. {@code text} is plain English ("Your health changes", "Health is below 6 and no menu is open").
      * {@code values} are the values inside {@code text} that the card shows as chips, in order: numbers, items, keys,
      * module names, text a condition looks for, and settings' values. Messages a script shows or sends are not values.
+     * {@code conditions}, for an IF row, is where each condition that must hold sits in {@code text}, in order: the row
+     * joins them with "and" in the player's language. Split a row on these, never on its words. The first starts at 0
+     * (with any "Otherwise, if" before it), the last ends at the end; one condition is one span. Empty for other rows.
      */
-    record Block(Kind kind, String text, int line, int depth, List<Value> values) {
+    record Block(Kind kind, String text, int line, int depth, List<Value> values, List<Span> conditions) {
         public Block {
             values = List.copyOf(values);
+            conditions = List.copyOf(conditions);
+        }
+
+        /** A row with no conditions. */
+        public Block(Kind kind, String text, int line, int depth, List<Value> values) {
+            this(kind, text, line, depth, values, List.of());
         }
 
         /** A row with no values (a stand-in facade's rows, in tests). */
         public Block(Kind kind, String text, int line, int depth) {
-            this(kind, text, line, depth, List.of());
+            this(kind, text, line, depth, List.of(), List.of());
+        }
+
+        /** Where a condition sits in {@link Block#text()}: {@code text.substring(start, end)}, end exclusive. */
+        public record Span(int start, int end) {
         }
 
         /**

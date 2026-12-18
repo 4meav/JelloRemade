@@ -21,6 +21,9 @@ final class ScriptWords {
     private static final char START = 0xE000;
     private static final char SEP = 0xE001;
     private static final char END = 0xE002;
+    // Around the "and" that joins an IF row's conditions ({@link #joint}): where one condition ends and the next starts.
+    private static final char CUT = 0xE003;
+    private static final char CUT_END = 0xE004;
 
     private final Map<String, ScriptChecker.SettingInfo> settings;
     private final boolean marking;
@@ -38,7 +41,7 @@ final class ScriptWords {
         for (ScriptChecker.SettingInfo s : settings.values()) {
             // "Health below 6 · 3 hearts": the chip is the value, the hearts stay words.
             String shown = s.view().shown();
-            String value = ScriptValues.text(s.initial());
+            String value = ScriptValues.display(s.initial());
             String chip = shown.startsWith(value) ? words.mark(value, s.view().id()) + shown.substring(value.length())
                     : words.mark(shown, s.view().id());
             words.rows.add(row(Block.Kind.SETTING, s.view().label() + " " + chip, s.view().line(), 0));
@@ -75,15 +78,21 @@ final class ScriptWords {
         return START + (setting == null ? "" : setting) + SEP + text + END;
     }
 
-    /** A row from marked text: the marks out, the values with where they are. */
+    /** A row from marked text: the marks out, the values and an IF row's conditions with where they are. */
     private static Block row(Block.Kind kind, String marked, int line, int depth) {
         StringBuilder out = new StringBuilder(marked.length());
         List<Block.Value> values = new ArrayList<>();
+        List<Block.Span> conditions = new ArrayList<>();
+        int condition = 0;
         int start = -1;
         String setting = null;
         for (int i = 0; i < marked.length(); i++) {
             char c = marked.charAt(i);
-            if (c == START) {
+            if (c == CUT) {
+                conditions.add(new Block.Span(condition, out.length()));
+            } else if (c == CUT_END) {
+                condition = out.length();
+            } else if (c == START) {
                 int sep = marked.indexOf(SEP, i + 1);
                 if (sep < 0) {
                     continue;
@@ -104,13 +113,42 @@ final class ScriptWords {
                 out.append(c);
             }
         }
-        return new Block(kind, out.toString(), line, depth, values);
+        if (kind == Block.Kind.IF) {
+            conditions.add(new Block.Span(condition, out.length()));
+        } else {
+            conditions.clear();
+        }
+        return new Block(kind, out.toString(), line, depth, values, conditions);
+    }
+
+    /** What has to be true for {@code e} (false, when {@code negate}), each part that must hold on its own: in words, joined. */
+    private String conditions(Expr e, boolean negate) {
+        return String.join(this.joint(), this.conjuncts(e, negate));
+    }
+
+    /** The parts of {@code e} that must all hold: "a and b" (or "not (a or b)") is two; "a or b" is one. */
+    private List<String> conjuncts(Expr e, boolean negate) {
+        List<String> out = new ArrayList<>();
+        if (e instanceof ScriptAst.Binary b && (b.op().equals("and") || b.op().equals("or")) && b.op().equals("and") != negate) {
+            out.addAll(this.conjuncts(b.left(), negate));
+            out.addAll(this.conjuncts(b.right(), negate));
+        } else if (e instanceof ScriptAst.Unary u && u.op().equals("not")) {
+            out.addAll(this.conjuncts(u.operand(), !negate));
+        } else {
+            out.add(this.condition(e, negate));
+        }
+        return out;
+    }
+
+    /** The "and" between an IF row's conditions, marked so {@link #row} knows where each one is. */
+    private String joint() {
+        return this.marking ? CUT + and() + CUT_END : and();
     }
 
     /** A text literal's value, without the characters {@link #mark} uses. */
     private static String lit(ScriptAst.Text t) {
         String v = t.value();
-        for (char c = START; c <= END; c++) {
+        for (char c = START; c <= CUT_END; c++) {
             v = v.replace(String.valueOf(c), "");
         }
         return v;
@@ -154,7 +192,7 @@ final class ScriptWords {
     private static String plainArg(Expr e) {
         return switch (e) {
             case ScriptAst.Text t -> lit(t);
-            case ScriptAst.Num n -> ScriptValues.show(n.value());
+            case ScriptAst.Num n -> ScriptValues.display(n.value());
             default -> "";
         };
     }
@@ -168,7 +206,7 @@ final class ScriptWords {
         int firstLine = -1;
         while (i < body.size() && (body.get(i) instanceof ScriptAst.Guard || body.get(i) instanceof ScriptAst.Let)) {
             if (body.get(i) instanceof ScriptAst.Guard g) {
-                leading.add(this.condition(g.condition(), true));
+                leading.addAll(this.conjuncts(g.condition(), true));
                 if (firstLine < 0) {
                     firstLine = g.pos().line();
                 }
@@ -176,13 +214,13 @@ final class ScriptWords {
             i++;
         }
         if (!leading.isEmpty()) {
-            this.rows.add(row(Block.Kind.IF, ScriptValues.capitalise(String.join(and(), leading)), firstLine, depth));
+            this.rows.add(row(Block.Kind.IF, ScriptValues.capitalise(String.join(this.joint(), leading)), firstLine, depth));
         }
         for (; i < body.size(); i++) {
             Stmt s = body.get(i);
             switch (s) {
                 case ScriptAst.Guard g -> this.rows.add(row(Block.Kind.IF,
-                        JelloText.t("script.if.onlyIf", "Then only if {0}", this.condition(g.condition(), true)), g.pos().line(), depth));
+                        JelloText.t("script.if.onlyIf", "Then only if {0}", this.conditions(g.condition(), true)), g.pos().line(), depth));
                 case ScriptAst.Let let -> {
                 }
                 case ScriptAst.Stop stop -> this.rows.add(row(Block.Kind.DO, JelloText.t("script.do.stop", "Stop"), stop.pos().line(), depth));
@@ -190,7 +228,7 @@ final class ScriptWords {
                 case ScriptAst.If f -> {
                     for (int b = 0; b < f.branches().size(); b++) {
                         ScriptAst.Branch branch = f.branches().get(b);
-                        String c = this.condition(branch.condition(), false);
+                        String c = this.conditions(branch.condition(), false);
                         this.rows.add(row(Block.Kind.IF, b == 0 ? ScriptValues.capitalise(c)
                                 : JelloText.t("script.if.otherwiseIf", "Otherwise, if {0}", c), branch.pos().line(), depth));
                         this.body(branch.body(), depth + 1);
@@ -332,10 +370,10 @@ final class ScriptWords {
     /** What a reading is compared against: numbers as they are, a setting as its value now. */
     private String value(Expr e) {
         return switch (e) {
-            case ScriptAst.Num n -> this.mark(ScriptValues.show(n.value()), null);
-            case ScriptAst.Text t -> "“" + this.mark(lit(t), null) + "”";
+            case ScriptAst.Num n -> this.mark(ScriptValues.display(n.value()), null);
+            case ScriptAst.Text t -> ScriptText.quoted(this.mark(lit(t), null));
             case ScriptAst.Bool b -> this.mark(b.value() ? "true" : "false", null);
-            case ScriptAst.Name n when this.settings.containsKey(n.name()) -> this.mark(ScriptValues.text(this.settings.get(n.name()).initial()), n.name());
+            case ScriptAst.Name n when this.settings.containsKey(n.name()) -> this.mark(ScriptValues.display(this.settings.get(n.name()).initial()), n.name());
             default -> this.noun(e);
         };
     }
@@ -394,8 +432,12 @@ final class ScriptWords {
             return this.source(c);
         }
         return switch (c.name()) {
-            case "inventory.eat" -> JelloText.t("script.do.eat", "Eat {0} from your hotbar or inventory", this.itemWithArticle(a.get(0)));
-            case "inventory.use" -> JelloText.t("script.do.use", "Use {0} from your hotbar or inventory", this.itemWithArticle(a.get(0)));
+            case "inventory.eat" -> ScriptValues.an(this.item(a.get(0)))
+                    ? JelloText.t("script.do.eatAn", "Eat an {0} from your hotbar or inventory", this.itemChip(a.get(0)))
+                    : JelloText.t("script.do.eat", "Eat a {0} from your hotbar or inventory", this.itemChip(a.get(0)));
+            case "inventory.use" -> ScriptValues.an(this.item(a.get(0)))
+                    ? JelloText.t("script.do.useAn", "Use an {0} from your hotbar or inventory", this.itemChip(a.get(0)))
+                    : JelloText.t("script.do.use", "Use a {0} from your hotbar or inventory", this.itemChip(a.get(0)));
             case "hotbar.select" -> JelloText.t("script.do.select", "Select hotbar slot {0}", this.value(a.get(0)));
             case "chat.local" -> JelloText.t("script.do.chatLocal", "Show “{0}” in your chat, just for you", this.text(a.get(0)));
             case "toast" -> JelloText.t("script.do.toast", "Show a notification: “{0}”", this.text(a.get(0)));
@@ -410,11 +452,9 @@ final class ScriptWords {
         };
     }
 
-    /** "a golden apple", the name a value when the script names the item. */
-    private String itemWithArticle(Expr e) {
-        String name = this.item(e);
-        String full = ScriptValues.withArticle(name);
-        return e instanceof ScriptAst.Text ? full.substring(0, full.length() - name.length()) + this.mark(name, null) : full;
+    /** The item's name ("golden apple"), a value when the script names the item. */
+    private String itemChip(Expr e) {
+        return e instanceof ScriptAst.Text ? this.mark(this.item(e), null) : this.item(e);
     }
 
     /** A text argument that is a value (a module's name, what a message must contain): marked when written in the script. */
@@ -444,7 +484,7 @@ final class ScriptWords {
     private String source(Expr e) {
         return switch (e) {
             case ScriptAst.Num n -> ScriptValues.show(n.value());
-            case ScriptAst.Text t -> "“" + lit(t) + "”";
+            case ScriptAst.Text t -> ScriptText.quoted(lit(t));
             case ScriptAst.Bool b -> b.value() ? "true" : "false";
             case ScriptAst.Name n -> n.name();
             case ScriptAst.Call c -> {
@@ -546,39 +586,41 @@ final class ScriptWords {
     }
 
     /** "Health below" for a setting the module compares health with; null when there is no plain way to say it. */
-    static @Nullable String derivedLabel(Use use) {
+    static @Nullable String derivedLabel(Use use, boolean english) {
+        // In English too (english): configs from before settings were kept by id have the English label. The English
+        // stays written next to each t() so en.json keeps its keys.
         String noun = switch (use.read()) {
-            case "player.health" -> JelloText.t("script.label.health", "Health");
-            case "player.hunger" -> JelloText.t("script.label.hunger", "Hunger");
-            case "player.armor" -> JelloText.t("script.label.armor", "Armour");
-            case "server.ping" -> JelloText.t("script.label.ping", "Ping");
-            case "world.time" -> JelloText.t("script.label.time", "Time");
-            case "player.y" -> JelloText.t("script.label.height", "Height");
-            case "event.amount" -> JelloText.t("script.label.damage", "Damage");
-            case "event.distance" -> JelloText.t("script.label.distance", "Distance");
-            case "inventory.count" -> JelloText.t("script.label.count", "Count");
-            case "players.nearby" -> JelloText.t("script.label.players", "Players");
+            case "player.health" -> english ? "Health" : JelloText.t("script.label.health", "Health");
+            case "player.hunger" -> english ? "Hunger" : JelloText.t("script.label.hunger", "Hunger");
+            case "player.armor" -> english ? "Armour" : JelloText.t("script.label.armor", "Armour");
+            case "server.ping" -> english ? "Ping" : JelloText.t("script.label.ping", "Ping");
+            case "world.time" -> english ? "Time" : JelloText.t("script.label.time", "Time");
+            case "player.y" -> english ? "Height" : JelloText.t("script.label.height", "Height");
+            case "event.amount" -> english ? "Damage" : JelloText.t("script.label.damage", "Damage");
+            case "event.distance" -> english ? "Distance" : JelloText.t("script.label.distance", "Distance");
+            case "inventory.count" -> english ? "Count" : JelloText.t("script.label.count", "Count");
+            case "players.nearby" -> english ? "Players" : JelloText.t("script.label.players", "Players");
             default -> null;
         };
         if (noun == null) {
             return null;
         }
         return switch (use.op()) {
-            case "<" -> JelloText.t("script.label.below", "{0} below", noun);
-            case "<=" -> JelloText.t("script.label.atMost", "{0} at most", noun);
-            case ">" -> JelloText.t("script.label.above", "{0} above", noun);
-            case ">=" -> JelloText.t("script.label.atLeast", "{0} at least", noun);
+            case "<" -> english ? JelloText.format("{0} below", noun) : JelloText.t("script.label.below", "{0} below", noun);
+            case "<=" -> english ? JelloText.format("{0} at most", noun) : JelloText.t("script.label.atMost", "{0} at most", noun);
+            case ">" -> english ? JelloText.format("{0} above", noun) : JelloText.t("script.label.above", "{0} above", noun);
+            case ">=" -> english ? JelloText.format("{0} at least", noun) : JelloText.t("script.label.atLeast", "{0} at least", noun);
             default -> noun;
         };
     }
 
     /** "6 · 3 hearts" for a health setting, else the value as it is. */
     static String shown(Object value, @Nullable Use use) {
-        String shown = ScriptValues.text(value);
+        String shown = ScriptValues.display(value);
         if (use != null && value instanceof Double d && (use.read().equals("player.health") || use.read().equals("player.max_health"))) {
             double hearts = d / 2.0;
             String h = hearts == 1.0 ? JelloText.t("script.words.heart", "1 heart")
-                    : JelloText.t("script.words.hearts", "{0} hearts", ScriptValues.show(hearts));
+                    : JelloText.t("script.words.hearts", "{0} hearts", ScriptValues.display(hearts));
             return shown + " · " + h;
         }
         return shown;

@@ -12,6 +12,9 @@ import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceKey;
@@ -73,6 +76,66 @@ public abstract class ScriptModule extends Module {
             this.registerSetting(setting);
             this.settingsById.put(v.id(), setting);
         }
+    }
+
+    /**
+     * Configs keep each setting under the script's own id ("below"), never its label: the label is in the player's
+     * language and changes with it.
+     */
+    @Override
+    public JsonObject buildUpModuleData(JsonObject obj) {
+        super.buildUpModuleData(obj);
+        JsonElement options = obj.get("options");
+        if (options != null && options.isJsonArray()) {
+            for (JsonElement option : options.getAsJsonArray()) {
+                JsonElement name = option.isJsonObject() ? option.getAsJsonObject().get("name") : null;
+                String id = name != null && name.isJsonPrimitive() ? this.idOf(name.getAsString()) : null;
+                if (id != null) {
+                    option.getAsJsonObject().addProperty("name", id);
+                }
+            }
+        }
+        return obj;
+    }
+
+    /**
+     * A saved setting by its id; one saved before that, by its label (in English, or the language now), read once
+     * unless the config also has it by id.
+     */
+    @Override
+    public @Nullable Setting<?> getSettingForSavedName(String savedName, JsonArray savedOptions) {
+        Setting<?> byId = this.settingsById.get(savedName);
+        if (byId != null) {
+            return byId;
+        }
+        for (Map.Entry<String, ScriptChecker.SettingInfo> e : this.program.settings().entrySet()) {
+            ScriptChecker.SettingInfo info = e.getValue();
+            if (savedName.equals(info.view().label()) || savedName.equals(info.english())) {
+                return hasOption(savedOptions, e.getKey()) ? null : this.settingsById.get(e.getKey());
+            }
+        }
+        return null;
+    }
+
+    private @Nullable String idOf(String settingName) {
+        for (Map.Entry<String, Setting<?>> e : this.settingsById.entrySet()) {
+            if (e.getValue().getName().equals(settingName)) {
+                return e.getKey();
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasOption(JsonArray options, String name) {
+        for (JsonElement option : options) {
+            if (option != null && option.isJsonObject()) {
+                JsonElement n = option.getAsJsonObject().get("name");
+                if (n != null && n.isJsonPrimitive() && name.equals(n.getAsString())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static ModuleCategory category(String name) {

@@ -1151,4 +1151,10 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
   - Values are numbers, items, keys, module names, text a condition looks for, and settings' values. Messages a script shows or sends are not values.
   - Example: the IF row "Health is below 6 and no menu is open" has one value, ("6", "below", 16, 17). The SETTING row "Health below 6 · 3 hearts" has ("6", "below", 13, 14); the hearts stay as words.
   - Code that reads `Block` keeps working. `Block(kind, text, line, depth)` stays as a constructor and gives no values, so a stand-in facade in tests still compiles (asked by b5-tell-jello).
+- **Addition (2026-12-18, so the stage splits IF rows in any language):** `Block` gains a sixth component, `List<Span> conditions`, with a nested `Block.Span(int start, int end)`.
+  - For an IF row, it gives where each condition that must hold sits in `text`, in order. The row joins them with "and" in the player's language.
+  - Split a row on these spans, never on its words. The spans come from the script's own `and`, `or` and `not`. "a or b" is one condition and "not (a or b)" is two; an "and" inside quoted text never splits.
+  - The first span starts at 0, including any "Otherwise, if" or "Then only if" before it. The last ends at the end of `text`. A row with one condition has one span. Other kinds of row have none.
+  - Example: Auto Apple's IF row "Health is below 6 and no menu is open" has the spans (0, 17) and (22, 37).
+  - The 4- and 5-argument constructors stay, and give no spans.
 
