@@ -644,7 +644,6 @@
   "updates.last_checked.on": "最終確認：{{when}}",
   "updates.last_checked.today": "最終確認：今日 {{time}}",
   "updates.last_checked.yesterday": "最終確認：昨日 {{time}}",
-  "updates.launcher": "ランチャー {{version}}",
   "updates.mb_of": "{{done}} / {{total}} MB",
   "updates.needs.text": "ランチャーをアップデートすると、次のプレイで新しいクライアントが入ります。",
   "updates.needs.text_keep": "ランチャーをアップデートすると、次のプレイで新しいクライアントが入ります。それまでは {{version}} のままで、これまでどおり使えます。",

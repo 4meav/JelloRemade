@@ -644,7 +644,6 @@
   "updates.last_checked.on": "上次检查：{{when}}",
   "updates.last_checked.today": "上次检查：今天 {{time}}",
   "updates.last_checked.yesterday": "上次检查：昨天 {{time}}",
-  "updates.launcher": "启动器 {{version}}",
   "updates.mb_of": "{{done}} / {{total}} MB",
   "updates.needs.text": "更新启动器后，新客户端会在下次开始游戏时安装。",
   "updates.needs.text_keep": "更新启动器后，新客户端会在下次开始游戏时安装。在此之前你会继续使用 {{version}}，一切照常。",

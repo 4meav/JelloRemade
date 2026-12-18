@@ -664,7 +664,6 @@
   "updates.last_checked.on": "Zuletzt geprüft: {{when}}",
   "updates.last_checked.today": "Zuletzt geprüft heute um {{time}}",
   "updates.last_checked.yesterday": "Zuletzt geprüft gestern um {{time}}",
-  "updates.launcher": "Launcher {{version}}",
   "updates.mb_of": "{{done}} von {{total}} MB",
   "updates.needs.text": "Aktualisiere den Launcher, dann kommt der neue Client beim nächsten Spielen dazu.",
   "updates.needs.text_keep": "Aktualisiere den Launcher, dann kommt der neue Client beim nächsten Spielen dazu. Bis dahin behältst du {{version}}, das wie bisher funktioniert.",

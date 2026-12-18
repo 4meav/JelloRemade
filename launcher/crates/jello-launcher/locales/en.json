@@ -1169,7 +1169,6 @@
   "updates.last_checked.on": "Last checked {{when}}",
   "updates.last_checked.today": "Last checked today at {{time}}",
   "updates.last_checked.yesterday": "Last checked yesterday at {{time}}",
-  "updates.launcher": "Launcher {{version}}",
   "updates.mb_of": "{{done}} of {{total}} MB",
   "updates.needs.text": "Update the launcher and the new client comes with the next Play.",
   "updates.needs.text_keep": "Update the launcher and the new client comes with the next Play. Until then you keep {{version}}, which works as before.",

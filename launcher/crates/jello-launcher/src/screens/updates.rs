@@ -46,11 +46,6 @@ pub fn channel_name(c: UpdateChannel) -> &'static str {
     if c == UpdateChannel::Beta { t!("updates.channel.beta") } else { t!("updates.channel.stable") }
 }
 
-/// "Launcher 6.0 beta 2".
-pub fn launcher(v: &str) -> String {
-    t!("updates.launcher", version = updater::short(v))
-}
-
 /// The tile icon and colours for a note, by what it is about.
 pub fn note_tile(title: &str, i: usize) -> usize {
     let t = title.to_ascii_lowercase();

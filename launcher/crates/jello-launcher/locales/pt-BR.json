@@ -684,7 +684,6 @@
   "updates.last_checked.on": "Verificado pela última vez {{when}}",
   "updates.last_checked.today": "Verificado pela última vez hoje às {{time}}",
   "updates.last_checked.yesterday": "Verificado pela última vez ontem às {{time}}",
-  "updates.launcher": "Launcher {{version}}",
   "updates.mb_of": "{{done}} de {{total}} MB",
   "updates.needs.text": "Atualize o launcher e o novo cliente vem na próxima vez que você jogar.",
   "updates.needs.text_keep": "Atualize o launcher e o novo cliente vem na próxima vez que você jogar. Até lá, você continua com a {{version}}, que funciona como antes.",

@@ -704,7 +704,6 @@
   "updates.last_checked.on": "Последняя проверка: {{when}}",
   "updates.last_checked.today": "Последняя проверка: сегодня в {{time}}",
   "updates.last_checked.yesterday": "Последняя проверка: вчера в {{time}}",
-  "updates.launcher": "Лаунчер {{version}}",
   "updates.mb_of": "{{done}} из {{total}} МБ",
   "updates.needs.text": "Обновите лаунчер, и новый клиент установится при следующем запуске игры.",
   "updates.needs.text_keep": "Обновите лаунчер, и новый клиент установится при следующем запуске игры. До тех пор у вас остаётся {{version}}, которая работает как прежде.",
