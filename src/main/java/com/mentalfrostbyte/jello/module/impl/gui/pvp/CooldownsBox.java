@@ -117,15 +117,10 @@ final class CooldownsBox implements SigmaHudElement {
         float k = this.module.scale();
         float width = this.width(rows) * k;
         float height = this.height(rows.size()) * k;
-        boolean six = HudLook.six();
         HudUx.frame(() -> {
             Ui6Canvas c = HudUx.canvas();
             if (this.module.hasBackground()) {
-                if (six) {
-                    HudLook.card(c, 0.0F, 0.0F, width, height);
-                } else {
-                    c.rect(0.0F, 0.0F, width, height, CombatDraw.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
-                }
+                c.rect(0.0F, 0.0F, width, height, CombatDraw.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
             }
             Ui6Font font = HudLook.text();
             float y = PAD * k;
@@ -137,21 +132,20 @@ final class CooldownsBox implements SigmaHudElement {
                 CombatDraw.centredOn(c, font, row.time() + "s", width - PAD * k, middle, TEXT * k,
                         CombatDraw.alpha(0xFFFFFF, 0.6F), Ui6Canvas.Align.RIGHT);
                 if (this.module.barsInBox()) {
-                    bar(c, PAD * k, y + (ROW + BAR_GAP) * k, width - PAD * 2.0F * k, BAR * k, row.served(), six);
+                    bar(c, PAD * k, y + (ROW + BAR_GAP) * k, width - PAD * 2.0F * k, BAR * k, row.served());
                 }
                 y += (this.rowHeight() + ROW_GAP) * k;
             }
         });
     }
 
-    private static void bar(Ui6Canvas c, float x, float y, float width, float height, float served, boolean six) {
-        float radius = six ? height / 2.0F : 0.0F;
-        c.roundRect(x, y, width, height, radius, six ? CombatDraw.alpha(0xFFFFFF, 0.2F)
-                : CombatDraw.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
+    private static void bar(Ui6Canvas c, float x, float y, float width, float height, float served) {
+        float radius = 0.0F;
+        c.roundRect(x, y, width, height, radius, CombatDraw.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
         if (served <= 0.0F) {
             return;
         }
-        int fill = six ? CombatDraw.accent() : CombatDraw.alpha(served > 0.2F ? ClientColors.DARK_SLATE_GREY.getColor()
+        int fill = CombatDraw.alpha(served > 0.2F ? ClientColors.DARK_SLATE_GREY.getColor()
                 : ClientColors.PALE_YELLOW.getColor(), 0.9F);
         c.roundRect(x, y, Math.max(radius * 2.0F, width * served), height, radius, fill);
     }

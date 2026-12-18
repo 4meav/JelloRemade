@@ -3,7 +3,7 @@
 	"package": "com.mentalfrostbyte.mixin.j5hud",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"GuiHudStyleMixin"
+		"HudStyleMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

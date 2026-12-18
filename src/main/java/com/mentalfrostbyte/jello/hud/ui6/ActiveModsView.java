@@ -7,7 +7,7 @@ import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 
 /**
  * The module list's rows on UI 6 (the list's state and motion stay in {@code ActiveMods}). All lengths are window
- * units. Jello 5: white Helvetica over the soft shadow image; Jello 6: white SF UI with a soft text shadow.
+ * units: white Helvetica over the soft shadow image.
  */
 public final class ActiveModsView {
     /** The old soft blob behind each row. */
@@ -26,9 +26,9 @@ public final class ActiveModsView {
     /** The line height for a "Size" setting's font size (the old fonts' heights). */
     public static float rowHeight(int size) {
         return switch (size) {
-            case 20 -> HudLook.number("activemods.row.normal", 25.0F, 25.0F);
-            case 18 -> HudLook.number("activemods.row.small", 23.0F, 23.0F);
-            default -> HudLook.number("activemods.row.tiny", 18.0F, 18.0F);
+            case 20 -> HudLook.number("activemods.row.normal", 25.0F);
+            case 18 -> HudLook.number("activemods.row.small", 23.0F);
+            default -> HudLook.number("activemods.row.tiny", 18.0F);
         };
     }
 
@@ -56,7 +56,7 @@ public final class ActiveModsView {
         float slide = (1.0F - shown) * (lineWidth + margin);
         float x = right - lineWidth + slide;
 
-        float shadow = HudLook.number("activemods.shadow", 0.36F, 0.0F);
+        float shadow = HudLook.number("activemods.shadow", 0.36F);
         Ui6Texture blob = shadow > 0.0F ? Ui6Texture.resource(SHADOW) : null;
         if (blob != null) {
             float strength = (float) Math.sqrt(Math.min(1.2F, lineWidth / 63.0F));
@@ -64,13 +64,13 @@ public final class ActiveModsView {
                     Ui6Canvas.Fit.STRETCH, HudLook.alpha(0xFEFEFE, shadow * shown * strength));
         }
 
-        int textShadow = HudLook.color("activemods.textShadow", 0x00000000, 0x73000000);
+        int textShadow = HudLook.color("activemods.textShadow", 0x00000000);
         if (textShadow >>> 24 != 0) {
             c.textGlow(font, row.line(), x, row.y() + 1.0F, size, HudLook.alpha(textShadow, (textShadow >>> 24) / 255.0F * shown),
                     3.0F, Ui6Canvas.Align.LEFT);
         }
 
-        int color = HudLook.color("activemods.color", 0xFFFFFFFF, 0xFFFFFFFF);
+        int color = HudLook.color("activemods.color", 0xFFFFFFFF);
         c.text(font, row.name(), x, row.y(), size, HudLook.alpha(color, shown * 0.95F));
         if (!row.suffix().isEmpty()) {
             // The module's suffix, right-aligned after the name, dimmer.

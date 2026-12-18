@@ -2,10 +2,8 @@ package com.mentalfrostbyte.jello.module.impl.gui.pvp;
 
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.combat.CombatDraw;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.impl.gui.pvp.Cooldowns.Cooling;
-import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
@@ -44,23 +42,18 @@ final class CooldownRings {
         float left = right * gui + GAP * k;
         float cy = HudState.height() - Math.max((SIZE / 2.0F + 2.0F) * k, 11.0F * gui + 2.0F);
         float size = SIZE * k;
-        boolean six = HudLook.six();
         HudUx.frame(() -> {
             Ui6Canvas c = HudUx.canvas();
             float cx = left + size / 2.0F;
             for (Cooling row : list) {
-                if (six) {
-                    c.glass(cx - size / 2.0F, cy - size / 2.0F, size, size, size / 2.0F, Ui6Tokens.glass("dark"));
-                } else {
-                    c.circle(cx, cy, size / 2.0F, CombatDraw.alpha(0x010101, 0.5F));
-                }
+                c.circle(cx, cy, size / 2.0F, CombatDraw.alpha(0x010101, 0.5F));
                 if (rings) {
-                    float thickness = (six ? 3.0F : 2.0F) * k;
+                    float thickness = (2.0F) * k;
                     HudUx.arc(cx, cy, 19.5F * k, thickness, 0.0F, 360.0F, CombatDraw.alpha(0xFFFFFF, 0.2F));
-                    HudUx.arc(cx, cy, 19.5F * k, thickness, 0.0F, 360.0F * row.served(), six ? CombatDraw.accent() : 0xFFFEFEFE);
+                    HudUx.arc(cx, cy, 19.5F * k, thickness, 0.0F, 360.0F * row.served(), 0xFFFEFEFE);
                 }
                 HudUx.item(row.icon(), cx - 12.0F * k, cy - 12.0F * k, 24.0F * k);
-                CombatDraw.shadowed(c, six ? CombatDraw.bold() : CombatDraw.plain(), row.time(), cx,
+                CombatDraw.shadowed(c, CombatDraw.plain(), row.time(), cx,
                         cy - size / 2.0F - 14.0F * k, 15.0F * k, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
                 cx += STEP * k;
             }

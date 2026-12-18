@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.render.legit;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -34,8 +33,7 @@ import java.util.Set;
  * Loot Beams (Jello Legit visuals): a coloured beam of light over valuable drops, by value. Purple: netherite,
  * totems and enchanted golden apples, plus enchanted gear with "Also: Enchanted gear". Cyan: diamonds. Gold: gold and
  * golden apples. Everything else gets no beam. Beams are drawn in the world and depth-tested, so a hill or a wall hides
- * them as it hides the item; labels show only where the item can be seen. Jello 6 draws a soft core with a glow and a
- * glow on the ground, Jello 5 a flat band. "Flash before despawn" blinks the beam in the item's last ten seconds, as
+ * them as it hides the item; labels show only where the item can be seen. A beam is a flat band. "Flash before despawn" blinks the beam in the item's last ten seconds, as
  * the client counts its age (from when it came into view).
  */
 public class LootBeams extends Module {
@@ -120,7 +118,6 @@ public class LootBeams extends Module {
             return;
         }
         Vec3 cam = WorldRender.cameraPos();
-        boolean six = HudLook.six();
         float range = this.range.getCurrentValue();
         double tall = this.height.getCurrentValue();
         long now = SigmaClock.millis();
@@ -147,7 +144,7 @@ public class LootBeams extends Module {
                     continue;
                 }
                 Vec3 base = item.getPosition(1.0F);
-                drawBeam(world, cam, base, tall, colour | 0xFF000000, alpha, six);
+                drawBeam(world, cam, base, tall, colour | 0xFF000000, alpha);
                 if (this.labels.getCurrentValue()) {
                     float[] at = WorldLabels.project(base.add(0.0, 1.15, 0.0), false);
                     if (at != null) {
@@ -168,10 +165,9 @@ public class LootBeams extends Module {
     }
 
     /**
-     * A band standing on the item and turned to face the camera, bright at the foot and clear at the top. Jello 6 adds
-     * a wider faint glow around it and a soft glow on the ground.
+     * A band standing on the item and turned to face the camera, bright at the foot and clear at the top.
      */
-    private static void drawBeam(Ui6World world, Vec3 cam, Vec3 base, double tall, int colour, float alpha, boolean six) {
+    private static void drawBeam(Ui6World world, Vec3 cam, Vec3 base, double tall, int colour, float alpha) {
         double bx = base.x - cam.x;
         double by = base.y + 0.25 - cam.y;
         double bz = base.z - cam.z;
@@ -181,16 +177,8 @@ public class LootBeams extends Module {
         double len = Math.sqrt(vx * vx + vz * vz);
         double rx = len < 1.0E-4 ? 1.0 : -vz / len;
         double rz = len < 1.0E-4 ? 0.0 : vx / len;
-        double half = six ? 0.12 : 0.08;
-        if (six) {
-            world.additive(true);
-            glowBand(world, bx, by, bz, rx, rz, half * 2.6, half * 1.6, tall, colour, 0.35F * alpha);
-            groundGlow(world, bx, by - 0.2, bz, half * 4.0, colour, 0.35F * alpha);
-            world.additive(false);
-            band(world, bx, by, bz, rx, rz, half, half * 0.7, tall, colour, alpha);
-        } else {
-            band(world, bx, by, bz, rx, rz, half, half, tall, colour, 0.85F * alpha);
-        }
+        double half = 0.08;
+        band(world, bx, by, bz, rx, rz, half, half, tall, colour, 0.85F * alpha);
     }
 
     /** Two quads: 95% at the foot to 45% at 55% of the height, then to clear at the top. */
@@ -211,57 +199,6 @@ public class LootBeams extends Module {
         world.vertex(x + rx * midHalf, midY, z + rz * midHalf, mid);
         world.vertex(x + rx * topHalf, topY, z + rz * topHalf, top);
         world.vertex(x - rx * topHalf, topY, z - rz * topHalf, top);
-        world.end();
-    }
-
-    /** The glow around the core: like {@link #band}, but clear at its sides too, so it has no hard edge. */
-    private static void glowBand(Ui6World world, double x, double y, double z, double rx, double rz, double footHalf,
-                                 double topHalf, double tall, int colour, float alpha) {
-        double midY = y + tall * 0.55;
-        double topY = y + tall;
-        double midHalf = footHalf + (topHalf - footHalf) * 0.55;
-        int foot = HudUx.alpha(colour, 0.95F * alpha);
-        int mid = HudUx.alpha(colour, 0.45F * alpha);
-        int clear = HudUx.alpha(colour, 0.0F);
-        world.start(Ui6World.Mode.QUADS);
-        for (int side = -1; side <= 1; side += 2) {
-            // from the middle line out to one edge; the two halves are wound the same way
-            double fx = rx * footHalf * side, fz = rz * footHalf * side;
-            double mx = rx * midHalf * side, mz = rz * midHalf * side;
-            double tx = rx * topHalf * side, tz = rz * topHalf * side;
-            if (side < 0) {
-                world.vertex(x + fx, y, z + fz, clear);
-                world.vertex(x, y, z, foot);
-                world.vertex(x, midY, z, mid);
-                world.vertex(x + mx, midY, z + mz, clear);
-                world.vertex(x + mx, midY, z + mz, clear);
-                world.vertex(x, midY, z, mid);
-                world.vertex(x, topY, z, clear);
-                world.vertex(x + tx, topY, z + tz, clear);
-            } else {
-                world.vertex(x, y, z, foot);
-                world.vertex(x + fx, y, z + fz, clear);
-                world.vertex(x + mx, midY, z + mz, clear);
-                world.vertex(x, midY, z, mid);
-                world.vertex(x, midY, z, mid);
-                world.vertex(x + mx, midY, z + mz, clear);
-                world.vertex(x + tx, topY, z + tz, clear);
-                world.vertex(x, topY, z, clear);
-            }
-        }
-        world.end();
-    }
-
-    /** A flat disc on the ground, strongest in the middle. */
-    private static void groundGlow(Ui6World world, double x, double y, double z, double radius, int colour, float alpha) {
-        int centre = HudUx.alpha(colour, alpha);
-        int rim = HudUx.alpha(colour, 0.0F);
-        world.start(Ui6World.Mode.TRIANGLE_FAN);
-        world.vertex(x, y, z, centre);
-        for (int i = 0; i <= 24; i++) {
-            double a = Math.PI * 2.0 * i / 24.0;
-            world.vertex(x + Math.cos(a) * radius, y, z + Math.sin(a) * radius, rim);
-        }
         world.end();
     }
 

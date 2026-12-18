@@ -71,15 +71,7 @@ public final class InventoryElement implements SigmaHudElement {
     }
 
     private static void draw(Minecraft mc, boolean blur) {
-        boolean six = HudLook.six();
-        if (six) {
-            // one card behind the grid: blurred glass, or a flat fill with the GUI blur off
-            if (blur) {
-                HudLook.card(HudUx.canvas(), -4.0F, -4.0F, WIDTH + 8.0F, HEIGHT + 8.0F);
-            } else {
-                HudUx.round(-4.0F, -4.0F, WIDTH + 8.0F, HEIGHT + 8.0F, HudLook.cardRadius(HEIGHT + 8), HudLook.alpha(0x14171D, 0.55F));
-            }
-        } else if (blur) {
+        if (blur) {
             HudUx.canvas().glass(0.0F, 0.0F, WIDTH, HEIGHT, 0.0F, HudLook.HQ_PANEL);
         }
 
@@ -88,11 +80,7 @@ public final class InventoryElement implements SigmaHudElement {
             for (int column = 0; column < COLUMNS; column++) {
                 int x = column * (TILE + GAP);
                 int y = row * (TILE + GAP);
-                if (six) {
-                    HudUx.round(x, y, TILE, TILE, 6.0F, HudLook.alpha(0xFFFFFF, 0.07F));
-                } else {
-                    HudUx.rect(x, y, TILE, TILE, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F * opacity));
-                }
+                HudUx.rect(x, y, TILE, TILE, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F * opacity));
 
                 ItemStack stack = mc.player.getInventory().getItem(COLUMNS + row * COLUMNS + column);
                 if (stack.isEmpty()) {

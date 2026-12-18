@@ -7,7 +7,6 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.hud.combat.CombatDraw;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -226,13 +225,12 @@ public class HitMarkers extends Module {
     }
 
     private void mark(Ui6Canvas c, float cx, float cy, float k, int colour, boolean kill, float alpha) {
-        boolean six = HudLook.six();
         float r0 = 8.0F * k;
         float r1 = (kill ? 20.0F : 17.0F) * k;
-        float width = (six ? kill ? 3.6F : 3.0F : kill ? 2.6F : 2.0F) * k;
+        float width = (kill ? 2.6F : 2.0F) * k;
         float start = PLUS.equals(this.shape.getCurrentValue()) ? 0.0F : 45.0F;
-        int shadow = CombatDraw.alpha(0, (six ? 0.45F : 0.55F) * alpha);
-        float shadowWidth = width + (six ? 2.2F : 1.0F) * k;
+        int shadow = CombatDraw.alpha(0, (0.55F) * alpha);
+        float shadowWidth = width + (1.0F) * k;
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < 4; i++) {
                 double a = Math.toRadians(start + 90.0 * i);
@@ -240,7 +238,7 @@ public class HitMarkers extends Module {
                 float uy = (float) Math.sin(a);
                 float w = pass == 0 ? shadowWidth : width;
                 int col = pass == 0 ? shadow : HudUx.alpha(colour, alpha);
-                HudUx.line(cx + ux * r0, cy + uy * r0, cx + ux * r1, cy + uy * r1, w, col, six);
+                HudUx.line(cx + ux * r0, cy + uy * r0, cx + ux * r1, cy + uy * r1, w, col, false);
             }
         }
         if (kill) {

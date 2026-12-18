@@ -4,7 +4,6 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -30,7 +29,7 @@ import java.util.List;
  * Damage Direction (Jello Legit visuals): when you are hurt, a mark around the crosshair on the side the hit came
  * from. It uses the damage event the server already sends with each hit (its cause, the entity that hit you directly
  * and, for explosions, where it went off), so it reads nothing extra. The mark points at where the source was when it
- * hit, and turns as you turn. Jello 6 draws a soft arc fading at both ends; Jello 5 a flat wedge pointing out.
+ * hit, and turns as you turn: a soft arc fading at both ends ("Arc") or a flat wedge pointing out ("Wedge").
  * A fresh hit from the same source replaces the old mark; older marks fade out over "Stays for".
  */
 public class DamageDirection extends Module {
@@ -63,7 +62,7 @@ public class DamageDirection extends Module {
 
     public DamageDirection() {
         super(ModuleCategory.RENDER, "Damage Direction", "Shows which side a hit came from");
-        this.registerSetting(this.style = new ModeSetting("Style", "Arc, wedge, or each UI style's own (arc in Jello 6, wedge in Jello 5)", BY_STYLE, BY_STYLE, ARC, WEDGE));
+        this.registerSetting(this.style = new ModeSetting("Style", "Arc or wedge; By UI style is the Jello 5 wedge", BY_STYLE, BY_STYLE, ARC, WEDGE));
         this.registerSetting(this.distance = new NumberSetting<Float>("Distance", "How far from the crosshair, in pixels", 120.0F, 60.0F, 300.0F, 5.0F));
         this.registerSetting(this.stays = new NumberSetting<Float>("Stays for", "Seconds a mark stays", 1.5F, 0.5F, 4.0F, 0.1F));
         this.registerSetting(this.color = new ColorSetting("Colour", "The mark's colour", 0xFFE5534B));
@@ -170,9 +169,8 @@ public class DamageDirection extends Module {
         if (this.marks.isEmpty()) {
             return;
         }
-        boolean six = HudLook.six();
         String mode = this.style.getCurrentValue();
-        boolean arc = ARC.equals(mode) || BY_STYLE.equals(mode) && six;
+        boolean arc = ARC.equals(mode);
         float halfView = this.halfViewDegrees();
         HudUx.frame(() -> {
             Ui6Canvas c = HudUx.canvas();

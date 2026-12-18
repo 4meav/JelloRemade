@@ -7,7 +7,6 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.combat.CombatDraw;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -221,14 +220,13 @@ public class HeightLimit extends Module {
         if (upAlpha <= 0.0F && downAlpha <= 0.0F) {
             return;
         }
-        boolean six = HudLook.six();
         try (Ui6World world = Ui6World.begin()) {
-            world.depth(true).lineWidth(six ? 2.2F : 1.6F);
+            world.depth(true).lineWidth(1.6F);
             if (upAlpha > 0.0F) {
                 this.plane(world, cam, top, base, upAlpha);
                 if (this.markTops.getCurrentValue()) {
                     for (BlockPos pos : this.tops) {
-                        this.markTop(world, cam, pos, top, base, upAlpha, six);
+                        this.markTop(world, cam, pos, top, base, upAlpha);
                     }
                 }
             }
@@ -302,7 +300,7 @@ public class HeightLimit extends Module {
     }
 
     /** The top face of a block that reaches the limit: a faint fill and an outline, just above it. */
-    private void markTop(Ui6World world, Vec3 cam, BlockPos pos, int y, int base, float alpha, boolean six) {
+    private void markTop(Ui6World world, Vec3 cam, BlockPos pos, int y, int base, float alpha) {
         double py = y + 0.01 - cam.y;
         double x0 = pos.getX() - cam.x;
         double z0 = pos.getZ() - cam.z;
@@ -311,14 +309,14 @@ public class HeightLimit extends Module {
         world.start(Ui6World.Mode.QUADS);
         flat(world, x0, py, z0, fill, fill, fill, fill);
         world.end();
-        world.lineWidth(six ? 3.0F : 2.0F);
+        world.lineWidth(2.0F);
         world.start(Ui6World.Mode.LINE_LOOP);
         world.vertex(x0, py, z0, line);
         world.vertex(x0, py, z0 + 1.0, line);
         world.vertex(x0 + 1.0, py, z0 + 1.0, line);
         world.vertex(x0 + 1.0, py, z0, line);
         world.end();
-        world.lineWidth(six ? 2.2F : 1.6F);
+        world.lineWidth(1.6F);
     }
 
     /** A flat one-block square at (x, y, z) with a colour per corner (x z, x z+1, x+1 z+1, x+1 z). */
@@ -345,32 +343,22 @@ public class HeightLimit extends Module {
             Ui6Canvas c = HudUx.canvas();
             c.push();
             c.opacity(alpha);
-            boolean six = HudLook.six();
-            float size = six ? 16.0F : 17.0F;
+            float size = 17.0F;
             float x = c.rootWidth() / 2.0F + 44.0F;
             float top = c.rootHeight() / 2.0F + 34.0F;
-            float h = six ? 34.0F : 30.0F;
+            float h = 30.0F;
             float mid = top + h / 2.0F;
             float mainW = c.textWidth(CombatDraw.plain(), main, size);
             float restW = c.textWidth(CombatDraw.plain(), rest, size);
-            float icon = six ? 22.0F : 12.0F;
-            float w = (six ? 8.0F : 12.0F) + icon + 8.0F + mainW + 8.0F + restW + (six ? 14.0F : 12.0F);
-            HudUx.glass(x, top, w, h, six ? h / 2.0F : 0.0F, 1.0F);
-            float ix = x + (six ? 8.0F : 12.0F);
-            if (six) {
-                c.circle(ix + icon / 2.0F, mid, icon / 2.0F, base);
-                float ax = ix + icon / 2.0F;
-                float dir = up ? 1.0F : -1.0F;
-                HudUx.line(ax, mid + 4.0F * dir, ax, mid - 3.5F * dir, 1.8F, 0xFFFFFFFF, true);
-                HudUx.line(ax - 3.4F, mid - 0.1F * dir, ax, mid - 3.5F * dir, 1.8F, 0xFFFFFFFF, true);
-                HudUx.line(ax + 3.4F, mid - 0.1F * dir, ax, mid - 3.5F * dir, 1.8F, 0xFFFFFFFF, true);
+            float icon = 12.0F;
+            float w = (12.0F) + icon + 8.0F + mainW + 8.0F + restW + (12.0F);
+            HudUx.glass(x, top, w, h, 0.0F, 1.0F);
+            float ix = x + (12.0F);
+            float half = icon / 2.0F;
+            if (up) {
+                c.triangle(ix + half, mid - half * 0.85F, ix + icon, mid + half * 0.75F, ix, mid + half * 0.75F, 0.0F, base);
             } else {
-                float half = icon / 2.0F;
-                if (up) {
-                    c.triangle(ix + half, mid - half * 0.85F, ix + icon, mid + half * 0.75F, ix, mid + half * 0.75F, 0.0F, base);
-                } else {
-                    c.triangle(ix + half, mid + half * 0.85F, ix, mid - half * 0.75F, ix + icon, mid - half * 0.75F, 0.0F, base);
-                }
+                c.triangle(ix + half, mid + half * 0.85F, ix, mid - half * 0.75F, ix + icon, mid - half * 0.75F, 0.0F, base);
             }
             float tx = ix + icon + 8.0F;
             CombatDraw.centredOn(c, CombatDraw.plain(), main, tx, mid, size, 0xFFFFFFFF, Ui6Canvas.Align.LEFT);

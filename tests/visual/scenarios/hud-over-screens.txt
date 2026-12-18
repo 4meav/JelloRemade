@@ -1,0 +1,35 @@
+# The HUD under vanilla container screens keeps the Jello 5 look (user, 2026-12-17): the HUD, then the inventory and a
+# furnace open over it, all with the Jello 6 style chosen.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/hud-over-screens.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture
+cmd /setblock 0 79 0 minecraft:barrier
+cmd /tp @s 0.5 80 0.5 0 0
+cmd /time set 6000
+cmd /gamemode creative
+frames 20
+backdrop true
+run 1000
+frames 2
+enable TabGUI
+enable ActiveMods
+enable KeyStrokes
+enable Compass
+enable Coords
+enable ServerInfo HUD
+enable Fullbright
+run 3000
+frames 2
+capture hud
+open inventory
+run 1500
+frames 2
+capture inventory
+open furnace
+run 1500
+frames 2
+capture furnace
+open none
+quit

@@ -2,15 +2,14 @@ package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
-import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 
 /**
- * The look the Jello HUD panels share: the card behind them (dark glass in Jello 6, a flat half-dark square in Jello 5,
- * as the PvP boxes), and their text, which in Jello 5 has the faint glow of the coordinates line. Sizes are window
+ * The look the Jello HUD panels share: the card behind them (a flat half-dark square,
+ * as the PvP boxes), and their text, with the faint glow of the coordinates line. Sizes are window
  * pixels. Draw calls work only inside {@link HudUx#frame}; measuring works anywhere.
  */
 public final class Panels {
@@ -24,12 +23,8 @@ public final class Panels {
     private Panels() {
     }
 
-    public static boolean six() {
-        return HudLook.six();
-    }
-
     public static int accent() {
-        return six() ? Ui6Theme.accent() : BLUE;
+        return BLUE;
     }
 
     /** White at {@code alpha}. */
@@ -38,12 +33,7 @@ public final class Panels {
     }
 
     public static void card(float x, float y, float width, float height) {
-        Ui6Canvas c = HudUx.canvas();
-        if (six()) {
-            HudLook.card(c, x, y, width, height);
-        } else {
-            c.rect(x, y, width, height, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
-        }
+        HudUx.canvas().rect(x, y, width, height, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
     }
 
     public static float width(String text, float size) {
@@ -94,10 +84,8 @@ public final class Panels {
             return;
         }
         Ui6Canvas c = HudUx.canvas();
-        if (!six()) {
-            int glow = Ui6Tokens.color("hud.coords.shadow", 0x12000000);
-            c.textGlow(font, text, x, y, size, glow, Ui6Tokens.number("hud.coords.shadowBlur", 4.0F), Ui6Canvas.Align.LEFT);
-        }
+        int glow = Ui6Tokens.color("hud.coords.shadow", 0x12000000);
+        c.textGlow(font, text, x, y, size, glow, Ui6Tokens.number("hud.coords.shadowBlur", 4.0F), Ui6Canvas.Align.LEFT);
         c.text(font, text, x, y, size, color);
     }
 }

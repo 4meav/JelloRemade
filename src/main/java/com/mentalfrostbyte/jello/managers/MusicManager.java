@@ -280,7 +280,7 @@ public class MusicManager extends Manager implements MinecraftUtil {
         float artX = 60.0F - 50.0F * scale;
         float artY = windowHeight - 55 - 55.0F * scale;
         HudLook.softShadow(c, artX, artY, artSize, artSize, 14.0F * scale, 0.3F);
-        HudLook.image(c, this.notificationImage, artX, artY, artSize, artSize, HudLook.six() ? 10.0F : 0.0F, 0xFFFFFFFF);
+        HudLook.image(c, this.notificationImage, artX, artY, artSize, artSize, 0.0F, 0xFFFFFFFF);
 
         String[] titleSplit = this.songTitle.split(" - ");
         if (titleSplit.length <= 1) {

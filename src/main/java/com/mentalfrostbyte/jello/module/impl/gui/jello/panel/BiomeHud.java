@@ -129,9 +129,6 @@ public class BiomeHud extends Module {
 
         int colour = dimensionColour(mc.level.dimension());
         HudUx.frame(() -> {
-            if (Panels.six()) {
-                Panels.card(8.0F, y, width, HEIGHT);
-            }
             if (dot) {
                 HudUx.round(8.0F + 11.0F, y + (HEIGHT - 8.0F) / 2.0F, 8.0F, 8.0F, 4.0F, colour);
             }

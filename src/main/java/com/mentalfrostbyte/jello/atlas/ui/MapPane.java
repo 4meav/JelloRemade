@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.atlas.render.MapTextures;
 import com.mentalfrostbyte.jello.atlas.render.Mesh;
 import com.mentalfrostbyte.jello.atlas.route.RouteSession;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.RouteOverlay;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
@@ -23,6 +24,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -128,6 +130,7 @@ final class MapPane {
         }
         if (options.route && settings.routes) {
             this.route(p);
+            this.liveRoute(p);
         }
         if (options.players) {
             this.players(p, settings);
@@ -397,6 +400,50 @@ final class MapPane {
                     p.mid("Water", cx, cy - 11, 10, Style.ink2(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
                 }
             }
+        }
+    }
+
+    /**
+     * A goto that is not an Atlas route (a waypoint's Go, Go here, a command): the path Baritone plans, as the mini-map
+     * draws it, dashed while it is only the straight line to the goal, with the goal as a dot.
+     */
+    private void liveRoute(Paint p) {
+        Minecraft mc = Minecraft.getInstance();
+        if (this.screen.atlas.route().isGoing() || mc.level == null || !mc.level.dimension().equals(this.screen.dim)) {
+            return;
+        }
+        RouteOverlay.Route route = RouteOverlay.current();
+        if (route == null || route.points().size() < 2) {
+            return;
+        }
+        List<Vec3> points = route.points();
+        float[] xs = new float[points.size()];
+        float[] ys = new float[points.size()];
+        int n = 0;
+        for (Vec3 point : points) {
+            float x = this.sx(point.x), y = this.sy(point.z);
+            // a long path has a node every block: keep one every few pixels
+            if (n == 0 || Math.hypot(x - xs[n - 1], y - ys[n - 1]) > 2.0F) {
+                xs[n] = x;
+                ys[n] = y;
+                n++;
+            }
+        }
+        if (n < 2) {
+            return;
+        }
+        Vec3 last = points.get(points.size() - 1); // the line ends on the last node even when it was skipped as too close
+        xs[n - 1] = this.sx(last.x);
+        ys[n - 1] = this.sy(last.z);
+        float dash = route.planned() ? 0 : 11;
+        p.polyline(xs, ys, n, 14, Style.accent(0.24F), 0, 0);
+        p.polyline(xs, ys, n, 8.5F, Style.card(0.9F), dash, 9);
+        p.polyline(xs, ys, n, 6, Style.accent(), dash, 9);
+        Vec3 goal = RouteOverlay.goal();
+        if (goal != null) {
+            float gx = this.sx(goal.x), gy = this.sy(goal.z);
+            p.circle(gx, gy, 8, Style.card(0.95F));
+            p.circle(gx, gy, 5.5F, Style.accent());
         }
     }
 

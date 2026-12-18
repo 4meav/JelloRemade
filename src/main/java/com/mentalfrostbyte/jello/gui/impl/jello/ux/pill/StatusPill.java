@@ -25,7 +25,6 @@ import com.mentalfrostbyte.jello.schematic.BuildProgress;
 import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
-import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import org.jspecify.annotations.Nullable;
@@ -47,7 +46,7 @@ import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
  *   <li>short event popups from {@link #post} (module toggles and totem pops are posted by lane UX itself).</li>
  * </ul>
  * Hidden when idle; the HUD editor shows a preview. Size and content changes run on springs. Drawn on UI 6 ({@code HudCanvas},
- * window pixels), following the style switch: Jello 5 is the dark pill, Jello 6 the dark glass one.
+ * window pixels), as the dark Jello 5 pill.
  */
 public final class StatusPill implements SigmaHudElement {
     public static final String ID = "ux.status-pill";
@@ -392,15 +391,8 @@ public final class StatusPill implements SigmaHudElement {
         float f = Math.max(0, Math.min(1, this.fade.get()));
         HudCanvas.draw(c -> {
             c.scaleAbout(scale, MAX_W / 2.0F, 0.0F);
-            if (HudLook.six()) {
-                c.push();
-                c.opacity(a);
-                c.glass(x, 0, w, h, r, Ui6Tokens.glass("dark"));
-                c.pop();
-            } else {
-                c.shadow(x, 0, w, h, r, new ShadowStyle(0.0F, 4.0F, 16.0F, 0.0F, alpha(0xFF000000, 0.22F * a)));
-                c.roundRect(x, 0, w, h, r, alpha(UxRender.DARK, 0.94F * a));
-            }
+            c.shadow(x, 0, w, h, r, new ShadowStyle(0.0F, 4.0F, 16.0F, 0.0F, alpha(0xFF000000, 0.22F * a)));
+            c.roundRect(x, 0, w, h, r, alpha(UxRender.DARK, 0.94F * a));
 
             c.push();
             c.clip(x, 0, w, h);
@@ -629,7 +621,7 @@ public final class StatusPill implements SigmaHudElement {
         float art = h - 14;
         Texture texture = preview ? null : src.artwork();
         if (texture != null) {
-            HudLook.image(c, texture, x + 9, 7, art, art, HudLook.six() ? 8.0F : 0.0F, alpha(UxRender.WHITE, a));
+            HudLook.image(c, texture, x + 9, 7, art, art, 0.0F, alpha(UxRender.WHITE, a));
         } else {
             c.roundRect(x + 9, 7, art, art, 8, alpha(UxRender.ACCENT, 0.3F * a));
             UxIcons.MUSIC.draw(c, x + 9 + art / 2, cy, art * 0.55F, alpha(UxRender.WHITE, a));

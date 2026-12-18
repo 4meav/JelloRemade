@@ -2,9 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 
 import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.combat.CombatDraw;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
-import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,25 +35,24 @@ final class MaceHudPainter {
     static void draw(@Nullable Reading reading, double fall, Options options) {
         float cx = HudState.width() / 2.0F;
         float cy = HudState.height() / 2.0F;
-        boolean six = HudLook.six();
         boolean red = reading != null && reading.lethal() && options.lethalMark();
-        int colour = red ? CombatDraw.danger() : six ? CombatDraw.accent() : 0xFFFEFEFE;
+        int colour = red ? CombatDraw.danger() : 0xFFFEFEFE;
         HudUx.frame(() -> {
             Ui6Canvas c = HudUx.canvas();
             if (reading != null && options.ring()) {
-                ring(cx, cy, reading, colour, options.k(), six);
+                ring(cx, cy, reading, colour, options.k());
             }
             if (options.height()) {
-                height(c, cx, cy, reading, fall, colour, options, six);
+                height(c, cx, cy, reading, fall, colour, options);
             }
             if (reading != null && options.number()) {
-                card(c, cx, cy, reading, red, options, six);
+                card(c, cx, cy, reading, red, options);
             }
         });
     }
 
-    private static void ring(float cx, float cy, Reading reading, int colour, float k, boolean six) {
-        float thickness = (six ? 4.0F : 3.0F) * k;
+    private static void ring(float cx, float cy, Reading reading, int colour, float k) {
+        float thickness = (3.0F) * k;
         float radius = 25.0F * k;
         float share = reading.health() <= 0.0F ? 1.0F : Math.min(1.0F, reading.damage() / reading.health());
         HudUx.arc(cx, cy + k, radius, thickness + 2.0F * k, 0.0F, 360.0F, CombatDraw.alpha(0, 0.18F));
@@ -64,7 +61,7 @@ final class MaceHudPainter {
     }
 
     private static void height(Ui6Canvas c, float cx, float cy, @Nullable Reading reading, double fall, int colour,
-                               Options options, boolean six) {
+                               Options options) {
         float k = options.k();
         boolean marked = reading != null && options.lethalMark() && reading.killsFrom() >= 0.0;
         double reach = Math.max(fall, marked ? Math.min(64.0, reading.killsFrom()) : 0.0);
@@ -73,7 +70,7 @@ final class MaceHudPainter {
         float top = cy - 78.0F * k;
         float width = 8.0F * k;
         float height = BAR_HEIGHT * k;
-        float radius = six ? 4.0F * k : 0.0F;
+        float radius = 0.0F;
         c.shadow(left, top, width, height, radius, new com.mentalfrostbyte.jello.ui6.ShadowStyle(0.0F, 0.0F, 8.0F * k, 0.0F,
                 CombatDraw.alpha(0, 0.35F)));
         c.roundRect(left, top, width, height, radius, CombatDraw.alpha(0x010810, 0.55F));
@@ -91,19 +88,15 @@ final class MaceHudPainter {
                 top + height + 19.0F * k, 20.0F * k, 0xFFFFFFFF, Ui6Canvas.Align.RIGHT);
     }
 
-    private static void card(Ui6Canvas c, float cx, float cy, Reading reading, boolean red, Options options, boolean six) {
+    private static void card(Ui6Canvas c, float cx, float cy, Reading reading, boolean red, Options options) {
         float k = options.k();
         float x = cx + 88.0F * k;
         float y = cy - 46.0F * k;
         float width = CARD_W * k;
         float height = CARD_H * k;
-        if (six) {
-            c.glass(x, y, width, height, 14.0F * k, Ui6Tokens.glass("dark"));
-        } else {
-            c.shadow(x, y, width, height, 0.0F, new com.mentalfrostbyte.jello.ui6.ShadowStyle(0.0F, 0.0F, 18.0F * k, 0.0F,
-                    CombatDraw.alpha(0, 0.4F)));
-            c.rect(x, y, width, height, CombatDraw.alpha(0x242424, 0.9F));
-        }
+        c.shadow(x, y, width, height, 0.0F, new com.mentalfrostbyte.jello.ui6.ShadowStyle(0.0F, 0.0F, 18.0F * k, 0.0F,
+                CombatDraw.alpha(0, 0.4F)));
+        c.rect(x, y, width, height, CombatDraw.alpha(0x242424, 0.9F));
 
         float unit = options.hearts() ? 0.5F : 1.0F;
         float left = x + 14.0F * k;
@@ -123,7 +116,7 @@ final class MaceHudPainter {
             float text = 13.0F * k;
             float tag = CombatDraw.trackedWidth(c, CombatDraw.bold(), "LETHAL", text, 0.08F) + 18.0F * k;
             float tall = 22.0F * k;
-            c.roundRect(right - tag, row - tall / 2.0F, tag, tall, six ? tall / 2.0F : 0.0F, CombatDraw.danger());
+            c.roundRect(right - tag, row - tall / 2.0F, tag, tall, 0.0F, CombatDraw.danger());
             CombatDraw.tracked(c, CombatDraw.bold(), "LETHAL", right - tag / 2.0F, row, text, 0.08F, 0xFFFFFFFF, false);
         } else if (!reading.lethal()) {
             CombatDraw.centredOn(c, CombatDraw.plain(), String.format(Locale.ROOT, "leaves %.1f", (reading.health() - reading.damage()) * unit),

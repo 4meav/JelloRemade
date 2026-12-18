@@ -129,7 +129,7 @@ public class HoleHud extends PanelModule {
     private static void cell(BlockState state, int column, int row) {
         float x = 18.0F + column * STEP;
         float y = 36.0F + row * STEP;
-        float radius = Panels.six() ? 8.0F : 0.0F;
+        float radius = 0.0F;
         int ring;
         if (state.is(Blocks.BEDROCK)) {
             ring = Panels.GREEN;

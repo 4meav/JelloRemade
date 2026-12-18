@@ -8,7 +8,12 @@ import com.mentalfrostbyte.jello.atlas.party.AtlasParty;
 import com.mentalfrostbyte.jello.atlas.render.MapTextures;
 import com.mentalfrostbyte.jello.atlas.route.RouteSession;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
+import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloDraw;
+import com.mentalfrostbyte.jello.gui.impl.jello.baritone.hub.BaritoneHubScreen;
+import com.mentalfrostbyte.jello.pathing.PathStatus;
+import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
@@ -57,6 +62,10 @@ public final class AtlasScreen extends Screen {
     final Widgets widgets = new Widgets(this.hits, this.kit);
     final MapCamera camera = new MapCamera();
     final Ui6Anim anim = new Ui6Anim();
+    /** The goto strip's height at the bottom of the side column. */
+    private static final float GOTO_STRIP = 116;
+    /** What the goto strip shows: the latest goto, kept while the strip slides away. */
+    private PathStatus stripStatus = PathStatus.IDLE;
     final MapPane map = new MapPane(this);
     private final @Nullable Screen previous;
 
@@ -505,13 +514,86 @@ public final class AtlasScreen extends Screen {
         p.pop();
         this.roundCorners(p, cardX + cardW, cardY, cardH, Style.corner(cardW, cardH, 14));
 
-        view.side(p, cardX, cardY, side, cardH);
+        float strip = this.gotoStrip(p, cardX, cardY + cardH, side);
+        if (strip > 0) {
+            // the side column gives the strip its room, as the old waypoint list did
+            p.push();
+            p.clip(cardX, cardY, side, cardH - strip);
+            view.side(p, cardX, cardY, side, cardH - strip);
+            p.pop();
+        } else {
+            view.side(p, cardX, cardY, side, cardH);
+        }
         p.rect(paneX - 1, cardY, 1, cardH, Style.divider());
 
         this.drawRename(p);
         this.drawMenu(p);
         this.drawToast(p, cardX + cardW / 2, cardY + cardH - 22);
         p.pop();
+    }
+
+    /**
+     * The goto strip from Jello Maps, at the bottom of the side column: while a goto runs (a waypoint's Go, Go here, a
+     * command, a route leg) it slides up with the state, the goal, Hub and Stop, a progress bar and the time and distance
+     * left, and slides back down when it ends. Returns the height it takes from the side column now.
+     */
+    private float gotoStrip(Paint p, float x, float bottom, float w) {
+        PathStatus now = W2Services.pathing().status();
+        if (now.state() != PathStatus.State.IDLE) {
+            this.stripStatus = now; // the last state stays on the strip while it slides away
+        }
+        boolean active = now.isActive();
+        float shown = this.anim.appear("goto-strip", 0, active, Spring.SNAPPY);
+        if (shown <= 0.001F) {
+            return 0;
+        }
+        PathStatus status = this.stripStatus;
+        float top = bottom - GOTO_STRIP * shown;
+        int color = stateColor(status.state());
+        p.push();
+        p.clip(x, top, w, bottom - top);
+        p.rect(x, top, w, 1, Style.divider());
+        float y = top + 16;
+        String label = JelloDraw.stateLabel(status.state());
+        float chip = p.textWidth(label, 11.5F, Paint.Weight.MEDIUM) + 30;
+        p.round(x + 20, y, chip, 22, 11, Ui6Color.withAlpha(color, 0.14F));
+        p.circle(x + 30.5F, y + 11, 3.5F, color);
+        p.mid(label, x + 38, y + 11, 11.5F, Style.ink2(), Paint.Weight.MEDIUM);
+        if (active) {
+            float stopX = x + w - 20 - 71;
+            this.widgets.button(p, "strip-stop", stopX, y - 3, 71, 28, "stop", "Stop", Ui6Widgets.ButtonKind.DANGER, () -> {
+                if (this.atlas.route().isGoing()) {
+                    this.atlas.route().stop();
+                } else {
+                    W2Services.stopPathing();
+                }
+            });
+            if (W2Services.hasBaritone()) {
+                this.widgets.button(p, "strip-hub", stopX - 8 - 60, y - 3, 60, 28, null, "Hub »", Ui6Widgets.ButtonKind.TONAL,
+                        () -> Client.getInstance().guiManager.handleScreen(new BaritoneHubScreen()));
+            }
+        }
+        String goal = status.goal() == null ? "" : status.goal();
+        p.mid(p.fit(goal, 15, Paint.Weight.LIGHT, w - 40), x + 20, y + 44, 15, Style.ink(), Paint.Weight.LIGHT);
+        float progress = this.widgets.ease("goto-strip", "progress", Math.max(0, status.progress()));
+        p.round(x + 20, y + 60, w - 40, 6, 3, Style.wash(0.08F));
+        if (status.progress() >= 0 && progress > 0.001F) {
+            p.round(x + 20, y + 60, Math.max(6, (w - 40) * Math.min(1, progress)), 6, 3, color);
+        }
+        p.mid(JelloDraw.join(W2Services.formatEta(status.etaTicks()), W2Services.formatDistance(status.distance())), x + 20, y + 83,
+                12, Style.ink3(), Paint.Weight.LIGHT);
+        p.pop();
+        return GOTO_STRIP * shown;
+    }
+
+    private static int stateColor(PathStatus.State state) {
+        return switch (state) {
+            case PLANNING, PATHING, PORTAL_TRANSIT, GUIDING -> Style.accent();
+            case PAUSED -> Style.warning();
+            case ARRIVED -> Style.success();
+            case FAILED -> Style.danger();
+            case IDLE, CANCELLED -> Style.ink3();
+        };
     }
 
     /** The blurred world with the style's dark tint behind everything. */

@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.combat.pvp;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
 import com.mentalfrostbyte.jello.hud.HudRegistry;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -249,7 +248,7 @@ public class JumpReset extends Module {
             float x = centre - (dotsWidth + (dots && streak ? 12.0F : 0.0F) + countWidth) / 2.0F;
             if (dots) {
                 for (Verdict verdict : result.history()) {
-                    HudUx.round(x, y + 4.0F, 8.0F, 8.0F, HudLook.six() ? 4.0F : 0.0F, verdict.color);
+                    HudUx.round(x, y + 4.0F, 8.0F, 8.0F, 0.0F, verdict.color);
                     x += 12.0F;
                 }
                 x += streak ? 8.0F : 0.0F;

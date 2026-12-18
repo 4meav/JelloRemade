@@ -385,6 +385,17 @@ public final class CaptureRunner {
                         gallery = null;
                         SigmaScreenHost.open(new AltManagerScreen());
                     }
+                    // vanilla container screens over the HUD (a furnace with an empty client-side menu)
+                    case "inventory" -> {
+                        gallery = null;
+                        mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                    }
+                    case "furnace" -> {
+                        gallery = null;
+                        mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.FurnaceScreen(
+                                new net.minecraft.world.inventory.FurnaceMenu(0, mc.player.getInventory()), mc.player.getInventory(),
+                                Component.translatable("container.furnace")));
+                    }
                     default -> {
                         gallery = null;
                         mc.gui.setScreen(null); // lenient runs capture the bare frame rather than the previous screen

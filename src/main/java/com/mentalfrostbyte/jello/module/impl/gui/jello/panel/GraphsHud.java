@@ -186,7 +186,7 @@ public class GraphsHud extends PanelModule {
         if (this.getBooleanValueFromSettingName("Background")) {
             Panels.card(0.0F, 0.0F, WIDTH, ROW * graphs.size() + 8.0F);
         }
-        int colour = Panels.six() ? Panels.accent() : 0xFFFEFEFE;
+        int colour = 0xFFFEFEFE;
         float y = 6.0F;
         for (Graph graph : graphs) {
             float[] series = this.series(graph, preview);
@@ -217,7 +217,7 @@ public class GraphsHud extends PanelModule {
             line[i * 2] = left + step * i;
             line[i * 2 + 1] = y + height - Math.min(1.0F, value / top) * height;
         }
-        int fill = (colour & 0xFFFFFF) | (Panels.six() ? 0x2E000000 : 0x1F000000);
+        int fill = (colour & 0xFFFFFF) | (0x1F000000);
         for (float px = left; px < x + width; px += 2.0F) {
             float at = (px + 1.0F - left) / step;
             int i = Math.min(series.length - 2, Math.max(0, (int) at));
@@ -225,6 +225,6 @@ public class GraphsHud extends PanelModule {
             float py = line[i * 2 + 1] + (line[i * 2 + 3] - line[i * 2 + 1]) * t;
             HudUx.rect(px, py, Math.min(2.0F, x + width - px), y + height - py, fill);
         }
-        HudUx.polyline(line, Panels.six() ? 2.0F : 1.5F, colour);
+        HudUx.polyline(line, 1.5F, colour);
     }
 }

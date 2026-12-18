@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.hud.ui6;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
-import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
@@ -13,8 +12,8 @@ import org.newdawn.slick.opengl.Texture;
 
 /**
  * {@link UxRender}'s HUD calls on UI 6, so a HUD element keeps its layout code and only its drawing moves over. Sizes and
- * positions are the same numbers; the look follows the style: Jello 5 keeps the old surfaces and the Helvetica face,
- * Jello 6 draws glass cards and SF text. Line heights stay the old fonts' in both styles, so rows do not move.
+ * positions are the same numbers, and the look is the Jello 5 one in either style: the old surfaces and the Helvetica
+ * face, with the old fonts' line heights.
  *
  * <p>Draw calls work only inside {@link #frame}; measuring works anywhere. Render thread only.
  */
@@ -33,7 +32,7 @@ public final class HudUx {
     private HudUx() {
     }
 
-    /** A HUD text size: the light (or medium) face in Jello 5, SF in Jello 6. */
+    /** A HUD text size: the light (or medium) Helvetica face. */
     public record Font(int size, boolean strong) {
         public Font(int size) {
             this(size, false);
@@ -203,7 +202,7 @@ public final class HudUx {
             icon = stack.copy();
             icon.setDamageValue(0);
         }
-        canvas.item(icon, x, y, size, false, !HudLook.six());
+        canvas.item(icon, x, y, size, false, true);
     }
 
     /** A texture the old renderer loaded, stretched over the box. */
@@ -257,63 +256,32 @@ public final class HudUx {
         canvas.shadow(x, y, w, h, r, new ShadowStyle(0.0F, dy, spread * 1.3F, spread * 0.2F, HudLook.alpha(0, alpha)));
     }
 
-    /** A card for things you inspect: white in Jello 5, frosted glass in Jello 6. */
+    /** A white card for things you inspect. */
     public static void panel(float x, float y, float w, float h, float r, float alpha) {
-        if (HudLook.six()) {
-            glassCard(x, y, w, h, r, alpha, "panel");
-            return;
-        }
         shadow(x, y, w, h, r, 22.0F, 6.0F, 0.09F * alpha);
         round(x, y, w, h, r, UxRender.alpha(WHITE, 0.96F * alpha));
     }
 
-    /** The translucent dark card for live info: flat glass in Jello 5, blurred glass in Jello 6. */
+    /** The translucent dark card for live info: flat glass. */
     public static void glass(float x, float y, float w, float h, float r, float alpha) {
-        if (HudLook.six()) {
-            glassCard(x, y, w, h, r, alpha, "dark");
-            return;
-        }
         shadow(x, y, w, h, r, 14.0F, 3.0F, 0.16F * alpha);
         round(x, y, w, h, r, UxRender.alpha(GLASS, 0.62F * alpha));
     }
 
-    /** Jello's flat dark box with its soft shadow, as notifications have; a glass card in Jello 6. */
+    /** Jello's flat dark box with its soft shadow, as notifications have. */
     public static void darkCard(float x, float y, float w, float h, float alpha) {
         if (alpha <= 0.0F) {
-            return;
-        }
-        if (HudLook.six()) {
-            canvas.push();
-            canvas.opacity(alpha);
-            HudLook.card(canvas, x, y, w, h);
-            canvas.pop();
             return;
         }
         HudLook.softShadow(canvas, x, y, w, h, 10.0F, alpha);
         canvas.rect(x, y, w, h, HudLook.alpha(UxRender.DARK, 0.93F * alpha));
     }
 
-    /** Jello's floating panel: corners of 10 and a wide, faint shadow in {@code color}; a glass card in Jello 6. */
+    /** Jello's floating panel: corners of 10 and a wide, faint shadow in {@code color}. */
     public static void floatingPanel(float x, float y, float w, float h, int color) {
         float alpha = (color >>> 24) / 255.0F;
-        if (HudLook.six()) {
-            canvas.push();
-            canvas.opacity(Math.min(1.0F, alpha * 1.25F));
-            HudLook.card(canvas, x, y, w, h);
-            canvas.pop();
-            return;
-        }
         canvas.shadow(x, y, w, h, 10.0F, new ShadowStyle(0.0F, 0.0F, 22.0F, 0.0F, HudLook.alpha(0, 0.1F * alpha)));
         canvas.roundRect(x, y, w, h, 10.0F, color);
-    }
-
-    private static void glassCard(float x, float y, float w, float h, float r, float alpha, String sheet) {
-        // pills stay pills; cards take the Jello 6 card radius
-        float radius = r >= h / 2.0F - 0.5F ? h / 2.0F : Math.max(r, HudLook.cardRadius(h));
-        canvas.push();
-        canvas.opacity(alpha);
-        canvas.glass(x, y, w, h, radius, Ui6Tokens.glass(sheet));
-        canvas.pop();
     }
 
     public static void circle(float cx, float cy, float radius, int color) {
@@ -331,8 +299,8 @@ public final class HudUx {
     }
 
     /**
-     * An arc stroke centred on {@code radius}; angles in degrees, 0 at 12 o'clock, clockwise. Square ends in Jello 5,
-     * as the old renderer's, round ones in Jello 6.
+     * An arc stroke centred on {@code radius}; angles in degrees, 0 at 12 o'clock, clockwise. Square ends, as the
+     * old renderer's.
      */
     public static void arc(float cx, float cy, float radius, float thickness, float startDeg, float endDeg, int color) {
         float sweep = endDeg - startDeg;
@@ -340,7 +308,7 @@ public final class HudUx {
             return;
         }
         float start = startDeg;
-        if (!HudLook.six() && sweep < 360.0F) {
+        if (sweep < 360.0F) {
             float cap = (float) Math.toDegrees(thickness / 2.0F / radius);
             start += Math.min(cap, sweep / 2.0F);
             sweep = Math.max(0.5F, sweep - 2.0F * cap);

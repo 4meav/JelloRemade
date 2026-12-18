@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.gui.ui6;
 
 import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
@@ -59,7 +60,7 @@ public final class GuiUx {
 
     /** True in the Jello 6 style. */
     public static boolean six() {
-        return HudLook.six() && !classic();
+        return JelloUi.isUi6() && !classic();
     }
 
     /**

@@ -6,7 +6,6 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.hud.combat.CombatDraw;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -218,23 +217,22 @@ public class SpeechBubbles extends Module {
         if (this.placed.isEmpty()) {
             return;
         }
-        boolean six = HudLook.six();
         float maxW = this.maxWidth.getCurrentValue();
         HudUx.frame(() -> {
             Ui6Canvas c = HudUx.canvas();
             for (Placed bubble : this.placed) {
                 // 16 px up close, down to 13 px at 24 blocks
                 float size = (float) Math.max(13.0, Math.min(16.0, 16.0 - (bubble.depth() - 8.0) * 3.0 / 16.0));
-                drawBubble(c, bubble, size, maxW, six);
+                drawBubble(c, bubble, size, maxW);
             }
         });
     }
 
-    private static void drawBubble(Ui6Canvas c, Placed bubble, float size, float maxW, boolean six) {
-        float padX = six ? 13.0F : 11.0F;
-        float padTop = six ? 8.0F : 6.0F;
-        float padBottom = six ? 9.0F : 7.0F;
-        float lineH = size + (six ? 5.0F : 6.0F);
+    private static void drawBubble(Ui6Canvas c, Placed bubble, float size, float maxW) {
+        float padX = 11.0F;
+        float padTop = 6.0F;
+        float padBottom = 7.0F;
+        float lineH = size + (6.0F);
         List<String> lines = c.wrap(CombatDraw.plain(), bubble.text(), size, maxW - 2.0F * padX, MAX_LINES);
         float textW = 0.0F;
         for (String line : lines) {
@@ -242,16 +240,16 @@ public class SpeechBubbles extends Module {
         }
         float w = textW + 2.0F * padX;
         float h = padTop + lines.size() * lineH + padBottom;
-        float tailH = six ? 9.0F : 7.0F;
-        float tailW = six ? 18.0F : 14.0F;
+        float tailH = 7.0F;
+        float tailW = 14.0F;
         float bottom = bubble.y() - 8.0F - tailH;
         float x = bubble.x() - w / 2.0F;
         float y = bottom - h;
         c.push();
         c.opacity(bubble.alpha());
-        HudUx.glass(x, y, w, h, six ? 14.0F : 0.0F, 1.0F);
-        int tail = six ? 0x8C04101A : 0x8C010101;
-        c.triangle(bubble.x() - tailW / 2.0F, bottom - (six ? 1.0F : 0.0F), bubble.x() + tailW / 2.0F, bottom - (six ? 1.0F : 0.0F),
+        HudUx.glass(x, y, w, h, 0.0F, 1.0F);
+        int tail = 0x8C010101;
+        c.triangle(bubble.x() - tailW / 2.0F, bottom - (0.0F), bubble.x() + tailW / 2.0F, bottom - (0.0F),
                 bubble.x(), bottom + tailH, 0.0F, tail);
         float ty = y + padTop;
         for (String line : lines) {

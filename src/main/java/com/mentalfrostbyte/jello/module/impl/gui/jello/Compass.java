@@ -94,12 +94,8 @@ public class Compass extends Module {
     private void draw(Ui6Canvas c, List<Integer> headings, double scroll, float centre, int debugShift, float yaw) {
         int var4 = 5;
         int var5 = 60;
-        if (HudLook.six()) {
-            HudLook.card(c, centre - var4 * var5, 30 + debugShift + 4, var4 * var5 * 2, 62.0F);
-        } else {
-            HudLook.image(c, "assets/sigma/gui/alt/shadow.png", centre - (float) (var4 * var5) * 1.5F, -40.0F,
-                    (float) (var4 * var5 * 2) * 1.5F, (float) (220 + debugShift), HudLook.alpha(0xFEFEFE, 0.25F));
-        }
+        HudLook.image(c, "assets/sigma/gui/alt/shadow.png", centre - (float) (var4 * var5) * 1.5F, -40.0F,
+                (float) (var4 * var5 * 2) * 1.5F, (float) (220 + debugShift), HudLook.alpha(0xFEFEFE, 0.25F));
 
         int var12 = 0;
         for (int var14 : headings) {
@@ -130,9 +126,7 @@ public class Compass extends Module {
 
     private void method16658(Ui6Canvas c, float var1, int var2, int var3, int var4, float var5) {
         String var8 = direction(var4);
-        // labels fade less over the Jello 6 glass, which is darker than the sky
-        float alpha = HudLook.six() ? Math.min(1.0F, var5 * 1.2F) : var5;
-        int color = HudLook.alpha(HudLook.six() ? 0xFFFFFF : 0xFEFEFE, alpha);
+        int color = HudLook.alpha(0xFEFEFE, var5);
         float middle = var1 + var3 / 2.0F;
         if (!var8.matches(".*\\d+.*")) {
             if (var8.length() != 1) {
@@ -141,7 +135,7 @@ public class Compass extends Module {
                 c.text(HudLook.strong(), var8, middle, var2 + 10, 40, color, Ui6Canvas.Align.CENTER);
             }
         } else {
-            c.rect(middle - 1.0F, var2 + 28, 2.0F, 10.0F, HudLook.alpha(color, alpha * 0.5F));
+            c.rect(middle - 1.0F, var2 + 28, 2.0F, 10.0F, HudLook.alpha(color, var5 * 0.5F));
             c.text(HudLook.text(), var8, middle, var2 + 40, 18, color, Ui6Canvas.Align.CENTER);
         }
     }

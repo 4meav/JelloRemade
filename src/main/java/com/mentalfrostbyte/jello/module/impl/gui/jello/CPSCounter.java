@@ -83,15 +83,11 @@ public class CPSCounter extends Module {
     }
 
     private static void draw(Ui6Canvas c, String text, int x, int y) {
-        if (HudLook.six()) {
-            HudLook.card(c, x, y, WIDTH, HEIGHT);
-        } else {
-            c.rect(x, y, WIDTH, HEIGHT, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
-            HudLook.softShadow(c, x, y, WIDTH, HEIGHT, 10.0F, 0.75F);
-        }
+        c.rect(x, y, WIDTH, HEIGHT, RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
+        HudLook.softShadow(c, x, y, WIDTH, HEIGHT, 10.0F, 0.75F);
         Ui6Font font = HudLook.text();
         c.text(font, text, x + (WIDTH - (int) font.width(text, 18, HudLook.unit())) / 2, y + (HEIGHT - (int) font.lineHeight(18, HudLook.unit())) / 2, 18,
-                HudLook.color("cps.text", 0xFFFEFEFE, 0xFFFFFFFF));
+                HudLook.color("cps.text", 0xFFFEFEFE));
     }
 
     private static int count(Deque<Long> clicks, long now) {

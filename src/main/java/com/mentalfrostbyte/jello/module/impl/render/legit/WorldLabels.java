@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.render.legit;
 
 import com.mentalfrostbyte.jello.hud.combat.CombatDraw;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -17,8 +16,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * The small labels over things in the world that UHC Overlay and Loot Beams draw: a dark pill (blurred glass in Jello 6,
- * flat in Jello 5) with an optional colour mark, a dot in Jello 6 and an underline in Jello 5. The nearest label keeps
+ * The small labels over things in the world that UHC Overlay and Loot Beams draw: a flat dark box with an optional
+ * colour mark underlined. The nearest label keeps
  * its place; one that would cover it moves up until it is clear.
  */
 final class WorldLabels {
@@ -57,19 +56,17 @@ final class WorldLabels {
         if (labels.isEmpty()) {
             return;
         }
-        boolean six = HudLook.six();
         HudUx.frame(() -> {
             Ui6Canvas c = HudUx.canvas();
-            float size = six ? 14.0F : 15.0F;
-            float h = six ? 24.0F : 22.0F;
+            float size = 15.0F;
+            float h = 22.0F;
             List<Label> nearestFirst = new ArrayList<>(labels);
             nearestFirst.sort(Comparator.comparingDouble(Label::depth));
             List<float[]> placed = new ArrayList<>();
             List<float[]> boxes = new ArrayList<>();
             for (Label label : nearestFirst) {
                 float textW = c.textWidth(CombatDraw.plain(), label.text(), size);
-                boolean dot = six && label.accent() != 0;
-                float w = textW + (six ? (dot ? 7.0F + 8.0F + 6.0F + 9.0F : 18.0F) : 14.0F);
+                float w = textW + (14.0F);
                 float x = label.x() - w / 2.0F;
                 float y = label.y() - h;
                 boolean moved = true;
@@ -90,24 +87,19 @@ final class WorldLabels {
             for (int i = nearestFirst.size() - 1; i >= 0; i--) {
                 Label label = nearestFirst.get(i);
                 float[] box = boxes.get(i);
-                drawOne(c, label, box[0], box[1], box[2], h, size, six);
+                drawOne(c, label, box[0], box[1], box[2], h, size);
             }
         });
     }
 
-    private static void drawOne(Ui6Canvas c, Label label, float x, float y, float w, float h, float size, boolean six) {
+    private static void drawOne(Ui6Canvas c, Label label, float x, float y, float w, float h, float size) {
         c.push();
         c.opacity(label.alpha());
-        HudUx.glass(x, y, w, h, six ? h / 2.0F : 0.0F, 1.0F);
+        HudUx.glass(x, y, w, h, 0.0F, 1.0F);
         float mid = y + h / 2.0F;
-        float tx = x + (six ? 9.0F : 7.0F);
+        float tx = x + (7.0F);
         if (label.accent() != 0) {
-            if (six) {
-                c.circle(x + 7.0F + 4.0F, mid, 4.0F, label.accent() | 0xFF000000);
-                tx = x + 7.0F + 8.0F + 6.0F;
-            } else {
-                c.rect(x, y + h - 2.0F, w, 2.0F, label.accent() | 0xFF000000);
-            }
+            c.rect(x, y + h - 2.0F, w, 2.0F, label.accent() | 0xFF000000);
         }
         CombatDraw.centredOn(c, CombatDraw.plain(), label.text(), tx, mid, size, 0xFFFFFFFF, Ui6Canvas.Align.LEFT);
         c.pop();

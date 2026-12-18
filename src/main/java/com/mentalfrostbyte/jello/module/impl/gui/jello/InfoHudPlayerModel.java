@@ -482,11 +482,7 @@ public final class InfoHudPlayerModel implements SigmaHudElement {
         float height = 26.0F;
         float x = centerX - width / 2.0F;
         float y = FLOOR_Y + 24.0F;
-        if (HudLook.six()) {
-            HudLook.card(c, x, y, width, height);
-        } else {
-            c.roundRect(x, y, width, height, height / 2.0F, 0x8C0E1116, 1.0F, 0x40FFFFFF);
-        }
+        c.roundRect(x, y, width, height, height / 2.0F, 0x8C0E1116, 1.0F, 0x40FFFFFF);
         c.text(font, text, centerX - font.width(text, 18, HudLook.unit()) / 2.0F, y + (height - font.lineHeight(18, HudLook.unit())) / 2.0F, 18, 0xF2FFFFFF);
     }
 

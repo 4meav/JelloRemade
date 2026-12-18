@@ -16,7 +16,6 @@ import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
 import com.mentalfrostbyte.mixin.hud.KeyMappingAccessor;
 import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
-import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import net.minecraft.client.KeyMapping;
@@ -90,11 +89,9 @@ public class KeyStrokes extends Module {
     }
 
     /**
-     * The keys and their press ripples. Jello 5: the old square keys, blurred with "GUI blur" on; Jello 6:
-     * glass keys that fill with the accent while held and flash on release.
+     * The keys and their press ripples: the old square keys, blurred with "GUI blur" on.
      */
     private void draw(Ui6Canvas c) {
-        boolean six = HudLook.six();
         boolean blur = GuiManager.get().getGuiBlur();
         for (Keystroke keystroke : Keystroke.values()) {
             KeyPosition topLeftKey = keystroke.getTopLeftPosition();
@@ -114,24 +111,17 @@ public class KeyStrokes extends Module {
             }
 
             boolean down = keystroke.getKeyBinding().isDown();
-            if (six) {
-                HudLook.card(c, x, y, width, height);
-                if (down) {
-                    c.roundRect(x, y, width, height, HudLook.cardRadius(height), HudLook.alpha(Ui6Theme.accent(), 0.85F));
-                }
-            } else {
-                float opacity = blur ? 0.5F : 1.0F;
-                if (blur) {
-                    c.glass(x, y, width, height, 0.0F, HudLook.HQ_PANEL);
-                }
-                c.rect(x, y, width, height, RenderUtil2.applyAlpha(
-                        (down ? ClientColors.LIGHT_GREYISH_BLUE : ClientColors.DEEP_TEAL).getColor(), 0.5F * opacity));
-                HudLook.softShadow(c, x, y, width, height, 10.0F, 0.75F * opacity);
+            float opacity = blur ? 0.5F : 1.0F;
+            if (blur) {
+                c.glass(x, y, width, height, 0.0F, HudLook.HQ_PANEL);
             }
+            c.rect(x, y, width, height, RenderUtil2.applyAlpha(
+                    (down ? ClientColors.LIGHT_GREYISH_BLUE : ClientColors.DEEP_TEAL).getColor(), 0.5F * opacity));
+            HudLook.softShadow(c, x, y, width, height, 10.0F, 0.75F * opacity);
 
             Ui6Font font = HudLook.text();
             c.text(font, keyName, x + (width - (int) font.width(keyName, 18, HudLook.unit())) / 2, y + 12, 18,
-                    HudLook.color("keystrokes.text", 0xFFFEFEFE, 0xFFFFFFFF));
+                    HudLook.color("keystrokes.text", 0xFFFEFEFE));
         }
 
         Iterator<KeyAnimationData> iter = this.animations.iterator();
@@ -158,17 +148,12 @@ public class KeyStrokes extends Module {
 
             float animPercent = animationData.animation.calcPercent();
             float alpha = (1.0F - animPercent * (0.5F + animPercent * 0.5F)) * 0.8F;
-            if (six) {
-                c.roundRect(x, y, bottomRightPosition.x, bottomRightPosition.y, HudLook.cardRadius(bottomRightPosition.y),
-                        HudLook.alpha(0xFFFFFF, alpha * 0.4F));
-            } else {
-                c.push();
-                c.clip(x, y, bottomRightPosition.x, bottomRightPosition.y);
-                c.circle(x + bottomRightPosition.x / 2, y + bottomRightPosition.y / 2,
-                        (float) (bottomRightPosition.x - 4) * animPercent + 3.0F,
-                        RenderUtil2.applyAlpha(blur ? -1 : -5658199, alpha));
-                c.pop();
-            }
+            c.push();
+            c.clip(x, y, bottomRightPosition.x, bottomRightPosition.y);
+            c.circle(x + bottomRightPosition.x / 2, y + bottomRightPosition.y / 2,
+                    (float) (bottomRightPosition.x - 4) * animPercent + 3.0F,
+                    RenderUtil2.applyAlpha(blur ? -1 : -5658199, alpha));
+            c.pop();
             if (animationData.animation.calcPercent() == 1.0F) {
                 iter.remove();
             }

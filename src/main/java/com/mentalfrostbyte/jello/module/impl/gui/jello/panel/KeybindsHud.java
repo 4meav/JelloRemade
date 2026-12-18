@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.gui.jello.panel;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
-import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -37,7 +36,6 @@ public class KeybindsHud extends PanelModule {
         super(ModuleCategory.GUI, "Keybinds HUD", "Lists your bound modules and their keys", "jello.keybinds");
         this.registerSetting(new BooleanSetting("Only enabled", "Lists only the modules that are on", false));
         this.registerSetting(new ModeSetting("Sort by", "The order of the list", 0, "Name", "Key"));
-        this.registerSetting(new BooleanSetting("Key caps", "Draws each key as a small key", true));
         this.registerSetting(new BooleanSetting("Show category", "Adds each module's category", false));
         this.registerSetting(new NumberSetting<Float>("Most rows", "The most modules listed", 12.0F, 3.0F, 30.0F, 1.0F));
         this.registerSetting(new BooleanSetting("Background", "Draws the card behind the list", true));
@@ -133,7 +131,6 @@ public class KeybindsHud extends PanelModule {
         List<Entry> entries = preview ? SAMPLE : this.entries();
         float width = this.width(entries);
         float height = HEADER + ROW * entries.size() + 8.0F;
-        boolean caps = this.getBooleanValueFromSettingName("Key caps");
         boolean category = this.getBooleanValueFromSettingName("Show category");
         if (this.getBooleanValueFromSettingName("Background")) {
             Panels.card(0.0F, 0.0F, width, height);
@@ -151,21 +148,12 @@ public class KeybindsHud extends PanelModule {
                 float after = 12.0F + (entry.on() ? Panels.strongWidth(entry.name(), TEXT) : Panels.width(entry.name(), TEXT)) + 8.0F;
                 Panels.text(after, y + 4.0F, entry.category(), 13.0F, Panels.white(0.45F));
             }
-            this.key(entry, width - 12.0F, y + 1.0F, caps);
+            this.key(entry, width - 12.0F, y + 1.0F);
             y += ROW;
         }
     }
 
-    private void key(Entry entry, float right, float y, boolean caps) {
-        if (caps && Panels.six()) {
-            float w = this.capWidth(entry.key());
-            float x = right - w;
-            HudUx.round(x, y, w, 20.0F, 6.0F, entry.on() ? Panels.accent() : Panels.white(0.18F));
-            HudUx.roundStroke(x, y, w, 20.0F, 6.0F, 1.0F, Panels.white(0.22F));
-            float textY = y + (20.0F - Panels.lineHeight(KEY)) / 2.0F;
-            Panels.centre(x + w / 2.0F, textY, entry.key(), KEY, Panels.white(0.95F));
-        } else {
-            Panels.right(right, y + 1.0F, entry.key(), 15.0F, Panels.white(entry.on() ? 0.95F : 0.6F));
-        }
+    private void key(Entry entry, float right, float y) {
+        Panels.right(right, y + 1.0F, entry.key(), 15.0F, Panels.white(entry.on() ? 0.95F : 0.6F));
     }
 }

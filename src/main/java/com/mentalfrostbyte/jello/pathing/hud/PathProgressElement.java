@@ -49,7 +49,7 @@ final class PathProgressElement implements SigmaHudElement {
 
             float barY = HEIGHT - 6;
             float barWidth = WIDTH - PADDING * 2;
-            float radius = HudLook.six() ? 1.0F : 0.0F;
+            float radius = 0.0F;
             HudUx.round(PADDING, barY, barWidth, 2.0F, radius, HudLook.alpha(0xFFFFFF, alpha * 0.1F));
             if (status != null && status.progress() >= 0) {
                 int fill = status.state() == PathStatus.State.FAILED ? 0xFFE0524F : 0xFF2E9DFF;

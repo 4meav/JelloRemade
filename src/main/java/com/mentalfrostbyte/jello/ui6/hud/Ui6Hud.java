@@ -7,11 +7,8 @@ import com.mentalfrostbyte.jello.hud.HudState;
 import com.mentalfrostbyte.jello.hud.SigmaHudElement;
 import com.mentalfrostbyte.jello.hud.Watermark;
 import com.mentalfrostbyte.jello.hud.WatermarkHudElement;
-import com.mentalfrostbyte.jello.ui6.GlassStyle;
-import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
-import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.anim.Ui6Anim;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
@@ -39,7 +36,7 @@ import java.io.InputStream;
  * pixels) whatever the GUI scale. So they are too: their canvas has one unit per window pixel ({@link #density}), not the
  * GUI-scale-following logical unit of UI 6 screens. Anything that sits in that stack should draw with the same density.
  *
- * <p>Always on in a Jello mode, in both styles; its look is the active style's {@code hud} tokens. While it is on, the old
+ * <p>Always on in a Jello mode, in both styles, with the one HUD look: the Jello 5 one (its {@code hud} tokens). While it is on, the old
  * watermark and coordinates are not drawn ({@code Watermark.draw} and {@code Coords.onRender2D} check {@link #isEnabled()}).
  * {@code F9} in a dev environment flips it off to compare with them (see {@code Ui6Dev}), and
  * {@code -Dsigma.ui6.hud=true|false} forces it at start.
@@ -160,10 +157,9 @@ public final class Ui6Hud {
         return font.width(extra.under(), UNDER_SIZE, Ui6Scale.pixelRatio()) + (extra.dot() ? 13.0F : 0.0F);
     }
 
-    /** The coordinates line as the active style shows it, in logical units. */
-    private record Line(String text, Ui6Font font, float size, float width, float height, boolean pill) {
+    /** The coordinates line, in logical units. */
+    private record Line(String text, Ui6Font font, float size, float width, float height) {
         static Line of(LocalPlayer player) {
-            boolean pill = "pill".equals(Ui6Tokens.string("hud.coords.look", "text"));
             String number = extra.whole() ? "%.0f" : "%.1f";
             String text = Ui6Tokens.string("hud.coords.format", "{x} {y} {z}")
                     .replace("{x}", String.format(number, player.getX()))
@@ -179,8 +175,7 @@ public final class Ui6Hud {
             float most = Ui6Tokens.number("hud.coords.maxWidth", 150.0F) + (extra.after() == null ? 0.0F : 110.0F);
             float fit = Math.min(1.0F, most / Math.max(natural, 1.0F));
             float padding = Ui6Tokens.number("hud.coords.padding", 0.0F);
-            float height = pill ? Ui6Tokens.number("hud.coords.height", 28.0F) : font.lineHeight(size, unit);
-            return new Line(text, font, size * fit, natural * fit + padding * 2.0F, height, pill);
+            return new Line(text, font, size * fit, natural * fit + padding * 2.0F, font.lineHeight(size, unit));
         }
     }
 
@@ -213,8 +208,8 @@ public final class Ui6Hud {
         int width = Math.round(Math.max(line.width(), underWidth() + 24.0F));
         int height = Math.round(line.height() + (extra.under() == null ? 0.0F : UNDER_HEIGHT));
         int x = Math.round(Ui6Tokens.number("hud.coords.centerX", 85.0F) - width * 0.5F);
-        if (line.pill() || extra.after() != null) {
-            x = Math.max(8, x); // a long pill grows to the right, not off the screen
+        if (extra.after() != null) {
+            x = Math.max(8, x); // a long line grows to the right, not off the screen
         }
 
         float centerY = stackY + Ui6Tokens.number("hud.coords.centerY", 109.0F) - STACK_TOP;
@@ -284,21 +279,11 @@ public final class Ui6Hud {
         float centerX = left + boxWidth * 0.5F;
         float centerY = top + line.height() * 0.5F;
         float textTop = centerY - c.lineHeight(line.font(), line.size()) * 0.5F;
-        // On a pill the text stays strong at rest (the glass dims what is behind it); bare text fades as it always did.
-        float textStrength = line.pill() ? 0.9F + 0.1F * Math.min(1.0F, p * 5.0F) : strength;
-        int color = Ui6Color.mulAlpha(Ui6Tokens.color("hud.coords.color", 0xCCFEFEFE), textStrength);
+        int color = Ui6Color.mulAlpha(Ui6Tokens.color("hud.coords.color", 0xCCFEFEFE), strength);
 
         c.push();
         c.scaleAbout(place.scale(), left, top);
         c.scaleAbout(sizeScale, centerX, centerY);
-        if (line.pill()) {
-            String name = Ui6Tokens.string("hud.coords.glass", "dark");
-            GlassStyle glass = JelloUi.isGlassTinted() ? Ui6Theme.glassTinted() : Ui6Tokens.glass(name);
-            float height = line.height() + (extra.under() == null ? 0.0F : UNDER_HEIGHT);
-            float radius = extra.under() == null ? line.height() * 0.5F : 14.0F;
-            c.glass(left, top, boxWidth, height, radius, glass);
-        }
-
         int shadow = Ui6Color.mulAlpha(Ui6Tokens.color("hud.coords.shadow", 0x26000000), strength);
         float blur = Ui6Tokens.number("hud.coords.shadowBlur", 0.0F);
         if (blur > 0.0F) {
@@ -313,7 +298,7 @@ public final class Ui6Hud {
             float underLeft = centerX - underWidth() * 0.5F;
             if (extra.dot()) {
                 float middle = underTop + c.lineHeight(line.font(), UNDER_SIZE) * 0.5F;
-                c.roundRect(underLeft, middle - 3.5F, 7.0F, 7.0F, 3.5F, Ui6Color.mulAlpha(extra.dotColour(), textStrength));
+                c.roundRect(underLeft, middle - 3.5F, 7.0F, 7.0F, 3.5F, Ui6Color.mulAlpha(extra.dotColour(), strength));
                 underLeft += 13.0F;
             }
             c.text(line.font(), extra.under(), underLeft, underTop, UNDER_SIZE, Ui6Color.mulAlpha(color, 0.8F), Ui6Canvas.Align.LEFT);

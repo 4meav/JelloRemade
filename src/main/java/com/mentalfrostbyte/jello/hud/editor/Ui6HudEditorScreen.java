@@ -18,8 +18,6 @@ import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.managers.GuiManager;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
-import com.mentalfrostbyte.jello.ui6.Ui6Theme;
-import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -81,8 +79,6 @@ public class Ui6HudEditorScreen extends Screen {
     private static final int SHADE = 0x40000000;
     /** The Jello 5.1 editor's accent, #2a9cf3. */
     private static final int ACCENT_FIVE = 0xFF2A9CF3;
-    /** Jello 6 rounds the element frames; Jello 5 draws them square. */
-    private static final float FRAME_RADIUS_SIX = 8.0F;
     private static final int HANDLE = 7;
     /** How long the size label stays after a wheel step. */
     private static final long SCALE_LABEL_MS = 1200L;
@@ -760,8 +756,8 @@ public class Ui6HudEditorScreen extends Screen {
         if (selectedBox != null && this.dragging == null) {
             int[] handle = this.handle(selectedBox);
             if (handle != null) {
-                float outer = HudLook.six() ? (HANDLE + 2) / 2.0F : 2.5F;
-                float inner = HudLook.six() ? (HANDLE - 2) / 2.0F : 1.5F;
+                float outer = 2.5F;
+                float inner = 1.5F;
                 HudUx.round(handle[0] - 1, handle[1] - 1, HANDLE + 2, HANDLE + 2, outer, accent(ACCENT_FIVE));
                 HudUx.round(handle[0] + 1, handle[1] + 1, HANDLE - 2, HANDLE - 2, inner, HudUx.WHITE);
             }
@@ -815,12 +811,7 @@ public class Ui6HudEditorScreen extends Screen {
         int textWidth = HudUx.width(HudUx.LIGHT14, text);
         int textY = box.y >= 18 ? box.y - 17 : box.y + box.height + 3;
         int inset = 4;
-        if (HudLook.six()) {
-            inset = 7;
-            HudUx.glass(box.x, textY, textWidth + 2 * inset, 15.0F, 7.5F, 1.0F);
-        } else {
-            HudUx.rect(box.x, textY, textWidth + 8, 15.0F, 0xA0000000);
-        }
+        HudUx.rect(box.x, textY, textWidth + 8, 15.0F, 0xA0000000);
         HudUx.text(HudUx.LIGHT14, box.x + inset, textY, text, HudUx.WHITE);
     }
 
@@ -836,12 +827,8 @@ public class Ui6HudEditorScreen extends Screen {
         float x = box.x + box.width + 8 + w <= screenWidth ? box.x + box.width + 8 : box.x - 8 - w;
         float y = Math.max(2, Math.min(screenHeight - h - 2, box.y + (box.height - h) / 2.0F));
         x = Math.max(2, Math.min(screenWidth - w - 2, x));
-        if (HudLook.six()) {
-            HudUx.panel(x, y, w, h, h / 2, 1.0F);
-        } else {
-            HudUx.shadow(x, y, w, h, h / 2, 8, 2, 0.18F);
-            HudUx.round(x, y, w, h, h / 2, HudUx.WHITE);
-        }
+        HudUx.shadow(x, y, w, h, h / 2, 8, 2, 0.18F);
+        HudUx.round(x, y, w, h, h / 2, HudUx.WHITE);
         HudUx.text(HudUx.LIGHT18, x + 10, y + (h - HudUx.height(HudUx.LIGHT18)) / 2.0F, text, accent(ACCENT_FIVE));
     }
 
@@ -851,12 +838,8 @@ public class Ui6HudEditorScreen extends Screen {
         int h = 26;
         int x = (screenWidth - w) / 2;
         boolean hovered = !this.confirming && this.mouseX >= x && this.mouseY >= y && this.mouseX < x + w && this.mouseY < y + h;
-        if (HudLook.six()) {
-            HudUx.panel(x, y, w, h, h / 2.0F, hovered ? 1.0F : 0.92F);
-        } else {
-            HudUx.shadow(x, y, w, h, h / 2.0F, 8, 2, 0.15F);
-            HudUx.round(x, y, w, h, h / 2.0F, hovered ? HudUx.WHITE : 0xF0FFFFFF);
-        }
+        HudUx.shadow(x, y, w, h, h / 2.0F, 8, 2, 0.15F);
+        HudUx.round(x, y, w, h, h / 2.0F, hovered ? HudUx.WHITE : 0xF0FFFFFF);
         HudUx.textCentered(HudUx.LIGHT14, x + w / 2.0F, y + (h - HudUx.height(HudUx.LIGHT14)) / 2.0F, RESET_ALL,
                 hovered ? accent(ACCENT_FIVE) : HudLook.alpha(HudUx.TEXT, 0.75F));
         this.resetButton = new int[] {x, y, w, h};
@@ -884,23 +867,20 @@ public class Ui6HudEditorScreen extends Screen {
         boolean overCancel = this.mouseX >= cx && this.mouseY >= by && this.mouseX < cx + cancelW && this.mouseY < by + bh;
         HudUx.round(cx, by + lift, cancelW, bh, bh / 2.0F, HudLook.alpha(HudUx.TEXT, (overCancel ? 0.10F : 0.06F) * a));
         HudUx.textCentered(HudUx.LIGHT14, cx + cancelW / 2.0F, by + lift + (bh - HudUx.height(HudUx.LIGHT14)) / 2.0F, "Cancel", HudLook.alpha(HudUx.TEXT, 0.7F * a));
-        if (HudLook.six()) {
-            HudUx.canvas().shadow(rx, by + lift, resetW, bh, bh / 2.0F, Ui6Tokens.shadow("accent"));
-        }
         HudUx.round(rx, by + lift, resetW, bh, bh / 2.0F, HudLook.alpha(accent(ACCENT_FIVE), (overReset ? 1.0F : 0.9F) * a));
         HudUx.textCentered(HudUx.LIGHT14, rx + resetW / 2.0F, by + lift + (bh - HudUx.height(HudUx.LIGHT14)) / 2.0F, "Reset", HudLook.alpha(HudUx.WHITE, a));
         this.confirmCancel = new int[] {cx, by, cancelW, bh};
         this.confirmReset = new int[] {rx, by, resetW, bh};
     }
 
-    /** The editor's blue in Jello 5, the style's accent in Jello 6. */
+    /** The editor's blue. */
     private static int accent(int five) {
-        return HudLook.six() ? Ui6Theme.accent() : five;
+        return five;
     }
 
     /** A one pixel frame just inside the box; only inside {@link HudUx#frame}. */
     private static void outline(Box box, int color) {
-        float radius = HudLook.six() ? Math.min(FRAME_RADIUS_SIX, box.height / 2.0F) : 0.0F;
+        float radius = 0.0F;
         HudUx.canvas().roundRect(box.x, box.y, box.width, box.height, radius, 0, 1.0F, color);
     }
 }

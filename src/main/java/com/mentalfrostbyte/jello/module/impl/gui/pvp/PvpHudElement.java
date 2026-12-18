@@ -8,7 +8,7 @@ import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 
 import java.util.List;
 
-/** The movable box of a {@link PvpHudModule}: Jello light font on a translucent rounded box, like KeyStrokes (a glass card in Jello 6). */
+/** The movable box of a {@link PvpHudModule}: Jello light font on a translucent rounded box, like KeyStrokes. */
 final class PvpHudElement implements HudColumn.Member {
     private static final int PAD = 6;
     private static final int ICON = 16;
@@ -141,11 +141,7 @@ final class PvpHudElement implements HudColumn.Member {
         Size size = measure(rows);
         HudUx.frame(() -> {
             if (this.module.hasBackground()) {
-                if (HudLook.six()) {
-                    HudLook.card(HudUx.canvas(), 0.0F, 0.0F, size.width(), size.height());
-                } else {
-                    HudUx.rect(0.0F, 0.0F, size.width(), size.height(), HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
-                }
+                HudUx.rect(0.0F, 0.0F, size.width(), size.height(), HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
             }
 
             boolean horizontal = this.module.horizontal();
@@ -173,7 +169,7 @@ final class PvpHudElement implements HudColumn.Member {
             HudUx.item(row.icon(), x, y + (lineHeight - ICON) / 2, ICON);
             textX += ICON + GAP;
         } else if (row.swatch() != 0) {
-            HudUx.round(x, y + (lineHeight - 8) / 2, 8, 8, HudLook.six() ? 2.0F : 0.0F, row.swatch());
+            HudUx.round(x, y + (lineHeight - 8) / 2, 8, 8, 0.0F, row.swatch());
             textX += 8 + GAP;
         }
 
@@ -189,7 +185,7 @@ final class PvpHudElement implements HudColumn.Member {
         if (row.bar() >= 0.0F) {
             float by = y + lineHeight + 1;
             float fraction = Math.min(1.0F, row.bar());
-            float radius = HudLook.six() ? BAR_HEIGHT / 2.0F : 0.0F;
+            float radius = 0.0F;
             HudUx.round(x, by, width, BAR_HEIGHT, radius, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));
             HudUx.round(x, by, width * fraction, BAR_HEIGHT, radius, HudLook.alpha(fraction > 0.2F
                     ? ClientColors.DARK_SLATE_GREY.getColor() : ClientColors.PALE_YELLOW.getColor(), 0.9F));

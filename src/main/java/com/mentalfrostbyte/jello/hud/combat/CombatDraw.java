@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.jello.hud.combat;
 
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
-import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 
@@ -15,15 +14,15 @@ public final class CombatDraw {
     }
 
     public static int accent() {
-        return HudLook.six() ? Ui6Tokens.color("accent") : 0xFF3B99FD;
+        return 0xFF3B99FD;
     }
 
     public static int warning() {
-        return HudLook.six() ? Ui6Tokens.color("warning") : 0xFFFFAA55;
+        return 0xFFFFAA55;
     }
 
     public static int danger() {
-        return HudLook.six() ? Ui6Tokens.color("danger") : 0xFFFF5555;
+        return 0xFFFF5555;
     }
 
     /** White (or any colour) with its alpha set. */

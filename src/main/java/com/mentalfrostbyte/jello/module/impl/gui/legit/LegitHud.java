@@ -34,25 +34,18 @@ public final class LegitHud {
         return Ui6HudEditorScreen.isOpen();
     }
 
-    /** The translucent box: a glass card in Jello 6, a flat dim rectangle in Jello 5. Call inside a UI 6 frame. */
+    /** The translucent box: a flat dim rectangle. Call inside a UI 6 frame. */
     public static void box(float x, float y, float width, float height, float alpha) {
         if (alpha <= 0.0F) {
             return;
         }
-        if (HudLook.six()) {
-            HudUx.canvas().push();
-            HudUx.canvas().opacity(alpha);
-            HudLook.card(HudUx.canvas(), x, y, width, height);
-            HudUx.canvas().pop();
-        } else {
-            HudUx.rect(x, y, width, height, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F * alpha));
-        }
+        HudUx.rect(x, y, width, height, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F * alpha));
     }
 
     /** The thin bar of the PvP boxes: green, yellow when {@code fraction} is below {@code low}. */
     public static void bar(float x, float y, float width, float fraction, float low, float alpha) {
         float height = 3.0F;
-        float radius = HudLook.six() ? height / 2.0F : 0.0F;
+        float radius = 0.0F;
         float fill = Math.max(0.0F, Math.min(1.0F, fraction));
         HudUx.round(x, y, width, height, radius, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F * alpha));
         if (fill > 0.0F) {

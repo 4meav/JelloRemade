@@ -86,11 +86,7 @@ public final class BlockInfoElement implements SigmaHudElement {
     private static void draw(BlockInfo.Info info) {
         Size size = measure(info);
         HudUx.frame(() -> {
-            if (HudLook.six()) {
-                HudLook.card(HudUx.canvas(), 0.0F, 0.0F, size.width(), size.height());
-            } else {
-                HudUx.rect(0.0F, 0.0F, size.width(), size.height(), HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.6F));
-            }
+            HudUx.rect(0.0F, 0.0F, size.width(), size.height(), HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.6F));
 
             int x = PAD;
             if (hasIcon(info)) {

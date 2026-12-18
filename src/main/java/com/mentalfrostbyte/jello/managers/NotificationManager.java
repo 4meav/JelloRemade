@@ -21,7 +21,6 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import com.mentalfrostbyte.jello.util.system.math.smoothing.QuadraticEasing;
 import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
-import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import org.newdawn.slick.opengl.Texture;
@@ -312,11 +311,7 @@ public class NotificationManager extends Manager {
                 notif.drawnY = var8;
                 notif.drawnW = WIDTH;
                 notif.drawnH = HEIGHT;
-                if (HudLook.six()) {
-                    drawCard(c, notif, var7, var8, Math.min(1.0F, var6));
-                } else {
-                    drawClassic(c, notif, var7, var8, var6);
-                }
+                drawClassic(c, notif, var7, var8, var6);
             }
         });
     }
@@ -345,29 +340,6 @@ public class NotificationManager extends Manager {
         c.text(font, notif.desc, textX, y + PADDING + 25, 14, white);
         c.pop();
         HudLook.image(c, notif.icon, x + PADDING / 2, y + PADDING / 2, HEIGHT - PADDING, HEIGHT - PADDING, 0.0F, 0xFFFFFFFF);
-    }
-
-    /** The Jello 6 toast: the same layout on a glass card, with the time it has left as a bar along the bottom. */
-    private static void drawCard(Ui6Canvas c, Notification notif, int x, int y, float alpha) {
-        c.push();
-        c.opacity(alpha);
-        HudLook.card(c, x, y, WIDTH, HEIGHT);
-        HudLook.image(c, notif.icon, x + PADDING / 2, y + PADDING / 2, HEIGHT - PADDING, HEIGHT - PADDING, 0.0F, 0xFFFFFFFF);
-        Ui6Font title = HudLook.strong();
-        Ui6Font body = HudLook.text();
-        float textX = x + HEIGHT + PADDING - 2;
-        float room = x + WIDTH - PADDING - textX;
-        String count = notif.repeatCount > 0 ? "  \u00d7" + (notif.repeatCount + 1) : "";
-        c.text(title, title.fit(notif.title + count, 20, room, HudLook.unit()), textX, y + PADDING, 20, 0xFFFFFFFF);
-        // SF is wider than the classic face: a line that fitted there is set a little smaller before it is cut
-        float size = Math.max(12.0F, Math.min(14.0F,
-                (float) Math.floor(14.0F * room / body.width(notif.desc, 14, HudLook.unit())))); // glyph sizes are whole pixels
-        c.text(body, body.fit(notif.desc, size, room, HudLook.unit()), textX, y + PADDING + 25, size, 0xB8FFFFFF);
-        float left = 1.0F - Math.min(1.0F, (float) notif.time.getElapsedTime() / Math.max(1, notif.showTime));
-        float bar = WIDTH - 28.0F;
-        c.roundRect(x + 14, y + HEIGHT - 6, bar, 2.0F, 1.0F, 0x26FFFFFF);
-        c.roundRect(x + 14, y + HEIGHT - 6, bar * left, 2.0F, 1.0F, Ui6Theme.accent());
-        c.pop();
     }
 
     /** Upstream {@code onTick(EventUpdate)}: drops expired notifications. Registered on the bus by {@code init()}. */

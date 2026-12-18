@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.module.impl.gui.jello;
 
 import com.mentalfrostbyte.jello.hud.ui6.HudCanvas;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
-import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.text.Ui6Font;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
@@ -41,9 +40,8 @@ import java.util.List;
  *       colour sampling take screen coordinates, so they get the editor shift; a moved TabGUI no longer pushes the
  *       left column down.</li>
  * </ul>
- * Drawn on UI 6, following the style switch. Jello 5 keeps the HQ blur setting
- * ({@code getHqIngameBlur()}, default on: UI 6 glass; off: a gradient of sampled screen colours through
- * {@code RenderUtil.getColorFromScreen}); Jello 6 is a glass card with an accent selection bar.
+ * Drawn on UI 6 in the Jello 5 look, which keeps the HQ blur setting ({@code getHqIngameBlur()}, default on: UI 6 glass;
+ * off: a gradient of sampled screen colours through {@code RenderUtil.getColorFromScreen}).
  */
 public class TabGUI extends Module {
     public static final int field23762 = 3;
@@ -178,7 +176,7 @@ public class TabGUI extends Module {
             float y = var2 + this.field23778 / 2 - (int) (font.lineHeight(20, HudLook.unit()) / 2) + (var9.isEnabled() ? 3 : 2)
                     + var7 * this.field23778;
             c.text(font, var9.getName(), var1 + 11 + this.field23774.get(var9), y, 20,
-                    HudLook.color("tabgui.module", 0xFFFEFEFE, 0xFFFFFFFF));
+                    HudLook.color("tabgui.module", 0xFFFEFEFE));
 
             var7++;
         }
@@ -205,7 +203,7 @@ public class TabGUI extends Module {
             Ui6Font font = HudLook.text();
             c.text(font, var8.toString(), var1 + 11 + this.field23773.get(var8),
                     var2 + this.field23778 / 2 - (int) (font.lineHeight(20, HudLook.unit()) / 2) + 2 + var6 * this.field23778, 20,
-                    HudLook.color("tabgui.category", 0xFFFFFFFF, 0xFFFFFFFF));
+                    HudLook.color("tabgui.category", 0xFFFFFFFF));
             var6++;
         }
     }
@@ -269,15 +267,10 @@ public class TabGUI extends Module {
         boolean fits = var10 + this.field23779 + this.field23778 <= var3;
         float top = var10 >= 0 ? var10 + var2 : var2;
         float bottom = fits ? var10 + var2 + this.field23778 + this.field23779 : var2 + var3 + this.field23779;
-        if (HudLook.six()) {
-            c.roundRect(var1 + 4, top + 2, var4 - 8, bottom - top - 4, HudLook.number("tabgui.selectionRadius", 10.0F, 10.0F),
-                    HudLook.alpha(Ui6Theme.accent(), 0.85F));
-        } else {
-            c.rect(var1, top, var4, bottom - top, this.field23790);
-            HudLook.image(c, "assets/sigma/gui/jello/shadow_top.png", var1,
-                    fits ? var10 + var2 + this.field23778 - 10 : var2 + var3 - 10, var4, 14.0F, this.field23791);
-            HudLook.image(c, "assets/sigma/gui/jello/shadow_bottom.png", var1, top, var4, 14.0F, this.field23791);
-        }
+        c.rect(var1, top, var4, bottom - top, this.field23790);
+        HudLook.image(c, "assets/sigma/gui/jello/shadow_top.png", var1,
+                fits ? var10 + var2 + this.field23778 - 10 : var2 + var3 - 10, var4, 14.0F, this.field23791);
+        HudLook.image(c, "assets/sigma/gui/jello/shadow_bottom.png", var1, top, var4, 14.0F, this.field23791);
 
         c.push();
         c.clip(var1, top, var4, bottom - top);
@@ -288,7 +281,7 @@ public class TabGUI extends Module {
             if (var12.field35322 == var6) {
                 float var13 = var12.field35323.calcPercent();
                 int var14 = RenderUtil.applyAlpha(-5658199, (1.0F - var13 * (0.5F + var13 * 0.5F)) * 0.8F);
-                if (HudLook.six() || GuiManager.get().getHqIngameBlur()) {
+                if (GuiManager.get().getHqIngameBlur()) {
                     var14 = RenderUtil.applyAlpha(-1, (1.0F - var13) * 0.14F);
                 }
 
@@ -386,10 +379,6 @@ public class TabGUI extends Module {
 
     public void method16600(Ui6Canvas c, int var1, int var2, int var3, int var4, Color[] var5, Color[] var6, Color[] var7,
             float var8) {
-        if (HudLook.six()) {
-            HudLook.card(c, var1, var2, var3, var4);
-            return;
-        }
 
         if (GuiManager.get().getHqIngameBlur()) {
             c.glass(var1, var2, var3, var4, 0.0F, HudLook.HQ_PANEL);

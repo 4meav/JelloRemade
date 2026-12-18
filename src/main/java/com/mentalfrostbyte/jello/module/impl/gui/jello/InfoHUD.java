@@ -28,7 +28,7 @@ import team.sdhq.eventBus.annotations.EventTarget;
  *       the model with armour bars beside it and active effects. "Show Player" shows it and "Show Armor" its bars.
  *       While it sits at its default place the coordinates are drawn to its right, as 1.16 drew them right of the
  *       model; with "Show Player" off and "Show Armor" on, the 1.16 armour column comes back in front of them.</li>
- *   <li>Drawn on UI 6, following the style switch (Jello 6: coordinates in a glass pill).</li>
+ *   <li>Drawn on UI 6, in the Jello 5 look.</li>
  *   <li>{@code IngameMenuScreen} → {@code PauseScreen}; the bottom-left block is one HUD-editor element.</li>
  * </ul>
  * "Move chat up" has no {@code isEnabled} check because handlers only run while the module is enabled.
@@ -117,10 +117,6 @@ public class InfoHUD extends Module {
 
     private void renderCoordinates(Ui6Canvas c, float x, float y) {
         String coordinates = this.getFormattedCoordinates(this.getStringSettingValueByName("Cords").equals("Precise"));
-        if (HudLook.six()) {
-            // the Jello 6 pill, around the text where it has always been
-            HudLook.card(c, x - 10.0F, y - 2.0F, HudLook.strong().width(coordinates, 20, HudLook.unit()) + 20.0F, 29.0F);
-        }
         c.text(HudLook.strong(), coordinates, x, y, 20, HudLook.alpha(0xFEFEFE, 0.8F));
     }
 
@@ -140,7 +136,7 @@ public class InfoHUD extends Module {
                 if (icon.isDamageableItem()) {
                     icon.setDamageValue(0);
                 }
-                c.item(icon, x, armorY, 32, false, !HudLook.six());
+                c.item(icon, x, armorY, 32, false, true);
                 float durability = 1.0F - (float) armorPiece.getDamageValue() / (float) armorPiece.getMaxDamage();
                 if (durability != 1.0F) {
                     c.rect(x + 2, armorY + 28, 28.0F, 5.0F, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.5F));

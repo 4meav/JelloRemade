@@ -100,9 +100,9 @@ abstract class TextListElement implements SigmaHudElement {
         });
     }
 
-    /** ActiveMods' shadow behind a line: the soft image in Jello 5, a glow around the letters in Jello 6. */
+    /** ActiveMods' shadow behind a line: the soft image. */
     private static void shadow(Line line, int column, int x, int y, int lineWidth) {
-        float image = HudLook.number("activemods.shadow", 0.36F, 0.0F);
+        float image = HudLook.number("activemods.shadow", 0.36F);
         if (image > 0.0F) {
             // three line widths wide, pulled toward the screen edge the list is on
             float glowX = column == 2 ? x - lineWidth * 0.5F - 20.0F : column == 1 ? x - lineWidth : x - lineWidth * 1.5F + 20.0F;
@@ -110,7 +110,7 @@ abstract class TextListElement implements SigmaHudElement {
             HudUx.darkGlow(glowX, y - 20, lineWidth * 3.0F, lineHeight() + 40, HudLook.alpha(0xFEFEFE, image * strength));
         }
 
-        int glow = HudLook.color("activemods.textShadow", 0x00000000, 0x73000000);
+        int glow = HudLook.color("activemods.textShadow", 0x00000000);
         if (glow >>> 24 != 0) {
             String text = line.detail() == null ? line.text() : line.text() + " " + line.detail();
             HudUx.canvas().textGlow(HudLook.text(), text, x, y + 1.0F, HudUx.LIGHT20.size(), glow, 3.0F, Ui6Canvas.Align.LEFT);

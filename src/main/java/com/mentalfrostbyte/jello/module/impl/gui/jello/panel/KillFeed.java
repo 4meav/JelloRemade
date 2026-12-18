@@ -119,10 +119,10 @@ public class KillFeed extends PanelModule {
         HudUx.canvas().opacity(alpha);
         Panels.card(x, y, width, PILL);
         if (death.mine()) {
-            HudUx.roundStroke(x, y, width, PILL, Panels.six() ? PILL / 2.0F : 0.0F, 1.0F, Panels.accent());
+            HudUx.roundStroke(x, y, width, PILL, 0.0F, 1.0F, Panels.accent());
         }
         float textY = y + (PILL - Panels.lineHeight(TEXT)) / 2.0F;
-        int killerColour = death.mine() && Panels.six() ? Panels.accent() : Panels.white(0.95F);
+        int killerColour = Panels.white(0.95F);
         if (death.mine()) {
             Panels.strong(x + 12.0F, textY, death.killer(), TEXT, killerColour);
         } else {

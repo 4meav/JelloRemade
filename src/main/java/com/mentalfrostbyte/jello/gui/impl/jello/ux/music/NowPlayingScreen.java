@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 
 import static com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender.alpha;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 
 /**
@@ -296,12 +295,8 @@ public class NowPlayingScreen extends Screen {
         GL11.glTranslatef(cx + cw / 2, cy + ch / 2, 0);
         GL11.glScalef(s, s, 1);
         GL11.glTranslatef(-cx - cw / 2, -cy - ch / 2, 0);
-        if (HudLook.six()) {
-            UxRender.panel(cx, cy, cw, ch, 20, a);
-        } else {
-            UxRender.shadow(cx, cy, cw, ch, 20, 40, 10, 0.16F * a);
-            UxRender.round(cx, cy, cw, ch, 20, alpha(UxRender.WHITE, 0.9F * a));
-        }
+        UxRender.shadow(cx, cy, cw, ch, 20, 40, 10, 0.16F * a);
+        UxRender.round(cx, cy, cw, ch, 20, alpha(UxRender.WHITE, 0.9F * a));
         if (!has) {
             EmptyState.draw(cx, cy, cw, ch, UxIcons.MUSIC, "Nothing playing",
                     "Pick a playlist in the Jello music player and it will show up here.", null, 0, a);
@@ -361,9 +356,7 @@ public class NowPlayingScreen extends Screen {
         Texture texture = this.source.artwork();
         if (texture != null) {
             UxRender.round(sx, sy, sa, sa, 12, alpha(UxRender.WHITE, a));
-            // Jello 6 rounds the cover with its backing
-            float corner = HudLook.six() ? 12 : 0;
-            HudUx.frame(() -> HudUx.image(texture, sx, sy, sa, sa, corner, alpha(UxRender.WHITE, a)));
+            HudUx.frame(() -> HudUx.image(texture, sx, sy, sa, sa, 0.0F, alpha(UxRender.WHITE, a)));
         } else {
             this.drawGeneratedArt(sx, sy, sa, title, a);
         }

@@ -88,11 +88,7 @@ final class BedwarsHudElement implements HudColumn.Member {
 	private void paint(int iron, int gold, int diamonds, int emeralds, List<BedwarsHud.TeamStatus> teams, Map<String, String> upgrades) {
 		HudUx.Font font = HudUx.LIGHT18;
 		int height = this.height(teams.size(), upgrades.size());
-		if (HudLook.six()) {
-			HudLook.card(HudUx.canvas(), 0.0F, 0.0F, WIDTH, height);
-		} else {
-			HudUx.round(0.0F, 0.0F, WIDTH, height, 8.0F, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.6F));
-		}
+		HudUx.round(0.0F, 0.0F, WIDTH, height, 8.0F, HudLook.alpha(ClientColors.DEEP_TEAL.getColor(), 0.6F));
 		int y = PAD - 2;
 		HudUx.text(HudUx.LIGHT20, PAD, y, "Bed Wars", TEXT);
 		y += ROW;

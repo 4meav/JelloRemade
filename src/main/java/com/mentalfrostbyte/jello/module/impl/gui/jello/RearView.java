@@ -154,9 +154,5 @@ public class RearView extends Module {
         HudCanvas.draw(canvas -> HudLook.softShadow(canvas, x, y, width, height - 1, 14.0F, percent));
         TextureQuads.drawRenderTarget(view, x, y, (float) width, (float) height, false,
                 this.getBooleanValueFromSettingName("Mirror"));
-        if (HudLook.six()) {
-            // Jello 6 rims the picture with a faint light edge
-            HudCanvas.draw(canvas -> canvas.roundRect(x, y, width, height, 0.0F, 0, 1.0F, HudLook.alpha(0xFFFFFF, 0.35F * percent)));
-        }
     }
 }

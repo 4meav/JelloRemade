@@ -280,8 +280,7 @@ public class BedPlates extends Module {
             x += ICON + GAP;
         }
         // the point down to the bed
-        HudUx.convex(new float[]{width / 2.0F - 7.0F, height, width / 2.0F + 7.0F, height, width / 2.0F, height + 7.0F},
-                Panels.six() ? 0xCC1B1D24 : 0x80001E28);
+        HudUx.convex(new float[]{width / 2.0F - 7.0F, height, width / 2.0F + 7.0F, height, width / 2.0F, height + 7.0F}, 0x80001E28);
         HudUx.canvas().pop();
     }
 

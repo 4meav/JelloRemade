@@ -93,6 +93,11 @@ public final class AtlasDev {
                 }
             }
             case "route-clear" -> atlas.route().clear();
+            // a goto as the map's Go here starts one: atlas goto <x> <z>
+            case "goto" -> com.mentalfrostbyte.jello.pathing.PathingService.get().goTo(new net.minecraft.core.BlockPos(number(a[1]), 64, number(a[2])),
+                    mc.level.dimension(), new com.mentalfrostbyte.jello.pathing.GotoOptions(
+                            com.mentalfrostbyte.jello.pathing.GotoOptions.Precision.XZ_ONLY, 2, false, false, "Map point"));
+            case "goto-stop" -> com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services.stopPathing();
             case "route-wait" -> {
                 return !atlas.route().isPlanning();
             }

@@ -160,7 +160,7 @@ public class MapHud extends PanelModule {
         float inner = size * 0.91F;
         float offset = PAD + (size - inner) / 2.0F;
         // the map's parchment, then what was explored
-        HudUx.round(PAD, PAD, size, size, Panels.six() ? 8.0F : 0.0F, ((int) (alpha * 255) << 24) | 0xD6BE96);
+        HudUx.round(PAD, PAD, size, size, 0.0F, ((int) (alpha * 255) << 24) | 0xD6BE96);
         if (data != null) {
             Ui6Texture picture = this.texture(id, data);
             canvas.image(picture, offset, offset, inner, inner, 0.0F, Ui6Canvas.Fit.STRETCH, ((int) (alpha * 255) << 24) | 0xFFFFFF);

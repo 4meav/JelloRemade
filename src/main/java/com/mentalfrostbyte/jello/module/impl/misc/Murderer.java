@@ -4,7 +4,6 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DOffset;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.hud.HudState;
-import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -146,11 +145,7 @@ public class Murderer extends Module {
 		int height = HudState.height();
 		HudUx.frame(() -> {
 			int nameWidth = HudUx.width(HudUx.LIGHT20, name);
-			if (HudLook.six()) {
-				HudLook.card(HudUx.canvas(), width - nameWidth - 90, height - 130, nameWidth + 80, 120.0F);
-			} else {
-				HudUx.rect(width - nameWidth - 90, height - 130, nameWidth + 80, 120.0F, 0x50000000);
-			}
+			HudUx.rect(width - nameWidth - 90, height - 130, nameWidth + 80, 120.0F, 0x50000000);
 			HudUx.image(this.murdererHead != null ? this.murdererHead : Resources.head, width - nameWidth - 80, height - 120,
 				50.0F, 100.0F, 0xFFFFFFFF);
 			HudUx.text(HudUx.LIGHT20, width - nameWidth - 20, height - HudUx.height(HudUx.LIGHT20) - 60, name, 0xFFFFFFFF);

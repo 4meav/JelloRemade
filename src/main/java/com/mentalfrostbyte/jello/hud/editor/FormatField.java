@@ -5,8 +5,6 @@ import com.mentalfrostbyte.jello.gui.host.SigmaClock;
 import com.mentalfrostbyte.jello.gui.impl.others.ChatUtil;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
-import com.mentalfrostbyte.jello.ui6.Ui6Theme;
-import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Palette;
 import net.minecraft.client.Minecraft;
@@ -15,8 +13,7 @@ import net.minecraft.client.input.KeyEvent;
 import java.util.function.Consumer;
 
 /**
- * The HUD editor's one-line format field for the Text element. Jello 5 draws the old underlined field, Jello 6 a rounded
- * one; editing is the old field's: everything selected on open, arrows, Home/End, word jumps with Ctrl, clipboard.
+ * The HUD editor's one-line format field for the Text element. It draws the old underlined field; editing is the old field's: everything selected on open, arrows, Home/End, word jumps with Ctrl, clipboard.
  * Keys come from the editor, which keeps Enter and Escape for itself.
  */
 final class FormatField {
@@ -146,10 +143,9 @@ final class FormatField {
 
     /** Draws the field; only inside {@link HudUx#frame}. */
     void draw() {
-        boolean six = HudLook.six();
         Ui6Canvas c = HudUx.canvas();
-        float textX = this.x + (six ? 10 : 4);
-        float textW = this.width - (six ? 20 : 4);
+        float textX = this.x + (4);
+        float textW = this.width - (4);
         float caretAt = this.advance(this.caret);
         if (caretAt + this.scroll < 0.0F) {
             this.scroll = -caretAt;
@@ -161,22 +157,17 @@ final class FormatField {
         float lineHeight = HudUx.height(HudUx.LIGHT18);
         float top = this.y + this.height / 2.0F - lineHeight / 2.0F;
         Ui6Palette palette = Ui6Palette.light();
-        if (six) {
-            float radius = Math.min(Ui6Tokens.radius("field"), this.height / 2.0F);
-            c.shadow(this.x, this.y, this.width, this.height, radius, Ui6Tokens.shadow("card"));
-            c.roundRect(this.x, this.y, this.width, this.height, radius, palette.surface(), Ui6Tokens.size("fieldBorder"), Ui6Theme.accent());
-        }
 
         HudUx.clip(this.x, this.y, this.width, this.height);
         float left = textX + this.scroll;
         if (this.caret != this.anchor) {
             float a = this.advance(this.from());
             float b = this.advance(this.to());
-            HudUx.rect(left + a, top, b - a, lineHeight, six ? HudLook.alpha(Ui6Theme.accent(), 0.28F) : SELECTION);
+            HudUx.rect(left + a, top, b - a, lineHeight, SELECTION);
         }
-        int ink = six ? palette.ink() : HudLook.alpha(INK, 0.9F);
+        int ink = HudLook.alpha(INK, 0.9F);
         if (this.text.isEmpty()) {
-            HudUx.text(HudUx.LIGHT18, left, top, this.placeholder, six ? palette.faint() : HudLook.alpha(INK, 0.45F));
+            HudUx.text(HudUx.LIGHT18, left, top, this.placeholder, HudLook.alpha(INK, 0.45F));
         } else {
             HudUx.text(HudUx.LIGHT18, left, top, this.text, ink);
         }
@@ -185,8 +176,6 @@ final class FormatField {
                 HudLook.alpha(ink, blink ? 0.8F : 0.1F));
         HudUx.unclip();
 
-        if (!six) {
-            HudUx.rect(this.x, this.y + this.height - 2, this.width, 2.0F, UNDERLINE);
-        }
+        HudUx.rect(this.x, this.y + this.height - 2, this.width, 2.0F, UNDERLINE);
     }
 }

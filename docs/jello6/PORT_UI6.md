@@ -37,8 +37,8 @@ elements, notifications), plus `EventRender2DCustom` / `EventRender2D` listeners
   carrying the frame's transform, so a module's `pushPlacement` and the pass's element translate still apply. Inside,
   one unit is a window pixel (the old HUD's unit, whatever the GUI scale), so `track()`, element sizes and drawing share
   numbers. Measure text with `HudLook.unit()`. Screens, not the HUD, use UI 6 logical units.
-- `HudLook` holds every style value and fallback (tokens `hud.*` override them), the Jello 6 glass card, and the old
-  soft-shadow images.
+- `HudLook` holds every HUD value and fallback (tokens `hud.*` override them) and the old soft-shadow images. The HUD has
+  one look, the Jello 5 one, in either style (the Jello 6 HUD style was removed on 2026-12-17).
 - `HudUx` is for elements that were written against `UxRender` (and the simpler `RenderUtil` ones): the same call names
   and argument order, so the layout code did not change. Draw inside `HudUx.frame(() -> ...)`, after any GL move or
   scale of the element; measuring works outside it. Line heights are still the old fonts', so rows do not move. Its

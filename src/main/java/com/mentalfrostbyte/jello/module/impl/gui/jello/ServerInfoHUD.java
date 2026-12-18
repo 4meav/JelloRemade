@@ -119,15 +119,11 @@ public class ServerInfoHUD extends Module {
 
         float tpsX = lineX + font.width(pingText + gap, 18, HudLook.unit());
         HudCanvas.draw(c -> {
-            if (HudLook.six()) {
-                HudLook.card(c, x - 10.0F, y - 2.0F, width + 20.0F, total + 4.0F);
-            } else {
-                // the same faint glow as the coordinates line above it
-                int glow = Ui6Tokens.color("hud.coords.shadow", 0x12000000);
-                float blur = Ui6Tokens.number("hud.coords.shadowBlur", 4.0F);
-                c.textGlow(font, pingText, lineX, y, 18, glow, blur, Ui6Canvas.Align.LEFT);
-                c.textGlow(font, tpsText, tpsX, y, 18, glow, blur, Ui6Canvas.Align.LEFT);
-            }
+            // the same faint glow as the coordinates line above it
+            int glow = Ui6Tokens.color("hud.coords.shadow", 0x12000000);
+            float blur = Ui6Tokens.number("hud.coords.shadowBlur", 4.0F);
+            c.textGlow(font, pingText, lineX, y, 18, glow, blur, Ui6Canvas.Align.LEFT);
+            c.textGlow(font, tpsText, tpsX, y, 18, glow, blur, Ui6Canvas.Align.LEFT);
             c.text(font, pingText, lineX, y, 18, HudLook.alpha(pingColour(ping), 0.9F));
             c.text(font, tpsText, tpsX, y, 18, HudLook.alpha(tpsColour(tps), 0.9F));
             if (!warning.isEmpty()) {
