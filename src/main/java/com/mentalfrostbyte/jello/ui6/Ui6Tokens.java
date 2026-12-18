@@ -46,8 +46,9 @@ public final class Ui6Tokens {
     private static final Sheet JELLO6 = new Sheet("assets/sigma/ui6/tokens.json");
     private static final Sheet JELLO5 = new Sheet("assets/sigma/ui6/tokens-jello5.json");
     private static volatile Sheet active = JELLO6;
-    /** The thread inside {@link JelloUi#jello5}, or null: its reads use the Jello 5 sheet whatever the active style. */
+    /** The thread inside {@link JelloUi#jello5} or {@link JelloUi#jello6}, or null: its reads use {@link #pinnedSheet}. */
     private static volatile Thread pinned;
+    private static volatile Sheet pinnedSheet = JELLO5;
 
     static {
         checkKeys();
@@ -61,14 +62,15 @@ public final class Ui6Tokens {
         active = style == JelloUi.Style.JELLO5 ? JELLO5 : JELLO6;
     }
 
-    /** Called by {@link JelloUi#jello5}: {@code thread} reads the Jello 5 sheet until it is unpinned (null). */
-    static void pin(Thread thread) {
+    /** Called by {@link JelloUi}'s pins: {@code thread} reads {@code style}'s sheet until it is unpinned (null). */
+    static void pin(Thread thread, JelloUi.Style style) {
+        pinnedSheet = style == JelloUi.Style.JELLO5 ? JELLO5 : JELLO6;
         pinned = thread;
     }
 
-    /** The sheet this thread reads: Jello 5 inside {@link JelloUi#jello5}, else the active style's. */
+    /** The sheet this thread reads: the pinned style's inside a {@link JelloUi} pin, else the active style's. */
     private static Sheet sheet() {
-        return pinned == Thread.currentThread() ? JELLO5 : active;
+        return pinned == Thread.currentThread() ? pinnedSheet : active;
     }
 
     /** A font entry: {@code key} is the token name, {@code file} the TTF in {@code assets/sigma/gui/font/}. */

@@ -11,9 +11,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A stand-in for the script engine until {@code ScriptModules} lands (lane b5-elytra): a small catalogue, a reader
- * for the script shape the board shows, block summaries, and a sandbox that only evaluates the conditions. Installing
- * keeps the script in memory; switching on does nothing in the world. Development and tests only.
+ * A stand-in for the script engine in the writer's and session's tests: a small catalogue, a reader for the script
+ * shape the board shows, block summaries, and a sandbox that only evaluates the conditions. Installing keeps the script
+ * in memory; switching on does nothing.
  */
 public final class StubModuleEngine implements ModuleEngine {
     private static final Pattern MODULE = Pattern.compile("^module\\s+\"([^\"]{1,40})\"\\s+in\\s+(\\w+)$");
