@@ -448,7 +448,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     });
 
     // under the card: what went wrong, or why Delete is dimmed
-    let note = st.error.clone().or_else(|| (!is_new && profile_count == 1).then(|| t!("profiles.only_one").to_string()));
+    let note = st.error.clone().or_else(|| (!is_new && profile_count == 1).then(|| t!("profiles.only_profile").to_string()));
     if let Some(n) = note {
         let col = if st.error.is_some() { Color::hex(0xffb4ab) } else { Color::white(0.62) };
         ui.text(Rect::new(card.x, card.bottom() + 12.0, card.w, 16.0), &n, &TextStyle::new(12.0, col).align(Align::Center));

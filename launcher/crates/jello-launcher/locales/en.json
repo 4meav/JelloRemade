@@ -548,7 +548,7 @@
   "profiles.mods": "Mods and settings",
   "profiles.mods.sub": "Share with Default, or keep them apart",
   "profiles.name": "Name",
-  "profiles.only_one": "This is your only profile, so it can't be deleted.",
+  "profiles.only_profile": "This is your only profile, so it can't be deleted.",
   "profiles.packs": "Resource packs",
   "profiles.packs.sub": "Which packs folder this profile uses",
   "profiles.sharing.own": "Own",
