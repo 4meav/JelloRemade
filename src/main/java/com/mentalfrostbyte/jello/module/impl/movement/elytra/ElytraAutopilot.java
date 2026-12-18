@@ -106,6 +106,8 @@ public class ElytraAutopilot extends Module {
         boolean toldOutOfRockets;
         final RoughRockets.Tracker rough = new RoughRockets.Tracker();
         boolean toldWaiting;
+        /** Someone else (Jello AI) says how this flight ended: no notification or chat line for it here. */
+        boolean quietEnding;
 
         Flight(FlightPilot pilot, ClientLevel level, Destination to, boolean pausedElytraFly, float yaw, float pitch) {
             this.pilot = pilot;
@@ -202,6 +204,23 @@ public class ElytraAutopilot extends Module {
      * that reason has been shown already.
      */
     public @Nullable String start(Destination to) {
+        return this.start(to, false);
+    }
+
+    /** {@link #start(Destination)}; {@code quietEnding}: don't announce how the flight ended (see {@link Flight#quietEnding}). */
+    public @Nullable String start(Destination to, boolean quietEnding) {
+        this.quietNext = quietEnding;
+        try {
+            return this.startFlight(to);
+        } finally {
+            this.quietNext = false;
+        }
+    }
+
+    /** The quiet-ending choice for the flight {@link #begin} makes next; false unless {@link #start} set it. */
+    private boolean quietNext;
+
+    private @Nullable String startFlight(Destination to) {
         Flight current = this.flight;
         LocalPlayer player = mc.player;
         if (current != null && player != null) {
@@ -348,6 +367,7 @@ public class ElytraAutopilot extends Module {
             this.flights++;
         }
         this.flight = new Flight(new FlightPilot(config, to.x(), to.z()), mc.level, to, paused, player.getYRot(), player.getXRot());
+        this.flight.quietEnding = this.quietNext;
         this.lastEnding = null;
         FlightPreview.clear();
         WorldTerrain terrain = this.flight.terrain;
@@ -419,7 +439,7 @@ public class ElytraAutopilot extends Module {
             String why = player.isFallFlying()
                     ? JelloText.t("elytra.stop.flying", "Autopilot off: you're flying")
                     : JelloText.t("elytra.stop.off", "Autopilot off");
-            this.tell(why);
+            this.tellEnding(flight, why);
             this.ending(ElytraFlight.Ending.Outcome.STOPPED, why);
             this.stopQuietly();
             return;
@@ -620,17 +640,17 @@ public class ElytraAutopilot extends Module {
                         : off <= 2
                         ? JelloText.t("elytra.done.there", "Landed at {0}", flight.to.label())
                         : JelloText.t("elytra.done.near", "Landed {0} blocks from {1}", off, flight.to.label());
-                this.tell(landed);
+                this.tellEnding(flight, landed);
                 this.ending(ElytraFlight.Ending.Outcome.LANDED, landed);
             }
             case CANT_OPEN_WINGS -> {
                 String why = JelloText.t("elytra.done.wings", "Couldn't open the elytra");
-                this.tell(why);
+                this.tellEnding(flight, why);
                 this.ending(ElytraFlight.Ending.Outcome.FAILED, why);
             }
             case NO_LANDING -> {
                 String why = JelloText.t("elytra.done.noSpot", "No safe place to land nearby: you're flying");
-                this.tell(why);
+                this.tellEnding(flight, why);
                 this.ending(ElytraFlight.Ending.Outcome.FAILED, why);
             }
             default -> {
@@ -802,6 +822,13 @@ public class ElytraAutopilot extends Module {
     }
 
     // ---- helpers --------------------------------------------------------------------------------------------------
+
+    /** How {@code flight} ended, unless Jello AI says it instead. */
+    private void tellEnding(Flight flight, String message) {
+        if (!flight.quietEnding) {
+            this.tell(message);
+        }
+    }
 
     private void tell(String message) {
         Client client = Client.getInstance();

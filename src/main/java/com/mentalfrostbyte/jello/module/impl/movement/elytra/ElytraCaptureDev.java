@@ -14,7 +14,7 @@ import net.minecraft.core.BlockPos;
  *   <li>{@code elytra preview <x> <z> [high]}: Preview in world.</li>
  *   <li>{@code elytra spot <x> <z>}: logs the take-off spot and both estimates.</li>
  *   <li>{@code elytra to-spot <x> <z>}: teleports onto the take-off spot, facing the place.</li>
- *   <li>{@code elytra fly <x> <z>}: Fly there.</li>
+ *   <li>{@code elytra fly <x> <z> [quiet]}: Fly there; {@code quiet} as Jello AI's Fly job starts it.</li>
  *   <li>{@code elytra ending}: logs how the last flight ended.</li>
  * </ul>
  */
@@ -53,8 +53,8 @@ public final class ElytraCaptureDev {
                 }
                 log("to-spot " + spot);
             }
-            case "fly" -> log("fly " + flight.flyTo(pos, false, dim, label) + " previewing " + flight.previewing()
-                    + " flight number " + flight.flightNumber());
+            case "fly" -> log("fly " + flight.flyTo(pos, false, dim, label, a.length > 3 && a[3].equals("quiet"))
+                    + " previewing " + flight.previewing() + " flight number " + flight.flightNumber());
             default -> log("unknown " + arg);
         }
     }
