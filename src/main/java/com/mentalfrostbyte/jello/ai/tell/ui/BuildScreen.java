@@ -506,7 +506,7 @@ public final class BuildScreen extends AiScreen {
         return t;
     }
 
-    /** "2 requests · 0.6 ¢" (free on Ollama, "cost unknown" without prices). */
+    /** "2 requests · about 0.6 ¢", in Tell Jello's money format (free on Ollama, "cost unknown" without prices). */
     private String cost(BuildView v) {
         String requests = v.requests == 1 ? JelloText.t("ai.build.cost.one", "1 request")
                 : JelloText.t("ai.build.cost.many", "{0} requests", v.requests);
@@ -516,7 +516,7 @@ public final class BuildScreen extends AiScreen {
         } else if (!v.spentKnown) {
             money = JelloText.t("ai.tell.cost.unknown", "cost unknown");
         } else {
-            money = TellLines.money(v.spent);
+            money = JelloText.t("ai.tell.cost.about", "about {0}", TellLines.money(v.spent));
         }
         return requests + " · " + money;
     }
