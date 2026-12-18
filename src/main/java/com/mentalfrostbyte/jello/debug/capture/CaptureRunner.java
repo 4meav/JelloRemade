@@ -834,6 +834,10 @@ public final class CaptureRunner {
                 com.mentalfrostbyte.jello.ai.dev.AiDevHarness.run(mc, arg);
                 return true;
             }
+            case "elytra" -> { // B5-ELYTRA: Fly there's take-off choice and preview, as Go to calls them
+                com.mentalfrostbyte.jello.module.impl.movement.elytra.ElytraCaptureDev.run(mc, arg);
+                return true;
+            }
             case "tell" -> { // B5-TELL: Tell Jello's canned model, the box's words
                 com.mentalfrostbyte.jello.ai.tell.ui.TellDev.run(mc, arg);
                 return true;

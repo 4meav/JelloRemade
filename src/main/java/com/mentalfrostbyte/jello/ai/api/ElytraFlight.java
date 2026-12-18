@@ -129,10 +129,14 @@ public interface ElytraFlight {
     }
 
     /**
-     * How a flight ended, for a job that runs one (the Jello AI queue): {@code message} is the line the autopilot
-     * showed ("Landed 7 blocks from Home", "Autopilot off: you're flying").
+     * How a flight ended, for a job that runs one (the Jello AI queue).
+     *
+     * @param flight       which flight: one more for each flight {@link #flyTo} starts (a new course mid-flight is the
+     *                     same flight), so a job can tell its own flight's ending from the one before
+     * @param message      the line the autopilot showed ("Landed 7 blocks from Home", "Autopilot off: you're flying")
+     * @param distanceLeft blocks from the place (across, not up) when it ended, for "Stopped 40 m short"
      */
-    record Ending(Outcome outcome, String message) {
+    record Ending(long flight, Outcome outcome, String message, double distanceLeft) {
         public enum Outcome {
             /** On the ground (or kept afloat in water) at or near the place. */
             LANDED,
@@ -145,10 +149,16 @@ public interface ElytraFlight {
 
     /**
      * How the last flight ended: null while one flies and before the first. Cleared when {@link #flyTo} starts a
-     * flight, so a job that started one reads its own ending once {@link #flying()} goes false.
+     * flight, so a job that started one reads its own ending once {@link #flying()} goes false; compare
+     * {@link Ending#flight()} with {@link #flightNumber()} read just after {@link #flyTo} to be sure.
      */
     default @Nullable Ending lastEnding() {
         return null;
+    }
+
+    /** The number of the flight running now or last ({@link Ending#flight()}); 0 before the first. */
+    default long flightNumber() {
+        return 0L;
     }
 
     /** {@link #IDLE}, and where {@link #install} keeps the autopilot. */
