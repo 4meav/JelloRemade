@@ -7,17 +7,19 @@ for `@Pseudo` mixins), that every target class, method, field and `@At` target s
 Nothing is compiled or loaded: the jars are read with `zipfile` and a small class-file parser.
 
     py -3 tools/mc264/mixcheck.py                  # check against 26.4.1 (the default); exit 1 if anything is MISSING
-    py -3 tools/mc264/mixcheck.py --mc 26.3        # check against 26.3 (the code booted there: expect no findings)
+    py -3 tools/mc264/mixcheck.py --mc 26.3        # check against 26.3 instead
     py -3 tools/mc264/mixcheck.py --only sodium    # only mixins whose file path contains "sodium"
     py -3 tools/mc264/mixcheck.py --json out.json  # also write every finding as JSON
     py -3 tools/mc264/mixcheck.py --jar extra.jar --jar @classpath.txt   # more jars (@file: a ;-separated list)
     py -3 tools/mc264/mixcheck.py --strict         # WARN findings fail too (exit 1)
     py -3 tools/mc264/mixcheck.py --list-jars      # print the jars it would read and stop
-    py -3 tools/mc264/mixcheck.py --mc 26.3 --root D:/old-checkout   # check another checkout's src/main (e.g. pre-port)
+    py -3 tools/mc264/mixcheck.py --mc 26.3 --root D:/pre-port   # another checkout's src/main: the pre-port tree on 26.3
+                                                                  # booted cleanly, so it must report nothing
 
 Default jars for `--mc X` (all from the Gradle cache, nothing is downloaded): fabric-loom/X/minecraft-merged.jar, the
 libraries listed in fabric-loom/X/mojang_minecraft_info.json, the newest fabric-api *+X jar (its nested modules), every
-Modrinth jar whose fabric.mod.json names Minecraft X (Sodium, Lithium, ...), and the JDK's lib/modules (`--jdk`).
+Modrinth jar whose fabric.mod.json names Minecraft X (Sodium, Lithium, ...; also from build/libs/mods and any
+`--mods-dir`), Fabric Loader, and the JDK's lib/modules (`--jdk`).
 
 What it checks:
   @Mixin        value / targets classes exist (@Pseudo: a missing class is a WARN; members are checked when present).
@@ -26,9 +28,12 @@ What it checks:
                 @ModifyExpressionValue @ModifyReturnValue @WrapMethod @ModifyReceiver: every `method` selector (name,
                 name(desc), Lowner;name(desc), name*, <init>, lambda$x$0, ...) matches a method declared in the target.
                 AMBIGUOUS: a bare name that matches several overloads (Mixin takes all of them; listed for review).
+  handlers      @Inject / @WrapMethod / @ModifyReturnValue handler parameters still fit the selected method (a bare
+                name keeps matching after the target's descriptor changed; Mixin then rejects the handler at boot).
   @At, @Slice   INVOKE / FIELD / NEW targets exist on their owner (inherited members count); then the bytecode of the
                 selected method(s) must really contain that call / field access / `new` / constant, with enough of them
-                for `ordinal` (WARN otherwise: with require >= 1 the injector finds nothing and the game stops at boot).
+                for `ordinal` (WARN otherwise: with require >= 1 the injector finds nothing and the game stops at boot;
+                the candidates name the other methods of the class that do contain it, i.e. where the code moved).
   @Constant     (@ModifyConstant, @At("CONSTANT") args) the constant is in the method's bytecode (WARN).
   @Accessor     the field exists with the accessor's type;  @Invoker: the method exists with the invoker's descriptor.
   @Shadow       fields and methods exist in the target class itself, with the declared type / descriptor and static-ness.
@@ -560,6 +565,9 @@ class Parser:
                 anns.append(self.annotation())
             elif self.peek()[0] == "id" and self.peek()[1] in MODIFIERS:
                 mods.append(self.next()[1])
+            elif self.at("non") and self.at("-", 1) and self.at("sealed", 2):
+                self.i += 3
+                mods.append("non-sealed")
             else:
                 return anns, mods
 
@@ -612,9 +620,11 @@ class Parser:
         name = self.ident()[1]
         if self.at("<"):
             self.skip_angle()
-        while self.at(".") and self.peek(1)[0] == "id":
+        while self.at(".") and (self.peek(1)[0] == "id" or self.at("@", 1)):
             self.next()
-            name += "." + self.next()[1]
+            while self.at("@"):  # Outer.@Nullable Inner
+                self.annotation()
+            name += "." + self.ident()[1]
             if self.at("<"):
                 self.skip_angle()
         dims = 0
@@ -664,6 +674,10 @@ class Parser:
             if self.at_type_start():
                 td.nested.append(self.type_decl(anns, mods))
                 continue
+            if self.peek()[1] == td.name and self.at("{", 1):  # compact record constructor
+                self.next()
+                self.skip_balanced("{", "}")
+                continue
             tparams = self.type_params() if self.at("<") else {}
             if self.peek()[0] == "id" and self.at("(", 1):  # constructor
                 name_tok, rtype = self.next(), None
@@ -711,7 +725,8 @@ class Parser:
         while True:
             part = self.collect((",", ";"))
             out.extend(part)
-            if self.at(",") and not (self.peek(1)[0] == "id" and self.peek(2)[1] in ("=", ",", ";", "[")):
+            nxt = self.peek(2)[1] if self.peek(2)[1] != "[" else self.peek(4)[1]  # `b = ..`, `b,`, `b;`, `b[] = ..`
+            if self.at(",") and not (self.peek(1)[0] == "id" and nxt in ("=", ",", ";")):
                 out.append(self.next())
                 continue
             return out
@@ -1160,6 +1175,10 @@ class Finding:
 INJECTORS = {"Inject", "Redirect", "ModifyArg", "ModifyArgs", "ModifyVariable", "ModifyConstant", "WrapOperation",
              "WrapWithCondition", "ModifyExpressionValue", "ModifyReturnValue", "WrapMethod", "ModifyReceiver"}
 INVOKE_POINTS = {"INVOKE", "INVOKE_ASSIGN", "INVOKE_STRING"}
+SUGAR = {"Local", "Share", "Cancellable"}  # MixinExtras handler parameters that are not part of the descriptor
+CALLBACK_INFO = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;"
+CALLBACK_INFO_RETURNABLE = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;"
+OPERATION = "Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;"
 CONSTANT_KEYS = {"nullValue": "N", "intValue": "I", "floatValue": "F", "longValue": "J", "doubleValue": "D",
                  "stringValue": "S", "classValue": "C"}
 
@@ -1168,6 +1187,24 @@ def as_list(v):
     if v is None:
         return []
     return v if isinstance(v, list) else [v]
+
+
+def split_desc(desc):
+    """(IFLa/B;[J)V -> (["I", "F", "La/B;", "[J"], "V")"""
+    close = desc.index(")")
+    return re.findall(r"\[*(?:[ZBCSIJFD]|L[^;]+;)", desc[1:close]), desc[close + 1:]
+
+
+def pretty(descs):
+    """["Lnet/minecraft/Foo$Bar;", "I", "[J"] -> "Foo$Bar, int, long[]" (for messages)."""
+    names = {v: k for k, v in PRIMITIVES.items()}
+    out = []
+    for d in descs:
+        dims = len(d) - len(d.lstrip("["))
+        base = d[dims:]
+        base = names.get(base) or re.split(r"/", base[1:-1])[-1]
+        out.append(base + "[]" * dims)
+    return ", ".join(out)
 
 
 def f32(x):
@@ -1182,7 +1219,7 @@ class Checker:
     def __init__(self, world: World, verbose=False):
         self.world, self.cp, self.verbose = world, world.cp, verbose
         self.findings: list = []
-        self.stats = {"configs": 0, "mixins": 0, "targets": 0, "checks": 0, "skipped": 0}
+        self.stats = {"configs": 0, "mixins": 0, "targets": 0, "checks": 0, "bytecode": 0, "skipped": 0}
         self.skipped: list = []
 
     # -- reporting helpers --
@@ -1232,8 +1269,8 @@ class Checker:
         out = [n for n in self.cp.by_simple_name(simple) if n != internal]
         if not out:
             pkg = internal.rsplit("/", 1)[0]
-            names = [n for n in self.cp.where if n.rsplit("/", 1)[0] == pkg]
-            out = difflib.get_close_matches(internal, names, n=4, cutoff=0.7)
+            names = {re.split(r"[/$]", n)[-1]: n for n in self.cp.where if n.startswith(pkg + "/")}
+            out = [names[c] for c in difflib.get_close_matches(simple, list(names), n=4, cutoff=0.75)]
         return out[:6]
 
     def hierarchy(self, name):
@@ -1414,6 +1451,10 @@ class Checker:
                          f"bare name matches {len(real)} methods in {ci.name}; Mixin injects into all of them",
                          [x.sig for x in found])
             methods.extend(found)
+            if ann.name in ("Inject", "WrapMethod", "ModifyReturnValue"):
+                for x in real or found:
+                    if self.check_handler(ctx, m, ann, ci, x, s):
+                        break
         if ci is None:
             for at in self.ats(ctx, args):
                 self.skip(f"@At in a mixin on the mod's own class {target}")
@@ -1426,6 +1467,38 @@ class Checker:
             for c in as_list(args.get("constant")):
                 if isinstance(c, JAnn):
                     self.check_constant_ann(ctx, ci, methods, c, ann, require)
+
+    def check_handler(self, ctx: Ctx, m: JMember, ann: JAnn, ci: ClassInfo, tm: MethodInfo, sel_text):
+        """The handler's parameters must fit the selected method: a bare-name selector still matches after the target's
+        descriptor changed, and then Mixin rejects the handler at boot. True when a finding was added."""
+        tp = dict(ctx.td.tparams)
+        tp.update(m.tparams)
+        params = [p for p in m.params if not any(a.name in SUGAR for a in p.anns)]
+        got = [ctx.type_desc(p.type, tp) for p in params]
+        ret = ctx.type_desc(m.type, tp)
+        if ret is None or any(d is None for d in got):
+            self.skip(f"@{ann.name} {m.name}: could not work out the handler descriptor")
+            return False
+        targs, tret = split_desc(tm.desc)
+        self.stats["checks"] += 1
+        if ann.name == "Inject":
+            cb = CALLBACK_INFO if tret == "V" else CALLBACK_INFO_RETURNABLE
+            n = len(targs)
+            ok = ret == "V" and (got == [cb] or (got[:n] == targs and len(got) > n and got[n] == cb
+                                                  and (len(got) == n + 1 or "locals" in ann.args)))
+            expected = f"void ({pretty(targs + [cb])}) or void ({pretty([cb])})"
+        elif ann.name == "WrapMethod":
+            ok = got == targs + [OPERATION] and ret == tret
+            expected = f"{pretty([tret])} ({pretty(targs + [OPERATION])})"
+        else:  # ModifyReturnValue
+            ok = tret != "V" and len(got) >= 1 and got[0] == tret and ret == tret
+            expected = f"{pretty([tret])} ({pretty([tret])})"
+        if ok:
+            return False
+        self.add("MISSING", f"@{ann.name} handler", f"{pretty([ret])} {m.name}({pretty(got)})",
+                 f"handler does not fit {short(ci.name)}.{tm.sig} (selected by \"{sel_text}\"); expected {expected}, "
+                 f"plus any @Local/@Share/@Cancellable parameters", line=m.line)
+        return True
 
     def desc_selector(self, ctx: Ctx, d: JAnn):
         name = ctx.value(d.args.get("value"))
@@ -1502,7 +1575,7 @@ class Checker:
                     if key.strip() in CONSTANT_KEYS:
                         self.stats["checks"] += 1
                         self.check_constant(ci, methods, CONSTANT_KEYS[key.strip()], val.strip(), ordinal,
-                                            f"{label} args", arg, line, require, a)
+                                            f"{label} args", arg, line, require)
 
     def check_ref(self, ci, methods, target, kind, ordinal, opcode, label, line, require):
         sel = Sel(target)
@@ -1513,25 +1586,19 @@ class Checker:
         if sel.owner and not sel.owner.startswith("["):
             if not self.static_member_check(sel, is_field, label, target, line):
                 return
-        # bytecode: does the selected method really reference it?
-        with_code = [x for x in methods if x.code]
-        if not with_code:
-            return
-        counts, near = [], {}
-        for x in with_code:
-            n = 0
-            for r in code_refs(ci, x):
-                if r[0] != ("field" if is_field else "invoke"):
-                    continue
-                if (sel.owner is None or r[1] == sel.owner) and (not sel.name or r[2] == sel.name) \
-                        and (sel.desc is None or r[3] == sel.desc) and (opcode < 0 or r[4] == opcode):
-                    n += 1
-                elif sel.name and r[2] == sel.name:
-                    key = f"{r[1]}.{r[2]}{':' if is_field else ''}{r[3]}" + (f" op {r[4]}" if is_field else "")
-                    near[key] = near.get(key, 0) + 1
-            counts.append(n)
-        self.report_counts(counts, ordinal, label, target, line, require, with_code, near,
-                           "access to" if is_field else "call to")
+        kind_ = "field" if is_field else "invoke"
+
+        def pred(r):
+            return r[0] == kind_ and (sel.owner is None or r[1] == sel.owner) and (not sel.name or r[2] == sel.name) \
+                and (sel.desc is None or r[3] == sel.desc) and (opcode < 0 or r[4] == opcode)
+
+        def near(r):
+            if r[0] == kind_ and sel.name and r[2] == sel.name:
+                return f"{r[1]}.{r[2]}{':' if is_field else ''}{r[3]}" + (f" (opcode {r[4]})" if is_field else "")
+            return None
+
+        self.scan(ci, methods, pred, near, ordinal, label, target, line, require,
+                  "field access" if is_field else "call")
 
     def static_member_check(self, sel: Sel, is_field, label, target, line):
         """Owner and member exist (inherited members count). False when the bytecode check is pointless."""
@@ -1587,36 +1654,53 @@ class Checker:
             self.add("MISSING", label, target, f"no constructor {desc} in {owner}",
                      [x.sig for x in owner_ci.methods if x.name == "<init>"], line=line)
             return
+        if desc:  # count the constructor calls: `new X` is followed by invokespecial X.<init>(desc)
+            def pred(r):
+                return r[0] == "invoke" and r[1] == owner and r[2] == "<init>" and r[3] == desc
+        else:
+            def pred(r):
+                return r[0] == "new" and r[1] == owner
+        self.scan(ci, methods, pred, None, ordinal, label, target, line, require, "`new`")
+
+    def scan(self, ci: ClassInfo, methods, pred, near, ordinal, label, target, line, require, what):
+        """Count bytecode references matching `pred` in the selected methods; WARN when the injector would find none.
+        The hints name the same member with another owner/descriptor, and other methods of the class that do match
+        (the code moved)."""
         with_code = [x for x in methods if x.code]
         if not with_code:
             return
-        counts = []
+        self.stats["bytecode"] += 1
+        counts, hints = [], {}
         for x in with_code:
-            refs = code_refs(ci, x)
-            n = sum(1 for r in refs if r[0] == "new" and r[1] == owner)
-            if desc and n and not any(r[0] == "invoke" and r[1] == owner and r[2] == "<init>" and r[3] == desc
-                                      for r in refs):
-                n = 0
+            n = 0
+            for r in code_refs(ci, x):
+                if pred(r):
+                    n += 1
+                elif near:
+                    k = near(r)
+                    if k:
+                        hints[k] = hints.get(k, 0) + 1
             counts.append(n)
-        self.report_counts(counts, ordinal, label, target, line, require, with_code, {}, "`new` of")
-
-    def report_counts(self, counts, ordinal, label, target, line, require, methods, near, what):
-        if ordinal >= 0:
-            hits = sum(1 for n in counts if n > ordinal)
-        else:
-            hits = sum(counts)
+        hits = sum(1 for n in counts if n > ordinal) if ordinal >= 0 else sum(counts)
         if hits:
             return
-        where = ", ".join(f"{x.name}{x.desc}" for x in methods[:3]) + (" ..." if len(methods) > 3 else "")
+        where = ", ".join(x.sig for x in with_code[:3]) + (" ..." if len(with_code) > 3 else "")
         if any(counts) and ordinal >= 0:
-            msg = f"ordinal = {ordinal} but {where} has only {max(counts)} {what} it"
+            msg = f"ordinal = {ordinal} but {where} has only {max(counts)} matching {what}(s)"
         else:
-            msg = f"no {what} it in {where}"
+            msg = f"no matching {what} in {where}"
         if require == 0:
             self.skip(f"{label} {target!r}: {msg} [require = 0]")
             return
-        cands = [f"{k}  (x{v})" for k, v in sorted(near.items())][:8]
-        self.add("WARN", label, target, msg + " (the injector would find no target)", cands, line=line)
+        cands = [f"{k}  (x{v} in the selected method)" for k, v in sorted(hints.items())][:6]
+        chosen = {id(x) for x in with_code}
+        for x in ci.methods:
+            if id(x) in chosen or not x.code:
+                continue
+            n = sum(1 for r in code_refs(ci, x) if pred(r))
+            if n:
+                cands.append(f"found in {x.sig}  (x{n})")
+        self.add("WARN", label, target, msg + " (the injector would find no target)", cands[:10], line=line)
 
     # -- constants --
 
@@ -1632,9 +1716,9 @@ class Checker:
                     v = ctx.class_value(v)
                 self.stats["checks"] += 1
                 self.check_constant(ci, methods, kind, v, ordinal, f"@{ann.name} @Constant", f"{key} = {v!r}",
-                                    c.line, require, c.args)
+                                    c.line, require)
 
-    def check_constant(self, ci, methods, kind, value, ordinal, label, text, line, require, at_args):
+    def check_constant(self, ci, methods, kind, value, ordinal, label, text, line, require):
         try:
             if kind == "I" or kind == "J":
                 want = parse_number(value) if isinstance(value, str) else int(value)
@@ -1649,22 +1733,13 @@ class Checker:
         except (ValueError, TypeError):
             self.skip(f"{label} {text!r}: cannot read the constant")
             return
-        with_code = [x for x in methods if x.code]
-        if not with_code:
-            return
-        counts = []
-        for x in with_code:
-            n = 0
-            for r in code_refs(ci, x):
-                if r[0] != "const" or r[1] != kind:
-                    continue
-                v = r[2]
-                if kind == "F":
-                    v = f32(v)
-                if kind == "N" or v == want:
-                    n += 1
-            counts.append(n)
-        self.report_counts(counts, ordinal, label, text, line, require, with_code, {}, "constant")
+
+        def pred(r):
+            if r[0] != "const" or r[1] != kind:
+                return False
+            return kind == "N" or (f32(r[2]) if kind == "F" else r[2]) == want
+
+        self.scan(ci, methods, pred, None, ordinal, label, text, line, require, "constant")
 
     # -- shadows, accessors, invokers, overwrites --
 
@@ -1752,6 +1827,9 @@ class Checker:
         exact = [x for x in typed if x.name == name]
         loose = [x for x in typed if x.name.lower() == name.lower()]
         if exact or len(loose) == 1:
+            hit = (exact or loose)[0]
+            if "static" in m.mods and not hit.access & ACC_STATIC and hit.name != "<init>":  # ctor invokers are static
+                self.add("MISSING", label, shown, f"static {label} for the non-static {kind} {ci.name}.{hit.name}")
             return
         named = [x for x in pool if x.name == name]
         if named:
@@ -1806,8 +1884,8 @@ def mc_matches(meta: dict, mc: str) -> bool:
     return any(ok(v) for d in deps for v in re.findall(r"\d+\.\d+(?:\.\d+|\.x)?", str(d)))
 
 
-def default_jars(mc: str) -> list:
-    """[(label, path)] for Minecraft `mc` from the Gradle cache."""
+def default_jars(mc: str, mods_dirs=()) -> list:
+    """[(label, path)] for Minecraft `mc` from the Gradle cache (mods also from `mods_dirs`)."""
     out = []
     merged = LOOM / mc / "minecraft-merged.jar"
     if merged.exists():
@@ -1827,8 +1905,16 @@ def default_jars(mc: str) -> list:
     if fapi:
         best = max(fapi, key=lambda p: version_key(p.parent.parent.name))
         out.append((f"fabric-api {best.parent.parent.name}", best))
+    loaders = [Path(p) for p in glob.glob(str(MODULES / "net.fabricmc" / "fabric-loader" / "*" / "*" / "fabric-loader-*.jar"))
+               if not p.endswith("-sources.jar")]
+    if loaders:  # net/fabricmc/loader and net/fabricmc/api owners
+        best = max(loaders, key=lambda p: version_key(p.parent.parent.name))
+        out.append((f"fabric-loader {best.parent.parent.name}", best))
     mods = {}
-    for p in glob.glob(str(MODULES / "maven.modrinth" / "*" / "*" / "*" / "*.jar")):
+    mod_jars = glob.glob(str(MODULES / "maven.modrinth" / "*" / "*" / "*" / "*.jar"))
+    for d in mods_dirs:
+        mod_jars += glob.glob(str(Path(d) / "*.jar"))
+    for p in mod_jars:
         try:
             with zipfile.ZipFile(p) as zf:
                 meta = json.loads(zf.read("fabric.mod.json").decode("utf-8", "replace"), strict=False)
@@ -1871,7 +1957,8 @@ def find_jdk(explicit):
 
 def build_classpath(args) -> tuple:
     cp = ClassPath()
-    jars = default_jars(args.mc) if not args.no_default_jars else []
+    mods_dirs = list(args.mods_dir or []) + [str(Path(args.root) / "build" / "libs" / "mods")]
+    jars = default_jars(args.mc, mods_dirs) if not args.no_default_jars else []
     for spec in args.jar or []:
         if spec.startswith("@"):
             text = Path(spec[1:]).read_text(encoding="utf-8", errors="replace")
@@ -1936,8 +2023,8 @@ def report(checker: Checker, args, cp: ClassPath):
     s = checker.stats
     out.append("")
     out.append(f"Summary ({args.mc}): MISSING {counts['MISSING']}, WARN {counts['WARN']}, AMBIGUOUS {counts['AMBIGUOUS']}"
-               f"  |  {s['configs']} configs, {s['mixins']} mixins, {s['targets']} targets, {s['checks']} checks, "
-               f"{s['skipped']} not checkable")
+               f"  |  {s['configs']} configs, {s['mixins']} mixins, {s['targets']} targets, {s['checks']} checks "
+               f"({s['bytecode']} in bytecode), {s['skipped']} not checkable")
     print("\n".join(out))
     return counts
 
@@ -1946,6 +2033,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Check every mixin target against a Minecraft version's jars.")
     ap.add_argument("--mc", default="26.4.1", help="Minecraft version (default 26.4.1)")
     ap.add_argument("--jar", action="append", help="extra jar, ;-separated list, or @file with such a list")
+    ap.add_argument("--mods-dir", action="append", help="also take mod jars for --mc from this folder (default: the "
+                    "Modrinth Gradle cache and build/libs/mods); the newest jar of each mod id wins")
     ap.add_argument("--no-default-jars", action="store_true", help="read only the --jar jars")
     ap.add_argument("--jdk", help="JDK home whose lib/modules to read (default: a Java 25 JDK found on disk; 'none')")
     ap.add_argument("--root", default=str(ROOT), help="checkout whose src/main to check (default: this one)")
