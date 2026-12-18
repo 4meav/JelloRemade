@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.compat.gl;
 
+import com.mentalfrostbyte.jello.i18n.FallbackFonts;
+import com.mentalfrostbyte.jello.i18n.MinecraftGlyphs;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
@@ -35,8 +37,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * One field per face and code point, built at {@link #EM} px from the AWT outline (exact distance to the flattened
  * outline, {@link #SPREAD} texels each side) into shared atlas pages flagged {@link CompatTexture#distanceField}; the
  * GUI and world texture shaders turn the field into coverage over one framebuffer pixel (gui_common.glsl
- * {@code sigma_texel}). Code points the face lacks come from the JDK's composite Dialog font, which falls back across
- * the system fonts (CJK, symbols); its baseline is aligned with the face's.
+ * {@code sigma_texel}). Code points the face lacks come from {@link FallbackFonts} (the system font closest to the face
+ * for that script and weight), or Minecraft's own unifont when the system has none; all share the face's baseline.
  * <p>
  * Fields are computed on first use or ahead of it by {@link #warm} on a background thread; a glyph takes its atlas cell
  * when it is first drawn, so the atlas layout does not depend on how far the warm-up got.
@@ -60,13 +62,15 @@ public final class DistanceFieldFont {
     });
 
     private final Font face;
-    private final Font fallback;
+    private final FallbackFonts.Weight weight;
     private final Int2ObjectOpenHashMap<Glyph> glyphs = new Int2ObjectOpenHashMap<>();
+    /** {@link FallbackFonts#generation()} the fallback glyphs in {@link #glyphs} were made in. */
+    private int generation = FallbackFonts.generation();
     private final AtomicBoolean warming = new AtomicBoolean();
 
     private DistanceFieldFont(Font font) {
         this.face = font.deriveFont(EM);
-        this.fallback = new Font(Font.DIALOG, font.getStyle(), 1).deriveFont(EM);
+        this.weight = FallbackFonts.weightOf(font);
     }
 
     /** The distance-field glyphs of {@code font}'s face (any size of it). */
@@ -166,13 +170,24 @@ public final class DistanceFieldFont {
     }
 
     private synchronized Glyph glyph(int codePoint) {
+        int generation = FallbackFonts.generation();
+        if (generation != this.generation) {
+            // Another language: fallback glyphs may come from another font now. Their old cells stay unused.
+            this.generation = generation;
+            this.glyphs.keySet().removeIf((int cp) -> !this.face.canDisplay(cp));
+        }
+
         Glyph glyph = this.glyphs.get(codePoint);
         if (glyph == null) {
-            Font font = this.face.canDisplay(codePoint) ? this.face : this.fallback;
-            GlyphVector vector = font.createGlyphVector(FRC, new String(Character.toChars(codePoint)));
-            Shape outline = vector.getGlyphOutline(0);
-            Rectangle2D bounds = outline.getBounds2D();
-            glyph = new Glyph(vector.getGlyphMetrics(0).getAdvance(), bounds.isEmpty() ? null : outline);
+            Font font = this.face.canDisplay(codePoint) ? this.face : FallbackFonts.forCodePoint(codePoint, this.weight);
+            if (font != null) {
+                GlyphVector vector = font.deriveFont(EM).createGlyphVector(FRC, new String(Character.toChars(codePoint)));
+                Shape outline = vector.getGlyphOutline(0);
+                Rectangle2D bounds = outline.getBounds2D();
+                glyph = new Glyph(vector.getGlyphMetrics(0).getAdvance(), bounds.isEmpty() ? null : outline);
+            } else {
+                glyph = new Glyph(MinecraftGlyphs.advance(codePoint, EM), MinecraftGlyphs.outline(codePoint, EM));
+            }
             this.glyphs.put(codePoint, glyph);
         }
 

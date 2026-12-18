@@ -728,8 +728,8 @@ public final class FriendsScreen extends NetScreen {
     private static List<String> wrap(Ui6Font font, String text, float size, float width) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            String candidate = line.isEmpty() ? word : line + " " + word;
+        for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+            String candidate = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
             if (NetStyle.width(font, candidate, size) <= width) {
                 line.setLength(0);
                 line.append(candidate);

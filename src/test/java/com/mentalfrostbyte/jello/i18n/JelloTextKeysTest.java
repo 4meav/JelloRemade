@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +27,8 @@ import org.junit.jupiter.api.Test;
  * <ul>
  *   <li>Fails when one key has two different English texts (one of the two places would show the other's words).</li>
  *   <li>Fails when a language file is not a JSON object of text, or a translation lacks an argument its English has.</li>
+ *   <li>Fails when a status file ({@code status/<tag>.json}, the reviews) names a key English lacks, or a review has no
+ *   hash yet: {@code JELLO_I18N_WRITE=1} stamps the hash of today's English on reviews added as {@code "key": ""}.</li>
  *   <li>Reports keys missing from {@code en.json} or whose English changed; with {@code JELLO_I18N_WRITE=1} in the
  *   environment it writes {@code en.json} from the code instead ({@code JELLO_I18N_WRITE=1 gradlew test --tests
  *   *JelloTextKeysTest}). Run that after merging lanes, before a release.</li>
@@ -108,6 +111,42 @@ class JelloTextKeysTest {
                 }
             }
         }
+    }
+
+    @Test
+    void reviewsNameEnglishKeysAndCarryTheirHash() throws IOException {
+        Map<String, String> english = read(FILES.resolve("en.json"));
+        boolean write = "1".equals(System.getenv("JELLO_I18N_WRITE"));
+        List<String> problems = new ArrayList<>();
+        for (JelloLanguage language : JelloLanguage.values()) {
+            Path path = FILES.resolve("status").resolve(language.tag() + ".json");
+            if (language == JelloLanguage.ENGLISH || !Files.exists(path)) {
+                continue;
+            }
+            JsonObject status = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+            Map<String, String> marks = new TreeMap<>(JelloText.reviews(status));
+            Map<String, String> stamped = new TreeMap<>(marks);
+            for (Map.Entry<String, String> mark : marks.entrySet()) {
+                String text = english.get(mark.getKey());
+                if (text == null) {
+                    problems.add(language.tag() + ": " + mark.getKey() + " is not a key of en.json");
+                } else if (mark.getValue().isEmpty()) {
+                    if (write) {
+                        stamped.put(mark.getKey(), JelloText.englishHash(text));
+                    } else {
+                        problems.add(language.tag() + ": " + mark.getKey() + " has no hash yet (JELLO_I18N_WRITE=1 stamps it)");
+                    }
+                }
+            }
+            if (write && !stamped.equals(marks)) {
+                JsonObject reviewed = new JsonObject();
+                stamped.forEach(reviewed::addProperty);
+                JsonObject out = new JsonObject();
+                out.add("reviewed", reviewed);
+                Files.writeString(path, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(out) + "\n", StandardCharsets.UTF_8);
+            }
+        }
+        assertTrue(problems.isEmpty(), "Reviews:\n" + String.join("\n", problems));
     }
 
     private static Map<String, String> read(Path path) throws IOException {

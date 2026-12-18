@@ -242,8 +242,8 @@ public final class Ui {
 	public float paragraph(String text, float x, float y, float max, float size, float lineHeight, int color) {
 		StringBuilder line = new StringBuilder();
 		float at = y;
-		for (String word : text.split(" ")) {
-			String next = line.isEmpty() ? word : line + " " + word;
+		for (String word : com.mentalfrostbyte.jello.i18n.LineBreaks.words(text)) {
+			String next = com.mentalfrostbyte.jello.i18n.LineBreaks.join(line, word);
 			if (!line.isEmpty() && this.width(next, size) > max) {
 				this.text(line.toString(), x, at, size, color);
 				at += lineHeight;

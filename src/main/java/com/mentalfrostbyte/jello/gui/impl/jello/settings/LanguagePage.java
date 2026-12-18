@@ -18,10 +18,11 @@ import org.newdawn.slick.TrueTypeFont;
 /**
  * The language choice (lane b5-settings, board S03): Interface's "Change" opens it inside the card, "‹ Interface" or Esc
  * goes back. "Same as Minecraft" first, then each language in its own words with its name in the player's language
- * beside it, and "Not translated yet" until a file has its words. A click picks one; it is saved at once.
+ * beside it, and how far each is, as in the launcher: "Not translated yet" without a file, "N% done" (greyed) under
+ * 90%, then "Draft · N% reviewed" until a native speaker has checked it. A click picks one; it is saved at once.
  *
- * <p>Names in Cyrillic and CJK draw through UI 6's per-glyph fallback (the JDK's Dialog font), so they need a font for
- * them on the computer; the English name beside each one always draws.
+ * <p>Names in Cyrillic and CJK the Jello face lacks draw through {@code FallbackFonts} (the system's closest font, or
+ * Minecraft's own unifont), so they always draw.
  */
 final class LanguagePage implements SettingsPage {
     private static final int INK = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.86F);
@@ -186,8 +187,8 @@ final class LanguagePage implements SettingsPage {
             JelloLanguage language = languages[i];
             boolean over = hover && mouseX >= x && mouseX < right && mouseY >= y && mouseY < y + this.rowH;
             this.highlight(x, y, this.rowH, over, alpha);
-            String status = language != JelloLanguage.ENGLISH && JelloText.translated(language) <= 0.0F
-                    ? JelloText.t("settings.language.notTranslated", "Not translated yet") : "";
+            String status = status(language);
+            boolean dim = language != JelloLanguage.ENGLISH && JelloText.translated(language) < 0.9F;
             int statusLeft = checkX - this.gap;
             if (!status.isEmpty()) {
                 statusLeft -= GuiUx.width(this.smallFont, status);
@@ -195,7 +196,7 @@ final class LanguagePage implements SettingsPage {
             }
             int textRight = statusLeft - this.gap;
             String name = GuiUx.fit(this.nativeFont, language.nativeName(), textRight - x);
-            GuiUx.text(this.nativeFont, x, y + this.nameY, name, UxRender.alpha(INK, alpha));
+            GuiUx.text(this.nativeFont, x, y + this.nameY, name, UxRender.alpha(INK, dim ? alpha * 0.5F : alpha));
             int sx = x + GuiUx.width(this.nativeFont, name) + this.m(8, 12);
             String second = language == JelloLanguage.ENGLISH ? JelloText.t("settings.language.builtIn", "Built in") : language.displayName();
             if (sx < textRight && !second.equals(language.nativeName())) {
@@ -213,6 +214,22 @@ final class LanguagePage implements SettingsPage {
         GuiUx.text(this.smallFont, x, y + this.noteGap, GuiUx.fit(this.smallFont,
                 JelloText.t("settings.language.note", "Words not translated yet show in English. Module names and settings stay English in every language."),
                 this.width), UxRender.alpha(SUB, alpha));
+    }
+
+    /** The note at a language's right: "" when it is English or checked, else how far its translation is. */
+    private static String status(JelloLanguage language) {
+        if (language == JelloLanguage.ENGLISH) {
+            return "";
+        }
+        float translated = JelloText.translated(language);
+        if (translated <= 0.0F) {
+            return JelloText.t("settings.language.notTranslated", "Not translated yet");
+        }
+        if (translated < 0.9F) {
+            return JelloText.t("settings.language.percentDone", "{0}% done", (int) Math.floor(translated * 100.0F));
+        }
+        float reviewed = JelloText.reviewed(language);
+        return reviewed >= 0.99F ? "" : JelloText.t("settings.language.draft", "Draft · {0}% reviewed", (int) Math.floor(reviewed * 100.0F));
     }
 
     private void pick(@Nullable JelloLanguage language) {

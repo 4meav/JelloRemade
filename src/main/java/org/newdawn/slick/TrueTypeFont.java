@@ -430,6 +430,7 @@ public class TrueTypeFont implements Font {
      */
     @Override
     public void drawString(float x, float y, String string, Color color, int startIndex, int endIndex) {
+        com.mentalfrostbyte.jello.i18n.CutText.drawn(string);
         color.bind();
         this.fontTexture.bind();
         IntObject intObject = null;

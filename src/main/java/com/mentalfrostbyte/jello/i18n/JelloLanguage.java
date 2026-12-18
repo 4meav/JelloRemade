@@ -8,10 +8,10 @@ import org.jspecify.annotations.Nullable;
  * are the launcher's ({@code en}, {@code de}, {@code pt-BR}, {@code zh-Hans}, ...) and name the files in
  * {@code assets/sigma/i18n/<tag>.json}.
  *
- * <p>Fonts (not fixed yet, platforms plan §4.2): the light face covers Latin, Latin Extended-A and most of Cyrillic;
- * the bold face ({@code helvetica-neue-medium.ttf}) has only Basic Latin and Latin-1, so bold Polish and Russian text
- * falls back glyph by glyph to the JDK's Dialog font; there is no CJK face at all, so Chinese and Japanese draw
- * through that same fallback, and only where the computer has a CJK font.
+ * <p>Fonts: the light face covers Latin, Latin Extended-A and most of Cyrillic; the medium face
+ * ({@code helvetica-neue-medium.ttf}) has only Basic Latin and Latin-1; there is no CJK face. Letters a face lacks draw
+ * glyph by glyph in {@link FallbackFonts}: the system font closest to Helvetica Neue for that script and weight, or
+ * Minecraft's own unifont when the system has none.
  */
 public enum JelloLanguage {
     ENGLISH("en", "English", "English"),
