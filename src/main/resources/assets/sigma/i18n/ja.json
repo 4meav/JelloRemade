@@ -209,6 +209,7 @@
   "ai.build.kind.if": "条件",
   "ai.build.kind.setting": "設定",
   "ai.build.kind.when": "トリガー",
+  "ai.build.problem.column": "{0}（{1} 列目）",
   "ai.build.script.copy": "コピー",
   "ai.build.script.done": "完了",
   "ai.build.script.note": "変更するには、変更内容を Jello AI に伝えてください。Jello は保存前にすべての変更をチェックしてテストします。",

@@ -209,6 +209,7 @@
   "ai.build.kind.if": "如果",
   "ai.build.kind.setting": "设置",
   "ai.build.kind.when": "当",
+  "ai.build.problem.column": "{0}（第 {1} 列）",
   "ai.build.script.copy": "复制",
   "ai.build.script.done": "完成",
   "ai.build.script.note": "如需修改，请告诉 Jello AI 要改什么。Jello 会在保存前检查并测试每一处修改。",

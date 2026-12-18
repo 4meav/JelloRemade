@@ -209,6 +209,7 @@
   "ai.build.kind.if": "ЕСЛИ",
   "ai.build.kind.setting": "НАСТРОЙКА",
   "ai.build.kind.when": "КОГДА",
+  "ai.build.problem.column": "{0} (столбец {1})",
   "ai.build.script.copy": "Копировать",
   "ai.build.script.done": "Готово",
   "ai.build.script.note": "Чтобы изменить его, скажите Jello AI, что поменять. Jello проверяет и тестирует каждое изменение перед сохранением.",

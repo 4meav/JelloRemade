@@ -209,6 +209,7 @@
   "ai.build.kind.if": "SI",
   "ai.build.kind.setting": "PARAMÈTRE",
   "ai.build.kind.when": "QUAND",
+  "ai.build.problem.column": "{0} (colonne {1})",
   "ai.build.script.copy": "Copier",
   "ai.build.script.done": "Terminé",
   "ai.build.script.note": "Pour le modifier, dites à Jello AI quoi changer. Jello vérifie et teste chaque modification avant de l’enregistrer.",
