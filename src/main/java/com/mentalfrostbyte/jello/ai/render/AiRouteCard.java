@@ -108,6 +108,19 @@ public final class AiRouteCard {
 
     // ------------------------------------------------------------------------------------------------ words
 
+    /**
+     * While planning, the card's big words: what the engine says it waits on ("Waiting for the landing", while a stopped
+     * flight comes down), else "Finding the way".
+     */
+    static String planningWords(AiStatus s) {
+        return s.message() != null ? s.message() : t("ai.card.finding", "Finding the way");
+    }
+
+    /** How long it has been planning ("1.2 s"); nothing while it waits on something, as that isn't planning time. */
+    static String planningTime(AiStatus s, long now) {
+        return s.message() == null && s.startedAtMs() > 0 ? String.format(Locale.ROOT, "%.1f s", (now - s.startedAtMs()) / 1000.0) : "";
+    }
+
     private static Model build(JelloAi ai, AiStatus s, RouteView view, boolean ribbon, long now) {
         Minecraft mc = Minecraft.getInstance();
         JobSpec job = s.job();
@@ -141,13 +154,14 @@ public final class AiRouteCard {
         return switch (s.phase()) {
             case PLANNING -> {
                 double straight = job instanceof JobSpec.GoTo g && mc.player != null ? Math.sqrt(mc.player.blockPosition().distSqr(g.pos())) : -1;
-                String took = s.startedAtMs() > 0 ? String.format(Locale.ROOT, "%.1f s", (now - s.startedAtMs()) / 1000.0) : "";
+                String took = planningTime(s, now);
                 String where = job instanceof JobSpec.GoTo g ? "X " + AiWords.num(g.pos().getX()) + " Z " + AiWords.num(g.pos().getZ()) : "";
                 yield new Model(ribbon, s.phase(), 0, HudLook.alpha(0xFFFFFF, 0.55F), AiIcon.RETRY, true, t("ai.phase.planning", "Planning"),
-                        ribbon ? HudLook.alpha(0xFFFFFF, 0.6F) : WHITE, ribbon ? straight >= 0 ? AiWords.distance(straight) : "" : t("ai.card.finding", "Finding the way"),
+                        ribbon ? HudLook.alpha(0xFFFFFF, 0.6F) : WHITE, ribbon ? straight >= 0 ? AiWords.distance(straight) : "" : planningWords(s),
                         ribbon ? "—" : join(straight >= 0 ? AiWords.distance(straight) : "", took),
                         t("ai.card.going", "Going to {0}", label), List.of(new Row(AiIcon.FLAG, label, where)),
-                        t("ai.card.going", "Going to {0}", label), join(t("ai.card.planning", "Planning the route"), took), "",
+                        t("ai.card.going", "Going to {0}", label),
+                        join(s.message() != null ? s.message() : t("ai.card.planning", "Planning the route"), took), "",
                         List.<String[]>of(new String[]{AiKeysText.stop(), t("ai.card.stop", "Stop")}), route, me, -1);
             }
             case RUNNING, PAUSED, GUIDING -> {
