@@ -1,0 +1,569 @@
+package com.mentalfrostbyte.jello.ai.plan;
+
+import com.mentalfrostbyte.jello.ai.world.Nav;
+
+import java.util.Arrays;
+
+/**
+ * The moves of plan 3.2 over one {@link NavReader}: which feet positions follow from one, at what cost, and (when
+ * recording) which blocks each breaks and places. Each move checks its own clearance. Hard limits are never planned:
+ * lava, fire, falls past the limit, the void, blocks that hurt on touch, breaking next to lava, never-break blocks.
+ * <p>One instance per planning run; not thread-safe. {@link #expand} allocates nothing.
+ */
+final class Moves {
+    static final double INF = Double.POSITIVE_INFINITY;
+
+    /** Receives one edge of the graph. */
+    interface Sink {
+        void edge(int x, int y, int z, double cost, int kind);
+    }
+
+    private static final int[] CARD_X = {1, -1, 0, 0};
+    private static final int[] CARD_Z = {0, 0, 1, -1};
+    private static final int[] DIAG_X = {1, 1, -1, -1};
+    private static final int[] DIAG_Z = {1, -1, 1, -1};
+
+    private final NavReader r;
+    private final PlanOptions o;
+    private final double flat;
+
+    private boolean record;
+    private final LongList breaks = new LongList();
+    private final LongList places = new LongList();
+    /** Destination Y of the last {@link #descend} (it may fall several blocks). */
+    private int destY;
+    /**
+     * The block under the current feet is air in the snapshot, yet we stand: the path placed it (bridge, tower).
+     * Every reached node is supported by construction, so this is known without carrying state per path.
+     */
+    private boolean srcFloorPlaced;
+
+    Moves(NavReader reader, PlanOptions options) {
+        this.r = reader;
+        this.o = options;
+        this.flat = options.sprint() ? Costs.SPRINT : Costs.WALK;
+    }
+
+    double flatCost() {
+        return this.flat;
+    }
+
+    private void setSource(int x, int y, int z) {
+        int feet = this.r.entry(x, y, z);
+        this.srcFloorPlaced = !Nav.has(feet, Nav.F_WATER) && !Nav.has(feet, Nav.F_CLIMB)
+                && Nav.replaceable(this.r.entry(x, y - 1, z));
+    }
+
+    private boolean srcFloor(int x, int y, int z) {
+        return this.srcFloorPlaced || Nav.floor(this.r.entry(x, y - 1, z));
+    }
+
+    void expand(int x, int y, int z, Sink sink) {
+        int feet = this.r.entry(x, y, z);
+        boolean water = Nav.has(feet, Nav.F_WATER);
+        boolean climb = Nav.has(feet, Nav.F_CLIMB);
+        this.setSource(x, y, z);
+        for (int d = 0; d < 4; d++) {
+            int dx = CARD_X[d];
+            int dz = CARD_Z[d];
+            double c = this.walk(x, y, z, dx, dz);
+            if (c < INF) {
+                sink.edge(x + dx, y, z + dz, c, MoveKind.WALK.ordinal());
+            }
+            c = this.ascend(x, y, z, dx, dz);
+            if (c < INF) {
+                sink.edge(x + dx, y + 1, z + dz, c, MoveKind.ASCEND.ordinal());
+            }
+            c = this.descend(x, y, z, dx, dz);
+            if (c < INF) {
+                int dy = this.destY;
+                sink.edge(x + dx, dy, z + dz, c, (y - dy > 1 ? MoveKind.FALL : MoveKind.DESCEND).ordinal());
+            }
+            if (this.o.parkour() && !water && !climb) {
+                for (int gap = 1; gap <= 3; gap++) {
+                    c = this.parkour(x, y, z, dx, dz, gap);
+                    if (c < INF) {
+                        sink.edge(x + dx * (gap + 1), y, z + dz * (gap + 1), c, MoveKind.PARKOUR.ordinal());
+                        break;
+                    }
+                }
+            }
+        }
+        for (int d = 0; d < 4; d++) {
+            double c = this.diagonal(x, y, z, DIAG_X[d], DIAG_Z[d]);
+            if (c < INF) {
+                sink.edge(x + DIAG_X[d], y, z + DIAG_Z[d], c, MoveKind.WALK.ordinal());
+            }
+        }
+        if (climb) {
+            double c = this.climbUp(x, y, z);
+            if (c < INF) {
+                sink.edge(x, y + 1, z, c, MoveKind.CLIMB_UP.ordinal());
+            }
+        }
+        double c = this.climbDown(x, y, z);
+        if (c < INF) {
+            sink.edge(x, y - 1, z, c, MoveKind.CLIMB_DOWN.ordinal());
+        }
+        if (water) {
+            c = this.swimUp(x, y, z);
+            if (c < INF) {
+                sink.edge(x, y + 1, z, c, MoveKind.SWIM_UP.ordinal());
+            }
+            c = this.swimDown(x, y, z);
+            if (c < INF) {
+                sink.edge(x, y - 1, z, c, MoveKind.SWIM_DOWN.ordinal());
+            }
+        } else if (!climb) {
+            c = this.tower(x, y, z);
+            if (c < INF) {
+                sink.edge(x, y + 1, z, c, MoveKind.TOWER.ordinal());
+            }
+            c = this.digDown(x, y, z);
+            if (c < INF) {
+                sink.edge(x, y - 1, z, c, MoveKind.DIG_DOWN.ordinal());
+            }
+        }
+    }
+
+    /** Re-runs one move between two feet positions, recording what it breaks and places. */
+    PathStep effects(long from, long to, MoveKind kind) {
+        this.record = true;
+        this.breaks.clear();
+        this.places.clear();
+        int x = Pos.x(from);
+        int y = Pos.y(from);
+        int z = Pos.z(from);
+        int dx = Integer.signum(Pos.x(to) - x);
+        int dz = Integer.signum(Pos.z(to) - z);
+        this.setSource(x, y, z);
+        double cost = switch (kind) {
+            case WALK -> dx != 0 && dz != 0 ? this.diagonal(x, y, z, dx, dz) : this.walk(x, y, z, dx, dz);
+            case ASCEND -> this.ascend(x, y, z, dx, dz);
+            case DESCEND, FALL -> this.descend(x, y, z, dx, dz);
+            case CLIMB_UP -> this.climbUp(x, y, z);
+            case CLIMB_DOWN -> this.climbDown(x, y, z);
+            case SWIM_UP -> this.swimUp(x, y, z);
+            case SWIM_DOWN -> this.swimDown(x, y, z);
+            case PARKOUR -> this.parkour(x, y, z, dx, dz, Math.max(Math.abs(Pos.x(to) - x), Math.abs(Pos.z(to) - z)) - 1);
+            case TOWER -> this.tower(x, y, z);
+            case DIG_DOWN -> this.digDown(x, y, z);
+        };
+        this.record = false;
+        return new PathStep(from, to, kind, this.breaks.toArray(), this.places.toArray(), cost);
+    }
+
+    // ---- moves ----
+
+    private double walk(int x, int y, int z, int dx, int dz) {
+        int nx = x + dx;
+        int nz = z + dz;
+        if (this.blocked(nx, y, nz)) {
+            return INF;
+        }
+        int src = this.r.entry(x, y, z);
+        int head = this.r.entry(nx, y + 1, nz);
+        int feet = this.r.entry(nx, y, nz);
+        boolean headWater = Nav.has(head, Nav.F_WATER);
+        if (headWater && !Nav.has(this.r.entry(x, y + 1, z), Nav.F_WATER)) {
+            return INF;
+        }
+        double c = this.clear(nx, y + 1, nz);
+        if (c == INF) {
+            return INF;
+        }
+        c += this.clear(nx, y, nz);
+        if (c == INF) {
+            return INF;
+        }
+        int floor = this.r.entry(nx, y - 1, nz);
+        boolean feetWater = Nav.has(feet, Nav.F_WATER);
+        boolean supported = Nav.floor(floor) || Nav.has(feet, Nav.F_CLIMB) || feetWater;
+        if (feetWater && !Nav.floor(floor) && !this.o.swim()) {
+            return INF;
+        }
+        if (!supported) {
+            // Bridge: place the floor against the block we stand on.
+            boolean against = this.srcFloorPlaced || Nav.placeAgainst(this.r.entry(x, y - 1, z));
+            if (!this.o.placing() || !Nav.replaceable(floor) || !against
+                    || Nav.has(src, Nav.F_WATER) || this.noPlace(nx, y - 1, nz)) {
+                return INF;
+            }
+            c += Costs.BRIDGE;
+            if (this.record) {
+                this.places.add(Pos.pack(nx, y - 1, nz));
+            }
+        }
+        double base = headWater ? Costs.DIVE : feetWater ? Costs.SWIM : this.flat;
+        if (feetWater && this.o.avoidWater()) {
+            base *= Costs.AVOID_WATER_FACTOR;
+        }
+        if (Nav.has(floor, Nav.F_SLOW) || Nav.has(feet, Nav.F_SLOW)) {
+            base *= Costs.SLOW_FACTOR;
+        }
+        return c + base + this.hazard(nx, y, nz);
+    }
+
+    private double diagonal(int x, int y, int z, int dx, int dz) {
+        int nx = x + dx;
+        int nz = z + dz;
+        if (this.blocked(nx, y, nz)) {
+            return INF;
+        }
+        if (!this.free(x + dx, y, z) || !this.free(x + dx, y + 1, z) || !this.free(x, y, z + dz) || !this.free(x, y + 1, z + dz)) {
+            return INF;
+        }
+        int feet = this.r.entry(nx, y, nz);
+        int head = this.r.entry(nx, y + 1, nz);
+        if (!this.free(feet) || !this.free(head) || Nav.has(head, Nav.F_WATER)) {
+            return INF;
+        }
+        int floor = this.r.entry(nx, y - 1, nz);
+        boolean feetWater = Nav.has(feet, Nav.F_WATER);
+        if (!Nav.floor(floor) && !(feetWater && this.o.swim()) && !Nav.has(feet, Nav.F_CLIMB)) {
+            return INF;
+        }
+        double base = feetWater ? Costs.SWIM * (this.o.avoidWater() ? Costs.AVOID_WATER_FACTOR : 1) : this.flat;
+        if (Nav.has(floor, Nav.F_SLOW) || Nav.has(feet, Nav.F_SLOW)) {
+            base *= Costs.SLOW_FACTOR;
+        }
+        return base * Costs.DIAGONAL + this.hazard(nx, y, nz);
+    }
+
+    private double ascend(int x, int y, int z, int dx, int dz) {
+        int nx = x + dx;
+        int nz = z + dz;
+        if (this.blocked(nx, y + 1, nz)) {
+            return INF;
+        }
+        int step = this.r.entry(nx, y, nz);
+        if (!Nav.floor(step)) {
+            return INF;
+        }
+        if (Nav.has(this.r.entry(nx, y + 1, nz), Nav.F_WATER) || Nav.has(this.r.entry(nx, y + 2, nz), Nav.F_WATER)) {
+            return INF;
+        }
+        boolean low = Nav.has(step, Nav.F_LOW_STEP);
+        double c = 0;
+        if (!low) {
+            c += this.clear(x, y + 2, z);
+            if (c == INF) {
+                return INF;
+            }
+        }
+        c += this.clear(nx, y + 2, nz);
+        if (c == INF) {
+            return INF;
+        }
+        c += this.clear(nx, y + 1, nz);
+        if (c == INF) {
+            return INF;
+        }
+        return c + this.flat + (low ? 0 : Costs.JUMP) + this.hazard(nx, y + 1, nz);
+    }
+
+    /** Down one (step down or staircase dig), or a fall of several without breaking. Sets {@link #destY}. */
+    private double descend(int x, int y, int z, int dx, int dz) {
+        int nx = x + dx;
+        int nz = z + dz;
+        int atFeet = this.r.entry(nx, y, nz);
+        if (Nav.has(atFeet, Nav.F_WATER) || Nav.has(atFeet, Nav.F_CLIMB)) {
+            // Water or a ladder at our own height: that is a walk.
+            return INF;
+        }
+        // Entering the next column at our own height.
+        double c = this.clear(nx, y + 1, nz);
+        if (c == INF) {
+            return INF;
+        }
+        c += this.clear(nx, y, nz);
+        if (c == INF) {
+            return INF;
+        }
+        int below = this.r.entry(nx, y - 1, nz);
+        if (Nav.floor(below)) {
+            // Staircase dig: break the step too and stand one lower.
+            if (!this.o.canBreak()) {
+                return INF;
+            }
+            c += this.clear(nx, y - 1, nz);
+            if (c == INF || !Nav.floor(this.r.entry(nx, y - 2, nz))) {
+                return INF;
+            }
+            return this.land(nx, y - 1, nz, c);
+        }
+        if (!Nav.passable(below, false)) {
+            // Something solid but not a floor below (a fence): no.
+            return INF;
+        }
+        // A step down (1) or a fall (2+), through open space only.
+        int limit = Math.max(this.o.maxDrop(), 1);
+        for (int yy = y - 1; y - yy <= 64; yy--) {
+            int e = this.r.entry(nx, yy, nz);
+            if (Nav.unknown(e) || Nav.dangerous(e) || !Nav.passable(e, false)) {
+                return INF;
+            }
+            int under = this.r.entry(nx, yy - 1, nz);
+            int drop = y - yy;
+            if (Nav.has(e, Nav.F_WATER)) {
+                boolean deep = Nav.has(under, Nav.F_WATER);
+                if (deep && !this.o.swim() || !deep && drop > limit) {
+                    return INF;
+                }
+                return this.land(nx, yy, nz, c + Costs.fall(drop));
+            }
+            if (Nav.floor(under) || Nav.has(e, Nav.F_CLIMB)) {
+                if (drop > limit) {
+                    return INF;
+                }
+                return this.land(nx, yy, nz, c + Costs.fall(drop) * (drop == 1 ? 0.4 : 1));
+            }
+        }
+        return INF;
+    }
+
+    private double land(int nx, int ny, int nz, double c) {
+        if (this.blocked(nx, ny, nz)) {
+            return INF;
+        }
+        this.destY = ny;
+        int feet = this.r.entry(nx, ny, nz);
+        double base = Nav.has(feet, Nav.F_WATER) ? Costs.SWIM * (this.o.avoidWater() ? Costs.AVOID_WATER_FACTOR : 1) : this.flat;
+        return c + base + this.hazard(nx, ny, nz);
+    }
+
+    private double climbUp(int x, int y, int z) {
+        if (this.blocked(x, y + 1, z)) {
+            return INF;
+        }
+        int up = this.r.entry(x, y + 1, z);
+        if (!Nav.has(up, Nav.F_CLIMB) || !Nav.passable(up, false)) {
+            return INF;
+        }
+        if (!this.free(this.r.entry(x, y + 2, z))) {
+            return INF;
+        }
+        return Costs.LADDER_UP + this.hazard(x, y + 1, z);
+    }
+
+    private double climbDown(int x, int y, int z) {
+        if (this.blocked(x, y - 1, z)) {
+            return INF;
+        }
+        int down = this.r.entry(x, y - 1, z);
+        if (!Nav.has(down, Nav.F_CLIMB) || !Nav.passable(down, false)) {
+            return INF;
+        }
+        return Costs.LADDER_DOWN + this.hazard(x, y - 1, z);
+    }
+
+    private double swimUp(int x, int y, int z) {
+        if (this.blocked(x, y + 1, z)) {
+            return INF;
+        }
+        int up = this.r.entry(x, y + 1, z);
+        if (!Nav.has(up, Nav.F_WATER) || !Nav.passable(up, false) || !Nav.passable(this.r.entry(x, y + 2, z), false)) {
+            return INF;
+        }
+        return Costs.SWIM;
+    }
+
+    private double swimDown(int x, int y, int z) {
+        if (!this.o.swim() || this.blocked(x, y - 1, z)) {
+            return INF;
+        }
+        int down = this.r.entry(x, y - 1, z);
+        if (!Nav.has(down, Nav.F_WATER) || !Nav.passable(down, false)) {
+            return INF;
+        }
+        return Costs.DIVE * (this.o.avoidWater() ? Costs.AVOID_WATER_FACTOR : 1);
+    }
+
+    private double tower(int x, int y, int z) {
+        if (!this.o.placing() || this.blocked(x, y + 1, z) || this.noPlace(x, y, z)) {
+            return INF;
+        }
+        if (!this.srcFloor(x, y, z) || !Nav.replaceable(this.r.entry(x, y, z))) {
+            return INF;
+        }
+        double c = this.clear(x, y + 2, z);
+        if (c == INF) {
+            return INF;
+        }
+        if (this.record) {
+            this.places.add(Pos.pack(x, y, z));
+        }
+        return c + Costs.TOWER + this.hazard(x, y + 1, z);
+    }
+
+    private double digDown(int x, int y, int z) {
+        if (!this.o.digDown() || !this.o.canBreak() || this.blocked(x, y - 1, z)) {
+            return INF;
+        }
+        int floor = this.r.entry(x, y - 2, z);
+        if (!Nav.floor(floor)) {
+            return INF;
+        }
+        double c = this.clear(x, y - 1, z);
+        if (c == INF) {
+            return INF;
+        }
+        return c + 2 + this.hazard(x, y - 1, z);
+    }
+
+    private double parkour(int x, int y, int z, int dx, int dz, int gap) {
+        if (gap < 1 || gap > 3 || gap == 3 && !this.o.sprint()) {
+            return INF;
+        }
+        if (!this.srcFloor(x, y, z) || !this.free(this.r.entry(x, y + 2, z))) {
+            return INF;
+        }
+        for (int i = 1; i <= gap; i++) {
+            int cx = x + dx * i;
+            int cz = z + dz * i;
+            int under = this.r.entry(cx, y - 1, cz);
+            if (Nav.floor(under) || Nav.dangerous(under) || Nav.dangerous(this.r.entry(cx, y - 2, cz))) {
+                return INF;
+            }
+            if (!this.free(this.r.entry(cx, y, cz)) || !this.free(this.r.entry(cx, y + 1, cz))
+                    || !this.free(this.r.entry(cx, y + 2, cz))) {
+                return INF;
+            }
+        }
+        int lx = x + dx * (gap + 1);
+        int lz = z + dz * (gap + 1);
+        if (this.blocked(lx, y, lz)) {
+            return INF;
+        }
+        int floor = this.r.entry(lx, y - 1, lz);
+        if (!Nav.floor(floor) || !this.free(this.r.entry(lx, y, lz)) || !this.free(this.r.entry(lx, y + 1, lz))) {
+            return INF;
+        }
+        return this.flat * (gap + 1) + Costs.JUMP + 2 + this.hazard(lx, y, lz);
+    }
+
+    // ---- helpers ----
+
+    /** Ticks to make a block passable for the body (0 when it is), recording the break. */
+    private double clear(int x, int y, int z) {
+        int e = this.r.entry(x, y, z);
+        if (Nav.passable(e, this.o.doors())) {
+            if (Nav.shape(e) == Nav.SHAPE_DOOR) {
+                return Costs.OPEN;
+            }
+            return Nav.has(e, Nav.F_SLOW) ? 6 : 0;
+        }
+        if (!this.o.canBreak() || !Nav.breakable(e)) {
+            return INF;
+        }
+        long p = Pos.pack(x, y, z);
+        if (this.o.noBreak() != null && this.o.noBreak().test(p)) {
+            return INF;
+        }
+        double t = this.o.breakTime().ticks(e);
+        if (t == INF) {
+            return INF;
+        }
+        double near = this.liquidNear(x, y, z);
+        if (near == INF) {
+            return INF;
+        }
+        t += Costs.BREAK_DELAY + near + this.fallingAbove(x, y, z);
+        if (this.record) {
+            this.breaks.add(p);
+        }
+        return t;
+    }
+
+    /** Breaking here lets a liquid in: lava never, water at a price. */
+    private double liquidNear(int x, int y, int z) {
+        double cost = 0;
+        for (int i = 0; i < 5; i++) {
+            int e = switch (i) {
+                case 0 -> this.r.entry(x, y + 1, z);
+                case 1 -> this.r.entry(x + 1, y, z);
+                case 2 -> this.r.entry(x - 1, y, z);
+                case 3 -> this.r.entry(x, y, z + 1);
+                default -> this.r.entry(x, y, z - 1);
+            };
+            if (Nav.has(e, Nav.F_LAVA)) {
+                return INF;
+            }
+            if (Nav.has(e, Nav.F_WATER)) {
+                cost = Costs.NEAR_WATER;
+            }
+        }
+        return cost;
+    }
+
+    /** Sand or gravel above drops in after a break: count it as more breaking. */
+    private double fallingAbove(int x, int y, int z) {
+        double cost = 0;
+        for (int yy = y + 1; yy <= y + 4; yy++) {
+            int e = this.r.entry(x, yy, z);
+            if (!Nav.has(e, Nav.F_FALLS)) {
+                break;
+            }
+            cost += this.o.breakTime().ticks(e) + Costs.BREAK_DELAY;
+        }
+        return cost;
+    }
+
+    /** Lava or something hurtful beside the feet or head. */
+    private double hazard(int x, int y, int z) {
+        double cost = 0;
+        for (int dy = 0; dy <= 1; dy++) {
+            for (int d = 0; d < 4; d++) {
+                int e = this.r.entry(x + CARD_X[d], y + dy, z + CARD_Z[d]);
+                if (Nav.has(e, Nav.F_LAVA | Nav.F_FIRE)) {
+                    cost = Math.max(cost, Costs.NEAR_LAVA);
+                } else if (Nav.has(e, Nav.F_AVOID)) {
+                    cost = Math.max(cost, Costs.NEAR_AVOID);
+                }
+            }
+        }
+        int under = this.r.entry(x, y - 1, z);
+        if (Nav.has(under, Nav.F_AVOID)) {
+            return INF;
+        }
+        return cost;
+    }
+
+    /** Passable without breaking or opening anything. */
+    private boolean free(int x, int y, int z) {
+        return this.free(this.r.entry(x, y, z));
+    }
+
+    private boolean free(int e) {
+        return Nav.passable(e, false);
+    }
+
+    private boolean blocked(int x, int y, int z) {
+        return this.o.blocked() != null && this.o.blocked().test(Pos.pack(x, y, z));
+    }
+
+    private boolean noPlace(int x, int y, int z) {
+        return this.o.noBreak() != null && this.o.noBreak().test(Pos.pack(x, y, z));
+    }
+
+    /** A growable list of longs. */
+    static final class LongList {
+        private long[] data = new long[8];
+        private int size;
+
+        void add(long v) {
+            if (this.size == this.data.length) {
+                this.data = Arrays.copyOf(this.data, this.size * 2);
+            }
+            this.data[this.size++] = v;
+        }
+
+        void clear() {
+            this.size = 0;
+        }
+
+        long[] toArray() {
+            return Arrays.copyOf(this.data, this.size);
+        }
+    }
+}
