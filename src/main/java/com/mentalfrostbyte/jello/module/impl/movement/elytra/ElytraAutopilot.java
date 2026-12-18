@@ -56,6 +56,8 @@ public class ElytraAutopilot extends Module {
     private static final int NETHER_ROOF = 128;
     /** How long the view takes to level out after touchdown. */
     private static final long LEVEL_MS = 500L;
+    /** Out of the water this long (not just bobbing clear of it at the surface) ends keeping you afloat. */
+    private static final int DRY_TICKS = 20;
 
     private final InputSetting target;
     private final NumberSetting<Float> cruiseHeight;
@@ -114,6 +116,8 @@ public class ElytraAutopilot extends Module {
     private static final class Settle {
         final ClientLevel level;
         boolean afloat;
+        /** Ticks in a row out of the water. */
+        int dryTicks;
         boolean levelling = true;
         final float fromPitch;
         final long start = Util.getMillis();
@@ -385,9 +389,12 @@ public class ElytraAutopilot extends Module {
         if (player == null || mc.level != settle.level || !player.isAlive() || player.isPassenger()) {
             settle.afloat = false;
             settle.levelling = false;
-        } else if (settle.afloat && !player.isInWater()) {
-            // washed ashore (or out of the water another way): nothing to keep up
-            settle.afloat = false;
+        } else if (settle.afloat) {
+            // jump held at the surface bobs you clear of the water now and then; ashore is on dry ground, or out for a while
+            settle.dryTicks = player.isInWater() ? 0 : settle.dryTicks + 1;
+            if (!player.isInWater() && player.onGround() || settle.dryTicks > DRY_TICKS) {
+                settle.afloat = false;
+            }
         }
         if (!settle.afloat && !settle.levelling) {
             this.settle = null;
