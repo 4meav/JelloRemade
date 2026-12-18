@@ -198,6 +198,40 @@ class FlightPilotTest {
     }
 
     @Test
+    void aStopOverTheSeaLandsOnDryLandNotInTheWaterBelow() {
+        // cruising out to sea (land up to z 0; the target 3000 blocks out, not loaded): stopped well past the shore, it
+        // turns back and lands on dry land
+        FlightSim sim = new FlightSim((x, z) -> z > 0 ? 62 : 64).gliding(0.5, 150.0, 60.5, 1.0);
+        sim.rockets = 16;
+        sim.water = (x, z) -> z > 0 ? 1 : 0;
+        FlightPilot pilot = new FlightPilot(DEFAULT, 0.5, 3000.5);
+        sim.fly(pilot, 40);
+        assertTrue(sim.z > FlightPilot.SEARCH_RADIUS + LandingFinder.DRY && !sim.onGround, "out at sea at z " + sim.z);
+        pilot.stopHere(sim, sim.input());
+        assertEquals(FlightPilot.Note.STOPPED, pilot.note());
+        sim.fly(pilot, 12_000);
+        assertSafeLanding(sim, pilot);
+        assertFalse(sim.inWater);
+        LandingFinder.Spot spot = pilot.spot();
+        assertTrue(spot != null && spot.dry() && spot.z() <= -LandingFinder.DRY, "spot " + spot);
+        assertEquals(FlightPilot.Note.STOPPED, pilot.note());
+    }
+
+    @Test
+    void aStopFarOutAtSeaComesDownInTheWater() {
+        // no land within reach: the water below (the autopilot keeps the player afloat), not a long glide to nowhere
+        FlightSim sim = new FlightSim((x, z) -> z > 0 ? 62 : 64).gliding(0.5, 150.0, 400.5, 1.0);
+        sim.water = (x, z) -> z > 0 ? 1 : 0;
+        FlightPilot pilot = new FlightPilot(DEFAULT, 0.5, 3000.5);
+        sim.fly(pilot, 40);
+        pilot.stopHere(sim, sim.input());
+        sim.fly(pilot, 12_000);
+        assertEquals(FlightPilot.Result.LANDED, pilot.result());
+        assertTrue(sim.inWater);
+        assertEquals(0.0, sim.damage);
+    }
+
+    @Test
     void dropsFromHighUpBeforeTheElytraWearsOut() {
         // high over the plain with 25 seconds of elytra left: a slow landing alone would take over 30
         FlightSim sim = new FlightSim((x, z) -> 64).gliding(0.5, 250.0, 0.5, 1.5);

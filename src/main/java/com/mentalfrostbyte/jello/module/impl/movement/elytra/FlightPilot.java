@@ -43,6 +43,8 @@ public final class FlightPilot {
     public static final int SEARCH_START = 192;
     public static final int SEARCH_RADIUS = 32;
     public static final int WIDE_RADIUS = 64;
+    /** How far round a flight stopped mid-air looks for land before it settles for water: from the air the glide reaches it. */
+    public static final int STOP_RADIUS = 128;
     public static final double DESCENT_SLOPE = 7.0;
     /** Height above the landing spot at which the descent slope meets the landing. */
     public static final int APPROACH_HEIGHT = 12;
@@ -81,7 +83,8 @@ public final class FlightPilot {
         NO_GOOD_SPOT,
         ELYTRA_LOW,
         NO_PROGRESS,
-        LANDING_SHORT
+        LANDING_SHORT,
+        STOPPED
     }
 
     public enum Result {
@@ -240,6 +243,30 @@ public final class FlightPilot {
         }
         this.spot = near;
         this.phase = near.distanceTo(in.x(), in.z()) < landDistance(in.speed()) ? Phase.LAND : Phase.DESCEND;
+    }
+
+    /**
+     * The flight was stopped mid-air: lands now at the nearest safe spot, as {@link #landNow} does, but on dry land when
+     * any is loaded within {@link #STOP_RADIUS} (no slide off ice or a beach into the water: nobody is at the keys to
+     * swim), else on any land there, and in water only when there is none.
+     */
+    public void stopHere(TerrainView terrain, Input in) {
+        this.landNow(terrain, in, Note.STOPPED);
+        LandingFinder.Spot spot = this.spot;
+        if (this.phase == Phase.DONE || spot != null && spot.dry()) {
+            return;
+        }
+        int x = (int) Math.floor(in.x());
+        int z = (int) Math.floor(in.z());
+        LandingFinder.Spot better = LandingFinder.findDry(terrain, x, z, STOP_RADIUS);
+        if (better == null && (spot == null || spot.surface() != TerrainView.Surface.SOLID)) {
+            LandingFinder.Spot land = LandingFinder.find(terrain, x, z, STOP_RADIUS);
+            better = land != null && land.surface() == TerrainView.Surface.SOLID ? land : null;
+        }
+        if (better != null) {
+            this.spot = better;
+            this.phase = better.distanceTo(in.x(), in.z()) < landDistance(in.speed()) ? Phase.LAND : Phase.DESCEND;
+        }
     }
 
     public Output tick(Input in, TerrainView terrain) {
@@ -562,7 +589,9 @@ public final class FlightPilot {
      * all loaded yet, so a nearer spot may still turn up. It circles for one, at most {@link #STUCK_TICKS}.
      */
     private boolean provisional(TerrainView terrain) {
-        if (this.spot == null || this.noSpotTicks > STUCK_TICKS || this.spot.distanceTo(this.targetX, this.targetZ) <= SEARCH_RADIUS / 4.0) {
+        // an emergency spot is picked round the player, not the target: nothing near the target can replace it
+        if (this.spot == null || this.emergency || this.noSpotTicks > STUCK_TICKS
+                || this.spot.distanceTo(this.targetX, this.targetZ) <= SEARCH_RADIUS / 4.0) {
             return false;
         }
         int tx = (int) Math.floor(this.targetX);

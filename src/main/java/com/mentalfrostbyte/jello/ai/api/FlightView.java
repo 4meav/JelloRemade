@@ -107,7 +107,9 @@ public record FlightView(Phase phase, Note note, double targetX, double targetZ,
         /** Landing now: no progress for a long time. */
         NO_PROGRESS,
         /** Landing short: the target is out of reach. */
-        LANDING_SHORT
+        LANDING_SHORT,
+        /** Landing now: the flight was stopped mid-air ({@link ElytraFlight#stop()}); the autopilot lets go once down. */
+        STOPPED
     }
 
     /**

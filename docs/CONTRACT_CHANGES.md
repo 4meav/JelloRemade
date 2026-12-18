@@ -1045,6 +1045,16 @@ The integrator's brief for lane b5-splash asked to check what ViaBackwards does 
 - **Contract:** `ai/api/ElytraFlight.java`, additive. `default StartResult flyTo(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, String label, boolean quietEnding)` calls the plain `flyTo`, so `IDLE` and any other implementation are unchanged.
 - **What:** with `quietEnding`, Elytra Autopilot doesn't send its notification and chat line for how that flight ended: landed, the player took over, the elytra didn't open, or there was no place to land. `lastEnding()` still has the ending and its message. The start line and the notes on the way are unchanged. Flights started from the module itself (its panel, `.fly`) speak as before.
 - **Why:** with both the autopilot and b5-ai-ux's toast reporting, the player heard the ending of a flight Jello AI started twice. For those flights the toast is the only message. Jello AI's Fly job passes `true`.
+
+## CR-B5-ELYTRA-5: a flight stopped mid-air lands first (lane b5-elytra, 2026-12-18; the user's choice)
+- **Contract:** `ai/api/ElytraFlight.java` and `ai/api/FlightView.java`. `stop()` keeps its signature with a new meaning, and `FlightView.Note` gains `STOPPED` (additive: the one switch over it outside the lane, `AiTripStrip.noteWords`, has a `default`).
+- **What:** `stop()` (Jello AI's Stop, `.ai stop`, the module switch, `.fly stop`) still lets go at once on the ground, while taking off, or in water. Mid-air the autopilot keeps steering instead: it lands at the nearest safe spot, the same landing as at a trip's end, and preferring land within 128 blocks over water, then lets go. Until then:
+  - `flying()` stays true;
+  - the view's note is `STOPPED`;
+  - `lastEnding()` already has the STOPPED ending ("Autopilot off"), so the job or toast reading it is unchanged.
+
+  Sneaking still hands the player the controls at once. A quiet flight (`flyTo(..., true)`) says nothing extra. A new `flyTo` during that landing sets a new course.
+- **Why:** b5-ai-engine found that after Stop mid-air nobody steered. The player glided into water and was under water when their run ended. The user picked "Land safely, then stop".
 ## CR-B5-AI-TUNNEL-LENGTH: `JobSpec.Mine` gets a tunnel length (lane b5-ai-engine, 2026-12-18)
 - **What:** `JobSpec.Mine` gets a 13th component at the end, `int length`. It is the TUNNEL pattern's length in blocks; 0 means "until stopped", which is how every tunnel dug before. The record keeps a 12-argument constructor that passes 0, so no existing `new JobSpec.Mine(…)` call changes. Other patterns ignore it.
 - **Why:** `.ai tunnel height width length` takes the length again (the user said yes to idea 3). Before, the third number was read but not used.

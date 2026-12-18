@@ -33,6 +33,11 @@ public interface TerrainView {
     /** What the top of the column is. */
     Surface surface(int x, int z);
 
+    /** True when the top of the column is slippery (ice): a touchdown slides far on it, into any water nearby. */
+    default boolean slippery(int x, int z) {
+        return false;
+    }
+
     static boolean known(int ground) {
         return ground > VOID;
     }

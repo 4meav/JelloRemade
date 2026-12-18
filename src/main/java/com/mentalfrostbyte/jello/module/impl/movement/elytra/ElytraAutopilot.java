@@ -25,6 +25,7 @@ import com.mentalfrostbyte.jello.module.settings.impl.ButtonSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.InputSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
+import com.mentalfrostbyte.jello.network.ServerLocks;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.waypoint.WaypointStore;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -108,6 +109,8 @@ public class ElytraAutopilot extends Module {
         boolean toldWaiting;
         /** Someone else (Jello AI) says how this flight ended: no notification or chat line for it here. */
         boolean quietEnding;
+        /** Stopped mid-air: landing at the nearest safe spot, then the module turns off. */
+        boolean stopping;
 
         Flight(FlightPilot pilot, ClientLevel level, Destination to, boolean pausedElytraFly, float yaw, float pitch) {
             this.pilot = pilot;
@@ -255,7 +258,7 @@ public class ElytraAutopilot extends Module {
 
     /** How the last flight ended, for {@link ElytraFlight#lastEnding()}. */
     ElytraFlight.@Nullable Ending lastEnding() {
-        return this.flight == null ? this.lastEnding : null;
+        return this.flight == null || this.flight.stopping ? this.lastEnding : null;
     }
 
     /** Records how the flight now ending ended, unless a reason was recorded already. */
@@ -299,8 +302,52 @@ public class ElytraAutopilot extends Module {
 
     @Override
     public void onDisable() {
+        // switched off mid-air: on again until down (a module this server locks lets go, as it can't come back on)
+        if (!ServerLocks.locked(this) && this.landFirst()) {
+            this.setEnabledBasic(true);
+            return;
+        }
         this.stopFlight(true);
         this.settle = null;
+    }
+
+    /**
+     * Stops the flight (Jello AI's Stop, {@code .fly stop}): mid-air it lands first and the module turns off once down;
+     * otherwise off now. True when it lands first.
+     */
+    public boolean stop() {
+        if (this.landFirst()) {
+            return true;
+        }
+        if (this.isEnabled()) {
+            this.setEnabled(false);
+        }
+        return false;
+    }
+
+    /**
+     * Asked to stop: mid-air, lands at the nearest safe spot (as at a trip's end) instead of letting go, with the STOPPED
+     * ending recorded now. False on the ground, taking off, in water or with no flight: then it stops at once.
+     */
+    private boolean landFirst() {
+        Flight flight = this.flight;
+        LocalPlayer player = mc.player;
+        if (flight == null || player == null || mc.level != flight.level || !player.isAlive() || player.isPassenger()
+                || player.onGround() || player.isInWater() || player.isInLava()) {
+            return false;
+        }
+        if (flight.stopping) {
+            return true;
+        }
+        FlightPilot.Phase phase = flight.pilot.phase();
+        if (phase == FlightPilot.Phase.TAKE_OFF || phase == FlightPilot.Phase.DONE) {
+            return false;
+        }
+        this.ending(ElytraFlight.Ending.Outcome.STOPPED, JelloText.t("elytra.stop.off", "Autopilot off"));
+        flight.stopping = true;
+        flight.pilot.stopHere(flight.terrain, this.input(player, flight));
+        this.tellEnding(flight, JelloText.t("elytra.stop.landing", "Stopping: landing first. Sneak to take over now"));
+        return true;
     }
 
     private void refuse(String why) {
@@ -633,7 +680,11 @@ public class ElytraAutopilot extends Module {
                 boolean water = player.isInWater();
                 this.settle = new Settle(flight.level, water, player.getXRot(), player.getYRot());
                 // no land near the target: kept at the surface until you move
-                String landed = water
+                String landed = flight.stopping
+                        ? water
+                        ? JelloText.t("elytra.stop.water", "Landed in water: keeping you afloat until you move")
+                        : JelloText.t("elytra.stop.landed", "Landed: autopilot off")
+                        : water
                         ? off <= 2
                         ? JelloText.t("elytra.done.water", "Landed in water at {0}: keeping you afloat until you move", flight.to.label())
                         : JelloText.t("elytra.done.waterNear", "Landed in water {0} blocks from {1}: keeping you afloat until you move", off, flight.to.label())

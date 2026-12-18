@@ -31,7 +31,7 @@ final class FlightCardText {
     /** True for the notes that mean it is coming down short of the target now. */
     static boolean landingNow(FlightView v) {
         return v.note() == FlightView.Note.ELYTRA_LOW || v.note() == FlightView.Note.NO_PROGRESS
-                || v.note() == FlightView.Note.LANDING_SHORT;
+                || v.note() == FlightView.Note.LANDING_SHORT || v.note() == FlightView.Note.STOPPED;
     }
 
     static State state(FlightView v) {
@@ -60,6 +60,7 @@ final class FlightCardText {
             case ELYTRA_LOW -> JelloText.t("elytra.card.status.low", "Landing now · elytra nearly worn out");
             case NO_PROGRESS -> JelloText.t("elytra.card.status.stuck", "Landing now · no progress");
             case LANDING_SHORT -> JelloText.t("elytra.card.status.short", "Landing short · {0} is out of reach", v.label());
+            case STOPPED -> JelloText.t("elytra.card.status.stopped", "Landing now · you stopped the flight");
             case CHUNKS_NOT_LOADED -> JelloText.t("elytra.card.status.chunks", "Chunks ahead not loaded · slowing down");
             case WAITING_FOR_CHUNKS -> JelloText.t("elytra.card.status.waiting", "Waiting for chunks");
             case PULLING_UP -> JelloText.t("elytra.card.status.pullUp", "Pulling up");
