@@ -167,11 +167,11 @@ fn mm_ss(s: u64) -> String {
 fn wrap_lines(ui: &mut Ui, text: &str, st: &TextStyle, max_w: f32) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let mut cur = String::new();
-    for word in text.split_whitespace() {
-        let next = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
+    for (space, word) in break_units(text) {
+        let next = if cur.is_empty() { word.clone() } else if space { format!("{cur} {word}") } else { format!("{cur}{word}") };
         if !cur.is_empty() && ui.measure(&next, st) > max_w {
             lines.push(std::mem::take(&mut cur));
-            cur = word.to_string();
+            cur = word;
         } else {
             cur = next;
         }
@@ -180,6 +180,43 @@ fn wrap_lines(ui: &mut Ui, text: &str, st: &TextStyle, max_w: f32) -> Vec<String
         lines.push(cur);
     }
     lines
+}
+
+/// The pieces a line may break between, each with "a space came before it": words, and in Chinese and Japanese
+/// single characters (closing punctuation stays with the character before it, opening brackets with the one after).
+fn break_units(text: &str) -> Vec<(bool, String)> {
+    fn cjk(c: char) -> bool {
+        matches!(c, '\u{3000}'..='\u{30FF}' | '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}')
+    }
+    fn closing(c: char) -> bool {
+        "、。，．：；？！）」』】〉》ー…,.:;!?)".contains(c)
+    }
+    fn opening(c: char) -> bool {
+        "（「『【〈《(".contains(c)
+    }
+    let mut out = Vec::new();
+    let (mut cur, mut space, mut hold) = (String::new(), false, false);
+    for c in text.chars() {
+        if c.is_whitespace() {
+            if !cur.is_empty() {
+                out.push((space, std::mem::take(&mut cur)));
+            }
+            space = true;
+            hold = false;
+            continue;
+        }
+        let starts_unit = !cur.is_empty() && !hold && !closing(c) && (cjk(c) || cur.chars().last().is_some_and(cjk));
+        if starts_unit {
+            out.push((space, std::mem::take(&mut cur)));
+            space = false;
+        }
+        cur.push(c);
+        hold = opening(c);
+    }
+    if !cur.is_empty() {
+        out.push((space, cur));
+    }
+    out
 }
 
 /// The tall blue button of the mock (17 px label, 50 px high).
@@ -472,4 +509,20 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     }
     shell::window_chrome(ui, Rect::new(sz.x - 138.0, 10.0, 0.0, 40.0));
     go
+}
+
+#[cfg(test)]
+mod tests {
+    use super::break_units;
+
+    fn units(s: &str) -> Vec<(bool, &str)> {
+        break_units(s).leak().iter().map(|(sp, w)| (*sp, w.as_str())).collect()
+    }
+
+    #[test]
+    fn breaks_at_spaces_and_between_cjk_characters() {
+        assert_eq!(units("Sign in once"), [(false, "Sign"), (true, "in"), (true, "once")]);
+        assert_eq!(units("Jello が開く。"), [(false, "Jello"), (true, "が"), (false, "開"), (false, "く。")]);
+        assert_eq!(units("「Jello」を"), [(false, "「Jello」"), (false, "を")]);
+    }
 }
