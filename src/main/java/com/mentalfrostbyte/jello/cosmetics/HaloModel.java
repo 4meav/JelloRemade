@@ -9,9 +9,9 @@ package com.mentalfrostbyte.jello.cosmetics;
  * <ul>
  *   <li><b>Gold</b>: a smooth, polished ring.</li>
  *   <li><b>Ice</b>: a faceted ring with small crystals standing out round it.</li>
- *   <li><b>Rose</b>: two thin stems twisted round each other, with five buds.</li>
+ *   <li><b>Rose</b>: two thin stems twisted round each other, with four buds.</li>
  * </ul>
- * About 300 to 450 vertices with the glow; {@code far} halves the ring's segments.
+ * About 450 to 750 vertices for the ring and 320 for the glow; {@code far} draws fewer segments.
  */
 final class HaloModel {
     static final float RADIUS = 4.7F;
@@ -36,12 +36,12 @@ final class HaloModel {
                         crystals(m, halo, far);
                     }
                     case "rose" -> {
-                        float r = 0.34F;
-                        ring(m, halo, RADIUS, r, far ? 16 : 28, far ? 4 : 5, true, 0.42F, 5.0F, 0);
-                        ring(m, halo, RADIUS, r, far ? 16 : 28, far ? 4 : 5, true, 0.42F, 5.0F, 1);
+                        float r = 0.36F;
+                        ring(m, halo, RADIUS, r, far ? 12 : 20, 3, true, 0.42F, 5.0F, 0);
+                        ring(m, halo, RADIUS, r, far ? 12 : 20, 3, true, 0.42F, 5.0F, 1);
                         buds(m, halo, far);
                     }
-                    default -> ring(m, halo, RADIUS, 0.6F, far ? 14 : 24, far ? 4 : 6, true, 0.0F, 0.0F, 0);
+                    default -> ring(m, halo, RADIUS, 0.6F, far ? 14 : 20, far ? 4 : 6, true, 0.0F, 0.0F, 0);
                 }
             }
             case GLOW -> glow(m, halo, far, glow);
@@ -126,14 +126,14 @@ final class HaloModel {
         }
     }
 
-    /** Five rose buds on the stems: a small closed bloom and a leaf. */
+    /** Rose buds on the stems: a small closed bloom and a leaf. */
     private static void buds(Mesh m, Cosmetic halo, boolean far) {
-        int n = far ? 3 : 5;
+        int n = far ? 3 : 4;
         int petal = CosmeticAtlas.scale(halo.dark(), 0.92F);
         int inner = CosmeticAtlas.mix(halo.dark(), 0xFFB0205A, 0.5F);
         int leaf = 0xFF4E9A4A;
         for (int k = 0; k < n; k++) {
-            double a = Math.PI * 2 * k / n + 0.3;
+            double a = Math.PI * 2 * (k + 0.5) / n;
             float x = cos(a) * RADIUS, z = sin(a) * RADIUS;
             m.cube(x, -0.45F, z, 1.15F, 1.05F, 1.15F, petal);
             m.cube(x, -0.95F, z, 0.7F, 0.5F, 0.7F, inner);
@@ -149,7 +149,7 @@ final class HaloModel {
      * that fades above and below; both fade to clear at their edges. {@code strength} 0..1 (it breathes slowly).
      */
     private static void glow(Mesh m, Cosmetic halo, boolean far, float strength) {
-        int segments = far ? 14 : 24;
+        int segments = far ? 12 : 20;
         int color = CosmeticAtlas.mix(halo.light(), halo.dark(), 0.35F);
         float u = CosmeticAtlas.WHITE_U, v = CosmeticAtlas.WHITE_V;
         float inner = RADIUS - 1.6F, mid = RADIUS, outer = RADIUS + 2.6F;

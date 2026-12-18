@@ -23,7 +23,10 @@ final class CosmeticRaster implements Mesh.Sink {
     private float offX, offY, offZ;
     /** Rotation of the incoming geometry about the model's y axis (radians). */
     private float spinCos = 1.0F, spinSin = 0.0F;
-    private final int[] atlas = CosmeticAtlas.pixels();
+    /** Textures: 0 is the atlas; others are added with {@link #texture}. */
+    private final java.util.List<int[]> textures = new java.util.ArrayList<>(java.util.List.of(CosmeticAtlas.pixels()));
+    private final java.util.List<int[]> sizes = new java.util.ArrayList<>(java.util.List.of(new int[]{CosmeticAtlas.SIZE, CosmeticAtlas.SIZE}));
+    private int texture;
 
     // camera
     float yaw;
@@ -45,15 +48,27 @@ final class CosmeticRaster implements Mesh.Sink {
     /** Clears the geometry. */
     void reset() {
         this.count = 0;
+        while (this.textures.size() > 1) {
+            this.textures.remove(this.textures.size() - 1);
+            this.sizes.remove(this.sizes.size() - 1);
+        }
         this.offX = this.offY = this.offZ = 0.0F;
         this.spinCos = 1.0F;
         this.spinSin = 0.0F;
     }
 
-    /** The pass and lighting of the vertices that follow. */
+    /** The pass and lighting of the vertices that follow, on the atlas. */
     void begin(CosmeticPass pass, boolean fullBright) {
         this.pass = pass;
         this.bright = fullBright;
+        this.texture = 0;
+    }
+
+    /** Draws the vertices that follow with another texture (ARGB rows), until the next {@link #begin}. */
+    void texture(int[] pixels, int w, int h) {
+        this.textures.add(pixels);
+        this.sizes.add(new int[]{w, h});
+        this.texture = this.textures.size() - 1;
     }
 
     /** Moves (then nothing else) the vertices that follow. */
@@ -93,7 +108,7 @@ final class CosmeticRaster implements Mesh.Sink {
         b[o + 9] = (argb >> 8 & 255) / 255.0F;
         b[o + 10] = (argb & 255) / 255.0F;
         b[o + 11] = (argb >>> 24) / 255.0F;
-        b[o + 12] = this.pass.ordinal() * 2 + (this.bright ? 1 : 0);
+        b[o + 12] = this.texture * 8 + this.pass.ordinal() * 2 + (this.bright ? 1 : 0);
     }
 
     // ---- camera ----------------------------------------------------------------------------------------------------
@@ -180,7 +195,7 @@ final class CosmeticRaster implements Mesh.Sink {
             sz[i] = d;
             float nx = this.vertices[o + 5], ny = -this.vertices[o + 6], nz = -this.vertices[o + 7];
             // the glow pass draws like Minecraft's "eyes": no shading by the lights at all
-            boolean unlit = (int) this.vertices[o + 12] >> 1 == CosmeticPass.GLOW.ordinal();
+            boolean unlit = ((int) this.vertices[o + 12] >> 1 & 3) == CosmeticPass.GLOW.ordinal();
             float lf = unlit ? 1.0F : light(nx, ny, nz), lb = unlit ? 1.0F : light(-nx, -ny, -nz);
             for (int c = 0; c < 3; c++) {
                 front[i * 3 + c] = this.vertices[o + 8 + c] * lf;
@@ -194,7 +209,7 @@ final class CosmeticRaster implements Mesh.Sink {
         int blended = 0;
         for (int q = 0; q < quads; q++) {
             int flags = (int) this.vertices[q * 4 * STRIDE + 12];
-            if (flags >> 1 == CosmeticPass.CUTOUT.ordinal()) {
+            if ((flags >> 1 & 3) == CosmeticPass.CUTOUT.ordinal()) {
                 this.triangle(q * 4, q * 4 + 1, q * 4 + 2, sx, sy, sz, front, back, cr, cg, cb, ca, depth, big, false);
                 this.triangle(q * 4, q * 4 + 2, q * 4 + 3, sx, sy, sz, front, back, cr, cg, cb, ca, depth, big, false);
             } else {
@@ -271,6 +286,8 @@ final class CosmeticRaster implements Mesh.Sink {
         int minY = Math.max(0, (int) Math.floor(Math.min(y0, Math.min(y1, y2))));
         int maxY = Math.min(big - 1, (int) Math.ceil(Math.max(y0, Math.max(y1, y2))));
         float[] vb = this.vertices;
+        int[] tex = this.textures.get(flags >> 3);
+        int tw = this.sizes.get(flags >> 3)[0], th = this.sizes.get(flags >> 3)[1];
         for (int y = minY; y <= maxY; y++) {
             float py = y + 0.5F;
             for (int x = minX; x <= maxX; x++) {
@@ -288,9 +305,9 @@ final class CosmeticRaster implements Mesh.Sink {
                 }
                 float u = w0 * vb[a * STRIDE + 3] + w1 * vb[b * STRIDE + 3] + w2 * vb[c * STRIDE + 3];
                 float v = w0 * vb[a * STRIDE + 4] + w1 * vb[b * STRIDE + 4] + w2 * vb[c * STRIDE + 4];
-                int tx = Math.min(CosmeticAtlas.SIZE - 1, Math.max(0, (int) (u * CosmeticAtlas.SIZE)));
-                int ty = Math.min(CosmeticAtlas.SIZE - 1, Math.max(0, (int) (v * CosmeticAtlas.SIZE)));
-                int texel = this.atlas[ty * CosmeticAtlas.SIZE + tx];
+                int tx = Math.min(tw - 1, Math.max(0, (int) (u * tw)));
+                int ty = Math.min(th - 1, Math.max(0, (int) (v * th)));
+                int texel = tex[ty * tw + tx];
                 float alpha = (texel >>> 24) / 255.0F * (w0 * vb[a * STRIDE + 11] + w1 * vb[b * STRIDE + 11] + w2 * vb[c * STRIDE + 11]);
                 if (alpha < 0.1F && !blend) {
                     continue;
