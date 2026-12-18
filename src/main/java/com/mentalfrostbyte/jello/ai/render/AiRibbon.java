@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.ai.render;
 
 import com.mentalfrostbyte.jello.ai.api.RouteDetail;
+import com.mentalfrostbyte.jello.ui6.gfx.RibbonStrip;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import net.minecraft.core.BlockPos;
 
@@ -20,6 +21,15 @@ final class AiRibbon {
     private static final double LIFT = 0.32;
     private static final double FULL = 40.0;
     private static final double BEADS = 96.0;
+    private static final RibbonStrip.Profile GLOW = RibbonStrip.Profile.solid(AiWorld.argb(AiRoute.ACCENT, 0.2F), true);
+    private static final RibbonStrip.Profile GLOW_PREVIEW = RibbonStrip.Profile.solid(AiWorld.argb(AiRoute.ACCENT, 0.16F), true);
+    private static final RibbonStrip.Profile CORE = RibbonStrip.Profile.solid(AiWorld.argb(0x8CC6FF, 0.97F), false);
+    private static final RibbonStrip.Profile PENCIL_EDGE = RibbonStrip.Profile.solid(AiWorld.argb(0x141414, 0.75F), false);
+    private static final RibbonStrip.Profile PENCIL = RibbonStrip.Profile.solid(AiWorld.argb(0xFFFFFF, 0.97F), false);
+    private static final RibbonStrip.Profile SHADOW = RibbonStrip.Profile.solid(AiWorld.argb(0x000000, 0.22F), false);
+    /** Reused each frame (the render thread only). */
+    private static final RibbonStrip STRIP = new RibbonStrip();
+    private static final RibbonStrip GROUND = new RibbonStrip();
 
     private AiRibbon() {
     }
@@ -34,14 +44,15 @@ final class AiRibbon {
             double full = Math.min(r.length(), me + (legit ? 24.0 : preview ? 74.0 : FULL));
             double far = Math.min(r.length(), me + (legit ? 48.0 : preview ? 200.0 : BEADS));
             p.w.depth(true);
+            RibbonStrip strip = strip(p, start, full, !legit && !preview);
             if (legit) {
-                strip(p, start, full, 0.075, AiWorld.argb(0x141414, 0.75F), false, false);
-                strip(p, start, full, 0.042, AiWorld.argb(0xFFFFFF, 0.97F), false, false);
+                strip.draw(p.w, 0.075, RibbonStrip.Facing.CAMERA, PENCIL_EDGE);
+                strip.draw(p.w, 0.042, RibbonStrip.Facing.CAMERA, PENCIL);
                 dashes(p, full, far, AiWorld.argb(0xFFFFFF, 0.85F));
             } else {
                 shadow(p, start, full);
-                strip(p, start, full, preview ? 0.2 : 0.26, AiWorld.argb(AiRoute.ACCENT, preview ? 0.16F : 0.2F), true, !preview);
-                strip(p, start, full, preview ? 0.07 : 0.11, AiWorld.argb(0x8CC6FF, 0.97F), false, !preview);
+                strip.draw(p.w, preview ? 0.2 : 0.26, RibbonStrip.Facing.CAMERA, preview ? GLOW_PREVIEW : GLOW);
+                strip.draw(p.w, preview ? 0.07 : 0.11, RibbonStrip.Facing.CAMERA, CORE);
                 if (preview) {
                     ticks(p, start, full);
                 }
@@ -74,82 +85,33 @@ final class AiRibbon {
         return 0.7F + 0.3F * (float) (0.5 + 0.5 * Math.cos(phase * Math.PI * 2.0));
     }
 
-    /**
-     * The strip from {@code from} to {@code to} along the smoothed line, {@code half} wide each side, turned to face the
-     * camera; {@code glow} adds it instead of covering.
-     */
-    private static void strip(AiWorld.Pass p, double from, double to, double half, int color, boolean glow, boolean pulses) {
+    /** The smoothed line from {@code from} to {@code to}, {@link #LIFT} above the tops, faded at its ends and pulsing. */
+    private static RibbonStrip strip(AiWorld.Pass p, double from, double to, boolean pulses) {
         AiRoute r = p.route;
+        RibbonStrip strip = STRIP.clear();
         int k0 = r.smoothAt(from);
         int k1 = Math.min(r.sn - 1, r.smoothAt(to) + 1);
-        if (k1 <= k0) {
-            return;
-        }
-
-        float base = (color >>> 24) / 255.0F;
-        int rgb = color & 0xFFFFFF;
-        p.w.additive(glow).start(Ui6World.Mode.TRIANGLE_STRIP);
-        for (int k = k0; k <= k1; k++) {
-            int a = Math.max(0, k - 1);
-            int b = Math.min(r.sn - 1, k + 1);
-            double tx = r.sx[b] - r.sx[a];
-            double ty = r.sy[b] - r.sy[a];
-            double tz = r.sz[b] - r.sz[a];
-            double px = r.sx[k] - p.cam.x;
-            double py = r.sy[k] + LIFT - p.cam.y;
-            double pz = r.sz[k] - p.cam.z;
-            // across the strip: perpendicular to the line and to the view
-            double cx = ty * pz - tz * py;
-            double cy = tz * px - tx * pz;
-            double cz = tx * py - ty * px;
-            double len = Math.sqrt(cx * cx + cy * cy + cz * cz);
-            if (len < 1.0E-6) {
-                cx = -tz;
-                cy = 0;
-                cz = tx;
-                len = Math.max(1.0E-6, Math.sqrt(cx * cx + cz * cz));
-            }
-
-            cx = cx / len * half;
-            cy = cy / len * half;
-            cz = cz / len * half;
+        for (int k = k0; k <= k1 && k1 > k0; k++) {
             double d = r.salong[k];
-            float alpha = base * fadeAt(p, d, to) * (pulses ? pulse(p, d) : 1.0F);
-            int c = AiWorld.argb(rgb, alpha);
-            p.w.vertex(px - cx, py - cy, pz - cz, c);
-            p.w.vertex(px + cx, py + cy, pz + cz, c);
+            float alpha = fadeAt(p, d, to) * (pulses ? pulse(p, d) : 1.0F);
+            strip.add(r.sx[k] - p.cam.x, r.sy[k] + LIFT - p.cam.y, r.sz[k] - p.cam.z, alpha);
         }
 
-        p.w.end();
-        p.w.additive(false);
+        return strip;
     }
 
-    /** The soft dark copy on the ground. */
+    /** The soft dark copy lying on the ground, 0.2 each side. */
     private static void shadow(AiWorld.Pass p, double from, double to) {
         AiRoute r = p.route;
+        RibbonStrip ground = GROUND.clear();
         int k0 = r.smoothAt(from);
         int k1 = Math.min(r.sn - 1, r.smoothAt(to) + 1);
-        if (k1 <= k0) {
-            return;
+        for (int k = k0; k <= k1 && k1 > k0; k++) {
+            double y = r.top(r.smoothNode(k)) + 0.025 - p.cam.y;
+            ground.add(r.sx[k] - p.cam.x, y, r.sz[k] - p.cam.z, fadeAt(p, r.salong[k], to));
         }
 
-        p.w.start(Ui6World.Mode.TRIANGLE_STRIP);
-        for (int k = k0; k <= k1; k++) {
-            int a = Math.max(0, k - 1);
-            int b = Math.min(r.sn - 1, k + 1);
-            double tx = r.sx[b] - r.sx[a];
-            double tz = r.sz[b] - r.sz[a];
-            double len = Math.max(1.0E-6, Math.sqrt(tx * tx + tz * tz));
-            double lx = tz / len * 0.2;
-            double lz = -tx / len * 0.2;
-            int node = r.smoothNode(k);
-            double y = r.top(node) + 0.025 - p.cam.y;
-            int c = AiWorld.argb(0x000000, 0.22F * fadeAt(p, r.salong[k], to));
-            p.w.vertex(r.sx[k] - lx - p.cam.x, y, r.sz[k] - lz - p.cam.z, c);
-            p.w.vertex(r.sx[k] + lx - p.cam.x, y, r.sz[k] + lz - p.cam.z, c);
-        }
-
-        p.w.end();
+        ground.draw(p.w, 0.2, RibbonStrip.Facing.UP, SHADOW);
     }
 
     /** A preview's ruler: a white tick across the ribbon every 2 blocks. */
