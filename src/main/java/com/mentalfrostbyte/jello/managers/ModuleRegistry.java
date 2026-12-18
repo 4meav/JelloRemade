@@ -31,6 +31,10 @@ public final class ModuleRegistry {
 		// Plugins: start the ones that run in this mode, stop the rest, then add their modules.
 		PluginManager.applyMode(mode);
 		modules.addAll(PluginManager.modulesFor(mode, modules));
+		// B5-SCRIPT begin (beta 5 script lane; only that lane writes between these lines)
+		// Script modules ("Build a module"): Jello and Jello Legit only, never No Addons.
+		modules.addAll(com.mentalfrostbyte.jello.script.ScriptLibrary.modulesFor(mode, modules));
+		// B5-SCRIPT end
 		return modules;
 	}
 
