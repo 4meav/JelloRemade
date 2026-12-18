@@ -1,0 +1,178 @@
+package com.mentalfrostbyte.jello.ai.jobs;
+
+import com.mentalfrostbyte.jello.ai.api.Known;
+import com.mentalfrostbyte.jello.ai.plan.Pos;
+import com.mentalfrostbyte.jello.ai.world.SeenMap;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import org.jspecify.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Where blocks of the wanted types are in the loaded chunks (Nearest known mining, Go to a block, Mine setup's counts;
+ * plan 4.1, open question 7: loaded chunks only). Scans a few chunk sections per tick on the client thread, skipping
+ * sections whose palette can't hold a wanted block, and publishes each full pass at once. Jello Legit keeps only what
+ * the player has seen.
+ */
+final class KnownBlocks {
+    /** Chunks out from the player that a pass covers. */
+    static final int RADIUS = 10;
+    /** Client time per tick. */
+    static final long BUDGET_NANOS = 250_000L;
+    /** A new pass starts at most this often. */
+    static final int PASS_TICKS = 40;
+    /** Positions kept per block type. */
+    static final int MAX_PER_TYPE = 4096;
+
+    private final Map<Block, String> wanted = new LinkedHashMap<>();
+    private Map<String, long[]> published = Map.of();
+    private final Map<String, LongArrayList> building = new HashMap<>();
+    private int pass = -1;
+    private int centerX;
+    private int centerZ;
+    private int sinceStart;
+    private @Nullable ClientLevel level;
+
+    /** Adds block ids to look for; ids that are not blocks are ignored. */
+    void want(Iterable<String> blockIds) {
+        for (String id : blockIds) {
+            Block block = block(id);
+            if (block != null) {
+                this.wanted.putIfAbsent(block, id);
+            }
+        }
+    }
+
+    static @Nullable Block block(String id) {
+        Identifier key = Identifier.tryParse(id);
+        if (key == null || !BuiltInRegistries.BLOCK.containsKey(key)) {
+            return null;
+        }
+        Block block = BuiltInRegistries.BLOCK.getValue(key);
+        return block == Blocks.AIR ? null : block;
+    }
+
+    void clear() {
+        this.published = Map.of();
+        this.building.clear();
+        this.pass = -1;
+        this.level = null;
+    }
+
+    void tick(ClientLevel level, BlockPos center) {
+        if (this.wanted.isEmpty()) {
+            return;
+        }
+        if (level != this.level) {
+            this.clear();
+            this.level = level;
+        }
+        this.sinceStart++;
+        int side = RADIUS * 2 + 1;
+        if (this.pass < 0) {
+            if (this.sinceStart < PASS_TICKS && !this.published.isEmpty()) {
+                return;
+            }
+            this.pass = 0;
+            this.sinceStart = 0;
+            this.centerX = center.getX() >> 4;
+            this.centerZ = center.getZ() >> 4;
+            this.building.clear();
+        }
+        long deadline = System.nanoTime() + BUDGET_NANOS;
+        Set<Block> blocks = this.wanted.keySet();
+        while (this.pass < side * side && System.nanoTime() < deadline) {
+            int i = this.pass++;
+            int cx = this.centerX + i % side - RADIUS;
+            int cz = this.centerZ + i / side - RADIUS;
+            if (!level.hasChunk(cx, cz)) {
+                continue;
+            }
+            LevelChunk chunk = level.getChunk(cx, cz);
+            LevelChunkSection[] sections = chunk.getSections();
+            for (int s = 0; s < sections.length; s++) {
+                LevelChunkSection section = sections[s];
+                if (section == null || section.hasOnlyAir() || !section.maybeHas(state -> blocks.contains(state.getBlock()))) {
+                    continue;
+                }
+                int baseY = level.getSectionYFromSectionIndex(s) << 4;
+                for (int y = 0; y < 16; y++) {
+                    for (int z = 0; z < 16; z++) {
+                        for (int x = 0; x < 16; x++) {
+                            BlockState state = section.getBlockState(x, y, z);
+                            String id = this.wanted.get(state.getBlock());
+                            if (id != null) {
+                                LongArrayList list = this.building.computeIfAbsent(id, k -> new LongArrayList());
+                                if (list.size() < MAX_PER_TYPE) {
+                                    list.add(Pos.pack((cx << 4) + x, baseY + y, (cz << 4) + z));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (this.pass >= side * side) {
+            Map<String, long[]> out = new HashMap<>();
+            for (String id : this.wanted.values()) {
+                LongArrayList list = this.building.get(id);
+                out.put(id, list == null ? new long[0] : list.toLongArray());
+            }
+            this.published = Map.copyOf(out);
+            this.building.clear();
+            this.pass = -1;
+        }
+    }
+
+    /** True once a full pass has looked for {@code blockId}. */
+    boolean ready(String blockId) {
+        return this.published.containsKey(blockId);
+    }
+
+    /** Positions of {@code blockIds} from the last pass; Jello Legit: only seen ones. */
+    long[] positions(List<String> blockIds, @Nullable SeenMap seen) {
+        LongArrayList out = new LongArrayList();
+        for (String id : blockIds) {
+            long[] found = this.published.get(id);
+            if (found == null) {
+                continue;
+            }
+            for (long p : found) {
+                if (seen == null || seen.seen(Pos.x(p), Pos.y(p), Pos.z(p))) {
+                    out.add(p);
+                }
+            }
+        }
+        return out.toLongArray();
+    }
+
+    Known known(String blockId, long from, @Nullable SeenMap seen) {
+        long[] found = this.positions(List.of(blockId), seen);
+        if (found.length == 0) {
+            return new Known(0, null, -1, seen != null);
+        }
+        long best = found[0];
+        double bestD = Double.MAX_VALUE;
+        for (long p : found) {
+            double d = Pos.dist(from, p);
+            if (d < bestD) {
+                bestD = d;
+                best = p;
+            }
+        }
+        return new Known(found.length, RouteBuild.pos(best), bestD, seen != null);
+    }
+}
