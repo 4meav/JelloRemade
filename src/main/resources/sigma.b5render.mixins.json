@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "com.mentalfrostbyte.mixin.b5render",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AvatarRendererSkinLayersMixin",
+		"AvatarRenderStateSkinLayersMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

@@ -245,6 +245,7 @@ public final class ModuleRegistry {
 			// B5-CHAT begin (beta 5 module lane; only that lane writes between these lines)
 			// B5-CHAT end
 			// B5-RENDER begin (beta 5 module lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.render.b5.SkinLayers3D());
 			// B5-RENDER end
 			// B5-QOL begin (beta 5 module lane; only that lane writes between these lines)
 			modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.ServerProfiles());
@@ -618,6 +619,7 @@ public final class ModuleRegistry {
 		// B5-CHAT begin (beta 5 module lane; only that lane writes between these lines)
 		// B5-CHAT end
 		// B5-RENDER begin (beta 5 module lane; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.render.b5.SkinLayers3D());
 		// B5-RENDER end
 		// B5-QOL begin (beta 5 module lane; only that lane writes between these lines)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.player.b5qol.ServerProfiles());
