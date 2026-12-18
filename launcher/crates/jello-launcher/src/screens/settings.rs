@@ -136,6 +136,15 @@ fn addon_names(l: &Launcher) -> Option<String> {
     })
 }
 
+/// About's launcher line, for the system it runs on (or the `--platform` it shows).
+fn about_launcher() -> &'static str {
+    match crate::selfbuild::shown().os {
+        "macos" => t!("settings.about.launcher.sub.mac"),
+        "linux" => t!("settings.about.launcher.sub.linux"),
+        _ => t!("settings.about.launcher.sub"),
+    }
+}
+
 fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
     let s = &l.settings;
     let short = crate::updater::short;
@@ -269,7 +278,7 @@ fn rows(l: &Launcher, tab: usize, installed: Option<&str>) -> Vec<Row> {
             ]
         }
         _ => vec![
-            row("ver2", t!("updates.stream.launcher"), t!("settings.about.launcher.sub"), Kind::Text(short(crate::updater::VERSION))),
+            row("ver2", t!("updates.stream.launcher"), about_launcher(), Kind::Text(short(crate::updater::VERSION))),
             row("cver2", t!("updates.versions.client"), t!("settings.about.client.sub", minecraft = mc.as_str()), Kind::Text(client_value)),
             row("credits", t!("settings.about.credits.title"), t!("settings.about.credits.sub"), Kind::Button(t!("settings.about.credits.button"))),
         ],

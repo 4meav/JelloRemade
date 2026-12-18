@@ -700,6 +700,8 @@
   "settings.about.credits.sub": "Jello, and the add-ons it works with",
   "settings.about.credits.title": "Credits and licences",
   "settings.about.launcher.sub": "Native app for Windows, no browser engine inside",
+  "settings.about.launcher.sub.linux": "Native app for Linux, no browser engine inside",
+  "settings.about.launcher.sub.mac": "Native app for macOS, no browser engine inside",
   "settings.accounts.add.button": "Add account",
   "settings.accounts.add.sub": "Switch between them from the sidebar",
   "settings.accounts.add.title": "Add another account",
