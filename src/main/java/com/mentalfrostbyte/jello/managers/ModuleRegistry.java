@@ -628,6 +628,7 @@ public final class ModuleRegistry {
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.KeybindsHud());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.TextHud());
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.jello.panel.GraphsHud());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.misc.PortalGui());
 		// B5-FIXES end
 
 		return modules;
