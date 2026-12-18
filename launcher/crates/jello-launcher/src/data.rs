@@ -1,10 +1,10 @@
 //! Labels shared by the screens.
 use jello_core::t;
 
-/// Nav row labels by number: 0..=4 here (Mods is a name and stays), 5 is the development Logs row, then
+/// Nav row labels by number: 0..=4 here, 5 is the development Logs row, then
 /// [`nav_network`] from 6.
 pub fn nav(i: usize) -> &'static str {
-    [t!("nav.play"), t!("nav.wardrobe"), t!("nav.skins"), t!("nav.media"), "Mods"][i]
+    [t!("nav.play"), t!("nav.wardrobe"), t!("nav.skins"), t!("nav.media"), t!("nav.mods")][i]
 }
 /// The Orbit service's own rows; their nav numbers follow Play..Logs.
 pub fn nav_network(i: usize) -> Option<&'static str> {

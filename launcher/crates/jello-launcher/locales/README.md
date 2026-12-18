@@ -62,7 +62,7 @@ Product and brand names stay as they are in every language:
 - **Jello**, **Jello Orbit**, **Orbit**, **Jello Launcher**
 - **Minecraft**, **Fabric**, **Java**, **Microsoft**, **Xbox**, **Mojang**, **Modrinth**, **GitHub**, **Windows**,
   **macOS**, **Linux**
-- the modes **Jello** and **Legit**, and **Mods** where it names the Mods screen
+- the modes **Jello** and **Legit**
 - version numbers, profile names, folder paths, server names, player names and anything else that comes from the
   player or the internet
 
