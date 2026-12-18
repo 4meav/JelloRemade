@@ -353,7 +353,7 @@ final class AiAtlas {
         }
 
         return new Strip(true, t("ai.atlas.chip_job", "Jello AI · {0}", AiWords.phase(s).toLowerCase(Locale.ROOT)), corner,
-                AiWords.jobTitle(job), value, AiHudWords.fraction(s, job, ai.route()), color, foot, false,
+                AiWords.jobTitle(job, ai.route()), value, AiHudWords.fraction(s, job, ai.route()), color, foot, false,
                 s.phase() == AiStatus.Phase.PAUSED);
     }
 

@@ -47,6 +47,8 @@ final class ChestTrip {
     private int opening;
     private boolean clicked;
     private int moved;
+    /** A stack would not go in: the chest is full. */
+    private boolean full;
     private int lastSlot = -1;
     private int lastCount;
     private @Nullable String failure;
@@ -140,6 +142,7 @@ final class ChestTrip {
             this.moved += this.lastCount - now;
             if (now == this.lastCount) {
                 // Nothing went in: the chest is full.
+                this.full = true;
                 this.close(player);
                 return;
             }
@@ -189,6 +192,11 @@ final class ChestTrip {
 
     int moved() {
         return this.moved;
+    }
+
+    /** It stopped because the chest was full. */
+    boolean full() {
+        return this.full;
     }
 
     @Nullable String failure() {

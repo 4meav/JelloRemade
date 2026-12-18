@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.LongPredicate;
 
 /**
  * The moves of plan 3.2 over one {@link NavReader}: which feet positions follow from one, at what cost, and (when
@@ -342,13 +343,19 @@ final class Moves {
                 return this.land(nx, yy, nz, c + Costs.fall(drop));
             }
             if (Nav.floor(under) || Nav.has(e, Nav.F_CLIMB)) {
-                if (drop > limit) {
+                if (drop > limit || this.soft(nx, yy - 1, nz)) {
                     return INF;
                 }
                 return this.land(nx, yy, nz, c + Costs.fall(drop) * (drop == 1 ? 0.4 : 1));
             }
         }
         return INF;
+    }
+
+    /** A floor this plan must never drop onto ({@link PlanOptions#soft}: farmland). */
+    private boolean soft(int x, int y, int z) {
+        LongPredicate soft = this.o.soft();
+        return soft != null && soft.test(Pos.pack(x, y, z));
     }
 
     private double land(int nx, int ny, int nz, double c) {
