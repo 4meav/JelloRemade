@@ -1052,6 +1052,11 @@ fn read_record(mods: &Path) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The jars Play put in `mods` (from the record): Jello and its add-ons, never the player's own.
+pub fn client_files(mods: &Path) -> Vec<String> {
+    read_record(mods).into_iter().filter(|n| jar_name(n)).collect()
+}
+
 /// The client version Play last put in `mods` (from the record).
 pub fn installed_client(mods: &Path) -> Option<String> {
     std::fs::read(mods.join(CLIENT_RECORD))
@@ -1086,6 +1091,11 @@ pub fn plan_client(files: &[ClientFile], addons_known: bool, mods: &Path, enable
     }
     for f in files {
         let dest = mods.join(&f.install);
+        // an older Mods screen listed add-ons as the player's own, and turning one off there left a renamed copy
+        let twin = mods.join(format!("{}.disabled", f.install));
+        if twin.is_file() {
+            plan.remove.push(twin);
+        }
         if f.mod_key.as_deref().is_some_and(|k| !enabled(k)) {
             if dest.exists() {
                 plan.remove.push(dest);
@@ -2355,6 +2365,24 @@ mod tests {
         let plan = plan_client(&m, true, &mods, &|_| true);
         assert!(swap_client(&plan, &cache, &mods, "6.0.0").is_err());
         assert_eq!(std::fs::read(mods.join("jello.jar")).unwrap(), b"old jello");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_turned_off_copy_of_an_add_on_goes() {
+        let d = tmp("twin");
+        let mods = d.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let m = vec![file("nuit-interop.jar", "nuit-interop.jar", Some("nuit"), b"ni"), file("baritone.jar", "baritone.jar", None, b"b")];
+        for n in ["nuit-interop.jar", "nuit-interop.jar.disabled", "baritone.jar", "baritone.jar.disabled", "mine.jar.disabled"] {
+            std::fs::write(mods.join(n), if n.starts_with("nuit") { &b"ni"[..] } else { &b"b"[..] }).unwrap();
+        }
+        let plan = plan_client(&m, true, &mods, &|_| true);
+        assert!(plan.install.is_empty());
+        assert_eq!(plan.remove, [mods.join("nuit-interop.jar.disabled"), mods.join("baritone.jar.disabled")]);
+        // with its switch off, the add-on and its copy both go
+        let plan = plan_client(&m, true, &mods, &|k| k != "nuit");
+        assert_eq!(plan.remove, [mods.join("nuit-interop.jar.disabled"), mods.join("nuit-interop.jar"), mods.join("baritone.jar.disabled")]);
         let _ = std::fs::remove_dir_all(&d);
     }
 

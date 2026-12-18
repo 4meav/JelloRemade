@@ -5,6 +5,7 @@
 //! While the game has the files open, every switch still works and waits (`PendingChanges`) until it closes.
 use crate::icons::Icons;
 use crate::screens::mod_icons;
+use crate::updater;
 use crate::launcher::{self, Launcher, Screen};
 use crate::shell::{self, Wall};
 use jello_core::plugins::{self, WriteError};
@@ -47,20 +48,35 @@ pub struct ModsState {
     selected: Option<String>,
     /// The built-in mods' own icons (drawn while the rest of the state is borrowed).
     icons: std::cell::RefCell<mod_icons::ModIcons>,
+    /// The jars Play put in the mods folder (`updater::client_files`), lower case.
+    installed: Vec<String>,
 }
 
 impl ModsState {
     pub fn new() -> Self {
-        ModsState { list: None, for_profile: String::new(), dirty: true, picking: None, status: None, config: ConfigRead::Missing, state: None, selected: None, icons: Default::default() }
+        ModsState { list: None, for_profile: String::new(), dirty: true, picking: None, status: None, config: ConfigRead::Missing, state: None, selected: None, icons: Default::default(), installed: Vec::new() }
     }
 }
 
-/// `jello.jar` and `fabric-api-*.jar` (by file name), or any jar whose Fabric id is Jello's, Fabric API's or
-/// one of the built-in mods (a later build may ship those as separate jars next to `jello.jar`).
-fn managed(m: &UserMod) -> bool {
+/// `jello.jar` and `fabric-api-*.jar` (by file name), a jar Play put there with Jello (its add-ons, `installed`), or
+/// any jar whose Fabric id is Jello's, Fabric API's or one of the built-in mods.
+fn managed(m: &UserMod, installed: &[String]) -> bool {
     let n = m.file_name.to_ascii_lowercase();
     let n = n.strip_suffix(".disabled").unwrap_or(&n);
-    n == "jello.jar" || (n.starts_with("fabric-api") && n.ends_with(".jar")) || m.id.as_deref().is_some_and(|id| MANAGED_IDS.contains(&id) || BUILTIN_MODS.iter().any(|b| b.key == id))
+    n == "jello.jar"
+        || (n.starts_with("fabric-api") && n.ends_with(".jar"))
+        || installed.iter().any(|i| i == n)
+        || m.id.as_deref().is_some_and(|id| MANAGED_IDS.contains(&id) || BUILTIN_MODS.iter().any(|b| b.key == id))
+}
+
+/// Two files can be one mod (`x.jar` next to `x.jar.disabled`): the later row is keyed by its full file name, so
+/// each row keeps its own switch and selection.
+fn unique_keys(rows: &mut [RowView]) {
+    for i in 1..rows.len() {
+        if rows[..i].iter().any(|r| r.key == rows[i].key) {
+            rows[i].key = rows[i].file_name.clone();
+        }
+    }
 }
 
 fn hex(c: &str) -> Color {
@@ -101,6 +117,7 @@ fn refresh(l: &mut Launcher) {
             l.mods_ui.status = Some((format!("Could not read the mods folder: {e}"), true));
         }
     }
+    l.mods_ui.installed = updater::client_files(&l.paths.mods_dir_for(&p)).iter().map(|n| n.to_ascii_lowercase()).collect();
     let dir = l.paths.profile_dir(&p.id);
     l.mods_ui.config = plugins::read_config(&dir);
     l.mods_ui.state = plugins::read_state(&dir);
@@ -377,13 +394,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     if let Some(list) = &st.list {
         let (jello_version, api) = plugins::jello_of(list);
         let cx = Ctx { legit, hold, safe_run, config: &st.config, pending, state: st.state.as_ref(), jello_version, api };
-        let user: Vec<&UserMod> = list.user.iter().filter(|m| !managed(m)).collect();
+        let user: Vec<&UserMod> = list.user.iter().filter(|m| !managed(m, &st.installed)).collect();
         hidden = list.user.len() - user.len();
         // a plugin whose file is not loaded is just a file that is off: it shows under Other mods
         let file_on = |m: &UserMod| pending.and_then(|p| p.files.get(base_name(&m.file_name))).copied().unwrap_or(m.enabled);
         rows.extend(user.iter().filter(|m| m.plugin.is_some() && file_on(m)).map(|m| plugin_row(m, &cx)));
         n_plugins = rows.len();
         rows.extend(user.iter().filter(|m| !(m.plugin.is_some() && file_on(m))).map(|m| file_row(m, &cx)));
+        unique_keys(&mut rows);
     }
     let selected = st.selected.as_ref().and_then(|k| rows.iter().position(|r| &r.key == k));
 
@@ -532,7 +550,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     }
                     Block::Gap(_) => {}
                     Block::Hidden => {
-                        ui.text(Rect::new(ix, y + 4.0, iw, 14.0), "Jello and Fabric API are installed and updated by the launcher.", &TextStyle::new(11.0, Color::white(0.55)));
+                        ui.text(Rect::new(ix, y + 4.0, iw, 14.0), "Jello, Fabric API and the mods Jello comes with are installed and updated by the launcher.", &TextStyle::new(11.0, Color::white(0.55)));
                     }
                 }
                 y += h;
@@ -919,6 +937,37 @@ mod tests {
         z.enabled = false;
         z.file_name = "z.jar.disabled".into();
         assert_eq!(words(&file_row(&z, &held)), "Loads next time you press Play");
+    }
+
+    #[test]
+    fn add_ons_jello_put_there_are_not_your_mods() {
+        let installed = vec!["jello.jar".to_string(), "nuit-interop-fabric-1.0.0+mc26.3.jar".to_string(), "baritone-api-fabric-1.20.0.jar".to_string()];
+        let mut ni = jar("nuit_interop", false, 1, None);
+        ni.plugin = None;
+        ni.file_name = "Nuit-Interop-Fabric-1.0.0+mc26.3.jar.disabled".into();
+        assert!(managed(&ni, &installed));
+        let mut own = jar("zoom", false, 1, None);
+        own.plugin = None;
+        assert!(!managed(&own, &installed));
+        // without a record, Fabric ids still catch Jello's own and the built-in switches
+        let mut sodium = jar("sodium", false, 1, None);
+        sodium.file_name = "anything.jar".into();
+        assert!(managed(&sodium, &[]));
+    }
+
+    #[test]
+    fn two_files_of_one_mod_keep_their_own_switches() {
+        let config = ConfigRead::Read(BTreeMap::new());
+        let cx = ctx(false, Hold::default(), &config, None, None);
+        let mut on = jar("z", false, 1, None);
+        on.plugin = None;
+        let mut off = on.clone();
+        off.file_name = "z.jar.disabled".into();
+        off.enabled = false;
+        let mut rows = vec![file_row(&on, &cx), file_row(&off, &cx)];
+        unique_keys(&mut rows);
+        assert_eq!(rows.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), ["z.jar", "z.jar.disabled"]);
+        assert!(rows[0].switch == Switch::Toggle(true) && rows[1].switch == Switch::Toggle(false));
     }
 
     #[test]
