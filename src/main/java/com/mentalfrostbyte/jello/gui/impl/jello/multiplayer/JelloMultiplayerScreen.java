@@ -47,6 +47,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import com.mentalfrostbyte.jello.gui.impl.jello.proxy.ProxyChoices;
+import com.mentalfrostbyte.jello.network.proxy.ProxyException;
 import com.mentalfrostbyte.jello.gui.impl.jello.proxy.ProxyPicker;
 import com.mentalfrostbyte.jello.gui.impl.jello.proxy.ProxyUi;
 import com.mentalfrostbyte.jello.i18n.JelloText;
@@ -218,6 +219,9 @@ public class JelloMultiplayerScreen extends Screen {
     /** The panel's Proxy field; proxyY is -1 when not drawn. */
     private int proxyX;
     private int proxyY = -1;
+    /** The panel menu's left edge and width: the panel's inner width, wider than the field beside its label. */
+    private int proxyMenuX;
+    private int proxyMenuW;
     private int proxyW;
     /** The direct-connect chip; chipY is -1 when not drawn. */
     private int chipX1;
@@ -551,7 +555,10 @@ public class JelloMultiplayerScreen extends Screen {
             } catch (UnknownHostException e) {
                 this.mc.execute(() -> this.onPingFailed(entry, target, "Unknown host"));
             } catch (Exception e) {
-                this.mc.execute(() -> this.onPingFailed(entry, target, "Can't reach server"));
+                // a proxied ping that failed at its proxy says why (I3), e.g. "Proxy: wrong username or password"
+                ProxyException proxy = ProxyException.in(e);
+                String why = proxy != null ? proxy.pingLabel() : "Can't reach server";
+                this.mc.execute(() -> this.onPingFailed(entry, target, why));
             }
         });
     }
@@ -1371,7 +1378,7 @@ public class JelloMultiplayerScreen extends Screen {
         float below = this.proxyY + PROXY_FIELD_H + 6;
         float y = below + h <= this.getHeightA() - 10 ? below : Math.max(10, this.proxyY - 6 - h);
         this.proxyFromChip = false;
-        this.proxyPicker.open(this.proxyX, y, this.proxyW, title, items);
+        this.proxyPicker.open(this.proxyMenuX, y, this.proxyMenuW, title, items);
     }
 
     /** The direct-connect chip's menu, over the bar; the pick is kept for the typed address. */
@@ -1802,6 +1809,22 @@ public class JelloMultiplayerScreen extends Screen {
             cy += 70;
         }
 
+        // The proxy for this address (board 04): the account's by default, or this server's own choice. Above the ping
+        // graph and on one row with its label (I4), so a 1280x720 window shows it under a two-line MOTD too.
+        String proxyLabel = JelloText.t("proxy.ui.proxy", "Proxy");
+        int proxyLabelW = GuiUx.width(Fonts.BODY, proxyLabel) + 18;
+        GuiUx.text(Fonts.BODY, inner, cy + (PROXY_FIELD_H - 22) / 2.0F, proxyLabel, INK);
+        ProxyChoices.Field proxy = ProxyChoices.field(e.data.ip, e.data.isLan());
+        this.proxyX = inner + proxyLabelW;
+        // clickable only when the panel shows all of it (a short window clips the bottom of the panel)
+        this.proxyY = cy + PROXY_FIELD_H <= contentBottom ? cy : -1;
+        this.proxyW = innerW - proxyLabelW;
+        this.proxyMenuX = inner;
+        this.proxyMenuW = innerW;
+        ProxyPicker.field(this.proxyX, cy, this.proxyW, PROXY_FIELD_H, proxy.label(), proxy.hint(),
+                this.proxyPicker.isOpen() && !this.proxyFromChip, proxy.proxy(), 1.0F);
+        cy += PROXY_FIELD_H + 26;
+
         if (e.isOnline() || e.pingCount > 0) {
             GuiUx.text(Fonts.SMALL, inner, cy, "Ping, last 2 minutes", GREY);
             this.drawSparkline(e, inner, cy + 20, innerW, 34);
@@ -1834,17 +1857,6 @@ public class JelloMultiplayerScreen extends Screen {
         boolean overPack = e.saved && this.mouseX >= this.packX1 && this.mouseX <= this.packX2 && this.mouseY >= cy - 2 && this.mouseY <= cy + 20;
         this.text(lx, cy, e.packLabel, overPack ? ACCENT : INK);
         cy += 28;
-        // The proxy for this address (board 04): the account's by default, or this server's own choice.
-        GuiUx.text(Fonts.BODY, inner, cy + 4, JelloText.t("proxy.ui.proxy", "Proxy"), INK);
-        cy += 32;
-        ProxyChoices.Field proxy = ProxyChoices.field(e.data.ip, e.data.isLan());
-        this.proxyX = inner;
-        // clickable only when the panel shows all of it (a short window clips this part of the panel)
-        this.proxyY = cy + PROXY_FIELD_H <= contentBottom ? cy : -1;
-        this.proxyW = innerW;
-        ProxyPicker.field(inner, cy, innerW, PROXY_FIELD_H, proxy.label(), proxy.hint(), this.proxyPicker.isOpen() && !this.proxyFromChip,
-                proxy.proxy(), 1.0F);
-        cy += PROXY_FIELD_H + 22;
         this.updateVersionLine(e, innerW);
         if (this.portal != null) {
             // The Jello Portal's version, or the one pinned to this server in ViaFabricPlus' server settings.
