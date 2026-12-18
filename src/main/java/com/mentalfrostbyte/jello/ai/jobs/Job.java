@@ -15,7 +15,9 @@ import java.util.List;
 /** One running job (plan 4.1, 5): what it does each tick and what the status and route show of it. Client thread. */
 abstract class Job {
     enum Kind {
-        RUNNING, DONE, FAILED, STUCK, SAFETY, ASK
+        RUNNING, DONE, FAILED, STUCK, SAFETY, ASK,
+        /** The player took over (a flight they ended themselves): stopped, and the queue waits. */
+        STOPPED
     }
 
     /**
@@ -34,6 +36,10 @@ abstract class Job {
 
         static Tick failed(String reason) {
             return new Tick(Kind.FAILED, reason, null);
+        }
+
+        static Tick stopped(String reason) {
+            return new Tick(Kind.STOPPED, reason, null);
         }
 
         static Tick ask(AiStatus.SafetyStop.Reason reason) {
@@ -98,6 +104,21 @@ abstract class Job {
     /** The job's goal block for the beam, or null. */
     @Nullable Long goal() {
         return null;
+    }
+
+    /** Something else keeps the player safe (the elytra autopilot): only death and a dimension change still count. */
+    boolean ownSafety() {
+        return false;
+    }
+
+    /** False while pausing would do harm (mid-air). */
+    boolean canPause() {
+        return true;
+    }
+
+    /** Ticks to go when the job knows better than its route (a flight), else -1. */
+    int etaTicks() {
+        return -1;
     }
 
     /** Lets go of the keys; {@link #resume()} carries on from where the player is. */

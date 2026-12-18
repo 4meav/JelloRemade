@@ -778,6 +778,7 @@ public final class AiGoToScreen extends AiScreen {
             case JobSpec.Stash s -> AiWords.t("ai.goto.after_stash", "the stash trip");
             case JobSpec.Follow f -> AiWords.t("ai.goto.after_follow", "following");
             case JobSpec.Explore e -> AiWords.t("ai.goto.after_explore", "exploring");
+            case JobSpec.Fly f -> AiWords.t("ai.goto.after_fly", "the flight");
             case null, default -> AiWords.t("ai.goto.after_trip", "this trip");
         };
     }
