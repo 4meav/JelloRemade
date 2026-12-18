@@ -37,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Plays a Note Block Studio song on the noteblocks around you: it tunes them by right-clicking, then hits them in time.
@@ -404,7 +405,7 @@ public class NoteblockPlayer extends Module {
 		float yaw = (float) Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0F;
 		float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, horizontal));
 		event.setYaw(mc.player.getYRot() + Mth.wrapDegrees(yaw - mc.player.getYRot()));
-		event.setPitch(Mth.clamp(pitch, -90.0F, 90.0F));
+		event.setPitch(MthCompat.clamp(pitch, -90.0F, 90.0F));
 	}
 
 	/** The noteblock's note from the block state, or -1 when it is no longer a playable noteblock. */

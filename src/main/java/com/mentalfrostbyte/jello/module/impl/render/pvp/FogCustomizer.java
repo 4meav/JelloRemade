@@ -62,7 +62,7 @@ public class FogCustomizer extends Module {
             return;
         }
 
-        FogType type = camera.getFluidInCamera();
+        FogType type = camera.getFogType();
         float scale;
         if (type == FogType.WATER) {
             scale = module.water.getCurrentValue();

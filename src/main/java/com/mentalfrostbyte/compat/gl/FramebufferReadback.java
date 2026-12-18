@@ -87,7 +87,9 @@ final class FramebufferReadback {
         int index = next;
         copyInFlight = true;
         framesSinceCopy = 0;
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture, buffer, 0L, () -> {
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(texture, buffer, 0L, 0);
+        // 26.4.1: the copy takes no callback; a fenced task runs once the GPU has finished it
+        RenderSystem.queueFencedTask(() -> {
             copyInFlight = false;
             if (buffer != buffers[index]) {
                 return;
@@ -99,7 +101,7 @@ final class FramebufferReadback {
             snapshotHeight = height;
             validLo = validHi = 0;
             hasCopy = true;
-        }, 0);
+        });
     }
 
     /**

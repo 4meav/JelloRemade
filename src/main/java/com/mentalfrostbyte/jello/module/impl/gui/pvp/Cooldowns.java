@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import com.mentalfrostbyte.compat.SoundCompat;
 
 /**
  * Item use cooldowns (ender pearl, chorus fruit, shield, ...) read from your own {@code ItemCooldowns}, the same
@@ -208,7 +209,7 @@ public class Cooldowns extends Module {
         }
         // a new player object (respawn, another world) starts with no cooldowns: that is not one running out
         if (mc.player == this.runningFor && this.readySound.getCurrentValue() && !now.containsAll(this.running)) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.6F));
+            mc.getSoundManager().play(SoundCompat.ui(SoundEvents.NOTE_BLOCK_PLING, 1.6F));
         }
         this.running.clear();
         this.running.addAll(now);

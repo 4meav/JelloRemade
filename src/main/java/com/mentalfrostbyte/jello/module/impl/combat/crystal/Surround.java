@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.List;
+import com.mentalfrostbyte.compat.MthCompat;
 
 /**
  * Places obsidian around your feet, so crystals beside you cannot reach you. The one defensive crystal module, and the
@@ -117,7 +118,7 @@ public class Surround extends BlockPlaceModule {
         double yaw = Math.toRadians(player.getYRot());
         double sin = Math.sin(yaw);
         double cos = Math.cos(yaw);
-        double scale = Mth.clamp(Math.sqrt(dx * dx + dz * dz) * 3.0, 0.2, 1.0) / Math.sqrt(dx * dx + dz * dz);
+        double scale = MthCompat.clamp(Math.sqrt(dx * dx + dz * dz) * 3.0, 0.2, 1.0) / Math.sqrt(dx * dx + dz * dz);
         event.forward = (float) ((-dx * sin + dz * cos) * scale);
         event.strafe = (float) ((dx * cos + dz * sin) * scale);
     }

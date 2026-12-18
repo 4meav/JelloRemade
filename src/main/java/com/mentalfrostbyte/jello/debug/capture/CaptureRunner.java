@@ -80,6 +80,7 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.mentalfrostbyte.compat.MouseCompat;
 
 /**
  * Lane V capture mode for the new client: runs a {@code tests/visual/scenarios/*.txt} script and writes the frames the
@@ -691,7 +692,7 @@ public final class CaptureRunner {
                         LOGGER.info("[capture] ui6 {} at logical {},{} (window {} x {})", u[0],
                                 com.mentalfrostbyte.jello.ui6.Ui6Scale.mouseX(), com.mentalfrostbyte.jello.ui6.Ui6Scale.mouseY(),
                                 mc.getWindow().getScreenWidth(), mc.getWindow().getScreenHeight());
-                        var event = new net.minecraft.client.input.MouseButtonEvent(mc.mouseHandler.xpos(), mc.mouseHandler.ypos(),
+                        var event = new net.minecraft.client.input.MouseButtonEvent(MouseCompat.xpos(mc.mouseHandler), MouseCompat.ypos(mc.mouseHandler),
                                 new net.minecraft.client.input.MouseButtonInfo(u.length > 1 && u[1].equals("right")
                                         ? com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT
                                         : com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0));
@@ -706,7 +707,7 @@ public final class CaptureRunner {
                     case "wheel" -> mc.gui.screen().mouseScrolled(0.0, 0.0, 0.0, Double.parseDouble(u[1]));
                     case "type" -> arg.substring(5).codePoints().forEach(
                             code -> mc.gui.screen().charTyped(new net.minecraft.client.input.CharacterEvent(code)));
-                    case "key" -> mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(Integer.parseInt(u[1]), 0, 0));
+                    case "key" -> mc.gui.screen().keyPressed(new net.minecraft.client.input.KeyEvent(Integer.parseInt(u[1]), 0, 0, false));
                     default -> throw new UnsupportedOperationException("ui6 " + u[0]);
                 }
                 return false;

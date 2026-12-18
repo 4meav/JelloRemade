@@ -12,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
+import com.mentalfrostbyte.compat.HudCompat;
 
 /** The name tags over the game. The toasts are the kit's ({@link Toasts}). */
 public final class NetworkOverlay {
@@ -22,7 +23,7 @@ public final class NetworkOverlay {
 
     public static void register() {
         // Tags belong to the world: the crosshair, the HUD and the toasts draw over them.
-        HudElementRegistry.attachElementBefore(VanillaHudElements.CROSSHAIR,
+        HudCompat.attachElementBefore(VanillaHudElements.CROSSHAIR,
                 Identifier.fromNamespaceAndPath("sigma", "network_overlay"), NetworkOverlay::hud);
     }
 
