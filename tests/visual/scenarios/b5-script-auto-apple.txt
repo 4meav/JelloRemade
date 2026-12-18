@@ -26,7 +26,8 @@ capture a_02_ate_at_5
 sleep-real 4000
 open inventory
 sleep-real 1500
-cmd /damage @s 6 minecraft:generic
+# After the apple: about 9 health and 4 absorption. 8 damage takes it to about 5, under the setting, with the menu open.
+cmd /damage @s 8 minecraft:generic
 sleep-real 3500
 frames 2
 capture a_03_menu_open_waited

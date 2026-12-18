@@ -18,7 +18,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
-import team.sdhq.eventBus.annotations.EventTarget;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,7 +30,8 @@ import java.util.UUID;
 /**
  * An installed script, as a Jello module: in Click GUI under its category, with its {@code setting} lines as settings.
  * While it is on it watches the game for its events and runs its blocks, within its step budget and its time per tick.
- * One Java class per installed script ({@link ScriptSlots}): Jello keeps its modules by class.
+ * One Java class per installed script ({@link ScriptSlots}): Jello keeps its modules by class. The event bus reads only a
+ * class's own methods, so each slot class declares the handlers and passes them here.
  */
 public abstract class ScriptModule extends Module {
     /** Ticks after switching on before the time cap counts: the first runs load classes. */
@@ -129,6 +129,10 @@ public abstract class ScriptModule extends Module {
         this.primed = false;
         this.ticks = 0;
         this.near.clear();
+    }
+
+    /** The safety checks where it runs now: one that fails switches it off at the next tick. */
+    private void checkSafety() {
         ScriptModules.Safety failing = ScriptSafety.failing(ScriptSafety.check(this.program.actions(), ScriptGame.safetyContext()));
         this.refuse = failing == null ? null : failing.reason();
         ScriptLibrary.get().problem(this.scriptId, this.refuse);
@@ -157,10 +161,13 @@ public abstract class ScriptModule extends Module {
 
     // ---- events ----------------------------------------------------------------------------------------------------
 
-    @EventTarget
-    public void onUpdate(EventUpdate event) {
+    /** Each tick while on (the slot class's handler). Switched on from the config, it starts here: no onEnable then. */
+    void update(EventUpdate event) {
         if (!this.isEnabled() || mc.player == null || mc.level == null) {
             return;
+        }
+        if (!this.primed) {
+            this.checkSafety();
         }
         if (this.refuse != null) {
             String why = this.refuse;
@@ -233,6 +240,10 @@ public abstract class ScriptModule extends Module {
             this.lastConnection = connection;
             this.lastDimension = dimension;
             boolean remote = mc.getCurrentServer() != null && !mc.isLocalServer();
+            this.checkSafety();
+            if (this.refuse != null) {
+                return;
+            }
             this.fire("world.joined", Map.of("server", remote ? mc.getCurrentServer().ip : "singleplayer"));
         } else if (dimension != this.lastDimension) {
             this.lastDimension = dimension;
@@ -264,8 +275,7 @@ public abstract class ScriptModule extends Module {
         return in;
     }
 
-    @EventTarget
-    public void onKey(EventKeyPress event) {
+    void key(EventKeyPress event) {
         if (!this.isEnabled() || event.isPressed()) {
             return;
         }
@@ -283,8 +293,7 @@ public abstract class ScriptModule extends Module {
     }
 
     /** Vanilla lets go of the use key every tick it isn't held: keep eating what the script started. */
-    @EventTarget
-    public void onStopUseItem(EventStopUseItem event) {
+    void stopUse(EventStopUseItem event) {
         if (this.isEnabled() && this.game.eating() && mc.player != null && mc.player.isUsingItem()) {
             event.setCancelled(true);
         }

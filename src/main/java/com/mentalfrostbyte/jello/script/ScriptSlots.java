@@ -1,8 +1,14 @@
 package com.mentalfrostbyte.jello.script;
 
+import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
+import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.event.impl.player.action.EventStopUseItem;
+import team.sdhq.eventBus.annotations.EventTarget;
+
 /**
  * One Java class per installed script module: Jello keeps modules by class ({@code ModuleManager.getModuleMap()}), so two
- * scripts can't share one. A script keeps its slot while the game runs. At most {@link #COUNT} script modules.
+ * scripts can't share one. A script keeps its slot while the game runs. At most {@link #COUNT} script modules. The event
+ * bus reads a class's own methods only, so each class declares the handlers ({@link ScriptModule} does the work).
  */
 final class ScriptSlots {
     static final int COUNT = 32;
@@ -52,11 +58,41 @@ final class ScriptSlots {
         S0(ScriptChecker.Program program) {
             super(program, 0);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S1 extends ScriptModule {
         S1(ScriptChecker.Program program) {
             super(program, 1);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -64,11 +100,41 @@ final class ScriptSlots {
         S2(ScriptChecker.Program program) {
             super(program, 2);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S3 extends ScriptModule {
         S3(ScriptChecker.Program program) {
             super(program, 3);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -76,11 +142,41 @@ final class ScriptSlots {
         S4(ScriptChecker.Program program) {
             super(program, 4);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S5 extends ScriptModule {
         S5(ScriptChecker.Program program) {
             super(program, 5);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -88,11 +184,41 @@ final class ScriptSlots {
         S6(ScriptChecker.Program program) {
             super(program, 6);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S7 extends ScriptModule {
         S7(ScriptChecker.Program program) {
             super(program, 7);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -100,11 +226,41 @@ final class ScriptSlots {
         S8(ScriptChecker.Program program) {
             super(program, 8);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S9 extends ScriptModule {
         S9(ScriptChecker.Program program) {
             super(program, 9);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -112,11 +268,41 @@ final class ScriptSlots {
         S10(ScriptChecker.Program program) {
             super(program, 10);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S11 extends ScriptModule {
         S11(ScriptChecker.Program program) {
             super(program, 11);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -124,11 +310,41 @@ final class ScriptSlots {
         S12(ScriptChecker.Program program) {
             super(program, 12);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S13 extends ScriptModule {
         S13(ScriptChecker.Program program) {
             super(program, 13);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -136,11 +352,41 @@ final class ScriptSlots {
         S14(ScriptChecker.Program program) {
             super(program, 14);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S15 extends ScriptModule {
         S15(ScriptChecker.Program program) {
             super(program, 15);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -148,11 +394,41 @@ final class ScriptSlots {
         S16(ScriptChecker.Program program) {
             super(program, 16);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S17 extends ScriptModule {
         S17(ScriptChecker.Program program) {
             super(program, 17);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -160,11 +436,41 @@ final class ScriptSlots {
         S18(ScriptChecker.Program program) {
             super(program, 18);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S19 extends ScriptModule {
         S19(ScriptChecker.Program program) {
             super(program, 19);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -172,11 +478,41 @@ final class ScriptSlots {
         S20(ScriptChecker.Program program) {
             super(program, 20);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S21 extends ScriptModule {
         S21(ScriptChecker.Program program) {
             super(program, 21);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -184,11 +520,41 @@ final class ScriptSlots {
         S22(ScriptChecker.Program program) {
             super(program, 22);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S23 extends ScriptModule {
         S23(ScriptChecker.Program program) {
             super(program, 23);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -196,11 +562,41 @@ final class ScriptSlots {
         S24(ScriptChecker.Program program) {
             super(program, 24);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S25 extends ScriptModule {
         S25(ScriptChecker.Program program) {
             super(program, 25);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -208,11 +604,41 @@ final class ScriptSlots {
         S26(ScriptChecker.Program program) {
             super(program, 26);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S27 extends ScriptModule {
         S27(ScriptChecker.Program program) {
             super(program, 27);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -220,11 +646,41 @@ final class ScriptSlots {
         S28(ScriptChecker.Program program) {
             super(program, 28);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S29 extends ScriptModule {
         S29(ScriptChecker.Program program) {
             super(program, 29);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 
@@ -232,11 +688,41 @@ final class ScriptSlots {
         S30(ScriptChecker.Program program) {
             super(program, 30);
         }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
+        }
     }
 
     static final class S31 extends ScriptModule {
         S31(ScriptChecker.Program program) {
             super(program, 31);
+        }
+
+        @EventTarget
+        public void onUpdate(EventUpdate event) {
+            this.update(event);
+        }
+
+        @EventTarget
+        public void onKey(EventKeyPress event) {
+            this.key(event);
+        }
+
+        @EventTarget
+        public void onStopUseItem(EventStopUseItem event) {
+            this.stopUse(event);
         }
     }
 }

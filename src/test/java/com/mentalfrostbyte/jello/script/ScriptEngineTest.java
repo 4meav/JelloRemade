@@ -385,6 +385,22 @@ class ScriptEngineTest {
                 """).message());
     }
 
+    /** The event bus reads only a class's own methods: every slot class must declare the module's three handlers. */
+    @Test
+    void everySlotClassDeclaresTheHandlersTheEventBusLooksFor() {
+        int classes = 0;
+        for (Class<?> c : ScriptSlots.class.getDeclaredClasses()) {
+            if (!ScriptModule.class.isAssignableFrom(c)) {
+                continue;
+            }
+            classes++;
+            long handlers = java.util.Arrays.stream(c.getDeclaredMethods())
+                    .filter(m -> m.isAnnotationPresent(team.sdhq.eventBus.annotations.EventTarget.class)).count();
+            assertEquals(3, handlers, c.getSimpleName());
+        }
+        assertEquals(ScriptSlots.COUNT, classes);
+    }
+
     @Test
     void namesBecomeIdsAndKeysAreChecked() {
         assertEquals("auto_apple", ScriptChecker.id("  Auto Apple "));
