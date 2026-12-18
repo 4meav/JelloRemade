@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 import com.mentalfrostbyte.jello.module.Module;
@@ -66,11 +67,13 @@ public final class ServerRuleNote {
         float a = alpha * Math.min(1.0F, (now - since - DELAY_MS) / (float) FADE_MS);
         TrueTypeFont font = ResourceRegistry.JelloLightFont18;
         boolean locked = verdict.locks();
-        String title = locked ? "Off on " + server.name()
-                : verdict.stale() ? server.name() + "'s rules may have changed" : server.name() + "'s rules don't say";
+        String title = locked ? JelloText.t("clickgui.rules.offOn", "Off on {0}", server.name())
+                : verdict.stale() ? JelloText.t("clickgui.rules.mayHaveChanged", "{0}'s rules may have changed", server.name())
+                : JelloText.t("clickgui.rules.dontSay", "{0}'s rules don't say", server.name());
         String checked = server.checked().format(DATE);
-        String foot = locked ? "Comes back on when you leave. Rules checked " + checked + "."
-                : verdict.stale() ? "Last checked " + checked + ". It stays on: your call." : "It stays on: your call.";
+        String foot = locked ? JelloText.t("clickgui.rules.comesBack", "Comes back on when you leave. Rules checked {0}.", checked)
+                : verdict.stale() ? JelloText.t("clickgui.rules.lastChecked", "Last checked {0}. It stays on: your call.", checked)
+                : JelloText.t("clickgui.rules.yourCall", "It stays on: your call.");
         int icon = 16;
         int padX = 14;
         int padY = 10;

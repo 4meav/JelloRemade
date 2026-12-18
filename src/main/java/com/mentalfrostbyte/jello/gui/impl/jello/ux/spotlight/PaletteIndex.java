@@ -1,5 +1,8 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.i18n.JelloLanguage;
+import com.mentalfrostbyte.jello.i18n.ModuleText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.atlas.AtlasEntry;
 import com.mentalfrostbyte.jello.command.Command;
@@ -57,6 +60,8 @@ public final class PaletteIndex {
     private static final List<java.util.function.Function<String, PaletteItem>> TYPED = new ArrayList<>();
     private static Object cachedFor;
     private static int cachedModuleCount = -1;
+    /** The language the cached rows were written in: a new one rebuilds them. */
+    private static JelloLanguage cachedLanguage;
     private static List<PaletteItem> cachedModules = List.of();
 
     private PaletteIndex() {
@@ -117,7 +122,7 @@ public final class PaletteIndex {
     /** The module and setting items, built once per module manager (a mode switch makes a new one). */
     private static List<PaletteItem> modules(Client client) {
         int count = client.moduleManager.getModules().size();
-        if (cachedFor != client.moduleManager || cachedModuleCount != count) {
+        if (cachedFor != client.moduleManager || cachedModuleCount != count || cachedLanguage != JelloText.language()) {
             List<PaletteItem> items = new ArrayList<>();
             for (Module module : client.moduleManager.getModules()) {
                 items.add(module(module));
@@ -138,6 +143,7 @@ public final class PaletteIndex {
             }
             cachedFor = client.moduleManager;
             cachedModuleCount = count;
+            cachedLanguage = JelloText.language();
             cachedModules = items;
         }
         return cachedModules;
@@ -247,11 +253,13 @@ public final class PaletteIndex {
     // ---- modules and settings ----
 
     private static PaletteItem module(Module module) {
-        String category = module.getCategoryBasedOnMode() != null ? cap(module.getCategoryBasedOnMode().name()) : "";
-        String description = module.getDescription() == null ? "" : module.getDescription();
+        String english = module.getCategoryBasedOnMode() != null ? cap(module.getCategoryBasedOnMode().name()) : "";
+        String category = english.isEmpty() ? english : ModuleText.category(module.getCategoryBasedOnMode());
+        String description = ModuleText.description(module);
         PaletteItem item = new PaletteItem(PaletteItem.Kind.MODULE, "module:" + module.getName(), module.getName(),
                 description.isEmpty() ? category : description, UxIcons.MODULE);
-        item.alt = category + " " + String.join(" ", module.getLegacyNames());
+        // the English category still finds it, as before
+        item.alt = category + (category.equals(english) ? "" : " " + english) + " " + String.join(" ", module.getLegacyNames());
         item.description = description;
         item.module = module;
         LoadedPlugin plugin = PluginManager.pluginOf(module);
@@ -276,10 +284,12 @@ public final class PaletteIndex {
 
     @SuppressWarnings("unchecked")
     private static PaletteItem setting(Module module, Setting<?> setting, String[] path, BooleanSupplier visible) {
-        String description = setting.getDescription() == null ? "" : setting.getDescription();
-        PaletteItem item = new PaletteItem(PaletteItem.Kind.SETTING, "setting:" + String.join("/", path) + "/" + setting.getName(), setting.getName(),
+        String description = ModuleText.description(setting);
+        String label = ModuleText.label(setting);
+        PaletteItem item = new PaletteItem(PaletteItem.Kind.SETTING, "setting:" + String.join("/", path) + "/" + setting.getName(), label,
                 description, UxIcons.SETTING);
-        item.alt = String.join(" ", path) + " " + setting.getName();
+        // its English name still finds it, as before
+        item.alt = String.join(" ", path) + " " + setting.getName() + (label.equals(setting.getName()) ? "" : " " + label);
         item.path = path;
         item.module = module;
         item.setting = setting;

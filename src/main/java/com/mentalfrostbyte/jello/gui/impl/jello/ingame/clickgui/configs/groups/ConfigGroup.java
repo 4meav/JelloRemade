@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.configs.groups;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
@@ -33,7 +34,7 @@ public class ConfigGroup extends Element {
       super(var1, var2, var3, var4, var5, 0, ColorHelper.field27961, false);
       TextButton blankButton;
       this.addToList(
-         blankButton = new TextButton(this, "blankButton", 25, 0, ResourceRegistry.JelloLightFont20.getWidth("Blank"), 30, ColorHelper.field27961, "Blank", ResourceRegistry.JelloLightFont20)
+         blankButton = new TextButton(this, "blankButton", 25, 0, ResourceRegistry.JelloLightFont20.getWidth(JelloText.t("clickgui.profiles.blank", "Blank")), 30, ColorHelper.field27961, JelloText.t("clickgui.profiles.blank", "Blank"), ResourceRegistry.JelloLightFont20)
       );
       blankButton.onClick((var1x, var2x) -> {
          ConfigScreen var5x = (ConfigScreen)this.getParent();
@@ -44,12 +45,12 @@ public class ConfigGroup extends Element {
          var10 = new TextButton(
             this,
             "dupeButton",
-            var5 - 25 - ResourceRegistry.JelloLightFont20.getWidth("Duplicate"),
+            var5 - 25 - ResourceRegistry.JelloLightFont20.getWidth(JelloText.t("clickgui.profiles.duplicate", "Duplicate")),
             0,
-            ResourceRegistry.JelloLightFont20.getWidth("Duplicate"),
+            ResourceRegistry.JelloLightFont20.getWidth(JelloText.t("clickgui.profiles.duplicate", "Duplicate")),
             30,
             ColorHelper.field27961,
-            "Duplicate",
+            JelloText.t("clickgui.profiles.duplicate", "Duplicate"),
             ResourceRegistry.JelloLightFont20
          )
       );
@@ -139,7 +140,7 @@ public class ConfigGroup extends Element {
                ResourceRegistry.JelloLightFont14,
                (float)(this.xA + 40),
                (float)(this.yA + 110 + com.mentalfrostbyte.jello.module.impl.player.b5qol.ConfigCodePanel.height()),
-               "No Default Profiles Available",
+               JelloText.t("clickgui.profiles.noDefaults", "No Default Profiles Available"),
                ClientColors.MID_GREY.getColor()
             );
          }

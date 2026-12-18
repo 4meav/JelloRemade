@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.configs.groups;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
@@ -76,15 +77,15 @@ public class ProfileGroup extends AnimatedIconPanel {
       var12.setTextColor(ClientColors.LIGHT_GREYISH_BLUE.getColor());
       this.addToList(this.buttonList = new EditButton(this, "edit", var5 - this.field21270, 0, this.field21270, var6));
       ConfigButton var13;
-      this.buttonList.addToList(var13 = new ConfigButton(this.buttonList, "rename", 0, 0, this.field21270 / 3, var6, var11, "Rename"));
+      this.buttonList.addToList(var13 = new ConfigButton(this.buttonList, "rename", 0, 0, this.field21270 / 3, var6, var11, JelloText.t("clickgui.profiles.rename", "Rename")));
       ColorHelper copyColors = ColorHelper.field27961.clone();
       copyColors.setPrimaryColor(-12871201);
       copyColors.setSecondaryColor(-13858863);
       copyColors.setTextColor(ClientColors.LIGHT_GREYISH_BLUE.getColor());
       ConfigButton copyButton;
-      this.buttonList.addToList(copyButton = new ConfigButton(this.buttonList, "copy", this.field21270 / 3, 0, this.field21270 / 3, var6, copyColors, "Copy"));
+      this.buttonList.addToList(copyButton = new ConfigButton(this.buttonList, "copy", this.field21270 / 3, 0, this.field21270 / 3, var6, copyColors, JelloText.t("clickgui.profiles.copy", "Copy")));
       ConfigButton deleteButton;
-      this.buttonList.addToList(deleteButton = new ConfigButton(this.buttonList, "remove", this.field21270 * 2 / 3, 0, this.field21270 - this.field21270 * 2 / 3, var6, var12, "Delete"));
+      this.buttonList.addToList(deleteButton = new ConfigButton(this.buttonList, "remove", this.field21270 * 2 / 3, 0, this.field21270 - this.field21270 * 2 / 3, var6, var12, JelloText.t("clickgui.profiles.delete", "Delete")));
       this.buttonList.setHovered(false);
       ColorHelper var15 = new ColorHelper(-892679478, -892679478, -892679478, ClientColors.DEEP_TEAL.getColor(), FontSizeAdjust.field14488, FontSizeAdjust.NEGATE_AND_DIVIDE_BY_2);
       this.addToList(this.profileName = new TextField(this, "profileName", 16, 8, this.getWidthA() - 60, 50, var15, config.profileName));
@@ -199,7 +200,7 @@ public class ProfileGroup extends AnimatedIconPanel {
          parts.add(String.join(", ", profile.servers));
       }
       if (profile.modulesOnly) {
-         parts.add("Modules only");
+         parts.add(JelloText.t("clickgui.profiles.modulesOnly", "Modules only"));
       }
       return parts.isEmpty() ? null : String.join("  \u00b7  ", parts);
    }

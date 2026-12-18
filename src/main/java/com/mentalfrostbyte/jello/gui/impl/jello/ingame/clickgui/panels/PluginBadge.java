@@ -1,5 +1,7 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.panels;
 
+import com.mentalfrostbyte.jello.i18n.ModuleText;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 import com.mentalfrostbyte.jello.module.Module;
@@ -51,8 +53,9 @@ public final class PluginBadge {
         TrueTypeFont font = ResourceRegistry.JelloLightFont18;
         String name = plugin.info().name();
         // "From the Trail Plus plugin", but not "From the Example Plugin plugin"
-        String title = name.toLowerCase(Locale.ROOT).endsWith("plugin") ? "From " + name : "From the " + name + " plugin";
-        String description = module.getDescription() == null ? "" : module.getDescription();
+        String title = name.toLowerCase(Locale.ROOT).endsWith("plugin") ? JelloText.t("clickgui.plugin.from", "From {0}", name)
+                : JelloText.t("clickgui.plugin.fromThe", "From the {0} plugin", name);
+        String description = ModuleText.description(module);
         int icon = 16;
         int padX = 14;
         int padY = 10;

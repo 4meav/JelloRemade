@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ingame.clickgui.configs;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.Animation;
@@ -45,7 +46,7 @@ public class ConfigScreen extends Element {
         );
         addButton.onClick((var1x, var2x) -> this.field21300.method13119(true));
         // M6: the Stats dashboard sits beside "+" in this "more" popover.
-        String statsLabel = "Stats";
+        String statsLabel = JelloText.t("clickgui.profiles.stats", "Stats");
         int statsWidth = ResourceRegistry.JelloLightFont18.getWidth(statsLabel);
         TextButton statsButton;
         this.addToList(statsButton = new TextButton(this, "statsButton", this.widthA - 55 - statsWidth - 18, 0, statsWidth, 69, ColorHelper.field27961,
@@ -93,11 +94,11 @@ public class ConfigScreen extends Element {
         ProfileManager var3 = Client.getInstance().moduleManager.getConfigurationManager();
         int var4 = 1;
 
-        while (var3.getConfigByCaseInsensitiveName("New Profile " + var4)) {
+        while (var3.getConfigByCaseInsensitiveName(JelloText.t("clickgui.profiles.newName", "New Profile {0}", var4))) {
             var4++;
         }
 
-        var3.saveConfig(new Profile("New Profile " + var4, new JsonObject()));
+        var3.saveConfig(new Profile(JelloText.t("clickgui.profiles.newName", "New Profile {0}", var4), new JsonObject()));
         this.runThisOnDimensionUpdate(this::method13615);
         this.field21300.method13119(false);
     }
@@ -204,7 +205,7 @@ public class ConfigScreen extends Element {
                 GuiUx.six() ? ResourceRegistry.JelloMediumFont20 : ResourceRegistry.JelloLightFont25,
                 (float) (this.xA + 25),
                 (float) (this.yA + 20),
-                "Profiles",
+                JelloText.t("clickgui.profiles.title", "Profiles"),
                 RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.8F * partialTicks)
         );
         GuiUx.rect(

@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
 import com.mentalfrostbyte.jello.module.settings.Setting;
+import com.mentalfrostbyte.jello.module.settings.impl.ButtonSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.SubOptionSetting2;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -22,7 +23,8 @@ import org.jspecify.annotations.Nullable;
  * <ul>
  *   <li>{@code module.<id>.description}, with {@code <id>} the English name in lower case, letters and digits only
  *   ({@code KillAura} → {@code killaura});</li>
- *   <li>{@code module.<id>.setting.<slug>} for a setting's label and {@code module.<id>.setting.<slug>.description};
+ *   <li>{@code module.<id>.setting.<slug>} for a setting's label, {@code .description} after it
+ *   for its description and {@code .button} for a button's caption;
  *   {@code <slug>} is the setting's name in lower case with {@code _} between words. Settings inside a sub-option
  *   or a mode add the parent's slug or the mode's id: {@code module.fly.vanilla.setting.speed};</li>
  *   <li>{@code module.category.<id>} for a category;</li>
@@ -83,6 +85,12 @@ public final class ModuleText {
                 : JelloText.t(prefix + slug(setting.getName()) + ".description", english);
     }
 
+    /** A button setting's caption ("Open"). */
+    public static String button(ButtonSetting setting) {
+        String prefix = settingPrefix(setting);
+        return prefix == null ? setting.text() : JelloText.t(prefix + slug(setting.getName()) + ".button", setting.text());
+    }
+
     /** Every key of a module, its modes and its settings, with the English: what {@code en.json} lists. */
     public static Map<String, String> keys(Module module) {
         Map<String, String> keys = new LinkedHashMap<>();
@@ -106,6 +114,9 @@ public final class ModuleText {
             keys.put(prefix + slug, setting.getName());
             if (setting.getDescription() != null && !setting.getDescription().isEmpty()) {
                 keys.put(prefix + slug + ".description", setting.getDescription());
+            }
+            if (setting instanceof ButtonSetting button && button.text() != null && !button.text().isEmpty()) {
+                keys.put(prefix + slug + ".button", button.text());
             }
             if (setting instanceof SubOptionSetting2 group && group.getSubSettings() != null) {
                 settingKeys(group.getSubSettings(), prefix + slug + ".", keys);

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
+import com.mentalfrostbyte.jello.i18n.ModuleText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.features.BuiltInFeature;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
@@ -1055,8 +1056,8 @@ final class PluginsPage implements SettingsPage {
             Setting<?> setting = settings.get(i);
             int controlLeft = this.drawControl(plugin, setting, x + w, y, alpha, mouseX, mouseY, hover);
             int textW = controlLeft - this.m(10, 16) - x;
-            GuiUx.text(this.nameFont, x, y, fit(this.nameFont, setting.getName(), textW), UxRender.alpha(INK, alpha));
-            String description = setting.getDescription() == null ? "" : setting.getDescription();
+            GuiUx.text(this.nameFont, x, y, fit(this.nameFont, ModuleText.label(setting), textW), UxRender.alpha(INK, alpha));
+            String description = ModuleText.description(setting);
             GuiUx.text(this.smallFont, x, y + this.m(24, 34), fit(this.smallFont, description, textW), UxRender.alpha(SUB, alpha));
             if (i < settings.size() - 1) {
                 UxRender.hairline(x, y + this.m(50, 70), w, UxRender.alpha(HAIRLINE, alpha));

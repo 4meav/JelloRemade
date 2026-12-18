@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.classic.clickgui.buttons;
 
+import com.mentalfrostbyte.jello.i18n.ModuleText;
 import com.mentalfrostbyte.jello.gui.combined.CustomGuiScreen;
 import com.mentalfrostbyte.jello.gui.base.elements.Element;
 import com.mentalfrostbyte.jello.module.settings.Setting;
@@ -23,6 +24,6 @@ public class Text extends Element {
          (float)(this.getYA() + this.getHeightA()),
          -3618616
       );
-      RenderUtil.drawString(Resources.regular17, (float)(this.getXA() + 5), (float)(this.getYA() - 2), this.setting.getDescription(), -14540254);
+      RenderUtil.drawString(Resources.regular17, (float)(this.getXA() + 5), (float)(this.getYA() - 2), ModuleText.description(this.setting), -14540254);
    }
 }
