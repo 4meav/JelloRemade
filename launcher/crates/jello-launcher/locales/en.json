@@ -1,4 +1,12 @@
 {
+  "account_skin.download_failed": "Your skin could not be downloaded ({{status}}).",
+  "account_skin.expired_change": "Your Microsoft sign-in has expired. Sign in again to change your skin.",
+  "account_skin.expired_see": "Your Microsoft sign-in has expired. Sign in again to see and change your skin.",
+  "account_skin.no_profile": "This Microsoft account has no Minecraft profile yet.",
+  "account_skin.rejected": "Mojang did not accept this skin. A skin is a 64 x 64 (or 64 x 32) PNG.",
+  "account_skin.request": "Could not start a network request: {{error}}",
+  "account_skin.too_big": "Your skin file is too big.",
+  "account_skin.wait_change": "Mojang asks to wait a little before another change. Try again in a minute.",
   "accounts.add": "Add a Microsoft account",
   "accounts.manage": "Manage accounts in Settings",
   "accounts.microsoft": "Microsoft account",

@@ -9,6 +9,7 @@
 //!
 //! **Images** are only downloaded from `textures.minecraft.net` (or that local stand-in).
 use jello_auth::{Account, AuthConfig, AuthError, Authenticator, SecretStore};
+use jello_core::t;
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
@@ -50,19 +51,19 @@ fn client() -> Result<reqwest::Client, String> {
         // a redirect could carry the token elsewhere
         .redirect(reqwest::redirect::Policy::none())
         .build()
-        .map_err(|e| format!("Could not start a network request: {e}"))
+        .map_err(|e| t!("account_skin.request", error = e.to_string()))
 }
 
 fn net_err(e: reqwest::Error) -> String {
-    if e.is_timeout() { "Mojang did not answer in time. Try again in a moment.".into() } else { "Could not reach Mojang. Check your internet connection.".into() }
+    if e.is_timeout() { t!("mojang.timeout").into() } else { t!("mojang.unreachable").into() }
 }
 
 fn status_err(s: u16) -> String {
     match s {
-        401 | 403 => "Your Microsoft sign-in has expired. Sign in again to change your skin.".into(),
-        429 => "Mojang asks to wait a little before another change. Try again in a minute.".into(),
-        400 => "Mojang did not accept this skin. A skin is a 64 x 64 (or 64 x 32) PNG.".into(),
-        s => format!("Mojang answered with an error ({s})."),
+        401 | 403 => t!("account_skin.expired_change").into(),
+        429 => t!("account_skin.wait_change").into(),
+        400 => t!("account_skin.rejected").into(),
+        s => t!("mojang.http", status = s.to_string()),
     }
 }
 
@@ -74,7 +75,7 @@ pub async fn token(account: &Account, secrets: Arc<dyn SecretStore>, snapshot: b
     let auth = Authenticator::new(AuthConfig::from_env(), secrets);
     match auth.refresh(account).await {
         Ok(s) => Ok(s.access_token),
-        Err(AuthError::SignInRequired) => Err("Your Microsoft sign-in has expired. Sign in again to see and change your skin.".into()),
+        Err(AuthError::SignInRequired) => Err(t!("account_skin.expired_see").into()),
         Err(e) => Err(e.user_message()),
     }
 }
@@ -85,7 +86,7 @@ pub async fn fetch(token: &str) -> Result<Profile, String> {
     let r = http.get(format!("{}/minecraft/profile", api())).bearer_auth(token).send().await.map_err(net_err)?;
     match r.status().as_u16() {
         200 => {}
-        404 => return Err("This Microsoft account has no Minecraft profile yet.".into()),
+        404 => return Err(t!("account_skin.no_profile").into()),
         s => return Err(status_err(s)),
     }
     let v: Value = r.json().await.map_err(|_| "Mojang's answer was not understood.".to_string())?;
@@ -93,14 +94,14 @@ pub async fn fetch(token: &str) -> Result<Profile, String> {
     let skin = match active {
         None => None,
         Some((url, slim)) => {
-            let url = texture_url(&url).ok_or("Mojang pointed at an unexpected address, so the skin was not downloaded.")?;
+            let url = texture_url(&url).ok_or(t!("mojang.bad_address"))?;
             let r = http.get(&url).send().await.map_err(net_err)?;
             if !r.status().is_success() {
-                return Err(format!("Your skin could not be downloaded ({}).", r.status().as_u16()));
+                return Err(t!("account_skin.download_failed", status = r.status().as_u16().to_string()));
             }
             let png = r.bytes().await.map_err(net_err)?;
             if png.len() > MAX_PNG {
-                return Err("Your skin file is too big.".into());
+                return Err(t!("account_skin.too_big").into());
             }
             Some(Worn { png: png.to_vec(), slim })
         }
@@ -129,7 +130,7 @@ pub async fn upload(token: &str, png: &[u8], slim: bool) -> Result<Profile, Stri
 
 /// (name, the ACTIVE skin's address and whether it is slim).
 fn parse_profile(v: &Value) -> Result<(String, Option<(String, bool)>), String> {
-    let name = v["name"].as_str().filter(|n| !n.is_empty()).ok_or("Mojang's answer was not understood.")?.to_string();
+    let name = v["name"].as_str().filter(|n| !n.is_empty()).ok_or(t!("mojang.not_understood"))?.to_string();
     let active = v["skins"].as_array().and_then(|a| a.iter().find(|s| s["state"].as_str().is_some_and(|x| x.eq_ignore_ascii_case("active"))));
     let skin = active.and_then(|s| Some((s["url"].as_str()?.to_string(), s["variant"].as_str().is_some_and(|x| x.eq_ignore_ascii_case("slim")))));
     Ok((name, skin))
