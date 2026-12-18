@@ -1,0 +1,58 @@
+# Elytra Autopilot, water landing (beta 5 elytra lane): no land near the target, so it lands in deep water, levels the
+# view and keeps the player at the surface until they move. Void world: a stone pad at 0 0, open void, and a pool
+# 3 deep (100 x 100) round the target at 250 0. Survival, regeneration off, damage taken in the sidebar: the player
+# must not drown while idle (without help they would within about 25 s). Run at 1920x1080, GUI scale 2:
+# tests/visual/new-client-run.sh tests/visual/scenarios/b5-elytra-water.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule advance_weather false
+cmd /gamerule advance_time false
+cmd /fill -4 63 -4 4 63 4 minecraft:stone
+cmd /tp @s 0.5 64 0.5 90 0
+cmd /forceload add 200 -50 300 50
+sleep-real 5000
+cmd /fill 200 59 -50 299 59 49 minecraft:stone
+cmd /fill 200 60 -50 299 62 49 minecraft:water
+sleep-real 3000
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s armor.chest with minecraft:elytra
+cmd /item replace entity @s hotbar.0 with minecraft:firework_rocket 32
+cmd /scoreboard objectives add damage minecraft.custom:minecraft.damage_taken "Damage taken"
+cmd /scoreboard players set @s damage 0
+cmd /scoreboard objectives setdisplay sidebar damage
+sleep-real 2000
+frames 2
+capture water_00_ready
+setting Elytra Autopilot|Target|250 0
+enable Elytra Autopilot
+log fly started
+sleep-real 4000
+frames 2
+capture water_01_cruise
+sleep-real 6000
+frames 2
+capture water_02
+sleep-real 6000
+frames 2
+capture water_03
+sleep-real 6000
+frames 2
+capture water_04
+sleep-real 6000
+frames 2
+capture water_05
+sleep-real 10000
+frames 2
+capture water_06_afloat
+sleep-real 15000
+frames 2
+capture water_07_afloat_later
+debug on
+frames 4
+capture water_08_f3
+quit

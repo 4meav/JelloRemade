@@ -1,0 +1,528 @@
+# b5 wardrobe: the Wardrobe's wings and halos in game, on the player (third person, from behind and in front) and on
+# another player (a fake player, the RemoteCosmetics path), by day, by night and in the Nether. Run at 1280x720, GUI
+# scale 2. 'cosmetics ...' is CosmeticsCapture (wear, clear, others, camera, fov, fly).
+mode jello
+mouse 0 0
+world capture normal creative
+cmd /weather clear
+hide-gui true
+cosmetics fov 50
+cmd /time set 6000
+cmd /fill -8 99 -8 8 99 12 minecraft:grass_block
+cmd /fill -8 100 -8 8 108 12 minecraft:air
+cmd /tp @s 0.5 100 0.5 0 10
+frames 20
+run 1000
+cosmetics clear
+cosmetics fov 50
+cosmetics wear feather
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture day/feather-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture day/feather-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture day/feather-front-fly
+cosmetics fly off
+run 900
+cosmetics wear dragon
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture day/dragon-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture day/dragon-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture day/dragon-front-fly
+cosmetics fly off
+run 900
+cosmetics wear butterfly
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture day/butterfly-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture day/butterfly-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture day/butterfly-front-fly
+cosmetics fly off
+run 900
+cosmetics wear frost
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture day/frost-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture day/frost-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture day/frost-front-fly
+cosmetics fly off
+run 900
+cosmetics wear ember_wings
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture day/ember_wings-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture day/ember_wings-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture day/ember_wings-front-fly
+cosmetics fly off
+run 900
+cosmetics wear leaf
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture day/leaf-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture day/leaf-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture day/leaf-front-fly
+cosmetics fly off
+run 900
+cosmetics clear
+cosmetics fov 32
+cosmetics camera front
+cosmetics wear gold
+cmd /tp @s 0.5 100 0.5 0 -18
+run 700
+frames 2
+capture day/halo-gold
+cosmetics wear ice
+cmd /tp @s 0.5 100 0.5 0 -18
+run 700
+frames 2
+capture day/halo-ice
+cosmetics wear rose
+cmd /tp @s 0.5 100 0.5 0 -18
+run 700
+frames 2
+capture day/halo-rose
+cosmetics wear crown gold
+run 400
+frames 2
+capture day/halo-over-crown
+cosmetics clear
+cosmetics wear gold
+cmd /item replace entity @s armor.head with minecraft:iron_helmet
+run 400
+frames 2
+capture day/halo-over-helmet
+cosmetics wear feather jello_blue
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate
+cosmetics fov 50
+cosmetics camera back
+cmd /tp @s 0.5 100 0.5 0 12
+run 1200
+frames 2
+capture day/gear-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture day/gear-back-fly
+cosmetics fly off
+cmd /item replace entity @s armor.head with minecraft:air
+cmd /item replace entity @s armor.chest with minecraft:air
+cosmetics clear
+run 900
+cosmetics others feather gold
+fakeplayer Wings -1.5 100 4.5 180
+fakeplayer Wings 2.5 100 4.5 0
+cosmetics camera first
+cosmetics fov 60
+cmd /tp @s 0.5 100 0.5 0 12
+run 1200
+frames 2
+capture day/others
+cosmetics others
+cmd /time set 18000
+cmd /fill -68 99 -8 -52 99 12 minecraft:grass_block
+cmd /fill -68 100 -8 -52 108 12 minecraft:air
+cmd /tp @s -60.5 100 0.5 0 10
+frames 20
+run 1000
+cosmetics clear
+cosmetics fov 50
+cosmetics wear feather
+cmd /tp @s -60.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture night/feather-back-ground
+cmd /tp @s -60.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture night/feather-back-fly
+cmd /tp @s -60.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture night/feather-front-fly
+cosmetics fly off
+run 900
+cosmetics wear dragon
+cmd /tp @s -60.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture night/dragon-back-ground
+cmd /tp @s -60.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture night/dragon-back-fly
+cmd /tp @s -60.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture night/dragon-front-fly
+cosmetics fly off
+run 900
+cosmetics wear butterfly
+cmd /tp @s -60.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture night/butterfly-back-ground
+cmd /tp @s -60.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture night/butterfly-back-fly
+cmd /tp @s -60.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture night/butterfly-front-fly
+cosmetics fly off
+run 900
+cosmetics wear frost
+cmd /tp @s -60.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture night/frost-back-ground
+cmd /tp @s -60.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture night/frost-back-fly
+cmd /tp @s -60.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture night/frost-front-fly
+cosmetics fly off
+run 900
+cosmetics wear ember_wings
+cmd /tp @s -60.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture night/ember_wings-back-ground
+cmd /tp @s -60.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture night/ember_wings-back-fly
+cmd /tp @s -60.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture night/ember_wings-front-fly
+cosmetics fly off
+run 900
+cosmetics wear leaf
+cmd /tp @s -60.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture night/leaf-back-ground
+cmd /tp @s -60.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture night/leaf-back-fly
+cmd /tp @s -60.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture night/leaf-front-fly
+cosmetics fly off
+run 900
+cosmetics clear
+cosmetics fov 32
+cosmetics camera front
+cosmetics wear gold
+cmd /tp @s -60.5 100 0.5 0 -18
+run 700
+frames 2
+capture night/halo-gold
+cosmetics wear ice
+cmd /tp @s -60.5 100 0.5 0 -18
+run 700
+frames 2
+capture night/halo-ice
+cosmetics wear rose
+cmd /tp @s -60.5 100 0.5 0 -18
+run 700
+frames 2
+capture night/halo-rose
+cosmetics wear crown gold
+run 400
+frames 2
+capture night/halo-over-crown
+cosmetics clear
+cosmetics wear gold
+cmd /item replace entity @s armor.head with minecraft:iron_helmet
+run 400
+frames 2
+capture night/halo-over-helmet
+cosmetics wear feather jello_blue
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate
+cosmetics fov 50
+cosmetics camera back
+cmd /tp @s -60.5 100 0.5 0 12
+run 1200
+frames 2
+capture night/gear-back-ground
+cmd /tp @s -60.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture night/gear-back-fly
+cosmetics fly off
+cmd /item replace entity @s armor.head with minecraft:air
+cmd /item replace entity @s armor.chest with minecraft:air
+cosmetics clear
+run 900
+cosmetics others feather gold
+fakeplayer Wings -61.5 100 4.5 180
+fakeplayer Wings -58.5 100 4.5 0
+cosmetics camera first
+cosmetics fov 60
+cmd /tp @s -60.5 100 0.5 0 12
+run 1200
+frames 2
+capture night/others
+cosmetics others
+cmd /execute in minecraft:the_nether run tp @s 0.5 100 0.5 0 10
+sleep-real 4000
+frames 20
+cmd /fill -8 99 -8 8 99 12 minecraft:netherrack
+cmd /fill -8 100 -8 8 108 12 minecraft:air
+cmd /tp @s 0.5 100 0.5 0 10
+frames 20
+run 1000
+cosmetics clear
+cosmetics fov 50
+cosmetics wear feather
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture nether/feather-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture nether/feather-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture nether/feather-front-fly
+cosmetics fly off
+run 900
+cosmetics wear dragon
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture nether/dragon-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture nether/dragon-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture nether/dragon-front-fly
+cosmetics fly off
+run 900
+cosmetics wear butterfly
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture nether/butterfly-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture nether/butterfly-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture nether/butterfly-front-fly
+cosmetics fly off
+run 900
+cosmetics wear frost
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture nether/frost-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture nether/frost-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture nether/frost-front-fly
+cosmetics fly off
+run 900
+cosmetics wear ember_wings
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture nether/ember_wings-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture nether/ember_wings-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture nether/ember_wings-front-fly
+cosmetics fly off
+run 900
+cosmetics wear leaf
+cmd /tp @s 0.5 100 0.5 0 12
+cosmetics camera back
+run 1600
+frames 2
+capture nether/leaf-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture nether/leaf-back-fly
+cmd /tp @s 0.5 102 0.5 0 -8
+cosmetics camera front
+run 400
+frames 2
+capture nether/leaf-front-fly
+cosmetics fly off
+run 900
+cosmetics clear
+cosmetics fov 32
+cosmetics camera front
+cosmetics wear gold
+cmd /tp @s 0.5 100 0.5 0 -18
+run 700
+frames 2
+capture nether/halo-gold
+cosmetics wear ice
+cmd /tp @s 0.5 100 0.5 0 -18
+run 700
+frames 2
+capture nether/halo-ice
+cosmetics wear rose
+cmd /tp @s 0.5 100 0.5 0 -18
+run 700
+frames 2
+capture nether/halo-rose
+cosmetics wear crown gold
+run 400
+frames 2
+capture nether/halo-over-crown
+cosmetics clear
+cosmetics wear gold
+cmd /item replace entity @s armor.head with minecraft:iron_helmet
+run 400
+frames 2
+capture nether/halo-over-helmet
+cosmetics wear feather jello_blue
+cmd /item replace entity @s armor.chest with minecraft:diamond_chestplate
+cosmetics fov 50
+cosmetics camera back
+cmd /tp @s 0.5 100 0.5 0 12
+run 1200
+frames 2
+capture nether/gear-back-ground
+cmd /tp @s 0.5 102 0.5 0 12
+cosmetics fly on
+run 1500
+frames 2
+capture nether/gear-back-fly
+cosmetics fly off
+cmd /item replace entity @s armor.head with minecraft:air
+cmd /item replace entity @s armor.chest with minecraft:air
+cosmetics clear
+run 900
+cosmetics others feather gold
+fakeplayer Wings -1.5 100 4.5 180
+fakeplayer Wings 2.5 100 4.5 0
+cosmetics camera first
+cosmetics fov 60
+cmd /tp @s 0.5 100 0.5 0 12
+run 1200
+frames 2
+capture nether/others
+cosmetics others
+quit
