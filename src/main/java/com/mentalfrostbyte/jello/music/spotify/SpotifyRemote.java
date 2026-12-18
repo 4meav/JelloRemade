@@ -754,6 +754,22 @@ public final class SpotifyRemote {
         }
     }
 
+    /**
+     * Captures only: shows a sign-in at {@code step} (and {@code failure}) without listening or calling Spotify, as the
+     * connect sheet's boards draw it.
+     */
+    public SignIn showSignIn(SignIn.Step step, SignIn.Failure failure, String said) {
+        SignIn s = new SignIn(this.config.clientId(), null, "");
+        s.demoSeconds = 272;
+        if (step == SignIn.Step.FAILED) {
+            s.fail(failure, said);
+        } else {
+            s.step = step;
+        }
+        this.signIn = s;
+        return s;
+    }
+
     /** "Show what's playing only": the player accepts view-only after the Premium answer. */
     public void acceptViewOnly() {
         this.viewOnly = true;
@@ -818,6 +834,7 @@ public final class SpotifyRemote {
         private volatile Failure failure;
         private volatile String said = "";
         volatile boolean cancelled;
+        long demoSeconds;
 
         SignIn(String clientId, LoopbackReceiver receiver, String url) {
             this.clientId = clientId;
@@ -844,7 +861,7 @@ public final class SpotifyRemote {
         }
 
         public long secondsLeft() {
-            return this.receiver == null ? 0 : this.receiver.secondsLeft();
+            return this.receiver == null ? this.demoSeconds : this.receiver.secondsLeft();
         }
 
         /** "Open the page again". */

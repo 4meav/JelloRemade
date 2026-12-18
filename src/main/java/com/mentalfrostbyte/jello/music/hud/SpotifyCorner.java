@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.music.hud;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.ux.music.SpotifySource;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.i18n.JelloText;
@@ -80,7 +81,7 @@ public final class SpotifyCorner {
 
     /** The device's name when it isn't this computer's Spotify, else null. */
     private static String otherDevice(Device d) {
-        return d == null || d.computer() ? null : d.name();
+        return d == null || SpotifySource.thisComputer(d) ? null : d.name();
     }
 
     /** "|| Paused" and a small speaker mark with the device's name, 14 px. */

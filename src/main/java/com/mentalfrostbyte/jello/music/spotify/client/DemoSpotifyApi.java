@@ -26,7 +26,7 @@ import java.util.Set;
  * switch it between the states the boards show (Premium needed, no device, a device that takes no commands).
  */
 public final class DemoSpotifyApi implements SpotifyWebApi {
-    private static final String CONTEXT = "spotify:playlist:demo-late-night-build";
+    private static final String CONTEXT = "spotify:user:juno:collection";
 
     private final List<Track> songs = List.of(
             song("1", "Low Tide Lights", "Maren Vale", "Harbour Hours", "#2f6f8f", "#f0a35e", 214_000),
@@ -53,6 +53,9 @@ public final class DemoSpotifyApi implements SpotifyWebApi {
     private Repeat repeat = Repeat.OFF;
     private boolean premium = true;
     private boolean nothing;
+    private boolean podcast;
+    private final Track episode = new Track("demo-ep42", "spotify:episode:demo-42", "Ep. 42: Building with Light", List.of("The Blockworks Show"),
+            "The Blockworks Show", List.of(new Image("demo:#e9e6f2:#b9c6e8", 300, 300)), 2_460_000, false, true, "https://open.spotify.com/");
 
     private static Track song(String id, String name, String artist, String album, String from, String to, long ms) {
         return new Track("demo-" + id, "spotify:track:demo-" + id, name, List.of(artist), album,
@@ -78,6 +81,11 @@ public final class DemoSpotifyApi implements SpotifyWebApi {
             this.deviceList.set(i, new Device(d.id(), d.name(), d.type(), d.name().equalsIgnoreCase(name), d.restricted(), d.supportsVolume(),
                     d.volumePercent()));
         }
+    }
+
+    /** A podcast episode plays instead of the song. */
+    public synchronized void podcast(boolean podcast) {
+        this.podcast = podcast;
     }
 
     public synchronized void pausedAt(long ms) {
@@ -110,8 +118,8 @@ public final class DemoSpotifyApi implements SpotifyWebApi {
             return Playback.EMPTY;
         }
         Set<String> disallowed = device.restricted() ? Set.of("seeking", "skipping_next", "skipping_prev") : Set.of();
-        return new Playback(this.songs.get(this.index), device, this.playing, this.progress(), this.shuffle, this.repeat,
-                new Disallows(disallowed), CONTEXT, "playlist", System.currentTimeMillis());
+        return new Playback(this.podcast ? this.episode : this.songs.get(this.index), device, this.playing, this.progress(), this.shuffle, this.repeat,
+                new Disallows(disallowed), CONTEXT, "collection", System.currentTimeMillis());
     }
 
     @Override

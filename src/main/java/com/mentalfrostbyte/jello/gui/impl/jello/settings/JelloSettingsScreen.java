@@ -342,6 +342,7 @@ public class JelloSettingsScreen extends Screen {
 
         Category visuals = this.category("Visuals", "OptiFine-style options. Resource packs made for OptiFine work too.");
         visuals.page = new VisualsPage();
+        if (com.mentalfrostbyte.jello.music.spotify.client.SpotifyHub.allowed()) { this.category(MusicPage.categoryName(), MusicPage.categoryDescription()).page = new MusicPage(); } // b5-spotify: Music (board 15)
 
         // Plugins (lane j6-plugins): only when a plugin was found.
         if (PluginManager.hasPlugins()) {

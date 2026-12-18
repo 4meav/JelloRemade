@@ -63,7 +63,8 @@ public final class MusicSources {
         sync();
         MusicManager music = music();
         if (music != null) {
-            music.saveMusicSettings(); // into config.json's object; the file is written with the rest
+            music.saveMusicSettings();
+            Client.getInstance().saveClientData();
         }
     }
 

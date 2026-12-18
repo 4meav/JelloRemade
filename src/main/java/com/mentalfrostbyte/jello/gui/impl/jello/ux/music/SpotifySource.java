@@ -46,7 +46,40 @@ public class SpotifySource implements NowPlayingSource {
     /** The device's name when Spotify plays somewhere other than this computer, else null. */
     public @Nullable String otherDevice() {
         Device d = this.playback().device();
-        return d == null || d.computer() ? null : d.name();
+        return d == null || thisComputer(d) ? null : d.name();
+    }
+
+    private static volatile String hostName;
+
+    /**
+     * True for this computer's own Spotify app: a "Computer" device named like this computer (Spotify names its desktop
+     * app after the computer). Another computer of the player's is not "This PC".
+     */
+    public static boolean thisComputer(@Nullable Device d) {
+        if (d == null || !d.computer()) {
+            return false;
+        }
+        String host = hostName;
+        if (host == null) {
+            String env = System.getenv("COMPUTERNAME");
+            if (env == null || env.isEmpty()) {
+                try {
+                    env = java.net.InetAddress.getLocalHost().getHostName();
+                } catch (java.io.IOException | RuntimeException e) {
+                    env = "";
+                }
+            }
+            host = env;
+            hostName = host;
+        }
+        String name = d.name();
+        return name.equalsIgnoreCase(host) || name.equalsIgnoreCase("This PC") || !host.isEmpty() && name.toLowerCase(java.util.Locale.ROOT)
+                .startsWith(host.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /** What the device chip and the pill call a device: "This PC" for this computer, else its own name. */
+    public static String deviceLabel(Device d) {
+        return thisComputer(d) ? JelloText.t("spotify.device.thisPc", "This PC") : d.name();
     }
 
     /**
@@ -278,11 +311,17 @@ public class SpotifySource implements NowPlayingSource {
             return;
         }
         String uri = next.get(index).uri();
-        String context = this.playback().contextUri();
-        if (context != null && !context.isEmpty()) {
-            r.playContext(context, uri);
+        Playback p = this.playback();
+        String type = p.contextType() == null ? "" : p.contextType();
+        if (p.contextUri() != null && !p.contextUri().isEmpty() && (type.equals("playlist") || type.equals("album"))) {
+            r.playContext(p.contextUri(), uri);
         } else {
-            r.playTracks(List.of(uri));
+            // Liked Songs, an artist or no context: Spotify takes no offset there, so play the rest of Up Next as a list
+            List<String> uris = new ArrayList<>();
+            for (SpotifyModels.Track t : this.upNextTracks(50).subList(index, Math.min(50, this.upNextTracks(50).size()))) {
+                uris.add(t.uri());
+            }
+            r.playTracks(uris);
         }
     }
 

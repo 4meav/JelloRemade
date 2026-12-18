@@ -157,6 +157,11 @@ public final class SpotifyHub {
 
     // ---- toasts ----
 
+    /** Captures only: shows the toast the remote would post for {@code notice}. */
+    public static void toast(SpotifyRemote.Notice notice, @Nullable Track track, long seconds) {
+        notice(notice, track, seconds);
+    }
+
     /** From the API thread: toasts with art wait for it (or its failure), then post on the render thread. */
     private static void notice(SpotifyRemote.Notice notice, @Nullable Track track, long seconds) {
         Minecraft mc = Minecraft.getInstance();
