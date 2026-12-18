@@ -1,0 +1,39 @@
+# Build a module in Jello Legit (beta 5): build-module.txt's Auto Apple build with the client in Jello Legit, on Tell
+# Jello's canned model (no network, no real key) and the script engine. Auto Apple is within Jello Legit's limits (hotbar
+# items only, never with a menu open), so it builds, tests and saves as in Jello, and lands in Click GUI › Player.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/build-module-legit.txt 1920 1080 2 <out>
+mode legit
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+tell fake
+tell build new
+tell build
+run 900
+capture build_00_empty_legit
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 1500
+capture build_01_words_legit
+run 3000
+capture build_02_blocks_legit
+run 3500
+capture build_03_code_legit
+run 2800
+capture build_04_check_legit
+run 3700
+capture build_05_test_legit
+run 1800
+capture build_06_tile_legit
+run 3500
+capture build_07_card_legit
+tell build on
+run 900
+capture build_08_on_legit
+open clickgui
+run 1500
+capture build_10_clickgui_legit
+quit
