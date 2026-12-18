@@ -9,6 +9,7 @@ import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.gui.components.debug.DebugGroupContents;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntry;
 import net.minecraft.client.gui.screens.debug.DebugOptionsScreen;
@@ -39,6 +40,11 @@ public class F3Customizer extends Module {
 
     private static final int WHITE = 0xFFFFFFFF;
     private static final int DETAIL = 0xFFB4B4B4;
+
+    /** Minecraft's lines for this frame, per side, while the module draws the columns. Render thread only. */
+    private static final List<String> GATHERED_LEFT = new ArrayList<>();
+    private static final List<String> GATHERED_RIGHT = new ArrayList<>();
+    private static int gatheredWidth = -1;
 
     public F3Customizer() {
         super(ModuleCategory.GUI, "F3 Customizer", "Reorder and recolour the debug screen");
@@ -87,6 +93,37 @@ public class F3Customizer extends Module {
                 || entry == BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(DebugScreenEntries.LOOKING_AT_BLOCK_STATE)
                 || entry == BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(DebugScreenEntries.GPU_UTILIZATION)
                 || entry == BuiltInClientRegistries.DEBUG_SCREEN_ENTRY.getValue(DebugScreenEntries.GAME_VERSION));
+    }
+
+    /**
+     * Takes one of Minecraft's debug groups instead of drawing it (26.4.1 draws groups, not plain lines): its facts as
+     * "Name: value" lines, then its lines, with an empty line between groups.
+     */
+    public static void gather(boolean right, DebugGroupContents contents, int screenWidth) {
+        List<String> lines = right ? GATHERED_RIGHT : GATHERED_LEFT;
+        if (!lines.isEmpty()) {
+            lines.add("");
+        }
+        for (var fact : contents.facts()) {
+            lines.add(fact.getFirst() + ": " + fact.getSecond().getString());
+        }
+        lines.addAll(contents.lines());
+        gatheredWidth = screenWidth;
+    }
+
+    public static List<String> gathered(boolean right) {
+        return right ? GATHERED_RIGHT : GATHERED_LEFT;
+    }
+
+    /** The debug screen's width this frame (it has its own GUI scale), or the fallback when nothing was gathered. */
+    public static int gatheredWidth(int fallback) {
+        return gatheredWidth > 0 ? gatheredWidth : fallback;
+    }
+
+    public static void clearGathered() {
+        GATHERED_LEFT.clear();
+        GATHERED_RIGHT.clear();
+        gatheredWidth = -1;
     }
 
     /** One column's lines: the card's for that side, then (in "Full") Minecraft's remaining ones. */

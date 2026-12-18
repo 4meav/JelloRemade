@@ -23,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import team.sdhq.eventBus.annotations.EventTarget;
 
@@ -125,7 +126,8 @@ public class ShulkerInfo extends Module {
         // The event fires, so the panel is live: the vanilla tooltip stops drawing a grid for shulker boxes.
         this.previews.jelloShulkerPanel = true;
         if (mc.gui.screen() instanceof AbstractContainerScreen<?> var4) {
-            Slot var5 = ((AbstractContainerScreenAccessor) var4).sigmaVisuals$getHoveredSlot();
+            SlotWidget hovered = ((AbstractContainerScreenAccessor) var4).sigmaVisuals$getHoveredSlot();
+            Slot var5 = hovered == null ? null : hovered.slot();
             if (var5 != null
                     && var5.hasItem()
                     && var5.getItem().getItem() instanceof BlockItem

@@ -3,7 +3,6 @@ package com.mentalfrostbyte.mixin.j5hud;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mentalfrostbyte.jello.ui6.JelloUi;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,9 +17,9 @@ import org.spongepowered.asm.mixin.Mixin;
  */
 @Mixin(Hud.class)
 public abstract class HudStyleMixin {
-    @WrapMethod(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")
-    private void sigma$jello5Hud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
-        JelloUi.jello5(() -> original.call(graphics, deltaTracker));
+    @WrapMethod(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
+    private void sigma$jello5Hud(GuiGraphicsExtractor graphics, Operation<Void> original) {
+        JelloUi.jello5(() -> original.call(graphics));
     }
 
     @WrapMethod(method = "extractDeferredSubtitles()V")

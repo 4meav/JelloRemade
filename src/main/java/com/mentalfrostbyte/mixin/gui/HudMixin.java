@@ -1,7 +1,6 @@
 package com.mentalfrostbyte.mixin.gui;
 
 import com.mentalfrostbyte.jello.managers.GuiManager;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,8 +18,8 @@ public abstract class HudMixin {
     @Shadow
     public abstract boolean isHidden();
 
-    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("TAIL"))
-    private void sigma$watermarkWhileHidden(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", at = @At("TAIL"))
+    private void sigma$watermarkWhileHidden(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (this.isHidden()) {
             GuiManager.renderWatermark(graphics);
         }

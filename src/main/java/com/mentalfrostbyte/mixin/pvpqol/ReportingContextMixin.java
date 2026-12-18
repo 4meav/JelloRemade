@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.chat.report.Report;
 import net.minecraft.client.multiplayer.chat.report.ReportingContext;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,18 +14,22 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.function.Predicate;
+
 /**
  * SmartDisconnect. The pause menu's Disconnect button runs its action through
- * {@code ReportingContext.draftReportHandled(..., quitToTitle = true)}; this asks first and, on "Disconnect", runs
- * that call again unchanged.
+ * {@code ReportingContext.draftReportHandled(..., quitToTitle = true, canHandle)}; this asks first and, on "Disconnect",
+ * runs that call again unchanged. The 4-argument overload forwards to this one, so only this one is hooked.
  */
 @Mixin(ReportingContext.class)
 abstract class ReportingContextMixin {
     @Unique
     private boolean sigmaPvpQol$confirmed;
 
-    @Inject(method = "draftReportHandled", at = @At("HEAD"), cancellable = true)
-    private void sigmaPvpQol$confirm(Minecraft minecraft, Screen lastScreen, Runnable onDiscard, boolean quitToTitle, CallbackInfo ci) {
+    @Inject(method = "draftReportHandled(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/gui/screens/Screen;Ljava/lang/Runnable;ZLjava/util/function/Predicate;)V",
+            at = @At("HEAD"), cancellable = true)
+    private void sigmaPvpQol$confirm(Minecraft minecraft, Screen lastScreen, Runnable onDiscard, boolean quitToTitle,
+                                     Predicate<Report> canHandle, CallbackInfo ci) {
         if (!quitToTitle || !(lastScreen instanceof PauseScreen) || this.sigmaPvpQol$confirmed || SmartDisconnect.active() == null) {
             return;
         }
@@ -36,7 +41,7 @@ abstract class ReportingContextMixin {
                     if (disconnect) {
                         this.sigmaPvpQol$confirmed = true;
                         try {
-                            self.draftReportHandled(minecraft, lastScreen, onDiscard, true);
+                            self.draftReportHandled(minecraft, lastScreen, onDiscard, true, canHandle);
                         } finally {
                             this.sigmaPvpQol$confirmed = false;
                         }
