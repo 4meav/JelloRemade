@@ -75,8 +75,8 @@ fn launcher_row(l: &Launcher, button: Option<(&'static str, &'static str)>) -> R
         None => row("ver", "Jello Launcher", format!("{} · updates itself after a restart", build.platform_line()), Kind::Value(ver, button)),
         Some(Blocked::Flatpak) => row("ver", "Jello Launcher", build.platform_line(), Kind::Value(ver, None)),
         Some(b) => {
-            let title = if build.os == "macos" { "Jello can't update itself here" } else { "Jello can't replace itself here" };
-            Row { warn: true, ..row("ver", title, selfbuild::blocked_sentence(b, build.os), Kind::Value(ver, None)) }
+            let (title, mv) = if build.os == "macos" { ("Jello can't update itself here", "Move to Applications") } else { ("Jello can't replace itself here", "Move into the Jello folder") };
+            Row { warn: true, ..row("ver", title, selfbuild::blocked_sentence(b, build.os), Kind::Value(ver, Some(("l-move", mv)))) }
         }
     }
 }
@@ -299,6 +299,17 @@ fn apply(l: &mut Launcher, ui: &mut Ui, key: &str, c: Change) {
         ("l-download", Change::Click) => {
             if let Some(r) = l.updates.newer().cloned() {
                 l.updates.download(r);
+            }
+            return;
+        }
+        ("l-move", Change::Click) => {
+            if l.snapshot {
+                return;
+            }
+            let r = crate::relocate::move_home(l.paths.root(), &crate::relocate::ShortcutDirs::from_env()).and_then(|next| crate::relocate::start_launcher(&next, None));
+            match r {
+                Ok(()) => l.storage.close_for_handover(),
+                Err(e) => l.show_toast(format!("Jello could not move ({e}).")),
             }
             return;
         }

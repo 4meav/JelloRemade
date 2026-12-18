@@ -208,8 +208,9 @@ fn exe_outside(l: &Launcher) -> bool {
     !matches!(l.located, Located::Folder { exe_inside: true, .. })
 }
 
+/// The launcher file: the exe, an AppImage's own file (not its mounted program), or the program in Jello.app.
 fn current_exe() -> PathBuf {
-    std::env::current_exe().unwrap_or_default()
+    install::launcher_file().unwrap_or_default()
 }
 
 /// Snapshots show sample folders, never the real ones of the PC they were taken on.
@@ -317,7 +318,7 @@ pub fn page(l: &mut Launcher, ui: &mut Ui, card_x: f32, card_y: f32) {
             ui.text(mr, move_label, &TextStyle::new(13.0, Color::white(0.4)).align(Align::Center));
         }
         y += 52.0;
-        field(ui, &l.icons, Rect::new(x, y, iw, 40.0), &root_label(l), None);
+        field(ui, &l.icons, Rect::new(x, y, iw, 40.0), &folder_label(l), None);
         y += 62.0;
         // what takes the space
         let u = l.storage.usage;
@@ -480,6 +481,22 @@ fn wrap(ui: &mut Ui, r: Rect, s: &str, size: f32, color: Color) -> f32 {
 
 // ---- the dialogs ---------------------------------------------------------------------------------
 
+/// [`root_label`], with a Mac's or Linux's sample folder in snapshots (`--platform mac|linux`).
+fn folder_label(l: &Launcher) -> String {
+    match crate::selfbuild::shown().os {
+        "macos" if l.snapshot => "/Users/Nova/Library/Application Support/Jello".into(),
+        "linux" if l.snapshot => "/home/nova/.local/share/Jello".into(),
+        _ => root_label(l),
+    }
+}
+
+impl StorageState {
+    /// Another launcher has started (the updates row's Move): close this window.
+    pub fn close_for_handover(&mut self) {
+        self.closing = true;
+    }
+}
+
 /// Everything above the screen: the open dialog or the copy in progress. Call after the screen is drawn.
 pub fn overlay(l: &mut Launcher, ui: &mut Ui) {
     if !l.storage.closing {
@@ -594,7 +611,8 @@ fn move_dialog(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> 
     }
     let game = l.storage.usage.or(l.snapshot.then(Usage::sample)).map(|u| format!(" ({})", gb(u.game))).unwrap_or_default();
     y += checkbox(ui, &l.icons, Id::new("st.mv.leave"), x, y, iw, &format!("Leave Minecraft and Java behind{game}"), "They download again the next time you play. Makes the move about a third faster.", &mut m.leave_game) + 14.0;
-    if outside {
+    // a Mac's Jello.app stays in Applications
+    if outside && crate::selfbuild::shown().os != "macos" {
         let at = if l.snapshot { "Downloads".to_string() } else { current_exe().parent().map(short_path).unwrap_or_default() };
         let sub = format!("It is in {at} now. Off: it stays there and finds the new folder.");
         y += checkbox(ui, &l.icons, Id::new("st.mv.exe"), x, y, iw, "Move the launcher too", &sub, &mut m.move_exe) + 14.0;
@@ -662,8 +680,8 @@ fn one_folder(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> {
     let gf = l.settings.general.game_folder.clone();
     let rows: Vec<(&jello_ui::Icon, String, String, String)> = vec![
         (&l.icons.puzzle, "Profiles, worlds and settings".into(), match &gf {
-            Some(g) => format!("{} and {}", root_label(l), g.display()),
-            None => root_label(l),
+            Some(g) => format!("{} and {}", folder_label(l), g.display()),
+            None => folder_label(l),
         }, s.map_or("…".into(), |s| gb(s.0))),
         (&l.icons.download, "Minecraft and Java".into(), "Downloaded files, in the same folder".into(), s.map_or("…".into(), |s| gb(s.1))),
         (&l.icons.monitor, "The launcher".into(), exe_label(l), s.map_or("…".into(), |s| gb(s.2))),
@@ -741,11 +759,16 @@ fn one_folder(l: &mut Launcher, ui: &mut Ui, mut m: MoveDlg) -> Option<Dialog> {
 
 /// The plan for the helper (Move or Remove).
 fn plan(l: &Launcher, finish: Finish) -> Plan {
-    let exe = current_exe();
+    // a Mac's launcher is Jello.app itself
+    let exe = match crate::selfbuild::this().install.clone() {
+        crate::selfbuild::Install::MacApp(app) => app,
+        _ => current_exe(),
+    };
     let exe_inside = matches!(l.located, Located::Folder { exe_inside: true, .. });
     let root = l.paths.root().to_path_buf();
-    let pointer = exe.parent().and_then(install::pointer_at);
-    let delete_exe = !exe_inside && (legacy(l) || pointer.as_deref() == Some(root.as_path()));
+    let pointer = install::pointer_dir(&exe).and_then(|d| install::pointer_at(&d));
+    // Jello.app is always Jello's own: Remove moves it to the Trash
+    let delete_exe = !exe_inside && (legacy(l) || pointer.as_deref() == Some(root.as_path()) || exe.extension().is_some_and(|e| e == "app"));
     Plan { pid: std::process::id(), root, exe, exe_inside, delete_exe, links: ShortcutDirs::from_env(), finish }
 }
 
@@ -767,7 +790,7 @@ fn start_move(l: &mut Launcher, to: PathBuf, m: MoveDlg) -> Option<Dialog> {
         let game = l.paths.game_dir();
         delete.push(to.join(game.strip_prefix(&root).unwrap_or(&game)));
     }
-    let p = plan(l, Finish::Move { to: to.clone(), rename, delete, move_exe: m.move_exe && exe_outside(l) });
+    let p = plan(l, Finish::Move { to: to.clone(), rename, delete, move_exe: m.move_exe && exe_outside(l) && !cfg!(target_os = "macos") });
     if rename {
         return match relocate::start_finish(&p) {
             Ok(()) => {
@@ -799,16 +822,31 @@ fn remove_dialog(l: &mut Launcher, ui: &mut Ui, mut d: RemoveDlg) -> Option<Dial
     let iw = w - pad * 2.0;
     let r = card(ui, w, 524.0 + if d.error.is_some() { 30.0 } else { 0.0 });
     let (x, mut y) = (r.x + pad, r.y + 28.0);
-    ui.text(Rect::new(x, y, iw, 30.0), "Remove Jello from this PC?", &TextStyle::new(22.0, WHITE).weight(600));
+    let this = match crate::selfbuild::shown().os {
+        "macos" => "this Mac",
+        "linux" => "this computer",
+        _ => "this PC",
+    };
+    ui.text(Rect::new(x, y, iw, 30.0), &format!("Remove Jello from {this}?"), &TextStyle::new(22.0, WHITE).weight(600));
     y += 36.0;
     ui.text(Rect::new(x, y, iw, 20.0), "Jello closes and deletes:", &TextStyle::new(14.0, Color::white(0.86)));
     y += 32.0;
     let total = l.storage.usage.map(|u| format!(" · {}", gb(u.total()))).unwrap_or_default();
     let outside = exe_outside(l) && plan(l, Finish::Remove).delete_exe;
-    let folder_sub = format!("The launcher, Minecraft, profiles, logs and sign-ins{}", if outside { format!(", and {}", exe_label(l)) } else { String::new() });
+    // a Mac's Jello.app is never in the folder: it has its own line
+    let folder_sub = if crate::selfbuild::shown().os == "macos" {
+        "Minecraft, profiles, logs and sign-ins".to_string()
+    } else {
+        format!("The launcher, Minecraft, profiles, logs and sign-ins{}", if outside { format!(", and {}", exe_label(l)) } else { String::new() })
+    };
+    let outside_item = match crate::selfbuild::shown().os {
+        "macos" => ("Jello.app".to_string(), "Moved to the Trash".to_string()),
+        "linux" => ("Its apps-menu entry".to_string(), "And its icon, if you added Jello to your apps menu".to_string()),
+        _ => ("Its Start menu shortcut".to_string(), "And the desktop shortcut, if you turned it on".to_string()),
+    };
     let items = [
-        (&l.icons.folder, format!("The Jello folder{total}"), Some(root_label(l)), folder_sub),
-        (&l.icons.monitor, "Its Start menu shortcut".to_string(), None, "And the desktop shortcut, if you turned it on".to_string()),
+        (&l.icons.folder, format!("The Jello folder{total}"), Some(folder_label(l)), folder_sub),
+        (&l.icons.monitor, outside_item.0, None, outside_item.1),
     ];
     for (ic, t, path, s) in items {
         ui.icon(ic, Rect::new(x, y + 1.0, 18.0, 20.0), 18.0, WHITE);

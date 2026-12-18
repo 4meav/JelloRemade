@@ -902,6 +902,11 @@ impl Launcher {
         if crate::screens::storage::demo(self, name) {
             return true;
         }
+        // the launcher can't replace itself (boards P4, P5; with --platform mac|linux)
+        if name == "blocked" {
+            crate::selfbuild::show_blocked();
+            return self.demo_update("update-available");
+        }
         // the game running for the selected profile, as a normal run or in safe mode
         if name == "play-running" || name == "play-safe" {
             let profile = self.profiles.selected().clone();

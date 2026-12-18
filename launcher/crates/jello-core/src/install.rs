@@ -8,7 +8,8 @@
 //! Where the launcher looks, in order:
 //! 1. `JELLO_HOME` (development and tests, as before);
 //! 2. `jello-folder.json` next to the running exe: that folder, or the one it points at;
-//! 3. a Jello folder at the default place (`%LOCALAPPDATA%\Jello`);
+//! 3. a Jello folder at the default place (`%LOCALAPPDATA%\Jello`), or a pointer there (a Mac keeps its pointer
+//!    there, never inside `Jello.app`: see [`pointer_dir`]);
 //! 4. the old `%APPDATA%\Jello`, from before the one-folder install;
 //! 5. nothing: first start.
 //!
@@ -26,6 +27,8 @@ pub const MARKER: &str = "jello-folder.json";
 pub const EXE_NAME: &str = if cfg!(windows) { "Jello.exe" } else { "jello-launcher" };
 /// What a folder that isn't empty gets inside it.
 pub const SUBFOLDER: &str = "Jello";
+/// The Linux AppImage's name inside the folder.
+pub const APPIMAGE_NAME: &str = "Jello.AppImage";
 
 #[derive(Serialize, Deserialize, Default, Debug)]
 struct Marker {
@@ -84,6 +87,33 @@ pub fn default_folder() -> Option<PathBuf> {
     base.map(|d| d.join("Jello"))
 }
 
+/// The launcher file the user has. Inside an AppImage the program runs from a temporary mount; the file is
+/// `$APPIMAGE`.
+pub fn launcher_file() -> Option<PathBuf> {
+    if cfg!(target_os = "linux")
+        && let Some(p) = env_path("APPIMAGE").filter(|p| p.has_root())
+    {
+        return Some(p);
+    }
+    std::env::current_exe().ok()
+}
+
+/// The launcher's name inside the Jello folder: `Jello.exe`, `jello-launcher`, or `Jello.AppImage` for an AppImage.
+pub fn name_in_folder(launcher: &Path) -> &'static str {
+    if launcher.extension().is_some_and(|e| e.eq_ignore_ascii_case("appimage")) { APPIMAGE_NAME } else { EXE_NAME }
+}
+
+/// Where the pointer of a launcher kept outside its folder goes: next to it, but for a Mac app at the default place
+/// (`~/Library/Application Support/Jello`), never inside `Jello.app` (that would break its signature).
+pub fn pointer_dir(launcher: &Path) -> Option<PathBuf> {
+    if in_app_bundle(launcher) { default_folder() } else { launcher.parent().map(Path::to_path_buf) }
+}
+
+/// `Jello.app` itself, or a file inside it.
+fn in_app_bundle(p: &Path) -> bool {
+    p.ancestors().any(|a| a.extension().is_some_and(|e| e.eq_ignore_ascii_case("app")))
+}
+
 /// Where the launcher kept its data before the one-folder install.
 pub fn legacy_folder() -> Option<PathBuf> {
     env_path("JELLO_LEGACY_HOME").or_else(|| dirs::data_dir().map(|d| d.join("Jello")))
@@ -93,7 +123,7 @@ impl Probe {
     pub fn from_env() -> Probe {
         Probe {
             env_home: std::env::var_os("JELLO_HOME"),
-            exe_dir: std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)),
+            exe_dir: launcher_file().and_then(|e| e.parent().map(Path::to_path_buf)),
             legacy: legacy_folder(),
             default: default_folder(),
         }
@@ -110,10 +140,12 @@ impl Probe {
                 _ => {}
             }
         }
-        if let Some(d) = &self.default
-            && is_jello_folder(d)
-        {
-            return Located::Folder { root: d.clone(), exe_inside: false };
+        if let Some(d) = &self.default {
+            match read_marker(&d.join(MARKER)) {
+                Some(Marker { folder: None, .. }) => return Located::Folder { root: d.clone(), exe_inside: false },
+                Some(Marker { folder: Some(f), .. }) if is_jello_folder(&f) => return Located::Folder { root: f, exe_inside: false },
+                _ => {}
+            }
         }
         if let Some(l) = &self.legacy
             && (l.join("settings.json").is_file() || l.join("profiles.json").is_file())
@@ -141,8 +173,12 @@ pub fn write_marker(root: &Path) -> io::Result<()> {
     fs::write(root.join(MARKER), serde_json::to_vec_pretty(&m).map_err(io::Error::other)?)
 }
 
-/// Next to a launcher kept outside the folder: point it at `root`.
+/// Next to a launcher kept outside the folder: point it at `root`. Never over the folder's own marker.
 pub fn write_pointer(exe_dir: &Path, root: &Path) -> io::Result<()> {
+    if exe_dir == root {
+        return Ok(());
+    }
+    fs::create_dir_all(exe_dir)?;
     let m = Marker { jello: 1, folder: Some(root.to_path_buf()) };
     fs::write(exe_dir.join(MARKER), serde_json::to_vec_pretty(&m).map_err(io::Error::other)?)
 }
@@ -175,7 +211,8 @@ fn is_empty_dir(p: &Path) -> bool {
 /// `program_files`: the folders that need admin rights (from the environment).
 pub fn check_target(picked: &Path, current: Option<&Path>, program_files: &[PathBuf]) -> Result<Target, String> {
     if !picked.is_absolute() {
-        return Err("Pick a whole folder path, such as D:\\Games\\Jello.".into());
+        let eg = if cfg!(windows) { "D:\\Games\\Jello" } else { "/home/you/Games/Jello" };
+        return Err(format!("Pick a whole folder path, such as {eg}."));
     }
     if picked.to_string_lossy().starts_with("\\\\") && !picked.to_string_lossy().starts_with("\\\\?\\") {
         return Err("Jello can't live on a network drive. Pick a folder on this PC.".into());
@@ -410,6 +447,20 @@ mod tests {
         // a pointer to a folder that was deleted by hand is ignored
         fs::remove_dir_all(t.join("D")).unwrap();
         assert_eq!(p.locate(), Located::Folder { root: t.join("Local/Jello"), exe_inside: false });
+        // a pointer at the default place (a Mac's, whose launcher is in Applications)
+        write_marker(&t.join("E/Jello")).unwrap();
+        fs::remove_dir_all(t.join("Local/Jello")).unwrap();
+        write_pointer(&t.join("Local/Jello"), &t.join("E/Jello")).unwrap();
+        assert_eq!(p.locate(), Located::Folder { root: t.join("E/Jello"), exe_inside: false });
+        // never a pointer over the folder's own marker
+        write_pointer(&t.join("E/Jello"), &t.join("E/Jello")).unwrap();
+        assert!(is_jello_folder(&t.join("E/Jello")));
+        fs::remove_dir_all(t.join("Local/Jello")).unwrap();
+        write_marker(&t.join("Local/Jello")).unwrap();
+        assert_eq!(name_in_folder(Path::new("/home/n/Downloads/jello-launcher-6.0.0-linux-x86_64.AppImage")), APPIMAGE_NAME);
+        assert_eq!(name_in_folder(Path::new("/home/n/Downloads/jello-launcher")), EXE_NAME);
+        assert!(in_app_bundle(Path::new("/Applications/Jello.app")) && in_app_bundle(Path::new("/Applications/Jello.app/Contents/MacOS/jello-launcher")));
+        assert_eq!(pointer_dir(Path::new("/home/n/Downloads/jello-launcher")), Some(PathBuf::from("/home/n/Downloads")));
         // the exe inside its folder
         let inside = Probe { exe_dir: Some(t.join("Local/Jello")), ..probe(t) };
         assert_eq!(inside.locate(), Located::Folder { root: t.join("Local/Jello"), exe_inside: true });

@@ -222,6 +222,7 @@ pub fn blocked() -> Option<&'static Blocked> {
 }
 
 static SHOWN: OnceLock<This> = OnceLock::new();
+static SHOWN_BLOCKED: OnceLock<Blocked> = OnceLock::new();
 
 /// `--platform mac|linux` (development, snapshots): Settings and Updates describe that system's build.
 pub fn show_as(os: &'static str) {
@@ -233,9 +234,15 @@ pub fn shown() -> &'static This {
     SHOWN.get().unwrap_or_else(this)
 }
 
-/// [`blocked`] for [`shown`]: an example install is never blocked.
+/// `--demo blocked` (snapshots): the example install can't replace itself (a Mac's disk image, Linux's `/opt/Jello`).
+pub fn show_blocked() {
+    let b = if shown().os == "macos" { Blocked::DiskImage } else { Blocked::ReadOnly(PathBuf::from("/opt/Jello")) };
+    let _ = SHOWN_BLOCKED.set(b);
+}
+
+/// [`blocked`] for [`shown`]: an example install is blocked only by [`show_blocked`].
 pub fn shown_blocked() -> Option<&'static Blocked> {
-    if SHOWN.get().is_some() { None } else { blocked() }
+    if SHOWN.get().is_some() { SHOWN_BLOCKED.get() } else { blocked() }
 }
 
 /// The sentence under the launcher's row when it can't update itself (boards P4, P5).
