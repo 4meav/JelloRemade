@@ -76,6 +76,15 @@ public final class ModulePrompt {
         JsonObject testProps = new JsonObject();
         testProps.add("given", str("What happens (\"Health drops to 5, inventory open\")."));
         testProps.add("expect", str("What the module should do (\"Waits\")."));
+        testProps.add("event", str("The catalogue event it starts from, as the script will use it (\"health.changed\")."));
+        JsonObject values = new JsonObject();
+        values.addProperty("type", "object");
+        values.addProperty("description", "The catalogue reads' values in it, by name: {\"player.health\": 5, \"screen.open\": true}.");
+        testProps.add("values", values);
+        JsonObject acts = new JsonObject();
+        acts.addProperty("type", "boolean");
+        acts.addProperty("description", "True when the module should act, false when it should do nothing.");
+        testProps.add("acts", acts);
         test.add("properties", testProps);
         test.add("required", strings("given", "expect"));
         JsonObject tests = new JsonObject();

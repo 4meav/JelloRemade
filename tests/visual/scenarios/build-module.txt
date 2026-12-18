@@ -1,0 +1,46 @@
+# Build a module (beta 5, board mb01) on Tell Jello's canned model (TellDevModel: no network, no real key) and the
+# stand-in engine: Jello AI builds Auto Apple from the board's sentence, then it is switched on. Jello 6, then Jello 5.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/build-module.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+tell fake
+tell build new
+tell build
+run 900
+capture build_00_empty_j6
+tell build say When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 1500
+capture build_01_words_j6
+run 3000
+capture build_02_blocks_j6
+run 3500
+capture build_03_code_j6
+run 2800
+capture build_04_check_j6
+run 3700
+capture build_05_test_j6
+run 1800
+capture build_06_tile_j6
+run 3500
+capture build_07_card_j6
+tell build on
+run 900
+capture build_08_on_j6
+tell build script
+run 300
+capture build_09_script_j6
+tell build done
+ui6 style 5
+tell build new
+tell build When my health drops below 6, eat a golden apple. Not while a menu is open.
+run 4500
+capture build_02_blocks_j5
+run 15500
+capture build_07_card_j5
+quit
