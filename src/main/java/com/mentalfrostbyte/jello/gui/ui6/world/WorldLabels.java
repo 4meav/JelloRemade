@@ -27,9 +27,21 @@ import team.sdhq.eventBus.EventBus;
  * <p>
  * The HUD is extracted before the world is drawn, with the frame's camera already in place, so the projection is made
  * here and not taken from the world pass (which would trail the camera by a frame).
+ * <p>
+ * Each label has its own {@link Look}, whatever the style setting: labels Jello 5 already had keep its look, labels for
+ * features new since Jello 6 draw in the Jello 6 look (user, 2026-12-18).
  */
 public final class WorldLabels {
+    /**
+     * The look a label draws in. {@code JELLO5}: a label Jello 5 had, or another Jello 5 design element; the look of
+     * the HUD pass these labels are drawn in ({@code HudStyleMixin}). {@code JELLO6}: a label for a feature new since
+     * Jello 6, with no Jello 5 design behind it.
+     */
+    public enum Look { JELLO5, JELLO6 }
+
     private static final float NEAR = 0.05F;
+    /** The look of the label being painted (render thread only). */
+    private static Look painting = Look.JELLO5;
 
     private final Matrix4f matrix;
     private final Vec3 eye;
@@ -79,11 +91,16 @@ public final class WorldLabels {
         }
     }
 
-    /**
-     * Runs {@code painter} with the origin on the world point (x, y, z) and one unit worth {@code blocksPerUnit} blocks
-     * there. Does nothing for a point behind the camera.
-     */
+    /** A Jello 5 {@link #billboard(double, double, double, float, Look, Runnable) billboard}. */
     public void billboard(double x, double y, double z, float blocksPerUnit, Runnable painter) {
+        this.billboard(x, y, z, blocksPerUnit, Look.JELLO5, painter);
+    }
+
+    /**
+     * Runs {@code painter} as a label of {@code look}, with the origin on the world point (x, y, z) and one unit worth
+     * {@code blocksPerUnit} blocks there. Does nothing for a point behind the camera.
+     */
+    public void billboard(double x, double y, double z, float blocksPerUnit, Look look, Runnable painter) {
         this.clip.set((float) (x - this.eye.x), (float) (y - this.eye.y), (float) (z - this.eye.z), 1.0F);
         this.matrix.transform(this.clip);
         if (this.clip.w < NEAR) {
@@ -97,8 +114,28 @@ public final class WorldLabels {
         GL11.glPushMatrix();
         GL11.glTranslatef(screenX, screenY, 0.0F);
         GL11.glScalef(scale, scale, 1.0F);
-        painter.run();
+        paint(look, painter);
         GL11.glPopMatrix();
+    }
+
+    /** Runs {@code painter} as a label of {@code look}, where it is: for one drawn in screen space. */
+    public static void paint(Look look, Runnable painter) {
+        Look outer = painting;
+        painting = look;
+        try {
+            painter.run();
+        } finally {
+            painting = outer;
+        }
+    }
+
+    /**
+     * True while a Jello 6 label paints. Labels and the pieces below ask this, not {@link GuiUx#six()}, which inside
+     * the HUD pass always reads Jello 5. Tokens still read Jello 5 there: a Jello 6 label using {@link #panel} or
+     * {@link #bar} gets Jello 5's control radius (8, not 10) and card shadow.
+     */
+    public static boolean six() {
+        return painting == Look.JELLO6;
     }
 
     // ---- the pieces labels are made of -----------------------------------------------------------------------------
@@ -107,7 +144,7 @@ public final class WorldLabels {
      * A label's panel: the old square fill in its soft shadow {@code spread} wide in Jello 5, a rounded card in Jello 6.
      */
     public static void panel(float x, float y, float w, float h, int color, float spread) {
-        if (GuiUx.six()) {
+        if (six()) {
             float radius = GuiUx.radius("control");
             GuiUx.shadow(x, y, w, h, radius, "card", 1.0F);
             GuiUx.round(x, y, w, h, radius, color);
@@ -129,7 +166,7 @@ public final class WorldLabels {
         if (shown.isDamaged()) {
             shown.setDamageValue(0);
         }
-        boolean flat = !GuiUx.six();
+        boolean flat = !six();
         GuiUx.draw(c -> c.item(shown, x, y, size, false, flat));
     }
 
@@ -139,7 +176,7 @@ public final class WorldLabels {
      */
     public static void bar(float x, float y, float w, float h, float fraction, int color) {
         float filled = Math.max(0.0F, Math.min(1.0F, fraction));
-        if (GuiUx.six()) {
+        if (six()) {
             float inset = GuiUx.radius("control") / 2.0F;
             GuiUx.round(x + inset, y - 1.0F, (w - inset * 2.0F) * filled, h, h / 2.0F, color);
         } else {

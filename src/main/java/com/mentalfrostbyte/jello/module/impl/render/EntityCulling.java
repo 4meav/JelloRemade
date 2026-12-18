@@ -103,6 +103,19 @@ public class EntityCulling extends Module {
         reset();
     }
 
+    /**
+     * On by default (user, 2026-12-18). A reset leaves it on, so a profile with no EntityCulling entry (a new one, or one
+     * saved before it existed) loads with it on; an entry that has it off still turns it off.
+     */
+    @Override
+    public void resetModuleState(boolean notify) {
+        super.resetModuleState(notify);
+        if (!this.isInDevelopment()) {
+            this.enabled = true;
+            this.onEnable();
+        }
+    }
+
     /** After a config load, which sets the enabled flag without onEnable/onDisable. */
     @Override
     public void initialize() {
