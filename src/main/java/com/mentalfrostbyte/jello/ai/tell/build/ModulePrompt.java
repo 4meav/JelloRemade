@@ -4,6 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.ai.tell.ModelCall;
 import com.mentalfrostbyte.jello.ai.tell.TellText;
+import com.mentalfrostbyte.jello.i18n.JelloLanguage;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -105,12 +107,24 @@ public final class ModulePrompt {
         return TellText.cut(typed, MAX_REQUEST);
     }
 
-    /** Plan: the request, and for a change, the script it changes. */
+    /** Plan: the request, and for a change, the script it changes; in Jello's language. */
     public static ModelCall plan(String system, String request, @Nullable String current) {
+        return plan(system, request, current, JelloText.language());
+    }
+
+    /**
+     * Plan in {@code language}: the labels, tests and reason the player reads come back in it. The name stays English,
+     * like every Jello module's, and the key words stay as typed. One short line, and none in English: it costs on every
+     * build.
+     */
+    public static ModelCall plan(String system, String request, @Nullable String current, JelloLanguage language) {
         String text = current == null
                 ? "Plan this module.\n<request>" + clean(request) + "</request>"
                 : "Plan this change to the module.\n<script>\n" + current.strip() + "\n</script>\n<change>"
                 + clean(request) + "</change>";
+        if (language != JelloLanguage.ENGLISH) {
+            text += "\nAnswer in " + language.englishName() + ", except the name (English) and words (as typed).";
+        }
         return new ModelCall(system, List.of(planTool()), List.of(ModelCall.Turn.user(text)), PLAN_TOKENS, null);
     }
 

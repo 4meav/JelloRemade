@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.ai.tell.ModelCall;
 import com.mentalfrostbyte.jello.ai.tell.TellModels;
+import com.mentalfrostbyte.jello.i18n.JelloLanguage;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -30,7 +31,7 @@ class ModulePromptTest {
 
     @Test
     void planSendsOnlyTheRequestWithThePlanTool() {
-        ModelCall call = ModulePrompt.plan("sys", "eat a golden apple\nwhen low", null);
+        ModelCall call = ModulePrompt.plan("sys", "eat a golden apple\nwhen low", null, JelloLanguage.ENGLISH);
         assertEquals(1, call.turns().size());
         assertEquals("Plan this module.\n<request>eat a golden apple when low</request>", call.turns().get(0).text());
         assertEquals(List.of(ModulePrompt.PLAN_TOOL), call.tools().stream().map(ModelCall.Tool::name).toList());
@@ -41,6 +42,13 @@ class ModulePromptTest {
         }
         assertFalse(required.contains(new com.google.gson.JsonPrimitive("missing")));
         assertEquals(ModulePlan.CATEGORIES.size(), schema.getAsJsonObject("properties").getAsJsonObject("category").getAsJsonArray("enum").size());
+    }
+
+    @Test
+    void outsideEnglishThePlanAsksForThePlayersLanguageButAnEnglishName() {
+        ModelCall call = ModulePrompt.plan("sys", "iss einen goldenen Apfel", null, JelloLanguage.GERMAN);
+        assertEquals("Plan this module.\n<request>iss einen goldenen Apfel</request>\n"
+                + "Answer in German, except the name (English) and words (as typed).", call.turns().get(0).text());
     }
 
     @Test

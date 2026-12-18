@@ -1,0 +1,41 @@
+# Build a module in German (beta 5): Auto Apple typed in German, on Tell Jello's canned model (asked to answer in
+# German, it plans in German) and the script engine, to the card and switched on. The IF row splits into its two
+# conditions from the engine's own spans; "language cuts <shot>" logs any text drawn cut short.
+# Run at 1920x1080 and 1280x720, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/build-module-de.txt 1920 1080 2 <out>
+mode jello
+language de
+language cuts start
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+tell fake
+tell build new
+tell build
+run 900
+capture build_00_empty_de
+tell build say Wenn meine Gesundheit unter 6 fällt, iss einen goldenen Apfel. Nicht, wenn ein Menü offen ist.
+run 1500
+capture build_01_words_de
+run 3000
+capture build_02_blocks_de
+language cuts build_02_blocks_de
+run 3500
+capture build_03_code_de
+run 2800
+capture build_04_check_de
+language cuts build_04_check_de
+run 3700
+capture build_05_test_de
+run 1800
+capture build_06_tile_de
+run 3500
+capture build_07_card_de
+language cuts build_07_card_de
+tell build on
+run 900
+capture build_08_on_de
+quit
