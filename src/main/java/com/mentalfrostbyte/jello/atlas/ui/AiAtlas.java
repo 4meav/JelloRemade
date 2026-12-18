@@ -4,6 +4,8 @@ import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.ai.render.AiRoute;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
 import com.mentalfrostbyte.jello.ai.render.AiHudWords;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
@@ -153,14 +155,17 @@ final class AiAtlas {
             return 0;
         }
 
-        float top = bottom - STRIP * st.shown;
+        List<AiRoute.Move> moves = routeMoves();
+        boolean ribbon = AiLookPrefs.pathLook() == AiLookPrefs.PathLook.RIBBON;
+        float extra = moves == null ? 0 : ribbon ? 20 : Math.min(4, moves.size()) * 22 + 4;
+        float top = bottom - (STRIP + extra) * st.shown;
         float cx = x + 13;
         float cw = w - 26;
         float cy = top + 14;
         p.push();
         p.clip(x, top, w, bottom - top);
-        p.shadow(cx, cy, cw, 100, 14, Style.Elevation.CARD);
-        p.round(cx, cy, cw, 100, 14, Style.card());
+        p.shadow(cx, cy, cw, 100 + extra, 14, Style.Elevation.CARD);
+        p.round(cx, cy, cw, 100 + extra, 14, Style.card());
 
         float chipW = p.textWidth(s.chip(), 11, Paint.Weight.MEDIUM) + 27;
         int text = s.color() == Style.accent() ? Style.accentText() : s.color();
@@ -172,6 +177,11 @@ final class AiAtlas {
         p.mid(p.fit(s.title(), 16, Paint.Weight.LIGHT, cw - 36 - valueW), cx + 12, cy + 42, 16, Style.ink(), Paint.Weight.LIGHT);
         p.mid(s.value(), cx + cw - 12, cy + 42, 13, Style.ink(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
 
+        if (moves != null) {
+            routeCard(p, moves, ribbon, cx + 12, cy + 58, cw - 24);
+        }
+
+        cy += extra;
         JelloAi ai = JelloAi.get();
         Widgets kit = screen.widgets;
         if (s.job()) {
@@ -212,7 +222,82 @@ final class AiAtlas {
         }
 
         p.pop();
-        return STRIP * st.shown;
+        return (STRIP + extra) * st.shown;
+    }
+
+    /**
+     * The moves still ahead on the route the strip is about (the preview, else a walking job's), or null when it has no
+     * path to list.
+     */
+    private static @Nullable List<AiRoute.Move> routeMoves() {
+        JelloAi ai = JelloAi.get();
+        RouteView preview = ai.previewRoute();
+        RouteView view;
+        int index = 0;
+        if (preview.state() == RouteView.State.READY) {
+            view = preview;
+        } else if (ai.status().active() && !ai.status().asking() && ai.status().mining() == null) {
+            view = ai.route();
+            index = Math.max(0, view.index());
+        } else {
+            return null;
+        }
+
+        if (view.path().size() < 2) {
+            return null;
+        }
+
+        List<AiRoute.Move> out = new java.util.ArrayList<>();
+        for (AiRoute.Move m : AiRoute.of(view).moves) {
+            if (m.node() >= index || m.kind().job() && m.end() > index) {
+                out.add(m);
+            }
+        }
+
+        return out;
+    }
+
+    /**
+     * Round 2's route card on the Atlas: Waymarks lists the moves with their numbers (the badges on the map, the signs in
+     * the world); Ribbon says what its line, beads and grey mean.
+     */
+    private static void routeCard(Paint p, List<AiRoute.Move> moves, boolean ribbon, float x, float y, float w) {
+        if (ribbon) {
+            float lx = x;
+            float cy = y + 8;
+            p.round(lx, cy - 1.5F, 16, 3, 1.5F, Style.accent());
+            lx += 22;
+            lx += p.mid(t("ai.atlas.planned", "planned"), lx, cy, 10, Style.ink3(), Paint.Weight.LIGHT) + 12;
+            for (int i = 0; i < 3; i++) {
+                p.ring(lx + 3 + i * 7, cy, 2.4F, 1.2F, Style.accent());
+            }
+
+            lx += 26;
+            lx += p.mid(t("ai.atlas.rough", "rough, past loaded chunks"), lx, cy, 10, Style.ink3(), Paint.Weight.LIGHT) + 12;
+            p.round(lx, cy - 3, 6, 6, 1, Style.wash(0.45F));
+            p.mid(t("ai.atlas.walked", "walked"), lx + 11, cy, 10, Style.ink3(), Paint.Weight.LIGHT);
+            return;
+        }
+
+        AiRoute route = null;
+        JelloAi ai = JelloAi.get();
+        RouteView view = ai.previewRoute().state() == RouteView.State.READY ? ai.previewRoute() : ai.route();
+        if (view.path().size() > 1) {
+            route = AiRoute.of(view);
+        }
+
+        int index = view == ai.route() ? Math.max(0, view.index()) : 0;
+        float ry = y;
+        for (int i = 0; i < Math.min(4, moves.size()); i++) {
+            AiRoute.Move m = moves.get(i);
+            float cy = ry + 11;
+            AiAtlasMap.badge(p, x + 8, cy, m, i + 1);
+            String far = route != null ? AiWords.distance(route.distanceTo(index, m)) : "";
+            float farW = p.textWidth(far, 11, Paint.Weight.LIGHT);
+            p.mid(p.fit(m.words(), 12, Paint.Weight.LIGHT, w - 30 - farW - 8), x + 24, cy, 12, Style.ink(), Paint.Weight.LIGHT);
+            p.mid(far, x + w, cy, 11, Style.ink3(), Paint.Weight.LIGHT, Ui6Canvas.Align.RIGHT);
+            ry += 22;
+        }
     }
 
     /** What the strip says now: the preview first (the panel or the world is showing it), else the running job. */
