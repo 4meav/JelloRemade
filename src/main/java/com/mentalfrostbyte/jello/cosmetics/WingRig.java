@@ -92,6 +92,9 @@ final class WingRig {
         if (pass != pass(wings)) {
             return;
         }
+        // feathers and membranes are lit a little as if from above (see Mesh.lift); bones keep their own normals
+        float lift = m.lift;
+        m.lift = WING_LIFT;
         switch (wings.model()) {
             case "dragon" -> {
                 for (int s = -1; s <= 1; s += 2) {
@@ -106,7 +109,10 @@ final class WingRig {
                 }
             }
         }
+        m.lift = lift;
     }
+
+    static final float WING_LIFT = 0.45F;
 
     // =================================================================================================================
     // Bird wings
@@ -301,7 +307,8 @@ final class WingRig {
         wx = wx * ct + nx * st;
         wy = wy * ct + ny * st;
         wz = wz * ct + nz * st;
-        // the blade's own normal, w x d, made to face away from the back
+        // the blade's own normal, w x d, made to face away from the back; the corners below, in their order, wind
+        // round d x w, so they are kept as they are when w x d had to be turned round and reversed when it did not
         float fx = wy * dz - wz * dy, fy = wz * dx - wx * dz, fz = wx * dy - wy * dx;
         float flen = (float) Math.sqrt(fx * fx + fy * fy + fz * fz);
         if (flen < 1.0E-5F) {
@@ -330,18 +337,18 @@ final class WingRig {
             float v0 = sp.v(f0), v1 = sp.v(f1);
             if (ridge && !far) {
                 float r0 = 0.32F * (1.0F - 0.8F * f0), r1 = 0.32F * (1.0F - 0.8F * f1);
-                facet(m, !flip,
+                facet(m, flip,
                         cx0 + wx * lead, cy0 + wy * lead, cz0 + wz * lead, k0, u0, v0,
                         cx0 + fx * r0, cy0 + fy * r0, cz0 + fz * r0, k0, us, v0,
                         cx1 + fx * r1, cy1 + fy * r1, cz1 + fz * r1, k1, us, v1,
                         cx1 + wx * lead, cy1 + wy * lead, cz1 + wz * lead, k1, u0, v1);
-                facet(m, !flip,
+                facet(m, flip,
                         cx0 + fx * r0, cy0 + fy * r0, cz0 + fz * r0, k0, us, v0,
                         cx0 - wx * trail, cy0 - wy * trail, cz0 - wz * trail, k0, u1, v0,
                         cx1 - wx * trail, cy1 - wy * trail, cz1 - wz * trail, k1, u1, v1,
                         cx1 + fx * r1, cy1 + fy * r1, cz1 + fz * r1, k1, us, v1);
             } else {
-                facet(m, !flip,
+                facet(m, flip,
                         cx0 + wx * lead, cy0 + wy * lead, cz0 + wz * lead, k0, u0, v0,
                         cx0 - wx * trail, cy0 - wy * trail, cz0 - wz * trail, k0, u1, v0,
                         cx1 - wx * trail, cy1 - wy * trail, cz1 - wz * trail, k1, u1, v1,

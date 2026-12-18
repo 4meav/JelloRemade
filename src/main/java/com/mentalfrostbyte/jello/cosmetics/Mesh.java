@@ -20,6 +20,12 @@ final class Mesh {
     private Sink sink;
     /** Extra multiplier on every colour's alpha (fades). */
     float alpha = 1.0F;
+    /**
+     * How far {@link #flat} tips face normals up (model -y) before lighting: thin surfaces such as wings stand on edge to
+     * the sky, where Minecraft's entity light leaves them dim; a little lift lights their outer side like the top of a
+     * wing and leaves the side facing in shaded.
+     */
+    float lift;
     private float nx;
     private float ny;
     private float nz;
@@ -32,6 +38,7 @@ final class Mesh {
     Mesh to(Sink sink) {
         this.sink = sink;
         this.alpha = 1.0F;
+        this.lift = 0.0F;
         return this;
     }
 
@@ -54,9 +61,19 @@ final class Mesh {
         if (len < 1.0E-6F) {
             return false;
         }
-        this.nx = cx / len;
-        this.ny = cy / len;
-        this.nz = cz / len;
+        cx /= len;
+        cy /= len;
+        cz /= len;
+        if (this.lift != 0.0F) {
+            cy -= this.lift;
+            len = (float) Math.sqrt(cx * cx + cy * cy + cz * cz);
+            cx /= len;
+            cy /= len;
+            cz /= len;
+        }
+        this.nx = cx;
+        this.ny = cy;
+        this.nz = cz;
         return true;
     }
 
