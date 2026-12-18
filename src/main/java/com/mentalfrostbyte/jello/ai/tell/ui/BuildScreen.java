@@ -186,7 +186,11 @@ public final class BuildScreen extends AiScreen {
                 this.onClose();
             }
             case SWITCH_ON -> {
-                if (this.session.switchOn() && v.installed != null) {
+                if (!this.session.switchOn() && this.session.refused() != null && v.installed != null) {
+                    Ui6Toasts.show(new Ui6Toast(JelloText.t("ai.build.toast.notOn", "{0} can't come on here", v.installed.name()))
+                            .body(this.session.refused())
+                            .atBottom());
+                } else if (this.session.on() && v.installed != null) {
                     String category = BuildStage.categoryName(v.installed.category());
                     Ui6Toasts.show(new Ui6Toast(JelloText.t("ai.build.toast.on", "{0} is on", v.installed.name()))
                             .body(JelloText.t("ai.build.toast.where", "Find it in Click GUI › {0}", category))
@@ -208,6 +212,11 @@ public final class BuildScreen extends AiScreen {
         ui.textMiddle(AiLook.light(), JelloText.t("ai.build.chat.sub2", "Nothing runs until you switch it on."), x + 32.0F,
                 y + 95.0F, 15.0F, AiLook.muted());
         TellLines.Line blocked = this.session.building() ? null : TellLines.state(TellJello.get());
+        String engine = blocked != null || this.session.started() ? null : this.session.unavailable();
+        if (engine != null) {
+            blocked = new TellLines.Line(TellLines.Icon.BOX, TellLines.Tone.WARN,
+                    JelloText.t("ai.build.chat.noEngine", "Script modules aren't ready"), engine, TellLines.Action.NONE);
+        }
         if (!this.session.started()) {
             this.emptyState(ui, x, y, now, blocked);
         } else {

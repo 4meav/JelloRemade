@@ -28,6 +28,7 @@ public final class BuildSession {
     private @Nullable String moduleName;
     private boolean on;
     private long onAt = BuildView.NEVER;
+    private @Nullable String refused;
     private boolean dismissed;
     private List<BuildRun.Timed> events = List.of();
     private long[] shown = new long[0];
@@ -46,7 +47,7 @@ public final class BuildSession {
      */
     public synchronized boolean send(String text) {
         String words = text.strip();
-        if (words.isEmpty() || this.building()) {
+        if (words.isEmpty() || this.building() || this.engine.unavailable() != null) {
             return false;
         }
         ModuleWriter.Result last = this.result;
@@ -62,6 +63,7 @@ public final class BuildSession {
         this.sentAt = this.clock.getAsLong();
         this.on = false;
         this.onAt = BuildView.NEVER;
+        this.refused = null;
         this.dismissed = false;
         this.result = null;
         this.events = List.of();
@@ -117,13 +119,16 @@ public final class BuildSession {
         return BuildView.at(this.events, this.shown, now);
     }
 
-    /** Switches the ready module on (client thread). */
+    /** Switches the ready module on (client thread); false when it can't come on here, with {@link #refused()} saying why. */
     public synchronized boolean switchOn() {
         BuildView view = this.view(this.clock.getAsLong());
         if (view.installed == null || this.on) {
             return false;
         }
-        this.engine.setOn(view.installed.name(), true);
+        this.refused = this.engine.setOn(view.installed.name(), true);
+        if (this.refused != null) {
+            return false;
+        }
         this.on = true;
         this.onAt = this.clock.getAsLong();
         return true;
@@ -175,6 +180,16 @@ public final class BuildSession {
 
     public synchronized long onAt() {
         return this.onAt;
+    }
+
+    /** Why the last Switch on didn't, or null. */
+    public synchronized @Nullable String refused() {
+        return this.refused;
+    }
+
+    /** Why nothing can be built right now, or null. */
+    public @Nullable String unavailable() {
+        return this.engine.unavailable();
     }
 
     /** The last script the build left (ready or not), or null. */

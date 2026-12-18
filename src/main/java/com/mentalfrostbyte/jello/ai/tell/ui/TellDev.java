@@ -33,7 +33,7 @@ import java.util.Map;
  * uses a real key:
  * <ul>
  *   <li>{@code tell fake [player…]}: Tell Jello on, with {@link TellDevModel}'s canned answers, a made-up key in
- *       memory, and the named players counted as online.</li>
+ *       memory, and the named players counted as online; Build a module on the stand-in engine.</li>
  *   <li>{@code tell off}: Tell Jello off (the box says so).</li>
  *   <li>{@code tell text <words>}: the words in the box with the caret after them (board t01).</li>
  *   <li>{@code tell send <words>}: the words sent as if Enter was pressed (boards t02 and t03).</li>
@@ -48,7 +48,8 @@ import java.util.Map;
  *   <li>{@code tell capmenu}: Raise cap…'s menu; {@code tell clear}: the cards or the line closed (board t05e).</li>
  *   <li>{@code tell build [words]}: Build a module, sending the words if given (board mb01); {@code tell build
  *       say <words>} sends to the one showing; {@code tell build on|script|copy|done|change|notnow} presses that card
- *       button; {@code tell build new} forgets the last build.</li>
+ *       button; {@code tell build new} forgets the last build; {@code tell build engine real|stub} builds on the
+ *       script engine or the stand-in.</li>
  * </ul>
  */
 public final class TellDev {
@@ -73,7 +74,10 @@ public final class TellDev {
             case "text" -> TellBox.get().type(rest);
             case "send" -> TellBox.get().send(rest);
             case "open" -> TellJello.openWith(rest);
-            case "real" -> TellJello.install(null);
+            case "real" -> {
+                TellJello.install(null);
+                com.mentalfrostbyte.jello.ai.tell.build.ModuleEngines.set(null);
+            }
             case "nokey" -> TellJello.get().removeKey(TellProvider.ANTHROPIC);
             case "provider" -> provider(rest.trim());
             case "noprices" -> TellJello.get().settings().setOpenaiPrices(null, null);
@@ -113,6 +117,8 @@ public final class TellDev {
             case "change" -> press(screen, BuildStage.Action.CHANGE);
             case "notnow" -> press(screen, BuildStage.Action.NOT_NOW);
             case "new" -> BuildScreen.forget();
+            case "engine" -> com.mentalfrostbyte.jello.ai.tell.build.ModuleEngines.set("real".equals(rest.trim()) ? null
+                    : new com.mentalfrostbyte.jello.ai.tell.build.StubModuleEngine());
             default -> BuildScreen.open(arg.isBlank() ? null : arg.trim());
         }
     }
@@ -137,6 +143,8 @@ public final class TellDev {
         TellJello tell = new TellJello(settings, vault, models, new DevWorld(new GameTellWorld(), players),
                 JelloAi::get, Runnable::run, Minecraft.getInstance()::execute);
         TellJello.install(tell);
+        // Build a module on the stand-in engine: the canned model's Auto Apple checks, tests and installs there.
+        com.mentalfrostbyte.jello.ai.tell.build.ModuleEngines.set(new com.mentalfrostbyte.jello.ai.tell.build.StubModuleEngine());
     }
 
     private static void provider(String name) {

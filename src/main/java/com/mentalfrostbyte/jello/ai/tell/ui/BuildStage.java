@@ -997,8 +997,11 @@ final class BuildStage {
         c.push();
         c.opacity(a);
         com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon.SHIELD.draw(c, cx + 36.0F, rowY + 22.0F, 16.0F, AiLook.muted());
-        AiKit.para(ui, JelloText.t("ai.build.card.safe",
-                        "Uses only Jello's hooks. It can't touch your files, the network or other programs. Allowed on this server."),
+        String safe = sum.safety().isEmpty()
+                ? JelloText.t("ai.build.card.safe",
+                        "Uses only Jello's hooks. It can't touch your files, the network or other programs. Allowed on this server.")
+                : JelloText.t("ai.build.card.hooks", "Uses only Jello's hooks.") + " " + String.join(" ", sum.safety());
+        AiKit.para(ui, safe,
                 cx + 62.0F, rowY + 20.0F, w - 98.0F, 14.0F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2);
         c.pop();
 
