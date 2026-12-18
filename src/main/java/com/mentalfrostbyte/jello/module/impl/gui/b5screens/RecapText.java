@@ -9,7 +9,7 @@ import java.util.Locale;
 public final class RecapText {
     /** The minus sign of the board, not a hyphen. */
     static final String MINUS = "−";
-    static final String DOT = " · ";
+    public static final String DOT = " · ";
 
     private RecapText() {
     }

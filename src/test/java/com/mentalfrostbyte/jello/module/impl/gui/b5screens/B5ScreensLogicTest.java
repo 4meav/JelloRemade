@@ -72,4 +72,26 @@ class B5ScreensLogicTest {
         assertNull(TradeText.age(3_600_000L));
         assertEquals("seen 1 day ago", TradeText.age(86_400_000L));
     }
+
+    @Test
+    void menuRingMatchesTheBoard() {
+        // seven actions: top, then every 45° clockwise, the bottom left free for the name card
+        double[] board = {-90, -45, 0, 45, 135, 180, -135};
+        for (int i = 0; i < 7; i++) {
+            assertEquals(board[i], MenuRing.angle(i, 7), 1.0E-9);
+        }
+        assertEquals(-90.0, MenuRing.angle(0, 9), 1.0E-9);
+        assertEquals(-56.25, MenuRing.angle(1, 9), 1.0E-9);
+        assertEquals(-90.0, MenuRing.angle(0, 1), 1.0E-9);
+    }
+
+    @Test
+    void menuRingPicksByDirection() {
+        assertEquals(0, MenuRing.pick(0, -100, 7, 20));
+        assertEquals(2, MenuRing.pick(100, 5, 7, 20));
+        assertEquals(5, MenuRing.pick(-100, 0, 7, 20));
+        assertEquals(-1, MenuRing.pick(3, -4, 7, 20));
+        assertEquals(-1, MenuRing.pick(0, 100, 7, 20));
+        assertEquals(-1, MenuRing.pick(0, -100, 0, 20));
+    }
 }

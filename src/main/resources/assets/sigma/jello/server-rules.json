@@ -226,7 +226,8 @@
     "SystemResources",
     "CompactHearts",
     "LowHealth",
-    "Captions"
+    "Captions",
+    "PlayerMenu"
    ]
   },
   "G18": {
