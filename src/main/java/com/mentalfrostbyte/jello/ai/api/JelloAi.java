@@ -131,6 +131,15 @@ public interface JelloAi {
     /** Quick numbers for a setup screen (Area: time, pickaxe wear, lava seen), without planning a path. */
     Estimate estimate(JobSpec spec);
 
+    /**
+     * What {@link #start} would answer for {@code spec} now, with the rules verdict and {@link #estimate}, without
+     * starting, planning or asking anything (Tell Jello checks each request before it runs). Cheap; pair with
+     * {@link #preview} for the route.
+     */
+    default JobCheck check(JobSpec spec) {
+        return JobCheck.of(this, spec);
+    }
+
     // ---- Queue and history -------------------------------------------------------------------------------------
 
     /** Jobs waiting after the running one, in order. */

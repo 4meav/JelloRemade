@@ -68,6 +68,100 @@ class JelloAiFacadeTest {
     }
 
     @Test
+    void lavaDefaultsToSeal() {
+        assertEquals(AiSettings.LavaAction.SEAL, new AiSettings().lava());
+    }
+
+    @Test
+    void checkWithoutStarting() {
+        JobSpec walk = JobSpec.GoTo.near(BlockPos.ZERO, Level.OVERWORLD, "Spawn");
+        JobSpec mine = new JobSpec.Mine(List.of("minecraft:diamond_ore"), 8, JobSpec.Pattern.BRANCH, -58, 3, 16, 1, 2,
+                null, true, MineRules.DEFAULTS, "8 diamonds");
+        assertEquals(Permission.Activity.WALK, walk.activity());
+        assertEquals(Permission.Activity.WALK, new JobSpec.Follow("Steve", false, 3, "Steve").activity());
+        assertEquals(Permission.Activity.MINE, mine.activity());
+
+        JobCheck idle = JelloAi.IDLE.check(walk);
+        assertEquals(StartResult.Outcome.REFUSED, idle.verdict().outcome());
+        assertFalse(idle.runs());
+        assertSame(Estimate.UNKNOWN, idle.estimate());
+
+        Permission[] rules = {Permission.ALLOWED};
+        JelloAi ai = new JelloAi() {
+            // Only what check reads; the rest is the idle engine.
+            private final JelloAi idleEngine = new IdleJelloAi();
+
+            @Override
+            public boolean available() {
+                return true;
+            }
+
+            @Override
+            public Permission permission(Permission.Activity activity) {
+                return activity == Permission.Activity.MINE ? rules[0] : Permission.ALLOWED;
+            }
+
+            // Delegates below.
+            @Override public String unavailableReason() { return null; }
+            @Override public boolean legit() { return true; }
+            @Override public AiStatus status() { return this.idleEngine.status(); }
+            @Override public RouteView route() { return this.idleEngine.route(); }
+            @Override public void addListener(AiListener listener) { }
+            @Override public void removeListener(AiListener listener) { }
+            @Override public StartResult start(JobSpec spec) { return this.idleEngine.start(spec); }
+            @Override public StartResult enqueue(JobSpec spec) { return this.idleEngine.enqueue(spec); }
+            @Override public void pause() { }
+            @Override public void resume() { }
+            @Override public void togglePause() { }
+            @Override public boolean isPaused() { return false; }
+            @Override public void stop() { }
+            @Override public void skipToNext() { }
+            @Override public boolean choose(AiChoice choice) { return false; }
+            @Override public boolean stashNow() { return false; }
+            @Override public void dismiss() { }
+            @Override public void preview(JobSpec spec) { }
+            @Override public RouteView previewRoute() { return RouteView.NONE; }
+            @Override public JobSpec previewSpec() { return null; }
+            @Override public StartResult goPreview() { return this.idleEngine.goPreview(); }
+            @Override public StartResult queuePreview() { return this.idleEngine.queuePreview(); }
+            @Override public void cancelPreview() { }
+            @Override public Estimate estimate(JobSpec spec) { return new Estimate(40, 900, 40, 1, 0, true); }
+            @Override public List<QueuedJob> queue() { return List.of(); }
+            @Override public boolean removeQueued(long id) { return false; }
+            @Override public boolean moveQueued(long id, int index) { return false; }
+            @Override public void clearQueue() { }
+            @Override public List<JobRecord> history() { return List.of(); }
+            @Override public StartResult runAgain(long recordId) { return this.idleEngine.runAgain(recordId); }
+            @Override public Known known(String blockId) { return this.idleEngine.known(blockId); }
+            @Override public java.util.Map<String, Known> known(List<String> blockIds) { return this.idleEngine.known(blockIds); }
+            @Override public LookTarget lookTarget(int maxDistance) { return null; }
+            @Override public AiSettings settings() { return this.idleEngine.settings(); }
+            @Override public List<EngineCard> engines() { return this.idleEngine.engines(); }
+            @Override public EngineCard.Assignment assignment(EngineCard.Capability capability) { return this.idleEngine.assignment(capability); }
+            @Override public void answerServer(boolean allow) { }
+            @Override public void acknowledgeRules(boolean dontAskAgain) { }
+            @Override public boolean execute(String line) { return false; }
+            @Override public List<String> complete(String partial) { return List.of(); }
+        };
+
+        JobCheck ok = ai.check(mine);
+        assertTrue(ok.runs());
+        assertEquals(StartResult.Outcome.STARTED, ok.verdict().outcome());
+        assertEquals(40, ok.estimate().blocks());
+
+        rules[0] = new Permission(Permission.Value.ASK, "smp.example.net", null);
+        JobCheck ask = ai.check(mine);
+        assertEquals(StartResult.Outcome.NEEDS_ANSWER, ask.verdict().outcome());
+        assertEquals(Permission.Value.ASK, ask.verdict().ask());
+        assertTrue(ai.check(walk).runs());
+
+        rules[0] = new Permission(Permission.Value.OFF, "smp.example.net", "No auto mining");
+        assertEquals(StartResult.Outcome.REFUSED, ai.check(mine).verdict().outcome());
+        rules[0] = new Permission(Permission.Value.AGAINST_RULES, "smp.example.net", null);
+        assertTrue(ai.check(mine).runs());
+    }
+
+    @Test
     void areaSize() {
         JobSpec.Area area = new JobSpec.Area(new BlockPos(100, 60, -200), new BlockPos(112, 49, -188),
                 JobSpec.AreaOrder.LAYERS, JobSpec.Keep.ORES, true, true, MineRules.DEFAULTS, "Box");

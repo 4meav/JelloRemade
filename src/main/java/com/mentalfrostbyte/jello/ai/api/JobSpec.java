@@ -17,6 +17,11 @@ public sealed interface JobSpec {
     /** Short name of the target for lists and the HUD ("Village", "32 diamonds", "13 × 12 × 13"), never null. */
     String label();
 
+    /** Which server rule covers this job: Mine and Area are {@link Permission.Activity#MINE}, the rest WALK. */
+    default Permission.Activity activity() {
+        return this instanceof Mine || this instanceof Area ? Permission.Activity.MINE : Permission.Activity.WALK;
+    }
+
     /** How close a goto has to get (board 07 "How close"). */
     enum Precision {
         /** Feet on the block. */
