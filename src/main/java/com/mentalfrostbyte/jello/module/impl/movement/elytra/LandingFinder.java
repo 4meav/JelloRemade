@@ -7,9 +7,9 @@ import org.jspecify.annotations.Nullable;
  * land within the radius, still water: you'd sink there and have to swim), with no higher column in the 3×3 around it, nothing more than a block higher or {@link #WALL} lower within {@link #CLEAR}, and nothing within
  * {@link #OPEN} blocks that sticks up more than {@link #WALL}, so the slow landing circle meets no tree or wall. When no
  * such spot exists it settles for {@link #CLEAR} blocks of room. On land it prefers a {@link Spot#dry() dry} spot, with
- * no water or hazard within {@link #DRY} blocks, when one is at most {@link #DETOUR} blocks further out than the nearest
- * spot with the same room: the touchdown can be a few blocks off the spot and the run-out slides on. Only loaded
- * columns count.
+ * no water or hazard within {@link #DRY} blocks (full room first, then {@link #CLEAR}), when one is at most
+ * {@link #DETOUR} blocks further out than the nearest spot: the touchdown can be a few blocks off the spot and the
+ * run-out slides on, and the landing circle already shrinks to fit less room. Only loaded columns count.
  */
 public final class LandingFinder {
     public static final int CLEAR = 3;
@@ -37,21 +37,31 @@ public final class LandingFinder {
     }
 
     /**
-     * The nearest good spot within {@code radius} of {@code (cx, cz)}, land before water, or null. On land: full room
-     * first, then {@link #CLEAR}; with either, a dry spot up to {@link #DETOUR} rings further out beats a wet one.
+     * The nearest good spot within {@code radius} of {@code (cx, cz)}, land before water, or null. On land the nearest
+     * with full room, else with {@link #CLEAR}; unless it is dry, a dry spot up to {@link #DETOUR} rings further out
+     * beats it (full room first, then {@link #CLEAR}).
      */
     public static @Nullable Spot find(TerrainView terrain, int cx, int cz, int radius) {
         Cache cache = new Cache(terrain, cx, cz, radius + Math.max(OPEN, DRY));
+        Spot near = null;
         for (int room : ROOMS) {
-            Spot near = find(terrain, cache, cx, cz, radius, room, TerrainView.Surface.SOLID, false);
+            near = find(terrain, cache, cx, cz, radius, room, TerrainView.Surface.SOLID, false);
             if (near != null) {
-                if (near.dry()) {
-                    return near;
-                }
-                int reach = Math.min(radius, Math.max(Math.abs(near.x() - cx), Math.abs(near.z() - cz)) + DETOUR);
-                Spot dry = find(terrain, cache, cx, cz, reach, room, TerrainView.Surface.SOLID, true);
-                return dry != null ? dry : near;
+                break;
             }
+        }
+        if (near != null) {
+            if (near.dry()) {
+                return near;
+            }
+            int reach = Math.min(radius, Math.max(Math.abs(near.x() - cx), Math.abs(near.z() - cz)) + DETOUR);
+            for (int room : ROOMS) {
+                Spot dry = find(terrain, cache, cx, cz, reach, room, TerrainView.Surface.SOLID, true);
+                if (dry != null) {
+                    return dry;
+                }
+            }
+            return near;
         }
         for (int room : ROOMS) {
             Spot water = find(terrain, cache, cx, cz, radius, room, TerrainView.Surface.WATER, false);

@@ -286,6 +286,33 @@ class ElytraPlannerTest {
     }
 
     @Test
+    void aDrySpotWithLessRoomBeatsAnOpenOneByTheWater() {
+        // a beach 13 wide (x 0..12) with a spruce forest behind it from x 13, a tree every 4 columns: on the beach only
+        // x <= 3 has full room, and all of that is within DRY of the sea; x 6..9 has CLEAR room and is dry
+        TerrainView forestBeach = new TerrainView() {
+            private boolean tree(int x, int z) {
+                return x >= 13 && Math.floorMod(x + z, 4) == 0;
+            }
+
+            @Override
+            public int ground(int x, int z) {
+                return x < 0 ? 62 : this.tree(x, z) ? 70 : 63;
+            }
+
+            @Override
+            public Surface surface(int x, int z) {
+                return x < 0 ? Surface.WATER : this.tree(x, z) ? Surface.LEAVES : Surface.SOLID;
+            }
+        };
+        LandingFinder.Spot spot = LandingFinder.find(forestBeach, 3, 0, 32);
+        assertNotNull(spot);
+        assertEquals(LandingFinder.DRY, spot.x());
+        assertEquals(0, spot.z());
+        assertEquals(LandingFinder.CLEAR, spot.room());
+        assertTrue(spot.dry());
+    }
+
+    @Test
     void aSmallIslandStillLandsOnTheIsland() {
         // an island 9 wide in the sea, the mainland 40 blocks off: the dry mainland is past the detour
         TerrainView sea = new TerrainView() {
