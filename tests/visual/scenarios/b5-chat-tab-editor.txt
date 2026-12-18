@@ -1,0 +1,76 @@
+# Beta 5 chat lane (b5-modules-a), board 05b: Chat Tabs' tab editor, by real input. A right-click on Trade opens its
+# menu; the + tab opens the card, typed into like the board ("Dungeons", Words: dungeon, catacombs, f7); Enter adds the
+# tab and opens it; Edit… opens it again, and Move left puts it before Trade. Jello 6 and Jello 5 looks. Mouse positions
+# are GUI units at scale 2 (the row moves with the chat's line count); keys are 26.4's SDL codes (41 Esc, 43 Tab,
+# 40 Enter, 81 Down).
+mode jello
+mouse 0 0
+ui6 style 6
+world capture normal seed=4242 creative
+cmd /time set 6000
+cmd /weather clear
+cmd /gamerule spawn_mobs false
+sleep-real 7000
+frames 30
+disable Replay
+cmd /tp @s 100.5 100 -140.5 0 0
+sleep-real 3000
+cmd /fill 95 99 -145 106 99 -135 minecraft:grass_block
+cmd /fill 95 100 -145 106 106 -135 minecraft:air
+cmd /tp @s 100.5 100 -140.5 0 0
+sleep-real 500
+enable ChatTabs
+clear-chat
+cmd /tellraw @s [{"text":"Party > ","color":"aqua"},"miro: back from the nether"]
+cmd /tellraw @s "<RiverKite> anyone for f7 catacombs?"
+cmd /tellraw @s [{"text":"Party > ","color":"aqua"},"miro: yes, 2 stacks in the shulker"]
+cmd /tellraw @s "<Blaze_77> selling dungeon loot, msg me"
+cmd /tellraw @s [{"text":"Party > ","color":"aqua"},"miro: meet at the lake"]
+sleep-real 500
+ui6 chat
+frames 3
+mouse 201 438
+frames 1
+ui6 click right
+frames 3
+capture tab-menu-jello6
+ui6 style 5
+frames 3
+capture tab-menu-jello5
+ui6 style 6
+ui6 key 41
+frames 2
+mouse 232 438
+frames 1
+ui6 click
+frames 2
+ui6 type Dungeons
+ui6 key 43
+ui6 type dungeon, catacombs, f7
+frames 3
+capture tab-editor-jello6
+ui6 style 5
+frames 3
+capture tab-editor-jello5
+ui6 style 6
+ui6 key 40
+frames 3
+capture tab-added
+mouse 256 465
+frames 1
+ui6 click right
+frames 2
+ui6 key 40
+frames 3
+capture tab-edit
+ui6 key 41
+frames 2
+mouse 256 465
+frames 1
+ui6 click right
+frames 2
+ui6 key 81
+ui6 key 40
+frames 3
+capture tab-moved
+quit

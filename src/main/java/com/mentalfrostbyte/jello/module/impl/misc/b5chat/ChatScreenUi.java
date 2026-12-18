@@ -30,7 +30,8 @@ import com.mentalfrostbyte.compat.ScreenCompat;
 
 /**
  * What Chat Tabs and Coord Guard draw on the chat screen (board 05): the tabs with unread counts and the search above
- * the chat, the menu of a clicked coordinate link, and Coord Guard's warning over the input. Drawn from Fabric's screen
+ * the chat, the menu of a clicked coordinate link, and Coord Guard's warning over the input. Board 05b: the + tab opens
+ * the tab editor ({@link ChatTabEditor}), and a right-clicked tab its menu (Edit…, Move left, Move right, Remove tab). Drawn from Fabric's screen
  * events; input comes from {@code ChatScreenTabsMixin}. Board pixels are 1.75 per GUI unit ({@link #K}), as boards 06 and 10.
  */
 public final class ChatScreenUi {
@@ -48,6 +49,13 @@ public final class ChatScreenUi {
     private static final float SEARCH_PAD = 12.0F * K;
     private static final float SEARCH_ICON = 17.0F * K;
     private static final float POP_W = 220.0F * K;
+    private static final float MENU_W = 170.0F * K;
+    private static final float MENU_TEXT = 15.0F * K;
+    private static final float MENU_GAP = 6.0F * K;
+    /** Where the editor card sits: its left edge, and how far its bottom is above the tabs (board 05b). */
+    private static final float EDITOR_X = 2.0F + 220.0F * K;
+    private static final float EDITOR_GAP = 26.0F * K;
+    private static final int RED = 0xFFE5484D;
     private static final float POP_PAD = 6.0F * K;
     private static final float ITEM_TEXT = 16.0F * K;
     private static final float ITEM_PAD_X = 10.0F * K;
@@ -60,11 +68,14 @@ public final class ChatScreenUi {
     private static boolean installed;
     private static boolean typing;
     private static @Nullable Popup popup;
+    private static @Nullable ChatTabEditor editor;
     /** The message Coord Guard is holding back, while the input still holds it. */
     private static @Nullable String warning;
     /** The message the player chose to send anyway. */
     private static @Nullable String confirmed;
     private static final List<Hit> hits = new ArrayList<>();
+    /** The tabs drawn last frame, for a right-click: tab index and box. */
+    private static final List<TabHit> tabHits = new ArrayList<>();
 
     private ChatScreenUi() {
     }
@@ -75,32 +86,64 @@ public final class ChatScreenUi {
         }
     }
 
-    private record Item(String label, @Nullable String hint, boolean enabled, Runnable run) {
+    private record TabHit(int index, float x, float y, float w, float h) {
+        boolean contains(double px, double py) {
+            return px >= this.x && px < this.x + this.w && py >= this.y && py < this.y + this.h;
+        }
+    }
+
+    private record Item(String label, @Nullable String hint, boolean enabled, boolean danger, Runnable run) {
+        Item(String label, @Nullable String hint, boolean enabled, Runnable run) {
+            this(label, hint, enabled, false, run);
+        }
     }
 
     private static final class Popup {
         final float clickX;
         final float clickY;
         final List<Item> items;
+        final float width;
+        final float textSize;
+        /** Opens upward from the click (a tab's menu, over the chat) rather than below it. */
+        final boolean above;
         int picked;
         float x;
         float y;
         float itemH;
 
-        Popup(BlockPos pos, float clickX, float clickY) {
+        Popup(List<Item> items, float clickX, float clickY, float width, float textSize, boolean above) {
+            this.items = items;
             this.clickX = clickX;
             this.clickY = clickY;
+            this.width = width;
+            this.textSize = textSize;
+            this.above = above;
+        }
+
+        /** A coordinate link's menu (board 05). */
+        static Popup link(BlockPos pos, float clickX, float clickY) {
             boolean jello = Client.getInstance().clientMode == ClientMode.JELLO;
-            this.items = List.of(
+            return new Popup(List.of(
                     new Item(JelloText.t("b5chat.link.waypoint", "Add waypoint"), "↵", true, () -> ChatLinks.addWaypoint(pos)),
                     new Item(JelloText.t("b5chat.link.atlas", "Show on Atlas"), null, true, () -> ChatLinks.showOnAtlas(pos)),
                     new Item(JelloText.t("b5chat.link.copy", "Copy"), null, true, () -> ChatLinks.copy(pos)),
                     jello ? new Item(JelloText.t("b5chat.link.go", "Go there"), null, true, () -> ChatLinks.goThere(pos))
-                            : new Item(JelloText.t("b5chat.link.goJello", "Go there · Jello only"), null, false, () -> { }));
+                            : new Item(JelloText.t("b5chat.link.goJello", "Go there · Jello only"), null, false, () -> { })),
+                    clickX, clickY, POP_W, ITEM_TEXT, false);
+        }
+
+        /** A tab's right-click menu (board 05b), opening upward from the tab. */
+        static Popup tab(int index, float tabX, float tabY) {
+            return new Popup(List.of(
+                    new Item(JelloText.t("b5chat.menu.edit", "Edit…"), null, true, () -> editor = ChatTabEditor.edit(index)),
+                    new Item(JelloText.t("b5chat.menu.left", "Move left"), null, ChatTabs.canMove(index, -1), () -> ChatTabs.move(index, -1)),
+                    new Item(JelloText.t("b5chat.menu.right", "Move right"), null, ChatTabs.canMove(index, 1), () -> ChatTabs.move(index, 1)),
+                    new Item(JelloText.t("b5chat.menu.remove", "Remove tab"), null, true, true, () -> ChatTabs.remove(index))),
+                    tabX, tabY - MENU_GAP, MENU_W, MENU_TEXT, true);
         }
 
         int itemAt(double px, double py) {
-            if (px < this.x + POP_PAD || px >= this.x + POP_W - POP_PAD) {
+            if (px < this.x + POP_PAD || px >= this.x + this.width - POP_PAD) {
                 return -1;
             }
             int i = (int) Math.floor((py - this.y - POP_PAD) / this.itemH);
@@ -110,13 +153,13 @@ public final class ChatScreenUi {
 
     private record Style(Ui6Font face, int tab, int tabOn, int tabOnInk, float tabRadius, int badge, float badgeRadius,
                          float searchRadius, int pop, float popRadius, int popInk, int itemHi, int itemHiInk, float itemRadius,
-                         int off, int banner, float bannerRadius) {
+                         int off, int banner, float bannerRadius, int add) {
         static Style now() {
             return VanillaUi.six()
                     ? new Style(Ui6Context.medium(), 0x9E14161C, 0xFFFFFFFF, 0xFF1B1E23, 14.0F * K, 0xFF3D99F6, 8.0F * K,
-                    17.0F * K, 0xFFFFFFFF, 10.0F * K, 0xFF1B1E23, 0xFFE4F0FD, 0xFF1B1E23, 6.0F * K, 0xFF9AA1AC, 0xFFF5A524, 8.0F * K)
+                    17.0F * K, 0xFFFFFFFF, 10.0F * K, 0xFF1B1E23, 0xFFE4F0FD, 0xFF1B1E23, 6.0F * K, 0xFF9AA1AC, 0xFFF5A524, 8.0F * K, 0xFF3D99F6)
                     : new Style(Ui6Context.light(), 0x80000000, 0xFF3B99FD, 0xFFFFFFFF, 0.0F, 0x4DFFFFFF, 2.0F * K,
-                    0.0F, 0xFFFEFEFE, 3.0F * K, 0xFF1B1E23, 0xFF3B99FD, 0xFFFFFFFF, 0.0F, 0xFF9AA1AC, 0xFFFFAA55, 0.0F);
+                    0.0F, 0xFFFEFEFE, 3.0F * K, 0xFF1B1E23, 0xFF3B99FD, 0xFFFFFFFF, 0.0F, 0xFF9AA1AC, 0xFFFFAA55, 0.0F, 0xFF3B99FD);
         }
     }
 
@@ -133,13 +176,31 @@ public final class ChatScreenUi {
         });
     }
 
+    /** Closes the tab editor (its Cancel, Esc, or after Add tab / Save). */
+    static void closeEditor() {
+        editor = null;
+    }
+
     private static void closed() {
         typing = false;
         popup = null;
+        editor = null;
+        tabHits.clear();
         warning = null;
         confirmed = null;
         hits.clear();
         ChatTabs.search("");
+    }
+
+    /**
+     * A line's width as it shows on the chat screen. The canvas measures at the GUI size rounded to whole pixels, but
+     * VanillaUi scales it up and draws at the window's size: at 13 to 15 board px that is a few percent off, enough to put
+     * a caret a space past the text. This measures at the size drawn.
+     */
+    static float width(Ui6Font font, String text, float size) {
+        com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
+        float scale = (float) window.getWidth() / Math.max(1, window.getGuiScaledWidth());
+        return font.width(text, size, Math.max(1.0F, scale));
     }
 
     private static @Nullable String input(ChatScreen screen) {
@@ -150,7 +211,11 @@ public final class ChatScreenUi {
 
     private static void draw(ChatScreen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         hits.clear();
+        tabHits.clear();
         boolean tabs = ChatTabs.on() != null;
+        if (!tabs) {
+            editor = null;
+        }
         String text = input(screen);
         if (warning != null && (CoordGuard.on() == null || !warning.equals(text))) {
             warning = null;
@@ -161,7 +226,10 @@ public final class ChatScreenUi {
         Style st = Style.now();
         VanillaUi.draw(graphics, c -> {
             if (tabs) {
-                row(c, st, screen);
+                float rowY = row(c, st, screen);
+                if (editor != null) {
+                    editor.draw(c, EDITOR_X, rowY - EDITOR_GAP, screen.width);
+                }
             }
             if (warning != null) {
                 banner(c, st, screen);
@@ -172,8 +240,8 @@ public final class ChatScreenUi {
         });
     }
 
-    /** The tabs, left over the chat, and the search, right-aligned to the chat's right edge. */
-    private static void row(Ui6Canvas c, Style st, ChatScreen screen) {
+    /** The tabs, left over the chat, then the + tab, and the search right-aligned to the chat's right edge; the row's top. */
+    private static float row(Ui6Canvas c, Style st, ChatScreen screen) {
         Minecraft mc = Minecraft.getInstance();
         Options options = mc.options;
         double scale = options.chatScale().get();
@@ -212,8 +280,18 @@ public final class ChatScreenUi {
                 typing = false;
                 ChatTabs.select(tab);
             }));
+            tabHits.add(new TabHit(i, x, rowY, w, rowH));
             x += w + TAB_GAP;
         }
+
+        float addW = TAB_PAD_X * 2.0F + c.textWidth(st.face(), "+", TAB_TEXT);
+        c.roundRect(x, rowY, addW, rowH, Math.min(st.tabRadius(), rowH / 2.0F), st.add());
+        c.text(st.face(), "+", x + addW / 2.0F, rowY + TAB_PAD_Y, TAB_TEXT, 0xFFFFFFFF, Ui6Canvas.Align.CENTER);
+        hits.add(new Hit(x, rowY, addW, rowH, () -> {
+            typing = false;
+            editor = ChatTabEditor.create();
+        }));
+        x += addW + TAB_GAP;
 
         float sx = Math.max(x, right - SEARCH_W);
         float sy = rowY + rowH / 2.0F - SEARCH_H / 2.0F;
@@ -230,10 +308,11 @@ public final class ChatScreenUi {
             c.text(st.face(), query, textX, textTop, TAB_TEXT, 0xFFFFFFFF, Ui6Canvas.Align.LEFT);
         }
         if (typing) {
-            float caretX = textX + (query.isEmpty() ? 0.0F : c.textWidth(st.face(), query, TAB_TEXT));
+            float caretX = textX + (query.isEmpty() ? 0.0F : width(st.face(), query, TAB_TEXT));
             c.rect(caretX + 0.5F, textTop, 0.75F, c.lineHeight(st.face(), TAB_TEXT), 0xFFFFFFFF);
         }
         hits.add(new Hit(sx, sy, SEARCH_W, SEARCH_H, () -> typing = true));
+        return rowY;
     }
 
     /** Coord Guard's bar, on top of the input box and as wide as it. */
@@ -262,28 +341,35 @@ public final class ChatScreenUi {
     }
 
     private static void popup(Ui6Canvas c, Style st, ChatScreen screen, Popup p, int mouseX, int mouseY) {
-        float lineH = c.lineHeight(st.face(), ITEM_TEXT);
+        float lineH = c.lineHeight(st.face(), p.textSize);
         p.itemH = ITEM_PAD_Y * 2.0F + lineH;
         float h = POP_PAD * 2.0F + p.itemH * p.items.size();
-        p.x = MthCompat.clamp(p.clickX - 12.0F * K, 2.0F, screen.width - POP_W - 2.0F);
-        p.y = p.clickY + h > screen.height - 16.0F ? p.clickY - h - 12.0F : p.clickY;
+        if (p.above) {
+            p.x = MthCompat.clamp(p.clickX, 2.0F, screen.width - p.width - 2.0F);
+            p.y = Math.max(2.0F, p.clickY - h);
+        } else {
+            p.x = MthCompat.clamp(p.clickX - 12.0F * K, 2.0F, screen.width - p.width - 2.0F);
+            p.y = p.clickY + h > screen.height - 16.0F ? p.clickY - h - 12.0F : p.clickY;
+        }
         int hover = p.itemAt(mouseX, mouseY);
         if (hover >= 0 && p.items.get(hover).enabled()) {
             p.picked = hover;
         }
-        c.shadow(p.x, p.y, POP_W, h, st.popRadius(), new ShadowStyle(0.0F, 4.0F * K, 24.0F * K, 0.0F, 0x59000000));
-        c.roundRect(p.x, p.y, POP_W, h, st.popRadius(), st.pop());
+        c.shadow(p.x, p.y, p.width, h, st.popRadius(), new ShadowStyle(0.0F, 4.0F * K, 24.0F * K, 0.0F, 0x59000000));
+        c.roundRect(p.x, p.y, p.width, h, st.popRadius(), st.pop());
         for (int i = 0; i < p.items.size(); i++) {
             Item item = p.items.get(i);
             float iy = p.y + POP_PAD + i * p.itemH;
             boolean hi = i == p.picked && item.enabled();
             if (hi) {
-                c.roundRect(p.x + POP_PAD, iy, POP_W - POP_PAD * 2.0F, p.itemH, st.itemRadius(), st.itemHi());
+                c.roundRect(p.x + POP_PAD, iy, p.width - POP_PAD * 2.0F, p.itemH, st.itemRadius(), st.itemHi());
             }
-            int ink = !item.enabled() ? st.off() : hi ? st.itemHiInk() : st.popInk();
-            c.text(st.face(), item.label(), p.x + POP_PAD + ITEM_PAD_X, iy + ITEM_PAD_Y, ITEM_TEXT, ink, Ui6Canvas.Align.LEFT);
+            // red on a filled highlight (Jello 5) would not read: white there, as the other items
+            int ink = !item.enabled() ? st.off() : hi && st.itemHiInk() == 0xFFFFFFFF ? st.itemHiInk()
+                    : item.danger() ? RED : hi ? st.itemHiInk() : st.popInk();
+            c.text(st.face(), item.label(), p.x + POP_PAD + ITEM_PAD_X, iy + ITEM_PAD_Y, p.textSize, ink, Ui6Canvas.Align.LEFT);
             if (item.hint() != null) {
-                c.text(st.face(), item.hint(), p.x + POP_W - POP_PAD - ITEM_PAD_X, iy + ITEM_PAD_Y, ITEM_TEXT, ink, Ui6Canvas.Align.RIGHT);
+                c.text(st.face(), item.hint(), p.x + p.width - POP_PAD - ITEM_PAD_X, iy + ITEM_PAD_Y, p.textSize, ink, Ui6Canvas.Align.RIGHT);
             }
         }
     }
@@ -294,6 +380,10 @@ public final class ChatScreenUi {
     public static boolean click(MouseButtonEvent event) {
         double x = event.x();
         double y = event.y();
+        if (editor != null) {
+            editor.click(x, y, event.button());
+            return false;
+        }
         if (popup != null) {
             Popup p = popup;
             popup = null;
@@ -303,10 +393,22 @@ public final class ChatScreenUi {
             }
             return false;
         }
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT && ChatTabs.on() != null) {
+            for (TabHit tab : tabHits) {
+                if (tab.contains(x, y)) {
+                    // All stays first and can't be edited, moved or removed
+                    if (tab.index() > 0) {
+                        typing = false;
+                        popup = Popup.tab(tab.index(), tab.x(), tab.y());
+                    }
+                    return false;
+                }
+            }
+        }
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return true;
         }
-        for (Hit hit : hits) {
+        for (Hit hit : List.copyOf(hits)) {
             if (hit.contains(x, y)) {
                 hit.run().run();
                 return false;
@@ -316,7 +418,7 @@ public final class ChatScreenUi {
         if (ChatTabs.linksOn()) {
             BlockPos pos = linkAt(x, y);
             if (pos != null) {
-                popup = new Popup(pos, (float) x, (float) y + 6.0F);
+                popup = Popup.link(pos, (float) x, (float) y + 6.0F);
                 return false;
             }
         }
@@ -333,6 +435,10 @@ public final class ChatScreenUi {
 
     /** A key on the chat screen: false when Chat Tabs or Coord Guard took it. */
     public static boolean key(ChatScreen screen, KeyEvent event) {
+        if (editor != null) {
+            editor.key(event);
+            return false;
+        }
         if (popup != null) {
             Popup p = popup;
             if (event.isEscape()) {
@@ -421,6 +527,10 @@ public final class ChatScreenUi {
 
     /** A typed character on the chat screen: false when the search took it. */
     public static boolean type(CharacterEvent event) {
+        if (editor != null) {
+            editor.type(event);
+            return false;
+        }
         if (!typing) {
             return true;
         }
