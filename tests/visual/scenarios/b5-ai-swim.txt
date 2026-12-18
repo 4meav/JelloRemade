@@ -1,0 +1,122 @@
+# Jello AI swimming (b5-ai-engine), in glass boxes in the sky so nothing else offers a dry way:
+# 1 across a 33-block lake and out onto a bank one block up (sprint-swimming);
+# 2 back under a bedrock wall that reaches 2 blocks into the water (dive under it, come back up);
+# 3 across a channel whose top layer flows sideways (the current pushes), out onto the far bank;
+# 4 under a glass ceiling for 47 blocks with one opening halfway: it comes up there for air.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-swim.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261218 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+sleep-real 10000
+cmd /difficulty peaceful
+cmd /tp @s 4 240 7
+sleep-real 3000
+# The lake: glass shell, stone banks at both ends, water 4 deep between them.
+cmd /fill 0 200 0 63 211 14 glass hollow
+cmd /fill 1 201 1 8 204 13 stone
+cmd /fill 42 201 1 62 204 13 stone
+cmd /fill 9 201 1 41 204 13 water
+# The channel: still water at the bottom, a current on top from the sources at its west end.
+cmd /fill 0 220 20 20 227 34 glass hollow
+cmd /fill 1 221 21 19 223 33 stone
+cmd /fill 1 222 26 19 223 28 air
+cmd /fill 1 222 26 19 222 28 water
+cmd /fill 1 223 26 1 223 28 water
+# The long dive: water 3 deep under a glass ceiling from x=8 to 54, open at x=30 and 31; a barrier box, so no way
+# out over the top.
+cmd /fill 0 180 40 63 186 46 barrier hollow
+cmd /fill 1 181 41 5 183 45 stone
+cmd /fill 58 181 41 62 183 45 stone
+cmd /fill 6 181 41 57 183 45 water
+cmd /fill 8 184 41 54 184 45 glass
+cmd /fill 30 184 41 31 184 45 air
+sleep-real 2000
+cmd /gamemode survival
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with minecraft:cooked_beef 16
+cmd /tp @s 4 205 7 -90 0
+sleep-real 3000
+log step 0 ready
+ai engine status
+frames 2
+capture swim_00_ready
+# 1. Across the lake
+log step 1 lake
+ai engine exec goto 50 205 7
+sleep-real 3000
+ai engine status
+frames 2
+capture swim_01_lake
+sleep-real 3000
+ai engine status
+frames 2
+capture swim_02_lake
+sleep-real 10000
+ai engine status
+frames 2
+capture swim_03_far_bank
+# 2. Back under a wall
+log step 2 dive
+ai engine exec stop
+cmd /fill 25 203 1 25 210 13 bedrock
+cmd /tp @s 50 205 7 90 0
+sleep-real 2000
+ai engine exec goto 4 205 7
+sleep-real 7000
+ai engine status
+frames 2
+capture swim_04_to_wall
+sleep-real 3000
+ai engine status
+frames 2
+capture swim_05_under
+sleep-real 8000
+ai engine status
+frames 2
+capture swim_06_back
+# 3. Across the current
+log step 3 flowing
+ai engine exec stop
+cmd /tp @s 4 224 23 0 0
+sleep-real 3000
+ai engine exec goto 4 224 31
+sleep-real 2000
+ai engine status
+frames 2
+capture swim_07_current
+sleep-real 6000
+ai engine status
+frames 2
+capture swim_08_across
+# 4. Under the ceiling, up for air halfway
+log step 4 air
+ai engine exec stop
+cmd /tp @s 3 184 43 -90 0
+sleep-real 3000
+ai engine exec goto 60 184 43
+sleep-real 4000
+ai engine status
+sleep-real 2000
+ai engine status
+frames 2
+capture swim_09_under_ceiling
+sleep-real 2000
+ai engine status
+sleep-real 2000
+ai engine status
+frames 2
+capture swim_10_breath
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 4000
+ai engine status
+frames 2
+capture swim_11_out
+log step end
+quit

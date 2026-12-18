@@ -50,6 +50,9 @@ public final class PathRunner {
     private int changedAt = -1;
     private long blockedAt;
     private Why why = Why.NONE;
+    /** Coming up for air (see {@link #airBreak}), in this column. */
+    private boolean breathing;
+    private long breathAt;
 
     public PathRunner(List<PathStep> steps, MoveSteer steer, boolean doors) {
         this.steps = List.copyOf(steps);
@@ -68,7 +71,7 @@ public final class PathRunner {
         if (this.snapshot == null) {
             this.snapshot = this.snapshot(view);
         }
-        this.skipAhead(b);
+        this.skipAhead(b, live);
         if (this.index >= this.steps.size()) {
             return State.DONE;
         }
@@ -78,10 +81,13 @@ public final class PathRunner {
             this.why = Why.CHANGED;
             return State.CHANGED;
         }
+        if (this.airBreak(b, live, out)) {
+            return State.RUNNING;
+        }
         for (int guard = 0; guard < 2; guard++) {
             PathStep step = this.steps.get(this.index);
             PathStep next = this.index + 1 < this.steps.size() ? this.steps.get(this.index + 1) : null;
-            MoveSteer.Result result = this.steer.steer(b, step, next, live, out);
+            MoveSteer.Result result = this.steer.steer(b, step, next, live, out, this.waterAhead(live));
             if (result == MoveSteer.Result.ARRIVED) {
                 this.advance(this.index + 1);
                 if (this.index >= this.steps.size()) {
@@ -142,7 +148,7 @@ public final class PathRunner {
      * Standing at the end of a later step (walked faster, fell further): those steps are done. Never past a step that
      * stands still to break or place (mining), since being at its spot says nothing about its blocks.
      */
-    private void skipAhead(Body b) {
+    private void skipAhead(Body b, Probe live) {
         if (!b.settled()) {
             return;
         }
@@ -154,11 +160,110 @@ public final class PathRunner {
             }
         }
         for (int i = last; i > this.index; i--) {
-            if (b.at(this.steps.get(i).to())) {
+            if (MoveSteer.reached(b, this.steps.get(i), live)) {
                 this.advance(i + 1);
                 return;
             }
         }
+    }
+
+    /** How many steps from the current one end in water. */
+    private int waterAhead(Probe live) {
+        int n = 0;
+        for (int i = this.index; i < this.steps.size() && n < 64; i++, n++) {
+            if (!MoveSteer.water(live, this.steps.get(i).to())) {
+                break;
+            }
+        }
+        return n;
+    }
+
+    /** Ticks of air vanilla takes to drain one block of water climbed up through, rounded up, plus a second to spare. */
+    static final int AIR_PER_BLOCK = 8;
+    static final int AIR_SPARE = 20;
+    /** How deep open water above the head may be for a breath: deeper, carry on and leave it to the safety stop. */
+    static final int BREATH_DEPTH = 12;
+
+    /**
+     * Comes up for air before the bar runs out (the safety monitor stops a third of the way down: that is the
+     * backstop). Under water, with open water above the head, when what is left won't last to the next place on the
+     * path to breathe (where the path comes up, or the next column with open water above it) and a breath here would
+     * help: swim straight up, breathe to a full bar, and go on from where the path was. Under a ceiling, push on.
+     */
+    private boolean airBreak(Body b, Probe live, Intent out) {
+        if (this.breathing) {
+            if (b.underWater() || b.air() < b.maxAir() - AIR_SPARE / 2) {
+                this.breathe(b, out);
+                return true;
+            }
+            this.breathing = false;
+            this.idle = 0;
+            this.best = Double.MAX_VALUE;
+            return false;
+        }
+        if (!b.underWater()) {
+            return false;
+        }
+        if (openWaterAbove(live, b.bx(), (int) Math.floor(b.eyeY()), b.bz()) < 0) {
+            return false;
+        }
+        // Arrive above where the safety monitor stops; a breath with the bar nearly full gains nothing.
+        int line = b.maxAir() / 3 + AIR_SPARE;
+        if (b.air() - this.ticksToNextBreath(b, live) >= line || b.air() >= b.maxAir() - 3 * AIR_SPARE) {
+            return false;
+        }
+        this.breathing = true;
+        this.breathAt = b.feet();
+        this.breathe(b, out);
+        return true;
+    }
+
+    /** Straight up in the column the break started in (a fast swimmer drifts on under the ceiling). */
+    private void breathe(Body b, Intent out) {
+        double dx = Pos.x(this.breathAt) + 0.5 - b.x();
+        double dz = Pos.z(this.breathAt) + 0.5 - b.z();
+        if (dx * dx + dz * dz > 0.3 * 0.3) {
+            out.moveYaw = Aim.yaw(dx, dz);
+        }
+        out.jump = true;
+        out.lookPitch = -30f;
+    }
+
+    /**
+     * The planned ticks from here to the next place on the path to breathe: a step whose head block is out of the
+     * water, or one in another column with open water above it (counting the swim up). Past the end of the path:
+     * a breath there.
+     */
+    private int ticksToNextBreath(Body b, Probe live) {
+        double ticks = 0;
+        for (int i = this.index; i < this.steps.size(); i++) {
+            PathStep step = this.steps.get(i);
+            long to = step.to();
+            ticks += step.cost();
+            if (!MoveSteer.water(live, Pos.offset(to, 0, 1, 0))) {
+                break;
+            }
+            if (Pos.x(to) != b.bx() || Pos.z(to) != b.bz()) {
+                int depth = openWaterAbove(live, Pos.x(to), Pos.y(to) + 1, Pos.z(to));
+                if (depth >= 0) {
+                    ticks += depth * AIR_PER_BLOCK;
+                    break;
+                }
+            }
+        }
+        return (int) Math.min(10_000, Math.ceil(ticks));
+    }
+
+    /** Blocks of water from {@code y0} up to the open air in this column, or -1 when something solid closes it first. */
+    static int openWaterAbove(Probe live, int x, int y0, int z) {
+        for (int y = y0; y <= y0 + BREATH_DEPTH; y++) {
+            int e = live.entry(x, y, z);
+            if (Nav.has(e, Nav.F_WATER)) {
+                continue;
+            }
+            return Nav.passable(e, false) && !Nav.dangerous(e) ? y - y0 : -1;
+        }
+        return -1;
     }
 
     static boolean standsToAct(PathStep step) {
@@ -167,6 +272,7 @@ public final class PathRunner {
 
     private void advance(int to) {
         this.index = to;
+        this.breathing = false;
         this.idle = 0;
         this.acting = 0;
         this.best = Double.MAX_VALUE;

@@ -303,12 +303,12 @@ class RunnerTest {
         MoveSteer steer = new MoveSteer(true, Aim.REACH);
         Intent in = new Intent();
         Body standing = new Body(0.5, 1, 0.5, 0, 0, 1.62, true, false, false, false);
-        assertEquals(MoveSteer.Result.ACTING, steer.steer(standing, tower, null, probe, in));
+        assertEquals(MoveSteer.Result.ACTING, steer.steer(standing, tower, null, probe, in, 0));
         assertTrue(in.jump);
         assertEquals(90f, in.lookPitch);
         assertEquals(Intent.Act.NONE, in.act);
         Body jumping = new Body(0.5, 2.1, 0.5, 0, 90, 1.62, false, false, false, false);
-        steer.steer(jumping, tower, null, probe, in);
+        steer.steer(jumping, tower, null, probe, in, 0);
         assertEquals(Intent.Act.PLACE, in.act);
         assertEquals(Pos.pack(0, 0, 0), in.actPos);
         assertEquals(1, in.actFace);
@@ -323,13 +323,83 @@ class RunnerTest {
         MoveSteer steer = new MoveSteer(true, Aim.REACH);
         Intent in = new Intent();
         Body far = new Body(-4.5, 1, 0.5, 0, 0, 1.62, true, false, false, false);
-        assertEquals(MoveSteer.Result.MOVING, steer.steer(far, dig, null, probe, in));
+        assertEquals(MoveSteer.Result.MOVING, steer.steer(far, dig, null, probe, in, 0));
         assertEquals(Intent.Act.NONE, in.act);
         assertTrue(in.moving());
         Body near = new Body(2.5, 1, 0.5, 0, 0, 1.62, true, false, false, false);
-        assertEquals(MoveSteer.Result.ACTING, steer.steer(near, dig, null, probe, in));
+        assertEquals(MoveSteer.Result.ACTING, steer.steer(near, dig, null, probe, in, 0));
         assertEquals(Intent.Act.BREAK, in.act);
         // From standing height the top of a feet-level block is nearer than its side.
         assertEquals(1, in.actFace);
+    }
+
+    /** A swimmer under water at (x, 2, 0) with this much air out of 300. */
+    private static Body diver(double x, int air) {
+        return new Body(x, 2.1, 0.5, -90, 0, 0.4, false, true, false, false, true, true, true, air, 300);
+    }
+
+    @Test
+    void comesUpForAirWhereTheCeilingOpensOnlyWhenTheRestWouldRunOut() {
+        // Water 1..3 deep under a ceiling at y=4, open above x=10; the path swims along y=2 from x=10 to x=30.
+        TestWorld world = new TestWorld();
+        world.fill(-2, 0, -2, 32, 0, 2, '#').fill(-2, 1, -2, 32, 3, 2, 'w').fill(-2, 4, -2, 32, 4, 2, '#');
+        world.set(10, 4, 0, 'w');
+        List<PathStep> steps = new ArrayList<>();
+        for (int x = 10; x < 30; x++) {
+            steps.add(new PathStep(Pos.pack(x, 2, 0), Pos.pack(x + 1, 2, 0), MoveKind.WALK, new long[0], new long[0], 7.0));
+        }
+        Probe live = new NavReader(world)::entry;
+        MoveSteer steer = new MoveSteer(true, Aim.REACH);
+
+        // Under the opening with 20 steps (140 ticks) to go and 150 air: it would arrive below the safety line.
+        PathRunner low = new PathRunner(steps, steer, false);
+        Intent in = new Intent();
+        low.tick(diver(10.5, 150), live, live, in);
+        assertTrue(in.jump);
+        assertFalse(in.moving());
+        // Still under: keeps going up; out of the water with a full bar: back on the path.
+        low.tick(diver(10.5, 160), live, live, in);
+        assertTrue(in.jump);
+        Body breathing = new Body(10.5, 3.6, 0.5, -90, 0, 1.62, false, true, false, false, false, false, true, 300, 300);
+        low.tick(breathing, live, live, in);
+        assertTrue(in.moving());
+
+        // Enough air for the rest: no stop.
+        PathRunner plenty = new PathRunner(steps, steer, false);
+        plenty.tick(diver(10.5, 290), live, live, in);
+        assertTrue(in.moving());
+
+        // Under the ceiling there is nowhere to breathe: carry on (the safety stop is the backstop).
+        PathRunner ceiling = new PathRunner(steps, steer, false);
+        ceiling.tick(diver(11.5, 150), live, live, in);
+        assertTrue(in.moving());
+    }
+
+    @Test
+    void sinksToSprintSwimInDeepWaterButWadesShallowWater() {
+        TestWorld world = new TestWorld();
+        world.fill(-2, 0, -2, 12, 0, 2, '#').fill(-2, 1, -2, 12, 1, 2, 'w');
+        world.fill(-2, 0, 1, 12, 3, 2, 'w').fill(-2, -1, 1, 12, -1, 2, '#');
+        Probe live = new NavReader(world)::entry;
+        MoveSteer steer = new MoveSteer(true, Aim.REACH);
+        Intent in = new Intent();
+
+        // Knee-deep (z=0, floor at y=0): walk on, hopping, no sinking.
+        PathStep wade = new PathStep(Pos.pack(0, 1, 0), Pos.pack(1, 1, 0), MoveKind.WALK, new long[0], new long[0], 5.0);
+        Body standing = new Body(0.5, 1, 0.5, -90, 0, 1.62, true, true, false, false, false, false, true, 300, 300);
+        steer.steer(standing, wade, null, live, in, 10);
+        assertFalse(in.sneak);
+        assertTrue(in.jump);
+
+        // Deep (z=1, water from y=0 to 3): afloat at the surface with a long swim ahead, it sinks to start swimming.
+        PathStep swim = new PathStep(Pos.pack(0, 3, 1), Pos.pack(1, 3, 1), MoveKind.WALK, new long[0], new long[0], 5.0);
+        Body afloat = new Body(0.3, 3.3, 1.5, -90, 0, 1.62, false, true, false, false, false, false, true, 300, 300);
+        steer.steer(afloat, swim, null, live, in, 10);
+        assertTrue(in.sneak);
+        assertTrue(in.sprint);
+        // A short hop across: paddle.
+        steer.steer(afloat, swim, null, live, in, 2);
+        assertFalse(in.sneak);
+        assertTrue(in.jump);
     }
 }

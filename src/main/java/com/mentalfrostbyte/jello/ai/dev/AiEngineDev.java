@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.ai.dev;
 
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
@@ -87,9 +88,19 @@ public final class AiEngineDev {
             LOGGER.info("elytra: ready={} why={} flying={} ending={} phase={} left={} eta={}", flight.ready(),
                     flight.unavailableReason(), flight.flying(), flight.lastEnding(), flight.view().phase(),
                     (int) flight.view().distanceLeft(), flight.view().etaSeconds());
-            LOGGER.info("player: at {} health={} food={} air={} inWater={} underWater={}", mc.player.blockPosition(),
-                    mc.player.getHealth(), mc.player.getFoodData().getFoodLevel(), mc.player.getAirSupply(),
-                    mc.player.isInWater(), mc.player.isUnderWater());
+            LOGGER.info("player: at {} health={} food={} air={} inWater={} underWater={} xyz={} swimming={} sprinting={}",
+                    mc.player.blockPosition(), mc.player.getHealth(), mc.player.getFoodData().getFoodLevel(),
+                    mc.player.getAirSupply(), mc.player.isInWater(), mc.player.isUnderWater(),
+                    String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", mc.player.getX(), mc.player.getY(), mc.player.getZ()),
+                    mc.player.isSwimming(), mc.player.isSprinting());
+            RouteView r = JelloAi.get().route();
+            StringBuilder path = new StringBuilder();
+            for (int i = Math.max(0, r.index() - 2); i < Math.min(r.path().size(), r.index() + 12); i++) {
+                BlockPos at = r.path().get(i);
+                path.append(i == r.index() ? " [" : " ").append(at.getX()).append(',').append(at.getY()).append(',')
+                        .append(at.getZ()).append(i == r.index() ? "]" : "");
+            }
+            LOGGER.info("route: {} {}/{}{}", r.state(), r.index(), r.path().size(), path);
         }
     }
 }
