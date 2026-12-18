@@ -83,6 +83,11 @@ public class Resources {
     public static Texture sigmaLigmaPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/sigma.png");
     /** Jello Legit's button on the mode-select screen (took Classic's place); made from jello.png. */
     public static Texture legitPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/legit.png");
+    // The mode-select cards' art with the baked labels cleared (lane b5-splash): the screen draws the labels live. The
+    // three originals above stay as they were.
+    public static Texture noaddonsArtPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/noaddons-art.png");
+    public static Texture legitArtPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/legit-art.png");
+    public static Texture jelloArtPNG = loadTexture("com/mentalfrostbyte/gui/resources/loading/jello-art.png");
     public static Texture searchPNG = loadTexture("com/mentalfrostbyte/gui/resources/jello/search.png");
     public static Texture optionsPNG1 = loadTexture("com/mentalfrostbyte/gui/resources/jello/options.png");
     public static Texture dvdPNG = loadTexture("com/mentalfrostbyte/gui/resources/jello/dvd.png");

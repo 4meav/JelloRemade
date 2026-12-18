@@ -150,7 +150,11 @@ public class LoadingScreen extends LoadingOverlay {
 
         GuiUx.round(var6 + 2, barY + 2, (int)((float)(var4 - 4) * var9), 16.0F, 8.0F,
                 RenderUtil2.applyAlpha(ClientColors.LIGHT_GREYISH_BLUE.getColor(), 0.9F * bgOpacity));
-        safeModeLine(screenWidth / 2.0F, barY + 55, bgOpacity);
+        // b5-splash: "Starting Jello Legit" (a remembered mode, or the mode just picked) takes the line slot; the plugin
+        // safe-mode line goes under it.
+        ModeStart.sampleCtrl();
+        float starting = ModeStart.drawStartingLines(screenWidth / 2.0F, barY + 52, bgOpacity);
+        safeModeLine(screenWidth / 2.0F, barY + 55 + (starting > 0.0F ? starting + 14.0F : 0.0F), bgOpacity);
         GL11.glPopMatrix();
     }
 

@@ -222,7 +222,7 @@ def bundledModList = [
 		licenseFile: 'GPL-3.0.txt', description: 'Join servers on other Minecraft versions', homepage: 'https://modrinth.com/mod/viafabricplus',
 		defaultOn: false],
 	// CR-VIA-2: ViaFabric nests ViaVersion 5.13.1-SNAPSHOT, older than ViaBackwards 5.13.2 accepts, so ViaVersion 5.13.2
-	// ships too (Fabric loads the newest copy). ViaBackwards (older servers) loads only with ViaFabric. The launcher's
+	// ships too (Fabric loads the newest copy). ViaBackwards (newer servers, 26.4) loads only with ViaFabric. The launcher's
 	// one ViaFabric switch installs all three and is never on together with ViaFabricPlus, which breaks it.
 	[id: 'viafabric', file: 'ViaFabric-0.4.22+203-26.x.jar', title: 'ViaFabric', category: 'multiplayer', license: 'GPL-3.0-only',
 		licenseFile: 'GPL-3.0.txt', description: 'Join servers on other Minecraft versions (ViaVersion)', homepage: 'https://modrinth.com/mod/viafabric',
@@ -231,7 +231,7 @@ def bundledModList = [
 		licenseFile: 'GPL-3.0.txt', description: 'The protocol translator ViaFabric runs', homepage: 'https://modrinth.com/mod/viaversion',
 		defaultOn: false, requires: ['viafabric']],
 	[id: 'viabackwards', file: 'ViaBackwards-5.13.2.jar', title: 'ViaBackwards', category: 'multiplayer', license: 'GPL-3.0-only',
-		licenseFile: 'GPL-3.0.txt', description: 'Lets ViaFabric join older servers', homepage: 'https://modrinth.com/mod/viabackwards',
+		licenseFile: 'GPL-3.0.txt', description: 'Lets ViaFabric join newer servers (26.4)', homepage: 'https://modrinth.com/mod/viabackwards',
 		defaultOn: false, requires: ['viafabric']],
 ]
 def bundledModsDir = layout.buildDirectory.dir('libs/mods')
