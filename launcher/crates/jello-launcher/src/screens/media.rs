@@ -8,7 +8,8 @@ use crate::launcher::{self, Launcher, Screen};
 use crate::shell::{self, Wall};
 use crate::shotload::{Loader, Msg, Scan, ThumbJob, Upload, studio_file, thumb_key};
 use crate::timefmt;
-use jello_core::{Paths, Screenshot, ScreenshotIndex};
+use jello_core::i18n::fmt;
+use jello_core::{Paths, Screenshot, ScreenshotIndex, t};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets::{self, ButtonKind};
 use jello_ui::{Align, Color, Ease, Icon, Id, Image, Key, Rect, TextStyle, Ui, platform};
@@ -17,7 +18,6 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 const WHITE: Color = Color::WHITE;
-const TABS: [&str; 4] = ["All", "Screenshots", "Clips", "Favourites"];
 /// Thumbnails kept on the GPU; the least recently drawn go first.
 const KEEP_THUMBS: usize = 320;
 const RESCAN: Duration = Duration::from_secs(5);
@@ -34,11 +34,11 @@ enum MediaKind {
 impl MediaKind {
     fn badge(self) -> &'static str {
         match self {
-            MediaKind::Shot => "Screenshot",
-            MediaKind::Clip => "Clip",
-            MediaKind::Replay => "Replay",
-            MediaKind::Project => "Project",
-            MediaKind::Export => "From Studio",
+            MediaKind::Shot => t!("media.badge.shot"),
+            MediaKind::Clip => t!("media.badge.clip"),
+            MediaKind::Replay => t!("media.badge.replay"),
+            MediaKind::Project => t!("media.badge.project"),
+            MediaKind::Export => t!("media.badge.export"),
         }
     }
 }
@@ -373,9 +373,9 @@ fn mock_items(now: i64) -> Vec<Item> {
 
 fn gigabytes(bytes: u64) -> String {
     match bytes {
-        0..1_048_576 => format!("{} KB", bytes.div_ceil(1024)),
-        1_048_576..1_073_741_824 => format!("{} MB", bytes >> 20),
-        _ => format!("{:.1} GB", bytes as f64 / (1u64 << 30) as f64),
+        0..1_048_576 => t!("unit.kb", n = fmt::int(bytes.div_ceil(1024) as i64)),
+        1_048_576..1_073_741_824 => t!("unit.mb", n = fmt::int((bytes >> 20) as i64)),
+        _ => t!("unit.gb", n = fmt::dec(bytes as f64 / (1u64 << 30) as f64, 1)),
     }
 }
 
@@ -492,7 +492,7 @@ fn picture(ui: &mut Ui, thumbs: &mut HashMap<String, Thumb>, layers: &[Image; 3]
             }
             Some(Thumb::Failed) => {
                 ui.rect(r, &BoxStyle::solid(Color::white(0.10)).radius(radius));
-                ui.text(r, "No preview", &TextStyle::new(11.0, Color::white(0.6)).align(Align::Center));
+                ui.text(r, t!("media.no_preview"), &TextStyle::new(11.0, Color::white(0.6)).align(Align::Center));
             }
             None => ui.rect(r, &BoxStyle::solid(Color::white(0.10)).radius(radius)),
         },
@@ -634,31 +634,34 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         ui.rect(Rect::new(side.x, panel.y, 1.0, panel.h), &BoxStyle::solid(Color::white(0.14)));
 
         // ---- heading --------------------------------------------------------------------------
-        ui.text(Rect::new(x, panel.y + 20.0, w - 140.0, 44.0), "Media", &TextStyle::new(34.0, WHITE).weight(600));
+        ui.text(Rect::new(x, panel.y + 20.0, w - 140.0, 44.0), t!("media.title"), &TextStyle::new(34.0, WHITE).weight(600));
         let total: u64 = st.items.iter().map(|i| i.size).sum();
         let sub = match st.items.len() {
-            0 if !st.loaded => "Screenshots and clips, together".into(),
-            n => format!("Screenshots and clips, together · {n} item{}, {}", if n == 1 { "" } else { "s" }, gigabytes(total)),
+            0 if !st.loaded => t!("media.subtitle").to_string(),
+            n => t!("media.subtitle.items", count = n, size = gigabytes(total)),
         };
         ui.text(Rect::new(x, panel.y + 68.0, w, 18.0), &sub, &TextStyle::new(14.0, Color::white(0.7)).ellipsis());
-        let open = Rect::new(x + w - 127.0, panel.y + 25.0, 127.0, 34.0);
+        let (open_label, open_style) = (t!("media.open_folder"), TextStyle::new(13.0, WHITE).weight(500));
+        let open_w = (ui.measure(open_label, &open_style).ceil() + 36.0 + 18.0).max(127.0);
+        let open = Rect::new(x + w - open_w, panel.y + 25.0, open_w, 34.0);
         let oid = Id::new("media.openfolder");
         let resp = ui.interact(oid, open);
         let h = ui.hover_t(oid, resp.hovered);
         ui.rect(open, &BoxStyle::solid(Color::white(0.10 + 0.08 * h)).radius(17.0).border(1.0, Color::white(0.30)));
         ui.icon(&st.icons.folder, Rect::new(open.x + 16.0, open.y, 14.0, open.h), 14.0, WHITE);
-        ui.text(Rect::new(open.x + 36.0, open.y, open.w - 36.0, open.h), "Open folder", &TextStyle::new(13.0, WHITE).weight(500));
+        ui.text(Rect::new(open.x + 36.0, open.y, open.w - 36.0, open.h), open_label, &open_style);
         if resp.clicked {
             act = Act::OpenFolder;
         }
 
         // ---- tabs -----------------------------------------------------------------------------
-        let counts: Vec<usize> = (0..TABS.len()).map(|t| st.items.iter().filter(|i| st.in_tab(i, t)).count()).collect();
+        let tabs = [t!("media.tab.all"), t!("media.tab.shots"), t!("media.tab.clips"), t!("media.tab.favourites")];
+        let counts: Vec<String> = (0..tabs.len()).map(|t| fmt::int(st.items.iter().filter(|i| st.in_tab(i, t)).count() as i64)).collect();
         let label = |t: usize| TextStyle::new(13.5, WHITE).weight(if st.tab == t { 600 } else { 500 });
         let mut widths = Vec::new();
-        for (t, name) in TABS.iter().enumerate() {
+        for (t, name) in tabs.iter().enumerate() {
             let a = ui.measure(name, &label(t)).ceil();
-            let b = ui.measure(&counts[t].to_string(), &TextStyle::new(12.0, WHITE)).ceil();
+            let b = ui.measure(&counts[t], &TextStyle::new(12.0, WHITE)).ceil();
             widths.push(a + b + 5.0 + 24.0);
         }
         let ty = panel.y + 100.0;
@@ -666,7 +669,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         ui.rect(strip, &BoxStyle::solid(Color::white(0.09)).radius(18.0));
         let mut tx = x + 3.0;
         let mut picked = None;
-        for (t, name) in TABS.iter().enumerate() {
+        for (t, name) in tabs.iter().enumerate() {
             let r = Rect::new(tx, ty + 3.0, widths[t], 30.0);
             let id = Id::new("media.tab").with(t);
             let resp = ui.interact(id, r);
@@ -680,13 +683,13 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             let ink = if on { Color::hex(0x10243a) } else { WHITE };
             let a = ui.measure(name, &label(t)).ceil();
             ui.text(Rect::new(r.x + 12.0, r.y, a + 2.0, r.h), name, &label(t).color(ink));
-            ui.text(Rect::new(r.x + 17.0 + a, r.y, r.w - a - 17.0, r.h), &counts[t].to_string(), &TextStyle::new(12.0, ink.mul_alpha(0.62)));
+            ui.text(Rect::new(r.x + 17.0 + a, r.y, r.w - a - 17.0, r.h), &counts[t], &TextStyle::new(12.0, ink.mul_alpha(0.62)));
             if resp.clicked && !on {
                 picked = Some(t);
             }
             tx += widths[t];
         }
-        let order = if st.oldest_first { "Oldest" } else { "Newest" };
+        let order = if st.oldest_first { t!("media.sort.oldest") } else { t!("media.sort.newest") };
         let os = TextStyle::new(13.0, Color::white(0.85));
         let ow = ui.measure(order, &os).ceil() + 18.0;
         let ord = Rect::new(x + w - ow, ty + 3.0, ow, 30.0);
@@ -715,10 +718,10 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         if vis.is_empty() {
             if st.loaded {
                 let (title, body) = match st.tab {
-                    1 => ("No screenshots yet", "Press F2 in the game to take one."),
-                    2 => ("No clips yet", "Press F8 in the game to save the last moments as a clip."),
-                    3 => ("No favourites yet", "Star something and it shows up here."),
-                    _ => ("Nothing here yet", "Screenshots and Studio clips from every profile show up here."),
+                    1 => (t!("media.empty.shots.title"), t!("media.empty.shots.text")),
+                    2 => (t!("media.empty.clips.title"), t!("media.empty.clips.text")),
+                    3 => (t!("media.empty.favourites.title"), t!("media.empty.favourites.text")),
+                    _ => (t!("media.empty.all.title"), t!("media.empty.all.text")),
                 };
                 ui.text(Rect::new(x, view.y + 60.0, w, 24.0), title, &TextStyle::new(17.0, WHITE).weight(500).align(Align::Center));
                 ui.text(Rect::new(x + 30.0, view.y + 92.0, w - 60.0, 44.0), body, &TextStyle::new(13.0, Color::white(0.75)).align(Align::Center).wrap().top().line(19.0));
@@ -734,7 +737,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                                 let hs = TextStyle::new(12.0, Color::white(0.82)).weight(600).spacing(0.5);
                                 ui.text(r, text, &hs);
                                 let tw = ui.measure(text, &hs).ceil();
-                                ui.text(Rect::new(r.x + tw + 8.0, r.y, 60.0, r.h), &count.to_string(), &TextStyle::new(12.0, Color::white(0.55)));
+                                ui.text(Rect::new(r.x + tw + 8.0, r.y, 60.0, r.h), &fmt::int(*count as i64), &TextStyle::new(12.0, Color::white(0.55)));
                             }
                         }
                         Row::Tiles(y, first, n) => {
@@ -789,10 +792,12 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                                 }
                                 let studio = matches!(item.kind, MediaKind::Clip | MediaKind::Replay | MediaKind::Project);
                                 if studio && resp.hovered {
-                                    let b = Rect::new(r.x + 8.0, r.bottom() - 34.0, 118.0, 26.0);
+                                    let (open_label, open_style) = (t!("media.open_in_studio"), TextStyle::new(11.5, WHITE).weight(600));
+                                    let bw = (ui.measure(open_label, &open_style).ceil() + 38.0).max(118.0).min(r.w - 16.0);
+                                    let b = Rect::new(r.x + 8.0, r.bottom() - 34.0, bw, 26.0);
                                     ui.rect(b, &BoxStyle::solid(Color::hex(0x1b74d6)).radius(13.0));
                                     ui.icon(&st.icons.film, Rect::new(b.x + 10.0, b.y, 13.0, b.h), 13.0, WHITE);
-                                    ui.text(Rect::new(b.x + 28.0, b.y, b.w - 28.0, b.h), "Open in Studio", &TextStyle::new(11.5, WHITE).weight(600));
+                                    ui.text(Rect::new(b.x + 28.0, b.y, b.w - 28.0, b.h), open_label, &open_style.ellipsis());
                                     let bid = id.with("open");
                                     if ui.interact(bid, b).clicked {
                                         clicked = Some(vi);
@@ -803,7 +808,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                                     duration_pill(ui, r, item.duration_ms);
                                 }
                                 ui.text(Rect::new(r.x, r.bottom() + 6.0, r.w, 17.0), &item.title, &TextStyle::new(13.5, WHITE).weight(500).ellipsis());
-                                let what = if item.kind == MediaKind::Export { "Studio export" } else { item.place.as_str() };
+                                let what = if item.kind == MediaKind::Export { t!("media.tile.studio_export") } else { item.place.as_str() };
                                 let line = format!("{what} · {}", timefmt::clock(item.created_ms));
                                 ui.text(Rect::new(r.x, r.bottom() + 24.0, r.w, 16.0), &line, &TextStyle::new(12.0, Color::white(0.66)).ellipsis());
                             }
@@ -855,18 +860,19 @@ fn play_export(path: &std::path::Path) {
     }
 }
 
-/// Where the Share button sits, for the menu.
-fn share_button(side: Rect) -> Rect {
+/// Where the Share button sits, for the menu. It is wide enough for its label (109 at least).
+fn share_button(ui: &mut Ui, side: Rect) -> Rect {
     let w = side.w - 42.0;
     let prev_h = (w * 9.0 / 16.0).min(side.h - 400.0).max(90.0).round();
-    Rect::new(side.x + 28.0, side.y + 27.0 + prev_h + 68.0 + 4.0 * 28.0 + 12.0 + 24.0 + 15.0 + 56.0, 109.0, 44.0)
+    let label_w = (ui.measure(t!("media.share"), &TextStyle::new(13.5, WHITE).weight(500)).ceil() + 8.0).max(44.0);
+    Rect::new(side.x + 28.0, side.y + 27.0 + prev_h + 68.0 + 4.0 * 28.0 + 12.0 + 24.0 + 15.0 + 56.0, 40.0 + label_w + 25.0, 44.0)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn side_panel(ui: &mut Ui, st: &mut MediaState, [sparkle, chevron]: [&Icon; 2], layers: &[Image; 3], side: Rect, sel: Option<&Item>, now_ms: i64, act: &mut Act) {
     let (x, w) = (side.x + 28.0, side.w - 42.0);
     let Some(item) = sel else {
-        let msg = if st.loaded { "Pick something to see it here." } else { "Looking through your folders…" };
+        let msg = if st.loaded { t!("media.side.pick") } else { t!("media.side.loading") };
         ui.text(Rect::new(x, side.y + 120.0, w, 40.0), msg, &TextStyle::new(13.0, Color::white(0.75)).align(Align::Center).wrap());
         return;
     };
@@ -898,11 +904,11 @@ fn side_panel(ui: &mut Ui, st: &mut MediaState, [sparkle, chevron]: [&Icon; 2], 
     ui.text(Rect::new(x, y, w, 24.0), &item.title, &TextStyle::new(19.0, WHITE).weight(500).ellipsis());
     let when = timefmt::run_label(item.created_ms, now_ms);
     let from = match item.kind {
-        MediaKind::Shot => "Screenshot",
-        MediaKind::Clip => "Instant replay",
-        MediaKind::Replay => "Replay",
-        MediaKind::Project => "Studio project",
-        MediaKind::Export => "Exported from Studio",
+        MediaKind::Shot => t!("media.what.shot"),
+        MediaKind::Clip => t!("media.what.clip"),
+        MediaKind::Replay => t!("media.what.replay"),
+        MediaKind::Project => t!("media.what.project"),
+        MediaKind::Export => t!("media.what.export"),
     };
     ui.text(Rect::new(x, y + 28.0, w, 17.0), &format!("{from} · {when}"), &TextStyle::new(12.5, Color::white(0.72)).ellipsis());
     y = prev.bottom() + 68.0;
@@ -916,24 +922,27 @@ fn side_panel(ui: &mut Ui, st: &mut MediaState, [sparkle, chevron]: [&Icon; 2], 
         (_, 1080) => Some("1080p".to_string()),
         (w, h) => Some(format!("{w}×{h}")),
     };
-    let video = |kind: &str| [Some(kind.to_string()), res.clone(), (item.fps > 0).then(|| format!("{} fps", item.fps))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    let video = |kind: &str| [Some(kind.to_string()), res.clone(), (item.fps > 0).then(|| t!("media.value.fps", fps = item.fps))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     let what = match item.kind {
-        MediaKind::Shot => ("Image", video(ext.as_deref().unwrap_or("PNG"))),
-        MediaKind::Export if item.path.is_dir() => ("Video", video("PNG frames")),
-        MediaKind::Export => ("Video", video(ext.as_deref().unwrap_or("MP4"))),
-        MediaKind::Project => ("Kind", "Studio project".into()),
-        _ => ("Kind", "Replay file".into()),
+        MediaKind::Shot => (t!("media.fact.image"), video(ext.as_deref().unwrap_or("PNG"))),
+        MediaKind::Export if item.path.is_dir() => (t!("media.fact.video"), video(t!("media.value.png_frames"))),
+        MediaKind::Export => (t!("media.fact.video"), video(ext.as_deref().unwrap_or("MP4"))),
+        MediaKind::Project => (t!("media.fact.kind"), t!("media.what.project").into()),
+        _ => (t!("media.fact.kind"), t!("media.value.replay_file").into()),
     };
     let second = match (&item.upload, item.kind) {
-        (Some(u), MediaKind::Shot) => ("Uploaded", if u.at > 0 { format!("{} · {}", u.host, timefmt::run_label(u.at, now_ms)) } else { u.host.clone() }),
-        (None, MediaKind::Shot) => ("Place", item.place.clone()),
-        _ => ("Length", if item.duration_ms > 0 { length(item.duration_ms) } else { "—".into() }),
+        (Some(u), MediaKind::Shot) => (t!("media.fact.uploaded"), if u.at > 0 { format!("{} · {}", u.host, timefmt::run_label(u.at, now_ms)) } else { u.host.clone() }),
+        (None, MediaKind::Shot) => (t!("media.fact.place"), item.place.clone()),
+        _ => (t!("media.fact.length"), if item.duration_ms > 0 { length(item.duration_ms) } else { "—".into() }),
     };
-    let facts = [what, second, ("Size", gigabytes(item.size)), ("Profile", item.profile_name.clone())];
+    let facts = [what, second, (t!("media.fact.size"), gigabytes(item.size)), (t!("media.fact.profile"), item.profile_name.clone())];
     for (i, (name, value)) in facts.iter().enumerate() {
         let r = Rect::new(x, y + i as f32 * 28.0, w, 27.0);
-        ui.text(r, name, &TextStyle::new(13.0, Color::white(0.62)));
-        ui.text(Rect::new(r.x + 70.0, r.y, r.w - 70.0, r.h), value, &TextStyle::new(13.0, WHITE).align(Align::Right).ellipsis());
+        let name_style = TextStyle::new(13.0, Color::white(0.62));
+        ui.text(r, name, &name_style);
+        // the value starts after the name, at 70 or further for a long name
+        let vx = (ui.measure(name, &name_style).ceil() + 12.0).max(70.0);
+        ui.text(Rect::new(r.x + vx, r.y, r.w - vx, r.h), value, &TextStyle::new(13.0, WHITE).align(Align::Right).ellipsis());
         if i < facts.len() - 1 {
             ui.rect(Rect::new(x, r.bottom(), w, 1.0), &BoxStyle::solid(Color::white(0.12)));
         }
@@ -959,10 +968,10 @@ fn side_panel(ui: &mut Ui, st: &mut MediaState, [sparkle, chevron]: [&Icon; 2], 
     // ---- actions ------------------------------------------------------------------------------
     let main = Rect::new(x, y, w, 46.0);
     let label = match item.kind {
-        MediaKind::Shot => "View full size",
-        MediaKind::Export if st.project_of(item).is_none() && item.path.is_dir() => "Show frames",
-        MediaKind::Export if st.project_of(item).is_none() => "Play video",
-        _ => "Open in Studio",
+        MediaKind::Shot => t!("media.action.view"),
+        MediaKind::Export if st.project_of(item).is_none() && item.path.is_dir() => t!("media.action.frames"),
+        MediaKind::Export if st.project_of(item).is_none() => t!("media.action.play"),
+        _ => t!("media.open_in_studio"),
     };
     let id = Id::new("media.primary");
     let resp = ui.interact(id, main);
@@ -979,7 +988,7 @@ fn side_panel(ui: &mut Ui, st: &mut MediaState, [sparkle, chevron]: [&Icon; 2], 
         *act = Act::Primary;
     }
 
-    let share = share_button(side);
+    let share = share_button(ui, side);
     let round = |i: f32| Rect::new(x + w - 44.0 - i * 52.0, share.y, 44.0, 44.0);
     let outline = |ui: &mut Ui, id: Id, r: Rect| {
         let resp = ui.interact(id, r);
@@ -991,8 +1000,8 @@ fn side_panel(ui: &mut Ui, st: &mut MediaState, [sparkle, chevron]: [&Icon; 2], 
         st.share = !st.share;
     }
     ui.icon(&st.icons.up, Rect::new(share.x + 18.0, share.y, 14.0, share.h), 14.0, WHITE);
-    ui.text(Rect::new(share.x + 40.0, share.y, 44.0, share.h), "Share", &TextStyle::new(13.5, WHITE).weight(500));
-    ui.icon(chevron, Rect::new(share.x + 84.0, share.y, 12.0, share.h), 12.0, Color::white(0.85));
+    ui.text(Rect::new(share.x + 40.0, share.y, share.w - 65.0, share.h), t!("media.share"), &TextStyle::new(13.5, WHITE).weight(500));
+    ui.icon(chevron, Rect::new(share.right() - 25.0, share.y, 12.0, share.h), 12.0, Color::white(0.85));
     let fav = st.starred(item);
     if outline(ui, Id::new("media.star"), round(1.0)) {
         *act = Act::Star;
@@ -1010,24 +1019,26 @@ fn share_menu(ui: &mut Ui, st: &mut MediaState, side: Rect, sel: Option<&Item>, 
         st.share = false;
         return Act::None;
     };
-    let button = share_button(side);
+    let button = share_button(ui, side);
     let copy = match st.copied {
         Some((t, ok)) if now_ui - t < 1.6 => {
-            if ok { "Copied" } else { "Couldn't copy" }
+            if ok { t!("media.share.copied") } else { t!("media.share.copy_failed") }
         }
-        _ if item.kind == MediaKind::Shot => "Copy image",
-        _ if cfg!(windows) => "Copy file",
-        _ => "Copy file path",
+        _ if item.kind == MediaKind::Shot => t!("media.share.copy_image"),
+        _ if cfg!(windows) => t!("media.share.copy_file"),
+        _ => t!("media.share.copy_path"),
     };
     let mut entries: Vec<(&Icon, &str, Act)> = vec![(&st.icons.image, copy, Act::Copy)];
     if item.upload.is_some() {
-        entries.push((&st.icons.link, "Copy link", Act::CopyLink));
+        entries.push((&st.icons.link, t!("media.share.copy_link"), Act::CopyLink));
     }
-    entries.push((&st.icons.folder, "Show in folder", Act::Folder));
+    entries.push((&st.icons.folder, t!("media.share.show_in_folder"), Act::Folder));
     let h = entries.len() as f32 * 36.0 + 18.0;
     let below = button.bottom() + 16.0;
     let y = if below + h <= side.bottom() - 6.0 { below } else { button.y - 10.0 - h };
-    let card = Rect::new(button.x, y, 218.0, h);
+    let item_style = TextStyle::new(13.5, Color::hex(0x1d1d1f));
+    let widest = entries.iter().map(|(_, label, _)| ui.measure(label, &item_style).ceil()).fold(0.0, f32::max);
+    let card = Rect::new(button.x, y, (39.0 + widest + 24.0).max(218.0), h);
     ui.layer();
     let mut act = Act::None;
     ui.rect(card, &BoxStyle::solid(Color::WHITE).radius(12.0).shadow(10.0, 34.0, Color::rgba(0, 10, 25, 0.45)));
@@ -1040,7 +1051,7 @@ fn share_menu(ui: &mut Ui, st: &mut MediaState, side: Rect, sel: Option<&Item>, 
             ui.rect(r, &BoxStyle::solid(Color::black(0.06 * hv)).radius(8.0));
         }
         ui.icon(icon, Rect::new(r.x + 12.0, r.y, 15.0, r.h), 15.0, Color::hex(0x3a3a40));
-        ui.text(Rect::new(r.x + 39.0, r.y, r.w - 39.0, r.h), label, &TextStyle::new(13.5, Color::hex(0x1d1d1f)));
+        ui.text(Rect::new(r.x + 39.0, r.y, r.w - 39.0, r.h), label, &item_style);
         if resp.clicked {
             act = *a;
         }
@@ -1092,7 +1103,7 @@ fn draw_modals(ui: &mut Ui, st: &mut MediaState, sz: jello_ui::Vec2, vis: &[usiz
                 None => ui.rect(r, &BoxStyle::solid(Color::white(0.10)).radius(14.0)),
             }
             if full.is_none() && st.full_failed.as_ref() == Some(&item.path) {
-                ui.text(r, "This file can't be previewed here", &TextStyle::new(13.0, Color::white(0.75)).align(Align::Center));
+                ui.text(r, t!("media.viewer.no_preview"), &TextStyle::new(13.0, Color::white(0.75)).align(Align::Center));
             }
         });
         // caption under the image
@@ -1101,7 +1112,9 @@ fn draw_modals(ui: &mut Ui, st: &mut MediaState, sz: jello_ui::Vec2, vis: &[usiz
         if item.width > 0 {
             meta.push_str(&format!(" · {}×{}", item.width, item.height));
         }
-        meta.push_str(&format!(" · {} profile · {} of {}", item.profile_name, at + 1, shots.len()));
+        let profile = t!("media.viewer.profile", profile = item.profile_name);
+        let position = t!("media.viewer.position", index = fmt::int(at as i64 + 1), total = fmt::int(shots.len() as i64));
+        meta.push_str(&format!(" · {profile} · {position}"));
         ui.text(Rect::new(0.0, cy, sz.x, 20.0), &item.title, &TextStyle::new(15.0, WHITE).weight(500).align(Align::Center));
         ui.text(Rect::new(0.0, cy + 22.0, sz.x, 16.0), &meta, &TextStyle::new(12.0, Color::white(0.72)).align(Align::Center));
         // arrows and close
@@ -1143,28 +1156,29 @@ fn draw_modals(ui: &mut Ui, st: &mut MediaState, sz: jello_ui::Vec2, vis: &[usiz
     if st.confirm {
         ui.layer();
         ui.rect(full_rect, &BoxStyle::solid(Color::rgba(2, 10, 18, 0.55)));
-        let (cw, ch) = (420.0, if st.error.is_some() { 218.0 } else { 190.0 });
+        // the card grows when the text needs more than its two lines
+        let (body, body_style) = (t!("media.bin.text"), TextStyle::new(13.0, Color::white(0.75)).wrap().top().line(18.0));
+        let cw = 420.0;
+        let grow = (ui.text_height(body, &body_style, cw - 48.0).1 - 36.0).max(0.0);
+        let ch = if st.error.is_some() { 218.0 } else { 190.0 } + grow;
         let card = Rect::new((sz.x - cw) / 2.0, (sz.y - ch) / 2.0, cw, ch);
         let xf = ui.rise_since(st.confirm_t0, 12.0, 0.0, 0.4, Ease::SPRING);
         ui.with_xf(xf, |ui| {
             ui.rect(card, &style::glass(26.0).shadow(24.0, 70.0, Color::rgba(0, 10, 25, 0.45)));
             let i = card.inset(24.0);
-            ui.text(Rect::new(i.x, i.y, i.w, 28.0), "Move to the Bin?", &TextStyle::new(20.0, WHITE).weight(600));
+            ui.text(Rect::new(i.x, i.y, i.w, 28.0), t!("media.bin.title"), &TextStyle::new(20.0, WHITE).weight(600));
             ui.text(Rect::new(i.x, i.y + 36.0, i.w, 20.0), &item.title, &TextStyle::new(13.0, Color::white(0.85)).weight(500).ellipsis());
-            ui.text(
-                Rect::new(i.x, i.y + 60.0, i.w, 44.0),
-                "The file moves to the Jello Bin folder. It isn't deleted, and you can move it back from there.",
-                &TextStyle::new(13.0, Color::white(0.75)).wrap().top().line(18.0),
-            );
+            ui.text(Rect::new(i.x, i.y + 60.0, i.w, 44.0 + grow), body, &body_style);
             let by = card.bottom() - 24.0 - 38.0;
             if let Some(e) = &st.error {
                 ui.text(Rect::new(i.x, by - 30.0, i.w, 16.0), e, &TextStyle::new(12.0, Color::hex(0xffb3ad)).ellipsis());
             }
-            let (cw, mw) = (widgets::button_width(ui, "Cancel", 22.0), widgets::button_width(ui, "Move to Bin", 22.0));
-            if widgets::button(ui, Id::new("binok"), Rect::new(card.right() - 24.0 - mw, by, mw, 38.0), "Move to Bin", ButtonKind::Danger).clicked {
+            let (cancel_label, bin_label) = (t!("common.cancel"), t!("media.bin.confirm"));
+            let (cw, mw) = (widgets::button_width(ui, cancel_label, 22.0), widgets::button_width(ui, bin_label, 22.0));
+            if widgets::button(ui, Id::new("binok"), Rect::new(card.right() - 24.0 - mw, by, mw, 38.0), bin_label, ButtonKind::Danger).clicked {
                 act = Act::BinConfirmed;
             }
-            if widgets::button(ui, Id::new("bincancel"), Rect::new(card.right() - 24.0 - mw - 10.0 - cw, by, cw, 38.0), "Cancel", ButtonKind::Glass).clicked {
+            if widgets::button(ui, Id::new("bincancel"), Rect::new(card.right() - 24.0 - mw - 10.0 - cw, by, cw, 38.0), cancel_label, ButtonKind::Glass).clicked {
                 act = Act::BinCancel;
             }
         });
@@ -1225,7 +1239,7 @@ fn run_action(a: Act, ui: &mut Ui, l: &mut Launcher, sel: Option<&Item>, vis: &[
             if let Some(u) = sel.and_then(|i| i.upload.as_ref()) {
                 ui.copy_to_clipboard(u.url.clone());
                 l.media.share = false;
-                l.show_toast("Link copied");
+                l.show_toast(t!("media.link_copied"));
             }
         }
         Act::Folder => {
@@ -1269,7 +1283,7 @@ fn run_action(a: Act, ui: &mut Ui, l: &mut Launcher, sel: Option<&Item>, vis: &[
                 Some(s) => ScreenshotIndex::delete(&l.paths, s).map(|_| ()).map_err(|e| e.to_string()),
                 None if l.media.mock => Ok(()),
                 None if studio_file(&item.path) => ScreenshotIndex::bin_file(&l.paths, &item.path).map(|_| ()).map_err(|e| e.to_string()),
-                None => Err("that is not one of Studio's files".into()),
+                None => Err(t!("media.bin.not_studio").to_string()),
             };
             let st = &mut l.media;
             match done {
@@ -1283,7 +1297,7 @@ fn run_action(a: Act, ui: &mut Ui, l: &mut Launcher, sel: Option<&Item>, vis: &[
                     st.sel = next.filter(|u| u != &item.uid);
                     st.dirty = true;
                 }
-                Err(e) => st.error = Some(format!("Couldn't move it: {e}")),
+                Err(e) => st.error = Some(t!("media.bin.error", error = e)),
             }
         }
     }

@@ -21,6 +21,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use crate::selfbuild::{self, Install, Kind};
+use jello_core::t;
 
 /// Set by the helper for the new launcher: where to report a good start.
 pub const TRIAL_ENV: &str = "JELLO_UPDATE_TRIAL";
@@ -83,21 +84,32 @@ fn make_runnable(p: &Path) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).map_err(|e| format!("Jello could not make the update runnable ({e})."))?;
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).map_err(|e| t!("selfupdate.error.runnable", error = e.to_string()))?;
     }
     let _ = p;
     Ok(())
 }
 
 /// Run a tool (`ditto`, `tar`, `codesign`); its first error line on failure.
-fn run(c: &mut Command, what: &str) -> Result<(), String> {
+/// What a helper program run by [`run`] does, for its message.
+#[derive(Clone, Copy)]
+enum Step {
+    CheckSignature,
+    Unpack,
+}
+
+fn run(c: &mut Command, what: Step) -> Result<(), String> {
     no_window(c);
-    let out = c.output().map_err(|e| format!("Jello could not {what} ({e})."))?;
+    let failed = |error: String| match what {
+        Step::CheckSignature => t!("selfupdate.error.signature_check", error = error),
+        Step::Unpack => t!("selfupdate.error.unpack", error = error),
+    };
+    let out = c.output().map_err(|e| failed(e.to_string()))?;
     if out.status.success() {
         return Ok(());
     }
     let err = String::from_utf8_lossy(&out.stderr);
-    Err(format!("Jello could not {what} ({}).", err.lines().next().unwrap_or("no reason given").trim()))
+    Err(failed(err.lines().next().unwrap_or(t!("selfupdate.error.no_reason")).trim().to_string()))
 }
 
 /// The first path under `dir`, at most `depth` folders down, that `want` likes. Never looks inside a bundle.
@@ -116,16 +128,16 @@ fn find(dir: &Path, depth: u32, want: &dyn Fn(&Path) -> bool) -> Option<PathBuf>
 /// A Mac update's `Jello.app`: Jello's bundle id, its program, and (on a Mac) a good signature. Files Jello downloads
 /// itself get no download mark, so Gatekeeper never looks at an update: this is the check.
 fn check_app(app: &Path) -> Result<(), String> {
-    let plist = std::fs::read_to_string(app.join("Contents").join("Info.plist")).map_err(|_| "The update's Jello.app has no Info.plist.".to_string())?;
+    let plist = std::fs::read_to_string(app.join("Contents").join("Info.plist")).map_err(|_| t!("selfupdate.error.no_plist").to_string())?;
     if selfbuild::plist_bundle_id(&plist).as_deref() != Some(selfbuild::BUNDLE_ID) {
-        return Err("The update is not Jello (its bundle id is different), so Jello left it alone.".into());
+        return Err(t!("selfupdate.error.bundle_id").into());
     }
     if !program(app).is_file() {
-        return Err("The update's Jello.app has no program in it.".into());
+        return Err(t!("selfupdate.error.no_program").into());
     }
     if cfg!(target_os = "macos") {
-        run(Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(app), "check the update's signature")
-            .map_err(|e| format!("The new launcher's signature didn't check out, so Jello left it alone. {e}"))?;
+        run(Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(app), Step::CheckSignature)
+            .map_err(|e| t!("selfupdate.error.signature", error = e))?;
     }
     Ok(())
 }
@@ -141,7 +153,7 @@ pub fn prepare(file: &Path) -> Result<PathBuf, String> {
 }
 
 pub(crate) fn prepare_for(install: &Install, file: &Path) -> Result<PathBuf, String> {
-    let kind = install.kind().ok_or_else(|| "Updates for this copy come from Flathub.".to_string())?;
+    let kind = install.kind().ok_or_else(|| t!("selfbuild.blocked.flatpak").to_string())?;
     if matches!(kind, Kind::Exe | Kind::AppImage) {
         make_runnable(file)?;
         return Ok(file.to_path_buf());
@@ -155,22 +167,22 @@ pub(crate) fn prepare_for(install: &Install, file: &Path) -> Result<PathBuf, Str
         }
     }
     let _ = remove_any(&dir);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Jello could not unpack the update ({e})."))?;
+    std::fs::create_dir_all(&dir).map_err(|e| t!("selfupdate.error.unpack", error = e.to_string()))?;
     let found = if kind == Kind::Tar {
-        run(Command::new("tar").arg("-xzf").arg(file).arg("-C").arg(&dir), "unpack the update")?;
+        run(Command::new("tar").arg("-xzf").arg(file).arg("-C").arg(&dir), Step::Unpack)?;
         let p = find(&dir, 2, &|p| p.is_file() && p.file_name().is_some_and(|n| n == selfbuild::UNIX_EXE))
-            .ok_or_else(|| "The update has no jello-launcher program in it.".to_string())?;
+            .ok_or_else(|| t!("selfupdate.error.no_unix_program").to_string())?;
         make_runnable(&p)?;
         p
     } else {
-        run(Command::new("ditto").arg("-x").arg("-k").arg(file).arg(&dir), "unpack the update")?;
-        let app = find(&dir, 1, &|p| p.is_dir() && p.extension().is_some_and(|e| e == "app")).ok_or_else(|| "The update has no Jello.app in it.".to_string())?;
+        run(Command::new("ditto").arg("-x").arg("-k").arg(file).arg(&dir), Step::Unpack)?;
+        let app = find(&dir, 1, &|p| p.is_dir() && p.extension().is_some_and(|e| e == "app")).ok_or_else(|| t!("selfupdate.error.no_app").to_string())?;
         check_app(&app)?;
         // a development build outside a bundle swaps only its program
         if matches!(install, Install::MacBinary(_)) { program(&app) } else { app }
     };
     let rel = found.strip_prefix(&dir).unwrap_or(&found).to_string_lossy().into_owned();
-    std::fs::write(&stamp, rel).map_err(|e| format!("Jello could not unpack the update ({e})."))?;
+    std::fs::write(&stamp, rel).map_err(|e| t!("selfupdate.error.unpack", error = e.to_string()))?;
     Ok(found)
 }
 

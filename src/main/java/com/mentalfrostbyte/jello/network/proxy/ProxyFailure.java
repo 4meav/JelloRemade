@@ -51,6 +51,30 @@ public enum ProxyFailure {
         return JelloText.t(this.key, this.english, type == null ? "" : type.label());
     }
 
+    /**
+     * The server list's line when a ping failed here (I3): "Proxy: " and the reason in a few words, so the card says it
+     * was the proxy and not the server.
+     */
+    public String pingLabel(ProxyType type) {
+        String english = switch (this) {
+            case PROXY_REFUSED, PROXY_UNREACHABLE, PROXY_UNKNOWN_HOST -> "can't reach it";
+            case TIMEOUT -> "no answer";
+            case CLOSED -> "hung up";
+            case AUTH_REQUIRED -> "needs a username and password";
+            case AUTH_FAILED -> "wrong username or password";
+            case NO_PASSWORD -> "password isn't on this PC";
+            case TARGET_UNREACHABLE -> "can't reach the server";
+            case TARGET_REFUSED -> "the server refused it";
+            case NOT_ALLOWED -> "doesn't allow this server";
+            case ADDRESS_UNSUPPORTED -> "can't use this address";
+            case PROTOCOL -> "not a {0} proxy";
+            case GENERAL -> "failed";
+            case MISSING -> "deleted";
+        };
+        return JelloText.t("proxy.ping.label", "Proxy: {0}",
+                JelloText.t(this.key + ".ping", english, type == null ? "" : type.label()));
+    }
+
     /** True when trying again can't help until the player changes something (a login, the proxy's type). */
     public boolean needsAFix() {
         return switch (this) {

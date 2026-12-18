@@ -6,6 +6,7 @@ use crate::backend::{self, SignEv, SignInHandle, SignInJob};
 use crate::launcher::{Launcher, Screen};
 use crate::shell::{self, Wall};
 use jello_auth::{Account, AuthError};
+use jello_core::t;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::{Align, Color, Ease, Id, Rect, TextStyle, Ui, Xf, vec2};
 use std::time::{Duration, Instant};
@@ -166,11 +167,11 @@ fn mm_ss(s: u64) -> String {
 fn wrap_lines(ui: &mut Ui, text: &str, st: &TextStyle, max_w: f32) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let mut cur = String::new();
-    for word in text.split_whitespace() {
-        let next = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
+    for (space, word) in break_units(text) {
+        let next = if cur.is_empty() { word.clone() } else if space { format!("{cur} {word}") } else { format!("{cur}{word}") };
         if !cur.is_empty() && ui.measure(&next, st) > max_w {
             lines.push(std::mem::take(&mut cur));
-            cur = word.to_string();
+            cur = word;
         } else {
             cur = next;
         }
@@ -179,6 +180,43 @@ fn wrap_lines(ui: &mut Ui, text: &str, st: &TextStyle, max_w: f32) -> Vec<String
         lines.push(cur);
     }
     lines
+}
+
+/// The pieces a line may break between, each with "a space came before it": words, and in Chinese and Japanese
+/// single characters (closing punctuation stays with the character before it, opening brackets with the one after).
+fn break_units(text: &str) -> Vec<(bool, String)> {
+    fn cjk(c: char) -> bool {
+        matches!(c, '\u{3000}'..='\u{30FF}' | '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}')
+    }
+    fn closing(c: char) -> bool {
+        "、。，．：；？！）」』】〉》ー…,.:;!?)".contains(c)
+    }
+    fn opening(c: char) -> bool {
+        "（「『【〈《(".contains(c)
+    }
+    let mut out = Vec::new();
+    let (mut cur, mut space, mut hold) = (String::new(), false, false);
+    for c in text.chars() {
+        if c.is_whitespace() {
+            if !cur.is_empty() {
+                out.push((space, std::mem::take(&mut cur)));
+            }
+            space = true;
+            hold = false;
+            continue;
+        }
+        let starts_unit = !cur.is_empty() && !hold && !closing(c) && (cjk(c) || cur.chars().last().is_some_and(cjk));
+        if starts_unit {
+            out.push((space, std::mem::take(&mut cur)));
+            space = false;
+        }
+        cur.push(c);
+        hold = opening(c);
+    }
+    if !cur.is_empty() {
+        out.push((space, cur));
+    }
+    out
 }
 
 /// The tall blue button of the mock (17 px label, 50 px high).
@@ -243,23 +281,23 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let logo_w = 210.0;
     let logo_h = (logo_w * logo.h / logo.w).round();
     let title = match &stage {
-        Stage::Failed(_) => "Couldn't sign in",
-        Stage::Success(_) => "You're signed in",
-        _ => "Welcome to Jello",
+        Stage::Failed(_) => t!("signin.title.failed"),
+        Stage::Success(_) => t!("signin.title.success"),
+        _ => t!("signin.title.welcome"),
     };
     let body_style = TextStyle::new(15.0, Color::white(0.86)).line(21.0).align(Align::Center);
     let err_style = TextStyle::new(14.0, Color::white(0.96)).wrap().top().line(20.0);
     let body: String = match &stage {
-        Stage::Success(name) => format!("Playing as {name}."),
+        Stage::Success(name) => t!("signin.playing_as", player = name),
         Stage::Failed(m) => m.clone(),
-        _ => "Sign in with the Microsoft account that owns Minecraft. You only do this once.".into(),
+        _ => t!("signin.body").to_string(),
     };
     let body_lines = wrap_lines(ui, &body, &body_style, inner);
     let body_h = match &stage {
         Stage::Failed(_) => ui.text_height(&body, &err_style, inner - 32.0).1.max(20.0) + 28.0,
         _ => body_lines.len() as f32 * 21.0,
     };
-    let foot = "Sign-in happens on Microsoft's own page in your browser. Jello never sees your password.";
+    let foot = t!("signin.foot");
     let foot_style = TextStyle::new(12.0, Color::white(0.72)).line(17.0).align(Align::Center);
     let foot_lines = wrap_lines(ui, foot, &foot_style, inner);
     let foot_h = foot_lines.len() as f32 * 17.0;
@@ -290,7 +328,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let (x, mut y) = (card.x + 36.0, card.y + 36.0);
         ui.image_fit(logo, Rect::new(card.x + (cw - logo_w) * 0.5, y, logo_w, logo_h));
         y += logo_h + 4.0 + 14.0;
-        ui.text(Rect::new(x, y, inner, 32.0), title, &TextStyle::new(26.0, WHITE).weight(600).align(Align::Center));
+        // centred, so the title may use the card's padding too when a language needs it
+        ui.text(Rect::new(card.x + 20.0, y, cw - 40.0, 32.0), title, &TextStyle::new(26.0, WHITE).weight(600).align(Align::Center));
         y += 32.0 + 14.0;
         if matches!(stage, Stage::Failed(_)) {
             let r = Rect::new(x, y, inner, body_h);
@@ -303,11 +342,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         }
         y += body_h + 14.0 + 10.0;
         let (l1, enabled) = match &stage {
-            Stage::Welcome => ("Sign in with Microsoft", true),
-            Stage::Starting => ("Contacting Microsoft…", false),
-            Stage::Code(_) => ("Open the Microsoft page", true),
-            Stage::Failed(_) => ("Try again", true),
-            Stage::Success(_) => ("Continue", true),
+            Stage::Welcome => (t!("signin.button.microsoft"), true),
+            Stage::Starting => (t!("signin.button.contacting"), false),
+            Stage::Code(_) => (t!("signin.button.open_page"), true),
+            Stage::Failed(_) => (t!("common.try_again"), true),
+            Stage::Success(_) => (t!("signin.button.continue"), true),
         };
         if big_button(ui, Id::new("si.primary"), Rect::new(x, y, inner, 50.0), l1, enabled) {
             act = Act::Primary;
@@ -315,7 +354,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         y += 50.0;
         if two_buttons {
             y += 14.0;
-            let l2 = if matches!(stage, Stage::Welcome) { "Use a code instead" } else { "Cancel" };
+            let l2 = if matches!(stage, Stage::Welcome) { t!("signin.button.use_code") } else { t!("common.cancel") };
             if soft_button(ui, Id::new("si.secondary"), Rect::new(x, y, inner, 44.0), l2) {
                 act = Act::Secondary;
             }
@@ -332,11 +371,12 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     // Not now: back to where the user came from
     if !matches!(stage, Stage::Success(_)) {
         let ts = TextStyle::new(14.0, Color::white(0.85)).align(Align::Center);
-        let tw = ui.measure("Not now", &ts) + 24.0;
+        let not_now = t!("common.not_now");
+        let tw = ui.measure(not_now, &ts) + 24.0;
         let r = Rect::new((card.x + (cw - tw) * 0.5).round(), card.bottom() + 12.0, tw, 28.0);
         let resp = ui.interact(Id::new("si.notnow"), r);
         let h = ui.hover_t(Id::new("si.notnow"), resp.hovered);
-        ui.text(r, "Not now", &TextStyle::new(14.0, Color::white(0.7 + 0.25 * h)).align(Align::Center));
+        ui.text(r, not_now, &TextStyle::new(14.0, Color::white(0.7 + 0.25 * h)).align(Align::Center));
         if resp.clicked {
             act = Act::NotNow;
         }
@@ -350,7 +390,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let ix = rx + pad;
         let iw = rw - pad * 2.0;
         let host = host_of(&code.uri);
-        let line1 = "On any phone or computer, open";
+        // one sentence drawn in three pieces: before the link, the link (the host), after it
+        let line1 = t!("signin.code.before_link");
         let ts15 = TextStyle::new(15.0, Color::white(0.9)).line(21.0);
         let link_style = TextStyle::new(15.0, WHITE).weight(600).line(21.0);
         let link_w = ui.measure(&host, &link_style);
@@ -361,7 +402,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         ui.with_xf(xf, |ui| {
             ui.rect(a, &style::glass(24.0));
             let mut y = a.y + 26.0;
-            ui.text(Rect::new(ix, y, iw, 15.0), "WITH A CODE", &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
+            ui.text(Rect::new(ix, y, iw, 15.0), t!("signin.code.title"), &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
             y += 15.0 + 12.0;
             ui.text(Rect::new(ix, y, iw, 21.0), line1, &ts15);
             let lr = Rect::new(ix, y + 21.0, link_w, 21.0);
@@ -369,7 +410,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             let h = ui.hover_t(Id::new("si.link"), resp.hovered);
             ui.text(lr, &host, &TextStyle::new(15.0, Color::white(0.85 + 0.15 * h)).weight(600).line(21.0));
             ui.rect(Rect::new(lr.x, lr.y + 18.0, link_w, 1.0), &BoxStyle::solid(Color::white(0.55 + 0.35 * h)));
-            ui.text(Rect::new(lr.right(), lr.y, iw - link_w, 21.0), " and type:", &ts15);
+            ui.text(Rect::new(lr.right(), lr.y, iw - link_w, 21.0), t!("signin.code.after_link"), &ts15);
             if resp.clicked {
                 act = Act::OpenLink;
             }
@@ -381,28 +422,28 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             ui.rect(cr, &BoxStyle::solid(Color::rgba(0, 0, 0, 0.22 + 0.06 * h)).radius(16.0));
             ui.text(Rect::new(cr.x + 18.0, cr.y, iw - 100.0, cr.h), &code.user_code, &TextStyle::new(30.0, WHITE).weight(500).spacing(6.0));
             let recent = code.copied_at.is_some_and(|t| ui.time() - t < 1.6);
-            ui.text(Rect::new(cr.right() - 18.0 - 70.0, cr.y, 70.0, cr.h), if recent { "Copied" } else { "Copy" }, &TextStyle::new(13.0, WHITE).weight(500).align(Align::Right));
+            ui.text(Rect::new(cr.right() - 18.0 - 70.0, cr.y, 70.0, cr.h), if recent { t!("signin.code.copied") } else { t!("signin.code.copy") }, &TextStyle::new(13.0, WHITE).weight(500).align(Align::Right));
             if resp.clicked {
                 copied = true;
             }
             y += 62.0 + 12.0;
             spinner(ui, ix + 7.0, y + 9.5);
-            ui.text(Rect::new(ix + 24.0, y, iw - 24.0, 19.0), "Waiting for you to finish signing in…", &TextStyle::new(13.0, Color::white(0.8)));
+            ui.text(Rect::new(ix + 24.0, y, iw - 24.0, 19.0), t!("signin.code.waiting"), &TextStyle::new(13.0, Color::white(0.8)).ellipsis());
             y += 19.0 + 8.0;
-            ui.text(Rect::new(ix, y, iw, 16.0), &format!("The code works for another {}", mm_ss(code.left())), &TextStyle::new(12.0, Color::white(0.62)));
+            ui.text(Rect::new(ix, y, iw, 16.0), &t!("signin.code.expires", time = mm_ss(code.left())), &TextStyle::new(12.0, Color::white(0.62)).ellipsis());
         });
         if copied {
             act = Act::Copy;
         }
 
         // after you sign in
-        let steps = [("Sign in on the Microsoft page", 1u8), ("Checking that you own Minecraft", 2), ("Downloading Jello for the first time", 2)];
+        let steps = [(t!("signin.steps.sign_in"), 1u8), (t!("signin.steps.ownership"), 2), (t!("signin.steps.download"), 2)];
         let b = Rect::new(rx, a.bottom() + 34.0, rw, 20.0 + 15.0 + 12.0 + 3.0 * 22.0 + 2.0 * 12.0 + 20.0);
         let xf = Xf { origin: b.center(), scale: 0.93 + 0.07 * t_b, offset: vec2(0.0, 0.0), alpha: t_b.clamp(0.0, 1.0) };
         let check = &l.icons.check;
         ui.with_xf(xf, |ui| {
             ui.rect(b, &style::glass(24.0));
-            ui.text(Rect::new(ix, b.y + 20.0, iw, 15.0), "AFTER YOU SIGN IN", &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
+            ui.text(Rect::new(ix, b.y + 20.0, iw, 15.0), t!("signin.steps.title"), &TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5));
             for (i, (label, st)) in steps.iter().enumerate() {
                 let y = b.y + 20.0 + 15.0 + 12.0 + i as f32 * 34.0;
                 let badge = Rect::new(ix, y, 22.0, 22.0);
@@ -469,4 +510,20 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     }
     shell::window_chrome(ui, Rect::new(sz.x - 138.0, 10.0, 0.0, 40.0));
     go
+}
+
+#[cfg(test)]
+mod tests {
+    use super::break_units;
+
+    fn units(s: &str) -> Vec<(bool, &str)> {
+        break_units(s).leak().iter().map(|(sp, w)| (*sp, w.as_str())).collect()
+    }
+
+    #[test]
+    fn breaks_at_spaces_and_between_cjk_characters() {
+        assert_eq!(units("Sign in once"), [(false, "Sign"), (true, "in"), (true, "once")]);
+        assert_eq!(units("Jello が開く。"), [(false, "Jello"), (true, "が"), (false, "開"), (false, "く。")]);
+        assert_eq!(units("「Jello」を"), [(false, "「Jello」"), (false, "を")]);
+    }
 }

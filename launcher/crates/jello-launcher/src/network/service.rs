@@ -8,7 +8,7 @@ use super::types::*;
 use super::ws::Ws;
 use super::{Choice, Conflict, KindRow, Link, NetState, UiEv};
 use jello_auth::{Account, SecretStore};
-use jello_core::Paths;
+use jello_core::{Paths, t};
 use jello_ui::Waker;
 use reqwest::Method;
 use ring::rand::{SecureRandom, SystemRandom};
@@ -123,7 +123,7 @@ fn segment(s: &str) -> Result<&str, ApiError> {
     if !s.is_empty() && s.len() <= 80 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
         Ok(s)
     } else {
-        Err(ApiError::Server { status: 400, code: "bad_request".into(), message: "That did not look right. Refresh and try again.".into() })
+        Err(ApiError::Server { status: 400, code: "bad_request".into(), message: t!("network.bad_request").into() })
     }
 }
 
@@ -229,7 +229,7 @@ impl Service {
         if let Some(uuid) = self.uuid() {
             self.state.cfg.name = self.state.name.clone();
             if let Err(e) = self.file.set_account_on(&uuid, &self.state.cfg, self.server.as_deref()) {
-                self.toast(format!("Could not save your Jello Orbit choices: {e}"));
+                self.toast(t!("network.save_failed", error = e.to_string()));
             }
         }
     }
@@ -264,7 +264,7 @@ impl Service {
             e if e.code() == "sync_off" => {
                 self.state.cfg.sync.enabled = false;
                 self.save_cfg();
-                self.toast("Cloud sync was turned off for your account.");
+                self.toast(t!("network.sync.turned_off"));
             }
             e => self.toast(e.message()),
         }
@@ -387,7 +387,7 @@ impl Service {
                         self.emit(UiEv::Launch(p.clone()));
                     } else if !self.playing {
                         self.state.launching = true;
-                        self.toast("Your party is starting. Press Launch to join them.");
+                        self.toast(t!("network.party.starting"));
                     }
                 }
             }
@@ -495,7 +495,7 @@ impl Service {
 
     async fn push(&mut self, api: &Api, kind: Kind, if_match: u64) -> Result<(), ApiError> {
         let files = sync::collect(&self.paths, kind);
-        let blob = sync::bundle(&files).map_err(|_| ApiError::Server { status: 0, code: "local".into(), message: "Could not read this PC's files.".into() })?;
+        let blob = sync::bundle(&files).map_err(|_| ApiError::Server { status: 0, code: "local".into(), message: t!("network.sync.read_failed").into() })?;
         let hash = sync::sha256_hex(&blob);
         let path = format!("/sync/{}", kind.wire());
         let up: SyncUpload = api.put_versioned(&path, json!({ "size": blob.len(), "sha256": hash }), if_match).await?;
@@ -509,7 +509,7 @@ impl Service {
     async fn fetch_copy(&self, api: &Api, kind: Kind) -> Result<(SyncItem, Files, Vec<u8>), ApiError> {
         let d: SyncDownload = api.get(&format!("/sync/{}", kind.wire())).await?;
         let blob = api.download(&d.download).await?;
-        let damaged = || ApiError::Server { status: 0, code: "damaged".into(), message: format!("The cloud copy of {} is damaged.", kind.title()) };
+        let damaged = || ApiError::Server { status: 0, code: "damaged".into(), message: t!("network.sync.damaged", kind = kind.title()) };
         if sync::sha256_hex(&blob) != d.item.sha256.to_ascii_lowercase() {
             return Err(damaged());
         }
@@ -524,7 +524,7 @@ impl Service {
         }
         let backup = self.paths.trash_dir().join("sync").join(now_ms().to_string());
         sync::apply(&self.paths, kind, files, &backup)
-            .map_err(|e| ApiError::Server { status: 0, code: "local".into(), message: format!("Could not update {} on this PC: {e}", kind.title()) })?;
+            .map_err(|e| ApiError::Server { status: 0, code: "local".into(), message: t!("network.sync.write_failed", kind = kind.title(), error = e.to_string()) })?;
         if kind == Kind::Profiles {
             self.emit(UiEv::ProfilesChanged);
         }
@@ -589,7 +589,7 @@ impl Service {
                 here_device: device(&self.paths).name,
                 here_changes: sync::changes(kind, &base, local),
                 here_at: None,
-                cloud_device: item.device_name.unwrap_or_else(|| "Another PC".into()),
+                cloud_device: item.device_name.unwrap_or_else(|| t!("network.sync.another_pc").into()),
                 cloud_changes: sync::changes(kind, &base, &remote),
                 cloud_at: Some(item.updated_at),
                 rows,
@@ -642,7 +642,7 @@ impl Service {
     async fn resolve(&mut self, kind: Kind, choice: Choice) {
         let Some(api) = self.joined_api() else { return };
         if self.playing {
-            return self.toast("Close the game first, then choose.");
+            return self.toast(t!("network.sync.close_game"));
         }
         self.state.sync.busy = true;
         self.publish();
@@ -728,9 +728,9 @@ impl Service {
     async fn join(&mut self) {
         let Some(api) = self.api.clone() else {
             self.state.error = Some(match (&self.server, &self.state.error) {
-                (None, _) => "Add an Orbit server first, in Settings → Orbit.".into(),
+                (None, _) => t!("network.join.no_server").into(),
                 (Some(_), Some(e)) => e.clone(),
-                _ => "Sign in with a Microsoft account first.".into(),
+                _ => t!("network.join.sign_in").into(),
             });
             return;
         };
@@ -747,7 +747,7 @@ impl Service {
                 let _ = api.send(Method::PATCH, "/me/privacy", Some(json!(privacy))).await;
                 self.connect_at = Some(Instant::now());
             }
-            Err(ApiError::Offline) => self.state.error = Some("Jello Orbit did not answer. Nothing changed; try again later.".into()),
+            Err(ApiError::Offline) => self.state.error = Some(t!("network.join.offline").into()),
             Err(e) => self.state.error = Some(e.message()),
         }
         self.state.joining = false;
@@ -758,7 +758,7 @@ impl Service {
         if delete {
             // only say the data is gone once the server says so
             if let Err(e) = api.send(Method::DELETE, "/me", None).await {
-                return self.toast(format!("Your data was not deleted: {}", e.message()));
+                return self.toast(t!("network.leave.delete_failed", error = e.message()));
             }
             let _ = std::fs::remove_file(self.marks_file());
             self.state.cfg.sync.enabled = false;
@@ -767,7 +767,7 @@ impl Service {
             api.logout().await;
         }
         self.signed_out();
-        self.toast(if delete { "You left Jello Orbit and your data is being deleted." } else { "You left Jello Orbit. Your data stays until you delete it." });
+        self.toast(if delete { t!("network.leave.deleted") } else { t!("network.leave.kept") });
     }
 
     async fn call(&mut self, method: Method, path: Result<String, ApiError>, body: Option<serde_json::Value>) -> bool {
@@ -848,8 +848,8 @@ impl Service {
                 let name = name.trim().to_string();
                 if let Some(api) = self.joined_api() {
                     match api.send(Method::POST, "/friends/requests", Some(json!({ "name": name }))).await {
-                        Ok(()) => self.toast(format!("Friend request sent to {name}.")),
-                        Err(e) if e.code() == "not_found" => self.toast(format!("{name} is not on Jello Orbit.")),
+                        Ok(()) => self.toast(t!("network.friend.sent", player = name)),
+                        Err(e) if e.code() == "not_found" => self.toast(t!("network.friend.not_found", player = name)),
                         Err(e) => self.failed(e),
                     }
                     self.fetch_friends().await;
@@ -869,13 +869,13 @@ impl Service {
             }
             Cmd::Block(uuid) => {
                 if self.call(Method::POST, segment(&uuid).map(|i| format!("/blocks/{i}")), None).await {
-                    self.toast("Blocked. They can't see you, invite you or message you.");
+                    self.toast(t!("network.friend.blocked"));
                 }
                 self.fetch_friends().await;
             }
             Cmd::Report { uuid, reason } => {
                 if self.call(Method::POST, Ok("/reports".into()), Some(json!({ "uuid": uuid, "reason": reason }))).await {
-                    self.toast("Report sent. They are not told who sent it.");
+                    self.toast(t!("network.friend.reported"));
                 }
             }
             Cmd::Profile(uuid) => {
@@ -892,7 +892,7 @@ impl Service {
                 } else {
                     let path = self.party_path("/invites");
                     if self.call(Method::POST, path, Some(json!({ "uuid": uuid }))).await {
-                        self.toast("Invite sent.");
+                        self.toast(t!("network.party.invite_sent"));
                     }
                     self.fetch_party().await;
                 }
@@ -937,7 +937,7 @@ impl Service {
             }
             Cmd::SyncNow => {
                 if self.playing {
-                    self.toast("Cloud sync waits until the game is closed.");
+                    self.toast(t!("network.sync.wait_game"));
                 } else {
                     self.sync_all(None).await;
                 }
@@ -967,7 +967,7 @@ impl Service {
                     if let Some(data) = self.check(r) {
                         match std::fs::write(&to, data) {
                             Ok(()) => self.emit(UiEv::Exported(to)),
-                            Err(e) => self.toast(format!("Could not save the download: {e}")),
+                            Err(e) => self.toast(t!("network.export.failed", error = e.to_string())),
                         }
                     }
                 }
@@ -980,7 +980,7 @@ impl Service {
                     let _ = std::fs::remove_file(self.marks_file());
                     self.state.sync.conflict = None;
                     self.fetch_sync().await;
-                    self.toast("Your cloud data is deleted and sync is off.");
+                    self.toast(t!("network.sync.deleted"));
                 }
             }
         }
@@ -999,16 +999,16 @@ async fn status(url: &str) -> super::Checked {
         .redirect(reqwest::redirect::Policy::none())
         .build()
     else {
-        return Checked::Nothing("This PC could not make the request.".into());
+        return Checked::Nothing(t!("network.check.no_client").into());
     };
     let start = std::time::Instant::now();
     let r = match http.get(format!("{}/v1/status", super::config::origin(url))).send().await {
         Ok(r) => r,
-        Err(e) if e.is_timeout() => return Checked::Nothing(format!("{host} didn’t answer within 5 seconds. Check the address, and that the server is running and reachable from this PC.")),
+        Err(e) if e.is_timeout() => return Checked::Nothing(t!("network.check.timeout", host = host)),
         Err(e) if format!("{e:?}").to_ascii_lowercase().contains("certificate") => {
-            return Checked::Nothing(format!("{host} answered, but this PC doesn’t trust its certificate."));
+            return Checked::Nothing(t!("network.check.certificate", host = host));
         }
-        Err(_) => return Checked::Nothing(format!("Nothing answered at {host}. Check the address, and that the server is running and reachable from this PC.")),
+        Err(_) => return Checked::Nothing(t!("network.check.nothing", host = host)),
     };
     let ms = start.elapsed().as_millis().min(u32::MAX as u128) as u32;
     let Ok(v) = r.json::<serde_json::Value>().await else { return Checked::NotOrbit };

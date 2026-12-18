@@ -3,7 +3,7 @@
 use crate::launcher::{self, Launcher, Screen};
 use crate::timefmt;
 use crate::shell::{self, Wall};
-use jello_core::{Level, LevelCounts, RunLine, RunRecord};
+use jello_core::{Level, LevelCounts, RunLine, RunRecord, t};
 use jello_ui::style;
 use jello_ui::widgets::{self, ButtonKind, Tab, TabsLook};
 use jello_ui::{Align, BoxStyle, Color, Ease, Id, Rect, TextStyle, Ui, vec2};
@@ -94,26 +94,35 @@ fn ensure_loaded(l: &mut Launcher) {
 }
 
 fn footer(rec: Option<&RunRecord>, live: bool, n: usize, follow: bool, now_ms: i64) -> String {
-    let Some(r) = rec else { return "No runs yet".into() };
+    let Some(r) = rec else { return t!("logs.footer.no_runs").into() };
+    // independent facts, joined with " · "
+    let lines = t!("logs.footer.lines", count = n);
     if live {
-        let t = timefmt::duration(now_ms - r.started_ms);
-        return format!("{n} lines · running for {t}{}", if follow { " · following new lines" } else { "" });
+        let time = timefmt::duration(now_ms - r.started_ms);
+        let mut s = format!("{lines} · {}", t!("logs.footer.running", time = time));
+        if follow {
+            s.push_str(" · ");
+            s.push_str(t!("logs.footer.following"));
+        }
+        return s;
     }
-    let Some(ended) = r.ended_ms else { return format!("{n} lines · did not finish cleanly") };
-    let t = timefmt::duration(ended - r.started_ms);
+    let Some(ended) = r.ended_ms else { return format!("{lines} · {}", t!("logs.footer.unfinished")) };
+    let time = timefmt::duration(ended - r.started_ms);
     if r.crashed {
-        let mut s = format!("Crashed after {t}");
+        let mut s = t!("logs.footer.crashed", time = time);
         if r.crash_report.is_some() {
-            s.push_str(" · crash report saved");
+            s.push_str(" · ");
+            s.push_str(t!("logs.footer.crash_report"));
         }
         if let Some(c) = &r.likely_cause {
-            s.push_str(&format!(" · likely cause: {c}"));
+            s.push_str(" · ");
+            s.push_str(&t!("logs.footer.likely_cause", cause = c));
         }
         s
     } else if r.exit_code == Some(0) {
-        format!("Closed normally after {t}")
+        t!("logs.footer.closed", time = time)
     } else {
-        format!("Stopped after {t}")
+        t!("logs.footer.stopped", time = time)
     }
 }
 
@@ -126,8 +135,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let mut go = l.sidebar(ui, active, false, true);
     let (tb, to) = l.toolbar(ui, false);
     go = to.or(go);
-    let sub = format!("What the game prints while it runs · {} · Jello {}", l.selected_profile().name, l.selected_profile().version);
-    shell::page_title(ui, "Logs", &sub);
+    let sub = format!("{} · {} · Jello {}", t!("logs.subtitle"), l.selected_profile().name, l.selected_profile().version);
+    shell::page_title(ui, t!("logs.title"), &sub);
 
     let sz = ui.size();
     let now = ui.time();
@@ -138,7 +147,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
     // ---- row 1: run picker + actions --------------------------------------------------------
     let sel_i = l.logs.selected_index();
-    let labels: Vec<String> = l.logs.runs.iter().map(|r| if play_run.as_deref() == Some(r.id.as_str()) { "This run".to_string() } else { timefmt::run_label(r.started_ms, now_ms) }).collect();
+    let labels: Vec<String> = l.logs.runs.iter().map(|r| if play_run.as_deref() == Some(r.id.as_str()) { t!("logs.run.this").to_string() } else { timefmt::run_label(r.started_ms, now_ms) }).collect();
     let dot_of = |r: &RunRecord| -> (Color, bool) {
         if play_running && play_run.as_deref() == Some(r.id.as_str()) {
             (Color::hex(0x28c840), true)
@@ -164,15 +173,15 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         x -= 8.0;
         resp.clicked
     };
-    if sel_live && chip(ui, "Force quit", ButtonKind::Danger, "force") {
+    if sel_live && chip(ui, t!("logs.force_quit"), ButtonKind::Danger, "force") {
         l.force_quit();
     }
-    if chip(ui, "Show in folder", ButtonKind::Glass, "folder")
+    if chip(ui, t!("common.show_in_folder"), ButtonKind::Glass, "folder")
         && let Some(p) = &sel_path
     {
         launcher::show_in_folder(p);
     }
-    let copy = chip(ui, "Copy all", ButtonKind::Glass, "copy");
+    let copy = chip(ui, t!("logs.copy_all"), ButtonKind::Glass, "copy");
     let avail = (x - 262.0 - 4.0).max(100.0);
 
     let look = TabsLook::COMPACT;
@@ -255,9 +264,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         _ => Color::white(0.18),
     };
     let lv_tabs = [
-        Tab { label: "All", dot: None, badge: Some((counts.all.to_string(), badge(counts.all, None))) },
-        Tab { label: "Warnings", dot: None, badge: Some((counts.warnings.to_string(), badge(counts.warnings, Some(Level::Warn)))) },
-        Tab { label: "Errors", dot: None, badge: Some((counts.errors.to_string(), badge(counts.errors, Some(Level::Error)))) },
+        Tab { label: t!("logs.level.all"), dot: None, badge: Some((counts.all.to_string(), badge(counts.all, None))) },
+        Tab { label: t!("logs.level.warnings"), dot: None, badge: Some((counts.warnings.to_string(), badge(counts.warnings, Some(Level::Warn)))) },
+        Tab { label: t!("logs.level.errors"), dot: None, badge: Some((counts.errors.to_string(), badge(counts.errors, Some(Level::Error)))) },
     ];
     let look = TabsLook { pad_x: 12.0, ..TabsLook::COMPACT };
     let lv_w = widgets::pill_tabs_width(ui, &lv_tabs, st.level, look);
@@ -265,19 +274,20 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         st.level = i;
         st.list_t0 = now;
     }
-    let wrap_w = widgets::button_width(ui, "Wrap lines", 16.0);
-    let follow_w = 16.0 * 2.0 + 13.0 + 6.0 + ui.measure("Follow", &TextStyle::new(13.0, WHITE)).ceil();
+    let (wrap_label, follow_label) = (t!("logs.wrap"), t!("logs.follow"));
+    let wrap_w = widgets::button_width(ui, wrap_label, 16.0);
+    let follow_w = 16.0 * 2.0 + 13.0 + 6.0 + ui.measure(follow_label, &TextStyle::new(13.0, WHITE)).ceil();
     let wrap_r = Rect::new(sz.x - 20.0 - wrap_w, 148.0, wrap_w, 40.0);
     let follow_r = Rect::new(wrap_r.x - 10.0 - follow_w, 148.0, follow_w, 40.0);
     let search_x = 262.0 + lv_w + 10.0;
     let search = Rect::new(search_x, 148.0, (follow_r.x - 10.0 - search_x).max(80.0), 40.0);
     ui.rect(search, &style::glass(20.0));
     ui.icon(&l.icons.search, Rect::new(search.x + 15.0, search.y, 14.0, 40.0), 14.0, Color::white(0.8));
-    let found = if q.is_empty() { String::new() } else { format!("{} found", shown.len()) };
+    let found = if q.is_empty() { String::new() } else { t!("logs.found", count = shown.len()) };
     let fw = ui.measure(&found, &TextStyle::new(12.0, WHITE)).ceil();
     let fx = search.x + 15.0 + 14.0 + 8.0;
     let field = Rect::new(fx, search.y, (search.right() - 15.0 - fw - if fw > 0.0 { 8.0 } else { 0.0 }) - fx, 40.0);
-    widgets::text_field(ui, Id::new("logsearch"), field, &mut st.query, "Find in log", &TextStyle::new(14.0, WHITE));
+    widgets::text_field(ui, Id::new("logsearch"), field, &mut st.query, t!("logs.search"), &TextStyle::new(14.0, WHITE));
     ui.text(Rect::new(search.right() - 15.0 - fw, search.y, fw, 40.0), &found, &TextStyle::new(12.0, Color::white(0.75)).align(Align::Right));
 
     let kind = if st.follow { ButtonKind::GlassOn } else { ButtonKind::Glass };
@@ -285,9 +295,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         st.follow = !st.follow;
     }
     ui.icon(&l.icons.follow, Rect::new(follow_r.x + 16.0, follow_r.y, 13.0, 40.0), 13.0, WHITE);
-    ui.text(Rect::new(follow_r.x + 16.0 + 13.0 + 6.0, follow_r.y, follow_w, 40.0), "Follow", &TextStyle::new(13.0, WHITE));
+    ui.text(Rect::new(follow_r.x + 16.0 + 13.0 + 6.0, follow_r.y, follow_w, 40.0), follow_label, &TextStyle::new(13.0, WHITE));
     let kind = if st.wrap { ButtonKind::GlassOn } else { ButtonKind::Glass };
-    if widgets::button(ui, Id::new("wrap"), wrap_r, "Wrap lines", kind).clicked {
+    if widgets::button(ui, Id::new("wrap"), wrap_r, wrap_label, kind).clicked {
         st.wrap = !st.wrap;
     }
 
@@ -373,18 +383,18 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             if shown.is_empty() {
                 let r = Rect::new(view.x, view.y + 12.0, view.w, 100.0);
                 let msg = if no_runs {
-                    "No runs yet. Press Play, and what the game prints shows up here.".to_string()
+                    t!("logs.empty.no_runs").to_string()
                 } else if query.is_empty() {
-                    "Nothing to show here.".to_string()
+                    t!("logs.empty.nothing").to_string()
                 } else {
-                    format!("Nothing matches “{query}”.")
+                    t!("logs.empty.no_match", query = query)
                 };
                 ui.text(r, &msg, &TextStyle::new(14.0, Color::white(0.7)).align(Align::Center));
             }
         });
         let fy = panel.bottom() - 1.0 - 37.0;
         ui.rect(Rect::new(panel.x + 1.0, fy, panel.w - 2.0, 1.0), &BoxStyle::solid(Color::white(0.1)));
-        let note = "Jello keeps the logs of your last 10 runs on this computer. Nothing is sent anywhere.";
+        let note = t!("logs.note");
         let fs = TextStyle::new(12.0, Color::white(0.72));
         let nw = ui.measure(note, &fs).ceil();
         ui.text(Rect::new(panel.x + 19.0, fy + 1.0, (panel.w - 38.0 - nw - 24.0).max(120.0), 36.0), &foot, &fs.ellipsis());

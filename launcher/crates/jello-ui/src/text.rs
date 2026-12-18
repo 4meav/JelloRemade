@@ -33,6 +33,8 @@ pub struct TextStyle {
     pub wrap: bool,
     /// Clip with an ellipsis instead of overflowing (single line).
     pub ellipsis: bool,
+    /// Wrap to at most this many lines, the last ending in an ellipsis; 0 for no limit.
+    pub lines: u8,
     /// Line height in logical px; defaults to `size * 1.33` (`size * 1.5` when the UI language is Chinese,
     /// Japanese or Korean, whose glyphs fill the em box).
     pub line: Option<f32>,
@@ -40,7 +42,7 @@ pub struct TextStyle {
 
 impl TextStyle {
     pub fn new(size: f32, color: Color) -> Self {
-        TextStyle { size, weight: 400, color, mono: false, align: Align::Left, valign: VAlign::Middle, spacing: 0.0, wrap: false, ellipsis: false, line: None }
+        TextStyle { size, weight: 400, color, mono: false, align: Align::Left, valign: VAlign::Middle, spacing: 0.0, wrap: false, ellipsis: false, lines: 0, line: None }
     }
     pub fn weight(mut self, w: u16) -> Self {
         self.weight = w;
@@ -68,6 +70,12 @@ impl TextStyle {
     }
     pub fn ellipsis(mut self) -> Self {
         self.ellipsis = true;
+        self
+    }
+    /// Wraps to at most `n` lines; a longer text ends in "…" on the last one.
+    pub fn lines(mut self, n: u8) -> Self {
+        self.wrap = true;
+        self.lines = n;
         self
     }
     pub fn line(mut self, px: f32) -> Self {
@@ -249,7 +257,7 @@ impl TextSys {
         let bounded = st.wrap || st.ellipsis;
         let mut h = DefaultHasher::new();
         text.hash(&mut h);
-        (st.size.to_bits(), st.weight, st.mono, st.spacing.to_bits(), st.wrap, st.ellipsis, st.line.map(f32::to_bits), scale.to_bits(), if bounded { max_w.round() as i32 } else { 0 })
+        (st.size.to_bits(), st.weight, st.mono, st.spacing.to_bits(), st.wrap, st.ellipsis, st.lines, st.line.map(f32::to_bits), scale.to_bits(), if bounded { max_w.round() as i32 } else { 0 })
             .hash(&mut h);
         let key = h.finish();
         if let Some(e) = self.cache.get_mut(&key) {
@@ -277,6 +285,22 @@ impl TextSys {
         }
         buffer.set_text(text, &attrs, Shaping::Advanced, None);
         buffer.shape_until_scroll(fs, false);
+        // a line limit cuts only text that passes it: the text is shortened at the end of its last allowed line,
+        // a character at a time, until it fits with "…" (text that fits wraps exactly as without the limit)
+        let n = st.lines as usize;
+        if n > 0 && buffer.layout_runs().count() > n {
+            let end = buffer.layout_runs().nth(n - 1).and_then(|r| r.glyphs.last().map(|g| g.end)).unwrap_or(text.len());
+            let mut cut = text[..end].trim_end().to_string();
+            loop {
+                buffer.set_text(&format!("{cut}…"), &attrs, Shaping::Advanced, None);
+                buffer.shape_until_scroll(fs, false);
+                if buffer.layout_runs().count() <= n || cut.is_empty() {
+                    break;
+                }
+                cut.pop();
+                cut.truncate(cut.trim_end().len());
+            }
+        }
         let (mut w, mut hh) = (0.0f32, 0.0f32);
         for run in buffer.layout_runs() {
             w = w.max(run.line_w);

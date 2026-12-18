@@ -834,6 +834,10 @@ public final class CaptureRunner {
                 com.mentalfrostbyte.jello.ai.dev.AiDevHarness.run(mc, arg);
                 return true;
             }
+            case "tell" -> { // B5-TELL: Tell Jello's canned model, the box's words
+                com.mentalfrostbyte.jello.ai.tell.ui.TellDev.run(mc, arg);
+                return true;
+            }
             case "changelog" -> {
                 com.mentalfrostbyte.jello.changelog.ChangelogCapture.run(mc, arg);
                 return true;

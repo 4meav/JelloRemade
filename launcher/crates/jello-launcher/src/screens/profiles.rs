@@ -4,6 +4,7 @@
 use crate::launcher::{Launcher, Screen};
 use crate::shell::{self, Wall};
 use crate::version_words as words;
+use jello_core::i18n::fmt;
 use jello_core::profile::snap_memory;
 use jello_core::{Client, Graphics, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_SUGGEST_MAX_MB, MEMORY_SUGGEST_MIN_MB, PALETTE, Profile, Sharing, t};
 use jello_ui::style::{self, BoxStyle};
@@ -128,7 +129,7 @@ enum Act {
 }
 
 fn gb(mb: u32) -> String {
-    if mb.is_multiple_of(1024) { format!("{} GB", mb / 1024) } else { format!("{:.1} GB", mb as f32 / 1024.0) }
+    fmt::gb(mb as f64 / 1024.0)
 }
 
 fn digits(s: &mut String) {
@@ -244,10 +245,10 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 r
             };
             let y0 = take(30.0);
-            ui.text(Rect::new(ix, y0, iw, 30.0), if is_new { "New profile" } else { "Edit profile" }, &TextStyle::new(24.0, WHITE).weight(600));
+            ui.text(Rect::new(ix, y0, iw, 30.0), if is_new { t!("profiles.title.new") } else { t!("profiles.title.edit") }, &TextStyle::new(24.0, WHITE).weight(600));
 
             let y1 = take(62.0);
-            ui.text(Rect::new(ix, y1, iw, 16.0), "Name", &TextStyle::new(13.0, Color::white(0.75)));
+            ui.text(Rect::new(ix, y1, iw, 16.0), t!("profiles.name"), &TextStyle::new(13.0, Color::white(0.75)));
             let name_r = Rect::new(ix, y1 + 22.0, iw, 40.0);
             if input(ui, Id::new("pf-name"), name_r, &mut f.name, "Bedwars") {
                 f.name = f.name.chars().take(NAME_MAX).collect();
@@ -255,7 +256,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             }
 
             let y2 = take(22.0);
-            ui.text(Rect::new(ix, y2, 200.0, 22.0), "Colour", &TextStyle::new(15.0, WHITE));
+            ui.text(Rect::new(ix, y2, 200.0, 22.0), t!("profiles.colour"), &TextStyle::new(15.0, WHITE));
             let dots_x = ix + iw - (6.0 * 22.0 + 5.0 * 10.0);
             for (i, c) in PALETTE.iter().enumerate() {
                 let r = Rect::new(dots_x + i as f32 * 32.0, y2, 22.0, 22.0);
@@ -278,10 +279,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
             // the game's mode: Jello, Jello Legit or No Addons (board V11)
             let clients = Client::ALL.map(Client::label);
+            let sharing = [t!("profiles.sharing.shared"), t!("profiles.sharing.own")];
             let rows: [(&str, &str, &[&str], usize); 3] = [
-                ("Client", words::client_hint(f.client), &clients, Client::ALL.iter().position(|c| *c == f.client).unwrap_or(0)),
-                ("Mods and settings", "Share with Default, or keep them apart", &["Shared", "Own"], f.mods as usize),
-                ("Resource packs", "Which packs folder this profile uses", &["Shared", "Own"], f.packs as usize),
+                (t!("profiles.client"), words::client_hint(f.client), &clients, Client::ALL.iter().position(|c| *c == f.client).unwrap_or(0)),
+                (t!("profiles.mods"), t!("profiles.mods.sub"), &sharing, f.mods as usize),
+                (t!("profiles.packs"), t!("profiles.packs.sub"), &sharing, f.packs as usize),
             ];
             for (k, (name, hint, opts, sel)) in rows.iter().enumerate() {
                 let y = take(33.0);
@@ -301,8 +303,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
             // Minecraft version: the pill opens a small menu like the toolbar's (board V5)
             let y = take(34.0);
-            ui.text(Rect::new(ix, y, 300.0, 34.0), "Minecraft version", &TextStyle::new(15.0, WHITE));
-            let vt = if jello_core::versions::is_latest(&f.version) { format!("{} (latest)", f.version) } else { f.version.clone() };
+            ui.text(Rect::new(ix, y, 300.0, 34.0), t!("profiles.version"), &TextStyle::new(15.0, WHITE));
+            let vt = if jello_core::versions::is_latest(&f.version) { t!("profiles.version.latest", version = f.version.as_str()) } else { f.version.clone() };
             let vt = vt.as_str();
             let vw = ui.measure(vt, &TextStyle::new(14.0, WHITE)).ceil() + 14.0 + 8.0 + 11.0 + 14.0;
             let pr = Rect::new(ix + iw - vw, y, vw, 34.0);
@@ -333,11 +335,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             // memory
             let y = take(53.0);
             let mb = f.memory.unwrap_or(settings_mb);
-            ui.text(Rect::new(ix, y, 240.0, 18.0), "Memory for the game", &TextStyle::new(15.0, WHITE));
+            ui.text(Rect::new(ix, y, 240.0, 18.0), t!("profiles.memory"), &TextStyle::new(15.0, WHITE));
             ui.text(Rect::new(ix + iw - 120.0, y, 120.0, 18.0), &gb(mb), &TextStyle::new(15.0, Color::white(0.8)).align(Align::Right));
-            let tw = ui.measure("Memory for the game", &TextStyle::new(15.0, WHITE)).ceil();
+            let tw = ui.measure(t!("profiles.memory"), &TextStyle::new(15.0, WHITE)).ceil();
             if f.memory.is_some() {
-                let label = format!("Use Settings ({})", gb(settings_mb));
+                let label = t!("profiles.memory.use_settings", size = gb(settings_mb));
                 let w = ui.measure(&label, &TextStyle::new(12.0, WHITE)).ceil();
                 let r = Rect::new(ix + tw + 14.0, y + 1.0, w, 16.0);
                 let id = Id::new("pf-mem-reset");
@@ -349,7 +351,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     changed = true;
                 }
             } else {
-                ui.text(Rect::new(ix + tw + 14.0, y + 1.0, 200.0, 16.0), "from Settings", &TextStyle::new(12.0, Color::white(0.6)));
+                ui.text(Rect::new(ix + tw + 14.0, y + 1.0, 200.0, 16.0), t!("profiles.memory.from_settings"), &TextStyle::new(12.0, Color::white(0.6)));
             }
             let track = Rect::new(ix, y + 26.0, iw, 6.0);
             let frac = (mb.saturating_sub(MEMORY_MIN_MB)) as f32 / (MEMORY_MAX_MB - MEMORY_MIN_MB) as f32;
@@ -374,17 +376,17 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 }
             }
             let small = TextStyle::new(11.0, Color::white(0.6));
-            ui.text(Rect::new(ix, y + 40.0, 100.0, 13.0), "2 GB", &small);
-            let sug = format!("Jello suggests {}–{} GB for this PC", MEMORY_SUGGEST_MIN_MB / 1024, MEMORY_SUGGEST_MAX_MB / 1024);
+            ui.text(Rect::new(ix, y + 40.0, 100.0, 13.0), &fmt::gb(2.0), &small);
+            let sug = t!("profiles.memory.suggest", min = MEMORY_SUGGEST_MIN_MB / 1024, max = MEMORY_SUGGEST_MAX_MB / 1024);
             ui.text(Rect::new(ix, y + 40.0, iw, 13.0), &sug, &small.align(Align::Center));
-            ui.text(Rect::new(ix + iw - 100.0, y + 40.0, 100.0, 13.0), "16 GB", &small.align(Align::Right));
+            ui.text(Rect::new(ix + iw - 100.0, y + 40.0, 100.0, 13.0), &fmt::gb(16.0), &small.align(Align::Right));
 
             // advanced
             let y = take(18.0);
             let id = Id::new("pf-advanced");
             let resp = ui.interact(id, Rect::new(ix, y - 6.0, iw, 30.0));
             let h = ui.hover_t(id, resp.hovered);
-            ui.text(Rect::new(ix, y, iw - 30.0, 18.0), "Advanced: Java arguments, window size", &TextStyle::new(15.0, Color::white(0.8 + 0.15 * h)));
+            ui.text(Rect::new(ix, y, iw - 30.0, 18.0), t!("profiles.advanced"), &TextStyle::new(15.0, Color::white(0.8 + 0.15 * h)));
             let chev = if st.advanced { &l.icons.chevron_down } else { &l.icons.chevron_right };
             ui.icon(chev, Rect::new(ix + iw - 12.0, y, 12.0, 18.0), 12.0, WHITE);
             if resp.clicked {
@@ -394,12 +396,12 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 let open = Rect::new(ix, y + 18.0, iw, ADV_EXTRA * adv_t);
                 ui.with_clip(open, |ui| {
                     let fy = y + 18.0 + GAP;
-                    ui.text(Rect::new(ix, fy, 200.0, 36.0), "Java arguments", &TextStyle::new(15.0, WHITE));
-                    if input(ui, Id::new("pf-java"), Rect::new(ix + iw - 320.0, fy, 320.0, 36.0), &mut f.java, "Default (from Settings)") {
+                    ui.text(Rect::new(ix, fy, 200.0, 36.0), t!("profiles.java_args"), &TextStyle::new(15.0, WHITE));
+                    if input(ui, Id::new("pf-java"), Rect::new(ix + iw - 320.0, fy, 320.0, 36.0), &mut f.java, t!("profiles.java_args.default")) {
                         changed = true;
                     }
                     let fy = fy + 36.0 + GAP;
-                    ui.text(Rect::new(ix, fy, 200.0, 36.0), "Window size", &TextStyle::new(15.0, WHITE));
+                    ui.text(Rect::new(ix, fy, 200.0, 36.0), t!("profiles.window_size"), &TextStyle::new(15.0, WHITE));
                     let (w, x0) = (92.0, ix + iw - 92.0 * 2.0 - 28.0);
                     if input(ui, Id::new("pf-w"), Rect::new(x0, fy, w, 36.0), &mut f.width, &win_w.to_string()) {
                         digits(&mut f.width);
@@ -418,27 +420,27 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         let right = card.right() - 32.0;
         if is_new {
             let can = !st.form.name.trim().is_empty();
-            let (r, ok) = pill(ui, Id::new("pf-create"), (right, foot_y), "Create profile", Look::Primary, can);
+            let (r, ok) = pill(ui, Id::new("pf-create"), (right, foot_y), t!("profiles.create"), Look::Primary, can);
             if ok {
                 act = Act::Create;
             }
-            let (_, ok) = pill(ui, Id::new("pf-cancel"), (r.x - 10.0, foot_y), "Cancel", Look::Glass, true);
+            let (_, ok) = pill(ui, Id::new("pf-cancel"), (r.x - 10.0, foot_y), t!("common.cancel"), Look::Glass, true);
             if ok {
                 act = Act::Cancel;
             }
         } else {
-            let (_, ok) = pill(ui, Id::new("pf-done"), (right, foot_y), "Done", Look::Primary, true);
+            let (_, ok) = pill(ui, Id::new("pf-done"), (right, foot_y), t!("common.done"), Look::Primary, true);
             if ok {
                 act = Act::Cancel;
             }
             let left = card.x + 32.0;
-            let dw = ui.measure("Delete", &TextStyle::new(15.0, WHITE)).ceil() + 40.0;
-            let (_, ok) = pill(ui, Id::new("pf-delete"), (left + dw, foot_y), "Delete", Look::Danger, profile_count > 1);
+            let dw = ui.measure(t!("profiles.delete"), &TextStyle::new(15.0, WHITE)).ceil() + 40.0;
+            let (_, ok) = pill(ui, Id::new("pf-delete"), (left + dw, foot_y), t!("profiles.delete"), Look::Danger, profile_count > 1);
             if ok {
                 act = Act::AskDelete;
             }
-            let uw = ui.measure("Duplicate", &TextStyle::new(15.0, WHITE)).ceil() + 40.0;
-            let (_, ok) = pill(ui, Id::new("pf-dup"), (left + dw + 10.0 + uw, foot_y), "Duplicate", Look::Glass, true);
+            let uw = ui.measure(t!("profiles.duplicate"), &TextStyle::new(15.0, WHITE)).ceil() + 40.0;
+            let (_, ok) = pill(ui, Id::new("pf-dup"), (left + dw + 10.0 + uw, foot_y), t!("profiles.duplicate"), Look::Glass, true);
             if ok {
                 act = Act::Duplicate;
             }
@@ -446,7 +448,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     });
 
     // under the card: what went wrong, or why Delete is dimmed
-    let note = st.error.clone().or_else(|| (!is_new && profile_count == 1).then(|| "This is your only profile, so it can't be deleted.".to_string()));
+    let note = st.error.clone().or_else(|| (!is_new && profile_count == 1).then(|| t!("profiles.only_profile").to_string()));
     if let Some(n) = note {
         let col = if st.error.is_some() { Color::hex(0xffb4ab) } else { Color::white(0.62) };
         ui.text(Rect::new(card.x, card.bottom() + 12.0, card.w, 16.0), &n, &TextStyle::new(12.0, col).align(Align::Center));
@@ -470,7 +472,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         if !is_new {
             let form = l.profiles_ui.form.clone();
             let id = l.profiles.selected().id.clone();
-            l.profiles_ui.error = l.profiles.update(&id, |p| form.apply(p)).err().map(|e| format!("Could not save: {e}"));
+            l.profiles_ui.error = l.profiles.update(&id, |p| form.apply(p)).err().map(|e| t!("profiles.error.save", error = e.to_string()));
         }
     }
     match act {
@@ -493,14 +495,14 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                     l.profiles_ui.open_edit();
                     go = Some(Screen::Home);
                 }
-                Err(e) => l.profiles_ui.error = Some(format!("Could not create the profile: {e}")),
+                Err(e) => l.profiles_ui.error = Some(t!("party.version.create_failed", error = e.to_string())),
             }
         }
         Act::Duplicate => {
             let id = l.profiles.selected().id.clone();
             match l.profiles.duplicate(&id).map(|p| p.id.clone()) {
                 Ok(copy) => l.select_profile(&copy),
-                Err(e) => l.profiles_ui.error = Some(format!("Could not duplicate: {e}")),
+                Err(e) => l.profiles_ui.error = Some(t!("profiles.error.duplicate", error = e.to_string())),
             }
         }
         Act::AskDelete => l.profiles_ui.confirm_delete = true,
@@ -585,16 +587,16 @@ fn delete_dialog(l: &mut Launcher, ui: &mut Ui, esc: bool) -> bool {
         ui.rect(r, &style::glass(24.0).shadow(24.0, 70.0, Color::rgba(0, 10, 25, 0.55)));
         let x = r.x + 28.0;
         let w = r.w - 56.0;
-        ui.text(Rect::new(x, r.y + 24.0, w, 26.0), &format!("Delete “{name}”?"), &TextStyle::new(18.0, WHITE).weight(600).ellipsis());
+        ui.text(Rect::new(x, r.y + 24.0, w, 26.0), &t!("profiles.delete.title", name = name.as_str()), &TextStyle::new(18.0, WHITE).weight(600).ellipsis());
         ui.text(
             Rect::new(x, r.y + 58.0, w, 62.0),
-            "Its settings, worlds, screenshots and own mods move to the launcher's trash folder. You can bring them back from there by hand.",
+            t!("profiles.delete.text"),
             &TextStyle::new(13.0, Color::white(0.82)).wrap().top().line(19.0),
         );
         let by = r.bottom() - 24.0 - 40.0;
-        let (b, ok) = pill(ui, Id::new("pf-del-yes"), (r.right() - 28.0, by), "Delete profile", Look::Danger, true);
+        let (b, ok) = pill(ui, Id::new("pf-del-yes"), (r.right() - 28.0, by), t!("profiles.delete.confirm"), Look::Danger, true);
         delete = ok;
-        let (_, ok) = pill(ui, Id::new("pf-del-no"), (b.x - 10.0, by), "Cancel", Look::Glass, true);
+        let (_, ok) = pill(ui, Id::new("pf-del-no"), (b.x - 10.0, by), t!("common.cancel"), Look::Glass, true);
         cancel |= ok;
         // a click outside the dialog cancels too
         if ui.input.pressed && !ui.hovered(r) {
@@ -611,7 +613,7 @@ fn delete_dialog(l: &mut Launcher, ui: &mut Ui, esc: bool) -> bool {
                 return true;
             }
             Err(e) => {
-                l.profiles_ui.error = Some(format!("Could not delete: {e}"));
+                l.profiles_ui.error = Some(t!("profiles.error.delete", error = e.to_string()));
                 l.profiles_ui.confirm_delete = false;
             }
         }

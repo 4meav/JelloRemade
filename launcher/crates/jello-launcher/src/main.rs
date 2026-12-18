@@ -32,7 +32,7 @@ use jello_ui::{Config, Key, Platform, SnapEvent};
 use launcher::{Launcher, Screen};
 
 const HELP: &str = "jello-launcher [--screen home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync|trust] [--timing] [--platform windows|mac|linux] [--autoplay] [--autokill secs] [--demo name] [--autoupdate]
-jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync|trust> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac|linux] [--dev-nav]
+jello-launcher --snapshot <home|launching|settings|logs|signin|profiles|mods|wardrobe|skins|media|updates|join|friends|party|sync|trust> <out.png> [--size 1280x800] [--scale 1.0] [--platform windows|mac|linux] [--dev-nav] [--tab n] (Settings tab n, from 0)
   extra snapshot steps, applied in order: --click x,y  --move x,y  --wheel dy  --type text  --key backspace|enter|left|right|esc|escape  --wait secs  --drop file.png  --drag x0,y0,x1,y1
   JELLO_NETWORK_MOCK=1 fills the Jello Orbit screens and Media with sample data (=join: not joined yet).
   --snapshot install <out.png>: the first-start \"Where should Jello live?\" window.
@@ -86,6 +86,7 @@ fn main() -> Result<()> {
     let mut demo: Option<String> = None;
     let mut autoupdate = false;
     let mut lang: Option<String> = None;
+    let mut tab: Option<usize> = None;
     while let Some(a) = args.next() {
         let mut val = || args.next().context("missing value");
         match a.as_str() {
@@ -111,6 +112,7 @@ fn main() -> Result<()> {
             }
             "--timing" => timing = true,
             "--lang" => lang = Some(val()?),
+            "--tab" => tab = Some(val()?.parse()?),
             "--dev-nav" => dev_nav = Some(true),
             // development: press Play by itself on the first frame (for end-to-end checks without a mouse)
             "--autoplay" => autoplay = true,
@@ -180,6 +182,9 @@ fn main() -> Result<()> {
         }
         let s = Screen::parse(&screen).with_context(|| format!("unknown screen {screen}"))?;
         let mut l = Launcher::new(s, dev_nav.unwrap_or(false), true);
+        if let Some(t) = tab {
+            l.settings_ui.tab = t;
+        }
         if let Some(t) = &lang {
             jello_core::i18n::set_language(t);
         }

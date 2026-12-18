@@ -6,7 +6,8 @@ use crate::network::{Cmd, NetState};
 use crate::screens::friends::{self, dimension_dot, dimension_name, jello_tag};
 use crate::screens::paper;
 use crate::shell::{self, Wall};
-use crate::updater::ClientPhase;
+use crate::updater::{self, ClientPhase};
+use jello_core::t;
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets::{self, ButtonKind};
 use jello_ui::{Align, Color, Ease, Id, Rect, TextStyle, Ui, Xf};
@@ -37,9 +38,9 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     ui.with_xf(xf, |ui| ui.image_fit(logo, logo_r));
 
     let label = match l.play.as_ref().map(|p| &p.phase) {
-        Some(Phase::Preparing) => "Starting…",
-        Some(Phase::Running) => "Playing",
-        _ => "Play",
+        Some(Phase::Preparing) => t!("home.play.starting"),
+        Some(Phase::Running) => t!("home.play.playing"),
+        _ => t!("home.play"),
     };
     let btn_y = if network && sz.y >= 720.0 { 244.0 } else { logo_r.bottom() + if network { 10.0 } else { 26.0 } };
     let client = l.updates.client.as_ref().map(|j| (j.version.clone(), j.phase.clone()));
@@ -105,28 +106,28 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         // text-shadow: 0 1px 6px rgba(0,0,0,.25), approximated with a soft dark copy
         let s = if let Some((v, phase)) = &client {
             if *phase == ClientPhase::WaitingForGame {
-                "Jello never changes files while Minecraft is open. The update waits and starts when you close the game.".to_string()
+                t!("home.caption.update_waits").to_string()
             } else {
                 // board R4: the jar from Jello's releases, then the add-ons from their own sites
                 match addons_from.as_deref() {
-                    Some(h) if !h.is_empty() => format!("{}, then add-ons from their own sites ({h})", crate::screens::updates::client(v)),
-                    _ => format!("{} from Jello's releases on GitHub", crate::screens::updates::client(v)),
+                    Some(h) if !h.is_empty() => t!("home.caption.client_addons", version = updater::short(v), hosts = h),
+                    _ => t!("home.caption.client", version = updater::short(v)),
                 }
             }
         } else if safe_run {
-            "Plugins stay off until you close the game. Next time you press Play they start as usual.".to_string()
+            t!("home.caption.safe").to_string()
         } else if running {
-            format!("{profile} profile · Minecraft is running")
+            t!("home.caption.running", profile = profile)
         } else if let Some(v) = &waiting {
-            format!("{profile} profile · {} goes in when you press Play", crate::screens::updates::client(v))
+            t!("home.caption.client_waiting", profile = profile, version = updater::short(v))
         } else if network && let Some(p) = &l.net.state.party {
             let version = l.selected_profile().version.clone();
             match &p.server {
-                Some(sv) => format!("{profile} profile · Jello {version} · Your party is joining {}", sv.label()),
-                None => format!("{profile} profile · Jello {version} · In a party of {}", p.members.len()),
+                Some(sv) => t!("home.caption.party_joining", profile = profile, version = version, server = sv.label()),
+                None => t!("home.caption.party", profile = profile, version = version, count = p.members.len()),
             }
         } else {
-            format!("{profile} profile · Jello {}", l.selected_profile().version)
+            t!("home.profile_line", profile = profile, version = l.selected_profile().version)
         };
         ui.text(cap.translate(0.0, 1.0), &s, &TextStyle::new(13.0, Color::black(0.12)).align(Align::Center));
         ui.text(cap, &s, &TextStyle::new(13.0, Color::white(0.86)).align(Align::Center));
@@ -164,26 +165,26 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 let head = TextStyle::new(12.0, Color::white(0.7)).weight(600).spacing(0.5);
                 match i {
                     0 => {
-                        ui.text(Rect::new(x, y, w, 16.0), "WHAT'S NEW", &head);
-                        ui.text(Rect::new(x, y + 23.0, w, 23.0), "Wardrobe, emotes and skins", &TextStyle::new(17.0, WHITE).weight(500));
-                        ui.text(Rect::new(x, y + 53.0, w, 36.0), "Free capes, wings, hats and emotes. A skin library you can switch with one click.", &TextStyle::new(13.0, Color::white(0.82)).line(18.0).wrap().top());
-                        ui.text(Rect::new(x, r.bottom() - 17.0 - 17.0, w, 17.0), "Read more", &TextStyle::new(13.0, WHITE).weight(500));
+                        ui.text(Rect::new(x, y, w, 16.0), t!("home.card.news.title"), &head);
+                        ui.text(Rect::new(x, y + 23.0, w, 23.0), t!("home.card.news.headline"), &TextStyle::new(17.0, WHITE).weight(500).ellipsis());
+                        ui.text(Rect::new(x, y + 53.0, w, 36.0), t!("home.card.news.text"), &TextStyle::new(13.0, Color::white(0.82)).line(18.0).lines(2).top());
+                        ui.text(Rect::new(x, r.bottom() - 17.0 - 17.0, w, 17.0), t!("home.card.news.more"), &TextStyle::new(13.0, WHITE).weight(500));
                     }
                     1 => {
-                        ui.text(Rect::new(x, y, w, 16.0), "JUMP BACK IN", &head);
-                        let rows = [("[server you played]", "Multiplayer", 0x5aa9ff, 0x2f6fd6), ("Survival world", "Singleplayer", 0x7ee08a, 0x3e8f3a)];
+                        ui.text(Rect::new(x, y, w, 16.0), t!("home.card.recent.title"), &head);
+                        let rows = [("[server you played]", t!("home.multiplayer"), 0x5aa9ff, 0x2f6fd6), ("Survival world", t!("home.singleplayer"), 0x7ee08a, 0x3e8f3a)];
                         for (k, (name, sub, c0, c1)) in rows.iter().enumerate() {
                             let ry = y + 22.0 + k as f32 * 44.0;
                             ui.rect(Rect::new(x, ry + 6.0, 32.0, 32.0), &BoxStyle::gradient(135.0, Color::hex(*c0), Color::hex(*c1)).radius(8.0));
                             ui.text(Rect::new(x + 42.0, ry + 4.5, w - 120.0, 19.0), name, &TextStyle::new(14.0, WHITE).weight(500).ellipsis());
                             ui.text(Rect::new(x + 42.0, ry + 23.5, w - 120.0, 16.0), sub, &TextStyle::new(12.0, Color::white(0.7)));
-                            let bw = widgets::button_width(ui, "Join", 14.0);
-                            widgets::button(ui, id.with(k), Rect::new(x + w - bw, ry + 8.0, bw, 28.0), "Join", ButtonKind::Soft);
+                            let bw = widgets::button_width(ui, t!("home.join"), 14.0);
+                            widgets::button(ui, id.with(k), Rect::new(x + w - bw, ry + 8.0, bw, 28.0), t!("home.join"), ButtonKind::Soft);
                         }
                     }
                     _ => {
-                        ui.text(Rect::new(x, y, w, 17.0), "SCREENSHOTS", &head);
-                        ui.text(Rect::new(x, y, w, 17.0), "See all", &TextStyle::new(13.0, WHITE).weight(500).align(Align::Right));
+                        ui.text(Rect::new(x, y, w, 17.0), t!("home.card.shots.title"), &head);
+                        ui.text(Rect::new(x, y, w, 17.0), t!("home.card.shots.all"), &TextStyle::new(13.0, WHITE).weight(500).align(Align::Right));
                         let th = r.bottom() - 17.0 - (y + 27.0);
                         let tw = (w - 16.0) / 3.0;
                         let cols = [(0x8fb4ff, 0x5d8a3a, 0.52), (0xff9a5a, 0x3b2a4a, 0.45), (0x1b2340, 0x2a2f3a, 0.60)];
@@ -225,10 +226,10 @@ fn split_play_button(l: &Launcher, ui: &mut Ui, r: Rect) -> (bool, bool) {
         ui.rect(Rect::new(chev.x, r.y + 12.0, 1.0, r.h - 24.0), &BoxStyle::solid(Color::white(0.38)));
         ui.icon(&l.icons.chevron_down, chev, 20.0, WHITE);
         let ts = TextStyle::new(21.0, WHITE).weight(600).spacing(0.2);
-        let tw = ui.measure("Play", &ts);
+        let tw = ui.measure(t!("home.play"), &ts);
         let x0 = main.x + (main.w - tw - 26.0) * 0.5;
         ui.icon(&l.icons.play, Rect::new(x0, r.y, 16.0, r.h), 16.0, WHITE);
-        ui.text(Rect::new(x0 + 26.0, r.y, tw + 2.0, r.h), "Play", &ts);
+        ui.text(Rect::new(x0 + 26.0, r.y, tw + 2.0, r.h), t!("home.play"), &ts);
     });
     (pm.clicked, pc.clicked)
 }
@@ -239,11 +240,14 @@ fn play_menu(l: &mut Launcher, ui: &mut Ui, btn: Rect) -> Option<Screen> {
     let sz = ui.size();
     let w = 320.0;
     let p = l.selected_profile().clone();
-    let sub_safe = "Plugins stay off this time. Use it when a plugin stops the game from working.";
+    let sub_safe = t!("home.menu.safe.text");
     let sub_st = TextStyle::new(12.0, Color::white(0.72)).wrap().top().line(17.0);
     let safe_h = ui.text_height(sub_safe, &sub_st, w - 12.0 - 53.0 - 12.0).1;
-    let items = [(&l.icons.play, "Play".to_string(), format!("{} profile · Jello {}", p.name, p.version), 18.0), (&l.icons.shield, "Start in safe mode".to_string(), sub_safe.to_string(), safe_h)];
-    let h = 6.0 + (10.0 + 19.0 + 2.0 + 18.0 + 10.0) + (10.0 + 19.0 + 2.0 + safe_h + 10.0) + 13.0 + 28.0 + 6.0;
+    let items = [(&l.icons.play, t!("home.play").to_string(), t!("home.profile_line", profile = p.name, version = p.version), 18.0), (&l.icons.shield, t!("home.menu.safe.title").to_string(), sub_safe.to_string(), safe_h)];
+    // the Shift hint wraps when it is longer than the menu is wide
+    let (hint, hint_st) = (t!("home.menu.hint"), TextStyle::new(12.0, Color::white(0.62)));
+    let hint_grow = (ui.text_height(hint, &hint_st.wrap(), w - 59.0).1 - ui.text_height(hint, &hint_st, w - 59.0).1).max(0.0);
+    let h = 6.0 + (10.0 + 19.0 + 2.0 + 18.0 + 10.0) + (10.0 + 19.0 + 2.0 + safe_h + 10.0) + 13.0 + 28.0 + hint_grow + 6.0;
     let r = Rect::new((btn.x - 84.0).max(262.0), btn.bottom() + 8.0, w, h);
     // a click anywhere else closes it and goes no further (the top strip stays free for the window buttons; the
     // chevron toggles it itself)
@@ -280,7 +284,7 @@ fn play_menu(l: &mut Launcher, ui: &mut Ui, btn: Rect) -> Option<Screen> {
             y = item.bottom();
         }
         ui.rect(Rect::new(r.x + 14.0, y + 6.0, w - 28.0, 1.0), &BoxStyle::solid(Color::white(0.14)));
-        ui.text(Rect::new(r.x + 47.0, y + 13.0, w - 59.0, 28.0), "Or hold Shift and click Play.", &TextStyle::new(12.0, Color::white(0.62)));
+        ui.text(Rect::new(r.x + 47.0, y + 13.0, w - 59.0, 28.0 + hint_grow), hint, &hint_st.wrap());
     });
     match pick {
         Some(0) => l.start_play(),
@@ -299,7 +303,7 @@ fn safe_mode_pill(l: &Launcher, ui: &mut Ui, r: Rect) -> bool {
     let resp = ui.interact(Id::new("play.safe"), r);
     let h = ui.hover_t(Id::new("play.safe"), resp.hovered);
     ui.rect(r, &BoxStyle::solid(Color::white(0.14 + 0.04 * h)).radius(r.h * 0.5).border(1.0, Color::white(0.32)));
-    let label = "Playing in safe mode";
+    let label = t!("home.safe.playing");
     let ts = TextStyle::new(22.0, Color::white(0.92)).weight(500);
     let tw = ui.measure(label, &ts).ceil();
     let x0 = r.x + (r.w - tw - 32.0) * 0.5;
@@ -311,10 +315,10 @@ fn safe_mode_pill(l: &Launcher, ui: &mut Ui, r: Rect) -> bool {
 /// Under the caption during a safe-mode run: the way out is switching the plugin off. True = Open Mods.
 fn safe_mode_notice(l: &Launcher, ui: &mut Ui, area: Rect) -> bool {
     let w = 520.0_f32.min(area.w - 40.0);
-    let link = "Open Mods";
+    let link = t!("home.safe.open_mods");
     let lst = TextStyle::new(13.0, WHITE).weight(600);
     let lw = ui.measure(link, &lst).ceil();
-    let text = "Found the plugin that caused trouble? Switch it off on the Mods page; it stays off after safe mode.";
+    let text = t!("home.safe.notice");
     let ts = TextStyle::new(12.5, Color::white(0.88)).wrap().top().line(18.0);
     let tw = w - 16.0 - 17.0 - 12.0 - 12.0 - lw - 16.0;
     let th = ui.text_height(text, &ts, tw).1.max(18.0);
@@ -341,7 +345,7 @@ fn updating_button(l: &Launcher, ui: &mut Ui, r: Rect, version: &str, phase: &Cl
     let ts = TextStyle::new(19.0, WHITE).weight(600);
     if *phase == ClientPhase::WaitingForGame {
         ui.rect(r, &BoxStyle::solid(Color::white(0.12)).radius(radius).border(1.0, Color::white(0.35)));
-        let label = "Game is running";
+        let label = t!("home.update.game_running");
         let ts = TextStyle::new(19.0, Color::white(0.72)).weight(500);
         let tw = ui.measure(label, &ts).ceil();
         let x0 = r.x + (r.w - tw - 28.0) * 0.5;
@@ -361,9 +365,9 @@ fn updating_button(l: &Launcher, ui: &mut Ui, r: Rect, version: &str, phase: &Cl
         ui.with_clip(Rect::new(r.x, r.y, r.w * f, r.h), |ui| ui.rect(r, &style::primary(radius)));
     }
     let label = match phase {
-        ClientPhase::Planning => "Checking Jello's files".to_string(),
-        ClientPhase::Swapping => format!("Installing {}", crate::screens::updates::client(version)),
-        _ => format!("Updating Jello client · {:.0}%", (frac * 100.0).floor()),
+        ClientPhase::Planning => t!("home.update.checking").to_string(),
+        ClientPhase::Swapping => t!("home.update.installing", version = updater::short(version)),
+        _ => t!("home.update.progress", percent = (frac * 100.0).floor() as u32),
     };
     let tw = ui.measure(&label, &ts).ceil();
     let x0 = r.x + (r.w - tw - 26.0) * 0.5;
@@ -410,9 +414,9 @@ fn network_cards(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 fn friends_card(l: &mut Launcher, ui: &mut Ui, r: Rect, s: &NetState, go: &mut Option<Screen>, join: &mut Option<String>) {
     let (x, w) = (r.x + 18.0, r.w - 36.0);
     let head = TextStyle::new(12.0, Color::white(0.86)).weight(600).spacing(0.5);
-    ui.text(Rect::new(x, r.y + 18.0, w, 16.0), "FRIENDS PLAYING NOW", &head);
+    ui.text(Rect::new(x, r.y + 18.0, w, 16.0), t!("home.friends.title"), &head);
 
-    let count = format!("{} of {} online", s.online_friends(), s.friends.friends.len());
+    let count = t!("home.friends.online", online = s.online_friends(), total = s.friends.friends.len());
     let ts = TextStyle::new(13.0, WHITE).weight(500);
     let cw = ui.measure(&count, &ts).ceil();
     let more = Rect::new(r.right() - 18.0 - cw - 18.0, r.y + 14.0, cw + 18.0, 24.0);
@@ -427,9 +431,9 @@ fn friends_card(l: &mut Launcher, ui: &mut Ui, r: Rect, s: &NetState, go: &mut O
     let y = r.y + 46.0;
     let h = r.bottom() - 18.0 - y;
     if playing.is_empty() {
-        let text = if s.friends.friends.is_empty() { "Add friends by their Minecraft name and you can join them from here." } else { "Nobody is playing right now." };
+        let text = if s.friends.friends.is_empty() { t!("home.friends.empty") } else { t!("home.friends.nobody") };
         ui.text(Rect::new(x, y, w, h - 40.0), text, &TextStyle::new(14.0, Color::white(0.8)).align(Align::Center).wrap());
-        let label = if s.friends.friends.is_empty() { "Add a friend" } else { "See everyone" };
+        let label = if s.friends.friends.is_empty() { t!("home.friends.add") } else { t!("home.friends.see_all") };
         let bw = widgets::button_width(ui, label, 18.0);
         if widgets::button(ui, Id::new("home.addfriend"), Rect::new(x + (w - bw) * 0.5, y + h - 40.0, bw, 34.0), label, ButtonKind::Soft).clicked {
             *go = Some(Screen::Friends);
@@ -449,7 +453,7 @@ fn friends_card(l: &mut Launcher, ui: &mut Ui, r: Rect, s: &NetState, go: &mut O
         jello_tag(ui, nx, face.y + 33.0, Color::white(0.16), WHITE);
 
         let server = f.presence.server.as_ref();
-        let place = server.map_or("Singleplayer", |sv| sv.label());
+        let place = server.map_or(t!("home.singleplayer"), |sv| sv.label());
         ui.text(Rect::new(t.x + 14.0, t.y + 67.0, t.w - 28.0, 19.0), place, &TextStyle::new(14.0, WHITE).weight(500).ellipsis());
         if let Some(d) = &f.presence.dimension {
             ui.rect(Rect::new(t.x + 14.0, t.y + 97.0, 8.0, 8.0), &BoxStyle::solid(dimension_dot(Some(d))).radius(4.0));
@@ -457,7 +461,7 @@ fn friends_card(l: &mut Launcher, ui: &mut Ui, r: Rect, s: &NetState, go: &mut O
         }
         if let Some(sv) = server.filter(|sv| !sv.address.is_empty()) {
             let b = Rect::new(t.x + 14.0, t.bottom() - 14.0 - 36.0, t.w - 28.0, 36.0);
-            if paper::pill(ui, Id::new("home.join").with(i), b, "Join", 14.0, paper::Pill::Primary, true) {
+            if paper::pill(ui, Id::new("home.join").with(i), b, t!("home.join"), 14.0, paper::Pill::Primary, true) {
                 *join = Some(sv.address.clone());
             }
         }
@@ -469,23 +473,23 @@ fn party_card(l: &mut Launcher, ui: &mut Ui, r: Rect, s: &NetState, go: &mut Opt
     let head = TextStyle::new(12.0, Color::white(0.86)).weight(600).spacing(0.5);
     let button = Rect::new(x, r.bottom() - 18.0 - 40.0, w, 40.0);
     let Some(p) = &s.party else {
-        ui.text(Rect::new(x, r.y + 18.0, w, 16.0), "PARTY", &head);
-        ui.text(Rect::new(x, r.y + 38.0, w, 22.0), "Play together", &TextStyle::new(17.0, WHITE).weight(500));
+        ui.text(Rect::new(x, r.y + 18.0, w, 16.0), t!("home.party.title"), &head);
+        ui.text(Rect::new(x, r.y + 38.0, w, 22.0), t!("home.party.headline"), &TextStyle::new(17.0, WHITE).weight(500));
         let text = match s.invites.first() {
-            Some(v) => format!("{} invited you to their party.", v.from.name),
-            None => "Everyone launches the same profile and server.".to_string(),
+            Some(v) => t!("home.party.invited", player = v.from.name),
+            None => t!("home.party.text").to_string(),
         };
         ui.text(Rect::new(x, r.y + 64.0, w, 40.0), &text, &TextStyle::new(13.0, Color::white(0.86)).line(18.0).wrap().top());
         match s.invites.first() {
             Some(v) => {
                 let from = Rect::new(x, r.y + 112.0, 44.0, 44.0);
                 l.faces.draw(ui, from, 11.0, &v.from.uuid, &v.from.name);
-                if paper::pill(ui, Id::new("home.joinparty"), button, "Join party", 14.0, paper::Pill::Primary, true) {
+                if paper::pill(ui, Id::new("home.joinparty"), button, t!("home.party.join"), 14.0, paper::Pill::Primary, true) {
                     cmds.push(Cmd::JoinParty(v.party_id.clone()));
                 }
             }
             None => {
-                if paper::pill(ui, Id::new("home.startparty"), button, "Start a party", 14.0, paper::Pill::Primary, true) {
+                if paper::pill(ui, Id::new("home.startparty"), button, t!("home.party.start"), 14.0, paper::Pill::Primary, true) {
                     cmds.push(Cmd::SetupParty { profile: l.launch_profile(), server: None });
                     *go = Some(Screen::Party);
                 }
@@ -494,15 +498,16 @@ fn party_card(l: &mut Launcher, ui: &mut Ui, r: Rect, s: &NetState, go: &mut Opt
         return;
     };
 
-    ui.text(Rect::new(x, r.y + 18.0, w, 16.0), &format!("PARTY · {} OF {PARTY_MAX}", p.members.len()), &head);
-    let leave_w = ui.measure("Leave", &TextStyle::new(13.0, WHITE).weight(500)).ceil();
-    if paper::link(ui, Id::new("home.leave"), r.right() - 18.0 - leave_w, r.y + 16.0, "Leave", 13.0, WHITE) {
+    ui.text(Rect::new(x, r.y + 18.0, w, 16.0), &t!("home.party.title_count", n = p.members.len(), max = PARTY_MAX), &head);
+    let leave = t!("home.party.leave");
+    let leave_w = ui.measure(leave, &TextStyle::new(13.0, WHITE).weight(500)).ceil();
+    if paper::link(ui, Id::new("home.leave"), r.right() - 18.0 - leave_w, r.y + 16.0, leave, 13.0, WHITE) {
         cmds.push(Cmd::LeaveParty);
     }
     let roomy = r.h >= 260.0;
-    ui.text(Rect::new(x, r.y + 37.0, w, 21.0), "Play together", &TextStyle::new(17.0, WHITE).weight(500));
+    ui.text(Rect::new(x, r.y + 37.0, w, 21.0), t!("home.party.headline"), &TextStyle::new(17.0, WHITE).weight(500));
     if roomy {
-        ui.text(Rect::new(x, r.y + 61.0, w, 18.0), "Everyone launches the same profile and server.", &TextStyle::new(13.0, Color::white(0.86)).ellipsis());
+        ui.text(Rect::new(x, r.y + 61.0, w, 18.0), t!("home.party.text"), &TextStyle::new(13.0, Color::white(0.86)).ellipsis());
     }
 
     // heads, the leader crowned, then the way to invite more
@@ -542,12 +547,15 @@ fn party_card(l: &mut Launcher, ui: &mut Ui, r: Rect, s: &NetState, go: &mut Opt
     let info = Rect::new(x, ay + 54.0, w, (button.y - 18.0 - ay - 54.0).clamp(0.0, 60.0));
     if info.h >= 44.0 {
         ui.rect(info, &BoxStyle::solid(Color::rgba(0, 10, 25, 0.22)).radius(14.0));
-        let profile = p.profile.as_ref().map_or("Not picked".into(), |q| format!("{} · {} {}", q.name, jello_core::Client::from_key(&q.client).label(), q.version));
-        let server = p.server.as_ref().map_or("None".into(), |sv| sv.label().to_string());
-        for (k, (name, value)) in [("Profile", profile), ("Server", server)].iter().enumerate() {
+        let profile = p.profile.as_ref().map_or(t!("home.party.not_picked").into(), |q| format!("{} · {} {}", q.name, jello_core::Client::from_key(&q.client).label(), q.version));
+        let server = p.server.as_ref().map_or(t!("home.party.no_server").into(), |sv| sv.label().to_string());
+        for (k, (name, value)) in [(t!("home.party.profile"), profile), (t!("home.party.server"), server)].iter().enumerate() {
             let row = Rect::new(info.x + 12.0, info.y + info.h * 0.5 - 21.0 + k as f32 * 24.0, info.w - 24.0, 18.0);
-            ui.text(row, name, &TextStyle::new(13.0, Color::white(0.82)));
-            ui.text(Rect::new(row.x + 56.0, row.y, row.w - 56.0, row.h), value, &TextStyle::new(13.0, WHITE).weight(600).align(Align::Right).ellipsis());
+            let name_st = TextStyle::new(13.0, Color::white(0.82));
+            ui.text(row, name, &name_st);
+            // the value starts after the name, at 56 or further for a long name
+            let vx = (ui.measure(name, &name_st).ceil() + 10.0).max(56.0);
+            ui.text(Rect::new(row.x + vx, row.y, row.w - vx, row.h), value, &TextStyle::new(13.0, WHITE).weight(600).align(Align::Right).ellipsis());
         }
     }
 
@@ -555,15 +563,15 @@ fn party_card(l: &mut Launcher, ui: &mut Ui, r: Rect, s: &NetState, go: &mut Opt
     let leader = s.is_leader();
     let ready = p.members.iter().any(|m| m.uuid == me && m.ready);
     let label = if playing {
-        "Minecraft is running"
+        t!("home.party.running")
     } else if leader {
-        "Launch together"
+        t!("home.party.launch")
     } else if s.launching {
-        "Launch and join them"
+        t!("home.party.launch_join")
     } else if ready {
-        "Ready · waiting for the leader"
+        t!("home.party.waiting")
     } else {
-        "I'm ready"
+        t!("home.party.ready")
     };
     let id = Id::new("home.launch");
     if paper::pill(ui, id, button, "", 14.0, paper::Pill::Primary, !playing) {
@@ -590,7 +598,7 @@ fn notice(l: &mut Launcher, ui: &mut Ui, area: Rect) {
     let w = (area.w - 80.0).clamp(300.0, 620.0);
     let ts = TextStyle::new(13.0, Color::white(0.95)).wrap().top().line(18.0);
     // a "Sign in" button takes the right end of the box
-    let btn_w = if n.sign_in { widgets::button_width(ui, "Sign in", 18.0) + 12.0 } else { 0.0 };
+    let btn_w = if n.sign_in { widgets::button_width(ui, t!("home.notice.sign_in"), 18.0) + 12.0 } else { 0.0 };
     let th = ui.text_height(&n.text, &ts, w - 40.0 - btn_w).1.max(18.0);
     let r = Rect::new((area.x + (area.w - w) * 0.5).round(), area.y, w, (th + 24.0).max(if n.sign_in { 58.0 } else { 0.0 }));
     let xf = ui.rise(14.0, 0.0, 0.5, Ease::SPRING);
@@ -606,7 +614,7 @@ fn notice(l: &mut Launcher, ui: &mut Ui, area: Rect) {
         dismiss = ui.interact(Id::new("notice"), r).clicked;
         if sign_in {
             let bw = btn_w - 12.0;
-            open_sign_in = widgets::button(ui, Id::new("notice.signin"), Rect::new(r.right() - 16.0 - bw, r.y + (r.h - 32.0) * 0.5, bw, 32.0), "Sign in", ButtonKind::Soft).clicked;
+            open_sign_in = widgets::button(ui, Id::new("notice.signin"), Rect::new(r.right() - 16.0 - bw, r.y + (r.h - 32.0) * 0.5, bw, 32.0), t!("home.notice.sign_in"), ButtonKind::Soft).clicked;
         }
     });
     if open_sign_in {
