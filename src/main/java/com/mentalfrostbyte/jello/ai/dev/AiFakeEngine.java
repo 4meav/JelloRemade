@@ -37,6 +37,12 @@ public final class AiFakeEngine implements JelloAi {
     private static final long MIN = 60_000L;
 
     final AiSettings settings = new AiSettings();
+
+    {
+        // the same stash place the fake jobs use
+        this.settings.setMineRules(rules());
+    }
+
     AiStatus status = AiStatus.IDLE;
     RouteView route = RouteView.NONE;
     RouteView preview = RouteView.NONE;
@@ -356,11 +362,12 @@ public final class AiFakeEngine implements JelloAi {
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         BlockPos from = mc.player != null ? mc.player.blockPosition() : this.origin;
         List<BlockPos> all = AiDevHarness.ground(mc, line(from, g.pos(), 30.0F, 3));
-        int reach = (mc.options.getEffectiveRenderDistance() << 4) - 8;
+        // planned block by block inside the loaded chunks, rough past them (the Atlas draws that edge)
+        int r = mc.options.getEffectiveRenderDistance();
         List<BlockPos> path = new ArrayList<>();
         List<BlockPos> rough = new ArrayList<>();
         for (BlockPos p : all) {
-            boolean loaded = Math.abs(p.getX() - from.getX()) < reach && Math.abs(p.getZ() - from.getZ()) < reach;
+            boolean loaded = Math.abs((p.getX() >> 4) - (from.getX() >> 4)) <= r && Math.abs((p.getZ() >> 4) - (from.getZ() >> 4)) <= r;
             if (loaded && rough.isEmpty()) {
                 path.add(p);
             } else {
@@ -537,8 +544,18 @@ public final class AiFakeEngine implements JelloAi {
         return false;
     }
 
+    /** A little of the engine's grammar for board 27's suggestions: whole lines, as the engine answers. */
     @Override
     public List<String> complete(String partial) {
-        return List.of();
+        String[] words = partial.split(" ", -1);
+        String head = partial.substring(0, partial.lastIndexOf(' ') + 1);
+        List<String> next = switch (words.length) {
+            case 1 -> List.of("goto", "mine", "area", "follow", "explore", "queue", "stop", "pause");
+            case 2 -> words[0].equals("mine") ? List.of("diamond", "iron", "gold", "redstone", "coal")
+                    : words[0].equals("goto") ? List.of("Home", "Village", "Old Mine", "Storage") : List.of();
+            case 4 -> words[0].equals("mine") ? List.of("branch", "strip", "nearest", "tunnel") : List.of();
+            default -> List.of();
+        };
+        return next.stream().map(word -> head + word).toList();
     }
 }

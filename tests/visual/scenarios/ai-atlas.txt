@@ -35,6 +35,8 @@ ai atlas menu off
 ui6 key 40
 frames 20
 capture ai_atlas_going_j6
+# let the "Going to" toast go before the area shots
+sleep-real 3000
 ai fake mining
 ai atlas area -100 40 -10 110
 atlas center -30 40

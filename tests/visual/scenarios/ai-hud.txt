@@ -43,7 +43,7 @@ capture ai_hud_safety_answered
 cmd /tp @s 6.5 100 -7.5 63 16
 sleep-real 4000
 ai fake stuck
-frames 20
+frames 40
 capture ai_hud_stuck
 cmd /tp @s ~ ~ ~ -127 12
 ai fake guiding

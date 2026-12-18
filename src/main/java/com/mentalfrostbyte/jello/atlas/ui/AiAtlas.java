@@ -274,6 +274,19 @@ final class AiAtlas {
         p.mid(text, cx, cy, 12, Style.ink(), Paint.Weight.MEDIUM, Ui6Canvas.Align.CENTER);
     }
 
+    /**
+     * The width a kit segmented control needs so no label is cut: its widest label at the style's control size (Jello 5's
+     * is bigger), at least {@code min}.
+     */
+    static float segmentedWidth(String[] labels, float h, float min) {
+        float size = com.mentalfrostbyte.jello.ui6.Ui6Tokens.type("control").size() - (h >= 30.0F ? 0.0F : 1.0F);
+        float widest = 0;
+        for (String label : labels) {
+            widest = Math.max(widest, com.mentalfrostbyte.jello.ui6.widgets.Ui6Context.medium().width(label, size));
+        }
+        return Math.max(min, (widest + 16.0F) * labels.length + 4.0F);
+    }
+
     static float tagWidth(Paint p, String text) {
         return p.textWidth(text, 12, Paint.Weight.MEDIUM) + 18;
     }

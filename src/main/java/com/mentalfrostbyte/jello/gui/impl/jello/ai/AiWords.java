@@ -75,6 +75,21 @@ public final class AiWords {
         return ticks < 0 ? "–" : clock(Math.round(ticks * 50.0));
     }
 
+    /** A long time in words for "about …": "40 min", "1 hour", "6 hours"; "–" when unknown. */
+    public static String about(double ticks) {
+        if (ticks < 0) {
+            return "–";
+        }
+
+        long minutes = Math.max(1L, Math.round(ticks / 1200.0));
+        if (minutes < 60L) {
+            return t("ai.time.about_min", "{0} min", minutes);
+        }
+
+        long hours = Math.round(minutes / 60.0);
+        return hours == 1L ? t("ai.time.about_hour", "1 hour") : t("ai.time.about_hours", "{0} hours", hours);
+    }
+
     /** "just now", "14 min ago", "3 h ago", "2 days ago". */
     public static String ago(long atMs) {
         long d = Math.max(0L, System.currentTimeMillis() - atMs) / 1000L;

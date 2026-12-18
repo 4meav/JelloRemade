@@ -151,7 +151,8 @@ final class AiAreaView extends View {
 
         p.mid(t("ai.atlas.keep", "Keep"), x + 19, next + 16, 13, Style.ink(), Paint.Weight.LIGHT);
         String[] keeps = {t("ai.atlas.keep_ores", "Ores"), t("ai.atlas.keep_all", "All"), t("ai.atlas.keep_none", "None")};
-        this.screen.widgets.segmented(p, "ai-area-keep", x + w - 19 - 115, next + 3, 115, 26, keeps, this.keep.ordinal(),
+        float kw = AiAtlas.segmentedWidth(keeps, 26, 115);
+        this.screen.widgets.segmented(p, "ai-area-keep", x + w - 19 - kw, next + 3, kw, 26, keeps, this.keep.ordinal(),
                 i -> this.keep = JobSpec.Keep.values()[i]);
         p.mid(t("ai.atlas.seal", "Seal lava and water"), x + 19, next + 50, 13, Style.ink(), Paint.Weight.LIGHT);
         this.screen.widgets.toggle(p, "ai-area-seal", x + w - 19, next + 50, this.seal, () -> this.seal = !this.seal);
@@ -172,9 +173,9 @@ final class AiAreaView extends View {
     /** "Big job: about 6 hours and 40 pickaxes." and where it stashes; returns the box's height. */
     private float warning(Paint p, float x, float y, float w, Estimate e) {
         String text = e.toolUses() > 0
-                ? t("ai.atlas.big_job", "Big job: about {0} and {1} pickaxes.", AiWords.eta(e.etaTicks()),
+                ? t("ai.atlas.big_job", "Big job: about {0} and {1} pickaxes.", AiWords.about(e.etaTicks()),
                 AiWords.num((e.toolUses() + PICKAXE - 1) / PICKAXE))
-                : t("ai.atlas.big_job_time", "Big job: about {0}.", AiWords.eta(e.etaTicks()));
+                : t("ai.atlas.big_job_time", "Big job: about {0}.", AiWords.about(e.etaTicks()));
         MineRules rules = JelloAi.get().settings().mineRules();
         if (rules.whenFull() == MineRules.FullRule.STASH && rules.stash() != null) {
             text += " " + t("ai.atlas.big_job_stash", "Jello AI stashes at {0} when full.", rules.stash().name());
@@ -183,7 +184,12 @@ final class AiAreaView extends View {
         List<String> lines = AiAtlas.wrap(p, text, 11, Paint.Weight.LIGHT, w - 38);
         float h = 15 + lines.size() * 13;
         p.round(x, y, w, h, 8, Ui6Color.withAlpha(Style.warning(), 0.16F));
-        p.icon("bolt", x + 10, y + 8, 12, Style.warning(), 2);
+        // a warning triangle (the Atlas icon set has none)
+        float tx = x + 16;
+        float ty = y + 8.5F;
+        p.polyline(new float[]{tx, tx + 6.2F, tx - 6.2F, tx}, new float[]{ty, ty + 11, ty + 11, ty}, 4, 1.5F, Style.warning(), 0, 0);
+        p.line(tx, ty + 4, tx, ty + 7.2F, 1.5F, Style.warning());
+        p.circle(tx, ty + 9.1F, 0.85F, Style.warning());
         for (int i = 0; i < lines.size(); i++) {
             p.mid(lines.get(i), x + 29, y + 14 + i * 13, 11, Style.ink(), Paint.Weight.LIGHT);
         }

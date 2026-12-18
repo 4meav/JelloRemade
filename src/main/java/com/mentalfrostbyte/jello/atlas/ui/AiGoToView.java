@@ -192,7 +192,7 @@ final class AiGoToView extends View {
                 default -> p.round(x + 26.5F, cy - 4, 8, 8, 1.5F, Style.success());
             }
 
-            p.mid(p.fit(key[i], 12.5F, Paint.Weight.LIGHT, w - 69), x + 49, cy, 12.5F, Style.ink(), Paint.Weight.LIGHT);
+            p.mid(p.fit(key[i], 11.5F, Paint.Weight.LIGHT, w - 64), x + 49, cy, 11.5F, Style.ink(), Paint.Weight.LIGHT);
         }
 
         p.mid(t("ai.atlas.how_close", "How close"), x + 20, y + 262, 13, Style.ink(), Paint.Weight.LIGHT);
@@ -202,7 +202,8 @@ final class AiGoToView extends View {
             case NEAR -> 1;
             default -> 2;
         };
-        this.screen.widgets.segmented(p, "ai-goto-close", x + w - 15 - 156, y + 251, 156, 23, close, selected, i -> {
+        float sw = AiAtlas.segmentedWidth(close, 23, 156);
+        this.screen.widgets.segmented(p, "ai-goto-close", x + w - 15 - sw, y + 251, sw, 23, close, selected, i -> {
             this.precision = i == 0 ? JobSpec.Precision.EXACT : i == 1 ? JobSpec.Precision.NEAR : JobSpec.Precision.COLUMN;
             this.plan();
         });

@@ -47,6 +47,15 @@ class AiWordsTest {
     }
 
     @Test
+    void longTimesInWords() {
+        assertEquals("40 min", AiWords.about(40 * 1200.0));
+        assertEquals("1 hour", AiWords.about(70 * 1200.0));
+        assertEquals("6 hours", AiWords.about(6 * 72_000.0));
+        assertEquals("16 hours", AiWords.about(15.7 * 72_000.0));
+        assertEquals("–", AiWords.about(-1));
+    }
+
+    @Test
     void lowerFirstKeepsTheRest() {
         assertEquals("branch mine at Y −58", AiWords.lowerFirst("Branch mine at Y −58"));
         assertEquals("", AiWords.lowerFirst(""));
