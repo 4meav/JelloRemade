@@ -24,7 +24,10 @@ public final class VersionRange {
         NONE,
         /** No multi-version add-on is on: only the game's own version joins. */
         OFF,
-        /** An add-on is on but set to the game's own version, so the others need a pick first. */
+        /**
+         * An add-on is on but set to the game's own version, so the others need a pick first (ViaFabric's default:
+         * client-side off). The mode screen shows no line for it yet: that line has no approved board.
+         */
         NATIVE
     }
 

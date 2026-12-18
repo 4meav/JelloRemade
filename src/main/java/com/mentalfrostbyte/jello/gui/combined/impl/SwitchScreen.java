@@ -276,10 +276,6 @@ public class SwitchScreen extends Screen {
             String text = JelloText.t("switch.addon.off", "To join {0} to {1}, turn on {2} in the Jello Launcher: Mods, then restart.",
                     VersionRange.VIAFABRIC_LOW, VersionRange.VIAFABRIC_HIGH, MARK + "ViaFabric" + MARK);
             drawMarked(text, centerX, y2, size2, GuiUx.alpha(WHITE, 0.62F), light, medium);
-        } else if (this.hint == VersionRange.Hint.NATIVE) {
-            String text = JelloText.t("switch.addon.native", "{0} is set to {1}. Pick Auto-detect in the server list’s version menu to join the rest.",
-                    MARK + ViaCompat.modName() + MARK, VersionRange.shortName(TargetVersion.NATIVE));
-            drawMarked(text, centerX, y2, size2, GuiUx.alpha(WHITE, 0.62F), light, medium);
         }
     }
 
