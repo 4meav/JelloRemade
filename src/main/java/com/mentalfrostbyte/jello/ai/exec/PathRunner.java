@@ -141,7 +141,9 @@ public final class PathRunner {
         if (Math.min(b.flatDistance(step.from()), b.flatDistance(step.to())) > 3) {
             return true;
         }
-        return Math.abs(b.by() - Pos.y(step.to())) > 2 && Math.abs(b.by() - Pos.y(step.from())) > 2;
+        // Swimmers sink and rise further than walkers step: a dive in from a bank goes two blocks under.
+        int slack = b.inWater() ? MoveSteer.SWIM_SLACK + 1 : 2;
+        return Math.abs(b.by() - Pos.y(step.to())) > slack && Math.abs(b.by() - Pos.y(step.from())) > slack;
     }
 
     /**

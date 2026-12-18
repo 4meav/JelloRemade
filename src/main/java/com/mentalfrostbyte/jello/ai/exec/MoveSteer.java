@@ -256,10 +256,25 @@ public final class MoveSteer {
         if (b.at(to)) {
             return true;
         }
-        // Afloat in the step's column of water a block above or below it: swimmers bob, sink and swim flat.
-        return b.inWater() && !b.onGround() && b.bx() == Pos.x(to) && b.bz() == Pos.z(to)
-                && Math.abs(b.by() - Pos.y(to)) == 1 && water(live, to);
+        // Afloat in the step's column of water, above or below it with water all the way: swimmers bob, sink when
+        // they dive in and swim flat. Diving in from a bank sinks two blocks; turning back for the planned height
+        // would drop the sprint and the swimming pose.
+        int ty = Pos.y(to);
+        if (!b.inWater() || b.onGround() || b.bx() != Pos.x(to) || b.bz() != Pos.z(to)
+                || Math.abs(b.by() - ty) > SWIM_SLACK) {
+            return false;
+        }
+        for (int y = Math.min(b.by(), ty); y <= Math.max(b.by(), ty); y++) {
+            // The body's own block may be the air above the water while it bobs.
+            if (!(y == b.by() && y > ty) && !water(live, Pos.pack(Pos.x(to), y, Pos.z(to)))) {
+                return false;
+            }
+        }
+        return true;
     }
+
+    /** Blocks above or below a step a swimmer in its column of water still counts as there. */
+    static final int SWIM_SLACK = 3;
 
     static boolean water(Probe live, long pos) {
         return Nav.has(live.entry(pos), Nav.F_WATER);

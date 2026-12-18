@@ -402,4 +402,31 @@ class RunnerTest {
         assertFalse(in.sneak);
         assertTrue(in.jump);
     }
+
+    @Test
+    void aSwimmerThatSankUnderItsStepIsThere() {
+        // Water from y=0 to 4 at x=0..3; at x=3 a stone block at y=2 in the column.
+        TestWorld world = new TestWorld();
+        world.fill(-1, -1, -1, 4, -1, 1, '#').fill(0, 0, -1, 3, 4, 1, 'w').set(3, 2, 0, '#');
+        Probe live = new NavReader(world)::entry;
+        PathStep surface = new PathStep(Pos.pack(0, 4, 0), Pos.pack(1, 4, 0), MoveKind.WALK, new long[0], new long[0], 5.0);
+        // Dived in from the bank: two blocks under the planned surface step, in its column.
+        Body sunk = new Body(1.5, 2.3, 0.5, -90, 0, 0.4, false, true, false, false, true, true, true, 290, 300);
+        assertTrue(MoveSteer.reached(sunk, surface, live));
+        assertFalse(PathRunner.offPath(sunk, surface));
+        // Bobbing a block over it, its own block air: there too.
+        world.set(1, 5, 0, '.');
+        Body bobbing = new Body(1.5, 5.05, 0.5, -90, 0, 1.62, false, true, false, false, false, false, true, 300, 300);
+        assertTrue(MoveSteer.reached(bobbing, surface, live));
+        // In the next column over: not yet.
+        Body behind = new Body(0.5, 2.3, 0.5, -90, 0, 0.4, false, true, false, false, true, true, true, 290, 300);
+        assertFalse(MoveSteer.reached(behind, surface, live));
+        // Under a block in the column: not the same water.
+        PathStep walled = new PathStep(Pos.pack(2, 4, 0), Pos.pack(3, 4, 0), MoveKind.WALK, new long[0], new long[0], 5.0);
+        Body underIt = new Body(3.5, 1.3, 0.5, -90, 0, 0.4, false, true, false, false, true, true, true, 290, 300);
+        assertFalse(MoveSteer.reached(underIt, walled, live));
+        // On the bottom, or out of the water: only the step's own block.
+        Body onBottom = new Body(1.5, 0.0, 0.5, -90, 0, 1.62, true, true, false, false, true, false, true, 290, 300);
+        assertFalse(MoveSteer.reached(onBottom, surface, live));
+    }
 }
