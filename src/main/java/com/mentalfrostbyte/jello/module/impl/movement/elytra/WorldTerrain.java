@@ -55,6 +55,12 @@ final class WorldTerrain implements TerrainView {
         return hurts(top) || hurts(feet) ? Surface.HAZARD : Surface.SOLID;
     }
 
+    @Override
+    public boolean slippery(int x, int z) {
+        int ground = this.ground(x, z);
+        return TerrainView.known(ground) && this.level.getBlockState(this.pos.set(x, ground - 1, z)).getBlock().getFriction() > 0.6F;
+    }
+
     /** Blocks that hurt you to stand on or in. */
     private static boolean hurts(BlockState state) {
         return state.is(BlockTags.FIRE) || state.is(BlockTags.CAMPFIRES) || state.is(Blocks.MAGMA_BLOCK)

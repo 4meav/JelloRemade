@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
  * such spot exists it settles for {@link #CLEAR} blocks of room. On land it prefers a {@link Spot#dry() dry} spot, with
  * no water or hazard within {@link #DRY} blocks (full room first, then {@link #CLEAR}), when one is at most
  * {@link #DETOUR} blocks further out than the nearest spot: the touchdown can be a few blocks off the spot and the
- * run-out slides on, and the landing circle already shrinks to fit less room. Only loaded columns count.
+ * run-out slides on, and the landing circle already shrinks to fit less room. A spot on ice is never dry: the run-out
+ * slides much further there. Only loaded columns count.
  */
 public final class LandingFinder {
     public static final int CLEAR = 3;
@@ -72,6 +73,18 @@ public final class LandingFinder {
         return null;
     }
 
+    /** The nearest {@link Spot#dry() dry} spot on land within {@code radius} (full room first, then {@link #CLEAR}), or null. */
+    public static @Nullable Spot findDry(TerrainView terrain, int cx, int cz, int radius) {
+        Cache cache = new Cache(terrain, cx, cz, radius + Math.max(OPEN, DRY));
+        for (int room : ROOMS) {
+            Spot dry = find(terrain, cache, cx, cz, radius, room, TerrainView.Surface.SOLID, true);
+            if (dry != null) {
+                return dry;
+            }
+        }
+        return null;
+    }
+
     private static final int[] ROOMS = {OPEN, CLEAR};
 
     private static @Nullable Spot find(TerrainView terrain, Cache cache, int cx, int cz, int radius, int room,
@@ -86,6 +99,10 @@ public final class LandingFinder {
                     }
                     double distance = Math.sqrt((double) dx * dx + (double) dz * dz);
                     if (distance >= bestDistance) {
+                        continue;
+                    }
+                    // the surface first: a wide search for land over the sea skips each water column's room check
+                    if (cache.surface(cx + dx, cz + dz) != surface) {
                         continue;
                     }
                     Spot spot = check(cache, cx + dx, cz + dz, room);
@@ -157,7 +174,7 @@ public final class LandingFinder {
                 }
             }
         }
-        return new Spot(x, ground, z, surface, room, surface == TerrainView.Surface.SOLID && dry(cache, x, z));
+        return new Spot(x, ground, z, surface, room, surface == TerrainView.Surface.SOLID && !cache.slippery(x, z) && dry(cache, x, z));
     }
 
     /** No water or hazard within {@link #DRY} blocks of {@code (x, z)}, and all of it loaded. */
@@ -208,6 +225,11 @@ public final class LandingFinder {
                 this.surface[index] = read;
             }
             return read;
+        }
+
+        @Override
+        public boolean slippery(int x, int z) {
+            return this.terrain.slippery(x, z);
         }
 
         @Override

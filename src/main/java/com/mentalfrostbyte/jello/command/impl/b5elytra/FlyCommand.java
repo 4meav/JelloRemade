@@ -40,8 +40,10 @@ public class FlyCommand extends Command {
         String text = Arrays.stream(args).map(ChatCommandArguments::getArguments).collect(Collectors.joining(" "));
         if (args.length == 1 && text.equalsIgnoreCase("stop")) {
             if (autopilot.isEnabled()) {
-                autopilot.setEnabled(false);
-                executor.send(JelloText.t("elytra.command.stopped", "Autopilot off"));
+                // mid-air it lands first and says so itself
+                if (!autopilot.stop()) {
+                    executor.send(JelloText.t("elytra.command.stopped", "Autopilot off"));
+                }
             } else {
                 executor.send(JelloText.t("elytra.command.notFlying", "The autopilot isn't flying"));
             }
