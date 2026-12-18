@@ -100,7 +100,7 @@ import com.mentalfrostbyte.compat.MouseCompat;
  * <p>Supported so far: {@code mode}, {@code world}, {@code cmd}, {@code clear-chat}, {@code hide-gui}, {@code backdrop},
  * {@code open none|clickgui|keyboard|maps|snake|bird|spotlight|options|credits|mainmenu|changelog|switch|altmanager|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
  * {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]}, {@code key},
- * {@code type}, {@code scroll}, {@code clear-frames}, {@code capture-in}, {@code capture-on}, {@code connect}, {@code pause}, {@code quit-world},
+ * {@code type}, {@code scroll}, {@code clear-frames}, {@code capture-in}, {@code capture-on}, {@code connect}, {@code loading-proxy}, {@code pause}, {@code quit-world},
  * {@code screen-key}, {@code screen-click}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code setting}, {@code seed}, {@code ticks}, {@code tick-clock}, {@code sleep-real}, {@code fakeplayer}, {@code log},
  * {@code quit}. Any other command stops the run with exit status 3, so missing coverage is never silent; with
  * {@code SIGMA_CAPTURE_LENIENT=1} it is logged as {@code [capture] SKIPPED} and the run goes on (the shots it affects
@@ -466,10 +466,20 @@ public final class CaptureRunner {
                     // as a real click: 26.4 widgets take clicks only after mouse input
                     mc.setLastInputType(net.minecraft.client.InputType.MOUSE);
                     net.minecraft.client.input.MouseButtonEvent click = new net.minecraft.client.input.MouseButtonEvent(
-                            coord(mc, xy[0]) / scale, coord(mc, xy[1]) / scale, new net.minecraft.client.input.MouseButtonInfo(0, 0));
+                            coord(mc, xy[0]) / scale, coord(mc, xy[1]) / scale, new net.minecraft.client.input.MouseButtonInfo(
+                            com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0));
                     screen.mouseClicked(click, false);
                     screen.mouseReleased(click);
                 }
+                return false;
+            }
+            case "loading-proxy" -> {
+                // loading-proxy sample|off: b5-proxy's board sample on L1 and L6 (a proxy named Home SOCKS that turned
+                // the login down), until b5-proxy's API is on main (b5-splash loading screens)
+                com.mentalfrostbyte.jello.gui.loading.LoadingProxy.sample = arg.equals("off") ? null
+                        : new com.mentalfrostbyte.jello.gui.loading.LoadingProxy.Failure("Home SOCKS", "SOCKS5",
+                        "127.0.0.1:1080", "server's choice", "Wrong username or password", "the proxy said no to the login",
+                        true, true);
                 return false;
             }
             case "pause" -> {

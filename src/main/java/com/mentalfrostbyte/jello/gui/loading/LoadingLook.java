@@ -29,6 +29,8 @@ final class LoadingLook {
     static final int WHITE = 0xFFFEFEFE;
     static final int ACCENT = 0xFF3D99F6;
     static final int AMBER = 0xFFF5B14A;
+    /** b5-proxy's board 06: a join that failed at its proxy. */
+    static final int RED = 0xFFE5534B;
     static final int GREEN = 0xFF34C759;
 
     private static final float BOARD_W = 1920.0F;
@@ -73,10 +75,21 @@ final class LoadingLook {
         }
     }
 
-    /** A chip: its runs, after a coloured dot when {@code dot} is not 0. */
-    record Chip(List<Run> runs, int dot) {
+    /**
+     * A chip: its runs, after a coloured dot when {@code dot} is not 0, or after the proxy icon ({@code relay}); an
+     * {@code accent} chip is tinted blue (b5-proxy's "via" chip).
+     */
+    record Chip(List<Run> runs, int dot, boolean relay, boolean accent) {
         static Chip of(Run... runs) {
-            return new Chip(List.of(runs), 0);
+            return new Chip(List.of(runs), 0, false, false);
+        }
+
+        static Chip dot(int color, Run... runs) {
+            return new Chip(List.of(runs), color, false, false);
+        }
+
+        static Chip proxy(boolean accent, Run... runs) {
+            return new Chip(List.of(runs), 0, true, accent);
         }
     }
 
@@ -113,6 +126,9 @@ final class LoadingLook {
         /** Draw {@link #icon} faded (it is the greyed copy). */
         boolean grey;
         boolean badge;
+        int badgeColor = AMBER;
+        /** No bar (board 06): chips, buttons and the quiet line move up, the quiet line under the buttons. */
+        boolean compact;
         Dots dots = Dots.EMPTY;
         String eyebrow = "";
         String title = "";
@@ -235,11 +251,13 @@ final class LoadingLook {
             if (view.status != null) {
                 status(c, view.status, now);
             }
-            chips(c, view.chips);
+            boolean compact = view.compact && view.status == null;
+            chips(c, view.chips, compact ? 690.0F : 760.0F);
             if (!view.quiet.isEmpty()) {
-                c.text(HudLook.text(), view.quiet, HERO_X, 804.0F, 14.0F, alpha(0.55F), Ui6Canvas.Align.CENTER);
+                c.text(HudLook.text(), view.quiet, HERO_X, compact ? 826.0F : 804.0F, 14.0F, alpha(0.55F),
+                        Ui6Canvas.Align.CENTER);
             }
-            buttons(c, graphics, view.buttons, ox, oy);
+            buttons(c, graphics, view.buttons, ox, oy, compact ? 760.0F : 838.0F);
             c.pop();
         }
         return true;
@@ -355,7 +373,7 @@ final class LoadingLook {
         if (view.badge) {
             // the board's 8 px amber dot with a 3 px dark stroke
             c.circle(HERO_X + half - 4.0F, HERO_Y + half - 4.0F, 9.5F, 0xD90A0E16);
-            c.circle(HERO_X + half - 4.0F, HERO_Y + half - 4.0F, 6.5F, AMBER);
+            c.circle(HERO_X + half - 4.0F, HERO_Y + half - 4.0F, 6.5F, view.badgeColor);
         }
     }
 
@@ -476,7 +494,7 @@ final class LoadingLook {
 
     // ---- chips
 
-    private static void chips(Ui6Canvas c, List<Chip> chips) {
+    private static void chips(Ui6Canvas c, List<Chip> chips, float top) {
         if (chips.isEmpty()) {
             return;
         }
@@ -487,7 +505,7 @@ final class LoadingLook {
         float total = -gap;
         int shown = 0;
         for (Chip chip : chips) {
-            float w = pad * 2.0F + (chip.dot() != 0 ? 15.0F : 0.0F);
+            float w = pad * 2.0F + (chip.dot() != 0 ? 15.0F : 0.0F) + (chip.relay() ? 23.0F : 0.0F);
             for (Run run : chip.runs()) {
                 w += c.textWidth(run.bold() ? HudLook.strong() : HudLook.text(), run.text(), size);
             }
@@ -498,22 +516,46 @@ final class LoadingLook {
             total += gap + w;
         }
         float x = HERO_X - total / 2.0F;
-        float top = 760.0F;
         float radius = GuiUx.six() ? 15.0F : 2.0F;
         for (int i = 0; i < shown; i++) {
             Chip chip = chips.get(i);
-            c.roundRect(x, top, widths[i], 30.0F, radius, 0x1FFEFEFE);
+            if (chip.accent()) {
+                c.roundRect(x, top, widths[i], 30.0F, radius, 0x4D3D99F6, 1.0F, 0x8C78BEFF);
+            } else {
+                c.roundRect(x, top, widths[i], 30.0F, radius, 0x1FFEFEFE);
+            }
             float tx = x + pad;
             if (chip.dot() != 0) {
                 c.circle(tx + 4.0F, top + 15.0F, 4.0F, chip.dot());
                 tx += 15.0F;
             }
+            if (chip.relay()) {
+                relay(c, tx, top + 7.0F, 16.0F, 0xFFCFE6FF);
+                tx += 23.0F;
+            }
             for (Run run : chip.runs()) {
                 Ui6Font font = run.bold() ? HudLook.strong() : HudLook.text();
-                tx += c.text(font, run.text(), tx, top + 7.0F, size, run.bold() ? WHITE : alpha(0.88F), Ui6Canvas.Align.LEFT);
+                int color = run.color() != 0 ? run.color() : run.bold() ? WHITE : alpha(0.88F);
+                tx += c.text(font, run.text(), tx, top + 7.0F, size, color, Ui6Canvas.Align.LEFT);
             }
             x += widths[i] + gap;
         }
+    }
+
+    /**
+     * b5-proxy's proxy icon (its boards' "relay"): your PC, the relay in the middle, the server; a 24-unit outline icon
+     * drawn {@code size} wide from its top left corner.
+     */
+    private static void relay(Ui6Canvas c, float x, float y, float size, int color) {
+        float u = size / 24.0F;
+        float stroke = 1.7F * u;
+        float ring = 2.2F * u + stroke / 2.0F;
+        c.roundRect(x + 4.5F * u - ring, y + 12.0F * u - ring, ring * 2.0F, ring * 2.0F, ring, 0, stroke, color);
+        c.roundRect(x + 19.5F * u - ring, y + 12.0F * u - ring, ring * 2.0F, ring * 2.0F, ring, 0, stroke, color);
+        c.roundRect(x + 9.0F * u - stroke / 2.0F, y + 8.5F * u - stroke / 2.0F, 6.0F * u + stroke, 7.0F * u + stroke,
+                1.6F * u + stroke / 2.0F, 0, stroke, color);
+        c.rect(x + 6.7F * u, y + 12.0F * u - stroke / 2.0F, 2.3F * u, stroke, color);
+        c.rect(x + 15.0F * u, y + 12.0F * u - stroke / 2.0F, 2.3F * u, stroke, color);
     }
 
     // ---- buttons
@@ -522,7 +564,8 @@ final class LoadingLook {
      * Draws the buttons in a centred row and moves each vanilla widget onto its drawn place (GUI units), so the
      * pointer, Tab and Enter work on what is shown.
      */
-    private static void buttons(Ui6Canvas c, GuiGraphicsExtractor graphics, List<Button> buttons, float ox, float oy) {
+    private static void buttons(Ui6Canvas c, GuiGraphicsExtractor graphics, List<Button> buttons, float ox, float oy,
+                                float top) {
         if (buttons.isEmpty()) {
             return;
         }
@@ -541,7 +584,6 @@ final class LoadingLook {
         float mouseX = graphics.mouseX() / toGui - ox;
         float mouseY = graphics.mouseY() / toGui - oy;
         float x = HERO_X - total / 2.0F;
-        float top = 838.0F;
         float radius = GuiUx.six() ? 10.0F : 0.0F;
         for (int i = 0; i < buttons.size(); i++) {
             Button button = buttons.get(i);

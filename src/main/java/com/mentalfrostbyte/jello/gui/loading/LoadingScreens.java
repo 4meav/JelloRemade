@@ -308,8 +308,10 @@ public final class LoadingScreens {
             default -> {
                 boolean resolved = LoadingFacts.isResolved();
                 index = resolved ? 1 : 0;
-                left = resolved ? JelloText.t("loading.connect.connecting", "Connecting to the server")
-                        : JelloText.t("loading.connect.resolving", "Looking up the server");
+                String via = LoadingProxy.via();
+                left = !resolved ? JelloText.t("loading.connect.resolving", "Looking up the server")
+                        : via != null ? JelloText.t("loading.proxy.connecting", "Connecting through {0}", via)
+                        : JelloText.t("loading.connect.connecting", "Connecting to the server");
             }
         }
 
@@ -679,6 +681,11 @@ public final class LoadingScreens {
         view.icon = LoadingArt.server(data != null ? data.getIconBytes() : null, true);
         view.grey = true;
         view.badge = true;
+        view.compact = true;
+        LoadingProxy.Failure proxy = LoadingProxy.failure();
+        if (proxy != null) {
+            proxyFailure(view, proxy);
+        }
 
         String label = AutoReconnect.getReconnectButtonLabel();
         int open = label.indexOf('(');
@@ -700,21 +707,28 @@ public final class LoadingScreens {
             countdownStart = 0L;
         }
 
-        if (leaving != null && !leaving.singleplayer() && data == leaving.server()) {
-            view.chips.add(Chip.of(Run.plain(JelloText.t("loading.chip.online", "Online for ")),
-                    Run.bold(duration(leaving.sessionMillis()))));
+        if (proxy == null) {
+            if (leaving != null && !leaving.singleplayer() && data == leaving.server()) {
+                view.chips.add(Chip.of(Run.plain(JelloText.t("loading.chip.online", "Online for ")),
+                        Run.bold(duration(leaving.sessionMillis()))));
+            }
+            int ping = leaving != null && leaving.ping() > 0 ? leaving.ping() : data != null ? (int) data.ping : 0;
+            if (ping > 0) {
+                view.chips.add(Chip.of(Run.plain(JelloText.t("loading.chip.lastping", "Last ping ")),
+                        Run.bold(Integer.toString(ping)), Run.plain(JelloText.t("loading.chip.ms", " ms"))));
+            }
+            view.chips.add(modeChip());
+        } else if (open < 0 && proxy.wrongLogin() && autoReconnectOn()) {
+            // Auto Reconnect is on but not counting: it waits on a failure that can't fix itself
+            view.quiet = JelloText.t("loading.proxy.waits", "Auto Reconnect waits on this one: a wrong password won't fix itself.");
         }
-        int ping = leaving != null && leaving.ping() > 0 ? leaving.ping() : data != null ? (int) data.ping : 0;
-        if (ping > 0) {
-            view.chips.add(Chip.of(Run.plain(JelloText.t("loading.chip.lastping", "Last ping ")), Run.bold(Integer.toString(ping)),
-                    Run.plain(JelloText.t("loading.chip.ms", " ms"))));
-        }
-        view.chips.add(modeChip());
 
         DisconnectedButtons buttons = disconnectedButtons(disconnected);
         if (buttons.reconnect != null) {
+            String again = proxy != null ? JelloText.t("loading.proxy.again", "Try again")
+                    : JelloText.t("loading.reconnect", "Reconnect");
             view.buttons.add(new Button(buttons.reconnect, open > 0 ? JelloText.t("loading.reconnect.now", "Reconnect now")
-                    : JelloText.t("loading.reconnect", "Reconnect"), true));
+                    : again, true));
         }
         if (buttons.back != null) {
             view.buttons.add(new Button(buttons.back, buttons.back.getMessage().getString(), false));
@@ -726,6 +740,39 @@ public final class LoadingScreens {
         dots.fraction(0.0F, false);
         view.dots = dots;
         return view;
+    }
+
+    /**
+     * b5-proxy's board 06: "Couldn't connect through the proxy", the reason as title · detail (its list of every
+     * reason), that no direct connection was tried, a red badge, and the proxy's chips.
+     */
+    private static void proxyFailure(View view, LoadingProxy.Failure proxy) {
+        view.badgeColor = LoadingLook.RED;
+        view.title = JelloText.t("loading.proxy.title", "Couldn't connect through the proxy");
+        List<Run> reason = new ArrayList<>();
+        reason.add(new Run(proxy.title(), true, 0));
+        if (!proxy.detail().isEmpty()) {
+            reason.add(new Run(" · " + proxy.detail(), false, 0xE6FFFFFF));
+        }
+        view.sub = new ArrayList<>(List.of(reason,
+                List.of(new Run(JelloText.t("proxy.fail.screen.noDirect", "Jello did not try a direct connection."), false,
+                        0xB3FFFFFF))));
+        List<Run> named = new ArrayList<>();
+        named.add(Run.bold(proxy.proxy()));
+        String where = proxy.kind().isEmpty() ? proxy.address()
+                : proxy.address().isEmpty() ? proxy.kind() : proxy.kind() + " · " + proxy.address();
+        if (!where.isEmpty()) {
+            named.add(Run.plain(" " + where));
+        }
+        view.chips.add(Chip.proxy(false, named.toArray(Run[]::new)));
+        if (!proxy.chosenBy().isEmpty()) {
+            view.chips.add(Chip.of(Run.bold(JelloText.t("loading.proxy.chip", "Proxy")), Run.plain(" " + proxy.chosenBy())));
+        }
+    }
+
+    private static boolean autoReconnectOn() {
+        AutoReconnect module = Client.getInstance().getModule(AutoReconnect.class);
+        return module != null && module.isEnabled();
     }
 
     // ------------------------------------------------------------------------------------------------ dots
@@ -805,8 +852,7 @@ public final class LoadingScreens {
     }
 
     private static Chip pingChip(long ping) {
-        return new Chip(List.of(Run.bold(Long.toString(ping)), Run.plain(JelloText.t("loading.chip.ms", " ms"))),
-                LoadingLook.GREEN);
+        return Chip.dot(LoadingLook.GREEN, Run.bold(Long.toString(ping)), Run.plain(JelloText.t("loading.chip.ms", " ms")));
     }
 
     private static Chip gameChip(GameType type, Difficulty difficulty, boolean hardcore) {
@@ -826,6 +872,11 @@ public final class LoadingScreens {
         if (players != null) {
             chips.add(Chip.of(Run.bold(Integer.toString(players.online())),
                     Run.plain(JelloText.t("loading.chip.players", " of {0} online", players.max()))));
+        }
+        String via = LoadingProxy.via();
+        if (via != null) {
+            // b5-proxy's board 05: "via Home SOCKS"
+            chips.add(Chip.proxy(true, new Run(JelloText.t("loading.proxy.via", "via "), false, 0xBFFFFFFF), Run.plain(via)));
         }
         return chips;
     }
