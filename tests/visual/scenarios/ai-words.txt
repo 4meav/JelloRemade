@@ -17,7 +17,7 @@ capture words_short_toast_j6
 ai open hub
 frames 40
 capture words_short_hub_j6
-gamekey 256
+ui6 key 41
 frames 10
 ui6 style 5
 ai fake idle
