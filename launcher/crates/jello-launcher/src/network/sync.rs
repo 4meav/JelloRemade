@@ -8,7 +8,7 @@
 //! Nothing that can run is ever written from the cloud: only the names listed in [`allowed`], and a
 //! profile's Java arguments stay as they are on this PC.
 use super::types::Kind;
-use jello_core::Paths;
+use jello_core::{Paths, t};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Write};
@@ -413,7 +413,7 @@ pub fn key_label(name: &str) -> String {
         .map(|part| {
             let bare = part.strip_prefix("key.keyboard.").or_else(|| part.strip_prefix("key.")).unwrap_or(part);
             match bare {
-                "unknown" | "" => "Unbound".to_string(),
+                "unknown" | "" => t!("network.sync.unbound").to_string(),
                 "grave.accent" => "`".to_string(),
                 other => other
                     .split(['.', '_'])
@@ -446,7 +446,7 @@ pub fn spaced(name: &str) -> String {
 fn bind_label(v: Option<&Value>) -> String {
     match v.and_then(|v| v.get("keyName")).and_then(Value::as_str) {
         Some(n) => key_label(n),
-        None => "Unbound".into(),
+        None => t!("network.sync.unbound").into(),
     }
 }
 
@@ -472,7 +472,7 @@ pub fn differences(kind: Kind, local: &Files, remote: &Files) -> Vec<Diff> {
             for k in keys {
                 let (here, cloud) = (bind_label(l.get(k)), bind_label(r.get(k)));
                 if here != cloud {
-                    let what = if k.0 == "mod" { spaced(&k.1) } else { format!("Open {}", spaced(&k.1)) };
+                    let what = if k.0 == "mod" { spaced(&k.1) } else { t!("network.sync.open", name = spaced(&k.1)) };
                     out.push(Diff { what, here, cloud });
                 }
             }
@@ -480,8 +480,8 @@ pub fn differences(kind: Kind, local: &Files, remote: &Files) -> Vec<Diff> {
             let mut parts = name.split('/');
             let profile = parts.next().unwrap_or_default();
             let file = name.rsplit('/').next().unwrap_or(name);
-            let side = |d: Option<&Vec<u8>>| if d.is_some() { "changed".to_string() } else { "missing".to_string() };
-            let what = if name == "profiles.json" { "Profile list".to_string() } else { format!("{profile} · {file}") };
+            let side = |d: Option<&Vec<u8>>| if d.is_some() { t!("network.sync.changed").to_string() } else { t!("network.sync.missing").to_string() };
+            let what = if name == "profiles.json" { t!("network.sync.profile_list").to_string() } else { format!("{profile} · {file}") };
             out.push(Diff { what, here: side(l), cloud: side(r) });
         }
     }
