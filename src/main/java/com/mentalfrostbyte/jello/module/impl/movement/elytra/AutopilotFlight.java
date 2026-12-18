@@ -61,6 +61,11 @@ final class AutopilotFlight implements ElytraFlight {
 
     @Override
     public StartResult flyTo(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, String label) {
+        return this.flyTo(pos, yKnown, dim, label, false);
+    }
+
+    @Override
+    public StartResult flyTo(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, String label, boolean quietEnding) {
         String why = this.unavailableReason();
         if (why != null) {
             return StartResult.refused(why);
@@ -69,7 +74,7 @@ final class AutopilotFlight implements ElytraFlight {
         if (player != null && !player.level().dimension().equals(dim)) {
             return StartResult.refused(JelloText.t("elytra.refuse.otherDim", "{0} is in another dimension", label));
         }
-        why = module().start(new ElytraAutopilot.Destination(pos.getX() + 0.5, pos.getZ() + 0.5, label));
+        why = module().start(new ElytraAutopilot.Destination(pos.getX() + 0.5, pos.getZ() + 0.5, label), quietEnding);
         return why == null ? new StartResult(StartResult.Outcome.STARTED, 0, null, null) : StartResult.refused(why);
     }
 
