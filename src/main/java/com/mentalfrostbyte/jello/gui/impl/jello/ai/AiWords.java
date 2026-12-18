@@ -282,8 +282,8 @@ public final class AiWords {
 
     /** In the water on the way: the HUD card says "Swimming across" then, so the Hub and the Atlas say so too. */
     private static boolean swimming() {
-        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
-        return player != null && player.isInWater();
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        return mc != null && mc.player != null && mc.player.isInWater();
     }
 
     public static AiKit.Chip phaseChip(AiStatus.Phase phase) {
