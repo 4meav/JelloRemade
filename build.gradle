@@ -365,6 +365,43 @@ test {
 	useJUnitPlatform()
 }
 
+// ---- MIXCHECK (b5-port, CR-B5-MC): `check`, so `build`, fails when a mixin target is missing in this Minecraft ----
+// tools/mc264/mixcheck.py reads the mixin sources and the game, Fabric API and add-on jars from the Gradle cache (nothing
+// is downloaded) and exits 1 on MISSING findings, each listed with its file:line. WARN and AMBIGUOUS findings are only
+// printed. Needs Python 3: `py -3` on Windows, `python3` elsewhere, or `-Pmixcheck.python=<command>`.
+// `-PskipMixcheck` skips it on purpose for a local run; nothing sets it by default.
+def mixcheckSkip = providers.gradleProperty('skipMixcheck').isPresent()
+def mixcheckPython = providers.gradleProperty('mixcheck.python')
+		.getOrElse(System.getProperty('os.name').toLowerCase().contains('windows') ? 'py -3' : 'python3').tokenize(' ')
+def mixcheckMc = minecraft_version
+def mixcheckReport = layout.buildDirectory.file('reports/mixcheck/mixcheck.json').get().asFile
+def mixcheck = tasks.register('mixcheck', Exec) {
+	group = 'verification'
+	description = "Checks every mixin target against Minecraft ${mixcheckMc} (tools/mc264/mixcheck.py)."
+	onlyIf { !mixcheckSkip }
+	inputs.file('tools/mc264/mixcheck.py')
+	inputs.files(fileTree('src/main/resources') { include '*.mixins.json' })
+	inputs.files(fileTree('src/main/java'))
+	inputs.files(sourceSets.main.compileClasspath).withNormalizer(ClasspathNormalizer)
+	inputs.property('minecraft', mixcheckMc)
+	outputs.file(mixcheckReport)
+	commandLine(mixcheckPython + ['tools/mc264/mixcheck.py', '--mc', mixcheckMc,
+			'--jdk', System.getProperty('java.home'), '--json', mixcheckReport.path])
+	ignoreExitValue = true
+	doLast {
+		int code = executionResult.get().exitValue
+		if (code == 1) {
+			throw new GradleException("mixcheck: mixin targets are missing in Minecraft ${mixcheckMc}, listed above "
+					+ "(report: ${mixcheckReport}). Fix them, or skip this check on purpose with -PskipMixcheck.")
+		}
+		if (code != 0) {
+			throw new GradleException("mixcheck could not run (exit ${code}, see above). It needs Python 3: "
+					+ "-Pmixcheck.python=<command> picks one, -PskipMixcheck skips the check.")
+		}
+	}
+}
+tasks.named('check') { dependsOn mixcheck }
+
 // ---- PLUGINS: example Jello plugin (src/examplePlugin, docs/jello6/PLUGINS.md) ----
 // A plugin is an ordinary Fabric mod with a "jello" entrypoint. This source set builds the example one against Jello's
 // classes; `examplePluginJar` writes build/libs/plugins/jello-example-plugin-<version>.jar (drop it in mods/), and

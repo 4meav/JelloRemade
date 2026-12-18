@@ -2057,6 +2057,7 @@ def main(argv=None):
     checker.run(configs, args.only)
     counts = report(checker, args, cp)
     if args.json:
+        Path(args.json).parent.mkdir(parents=True, exist_ok=True)
         Path(args.json).write_text(json.dumps({
             "mc": args.mc,
             "jars": [{"label": lbl, "classes": n} for lbl, n in cp.jars],
