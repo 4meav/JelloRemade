@@ -225,6 +225,31 @@ public class ElytraAutopilot extends Module {
     }
 
     private @Nullable String lastRefusal;
+    /** How the last flight ended; null while one flies. */
+    private ElytraFlight.@Nullable Ending lastEnding;
+    /** Flights started this session: {@link ElytraFlight#flightNumber()}. */
+    private long flights;
+
+    long flightNumber() {
+        return this.flights;
+    }
+
+    /** How the last flight ended, for {@link ElytraFlight#lastEnding()}. */
+    ElytraFlight.@Nullable Ending lastEnding() {
+        return this.flight == null ? this.lastEnding : null;
+    }
+
+    /** Records how the flight now ending ended, unless a reason was recorded already. */
+    private void ending(ElytraFlight.Ending.Outcome outcome, String message) {
+        Flight flight = this.flight;
+        if (flight != null && this.lastEnding == null) {
+            LocalPlayer player = mc.player;
+            double left = player != null && mc.level == flight.level
+                    ? Math.hypot(flight.to.x() - player.getX(), flight.to.z() - player.getZ())
+                    : this.view.distanceLeft();
+            this.lastEnding = new ElytraFlight.Ending(this.flights, outcome, message, left);
+        }
+    }
 
     @Override
     public void onEnable() {
@@ -267,6 +292,11 @@ public class ElytraAutopilot extends Module {
 
     /** Why the trip can't start, or null. */
     private @Nullable String preflight(LocalPlayer player, Destination to) {
+        return this.preflight(player, to, true);
+    }
+
+    /** {@code fromHere}: the take-off is where you stand, so you need open sky above you. */
+    private @Nullable String preflight(LocalPlayer player, Destination to, boolean fromHere) {
         if (player.isPassenger()) {
             return JelloText.t("elytra.refuse.riding", "Get off what you're riding first");
         }
@@ -291,7 +321,7 @@ public class ElytraAutopilot extends Module {
         if (!player.isFallFlying()) {
             WorldTerrain terrain = new WorldTerrain(mc.level);
             int above = terrain.ground((int) Math.floor(player.getX()), (int) Math.floor(player.getZ()));
-            if (TerrainView.known(above) && above > player.getY() + 0.5) {
+            if (fromHere && TerrainView.known(above) && above > player.getY() + 0.5) {
                 return JelloText.t("elytra.refuse.roof", "Need open sky to take off");
             }
             int spare = this.keepSpare.getCurrentValue().intValue();
@@ -313,7 +343,13 @@ public class ElytraAutopilot extends Module {
         }
         FlightPilot.Config config = new FlightPilot.Config(this.cruiseHeight.getCurrentValue().intValue(), this.fireworks.getCurrentValue(),
                 this.keepSpare.getCurrentValue().intValue(), this.landBelow.getCurrentValue().intValue());
+        if (this.flight == null) {
+            // a new course mid-flight is the same flight
+            this.flights++;
+        }
         this.flight = new Flight(new FlightPilot(config, to.x(), to.z()), mc.level, to, paused, player.getYRot(), player.getXRot());
+        this.lastEnding = null;
+        FlightPreview.clear();
         WorldTerrain terrain = this.flight.terrain;
 
         int distance = (int) Math.round(Math.hypot(to.x() - player.getX(), to.z() - player.getZ()));
@@ -336,6 +372,7 @@ public class ElytraAutopilot extends Module {
 
     /** Ends the trip: ElytraFly back on if it was paused, and the module off. {@code fromDisable}: already turning off. */
     private void stopFlight(boolean fromDisable) {
+        this.ending(ElytraFlight.Ending.Outcome.STOPPED, JelloText.t("elytra.stop.off", "Autopilot off"));
         Flight flight = this.flight;
         this.flight = null;
         this.view = FlightView.NONE;
@@ -370,14 +407,20 @@ public class ElytraAutopilot extends Module {
             return;
         }
         if (player == null || mc.level != flight.level || !player.isAlive() || player.isPassenger()) {
+            this.ending(ElytraFlight.Ending.Outcome.FAILED, player == null || mc.level != flight.level
+                    ? JelloText.t("elytra.end.world", "The flight ended with the world")
+                    : player.isAlive() ? JelloText.t("elytra.end.riding", "The flight ended: you're riding")
+                    : JelloText.t("elytra.end.died", "The flight ended: you died"));
             this.stopQuietly();
             return;
         }
         if (mc.options.keyShift.isDown()) {
             // the player takes over
-            this.tell(player.isFallFlying()
+            String why = player.isFallFlying()
                     ? JelloText.t("elytra.stop.flying", "Autopilot off: you're flying")
-                    : JelloText.t("elytra.stop.off", "Autopilot off"));
+                    : JelloText.t("elytra.stop.off", "Autopilot off");
+            this.tell(why);
+            this.ending(ElytraFlight.Ending.Outcome.STOPPED, why);
             this.stopQuietly();
             return;
         }
@@ -569,19 +612,27 @@ public class ElytraAutopilot extends Module {
                 int off = (int) Math.round(Math.hypot(flight.to.x() - player.getX(), flight.to.z() - player.getZ()));
                 boolean water = player.isInWater();
                 this.settle = new Settle(flight.level, water, player.getXRot(), player.getYRot());
-                if (water) {
-                    // no land near the target: kept at the surface until you move
-                    this.tell(off <= 2
-                            ? JelloText.t("elytra.done.water", "Landed in water at {0}: keeping you afloat until you move", flight.to.label())
-                            : JelloText.t("elytra.done.waterNear", "Landed in water {0} blocks from {1}: keeping you afloat until you move", off, flight.to.label()));
-                } else {
-                    this.tell(off <= 2
-                            ? JelloText.t("elytra.done.there", "Landed at {0}", flight.to.label())
-                            : JelloText.t("elytra.done.near", "Landed {0} blocks from {1}", off, flight.to.label()));
-                }
+                // no land near the target: kept at the surface until you move
+                String landed = water
+                        ? off <= 2
+                        ? JelloText.t("elytra.done.water", "Landed in water at {0}: keeping you afloat until you move", flight.to.label())
+                        : JelloText.t("elytra.done.waterNear", "Landed in water {0} blocks from {1}: keeping you afloat until you move", off, flight.to.label())
+                        : off <= 2
+                        ? JelloText.t("elytra.done.there", "Landed at {0}", flight.to.label())
+                        : JelloText.t("elytra.done.near", "Landed {0} blocks from {1}", off, flight.to.label());
+                this.tell(landed);
+                this.ending(ElytraFlight.Ending.Outcome.LANDED, landed);
             }
-            case CANT_OPEN_WINGS -> this.tell(JelloText.t("elytra.done.wings", "Couldn't open the elytra"));
-            case NO_LANDING -> this.tell(JelloText.t("elytra.done.noSpot", "No safe place to land nearby: you're flying"));
+            case CANT_OPEN_WINGS -> {
+                String why = JelloText.t("elytra.done.wings", "Couldn't open the elytra");
+                this.tell(why);
+                this.ending(ElytraFlight.Ending.Outcome.FAILED, why);
+            }
+            case NO_LANDING -> {
+                String why = JelloText.t("elytra.done.noSpot", "No safe place to land nearby: you're flying");
+                this.tell(why);
+                this.ending(ElytraFlight.Ending.Outcome.FAILED, why);
+            }
             default -> {
             }
         }
@@ -618,12 +669,21 @@ public class ElytraAutopilot extends Module {
      */
     public FlightEstimate estimate(double x, double z, int knownY, String label) {
         LocalPlayer player = mc.player;
+        return player == null ? FlightEstimate.UNAVAILABLE : this.estimate(player.getX(), player.getY(), player.getZ(), true, x, z, knownY, label);
+    }
+
+    /**
+     * {@link #estimate(double, double, int, String)} for a take-off from {@code (sx, sy, sz)}; {@code fromHere} when that
+     * is where you stand (else open sky above you doesn't matter).
+     */
+    FlightEstimate estimate(double sx, double sy, double sz, boolean fromHere, double x, double z, int knownY, String label) {
+        LocalPlayer player = mc.player;
         ClientLevel level = mc.level;
         if (player == null || level == null) {
             return FlightEstimate.UNAVAILABLE;
         }
-        String refusal = this.preflight(player, new Destination(x, z, label));
-        return FlightViews.estimate(new WorldTerrain(level), player.getX(), player.getY(), player.getZ(), x, z, knownY,
+        String refusal = this.preflight(player, new Destination(x, z, label), fromHere);
+        return FlightViews.estimate(new WorldTerrain(level), sx, sy, sz, x, z, knownY,
                 this.cruiseHeight.getCurrentValue().intValue(), ElytraGear.allRockets(player), this.rocketsKept(),
                 this.elytraSeconds(player), refusal);
     }

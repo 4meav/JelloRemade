@@ -11,6 +11,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -194,6 +195,42 @@ class FlightViewTest {
         assertEquals(TripEstimate.of(900.0, 70.0, 110, 120).seconds(), e.airSeconds());
         assertEquals(70, e.profile().ground().getFirst());
         assertEquals(FlightView.UNKNOWN, e.profile().ground().getLast());
+    }
+
+    @Test
+    void aPreviewDrawsTheTripBeforeTakeOff() {
+        // flat ground loaded within 200 blocks of the origin
+        TerrainView terrain = new TerrainView() {
+            @Override
+            public int ground(int x, int z) {
+                return Math.hypot(x, z) > 200 ? UNKNOWN : 64;
+            }
+
+            @Override
+            public Surface surface(int x, int z) {
+                return TerrainView.known(this.ground(x, z)) ? Surface.SOLID : Surface.NONE;
+            }
+        };
+        // a place in loaded ground: the landing is where the pilot would land, the ribbon reaches it
+        FlightEstimate near = FlightViews.estimate(terrain, 0.5, 64.0, 0.5, 120.5, 0.5, FlightView.UNKNOWN, 40, 23, 2, 300, null);
+        FlightView v = FlightPreview.view(terrain, near, 0.5, 0.5, 120.5, 0.5, "Village");
+        assertTrue(v.flying());
+        assertEquals(FlightView.Phase.TAKE_OFF, v.phase());
+        assertEquals("Village", v.label());
+        assertNotNull(v.landing());
+        assertTrue(v.landing().provisional());
+        assertEquals(near.cruiseY(), v.cruiseY());
+        assertEquals(near.rocketsNeeded(), v.rocketsNeeded());
+        assertEquals(120, v.loadedAhead());
+        SkyRibbon.Plan plan = SkyRibbon.plan(v, 0.5, 64.0, 0.5);
+        assertNotNull(plan);
+        assertFalse(plan.strip().isEmpty());
+
+        // a place past the loaded ground: no landing yet, the loaded part ends where the chunks do
+        FlightEstimate far = FlightViews.estimate(terrain, 0.5, 64.0, 0.5, 600.5, 0.5, FlightView.UNKNOWN, 40, 23, 2, 300, null);
+        FlightView farView = FlightPreview.view(terrain, far, 0.5, 0.5, 600.5, 0.5, "Home");
+        assertNull(farView.landing());
+        assertEquals(200, farView.loadedAhead());
     }
 
     @Test
