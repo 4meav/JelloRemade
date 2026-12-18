@@ -230,7 +230,14 @@ fn whats_new(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let w = 480.0;
     let body_h = note_rows(l, ui, 0.0, 0.0, w - 60.0, &notes, true);
     let hero = 155.0;
-    let h = (hero + 38.0 + 32.0 + 30.0 + body_h + 22.0 + 38.0 + 26.0).min(sz.y - 40.0);
+    let (see_label, later_label) = (t!("update_overlay.whats_new.see"), t!("common.not_now"));
+    let sw = btn_w(ui, see_label, true);
+    let nw = btn_w(ui, later_label, false);
+    // the note sits left of the buttons, or above them when the buttons' words leave it no room
+    let note = t!("update_overlay.whats_new.in_game");
+    let note_st = TextStyle::new(13.0, Color::white(0.8));
+    let note_above = ui.measure(note, &note_st) > w - 30.0 - sw - 10.0 - nw - 12.0 - 30.0;
+    let h = (hero + 38.0 + 32.0 + 30.0 + body_h + 22.0 + 38.0 + 26.0 + if note_above { 28.0 } else { 0.0 }).min(sz.y - 40.0);
     let r = Rect::new(((sz.x - w) * 0.5).round(), ((sz.y - h) * 0.5).round().max(20.0), w, h);
     let mut act = 0;
     let xf = ui.pop(r.center(), 0.0, 0.55);
@@ -262,12 +269,12 @@ fn whats_new(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         y += 34.0;
         note_rows(l, ui, x, y, w - 60.0, &notes, false);
         let by = r.bottom() - 26.0 - 38.0;
-        let (see_label, later_label) = (t!("update_overlay.whats_new.see"), t!("common.not_now"));
-        let sw = btn_w(ui, see_label, true);
-        let nw = btn_w(ui, later_label, false);
-        // the note takes the room left of the buttons
-        let note_w = (r.right() - 30.0 - sw - 10.0 - nw - 12.0 - x).max(40.0);
-        ui.text(Rect::new(x, by, note_w, 38.0), t!("update_overlay.whats_new.in_game"), &TextStyle::new(13.0, Color::white(0.8)).ellipsis());
+        if note_above {
+            ui.text(Rect::new(x, by - 30.0, w - 60.0, 20.0), note, &note_st.ellipsis());
+        } else {
+            let note_w = (r.right() - 30.0 - sw - 10.0 - nw - 12.0 - x).max(40.0);
+            ui.text(Rect::new(x, by, note_w, 38.0), note, &note_st.ellipsis());
+        }
         if btn(ui, Id::new("whatsnew.see"), Rect::new(r.right() - 30.0 - sw, by, sw, 38.0), Some(&l.icons.sparkle), see_label, true) {
             act = 2;
         }
