@@ -89,7 +89,8 @@ final class AutopilotFlight implements ElytraFlight {
     private static final long KEEP_MS = 1000L;
     private static final int KEEP_MAX = 256;
 
-    private record Place(int x, int y, int z, boolean yKnown, ResourceKey<Level> dim) {
+    /** {@code high}: from the take-off spot of {@link TakeOff#HIGH_SPOT_FIRST}. */
+    private record Place(int x, int y, int z, boolean yKnown, ResourceKey<Level> dim, boolean high) {
     }
 
     private record Kept(long at, FlightEstimate estimate) {
@@ -110,9 +111,10 @@ final class AutopilotFlight implements ElytraFlight {
         }
         if (this.keptLevel.get() != level || this.kept.size() >= KEEP_MAX) {
             this.kept.clear();
+            this.spotted.clear();
             this.keptLevel = new WeakReference<>(level);
         }
-        Place place = new Place(pos.getX(), yKnown ? pos.getY() : 0, pos.getZ(), yKnown, dim);
+        Place place = new Place(pos.getX(), yKnown ? pos.getY() : 0, pos.getZ(), yKnown, dim, false);
         long now = Util.getMillis();
         Kept k = this.kept.get(place);
         if (k == null || now - k.at() >= KEEP_MS) {
@@ -121,6 +123,97 @@ final class AutopilotFlight implements ElytraFlight {
             this.kept.put(place, k);
         }
         return k.estimate();
+    }
+
+    private record Spotted(long at, TakeOffFinder.@Nullable Spot spot) {
+    }
+
+    /** Take-off spots per place, kept like {@link #kept}. */
+    private final Map<Place, Spotted> spotted = new HashMap<>();
+
+    /** Where {@link TakeOff#HIGH_SPOT_FIRST} walks to for {@code pos}, or null; kept for {@link #KEEP_MS}. */
+    private TakeOffFinder.@Nullable Spot spot(BlockPos pos, ResourceKey<Level> dim) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        ClientLevel level = mc.level;
+        if (module() == null || player == null || level == null || !player.level().dimension().equals(dim)
+                || dim == Level.NETHER || !player.onGround()) {
+            return null;
+        }
+        if (this.keptLevel.get() != level || this.spotted.size() >= KEEP_MAX) {
+            this.kept.clear();
+            this.spotted.clear();
+            this.keptLevel = new WeakReference<>(level);
+        }
+        Place place = new Place(pos.getX(), 0, pos.getZ(), false, dim, true);
+        long now = Util.getMillis();
+        Spotted s = this.spotted.get(place);
+        if (s == null || now - s.at() >= KEEP_MS) {
+            s = new Spotted(now, TakeOffFinder.find(new WorldTerrain(level), player.getX(), player.getY(), player.getZ(),
+                    pos.getX() + 0.5, pos.getZ() + 0.5));
+            this.spotted.put(place, s);
+        }
+        return s.spot();
+    }
+
+    @Override
+    public @Nullable BlockPos takeOffSpot(BlockPos pos, ResourceKey<Level> dim) {
+        TakeOffFinder.Spot spot = this.spot(pos, dim);
+        return spot == null ? null : new BlockPos(spot.x(), spot.y(), spot.z());
+    }
+
+    @Override
+    public FlightEstimate estimate(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, TakeOff takeOff) {
+        TakeOffFinder.Spot spot = takeOff == TakeOff.HIGH_SPOT_FIRST ? this.spot(pos, dim) : null;
+        ElytraAutopilot autopilot = module();
+        if (spot == null || autopilot == null) {
+            return this.estimate(pos, yKnown, dim);
+        }
+        // spot() has checked the world and kept the map for it
+        Place place = new Place(pos.getX(), yKnown ? pos.getY() : 0, pos.getZ(), yKnown, dim, true);
+        long now = Util.getMillis();
+        Kept k = this.kept.get(place);
+        if (k == null || now - k.at() >= KEEP_MS) {
+            k = new Kept(now, autopilot.estimate(spot.x() + 0.5, spot.y(), spot.z() + 0.5, false, pos.getX() + 0.5,
+                    pos.getZ() + 0.5, yKnown ? pos.getY() : FlightView.UNKNOWN, pos.getX() + " " + pos.getZ()));
+            this.kept.put(place, k);
+        }
+        return k.estimate();
+    }
+
+    @Override
+    public boolean preview(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, String label, TakeOff takeOff) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        ClientLevel level = mc.level;
+        if (module() == null || player == null || level == null || !level.dimension().equals(dim)) {
+            return false;
+        }
+        FlightPreview.show(level, pos.getX() + 0.5, pos.getZ() + 0.5, yKnown ? pos.getY() : FlightView.UNKNOWN, label,
+                takeOff == TakeOff.HIGH_SPOT_FIRST ? this.spot(pos, dim) : null);
+        return true;
+    }
+
+    @Override
+    public boolean previewing() {
+        return FlightPreview.showing();
+    }
+
+    @Override
+    public void cancelPreview() {
+        FlightPreview.clear();
+    }
+
+    @Override
+    public @Nullable Ending lastEnding() {
+        ElytraAutopilot autopilot = module();
+        return autopilot == null ? null : autopilot.lastEnding();
+    }
+
+    @Override
+    public long flightNumber() {
+        ElytraAutopilot autopilot = module();
+        return autopilot == null ? 0L : autopilot.flightNumber();
     }
 
     @Override

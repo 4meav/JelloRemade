@@ -276,7 +276,7 @@ final class AiGoToView extends View {
             default -> "· " + t("ai.atlas.from_to", "{0} → spot", from);
         };
         String bold = r.state() == RouteView.State.PLANNING ? t("ai.atlas.planning_short", "Planning path")
-                : r.state() == RouteView.State.FAILED ? t("ai.atlas.no_path_short", "No path") : t("ai.atlas.planned", "Planned path");
+                : r.state() == RouteView.State.FAILED ? t("ai.atlas.no_path_short", "No path") : t("ai.atlas.planned_path", "Planned path");
         AiAtlas.hint(this.screen, p, x + 15, y + 15, "route", bold, rest);
 
         if (this.menu && this.pin != null) {

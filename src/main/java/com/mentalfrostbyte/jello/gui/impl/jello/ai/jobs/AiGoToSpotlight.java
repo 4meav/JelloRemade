@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs;
 import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
 import com.mentalfrostbyte.jello.ai.api.FlightEstimate;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.tell.TellJello;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.Known;
@@ -46,8 +47,8 @@ import java.util.UUID;
 
 /**
  * Spotlight Go to (round 2 boards {@code r2-g7} and {@code r2-g8}): the Spotlight's pill with a Go to chip; typing
- * searches places, blocks, players and coordinates together, grouped, and the selected row gets a route card with a
- * small map in the path look. No screen behind it: the quick way, planned as Go to plans (150 ms after the selection
+ * searches places, blocks, players and coordinates together, grouped, and the selected place, block or flight gets a
+ * route card with a small map in the path look (coordinates, players and Jello Legit don't: g8). No screen behind it: the quick way, planned as Go to plans (150 ms after the selection
  * last moved). Backspace on an empty field goes back to the Spotlight; Tab narrows to one kind of result.
  */
 public final class AiGoToSpotlight extends Ui6Screen {
@@ -66,7 +67,7 @@ public final class AiGoToSpotlight extends Ui6Screen {
 
     enum Scope { ALL, PLACES, PLAYERS, BLOCKS }
 
-    enum Act { GO, FLY, SAVE, FOLLOW }
+    enum Act { GO, FLY, SAVE, FOLLOW, TELL }
 
     /** A result: its group, words, what it shows on the left, and what Enter does. */
     record Row(String group, String title, String sub, String right, int color, @Nullable String item, @Nullable UUID head,
@@ -227,7 +228,18 @@ public final class AiGoToSpotlight extends Ui6Screen {
                     GoToSources.place(firstPlace), Act.FLY));
         }
 
+        // g7/g9: "Tell Jello: “…”" hands the words to Tell Jello, last of the Do rows; not for coordinates (g8)
+        if (this.scope == Scope.ALL && !legit && GoToParse.coords(q) == null && tellReady(ai)) {
+            out.add(new Row(AiWords.t("ai.spot.do", "Do"), AiWords.t("ai.spot.tell", "Tell Jello: “{0}”", q), "", "", 0, null, null, null,
+                    null, Act.TELL));
+        }
+
         return out;
+    }
+
+    /** Tell Jello can take the words now: Jello AI takes jobs, and Tell Jello is on, set up and idle. */
+    private static boolean tellReady(JelloAi ai) {
+        return ai.available() && TellJello.get().state() == TellJello.State.READY;
     }
 
     private Row placeRow(String group, AiPlaces.Place p, boolean legit) {
@@ -340,10 +352,12 @@ public final class AiGoToSpotlight extends Ui6Screen {
 
         AiGoToScreen.Target t = row.target();
         switch (row.act()) {
+            case TELL -> TellJello.openWith(this.field.text()); // opens the Hub over this screen, the words typed
             case FLY -> {
                 if (t != null && t.pos() != null) {
                     StartResult r = ElytraFlight.get().flyTo(t.pos(), t.yKnown(), t.dim(), t.label());
                     if (r.accepted()) {
+                        com.mentalfrostbyte.jello.ai.render.AiToasts.flightStarted(t.label());
                         this.minecraft.gui.setScreen(null);
                     } else {
                         this.refusal = r.reason();
@@ -366,6 +380,14 @@ public final class AiGoToSpotlight extends Ui6Screen {
                 }
             }
         }
+    }
+
+    /** Tell Jello's four-pointed sparkle, 14 across. */
+    private static void sparkle(Ui6Canvas c, float cx, float cy, int color) {
+        c.triangle(cx, cy - 7.0F, cx + 2.0F, cy, cx - 2.0F, cy, 0.0F, color);
+        c.triangle(cx, cy + 7.0F, cx - 2.0F, cy, cx + 2.0F, cy, 0.0F, color);
+        c.triangle(cx - 7.0F, cy, cx, cy - 2.0F, cx, cy + 2.0F, 0.0F, color);
+        c.triangle(cx + 7.0F, cy, cx, cy + 2.0F, cx, cy - 2.0F, 0.0F, color);
     }
 
     private void previewInWorld() {
@@ -468,12 +490,22 @@ public final class AiGoToSpotlight extends Ui6Screen {
         this.syncPreview();
         this.pill(ui, this.ox + FX, this.oy + FY);
         Row sel = this.selectedRow();
-        boolean card = !typed.isBlank() && sel != null && sel.target() != null && sel.target().pos() != null && sel.act() != Act.SAVE;
+        boolean card = !typed.isBlank() && sel != null && sel.target() != null && sel.target().pos() != null && sel.act() != Act.SAVE
+                && mapped(sel);
         float rw = card ? RW : FW;
         this.results(ui, this.ox + FX, this.oy + RY, rw, typed.isBlank());
         if (card) {
             this.routeCard(ui, sel, this.ox + CX, this.oy + RY);
         }
+    }
+
+    /**
+     * Whether a row gets the route card: g7's search does (a place, a block, a flight); g8's states don't (coordinates,
+     * a player, and everything in Jello Legit), where the results take the whole width.
+     */
+    private static boolean mapped(Row row) {
+        return !JelloAi.get().legit() && !row.group().equals(AiWords.t("ai.goto.coordinates", "Coordinates"))
+                && !row.group().equals(AiWords.t("ai.spot.players", "Players"));
     }
 
     private void pill(Ui6Context ui, float x, float y) {
@@ -588,6 +620,8 @@ public final class AiGoToSpotlight extends Ui6Screen {
             Heads.draw(c, row.head(), lx, cy - 13.0F, 26.0F, 4.0F, 0xFFFFFFFF);
         } else if (row.item() != null) {
             AiKit.item(ui, row.item(), lx, cy - 13.0F, 26.0F);
+        } else if (row.act() == Act.TELL) {
+            sparkle(c, lx + 9.0F, cy, AiLook.accent());
         } else if (row.icon() != null) {
             row.icon().draw(c, lx + 3.0F, cy - 9.0F, 18.0F, row.icon() == AiIcon.CROSSHAIR ? AiLook.accent() : AiLook.muted());
         } else {
@@ -599,8 +633,12 @@ public final class AiGoToSpotlight extends Ui6Screen {
         float rw = ui.textMiddle(AiLook.ui(), right, x + w - 14.0F, cy, 13.5F, AiLook.muted(), Ui6Canvas.Align.RIGHT);
         float tx = x + 48.0F;
         float tw = w - 48.0F - rw - 26.0F;
-        AiKit.textFit(ui, AiLook.ui(), row.title(), tx, y + 8.0F, 17.0F, AiLook.ink(), tw);
-        AiKit.textFit(ui, AiLook.ui(), row.sub(), tx, y + 30.0F, 13.0F, AiLook.muted(), tw);
+        if (row.sub().isEmpty()) { // one line (Tell Jello's row): the title in the middle
+            AiKit.textFit(ui, AiLook.ui(), row.title(), tx, cy - 10.0F, 17.0F, AiLook.ink(), tw);
+        } else {
+            AiKit.textFit(ui, AiLook.ui(), row.title(), tx, y + 8.0F, 17.0F, AiLook.ink(), tw);
+            AiKit.textFit(ui, AiLook.ui(), row.sub(), tx, y + 30.0F, 13.0F, AiLook.muted(), tw);
+        }
         if (st.clicked()) {
             this.selected = i;
             this.navigated = true;

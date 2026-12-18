@@ -57,6 +57,16 @@ public final class AiDevHarness {
             case "elytra" -> {
                 if (a.length > 1 && a[1].equals("flying")) { // the Trip strip's flight (r2-t1): Home 1,240 m, cruising
                     flying(mc);
+                } else if (a.length > 2 && a[1].equals("ended")) { // a flight from Jello AI ended: landed | stopped | failed
+                    var outcome = com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending.Outcome.valueOf(a[2].toUpperCase(java.util.Locale.ROOT));
+                    String line = switch (outcome) {
+                        case LANDED -> "Landed 7 blocks from Village";
+                        case STOPPED -> "Autopilot off: you're flying";
+                        case FAILED -> "No safe place to land nearby: you're flying";
+                    };
+                    double left = outcome == com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending.Outcome.LANDED ? 7 : 186;
+                    com.mentalfrostbyte.jello.ai.render.AiToasts.flightEnded(
+                            new com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending(1, outcome, line, left), "Village");
                 } else {
                     elytra(a.length > 1 && a[1].equals("off") ? arg.trim().split("\\s+", 3).length > 2
                             ? arg.trim().split("\\s+", 3)[2] : "Not ready" : null);

@@ -1,6 +1,9 @@
 package com.mentalfrostbyte.jello.ai.render;
 
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.ElytraFlight;
+import com.mentalfrostbyte.jello.ai.api.FlightEstimate;
+import com.mentalfrostbyte.jello.ai.api.StartResult;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
@@ -13,7 +16,9 @@ import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
@@ -189,13 +194,39 @@ public final class AiHudBars {
             return showing();
         }
 
+        /** A flight shown in the world from Go to's Fly there (ElytraFlight.preview), while no walk is previewed. */
+        private record Flight(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, String label) {
+        }
+
+        private static @Nullable Flight flight;
+
+        /** Go to's Fly there showed this flight in the world: the bar offers Enter to fly it, Esc to end it. */
+        public static void showFlight(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, String label) {
+            flight = new Flight(pos, yKnown, dim, label);
+        }
+
+        /** The flight preview this bar is for, or null (none, or it ended: a flight started, a world change). */
+        private static @Nullable Flight flight() {
+            if (flight != null && !ElytraFlight.get().previewing()) {
+                flight = null;
+            }
+
+            return JelloAi.get().previewRoute().state() == RouteView.State.NONE ? flight : null;
+        }
+
         static boolean showing() {
             RouteView preview = JelloAi.get().previewRoute();
-            return preview.state() != RouteView.State.NONE && Minecraft.getInstance().gui.screen() == null;
+            return (preview.state() != RouteView.State.NONE || flight() != null) && Minecraft.getInstance().gui.screen() == null;
         }
 
         @Override
         public void render(float partialTicks) {
+            Flight fly = flight();
+            if (fly != null) {
+                this.renderFlight(fly);
+                return;
+            }
+
             RouteView preview = JelloAi.get().previewRoute();
             HudUx.frame(() -> {
                 Ui6Canvas c = HudUx.canvas();
@@ -237,6 +268,40 @@ public final class AiHudBars {
             });
         }
 
+        /** "Preview · Fly to Village · 0:18 in the air · ~2 rockets", Enter Fly there, Esc Cancel. */
+        private void renderFlight(Flight fly) {
+            FlightEstimate e = ElytraFlight.get().estimate(fly.pos(), fly.yKnown(), fly.dim(), ElytraFlight.TakeOff.FROM_HERE);
+            HudUx.frame(() -> {
+                Ui6Canvas c = HudUx.canvas();
+                HudLook.softShadow(c, 0.0F, 0.0F, W, H, 12.0F, 0.8F);
+                c.rect(0.0F, 0.0F, W, H, 0xED242424);
+                HudUx.Font font = HudUx.LIGHT18;
+                float ty = (H - HudUx.height(font)) / 2.0F;
+                float x = 18.0F;
+                x = piece(font, x, ty, t("ai.preview.title", "Preview"), 0xFFFFFFFF);
+                int dim = HudLook.alpha(0xFFFFFF, 0.65F);
+                x = piece(font, x, ty, t("ai.spot.fly_to", "Fly to {0}", fly.label()) + " ·", 0xFFFFFFFF);
+                String why = e.refusal();
+                if (why != null) {
+                    piece(font, x, ty, why, AiHudCard.RED);
+                } else {
+                    piece(font, x, ty, t("ai.preview.in_air", "{0} in the air · ~{1} rockets", AiWords.clock(e.airSeconds() * 1000L),
+                            e.rocketsNeeded()), dim);
+                }
+
+                List<String[]> keys = e.canFly()
+                        ? List.<String[]>of(new String[]{"Enter", t("ai.goto.fly_there", "Fly there")}, new String[]{"Esc", t("ai.preview.cancel", "Cancel")})
+                        : List.<String[]>of(new String[]{"Esc", t("ai.preview.cancel", "Cancel")});
+                float kw = keysWidth(keys);
+                float kx = W - 18.0F - kw;
+                for (String[] k : keys) {
+                    kx += AiHudCard.keycap(c, kx, (H - 22) / 2.0F, k[0]) + 6.0F;
+                    HudUx.text(font, kx, ty, k[1], 0xFFFFFFFF);
+                    kx += HudUx.advance(font, k[1]) + 12.0F;
+                }
+            });
+        }
+
         private static float piece(HudUx.Font font, float x, float y, String text, int color) {
             HudUx.text(font, x, y, text, color);
             return x + HudUx.advance(font, text) + 14.0F;
@@ -255,6 +320,29 @@ public final class AiHudBars {
         static boolean key(int key) {
             if (!showing()) {
                 return false;
+            }
+
+            Flight fly = flight();
+            if (fly != null) {
+                switch (key) {
+                    case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+                        StartResult r = ElytraFlight.get().flyTo(fly.pos(), fly.yKnown(), fly.dim(), fly.label());
+                        if (r.accepted()) {
+                            AiToasts.flightStarted(fly.label());
+                            flight = null; // the flight ends its own preview
+                        }
+
+                        return true;
+                    }
+                    case GLFW.GLFW_KEY_ESCAPE -> {
+                        ElytraFlight.get().cancelPreview();
+                        flight = null;
+                        return true;
+                    }
+                    default -> {
+                        return false;
+                    }
+                }
             }
 
             JelloAi ai = JelloAi.get();
