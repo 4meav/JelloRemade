@@ -371,9 +371,13 @@ public class ElytraAutopilot extends Module {
         if (out.fireRocket()) {
             ElytraGear.fireRocket(mc);
         }
+        // a spare that Swap spare will put on counts (ElytraReplace's is in the pilot's count already)
+        ElytraReplace replace = module(ElytraReplace.class);
+        int elytraSeconds = in.elytraUses() + (this.swapSpare.getCurrentValue() && (replace == null || !replace.isEnabled())
+                ? ElytraGear.spareUses(player) : 0);
         this.view = FlightViews.of(flight.pilot, flight.terrain, player.getX(), player.getY(), player.getZ(), flight.to.label(),
                 ElytraGear.allRockets(player), this.fireworks.getCurrentValue() ? this.keepSpare.getCurrentValue().intValue() : 0,
-                in.elytraUses());
+                elytraSeconds);
         this.showNote(flight);
         if (flight.pilot.phase() == FlightPilot.Phase.DONE) {
             this.finish(player, flight);
