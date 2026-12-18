@@ -52,11 +52,11 @@ public class SettingGroup extends Element {
    /** The one-time "Allow ... on ...?" over the card, while open. */
    private LegitAllowUi.Confirm confirm;
 
-   /** The settings list: under a two-line description and over the footer for a Jello-only module in Jello Legit. */
+   /** The settings list: under the description (two lines for a Jello-only module in Jello Legit) and over its footer. */
    private SettingPanel newPanel() {
       boolean legit = LegitAllowance.jelloOnly(this.module);
       int side = 10;
-      int top = legit ? 86 : 59;
+      int top = 59 + DESCRIPTION_LINE * (Math.max(legit ? 2 : 1, this.descriptionLines().size()) - 1);
       return new SettingPanel(
          this, "mods", this.x + side, this.y + top, this.width - side * 2, this.height - top - side - (legit ? FOOTER : 0), this.module
       );
@@ -91,17 +91,32 @@ public class SettingGroup extends Element {
       }
    }
 
-   /** The module's description under its name; a Jello-only module's in Jello Legit says whether it is allowed here. */
+   /** Line height of the description, and the most lines it takes before the last one ends in an ellipsis. */
+   private static final int DESCRIPTION_LINE = 27;
+   private static final int DESCRIPTION_MAX_LINES = 3;
+
+   /**
+    * The module's description under its name, wrapped to the card (a translated one is often longer than the English);
+    * a Jello-only module's in Jello Legit says whether it is allowed here.
+    */
+   private java.util.List<String> descriptionLines() {
+      String text = LegitAllowance.jelloOnly(this.module) ? LegitAllowUi.description(this.module) : ModuleText.description(this.module);
+      java.util.List<String> lines = LegitAllowUi.wrap(ResourceRegistry.JelloLightFont20, text == null ? "" : text, this.width - 60);
+      if (lines.size() <= DESCRIPTION_MAX_LINES) {
+         return lines;
+      }
+      java.util.List<String> kept = new java.util.ArrayList<>(lines.subList(0, DESCRIPTION_MAX_LINES));
+      String last = com.mentalfrostbyte.jello.i18n.LineBreaks.join(kept.get(DESCRIPTION_MAX_LINES - 1), lines.get(DESCRIPTION_MAX_LINES));
+      kept.set(DESCRIPTION_MAX_LINES - 1, GuiUx.fit(ResourceRegistry.JelloLightFont20, last, this.width - 60));
+      return kept;
+   }
+
    private void drawDescription(float alpha) {
       int color = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), alpha * 0.7F);
-      if (!LegitAllowance.jelloOnly(this.module)) {
-         GuiUx.text(ResourceRegistry.JelloLightFont20, (float)(30 + this.x), (float)(30 + this.y), ModuleText.description(this.module), color);
-         return;
-      }
       float lineY = 30 + this.y;
-      for (String line : LegitAllowUi.wrap(ResourceRegistry.JelloLightFont20, LegitAllowUi.description(this.module), this.width - 60)) {
+      for (String line : this.descriptionLines()) {
          GuiUx.text(ResourceRegistry.JelloLightFont20, (float)(30 + this.x), lineY, line, color);
-         lineY += 27.0F;
+         lineY += DESCRIPTION_LINE;
       }
    }
 

@@ -6505,7 +6505,7 @@
   "module.serverinfohud.setting.tps.description": "Показывает тики в секунду на сервере",
   "module.serverinfohud.setting.warn_after": "Предупреждать через",
   "module.serverinfohud.setting.warn_after.description": "Сколько секунд тишины до предупреждения",
-  "module.serverprofiles.description": "Свой профиль для каждого сервера, загружаемый при входе, и модули, которые выключаются, когда вы умираете, меняется мир или сервер откатывает вас назад",
+  "module.serverprofiles.description": "Профиль для сервера, загружаемый при входе, и модули, выключаемые при смерти, смене мира или откате сервером",
   "module.serverprofiles.setting.per_server": "По серверам",
   "module.serverprofiles.setting.per_server.button": "Открыть",
   "module.serverprofiles.setting.per_server.description": "Какой профиль загружается на каждом сервере и что когда выключается",

@@ -6505,7 +6505,7 @@
   "module.serverinfohud.setting.tps.description": "Mostra os tiques por segundo do servidor",
   "module.serverinfohud.setting.warn_after": "Avisar depois de",
   "module.serverinfohud.setting.warn_after.description": "Segundos de silêncio antes do aviso",
-  "module.serverprofiles.description": "Um perfil por servidor que carrega quando você entra, e módulos que desligam quando você morre, o mundo muda ou o servidor puxa você de volta",
+  "module.serverprofiles.description": "Um perfil por servidor que carrega ao entrar, e módulos que desligam quando você morre, o mundo muda ou o servidor puxa você de volta",
   "module.serverprofiles.setting.per_server": "Por servidor",
   "module.serverprofiles.setting.per_server.button": "Abrir",
   "module.serverprofiles.setting.per_server.description": "Qual perfil carrega em cada servidor, e o que desliga e quando",
