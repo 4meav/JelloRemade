@@ -84,7 +84,8 @@
     "HitMarkers",
     "DamageDirection",
     "JumpReset",
-    "ChargeMeter"
+    "ChargeMeter",
+    "DeathRecap"
    ]
   },
   "G10": {
@@ -493,6 +494,10 @@
     "FlightHud": {
      "v": "banned",
      "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "DeathRecap": {
+     "v": "banned",
+     "why": "Shows exact damage and who hit you, which the game does not; its list of allowed mods doesn't name it"
     }
    },
    "notes": [
@@ -778,6 +783,10 @@
     "FlightHud": {
      "v": "banned",
      "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "DeathRecap": {
+     "v": "banned",
+     "why": "Shows exact damage and who hit you, which the game does not; its list of allowed mods doesn't name it"
     }
    },
    "notes": [

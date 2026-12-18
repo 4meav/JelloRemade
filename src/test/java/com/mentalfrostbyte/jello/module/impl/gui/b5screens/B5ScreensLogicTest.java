@@ -1,0 +1,48 @@
+package com.mentalfrostbyte.jello.module.impl.gui.b5screens;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class B5ScreensLogicTest {
+    @Test
+    void recapNumbersReadAsTheBoard() {
+        assertEquals("0.0 s", RecapText.ago(0));
+        assertEquals("1.2 s", RecapText.ago(24));
+        assertEquals("6.1 s", RecapText.ago(122));
+        assertEquals("14:22", RecapText.alive(862 * 20));
+        assertEquals("0:07", RecapText.alive(140));
+        assertEquals("1:02:03", RecapText.alive(3723 * 20));
+        assertEquals("−7", RecapText.damage(7.0F));
+        assertEquals("−4.5", RecapText.damage(4.5F));
+        assertEquals("−6.7", RecapText.damage(6.6666F));
+        assertEquals("812 · 64 · −1204 · Overworld", RecapText.place(812, 64, -1204, "Overworld"));
+        assertEquals("812 64 -1204", RecapText.copied(812, 64, -1204));
+    }
+
+    @Test
+    void recapLines() {
+        assertEquals("RiverKite · Netherite Sword · critical",
+                RecapText.hit("RiverKite", "Netherite Sword", null, null, true));
+        assertEquals("RiverKite · Netherite Sword", RecapText.hit("RiverKite", "Netherite Sword", null, null, false));
+        assertEquals("Arrow from Blaze_77", RecapText.hit("Blaze_77", null, "Arrow", null, false));
+        assertEquals("Arrow", RecapText.hit(null, null, "Arrow", null, false));
+        assertEquals("Fell 11 blocks", RecapText.hit(null, null, null, "Fell 11 blocks", false));
+        assertEquals("Zombie", RecapText.hit("Zombie", null, null, null, false));
+        assertEquals("with a Netherite Sword · Sharpness V · from 2.9 blocks",
+                RecapText.killedWith("Netherite Sword", "Sharpness V", 2.94F));
+        assertEquals("with an Iron Axe · from 3 blocks", RecapText.killedWith("Iron Axe", null, 3.0F));
+        assertEquals("from 12.5 blocks", RecapText.killedWith(null, null, 12.5F));
+        assertEquals("", RecapText.killedWith(null, "Sharpness V", -1.0F));
+    }
+
+    @Test
+    void armourLeftAveragesThePieces() {
+        assertNull(RecapText.armourLeft(new float[0]));
+        assertEquals(41, RecapText.armourLeft(new float[]{0.32F, 0.5F}));
+        assertEquals(100, RecapText.armourLeft(new float[]{1.0F, 1.0F, 1.0F, 1.0F}));
+        assertEquals("41%", RecapText.percent(41));
+        assertEquals("—", RecapText.percent(null));
+    }
+}
