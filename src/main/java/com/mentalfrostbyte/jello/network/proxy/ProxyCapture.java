@@ -18,6 +18,7 @@ import java.util.UUID;
  * proxy add &lt;id&gt; &lt;SOCKS5|SOCKS4|HTTP&gt; &lt;host&gt; &lt;port&gt; [user [password]]
  * proxy server &lt;address&gt; &lt;id|none|account&gt;
  * proxy account &lt;id|none&gt;          (the signed-in account)
+ * proxy alt &lt;offline name&gt; &lt;id|none&gt; (an offline alt, by the UUID its login makes)
  * proxy join &lt;address&gt;
  * proxy test &lt;id&gt;
  * proxy list &lt;name&gt; &lt;address&gt;     (the server list becomes this one entry)
@@ -56,6 +57,7 @@ public final class ProxyCapture {
                 UUID uuid = mc.getUser().getProfileId();
                 store.setAccountProxy(uuid, a[1].equals("none") ? null : a[1]);
             }
+            case "alt" -> store.setAccountProxy(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID(a[1]), a[2].equals("none") ? null : a[2]);
             case "list" -> {
                 ServerList list = new ServerList(mc);
                 list.load();
