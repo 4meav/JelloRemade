@@ -199,7 +199,7 @@ public final class BuildScreen extends AiScreen {
                             .body(this.session.refused())
                             .atBottom());
                 } else if (this.session.on() && v.installed != null) {
-                    String category = BuildStage.categoryName(v.installed.category());
+                    String category = ModulePlan.categoryName(v.installed.category());
                     Ui6Toasts.show(new Ui6Toast(JelloText.t("ai.build.toast.on", "{0} is on", v.installed.name()))
                             .body(JelloText.t("ai.build.toast.where", "Find it in Click GUI › {0}", category))
                             .art((ui, r) -> BuildStage.tileIcon(ui.canvas(), r.x(), r.y(), r.w(), false))

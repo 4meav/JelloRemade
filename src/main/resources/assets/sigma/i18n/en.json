@@ -209,6 +209,7 @@
   "ai.build.kind.if": "IF",
   "ai.build.kind.setting": "SETTING",
   "ai.build.kind.when": "WHEN",
+  "ai.build.problem.column": "{0} (column {1})",
   "ai.build.script.copy": "Copy",
   "ai.build.script.done": "Done",
   "ai.build.script.note": "To change it, tell Jello AI what to change. Jello checks and tests every change before it's saved.",

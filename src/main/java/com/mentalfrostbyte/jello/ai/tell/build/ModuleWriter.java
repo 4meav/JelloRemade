@@ -197,7 +197,8 @@ public final class ModuleWriter {
             return;
         }
         a.check();
-        run.ready(JelloText.t("ai.build.step.ready", "In {0} · off until you switch it on", installed.category()), installed);
+        run.ready(JelloText.t("ai.build.step.ready", "In {0} · off until you switch it on",
+                ModulePlan.categoryName(installed.category())), installed);
     }
 
     /** Writes the script for {@code turns}, streaming it into the run as try {@code attempt}. */

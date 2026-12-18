@@ -84,7 +84,8 @@ public final class TellDevModel implements TellModel {
     /**
      * Build a module's canned answers: a plan for Auto Apple (board mb01), then its script, typed out in small pieces.
      * "aim" plans a module with a part Jello has no hook for (board mb02, frame 1); "fly" writes one this server's
-     * rules block (frame 2).
+     * rules block (frame 2). Asked to answer in German, Auto Apple's plan comes back in German, its words from the
+     * German request ("Wenn meine Gesundheit unter 6 fällt, iss einen goldenen Apfel. Nicht, wenn ein Menü offen ist.").
      */
     @Override
     public ModelReply call(@Nullable String key, String model, ModelCall call) {
@@ -101,6 +102,11 @@ public final class TellDevModel implements TellModel {
                 plan = "{\"name\":\"Double Jump Fly\",\"category\":\"Movement\",\"words\":[\"double jump\",\"fly\"],"
                         + "\"hooks\":[\"Double-tap jump\",\"Start flying\"],\"when\":[\"You double-tap jump\"],\"if\":[],"
                         + "\"do\":[\"Start flying\"],\"tests\":[]}";
+            } else if (asked.contains("answer in german")) {
+                plan = "{\"name\":\"Auto Apple\",\"category\":\"Player\","
+                        + "\"words\":[\"Gesundheit\",\"unter 6\",\"goldenen Apfel\",\"Nicht, wenn ein Menü offen ist\"],"
+                        + "\"hooks\":[\"Gesundheit ändert sich\",\"Menü offen\",\"Item essen\"],\"when\":[\"Gesundheit ändert sich\"],"
+                        + "\"if\":[\"Gesundheit unter 6\",\"Kein Menü offen\"],\"do\":[\"Goldenen Apfel essen\"],\"tests\":[]}";
             } else {
                 plan = "{\"name\":\"Auto Apple\",\"category\":\"Player\","
                         + "\"words\":[\"health\",\"below 6\",\"golden apple\",\"Not while a menu is open\"],"

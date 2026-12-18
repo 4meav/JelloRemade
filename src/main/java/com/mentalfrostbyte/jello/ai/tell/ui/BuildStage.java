@@ -240,7 +240,7 @@ final class BuildStage {
             float dx = tween(now, at, 0.6F, -6.0F, 0.0F, OUT5);
             ui.textMiddle(AiLook.medium(), plan.name(), x + 36.0F + dx, y + 66.0F, 26.0F, Ui6Color.mulAlpha(AiLook.ink(), a));
             float sub = progress(now, plus(v.planAt, 0.65F), 0.4F);
-            ui.textMiddle(AiLook.light(), categoryName(plan.category()), x + 36.0F, y + 97.0F + 4.0F * (1.0F - sub), 14.0F,
+            ui.textMiddle(AiLook.light(), ModulePlan.categoryName(plan.category()), x + 36.0F, y + 97.0F + 4.0F * (1.0F - sub), 14.0F,
                     Ui6Color.mulAlpha(AiLook.muted(), sub));
         }
 
@@ -301,18 +301,6 @@ final class BuildStage {
             case READY -> new Chip(JelloText.t("ai.build.chip.ready", "Ready"), AiKit.Chip.OK, false, v.activeAt(latest));
             default -> new Chip(JelloText.t("ai.build.chip.building", "Building"), AiKit.Chip.AC, true,
                     v.activeAt(BuildRun.Step.UNDERSTAND));
-        };
-    }
-
-    static String categoryName(String category) {
-        return switch (category.toLowerCase(Locale.ROOT)) {
-            case "combat" -> JelloText.t("ai.build.category.combat", "Combat");
-            case "player" -> JelloText.t("ai.build.category.player", "Player");
-            case "movement" -> JelloText.t("ai.build.category.movement", "Movement");
-            case "render" -> JelloText.t("ai.build.category.render", "Render");
-            case "world" -> JelloText.t("ai.build.category.world", "World");
-            case "item" -> JelloText.t("ai.build.category.item", "Item");
-            default -> JelloText.t("ai.build.category.misc", "Misc");
         };
     }
 
@@ -905,7 +893,7 @@ final class BuildStage {
         tileIcon(c, cx + 36.0F, cy + 36.0F, 64.0F, true);
         int i = 0;
         float a = stagger(now, cardAt, i++);
-        String category = categoryName(sum.category());
+        String category = ModulePlan.categoryName(sum.category());
         c.push();
         c.opacity(a);
         ui.textMiddle(AiLook.medium(), c.fit(AiLook.medium(), sum.name(), 28.0F, 520.0F), cx + 120.0F, cy + 51.0F + 8.0F * (1.0F - a),

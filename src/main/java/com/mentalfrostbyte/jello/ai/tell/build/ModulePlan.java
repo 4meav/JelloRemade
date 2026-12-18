@@ -4,10 +4,12 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.jello.ai.tell.TellText;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * What the model understood from the request (its {@code plan_module} call): the module's name and category, the key
@@ -36,6 +38,19 @@ public record ModulePlan(String name, String category, List<String> words, List<
         rules = List.copyOf(rules);
         does = List.copyOf(does);
         tests = List.copyOf(tests);
+    }
+
+    /** {@code category} ("Player") as the player reads it, in Jello's language ("Spieler"). */
+    public static String categoryName(String category) {
+        return switch (category.toLowerCase(Locale.ROOT)) {
+            case "combat" -> JelloText.t("ai.build.category.combat", "Combat");
+            case "player" -> JelloText.t("ai.build.category.player", "Player");
+            case "movement" -> JelloText.t("ai.build.category.movement", "Movement");
+            case "render" -> JelloText.t("ai.build.category.render", "Render");
+            case "world" -> JelloText.t("ai.build.category.world", "World");
+            case "item" -> JelloText.t("ai.build.category.item", "Item");
+            default -> JelloText.t("ai.build.category.misc", "Misc");
+        };
     }
 
     /** The part that can't be built ("Turn to face them") and why ("Jello can't aim yet"). */
