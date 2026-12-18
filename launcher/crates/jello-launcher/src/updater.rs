@@ -27,7 +27,7 @@
 //!
 //! Snapshots and `JELLO_FAKE_UPDATE` use [`FakeSource`] and never touch the network.
 use crate::selfbuild::{self, LauncherManifest};
-use jello_core::UpdateChannel;
+use jello_core::{UpdateChannel, t};
 use jello_ui::Waker;
 use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
@@ -95,10 +95,10 @@ pub struct Note {
 pub fn jello6_notes() -> Vec<Note> {
     let n = |t: &str, b: &str| Note { title: t.into(), body: b.into() };
     vec![
-        n("Jello Atlas", "A full-screen map, a better minimap and markers in the game."),
-        n("Jello Orbit", "Friends, parties and cosmetics. Optional, off until you join."),
-        n("Jello Studio", "Instant replay, an editor and video export."),
-        n("A new look", "Pick the classic Jello 5 look or the new Jello 6 look."),
+        n("Jello Atlas", t!("updater.notes.atlas")),
+        n("Jello Orbit", t!("updater.notes.orbit")),
+        n("Jello Studio", t!("updater.notes.studio")),
+        n(t!("updater.notes.look.title"), t!("updater.notes.look")),
     ]
 }
 
@@ -159,11 +159,11 @@ pub struct Manifest {
 impl Manifest {
     /// Parse and refuse anything that could write outside the mods folder.
     pub fn parse(bytes: &[u8]) -> Result<Manifest, UpdateError> {
-        let m: Manifest = serde_json::from_slice(bytes).map_err(|_| UpdateError::BadData("The release's file list could not be read.".into()))?;
+        let m: Manifest = serde_json::from_slice(bytes).map_err(|_| UpdateError::BadData(t!("updater.bad.list_unreadable").into()))?;
         if m.schema != "jello-release/2" {
-            return Err(UpdateError::BadData("The release's file list is in a newer format. Update the launcher by hand once.".into()));
+            return Err(UpdateError::BadData(t!("updater.bad.list_newer").into()));
         }
-        let bad = || UpdateError::BadData("The release's file list names a file Jello won't write.".into());
+        let bad = || UpdateError::BadData(t!("updater.bad.list_path").into());
         for f in &m.client {
             if !jar_name(&f.install) || !safe_file_name(&f.asset) || !is_sha256(&f.sha256) || f.url.is_some() {
                 return Err(bad());
@@ -239,9 +239,9 @@ impl AddonList {
     /// Parse and refuse a file name outside the mods folder or a download from anywhere but the allowed sites
     /// (`local`: the loopback test server of `JELLO_UPDATE_API`).
     pub fn parse(bytes: &[u8], local: Option<&str>) -> Result<AddonList, UpdateError> {
-        let l: AddonList = serde_json::from_slice(bytes).map_err(|_| UpdateError::BadData("The add-on list could not be read.".into()))?;
+        let l: AddonList = serde_json::from_slice(bytes).map_err(|_| UpdateError::BadData(t!("updater.bad.addons_unreadable").into()))?;
         if l.schema != "jello-addons/1" {
-            return Err(UpdateError::BadData("The add-on list is in a newer format.".into()));
+            return Err(UpdateError::BadData(t!("updater.bad.addons_newer").into()));
         }
         for a in &l.mods {
             if a.id.is_empty() || !jar_name(&a.file) || !is_sha256(&a.sha256) || !allowed_addon_url(&a.url, local) {
@@ -391,9 +391,10 @@ pub fn file_sha256(p: &Path) -> std::io::Result<String> {
 pub enum UpdateError {
     /// No connection, DNS or timeout.
     Offline,
-    /// The server answered, but not with what was asked (rate limit, 5xx, missing repo).
+    /// The server answered, but not with what was asked (rate limit, 5xx, missing repo); the whole message, in the
+    /// player's language.
     Server(String),
-    /// The answer made no sense, or a file did not arrive whole.
+    /// The answer made no sense, or a file did not arrive whole; the message, in the player's language.
     BadData(String),
     /// A file arrived but did not match its published SHA-256.
     Checksum,
@@ -404,11 +405,11 @@ pub enum UpdateError {
 impl UpdateError {
     pub fn message(&self) -> String {
         match self {
-            UpdateError::Offline => "Jello couldn't reach github.com, so it could not look for a new version.".into(),
-            UpdateError::Server(m) => format!("GitHub answered with a problem: {m}"),
+            UpdateError::Offline => t!("updater.error.offline").into(),
+            UpdateError::Server(m) => m.clone(),
             UpdateError::BadData(m) => m.clone(),
-            UpdateError::Checksum => "The file did not match its checksum, so Jello threw it away before installing it.".into(),
-            UpdateError::NoChecksum => "The release has no checksum for this file, so Jello won't install it.".into(),
+            UpdateError::Checksum => t!("updater.error.checksum").into(),
+            UpdateError::NoChecksum => t!("updater.error.no_checksum").into(),
         }
     }
     /// A download that can't be trusted (as opposed to one that could not be fetched).
@@ -512,8 +513,23 @@ fn part_of(dest: &Path) -> PathBuf {
     dest.with_file_name(n)
 }
 
-fn io_err(what: &str) -> impl Fn(std::io::Error) -> UpdateError + '_ {
-    move |e| UpdateError::BadData(format!("Could not {what} ({e})."))
+/// What a failed file operation was doing, for its message.
+#[derive(Clone, Copy)]
+enum Io {
+    Finish,
+    MakeFolder,
+    Write,
+}
+
+fn io_err(what: Io) -> impl Fn(std::io::Error) -> UpdateError {
+    move |e| {
+        let error = e.to_string();
+        UpdateError::BadData(match what {
+            Io::Finish => t!("updater.io.finish", error = error),
+            Io::MakeFolder => t!("updater.io.make_folder", error = error),
+            Io::Write => t!("updater.io.write", error = error),
+        })
+    }
 }
 
 /// A finished file is there already and matches: nothing to fetch.
@@ -530,7 +546,7 @@ fn finish(part: &Path, dest: &Path, got: &str, want: &str) -> Result<(), UpdateE
         return Err(UpdateError::Checksum);
     }
     let _ = std::fs::remove_file(dest);
-    std::fs::rename(part, dest).map_err(io_err("finish the download"))
+    std::fs::rename(part, dest).map_err(io_err(Io::Finish))
 }
 
 // ---- GitHub Releases -------------------------------------------------------------------------------
@@ -611,15 +627,15 @@ impl GithubReleases {
 
     async fn get_small(&self, url: &str) -> Result<Vec<u8>, UpdateError> {
         if !allowed_url(url, self.local.as_deref()) {
-            return Err(UpdateError::BadData("The release pointed somewhere other than GitHub.".into()));
+            return Err(UpdateError::BadData(t!("updater.bad.not_github").into()));
         }
         let resp = self.client.get(url).timeout(Duration::from_secs(20)).send().await.map_err(map_err)?;
         if !resp.status().is_success() {
-            return Err(UpdateError::Server(format!("HTTP {}.", resp.status().as_u16())));
+            return Err(UpdateError::Server(t!("updater.github.http", code = resp.status().as_u16())));
         }
         let b = resp.bytes().await.map_err(map_err)?;
         if b.len() > 4 << 20 {
-            return Err(UpdateError::BadData("A release file list was far too big.".into()));
+            return Err(UpdateError::BadData(t!("updater.bad.list_too_big").into()));
         }
         Ok(b.to_vec())
     }
@@ -648,9 +664,9 @@ fn map_err(e: reqwest::Error) -> UpdateError {
     if e.is_connect() || e.is_timeout() || e.is_request() {
         UpdateError::Offline
     } else if e.is_redirect() {
-        UpdateError::BadData("The download was sent somewhere other than GitHub, so Jello stopped.".into())
+        UpdateError::BadData(t!("updater.bad.redirect").into())
     } else {
-        UpdateError::BadData("GitHub sent something unexpected.".into())
+        UpdateError::BadData(t!("updater.bad.unexpected").into())
     }
 }
 
@@ -722,14 +738,14 @@ impl GithubReleases {
         let status = resp.status();
         if !status.is_success() {
             let msg = match status.as_u16() {
-                403 | 429 => "it is limiting requests right now.".to_string(),
-                404 => "the release list was not found.".to_string(),
-                c => format!("HTTP {c}."),
+                403 | 429 => t!("updater.github.limited").to_string(),
+                404 => t!("updater.github.not_found").to_string(),
+                c => t!("updater.github.http", code = c),
             };
             return Err(UpdateError::Server(msg));
         }
         let json: serde_json::Value = resp.json().await.map_err(map_err)?;
-        let list = json.as_array().ok_or_else(|| UpdateError::BadData("GitHub's release list was not a list.".into()))?;
+        let list = json.as_array().ok_or_else(|| UpdateError::BadData(t!("updater.bad.not_a_list").into()))?;
         Ok(list
             .iter()
             .filter(|r| !r.get("draft").and_then(|d| d.as_bool()).unwrap_or(false))
@@ -743,7 +759,7 @@ impl GithubReleases {
         let manifest = self.launcher_manifest(&version, &assets).await?;
         let mut launcher = selfbuild::pick(manifest.as_ref(), &assets, selfbuild::this())
             .cloned()
-            .ok_or_else(|| UpdateError::BadData("The release has no launcher for this computer.".into()))?;
+            .ok_or_else(|| UpdateError::BadData(t!("updater.bad.no_launcher").into()))?;
         launcher.sha256 = self.resolve_sha(&launcher, &assets).await?;
         Ok(Release {
             version,
@@ -762,7 +778,7 @@ impl GithubReleases {
         };
         let m = LauncherManifest::parse(&bytes);
         if m.as_ref().is_some_and(|m| m.version != version) {
-            return Err(UpdateError::BadData("The launcher release's file list is for another version.".into()));
+            return Err(UpdateError::BadData(t!("updater.bad.launcher_list_version").into()));
         }
         Ok(m)
     }
@@ -770,11 +786,11 @@ impl GithubReleases {
     /// A client release's file list, fetched and checked: it says which Minecraft version the release is for.
     async fn resolve_manifest(&self, version: &str, r: &serde_json::Value) -> Result<Manifest, UpdateError> {
         let assets = assets_from_json(r);
-        let a = assets.iter().find(|a| a.name == MANIFEST).ok_or_else(|| UpdateError::BadData("The client release has no file list.".into()))?;
+        let a = assets.iter().find(|a| a.name == MANIFEST).ok_or_else(|| UpdateError::BadData(t!("updater.bad.client_no_list").into()))?;
         let want = self.resolve_sha(a, &assets).await?.ok_or(UpdateError::NoChecksum)?;
         let manifest = Manifest::parse(&self.get_checked(a, &want).await?)?;
         if manifest.version != version {
-            return Err(UpdateError::BadData("The client release's file list is for another version.".into()));
+            return Err(UpdateError::BadData(t!("updater.bad.client_list_version").into()));
         }
         Ok(manifest)
     }
@@ -893,14 +909,14 @@ impl UpdateSource for GithubReleases {
             // a library's asset is named by its Maven name
             let local = self.local.as_deref();
             if !allowed_url(&asset.url, local) && !allowed_addon_url(&asset.url, local) && !allowed_library_url(&asset.name, &asset.url, local) {
-                return Err(UpdateError::BadData("The download address was not one Jello trusts.".into()));
+                return Err(UpdateError::BadData(t!("updater.bad.untrusted_address").into()));
             }
             if already_there(dest, sha256).await {
                 progress(asset.size);
                 return Ok(());
             }
             if let Some(d) = dest.parent() {
-                std::fs::create_dir_all(d).map_err(io_err("make the updates folder"))?;
+                std::fs::create_dir_all(d).map_err(io_err(Io::MakeFolder))?;
             }
             let part = part_of(dest);
             let mut have = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
@@ -952,23 +968,23 @@ impl UpdateSource for GithubReleases {
                     let got = hex(ctx.finish().as_ref());
                     return finish(&part, dest, &got, sha256);
                 }
-                c => return Err(UpdateError::Server(format!("HTTP {c}."))),
+                c => return Err(UpdateError::Server(t!("updater.github.http", code = c))),
             };
-            let mut file = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).open(&part).map_err(io_err("write the download"))?;
+            let mut file = std::fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).open(&part).map_err(io_err(Io::Write))?;
             progress(have);
             while let Some(chunk) = resp.chunk().await.map_err(map_err)? {
-                file.write_all(&chunk).map_err(io_err("write the download"))?;
+                file.write_all(&chunk).map_err(io_err(Io::Write))?;
                 ctx.update(&chunk);
                 have += chunk.len() as u64;
                 progress(have);
             }
-            file.flush().map_err(io_err("write the download"))?;
+            file.flush().map_err(io_err(Io::Write))?;
             drop(file);
             if asset.size > 0 && have != asset.size {
                 if have > asset.size {
                     let _ = std::fs::remove_file(&part);
                 }
-                return Err(UpdateError::BadData("The download did not arrive whole. It carries on next time.".into()));
+                return Err(UpdateError::BadData(t!("updater.bad.partial").into()));
             }
             let got = hex(ctx.finish().as_ref());
             finish(&part, dest, &got, sha256)
@@ -1106,10 +1122,10 @@ impl UpdateSource for FakeSource {
                 bytes.extend_from_slice(b"one byte too many");
             }
             if let Some(d) = dest.parent() {
-                std::fs::create_dir_all(d).map_err(io_err("make the updates folder"))?;
+                std::fs::create_dir_all(d).map_err(io_err(Io::MakeFolder))?;
             }
             let part = part_of(dest);
-            std::fs::write(&part, &bytes).map_err(io_err("write the download"))?;
+            std::fs::write(&part, &bytes).map_err(io_err(Io::Write))?;
             finish(&part, dest, &sha_of(&bytes), sha256)
         })
     }
@@ -1342,10 +1358,10 @@ impl ClientDone {
     pub fn skipped_line(&self) -> Option<String> {
         match self.skipped.as_slice() {
             [] => None,
-            [(t, why)] => Some(format!("Playing without {t}: {why}. Jello tries again next time.")),
+            [(name, why)] => Some(t!("updater.addon.skipped", addon = name.as_str(), reason = why.as_str())),
             more => {
                 let names: Vec<&str> = more.iter().map(|(t, _)| t.as_str()).collect();
-                Some(format!("Playing without {}: their downloads didn't work. Jello tries again next time.", names.join(", ")))
+                Some(t!("updater.addon.skipped.several", addons = names.join(t!("list.sep"))))
             }
         }
     }
@@ -1354,10 +1370,10 @@ impl ClientDone {
 /// Why an add-on download didn't work, in a few words.
 fn addon_why(e: &UpdateError, url: &str) -> String {
     match e {
-        UpdateError::Offline => format!("{} didn't answer", host_of(url)),
-        UpdateError::Checksum | UpdateError::NoChecksum => "its file didn't match the list".into(),
-        UpdateError::Server(_) => format!("{} didn't have the file", host_of(url)),
-        UpdateError::BadData(_) => "the download didn't arrive whole".into(),
+        UpdateError::Offline => t!("updater.addon.why.offline", host = host_of(url)),
+        UpdateError::Checksum | UpdateError::NoChecksum => t!("updater.addon.why.checksum").into(),
+        UpdateError::Server(_) => t!("updater.addon.why.server", host = host_of(url)),
+        UpdateError::BadData(_) => t!("updater.addon.why.partial").into(),
     }
 }
 
@@ -2094,7 +2110,7 @@ impl UpdateState {
                 }
                 send(CEv::Phase(ClientPhase::Swapping));
                 let (p, c, mo, v) = (plan.clone(), cache.clone(), mods.clone(), release.version.clone());
-                tokio::task::spawn_blocking(move || swap_client(&p, &c, &mo, &v)).await.map_err(|e| e.to_string())?.map_err(|e| format!("Could not put the new files in place ({e})."))?;
+                tokio::task::spawn_blocking(move || swap_client(&p, &c, &mo, &v)).await.map_err(|e| e.to_string())?.map_err(|e| t!("updater.io.swap", error = e.to_string()))?;
                 record_libs();
                 eprintln!("update: Jello client {} files updated in {}", release.version, mods.display());
                 Ok::<ClientDone, String>(ClientDone { changed: true, skipped })
