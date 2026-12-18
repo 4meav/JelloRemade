@@ -32,7 +32,7 @@ import java.util.zip.InflaterInputStream;
  * The explored terrain of one world, kept on this computer: {@code <dir>/<dimension>/r.X.Z.bin}, 32×32 chunks a file.
  * Regions load on demand (safe from any thread) and the least recently used saved ones are dropped again.
  */
-public final class TerrainStore {
+public final class TerrainStore implements ChunkSource {
     private static final int MAGIC = 0x4A41544C; // "JATL"
     private static final int VERSION = 1;
     private static final int REGION = 32;
@@ -195,6 +195,7 @@ public final class TerrainStore {
     }
 
     /** The chunk, loading its region from disk if needed (not for the render thread on a cold region), or null. */
+    @Override
     public @Nullable ChunkData chunk(String dimension, int chunkX, int chunkZ) {
         if (!this.has(dimension, chunkX, chunkZ)) {
             return null;

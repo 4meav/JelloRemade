@@ -190,31 +190,12 @@ public final class MapTextures implements TerrainStore.Listener {
                 int cell = step / down;
                 for (int x = 0; x < cell; x++) {
                     for (int z = 0; z < cell; z++) {
-                        out[bx / down + x + (bz / down + z) * size] = average(pixels, step, x * down, z * down, down);
+                        out[bx / down + x + (bz / down + z) * size] = AtlasRaster.average(pixels, step, x * down, z * down, down);
                     }
                 }
             }
         }
         return AtlasRaster.image(out, size, size);
-    }
-
-    private static int average(int[] pixels, int stride, int x0, int z0, int n) {
-        int r = 0;
-        int g = 0;
-        int b = 0;
-        int count = 0;
-        for (int x = x0; x < x0 + n; x++) {
-            for (int z = z0; z < z0 + n; z++) {
-                int p = pixels[x + z * stride];
-                if (p >>> 24 != 0) {
-                    r += p >> 16 & 0xFF;
-                    g += p >> 8 & 0xFF;
-                    b += p & 0xFF;
-                    count++;
-                }
-            }
-        }
-        return count * 2 < n * n ? 0 : 0xFF000000 | r / count << 16 | g / count << 8 | b / count;
     }
 
     @Override
