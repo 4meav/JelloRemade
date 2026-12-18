@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight.ui6;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.gui.base.animations.ScrollMomentum;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
@@ -714,7 +715,7 @@ public class Ui6SpotlightScreen extends Ui6Screen implements SpotlightHost {
         KeyManager keys = Client.getInstance().moduleManager.getKeyManager();
         if (event.key() == InputConstants.KEY_BACKSPACE || event.key() == InputConstants.KEY_DELETE) {
             keys.unbind(module);
-            StatusPill.post(UxIcons.KEY, "Unbound " + module.getName(), null);
+            StatusPill.post(UxIcons.KEY, JelloText.t("spotlight.unbound", "Unbound {0}", module.getName()), null);
         } else {
             String name = InputConstants.getKey(event).getName();
             keys.bindModule(name, module);

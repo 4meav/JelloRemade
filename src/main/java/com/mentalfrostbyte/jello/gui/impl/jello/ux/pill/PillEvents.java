@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.pill;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxStore;
@@ -36,8 +37,8 @@ public final class PillEvents implements TotemPops.Listener {
         if (moduleReports()) {
             return;
         }
-        String name = pop.self() ? "You" : pop.name();
-        post(Notice.of(NoticeKind.TOTEM, name + " popped a totem", pop.count() == 1 ? "First pop" : pop.count() + " pops")
+        String name = pop.self() ? JelloText.t("pill.you", "You") : pop.name();
+        post(Notice.of(NoticeKind.TOTEM, JelloText.t("pill.totem.popped", "{0} popped a totem", name), pop.count() == 1 ? JelloText.t("pill.totem.firstPop", "First pop") : JelloText.t("pill.totem.pops", "{0} pops", pop.count()))
                 .pill(UxIcons.SHIELD, pop.self() ? UxRender.RED : UxRender.ORANGE, 2600L)
                 .priority(pop.self() ? Notice.Priority.HIGH : Notice.Priority.NORMAL));
     }
@@ -50,7 +51,7 @@ public final class PillEvents implements TotemPops.Listener {
         if (moduleReports()) {
             return;
         }
-        post(Notice.of(NoticeKind.TOTEM, (self ? "You" : name) + " died", "after " + pops + (pops == 1 ? " pop" : " pops"))
+        post(Notice.of(NoticeKind.TOTEM, JelloText.t("pill.totem.died", "{0} died", self ? JelloText.t("pill.you", "You") : name), pops == 1 ? JelloText.t("pill.totem.afterPop", "after {0} pop", pops) : JelloText.t("pill.totem.afterPops", "after {0} pops", pops))
                 .pill(UxIcons.CROSS, UxRender.RED, 2600L)
                 .priority(Notice.Priority.HIGH));
     }

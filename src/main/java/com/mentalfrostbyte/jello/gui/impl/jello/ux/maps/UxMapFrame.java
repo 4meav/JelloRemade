@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.maps;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.compat.gl.GL11;
 import com.mentalfrostbyte.jello.gui.base.elements.impl.maps.Chunk;
@@ -92,18 +93,26 @@ public class UxMapFrame extends MapFrame {
 
     /** The Layers panel's rows: what they show, in order. */
     private enum Layer {
-        WAYPOINTS("Waypoints", UxIcons.PIN),
-        DEATHS("Deaths", UxIcons.ALERT),
-        PORTALS("Portals", UxIcons.RETURN),
-        LOGOUTS("Logouts", UxIcons.POWER),
-        PLAYERS("Players", UxIcons.FRIEND);
+        WAYPOINTS(UxIcons.PIN),
+        DEATHS(UxIcons.ALERT),
+        PORTALS(UxIcons.RETURN),
+        LOGOUTS(UxIcons.POWER),
+        PLAYERS(UxIcons.FRIEND);
 
-        final String label;
         final UxIcons icon;
 
-        Layer(String label, UxIcons icon) {
-            this.label = label;
+        Layer(UxIcons icon) {
             this.icon = icon;
+        }
+
+        String label() {
+            return switch (this) {
+                case WAYPOINTS -> JelloText.t("maps.layer.waypoints", "Waypoints");
+                case DEATHS -> JelloText.t("maps.layer.deaths", "Deaths");
+                case PORTALS -> JelloText.t("maps.layer.portals", "Portals");
+                case LOGOUTS -> JelloText.t("maps.layer.logouts", "Logouts");
+                case PLAYERS -> JelloText.t("maps.layer.players", "Players");
+            };
         }
 
         static Layer of(Waypoint.Type type) {
@@ -126,7 +135,7 @@ public class UxMapFrame extends MapFrame {
     /** "More" on a pin's card; MapsScreen sets it to open its editor popover. Default: copy the coordinates. */
     public Consumer<Waypoint> onMore = waypoint -> {
         W2Services.copyToClipboard(W2Services.formatCoords(waypoint.pos(), waypoint.yKnown()));
-        StatusPill.post(UxIcons.COPY, "Coordinates copied", waypoint.name());
+        StatusPill.post(UxIcons.COPY, JelloText.t("maps.coordsCopied", "Coordinates copied"), waypoint.name());
     };
 
     private final MapView view;
@@ -426,7 +435,7 @@ public class UxMapFrame extends MapFrame {
         }
         String failure = W2Services.gotoOrStop(waypoint);
         if (failure != null) {
-            StatusPill.post(UxIcons.ALERT, "Can't go to " + waypoint.name(), failure, UxRender.RED, 3200L);
+            StatusPill.post(UxIcons.ALERT, JelloText.t("maps.cantGoTo", "Can't go to {0}", waypoint.name()), failure, UxRender.RED, 3200L);
         }
     }
 
@@ -453,9 +462,9 @@ public class UxMapFrame extends MapFrame {
 
     private String menuLabel(int row) {
         return switch (row) {
-            case 0 -> W2Services.hasBaritone() ? "Go here" : "Guide me here";
-            case 1 -> "Add waypoint";
-            default -> "Copy coordinates";
+            case 0 -> W2Services.hasBaritone() ? JelloText.t("maps.menu.goHere", "Go here") : JelloText.t("maps.menu.guideHere", "Guide me here");
+            case 1 -> JelloText.t("maps.menu.addWaypoint", "Add waypoint");
+            default -> JelloText.t("maps.menu.copyCoords", "Copy coordinates");
         };
     }
 
@@ -481,7 +490,7 @@ public class UxMapFrame extends MapFrame {
             default -> {
                 String text = W2Services.formatCoords(new BlockPos(x, this.surfaceY(x, z), z), false);
                 W2Services.copyToClipboard(text);
-                StatusPill.post(UxIcons.COPY, "Coordinates copied", text);
+                StatusPill.post(UxIcons.COPY, JelloText.t("maps.coordsCopied", "Coordinates copied"), text);
             }
         }
     }
@@ -496,7 +505,7 @@ public class UxMapFrame extends MapFrame {
         GotoHandle handle = W2Services.pathing().goTo(new BlockPos(x, this.surfaceY(x, z), z), mc.level.dimension(),
                 new GotoOptions(GotoOptions.Precision.XZ_ONLY, 2, false, false, label));
         if (!handle.accepted()) {
-            StatusPill.post(UxIcons.ALERT, "Can't go to " + label, handle.failureReason(), UxRender.RED, 3200L);
+            StatusPill.post(UxIcons.ALERT, JelloText.t("maps.cantGoTo", "Can't go to {0}", label), handle.failureReason(), UxRender.RED, 3200L);
         }
     }
 
@@ -1000,8 +1009,8 @@ public class UxMapFrame extends MapFrame {
         this.drawButton(this.centreRect, "recenter", UxIcons.RECENTER, UxRender.ACCENT, false, a);
         this.drawButton(this.layersRect, "layers", UxIcons.LIST, this.layersOpen ? UxRender.ACCENT : UxRender.TEXT, this.layersOpen, a);
         if (!this.menuOpen && !this.layersOpen) {
-            this.tooltip(this.centreRect, "recenter", "Centre on me", a);
-            this.tooltip(this.layersRect, "layers", "Layers", a);
+            this.tooltip(this.centreRect, "recenter", JelloText.t("maps.centre", "Centre on me"), a);
+            this.tooltip(this.layersRect, "layers", JelloText.t("maps.layers", "Layers"), a);
         }
     }
 
@@ -1037,7 +1046,7 @@ public class UxMapFrame extends MapFrame {
     }
 
     private String goLabel() {
-        return this.card != null && W2Services.isActiveGoal(this.card) ? "Stop" : W2Services.gotoLabel(this.card);
+        return this.card != null && W2Services.isActiveGoal(this.card) ? JelloText.t("maps.stop", "Stop") : W2Services.gotoLabel(this.card);
     }
 
     private float goLabelWidth() {
@@ -1205,7 +1214,7 @@ public class UxMapFrame extends MapFrame {
         this.pop(o, x + LAYERS_W, y);
         UxRender.shadow(x, y, LAYERS_W, h, 12, 16, 4, 0.16F * la);
         UxRender.round(x, y, LAYERS_W, h, 12, alpha(UxRender.WHITE, 0.97F * la));
-        UxRender.text(UxRender.LIGHT14, x + 16, y + 18 - UxRender.height(UxRender.LIGHT14) / 2.0F, "Show on the map", alpha(UxRender.TEXT, 0.5F * la));
+        UxRender.text(UxRender.LIGHT14, x + 16, y + 18 - UxRender.height(UxRender.LIGHT14) / 2.0F, JelloText.t("maps.showOnMap", "Show on the map"), alpha(UxRender.TEXT, 0.5F * la));
         UxRender.hairline(x + 12, y + LAYERS_HEAD - 3, LAYERS_W - 24, alpha(UxRender.TEXT, 0.08F * la));
         Minecraft mc = Minecraft.getInstance();
         int players = 0;
@@ -1226,7 +1235,7 @@ public class UxMapFrame extends MapFrame {
             int color = layer == Layer.PLAYERS ? UxRender.GREEN : layer == Layer.DEATHS ? UxRender.RED : UxRender.ACCENT;
             layer.icon.draw(x + 22, ry + LAYERS_ROW / 2, 14, alpha(on ? color : UxRender.TEXT, (on ? 1.0F : 0.3F) * la));
             float ty = ry + (LAYERS_ROW - UxRender.height(UxRender.LIGHT14)) / 2.0F;
-            UxRender.text(UxRender.LIGHT14, x + 38, ty, layer.label, alpha(UxRender.TEXT, (on ? 0.8F : 0.45F) * la));
+            UxRender.text(UxRender.LIGHT14, x + 38, ty, layer.label(), alpha(UxRender.TEXT, (on ? 0.8F : 0.45F) * la));
             int count = layer == Layer.PLAYERS ? players : this.layerCounts[layer.ordinal()];
             float sx = x + LAYERS_W - 16 - 30;
             UxRender.tabularRight(UxRender.LIGHT14, sx - 10, ty, Integer.toString(count), alpha(UxRender.TEXT, 0.35F * la));

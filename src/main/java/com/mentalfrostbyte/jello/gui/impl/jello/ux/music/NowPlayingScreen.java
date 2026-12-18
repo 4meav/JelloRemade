@@ -241,7 +241,7 @@ public class NowPlayingScreen extends Screen {
     }
 
     private float[] openSpotifyLink() {
-        float w = UxRender.width(UxRender.MEDIUM20, "OPEN SPOTIFY") * 0.75F + 22;
+        float w = UxRender.width(UxRender.MEDIUM20, JelloText.t("music.openSpotify", "OPEN SPOTIFY")) * 0.75F + 22;
         return new float[]{this.columnRight() - w, this.cardY() + this.cardH() - 58, w, 28};
     }
 
@@ -1160,7 +1160,7 @@ public class NowPlayingScreen extends Screen {
         float h = this.hover("open").target(this.in(l) ? 1 : 0).get();
         int ink = alpha(UxRender.mix(UxRender.ACCENT, 0xFF000000, 0.12F * h), a);
         float ty = l[1] + (l[3] - UxRender.height(UxRender.LIGHT14)) / 2;
-        String label = "OPEN SPOTIFY";
+        String label = JelloText.t("music.openSpotify", "OPEN SPOTIFY");
         float x = l[0];
         for (int i = 0; i < label.length(); i++) {
             // letter-spaced capitals, as Spotify's link text is shown

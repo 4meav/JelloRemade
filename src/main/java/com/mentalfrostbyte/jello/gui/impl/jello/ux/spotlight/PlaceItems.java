@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.network.NetModels;
 import com.mentalfrostbyte.jello.network.NetworkClient;
 import com.mentalfrostbyte.jello.atlas.AtlasEntry;
@@ -51,7 +52,7 @@ final class PlaceItems {
     private static PaletteItem place(Waypoint waypoint, @Nullable String sharedBy) {
         String dimension = W2Services.dimensionName(waypoint.dim());
         String coords = W2Services.formatCoords(waypoint.pos(), waypoint.yKnown());
-        String subtitle = dimension + "  ·  " + coords + "  ·  " + (sharedBy == null ? "Atlas place" : "shared by " + sharedBy);
+        String subtitle = dimension + "  ·  " + coords + "  ·  " + (sharedBy == null ? JelloText.t("spotlight.place.atlasPlace", "Atlas place") : JelloText.t("spotlight.place.sharedBy", "shared by {0}", sharedBy));
         PaletteItem item = new PaletteItem(PaletteItem.Kind.PLACE, "waypoint:" + waypoint.id(), waypoint.name(), subtitle,
                 UxIcons.WAYPOINT);
         item.art = new PaletteItem.Art.Tile(0xFF000000 | waypoint.color(), UxIcons.WAYPOINT);
@@ -79,7 +80,7 @@ final class PlaceItems {
         if (sharedBy == null) {
             item.tab = () -> WaypointStore.current().byId(waypoint.id()).ifPresent(live -> {
                 WaypointStore.current().update(live.withVisible(!live.visible()));
-                StatusPill.post(UxIcons.WAYPOINT, live.visible() ? "HUD marker off" : "HUD marker on", live.name());
+                StatusPill.post(UxIcons.WAYPOINT, live.visible() ? JelloText.t("spotlight.place.markerOff", "HUD marker off") : JelloText.t("spotlight.place.markerOn", "HUD marker on"), live.name());
             });
         }
 
@@ -88,18 +89,18 @@ final class PlaceItems {
     }
 
     private static void menu(PaletteItem item, Waypoint waypoint, boolean own) {
-        item.more.add(new PaletteItem.Action("Show on Atlas", UxIcons.MAP, "Return", item.run));
-        item.more.add(new PaletteItem.Action(PaletteIndex.goThereLabel(), UxIcons.GO, "Shift+Return", item.second));
+        item.more.add(new PaletteItem.Action(JelloText.t("spotlight.quick.showOnAtlas", "Show on Atlas"), UxIcons.MAP, JelloText.t("spotlight.key.return", "Return"), item.run));
+        item.more.add(new PaletteItem.Action(PaletteIndex.goThereLabel(), UxIcons.GO, JelloText.t("spotlight.key.shiftReturn", "Shift+Return"), item.second));
         AtlasPartyFeed feed = AtlasParty.current();
         if (own && feed != null && feed.connected()) {
             // the count the party panel shows
             NetModels.Party party = NetworkClient.get().party();
-            String size = party == null ? (feed.members().size() + 1) + " of 8" : party.members().size() + " of 8";
-            item.more.add(new PaletteItem.Action("Share with party", UxIcons.FRIEND, size, host -> {
+            String size = JelloText.t("spotlight.party.size", "{0} of 8", party == null ? feed.members().size() + 1 : party.members().size());
+            item.more.add(new PaletteItem.Action(JelloText.t("spotlight.place.share", "Share with party"), UxIcons.FRIEND, size, host -> {
                 AtlasPartyFeed live = AtlasParty.current();
                 if (live != null && live.connected()) {
                     live.share(waypoint);
-                    StatusPill.post(UxIcons.FRIEND, "Shared with the party", waypoint.name());
+                    StatusPill.post(UxIcons.FRIEND, JelloText.t("spotlight.place.shared", "Shared with the party"), waypoint.name());
                 }
 
                 host.closeQuietly();
@@ -108,20 +109,20 @@ final class PlaceItems {
 
         String text = waypoint.yKnown() ? waypoint.pos().getX() + " " + waypoint.pos().getY() + " " + waypoint.pos().getZ()
                 : waypoint.pos().getX() + " " + waypoint.pos().getZ();
-        item.more.add(new PaletteItem.Action("Copy coords", UxIcons.COPY, text, host -> {
+        item.more.add(new PaletteItem.Action(JelloText.t("spotlight.place.copyCoords", "Copy coords"), UxIcons.COPY, text, host -> {
             Minecraft.getInstance().keyboardHandler.setClipboard(text);
-            StatusPill.post(UxIcons.COPY, "Copied", text);
+            StatusPill.post(UxIcons.COPY, JelloText.t("spotlight.copied", "Copied"), text);
             host.closeQuietly();
         }));
         item.more.add(PaletteIndex.pin(item));
-        item.more.add(new PaletteItem.Action("Edit place", UxIcons.EDIT, host -> {
+        item.more.add(new PaletteItem.Action(JelloText.t("spotlight.place.edit", "Edit place"), UxIcons.EDIT, host -> {
             host.closeQuietly();
             AtlasEntry.show(waypoint);
         }));
         if (own) {
-            item.more.add(new PaletteItem.Action("Delete place", UxIcons.CROSS, host -> {
+            item.more.add(new PaletteItem.Action(JelloText.t("spotlight.place.delete", "Delete place"), UxIcons.CROSS, host -> {
                 WaypointStore.current().remove(waypoint.id());
-                StatusPill.post(UxIcons.CROSS, "Deleted place", waypoint.name());
+                StatusPill.post(UxIcons.CROSS, JelloText.t("spotlight.place.deleted", "Deleted place"), waypoint.name());
                 host.rebuild();
             }, "", true));
         }

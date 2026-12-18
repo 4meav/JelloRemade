@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -191,7 +192,7 @@ public final class SpotlightSearch {
 
     private void commands(String q, List<PaletteItem> all) {
         if (q.trim().length() > 1) {
-            this.header(PaletteItem.Kind.COMMAND, "COMMAND");
+            this.header(PaletteItem.Kind.COMMAND, JelloText.t("spotlight.header.command", "COMMAND"));
             this.item(PaletteIndex.commandLine(q), 0, NONE);
         }
         if (q.indexOf(' ') > 0) {
@@ -214,7 +215,7 @@ public final class SpotlightSearch {
             }
         }
         commands.sort(ORDER);
-        this.group(PaletteItem.Kind.COMMAND, PaletteItem.Kind.COMMAND.header, commands);
+        this.group(PaletteItem.Kind.COMMAND, PaletteItem.Kind.COMMAND.header(), commands);
     }
 
     private void suggestions(List<PaletteItem> all, Predicate<String> pinned, List<String> recents) {
@@ -230,7 +231,7 @@ public final class SpotlightSearch {
                 shown.add(item);
             }
         }
-        this.list(PaletteItem.Kind.ACTION, "PINNED", pins);
+        this.list(PaletteItem.Kind.ACTION, JelloText.t("spotlight.header.pinned", "PINNED"), pins);
         List<Scored> recent = new ArrayList<>();
         for (String key : recents) {
             PaletteItem item = byKey.get(key);
@@ -239,7 +240,7 @@ public final class SpotlightSearch {
                 shown.add(item);
             }
         }
-        this.list(PaletteItem.Kind.ACTION, "RECENT", recent);
+        this.list(PaletteItem.Kind.ACTION, JelloText.t("spotlight.header.recent", "RECENT"), recent);
         List<Scored> suggested = new ArrayList<>();
         for (PaletteItem item : all) {
             if (item.suggested && !shown.contains(item) && item.isVisible() && suggested.size() < 3) {
@@ -249,7 +250,7 @@ public final class SpotlightSearch {
         }
         PaletteItem tryIt = PaletteIndex.tryQuickAnswer();
         suggested.add(new Scored(tryIt, 0, NONE));
-        this.list(PaletteItem.Kind.ACTION, "SUGGESTED", suggested);
+        this.list(PaletteItem.Kind.ACTION, JelloText.t("spotlight.header.suggested", "SUGGESTED"), suggested);
         List<Scored> actions = new ArrayList<>();
         List<PaletteItem> places = new ArrayList<>();
         for (PaletteItem item : all) {
@@ -262,13 +263,13 @@ public final class SpotlightSearch {
                 places.add(item);
             }
         }
-        this.list(PaletteItem.Kind.ACTION, PaletteItem.Kind.ACTION.header, actions);
+        this.list(PaletteItem.Kind.ACTION, PaletteItem.Kind.ACTION.header(), actions);
         places.sort(Comparator.comparingDouble(PaletteItem::distanceSort));
         List<Scored> nearby = new ArrayList<>();
         for (int i = 0; i < Math.min(3, places.size()); i++) {
             nearby.add(new Scored(places.get(i), 0, NONE));
         }
-        this.list(PaletteItem.Kind.PLACE, "NEARBY PLACES", nearby);
+        this.list(PaletteItem.Kind.PLACE, JelloText.t("spotlight.header.nearbyPlaces", "NEARBY PLACES"), nearby);
     }
 
     private void ranked(String typed, List<PaletteItem> all, Predicate<String> pinned, List<String> recents) {
@@ -278,10 +279,10 @@ public final class SpotlightSearch {
         }
         PaletteIndex.Quick quick = PaletteIndex.quick(typed);
         if (quick != null) {
-            this.header(PaletteItem.Kind.QUICK, "QUICK ANSWER");
+            this.header(PaletteItem.Kind.QUICK, JelloText.t("spotlight.header.quickAnswer", "QUICK ANSWER"));
             this.item(quick.answer(), 0, NONE);
             if (!quick.followUps().isEmpty()) {
-                this.header(PaletteItem.Kind.ACTION, PaletteItem.Kind.ACTION.header);
+                this.header(PaletteItem.Kind.ACTION, PaletteItem.Kind.ACTION.header());
                 for (PaletteItem item : quick.followUps()) {
                     this.item(item, 0, NONE);
                 }
@@ -295,13 +296,13 @@ public final class SpotlightSearch {
             ai.forEach(item -> this.item(item, 0, NONE));
             for (com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.Section section
                     : com.mentalfrostbyte.jello.gui.impl.jello.ai.AiSpotlight.related(typed, all)) {
-                this.header(section.kind(), section.kind().header);
+                this.header(section.kind(), section.kind().header());
                 section.items().forEach(item -> this.item(item, 0, NONE));
             }
         }
         List<PaletteItem> typedRows = PaletteIndex.typed(typed);
         for (PaletteItem item : typedRows) {
-            this.header(item.kind, item.header != null ? item.header : item.kind.header);
+            this.header(item.kind, item.header != null ? item.header : item.kind.header());
             this.item(item, 0, NONE);
         }
         Map<String, Integer> recentRank = new HashMap<>();
@@ -376,10 +377,10 @@ public final class SpotlightSearch {
         for (PaletteItem.Kind kind : order) {
             List<Scored> group = this.groups.get(kind);
             String header = group.get(0).item().header;
-            this.group(kind, header == null ? kind.header : header, group);
+            this.group(kind, header == null ? kind.header() : header, group);
         }
         if (quick != null) {
-            this.header(PaletteItem.Kind.QUICK, "ALSO TRY");
+            this.header(PaletteItem.Kind.QUICK, JelloText.t("spotlight.header.alsoTry", "ALSO TRY"));
             this.chips(quick.tries());
         } else if (order.isEmpty() && ai.isEmpty() && typedRows.isEmpty()) { // B5-AI: Jello AI's answer is a result
             this.nothing(typed, all);
@@ -398,7 +399,7 @@ public final class SpotlightSearch {
         if (meant.isEmpty()) {
             return;
         }
-        this.header(PaletteItem.Kind.ACTION, "DID YOU MEAN");
+        this.header(PaletteItem.Kind.ACTION, JelloText.t("spotlight.header.didYouMean", "DID YOU MEAN"));
         for (PaletteItem item : meant) {
             this.item(item, 0, NONE);
         }
@@ -420,23 +421,23 @@ public final class SpotlightSearch {
         Row message = this.next();
         message.type = RowType.MESSAGE;
         message.kind = PaletteItem.Kind.ACTION;
-        message.label = "No results for \u201c" + typed + "\u201d";
+        message.label = JelloText.t("spotlight.noResultsFor", "No results for \u201c{0}\u201d", typed);
         message.detail = PaletteIndex.searchedPlaces(all);
         List<PaletteItem> meant = Typos.closest(typed, all, 3);
         if (!meant.isEmpty()) {
-            this.header(PaletteItem.Kind.ACTION, "DID YOU MEAN");
+            this.header(PaletteItem.Kind.ACTION, JelloText.t("spotlight.header.didYouMean", "DID YOU MEAN"));
             for (PaletteItem item : meant) {
                 this.item(item, 0, NONE);
             }
         }
         List<PaletteItem> anyway = PaletteIndex.anyway(typed);
         if (!anyway.isEmpty()) {
-            this.header(PaletteItem.Kind.ACTION, "DO IT ANYWAY");
+            this.header(PaletteItem.Kind.ACTION, JelloText.t("spotlight.header.doItAnyway", "DO IT ANYWAY"));
             for (PaletteItem item : anyway) {
                 this.item(item, 0, NONE);
             }
         }
-        this.header(PaletteItem.Kind.ACTION, "TRY TYPING");
+        this.header(PaletteItem.Kind.ACTION, JelloText.t("spotlight.header.tryTyping", "TRY TYPING"));
         this.chips(PaletteIndex.tries(all));
     }
 
@@ -473,7 +474,7 @@ public final class SpotlightSearch {
             more.type = RowType.MORE;
             more.kind = kind;
             more.hidden = items.size() - shown;
-            more.label = "Show " + more.hidden + " more";
+            more.label = JelloText.t("spotlight.showMore", "Show {0} more", more.hidden);
         }
     }
 

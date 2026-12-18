@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.spotlight;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
@@ -47,8 +48,7 @@ public record QuickAnswer(String title, String working, String copy, @Nullable C
             double dx = Double.parseDouble(m.group(3)) - Double.parseDouble(m.group(1));
             double dz = Double.parseDouble(m.group(4)) - Double.parseDouble(m.group(2));
             String blocks = number(Math.round(Math.hypot(dx, dz) * 10.0) / 10.0);
-            return new QuickAnswer(blocks + " blocks", "From " + m.group(1) + ", " + m.group(2) + " to " + m.group(3) + ", "
-                    + m.group(4) + " · flat distance", blocks, null);
+            return new QuickAnswer(JelloText.t("spotlight.answer.blocks", "{0} blocks", blocks), JelloText.t("spotlight.answer.distanceFrom", "From {0}, {1} to {2}, {3} · flat distance", m.group(1), m.group(2), m.group(3), m.group(4)), blocks, null);
         }
 
         m = STACKS.matcher(q);
@@ -56,14 +56,14 @@ public record QuickAnswer(String title, String working, String copy, @Nullable C
             long stacks = Long.parseLong(m.group(1));
             long rest = m.group(2) == null ? 0 : Long.parseLong(m.group(2));
             long total = stacks * 64 + rest;
-            return new QuickAnswer(total + " items", stacks + " stacks of 64" + (rest > 0 ? " and " + rest : ""), Long.toString(total), null);
+            return new QuickAnswer(JelloText.t("spotlight.answer.items", "{0} items", total), rest > 0 ? JelloText.t("spotlight.answer.stacksAnd", "{0} stacks of 64 and {1}", stacks, rest) : JelloText.t("spotlight.answer.stacks", "{0} stacks of 64", stacks), Long.toString(total), null);
         }
 
         m = ITEMS.matcher(q);
         if (m.matches()) {
             long total = Long.parseLong(m.group(1));
-            String split = total / 64 + " stacks" + (total % 64 > 0 ? " + " + total % 64 : "");
-            return new QuickAnswer(split, total + " items in stacks of 64", split, null);
+            String split = total % 64 > 0 ? JelloText.t("spotlight.answer.splitPlus", "{0} stacks + {1}", total / 64, total % 64) : JelloText.t("spotlight.answer.split", "{0} stacks", total / 64);
+            return new QuickAnswer(split, JelloText.t("spotlight.answer.itemsInStacks", "{0} items in stacks of 64", total), split, null);
         }
 
         return sum(q);
@@ -72,8 +72,9 @@ public record QuickAnswer(String title, String working, String copy, @Nullable C
     private static QuickAnswer dimension(boolean nether, int x, int z) {
         int toX = nether ? Math.floorDiv(x, 8) : x * 8;
         int toZ = nether ? Math.floorDiv(z, 8) : z * 8;
-        String name = nether ? "Nether" : "Overworld";
-        String working = "From " + (nether ? "Overworld " : "Nether ") + x + ", " + z + " · " + (nether ? "divided by 8" : "multiplied by 8");
+        String name = nether ? JelloText.t("spotlight.dim.nether", "Nether") : JelloText.t("spotlight.dim.overworld", "Overworld");
+        String from = nether ? JelloText.t("spotlight.dim.overworld", "Overworld") : JelloText.t("spotlight.dim.nether", "Nether");
+        String working = JelloText.t("spotlight.answer.dimFrom", "From {0} {1}, {2} · {3}", from, x, z, nether ? JelloText.t("spotlight.answer.divided", "divided by 8") : JelloText.t("spotlight.answer.multiplied", "multiplied by 8"));
         return new QuickAnswer(name + "  X " + toX + "  Z " + toZ, working, toX + " " + toZ, new Coords(nether, toX, toZ, x, z));
     }
 

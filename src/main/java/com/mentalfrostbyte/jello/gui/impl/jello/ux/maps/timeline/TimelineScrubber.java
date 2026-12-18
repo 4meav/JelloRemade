@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.ux.maps.timeline;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.Spring;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
@@ -262,7 +263,7 @@ public final class TimelineScrubber {
                 UxRender.glow(gx, gy, 20, alpha(accent, 0.35F * a));
                 UxRender.circle(gx, gy, 7.5F, alpha(UxRender.WHITE, 0.95F * a));
                 UxRender.circle(gx, gy, 5.0F, alpha(UxRender.mix(accent, UxRender.TEXT, 0.25F), 0.9F * a));
-                String text = "You at " + HM.format(Instant.ofEpochMilli(t)) + "   Go here";
+                String text = JelloText.t("maps.timeline.youAt", "You at {0}", HM.format(Instant.ofEpochMilli(t))) + "   " + JelloText.t("maps.timeline.goHere", "Go here");
                 float w = UxRender.width(UxRender.LIGHT12, text) + 18;
                 float[] at2 = this.placeGhostChip(view, ox, oy, gx, gy, w, 22);
                 if (at2 == null) {
@@ -273,9 +274,9 @@ public final class TimelineScrubber {
                 float hv = this.hover("ghost", inRect(this.ghostChip, this.mouseX, this.mouseY));
                 UxRender.shadow(cx, cy, w, 22, 11, 8, 2, 0.14F * a);
                 UxRender.round(cx, cy, w, 22, 11, alpha(UxRender.mix(UxRender.WHITE, accent, 0.08F * hv), 0.96F * a));
-                float tw = UxRender.width(UxRender.LIGHT12, "You at " + HM.format(Instant.ofEpochMilli(t)) + "   ");
-                UxRender.text(UxRender.LIGHT12, cx + 9, cy + (22 - UxRender.height(UxRender.LIGHT12)) / 2.0F, "You at " + HM.format(Instant.ofEpochMilli(t)), alpha(UxRender.TEXT, 0.75F * a));
-                UxRender.text(UxRender.LIGHT12, cx + 9 + tw, cy + (22 - UxRender.height(UxRender.LIGHT12)) / 2.0F, "Go here", alpha(accent, a));
+                float tw = UxRender.width(UxRender.LIGHT12, JelloText.t("maps.timeline.youAt", "You at {0}", HM.format(Instant.ofEpochMilli(t))) + "   ");
+                UxRender.text(UxRender.LIGHT12, cx + 9, cy + (22 - UxRender.height(UxRender.LIGHT12)) / 2.0F, JelloText.t("maps.timeline.youAt", "You at {0}", HM.format(Instant.ofEpochMilli(t))), alpha(UxRender.TEXT, 0.75F * a));
+                UxRender.text(UxRender.LIGHT12, cx + 9 + tw, cy + (22 - UxRender.height(UxRender.LIGHT12)) / 2.0F, JelloText.t("maps.timeline.goHere", "Go here"), alpha(accent, a));
                 set(this.ghostChip, cx - this.originX, cy - this.originY, w, 22);
                 this.ghostShown = true;
             }
@@ -399,13 +400,13 @@ public final class TimelineScrubber {
     private String momentLabel() {
         String world = TimelineRecorder.world();
         if (TimelineRecorder.isWorldOff(world)) {
-            return "Off on this server";
+            return JelloText.t("maps.timeline.offHere", "Off on this server");
         }
         if (this.live) {
-            return this.playing ? "Live" : TimelineRecorder.points().isEmpty() ? "Recording…" : "Live";
+            return this.playing ? JelloText.t("maps.timeline.live", "Live") : TimelineRecorder.points().isEmpty() ? JelloText.t("maps.timeline.recording", "Recording…") : JelloText.t("maps.timeline.live", "Live");
         }
         long ago = (this.now() - this.time) / 60_000;
-        String rel = ago < 1 ? "just now" : ago < 60 ? ago + " min ago" : (ago / 60) + " h " + (ago % 60) + " min ago";
+        String rel = ago < 1 ? JelloText.t("maps.timeline.justNow", "just now") : ago < 60 ? JelloText.t("maps.timeline.minAgo", "{0} min ago", ago) : JelloText.t("maps.timeline.hAgo", "{0} h {1} min ago", ago / 60, ago % 60);
         return HMS.format(Instant.ofEpochMilli(this.time)) + "  ·  " + rel;
     }
 
@@ -446,7 +447,7 @@ public final class TimelineScrubber {
         float hx = this.live ? x1 : x + this.xOf(this.time);
         UxRender.round(x0, ty - 2, Math.max(4, hx - x0), 4, 2, alpha(UxRender.ACCENT, 0.55F * a));
         if (points.isEmpty() && TimelineRecorder.events().isEmpty()) {
-            String text = "Nothing recorded here yet";
+            String text = JelloText.t("maps.timeline.nothing", "Nothing recorded here yet");
             UxRender.text(UxRender.LIGHT12, (x0 + x1) / 2 - UxRender.width(UxRender.LIGHT12, text) / 2.0F, ty - 15, text, alpha(UxRender.TEXT, 0.4F * a));
         }
         // pins
@@ -504,7 +505,7 @@ public final class TimelineScrubber {
             set(this.cardGo, cx + 14, cy + h - 8 - 28, 96, 28);
             float hg = this.hover("cardgo", inRect(this.cardGo, this.mouseX, this.mouseY));
             UxRender.round(x + this.cardGo[0], y + this.cardGo[1], 96, 28, 14, alpha(UxRender.mix(UxRender.ACCENT, UxRender.TEXT, 0.12F * hg), o));
-            UxRender.textCentered(UxRender.LIGHT14, x + this.cardGo[0] + 48, y + this.cardGo[1] + (28 - UxRender.height(UxRender.LIGHT14)) / 2.0F, "Go here", alpha(UxRender.WHITE, o));
+            UxRender.textCentered(UxRender.LIGHT14, x + this.cardGo[0] + 48, y + this.cardGo[1] + (28 - UxRender.height(UxRender.LIGHT14)) / 2.0F, JelloText.t("maps.timeline.goHere", "Go here"), alpha(UxRender.WHITE, o));
         } else {
             set(this.cardGo, 0, 0, 0, 0);
         }
@@ -527,7 +528,7 @@ public final class TimelineScrubber {
                 }
                 List<String> parts = new ArrayList<>();
                 counts.forEach((name, count) -> parts.add(count + " " + name));
-                return parts.isEmpty() ? "Empty" : String.join(", ", parts);
+                return parts.isEmpty() ? JelloText.t("maps.timeline.empty", "Empty") : String.join(", ", parts);
             }
         }
         return null;
@@ -536,7 +537,7 @@ public final class TimelineScrubber {
     private void drawMenu(float x, float y, float a) {
         String world = TimelineRecorder.world();
         boolean off = TimelineRecorder.isWorldOff(world);
-        String[] rows = {this.confirmClear ? "Click again to clear" : "Clear timeline", off ? "Turn on for this server" : "Turn off for this server"};
+        String[] rows = {this.confirmClear ? JelloText.t("maps.timeline.clickAgain", "Click again to clear") : JelloText.t("maps.timeline.clear", "Clear timeline"), off ? JelloText.t("maps.timeline.turnOnHere", "Turn on for this server") : JelloText.t("maps.timeline.turnOffHere", "Turn off for this server")};
         float w = 190, h = 8 + rows.length * 30 + 8;
         set(this.menu, this.more[0] + this.more[2] - w, this.panel[1] - 8 - h, w, h);
         float mx = x + this.menu[0], my = y + this.menu[1];
@@ -561,15 +562,15 @@ public final class TimelineScrubber {
         UxRender.shadow(ox, oy, w, h, 14, 12, 3, 0.14F * a);
         UxRender.round(ox, oy, w, h, 14, alpha(UxRender.WHITE, 0.96F * a));
         UxIcons.CLOCK.draw(ox + 24, oy + 22, 18, alpha(UxRender.ACCENT, a));
-        UxRender.text(UxRender.LIGHT14, ox + 42, oy + 12, "Keep a timeline of where you've been?", alpha(UxRender.TEXT, 0.9F * a));
-        UxRender.text(UxRender.LIGHT12, ox + 42, oy + 28, "Saved on this computer, the last 24 hours.", alpha(UxRender.TEXT, 0.5F * a));
+        UxRender.text(UxRender.LIGHT14, ox + 42, oy + 12, JelloText.t("maps.timeline.offerTitle", "Keep a timeline of where you've been?"), alpha(UxRender.TEXT, 0.9F * a));
+        UxRender.text(UxRender.LIGHT12, ox + 42, oy + 28, JelloText.t("maps.timeline.offerDetail", "Saved on this computer, the last 24 hours."), alpha(UxRender.TEXT, 0.5F * a));
         set(this.offerYes, this.offer[0] + 42, this.offer[1] + h - 30, 80, 22);
         set(this.offerNo, this.offer[0] + 42 + 88, this.offer[1] + h - 30, 72, 22);
         float hy = this.hover("yes", inRect(this.offerYes, this.mouseX, this.mouseY)), hn = this.hover("no", inRect(this.offerNo, this.mouseX, this.mouseY));
         UxRender.round(x + this.offerYes[0], y + this.offerYes[1], 80, 22, 11, alpha(UxRender.mix(UxRender.ACCENT, UxRender.TEXT, 0.12F * hy), a));
-        UxRender.textCentered(UxRender.LIGHT12, x + this.offerYes[0] + 40, y + this.offerYes[1] + (22 - UxRender.height(UxRender.LIGHT12)) / 2.0F, "Turn on", alpha(UxRender.WHITE, a));
+        UxRender.textCentered(UxRender.LIGHT12, x + this.offerYes[0] + 40, y + this.offerYes[1] + (22 - UxRender.height(UxRender.LIGHT12)) / 2.0F, JelloText.t("maps.timeline.turnOn", "Turn on"), alpha(UxRender.WHITE, a));
         UxRender.round(x + this.offerNo[0], y + this.offerNo[1], 72, 22, 11, alpha(UxRender.TEXT, (0.06F + 0.05F * hn) * a));
-        UxRender.textCentered(UxRender.LIGHT12, x + this.offerNo[0] + 36, y + this.offerNo[1] + (22 - UxRender.height(UxRender.LIGHT12)) / 2.0F, "Not now", alpha(UxRender.TEXT, 0.7F * a));
+        UxRender.textCentered(UxRender.LIGHT12, x + this.offerNo[0] + 36, y + this.offerNo[1] + (22 - UxRender.height(UxRender.LIGHT12)) / 2.0F, JelloText.t("maps.timeline.notNow", "Not now"), alpha(UxRender.TEXT, 0.7F * a));
     }
 
     private void chip(float[] r, String key, String text, boolean active, float a) {
@@ -655,7 +656,7 @@ public final class TimelineScrubber {
                     this.live = true;
                     this.menuOpen = false;
                     this.confirmClear = false;
-                    StatusPill.post(UxIcons.CHECK, "Timeline cleared", null);
+                    StatusPill.post(UxIcons.CHECK, JelloText.t("maps.timeline.cleared", "Timeline cleared"), null);
                 } else {
                     this.confirmClear = true;
                 }
@@ -667,7 +668,7 @@ public final class TimelineScrubber {
                 if (world != null) {
                     boolean off = !TimelineRecorder.isWorldOff(world);
                     TimelineRecorder.setWorldOff(world, off);
-                    StatusPill.post(UxIcons.CLOCK, off ? "Timeline off on this server" : "Timeline on for this server", null);
+                    StatusPill.post(UxIcons.CLOCK, off ? JelloText.t("maps.timeline.offToast", "Timeline off on this server") : JelloText.t("maps.timeline.onToast", "Timeline on for this server"), null);
                 }
                 this.menuOpen = false;
                 return true;
@@ -691,7 +692,7 @@ public final class TimelineScrubber {
             double[] at = TimelineRecorder.positionAt(this.time);
             if (at != null) {
                 UxRender.sound("click");
-                goHere(at[0], at[1], at[2], "you at " + HM.format(Instant.ofEpochMilli(this.time)));
+                goHere(at[0], at[1], at[2], JelloText.t("maps.timeline.youAtLower", "you at {0}", HM.format(Instant.ofEpochMilli(this.time))));
             }
             return true;
         }
@@ -761,7 +762,7 @@ public final class TimelineScrubber {
         TimelineRecorder.markOffered();
         if (yes && Timeline.get() != null) {
             Timeline.get().setState(true);
-            StatusPill.post(UxIcons.CLOCK, "Timeline on", "Maps will show where you've been");
+            StatusPill.post(UxIcons.CLOCK, JelloText.t("maps.timeline.onTitle", "Timeline on"), JelloText.t("maps.timeline.onDetail", "Maps will show where you've been"));
         }
     }
 
@@ -879,7 +880,7 @@ public final class TimelineScrubber {
         GotoHandle handle = PathingService.get().goTo(BlockPos.containing(x, y, z), mc.level.dimension(),
                 new GotoOptions(GotoOptions.Precision.NEAR, 2, false, false, label));
         if (!handle.accepted()) {
-            StatusPill.post(UxIcons.ALERT, "Can't go to " + label, handle.failureReason(), UxRender.RED, 3200L);
+            StatusPill.post(UxIcons.ALERT, JelloText.t("maps.cantGoTo", "Can't go to {0}", label), handle.failureReason(), UxRender.RED, 3200L);
         }
     }
 
