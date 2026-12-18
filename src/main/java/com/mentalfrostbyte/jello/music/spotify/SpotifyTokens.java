@@ -1,6 +1,6 @@
 package com.mentalfrostbyte.jello.music.spotify;
 
-import com.mentalfrostbyte.jello.music.spotify.vault.TokenVault;
+import com.mentalfrostbyte.jello.util.vault.TokenVault;
 
 import java.util.function.LongSupplier;
 

@@ -5,7 +5,7 @@ import com.mentalfrostbyte.jello.music.spotify.SpotifyModels.Playback;
 import com.mentalfrostbyte.jello.music.spotify.SpotifyModels.Queue;
 import com.mentalfrostbyte.jello.music.spotify.SpotifyModels.Repeat;
 import com.mentalfrostbyte.jello.music.spotify.SpotifyModels.Track;
-import com.mentalfrostbyte.jello.music.spotify.vault.TokenVault;
+import com.mentalfrostbyte.jello.util.vault.TokenVault;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 

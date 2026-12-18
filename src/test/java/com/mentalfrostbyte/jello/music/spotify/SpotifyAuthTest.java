@@ -1,6 +1,6 @@
 package com.mentalfrostbyte.jello.music.spotify;
 
-import com.mentalfrostbyte.jello.music.spotify.vault.MemoryVault;
+import com.mentalfrostbyte.jello.util.vault.MemoryVault;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

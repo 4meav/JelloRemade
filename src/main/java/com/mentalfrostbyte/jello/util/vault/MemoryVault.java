@@ -1,4 +1,4 @@
-package com.mentalfrostbyte.jello.music.spotify.vault;
+package com.mentalfrostbyte.jello.util.vault;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

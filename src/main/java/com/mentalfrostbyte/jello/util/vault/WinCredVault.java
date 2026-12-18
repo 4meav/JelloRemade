@@ -1,4 +1,4 @@
-package com.mentalfrostbyte.jello.music.spotify.vault;
+package com.mentalfrostbyte.jello.util.vault;
 
 import com.sun.jna.Memory;
 import com.sun.jna.Native;
@@ -19,7 +19,6 @@ import java.util.List;
  * {@code CredReadW} binding, so the four calls and {@code CREDENTIALW} are declared here.
  */
 public final class WinCredVault implements TokenVault {
-    private static final Logger LOGGER = LogManager.getLogger("Jello Spotify");
     private static final int CRED_TYPE_GENERIC = 1;
     private static final int CRED_PERSIST_LOCAL_MACHINE = 2;
     /** Windows' cap on a generic credential's blob. */
@@ -27,17 +26,27 @@ public final class WinCredVault implements TokenVault {
     private static final int ERROR_NOT_FOUND = 1168;
 
     private final Advapi api;
+    private final Logger logger;
+    private final String comment;
 
-    private WinCredVault(Advapi api) {
+    private WinCredVault(Advapi api, Logger logger, String comment) {
         this.api = api;
+        this.logger = logger;
+        this.comment = comment;
     }
 
-    /** The vault, or null when advapi32 can't be loaded. */
-    public static WinCredVault tryCreate() {
+    /**
+     * The vault, or null when advapi32 can't be loaded.
+     *
+     * @param service the label of the vault's lines in Jello's log ("Jello Spotify")
+     * @param comment what Credential Manager shows beside each entry written ("Jello: Spotify sign-in")
+     */
+    public static WinCredVault tryCreate(String service, String comment) {
+        Logger logger = LogManager.getLogger(service);
         try {
-            return new WinCredVault(Native.load("Advapi32", Advapi.class));
+            return new WinCredVault(Native.load("Advapi32", Advapi.class), logger, comment);
         } catch (Throwable t) {
-            LOGGER.warn("Windows Credential Manager is not available: {}", t.getClass().getSimpleName());
+            logger.warn("Windows Credential Manager is not available: {}", t.getClass().getSimpleName());
             return null;
         }
     }
@@ -65,7 +74,7 @@ public final class WinCredVault implements TokenVault {
     public boolean write(String target, String secret) {
         byte[] blob = secret.getBytes(StandardCharsets.UTF_8);
         if (blob.length > MAX_BLOB) {
-            LOGGER.warn("Spotify sign-in is too long for Credential Manager ({} bytes)", blob.length);
+            this.logger.warn("\"{}\" is too long for Credential Manager ({} bytes)", this.comment, blob.length);
             return false;
         }
         Memory memory = new Memory(Math.max(1, blob.length));
@@ -73,7 +82,7 @@ public final class WinCredVault implements TokenVault {
         Credential c = new Credential();
         c.Type = CRED_TYPE_GENERIC;
         c.TargetName = new WString(target);
-        c.Comment = new WString("Jello: Spotify sign-in");
+        c.Comment = new WString(this.comment);
         c.CredentialBlobSize = blob.length;
         c.CredentialBlob = memory;
         c.Persist = CRED_PERSIST_LOCAL_MACHINE;
@@ -82,7 +91,7 @@ public final class WinCredVault implements TokenVault {
         try {
             boolean ok = this.api.CredWriteW(c, 0);
             if (!ok) {
-                LOGGER.warn("Credential Manager refused the Spotify sign-in (error {})", Native.getLastError());
+                this.logger.warn("Credential Manager refused \"{}\" (error {})", this.comment, Native.getLastError());
             }
             return ok;
         } finally {

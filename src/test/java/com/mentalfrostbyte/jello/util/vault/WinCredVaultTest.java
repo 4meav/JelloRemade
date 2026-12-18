@@ -1,6 +1,5 @@
-package com.mentalfrostbyte.jello.music.spotify;
+package com.mentalfrostbyte.jello.util.vault;
 
-import com.mentalfrostbyte.jello.music.spotify.vault.WinCredVault;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -20,9 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WinCredVaultTest {
     @Test
     void roundTrip() {
-        WinCredVault vault = WinCredVault.tryCreate();
+        WinCredVault vault = WinCredVault.tryCreate("Jello Vault test", "Jello: vault test");
         assertNotNull(vault);
-        String target = "Jello/spotify-test/" + System.nanoTime();
+        String target = "Jello/vault-test/" + System.nanoTime();
         try {
             assertNull(vault.read(target));
             assertTrue(vault.write(target, "refresh-é-1"));

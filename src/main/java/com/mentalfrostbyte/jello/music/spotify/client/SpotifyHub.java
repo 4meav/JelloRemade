@@ -13,8 +13,8 @@ import com.mentalfrostbyte.jello.music.spotify.SpotifyEndpoints;
 import com.mentalfrostbyte.jello.music.spotify.SpotifyModels.Track;
 import com.mentalfrostbyte.jello.music.spotify.SpotifyRemote;
 import com.mentalfrostbyte.jello.music.spotify.SpotifyWebApi;
-import com.mentalfrostbyte.jello.music.spotify.vault.MemoryVault;
-import com.mentalfrostbyte.jello.music.spotify.vault.TokenVault;
+import com.mentalfrostbyte.jello.util.vault.MemoryVault;
+import com.mentalfrostbyte.jello.util.vault.TokenVault;
 import com.mojang.blaze3d.Blaze3D;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -83,7 +83,7 @@ public final class SpotifyHub {
         } else {
             Path file = Client.getInstance().file.toPath().resolve("music").resolve("spotify.json");
             SpotifyConfig config = new SpotifyConfig(file).load();
-            TokenVault vault = TokenVault.system();
+            TokenVault vault = TokenVault.open("Jello Spotify", "Jello: Spotify sign-in");
             r = new SpotifyRemote(config, vault, SpotifyEndpoints.standard(), HttpSpotifyWebApi.newHttpClient(), System::currentTimeMillis,
                     SpotifyHub::allowed);
         }
