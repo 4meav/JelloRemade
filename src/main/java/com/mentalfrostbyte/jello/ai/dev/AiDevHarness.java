@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.ai.dev;
 
 import com.mentalfrostbyte.jello.ai.api.AiChoice;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobRecord;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
@@ -52,6 +53,12 @@ public final class AiDevHarness {
             }
             case "open" -> open(a.length > 1 ? a[1] : "hub", a.length > 2 ? arg.trim().split("\\s+", 3)[2] : null);
             case "places" -> places();
+            case "answers" -> { // Settings › Server rules (m08): the board's three example answers
+                AiSettings set = JelloAi.get().settings();
+                set.setServerAnswer("play.example.net", true);
+                set.setServerAnswer("mc.friends.org", false);
+                set.setRulesAcknowledged("survival.lan", true);
+            }
             case "toast" -> toast(a.length > 1 ? a[1] : "stash");
             case "atlas" -> com.mentalfrostbyte.jello.atlas.ui.AiAtlasDev.run(mc, arg.trim().substring(5));
             default -> throw new UnsupportedOperationException("ai " + a[0]);

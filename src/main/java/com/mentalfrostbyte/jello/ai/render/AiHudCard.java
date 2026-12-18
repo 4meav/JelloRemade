@@ -6,6 +6,7 @@ import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKeysText;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
@@ -45,6 +46,10 @@ public final class AiHudCard {
 
     /** The card for Jello AI's state now, or null when there is nothing to show. */
     public static AiHudWords.@Nullable Card current() {
+        if (!AiLookPrefs.pathCard()) {
+            return null;
+        }
+
         JelloAi ai = JelloAi.get();
         boolean legit = ai.legit();
         return AiHudWords.card(ai.status(), ai.route(), legit, legit ? ai.permission(Permission.Activity.WALK) : Permission.ALLOWED,

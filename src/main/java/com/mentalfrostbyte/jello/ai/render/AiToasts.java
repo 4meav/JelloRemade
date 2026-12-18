@@ -10,6 +10,7 @@ import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
@@ -314,6 +315,15 @@ public final class AiToasts implements SigmaHudElement {
             if (t.id.equals(toast.id) && !t.leaving()) {
                 return;
             }
+        }
+
+        if (AiLookPrefs.chatLines()) {
+            String body = toast.body.isBlank() ? "" : " · " + toast.body.replace('\n', ' ').trim();
+            com.mentalfrostbyte.jello.gui.impl.others.ChatUtil.printMessage(t("ai.toast.chat", "Jello AI › {0}{1}", toast.title, body));
+        }
+
+        if (!AiLookPrefs.toasts()) {
+            return;
         }
 
         TOASTS.add(toast);

@@ -154,6 +154,10 @@ public final class AiKit {
     public static void footerKeys(Ui6Context ui, float x, float y, String... keysAndLabels) {
         float at = x;
         for (int i = 0; i + 1 < keysAndLabels.length; i += 2) {
+            if (keysAndLabels[i].isEmpty() && keysAndLabels[i + 1].isEmpty()) {
+                continue; // a key that isn't there (Tell Jello's, without Tell Jello)
+            }
+
             at += keycap(ui, keysAndLabels[i], at, y) + 8.0F;
             at += ui.textMiddle(AiLook.light(), keysAndLabels[i + 1], at, y + 13.0F, 15.0F, AiLook.onWorld(0.85F)) + 22.0F;
         }

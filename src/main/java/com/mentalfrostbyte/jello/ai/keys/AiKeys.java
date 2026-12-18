@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.ai.api.JobSpec;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLookPrefs;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.jobs.AiPlaces;
@@ -177,7 +178,12 @@ public final class AiKeys {
         }
 
         BlockPos stand = block.above();
-        ai.preview(new JobSpec.GoTo(stand, mc.level.dimension(), true, label(stand), JobSpec.Precision.NEAR, 1, false, false));
+        JobSpec.GoTo spec = new JobSpec.GoTo(stand, mc.level.dimension(), true, label(stand), JobSpec.Precision.NEAR, 1, false, false);
+        if (AiLookPrefs.previewFirst()) {
+            ai.preview(spec);
+        } else {
+            AiActions.run(spec, false);
+        }
     }
 
     /** Alt H: the Mine screen set up for the kind of block looked at. */

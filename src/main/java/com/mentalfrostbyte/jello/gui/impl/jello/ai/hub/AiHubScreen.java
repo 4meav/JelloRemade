@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.ai.api.Permission;
 import com.mentalfrostbyte.jello.ai.api.QueuedJob;
 import com.mentalfrostbyte.jello.ai.api.RouteView;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiActions;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiHooks;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiIcon;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit.Btn;
@@ -78,7 +79,10 @@ public final class AiHubScreen extends AiScreen {
         this.columnB(ui, ai, cx + COL_A, cy);
         this.columnC(ui, ai, st, cx + COL_B, cy);
 
+        AiHooks.HubBox box = AiHooks.hubBox();
+        String[] boxKey = box != null ? box.footerKey() : null;
         AiKit.footerKeys(ui, cx + 4.0F, cy + CH + 22.0F,
+                boxKey != null ? boxKey[0] : "", boxKey != null ? boxKey[1] : "",
                 AiKeysText.go(), AiWords.t("ai.hub.key_go", "Go to what you look at"),
                 AiKeysText.pause(), AiWords.t("ai.hub.key_pause", "Pause or resume"),
                 AiKeysText.stop(), AiWords.t("ai.hub.key_stop", "Stop"),
@@ -90,7 +94,18 @@ public final class AiHubScreen extends AiScreen {
 
     private void header(Ui6Context ui, JelloAi ai, AiStatus st, float cx, float cy) {
         AiKit.title(ui, "Jello AI", cx, cy - 80.0F);
-        AiKit.engineLabel(ui, cx + CW, cy - 58.0F);
+        AiHooks.HubBox box = AiHooks.hubBox();
+        if (box != null) {
+            box.draw(ui, cx + 300.0F, cy - 84.0F, CW - 300.0F, 60.0F);
+        } else {
+            AiKit.engineLabel(ui, cx + CW, cy - 58.0F);
+        }
+    }
+
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        AiHooks.HubBox box = AiHooks.hubBox();
+        return box != null && box.keyPressed(event) || super.keyPressed(event);
     }
 
     // ------------------------------------------------------------------------------------------------ column A
