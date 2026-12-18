@@ -275,6 +275,7 @@ public final class AiHudWords {
             case TOOL_WORN -> t("ai.toast.tool", "Jello AI paused the job: your tool is almost broken.");
             case INVENTORY_FULL -> t("ai.toast.full", "Jello AI paused the job: your inventory is full.");
             case NO_FOOD -> t("ai.toast.food", "Jello AI paused the job: you are out of food.");
+            case NO_SEEDS -> t("ai.toast.seeds", "Jello AI paused the farm: no seeds left to plant back.");
         };
         // Jello AI's own note for this stop follows the reason's line. A WATER stop is the air running out: its note
         // ("Out of air: swimming up") says what the title and the line above already say, so it isn't repeated.
@@ -309,8 +310,8 @@ public final class AiHudWords {
     }
 
     /**
-     * The buttons of an asking toast (boards 22, 23): the suggested answer on R, Go home on H, Guide me on G and Stop on
-     * X. At most three.
+     * The buttons of an asking toast (boards 22, 23): the suggested answer on R, Go home on H, Guide me on G, a farm's
+     * Leave bare on B and Stop on X. At most three.
      */
     public static List<Action> actions(AiStatus s) {
         List<Action> out = new ArrayList<>();
@@ -321,7 +322,7 @@ public final class AiHudWords {
 
         AiChoice first = choices.getFirst();
         out.add(new Action(key(first), choiceLabel(first, s), first));
-        for (AiChoice c : new AiChoice[]{AiChoice.GO_HOME, AiChoice.GUIDE_ME, AiChoice.STOP}) {
+        for (AiChoice c : new AiChoice[]{AiChoice.GO_HOME, AiChoice.GUIDE_ME, AiChoice.LEAVE_BARE, AiChoice.STOP}) {
             if (c != first && choices.contains(c) && out.size() < 3) {
                 out.add(new Action(key(c), choiceLabel(c, s), c));
             }
@@ -334,6 +335,7 @@ public final class AiHudWords {
         return switch (choice) {
             case GO_HOME -> "H";
             case GUIDE_ME -> "G";
+            case LEAVE_BARE -> "B";
             case STOP -> "X";
             default -> "R";
         };
@@ -351,6 +353,9 @@ public final class AiHudWords {
             case ALLOW_BREAKING -> t("ai.toast.allow", "Allow breaking");
             case GUIDE_ME -> t("ai.choice.guide", "Guide me");
             case RETRY -> t("ai.choice.retry", "Try again");
+            case TAKE_FROM_CHEST -> t("ai.toast.take_chest", "Take from chest");
+            case LEAVE_BARE -> t("ai.toast.leave_bare", "Leave bare");
+            case SKIP_THEM -> t("ai.toast.skip_them", "Skip them");
         };
     }
 

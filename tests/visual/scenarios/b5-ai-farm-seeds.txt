@@ -1,0 +1,112 @@
+# Jello AI farm with no seeds (b5-ai-engine, hand-in 18): blocks drop nothing, so harvesting leaves no seeds. The farm's
+# chest holds 16 carrots and no wheat seeds. At the round's end the farm stops on NO_SEEDS: Take from chest fetches the
+# carrots and plants them; for wheat the chest has none, so it asks again with Leave bare and Stop; Leave bare ends the
+# round: "Harvested 18, replanted 9 · No seeds left for some crops". Each check answers Take from chest when it is
+# offered, else Leave bare.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-ai-farm-seeds.txt 1920 1080 2 <out>
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule advance_time false
+cmd /gamerule advance_weather false
+cmd /gamerule random_tick_speed 0
+sleep-real 8000
+# A platform at Y 149 (feet at 150), clear above.
+cmd /fill 0 150 0 18 156 18 air
+cmd /fill 0 149 0 18 149 18 stone
+# Farmland rows (z 2, 3, 4) with water beside them (z 5).
+cmd /fill 2 149 2 10 149 4 farmland[moisture=7]
+cmd /fill 2 149 5 10 149 5 water
+cmd /gamerule block_drops false
+cmd /fill 2 150 2 10 150 2 wheat[age=7]
+cmd /fill 2 150 3 10 150 3 carrots[age=7]
+cmd /setblock 6 150 9 chest[facing=north]
+cmd /item replace block 6 150 9 container.0 with minecraft:carrot 16
+sleep-real 2000
+cmd /tp @s 6 150 12 180 30
+cmd /gamemode survival
+cmd /clear @s
+cmd /effect give @s minecraft:resistance 600 4 true
+sleep-real 3000
+log step 1 before
+ai engine blocks 0 149 0 18 153 18
+log step 2 farm
+ai engine exec farm 0 149 0 18 153 18 wheat carrots
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+sleep-real 3000
+ai engine status
+frames 2
+capture seeds_01_asking
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+sleep-real 3000
+ai engine status
+ai engine choose take_from_chest
+ai engine choose leave_bare
+log step 3 after
+cmd /gamerule block_drops true
+ai engine blocks 0 149 0 18 153 18
+frames 2
+capture seeds_02_after
+log step end
+quit

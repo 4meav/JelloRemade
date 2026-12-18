@@ -363,6 +363,7 @@ public final class AiToasts implements SigmaHudElement {
             case GLFW.GLFW_KEY_R -> "R";
             case GLFW.GLFW_KEY_H -> "H";
             case GLFW.GLFW_KEY_G -> "G";
+            case GLFW.GLFW_KEY_B -> "B";
             case GLFW.GLFW_KEY_X -> "X";
             default -> null;
         };

@@ -339,6 +339,7 @@ public final class AiWords {
             case TOOL_WORN -> t("ai.safety.tool", "Tool almost broken");
             case INVENTORY_FULL -> t("ai.safety.full", "Inventory full");
             case NO_FOOD -> t("ai.safety.food", "Out of food");
+            case NO_SEEDS -> t("ai.safety.seeds", "No seeds left");
         };
     }
 
@@ -374,6 +375,9 @@ public final class AiWords {
             case ALLOW_BREAKING -> t("ai.choice.allow", "Allow breaking blocks for this trip");
             case GUIDE_ME -> t("ai.choice.guide", "Guide me");
             case RETRY -> t("ai.choice.retry", "Try again");
+            case TAKE_FROM_CHEST -> t("ai.choice.take_chest", "Take seeds from the chest");
+            case LEAVE_BARE -> t("ai.choice.leave_bare", "Leave them bare");
+            case SKIP_THEM -> t("ai.choice.skip_them", "Skip them");
         };
     }
 
@@ -395,6 +399,9 @@ public final class AiWords {
             case ALLOW_BREAKING -> t("ai.choice.allow_sub", "Breaks and places blocks on this trip only");
             case GUIDE_ME -> t("ai.choice.guide_sub", "Draws the way; you walk");
             case RETRY -> t("ai.choice.retry_sub", "Runs the whole retry ladder again");
+            case TAKE_FROM_CHEST -> t("ai.choice.take_chest_sub", "Walks to the farm's chest for more, then plants them");
+            case LEAVE_BARE -> t("ai.choice.leave_bare_sub", "Farms on; those spots stay empty");
+            case SKIP_THEM -> t("ai.choice.skip_them_sub", "Leaves the crops it can't reach until the next round");
         };
     }
 
@@ -409,6 +416,9 @@ public final class AiWords {
             case ALLOW_BREAKING -> t("ai.action.allow", "Allow breaking and retry");
             case GUIDE_ME -> t("ai.action.guide", "Guide me");
             case RETRY -> t("ai.action.retry", "Try again");
+            case TAKE_FROM_CHEST -> t("ai.action.take_chest", "Take from chest");
+            case LEAVE_BARE -> t("ai.action.leave_bare", "Leave bare");
+            case SKIP_THEM -> t("ai.action.skip_them", "Skip them");
         };
     }
 

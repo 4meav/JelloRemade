@@ -134,8 +134,8 @@ public record AiStatus(
      * @param chest         {@link Stage#STORING}: the chest it is taking the harvest to, else null
      * @param chestDistance {@link Stage#STORING}: blocks from the player to that chest, else -1
      * @param byCrop        crops harvested so far, by crop
-     * @param seedsOut      the crop it has no seeds left to plant back, while it asks what to do about that; else
-     *                      null
+     * @param seedsOut      the crop it has no seeds left to plant back, while it asks what to do about that (a
+     *                      {@link SafetyStop.Reason#NO_SEEDS} stop); else null
      * @param skipped       crops and spots it gave up on this round: out of reach, or the crosshair couldn't get on
      *                      them (Jello Legit)
      */
@@ -185,7 +185,9 @@ public record AiStatus(
      */
     public record SafetyStop(Reason reason, @Nullable BlockPos at, @Nullable String detail) {
         public enum Reason {
-            LAVA, WATER, LOW_HEALTH, HOSTILE, CREEPER, FALL, DAMAGE, TOOL_WORN, INVENTORY_FULL, NO_FOOD
+            LAVA, WATER, LOW_HEALTH, HOSTILE, CREEPER, FALL, DAMAGE, TOOL_WORN, INVENTORY_FULL, NO_FOOD,
+            /** Farm: the round is over and a crop has no seeds left to plant back ({@link Farming#seedsOut()}). */
+            NO_SEEDS
         }
     }
 
