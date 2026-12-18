@@ -32,8 +32,10 @@ class TellKeyTest {
     void redactRemovesKeysFromText() {
         assertEquals("key sk-ant-… was bad", TellKey.redact("key " + KEY + " was bad"));
         assertEquals("", TellKey.redact(null));
-        TellFailure failure = new TellFailure(TellFailure.Kind.BAD_REQUEST, "x " + KEY);
+        TellFailure failure = new TellFailure(TellFailure.Kind.BAD_REQUEST, "x " + KEY, "y " + KEY);
         assertFalse(failure.getMessage().contains(KEY));
+        assertFalse(failure.title().contains(KEY));
+        assertFalse(failure.detail().contains(KEY));
         assertNull(failure.getCause());
         assertEquals(0, failure.getStackTrace().length, "no stack trace to leak through a log");
     }

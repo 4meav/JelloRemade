@@ -104,7 +104,8 @@ class TellJelloTest {
         TellFailure failure = this.tell().send("go home", a -> {
         });
         assertEquals(TellFailure.Kind.NOT_AVAILABLE, failure.kind());
-        assertEquals("Not in a world", failure.getMessage());
+        assertEquals("Not in a world", failure.title());
+        assertEquals("Nothing was sent.", failure.detail());
 
         this.ai.available = true;
         assertEquals(TellFailure.Kind.EMPTY, this.tell().send("  \n ", a -> {
@@ -335,7 +336,9 @@ class TellJelloTest {
             throw new AssertionError("nothing is sent past the cap");
         });
         assertEquals(TellFailure.Kind.CAP_REACHED, failure.kind());
-        assertEquals("You've reached this session's $1.00 spending cap", failure.getMessage());
+        assertEquals("You've reached this session's $1.00 spending cap", failure.title());
+        assertEquals(TellLines.Action.RAISE_CAP, TellLines.failure(failure).action());
+        assertEquals(TellLines.Action.RAISE_CAP, TellLines.state(this.tell()).action());
         assertEquals(1, this.transport.sent.size());
 
         // Raise cap.

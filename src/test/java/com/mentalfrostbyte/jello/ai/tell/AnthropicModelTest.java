@@ -162,9 +162,10 @@ class AnthropicModelTest {
         this.transport.reply(400, FakeTransport.fixture("error-invalid"));
         TellFailure failure = this.failure(false, TellModels.OPUS);
         assertEquals(TellFailure.Kind.BAD_REQUEST, failure.kind());
-        assertTrue(failure.getMessage().startsWith("Anthropic turned the request down: messages.0.content"));
-        assertTrue(failure.getMessage().endsWith("…"));
-        assertTrue(failure.getMessage().length() <= "Anthropic turned the request down: ".length() + 120);
+        assertEquals("Anthropic turned the request down", failure.title());
+        assertTrue(failure.detail().startsWith("messages.0.content"));
+        assertTrue(failure.detail().endsWith("…"));
+        assertTrue(failure.detail().length() <= 120);
     }
 
     @Test
