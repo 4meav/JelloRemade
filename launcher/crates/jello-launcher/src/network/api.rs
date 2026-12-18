@@ -7,6 +7,7 @@
 use super::config::{dashed, undashed};
 use super::types::{Challenge, DeviceInfo, Session, SessionReply, SignedUrl, WirePrivacy};
 use jello_auth::{Account, AuthConfig, AuthError, Authenticator, SecretStore};
+use jello_core::t;
 use reqwest::Method;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -35,10 +36,10 @@ pub enum ApiError {
 impl ApiError {
     pub fn message(&self) -> String {
         match self {
-            ApiError::Offline => "Jello Orbit is offline. Play works as usual.".into(),
+            ApiError::Offline => t!("network.offline").into(),
             ApiError::Server { message, .. } if !message.is_empty() => message.clone(),
-            ApiError::Server { status, .. } => format!("Jello Orbit answered with error {status}."),
-            ApiError::Revoked => "Jello Orbit signed this PC out. Press Join to sign in again.".into(),
+            ApiError::Server { status, .. } => t!("network.server_error", status = status),
+            ApiError::Revoked => t!("network.revoked").into(),
             ApiError::SignIn(m) => m.clone(),
         }
     }
@@ -106,7 +107,7 @@ pub struct Api {
 impl Api {
     pub fn new(origin: String, secrets: Arc<dyn SecretStore>, account: Account, device: DeviceInfo) -> Result<Api, ApiError> {
         if !is_safe_url(&origin) {
-            return Err(ApiError::SignIn("Orbit server address not allowed: Jello signs in over https, or http to this PC or your home network.".into()));
+            return Err(ApiError::SignIn(t!("network.address_refused").into()));
         }
         let http = reqwest::Client::builder()
             .user_agent(concat!("JelloLauncher/", env!("CARGO_PKG_VERSION")))
@@ -145,8 +146,8 @@ impl Api {
     async fn handshake(&self, privacy: Option<WirePrivacy>) -> Result<Verified, ApiError> {
         let auth = Authenticator::new(AuthConfig::from_env(), self.secrets.clone());
         let minecraft = auth.refresh(&self.account).await.map_err(|e| match e {
-            AuthError::SignInRequired => ApiError::SignIn("Sign in with Microsoft again to use Jello Orbit.".into()),
-            AuthError::ClientIdNotConfigured => ApiError::SignIn("Microsoft sign-in is not set up in this build yet, so Jello Orbit cannot check your account.".into()),
+            AuthError::SignInRequired => ApiError::SignIn(t!("network.sign_in_again").into()),
+            AuthError::ClientIdNotConfigured => ApiError::SignIn(t!("network.no_client_id").into()),
             e => ApiError::SignIn(e.user_message()),
         })?;
         let uuid = dashed(&minecraft.uuid);
@@ -161,9 +162,9 @@ impl Api {
             }))
             .send()
             .await
-            .map_err(|_| ApiError::SignIn("Mojang's session server did not answer. Try again in a minute.".into()))?;
+            .map_err(|_| ApiError::SignIn(t!("network.mojang.offline").into()))?;
         if !joined.status().is_success() {
-            return Err(ApiError::SignIn("Mojang did not confirm your account. Sign in again and retry.".into()));
+            return Err(ApiError::SignIn(t!("network.mojang.refused").into()));
         }
         let mut body = json!({ "uuid": uuid, "name": minecraft.name, "nonce": challenge.nonce, "device": self.device });
         if let Some(p) = privacy {
@@ -286,7 +287,7 @@ impl Api {
         }
         let r = self.http.put(&to.url).timeout(BLOB_TIMEOUT).body(data).send().await.map_err(|_| ApiError::Offline)?;
         if !r.status().is_success() {
-            return Err(ApiError::Server { status: r.status().as_u16(), code: "upload".into(), message: "The upload did not go through.".into() });
+            return Err(ApiError::Server { status: r.status().as_u16(), code: "upload".into(), message: t!("network.upload_failed").into() });
         }
         Ok(())
     }
@@ -297,7 +298,7 @@ impl Api {
         }
         let r = self.http.get(&from.url).timeout(BLOB_TIMEOUT).send().await.map_err(|_| ApiError::Offline)?;
         if !r.status().is_success() {
-            return Err(ApiError::Server { status: r.status().as_u16(), code: "download".into(), message: "The download did not go through.".into() });
+            return Err(ApiError::Server { status: r.status().as_u16(), code: "download".into(), message: t!("network.download_failed").into() });
         }
         read_limited(r).await
     }
@@ -307,7 +308,7 @@ async fn read_limited(mut r: reqwest::Response) -> Result<Vec<u8>, ApiError> {
     let mut out = Vec::new();
     while let Some(chunk) = r.chunk().await.map_err(|_| ApiError::Offline)? {
         if (out.len() + chunk.len()) as u64 > MAX_DOWNLOAD {
-            return Err(ApiError::Server { status: 413, code: "too_large".into(), message: "The download is larger than expected.".into() });
+            return Err(ApiError::Server { status: 413, code: "too_large".into(), message: t!("network.too_large").into() });
         }
         out.extend_from_slice(&chunk);
     }
