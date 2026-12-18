@@ -15,23 +15,40 @@ import java.net.Proxy;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 
 /**
- * The Test button: connects to the proxy and runs its handshake, contacting nothing but the proxy. Blocking; run it off
- * the render thread.
+ * The Test button: connects to the proxy and runs its handshake, then reads the exit IP through it. It contacts the proxy
+ * and, through the proxy, {@code api.ipify.org}; never a game server. Blocking; run it off the render thread.
  *
  * <ul>
- *   <li>SOCKS5 stops right after the login, so the proxy connects nowhere.</li>
- *   <li>SOCKS4 and HTTP have no login-only step: they ask for {@code 127.0.0.1:443}, the proxy's own machine. Any
- *   proper answer counts (the proxy refusing that address too), as long as the login and the protocol are right.</li>
+ *   <li>The latency is the probe's: SOCKS5 stops right after the login, so the proxy connects nowhere. SOCKS4 and HTTP have
+ *   no login-only step: they ask for {@code 127.0.0.1:443}, the proxy's own machine. Any proper answer counts (the proxy
+ *   refusing that address too), as long as the login and the protocol are right.</li>
+ *   <li>The exit IP: a second connection asks the proxy for {@code api.ipify.org:443} by name (so this PC looks nothing up),
+ *   then HTTPS over the tunnel, checked like any HTTPS. When that fails the proxy still works; the result says the exit
+ *   IP is unknown and why.</li>
  * </ul>
- * The socket is made with {@link Proxy#NO_PROXY} so Java's own proxy settings never send it elsewhere.
+ * Sockets are made with {@link Proxy#NO_PROXY} so Java's own proxy settings never send them elsewhere.
  */
 public final class ProxyTester {
     static final int CONNECT_TIMEOUT_MS = 5_000;
     static final int READ_TIMEOUT_MS = (int) ProxyTunnelHandler.HANDSHAKE_TIMEOUT_MS;
     /** Where SOCKS4 and HTTP probes ask to go: the proxy's own machine. */
     static final InetSocketAddress PROBE_TARGET = new InetSocketAddress(InetAddress.getLoopbackAddress(), 443);
+    /** The longest answer the exit-IP service may give. */
+    static final int MAX_EXIT_IP_REPLY = 8 * 1024;
+
+    /** Where Test reads the exit IP, through the proxy. */
+    record ExitIpService(String host, int port, boolean tls) {
+        static final ExitIpService IPIFY = new ExitIpService("api.ipify.org", 443, true);
+    }
+
+    /** The exit-IP service; null turns the lookup off. Tests point it at loopback without TLS. */
+    static volatile @Nullable ExitIpService exitIpService = ExitIpService.IPIFY;
 
     private ProxyTester() {
     }
@@ -67,15 +84,83 @@ public final class ProxyTester {
             socket.setSoTimeout(READ_TIMEOUT_MS);
             socket.setTcpNoDelay(true);
             run(entry, handshake, socket);
-            return new ProxyEntry.TestResult(at, (System.nanoTime() - start) / 1_000_000L, null, null, null);
         } catch (ProxyException e) {
-            if (!probeOnly && answeredProperly(e.failure())) {
-                return new ProxyEntry.TestResult(at, (System.nanoTime() - start) / 1_000_000L, null, null, null);
+            if (probeOnly || !answeredProperly(e.failure())) {
+                return failed(at, e);
             }
-            return failed(at, e);
         } catch (IOException e) {
             return failed(at, new ProxyException(ProxyFailure.CLOSED, entry.label(), entry.type(), String.valueOf(e.getMessage()), e));
         }
+        long latency = (System.nanoTime() - start) / 1_000_000L;
+        ExitIpService service = exitIpService;
+        if (service == null) {
+            return new ProxyEntry.TestResult(at, latency, null, null, JelloText.t("proxy.test.lookupOff", "lookup off"));
+        }
+        try {
+            return new ProxyEntry.TestResult(at, latency, exitIp(entry, password, proxy, service), null, null);
+        } catch (ProxyException e) {
+            return new ProxyEntry.TestResult(at, latency, null, null, e.title() + ": " + e.detail());
+        } catch (IOException e) {
+            return new ProxyEntry.TestResult(at, latency, null, null,
+                    JelloText.t("proxy.test.exitIpFailed", "{0} gave no address through it", service.host()));
+        }
+    }
+
+    /**
+     * Asks {@code service} for this connection's public address, through the proxy. The proxy gets the service's name, never
+     * an address looked up here.
+     *
+     * @return the address, as the service wrote it
+     * @throws ProxyException the proxy wouldn't connect there
+     * @throws IOException    the service didn't answer with an address
+     */
+    static String exitIp(ProxyEntry entry, @Nullable String password, InetSocketAddress proxy, ExitIpService service) throws IOException {
+        ProxyHandshake handshake = ProxyHandshake.of(entry, password,
+                ProxyHandshake.Target.of(InetSocketAddress.createUnresolved(service.host(), service.port())), false);
+        try (Socket tunnel = new Socket(Proxy.NO_PROXY)) {
+            tunnel.connect(proxy, CONNECT_TIMEOUT_MS);
+            tunnel.setSoTimeout(READ_TIMEOUT_MS);
+            run(entry, handshake, tunnel);
+            Socket socket = tunnel;
+            if (service.tls()) {
+                SSLSocket tls = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(tunnel, service.host(), service.port(), true);
+                SSLParameters params = tls.getSSLParameters();
+                params.setEndpointIdentificationAlgorithm("HTTPS");
+                tls.setSSLParameters(params);
+                tls.startHandshake();
+                socket = tls;
+            }
+            OutputStream out = socket.getOutputStream();
+            out.write(("GET / HTTP/1.0\r\nHost: " + service.host() + "\r\nUser-Agent: Jello\r\nAccept: text/plain\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+            return parseExitIp(readAll(socket.getInputStream()));
+        }
+    }
+
+    /** The address in an exit-IP service's answer: status 200 and a body that is only an IP address. */
+    static String parseExitIp(byte[] reply) throws IOException {
+        String text = new String(reply, StandardCharsets.ISO_8859_1);
+        int head = text.indexOf("\r\n\r\n");
+        if (head < 0 || !text.startsWith("HTTP/1.") || text.length() < 12 || !text.startsWith(" 200", 8)) {
+            throw new IOException("not a 200 answer");
+        }
+        String body = text.substring(head + 4).trim();
+        InetAddress address = ProxyHandshake.Target.literal(body);
+        if (address == null) {
+            throw new IOException("the answer isn't an address");
+        }
+        return body;
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        byte[] buf = new byte[MAX_EXIT_IP_REPLY];
+        int len = 0;
+        int n;
+        while (len < buf.length && (n = in.read(buf, len, buf.length - len)) >= 0) {
+            len += n;
+        }
+        return java.util.Arrays.copyOf(buf, len);
     }
 
     /** Runs the handshake on a connected socket until it's done; throws the proxy's reason when it fails. */

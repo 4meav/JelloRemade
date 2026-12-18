@@ -160,7 +160,10 @@ final class FakeProxy implements AutoCloseable {
             out.flush();
             return;
         }
-        Socket target = this.open(host, port);
+        Socket target = this.openOr(host, port, out, new byte[]{5, 5, 0, 1, 0, 0, 0, 0, 0, 0});
+        if (target == null) {
+            return;
+        }
         out.write(new byte[]{5, 0, 0, 1, 127, 0, 0, 1, 0, 0});
         out.flush();
         this.relay(client, target);
@@ -191,7 +194,10 @@ final class FakeProxy implements AutoCloseable {
             out.flush();
             return;
         }
-        Socket target = this.open(host, port);
+        Socket target = this.openOr(host, port, out, new byte[]{0, 91, 0, 0, 0, 0, 0, 0});
+        if (target == null) {
+            return;
+        }
         out.write(new byte[]{0, 90, 0, 0, 0, 0, 0, 0});
         out.flush();
         this.relay(client, target);
@@ -245,10 +251,25 @@ final class FakeProxy implements AutoCloseable {
             out.flush();
             return;
         }
-        Socket target = this.open(host, this.requestedPort);
+        Socket target = this.openOr(host, this.requestedPort, out,
+                "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+        if (target == null) {
+            return;
+        }
         out.write("HTTP/1.1 200 Connection established\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
         out.flush();
         this.relay(client, target);
+    }
+
+    /** Like a real proxy: a target that can't be reached gets {@code failure} back instead of a closed connection. */
+    private Socket openOr(String host, int port, OutputStream out, byte[] failure) throws IOException {
+        try {
+            return this.open(host, port);
+        } catch (java.net.ConnectException e) {
+            out.write(failure);
+            out.flush();
+            return null;
+        }
     }
 
     /** Connects to the target; only loopback names and addresses are allowed here. */
