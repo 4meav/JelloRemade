@@ -22,7 +22,9 @@ import java.util.List;
 /**
  * The Atlas map inside a Jello AI screen (round 2 Go to boards {@code r2-g1…g7}): the explored terrain from the Atlas's
  * own tiles, your places as pins and you, under a camera of its own. Drag to move, scroll or + and − to zoom, the arrow
- * back to you; a click without a drag is handed back as the block clicked. Close it with the screen: it holds textures.
+ * back to you; a click without a drag is handed back as the block clicked. The pin set with {@link #grabbable} drags
+ * instead: a press on it moves it, handing back the block under its point as it goes. Close it with the screen: it
+ * holds textures.
  */
 public final class AiTerrainMap implements AutoCloseable {
     private static final double MIN_ZOOM = 0.12;
@@ -49,6 +51,13 @@ public final class AiTerrainMap implements AutoCloseable {
     private boolean dragMoved;
     private float lastX;
     private float lastY;
+    /** The pin a press can grab (drawn at 1.15, as the goal), the press holding it, and its point's offset from the pointer. */
+    private @Nullable BlockPos grabbable;
+    private boolean pinHeld;
+    private boolean pinGrabbed;
+    private float grabDX;
+    private float grabDY;
+    private @Nullable BlockPos pinAt;
 
     public float sx(double worldX) {
         return (float) (this.x + this.w / 2.0F + (worldX - this.cx) * this.zoom);
@@ -68,6 +77,16 @@ public final class AiTerrainMap implements AutoCloseable {
 
     public double zoom() {
         return this.zoom;
+    }
+
+    /** The pin a press on the map can drag this frame (the target, when it is a pin dropped on the map), or null. */
+    public void grabbable(@Nullable BlockPos pin) {
+        this.grabbable = pin;
+    }
+
+    /** True from a press on the pin until the next press: the target moves by hand, so framing leaves the camera. */
+    public boolean pinGrabbed() {
+        return this.pinGrabbed;
     }
 
     /** Lets {@link #frame} move the camera again (a new target, or the arrow pressed). */
@@ -276,11 +295,41 @@ public final class AiTerrainMap implements AutoCloseable {
             this.zoomAbout(Math.pow(1.2, wheel > 0.0F ? 1.0 : -1.0), px, py);
         }
 
+        boolean overPin = this.overPin(px, py);
         if (st.pressedNow()) {
             this.dragging = true;
             this.dragMoved = false;
             this.lastX = px;
             this.lastY = py;
+            this.pinHeld = overPin;
+            this.pinGrabbed = overPin;
+            if (overPin && this.grabbable != null) {
+                this.moved = true; // the camera holds still under the pin as it moves (framing would follow the target)
+                this.grabDX = this.sx(this.grabbable.getX() + 0.5) - px;
+                this.grabDY = this.sy(this.grabbable.getZ() + 0.5) - py;
+                this.pinAt = this.grabbable;
+            }
+        }
+
+        if (this.pinHeld) {
+            BlockPos moved = null;
+            if (st.held() || st.clicked()) {
+                ui.input.ownDrag(id);
+                ui.cursor(CursorTypes.RESIZE_ALL);
+                int bx = (int) Math.floor(this.worldX(px + this.grabDX));
+                int bz = (int) Math.floor(this.worldZ(py + this.grabDY));
+                if (this.pinAt == null || bx != this.pinAt.getX() || bz != this.pinAt.getZ()) {
+                    this.pinAt = new BlockPos(bx, this.surfaceY(bx, bz, dim), bz);
+                    moved = this.pinAt;
+                }
+            }
+
+            if (!st.held()) {
+                this.pinHeld = false;
+                this.dragging = false;
+            }
+
+            return moved;
         }
 
         if (this.dragging && st.held()) {
@@ -314,10 +363,21 @@ public final class AiTerrainMap implements AutoCloseable {
         }
 
         if (st.hovered() && !this.dragging) {
-            ui.cursor(CursorTypes.CROSSHAIR);
+            ui.cursor(overPin ? CursorTypes.POINTING_HAND : CursorTypes.CROSSHAIR);
         }
 
         return clicked;
+    }
+
+    /** Over the grabbable pin's head or stem, as {@code AiRouteMap.goal} draws it (1.15 times a pin). */
+    private boolean overPin(float px, float py) {
+        if (this.grabbable == null) {
+            return false;
+        }
+
+        float gx = this.sx(this.grabbable.getX() + 0.5);
+        float gy = this.sy(this.grabbable.getZ() + 0.5);
+        return Math.abs(px - gx) <= 14.0F && py >= gy - 33.0F && py <= gy + 4.0F;
     }
 
     private void zoomAbout(double k, float px, float py) {

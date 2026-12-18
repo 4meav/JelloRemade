@@ -273,7 +273,7 @@ public final class AiSettingsScreen extends AiScreen {
         Chip kind;
         switch (e.state()) {
             case IN_USE -> {
-                state = AiWords.t("ai.engine.in_use", "In use");
+                state = AiWords.t("ai.set.in_use", "In use");
                 kind = Chip.AC;
             }
             case READY -> {
@@ -289,13 +289,13 @@ public final class AiSettingsScreen extends AiScreen {
                 kind = Chip.NEU;
             }
             default -> {
-                state = AiWords.t("ai.engine.off_here", "Off in Jello Legit");
+                state = AiWords.t("ai.engine.off_legit", "Off in Jello Legit");
                 kind = Chip.WA;
             }
         }
 
         AiKit.chip(ui, state, kind, true, x + 20.0F + tw + 10.0F, y + 17.0F, 22.0F, 12.0F);
-        String sub = e.builtIn() ? AiWords.t("ai.engine.built_in", "Built in")
+        String sub = e.builtIn() ? AiWords.t("ai.set.built_in", "Built in")
                 : e.state() == EngineCard.State.NOT_INSTALLED ? AiWords.t("ai.engine.addon_not_running", "Add-on, not running")
                 : AiWords.t("ai.engine.addon", "Add-on, switched on in the launcher");
         AiKit.text(ui, AiLook.ui(), sub, x + 20.0F, y + 39.0F, 13.0F, AiLook.muted());
@@ -580,7 +580,7 @@ public final class AiSettingsScreen extends AiScreen {
         AiKit.sect(ui, AiWords.t("ai.set.inventory", "Inventory"), x, y + 98.0F);
         float ry = y + 122.0F;
         String[] full = {AiWords.t("ai.mine.stash", "Stash"), AiWords.t("ai.mine.drop_junk", "Drop junk"), AiWords.t("ai.mine.stop", "Stop")};
-        r.whenFull = MineRules.FullRule.values()[segRow(ui, "full", x, ry, w, AiWords.t("ai.mine.full", "When the inventory is full"),
+        r.whenFull = MineRules.FullRule.values()[segRow(ui, "full", x, ry, w, AiWords.t("ai.mine.when_full", "When the inventory is full"),
                 AiWords.t("ai.mine.full_sub", "With {0} slots left", r.slotsLeft), full, r.whenFull.ordinal())];
 
         ry += 58.0F;

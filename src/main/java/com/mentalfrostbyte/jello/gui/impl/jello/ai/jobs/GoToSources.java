@@ -17,6 +17,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiTerrainMap;
 import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiWords;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.W2Services;
+import com.mentalfrostbyte.jello.ui6.Ui6Color;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
 import com.mentalfrostbyte.jello.ui6.input.Ui6Input;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
@@ -154,6 +155,14 @@ final class GoToSources {
                         st.pinKnown, AiLook.accent(), AiWords.dimension(dimension(st)) + " · " + xyz(st.pin, st.pinKnown), null);
             }
         }
+    }
+
+    /** The pin dropped on the map when it is the target (Map, or Fly there to a point on the map): it drags. */
+    static @Nullable BlockPos dropped(AiGoToScreen s) {
+        State st = s.sources;
+        AiGoToScreen.Target t = s.target;
+        boolean pinSource = s.source == AiGoToScreen.Source.MAP || s.source == AiGoToScreen.Source.FLY;
+        return pinSource && st.pin != null && t != null && st.pin.equals(t.pos()) ? st.pin : null;
     }
 
     /** A click on the map: a pin there (Map), or a place to fly to (Fly there). */
@@ -535,7 +544,45 @@ final class GoToSources {
         float tw = IW - 48.0F - kw - 22.0F;
         Ui6TextField.Bare look = new Ui6TextField.Bare(AiLook.ui(), 17.0F, AiLook.ink(), AiLook.faint(), AiLook.accent(), AiLook.accent(0.25F));
         Ui6TextField.bareInput(ui, FIELD, s.field, tx, y, tw, h, look);
-        Ui6TextField.bareDraw(ui, FIELD, s.field, tx, y, tw, h, placeholder(s.source), look);
+        if (!readTokens(s, ui, tx, y, tw, h, focused)) {
+            Ui6TextField.bareDraw(ui, FIELD, s.field, tx, y, tw, h, placeholder(s.source), look);
+        }
+    }
+
+    /**
+     * Coordinates (r2-g5): what was read, as X, Y and Z tokens in the field in place of the text, the caret after them.
+     * The text shows instead while editing inside it or selecting, or when the tokens don't fit. Returns true when drawn.
+     */
+    private static boolean readTokens(AiGoToScreen s, Ui6Context ui, float x, float y, float w, float h, boolean focused) {
+        GoToParse.Coords parsed = s.source == AiGoToScreen.Source.COORDS && s.field.caretAtEnd() && s.field.selectedText().isEmpty()
+                ? GoToParse.coords(s.field.text()) : null;
+        if (parsed == null) {
+            return false;
+        }
+
+        String[][] read = parsed.y() == null
+                ? new String[][]{{"X", Integer.toString(parsed.x())}, {"Z", Integer.toString(parsed.z())}}
+                : new String[][]{{"X", Integer.toString(parsed.x())}, {"Y", Integer.toString(parsed.y())}, {"Z", Integer.toString(parsed.z())}};
+        float all = 0.0F;
+        for (String[] t : read) {
+            all += tokenWidth(ui, t[0], t[1]) + 8.0F;
+        }
+
+        if (all + 4.0F > w) {
+            return false;
+        }
+
+        float at = x - 4.0F;
+        for (String[] t : read) {
+            at += token(ui, t[0], t[1], at, y + (h - 30.0F) / 2.0F) + 8.0F;
+        }
+
+        if (focused) {
+            boolean bright = ui.millis() % 1000L >= 500L;
+            ui.canvas().rect(at, y + 15.0F, 1.5F, h - 30.0F, Ui6Color.withAlpha(AiLook.accent(), bright ? 0.9F : 0.1F));
+        }
+
+        return true;
     }
 
     private static String placeholder(AiGoToScreen.Source source) {
@@ -765,19 +812,9 @@ final class GoToSources {
         AiKit.sect(ui, AiWords.t("ai.goto.read_as", "Read as"), x + 4.0F, top + 8.0F);
         float at = top + 30.0F;
         GoToParse.Coords parsed = GoToParse.coords(s.field.text());
-        if (parsed != null) {
-            float tx = x + 4.0F;
-            tx += token(ui, "X", Integer.toString(parsed.x()), tx, at) + 8.0F;
-            if (parsed.y() != null) {
-                tx += token(ui, "Y", Integer.toString(parsed.y()), tx, at) + 8.0F;
-            }
-
-            token(ui, "Z", Integer.toString(parsed.z()), tx, at);
-            at += 40.0F;
-        } else {
-            at += AiKit.para(ui, AiWords.t("ai.goto.read_help", "Type or paste any of: 120 64 -340 · 120, -340 · x120 z-340 · an F3 line"),
-                    x + 4.0F, at, IW - 8.0F, 13.0F, 18.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2, AiLook.ui()) + 12.0F;
-        }
+        // what was read shows in the field as tokens (r2-g5); here, the forms it reads
+        at += AiKit.para(ui, AiWords.t("ai.goto.read_help", "Type or paste any of: 120 64 -340 · 120, -340 · x120 z-340 · an F3 line"),
+                x + 4.0F, at, IW - 8.0F, 13.0F, 18.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2, AiLook.ui()) + 12.0F;
 
         AiKit.Flow flow = new AiKit.Flow(x, at, 10.0F);
         if (flow.button(ui, "stand", Btn.SEC, AiWords.t("ai.goto.where_stand", "Where I stand"), AiIcon.PIN, true, true)) {
@@ -831,11 +868,15 @@ final class GoToSources {
         AiKit.text(ui, AiLook.ui(), AiWords.t("ai.goto.no_y", "No Y? Column: any height at that X Z."), x + 4.0F, at + 48.0F, 13.0F, AiLook.muted());
     }
 
+    private static float tokenWidth(Ui6Context ui, String axis, String value) {
+        return 12.0F + ui.textWidth(AiLook.ui(), axis, 13.0F) + 6.0F + ui.textWidth(AiLook.ui(), value.replace("-", "−"), 17.0F) + 12.0F;
+    }
+
     /** A read coordinate: the axis small, the number. Returns its width. */
     private static float token(Ui6Context ui, String axis, String value, float x, float y) {
         Ui6Canvas c = ui.canvas();
         String v = value.replace("-", "−");
-        float w = 12.0F + ui.textWidth(AiLook.ui(), axis, 13.0F) + 6.0F + ui.textWidth(AiLook.ui(), v, 17.0F) + 12.0F;
+        float w = tokenWidth(ui, axis, value);
         c.roundRect(x, y, w, 30.0F, AiLook.six() ? 8.0F : 3.0F, AiLook.accentSoft());
         float ax = x + 12.0F + ui.textMiddle(AiLook.ui(), axis, x + 12.0F, y + 15.0F, 13.0F, AiLook.muted()) + 6.0F;
         ui.textMiddle(AiLook.ui(), v, ax, y + 15.0F, 17.0F, AiLook.ink());
@@ -1061,7 +1102,7 @@ final class GoToSources {
         c.roundRect(x, top, IW, 100.0F, r, 0xFFFFFFFF);
         AiKit.text(ui, AiLook.ui(), AiWords.t("ai.goto.drop_pin", "Click the map to drop a pin"), x + 16.0F, top + 14.0F, 18.0F, AiLook.ink());
         String height = st.pin == null ? "" : st.pinKnown ? " (Y " + st.pin.getY() + ")" : "";
-        AiKit.para(ui, AiWords.t("ai.goto.drop_pin_sub", "Click again to move it; scroll to zoom. The height is filled from the map{0} and the pin can be saved as a place.",
+        AiKit.para(ui, AiWords.t("ai.goto.drop_pin_sub", "Drag the pin to move it; scroll to zoom. The height is filled from the map{0} and the pin can be saved as a place.",
                 height), x + 16.0F, top + 44.0F, IW - 32.0F, 13.0F, 20.0F, AiLook.muted(), Ui6Canvas.Align.LEFT, 2, AiLook.ui());
         AiKit.Flow flow = new AiKit.Flow(x, top + 116.0F, 10.0F);
         boolean has = st.pin != null;
