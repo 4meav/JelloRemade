@@ -77,6 +77,80 @@ public interface ElytraFlight {
         return ElytraSettings.NONE;
     }
 
+    // ---- Take-off choice, preview and how a flight ended (Go to's Fly there, the Jello AI queue) ---------------------
+
+    /** Go to's "Take off" choice for a flight. */
+    enum TakeOff {
+        /** Takes off where the player stands. */
+        FROM_HERE,
+        /**
+         * Walks first to {@link #takeOffSpot}, a higher spot nearby with room to jump and a clear climb, and takes off
+         * there: less climbing and fewer rockets, out from under trees. Takes off where the player stands when there is
+         * no such spot. The walk is Jello AI's; {@link #flyTo} always takes off where the player is.
+         */
+        HIGH_SPOT_FIRST
+    }
+
+    /**
+     * Where {@link TakeOff#HIGH_SPOT_FIRST} walks to before taking off for {@code pos}: the feet position on top of a
+     * column within about 32 blocks. Null when where the player stands is as good, nothing nearby is better, in the
+     * Nether, mid-air, or without the autopilot. Kept per place for about a second, so cheap to ask every frame.
+     */
+    default @Nullable BlockPos takeOffSpot(BlockPos pos, ResourceKey<Level> dim) {
+        return null;
+    }
+
+    /**
+     * {@link #estimate(BlockPos, boolean, ResourceKey)} for a take-off from where {@code takeOff} takes off: from
+     * {@link #takeOffSpot} for {@link TakeOff#HIGH_SPOT_FIRST} when there is one. The walk there isn't in the numbers.
+     */
+    default FlightEstimate estimate(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, TakeOff takeOff) {
+        return this.estimate(pos, yKnown, dim);
+    }
+
+    /**
+     * Shows the flight to {@code pos} in the world without taking off (Go to's "Preview in world"): the sky ribbon from
+     * where it takes off ({@link #takeOffSpot} for {@link TakeOff#HIGH_SPOT_FIRST}) over the ground to the landing, and
+     * the landing ring and pin. Shown whatever the Show path setting says, like a walking preview. A new call replaces
+     * the last; it ends with {@link #cancelPreview}, when a flight starts, or on a world or dimension change. The walk to
+     * the take-off spot is Jello AI's preview. False when nothing can be shown (no autopilot, another dimension).
+     */
+    default boolean preview(BlockPos pos, boolean yKnown, ResourceKey<Level> dim, String label, TakeOff takeOff) {
+        return false;
+    }
+
+    /** True while a {@link #preview} shows. */
+    default boolean previewing() {
+        return false;
+    }
+
+    /** Ends the {@link #preview}; nothing when none shows. */
+    default void cancelPreview() {
+    }
+
+    /**
+     * How a flight ended, for a job that runs one (the Jello AI queue): {@code message} is the line the autopilot
+     * showed ("Landed 7 blocks from Home", "Autopilot off: you're flying").
+     */
+    record Ending(Outcome outcome, String message) {
+        public enum Outcome {
+            /** On the ground (or kept afloat in water) at or near the place. */
+            LANDED,
+            /** The player took over (sneak, the module switched off) or {@link #stop()} was called. */
+            STOPPED,
+            /** It didn't get there: the elytra wouldn't open, no safe place to land, death, a world change. */
+            FAILED
+        }
+    }
+
+    /**
+     * How the last flight ended: null while one flies and before the first. Cleared when {@link #flyTo} starts a
+     * flight, so a job that started one reads its own ending once {@link #flying()} goes false.
+     */
+    default @Nullable Ending lastEnding() {
+        return null;
+    }
+
     /** {@link #IDLE}, and where {@link #install} keeps the autopilot. */
     final class Idle implements ElytraFlight {
         static volatile @Nullable ElytraFlight installed;
