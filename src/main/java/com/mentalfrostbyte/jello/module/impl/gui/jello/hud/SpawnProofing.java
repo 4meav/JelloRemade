@@ -1,5 +1,10 @@
 package com.mentalfrostbyte.jello.module.impl.gui.jello.hud;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.compat.gl.SigmaFrame;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -12,7 +17,10 @@ import com.mentalfrostbyte.jello.hud.ui6.HudUx;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
+import com.mentalfrostbyte.jello.module.legacy.LegacyEntry;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
+import com.mentalfrostbyte.jello.module.settings.impl.ModeSetting;
 import com.mentalfrostbyte.jello.module.settings.impl.NumberSetting;
 import com.mentalfrostbyte.jello.ui6.gfx.Ui6World;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
@@ -66,8 +74,15 @@ import java.util.concurrent.RejectedExecutionException;
  * Scanning runs on one worker thread, a few 16-block sections per tick, and only re-checks the sections the client
  * level marks dirty (block and light changes, chunk loads: {@code LevelExtractorSectionDirtyMixin}). It reads what the
  * client already has and sends nothing (Legit-safe).
+ * <p>
+ * "Look" picks how the blocks are marked: Tint (the above), or LightOverlay's two looks (beta 5 took that module in),
+ * an X on the floor (Cross) or a filled box (Box), red where mobs can spawn at any time (no sky light) and yellow where
+ * only at night. "LightOverlay" is a legacy name: its entries load as its look, Always On, with its range and colours.
  */
 public class SpawnProofing extends Module {
+    static final String LEGACY = "LightOverlay";
+    private static final String LOOK = "Look";
+    private static final String TINT_LOOK = "Tint";
     private static final int SECTIONS_PER_TICK = 6;
     private static final long FADE_MS = 350L;
     private static final double LIFT = 0.012;
@@ -90,9 +105,13 @@ public class SpawnProofing extends Module {
     private final BooleanSetting skyLight;
     private final BooleanSetting preview;
     private final BooleanSetting suggest;
+    private final ModeSetting look;
+    private final ColorSetting alwaysColor;
+    private final ColorSetting nightColor;
 
     /** One scanned section: the spawn spaces (packed block positions) and the height of the floor face under each. */
-    private record Section(long[] spots, float[] floor, int skyDarken) {
+    /** {@code always}: no sky light reaches the spot, so mobs can spawn there at any time (the Cross and Box colours). */
+    private record Section(long[] spots, float[] floor, boolean[] always, int skyDarken) {
     }
 
     private record Scanned(long key, @Nullable Section section) {
@@ -133,7 +152,31 @@ public class SpawnProofing extends Module {
         this.registerSetting(this.skyLight = new BooleanSetting("Sky Light", "Leave out blocks daylight lights right now (they are only unsafe at night)", false));
         this.registerSetting(this.preview = new BooleanSetting("Preview", "Show what the held light would light where you aim", true));
         this.registerSetting(this.suggest = new BooleanSetting("Suggest Lights", "Ghost torches where lights would cover the most", true));
+        this.registerSetting(this.look = new ModeSetting(LOOK, JelloText.t("module.spawnproofing.look", "How spawnable blocks are marked"), 0, TINT_LOOK, "Cross", "Box"));
+        this.registerSetting(this.alwaysColor = (ColorSetting) new ColorSetting("Always Color", JelloText.t("module.spawnproofing.alwayscolor", "Mobs can spawn here at any time"), 0xFFFF3B3B)
+                .setHidden(this::tinted));
+        this.registerSetting(this.nightColor = (ColorSetting) new ColorSetting("Night Color", JelloText.t("module.spawnproofing.nightcolor", "Mobs can spawn here at night"), 0xFFFFD23B)
+                .setHidden(this::tinted));
+        this.addLegacyName(LEGACY);
         HudRegistry.register(new Chip(this));
+    }
+
+    private boolean tinted() {
+        return TINT_LOOK.equals(this.look.getCurrentValue());
+    }
+
+    /** An old LightOverlay entry: its look (Cross or Box), Always On, its range and colours. */
+    @Override
+    public JsonObject initialize(JsonObject config) {
+        return super.initialize(LegacyEntry.merge(config, this.getName(), LEGACY, legacy -> {
+            JsonElement mode = LegacyEntry.value(legacy, "Mode");
+            JsonArray options = LegacyEntry.put(new JsonArray(), LOOK, mode != null && mode.isJsonPrimitive() && "Box".equals(mode.getAsString()) ? "Box" : "Cross");
+            LegacyEntry.put(options, "Always On", new JsonPrimitive(true));
+            LegacyEntry.copy(legacy, "Range", options, "Radius");
+            LegacyEntry.copy(legacy, "Always Color", options, "Always Color");
+            LegacyEntry.copy(legacy, "Night Color", options, "Night Color");
+            return options;
+        }));
     }
 
     /** {@code LevelExtractorSectionDirtyMixin}: the section at (x, y, z) changed (blocks or light). */
@@ -416,6 +459,7 @@ public class SpawnProofing extends Module {
             int darken = level.getSkyDarken();
             long[] spots = new long[32];
             float[] floor = new float[32];
+            boolean[] always = new boolean[32];
             int n = 0;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             BlockPos.MutableBlockPos above = new BlockPos.MutableBlockPos();
@@ -452,14 +496,16 @@ public class SpawnProofing extends Module {
                         if (n == spots.length) {
                             spots = Arrays.copyOf(spots, n * 2);
                             floor = Arrays.copyOf(floor, n * 2);
+                            always = Arrays.copyOf(always, n * 2);
                         }
                         spots[n] = pos.asLong();
                         floor[n] = faceHeight(level, below, ground, pos, space);
+                        always[n] = level.getBrightness(LightLayer.SKY, pos) == 0;
                         n++;
                     }
                 }
             }
-            return new Section(Arrays.copyOf(spots, n), Arrays.copyOf(floor, n), darken);
+            return new Section(Arrays.copyOf(spots, n), Arrays.copyOf(floor, n), Arrays.copyOf(always, n), darken);
         } catch (RuntimeException exception) {
             return null; // the chunk changed under the worker; scanned again
         }
@@ -582,6 +628,13 @@ public class SpawnProofing extends Module {
 
         try (Ui6World world = Ui6World.begin()) {
             world.depth(true);
+            if (!this.tinted()) {
+                this.drawMarks(world, cam, px, pz, r, lit, a);
+                if (this.suggest.getCurrentValue()) {
+                    this.drawSuggestions(world, cam, a);
+                }
+                return;
+            }
             // the tint
             world.start(Ui6World.Mode.QUADS);
             for (Section section : this.sections.values()) {
@@ -624,6 +677,54 @@ public class SpawnProofing extends Module {
 
             if (this.suggest.getCurrentValue()) {
                 this.drawSuggestions(world, cam, a);
+            }
+        }
+    }
+
+    /**
+     * LightOverlay's looks: an X on the floor (Cross, 2 px lines at α .8) or the ChestESP box (Box: α .14 fill and a .6
+     * wire), red where mobs can spawn at any time and yellow where only at night.
+     */
+    private void drawMarks(Ui6World world, Vec3 cam, double px, double pz, float r, Set<Long> lit, float a) {
+        int always = this.alwaysColor.getCurrentValue();
+        int night = this.nightColor.getCurrentValue();
+        if ("Cross".equals(this.look.getCurrentValue())) {
+            world.lineWidth(2.0F * SigmaFrame.scaleFactor).start(Ui6World.Mode.LINES);
+            for (Section section : this.sections.values()) {
+                for (int i = 0; i < section.spots().length; i++) {
+                    long spot = section.spots()[i];
+                    float alpha = 0.8F * edge(spot, px, pz, r) * a * (lit.contains(spot) ? WOULD_CLEAR : 1.0F);
+                    if (alpha <= 0.0F) {
+                        continue;
+                    }
+                    int color = argb(section.always()[i] ? always : night, alpha);
+                    double x = BlockPos.getX(spot) - cam.x;
+                    double y = section.floor()[i] - cam.y + LIFT * 2.0;
+                    double z = BlockPos.getZ(spot) - cam.z;
+                    world.vertex(x, y, z, color);
+                    world.vertex(x + 1.0, y, z + 1.0, color);
+                    world.vertex(x + 1.0, y, z, color);
+                    world.vertex(x, y, z + 1.0, color);
+                }
+            }
+            world.end();
+            return;
+        }
+        world.lineWidth(2.0F);
+        for (Section section : this.sections.values()) {
+            for (int i = 0; i < section.spots().length; i++) {
+                long spot = section.spots()[i];
+                float alpha = edge(spot, px, pz, r) * a * (lit.contains(spot) ? WOULD_CLEAR : 1.0F);
+                if (alpha <= 0.0F) {
+                    continue;
+                }
+                int color = section.always()[i] ? always : night;
+                double x = BlockPos.getX(spot) - cam.x;
+                double y = section.floor()[i] - cam.y;
+                double z = BlockPos.getZ(spot) - cam.z;
+                // the fill reaches under the floor, so that its bottom face stays hidden and only the top tints
+                world.box(new AABB(x, y - LIFT, z, x + 1.0, y + LIFT, z + 1.0), argb(color, 0.14F * alpha));
+                world.wireBox(new AABB(x, y, z, x + 1.0, y + LIFT, z + 1.0), argb(color, 0.6F * alpha));
             }
         }
     }

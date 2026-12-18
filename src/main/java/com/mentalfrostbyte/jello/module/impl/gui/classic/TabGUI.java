@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.gui.classic;
 
+import com.mentalfrostbyte.jello.gui.impl.jello.settings.UnfinishedModes;
 import com.mentalfrostbyte.jello.gui.host.GLFW;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
@@ -156,22 +157,24 @@ public class TabGUI extends Module {
                 bool.setCurrentValue(!bool.getCurrentValue());
             }
         } else {
-            int index = mode.getModeIndex();
+            // Beta 5: steps through the listed modes only (unfinished ones are left out; see UnfinishedModes).
+            List<String> listed = UnfinishedModes.listed(module, mode);
+            int index = listed.indexOf(mode.getCurrentValue());
             if (!goDown) {
                 index--;
             } else {
                 index++;
             }
 
-            if (index > mode.getAvailableModes().size() - 1) {
+            if (index > listed.size() - 1) {
                 index = 0;
             }
 
             if (index < 0) {
-                index = mode.getAvailableModes().size() - 1;
+                index = listed.size() - 1;
             }
 
-            mode.setModeByIndex(index);
+            mode.setModeByIndex(mode.getAvailableModes().indexOf(listed.get(index)));
         }
 
         settingIndex.setCategories(this.getModuleSettingsWithValues(module));
