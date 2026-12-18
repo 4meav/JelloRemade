@@ -252,7 +252,7 @@ final class StorageView extends View {
             this.item(p, x, row, w, oldColor(), true, JelloText.t("atlas.storage.old", "Old map files"), sub, size(s.old()));
             if (oldGoing) {
                 this.screen.widgets.button(p, "st-remove-old", x + 36, row + 37, 24, null,
-                        JelloText.t("atlas.storage.removeNow", "Remove now"), ButtonKind.SECONDARY, this::removeOldFiles);
+                        JelloText.t("atlas.storage.removeNow", "Remove now"), ButtonKind.SECONDARY, () -> this.ask(this.removeOldSheet(this.stats())));
                 row += 30;
             }
             row += ROW;
@@ -281,7 +281,7 @@ final class StorageView extends View {
         float forgetW = this.screen.widgets.button(p, "st-forget", x + 20, buttons, 26, null,
                 JelloText.t("atlas.storage.forgetCaves", "Forget caves"), ButtonKind.SECONDARY, () -> {
                     if (s.caves() > 0 && this.sheet == null) {
-                        this.forgetCaves();
+                        this.ask(this.forgetSheet(s, false));
                     }
                 });
         String clear = JelloText.t("atlas.storage.clearMap", "Clear this map…");
@@ -447,11 +447,12 @@ final class StorageView extends View {
             return;
         }
         AtlasSettings settings = this.screen.atlas.settings();
+        if (caves == AtlasSettings.Caves.OFF && s.caves() > 0) {
+            this.ask(this.forgetSheet(s, true)); // board 03: "Off frees …" asks first
+            return;
+        }
         settings.caves = caves;
         this.screen.atlas.saveSettings();
-        if (caves == AtlasSettings.Caves.OFF && s.caves() > 0) {
-            this.forgetCaves(); // "Off frees …" (board 01)
-        }
     }
 
     // ------------------------------------------------------------------------------------------------ all worlds
@@ -592,7 +593,34 @@ final class StorageView extends View {
         });
     }
 
-    /** Forget caves (board 01: acts at once; a confirmation waits for board 03's approval). */
+    /** Board 03: "Forget the caves?" ({@code turnOff} false) or "Turn caves off?" (Keep caves → Off). */
+    private Sheet forgetSheet(StoreStats s, boolean turnOff) {
+        String body = turnOff
+                ? JelloText.t("atlas.storage.offBody",
+                "Frees {0}: the caves kept so far. No new caves are kept, and the slice view shows only the surface.", size(s.caves()))
+                : JelloText.t("atlas.storage.forgetBody", "Frees {0}: the caves kept so far. New caves are kept again as you explore.",
+                size(s.caves()));
+        return new Sheet(turnOff ? JelloText.t("atlas.storage.offTitle", "Turn caves off?")
+                : JelloText.t("atlas.storage.forgetTitle", "Forget the caves?"), body,
+                JelloText.t("atlas.storage.forgetKeeps", "The map, waypoints and timeline stay."),
+                turnOff ? JelloText.t("atlas.storage.offConfirm", "Turn off") : JelloText.t("atlas.storage.forgetConfirm", "Forget caves"), () -> {
+            if (turnOff) {
+                this.screen.atlas.settings().caves = AtlasSettings.Caves.OFF;
+                this.screen.atlas.saveSettings();
+            }
+            this.forgetCaves();
+        });
+    }
+
+    /** Board 03: "Remove the old map files?" */
+    private Sheet removeOldSheet(StoreStats s) {
+        return new Sheet(JelloText.t("atlas.storage.oldTitle", "Remove the old map files?"),
+                JelloText.t("atlas.storage.oldBody", "Frees {0}: the backup from before beta 5, due to go on {1}. An older Jello can’t open this map after that.",
+                        size(s.old()), date(s.keepOldUntil())),
+                JelloText.t("atlas.storage.oldKeeps", "The map, caves and timeline stay."),
+                JelloText.t("atlas.storage.oldConfirm", "Remove"), this::removeOldFiles);
+    }
+
     private void forgetCaves() {
         TerrainStore store = this.screen.store();
         if (store != null) {
@@ -602,7 +630,6 @@ final class StorageView extends View {
         this.statsAt = 0;
     }
 
-    /** Remove now (board 01: acts at once; a confirmation waits for board 03's approval). */
     private void removeOldFiles() {
         TerrainStore store = this.screen.store();
         if (store != null) {
@@ -614,11 +641,27 @@ final class StorageView extends View {
 
     // ------------------------------------------------------------------------------------------------ dev
 
+    /** Closes the sheet (screenshot scenarios). */
+    void closeSheet() {
+        this.dismiss();
+    }
+
     /** All worlds (screenshot scenarios). */
     void showWorlds() {
         this.page = Page.WORLDS;
         this.scroll = 0;
         this.listWorlds();
+    }
+
+    /** Board 03's sheets: {@code forget}, {@code off} or {@code old} (screenshot scenarios). */
+    void showSheet(String kind) {
+        StoreStats s = this.stats();
+        switch (kind) {
+            case "forget" -> this.ask(this.forgetSheet(s, false));
+            case "off" -> this.ask(this.forgetSheet(s, true));
+            case "old" -> this.ask(this.removeOldSheet(s));
+            default -> throw new IllegalArgumentException("atlas storage sheet " + kind);
+        }
     }
 
     /** The Clear-map sheet for the world in {@code folder} (screenshot scenarios). False until the list is read. */
