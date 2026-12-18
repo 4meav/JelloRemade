@@ -1,0 +1,469 @@
+# Translations (lane b5-l-i18n), final pass: the screens modules-a keyed, in each of Jello's nine languages. Module
+# settings in the Click GUI, Jello Maps, the Orbit hub, and Studio's settings and library. After each shot,
+# "language cuts <shot>" logs any text drawn cut short. Run at 1280x720 GUI scale 2.
+mode jello
+ui6 style 6
+mouse 0 0
+changelog state seen 6.0.0
+language en
+language cuts start
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5 -120 16
+sleep-real 9000
+net signedin
+run 900
+language cuts setup
+# ---- en
+language en
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture en-cg-minimap
+language cuts en-cg-minimap
+open none
+open clickgui
+run 1200
+clickgui settings ElytraFly
+run 2000
+frames 2
+capture en-cg-elytrafly
+language cuts en-cg-elytrafly
+open none
+open maps
+run 1500
+frames 2
+capture en-maps
+language cuts en-maps
+open none
+net hub
+run 1500
+frames 2
+capture en-orbit-hub
+language cuts en-orbit-hub
+net page party
+run 1200
+frames 2
+capture en-orbit-party
+language cuts en-orbit-party
+open none
+run 600
+studio settings
+sleep-real 1500
+frames 3
+capture en-studio-settings
+language cuts en-studio-settings
+studio close
+sleep-real 600
+studio library
+sleep-real 2000
+frames 3
+capture en-studio-library
+language cuts en-studio-library
+studio close
+sleep-real 600
+# ---- de
+language de
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture de-cg-minimap
+language cuts de-cg-minimap
+open none
+open clickgui
+run 1200
+clickgui settings ElytraFly
+run 2000
+frames 2
+capture de-cg-elytrafly
+language cuts de-cg-elytrafly
+open none
+open maps
+run 1500
+frames 2
+capture de-maps
+language cuts de-maps
+open none
+net hub
+run 1500
+frames 2
+capture de-orbit-hub
+language cuts de-orbit-hub
+net page party
+run 1200
+frames 2
+capture de-orbit-party
+language cuts de-orbit-party
+open none
+run 600
+studio settings
+sleep-real 1500
+frames 3
+capture de-studio-settings
+language cuts de-studio-settings
+studio close
+sleep-real 600
+studio library
+sleep-real 2000
+frames 3
+capture de-studio-library
+language cuts de-studio-library
+studio close
+sleep-real 600
+# ---- es
+language es
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture es-cg-minimap
+language cuts es-cg-minimap
+open none
+open clickgui
+run 1200
+clickgui settings ElytraFly
+run 2000
+frames 2
+capture es-cg-elytrafly
+language cuts es-cg-elytrafly
+open none
+open maps
+run 1500
+frames 2
+capture es-maps
+language cuts es-maps
+open none
+net hub
+run 1500
+frames 2
+capture es-orbit-hub
+language cuts es-orbit-hub
+net page party
+run 1200
+frames 2
+capture es-orbit-party
+language cuts es-orbit-party
+open none
+run 600
+studio settings
+sleep-real 1500
+frames 3
+capture es-studio-settings
+language cuts es-studio-settings
+studio close
+sleep-real 600
+studio library
+sleep-real 2000
+frames 3
+capture es-studio-library
+language cuts es-studio-library
+studio close
+sleep-real 600
+# ---- fr
+language fr
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture fr-cg-minimap
+language cuts fr-cg-minimap
+open none
+open clickgui
+run 1200
+clickgui settings ElytraFly
+run 2000
+frames 2
+capture fr-cg-elytrafly
+language cuts fr-cg-elytrafly
+open none
+open maps
+run 1500
+frames 2
+capture fr-maps
+language cuts fr-maps
+open none
+net hub
+run 1500
+frames 2
+capture fr-orbit-hub
+language cuts fr-orbit-hub
+net page party
+run 1200
+frames 2
+capture fr-orbit-party
+language cuts fr-orbit-party
+open none
+run 600
+studio settings
+sleep-real 1500
+frames 3
+capture fr-studio-settings
+language cuts fr-studio-settings
+studio close
+sleep-real 600
+studio library
+sleep-real 2000
+frames 3
+capture fr-studio-library
+language cuts fr-studio-library
+studio close
+sleep-real 600
+# ---- pt-BR
+language pt-BR
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture pt-BR-cg-minimap
+language cuts pt-BR-cg-minimap
+open none
+open clickgui
+run 1200
+clickgui settings ElytraFly
+run 2000
+frames 2
+capture pt-BR-cg-elytrafly
+language cuts pt-BR-cg-elytrafly
+open none
+open maps
+run 1500
+frames 2
+capture pt-BR-maps
+language cuts pt-BR-maps
+open none
+net hub
+run 1500
+frames 2
+capture pt-BR-orbit-hub
+language cuts pt-BR-orbit-hub
+net page party
+run 1200
+frames 2
+capture pt-BR-orbit-party
+language cuts pt-BR-orbit-party
+open none
+run 600
+studio settings
+sleep-real 1500
+frames 3
+capture pt-BR-studio-settings
+language cuts pt-BR-studio-settings
+studio close
+sleep-real 600
+studio library
+sleep-real 2000
+frames 3
+capture pt-BR-studio-library
+language cuts pt-BR-studio-library
+studio close
+sleep-real 600
+# ---- pl
+language pl
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture pl-cg-minimap
+language cuts pl-cg-minimap
+open none
+open clickgui
+run 1200
+clickgui settings ElytraFly
+run 2000
+frames 2
+capture pl-cg-elytrafly
+language cuts pl-cg-elytrafly
+open none
+open maps
+run 1500
+frames 2
+capture pl-maps
+language cuts pl-maps
+open none
+net hub
+run 1500
+frames 2
+capture pl-orbit-hub
+language cuts pl-orbit-hub
+net page party
+run 1200
+frames 2
+capture pl-orbit-party
+language cuts pl-orbit-party
+open none
+run 600
+studio settings
+sleep-real 1500
+frames 3
+capture pl-studio-settings
+language cuts pl-studio-settings
+studio close
+sleep-real 600
+studio library
+sleep-real 2000
+frames 3
+capture pl-studio-library
+language cuts pl-studio-library
+studio close
+sleep-real 600
+# ---- ru
+language ru
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture ru-cg-minimap
+language cuts ru-cg-minimap
+open none
+open clickgui
+run 1200
+clickgui settings ElytraFly
+run 2000
+frames 2
+capture ru-cg-elytrafly
+language cuts ru-cg-elytrafly
+open none
+open maps
+run 1500
+frames 2
+capture ru-maps
+language cuts ru-maps
+open none
+net hub
+run 1500
+frames 2
+capture ru-orbit-hub
+language cuts ru-orbit-hub
+net page party
+run 1200
+frames 2
+capture ru-orbit-party
+language cuts ru-orbit-party
+open none
+run 600
+studio settings
+sleep-real 1500
+frames 3
+capture ru-studio-settings
+language cuts ru-studio-settings
+studio close
+sleep-real 600
+studio library
+sleep-real 2000
+frames 3
+capture ru-studio-library
+language cuts ru-studio-library
+studio close
+sleep-real 600
+# ---- zh-Hans
+language zh-Hans
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture zh-Hans-cg-minimap
+language cuts zh-Hans-cg-minimap
+open none
+open clickgui
+run 1200
+clickgui settings ElytraFly
+run 2000
+frames 2
+capture zh-Hans-cg-elytrafly
+language cuts zh-Hans-cg-elytrafly
+open none
+open maps
+run 1500
+frames 2
+capture zh-Hans-maps
+language cuts zh-Hans-maps
+open none
+net hub
+run 1500
+frames 2
+capture zh-Hans-orbit-hub
+language cuts zh-Hans-orbit-hub
+net page party
+run 1200
+frames 2
+capture zh-Hans-orbit-party
+language cuts zh-Hans-orbit-party
+open none
+run 600
+studio settings
+sleep-real 1500
+frames 3
+capture zh-Hans-studio-settings
+language cuts zh-Hans-studio-settings
+studio close
+sleep-real 600
+studio library
+sleep-real 2000
+frames 3
+capture zh-Hans-studio-library
+language cuts zh-Hans-studio-library
+studio close
+sleep-real 600
+# ---- ja
+language ja
+open clickgui
+run 1200
+clickgui settings MiniMap
+run 2000
+frames 2
+capture ja-cg-minimap
+language cuts ja-cg-minimap
+open none
+open clickgui
+run 1200
+clickgui settings ElytraFly
+run 2000
+frames 2
+capture ja-cg-elytrafly
+language cuts ja-cg-elytrafly
+open none
+open maps
+run 1500
+frames 2
+capture ja-maps
+language cuts ja-maps
+open none
+net hub
+run 1500
+frames 2
+capture ja-orbit-hub
+language cuts ja-orbit-hub
+net page party
+run 1200
+frames 2
+capture ja-orbit-party
+language cuts ja-orbit-party
+open none
+run 600
+studio settings
+sleep-real 1500
+frames 3
+capture ja-studio-settings
+language cuts ja-studio-settings
+studio close
+sleep-real 600
+studio library
+sleep-real 2000
+frames 3
+capture ja-studio-library
+language cuts ja-studio-library
+studio close
+sleep-real 600
+language en
+quit
