@@ -159,6 +159,7 @@ final class FlightViews {
             case ELYTRA_LOW -> FlightView.Note.ELYTRA_LOW;
             case NO_PROGRESS -> FlightView.Note.NO_PROGRESS;
             case LANDING_SHORT -> FlightView.Note.LANDING_SHORT;
+            case STOPPED -> FlightView.Note.STOPPED;
         };
     }
 

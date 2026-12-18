@@ -1,0 +1,49 @@
+# Elytra Autopilot hand-in 10 (beta 5 elytra lane): a flight stopped mid-air over water lands on dry ground first.
+# Seed 20261217. Twice from a glass block over the nearest ocean, flying out to sea: Jello AI's Stop (ElytraFlight.stop),
+# then the module switch. Each time it should turn back and land on dry land, standing, with full air.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/b5-elytra-stop.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261217 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule advance_weather false
+cmd /gamerule advance_time false
+sleep-real 10000
+cmd /clear @s
+cmd /item replace entity @s armor.chest with minecraft:elytra
+cmd /item replace entity @s hotbar.0 with minecraft:firework_rocket 64
+elytra over-ocean
+sleep-real 12000
+cmd /gamemode survival
+sleep-real 2000
+elytra where
+elytra fly-out
+sleep-real 3500
+elytra stop
+sleep-real 1500
+elytra where
+frames 2
+capture s_01_stopped_over_water
+sleep-real 45000
+elytra where
+elytra ending
+frames 2
+capture s_02_landed
+elytra over-ocean
+sleep-real 5000
+elytra where
+elytra fly-out
+sleep-real 3500
+elytra switch-off
+sleep-real 1500
+elytra where
+frames 2
+capture s_03_switched_off
+sleep-real 45000
+elytra where
+elytra ending
+frames 2
+capture s_04_landed
+quit

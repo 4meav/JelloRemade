@@ -230,8 +230,8 @@ final class AutopilotFlight implements ElytraFlight {
     @Override
     public void stop() {
         ElytraAutopilot autopilot = module();
-        if (autopilot != null && autopilot.isEnabled()) {
-            autopilot.setEnabled(false);
+        if (autopilot != null) {
+            autopilot.stop();
         }
     }
 }

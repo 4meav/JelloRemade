@@ -250,6 +250,36 @@ class ElytraPlannerTest {
         assertEquals(TerrainView.Surface.WATER, LandingFinder.find(lake, 0, 0, 16).surface());
     }
 
+    @Test
+    void iceIsNeverDry() {
+        // a frozen sea: ice at 63 for x < 40 (open water beyond x 60 is far from it), snow-covered land from x 40 on
+        TerrainView frozen = new TerrainView() {
+            @Override
+            public int ground(int x, int z) {
+                return 63;
+            }
+
+            @Override
+            public Surface surface(int x, int z) {
+                return Surface.SOLID;
+            }
+
+            @Override
+            public boolean slippery(int x, int z) {
+                return x < 40;
+            }
+        };
+        LandingFinder.Spot near = LandingFinder.find(frozen, 0, 0, 32);
+        assertNotNull(near);
+        assertEquals(0, near.x(), "the ice right below is the nearest land");
+        assertFalse(near.dry());
+        LandingFinder.Spot dry = LandingFinder.findDry(frozen, 0, 0, 64);
+        assertNotNull(dry);
+        assertEquals(40, dry.x(), "the first land off the ice");
+        assertTrue(dry.dry());
+        assertNull(LandingFinder.findDry(frozen, 0, 0, 32));
+    }
+
     /** Flat land at 63 for x >= 0 (z anywhere), with {@code wet} below x 0 at 62 (63 for a hazard, level with the land). */
     private static TerrainView shore(TerrainView.Surface wet) {
         return new TerrainView() {

@@ -58,7 +58,12 @@ public interface ElytraFlight {
     /** True while a flight runs (taking off, cruising or landing). */
     boolean flying();
 
-    /** Ends the flight and gives the controls back; nothing when not flying. */
+    /**
+     * Ends the flight; nothing when not flying. On the ground, taking off or in water it gives the controls back at once.
+     * Mid-air it first lands at the nearest safe spot, the same landing as at a trip's end ({@link FlightView.Note#STOPPED}),
+     * and gives them back once down: {@link #flying()} stays true until then, and {@link #lastEnding()} has the
+     * {@link Ending.Outcome#STOPPED STOPPED} ending from this call on. Sneaking still hands the player the controls at once.
+     */
     void stop();
 
     /**
@@ -159,7 +164,7 @@ public interface ElytraFlight {
     }
 
     /**
-     * How the last flight ended: null while one flies and before the first. Cleared when {@link #flyTo} starts a
+     * How the last flight ended: null while one flies (except one landing after {@link #stop()}) and before the first. Cleared when {@link #flyTo} starts a
      * flight, so a job that started one reads its own ending once {@link #flying()} goes false; compare
      * {@link Ending#flight()} with {@link #flightNumber()} read just after {@link #flyTo} to be sure.
      */
