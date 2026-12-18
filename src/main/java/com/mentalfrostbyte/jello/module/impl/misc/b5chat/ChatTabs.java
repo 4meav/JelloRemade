@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.misc.b5chat;
 
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -25,12 +26,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.BiPredicate;
 
 /**
  * Chat Tabs (beta 5, board 05): tabs over the chat (All, Party, Private, Server and your own word tabs, from
- * {@code sigma5/chat-tabs.json}), unread counts, a search, a peek key that shows recent chat without opening it, and
+ * {@code sigma5/chat-tabs.json}, which the + tab and a tab's right-click menu edit: board 05b), unread counts, a search, a peek key that shows recent chat without opening it, and
  * coordinates in chat as links (Add waypoint, Show on Atlas, Copy, Go there in Jello). Only this client's chat window
  * changes: what reaches the chat history is untouched, and a tab shows the lines that match it.
  * <p>Muted players ({@link ChatMutes}) are left out of every tab whether or not this module is on.
@@ -124,14 +129,152 @@ public class ChatTabs extends Module {
         }
     }
 
+    /** The tab's name; a built-in rule's own English name is shown in the player's language. */
     public static String label(Tab tab) {
-        return switch (tab.rule()) {
+        if (tab.rule() != Rule.ALL && tab.rule() != Rule.WORDS && !tab.name().equals(english(tab.rule()))) {
+            return tab.name();
+        }
+        return ruleLabel(tab.rule(), tab.name());
+    }
+
+    /** What a rule is called in the tab editor's "Shows" choice. */
+    public static String ruleLabel(Rule rule) {
+        return ruleLabel(rule, JelloText.t("b5chat.editor.words", "Words"));
+    }
+
+    private static String english(Rule rule) {
+        return switch (rule) {
+            case ALL -> "All";
+            case PARTY -> "Party";
+            case PRIVATE -> "Private";
+            case SERVER -> "Server";
+            case WORDS -> "";
+        };
+    }
+
+    private static String ruleLabel(Rule rule, String words) {
+        return switch (rule) {
             case ALL -> JelloText.t("b5chat.tab.all", "All");
             case PARTY -> JelloText.t("b5chat.tab.party", "Party");
             case PRIVATE -> JelloText.t("b5chat.tab.private", "Private");
             case SERVER -> JelloText.t("b5chat.tab.server", "Server");
-            case WORDS -> tab.name();
+            case WORDS -> words;
         };
+    }
+
+    // ------------------------------------------------------------------------------------------------ editing (05b)
+
+    /** Adds {@code tab} after the others, opens it and saves the file. */
+    public static void add(Tab tab) {
+        List<Tab> list = new ArrayList<>(tabs());
+        list.add(tab);
+        unread = Arrays.copyOf(unread, list.size());
+        tabs = List.copyOf(list);
+        save();
+        select(list.size() - 1);
+    }
+
+    /** Puts {@code tab} in place of tab {@code index} (not All) and saves the file. */
+    public static void replace(int index, Tab tab) {
+        List<Tab> list = new ArrayList<>(tabs());
+        if (index < 1 || index >= list.size()) {
+            return;
+        }
+        list.set(index, tab);
+        unread[index] = 0;
+        tabs = List.copyOf(list);
+        save();
+        refresh();
+    }
+
+    /** Whether tab {@code index} can move one place by {@code step} (-1 or 1): All stays first. */
+    public static boolean canMove(int index, int step) {
+        return canMove(tabs().size(), index, step);
+    }
+
+    static boolean canMove(int size, int index, int step) {
+        int to = index + step;
+        return index >= 1 && index < size && to >= 1 && to < size;
+    }
+
+    /** Moves tab {@code index} one place by {@code step}, with its unread count, and saves the file. */
+    public static void move(int index, int step) {
+        if (!canMove(index, step)) {
+            return;
+        }
+        int to = index + step;
+        List<Tab> list = new ArrayList<>(tabs());
+        list.set(index, list.set(to, list.get(index)));
+        int count = unread[index];
+        unread[index] = unread[to];
+        unread[to] = count;
+        if (active == index) {
+            active = to;
+        } else if (active == to) {
+            active = index;
+        }
+        tabs = List.copyOf(list);
+        save();
+    }
+
+    /** Removes tab {@code index} (never All) and saves the file. */
+    public static void remove(int index) {
+        List<Tab> list = new ArrayList<>(tabs());
+        if (index < 1 || index >= list.size()) {
+            return;
+        }
+        list.remove(index);
+        int[] counts = new int[list.size()];
+        for (int i = 0, j = 0; i < unread.length && j < counts.length; i++) {
+            if (i != index) {
+                counts[j++] = unread[i];
+            }
+        }
+        unread = counts;
+        if (active == index) {
+            active = 0;
+        } else if (active > index) {
+            active--;
+        }
+        tabs = List.copyOf(list);
+        save();
+        refresh();
+    }
+
+    /** The words typed in the editor: split at commas, trimmed, each once (any case), in order. */
+    public static List<String> words(String typed) {
+        Map<String, String> words = new LinkedHashMap<>();
+        for (String part : typed.split(",")) {
+            String word = part.trim();
+            if (!word.isEmpty()) {
+                words.putIfAbsent(word.toLowerCase(Locale.ROOT), word);
+            }
+        }
+        return List.copyOf(words.values());
+    }
+
+    /** How many lines of the chat history a tab would show, and the newest of them. */
+    public record Preview(int count, @Nullable String latest) {
+    }
+
+    /** The editor's preview: the history's lines (newest first) that {@code tab} matches, muted players left out. */
+    public static Preview preview(Tab tab, List<GuiMessage> history) {
+        return preview(tab, history, ChatTabs::muted);
+    }
+
+    static Preview preview(Tab tab, List<GuiMessage> history, BiPredicate<GuiMessage, String> muted) {
+        int count = 0;
+        String latest = null;
+        for (GuiMessage message : history) {
+            String text = message.content().getString();
+            if (!muted.test(message, text) && matches(tab, message, text)) {
+                if (latest == null) {
+                    latest = text;
+                }
+                count++;
+            }
+        }
+        return new Preview(count, latest);
     }
 
     /** Rebuilds the chat's visible lines (after a tab, search or mute change). */
@@ -218,40 +361,79 @@ public class ChatTabs extends Module {
      */
     private static List<Tab> load() {
         List<Tab> list = new ArrayList<>();
-        list.add(new Tab("All", Rule.ALL, List.of()));
         Path file = file();
         if (Files.isRegularFile(file)) {
             try {
-                JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
-                for (JsonElement element : root.getAsJsonArray("tabs")) {
-                    JsonObject o = element.getAsJsonObject();
-                    String name = o.has("name") ? o.get("name").getAsString() : "";
-                    String rule = o.has("rule") ? o.get("rule").getAsString().toUpperCase(Locale.ROOT) : "WORDS";
-                    List<String> words = new ArrayList<>();
-                    if (o.has("words")) {
-                        JsonArray array = o.getAsJsonArray("words");
-                        array.forEach(w -> words.add(w.getAsString()));
-                    }
-                    Rule kind = switch (rule) {
-                        case "PARTY" -> Rule.PARTY;
-                        case "PRIVATE" -> Rule.PRIVATE;
-                        case "SERVER" -> Rule.SERVER;
-                        default -> Rule.WORDS;
-                    };
-                    if (!name.isBlank() && (kind != Rule.WORDS || !words.isEmpty())) {
-                        list.add(new Tab(name, kind, List.copyOf(words)));
-                    }
-                }
-                return list;
+                return parse(Files.readString(file, StandardCharsets.UTF_8));
             } catch (IOException | RuntimeException exception) {
                 LOGGER.warn("[ChatTabs] could not read {}", file, exception);
-                list.subList(1, list.size()).clear();
             }
         }
+        list.add(new Tab("All", Rule.ALL, List.of()));
         list.add(new Tab("Party", Rule.PARTY, List.of()));
         list.add(new Tab("Private", Rule.PRIVATE, List.of()));
         list.add(new Tab("Server", Rule.SERVER, List.of()));
         list.add(new Tab(JelloText.t("b5chat.tab.trade", "Trade"), Rule.WORDS, List.of("trade", "trading", "wts", "wtb", "selling", "buying")));
         return list;
+    }
+
+    /** All, then the file's tabs; a tab with no name, or words without any word, is skipped. */
+    static List<Tab> parse(String json) {
+        List<Tab> list = new ArrayList<>();
+        list.add(new Tab("All", Rule.ALL, List.of()));
+        JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+        for (JsonElement element : root.getAsJsonArray("tabs")) {
+            JsonObject o = element.getAsJsonObject();
+            String name = o.has("name") ? o.get("name").getAsString() : "";
+            String rule = o.has("rule") ? o.get("rule").getAsString().toUpperCase(Locale.ROOT) : "WORDS";
+            List<String> words = new ArrayList<>();
+            if (o.has("words")) {
+                JsonArray array = o.getAsJsonArray("words");
+                array.forEach(w -> words.add(w.getAsString()));
+            }
+            Rule kind = switch (rule) {
+                case "PARTY" -> Rule.PARTY;
+                case "PRIVATE" -> Rule.PRIVATE;
+                case "SERVER" -> Rule.SERVER;
+                default -> Rule.WORDS;
+            };
+            if (!name.isBlank() && (kind != Rule.WORDS || !words.isEmpty())) {
+                list.add(new Tab(name, kind, kind == Rule.WORDS ? List.copyOf(words) : List.of()));
+            }
+        }
+        return list;
+    }
+
+    /** The file for these tabs (All is not written: it is always first). */
+    static String json(List<Tab> all) {
+        JsonArray array = new JsonArray();
+        for (Tab tab : all) {
+            if (tab.rule() == Rule.ALL) {
+                continue;
+            }
+            JsonObject o = new JsonObject();
+            o.addProperty("name", tab.name());
+            if (tab.rule() == Rule.WORDS) {
+                JsonArray words = new JsonArray();
+                tab.words().forEach(words::add);
+                o.add("words", words);
+            } else {
+                o.addProperty("rule", tab.rule().name().toLowerCase(Locale.ROOT));
+            }
+            array.add(o);
+        }
+        JsonObject root = new JsonObject();
+        root.add("tabs", array);
+        return new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root);
+    }
+
+    private static void save() {
+        Path file = file();
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, json(tabs()), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            LOGGER.warn("[ChatTabs] could not write {}", file, exception);
+        }
     }
 }

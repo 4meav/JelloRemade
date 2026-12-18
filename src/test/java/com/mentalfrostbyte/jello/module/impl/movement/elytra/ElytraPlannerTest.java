@@ -242,9 +242,104 @@ class ElytraPlannerTest {
         LandingFinder.Spot spot = LandingFinder.find(lake, 0, 0, 32);
         assertNotNull(spot);
         assertEquals(TerrainView.Surface.SOLID, spot.surface());
-        assertTrue(spot.x() >= 20 && spot.x() <= 21, "shore at x " + spot.x());
+        // up the shore, DRY blocks from the water, so the run-out can't carry you back in
+        assertEquals(20 + LandingFinder.DRY, spot.x(), "shore at x " + spot.x());
+        assertEquals(0, spot.z());
+        assertTrue(spot.dry());
         // with no shore in reach it lands in the water
         assertEquals(TerrainView.Surface.WATER, LandingFinder.find(lake, 0, 0, 16).surface());
+    }
+
+    /** Flat land at 63 for x >= 0 (z anywhere), with {@code wet} below x 0 at 62 (63 for a hazard, level with the land). */
+    private static TerrainView shore(TerrainView.Surface wet) {
+        return new TerrainView() {
+            @Override
+            public int ground(int x, int z) {
+                return x >= 0 || wet == Surface.HAZARD ? 63 : 62;
+            }
+
+            @Override
+            public Surface surface(int x, int z) {
+                return x >= 0 ? Surface.SOLID : wet;
+            }
+        };
+    }
+
+    @Test
+    void aSpotAwayFromTheWaterBeatsOneOnTheBeach() {
+        // the target is on the beach, a block from the sea: the spot moves DRY blocks inland
+        LandingFinder.Spot spot = LandingFinder.find(shore(TerrainView.Surface.WATER), 1, 0, 32);
+        assertNotNull(spot);
+        assertEquals(LandingFinder.DRY, spot.x());
+        assertEquals(0, spot.z());
+        assertTrue(spot.dry());
+        assertEquals(LandingFinder.OPEN, spot.room());
+        // a lava lake is kept as far off as the sea
+        LandingFinder.Spot lava = LandingFinder.find(shore(TerrainView.Surface.HAZARD), 1, 0, 32);
+        assertNotNull(lava);
+        assertEquals(LandingFinder.DRY, lava.x());
+        // already far enough inland: the target itself
+        LandingFinder.Spot inland = LandingFinder.find(shore(TerrainView.Surface.WATER), 20, 0, 32);
+        assertNotNull(inland);
+        assertEquals(20, inland.x());
+        assertTrue(inland.dry());
+    }
+
+    @Test
+    void aDrySpotWithLessRoomBeatsAnOpenOneByTheWater() {
+        // a beach 13 wide (x 0..12) with a spruce forest behind it from x 13, a tree every 4 columns: on the beach only
+        // x <= 3 has full room, and all of that is within DRY of the sea; x 6..9 has CLEAR room and is dry
+        TerrainView forestBeach = new TerrainView() {
+            private boolean tree(int x, int z) {
+                return x >= 13 && Math.floorMod(x + z, 4) == 0;
+            }
+
+            @Override
+            public int ground(int x, int z) {
+                return x < 0 ? 62 : this.tree(x, z) ? 70 : 63;
+            }
+
+            @Override
+            public Surface surface(int x, int z) {
+                return x < 0 ? Surface.WATER : this.tree(x, z) ? Surface.LEAVES : Surface.SOLID;
+            }
+        };
+        LandingFinder.Spot spot = LandingFinder.find(forestBeach, 3, 0, 32);
+        assertNotNull(spot);
+        assertEquals(LandingFinder.DRY, spot.x());
+        assertEquals(0, spot.z());
+        assertEquals(LandingFinder.CLEAR, spot.room());
+        assertTrue(spot.dry());
+    }
+
+    @Test
+    void aSmallIslandStillLandsOnTheIsland() {
+        // an island 9 wide in the sea, the mainland 40 blocks off: the dry mainland is past the detour
+        TerrainView sea = new TerrainView() {
+            private boolean land(int x, int z) {
+                return x >= 40 || x >= 0 && x <= 8 && Math.abs(z) <= 4;
+            }
+
+            @Override
+            public int ground(int x, int z) {
+                return this.land(x, z) ? 63 : 62;
+            }
+
+            @Override
+            public Surface surface(int x, int z) {
+                return this.land(x, z) ? Surface.SOLID : Surface.WATER;
+            }
+        };
+        LandingFinder.Spot spot = LandingFinder.find(sea, 4, 0, 64);
+        assertNotNull(spot);
+        assertEquals(TerrainView.Surface.SOLID, spot.surface());
+        assertTrue(spot.x() >= 0 && spot.x() <= 8, "island at x " + spot.x());
+        assertFalse(spot.dry());
+        // with the mainland within the detour it goes there instead
+        LandingFinder.Spot near = LandingFinder.find(sea, 20, 0, 64);
+        assertNotNull(near);
+        assertTrue(near.dry());
+        assertEquals(40 + LandingFinder.DRY, near.x());
     }
 
     @Test

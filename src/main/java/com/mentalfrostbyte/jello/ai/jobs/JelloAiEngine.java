@@ -1,0 +1,1274 @@
+package com.mentalfrostbyte.jello.ai.jobs;
+
+import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.ai.api.AiChoice;
+import com.mentalfrostbyte.jello.ai.api.AiListener;
+import com.mentalfrostbyte.jello.ai.api.AiSettings;
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.EngineCard;
+import com.mentalfrostbyte.jello.ai.api.Estimate;
+import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.JobRecord;
+import com.mentalfrostbyte.jello.ai.api.JobSpec;
+import com.mentalfrostbyte.jello.ai.api.Known;
+import com.mentalfrostbyte.jello.ai.api.LookTarget;
+import com.mentalfrostbyte.jello.ai.api.MineRules;
+import com.mentalfrostbyte.jello.ai.api.Origin;
+import com.mentalfrostbyte.jello.ai.api.Permission;
+import com.mentalfrostbyte.jello.ai.api.QueuedJob;
+import com.mentalfrostbyte.jello.ai.api.RouteDetail;
+import com.mentalfrostbyte.jello.ai.api.RouteView;
+import com.mentalfrostbyte.jello.ai.api.StartResult;
+import com.mentalfrostbyte.jello.ai.exec.ExecOptions;
+import com.mentalfrostbyte.jello.ai.exec.Executor;
+import com.mentalfrostbyte.jello.ai.exec.Eater;
+import com.mentalfrostbyte.jello.ai.exec.McProbe;
+import com.mentalfrostbyte.jello.ai.exec.ToolPicker;
+import com.mentalfrostbyte.jello.ai.exec.Turner;
+import com.mentalfrostbyte.jello.ai.mine.AreaPattern;
+import com.mentalfrostbyte.jello.ai.plan.CoarsePlanner;
+import com.mentalfrostbyte.jello.ai.plan.Goals;
+import com.mentalfrostbyte.jello.ai.plan.PlanOptions;
+import com.mentalfrostbyte.jello.ai.plan.Pos;
+import com.mentalfrostbyte.jello.ai.safety.McSenses;
+import com.mentalfrostbyte.jello.ai.safety.SafetyMonitor;
+import com.mentalfrostbyte.jello.ai.safety.Senses;
+import com.mentalfrostbyte.jello.ai.safety.Verdict;
+import com.mentalfrostbyte.jello.ai.world.McNavWorld;
+import com.mentalfrostbyte.jello.ai.world.NavWorld;
+import com.mentalfrostbyte.jello.ai.world.SeenMap;
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.network.ServerLocks;
+import com.mentalfrostbyte.jello.network.ServerRules;
+import com.mentalfrostbyte.jello.util.client.ClientMode;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
+
+/**
+ * Jello AI: the engine behind {@link JelloAi} (plan 3, 4, 5). Runs one job at a time from the client tick
+ * ({@link #tick()}, wired by AI-4), plans on its own thread, and tells listeners what changes. Client thread only.
+ */
+public final class JelloAiEngine implements JelloAi {
+    public static final String NAME = "Jello AI";
+    public static final String VERSION = "1.0";
+    /** Paused by moving: stops after this long. */
+    static final int INPUT_PAUSE_TICKS = 60 * 20;
+    /** A message stays in the status this long. */
+    static final int MESSAGE_TICKS = 60;
+    /** Status numbers and the route are rebuilt this often while a job runs. */
+    static final int REFRESH_TICKS = 5;
+    /** Creeper: walk this far away, for at most this long. */
+    static final int FLEE_DISTANCE = 8;
+    static final int FLEE_TICKS = 100;
+    static final int TRAIL_EVERY = 4;
+
+    private enum PausedBy {
+        PLAYER, INPUT
+    }
+
+    private final AiSettings settings;
+    private final List<AiListener> listeners = new CopyOnWriteArrayList<>();
+    private final Executor executor = new Executor();
+    private final PlanService planner = new PlanService();
+    private final KnownBlocks known = new KnownBlocks();
+    private final JobQueue queue = new JobQueue();
+    private final JobHistory history = new JobHistory();
+    private final SafetyMonitor monitor = new SafetyMonitor();
+    private final McSenses senses = new McSenses();
+    private final Eater eater = new Eater();
+    private final McProbe live = new McProbe();
+    private final Set<String> acknowledgedThisSession = new HashSet<>();
+
+    private long ticks;
+    private long nextId = 1;
+    private @Nullable Function<ResourceKey<Level>, @Nullable BlockPos> home;
+
+    // The job.
+    private @Nullable Job job;
+    private long jobId;
+    private Origin origin = Origin.PLAYER;
+    private long startedAtMs;
+    private boolean againstRules;
+    private boolean guide;
+    private boolean fromQueue;
+    private AiStatus.Phase phase = AiStatus.Phase.IDLE;
+    private @Nullable PausedBy pausedBy;
+    private long pausedAt;
+    private AiStatus.@Nullable SafetyStop safetyStop;
+    private AiStatus.@Nullable Stuck stuck;
+    private List<AiChoice> choices = List.of();
+    private @Nullable JobRecord finished;
+    private @Nullable String message;
+    private long messageUntil;
+    private @Nullable Trip flee;
+    private long fleeUntil;
+    private boolean eating;
+    private int toolSwaps;
+    private int safetyStops;
+    private long lastPlanMs = -1;
+    /** Blocks walked by this job, and where (sampled), for history and the Atlas. */
+    private double walked;
+    private final List<BlockPos> trail = new ArrayList<>();
+    private long lastFeet = Long.MIN_VALUE;
+    /** Known-block scanning runs while a job needs it, or until this tick after a screen asked. */
+    private long knownUntil;
+    private int lastPlanBlocks;
+
+    // What screens read.
+    private AiStatus status = AiStatus.IDLE;
+    private RouteView route = RouteView.NONE;
+    private AiStatus.@Nullable Supplies supplies;
+
+    // The preview.
+    private @Nullable JobSpec previewSpec;
+    private @Nullable Job previewJob;
+    private RouteView previewRoute = RouteView.NONE;
+
+    public JelloAiEngine(AiSettings settings) {
+        this.settings = Objects.requireNonNull(settings);
+    }
+
+    /** Where Go home leads in a dimension (AI-4 hands in the Atlas home); null when there is none. */
+    public void setHome(@Nullable Function<ResourceKey<Level>, @Nullable BlockPos> home) {
+        this.home = home;
+    }
+
+    /** Stops the planner thread (the engine is being replaced). */
+    public void shutdown() {
+        this.finish(JobRecord.Outcome.STOPPED, null, false);
+        this.planner.shutdown();
+    }
+
+    // =================================================================================================================
+    // Client tick
+    // =================================================================================================================
+
+    public void tick() {
+        this.ticks++;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        ClientLevel level = mc.level;
+        if (player == null || level == null) {
+            if (this.job != null) {
+                this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.left", "Left the world"), false);
+            }
+            this.known.clear();
+            return;
+        }
+        this.live.level(level);
+        McNavWorld.get();
+        Job running = this.job;
+        if (this.ticks < this.knownUntil || running != null && running.usesKnown()) {
+            this.known.tick(level, player.blockPosition());
+        }
+        this.tickPreview();
+        if (this.job != null) {
+            switch (this.phase) {
+                case PAUSED -> {
+                    if (this.pausedBy == PausedBy.INPUT && this.ticks - this.pausedAt > INPUT_PAUSE_TICKS) {
+                        this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.moved", "You moved: paused, then stopped"), true);
+                    }
+                }
+                case PLANNING, RUNNING, GUIDING -> {
+                    this.track();
+                    this.tickJob(player);
+                }
+                default -> {
+                }
+            }
+        }
+        this.refresh(false);
+    }
+
+    /** Adds the blocks walked since last tick; keeps a point every {@value #TRAIL_EVERY} blocks (at most 300). */
+    private void track() {
+        long feet = this.feet();
+        if (this.lastFeet != Long.MIN_VALUE && feet != this.lastFeet) {
+            double d = Pos.dist(this.lastFeet, feet);
+            if (d < 8) {
+                this.walked += d;
+            }
+        }
+        this.lastFeet = feet;
+        BlockPos last = this.trail.isEmpty() ? null : this.trail.get(this.trail.size() - 1);
+        BlockPos here = RouteBuild.pos(feet);
+        if (last == null || last.distManhattan(here) >= TRAIL_EVERY) {
+            this.trail.add(here);
+            if (this.trail.size() > 300) {
+                for (int i = this.trail.size() - 1; i > 0; i -= 2) {
+                    this.trail.remove(i);
+                }
+            }
+        }
+    }
+
+    private void tickJob(LocalPlayer player) {
+        Job job = this.job;
+        if (job == null) {
+            return;
+        }
+        if (this.eating) {
+            if (!this.eater.tick(player, this.executor.inventory(), this.executor.input())) {
+                this.eating = false;
+                job.resume();
+            }
+            return;
+        }
+        if (this.flee != null) {
+            Trip.State s = this.flee.tick();
+            if (s != Trip.State.PLANNING && s != Trip.State.WALKING || this.ticks > this.fleeUntil) {
+                this.flee.stop();
+                this.flee = null;
+                job.resume();
+            }
+            return;
+        }
+        boolean hotbarOnly = this.legit();
+        Senses senses = this.senses.read(player, this.executor.plannedDrop(), this.executor.breaking(), hotbarOnly,
+                this.settings.neverBreakTool() ? this.settings.toolFloor() : 0, this.settings.hostileRange());
+        Verdict verdict = this.monitor.tick(senses, this.settings);
+        // A guide line only ends on death or a dimension change: the player walks it.
+        if (!verdict.none() && (!this.guide || verdict.kind() == Verdict.Kind.CANCEL) && this.onVerdict(verdict, player)) {
+            return;
+        }
+        Job.Tick tick = job.tick();
+        if (this.job != job) {
+            return;
+        }
+        switch (tick.kind()) {
+            case RUNNING -> {
+                AiStatus.Phase now = this.guide ? AiStatus.Phase.GUIDING
+                        : job.planning() ? AiStatus.Phase.PLANNING : AiStatus.Phase.RUNNING;
+                this.setPhase(now);
+            }
+            case DONE -> this.finish(JobRecord.Outcome.DONE, tick.reason(), true);
+            case FAILED -> this.finish(JobRecord.Outcome.FAILED, tick.reason(), true);
+            case STUCK -> {
+                job.pause();
+                Trip trip = job.trip();
+                this.stuck = trip != null ? trip.stuck(job.remaining())
+                        : new AiStatus.Stuck("", false, List.of(), null, job.remaining());
+                this.choices = job.stuckChoices();
+                this.setPhase(AiStatus.Phase.STUCK);
+            }
+            case SAFETY -> {
+                Verdict lava = this.executor.verdict();
+                if (lava.kind() == Verdict.Kind.GO_AROUND) {
+                    this.message(JelloText.t("ai.safety.goingAround", "Lava: going around"));
+                    job.digAround();
+                } else {
+                    long at = this.executor.blockedAt();
+                    this.safetyStop(AiStatus.SafetyStop.Reason.LAVA, RouteBuild.pos(at), null);
+                }
+            }
+            case ASK -> this.safetyStop(Objects.requireNonNull(tick.ask()), player.blockPosition(), null);
+        }
+    }
+
+    /** True when the verdict took this tick (the job does not run). */
+    private boolean onVerdict(Verdict verdict, LocalPlayer player) {
+        Job job = Objects.requireNonNull(this.job);
+        switch (verdict.kind()) {
+            case CANCEL -> {
+                this.finish(JobRecord.Outcome.STOPPED, player.isDeadOrDying()
+                        ? JelloText.t("ai.end.died", "You died")
+                        : JelloText.t("ai.end.dimension", "You changed dimension"), false);
+                return true;
+            }
+            case FLEE -> {
+                Creeper creeper = this.nearestCreeper(player);
+                if (creeper == null) {
+                    return false;
+                }
+                job.pause();
+                this.safetyStops++;
+                int cx = creeper.getBlockX();
+                int cz = creeper.getBlockZ();
+                this.flee = new Trip(this, (radius, column) -> Goals.flee(cx, cz, FLEE_DISTANCE + radius), false, false, true, false);
+                this.fleeUntil = this.ticks + FLEE_TICKS;
+                this.message(JelloText.t("ai.safety.flee", "Creeper: walking away"));
+                return true;
+            }
+            case STOP -> {
+                this.safetyStop(Objects.requireNonNull(verdict.reason()), player.blockPosition(), null);
+                return true;
+            }
+            case PAUSE -> {
+                job.pause();
+                this.pausedBy = PausedBy.INPUT;
+                this.pausedAt = this.ticks;
+                this.message(JelloText.t("ai.pause.moved", "You moved: paused"));
+                this.setPhase(AiStatus.Phase.PAUSED);
+                return true;
+            }
+            case EAT -> {
+                if (this.eater.start(player, this.legit(), this.executor.inventory(), this.legit())) {
+                    job.pause();
+                    this.eating = true;
+                    this.message(JelloText.t("ai.safety.eating", "Eating"));
+                    return true;
+                }
+                return false;
+            }
+            case SWAP_TOOL -> {
+                this.toolSwaps++;
+                return false;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
+    private @Nullable Creeper nearestCreeper(LocalPlayer player) {
+        Creeper best = null;
+        double bestD = 10 * 10;
+        for (Entity e : player.level().getEntities(player, player.getBoundingBox().inflate(10))) {
+            if (e instanceof Creeper c && c.isAlive() && c.distanceToSqr(player) < bestD) {
+                best = c;
+                bestD = c.distanceToSqr(player);
+            }
+        }
+        return best;
+    }
+
+    private void safetyStop(AiStatus.SafetyStop.Reason reason, @Nullable BlockPos at, @Nullable String detail) {
+        Job job = this.job;
+        if (job == null) {
+            return;
+        }
+        job.pause();
+        this.safetyStops++;
+        this.safetyStop = new AiStatus.SafetyStop(reason, at, detail);
+        List<AiChoice> out = new ArrayList<>();
+        boolean home = this.homePos() != null && !(job.spec instanceof JobSpec.GoTo);
+        switch (reason) {
+            case LAVA -> {
+                out.add(AiChoice.SEAL_AND_GO);
+                out.add(AiChoice.DIG_AROUND);
+                if (home) {
+                    out.add(AiChoice.GO_HOME);
+                }
+            }
+            case INVENTORY_FULL, TOOL_WORN, NO_FOOD, LOW_HEALTH -> {
+                if (home) {
+                    out.add(AiChoice.GO_HOME);
+                }
+                out.add(AiChoice.RESUME);
+            }
+            default -> out.add(AiChoice.RESUME);
+        }
+        out.add(AiChoice.STOP);
+        this.choices = List.copyOf(out);
+        this.setPhase(AiStatus.Phase.SAFETY_STOP);
+    }
+
+    // =================================================================================================================
+    // Starting and ending
+    // =================================================================================================================
+
+    @Override
+    public StartResult start(JobSpec spec) {
+        return this.start(spec, Origin.PLAYER);
+    }
+
+    @Override
+    public StartResult start(JobSpec spec, Origin origin) {
+        StartResult check = this.admit(spec);
+        if (check.outcome() != StartResult.Outcome.STARTED && check.outcome() != StartResult.Outcome.GUIDING) {
+            return check;
+        }
+        boolean guide = check.outcome() == StartResult.Outcome.GUIDING;
+        long id = this.nextId++;
+        this.begin(id, spec, origin, guide, false);
+        return new StartResult(check.outcome(), id, null, null);
+    }
+
+    @Override
+    public StartResult enqueue(JobSpec spec) {
+        return this.enqueue(spec, Origin.PLAYER);
+    }
+
+    @Override
+    public StartResult enqueue(JobSpec spec, Origin origin) {
+        if (this.job == null) {
+            return this.start(spec, origin);
+        }
+        StartResult check = this.admit(spec);
+        if (check.outcome() != StartResult.Outcome.STARTED && check.outcome() != StartResult.Outcome.GUIDING) {
+            return check;
+        }
+        long id = this.nextId++;
+        this.queue.add(id, spec, origin, System.currentTimeMillis());
+        this.listeners.forEach(AiListener::queueChanged);
+        return new StartResult(StartResult.Outcome.QUEUED, id, null, null);
+    }
+
+    /** What {@link #start} would answer, starting nothing: STARTED, GUIDING, NEEDS_ANSWER or REFUSED. */
+    StartResult admit(JobSpec spec) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) {
+            return StartResult.refused(this.unavailableReason());
+        }
+        String invalid = this.invalid(spec);
+        if (invalid != null) {
+            return StartResult.refused(invalid);
+        }
+        Permission permission = this.permission(spec.activity());
+        return switch (permission.value()) {
+            case ALLOWED, AGAINST_RULES -> new StartResult(StartResult.Outcome.STARTED, 0, null, null);
+            case ASK, WARN -> StartResult.needsAnswer(permission.value());
+            case GUIDE_ONLY -> spec.activity() == Permission.Activity.WALK && !(spec instanceof JobSpec.Stash)
+                    ? new StartResult(StartResult.Outcome.GUIDING, 0, null, null)
+                    : StartResult.refused(permission.why() != null ? permission.why() : offHere());
+            case OFF -> StartResult.refused(permission.why() != null ? permission.why() : offHere());
+        };
+    }
+
+    private static String offHere() {
+        return JelloText.t("ai.rules.offHere", "Off on this server: its rules ban bots");
+    }
+
+    private @Nullable String invalid(JobSpec spec) {
+        ResourceKey<Level> here = this.dimension();
+        switch (spec) {
+            case JobSpec.GoTo g -> {
+                if (!g.dimension().equals(here)) {
+                    return JelloText.t("ai.goto.otherDimension", "That place is in another dimension");
+                }
+            }
+            case JobSpec.Mine m -> {
+                boolean targets = m.pattern() == JobSpec.Pattern.NEAREST_KNOWN || m.pattern() == JobSpec.Pattern.SEEN;
+                if (targets && m.blocks().isEmpty()) {
+                    return JelloText.t("ai.mine.chooseBlocks", "Choose what to mine");
+                }
+                for (String id : m.blocks()) {
+                    if (KnownBlocks.block(id) == null) {
+                        return JelloText.t("ai.mine.unknownBlock", "Not a block: {0}", id);
+                    }
+                }
+            }
+            case JobSpec.Area a -> {
+                if (a.volume() > 1_000_000L) {
+                    return JelloText.t("ai.area.tooBig", "That area is too big (a million blocks at most)");
+                }
+            }
+            case JobSpec.GoToBlock g -> {
+                if (KnownBlocks.block(g.blockId()) == null) {
+                    return JelloText.t("ai.mine.unknownBlock", "Not a block: {0}", g.blockId());
+                }
+            }
+            case JobSpec.Stash s -> {
+                if (!s.place().dimension().equals(here)) {
+                    return JelloText.t("ai.goto.otherDimension", "That place is in another dimension");
+                }
+            }
+            default -> {
+            }
+        }
+        return null;
+    }
+
+    private void begin(long id, JobSpec spec, Origin origin, boolean guide, boolean fromQueue) {
+        if (this.job != null) {
+            this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.replaced", "Another job started"), false);
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        this.jobId = id;
+        this.origin = origin;
+        this.guide = guide;
+        this.fromQueue = fromQueue;
+        this.againstRules = this.permission(spec.activity()).value() == Permission.Value.AGAINST_RULES;
+        this.startedAtMs = System.currentTimeMillis();
+        this.finished = null;
+        this.safetyStop = null;
+        this.stuck = null;
+        this.choices = List.of();
+        this.pausedBy = null;
+        this.toolSwaps = 0;
+        this.safetyStops = 0;
+        this.walked = 0;
+        this.trail.clear();
+        this.lastFeet = Long.MIN_VALUE;
+        this.monitor.clear();
+        if (player != null) {
+            this.senses.start(player);
+        }
+        this.job = this.create(spec);
+        this.phase = AiStatus.Phase.PLANNING;
+        this.listeners.forEach(l -> l.jobStarted(id, spec));
+        this.refresh(true);
+    }
+
+    private Job create(JobSpec spec) {
+        return switch (spec) {
+            case JobSpec.GoTo g -> new WalkJobs.GoTo(this, g);
+            case JobSpec.GoToBlock g -> new WalkJobs.GoToBlock(this, g);
+            case JobSpec.Follow f -> new WalkJobs.Follow(this, f);
+            case JobSpec.Explore e -> new WalkJobs.Explore(this, e);
+            case JobSpec.Mine m -> new DigJob(this, m.pattern() == JobSpec.Pattern.NEAREST_KNOWN && this.legit()
+                    ? new JobSpec.Mine(m.blocks(), m.quantity(), JobSpec.Pattern.SEEN, m.y(), m.branchEvery(),
+                    m.branchLength(), m.width(), m.height(), m.facing(), m.keepOtherOres(), m.rules(), m.label()) : m);
+            case JobSpec.Area a -> new DigJob(this, a);
+            case JobSpec.Stash s -> new StashJob(this, s);
+        };
+    }
+
+    /**
+     * Ends the job: into history, to the listeners. {@code next}: then what comes after it (going home when the job
+     * says so, the next queued job, or the queue's end).
+     */
+    private void finish(JobRecord.Outcome outcome, @Nullable String reason, boolean next) {
+        Job job = this.job;
+        if (job == null) {
+            return;
+        }
+        job.end();
+        this.executor.stop();
+        if (this.eating) {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null) {
+                this.eater.stop(player, this.executor.input());
+            }
+            this.eating = false;
+        }
+        if (this.flee != null) {
+            this.flee.stop();
+            this.flee = null;
+        }
+        JobRecord record = new JobRecord(this.jobId, job.spec, outcome, reason, NAME, this.startedAtMs,
+                System.currentTimeMillis(), this.dimension(), this.walked, job.loot(), job.mining(), List.copyOf(this.trail),
+                this.origin);
+        this.history.add(record);
+        this.job = null;
+        this.finished = record;
+        this.safetyStop = null;
+        this.stuck = null;
+        this.choices = List.of();
+        this.pausedBy = null;
+        this.guide = false;
+        this.againstRules = false;
+        this.phase = AiStatus.Phase.DONE;
+        this.route = RouteView.NONE;
+        this.listeners.forEach(l -> l.jobFinished(record));
+        this.refresh(true);
+        if (next) {
+            this.after(job.spec, outcome);
+        }
+    }
+
+    private void after(JobSpec spec, JobRecord.Outcome outcome) {
+        Origin origin = this.origin;
+        MineRules rules = spec instanceof JobSpec.Mine m ? m.rules() : spec instanceof JobSpec.Area a ? a.rules() : null;
+        if (outcome == JobRecord.Outcome.DONE && rules != null && rules.whenDone() == MineRules.WhenDone.GO_HOME
+                && this.startHome(origin)) {
+            return;
+        }
+        if (outcome == JobRecord.Outcome.DONE && rules != null && rules.whenDone() == MineRules.WhenDone.STAY) {
+            return;
+        }
+        QueuedJob next = this.queue.poll();
+        if (next != null) {
+            this.listeners.forEach(AiListener::queueChanged);
+            StartResult check = this.admit(next.spec());
+            if (check.outcome() == StartResult.Outcome.STARTED || check.outcome() == StartResult.Outcome.GUIDING) {
+                this.begin(next.id(), next.spec(), next.origin(), check.outcome() == StartResult.Outcome.GUIDING, true);
+            } else {
+                this.message(check.reason() != null ? check.reason() : JelloText.t("ai.queue.skipped", "Skipped a queued job"));
+            }
+            return;
+        }
+        if (this.fromQueue && this.settings.queueEnd() == AiSettings.QueueEnd.GO_HOME && !(spec instanceof JobSpec.GoTo)) {
+            this.startHome(origin);
+        }
+    }
+
+    private boolean startHome(Origin origin) {
+        BlockPos home = this.homePos();
+        ResourceKey<Level> dimension = this.dimension();
+        if (home == null || dimension == null) {
+            return false;
+        }
+        JobSpec.GoTo go = JobSpec.GoTo.near(home, dimension, JelloText.t("ai.home", "Home"));
+        this.begin(this.nextId++, go, origin, false, false);
+        return true;
+    }
+
+    private @Nullable BlockPos homePos() {
+        ResourceKey<Level> dimension = this.dimension();
+        Function<ResourceKey<Level>, @Nullable BlockPos> home = this.home;
+        return home == null || dimension == null ? null : home.apply(dimension);
+    }
+
+    // =================================================================================================================
+    // Pause, stop, choices
+    // =================================================================================================================
+
+    @Override
+    public void pause() {
+        Job job = this.job;
+        if (job == null || this.phase != AiStatus.Phase.RUNNING && this.phase != AiStatus.Phase.PLANNING
+                && this.phase != AiStatus.Phase.GUIDING) {
+            return;
+        }
+        job.pause();
+        this.pausedBy = PausedBy.PLAYER;
+        this.pausedAt = this.ticks;
+        this.setPhase(AiStatus.Phase.PAUSED);
+    }
+
+    @Override
+    public void resume() {
+        Job job = this.job;
+        if (job == null || this.phase != AiStatus.Phase.PAUSED) {
+            return;
+        }
+        this.pausedBy = null;
+        this.message = null;
+        job.resume();
+        this.setPhase(this.guide ? AiStatus.Phase.GUIDING : AiStatus.Phase.RUNNING);
+    }
+
+    @Override
+    public void togglePause() {
+        if (this.isPaused()) {
+            this.resume();
+        } else {
+            this.pause();
+        }
+    }
+
+    @Override
+    public boolean isPaused() {
+        return this.phase == AiStatus.Phase.PAUSED;
+    }
+
+    @Override
+    public void stop() {
+        boolean cleared = this.queue.clear();
+        this.finish(JobRecord.Outcome.STOPPED, null, false);
+        if (cleared) {
+            this.listeners.forEach(AiListener::queueChanged);
+        }
+    }
+
+    @Override
+    public void skipToNext() {
+        if (this.job == null) {
+            return;
+        }
+        this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.skipped", "Skipped"), false);
+        this.after(Objects.requireNonNull(this.finished).spec(), JobRecord.Outcome.STOPPED);
+    }
+
+    @Override
+    public boolean choose(AiChoice choice) {
+        Job job = this.job;
+        if (job == null || !this.choices.contains(choice)) {
+            return false;
+        }
+        this.choices = List.of();
+        this.safetyStop = null;
+        this.stuck = null;
+        switch (choice) {
+            case STOP -> this.finish(JobRecord.Outcome.STOPPED, null, false);
+            case GO_HOME -> {
+                Origin origin = this.origin;
+                this.finish(JobRecord.Outcome.STOPPED, JelloText.t("ai.end.wentHome", "Went home"), false);
+                this.startHome(origin);
+            }
+            case RESUME -> {
+                job.resume();
+                this.setPhase(this.guide ? AiStatus.Phase.GUIDING : AiStatus.Phase.RUNNING);
+            }
+            case DIG_AROUND -> {
+                job.digAround();
+                this.setPhase(AiStatus.Phase.RUNNING);
+            }
+            case GUIDE_ME -> {
+                this.guide = true;
+                job.choose(choice);
+                this.setPhase(AiStatus.Phase.GUIDING);
+            }
+            default -> {
+                // SEAL_AND_GO, RETRY, ALLOW_BREAKING
+                if (!job.choose(choice)) {
+                    job.resume();
+                }
+                this.setPhase(this.guide ? AiStatus.Phase.GUIDING : AiStatus.Phase.RUNNING);
+            }
+        }
+        this.refresh(true);
+        return true;
+    }
+
+    @Override
+    public boolean stashNow() {
+        Job job = this.job;
+        return job != null && this.status.active() && job.stashNow();
+    }
+
+    @Override
+    public void dismiss() {
+        if (this.phase == AiStatus.Phase.DONE) {
+            this.phase = AiStatus.Phase.IDLE;
+            this.finished = null;
+            this.refresh(true);
+        }
+    }
+
+    // =================================================================================================================
+    // Status and route
+    // =================================================================================================================
+
+    private void setPhase(AiStatus.Phase phase) {
+        if (this.phase != phase) {
+            this.phase = phase;
+            this.refresh(true);
+        }
+    }
+
+    private void refresh(boolean now) {
+        if (!now && this.ticks % REFRESH_TICKS != 0) {
+            return;
+        }
+        if (this.message != null && this.ticks > this.messageUntil) {
+            this.message = null;
+        }
+        Job job = this.job;
+        LocalPlayer player = Minecraft.getInstance().player;
+        AiStatus next;
+        if (job == null) {
+            next = this.phase == AiStatus.Phase.DONE && this.finished != null
+                    ? new AiStatus(AiStatus.Phase.DONE, this.finished.id(), this.finished.spec(), NAME, AiStatus.StepKind.NONE,
+                    0, 0, -1, -1, 0, 0, this.startedAtMs, this.finished.reason(), null, null, null, null, this.finished,
+                    false, List.of())
+                    : AiStatus.IDLE;
+            if (next.phase() == AiStatus.Phase.IDLE) {
+                this.phase = AiStatus.Phase.IDLE;
+            }
+        } else {
+            this.route = job.route();
+            if (job.usesSupplies() && player != null && (this.supplies == null || this.ticks % 20 == 0 || now)) {
+                this.supplies = Bag.supplies(player.getInventory(), this.legit());
+            }
+            String message = this.message;
+            if (message == null && this.phase == AiStatus.Phase.SAFETY_STOP && this.safetyStop != null) {
+                message = new Verdict(Verdict.Kind.STOP, this.safetyStop.reason()).message();
+            }
+            if (message == null && this.phase == AiStatus.Phase.STUCK && this.stuck != null) {
+                message = this.stuck.reason();
+            }
+            next = new AiStatus(this.phase, this.jobId, job.spec, NAME, job.stepKind(), job.step(), job.steps(),
+                    this.route.etaTicks(), job.remaining(), this.route.toBreak().size(), this.route.toPlace().size(),
+                    this.startedAtMs, message, job.mining(), job.usesSupplies() ? this.supplies : null, this.safetyStop,
+                    this.stuck, null, this.againstRules, this.choices);
+        }
+        AiStatus previous = this.status;
+        if (!previous.equals(next)) {
+            this.status = next;
+            this.listeners.forEach(l -> l.statusChanged(previous, next));
+        }
+    }
+
+    @Override
+    public AiStatus status() {
+        return this.status;
+    }
+
+    @Override
+    public RouteView route() {
+        return this.job != null ? this.route : RouteView.NONE;
+    }
+
+    @Override
+    public void addListener(AiListener listener) {
+        this.listeners.add(listener);
+    }
+
+    @Override
+    public void removeListener(AiListener listener) {
+        this.listeners.remove(listener);
+    }
+
+    @Override
+    public boolean available() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && mc.level != null;
+    }
+
+    @Override
+    public @Nullable String unavailableReason() {
+        return this.available() ? null : JelloText.t("ai.engine.noWorld", "Join a world first");
+    }
+
+    @Override
+    public boolean legit() {
+        Client client = Client.getInstance();
+        return client != null && client.clientMode == ClientMode.LEGIT;
+    }
+
+    // =================================================================================================================
+    // Preview
+    // =================================================================================================================
+
+    @Override
+    public void preview(JobSpec spec) {
+        this.cancelPreviewJob();
+        this.previewSpec = spec;
+        this.previewRoute = RouteView.NONE;
+        if (this.available() && this.invalid(spec) == null) {
+            if (spec instanceof JobSpec.GoTo || spec instanceof JobSpec.GoToBlock || spec instanceof JobSpec.Stash) {
+                boolean wasGuide = this.guide;
+                this.guide = true;
+                this.previewJob = this.create(spec);
+                this.guide = wasGuide;
+            } else if (spec instanceof JobSpec.Area a) {
+                long c1 = Pos.pack(a.corner1().getX(), a.corner1().getY(), a.corner1().getZ());
+                long c2 = Pos.pack(a.corner2().getX(), a.corner2().getY(), a.corner2().getZ());
+                AreaPattern pattern = new AreaPattern(c1, c2, this.feet(), a.staircase(), a.order() == JobSpec.AreaOrder.COLUMNS);
+                this.previewRoute = RouteBuild.view(RouteView.State.READY, this.dimension(), this.feet(), List.of(), 0, null,
+                        null, null, List.of(), pattern, List.of(), List.of(), null, 0, null, null);
+            }
+        }
+        RouteView view = this.previewRoute;
+        this.listeners.forEach(l -> l.previewChanged(view));
+    }
+
+    private void tickPreview() {
+        Job preview = this.previewJob;
+        if (preview == null) {
+            return;
+        }
+        boolean wasGuide = this.guide;
+        this.guide = true;
+        Trip trip = preview.trip();
+        if (trip == null) {
+            // Go to a block: the job picks its block first.
+            preview.tick();
+            trip = preview.trip();
+        } else if (trip.state() == Trip.State.PLANNING) {
+            trip.tick();
+        }
+        this.guide = wasGuide;
+        if (trip != null && trip.state() != Trip.State.PLANNING) {
+            RouteView view = preview.route();
+            this.previewRoute = view;
+            this.previewJob = null;
+            this.listeners.forEach(l -> l.previewChanged(view));
+        }
+    }
+
+    private void cancelPreviewJob() {
+        Job preview = this.previewJob;
+        if (preview != null) {
+            Trip trip = preview.trip();
+            if (trip != null) {
+                trip.stop();
+            }
+            this.previewJob = null;
+        }
+    }
+
+    @Override
+    public RouteView previewRoute() {
+        return this.previewRoute;
+    }
+
+    @Override
+    public @Nullable JobSpec previewSpec() {
+        return this.previewSpec;
+    }
+
+    @Override
+    public StartResult goPreview() {
+        JobSpec spec = this.previewSpec;
+        if (spec == null) {
+            return StartResult.refused(JelloText.t("ai.preview.none", "Nothing to start"));
+        }
+        StartResult result = this.start(spec);
+        if (result.outcome() == StartResult.Outcome.STARTED || result.outcome() == StartResult.Outcome.GUIDING) {
+            this.cancelPreview();
+        }
+        return result;
+    }
+
+    @Override
+    public StartResult queuePreview() {
+        JobSpec spec = this.previewSpec;
+        if (spec == null) {
+            return StartResult.refused(JelloText.t("ai.preview.none", "Nothing to start"));
+        }
+        StartResult result = this.enqueue(spec);
+        if (result.outcome() != StartResult.Outcome.REFUSED && result.outcome() != StartResult.Outcome.NEEDS_ANSWER) {
+            this.cancelPreview();
+        }
+        return result;
+    }
+
+    @Override
+    public void cancelPreview() {
+        this.cancelPreviewJob();
+        boolean had = this.previewSpec != null || this.previewRoute != RouteView.NONE;
+        this.previewSpec = null;
+        this.previewRoute = RouteView.NONE;
+        if (had) {
+            this.listeners.forEach(l -> l.previewChanged(RouteView.NONE));
+        }
+    }
+
+    @Override
+    public Estimate estimate(JobSpec spec) {
+        if (spec.equals(this.previewSpec) && this.previewRoute.state() == RouteView.State.READY) {
+            RouteView r = this.previewRoute;
+            int lava = 0;
+            for (RouteDetail.Hazard h : r.detail().hazards()) {
+                lava += h.kind() == RouteDetail.Hazard.Kind.LAVA ? 1 : 0;
+            }
+            boolean exact = r.rough().isEmpty() && !(spec instanceof JobSpec.Area);
+            if (spec instanceof JobSpec.Area a) {
+                long blocks = a.volume();
+                return new Estimate(blocks, blocks * (Costs.BREAK + Costs.WALK), blocks, lava, 0, false);
+            }
+            return new Estimate(r.toBreak().size(), r.etaTicks(), r.toBreak().size(), lava, r.toPlace().size(), exact);
+        }
+        if (spec instanceof JobSpec.Area a) {
+            long blocks = a.volume();
+            return new Estimate(blocks, blocks * (Costs.BREAK + Costs.WALK), blocks, 0, 0, false);
+        }
+        if (spec instanceof JobSpec.Mine m && m.quantity() > 0) {
+            return new Estimate(m.quantity(), -1, m.quantity(), 0, 0, false);
+        }
+        return Estimate.UNKNOWN;
+    }
+
+    /** Rough per-block numbers for estimates without a plan. */
+    private static final class Costs {
+        static final double BREAK = 8;
+        static final double WALK = 4.6;
+    }
+
+    // =================================================================================================================
+    // Queue, history, known blocks
+    // =================================================================================================================
+
+    @Override
+    public List<QueuedJob> queue() {
+        return this.queue.list();
+    }
+
+    @Override
+    public boolean removeQueued(long id) {
+        boolean removed = this.queue.remove(id);
+        if (removed) {
+            this.listeners.forEach(AiListener::queueChanged);
+        }
+        return removed;
+    }
+
+    @Override
+    public boolean moveQueued(long id, int index) {
+        boolean moved = this.queue.move(id, index);
+        if (moved) {
+            this.listeners.forEach(AiListener::queueChanged);
+        }
+        return moved;
+    }
+
+    @Override
+    public void clearQueue() {
+        if (this.queue.clear()) {
+            this.listeners.forEach(AiListener::queueChanged);
+        }
+    }
+
+    @Override
+    public List<JobRecord> history() {
+        return this.history.list();
+    }
+
+    @Override
+    public StartResult runAgain(long recordId) {
+        JobRecord record = this.history.find(recordId);
+        if (record == null) {
+            return StartResult.refused(JelloText.t("ai.history.gone", "That job is no longer in the history"));
+        }
+        return this.start(record.spec(), record.origin());
+    }
+
+    @Override
+    public Known known(String blockId) {
+        this.known.want(List.of(blockId));
+        this.knownUntil = this.ticks + 200;
+        return this.available() ? this.known.known(blockId, this.feet(), this.seenOrNull()) : Known.NONE;
+    }
+
+    @Override
+    public Map<String, Known> known(List<String> blockIds) {
+        Map<String, Known> out = new HashMap<>();
+        for (String id : blockIds) {
+            out.put(id, this.known(id));
+        }
+        return out;
+    }
+
+    @Override
+    public @Nullable LookTarget lookTarget(int maxDistance) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        ClientLevel level = mc.level;
+        if (player == null || level == null) {
+            return null;
+        }
+        HitResult hit = player.pick(maxDistance, 1.0f, false);
+        if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK) {
+            return null;
+        }
+        BlockPos pos = block.getBlockPos();
+        BlockPos stand = pos.relative(block.getDirection());
+        String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
+        return new LookTarget(pos, stand, id, level.dimension(), Math.sqrt(player.getEyePosition().distanceToSqr(hit.getLocation())));
+    }
+
+    // =================================================================================================================
+    // Engines and rules
+    // =================================================================================================================
+
+    @Override
+    public AiSettings settings() {
+        return this.settings;
+    }
+
+    @Override
+    public List<EngineCard> engines() {
+        McNavWorld.Stats stats = McNavWorld.get().stats();
+        EngineCard.State state = this.job != null ? EngineCard.State.IN_USE : EngineCard.State.READY;
+        return List.of(
+                new EngineCard(AiSettings.Engine.JELLO_AI, NAME, VERSION, true, state, stats.bytes(), stats.fineColumns(),
+                        this.lastPlanMs, this.lastPlanBlocks),
+                new EngineCard(AiSettings.Engine.BARITONE, "Baritone", null, false, EngineCard.State.NOT_INSTALLED, 0, 0, -1, 0));
+    }
+
+    @Override
+    public EngineCard.Assignment assignment(EngineCard.Capability capability) {
+        EngineCard.Doer doer = switch (capability) {
+            case GOTO, MINE, AREA -> EngineCard.Doer.JELLO_AI;
+            case BUILD -> EngineCard.Doer.PRINTER;
+            case FARM, ELYTRA, CONSOLE -> EngineCard.Doer.NOBODY;
+        };
+        return new EngineCard.Assignment(doer, doer);
+    }
+
+    @Override
+    public Permission permission(Permission.Activity activity) {
+        String host = host();
+        ServerRules.Verdict verdict = ServerLocks.aiVerdict(activity == Permission.Activity.WALK ? "JelloAiWalk" : "JelloAiMine");
+        if (verdict == null || host == null) {
+            return Permission.ALLOWED;
+        }
+        ServerData data = Minecraft.getInstance().getCurrentServer();
+        ServerRules.Server server = data != null ? ServerRules.server(data.ip) : null;
+        String name = server != null ? server.name() : host;
+        String why = verdict.why();
+        boolean walk = activity == Permission.Activity.WALK;
+        if (this.legit()) {
+            if (verdict.kind() == ServerRules.Kind.ALLOWED) {
+                return new Permission(Permission.Value.ALLOWED, name, why);
+            }
+            if (verdict.locks()) {
+                return new Permission(walk ? Permission.Value.GUIDE_ONLY : Permission.Value.OFF, name, why);
+            }
+            Boolean answer = this.settings.serverAnswers().get(host);
+            if (answer == null) {
+                return new Permission(Permission.Value.ASK, name, why);
+            }
+            return answer ? new Permission(Permission.Value.ALLOWED, name, why)
+                    : new Permission(walk ? Permission.Value.GUIDE_ONLY : Permission.Value.OFF, name, why);
+        }
+        if (verdict.kind() == ServerRules.Kind.BANNED) {
+            boolean acknowledged = this.acknowledgedThisSession.contains(host)
+                    || Boolean.TRUE.equals(this.settings.rulesAcknowledged().get(host));
+            return new Permission(acknowledged ? Permission.Value.AGAINST_RULES : Permission.Value.WARN, name, why);
+        }
+        return new Permission(Permission.Value.ALLOWED, name, why);
+    }
+
+    private static @Nullable String host() {
+        Minecraft mc = Minecraft.getInstance();
+        ServerData data = mc.getCurrentServer();
+        return data == null || mc.isLocalServer() ? null : ServerRules.host(data.ip);
+    }
+
+    @Override
+    public void answerServer(boolean allow) {
+        String host = host();
+        if (host != null) {
+            this.settings.setServerAnswer(host, allow);
+        }
+    }
+
+    @Override
+    public void acknowledgeRules(boolean dontAskAgain) {
+        String host = host();
+        if (host == null) {
+            return;
+        }
+        this.acknowledgedThisSession.add(host);
+        if (dontAskAgain) {
+            this.settings.setRulesAcknowledged(host, true);
+        }
+    }
+
+    @Override
+    public boolean execute(String line) {
+        return false;
+    }
+
+    @Override
+    public List<String> complete(String partial) {
+        return List.of();
+    }
+
+    // =================================================================================================================
+    // For jobs (package)
+    // =================================================================================================================
+
+    long ticks() {
+        return this.ticks;
+    }
+
+    /** The player's feet block (packed), as the executor sees it. */
+    long feet() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player == null ? Pos.pack(0, 0, 0) : Executor.body(player).feet();
+    }
+
+    @Nullable ResourceKey<Level> dimension() {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level == null ? null : level.dimension();
+    }
+
+    NavWorld world() {
+        return McNavWorld.get().world(this.legit());
+    }
+
+    CoarsePlanner.Columns columns() {
+        return McNavWorld.get().grid()::column;
+    }
+
+    /** Jello Legit's seen blocks, or null in Jello mode (everything loaded counts). */
+    @Nullable SeenMap seenOrNull() {
+        return this.legit() ? McNavWorld.get().seen() : null;
+    }
+
+    PlanService planner() {
+        return this.planner;
+    }
+
+    Executor executor() {
+        return this.executor;
+    }
+
+    KnownBlocks known() {
+        return this.known;
+    }
+
+    boolean guiding() {
+        return this.guide;
+    }
+
+    Turner.Mode turning() {
+        return this.settings.effectiveTurning(this.legit()) == AiSettings.Turning.QUICK ? Turner.Mode.QUICK : Turner.Mode.HUMAN;
+    }
+
+    PlanOptions planOptions(boolean walkOnly, boolean avoidWater, boolean noPlacing) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        boolean legit = this.legit();
+        int floor = this.settings.neverBreakTool() ? this.settings.toolFloor() : 0;
+        int throwaways = player == null ? 0 : ToolPicker.throwaways(player.getInventory(), legit);
+        boolean breaks = this.settings.breakBlocks() && !walkOnly;
+        boolean places = this.settings.placeBlocks() && !walkOnly && !noPlacing;
+        PlanOptions defaults = PlanOptions.defaults();
+        return new PlanOptions(breaks, places, throwaways, this.settings.effectiveParkour(legit), this.settings.maxDrop(),
+                this.settings.doors(), this.settings.swim(), avoidWater, this.settings.sprint(), breaks,
+                player == null ? defaults.breakTime() : ToolPicker.breakTime(player.getInventory(), legit, floor),
+                400_000, 1500, defaults.minPartial(), null, null);
+    }
+
+    ExecOptions execOptions() {
+        return this.execOptions(false);
+    }
+
+    /** {@code seal}: this once, seal lava next to a block before breaking it (the player chose Seal and go on). */
+    ExecOptions execOptions(boolean seal) {
+        Job job = this.job;
+        boolean fortune = job != null && job.spec instanceof JobSpec.Mine m && m.rules().fortune();
+        ExecOptions o = ExecOptions.of(this.settings, this.legit(), fortune);
+        return seal ? new ExecOptions(o.legit(), o.turning(), o.sprint(), o.doors(), o.toolFloor(), o.fortune(),
+                AiSettings.LavaAction.SEAL) : o;
+    }
+
+    /** A short note for the status line ("Recalculating"). */
+    void message(String text) {
+        this.message = text;
+        this.messageUntil = this.ticks + MESSAGE_TICKS;
+    }
+
+    void notePlan(long millis, double blocks) {
+        this.lastPlanMs = millis;
+        this.lastPlanBlocks = (int) Math.round(blocks);
+    }
+
+    void stashed(int items, JobSpec.@Nullable Place place) {
+        if (place != null) {
+            this.listeners.forEach(l -> l.stashed(items, place));
+        }
+    }
+
+    /** The live world's nav entry at a block (doors and water in the route look). */
+    int liveEntry(long pos) {
+        return this.live.entry(Pos.x(pos), Pos.y(pos), Pos.z(pos));
+    }
+
+    String blockId(long pos) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return "minecraft:air";
+        }
+        return BuiltInRegistries.BLOCK.getKey(level.getBlockState(RouteBuild.pos(pos)).getBlock()).toString();
+    }
+
+    @Nullable BlockPos blockedPos() {
+        long at = this.executor.blockedAt();
+        return at == 0 ? null : RouteBuild.pos(at);
+    }
+
+    int toolSwaps() {
+        return this.toolSwaps;
+    }
+
+    int safetyStops() {
+        return this.safetyStops;
+    }
+}

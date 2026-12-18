@@ -101,7 +101,7 @@ import com.mentalfrostbyte.compat.MouseCompat;
  * {@code open none|clickgui|keyboard|maps|snake|bird|spotlight|options|credits|mainmenu|changelog|switch|altmanager|gallery <page>|gallery-blur <radius>}, {@code mark}, {@code at}, {@code run}, {@code unpin},
  * {@code frames}, {@code capture}, {@code mouse}, {@code point}, {@code tree}, {@code click [right]}, {@code key},
  * {@code type}, {@code scroll}, {@code clear-frames}, {@code capture-in}, {@code capture-on}, {@code connect}, {@code loading-proxy}, {@code pause}, {@code quit-world},
- * {@code screen-key}, {@code screen-click}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code setting}, {@code seed}, {@code ticks}, {@code tick-clock}, {@code sleep-real}, {@code fakeplayer}, {@code log},
+ * {@code screen-key}, {@code screen-click}, {@code screen-button}, {@code enable}, {@code disable}, {@code notify}, {@code loading}, {@code setting}, {@code seed}, {@code ticks}, {@code tick-clock}, {@code sleep-real}, {@code fakeplayer}, {@code log},
  * {@code quit}. Any other command stops the run with exit status 3, so missing coverage is never silent; with
  * {@code SIGMA_CAPTURE_LENIENT=1} it is logged as {@code [capture] SKIPPED} and the run goes on (the shots it affects
  * then fail the diff).
@@ -448,6 +448,27 @@ public final class CaptureRunner {
                         "Capture server", arg, net.minecraft.client.multiplayer.ServerData.Type.OTHER);
                 net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new TitleScreen(), mc,
                         net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(arg), data, false, null);
+                return false;
+            }
+            case "screen-button" -> {
+                // screen-button <label>: press a vanilla screen's button by its own label, such as the server pack
+                // question's Yes (b5-splash loading screens)
+                net.minecraft.client.gui.screens.Screen screen = mc.gui.screen();
+                if (screen == null) {
+                    throw new IllegalStateException(cmd + ": no screen");
+                }
+                net.minecraft.client.gui.components.AbstractButton found = null;
+                for (net.minecraft.client.gui.components.events.GuiEventListener child : screen.children()) {
+                    if (child instanceof net.minecraft.client.gui.components.AbstractButton button
+                            && button.getMessage().getString().equalsIgnoreCase(arg.trim())) {
+                        found = button;
+                        break;
+                    }
+                }
+                if (found == null) {
+                    throw new IllegalStateException(cmd + ": no button " + arg + " on " + screen.getClass().getSimpleName());
+                }
+                found.onPress(new net.minecraft.client.input.KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0, false));
                 return false;
             }
             case "screen-key", "screen-click" -> {
