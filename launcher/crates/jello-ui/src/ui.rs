@@ -232,6 +232,9 @@ pub struct Ui {
     /// [`Ui::tip`]: the label waiting to be drawn above everything, and the widget the pointer rests on.
     tip: Option<(String, Rect, f32)>,
     tip_hover: Option<(Id, f32)>,
+    /// `JELLO_TEXT_OVERFLOW=1`: report text that does not fit its box (see `check_overflow`).
+    overflow_check: bool,
+    overflow_seen: std::collections::HashSet<String>,
 }
 
 impl Ui {
@@ -270,6 +273,8 @@ impl Ui {
             last_time: 0.0,
             tip: None,
             tip_hover: None,
+            overflow_check: std::env::var_os("JELLO_TEXT_OVERFLOW").is_some_and(|v| v == "1"),
+            overflow_seen: std::collections::HashSet::new(),
         }
     }
 
@@ -645,6 +650,9 @@ impl Ui {
         }
         let k = self.scale;
         let (key, w, h) = self.text.layout(s, st, k, r.w);
+        if self.overflow_check {
+            self.check_overflow(r, s, st, w / k, h / k);
+        }
         let a = self.aff;
         let dx = match st.align {
             Align::Left => 0.0,
@@ -676,6 +684,33 @@ impl Ui {
         };
         self.frame.layers[self.cur].texts.push(item);
         w / k
+    }
+
+    /// Prints, once per run, each text that is wider than its box ("wide"), wraps taller than its box ("tall") or ends
+    /// in "…" ("cut"): the check that longer translations fit (plan §3.6). Snapshots with `JELLO_TEXT_OVERFLOW=1` list
+    /// them on stderr.
+    fn check_overflow(&mut self, r: Rect, s: &str, st: &TextStyle, w: f32, h: f32) {
+        if r.w <= 1.0 {
+            return;
+        }
+        let (what, need_w, need_h) = if st.ellipsis {
+            let full = self.measure(s, &TextStyle { ellipsis: false, ..*st });
+            ("cut", full, h)
+        } else if st.wrap {
+            ("tall", w, h)
+        } else {
+            ("wide", w, h)
+        };
+        let over = match what {
+            "tall" => r.h > 1.0 && need_h > r.h + 1.0,
+            _ => need_w > r.w + 0.5,
+        };
+        if over {
+            let line = format!("text {what}: {s:?} needs {need_w:.0}x{need_h:.0}, box {:.0}x{:.0} at ({:.0}, {:.0})", r.w, r.h, r.x, r.y);
+            if self.overflow_seen.insert(format!("{what}{s}")) {
+                eprintln!("{line}");
+            }
+        }
     }
 
     /// Width and height in logical px of `s` laid out in `max_w` (use with a wrapping style).
