@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.search.ChunkRegion;
@@ -50,12 +51,16 @@ import java.util.concurrent.ConcurrentHashMap;
  *     <li>"Holes" works (1.16 only looked at non-air blocks for its air test, so it never found one): air with
  *     obsidian or bedrock on all sides but up marks the block under it, as 1.16 intended.</li>
  * </ul>
- * "Blocks" is a {@link BlockListSetting}; it reads the old string list of block ids.
+ * "Blocks" is a {@link BlockListSetting}; it reads the old string list of block ids. "Hidden blocks" (beta 5, off by
+ * default) adds the blocks the game does not draw: barriers, light blocks and structure voids.
  */
 public class Search extends Module {
     private static final int CHUNKS_PER_TICK = 4;
 
+    private static final List<Block> HIDDEN = List.of(Blocks.BARRIER, Blocks.LIGHT, Blocks.STRUCTURE_VOID);
+
     private final BooleanSetting showHolesSetting;
+    private final BooleanSetting hiddenSetting;
     private final NumberSetting<Integer> tickDelay;
     private final NumberSetting<Float> chunkRangeSetting;
     private final BlockListSetting blocksToRenderSetting;
@@ -70,12 +75,15 @@ public class Search extends Module {
         this.registerSetting(this.chunkRangeSetting = new NumberSetting<>("Chunk Range", "Range at which search scans blocks", 5.0F, 1.0F, 12.0F, 1.0F));
         this.registerSetting(this.tickDelay = new NumberSetting<>("Tick Delay", "Delay between each refresh (greatly increases performance)", 50, 0, 500, 50));
         this.registerSetting(this.showHolesSetting = new BooleanSetting("Holes", "Shows 1x1 explosion protection holes", false));
+        this.registerSetting(this.hiddenSetting = new BooleanSetting("Hidden blocks",
+                JelloText.t("module.search.hidden", "Also shows barriers, light blocks and structure voids"), false));
         this.registerSetting(this.renderColorSetting = new ColorSetting("Color", "The rendered block color", ClientColors.MID_GREY.getColor(), true));
         this.registerSetting(this.blocksToRenderSetting = new BlockListSetting("Blocks", "Blocks to render"));
 
         this.blocksToRenderSetting.addObserver(setting -> this.chunkRegions.clear());
         this.chunkRangeSetting.addObserver(setting -> this.chunkRegions.clear());
         this.showHolesSetting.addObserver(setting -> this.chunkRegions.clear());
+        this.hiddenSetting.addObserver(setting -> this.chunkRegions.clear());
     }
 
     @Override
@@ -153,6 +161,9 @@ public class Search extends Module {
     public List<BlockPos> getFilteredBlocksInChunk(LevelChunk chunk) {
         List<BlockPos> found = new ArrayList<>();
         Set<Block> wanted = new HashSet<>(this.blocksToRenderSetting.getCurrentValue());
+        if (this.hiddenSetting.getCurrentValue()) {
+            wanted.addAll(HIDDEN);
+        }
         boolean holes = this.showHolesSetting.getCurrentValue();
         if (wanted.isEmpty() && !holes) {
             return found;

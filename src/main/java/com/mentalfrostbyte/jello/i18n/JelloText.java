@@ -1,5 +1,23 @@
 package com.mentalfrostbyte.jello.i18n;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mentalfrostbyte.Client;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import net.minecraft.client.Minecraft;
+import org.jspecify.annotations.Nullable;
+
 /**
  * Jello's own text lookup, so the client can be translated (beta 5).
  *
@@ -8,17 +26,43 @@ package com.mentalfrostbyte.jello.i18n;
  * Arguments are written {@code {0}}, {@code {1}} in the text, so a translation can move them:
  * {@code JelloText.t("ai.mine.count", "{0} of {1}", found, wanted)}.
  *
- * <p>This is the shared stub every beta 5 lane builds against. The language lane (b5-settings) owns this file and
- * replaces the body with the real lookup (language files, the Jello Settings language choice, fallback to English)
- * without changing these signatures. Module names stay English and are never passed through here.
+ * <p>Module names stay English and are never passed through here. So do product names (Jello, Jello Orbit, Jello
+ * Studio, Minecraft) and anything saved or typed as a command: translation is for display only.
+ *
+ * <p>How a word is found:
+ * <ol>
+ *   <li>The language: the player's choice in Jello Settings → Interface → Language, or by default "Same as Minecraft"
+ *   (Minecraft's own language, {@link JelloLanguage#forMinecraft}).</li>
+ *   <li>That language's file, {@code assets/sigma/i18n/<tag>.json}: flat keys to text, read once when first needed.</li>
+ *   <li>English: the text written in the code. A key missing from a language shows in English.</li>
+ * </ol>
+ * The English file {@code assets/sigma/i18n/en.json} lists every key with its English text for translators; it is
+ * written from the code by {@code JelloTextKeysTest} ({@code JELLO_I18N_WRITE=1 gradlew test --tests *JelloTextKeysTest}).
+ * Beta 5 ships English only; the other languages fall back to English until their files come.
+ *
+ * <p>Safe to call from any thread and before the game has started (it answers in English then).
  */
 public final class JelloText {
+    /** The {@code config.json} key of the player's choice: a tag from {@link JelloLanguage}, or "" for Same as Minecraft. */
+    public static final String CONFIG_KEY = "language";
+    private static final String FOLDER = "assets/sigma/i18n/";
+
+    private static final Map<JelloLanguage, Map<String, String>> TABLES = new ConcurrentHashMap<>();
+    private static final List<Runnable> LISTENERS = new CopyOnWriteArrayList<>();
+    /** The player's choice; null until read from {@code config.json}. */
+    private static volatile @Nullable String choice;
+
     private JelloText() {
     }
 
     /** The text for {@code key} in the player's language, or {@code english} when there is no translation. */
     public static String t(String key, String english) {
-        return english;
+        JelloLanguage language = language();
+        if (language == JelloLanguage.ENGLISH) {
+            return english;
+        }
+        String text = table(language).get(key);
+        return text != null ? text : english;
     }
 
     /** As {@link #t(String, String)}, with {@code {0}}, {@code {1}}, ... replaced by {@code args} in order. */
@@ -51,5 +95,158 @@ public final class JelloText {
             i++;
         }
         return out.toString();
+    }
+
+    // =====================================================================================================
+    // The language in use
+    // =====================================================================================================
+
+    /** The language Jello's text is in now. */
+    public static JelloLanguage language() {
+        JelloLanguage chosen = JelloLanguage.byTag(choice());
+        return chosen != null ? chosen : JelloLanguage.forMinecraft(minecraftCode());
+    }
+
+    /** The player's choice: a language tag, or "" for Same as Minecraft. */
+    public static String choice() {
+        String value = choice;
+        if (value == null) {
+            value = readChoice();
+            if (value == null) {
+                return "";
+            }
+            choice = value;
+        }
+        return value;
+    }
+
+    /** Picks a language ({@code null} or "" for Same as Minecraft), saves it and tells the listeners. */
+    public static void choose(@Nullable JelloLanguage language) {
+        String tag = language == null ? "" : language.tag();
+        if (tag.equals(choice())) {
+            return;
+        }
+        choice = tag;
+        try {
+            Client client = Client.getInstance();
+            client.config.addProperty(CONFIG_KEY, tag);
+            client.saveClientData();
+        } catch (RuntimeException exception) {
+            Client.logger.warn("Could not save the language choice", exception);
+        }
+        for (Runnable listener : LISTENERS) {
+            listener.run();
+        }
+    }
+
+    /** Called after the player picks another language (screens that measure their text once can measure it again). */
+    public static void addListener(Runnable listener) {
+        LISTENERS.add(listener);
+    }
+
+    /** Minecraft's language as its own menus name it ("English (US)"), or its code when it has no name. */
+    public static String minecraftLanguageName() {
+        String code = minecraftCode();
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            var info = mc == null ? null : mc.getLanguageManager().getLanguage(code);
+            if (info != null) {
+                return info.toComponent().getString();
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // Before the game is up: the code says enough.
+        }
+        return code;
+    }
+
+    /** Minecraft's language code ({@code en_us}), "en_us" before the game is up. */
+    public static String minecraftCode() {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.getLanguageManager() != null) {
+                return mc.getLanguageManager().getSelected();
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            // Tests and early start-up: English.
+        }
+        return "en_us";
+    }
+
+    private static @Nullable String readChoice() {
+        try {
+            Client client = Client.getInstance();
+            if (client.file == null) {
+                return null;
+            }
+            JsonElement value = client.config.get(CONFIG_KEY);
+            return value != null && value.isJsonPrimitive() ? value.getAsString() : "";
+        } catch (RuntimeException | LinkageError exception) {
+            return null;
+        }
+    }
+
+    // =====================================================================================================
+    // Language files
+    // =====================================================================================================
+
+    /** How much of {@code language} has a translation: keys in its file that the English file has, from 0 to 1. */
+    public static float translated(JelloLanguage language) {
+        if (language == JelloLanguage.ENGLISH) {
+            return 1.0F;
+        }
+        Map<String, String> english = table(JelloLanguage.ENGLISH);
+        if (english.isEmpty()) {
+            return 0.0F;
+        }
+        Map<String, String> words = table(language);
+        int found = 0;
+        for (String key : english.keySet()) {
+            if (words.containsKey(key)) {
+                found++;
+            }
+        }
+        return found / (float) english.size();
+    }
+
+    /** {@code language}'s file as keys to text; empty when there is no file. */
+    static Map<String, String> table(JelloLanguage language) {
+        return TABLES.computeIfAbsent(language, JelloText::load);
+    }
+
+    private static Map<String, String> load(JelloLanguage language) {
+        String path = FOLDER + language.tag() + ".json";
+        try (InputStream in = JelloText.class.getClassLoader().getResourceAsStream(path)) {
+            if (in == null) {
+                return Collections.emptyMap();
+            }
+            return parse(new InputStreamReader(in, StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException exception) {
+            Client.logger.warn("Could not read the language file {}", path, exception);
+            return Collections.emptyMap();
+        }
+    }
+
+    /** A language file: one JSON object of keys to text. Anything that is not text is left out. */
+    static Map<String, String> parse(Reader reader) {
+        JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+        Map<String, String> words = new HashMap<>();
+        for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
+            JsonElement value = entry.getValue();
+            if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+                words.put(entry.getKey(), value.getAsString());
+            }
+        }
+        return Collections.unmodifiableMap(words);
+    }
+
+    /** For tests: forget the files read and the choice. */
+    static void reset(@Nullable String newChoice) {
+        TABLES.clear();
+        choice = newChoice;
+    }
+
+    /** For tests: {@code language}'s words without a file. */
+    static void useTable(JelloLanguage language, Map<String, String> words) {
+        TABLES.put(language, words);
     }
 }

@@ -71,16 +71,20 @@ frames 3
 capture search
 disable Search
 
-setting LightOverlay|Mode|Box
-enable LightOverlay
+# beta 5: LightOverlay is SpawnProofing's Box and Cross looks
+setting SpawnProofing|Look|Box
+setting SpawnProofing|Always On|true
+enable SpawnProofing
 ticks 40
 frames 3
 capture lightoverlay_box
-setting LightOverlay|Mode|Cross
+setting SpawnProofing|Look|Cross
 ticks 40
 frames 3
 capture lightoverlay_cross
-disable LightOverlay
+disable SpawnProofing
+setting SpawnProofing|Look|Tint
+setting SpawnProofing|Always On|false
 
 cmd /item replace entity @s weapon.mainhand with minecraft:torch 1
 sleep-real 500

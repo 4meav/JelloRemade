@@ -8,6 +8,11 @@
 //!
 //! For tests every place outside the folder can be moved: `JELLO_START_MENU`, `JELLO_DESKTOP`,
 //! `JELLO_DOCUMENTS`.
+//!
+//! Per system: Windows has Start menu and desktop shortcuts. Linux has one apps-menu entry,
+//! `~/.local/share/applications/jello.desktop`, with the icon under `~/.local/share/icons/hicolor` (board P3), and the
+//! launcher moves into the folder as `Jello.AppImage` or `jello-launcher`. A Mac keeps `Jello.app` in Applications
+//! ([`app_to_applications`]); Remove Jello moves it to the Trash (board P2).
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -17,10 +22,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use jello_core::install::{self, EXE_NAME, MARKER};
+#[cfg(target_os = "linux")]
+use std::os::unix::fs::PermissionsExt;
 use serde::{Deserialize, Serialize};
 
-/// The shortcut's file name in the Start menu and on the desktop.
-pub const LINK_NAME: &str = "Jello.lnk";
+/// The shortcut's file name: in the Start menu and on the desktop (Windows), the apps-menu entry (Linux).
+pub const LINK_NAME: &str = if cfg!(windows) { "Jello.lnk" } else { "jello.desktop" };
 /// Where Remove keeps worlds, in Documents.
 pub const WORLDS_FOLDER: &str = "Jello worlds";
 
@@ -28,7 +35,8 @@ fn env_path(k: &str) -> Option<PathBuf> {
     std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
-/// The folders Jello may put a shortcut in.
+/// The folders Jello may put a shortcut in. Linux: `start` is the apps-menu folder; a Mac has none (Launchpad and
+/// Spotlight find Jello.app in Applications).
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ShortcutDirs {
     pub start: Option<PathBuf>,
@@ -37,6 +45,12 @@ pub struct ShortcutDirs {
 
 impl ShortcutDirs {
     pub fn from_env() -> ShortcutDirs {
+        if cfg!(target_os = "linux") {
+            return ShortcutDirs { start: env_path("JELLO_START_MENU").or_else(|| dirs::data_dir().map(|d| d.join("applications"))), desktop: None };
+        }
+        if !cfg!(windows) {
+            return ShortcutDirs::default();
+        }
         ShortcutDirs {
             start: env_path("JELLO_START_MENU").or_else(|| dirs::data_dir().map(|d| d.join("Microsoft").join("Windows").join("Start Menu").join("Programs"))),
             desktop: env_path("JELLO_DESKTOP").or_else(dirs::desktop_dir),
@@ -71,10 +85,16 @@ impl ShortcutDirs {
         Ok(())
     }
 
-    /// Delete the shortcuts.
+    /// Delete the shortcuts (and on Linux the entry's icons).
     pub fn remove(&self) {
         for l in self.links() {
-            let _ = fs::remove_file(l);
+            let _ = fs::remove_file(&l);
+            #[cfg(target_os = "linux")]
+            if let Some(share) = l.parent().and_then(Path::parent) {
+                for (n, _) in ICONS {
+                    let _ = fs::remove_file(icon_path(share, n));
+                }
+            }
         }
     }
 }
@@ -101,7 +121,54 @@ fn make_link(link: &Path, exe: &Path) -> io::Result<()> {
     Ok(())
 }
 
-#[cfg(not(windows))]
+/// The apps-menu entry's icon, in the sizes desktops ask for (Jello Launcher's own art).
+#[cfg(target_os = "linux")]
+const ICONS: [(u32, &[u8]); 4] = [
+    (32, include_bytes!("../../../release/icons/jello-32.png")),
+    (64, include_bytes!("../../../release/icons/jello-64.png")),
+    (128, include_bytes!("../../../release/icons/jello-128.png")),
+    (256, include_bytes!("../../../release/icons/jello-256.png")),
+];
+
+/// `~/.local/share/icons/hicolor/<n>x<n>/apps/jello.png`, for `share` = `~/.local/share`.
+#[cfg(target_os = "linux")]
+fn icon_path(share: &Path, n: u32) -> PathBuf {
+    share.join("icons").join("hicolor").join(format!("{n}x{n}")).join("apps").join("jello.png")
+}
+
+/// The apps-menu entry for `exe` (the freedesktop Desktop Entry format; `StartupWMClass` matches the window's app id,
+/// so docks show it as Jello).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn desktop_entry(exe: &Path) -> String {
+    // Exec: one quoted argument; inside quotes ", `, $ and \ take a backslash, then the file's own escaping doubles
+    // every backslash, and % is written %%
+    let mut arg = String::new();
+    for c in exe.to_string_lossy().chars() {
+        match c {
+            '"' | '`' | '$' => arg.push_str(&format!("\\\\{c}")),
+            '\\' => arg.push_str("\\\\\\\\"),
+            '%' => arg.push_str("%%"),
+            c => arg.push(c),
+        }
+    }
+    format!("[Desktop Entry]\nType=Application\nName=Jello\nGenericName=Minecraft launcher\nComment=Play Minecraft with the Jello client\nExec=\"{arg}\"\nIcon=jello\nTerminal=false\nCategories=Game;\nStartupWMClass={}\n", jello_ui::app::LINUX_APP_ID)
+}
+
+#[cfg(target_os = "linux")]
+fn make_link(link: &Path, exe: &Path) -> io::Result<()> {
+    if let Some(share) = link.parent().and_then(Path::parent) {
+        for (n, png) in ICONS {
+            let p = icon_path(share, n);
+            fs::create_dir_all(p.parent().unwrap_or(share))?;
+            fs::write(p, png)?;
+        }
+    }
+    fs::write(link, desktop_entry(exe))?;
+    // some desktops only start an entry that may run
+    fs::set_permissions(link, fs::Permissions::from_mode(0o755))
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn make_link(_link: &Path, _exe: &Path) -> io::Result<()> {
     Ok(())
 }
@@ -118,16 +185,17 @@ pub struct InstallChoice {
     pub desktop: bool,
 }
 
-/// Make the Jello folder. Returns the launcher to start next: the folder's own `Jello.exe`
-/// (the caller then has the downloaded copy deleted), or this one, now pointing at the folder.
+/// Make the Jello folder. Returns the launcher to start next: the folder's own `Jello.exe` (`Jello.AppImage`,
+/// `jello-launcher`; the caller then has the downloaded copy deleted), or this one, now pointing at the folder.
+/// `exe`: the launcher file ([`install::launcher_file`]: an AppImage's own file, not its mounted program).
 pub fn install(c: &InstallChoice, exe: &Path, links: &ShortcutDirs) -> io::Result<PathBuf> {
     install::write_marker(&c.root)?;
     let target = if c.move_exe {
-        let t = c.root.join(EXE_NAME);
+        let t = c.root.join(install::name_in_folder(exe));
         copy_exe(exe, &t)?;
         t
     } else {
-        install::write_pointer(exe.parent().ok_or_else(|| io::Error::other("no folder"))?, &c.root)?;
+        install::write_pointer(&install::pointer_dir(exe).ok_or_else(|| io::Error::other("no folder"))?, &c.root)?;
         exe.to_path_buf()
     };
     links.create(&target, c.start_menu, c.desktop)?;
@@ -142,7 +210,75 @@ fn copy_exe(from: &Path, to: &Path) -> io::Result<()> {
     let mut src = fs::File::open(from)?;
     let mut dst = fs::File::create(to)?;
     io::copy(&mut src, &mut dst)?;
-    dst.sync_all()
+    dst.sync_all()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(to, fs::Permissions::from_mode(0o755))?;
+    }
+    Ok(())
+}
+
+/// Mac: copy `app` (this Jello.app, maybe macOS's read-only copy of a download) into Applications: the one for every
+/// account when this account can write it, else `~/Applications`. The download mark is cleared on the copy only, so
+/// Gatekeeper doesn't ask again. Returns the new bundle.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn app_to_applications(app: &Path) -> io::Result<PathBuf> {
+    let home = dirs::home_dir().map(|h| h.join("Applications"));
+    let dir = applications_dir(&[Some(PathBuf::from("/Applications")), home].into_iter().flatten().collect::<Vec<_>>(), &|d| {
+        let _ = fs::create_dir_all(d);
+        crate::selfbuild::writable(d)
+    })
+    .ok_or_else(|| io::Error::other("no Applications folder can be written"))?;
+    let dest = dir.join("Jello.app");
+    if dest == app {
+        return Ok(dest);
+    }
+    if dest.exists() {
+        // only ever over an older Jello
+        let plist = fs::read_to_string(dest.join("Contents/Info.plist")).unwrap_or_default();
+        if crate::selfbuild::plist_bundle_id(&plist).as_deref() != Some(crate::selfbuild::BUNDLE_ID) {
+            return Err(io::Error::other(format!("{} is another app, so Jello left it alone", dest.display())));
+        }
+        fs::remove_dir_all(&dest)?;
+    }
+    let ok = Command::new("ditto").arg(app).arg(&dest).status()?;
+    if !ok.success() {
+        let _ = fs::remove_dir_all(&dest);
+        return Err(io::Error::other("ditto could not copy Jello.app"));
+    }
+    let _ = Command::new("xattr").args(["-dr", "com.apple.quarantine"]).arg(&dest).status();
+    Ok(dest)
+}
+
+/// The blocked updates row's Move button (boards P4, P5): put this launcher where it can replace itself. A Mac copies
+/// Jello.app to Applications; Linux copies the launcher into the Jello folder `root` and points its apps-menu entry at
+/// it. The read-only copy stays where it was. Returns the launcher to start.
+pub fn move_home(root: &Path, links: &ShortcutDirs) -> io::Result<PathBuf> {
+    match &crate::selfbuild::this().install {
+        crate::selfbuild::Install::MacApp(app) => app_to_applications(app),
+        crate::selfbuild::Install::AppImage(f) | crate::selfbuild::Install::Binary(f) => {
+            let t = root.join(install::name_in_folder(f));
+            copy_exe(f, &t)?;
+            links.retarget(&t)?;
+            Ok(t)
+        }
+        _ => Err(io::Error::other("this copy of Jello can't be moved")),
+    }
+}
+
+/// The first of `dirs` that can be written.
+fn applications_dir(dirs: &[PathBuf], writable: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
+    dirs.iter().find(|d| writable(d)).cloned()
+}
+
+/// Mac: ask Finder to move `app` to the Trash (Remove Jello). macOS may ask once whether Jello may control Finder.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn trash_app(app: &Path) -> io::Result<()> {
+    let p = app.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
+    let script = format!("tell application \"Finder\" to delete (POSIX file \"{p}\" as alias)");
+    let ok = Command::new("osascript").arg("-e").arg(script).status()?;
+    if ok.success() { Ok(()) } else { Err(io::Error::other("Finder did not move Jello.app to the Trash")) }
 }
 
 /// "I already have a Jello folder": the launcher that folder should start with.
@@ -150,16 +286,20 @@ pub fn adopt(root: &Path, exe: &Path) -> io::Result<PathBuf> {
     if !install::is_jello_folder(root) {
         return Err(io::Error::other("That folder has no jello-folder.json, so it isn't a Jello folder."));
     }
-    let own = root.join(EXE_NAME);
-    if own.is_file() {
-        return Ok(own);
+    for name in [install::name_in_folder(exe), EXE_NAME] {
+        let own = root.join(name);
+        if own.is_file() && !cfg!(target_os = "macos") {
+            return Ok(own);
+        }
     }
-    install::write_pointer(exe.parent().ok_or_else(|| io::Error::other("no folder"))?, root)?;
+    install::write_pointer(&install::pointer_dir(exe).ok_or_else(|| io::Error::other("no folder"))?, root)?;
     Ok(exe.to_path_buf())
 }
 
-/// Start a launcher, detached. `delete_after`: this launcher's exe, deleted once it has closed.
+/// Start a launcher, detached (a Mac bundle's program inside it). `delete_after`: this launcher's exe, deleted once it
+/// has closed.
 pub fn start_launcher(exe: &Path, delete_after: Option<&Path>) -> io::Result<()> {
+    let exe = &crate::selfupdate::program(exe);
     let mut c = Command::new(exe);
     if let Some(old) = delete_after {
         c.arg("--delete-download").arg(std::process::id().to_string()).arg(old);
@@ -339,7 +479,8 @@ pub fn run_finish(args: &[String]) -> i32 {
 }
 
 fn finish(plan: &Plan, log: &mut String) -> io::Result<()> {
-    let exe_dir = plan.exe.parent().map(Path::to_path_buf).unwrap_or_default();
+    // where this launcher's pointer is (on a Mac the default place, never inside Jello.app)
+    let exe_dir = install::pointer_dir(&plan.exe).unwrap_or_default();
     match &plan.finish {
         Finish::Move { to, rename, delete, move_exe } => {
             if *rename {
@@ -370,7 +511,7 @@ fn finish(plan: &Plan, log: &mut String) -> io::Result<()> {
             let new_exe = if plan.exe_inside {
                 to.join(plan.exe.strip_prefix(&plan.root).unwrap_or(Path::new(EXE_NAME)))
             } else if *move_exe {
-                let t = to.join(EXE_NAME);
+                let t = to.join(install::name_in_folder(&plan.exe));
                 retry(|| copy_exe(&plan.exe, &t))?;
                 if plan.delete_exe {
                     let _ = install::remove_file_retry(&plan.exe);
@@ -397,12 +538,21 @@ fn finish(plan: &Plan, log: &mut String) -> io::Result<()> {
             install::remove_dir_retry(&plan.root)?;
             log.push_str(&format!("deleted {}\n", plan.root.display()));
             if !plan.exe_inside {
-                if plan.delete_exe {
+                if plan.delete_exe && plan.exe.is_dir() {
+                    // Jello.app
+                    if let Err(e) = trash_app(&plan.exe) {
+                        log.push_str(&format!("{e}\n"));
+                    }
+                } else if plan.delete_exe {
                     let _ = install::remove_file_retry(&plan.exe);
                     let _ = fs::remove_file(crate::selfupdate::old_path(&plan.exe));
                 }
                 if install::pointer_at(&exe_dir).as_deref() == Some(plan.root.as_path()) {
                     let _ = fs::remove_file(exe_dir.join(MARKER));
+                    // a Mac's pointer had the default place to itself (never a Downloads folder left empty)
+                    if install::default_folder().as_deref() == Some(exe_dir.as_path()) {
+                        let _ = fs::remove_dir(&exe_dir);
+                    }
                 }
             }
             plan.links.remove();
@@ -492,6 +642,34 @@ mod tests {
         let c = InstallChoice { root: t.join("D/Jello"), move_exe: false, start_menu: false, desktop: false };
         assert_eq!(install(&c, &exe, &links).unwrap(), exe);
         assert!(mark(&exe).exists());
+    }
+
+    #[test]
+    fn apps_menu_entry_and_applications() {
+        let e = desktop_entry(Path::new("/home/n/My Games/Jello/Jello.AppImage"));
+        assert!(e.contains("\nExec=\"/home/n/My Games/Jello/Jello.AppImage\"\n"), "{e}");
+        assert!(e.contains("\nStartupWMClass=jello\n") && e.contains("\nIcon=jello\n") && e.starts_with("[Desktop Entry]\n"));
+        let odd = desktop_entry(Path::new("/home/n/100% \"$x`\\/Jello.AppImage"));
+        assert!(odd.contains(r#"Exec="/home/n/100%% \\"\\$x\\`\\\\/Jello.AppImage""#), "{odd}");
+        let dirs = [PathBuf::from("/Applications"), PathBuf::from("/Users/n/Applications")];
+        assert_eq!(applications_dir(&dirs, &|_| true), Some(dirs[0].clone()));
+        assert_eq!(applications_dir(&dirs, &|d| d != Path::new("/Applications")), Some(dirs[1].clone()));
+        assert_eq!(applications_dir(&dirs, &|_| false), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_apps_menu_entry_comes_and_goes() {
+        let t = tempfile::tempdir().unwrap();
+        let t = t.path();
+        let links = ShortcutDirs { start: Some(t.join("share/applications")), desktop: None };
+        links.create(Path::new("/opt/x/Jello.AppImage"), true, false).unwrap();
+        assert_eq!(links.existing(), vec![t.join("share/applications/jello.desktop")]);
+        assert!(t.join("share/icons/hicolor/256x256/apps/jello.png").is_file());
+        links.retarget(Path::new("/home/n/Jello/Jello.AppImage")).unwrap();
+        assert!(fs::read_to_string(t.join("share/applications/jello.desktop")).unwrap().contains("Exec=\"/home/n/Jello/Jello.AppImage\""));
+        links.remove();
+        assert!(links.existing().is_empty() && !t.join("share/icons/hicolor/256x256/apps/jello.png").exists());
     }
 
     #[test]

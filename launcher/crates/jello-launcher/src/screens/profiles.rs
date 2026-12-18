@@ -3,11 +3,12 @@
 //! The profile list itself is the sidebar (click to select, pencil to edit, "+ New profile").
 use crate::launcher::{Launcher, Screen};
 use crate::shell::{self, Wall};
+use crate::version_words as words;
 use jello_core::profile::snap_memory;
-use jello_core::{Client, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_SUGGEST_MAX_MB, MEMORY_SUGGEST_MIN_MB, PALETTE, Profile, Sharing};
+use jello_core::{Client, Graphics, MEMORY_MAX_MB, MEMORY_MIN_MB, MEMORY_SUGGEST_MAX_MB, MEMORY_SUGGEST_MIN_MB, PALETTE, Profile, Sharing, t};
 use jello_ui::style::{self, BoxStyle};
 use jello_ui::widgets;
-use jello_ui::{Align, Color, Ease, Id, Key, Rect, TextStyle, Ui};
+use jello_ui::{Align, Color, Ease, Id, Key, Rect, TextStyle, Ui, Xf, vec2};
 
 const WHITE: Color = Color::WHITE;
 const GAP: f32 = 16.0;
@@ -37,11 +38,16 @@ struct Form {
     java: String,
     width: String,
     height: String,
+    /// `None` follows Jello Settings in the game.
+    graphics: Option<Graphics>,
+    /// Edit: the profile's, and picking another goes through `Launcher::pick_version` (the move sheet asks first when
+    /// the profile has worlds), never through saving this form. New: the version the profile is created on.
+    version: String,
 }
 
 impl Form {
     fn blank(colour: usize) -> Form {
-        Form { name: String::new(), colour: colour % PALETTE.len(), client: Client::Jello, mods: Sharing::Shared, packs: Sharing::Shared, memory: None, java: String::new(), width: String::new(), height: String::new() }
+        Form { name: String::new(), colour: colour % PALETTE.len(), client: Client::Jello, mods: Sharing::Shared, packs: Sharing::Shared, memory: None, java: String::new(), width: String::new(), height: String::new(), graphics: None, version: jello_core::DEFAULT_VERSION.to_string() }
     }
 
     fn from_profile(p: &Profile) -> Form {
@@ -56,6 +62,8 @@ impl Form {
             java: p.java_args.clone().unwrap_or_default(),
             width: w,
             height: h,
+            graphics: p.graphics,
+            version: p.version.clone(),
         }
     }
 
@@ -67,6 +75,7 @@ impl Form {
         p.mods = self.mods;
         p.packs = self.packs;
         p.memory_mb = self.memory;
+        p.graphics = self.graphics;
         p.java_args = Some(self.java.clone());
         p.window_size = match (self.width.parse::<u32>(), self.height.parse::<u32>()) {
             (Ok(w), Ok(h)) => Some([w, h]),
@@ -88,11 +97,13 @@ pub struct ProfilesState {
     dragging: bool,
     confirm_delete: bool,
     error: Option<String>,
+    /// The Minecraft version menu under its pill (board V5).
+    versions_open: bool,
 }
 
 impl ProfilesState {
     pub fn new() -> Self {
-        ProfilesState { mode: Mode::Edit, form: Form::blank(0), loaded: None, advanced: false, dragging: false, confirm_delete: false, error: None }
+        ProfilesState { mode: Mode::Edit, form: Form::blank(0), loaded: None, advanced: false, dragging: false, confirm_delete: false, error: None, versions_open: false }
     }
 
     /// "+ New profile": an empty draft; the colour follows the palette like `ProfileStore::create`.
@@ -112,6 +123,8 @@ enum Act {
     Create,
     Duplicate,
     AskDelete,
+    /// A version from the menu.
+    Version(String),
 }
 
 fn gb(mb: u32) -> String {
@@ -185,6 +198,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             st.loaded = Some(sel.id.clone());
             st.advanced = st.form.has_advanced();
             st.error = None;
+            st.versions_open = false;
+        }
+        // a switch (the move sheet's) changes the version under the form
+        if st.mode == Mode::Edit {
+            st.form.version = sel.version.clone();
         }
     }
 
@@ -201,7 +219,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
     // card geometry: the mock's 640 px card at (380, 96); the form scrolls when the window is short
     let adv_t = ui.tween(Id::new("pf-adv"), if st.advanced { 1.0 } else { 0.0 }, 0.2, Ease::EASE);
-    let content_h = [30.0, 62.0, 22.0, 33.0, 33.0, 33.0, 34.0, 53.0, 18.0].iter().sum::<f32>() + GAP * 8.0 + ADV_EXTRA * adv_t;
+    let content_h = [30.0, 62.0, 22.0, 33.0, 33.0, 33.0, 34.0, 33.0, 53.0, 18.0].iter().sum::<f32>() + GAP * 9.0 + ADV_EXTRA * adv_t;
     let foot_gap = GAP + 6.0;
     let want = 28.0 + content_h + foot_gap + 40.0 + 28.0;
     let avail = (sz.y - 96.0 - 20.0).max(300.0);
@@ -212,6 +230,7 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
     let mut changed = false;
     let mut act = Act::None;
+    let mut version_pill = None;
     let pop = ui.pop(Rect::new(card.x, 96.0, CARD_W, 540.0).center(), 0.0, 0.55);
     ui.with_xf(pop, |ui| {
         ui.rect(card, &style::glass(28.0).shadow(24.0, 70.0, Color::rgba(0, 10, 25, 0.45)));
@@ -257,19 +276,22 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 }
             }
 
+            // the game's mode: Jello, Jello Legit or No Addons (board V11)
+            let clients = Client::ALL.map(Client::label);
             let rows: [(&str, &str, &[&str], usize); 3] = [
-                ("Client", "Jello Legit keeps only what servers like Hypixel allow", &["Jello", "Jello Legit"], f.client as usize),
+                ("Client", words::client_hint(f.client), &clients, Client::ALL.iter().position(|c| *c == f.client).unwrap_or(0)),
                 ("Mods and settings", "Share with Default, or keep them apart", &["Shared", "Own"], f.mods as usize),
                 ("Resource packs", "Which packs folder this profile uses", &["Shared", "Own"], f.packs as usize),
             ];
             for (k, (name, hint, opts, sel)) in rows.iter().enumerate() {
                 let y = take(33.0);
                 ui.text(Rect::new(ix, y, iw - 220.0, 18.0), name, &TextStyle::new(15.0, WHITE));
-                ui.text(Rect::new(ix, y + 20.0, iw - 200.0, 14.0), hint, &TextStyle::new(12.0, Color::white(0.68)).ellipsis());
+                let hint_w = (iw - 200.0).min(iw - seg_width(ui, opts) - 16.0);
+                ui.text(Rect::new(ix, y + 20.0, hint_w, 14.0), hint, &TextStyle::new(12.0, Color::white(0.68)).ellipsis());
                 let mut s = *sel;
                 if widgets::segmented(ui, Id::new("pf-seg").with(k), ix + iw, y + 17.0, opts, &mut s) {
                     match k {
-                        0 => f.client = [Client::Jello, Client::JelloLegit][s],
+                        0 => f.client = Client::ALL[s],
                         1 => f.mods = [Sharing::Shared, Sharing::Own][s],
                         _ => f.packs = [Sharing::Shared, Sharing::Own][s],
                     }
@@ -277,15 +299,36 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
                 }
             }
 
-            // Minecraft version: 26.3 is the only one the launcher can install, so this is not a menu
+            // Minecraft version: the pill opens a small menu like the toolbar's (board V5)
             let y = take(34.0);
             ui.text(Rect::new(ix, y, 300.0, 34.0), "Minecraft version", &TextStyle::new(15.0, WHITE));
-            let vt = "26.3 (latest)";
+            let vt = if jello_core::versions::is_latest(&f.version) { format!("{} (latest)", f.version) } else { f.version.clone() };
+            let vt = vt.as_str();
             let vw = ui.measure(vt, &TextStyle::new(14.0, WHITE)).ceil() + 14.0 + 8.0 + 11.0 + 14.0;
             let pr = Rect::new(ix + iw - vw, y, vw, 34.0);
-            ui.rect(pr, &BoxStyle::solid(Color::white(0.14)).radius(17.0));
+            let id = Id::new("pf-version");
+            let resp = ui.interact(id, pr);
+            let h = ui.hover_t(id, resp.hovered || st.versions_open);
+            ui.rect(pr, &BoxStyle::solid(Color::white(0.14 + 0.08 * h)).radius(17.0));
             ui.text(Rect::new(pr.x + 14.0, pr.y, vw, 34.0), vt, &TextStyle::new(14.0, WHITE));
             ui.icon(&l.icons.chevron_down, Rect::new(pr.right() - 14.0 - 11.0, pr.y, 11.0, 34.0), 11.0, WHITE);
+            if resp.clicked {
+                st.versions_open = !st.versions_open;
+            }
+            version_pill = Some(pr);
+
+            // graphics backend: the game decides unless the profile sets one, which Play passes as
+            // `-Djello.graphics` (board V11)
+            let y = take(33.0);
+            let opts = &words::graphics_choices();
+            ui.text(Rect::new(ix, y, iw - 220.0, 18.0), t!("profiles.graphics.title"), &TextStyle::new(15.0, WHITE));
+            let hint_w = iw - seg_width(ui, opts) - 16.0;
+            ui.text(Rect::new(ix, y + 20.0, hint_w, 14.0), words::graphics_hint(f.graphics), &TextStyle::new(12.0, Color::white(0.68)).ellipsis());
+            let mut s = GRAPHICS_ORDER.iter().position(|g| *g == f.graphics).unwrap_or(0);
+            if widgets::segmented(ui, Id::new("pf-gfx"), ix + iw, y + 17.0, opts, &mut s) {
+                f.graphics = GRAPHICS_ORDER[s];
+                changed = true;
+            }
 
             // memory
             let y = take(53.0);
@@ -315,7 +358,8 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             let thumb = Rect::new(track.x + track.w * frac - 10.0, track.y - 7.0, 20.0, 20.0);
             ui.rect(thumb, &BoxStyle::solid(WHITE).radius(10.0).shadow(2.0, 6.0, Color::black(0.3)));
             let resp = ui.interact(Id::new("pf-mem"), Rect::new(ix - 10.0, y + 16.0, iw + 20.0, 26.0));
-            if resp.hovered && ui.input.pressed {
+            // not through the version menu over it
+            if resp.hovered && ui.input.pressed && !st.versions_open {
                 st.dragging = true;
             }
             if st.dragging {
@@ -408,6 +452,15 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
         ui.text(Rect::new(card.x, card.bottom() + 12.0, card.w, 16.0), &n, &TextStyle::new(12.0, col).align(Align::Center));
     }
 
+    // the version menu, over the card
+    if let Some(pr) = version_pill.filter(|_| l.profiles_ui.versions_open && !modal) {
+        if let Some(v) = version_menu(ui, &l.icons.check, pr, &l.profiles_ui.form.version, &mut l.profiles_ui.versions_open) {
+            act = Act::Version(v);
+        }
+    } else {
+        ui.tween(Id::new("pf-verpop"), 0.0, 0.0, Ease::Linear);
+    }
+
     // Escape closes the delete dialog (before the text fields could swallow it)
     let esc = modal && ui.input.keys.contains(&Key::Escape);
 
@@ -427,7 +480,10 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             let form = l.profiles_ui.form.clone();
             let made = l.profiles.create(&form.name).map(|p| p.id.clone());
             let done = made.and_then(|id| {
-                l.profiles.update(&id, |p| form.apply(p))?;
+                l.profiles.update(&id, |p| {
+                    form.apply(p);
+                    p.version = form.version.clone();
+                })?;
                 l.profiles.select(&id)?;
                 Ok(id)
             });
@@ -448,6 +504,12 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
             }
         }
         Act::AskDelete => l.profiles_ui.confirm_delete = true,
+        // a draft just takes it; a profile moves there now, or after the move sheet asks
+        Act::Version(v) if is_new => l.profiles_ui.form.version = v,
+        Act::Version(v) => {
+            let id = l.profiles.selected().id.clone();
+            l.pick_version(&id, &v);
+        }
     }
 
     if modal {
@@ -460,6 +522,54 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
 
     shell::window_chrome(ui, tb);
     go
+}
+
+/// The Minecraft versions under the editor's version pill `pill`, newest first, with a check on `current`: the rows
+/// and labels of the toolbar's menu at the pill's size. Returns the version picked; a click elsewhere or Escape closes
+/// it.
+fn version_menu(ui: &mut Ui, check: &jello_ui::Icon, pill: Rect, current: &str, open: &mut bool) -> Option<String> {
+    use jello_core::profile::MINECRAFT_VERSIONS;
+    ui.layer();
+    let sz = ui.size();
+    if ui.interact(Id::new("pf-ver.away"), Rect::new(0.0, 32.0, sz.x, sz.y - 32.0)).clicked || ui.input.keys.contains(&Key::Escape) {
+        *open = false;
+    }
+    let w = 160.0f32.max(pill.w);
+    let h = 8.0 + MINECRAFT_VERSIONS.len() as f32 * 48.0 - 4.0 + 8.0;
+    let below = pill.bottom() + 6.0;
+    let y = if below + h > sz.y - 12.0 { pill.y - 6.0 - h } else { below };
+    let r = Rect::new(pill.right() - w, y, w, h);
+    ui.interact(Id::new("pf-ver.panel"), r);
+    let t = ui.tween(Id::new("pf-verpop"), 1.0, 0.4, Ease::SPRING);
+    let xf = Xf { origin: vec2(r.right(), r.y), scale: 0.96 + 0.04 * t, offset: vec2(0.0, -6.0 * (1.0 - t)), alpha: t.clamp(0.0, 1.0) };
+    let mut pick = None;
+    ui.with_xf(xf, |ui| {
+        ui.rect(r, &style::glass(18.0).shadow(16.0, 48.0, Color::rgba(0, 10, 25, 0.45)));
+        for (i, v) in MINECRAFT_VERSIONS.iter().enumerate() {
+            let row = Rect::new(r.x + 8.0, r.y + 8.0 + i as f32 * 48.0, w - 16.0, 44.0);
+            let on = current == *v;
+            let id = Id::new("pf-ver.row").with(i);
+            let resp = ui.interact(id, row);
+            let hv = ui.hover_t(id, resp.hovered && !on);
+            let bg = if on { 0.16 } else { 0.08 * hv };
+            if bg > 0.0 {
+                ui.rect(row, &BoxStyle::solid(Color::white(bg)).radius(12.0));
+            }
+            ui.text(Rect::new(row.x + 12.0, row.y + 5.0, row.w - 44.0, 19.0), v, &TextStyle::new(15.0, WHITE).weight(600));
+            let sub = if i == 0 { t!("version.menu.latest") } else { t!("version.menu.older") };
+            ui.text(Rect::new(row.x + 12.0, row.y + 24.0, row.w - 44.0, 15.0), sub, &TextStyle::new(12.0, Color::white(0.72)));
+            if on {
+                ui.icon(check, Rect::new(row.right() - 32.0, row.y, 22.0, row.h), 14.0, WHITE);
+            }
+            if resp.clicked {
+                *open = false;
+                if !on {
+                    pick = Some(v.to_string());
+                }
+            }
+        }
+    });
+    pick
 }
 
 /// The "Delete this profile?" dialog. Returns true when the profile was deleted.
@@ -496,6 +606,8 @@ fn delete_dialog(l: &mut Launcher, ui: &mut Ui, esc: bool) -> bool {
         match l.profiles.delete(&id) {
             Ok(()) => {
                 l.profiles_ui.confirm_delete = false;
+                // its folder, world backups and all, is in the Trash now: Storage measures again
+                l.storage.usage = None;
                 return true;
             }
             Err(e) => {
@@ -507,4 +619,13 @@ fn delete_dialog(l: &mut Launcher, ui: &mut Ui, esc: bool) -> bool {
         l.profiles_ui.confirm_delete = false;
     }
     false
+}
+
+/// Edit profile's Graphics choices, in `words::graphics_choices` order.
+const GRAPHICS_ORDER: [Option<Graphics>; 3] = [None, Some(Graphics::Vulkan), Some(Graphics::OpenGl)];
+
+/// The width `widgets::segmented` draws `opts` at.
+fn seg_width(ui: &mut Ui, opts: &[&str]) -> f32 {
+    let ts = TextStyle::new(13.0, WHITE).align(Align::Center);
+    opts.iter().map(|o| ui.measure(o, &ts).ceil() + 24.0).sum::<f32>() + 6.0
 }

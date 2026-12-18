@@ -25,10 +25,7 @@ pub const MEMORY_STEP_MB: u32 = 512;
 pub const MEMORY_SUGGEST_MIN_MB: u32 = 4096;
 pub const MEMORY_SUGGEST_MAX_MB: u32 = 8192;
 
-pub const DEFAULT_VERSION: &str = "26.3";
-/// The Minecraft versions Jello can play, newest first: the toolbar's version menu lists these. A new one (26.4) is
-/// added here when Jello supports it.
-pub const MINECRAFT_VERSIONS: &[&str] = &["26.3"];
+pub use crate::versions::{DEFAULT_VERSION, LEGACY_VERSION, MINECRAFT_VERSIONS};
 const NAME_MAX_CHARS: usize = 32;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,13 +34,60 @@ pub enum Client {
     #[default]
     Jello,
     JelloLegit,
+    /// Minecraft's own screens without Jello's modules. A launcher from before beta 5 reads it as Jello.
+    NoAddons,
 }
 
 impl Client {
+    pub const ALL: [Client; 3] = [Client::Jello, Client::JelloLegit, Client::NoAddons];
+
     pub fn label(self) -> &'static str {
         match self {
             Client::Jello => "Jello",
             Client::JelloLegit => "Jello Legit",
+            Client::NoAddons => crate::t!("client.no_addons"),
+        }
+    }
+
+    /// Its name in `profiles.json`, also how a party carries it.
+    pub fn key(self) -> &'static str {
+        match self {
+            Client::Jello => "jello",
+            Client::JelloLegit => "jello_legit",
+            Client::NoAddons => "no_addons",
+        }
+    }
+
+    /// The other way round. A name this launcher doesn't know is Jello.
+    pub fn from_key(key: &str) -> Client {
+        Client::ALL.into_iter().find(|c| c.key() == key).unwrap_or_default()
+    }
+
+    /// The game's name for the mode, as `-Djello.mode` passes it.
+    pub fn mode(self) -> &'static str {
+        match self {
+            Client::Jello => "jello",
+            Client::JelloLegit => "legit",
+            Client::NoAddons => "noaddons",
+        }
+    }
+}
+
+/// The graphics backend a profile starts the game on, when it sets one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Graphics {
+    Vulkan,
+    #[serde(rename = "opengl")]
+    OpenGl,
+}
+
+impl Graphics {
+    /// As `-Djello.graphics` passes it.
+    pub fn arg(self) -> &'static str {
+        match self {
+            Graphics::Vulkan => "vulkan",
+            Graphics::OpenGl => "opengl",
         }
     }
 }
@@ -76,6 +120,8 @@ pub struct Profile {
     pub java_args: Option<String>,
     /// Advanced: window size `[width, height]` for this profile.
     pub window_size: Option<[u32; 2]>,
+    /// `None` uses the choice in Jello Settings, in the game (then Minecraft's default).
+    pub graphics: Option<Graphics>,
     /// Built-in mod on/off overrides by [`BuiltinMod::key`](crate::BuiltinMod); a mod
     /// not listed uses its default.
     pub builtin_mods: BTreeMap<String, bool>,
@@ -94,6 +140,7 @@ impl Default for Profile {
             memory_mb: None,
             java_args: None,
             window_size: None,
+            graphics: None,
             builtin_mods: BTreeMap::new(),
         }
     }
@@ -183,6 +230,10 @@ impl ProfileStore {
         let mut profiles: Vec<Profile> = Vec::new();
         for raw in &file.profiles {
             let mut p: Profile = tolerant(raw);
+            // saved before profiles had a version: they played the only one there was, and stay on it
+            if raw.get("version").and_then(Value::as_str).is_none_or(|v| v.trim().is_empty()) {
+                p.version = LEGACY_VERSION.to_string();
+            }
             p.normalize();
             if !is_safe_id(&p.id) || profiles.iter().any(|q| q.id == p.id) {
                 continue;
@@ -371,6 +422,59 @@ impl ProfileStore {
         }
         let at = self.index_of(id)? + 1;
         self.profiles.insert(at, copy);
+        self.save()?;
+        Ok(&self.profiles[at])
+    }
+
+    /// "Make a 26.4.1 copy": a profile like `id` on Minecraft `version`, named "<name> <version>", with a new id. It
+    /// is not in the list yet: copy its files first ([`crate::version_move::copy_profile`]), then add it with
+    /// [`insert_after`](Self::insert_after). The original is never changed.
+    pub fn version_copy(&self, id: &str, version: &str) -> Result<Profile> {
+        let src = self.get(id).cloned().ok_or_else(|| Error::NotFound(format!("profile {id}")))?;
+        let name = self.versioned_name(&src.name, version)?;
+        Ok(Profile { id: self.fresh_id(&name), name, version: version.to_string(), ..src })
+    }
+
+    /// "<base> <version>", or "<base> <version> 2" and on when a profile has that name, cut to fit.
+    pub fn versioned_name(&self, base: &str, version: &str) -> Result<String> {
+        let keep = NAME_MAX_CHARS.saturating_sub(version.chars().count() + 1).max(1);
+        let base: String = base.trim().chars().take(keep).collect();
+        let base = base.trim();
+        let mut name = clean_name(&format!("{base} {version}"))?;
+        let mut n = 2;
+        while self.profiles.iter().any(|p| p.name == name) {
+            let suffix = format!(" {version} {n}");
+            let base: String = base.chars().take(NAME_MAX_CHARS.saturating_sub(suffix.chars().count()).max(1)).collect();
+            name = clean_name(&format!("{}{suffix}", base.trim()))?;
+            n += 1;
+        }
+        Ok(name)
+    }
+
+    /// "Make a 26.4.1 profile for this party": a new profile on Minecraft `version` with that client, named like a
+    /// version copy of `base` (the party's profile name) and otherwise fresh: no worlds, Jello's own mods. Added at
+    /// the end; the other profiles don't change. Only for a version Jello plays.
+    pub fn create_for_version(&mut self, base: &str, version: &str, client: Client) -> Result<&Profile> {
+        if !MINECRAFT_VERSIONS.contains(&version) {
+            return Err(Error::Invalid(format!("Jello doesn't play Minecraft {version}")));
+        }
+        let name = self.versioned_name(base, version)?;
+        let id = self.create(&name)?.id.clone();
+        self.update(&id, |p| {
+            p.version = version.to_string();
+            p.client = client;
+        })
+    }
+
+    /// Add a profile made by [`version_copy`](Self::version_copy) right after `after` (at the end if that one is gone).
+    pub fn insert_after(&mut self, after: &str, mut p: Profile) -> Result<&Profile> {
+        p.normalize();
+        if !is_safe_id(&p.id) || self.profiles.iter().any(|q| q.id == p.id) {
+            return Err(Error::Invalid(format!("profile id {} is taken", p.id)));
+        }
+        self.ensure_dirs(&p)?;
+        let at = self.index_of(after).map_or(self.profiles.len(), |i| i + 1);
+        self.profiles.insert(at, p);
         self.save()?;
         Ok(&self.profiles[at])
     }

@@ -23,7 +23,12 @@
     "Compass",
     "InfoHUD",
     "Speedometer",
-    "DayCounter"
+    "DayCounter",
+    "FlightHud",
+    "PortalLinker",
+    "BiomeHud",
+    "TextHud",
+    "GraphsHud"
    ]
   },
   "G3": {
@@ -31,7 +36,8 @@
    "modules": [
     "Beacons",
     "Breadcrumbs",
-    "Timeline"
+    "Timeline",
+    "Marker"
    ]
   },
   "G4": {
@@ -48,7 +54,9 @@
    "name": "Zoom and FOV",
    "modules": [
     "Zoom",
-    "CustomFOV"
+    "CustomFOV",
+    "SmoothCamera",
+    "AspectRatio"
    ]
   },
   "G7": {
@@ -82,7 +90,10 @@
     "MaceHud",
     "HitMarkers",
     "DamageDirection",
-    "JumpReset"
+    "JumpReset",
+    "ChargeMeter",
+    "DeathRecap",
+    "TotemPopNotify"
    ]
   },
   "G10": {
@@ -92,7 +103,8 @@
     "ChunkBorders",
     "SpawnProofing",
     "BlockSelection",
-    "HeightLimit"
+    "HeightLimit",
+    "RedstoneLens"
    ]
   },
   "G11": {
@@ -111,7 +123,8 @@
     "ColorSaturation",
     "Crosshair",
     "DespawnFlash",
-    "MobSize"
+    "MobSize",
+    "SkinLayers3D"
    ]
   },
   "G12": {
@@ -125,7 +138,8 @@
     "TimeChanger",
     "MinimalBobbing",
     "Ambience",
-    "EntityToggles"
+    "EntityToggles",
+    "EntityCulling"
    ]
   },
   "G13": {
@@ -151,7 +165,9 @@
     "DurabilityHalo",
     "HeldItemInfo",
     "HorseStats",
-    "PickupTracker"
+    "PickupTracker",
+    "TradeFinder",
+    "PortalGui"
    ]
   },
   "G14": {
@@ -187,8 +203,6 @@
     "MusicParticles",
     "ServerInfoHUD",
     "TabGUI",
-    "ScoreboardRestyle",
-    "TitlesRestyle",
     "HitSounds",
     "Cape",
     "Streaming",
@@ -196,7 +210,6 @@
     "DVDSimulator",
     "Blur",
     "BetterTab",
-    "BossBarStack",
     "DiscordPresence",
     "Fps",
     "Ping",
@@ -221,7 +234,14 @@
     "F3Customizer",
     "SystemResources",
     "CompactHearts",
-    "LowHealth"
+    "LowHealth",
+    "Captions",
+    "PlayerMenu",
+    "ChatTabs",
+    "CoordGuard",
+    "ServerProfiles",
+    "GuiScale",
+    "KeybindsHud"
    ]
   },
   "G18": {
@@ -242,6 +262,12 @@
     "OreOutlines",
     "LootBeams",
     "UhcOverlay"
+   ]
+  },
+  "G23": {
+   "name": "Inventory input helpers",
+   "modules": [
+    "QuickMove"
    ]
   }
  },
@@ -344,6 +370,10 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G23": {
+     "v": "banned",
+     "why": "Moves items for you with fewer clicks; its list of allowed mods doesn't name it"
     }
    },
    "modules": {
@@ -447,6 +477,14 @@
      "v": "banned",
      "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
     },
+    "GraphsHud": {
+     "v": "banned",
+     "why": "Its speed graph shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TextHud": {
+     "v": "banned",
+     "why": "Its {speed} field shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
     "ReachDisplay": {
      "v": "banned",
      "why": "Player distance and range is named as not allowed"
@@ -486,6 +524,18 @@
     "TeamView": {
      "v": "banned",
      "why": "Teammates through walls fits no allowed category"
+    },
+    "FlightHud": {
+     "v": "banned",
+     "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "DeathRecap": {
+     "v": "banned",
+     "why": "Shows exact damage and who hit you, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [
@@ -585,12 +635,24 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G23": {
+     "v": "banned",
+     "why": "Moves items for you with fewer clicks; its list of allowed mods doesn't name it"
     }
    },
    "modules": {
     "Speedometer": {
      "v": "banned",
      "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "GraphsHud": {
+     "v": "banned",
+     "why": "Its speed graph shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TextHud": {
+     "v": "banned",
+     "why": "Its {speed} field shows your speed, which the game does not; its list of allowed mods doesn't name it"
     },
     "ToggleSprint": {
      "v": "banned",
@@ -767,6 +829,18 @@
     "MobSize": {
      "v": "banned",
      "why": "Altering models beyond vanilla is not allowed"
+    },
+    "FlightHud": {
+     "v": "banned",
+     "why": "Shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "DeathRecap": {
+     "v": "banned",
+     "why": "Shows exact damage and who hit you, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [
@@ -1382,6 +1456,10 @@
      "why": "Anarchy: no rules on clients or mods"
     },
     "G20": {
+     "v": "allowed",
+     "why": "Anarchy: no rules on clients or mods"
+    },
+    "G23": {
      "v": "allowed",
      "why": "Anarchy: no rules on clients or mods"
     }
@@ -2208,6 +2286,10 @@
     "G20": {
      "v": "banned",
      "why": "Points out ores or loot, and its list of allowed mods doesn't name it"
+    },
+    "G23": {
+     "v": "unclear",
+     "why": "Inventory tweaks are not named; it only speeds up clicks you make"
     }
    },
    "modules": {
@@ -2294,6 +2376,10 @@
     "TeamView": {
      "v": "banned",
      "why": "Through-wall markers are banned"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [

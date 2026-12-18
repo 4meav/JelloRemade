@@ -25,7 +25,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * BossBarStack (lane VISX). While the module is on, the boss bars are drawn here instead of by vanilla: the same
+ * BossBar's Stacked style (lane VISX's BossBarStack, which BossBar took in for beta 5). While it is on, the boss bars
+ * are drawn here instead of by vanilla: the same
  * layout (182 px bars from y 12, 19 px apart, names above, stop at a third of the screen) but bars with the same
  * name, colour and style merged into one with a grey "×N", scaled about the top centre, or hidden. The bar of a group
  * is its first event's (the oldest). NoRender cancels {@code Gui.extractBossOverlay} before this is reached.

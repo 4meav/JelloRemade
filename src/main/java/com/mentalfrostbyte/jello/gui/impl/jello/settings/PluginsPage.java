@@ -1,9 +1,11 @@
 package com.mentalfrostbyte.jello.gui.impl.jello.settings;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.features.BuiltInFeature;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxIcons;
 import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.settings.Setting;
 import com.mentalfrostbyte.jello.module.settings.impl.ColorSetting;
@@ -32,9 +34,12 @@ import org.jspecify.annotations.Nullable;
 import org.newdawn.slick.TrueTypeFont;
 
 /**
- * Jello Settings' Plugins page (lane j6-plugins), as the approved boards draw it. Shown only when a plugin was found.
+ * Jello Settings' Plugins page (lane j6-plugins), as the approved boards draw it; always shown since beta 5.
  * <ul>
- *   <li>The list: each plugin's icon, name, version, author, what it adds, its state and the screen's own switch.
+ *   <li>Made by Jello (lane b5-settings, boards S01 and S04): Jello Studio, Jello Orbit and Spotify, parts of Jello the
+ *   player can turn off ({@link BuiltInFeature}). On by default, the same in Jello and Jello Legit; turning one off takes
+ *   away what it adds at once. In safe mode they are "Off for this start", locked, and keep the choice.</li>
+ *   <li>By other people: each plugin's icon, name, version, author, what it adds, its state and the screen's own switch.
  *   States: running ("Details"), off, failed (red, with the error under "Show details": Copy error, Open log, Report to
  *   the author, Try again), can't run on this Jello (orange, switch locked), and waiting for a restart (orange bar at the
  *   bottom, as on Performance).</li>
@@ -72,12 +77,8 @@ final class PluginsPage implements SettingsPage {
     static final int DOT_RED = 0xFFE5534B;
     static final int DOT_ORANGE = 0xFFF5A524;
 
-    private static final String LIST_DESC = "Add-ons made by other people. Turn each one on or off here.";
-    private static final String LEGIT_DESC = "Add-ons made by other people. Only Legit-safe ones can run here.";
-    private static final String NOTE = "A plugin is a Fabric mod with a Jello part. Turning one off removes what it adds to Jello; "
-            + "to uninstall it, delete its file from the plugins folder.";
-    private static final String LEGIT_NOTE = "Legit-safe is the author’s promise, and Jello cannot check it. Allow only plugins "
-            + "you trust to follow server rules.";
+    /** A dimmed tile's colours lean this way (safe mode). */
+    private static final int TILE_GREY = 0xFF9AA0A8;
 
     private static final int[] LIGHT_SIZES = {12, 14, 18, 20, 24, 25, 28, 36, 40, 50};
     private static final TrueTypeFont[] LIGHT = {ResourceRegistry.JelloLightFont12, ResourceRegistry.JelloLightFont14,
@@ -328,7 +329,7 @@ final class PluginsPage implements SettingsPage {
             return adds;
         }
         String description = plugin.info().description();
-        return description == null || description.isBlank() ? "What it adds shows once it has run" : description;
+        return description == null || description.isBlank() ? JelloText.t("plugins.adds.later", "What it adds shows once it has run") : description;
     }
 
     private static boolean failedStarting(LoadedPlugin plugin) {
@@ -343,7 +344,8 @@ final class PluginsPage implements SettingsPage {
         LoadedPlugin.State state = plugin.state();
         if (state == LoadedPlugin.State.INCOMPATIBLE) {
             String why = plugin.incompatibility();
-            look.status = why != null && why.startsWith("Needs") ? "Needs a newer Jello" : "Can't run here";
+            look.status = why != null && why.startsWith("Needs") ? JelloText.t("plugins.status.newerJello", "Needs a newer Jello")
+                    : JelloText.t("plugins.status.cantRun", "Can't run here");
             look.statusColor = WAIT_INK;
             look.statusIcon = UxIcons.CLOCK;
             look.adds = why == null ? "" : why;
@@ -353,17 +355,19 @@ final class PluginsPage implements SettingsPage {
             return look;
         }
         if (state == LoadedPlugin.State.SAFE_MODE) {
-            look.status = "Not started";
+            look.status = notStarted();
             look.locked = true;
             look.dim = true;
             return look;
         }
         if (state == LoadedPlugin.State.FAILED) {
             boolean starting = failedStarting(plugin);
-            look.status = starting ? "Failed to load" : "Turned off: error";
+            look.status = starting ? JelloText.t("plugins.status.failed", "Failed to load")
+                    : JelloText.t("plugins.status.error", "Turned off: error");
             look.statusColor = RED;
             look.statusIcon = UxIcons.ALERT;
-            look.adds = starting ? "Did not start: an error in its start-up code." : "Stopped after an error.";
+            look.adds = starting ? JelloText.t("plugins.adds.failed", "Did not start: an error in its start-up code.")
+                    : JelloText.t("plugins.adds.error", "Stopped after an error.");
             look.addsColor = RED;
             look.on = false;
             look.locked = true;
@@ -372,9 +376,9 @@ final class PluginsPage implements SettingsPage {
         }
         if (legit()) {
             if (!plugin.info().legitSafe()) {
-                look.status = "Off in Legit";
+                look.status = JelloText.t("plugins.status.offInLegit", "Off in Legit");
                 look.statusIcon = UxIcons.LOCK;
-                look.adds = "Not marked Legit-safe · runs in Jello";
+                look.adds = JelloText.t("plugins.adds.notLegitSafe", "Not marked Legit-safe · runs in Jello");
                 look.on = false;
                 look.locked = true;
                 look.dim = true;
@@ -382,33 +386,35 @@ final class PluginsPage implements SettingsPage {
             }
             boolean allowed = plugin.isAllowedInLegit() && plugin.isWanted();
             look.on = allowed;
-            look.adds = (plugin.addsSummary().isEmpty() ? "Says" : plugin.addsSummary() + " · says") + " it is Legit-safe";
+            look.adds = plugin.addsSummary().isEmpty() ? JelloText.t("plugins.adds.legitSafe", "Says it is Legit-safe")
+                    : JelloText.t("plugins.adds.legitSafeWith", "{0} · says it is Legit-safe", plugin.addsSummary());
             if (state == LoadedPlugin.State.RESTART_PENDING) {
                 restartStatus(look, plugin);
             } else if (plugin.isRunning()) {
-                look.status = "Allowed in Legit";
+                look.status = JelloText.t("plugins.status.allowed", "Allowed in Legit");
                 look.statusColor = GREEN;
             } else {
-                look.status = "Not allowed";
+                look.status = JelloText.t("plugins.status.notAllowed", "Not allowed");
             }
             return look;
         }
         switch (state) {
             case RUNNING -> {
-                look.status = "Details";
+                look.status = JelloText.t("plugins.status.details", "Details");
                 look.statusColor = ACCENT;
                 look.statusIcon = UxIcons.CHEVRON_RIGHT;
                 look.iconAfter = true;
             }
             case RESTART_PENDING -> restartStatus(look, plugin);
-            case NOT_IN_MODE -> look.status = "Not in this mode";
-            default -> look.status = "Off";
+            case NOT_IN_MODE -> look.status = JelloText.t("plugins.status.notInMode", "Not in this mode");
+            default -> look.status = JelloText.t("plugins.off", "Off");
         }
         return look;
     }
 
     private static void restartStatus(Look look, LoadedPlugin plugin) {
-        look.status = plugin.isWanted() ? "Restart to turn on" : "Restart to turn off";
+        look.status = plugin.isWanted() ? JelloText.t("plugins.status.restartOn", "Restart to turn on")
+                : JelloText.t("plugins.status.restartOff", "Restart to turn off");
         look.statusColor = WAIT_INK;
         look.statusIcon = UxIcons.RESTART;
     }
@@ -431,33 +437,43 @@ final class PluginsPage implements SettingsPage {
     // The list
     // =====================================================================================================
 
-    /** Where the list's rows start, from the card's top: under the banner (safe mode, Legit) or the section header. */
+    /** Where the Made by Jello rows start, from the card's top: under the safe-mode banner or the section header. */
     private int listRowsTop() {
         if (PluginManager.isSafeMode()) {
-            return this.bannerTop + this.bannerHeight(this.safeBody()) + this.m(12, 18);
-        }
-        if (legit()) {
-            return this.bannerTop + this.bannerHeight(legitBody()) + this.m(12, 18) + this.sectionGap;
+            return this.bannerTop + this.bannerHeight(this.safeBody()) + this.m(12, 18) + this.sectionGap;
         }
         return this.rowsTop;
     }
 
+    /** The space between the Made by Jello rows and what follows them. */
+    private int sectionStep() {
+        return this.m(14, 20);
+    }
+
     private int listHeight() {
-        int y = this.listRowsTop();
-        if (legit() && !PluginManager.isSafeMode()) {
-            List<LoadedPlugin> safe = legitSafe(true);
-            List<LoadedPlugin> others = legitSafe(false);
-            y += this.rowsHeight(safe);
-            if (!others.isEmpty()) {
-                y += this.m(10, 14) + this.sectionGap + this.rowsHeight(others);
+        boolean safeMode = PluginManager.isSafeMode();
+        List<LoadedPlugin> plugins = PluginManager.plugins();
+        int y = this.listRowsTop() + BuiltIn.values().length * this.rowH;
+        if (!plugins.isEmpty()) {
+            y += this.sectionStep();
+            if (legit() && !safeMode) {
+                y += this.bannerHeight(legitBody()) + this.m(12, 18) + this.sectionGap + this.rowsHeight(legitSafe(true));
+                List<LoadedPlugin> others = legitSafe(false);
+                if (!others.isEmpty()) {
+                    y += this.m(10, 14) + this.sectionGap + this.rowsHeight(others);
+                }
+            } else {
+                y += this.sectionGap + this.rowsHeight(plugins);
             }
-            return y + this.m(8, 10) + this.wrapHeight(this.noteFont, LEGIT_NOTE, this.width, 1.1F);
         }
-        y += this.rowsHeight(PluginManager.plugins());
-        if (PluginManager.isSafeMode()) {
+        if (safeMode) {
             return y;
         }
-        return y + this.noteGap + this.wrapHeight(this.noteFont, NOTE, this.width, 1.1F);
+        y += this.noteGap + this.wrapHeight(this.noteFont, builtInNote(), this.width, 1.1F);
+        if (legit() && !plugins.isEmpty()) {
+            y += this.m(8, 10) + this.wrapHeight(this.noteFont, legitNote(), this.width, 1.1F);
+        }
+        return y;
     }
 
     private int rowsHeight(List<LoadedPlugin> plugins) {
@@ -473,63 +489,210 @@ final class PluginsPage implements SettingsPage {
     }
 
     private String safeTitle() {
-        return "Safe mode: plugins were not started";
+        return JelloText.t("plugins.safeMode.title", "Safe mode: Jello's parts and plugins were not started");
     }
 
     private String safeBody() {
         return PluginManager.safeModeByFlag()
-                ? "Jello was started in safe mode. Your on and off choices are kept for the next normal start."
-                : "You held Shift at launch. Your on and off choices are kept for the next normal start.";
+                ? JelloText.t("plugins.safeMode.byFlag", "Jello was started in safe mode. Your on and off choices are kept for the next normal start.")
+                : JelloText.t("plugins.safeMode.byShift", "You held Shift at launch. Your on and off choices are kept for the next normal start.");
     }
 
     private static String legitBody() {
-        return "Legit runs only modules servers allow. A plugin can say it is Legit-safe; you still choose whether it runs here.";
+        return JelloText.t("plugins.legit.body",
+                "Legit runs only modules servers allow. A plugin can say it is Legit-safe; you still choose whether it runs here.");
+    }
+
+    private static String legitNote() {
+        return JelloText.t("plugins.legit.note",
+                "Legit-safe is the author’s promise, and Jello cannot check it. Allow only plugins you trust to follow server rules.");
+    }
+
+    private static String builtInNote() {
+        return JelloText.t("plugins.builtIn.note", "Made by Jello parts are inside Jello and on until you turn them off. Turning one off "
+                + "takes away what it adds at once; your replays, friends and Spotify sign-in stay.");
     }
 
     private void drawList(int x, int top, float alpha, int mouseX, int mouseY, boolean hover) {
-        boolean legit = legit() && !PluginManager.isSafeMode();
-        GuiUx.text(this.headingFont, x, top + this.headingY, "Plugins", UxRender.alpha(INK, alpha));
-        GuiUx.text(this.descFont, x, top + this.descY, fit(this.descFont, legit ? LEGIT_DESC : LIST_DESC, this.width), UxRender.alpha(SUB, alpha));
+        boolean safeMode = PluginManager.isSafeMode();
+        boolean legit = legit() && !safeMode;
+        GuiUx.text(this.headingFont, x, top + this.headingY, JelloText.t("settings.plugins", "Plugins"), UxRender.alpha(INK, alpha));
+        GuiUx.text(this.descFont, x, top + this.descY, fit(this.descFont,
+                JelloText.t("plugins.description", "Parts of Jello you can turn off, and add-ons made by other people."), this.width),
+                UxRender.alpha(SUB, alpha));
         this.drawFolderLink(x + this.width, top + this.folderY, alpha, mouseX, mouseY, hover);
-
-        int y = top + this.listRowsTop();
-        if (PluginManager.isSafeMode()) {
-            this.drawBanner(x, top + this.bannerTop, UxIcons.SHIELD, this.safeTitle(), this.safeBody(), INFO_INK, INFO_FILL, "Restart normally",
-                    this.askRestart, alpha, mouseX, mouseY, hover);
-            List<LoadedPlugin> plugins = PluginManager.plugins();
-            for (int i = 0; i < plugins.size(); i++) {
-                y = this.drawRow(plugins.get(i), x, y, i == plugins.size() - 1, alpha, mouseX, mouseY, hover);
-            }
-            return;
+        if (safeMode) {
+            this.drawBanner(x, top + this.bannerTop, UxIcons.SHIELD, this.safeTitle(), this.safeBody(), INFO_INK, INFO_FILL,
+                    JelloText.t("plugins.safeMode.restart", "Restart normally"), this.askRestart, alpha, mouseX, mouseY, hover);
         }
-        if (legit) {
-            this.drawBanner(x, top + this.bannerTop, UxIcons.LOCK, "Jello Legit: plugins are off unless you allow them", legitBody(), INFO_INK,
-                    INFO_FILL, null, null, alpha, mouseX, mouseY, hover);
-            List<LoadedPlugin> safe = legitSafe(true);
-            List<LoadedPlugin> others = legitSafe(false);
-            this.header(x, y - this.sectionGap, "Legit-safe · you choose", alpha);
-            for (int i = 0; i < safe.size(); i++) {
-                y = this.drawRow(safe.get(i), x, y, i == safe.size() - 1, alpha, mouseX, mouseY, hover);
-            }
-            if (safe.isEmpty()) {
-                GuiUx.text(this.smallFont, x, y + this.m(4, 6), "None of your plugins says it is Legit-safe.", UxRender.alpha(SUB, alpha));
-            }
-            if (!others.isEmpty()) {
-                y += this.m(10, 14) + this.sectionGap;
-                this.header(x, y - this.sectionGap, "Jello only", alpha);
-                for (int i = 0; i < others.size(); i++) {
-                    y = this.drawRow(others.get(i), x, y, i == others.size() - 1, alpha, mouseX, mouseY, hover);
+
+        // Made by Jello: Studio, Orbit, Spotify.
+        int y = top + this.listRowsTop();
+        BuiltIn[] builtIns = BuiltIn.values();
+        this.header(x, y - this.sectionGap, JelloText.t("plugins.madeByJello", "Made by Jello · {0}", builtIns.length), alpha);
+        for (int i = 0; i < builtIns.length; i++) {
+            y = this.drawBuiltIn(builtIns[i], x, y, i == builtIns.length - 1, alpha, mouseX, mouseY, hover);
+        }
+
+        // By other people.
+        List<LoadedPlugin> plugins = PluginManager.plugins();
+        if (!plugins.isEmpty()) {
+            y += this.sectionStep();
+            if (legit) {
+                this.drawBanner(x, y, UxIcons.LOCK, JelloText.t("plugins.legit.title", "Jello Legit: plugins are off unless you allow them"),
+                        legitBody(), INFO_INK, INFO_FILL, null, null, alpha, mouseX, mouseY, hover);
+                y += this.bannerHeight(legitBody()) + this.m(12, 18) + this.sectionGap;
+                List<LoadedPlugin> safe = legitSafe(true);
+                List<LoadedPlugin> others = legitSafe(false);
+                this.header(x, y - this.sectionGap, JelloText.t("plugins.legit.safe", "Legit-safe · you choose"), alpha);
+                for (int i = 0; i < safe.size(); i++) {
+                    y = this.drawRow(safe.get(i), x, y, i == safe.size() - 1, alpha, mouseX, mouseY, hover);
+                }
+                if (safe.isEmpty()) {
+                    GuiUx.text(this.smallFont, x, y + this.m(4, 6), JelloText.t("plugins.legit.none", "None of your plugins says it is Legit-safe."),
+                            UxRender.alpha(SUB, alpha));
+                }
+                if (!others.isEmpty()) {
+                    y += this.m(10, 14) + this.sectionGap;
+                    this.header(x, y - this.sectionGap, JelloText.t("plugins.legit.others", "Jello only"), alpha);
+                    for (int i = 0; i < others.size(); i++) {
+                        y = this.drawRow(others.get(i), x, y, i == others.size() - 1, alpha, mouseX, mouseY, hover);
+                    }
+                }
+            } else {
+                y += this.sectionGap;
+                this.header(x, y - this.sectionGap, JelloText.t("plugins.byOthers", "By other people · {0}", plugins.size()), alpha);
+                for (int i = 0; i < plugins.size(); i++) {
+                    y = this.drawRow(plugins.get(i), x, y, i == plugins.size() - 1, alpha, mouseX, mouseY, hover);
                 }
             }
-            this.wrap(this.noteFont, x, y + this.m(8, 10), LEGIT_NOTE, this.width, 1.1F, SUB, alpha);
+        }
+        if (safeMode) {
             return;
         }
-        List<LoadedPlugin> plugins = PluginManager.plugins();
-        this.header(x, top + this.sectionY, "Installed · " + plugins.size(), alpha);
-        for (int i = 0; i < plugins.size(); i++) {
-            y = this.drawRow(plugins.get(i), x, y, i == plugins.size() - 1, alpha, mouseX, mouseY, hover);
+        this.wrap(this.noteFont, x, y + this.noteGap, builtInNote(), this.width, 1.1F, SUB, alpha);
+        if (legit && !plugins.isEmpty()) {
+            y += this.noteGap + this.wrapHeight(this.noteFont, builtInNote(), this.width, 1.1F);
+            this.wrap(this.noteFont, x, y + this.m(8, 10), legitNote(), this.width, 1.1F, SUB, alpha);
         }
-        this.wrap(this.noteFont, x, y + this.noteGap, NOTE, this.width, 1.1F, SUB, alpha);
+    }
+
+    // ---- Made by Jello ----
+
+    /** A part of Jello the player can turn off: its switch, its tile's colours (light, dark) and what it adds. */
+    private enum BuiltIn {
+        STUDIO(BuiltInFeature.STUDIO, 0xFFF5B14A, 0xFFE0703A),
+        ORBIT(BuiltInFeature.ORBIT, 0xFF6A7CF5, 0xFF3F4FD0),
+        SPOTIFY(BuiltInFeature.SPOTIFY, 0xFF3CCF7E, 0xFF169A5A);
+
+        final BuiltInFeature feature;
+        final int light;
+        final int dark;
+
+        BuiltIn(BuiltInFeature feature, int light, int dark) {
+            this.feature = feature;
+            this.light = light;
+            this.dark = dark;
+        }
+
+        String adds() {
+            return switch (this) {
+                case STUDIO -> JelloText.t("plugins.builtIn.studio.adds",
+                        "Instant replay, library, editor, export · buffer pill · pause menu button · Spotlight entries");
+                case ORBIT -> JelloText.t("plugins.builtIn.orbit.adds",
+                        "Friends, party, messages · party list · menu button · J key · Spotlight entries");
+                case SPOTIFY -> JelloText.t("plugins.builtIn.spotify.adds", "Spotify in the music player · now playing, controls, your playlists");
+            };
+        }
+    }
+
+    private static String notStarted() {
+        return JelloText.t("plugins.status.notStarted", "Not started");
+    }
+
+    private static Look builtInLook(BuiltIn builtIn) {
+        Look look = new Look();
+        look.on = builtIn.feature.isWanted();
+        look.adds = builtIn.adds();
+        if (PluginManager.isSafeMode()) {
+            // Off for this session; the switch keeps the choice for the next normal start.
+            look.status = JelloText.t("plugins.builtIn.safeMode", "Off for this start");
+            look.locked = true;
+            look.dim = true;
+        } else if (!look.on) {
+            look.status = JelloText.t("plugins.off", "Off");
+        }
+        return look;
+    }
+
+    /** A Made by Jello row at {@code y}; a click anywhere on it flips its switch. Returns the next row's top. */
+    private int drawBuiltIn(BuiltIn builtIn, int x, int y, boolean last, float alpha, int mouseX, int mouseY, boolean hover) {
+        Look look = builtInLook(builtIn);
+        int right = x + this.width;
+        boolean overRow = hover && !look.locked && mouseX >= x && mouseX < right && mouseY >= y && mouseY < y + this.rowH;
+        if (overRow) {
+            UxRender.round(x - this.m(6, 10), y + 2, this.width + 2 * this.m(6, 10), this.rowH - 4, this.m(6, 8), UxRender.alpha(0x07000000, alpha));
+        }
+        this.drawTile(builtIn, x, y + this.iconY, this.iconSize, look.dim, alpha);
+        int tx = x + this.textX;
+        int checkX = right - this.check;
+        int textRight = this.drawStatus(look, checkX - this.gap, y + this.statusY, alpha) - this.gap;
+        GuiUx.text(this.nameFont, tx, y + this.nameY, fit(this.nameFont, builtIn.feature.title(), textRight - tx),
+                UxRender.alpha(look.dim ? DIM_NAME : INK, alpha));
+        GuiUx.text(this.smallFont, tx, y + this.addsY, fit(this.smallFont, look.adds, textRight - tx), UxRender.alpha(SUB, alpha));
+        this.drawCheck(checkX, y + this.checkY, look.on, look.locked, alpha, overRow);
+        if (!look.locked) {
+            this.hits.add(new Hit(x, y, right + this.m(6, 10), y + this.rowH, () -> {
+                UxRender.sound("clicksound");
+                builtIn.feature.setEnabled(!builtIn.feature.isWanted());
+            }));
+        }
+        if (!last) {
+            UxRender.hairline(x, y + this.rowH - 1, this.width, UxRender.alpha(HAIRLINE, alpha));
+        }
+        return y + this.rowH;
+    }
+
+    /** The part's tile, as on the boards: a rounded square in its two colours with a white glyph; greyed when dim. */
+    private void drawTile(BuiltIn builtIn, int x, int y, int size, boolean dim, float alpha) {
+        int light = dim ? UxRender.mix(builtIn.light, TILE_GREY, 0.6F) : builtIn.light;
+        int dark = dim ? UxRender.mix(builtIn.dark, TILE_GREY, 0.6F) : builtIn.dark;
+        float a = alpha * (dim ? 0.45F : 1.0F);
+        int middle = UxRender.mix(light, dark, 0.5F);
+        GuiUx.gradient(x, y, size, size, size * 0.22F, UxRender.alpha(light, a), UxRender.alpha(middle, a), UxRender.alpha(dark, a),
+                UxRender.alpha(middle, a));
+        // The glyph on a 24-unit grid, 60% of the tile.
+        float g = size * 0.6F;
+        float gx = x + (size - g) / 2.0F;
+        float gy = y + (size - g) / 2.0F;
+        float u = g / 24.0F;
+        float stroke = 1.8F * u;
+        int white = UxRender.alpha(0xFFFFFFFF, a);
+        switch (builtIn) {
+            case STUDIO -> {
+                // A video camera: the body, then the lens.
+                UxRender.roundStroke(gx + 3.0F * u, gy + 7.0F * u, 12.5F * u, 10.0F * u, 2.0F * u, stroke, white);
+                GuiUx.polyline(new float[] {gx + 15.5F * u, gy + 10.5F * u, gx + 20.5F * u, gy + 7.5F * u, gx + 20.5F * u, gy + 16.5F * u,
+                        gx + 15.5F * u, gy + 13.5F * u, gx + 15.5F * u, gy + 10.5F * u}, stroke, white);
+            }
+            case ORBIT -> {
+                // A planet, its tilted ring and a moon.
+                UxRender.roundStroke(gx + 7.4F * u, gy + 7.4F * u, 9.2F * u, 9.2F * u, 4.6F * u, stroke, white);
+                int steps = 48;
+                float[] ring = new float[2 * (steps + 1)];
+                double turn = Math.toRadians(-24.0);
+                for (int i = 0; i <= steps; i++) {
+                    double t = i * 2.0 * Math.PI / steps;
+                    double px = 10.0 * Math.cos(t);
+                    double py = 3.4 * Math.sin(t);
+                    ring[2 * i] = gx + (float) (12.0 + px * Math.cos(turn) - py * Math.sin(turn)) * u;
+                    ring[2 * i + 1] = gy + (float) (12.0 + px * Math.sin(turn) + py * Math.cos(turn)) * u;
+                }
+                GuiUx.polyline(ring, stroke, white);
+                UxRender.circle(gx + 19.2F * u, gy + 4.8F * u, 1.7F * u, white);
+            }
+            case SPOTIFY -> UxIcons.MUSIC.draw(x + size / 2.0F, y + size / 2.0F, g, white);
+        }
     }
 
     private void header(int x, int y, String label, float alpha) {
@@ -565,7 +728,7 @@ final class PluginsPage implements SettingsPage {
 
         // What it adds (or why it does not run), and the failed row's link.
         String adds = look.adds;
-        String link = look.details ? (this.expanded == plugin ? "Hide details" : "Show details") : null;
+        String link = look.details ? (this.expanded == plugin ? JelloText.t("plugins.hideDetails", "Hide details") : JelloText.t("plugins.showDetails", "Show details")) : null;
         int linkW = link == null ? 0 : GuiUx.width(this.smallFont, link) + this.m(6, 10);
         String shown = fit(this.smallFont, adds, textRight - tx - linkW);
         GuiUx.text(this.smallFont, tx, y + this.addsY, shown, UxRender.alpha(look.addsColor, alpha));
@@ -645,8 +808,10 @@ final class PluginsPage implements SettingsPage {
 
     private static String said(LoadedPlugin plugin) {
         String phase = plugin.errorPhase();
-        return plugin.info().name() + " stopped with an error" + (phase == null ? "" : " while " + phase)
-                + ", so Jello turned it off and kept going.";
+        return phase == null
+                ? JelloText.t("plugins.error.said", "{0} stopped with an error, so Jello turned it off and kept going.", plugin.info().name())
+                : JelloText.t("plugins.error.saidWhile", "{0} stopped with an error while {1}, so Jello turned it off and kept going.",
+                        plugin.info().name(), phase);
     }
 
     private int detailsHeight(LoadedPlugin plugin) {
@@ -674,16 +839,16 @@ final class PluginsPage implements SettingsPage {
         ty += codeH + this.m(8, 10);
         int lx = ix;
         int linkGap = this.m(16, 26);
-        lx = this.link(this.smallFont, lx, ty, "Copy error", alpha, mouseX, mouseY, hover, () -> {
+        lx = this.link(this.smallFont, lx, ty, JelloText.t("plugins.copyError", "Copy error"), alpha, mouseX, mouseY, hover, () -> {
             Minecraft.getInstance().keyboardHandler.setClipboard(stackTrace(plugin.error()));
-            this.flash("Copied");
+            this.flash(JelloText.t("plugins.copied", "Copied"));
         }) + linkGap;
-        lx = this.link(this.smallFont, lx, ty, "Open log", alpha, mouseX, mouseY, hover, () -> openPath(PluginManager.logFile())) + linkGap;
+        lx = this.link(this.smallFont, lx, ty, JelloText.t("plugins.openLog", "Open log"), alpha, mouseX, mouseY, hover, () -> openPath(PluginManager.logFile())) + linkGap;
         String report = reportLink(plugin.info());
         if (report != null) {
-            lx = this.link(this.smallFont, lx, ty, "Report to the author", alpha, mouseX, mouseY, hover, () -> openUri(report)) + linkGap;
+            lx = this.link(this.smallFont, lx, ty, JelloText.t("plugins.report", "Report to the author"), alpha, mouseX, mouseY, hover, () -> openUri(report)) + linkGap;
         }
-        lx = this.link(this.smallFont, lx, ty, "Try again", alpha, mouseX, mouseY, hover, () -> {
+        lx = this.link(this.smallFont, lx, ty, JelloText.t("plugins.tryAgain", "Try again"), alpha, mouseX, mouseY, hover, () -> {
             if (PluginManager.retry(plugin)) {
                 this.expanded = null;
             } else {
@@ -737,8 +902,8 @@ final class PluginsPage implements SettingsPage {
     }
 
     private String warningBody(LoadedPlugin plugin) {
-        return plugin.info().name() + " is code, like any mod. It can read and change anything in your game, your accounts and the "
-                + "files on this computer. Keep only plugins from people you trust.";
+        return JelloText.t("plugins.warning.body", "{0} is code, like any mod. It can read and change anything in your game, your accounts "
+                + "and the files on this computer. Keep only plugins from people you trust.", plugin.info().name());
     }
 
     private int columnsTop(LoadedPlugin plugin) {
@@ -763,9 +928,9 @@ final class PluginsPage implements SettingsPage {
     private String moduleNote(LoadedPlugin plugin) {
         List<String> names = plugin.moduleNames();
         if (names.isEmpty()) {
-            return plugin.moduleCount() == 0 ? "" : "Settings of its modules stay in the Click GUI.";
+            return plugin.moduleCount() == 0 ? "" : JelloText.t("plugins.settings.inClickGui", "Settings of its modules stay in the Click GUI.");
         }
-        return "Settings of its modules (" + String.join(", ", names) + ") stay in the Click GUI.";
+        return JelloText.t("plugins.settings.inClickGuiNamed", "Settings of its modules ({0}) stay in the Click GUI.", String.join(", ", names));
     }
 
     /** What it adds: icon, name and kind. */
@@ -777,21 +942,21 @@ final class PluginsPage implements SettingsPage {
         List<Module> modules = PluginManager.modulesOf(plugin);
         for (Module module : modules) {
             String category = module.getCategoryBasedOnMode() != null ? cap(module.getCategoryBasedOnMode().name()) : "";
-            items.add(new Item(UxIcons.MODULE, module.getName(), category.isEmpty() ? "Module" : "Module · " + category));
+            items.add(new Item(UxIcons.MODULE, module.getName(), category.isEmpty() ? JelloText.t("plugins.item.module", "Module") : JelloText.t("plugins.item.moduleIn", "Module · {0}", category)));
         }
         if (modules.isEmpty()) {
             for (String name : plugin.moduleNames()) {
-                items.add(new Item(UxIcons.MODULE, name, "Module"));
+                items.add(new Item(UxIcons.MODULE, name, JelloText.t("plugins.item.module", "Module")));
             }
         }
         for (String name : plugin.hudNames()) {
-            items.add(new Item(UxIcons.HUD, name, "HUD element"));
+            items.add(new Item(UxIcons.HUD, name, JelloText.t("plugins.item.hud", "HUD element")));
         }
         for (String name : plugin.commandNames()) {
-            items.add(new Item(UxIcons.COMMAND, "." + name, "Command"));
+            items.add(new Item(UxIcons.COMMAND, "." + name, JelloText.t("plugins.item.command", "Command")));
         }
         for (String title : plugin.spotlightTitles()) {
-            items.add(new Item(UxIcons.SEARCH, title, "Spotlight action"));
+            items.add(new Item(UxIcons.SEARCH, title, JelloText.t("plugins.item.spotlight", "Spotlight action")));
         }
         return items;
     }
@@ -804,18 +969,19 @@ final class PluginsPage implements SettingsPage {
         List<About> rows = new ArrayList<>();
         PluginInfo info = plugin.info();
         if (web(info.website())) {
-            rows.add(new About("Website", shortLink(info.website()), "Open", () -> openUri(info.website())));
+            rows.add(new About(JelloText.t("plugins.about.website", "Website"), shortLink(info.website()), JelloText.t("settings.open", "Open"), () -> openUri(info.website())));
         }
         if (web(info.sources()) && !info.sources().equals(info.website())) {
-            rows.add(new About("Source", shortLink(info.sources()), "Open", () -> openUri(info.sources())));
+            rows.add(new About(JelloText.t("plugins.about.source", "Source"), shortLink(info.sources()), JelloText.t("settings.open", "Open"), () -> openUri(info.sources())));
         }
         Path file = plugin.file();
         if (file != null) {
             Path folder = Files.isDirectory(file) ? file : file.getParent();
-            rows.add(new About("File", String.valueOf(file.getFileName()), "Show", folder == null ? null : () -> openPath(folder)));
+            rows.add(new About(JelloText.t("plugins.about.file", "File"), String.valueOf(file.getFileName()), JelloText.t("settings.show", "Show"), folder == null ? null : () -> openPath(folder)));
         }
         long millis = plugin.startMillis();
-        rows.add(new About("Started in", millis < 0 ? "Not started yet" : millis + " ms", null, null));
+        rows.add(new About(JelloText.t("plugins.about.startedIn", "Started in"), millis < 0 ? JelloText.t("plugins.about.notStartedYet", "Not started yet")
+                : JelloText.t("plugins.about.ms", "{0} ms", millis), null, null));
         return rows;
     }
 
@@ -832,12 +998,13 @@ final class PluginsPage implements SettingsPage {
         // Back to the list.
         int backSize = this.m(12, 18);
         int backY = top + this.m(10, 22);
-        boolean overBack = hover && mouseX >= x - 4 && mouseX < x + backSize + GuiUx.width(this.headerFont, "Plugins") + 8 && mouseY >= backY - 4
+        String backLabel = JelloText.t("settings.plugins", "Plugins");
+        boolean overBack = hover && mouseX >= x - 4 && mouseX < x + backSize + GuiUx.width(this.headerFont, backLabel) + 8 && mouseY >= backY - 4
                 && mouseY < backY + this.headerFont.getHeight() + 4;
         int backColor = UxRender.alpha(overBack ? UxRender.mix(ACCENT, 0xFF000000, 0.12F) : ACCENT, alpha);
         UxIcons.CHEVRON_LEFT.draw(x + backSize / 2.0F - 4, backY + this.headerFont.getHeight() / 2.0F, backSize, backColor);
-        GuiUx.text(this.headerFont, x + backSize + this.m(2, 4), backY, "Plugins", backColor);
-        this.hits.add(new Hit(x - 6, backY - 6, x + backSize + GuiUx.width(this.headerFont, "Plugins") + 10, backY + this.headerFont.getHeight() + 6,
+        GuiUx.text(this.headerFont, x + backSize + this.m(2, 4), backY, backLabel, backColor);
+        this.hits.add(new Hit(x - 6, backY - 6, x + backSize + GuiUx.width(this.headerFont, backLabel) + 10, backY + this.headerFont.getHeight() + 6,
                 () -> {
                     UxRender.sound("clicksound");
                     this.showList();
@@ -850,7 +1017,7 @@ final class PluginsPage implements SettingsPage {
         int nx = x + big + this.m(14, 20);
         int checkX = right - this.check;
         int checkTop = top + this.m(46, 70);
-        String onLabel = look.locked && look.status.equals("Not started") ? "Not started" : look.on ? "On" : "Off";
+        String onLabel = look.locked && look.status.equals(notStarted()) ? notStarted() : look.on ? JelloText.t("plugins.on", "On") : JelloText.t("plugins.off", "Off");
         int onW = GuiUx.width(this.linkFont, onLabel);
         int onX = checkX - this.m(10, 16) - onW;
         GuiUx.text(this.titleFont, nx, top + this.m(32, 54), fit(this.titleFont, info.name(), onX - nx - this.gap), UxRender.alpha(INK, alpha));
@@ -865,7 +1032,7 @@ final class PluginsPage implements SettingsPage {
         }
 
         // The warning every plugin page carries.
-        this.drawBanner(x, top + this.bannerTop, UxIcons.SHIELD, "Plugins run with full access", this.warningBody(plugin), WAIT_INK, WAIT_FILL,
+        this.drawBanner(x, top + this.bannerTop, UxIcons.SHIELD, JelloText.t("plugins.warning.title", "Plugins run with full access"), this.warningBody(plugin), WAIT_INK, WAIT_FILL,
                 null, null, alpha, mouseX, mouseY, hover);
 
         int colTop = top + this.columnsTop(plugin);
@@ -880,8 +1047,8 @@ final class PluginsPage implements SettingsPage {
         List<Setting<?>> settings = plugin.settings();
         int rowH = this.settingRowH();
         if (settings.isEmpty()) {
-            GuiUx.text(this.itemFont, x, y + this.m(4, 6), plugin.isRunning() || plugin.error() != null ? "It has no settings of its own."
-                    : "Its settings show once it has run.", UxRender.alpha(SUB, alpha));
+            GuiUx.text(this.itemFont, x, y + this.m(4, 6), plugin.isRunning() || plugin.error() != null ? JelloText.t("plugins.settings.none", "It has no settings of its own.")
+                    : JelloText.t("plugins.settings.later", "Its settings show once it has run."), UxRender.alpha(SUB, alpha));
             y += rowH;
         }
         for (int i = 0; i < settings.size(); i++) {
@@ -987,14 +1154,14 @@ final class PluginsPage implements SettingsPage {
     }
 
     private void drawAdds(LoadedPlugin plugin, int x, int top, int w, float alpha, int mouseX, int mouseY, boolean hover) {
-        this.header(x, top, "What it adds", alpha);
+        this.header(x, top, JelloText.t("plugins.whatItAdds", "What it adds"), alpha);
         int y = top + this.m(28, 40);
         int itemH = this.m(28, 38);
         int iconSize = this.m(14, 20);
         int labelX = x + iconSize + this.m(8, 12);
         List<Item> items = this.addedItems(plugin);
         if (items.isEmpty()) {
-            GuiUx.text(this.smallFont, labelX, y, plugin.isRunning() ? "Nothing yet" : "Shows once it has run", UxRender.alpha(SUB, alpha));
+            GuiUx.text(this.smallFont, labelX, y, plugin.isRunning() ? JelloText.t("plugins.adds.nothingYet", "Nothing yet") : JelloText.t("plugins.adds.onceRun", "Shows once it has run"), UxRender.alpha(SUB, alpha));
             y += itemH;
         }
         for (Item item : items) {
@@ -1006,11 +1173,11 @@ final class PluginsPage implements SettingsPage {
             y += itemH;
         }
         if (plugin.commandCount() == 0 && !items.isEmpty()) {
-            GuiUx.text(this.smallFont, labelX, y, "No commands", UxRender.alpha(SUB, alpha));
+            GuiUx.text(this.smallFont, labelX, y, JelloText.t("plugins.noCommands", "No commands"), UxRender.alpha(SUB, alpha));
             y += itemH;
         }
         y += this.m(8, 10);
-        this.header(x, y, "About", alpha);
+        this.header(x, y, JelloText.t("settings.about", "About"), alpha);
         y += this.m(28, 40);
         int labelW = this.m(80, 110);
         for (About row : this.aboutRows(plugin)) {
@@ -1034,7 +1201,7 @@ final class PluginsPage implements SettingsPage {
 
     /** "Open plugins folder" with its icon, ending at {@code right}. */
     private int drawFolderLink(int right, int y, float alpha, int mouseX, int mouseY, boolean hover, List<Hit> into) {
-        String label = "Open plugins folder";
+        String label = JelloText.t("plugins.openFolder", "Open plugins folder");
         int size = this.m(14, 20);
         int textW = GuiUx.width(this.linkFont, label);
         int left = right - textW - size - this.iconGap;
@@ -1225,7 +1392,7 @@ final class PluginsPage implements SettingsPage {
         }
         int top = cardBottom - this.barUp;
         UxRender.round(x, top, right - x, this.barH, this.barR, UxRender.alpha(WAIT_FILL, alpha));
-        String action = "Restart now";
+        String action = JelloText.t("settings.restartNow", "Restart now");
         int textY = top + (this.barH - this.linkFont.getHeight()) / 2;
         int ax2 = right - this.barPadX;
         int ax1 = ax2 - GuiUx.width(this.mediumFont, action);
@@ -1236,9 +1403,10 @@ final class PluginsPage implements SettingsPage {
         String message;
         if (pending.size() == 1) {
             LoadedPlugin plugin = pending.getFirst();
-            message = plugin.info().name() + (plugin.isWanted() ? " turns on" : " turns off") + " after a restart";
+            message = plugin.isWanted() ? JelloText.t("plugins.restart.on", "{0} turns on after a restart", plugin.info().name())
+                    : JelloText.t("plugins.restart.off", "{0} turns off after a restart", plugin.info().name());
         } else {
-            message = pending.size() + " plugins change after a restart";
+            message = JelloText.t("plugins.restart.many", "{0} plugins change after a restart", pending.size());
         }
         int size = this.m(14, 20);
         int ix = x + this.barPadX;
