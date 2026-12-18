@@ -1,0 +1,44 @@
+# Script modules (beta 5 script lane): the mockup's Auto Apple eats a golden apple at health 5, and not while a menu
+# is open. Apple Watch, added live once the world exists, reports health and apples to chat once a second.
+# Run: BEFORE=auto_apple AFTER=apple_watch bash tests/visual/b5-script-run.sh tests/visual/scenarios/b5-script-auto-apple.txt 1920 1080 2 <out>
+mode jello
+mouse 0 0
+world capture normal seed=20261218 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /gamerule natural_health_regeneration false
+cmd /gamerule advance_weather false
+cmd /gamerule advance_time false
+sleep-real 12000
+cmd /clear @s
+cmd /item replace entity @s inventory.4 with minecraft:golden_apple 3
+cmd /gamemode survival
+sleep-real 3000
+enable Auto Apple
+enable Apple Watch
+sleep-real 2500
+frames 2
+capture a_01_full_health
+cmd /damage @s 15 minecraft:generic
+sleep-real 4000
+frames 2
+capture a_02_ate_at_5
+sleep-real 4000
+open inventory
+sleep-real 1500
+cmd /damage @s 6 minecraft:generic
+sleep-real 3500
+frames 2
+capture a_03_menu_open_waited
+open none
+sleep-real 2500
+cmd /damage @s 1 minecraft:generic
+sleep-real 4000
+frames 2
+capture a_04_ate_after_menu
+open clickgui
+sleep-real 1500
+frames 2
+capture a_05_clickgui
+open none
+sleep-real 500
