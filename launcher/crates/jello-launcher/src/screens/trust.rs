@@ -38,6 +38,11 @@ pub fn draw(l: &mut Launcher, ui: &mut Ui) -> Option<Screen> {
     let gw = (sz.x - x0 - 64.0).min(948.0);
     let cw = ((gw - 28.0) / 2.0).floor();
     let ch = ((sz.y - top - 20.0 - 120.0 - 2.0 * 15.0) / 2.0).clamp(150.0, 205.0);
+    // the four cards grow together when a language needs a fourth line, as far as the window allows
+    let st = TextStyle::new(15.0, Color::white(0.88)).wrap().top().line(22.0);
+    let body_h = [t!("trust.source.body"), t!("trust.checked.body"), t!("trust.untouched.body"), t!("trust.private.body")].iter().map(|b| ui.text_height(b, &st, cw - 56.0).1).fold(0.0, f32::max);
+    let room = (sz.y - top - 20.0 - 105.0 - 2.0 * 15.0) / 2.0;
+    let ch = ch.max((body_h - 1.0 + 140.0).min(room));
     let ic = &l.icons;
     let xf = ui.rise(12.0, 0.0, 0.5, jello_ui::Ease::SPRING);
     ui.with_xf(xf, |ui| {
