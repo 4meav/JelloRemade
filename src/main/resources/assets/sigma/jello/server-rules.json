@@ -456,6 +456,10 @@
      "v": "banned",
      "why": "Its speed graph shows your speed, which the game does not; its list of allowed mods doesn't name it"
     },
+    "TextHud": {
+     "v": "banned",
+     "why": "Its {speed} field shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
     "ReachDisplay": {
      "v": "banned",
      "why": "Player distance and range is named as not allowed"
@@ -604,6 +608,10 @@
     "GraphsHud": {
      "v": "banned",
      "why": "Its speed graph shows your speed, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TextHud": {
+     "v": "banned",
+     "why": "Its {speed} field shows your speed, which the game does not; its list of allowed mods doesn't name it"
     },
     "ToggleSprint": {
      "v": "banned",
