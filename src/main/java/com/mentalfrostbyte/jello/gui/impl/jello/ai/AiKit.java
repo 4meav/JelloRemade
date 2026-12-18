@@ -4,6 +4,7 @@ import com.mentalfrostbyte.jello.ai.api.AiSettings;
 import com.mentalfrostbyte.jello.ai.api.AiStatus;
 import com.mentalfrostbyte.jello.ai.api.JelloAi;
 import com.mentalfrostbyte.jello.gui.base.animations.Spring;
+import com.mentalfrostbyte.jello.i18n.LineBreaks;
 import com.mentalfrostbyte.jello.ui6.ShadowStyle;
 import com.mentalfrostbyte.jello.ui6.GlassStyle;
 import com.mentalfrostbyte.jello.ui6.Ui6Color;
@@ -237,19 +238,19 @@ public final class AiKit {
     private static float para(Ui6Context ui, String text, float x, float top, float w, float size, float lineHeight,
                               int color, Ui6Canvas.Align align, int maxLines, Ui6Font base, boolean draw) {
         Ui6Canvas c = ui.canvas();
-        List<List<Piece>> words = words(text, color, base);
+        List<Word> words = words(text, color, base);
         float space = c.textWidth(AiLook.light(), " ", size);
-        List<List<List<Piece>>> lines = new ArrayList<>();
+        List<List<Word>> lines = new ArrayList<>();
         List<Float> widths = new ArrayList<>();
-        List<List<Piece>> line = new ArrayList<>();
+        List<Word> line = new ArrayList<>();
         float lineW = 0.0F;
-        for (List<Piece> word : words) {
+        for (Word word : words) {
             float ww = 0.0F;
-            for (Piece piece : word) {
+            for (Piece piece : word.pieces()) {
                 ww += c.textWidth(piece.font, piece.text, size);
             }
 
-            float add = line.isEmpty() ? ww : space + ww;
+            float add = line.isEmpty() ? ww : (word.joined() ? 0.0F : space) + ww;
             if (!line.isEmpty() && lineW + add > w) {
                 lines.add(line);
                 widths.add(lineW);
@@ -277,12 +278,12 @@ public final class AiKit {
             };
             float center = top + lineHeight * (i + 0.5F);
             boolean first = true;
-            for (List<Piece> word : lines.get(i)) {
-                if (!first) {
+            for (Word word : lines.get(i)) {
+                if (!first && !word.joined()) {
                     at += space;
                 }
 
-                for (Piece piece : word) {
+                for (Piece piece : word.pieces()) {
                     at += ui.textMiddle(piece.font, piece.text, at, center, size, piece.color);
                 }
 
@@ -301,10 +302,19 @@ public final class AiKit {
     private record Piece(String text, Ui6Font font, int color) {
     }
 
-    /** Splits marked-up text into words; a word is the pieces between spaces, whatever their style. */
-    private static List<List<Piece>> words(String text, int color, Ui6Font light) {
-        List<List<Piece>> words = new ArrayList<>();
+    /** A unit a line may break before; {@code joined}: no space before it (CJK text, {@link LineBreaks}). */
+    private record Word(List<Piece> pieces, boolean joined) {
+    }
+
+    /**
+     * Splits marked-up text into words; a word is the pieces between spaces, whatever their style. Chinese and Japanese
+     * also break between characters, by {@link LineBreaks#breaksBetween}.
+     */
+    private static List<Word> words(String text, int color, Ui6Font light) {
+        List<Word> words = new ArrayList<>();
         List<Piece> word = new ArrayList<>();
+        boolean joined = false;
+        char previous = ' ';
         Ui6Font strong = AiLook.medium();
         int ink = AiLook.ink();
         Ui6Font font = light;
@@ -340,11 +350,26 @@ public final class AiKit {
                 }
 
                 if (!word.isEmpty()) {
-                    words.add(word);
+                    words.add(new Word(word, joined));
                     word = new ArrayList<>();
                 }
+                joined = false;
+                previous = ' ';
             } else {
+                if (previous != ' ' && LineBreaks.breaksBetween(previous, ch)) {
+                    if (!run.isEmpty()) {
+                        word.add(new Piece(run.toString(), font, col));
+                        run.setLength(0);
+                    }
+
+                    if (!word.isEmpty()) {
+                        words.add(new Word(word, joined));
+                        word = new ArrayList<>();
+                    }
+                    joined = true;
+                }
                 run.append(ch);
+                previous = ch;
             }
 
             i++;
@@ -355,7 +380,7 @@ public final class AiKit {
         }
 
         if (!word.isEmpty()) {
-            words.add(word);
+            words.add(new Word(word, joined));
         }
 
         return words;

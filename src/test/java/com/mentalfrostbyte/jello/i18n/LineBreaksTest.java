@@ -2,6 +2,8 @@ package com.mentalfrostbyte.jello.i18n;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +22,16 @@ class LineBreaksTest {
         assertArrayEquals(new String[]{"「設", "定」", "を", "開", "く。"}, LineBreaks.words("「設定」を開く。"));
         assertArrayEquals(new String[]{"ス", "キャ", "ン"}, LineBreaks.words("スキャン"));
         assertArrayEquals(new String[]{"Jello ", "AI ", "は", "動", "き", "ま", "す"}, LineBreaks.words("Jello AI は動きます"));
+    }
+
+    @Test
+    void breaksBetweenFollowsTheSameRules() {
+        assertTrue(LineBreaks.breaksBetween('設', '定'));
+        assertTrue(LineBreaks.breaksBetween('n', 'を'));
+        assertFalse(LineBreaks.breaksBetween('開', '。'));
+        assertFalse(LineBreaks.breaksBetween('「', '設'));
+        assertFalse(LineBreaks.breaksBetween('ス', 'ー'));
+        assertFalse(LineBreaks.breaksBetween('a', 'b'));
     }
 
     @Test

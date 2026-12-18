@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.gui.impl.jello.ux.UxRender;
 import com.mentalfrostbyte.jello.gui.ui6.GuiUx;
 import com.mentalfrostbyte.jello.i18n.JelloLanguage;
 import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.i18n.LanguageFonts;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.Resources;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
@@ -21,8 +22,9 @@ import org.newdawn.slick.TrueTypeFont;
  * beside it, and how far each is, as in the launcher: "Not translated yet" without a file, "N% done" (greyed) under
  * 90%, then "Draft · N% reviewed" until a native speaker has checked it. A click picks one; it is saved at once.
  *
- * <p>Names in Cyrillic and CJK the Jello face lacks draw through {@code FallbackFonts} (the system's closest font, or
- * Minecraft's own unifont), so they always draw.
+ * <p>Names in Cyrillic and CJK the Jello face lacks draw through {@code FallbackFonts} (the language's downloaded font,
+ * the system's closest font, or Minecraft's own unifont), so they always draw. While the language in use downloads its
+ * font, its row says so in place of its progress.
  */
 final class LanguagePage implements SettingsPage {
     private static final int INK = RenderUtil2.applyAlpha(ClientColors.DEEP_TEAL.getColor(), 0.86F);
@@ -127,7 +129,7 @@ final class LanguagePage implements SettingsPage {
         this.gap = this.m(14, 22);
         this.noteGap = this.m(10, 14);
         this.note = this.wrap(this.smallFont, JelloText.t("settings.language.note",
-                "Words not translated yet show in English. Module names and settings stay English in every language."), width, 2);
+                "Words not translated yet show in English. Module names stay English."), width, 2);
         return this.listTop + this.sameH + JelloLanguage.values().length * this.rowH + this.noteGap
                 + this.note.size() * this.noteLine() + this.m(2, 4);
     }
@@ -244,10 +246,23 @@ final class LanguagePage implements SettingsPage {
         return lines;
     }
 
-    /** The note at a language's right: "" when it is English or checked, else how far its translation is. */
+    /**
+     * The note at a language's right: "" when it is English or checked, else how far its translation is. While the
+     * language in use is getting its font ({@link LanguageFonts}), that instead.
+     */
     private static String status(JelloLanguage language) {
         if (language == JelloLanguage.ENGLISH) {
             return "";
+        }
+        LanguageFonts.Pack pack = LanguageFonts.forLanguage(language);
+        if (pack != null && language == JelloText.language()) {
+            LanguageFonts.State font = LanguageFonts.state(pack);
+            if (font == LanguageFonts.State.DOWNLOADING) {
+                return JelloText.t("settings.language.fontDownloading", "Downloading font…");
+            }
+            if (font == LanguageFonts.State.FAILED) {
+                return JelloText.t("settings.language.fontFailed", "Couldn't download the font");
+            }
         }
         float translated = JelloText.translated(language);
         if (translated <= 0.0F) {

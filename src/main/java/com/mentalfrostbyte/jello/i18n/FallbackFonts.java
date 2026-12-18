@@ -13,8 +13,11 @@ import org.jspecify.annotations.Nullable;
  * Medium, Chinese and Japanese, symbols. Both text renderers ask here per code point the face cannot draw: the Slick
  * fonts' distance-field glyphs ({@code DistanceFieldFont}) and UI 6's {@code Ui6Font}.
  *
- * <p>The order, all system fonts that come with the OS (nothing is downloaded or bundled):
+ * <p>The order:
  * <ol>
+ *   <li>The font Jello downloaded for the language in use ({@link LanguageFonts}): Inter for Polish and Russian, Noto
+ *   Sans SC for Chinese, Noto Sans JP for Japanese, at the weight of the Jello face. Not there yet, or offline: the
+ *   system fonts below.</li>
  *   <li>The system font closest to Helvetica Neue in each script, at the weight closest to the Jello face (stem
  *   thickness measured at 200 px: the light face's 13 px, the regular's 18, the medium's 22):
  *   <ul>
@@ -30,8 +33,8 @@ import org.jspecify.annotations.Nullable;
  *   <li>None of those: {@link MinecraftGlyphs}, Minecraft's own unifont, so a letter is never a box.</li>
  * </ol>
  *
- * <p>{@link #generation()} changes when the player's language moves Japanese in or out of first place: glyph caches
- * that hold fallback glyphs drop them then.
+ * <p>{@link #generation()} changes when the player's language moves Japanese in or out of first place, or brings in another
+ * downloaded font, and when that font is ready: glyph caches that hold fallback glyphs drop them then.
  */
 public final class FallbackFonts {
     /** A Jello face's weight, by its stem thickness. */
@@ -49,6 +52,9 @@ public final class FallbackFonts {
     private static final Map<String, List<Font>> CHAINS = new ConcurrentHashMap<>();
     private static final Font DIALOG = new Font(Font.DIALOG, Font.PLAIN, 1);
     private static volatile boolean japaneseFirst;
+    /** The downloaded font the language in use needs (null: none), and {@link LanguageFonts#version()} when last seen. */
+    private static volatile LanguageFonts.@Nullable Pack pack;
+    private static volatile int packsSeen = -1;
     private static volatile int generation;
     private static final long CHECK_NANOS = 250_000_000L;
     private static volatile long checkedAt = System.nanoTime() - CHECK_NANOS;
@@ -75,7 +81,15 @@ public final class FallbackFonts {
      * draw it with {@link MinecraftGlyphs} then.
      */
     public static @Nullable Font forCodePoint(int codePoint, Weight weight) {
-        for (Font font : chain(weight)) {
+        List<Font> chain = chain(weight);
+        LanguageFonts.Pack downloaded = pack;
+        if (downloaded != null) {
+            Font font = LanguageFonts.font(downloaded, weight);
+            if (font != null && font.canDisplay(codePoint)) {
+                return font;
+            }
+        }
+        for (Font font : chain) {
             if (font.canDisplay(codePoint)) {
                 return font;
             }
@@ -84,8 +98,9 @@ public final class FallbackFonts {
     }
 
     /**
-     * Changes when fallback glyphs drawn before may now come from another font (the player picked another language).
-     * The language is looked at four times a second at most: glyph lookups ask on every draw.
+     * Changes when fallback glyphs drawn before may now come from another font: the player picked another language, or
+     * its downloaded font is ready. The language is looked at four times a second at most: glyph lookups ask on every
+     * draw. A language that needs a downloaded font asks for it here, once each time it becomes the language in use.
      */
     public static int generation() {
         long now = System.nanoTime();
@@ -93,11 +108,19 @@ public final class FallbackFonts {
             return generation;
         }
         checkedAt = now;
-        boolean japanese = JelloText.language() == JelloLanguage.JAPANESE;
-        if (japanese != japaneseFirst) {
+        JelloLanguage language = JelloText.language();
+        boolean japanese = language == JelloLanguage.JAPANESE;
+        LanguageFonts.Pack wanted = LanguageFonts.forLanguage(language);
+        int packs = LanguageFonts.version();
+        if (japanese != japaneseFirst || wanted != pack || packs != packsSeen) {
             synchronized (FallbackFonts.class) {
-                if (japanese != japaneseFirst) {
+                if (wanted != pack && wanted != null) {
+                    LanguageFonts.request(wanted);
+                }
+                if (japanese != japaneseFirst || wanted != pack || packs != packsSeen) {
                     japaneseFirst = japanese;
+                    pack = wanted;
+                    packsSeen = packs;
                     generation++;
                 }
             }

@@ -41,8 +41,7 @@ public final class LineBreaks {
                 previous = cp;
                 continue;
             }
-            boolean breakBefore = unit.length() > 0 && (previous == ' '
-                    || (isCjk(cp) || isCjk(previous)) && NO_START.indexOf(cp) < 0 && NO_END.indexOf(previous) < 0);
+            boolean breakBefore = unit.length() > 0 && (previous == ' ' || breaksBetween(previous, cp));
             if (breakBefore) {
                 units.add(unit.toString());
                 unit.setLength(0);
@@ -54,6 +53,14 @@ public final class LineBreaks {
             units.add(unit.toString());
         }
         return units.toArray(String[]::new);
+    }
+
+    /**
+     * True when a line may break between two characters with no space between them: next to a CJK character, unless
+     * {@code next} may not start a line or {@code previous} may not end one. For wrappers that split text themselves.
+     */
+    public static boolean breaksBetween(int previous, int next) {
+        return (isCjk(next) || isCjk(previous)) && NO_START.indexOf(next) < 0 && NO_END.indexOf(previous) < 0;
     }
 
     /** {@code line} with {@code word} after it: {@code line + " " + word}, without the space where CJK text has none. */
