@@ -76,14 +76,17 @@ public final class ProxyStore {
         this.load();
     }
 
-    /** The store in {@code <game dir>/jello/proxies.json}, with the system vault. */
+    /** The store in {@code <game dir>/jello/proxies.json}, with the system vault (a memory one in capture runs). */
     public static ProxyStore get() {
         ProxyStore store = instance;
         if (store == null) {
             synchronized (ProxyStore.class) {
                 store = instance;
                 if (store == null) {
-                    store = new ProxyStore(FabricLoader.getInstance().getGameDir().resolve("jello").resolve("proxies.json"), TokenVault.open("Jello Proxies", "Jello: proxy password"));
+                    TokenVault vault = com.mentalfrostbyte.jello.debug.capture.CaptureRunner.ENABLED
+                            ? new com.mentalfrostbyte.jello.util.vault.MemoryVault()
+                            : TokenVault.open("Jello Proxies", "Jello: proxy password");
+                    store = new ProxyStore(FabricLoader.getInstance().getGameDir().resolve("jello").resolve("proxies.json"), vault);
                     instance = store;
                 }
             }

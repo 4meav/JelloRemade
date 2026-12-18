@@ -22,6 +22,11 @@ import java.util.UUID;
  * proxy test &lt;id&gt;
  * proxy list &lt;name&gt; &lt;address&gt;     (the server list becomes this one entry)
  * proxy state                     (logs the current route and the last failure)
+ * proxy rename &lt;id&gt; &lt;name…&gt;
+ * proxy fake &lt;id&gt; ok &lt;ms&gt; [exit IP] | fail &lt;FAILURE&gt; [detail…]   (a last Test result, for shots)
+ * proxy exitip off                (Test reads no exit IP: scenarios never reach api.ipify.org)
+ * proxy settings                  (Jello Settings at Proxies)
+ * proxy edit &lt;id|new&gt;            (the edit sheet over the screen showing now)
  * </pre>
  */
 public final class ProxyCapture {
@@ -76,6 +81,23 @@ public final class ProxyCapture {
                 LOGGER.info("[proxy-capture] route={} lastFailure={}", ProxyRoutes.current(),
                         failure == null ? "none" : failure.failure() + " · " + failure.summary());
             }
+            case "rename" -> {
+                ProxyEntry entry = store.find(a[1]);
+                String name = arg.trim().substring(arg.trim().indexOf(a[1]) + a[1].length()).trim();
+                store.save(new ProxyEntry(entry.id(), name, entry.type(), entry.host(), entry.port(), entry.username(), entry.remoteDns(),
+                        entry.lastTest()), store.password(entry.id()));
+            }
+            case "fake" -> {
+                ProxyEntry.TestResult result = a[2].equals("ok")
+                        ? new ProxyEntry.TestResult(System.currentTimeMillis(), Long.parseLong(a[3]), a.length > 4 ? a[4] : null, null,
+                        a.length > 4 ? null : "lookup off")
+                        : new ProxyEntry.TestResult(System.currentTimeMillis(), -1, null, ProxyFailure.valueOf(a[3]),
+                        String.join(" ", java.util.Arrays.copyOfRange(a, 4, a.length)));
+                store.setLastTest(a[1], result);
+            }
+            case "exitip" -> ProxyTester.exitIpService = a[1].equals("off") ? null : ProxyTester.ExitIpService.IPIFY;
+            case "settings" -> com.mentalfrostbyte.jello.gui.impl.jello.settings.ProxiesPage.openSettings();
+            case "edit" -> com.mentalfrostbyte.jello.gui.impl.jello.settings.ProxyEditScreen.open(a[1].equals("new") ? null : store.find(a[1]));
             default -> throw new IllegalArgumentException("proxy " + a[0]);
         }
     }

@@ -419,6 +419,8 @@ public class JelloSettingsScreen extends Screen {
         visuals.page = new VisualsPage();
         if (com.mentalfrostbyte.jello.music.spotify.client.SpotifyHub.allowed()) { this.category("Music", MusicPage.categoryName(), MusicPage.categoryDescription()).page = new MusicPage(); } // b5-spotify: Music (board 15)
 
+        this.category("Proxies", ProxiesPage.categoryName(), ProxiesPage.categoryDescription()).page = new ProxiesPage(); // b5-proxy (board 01)
+
         // Plugins (lane j6-plugins): always, for Made by Jello (Studio, Orbit, Spotify), then any plugins by other people.
         this.plugins = new PluginsPage(this::askRestart);
         this.category("Plugins", JelloText.t("settings.plugins", "Plugins"), "").page = this.plugins;
