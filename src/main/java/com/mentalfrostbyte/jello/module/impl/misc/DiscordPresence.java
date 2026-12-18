@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.misc;
 
 import com.google.gson.JsonObject;
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -96,7 +97,7 @@ public class DiscordPresence extends Module {
 				this.nextConnectAt = now + RETRY_MS;
 				if (!this.warned) {
 					this.warned = true;
-					this.notifyOnClient("Discord isn't running; will keep trying");
+					this.notifyOnClient(JelloText.t("modtext.discordpresence.notRunning", "Discord isn't running; will keep trying"));
 				}
 				return;
 			}

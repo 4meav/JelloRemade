@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.world;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -110,7 +111,7 @@ public class StashFinder extends Module {
 
 		if (Client.getInstance().notificationManager != null) {
 			Client.getInstance().notificationManager.send(new Notification("StashFinder",
-				count + " storage blocks at " + center.getX() + ", " + center.getZ()));
+				JelloText.t("modtext.stashfinder.found", "{0} storage blocks at {1}, {2}", count, center.getX(), center.getZ())));
 		}
 	}
 

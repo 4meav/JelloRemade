@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventSafeWalk;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -130,15 +131,14 @@ public class HighwayBuilder extends Module implements ConstructEngine.Host {
 		}
 		this.engine.start(mc.player, this.spec());
 		this.lastStatsMillis = Util.getMillis();
-		this.notify("Building " + this.engine.frame().direction().label.toLowerCase() + " from "
-				+ this.engine.frame().origin().getX() + " " + this.engine.frame().origin().getZ());
+		this.notify(JelloText.t("modtext.highway.building", "Building {0} from {1} {2}", this.engine.frame().direction().display().toLowerCase(), this.engine.frame().origin().getX(), this.engine.frame().origin().getZ()));
 	}
 
 	@Override
 	public void onDisable() {
 		if (this.engine.frame() != null) {
 			this.engine.stop();
-			this.notify((this.stopReason != null ? this.stopReason + ". " : "") + this.engine.stats().summary());
+			this.notify(this.stopReason != null ? JelloText.t("modtext.highway.stopped", "{0}. {1}", this.stopReason, this.engine.stats().summary()) : this.engine.stats().summary());
 		}
 	}
 
@@ -164,7 +164,7 @@ public class HighwayBuilder extends Module implements ConstructEngine.Host {
 
 	@EventTarget
 	public void onLoadWorld(EventLoadWorld event) {
-		this.stop("World changed");
+		this.stop(JelloText.t("modtext.highway.world", "World changed"));
 	}
 
 	@Override

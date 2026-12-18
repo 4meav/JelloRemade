@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.misc;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.data.ModuleWithModuleSettings;
@@ -82,14 +83,15 @@ public class GamePlay extends ModuleWithModuleSettings {
 		if (this.timedMessage != null) {
 			if (mc.gui.screen() instanceof ChatScreen) {
 				this.updateTimedMessage(null);
-				Client.getInstance().notificationManager.send(new Notification("Auto Join", "Auto join was canceled.", 2500));
+				Client.getInstance().notificationManager.send(new Notification("Auto Join", JelloText.t("modtext.gameplay.canceled", "Auto join was canceled."), 2500));
 			} else if (this.timedMessage.hasExpired()) {
 				GamePlayChat.send(this.timedMessage.getMessage());
 				this.updateTimedMessage(null);
 			} else if ((int) (this.timedMessage.getRemainingTime() / 1000L) + 1 < this.seconds) {
 				this.seconds = (int) (this.timedMessage.getRemainingTime() / 1000L) + 1;
 				Client.getInstance().notificationManager.send(new Notification("Auto Join",
-					"Joining a new game in " + this.seconds + " second" + (this.seconds > 1 ? "s" : "") + ".", 2000));
+					this.seconds > 1 ? JelloText.t("modtext.gameplay.joining.many", "Joining a new game in {0} seconds.", this.seconds)
+					: JelloText.t("modtext.gameplay.joining.one", "Joining a new game in {0} second.", this.seconds), 2000));
 			}
 		}
 

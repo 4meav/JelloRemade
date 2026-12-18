@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.misc.gameplay;
 
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -61,7 +62,8 @@ public class JartexGamePlay extends Module {
 					float delay = parent.getNumberValueBySettingName("Auto Join delay");
 					parent.updateTimedMessage(new TimedMessage(commands.get(0), (long) delay * 1000L));
 					Client.getInstance().notificationManager.send(new Notification("Auto Join",
-						"Joining a new game in " + (int) delay + " second" + (delay > 1 ? "s" : "") + ".", Math.max(1000, (int) (delay - 1.0F) * 1000)));
+						delay > 1 ? JelloText.t("modtext.gameplay.joining.many", "Joining a new game in {0} seconds.", (int) delay)
+					: JelloText.t("modtext.gameplay.joining.one", "Joining a new game in {0} second.", (int) delay), Math.max(1000, (int) (delay - 1.0F) * 1000)));
 				}
 			}
 		}

@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.module.impl.world.seed;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.util.game.MinecraftUtil;
 import com.mentalfrostbyte.jello.waypoint.Waypoint;
 import com.mentalfrostbyte.jello.util.client.render.theme.WaypointColors;
@@ -282,10 +283,10 @@ public final class StructureLocator {
         payload.putInt("x", found.pos().getX());
         payload.putInt("z", found.pos().getZ());
         payload.putString("dim", level.identifier().toString());
-        MutableComponent button = Component.literal("[+ Waypoint]").withStyle(style -> style.withColor(ChatFormatting.AQUA)
+        MutableComponent button = Component.literal(JelloText.t("modtext.locate.waypointButton", "[+ Waypoint]")).withStyle(style -> style.withColor(ChatFormatting.AQUA)
                 .withClickEvent(new ClickEvent.Custom(WAYPOINT_CLICK, Optional.of(payload)))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Add a waypoint at " + found.pos().getX() + " ~ " + found.pos().getZ()))));
-        return Component.literal(found.name() + "§8 " + found.pos().getX() + " ~ " + found.pos().getZ() + " §7(" + Math.round(found.distance()) + " blocks) ")
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(JelloText.t("modtext.locate.waypointHover", "Add a waypoint at {0} ~ {1}", found.pos().getX(), found.pos().getZ())))));
+        return Component.literal(found.name() + "§8 " + found.pos().getX() + " ~ " + found.pos().getZ() + " §7(" + JelloText.t("modtext.locate.distance", "{0} blocks", Math.round(found.distance())) + ") ")
                 .append(button);
     }
 
@@ -303,7 +304,7 @@ public final class StructureLocator {
         BlockPos pos = new BlockPos(tag.getIntOr("x", 0), WaypointStore.LEGACY_Y, tag.getIntOr("z", 0));
         Waypoint waypoint = Waypoint.create(name, pos, dim, WaypointColors.GRAY.color, WaypointIcons.PIN, Waypoint.Type.MANUAL).withPos(pos, false);
         WaypointStore.current().add(waypoint);
-        MinecraftUtil.addChatMessage("§f[§6Jello§f]§7 Added waypoint \"" + name + "\" at " + pos.getX() + " ~ " + pos.getZ());
+        MinecraftUtil.addChatMessage("§f[§6Jello§f]§7 " + JelloText.t("modtext.locate.added", "Added waypoint \"{0}\" at {1} ~ {2}", name, pos.getX(), pos.getZ()));
         return true;
     }
 

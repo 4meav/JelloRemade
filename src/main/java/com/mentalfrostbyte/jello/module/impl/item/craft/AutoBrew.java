@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.item.craft;
 
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
@@ -75,8 +76,8 @@ public class AutoBrew extends Module {
         BrewingStandMenu menu = CraftUtil.openMenu(BrewingStandMenu.class);
         if (menu == null) {
             if (this.containerId != -1) {
-                if (this.worked && !this.status.startsWith("Done")) {
-                    this.report("Interrupted: brewing stand closed");
+                if (this.worked && !this.status.equals(JelloText.t("modtext.autobrew.done", "Done, brewed {0} potions", this.finished))) {
+                    this.report(JelloText.t("modtext.autobrew.interrupted", "Interrupted: brewing stand closed"));
                 }
                 this.reset();
             }
@@ -98,7 +99,7 @@ public class AutoBrew extends Module {
 
         BrewPlanner.Plan plan = BrewPlanner.plan(this.getStringSettingValueByName("Potion"), this.getStringSettingValueByName("Type"));
         if (plan == null) {
-            this.report("Unknown potion");
+            this.report(JelloText.t("modtext.autobrew.unknown", "Unknown potion"));
             return;
         }
 
@@ -127,7 +128,7 @@ public class AutoBrew extends Module {
             int stage = plan.stageOf(stack);
             if (stage == goal || stage == -1) {
                 if (!ItemModuleUtil.canFit(stack)) {
-                    this.report("Inventory full");
+                    this.report(JelloText.t("modtext.autobrew.full", "Inventory full"));
                     return false;
                 }
                 if (stage == goal) {
@@ -183,7 +184,7 @@ public class AutoBrew extends Module {
         if (menu.getFuel() <= 0 && !fuel.hasItem()) {
             int source = CraftUtil.findPlayerSlot(menu, stack -> stack.has(DataComponents.BREWING_FUEL));
             if (source == -1) {
-                this.report("No blaze powder for fuel");
+                this.report(JelloText.t("modtext.autobrew.noBlaze", "No blaze powder for fuel"));
                 return false;
             }
             return CraftUtil.moveOne(menu, source, FUEL_SLOT);
@@ -193,7 +194,7 @@ public class AutoBrew extends Module {
         if (!ingredient.hasItem()) {
             int source = CraftUtil.findPlayerSlot(menu, stack -> stack.is(needed));
             if (source == -1) {
-                this.report("Missing " + CraftUtil.name(needed));
+                this.report(JelloText.t("modtext.autobrew.missing", "Missing {0}", CraftUtil.name(needed)));
                 return false;
             }
             if (CraftUtil.moveOne(menu, source, INGREDIENT_SLOT)) {
@@ -221,12 +222,12 @@ public class AutoBrew extends Module {
 
     private void finish() {
         if (this.finished > 0 || this.worked) {
-            this.report("Done, brewed " + this.finished + " potions");
+            this.report(JelloText.t("modtext.autobrew.done", "Done, brewed {0} potions", this.finished));
             if (this.getBooleanValueFromSettingName("Close")) {
                 mc.player.closeContainer();
             }
         } else {
-            this.report("No water bottles");
+            this.report(JelloText.t("modtext.autobrew.noWater", "No water bottles"));
         }
     }
 

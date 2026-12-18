@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.misc;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.BotManager;
 
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
@@ -42,7 +43,7 @@ public class NickNameDetector extends Module {
 	public void onTick(EventUpdate event) {
 		for (Player player : CombatUtil.getPlayers()) {
 			if (player.tickCount > 30 && player.hasCustomName() && !isBot(player) && this.reported.add(player.getUUID())) {
-				MinecraftUtil.addChatMessage(player.getName().getString() + " might have a custom nametag");
+				MinecraftUtil.addChatMessage(JelloText.t("modtext.nicknamedetector.custom", "{0} might have a custom nametag", player.getName().getString()));
 			}
 		}
 	}

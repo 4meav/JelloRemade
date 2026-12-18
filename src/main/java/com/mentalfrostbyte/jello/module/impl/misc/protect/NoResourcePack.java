@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.misc.protect;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -58,9 +59,9 @@ public class NoResourcePack extends Module {
             connection.send(new ServerboundResourcePackPacket(packet.id(), ServerboundResourcePackPacket.Action.SUCCESSFULLY_LOADED));
         }
         if (module.notify.getCurrentValue()) {
-            String what = packet.required() ? "required resource pack" : "resource pack";
+            String what = packet.required() ? JelloText.t("modtext.noresourcepack.required", "required resource pack") : JelloText.t("modtext.noresourcepack.pack", "resource pack");
             ProtectNotify.send("pack:" + packet.id(), "NoResourcePack",
-                    "Ignored " + what + " (told " + module.response.getCurrentValue().toLowerCase(Locale.ROOT) + ")");
+                    JelloText.t("modtext.noresourcepack.ignored", "Ignored {0} (told {1})", what, module.response.getCurrentValue().toLowerCase(Locale.ROOT)));
         }
         return true;
     }

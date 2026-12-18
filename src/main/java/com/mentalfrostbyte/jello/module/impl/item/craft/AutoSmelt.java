@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.item.craft;
 
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
@@ -86,8 +87,8 @@ public class AutoSmelt extends Module {
         AbstractFurnaceMenu menu = CraftUtil.openMenu(AbstractFurnaceMenu.class);
         if (menu == null) {
             if (this.containerId != -1) {
-                if (this.worked && !"Done".equals(this.status)) {
-                    this.report("Interrupted: furnace closed");
+                if (this.worked && !JelloText.t("modtext.autosmelt.done", "Done").equals(this.status)) {
+                    this.report(JelloText.t("modtext.autosmelt.interrupted", "Interrupted: furnace closed"));
                 }
                 this.reset();
             }
@@ -127,7 +128,7 @@ public class AutoSmelt extends Module {
                 CraftUtil.quickMove(menu, result.index);
                 return true;
             }
-            this.report("Inventory full");
+            this.report(JelloText.t("modtext.autosmelt.full", "Inventory full"));
             return false;
         }
 
@@ -154,12 +155,12 @@ public class AutoSmelt extends Module {
             int fuelSlot = this.findFuel(menu);
             if (fuelSlot == -1) {
                 if (!menu.isLit()) {
-                    this.report("No fuel");
+                    this.report(JelloText.t("modtext.autosmelt.noFuel", "No fuel"));
                 }
                 return false;
             }
             CraftUtil.moveOne(menu, fuelSlot, fuel.index);
-            this.notifyOnce("Smelting " + CraftUtil.name(input.getItem().getItem()));
+            this.notifyOnce(JelloText.t("modtext.autosmelt.smelting", "Smelting {0}", CraftUtil.name(input.getItem().getItem())));
             return true;
         }
 
@@ -170,12 +171,12 @@ public class AutoSmelt extends Module {
 
         // 5. Nothing in the input and nothing left to add.
         if (this.worked || this.taken > 0) {
-            this.report("Done");
+            this.report(JelloText.t("modtext.autosmelt.done", "Done"));
             if (this.getBooleanValueFromSettingName("Close")) {
                 mc.player.closeContainer();
             }
         } else {
-            this.report("Nothing to smelt");
+            this.report(JelloText.t("modtext.autosmelt.nothing", "Nothing to smelt"));
         }
         return false;
     }

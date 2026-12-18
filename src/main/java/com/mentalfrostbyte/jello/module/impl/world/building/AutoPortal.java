@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.world.building;
 
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.world.construct.BlockPlacer;
@@ -81,26 +82,26 @@ public class AutoPortal extends Module {
 		for (BlockPos pos : this.inside) {
 			BlockState state = level.getBlockState(pos);
 			if (!state.canBeReplaced() && !state.is(Blocks.NETHER_PORTAL)) {
-				this.stop("the inside of the frame is not empty");
+				this.stop(JelloText.t("modtext.autoportal.notEmpty", "the inside of the frame is not empty"));
 				return;
 			}
 		}
 		for (BlockPos pos : this.frame) {
 			BlockState state = level.getBlockState(pos);
 			if (!state.canBeReplaced() && !state.is(Blocks.OBSIDIAN)) {
-				this.stop("a block other than obsidian is in the way");
+				this.stop(JelloText.t("modtext.autoportal.wrongBlock", "a block other than obsidian is in the way"));
 				return;
 			}
 		}
 		if (level.getBlockState(this.inside.getFirst()).is(Blocks.NETHER_PORTAL)) {
-			this.stop("portal lit");
+			this.stop(JelloText.t("modtext.autoportal.lit", "portal lit"));
 			return;
 		}
 
 		int missing = WorldActions.placeSome(event, player, this.frame, stack -> stack.is(Items.OBSIDIAN),
 				Math.round(this.perTick.getCurrentValue()), this.rotate.getCurrentValue());
 		if (missing == WorldActions.NO_BLOCKS) {
-			this.stop("needs 14 obsidian");
+			this.stop(JelloText.t("modtext.autoportal.needsObsidian", "needs 14 obsidian"));
 			return;
 		}
 		if (missing < this.lastMissing) {
@@ -109,16 +110,16 @@ public class AutoPortal extends Module {
 		}
 		if (missing > 0) {
 			if (++this.stuckTicks > STUCK_TICKS) {
-				this.stop("cannot reach the frame; stand on flat ground with room in front");
+				this.stop(JelloText.t("modtext.autoportal.cannotReach", "cannot reach the frame; stand on flat ground with room in front"));
 			}
 			return;
 		}
 		if (!this.light.getCurrentValue()) {
-			this.stop("frame built");
+			this.stop(JelloText.t("modtext.autoportal.built", "frame built"));
 			return;
 		}
 		if (!WorldActions.hold(player, stack -> stack.is(Items.FLINT_AND_STEEL) || stack.is(Items.FIRE_CHARGE))) {
-			this.stop("frame built; no flint and steel to light it");
+			this.stop(JelloText.t("modtext.autoportal.noFlint", "frame built; no flint and steel to light it"));
 			return;
 		}
 		// Click the top of the bottom frame block under the inside: the fire goes inside the frame.
@@ -129,7 +130,7 @@ public class AutoPortal extends Module {
 		}
 		event.attackPost(() -> WorldActions.place(player, click));
 		if (++this.stuckTicks > STUCK_TICKS * 2) {
-			this.stop("could not light the portal");
+			this.stop(JelloText.t("modtext.autoportal.couldNotLight", "could not light the portal"));
 		}
 	}
 

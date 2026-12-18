@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.misc.hypixel;
 import com.mentalfrostbyte.jello.hud.HudColumn;
 import com.mentalfrostbyte.jello.hud.ui6.HudLook;
 import com.mentalfrostbyte.jello.hud.ui6.HudUx;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -107,8 +108,8 @@ final class BedwarsHudElement implements HudColumn.Member {
 
 		if (this.module.getBooleanValueFromSettingName("Teams") && !teams.isEmpty()) {
 			for (BedwarsHud.TeamStatus team : teams) {
-				HudUx.text(font, PAD, y, team.letter() + " " + team.name() + (team.you() ? " (you)" : ""), teamColor(team.letter()));
-				String state = team.bedAlive() ? "Bed" : team.eliminated() ? "Out" : team.state() + " left";
+				HudUx.text(font, PAD, y, team.letter() + " " + team.name() + (team.you() ? JelloText.t("modtext.bedwars.you", " (you)") : ""), teamColor(team.letter()));
+				String state = team.bedAlive() ? JelloText.t("modtext.bedwars.bed", "Bed") : team.eliminated() ? JelloText.t("modtext.bedwars.out", "Out") : JelloText.t("modtext.bedwars.left", "{0} left", team.state());
 				int color = team.bedAlive() ? GOOD : team.eliminated() ? DIM : BAD;
 				HudUx.text(font, WIDTH - PAD - HudUx.width(font, state), y, state, color);
 				y += ROW;

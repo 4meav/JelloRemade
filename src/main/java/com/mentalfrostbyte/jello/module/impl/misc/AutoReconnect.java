@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.misc;
 
 import com.mentalfrostbyte.Client;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -89,7 +90,7 @@ public class AutoReconnect extends Module {
 
 	/** C2: "Reconnect", or "Reconnect (4)" while the countdown runs. */
 	public static String getReconnectButtonLabel() {
-		return ticksLeft > 0 && countdownScreen != null ? "Reconnect (" + (ticksLeft + 19) / 20 + ")" : "Reconnect";
+		return ticksLeft > 0 && countdownScreen != null ? JelloText.t("modtext.autoreconnect.buttonCountdown", "Reconnect ({0})", (ticksLeft + 19) / 20) : JelloText.t("modtext.autoreconnect.button", "Reconnect");
 	}
 
 	/** C2's button and the countdown: reconnect, returning to {@code screen}'s parent on cancel or failure. */
@@ -149,9 +150,9 @@ public class AutoReconnect extends Module {
 		AutoReconnect module = instance();
 		String reason = ((DisconnectedScreenAccessor) disconnected).sigmaMisc$getDetails().reason().getString();
 		reconnect(disconnected);
-		MinecraftUtil.addChatMessage("AutoReconnect - reconnected you after you were: " + reason);
+		MinecraftUtil.addChatMessage(JelloText.t("modtext.autoreconnect.reconnected", "AutoReconnect - reconnected you after you were: {0}", reason));
 		if (module != null && module.getBooleanValueFromSettingName("One time")) {
-			MinecraftUtil.addChatMessage("AutoReconnect - disabled module after reconnecting");
+			MinecraftUtil.addChatMessage(JelloText.t("modtext.autoreconnect.disabled", "AutoReconnect - disabled module after reconnecting"));
 			module.setEnabled(false);
 		}
 	}

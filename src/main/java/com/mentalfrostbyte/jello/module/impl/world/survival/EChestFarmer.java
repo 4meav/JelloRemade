@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.world.survival;
 
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.world.construct.BlockBreaker;
@@ -79,11 +80,11 @@ public class EChestFarmer extends Module {
 		}
 		BlockPos pos = this.spot;
 		if (WorldActions.count(player, stack -> stack.is(Items.OBSIDIAN)) >= Math.round(this.target.getCurrentValue())) {
-			this.stop("reached the target");
+			this.stop(JelloText.t("modtext.echestfarmer.reached", "reached the target"));
 			return;
 		}
 		if (!WorldActions.inReach(player, pos)) {
-			this.stop("the spot is out of reach");
+			this.stop(JelloText.t("modtext.echestfarmer.outOfReach", "the spot is out of reach"));
 			return;
 		}
 
@@ -92,7 +93,7 @@ public class EChestFarmer extends Module {
 			Predicate<ItemStack> pickaxe = stack -> stack.is(ItemTags.PICKAXES) && ConstructInventory.usable(stack, MIN_DURABILITY)
 					&& stack.getEnchantments().keySet().stream().noneMatch(holder -> holder.is(Enchantments.SILK_TOUCH));
 			if (!WorldActions.hold(player, pickaxe)) {
-				this.stop("needs a pickaxe without Silk Touch");
+				this.stop(JelloText.t("modtext.echestfarmer.needsPickaxe", "needs a pickaxe without Silk Touch"));
 				return;
 			}
 			this.aim(event, Vec3.atCenterOf(pos));
@@ -107,17 +108,17 @@ public class EChestFarmer extends Module {
 
 		if (!WorldActions.canPlaceAt(level, pos)) {
 			if (!state.canBeReplaced()) {
-				this.stop("the spot is taken by another block");
+				this.stop(JelloText.t("modtext.echestfarmer.taken", "the spot is taken by another block"));
 			}
 			return;
 		}
 		if (!WorldActions.hold(player, stack -> stack.is(Items.ENDER_CHEST))) {
-			this.stop("out of ender chests");
+			this.stop(JelloText.t("modtext.echestfarmer.outOfChests", "out of ender chests"));
 			return;
 		}
 		BlockPlacer.Target place = WorldActions.placeTarget(player, pos, false);
 		if (place == null) {
-			this.stop("nothing to place the ender chest against");
+			this.stop(JelloText.t("modtext.echestfarmer.nothingToPlaceAgainst", "nothing to place the ender chest against"));
 			return;
 		}
 		this.aim(event, place.hit());

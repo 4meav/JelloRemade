@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.event.impl.game.render.EventRender2DCustom;
 import com.mentalfrostbyte.jello.gui.host.SigmaScreenHost;
 import com.mentalfrostbyte.jello.gui.impl.jello.baritone.common.JelloDraw;
 import com.mentalfrostbyte.jello.gui.impl.jello.replay.ReplayControlsScreen;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.util.client.render.ResourceRegistry;
 import com.mentalfrostbyte.jello.util.client.render.theme.ClientColors;
 import com.mentalfrostbyte.jello.util.game.render.RenderUtil;
@@ -78,10 +79,10 @@ public final class ReplayHud {
 		if (mc.level == null) {
 			return;
 		}
-		String state = s.seeking() ? "Seeking" : s.finished() ? "End of replay" : s.paused() ? "Paused" : "Playing";
+		String state = s.seeking() ? JelloText.t("modtext.replay.seeking", "Seeking") : s.finished() ? JelloText.t("modtext.replay.end", "End of replay") : s.paused() ? JelloText.t("modtext.replay.paused", "Paused") : JelloText.t("modtext.replay.playing", "Playing");
 		String text = ReplayTime.format(s.positionMs()) + " / " + ReplayTime.format(s.durationMs())
 				+ "   " + speedLabel(s.speed()) + "   " + state;
-		String hint = "R controls   P pause   Left/Right seek   Up/Down speed";
+		String hint = JelloText.t("modtext.replay.hint", "R controls   P pause   Left/Right seek   Up/Down speed");
 		int width = Math.max(ResourceRegistry.JelloLightFont18.getWidth(text), ResourceRegistry.JelloLightFont14.getWidth(hint)) + 50;
 		float x = (mc.getWindow().getWidth() - width) / 2.0F;
 		float y = mc.getWindow().getHeight() - 96.0F;

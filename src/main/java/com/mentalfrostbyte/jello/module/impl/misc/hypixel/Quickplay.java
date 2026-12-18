@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.action.EventKeyPress;
 import com.mentalfrostbyte.jello.gui.impl.jello.KeyManager;
 import com.mentalfrostbyte.jello.gui.impl.jello.hypixel.QuickplayScreen;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.KeybindSetting;
@@ -67,7 +68,7 @@ public class Quickplay extends Module {
 			return;
 		}
 		if (lastCommand == null) {
-			mc.gui.hud.getChat().addClientSystemMessage(Component.literal("Quickplay: no game to requeue yet."));
+			mc.gui.hud.getChat().addClientSystemMessage(Component.literal(JelloText.t("modtext.quickplay.noGame", "Quickplay: no game to requeue yet.")));
 			return;
 		}
 		Hypixel.send(lastCommand);

@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.world.hunting;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.world.util.WorldActions;
@@ -169,7 +170,7 @@ public class BaseFinder extends Module {
 			}
 		}
 		if (this.chat.getCurrentValue()) {
-			WorldActions.chat(this.getName(), count + " player blocks at " + centre.getX() + ", " + centre.getY() + ", " + centre.getZ());
+			WorldActions.chat(this.getName(), JelloText.t("modtext.basefinder.found", "{0} player blocks at {1}, {2}, {3}", count, centre.getX(), centre.getY(), centre.getZ()));
 		}
 	}
 

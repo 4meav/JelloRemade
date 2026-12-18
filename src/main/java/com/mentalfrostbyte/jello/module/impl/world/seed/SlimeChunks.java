@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.world.seed;
 
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.render.worldrender.WorldRender;
@@ -65,7 +66,7 @@ public class SlimeChunks extends Module {
         if (seed.isEmpty()) {
             if (!this.warnedNoSeed) {
                 this.warnedNoSeed = true;
-                MinecraftUtil.addChatMessage("§f[§6Jello§f]§7 SlimeChunks needs this server's seed: .seed <seed>");
+                MinecraftUtil.addChatMessage("§f[§6Jello§f]§7 " + JelloText.t("modtext.slimechunks.needsSeed", "SlimeChunks needs this server's seed: .seed <seed>"));
             }
             return;
         }

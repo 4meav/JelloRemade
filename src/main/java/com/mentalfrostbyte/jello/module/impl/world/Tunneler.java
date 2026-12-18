@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventSafeWalk;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -168,7 +169,7 @@ public class Tunneler extends Module implements ConstructEngine.Host {
 			return;
 		}
 		this.engine.start(mc.player, this.spec());
-		this.notify("Tunneling " + this.engine.frame().direction().label.toLowerCase());
+		this.notify(JelloText.t("modtext.tunneler.tunneling", "Tunneling {0}", this.engine.frame().direction().display().toLowerCase()));
 	}
 
 	@Override
@@ -183,7 +184,7 @@ public class Tunneler extends Module implements ConstructEngine.Host {
 		}
 		if (this.engine.frame() != null) {
 			this.engine.stop();
-			this.notify((this.stopReason != null ? this.stopReason + ". " : "") + this.engine.stats().summary());
+			this.notify(this.stopReason != null ? JelloText.t("modtext.tunneler.stopped", "{0}. {1}", this.stopReason, this.engine.stats().summary()) : this.engine.stats().summary());
 		}
 	}
 
@@ -191,12 +192,12 @@ public class Tunneler extends Module implements ConstructEngine.Host {
 	private void startBaritone() {
 		PathingService pathing = PathingService.get();
 		if (!pathing.isAvailable()) {
-			this.stop(pathing.unavailableReason() != null ? pathing.unavailableReason() : "Baritone is not available");
+			this.stop(pathing.unavailableReason() != null ? pathing.unavailableReason() : JelloText.t("modtext.tunneler.noBaritone", "Baritone is not available"));
 			return;
 		}
 		BuildDirection direction = BuildDirection.fromYaw(mc.player.getYRot());
 		if (direction.isDiagonal()) {
-			this.stop("Baritone tunnels only north, south, east or west");
+			this.stop(JelloText.t("modtext.tunneler.cardinal", "Baritone tunnels only north, south, east or west"));
 			return;
 		}
 		mc.player.setYRot(direction.yaw());
@@ -206,7 +207,7 @@ public class Tunneler extends Module implements ConstructEngine.Host {
 				? "tunnel"
 				: "tunnel " + dimensions[1] + " " + dimensions[0] + " " + (depth > 0 ? depth : 1000);
 		if (!pathing.executeCommand(command)) {
-			this.stop("Baritone refused \"" + command + "\"");
+			this.stop(JelloText.t("modtext.tunneler.refused", "Baritone refused \"{0}\"", command));
 			return;
 		}
 		this.baritoneRun = true;
@@ -215,7 +216,7 @@ public class Tunneler extends Module implements ConstructEngine.Host {
 		this.baritoneProgressTick = 0;
 		this.baritoneDug = -1;
 		this.baritoneMoved = 0;
-		this.notify("Baritone: " + command);
+		this.notify(JelloText.t("modtext.tunneler.baritone", "Baritone: {0}", command));
 	}
 
 	@EventTarget
@@ -260,9 +261,9 @@ public class Tunneler extends Module implements ConstructEngine.Host {
 		}
 		int idle = this.baritoneTicks - this.baritoneProgressTick;
 		if (depth > 0 && centreDug >= depth - 1 && idle >= BARITONE_DONE_TICKS) {
-			this.stop("Done");
+			this.stop(JelloText.t("modtext.tunneler.done", "Done"));
 		} else if (idle >= BARITONE_STALL_TICKS) {
-			this.stop("Baritone stopped after " + centreDug + " blocks");
+			this.stop(JelloText.t("modtext.tunneler.stalled", "Baritone stopped after {0} blocks", centreDug));
 		}
 	}
 
@@ -293,7 +294,7 @@ public class Tunneler extends Module implements ConstructEngine.Host {
 
 	@EventTarget
 	public void onLoadWorld(EventLoadWorld event) {
-		this.stop("World changed");
+		this.stop(JelloText.t("modtext.tunneler.world", "World changed"));
 	}
 
 	@Override

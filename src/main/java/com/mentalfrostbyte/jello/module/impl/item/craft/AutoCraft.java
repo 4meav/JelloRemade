@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.item.craft;
 
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.item.craft.dev.CraftDevCheck;
@@ -111,7 +112,7 @@ public class AutoCraft extends Module {
         if (menu == null) {
             if (this.containerId != -1) {
                 if (this.waitingFor != null) {
-                    this.report("Interrupted: crafting screen closed", true);
+                    this.report(JelloText.t("modtext.autocraft.interrupted", "Interrupted: crafting screen closed"), true);
                 }
                 this.reset();
             }
@@ -149,7 +150,7 @@ public class AutoCraft extends Module {
         if (this.waitingFor != null) {
             if (result.is(this.waitingFor)) {
                 if (!ItemModuleUtil.canFit(result)) {
-                    this.report("Inventory full", true);
+                    this.report(JelloText.t("modtext.autocraft.full", "Inventory full"), true);
                     this.waitingFor = null;
                     return;
                 }
@@ -210,25 +211,25 @@ public class AutoCraft extends Module {
             this.ticksSinceAction = 0;
             this.lastRecipe = recipe.id();
             this.status = "Crafting " + CraftUtil.name(item);
-            this.notifyOnce("Crafting " + CraftUtil.name(item) + " (" + wanted + " more)");
+            this.notifyOnce(JelloText.t("modtext.autocraft.crafting", "Crafting {0} ({1} more)", CraftUtil.name(item), wanted));
             return;
         }
 
         if (missing != null) {
-            this.report("Missing ingredients for " + CraftUtil.name(missing), true);
+            this.report(JelloText.t("modtext.autocraft.missing", "Missing ingredients for {0}", CraftUtil.name(missing)), true);
         } else if (anyWanted) {
-            this.report("No recipe for the listed items", true);
+            this.report(JelloText.t("modtext.autocraft.noRecipe", "No recipe for the listed items"), true);
         } else if (!this.items.getCurrentValue().isEmpty()) {
             int crafted = 0;
             for (Item item : this.items.getCurrentValue()) {
                 crafted += Math.max(0, CraftUtil.countInInventory(item) - this.startCounts.getOrDefault(item, 0));
             }
-            this.report(crafted > 0 ? "Done, crafted " + crafted + " items" : "Done", true);
+            this.report(crafted > 0 ? JelloText.t("modtext.autocraft.doneCount", "Done, crafted {0} items", crafted) : JelloText.t("modtext.autocraft.done", "Done"), true);
             if (crafted > 0 && this.getBooleanValueFromSettingName("Close")) {
                 mc.player.closeContainer();
             }
         } else {
-            this.report("No items listed", true);
+            this.report(JelloText.t("modtext.autocraft.noItems", "No items listed"), true);
         }
     }
 

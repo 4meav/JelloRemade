@@ -2,6 +2,7 @@ package com.mentalfrostbyte.jello.module.impl.misc.protect;
 
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventSendPacket;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -51,7 +52,7 @@ public class PacketCanceller extends Module {
         }
         if (this.notify.getCurrentValue()) {
             String key = PacketTypeRegistry.keyOf(packet).getPath();
-            ProtectNotify.send("cancel:" + key, "PacketCanceller", "Cancelled " + key);
+            ProtectNotify.send("cancel:" + key, "PacketCanceller", JelloText.t("modtext.packetcanceller.cancelled", "Cancelled {0}", key));
         }
         return true;
     }

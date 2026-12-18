@@ -5,6 +5,7 @@ import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMove;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.util.game.player.MovementUtil;
@@ -64,7 +65,7 @@ public class Unstuck extends Module {
 
         if (this.flags.get() >= this.maxFlags() && this.holdTicks == 0) {
             this.holdTicks = 60;
-            Client.getInstance().notificationManager.send("Unstuck", "Trying to unstuck you..");
+            Client.getInstance().notificationManager.send("Unstuck", JelloText.t("modtext.unstuck.trying", "Trying to unstuck you.."));
         }
 
         if (this.holdTicks > 0) {

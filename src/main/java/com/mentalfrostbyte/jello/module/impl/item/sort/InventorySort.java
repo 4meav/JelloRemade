@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.item.sort;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.item.util.ItemModuleUtil;
@@ -40,14 +41,21 @@ import java.util.List;
  */
 public class InventorySort extends Module {
     public enum Action {
-        SORT("Sort", "Sort"), MATCH("Quick move", "Move matching"), STEAL("Steal", "Take everything"), DUMP("Dump", "Put everything in");
+        SORT("Sort"), MATCH("Quick move"), STEAL("Steal"), DUMP("Dump");
 
         private final String setting;
-        public final String tooltip;
 
-        Action(String setting, String tooltip) {
+        Action(String setting) {
             this.setting = setting;
-            this.tooltip = tooltip;
+        }
+
+        public String tooltip() {
+            return switch (this) {
+                case SORT -> JelloText.t("modtext.inventorysort.sort", "Sort");
+                case MATCH -> JelloText.t("modtext.inventorysort.match", "Move matching");
+                case STEAL -> JelloText.t("modtext.inventorysort.steal", "Take everything");
+                case DUMP -> JelloText.t("modtext.inventorysort.dump", "Put everything in");
+            };
         }
     }
 

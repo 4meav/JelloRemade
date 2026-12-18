@@ -4,6 +4,7 @@ import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.network.EventReceivePacket;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notice;
 import com.mentalfrostbyte.jello.managers.util.notifs.NoticeKind;
 import com.mentalfrostbyte.jello.module.settings.impl.BooleanSetting;
@@ -75,7 +76,7 @@ public class Notifier extends Module {
 				}
 				for (ClientboundPlayerInfoUpdatePacket.Entry entry : packet.newEntries()) {
 					if (entry.profile() != null) {
-						notify(entry.profile().name(), "Joined the server");
+						notify(entry.profile().name(), JelloText.t("modtext.notifier.joined", "Joined the server"));
 					}
 				}
 			});
@@ -88,7 +89,7 @@ public class Notifier extends Module {
 				for (UUID uuid : packet.profileIds()) {
 					PlayerInfo info = connection.getPlayerInfo(uuid);
 					if (info != null) {
-						notify(info.getProfile().name(), "Left the server");
+						notify(info.getProfile().name(), JelloText.t("modtext.notifier.left", "Left the server"));
 					}
 				}
 			});

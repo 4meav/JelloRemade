@@ -85,7 +85,7 @@ public final class SortBar extends AbstractWidget {
                 icon(this.actions.get(i), x + w / 2.0F, y + h / 2.0F, s, ink);
             }
             if (hovered >= 0) {
-                this.tooltip(this.actions.get(hovered).tooltip, (this.getX() + hovered * (BUTTON + GAP)) * s + w / 2.0F, y - 4.0F * s, s);
+                this.tooltip(this.actions.get(hovered).tooltip(), (this.getX() + hovered * (BUTTON + GAP)) * s + w / 2.0F, y - 4.0F * s, s);
             }
         } finally {
             SigmaFrame.end();

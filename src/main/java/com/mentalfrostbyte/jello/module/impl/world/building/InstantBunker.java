@@ -1,6 +1,7 @@
 package com.mentalfrostbyte.jello.module.impl.world.building;
 
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.world.util.WorldActions;
@@ -79,14 +80,14 @@ public class InstantBunker extends Module {
 		int missing = WorldActions.placeSome(event, player, this.shell, WorldActions.blockItem(this.blocks.getCurrentValue()),
 				Math.round(this.perTick.getCurrentValue()), this.rotate.getCurrentValue());
 		if (missing == WorldActions.NO_BLOCKS) {
-			this.stop("out of blocks");
+			this.stop(JelloText.t("modtext.instantbunker.outOfBlocks", "out of blocks"));
 		} else if (missing == 0) {
-			this.stop("shelter built");
+			this.stop(JelloText.t("modtext.instantbunker.built", "shelter built"));
 		} else if (missing < this.lastMissing) {
 			this.lastMissing = missing;
 			this.stuckTicks = 0;
 		} else if (++this.stuckTicks > STUCK_TICKS) {
-			this.stop(missing + " blocks could not be placed");
+			this.stop(JelloText.t("modtext.instantbunker.unplaced", "{0} blocks could not be placed", missing));
 		}
 	}
 

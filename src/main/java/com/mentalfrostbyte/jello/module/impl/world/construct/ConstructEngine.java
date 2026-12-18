@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.world.construct;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMoveInput;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventSafeWalk;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.pathing.GotoOptions;
 import com.mentalfrostbyte.jello.pathing.PathingService;
 import com.mentalfrostbyte.jello.util.game.player.constructor.Rotation;
@@ -226,11 +227,11 @@ public final class ConstructEngine {
 
 		float health = player.getHealth() + player.getAbsorptionAmount();
 		if (s.minHealth() > 0.0F && health < s.minHealth()) {
-			this.host.stop(String.format(Locale.ROOT, "Health %.1f is below %.1f", health, s.minHealth()));
+			this.host.stop(JelloText.t("modtext.construct.health", "Health {0} is below {1}", String.format(Locale.ROOT, "%.1f", health), String.format(Locale.ROOT, "%.1f", s.minHealth())));
 			return;
 		}
 		if (player.getY() < f.origin().getY() - 0.75 && player.onGround()) {
-			this.host.stop("Left the build level");
+			this.host.stop(JelloText.t("modtext.construct.leftLevel", "Left the build level"));
 			return;
 		}
 
@@ -245,7 +246,7 @@ public final class ConstructEngine {
 
 		int frontier = this.frontier(level, player, Math.max(0, playerA), aEnd);
 		if (s.length() > 0 && frontier > lengthA) {
-			this.host.stop("Done");
+			this.host.stop(JelloText.t("modtext.construct.done", "Done"));
 			return;
 		}
 
@@ -382,7 +383,7 @@ public final class ConstructEngine {
 			this.tryPlace(player, level, pos, true);
 		} else if (replace && !this.supportsPlayer(player, pos)) {
 			if (ConstructInventory.find(player, this.floorFilter()) < 0) {
-				this.markMissing("Out of floor blocks");
+				this.markMissing(JelloText.t("modtext.construct.noFloor", "Out of floor blocks"));
 				return;
 			}
 			this.tryMine(player, level, pos);
@@ -409,7 +410,7 @@ public final class ConstructEngine {
 		if (slot < 0) {
 			if (!this.warnedTorches) {
 				this.warnedTorches = true;
-				this.host.notify("Out of torches");
+				this.host.notify(JelloText.t("modtext.construct.noTorches", "Out of torches"));
 			}
 			return;
 		}
@@ -449,7 +450,7 @@ public final class ConstructEngine {
 		BlockState state = level.getBlockState(pos);
 		boolean creative = player.getAbilities().instabuild;
 		if (!creative && state.getDestroySpeed(level, pos) < 0.0F) {
-			this.blocker = "Unbreakable " + name(state) + " at " + format(pos);
+			this.blocker = JelloText.t("modtext.construct.unbreakable", "Unbreakable {0} at {1}", name(state), format(pos));
 			return false;
 		}
 		if (!this.inReach(player, pos) || this.supportsPlayer(player, pos)) {
@@ -459,7 +460,7 @@ public final class ConstructEngine {
 		if (fluid != null) {
 			// Seal first, so the opening is not flooded.
 			if (!this.tryPlace(player, level, fluid, false)) {
-				this.blocker = "Fluid next to " + format(pos);
+				this.blocker = JelloText.t("modtext.construct.fluid", "Fluid next to {0}", format(pos));
 			}
 			return this.busy;
 		}
@@ -470,7 +471,7 @@ public final class ConstructEngine {
 		}
 		int tool = creative ? ConstructInventory.KEEP_SELECTED : ConstructInventory.toolFor(player, state, this.spec.minDurability());
 		if (tool == ConstructInventory.NO_USABLE_TOOL) {
-			this.markMissing("No usable tool for " + name(state) + " (durability limit " + this.spec.minDurability() + ")");
+			this.markMissing(JelloText.t("modtext.construct.noTool", "No usable tool for {0} (durability limit {1})", name(state), this.spec.minDurability()));
 			return false;
 		}
 		if (tool >= 0 && this.needsSwap(player, tool)) {
@@ -504,12 +505,12 @@ public final class ConstructEngine {
 			slot = ConstructInventory.find(player, this.floorFilter());
 		}
 		if (slot < 0) {
-			this.markMissing(floor ? "Out of floor blocks" : "Out of filler blocks");
+			this.markMissing(floor ? JelloText.t("modtext.construct.noFloor", "Out of floor blocks") : JelloText.t("modtext.construct.noFiller", "Out of filler blocks"));
 			return false;
 		}
 		Block block = ((BlockItem) player.getInventory().getItem(slot).getItem()).getBlock();
 		if (!level.isUnobstructed(block.defaultBlockState(), pos, CollisionContext.empty())) {
-			this.blocker = "Something is in the way at " + format(pos);
+			this.blocker = JelloText.t("modtext.construct.inTheWay", "Something is in the way at {0}", format(pos));
 			return false;
 		}
 		boolean fluid = !state.getFluidState().isEmpty();
@@ -605,7 +606,7 @@ public final class ConstructEngine {
 			if (!pathing.isAvailable()) {
 				if (!this.warnedBaritone) {
 					this.warnedBaritone = true;
-					this.host.notify("Baritone unavailable, walking on my own");
+					this.host.notify(JelloText.t("modtext.construct.noBaritone", "Baritone unavailable, walking on my own"));
 				}
 				this.spec = withWalk(s, BuildSpec.WalkMode.OWN);
 				this.walking = canWalk;
@@ -646,7 +647,7 @@ public final class ConstructEngine {
 			return;
 		}
 		if (++this.idleTicks >= STUCK_TICKS) {
-			this.host.stop("Stuck" + (this.blocker != null ? ": " + this.blocker : ""));
+			this.host.stop(this.blocker != null ? JelloText.t("modtext.construct.stuckWhy", "Stuck: {0}", this.blocker) : JelloText.t("modtext.construct.stuck", "Stuck"));
 		}
 	}
 

@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.world;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.world.EventLoadWorld;
 import com.mentalfrostbyte.jello.event.impl.player.EventUpdate;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.managers.util.notifs.Notification;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
@@ -82,15 +83,15 @@ public class InfinityMiner extends Module {
 	@EventTarget
 	public void onLoadWorld(EventLoadWorld event) {
 		// Disconnects and dimension changes end Baritone's process; don't fight it.
-		this.stopWith("World changed");
+		this.stopWith(JelloText.t("modtext.infinityminer.world", "World changed"));
 	}
 
 	private void startMining() {
 		List<Block> blocks = this.targets.getCurrentValue();
 		if (blocks.isEmpty()) {
-			this.stopWith("No target blocks selected");
+			this.stopWith(JelloText.t("modtext.infinityminer.noTargets", "No target blocks selected"));
 		} else if (!PathingService.get().mine(blocks, 0)) {
-			this.stopWith("Pathing refused to mine");
+			this.stopWith(JelloText.t("modtext.infinityminer.refused", "Pathing refused to mine"));
 		} else {
 			this.phase = Phase.MINING;
 		}
@@ -108,30 +109,30 @@ public class InfinityMiner extends Module {
 			if (mc.player.getInventory().getFreeSlot() == -1 && !this.whenFull.getCurrentValue().equals("Keep mining")) {
 				service.stop();
 				if (this.whenFull.getCurrentValue().equals("Disable")) {
-					this.stopWith("Inventory full");
+					this.stopWith(JelloText.t("modtext.infinityminer.full", "Inventory full"));
 				} else {
 					this.goHome(service);
 				}
 			} else if (!status.isActive()) {
 				// The mine process ended (no known ores, stuck): restart a few times, then give up.
 				if (++this.restarts > MAX_RESTARTS) {
-					this.stopWith(status.message() != null ? status.message() : "Mining stopped");
+					this.stopWith(status.message() != null ? status.message() : JelloText.t("modtext.infinityminer.stopped", "Mining stopped"));
 				} else {
 					this.startMining();
 				}
 			}
 		} else if (this.phase == Phase.RETURNING) {
 			if (status.state() == PathStatus.State.ARRIVED || (!status.isActive() && this.isHome())) {
-				this.stopWith("Inventory full, back home");
+				this.stopWith(JelloText.t("modtext.infinityminer.fullHome", "Inventory full, back home"));
 			} else if (status.state() == PathStatus.State.FAILED || status.state() == PathStatus.State.CANCELLED) {
-				this.stopWith(status.message() != null ? status.message() : "Could not get home");
+				this.stopWith(status.message() != null ? status.message() : JelloText.t("modtext.infinityminer.noHome", "Could not get home"));
 			}
 		}
 	}
 
 	private void goHome(PathingService service) {
 		if (this.home == null || this.homeDimension == null) {
-			this.stopWith("Inventory full");
+			this.stopWith(JelloText.t("modtext.infinityminer.full", "Inventory full"));
 			return;
 		}
 		this.homeGoto = service.goTo(this.home, this.homeDimension, GotoOptions.defaults("InfinityMiner home"));

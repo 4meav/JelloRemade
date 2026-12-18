@@ -189,7 +189,7 @@ public class ChatTweaks extends Module {
 		if (this.getBooleanValueFromSettingName("Click to copy")) {
 			result = result.withStyle(style -> style
 				.withClickEvent(new ClickEvent.CopyToClipboard(raw))
-				.withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to copy"))));
+				.withHoverEvent(new HoverEvent.ShowText(Component.literal(JelloText.t("modtext.chattweaks.copy", "Click to copy")))));
 		}
 
 		if (mention.sound && count == 1 && this.getBooleanValueFromSettingName("Mention sound") && mc.player != null) {

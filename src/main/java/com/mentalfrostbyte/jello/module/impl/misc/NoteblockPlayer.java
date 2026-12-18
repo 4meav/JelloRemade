@@ -3,6 +3,7 @@ package com.mentalfrostbyte.jello.module.impl.misc;
 import com.mentalfrostbyte.Client;
 import com.mentalfrostbyte.jello.event.impl.game.render.EventRender3D;
 import com.mentalfrostbyte.jello.event.impl.player.movement.EventMotion;
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.module.impl.misc.noteblock.NbsSong;
@@ -153,7 +154,7 @@ public class NoteblockPlayer extends Module {
 		this.ticks++;
 		if (mc.gameMode.getPlayerMode() != GameType.SURVIVAL) {
 			MinecraftUtil.addChatMessage(mc.gameMode.getPlayerMode() == GameType.CREATIVE
-				? "§cNoteBlockPlayer isn't available in creative mode!" : "§cNoteBlockPlayer only works in survival mode!");
+				? "§c" + JelloText.t("modtext.noteblockplayer.creative", "NoteBlockPlayer isn't available in creative mode!") : "§c" + JelloText.t("modtext.noteblockplayer.survival", "NoteBlockPlayer only works in survival mode!"));
 			this.setEnabled(false);
 			return;
 		}
@@ -181,15 +182,15 @@ public class NoteblockPlayer extends Module {
 	private boolean start() {
 		NbsSong song;
 		if (this.songs.isEmpty()) {
-			MinecraftUtil.addChatMessage("§cNo Song available! Place NBS formated files in sigma5/nbs and restart the client to try again!");
-			MinecraftUtil.addChatMessage("§cPlaying the only integrated demo song!");
+			MinecraftUtil.addChatMessage("§c" + JelloText.t("modtext.noteblockplayer.noSong", "No Song available! Place NBS formated files in sigma5/nbs and restart the client to try again!"));
+			MinecraftUtil.addChatMessage("§c" + JelloText.t("modtext.noteblockplayer.demo", "Playing the only integrated demo song!"));
 			try (InputStream input = NoteblockPlayer.class.getResourceAsStream(DEMO_SONG)) {
 				song = input != null ? NbsSong.read(input, "Remember This") : null;
 			} catch (IOException exception) {
 				song = null;
 			}
 			if (song == null) {
-				MinecraftUtil.addChatMessage("§cError loading included song, wtf!");
+				MinecraftUtil.addChatMessage("§c" + JelloText.t("modtext.noteblockplayer.demoError", "Error loading included song, wtf!"));
 				return false;
 			}
 		} else {
@@ -197,22 +198,22 @@ public class NoteblockPlayer extends Module {
 			try (InputStream input = new FileInputStream(new File(songDir(), file))) {
 				song = NbsSong.read(input, file.substring(0, file.length() - 4));
 			} catch (IOException exception) {
-				MinecraftUtil.addChatMessage("§cError loading song! (" + exception.getMessage() + ")");
+				MinecraftUtil.addChatMessage("§c" + JelloText.t("modtext.noteblockplayer.loadError", "Error loading song! ({0})", exception.getMessage()));
 				return false;
 			}
 		}
 		if (song.length() == 0) {
-			MinecraftUtil.addChatMessage("§cThe song has no notes!");
+			MinecraftUtil.addChatMessage("§c" + JelloText.t("modtext.noteblockplayer.empty", "The song has no notes!"));
 			return false;
 		}
 
 		this.song = song;
 		this.songTick = 0;
 		this.songTime = 1.0;
-		MinecraftUtil.addChatMessage("Now Playing: " + song.name() + (song.author().isBlank() ? "" : " §7by " + song.author()));
+		MinecraftUtil.addChatMessage(JelloText.t("modtext.noteblockplayer.playing", "Now Playing: {0}", song.name()) + (song.author().isBlank() ? "" : JelloText.t("modtext.noteblockplayer.by", " §7by {0}", song.author())));
 		this.scanAndAssign(song);
 		if (this.noteblocks.isEmpty()) {
-			MinecraftUtil.addChatMessage("§cNo noteblocks in reach! (each needs air above it)");
+			MinecraftUtil.addChatMessage("§c" + JelloText.t("modtext.noteblockplayer.none", "No noteblocks in reach! (each needs air above it)"));
 			return false;
 		}
 		return true;
