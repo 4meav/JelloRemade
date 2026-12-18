@@ -498,6 +498,54 @@ public final class AiToasts implements SigmaHudElement {
                 false));
     }
 
+    // ---- flights started from Jello AI (Go to's Fly there, Spotlight, the preview bar) ---------------------------------
+
+    private static @Nullable String flightLabel;
+    private static boolean flightSeen;
+
+    /** A Jello AI screen started a flight to {@code label}: its ending shows as a toast when it lands or stops. */
+    public static void flightStarted(String label) {
+        flightLabel = label;
+        flightSeen = false;
+    }
+
+    /** Each tick: once the flight we started has flown and stopped, its ending (ElytraFlight.lastEnding) as a toast. */
+    static void flightTick() {
+        if (flightLabel == null) {
+            return;
+        }
+
+        com.mentalfrostbyte.jello.ai.api.ElytraFlight flight = com.mentalfrostbyte.jello.ai.api.ElytraFlight.get();
+        if (flight.flying()) {
+            flightSeen = true;
+            return;
+        }
+
+        if (!flightSeen) {
+            return;
+        }
+
+        com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending end = flight.lastEnding();
+        String label = flightLabel;
+        flightLabel = null;
+        if (end != null) {
+            flightEnded(end, label);
+        }
+    }
+
+    /** How a flight ended: landed (green, the elytra), stopped by the player, or didn't get there (red). */
+    public static void flightEnded(com.mentalfrostbyte.jello.ai.api.ElytraFlight.Ending end, String label) {
+        String id = "flight:" + System.nanoTime();
+        switch (end.outcome()) {
+            case LANDED -> show(new Toast(id, t("ai.toast.landed", "Landed at {0}", label), end.message(), List.of(), AiHudCard.GREEN,
+                    Art.ITEM, "minecraft:elytra", null, false, 0, null, false));
+            case STOPPED -> show(new Toast(id, t("ai.toast.flight_stopped", "Flight to {0} stopped", label), end.message(), List.of(), 0,
+                    Art.ITEM, "minecraft:elytra", null, false, 0, null, false));
+            default -> show(new Toast(id, t("ai.toast.flight_failed", "Didn't get to {0}", label), end.message(), List.of(), AiHudCard.RED,
+                    Art.ICON, null, AiIcon.WARN, false, 0, null, false));
+        }
+    }
+
     /** A stash trip (board 24). */
     static void stashed(int items, JobSpec.Place place) {
         show(new Toast("stash:" + System.nanoTime(), AiHudWords.stashTitle(items), AiHudWords.stashBody(place), List.of(), 0, Art.ICON,

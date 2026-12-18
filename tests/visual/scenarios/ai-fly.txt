@@ -1,0 +1,42 @@
+# Jello AI Go to's Fly there on the elytra facade (board r2-g4): the card with Preview in world, its button closing the
+# screen to the in-world bar (Enter Fly there, Esc Cancel), Esc ending it, and the toasts for how a flight from Jello AI
+# ended.
+# The autopilot draws no preview ribbon yet, so "ai elytra previewable" stands in for its preview (the bar only).
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/ai-fly.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 6.5 100 -7.5
+cmd /item replace entity @s armor.chest with minecraft:elytra
+cmd /give @s minecraft:firework_rocket 23
+cmd /give @s torch 41
+sleep-real 9000
+ai fake idle
+ai places
+ai look waymarks
+ai elytra previewable
+ai open goto source:fly|Village
+frames 60
+capture fly_card_j6
+mouse 1268 864
+frames 2
+ui6 click
+frames 30
+capture fly_preview_bar_j6
+gamekey 256
+frames 20
+capture fly_preview_cancelled_j6
+ai elytra ended landed
+frames 30
+capture fly_toast_landed_j6
+ai elytra ended failed
+frames 30
+capture fly_toast_failed_j6
+ui6 style 5
+ai open goto source:fly|Village
+frames 60
+capture fly_card_j5
+quit
