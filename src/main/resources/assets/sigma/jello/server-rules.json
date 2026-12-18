@@ -154,7 +154,8 @@
     "DurabilityHalo",
     "HeldItemInfo",
     "HorseStats",
-    "PickupTracker"
+    "PickupTracker",
+    "TradeFinder"
    ]
   },
   "G14": {
@@ -498,6 +499,10 @@
     "DeathRecap": {
      "v": "banned",
      "why": "Shows exact damage and who hit you, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [
@@ -787,6 +792,10 @@
     "DeathRecap": {
      "v": "banned",
      "why": "Shows exact damage and who hit you, which the game does not; its list of allowed mods doesn't name it"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [
@@ -2314,6 +2323,10 @@
     "TeamView": {
      "v": "banned",
      "why": "Through-wall markers are banned"
+    },
+    "TradeFinder": {
+     "v": "banned",
+     "why": "Remembers villagers' trades after you close them; its list of allowed mods doesn't name it"
     }
    },
    "notes": [

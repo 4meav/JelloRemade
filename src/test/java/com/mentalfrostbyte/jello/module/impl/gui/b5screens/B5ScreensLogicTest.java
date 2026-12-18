@@ -3,7 +3,9 @@ package com.mentalfrostbyte.jello.module.impl.gui.b5screens;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class B5ScreensLogicTest {
     @Test
@@ -44,5 +46,30 @@ class B5ScreensLogicTest {
         assertEquals(100, RecapText.armourLeft(new float[]{1.0F, 1.0F, 1.0F, 1.0F}));
         assertEquals("41%", RecapText.percent(41));
         assertEquals("—", RecapText.percent(null));
+    }
+
+    @Test
+    void tradeSearchMatchesEveryWord() {
+        assertTrue(TradeText.matches("mending", "Mending Enchanted Book"));
+        assertTrue(TradeText.matches("mend", "Mending"));
+        assertTrue(TradeText.matches("  prot IV ", "Protection IV Enchanted Book"));
+        assertFalse(TradeText.matches("prot 4", "Protection IV"));
+        assertFalse(TradeText.matches("", "Mending"));
+        assertFalse(TradeText.matches("mending", "Unbreaking III"));
+    }
+
+    @Test
+    void tradeLinesReadAsTheBoard() {
+        assertEquals("9 emeralds and a book", TradeText.cost(TradeText.part(9, "Emerald", true), TradeText.part(1, "Book", false)));
+        assertEquals("1 emerald", TradeText.cost(TradeText.part(1, "Emerald", true), null));
+        assertEquals("24 paper", TradeText.part(24, "Paper", false));
+        assertEquals("an iron ingot", TradeText.part(1, "Iron Ingot", false));
+        assertEquals("140 m", TradeText.distance(140.2));
+        assertEquals("58 m", TradeText.distance(57.6));
+        assertEquals("1.2 km", TradeText.distance(1204.0));
+        assertEquals("Librarian · town hall · 140 m", TradeText.where("Librarian", "town hall", "140 m", null));
+        assertEquals("Librarian · 58 m · seen 2 days ago", TradeText.where("Librarian", null, "58 m", TradeText.age(2L * 86_400_000L + 5L)));
+        assertNull(TradeText.age(3_600_000L));
+        assertEquals("seen 1 day ago", TradeText.age(86_400_000L));
     }
 }

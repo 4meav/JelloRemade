@@ -245,6 +245,7 @@ public final class ModuleRegistry {
 			// B5-HUD end
 			// B5-SCREENS begin (beta 5 module lane; only that lane writes between these lines)
 			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5screens.DeathRecap());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5screens.TradeFinder());
 			// B5-SCREENS end
 			// B5-CHAT begin (beta 5 module lane; only that lane writes between these lines)
 			// B5-CHAT end
@@ -613,6 +614,7 @@ public final class ModuleRegistry {
 		// B5-HUD end
 		// B5-SCREENS begin (beta 5 module lane; only that lane writes between these lines)
 		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5screens.DeathRecap());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5screens.TradeFinder());
 		// B5-SCREENS end
 		// B5-CHAT begin (beta 5 module lane; only that lane writes between these lines)
 		// B5-CHAT end

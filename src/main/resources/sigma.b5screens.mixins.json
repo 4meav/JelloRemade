@@ -3,7 +3,8 @@
 	"package": "com.mentalfrostbyte.mixin.b5screens",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"DeathScreenMixin"
+		"DeathScreenMixin",
+		"MerchantScreenMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
