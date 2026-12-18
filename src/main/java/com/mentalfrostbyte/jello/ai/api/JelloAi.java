@@ -33,12 +33,24 @@ public interface JelloAi {
 
     static JelloAi get() {
         JelloAi installed = IdleJelloAi.installed;
-        return installed != null ? installed : IDLE;
+        if (installed != null) {
+            return installed;
+        }
+        JelloAi builtIn = IdleJelloAi.builtIn;
+        return builtIn != null ? builtIn : IDLE;
     }
 
-    /** The engine (lane b5-ai-engine, AI-4). {@code null} goes back to {@link #IDLE}. */
+    /**
+     * Puts another engine in front (dev harness fakes). {@code null} goes back to the built-in engine, or to
+     * {@link #IDLE} when there is none.
+     */
     static void install(@Nullable JelloAi engine) {
         IdleJelloAi.installed = engine;
+    }
+
+    /** The built-in engine, set once at startup (AI-4); {@link #get()} returns it when nothing else is installed. */
+    static void installBuiltIn(@Nullable JelloAi engine) {
+        IdleJelloAi.builtIn = engine;
     }
 
     // ---- State -------------------------------------------------------------------------------------------------

@@ -1,0 +1,77 @@
+package com.mentalfrostbyte.jello.ai.dev;
+
+import com.mentalfrostbyte.jello.ai.api.AiStatus;
+import com.mentalfrostbyte.jello.ai.api.JelloAi;
+import com.mentalfrostbyte.jello.ai.api.JobRecord;
+import com.mentalfrostbyte.jello.pathing.GotoOptions;
+import com.mentalfrostbyte.jello.pathing.PathStatus;
+import com.mentalfrostbyte.jello.pathing.PathingService;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import java.util.List;
+
+/**
+ * The real engine from capture scenarios ({@code ai engine ...}; the capture profile's chat doesn't send typed lines):
+ * <ul>
+ *   <li>{@code exec <line>}: a {@code .ai} line, as typed in chat</li>
+ *   <li>{@code b <line>}: a {@code .b} line, through the pathing service's router</li>
+ *   <li>{@code goto x y z}: the pathing service's goto (the Atlas and Waypoints path)</li>
+ *   <li>{@code status}: Jello AI's and the pathing service's state, and the last job in history, to the log</li>
+ * </ul>
+ */
+public final class AiEngineDev {
+    private static final Logger LOGGER = LogManager.getLogger("Jello AI dev");
+
+    private AiEngineDev() {
+    }
+
+    public static void run(Minecraft mc, String arg) {
+        String[] a = arg.trim().split("\\s+", 2);
+        String rest = a.length > 1 ? a[1] : "";
+        switch (a[0]) {
+            case "exec" -> LOGGER.info("exec '{}' -> {}", rest, JelloAi.get().execute(rest));
+            case "b" -> LOGGER.info("b '{}' -> {}", rest, PathingService.get().executeCommand(rest));
+            case "goto" -> {
+                String[] c = rest.split("\\s+");
+                BlockPos feet = mc.player.blockPosition();
+                BlockPos pos = new BlockPos(coord(c[0], feet.getX()), coord(c[1], feet.getY()), coord(c[2], feet.getZ()));
+                var handle = PathingService.get().goTo(pos, mc.level.dimension(), GotoOptions.defaults("dev goto"));
+                LOGGER.info("goto {} -> accepted={} reason={}", pos, handle.accepted(), handle.failureReason());
+            }
+            case "status" -> status(mc);
+            default -> throw new UnsupportedOperationException("ai engine " + a[0]);
+        }
+    }
+
+    /** A number, or "~" / "~n" from the player's own coordinate. */
+    private static int coord(String s, int base) {
+        return s.startsWith("~") ? base + (s.length() > 1 ? Integer.parseInt(s.substring(1)) : 0) : Integer.parseInt(s);
+    }
+
+    private static void status(Minecraft mc) {
+        AiStatus s = JelloAi.get().status();
+        LOGGER.info("jello: phase={} job={} msg={} step={}/{} eta={} left={} safety={} stuck={} engine={}", s.phase(),
+                s.job() == null ? null : s.job().label(), s.message(), s.step(), s.steps(), Math.round(s.etaTicks()),
+                Math.round(s.distanceLeft()), s.safetyStop(), s.stuck() == null ? null : s.stuck().reason(), s.engine());
+        if (s.mining() != null) {
+            LOGGER.info("jello mining: {}", s.mining());
+        }
+        List<JobRecord> history = JelloAi.get().history();
+        if (!history.isEmpty()) {
+            JobRecord r = history.getFirst();
+            LOGGER.info("jello last: {} {} reason={} walked={} loot={} took={}s", r.spec().label(), r.outcome(), r.reason(),
+                    Math.round(r.walked()), r.loot(), (r.endedAtMs() - r.startedAtMs()) / 1000);
+        }
+        PathStatus p = PathingService.get().status();
+        LOGGER.info("pathing: {} available={} state={} process={} goal={} msg={}", PathingService.get().backendName(),
+                PathingService.get().isAvailable(), p.state(), p.process(), p.goal(), p.message());
+        if (mc.player != null) {
+            LOGGER.info("player: at {} health={} food={} air={} inWater={} underWater={}", mc.player.blockPosition(),
+                    mc.player.getHealth(), mc.player.getFoodData().getFoodLevel(), mc.player.getAirSupply(),
+                    mc.player.isInWater(), mc.player.isUnderWater());
+        }
+    }
+}
