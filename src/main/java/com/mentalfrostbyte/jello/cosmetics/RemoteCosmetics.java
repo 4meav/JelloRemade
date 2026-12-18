@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
@@ -35,8 +34,6 @@ public final class RemoteCosmetics {
     private static final class Remote {
         final CosmeticView view = new CosmeticView(false, new EnumMap<>(CosmeticCategory.class));
         final PetFollower pet = new PetFollower();
-        float spread;
-        long lastSpread;
         /** The emote start that movement has cancelled. */
         long stopped;
     }
@@ -92,12 +89,7 @@ public final class RemoteCosmetics {
         Remote remote = PLAYERS.computeIfAbsent(player.getUUID(), uuid -> new Remote());
         CosmeticView view = remote.view;
         view.wear(outfit.worn());
-        boolean open = !player.onGround() && !player.isInWater() && !player.onClimbable();
-        long now = System.nanoTime();
-        float dt = remote.lastSpread == 0L ? 0.0F : Math.min(0.1F, (now - remote.lastSpread) / 1.0E9F);
-        remote.lastSpread = now;
-        remote.spread = Mth.approach(remote.spread, open ? 1.0F : 0.0F, dt * 4.0F);
-        view.wingSpread = Emote.smooth(remote.spread);
+        CosmeticsLayer.stepWings(view, player, false);
         emote(remote, player, outfit);
         return view;
     }

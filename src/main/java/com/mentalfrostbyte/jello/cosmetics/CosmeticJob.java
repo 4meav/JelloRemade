@@ -1,0 +1,79 @@
+package com.mentalfrostbyte.jello.cosmetics;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * One cosmetic part of one player, handed to Minecraft each frame and drawn later, when the frame's geometry is
+ * collected. Each {@link CosmeticView} keeps its own few jobs and reuses them, so drawing cosmetics allocates nothing
+ * per frame; the job keeps what it draws (the cosmetic, the wings' pose, the pass) until then.
+ */
+final class CosmeticJob implements SubmitNodeCollector.CustomGeometryRenderer, Mesh.Sink {
+    enum Part {
+        HAT,
+        HALO,
+        WINGS
+    }
+
+    private final Mesh mesh = new Mesh(this);
+    /** The wings' pose at the time of the submit. */
+    final WingPose wings = new WingPose();
+    Part part = Part.HAT;
+    @Nullable Cosmetic cosmetic;
+    CosmeticPass pass = CosmeticPass.CUTOUT;
+    boolean far;
+    float glow;
+    int light;
+
+    private PoseStack.@Nullable Pose pose;
+    private @Nullable VertexConsumer out;
+
+    CosmeticJob set(Part part, Cosmetic cosmetic, CosmeticPass pass, boolean far, int light) {
+        this.part = part;
+        this.cosmetic = cosmetic;
+        this.pass = pass;
+        this.far = far;
+        this.light = light;
+        return this;
+    }
+
+    @Override
+    public void render(PoseStack.Pose pose, VertexConsumer out) {
+        Cosmetic cosmetic = this.cosmetic;
+        if (cosmetic == null) {
+            return;
+        }
+        this.pose = pose;
+        this.out = out;
+        this.mesh.to(this);
+        switch (this.part) {
+            case HAT -> CosmeticModels.hat(this.mesh, cosmetic);
+            case HALO -> HaloModel.draw(this.mesh, cosmetic, this.far, this.pass, this.glow);
+            case WINGS -> WingRig.draw(this.mesh, cosmetic, this.wings, this.far, this.pass);
+        }
+        this.pose = null;
+        this.out = null;
+    }
+
+    @Override
+    public void vertex(float x, float y, float z, int argb, float u, float v, float nx, float ny, float nz) {
+        write(this.out, this.pose, this.light, x, y, z, argb, u, v, nx, ny, nz);
+    }
+
+    /** Writes one vertex to Minecraft's entity format. */
+    static void write(@Nullable VertexConsumer out, PoseStack.@Nullable Pose pose, int light, float x, float y, float z, int argb, float u, float v,
+                      float nx, float ny, float nz) {
+        if (out == null || pose == null) {
+            return;
+        }
+        out.addVertex(pose, x, y, z)
+                .setColor(argb >> 16 & 0xFF, argb >> 8 & 0xFF, argb & 0xFF, argb >>> 24)
+                .setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(light)
+                .setNormal(pose, nx, ny, nz);
+    }
+}

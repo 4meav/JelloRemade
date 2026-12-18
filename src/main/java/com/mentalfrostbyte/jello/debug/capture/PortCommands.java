@@ -117,6 +117,7 @@ import java.nio.file.attribute.FileTime;
  *       {@code hud editor}, {@code hud ids}</li>
  *   <li>{@code gamekey <glfw code|up|down|left|right|enter>}: a key press with no screen open (TabGUI, KeyStrokes)</li>
  *   <li>{@code pill <title>|<detail>}: a status pill popup</li>
+ *   <li>{@code cosmetics wear|clear|others|camera|fov|fly ...}: dress the player and look at them (CosmeticsCapture)</li>
  *   <li>{@code mine <x> <y> <z>} and {@code mine stop}: keep breaking a block (break ring)</li>
  *   <li>{@code goto <x> <y> <z>} and {@code goto stop}: a pathing job (guide arrow, pill)</li>
  *   <li>{@code music fake <artist - title>} and {@code music stop}: the music HUD without a stream or a download</li>
@@ -167,6 +168,7 @@ final class PortCommands {
             case "player" -> NowPlayingSource.install(arg.equals("demo") ? new DemoMusicSource() : null);
             case "spotify" -> SpotifyCaptures.run(arg); // b5-spotify: the demo Spotify account and its states
             case "gamekey" -> EventBus.call(new EventKeyPress(key(arg), false, null));
+            case "cosmetics" -> com.mentalfrostbyte.jello.cosmetics.CosmeticsCapture.run(arg);
             case "pill" -> {
                 String[] p = arg.split("\\s*\\|\\s*");
                 StatusPill.post(p[0], p.length > 1 ? p[1] : null);
