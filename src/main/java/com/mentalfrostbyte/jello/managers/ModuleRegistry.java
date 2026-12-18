@@ -239,6 +239,9 @@ public final class ModuleRegistry {
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.AnchorAura());
 			modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.BedAura());
 			// B5-HUD begin (beta 5 module lane; only that lane writes between these lines)
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.ChargeMeter());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.Captions());
+			modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.FlightHud());
 			// B5-HUD end
 			// B5-SCREENS begin (beta 5 module lane; only that lane writes between these lines)
 			// B5-SCREENS end
@@ -603,6 +606,9 @@ public final class ModuleRegistry {
 		// (LegitAllowance). The other crystal modules are not in Jello Legit at all.
 		modules.add(new com.mentalfrostbyte.jello.module.impl.combat.crystal.Surround());
 		// B5-HUD begin (beta 5 module lane; only that lane writes between these lines)
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.ChargeMeter());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.Captions());
+		modules.add(new com.mentalfrostbyte.jello.module.impl.gui.b5hud.FlightHud());
 		// B5-HUD end
 		// B5-SCREENS begin (beta 5 module lane; only that lane writes between these lines)
 		// B5-SCREENS end
