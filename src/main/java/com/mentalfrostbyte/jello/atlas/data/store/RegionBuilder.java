@@ -69,6 +69,12 @@ public final class RegionBuilder {
     /** The records of a whole region; {@code overview} may be null. */
     public static Built build(int rx, int rz, ChunkData[] region, IntFunction<String> biomeName,
                               OverviewCodec.@Nullable Overview overview, int rendererVersion) {
+        return build(rx, rz, region, null, biomeName, overview, rendererVersion);
+    }
+
+    /** As {@link #build(int, int, ChunkData[], IntFunction, OverviewCodec.Overview, int)} with the caves already unpacked (region order). */
+    public static Built build(int rx, int rz, ChunkData[] region, long @Nullable [][] regionMasks, IntFunction<String> biomeName,
+                              OverviewCodec.@Nullable Overview overview, int rendererVersion) {
         RegionFile.Header meta = new RegionFile.Header();
         meta.rx = rx;
         meta.rz = rz;
@@ -83,7 +89,7 @@ public final class RegionBuilder {
             for (int i = 0; i < chunks.length; i++) {
                 if (chunks[i] != null) {
                     presence |= 1L << i;
-                    masks[i] = masks(chunks[i]);
+                    masks[i] = regionMasks != null ? regionMasks[RegionCodec.regionChunk(tile, i)] : masks(chunks[i]);
                 }
             }
             if (presence == 0) {
