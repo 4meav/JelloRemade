@@ -1,2 +1,5 @@
 # Append-only logs: concurrent lane sections merge by keeping both sides.
 docs/CONTRACT_CHANGES.md merge=union
+
+# Mac and Linux packaging scripts run in bash: never CRLF
+*.sh text eol=lf

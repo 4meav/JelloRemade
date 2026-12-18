@@ -432,6 +432,11 @@ mod tests {
         assert!(LauncherManifest::parse(br#"{"schema":"jello-launcher/1","version":"1","builds":[{"os":"linux","arch":"x86_64","kind":"tar","asset":"../x"}]}"#).is_none());
         let m = LauncherManifest::parse(br#"{"schema":"jello-launcher/1","version":"6.0.0-beta.5","builds":[{"os":"macos","arch":"universal","kind":"app-zip","asset":"j.zip","min":"11.0"}]}"#).unwrap();
         assert_eq!(m.builds[0].min.as_deref(), Some("11.0"));
+        // as make-release.ps1 writes it (ConvertTo-Json: indented, "min": null)
+        let ps = "{\r\n  \"schema\": \"jello-launcher/1\",\r\n  \"version\": \"6.0.0-beta.5\",\r\n  \"builds\": [\r\n    {\r\n      \"os\": \"windows\",\r\n      \"arch\": \"x86_64\",\r\n      \"kind\": \"exe\",\r\n      \"asset\": \"jello-launcher-6.0.0-beta.5-windows-x64.exe\",\r\n      \"min\": null\r\n    }\r\n  ]\r\n}\n";
+        let w = LauncherManifest::parse(ps.as_bytes()).unwrap();
+        assert_eq!(w.build_for(&all()[0]).map(|b| b.asset.as_str()), Some("jello-launcher-6.0.0-beta.5-windows-x64.exe"));
+        assert_eq!(w.builds[0].min, None);
         // a manifest that lists no build for this computer: nothing, even if a name would match
         let assets = [a("jello-launcher-6.0.0-beta.5-windows-x64.exe")];
         assert_eq!(pick(Some(&m), &assets, &all()[0]), None);
