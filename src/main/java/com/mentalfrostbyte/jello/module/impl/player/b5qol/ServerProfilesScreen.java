@@ -12,6 +12,7 @@ import com.mentalfrostbyte.jello.managers.util.profile.ProfileRules;
 import com.mentalfrostbyte.jello.module.Module;
 import com.mentalfrostbyte.jello.module.data.ModuleCategory;
 import com.mentalfrostbyte.jello.network.ServerRules;
+import com.mentalfrostbyte.jello.ui6.JelloUi;
 import com.mentalfrostbyte.jello.ui6.Ui6Scale;
 import com.mentalfrostbyte.jello.ui6.Ui6Theme;
 import com.mentalfrostbyte.jello.ui6.Ui6Tokens;
@@ -26,6 +27,7 @@ import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextField;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
 import com.mentalfrostbyte.jello.ui6.widgets.Ui6Widgets;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
@@ -36,8 +38,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The Profiles screen's Per server tab (board 08, both styles through the UI 6 tokens). The Profiles and Keybinds tabs
- * open the screens that already hold those. Coordinates are the board's units, relative to the card.
+ * The Profiles screen's Per server tab (board 08). The Profiles and Keybinds tabs open the screens that already hold
+ * those. Coordinates are the board's units, relative to the card.
+ *
+ * <p>Profiles keep the Jello 5 look in either style (user, 2026-12-18): the screen, Share a profile included, is drawn
+ * and its input handled inside {@link JelloUi#jello5}, still through UI 6, as the config code import sheet is.
  */
 public final class ServerProfilesScreen extends Ui6Screen {
     private static final float W = 880.0F;
@@ -65,6 +70,11 @@ public final class ServerProfilesScreen extends Ui6Screen {
 
     public static void open(ServerProfiles module) {
         Minecraft.getInstance().gui.setScreen(new ServerProfilesScreen(module));
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        JelloUi.jello5(() -> super.extractRenderState(graphics));
     }
 
     @Override
@@ -367,7 +377,7 @@ public final class ServerProfilesScreen extends Ui6Screen {
         for (String name : lists.get(when)) {
             float chipW = ui.textWidth(Ui6Context.regular(), name, size) + 20.0F;
             Ui6Input.State chip = ui.input.widget("chip " + when + " " + name, cx, mid - 13.0F, chipW, 26.0F, true);
-            c.roundRect(cx, mid - 13.0F, chipW, 26.0F, 13.0F, chip.hovered() ? 0x1FE5484D : CHIP);
+            c.roundRect(cx, mid - 13.0F, chipW, 26.0F, Ui6Tokens.radius("field"), chip.hovered() ? 0x1FE5484D : CHIP);
             ui.textMiddle(Ui6Context.regular(), name, cx + 10.0F, mid, size, chip.hovered() ? 0xFFE5484D : Ui6Theme.ink());
             ui.tooltip("chip tip " + when + " " + name, chip.hovered(), JelloText.t("serverprofiles.chip", "Click to take it off the list"));
             if (chip.clicked()) {
