@@ -164,6 +164,51 @@ class JelloAiFacadeTest {
     }
 
     @Test
+    void routeDetailPartsAndTimes() {
+        RouteDetail.Move W = RouteDetail.Move.WALK;
+        RouteDetail.Move J = RouteDetail.Move.JUMP;
+        RouteDetail.Move P = RouteDetail.Move.PLACE;
+        RouteDetail.Move[] moves = {null, W, W, J, P, P, W};
+        float[] ticks = {5, 4, 8, 14, 30, 50, 54};
+        RouteDetail.Hazard lava = new RouteDetail.Hazard(RouteDetail.Hazard.Kind.LAVA, new BlockPos(1, 2, 3), 4, 0);
+        RouteDetail.DigBox box = new RouteDetail.DigBox(RouteDetail.DigBox.Kind.TUNNEL, new BlockPos(5, 11, 0),
+                new BlockPos(1, 10, 0));
+        RouteDetail detail = RouteDetail.of(moves, ticks, List.of(lava), List.of(box));
+        moves[2] = J;
+        ticks[3] = 0;
+
+        assertEquals(7, detail.size());
+        assertEquals(W, detail.move(0));
+        assertEquals(W, detail.move(2));
+        assertEquals(0f, detail.ticksAt(0));
+        assertEquals(8f, detail.ticksAt(2));
+        assertEquals(14f, detail.ticksAt(3));
+        assertEquals(40f, detail.ticksBetween(3, 6));
+        assertEquals(54f, detail.totalTicks());
+        assertEquals(List.of(new RouteDetail.Part(W, 0, 2), new RouteDetail.Part(J, 2, 3),
+                new RouteDetail.Part(P, 3, 5), new RouteDetail.Part(W, 5, 6)), detail.parts());
+        assertEquals(0, detail.partOf(0));
+        assertEquals(0, detail.partOf(2));
+        assertEquals(1, detail.partOf(3));
+        assertEquals(2, detail.partOf(5));
+        assertEquals(3, detail.partOf(6));
+        assertEquals(-1, detail.partOf(7));
+        assertEquals(new BlockPos(1, 10, 0), detail.digBoxes().get(0).min());
+        assertEquals(10, detail.digBoxes().get(0).volume());
+        assertThrows(UnsupportedOperationException.class, () -> detail.hazards().clear());
+        assertEquals(0, detail.withHazards(List.of()).hazards().size());
+        assertSame(detail.parts(), detail.withHazards(List.of()).parts());
+
+        assertTrue(RouteDetail.NONE.isEmpty());
+        assertTrue(RouteDetail.NONE.parts().isEmpty());
+        assertEquals(-1, RouteDetail.NONE.partOf(0));
+        assertSame(RouteDetail.NONE, RouteView.NONE.detail());
+        assertTrue(RouteDetail.of(new RouteDetail.Move[] {W}, new float[] {0}, List.of(), List.of()).parts().isEmpty());
+        assertThrows(IllegalArgumentException.class,
+                () -> RouteDetail.of(new RouteDetail.Move[] {W, W}, new float[] {0}, List.of(), List.of()));
+    }
+
+    @Test
     void originsForQueueAndHistory() {
         JobSpec walk = JobSpec.GoTo.near(BlockPos.ZERO, Level.OVERWORLD, "Spawn");
         assertSame(Origin.PLAYER, new QueuedJob(1, walk, 0).origin());
