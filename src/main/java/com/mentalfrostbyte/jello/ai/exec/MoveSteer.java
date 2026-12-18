@@ -39,7 +39,10 @@ public final class MoveSteer {
         this.reach = reach;
     }
 
-    public Result steer(Body b, PathStep step, @Nullable PathStep next, Probe live, Intent out) {
+    /**
+     * @param waterAhead how many steps from this one end in water: sprint-swimming is worth starting on a long stretch
+     */
+    public Result steer(Body b, PathStep step, @Nullable PathStep next, Probe live, Intent out, int waterAhead) {
         out.clear();
         for (long p : step.breaks()) {
             if (!gone(live.entry(p))) {
@@ -55,7 +58,7 @@ public final class MoveSteer {
                 return step.kind() == MoveKind.TOWER ? this.tower(b, p, live, out) : this.placeAt(b, p, live, out);
             }
         }
-        return this.move(b, step, next, out);
+        return this.move(b, step, next, live, out, waterAhead);
     }
 
     /** Fills {@code cell} with a throwaway block (sealing lava), sneaking closer when no face to click shows yet. */
@@ -155,13 +158,13 @@ public final class MoveSteer {
         return Result.ACTING;
     }
 
-    private Result move(Body b, PathStep step, @Nullable PathStep next, Intent out) {
+    private Result move(Body b, PathStep step, @Nullable PathStep next, Probe live, Intent out, int waterAhead) {
         long to = step.to();
         double dx = Pos.x(to) + 0.5 - b.x();
         double dz = Pos.z(to) + 0.5 - b.z();
         double hd = Math.sqrt(dx * dx + dz * dz);
         boolean centre = needsCentre(step, next);
-        if (b.at(to) && b.settled() && (!centre || hd < CENTRE)) {
+        if (reached(b, step, live) && b.settled() && (!centre || hd < CENTRE)) {
             return Result.ARRIVED;
         }
         MoveKind kind = step.kind();
@@ -169,27 +172,97 @@ public final class MoveSteer {
         if (hd > (vertical ? 0.2 : centre ? COAST : 0.05)) {
             out.moveYaw = Aim.yaw(dx, dz);
         }
-        switch (kind) {
-            case WALK -> {
-                out.sprint = this.sprint && !b.inWater() && !centre;
-                out.jump = b.inWater();
-            }
-            case ASCEND -> out.jump = b.onGround() && (b.blocked() || hd < 1.0) && b.by() < Pos.y(to);
-            case PARKOUR -> {
-                out.sprint = true;
-                out.jump = b.onGround() && along(b, step) > 0.5;
-            }
-            case CLIMB_UP, SWIM_UP -> out.jump = true;
-            case SWIM_DOWN -> out.sneak = true;
-            default -> {
-            }
-        }
         out.lookPitch = switch (kind) {
             case ASCEND, CLIMB_UP, SWIM_UP, TOWER -> -5f;
             case DESCEND, FALL, CLIMB_DOWN, SWIM_DOWN, DIG_DOWN -> 30f;
             default -> 12f;
         };
+        switch (kind) {
+            case WALK -> {
+                if (water(live, to)) {
+                    this.swim(b, step, live, hd, centre, waterAhead, out);
+                } else {
+                    out.sprint = this.sprint && !b.inWater() && !centre;
+                    out.jump = b.inWater();
+                }
+            }
+            // Out of the water onto a bank: vanilla lifts a swimmer that pushes against a ledge while rising.
+            case ASCEND -> out.jump = b.inWater() ? b.y() < Pos.y(to) + 0.1
+                    : b.onGround() && (b.blocked() || hd < 1.0) && b.by() < Pos.y(to);
+            case PARKOUR -> {
+                out.sprint = true;
+                out.jump = b.onGround() && along(b, step) > 0.5;
+            }
+            case CLIMB_UP, SWIM_UP -> {
+                out.jump = true;
+                if (b.swimming()) {
+                    out.lookPitch = -60f;
+                }
+            }
+            case SWIM_DOWN -> {
+                out.sneak = true;
+                if (b.swimming()) {
+                    out.lookPitch = 60f;
+                }
+            }
+            default -> {
+            }
+        }
         return Result.MOVING;
+    }
+
+    /** Water steps ahead worth sinking under the surface for, to sprint-swim (vanilla swims only once the eyes are under). */
+    static final int SPRINT_SWIM_AHEAD = 4;
+
+    /**
+     * A level step that ends in water. At the surface: paddle with jump held, or sprint-swim (flat, faster, steered up
+     * and down by the look) on a long stretch when sprinting is on and the player can. Under water (the step's head
+     * block is water too): keep low in the block, so a wall that reaches into the water passes over the head.
+     */
+    private void swim(Body b, PathStep step, Probe live, double hd, boolean centre, int waterAhead, Intent out) {
+        long to = step.to();
+        boolean under = water(live, Pos.offset(to, 0, 1, 0));
+        // Swimming flat (0.6 high): just under the surface, where looking up still lifts and the swim can't pop out of
+        // the water and end (the runner comes up for air when the bar needs it); under water, low in the block.
+        double target = Pos.y(to) + (under ? 0.15 : -0.1);
+        // Wading (a floor right under the step) is walking: vanilla sprints in water only with the eyes under.
+        boolean deep = under || !Nav.floor(live.entry(Pos.offset(to, 0, -1, 0)));
+        boolean sprint = this.sprint && b.canSprint() && deep && !(centre && hd < 1.0)
+                && (b.swimming() || waterAhead >= SPRINT_SWIM_AHEAD);
+        if (sprint) {
+            out.sprint = true;
+            if (!b.swimming()) {
+                // Vanilla starts the swim only with the eyes under: sink first.
+                out.sneak = !b.underWater();
+                out.lookPitch = 35f;
+                return;
+            }
+            out.lookPitch = (float) Math.max(-30, Math.min(30, (b.y() - target) * 40));
+            return;
+        }
+        if (under) {
+            out.jump = b.y() < Pos.y(to) - 0.2;
+            out.sneak = b.y() > Pos.y(to) + 0.5;
+        } else {
+            out.jump = true;
+        }
+    }
+
+    /**
+     * At the end of {@code step}: the feet in its block, or a block off it in the same column of water.
+     */
+    static boolean reached(Body b, PathStep step, Probe live) {
+        long to = step.to();
+        if (b.at(to)) {
+            return true;
+        }
+        // Afloat in the step's column of water a block above or below it: swimmers bob, sink and swim flat.
+        return b.inWater() && !b.onGround() && b.bx() == Pos.x(to) && b.bz() == Pos.z(to)
+                && Math.abs(b.by() - Pos.y(to)) == 1 && water(live, to);
+    }
+
+    static boolean water(Probe live, long pos) {
+        return Nav.has(live.entry(pos), Nav.F_WATER);
     }
 
     /** End a step on its centre unless the next one is a walk straight on. */

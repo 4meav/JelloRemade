@@ -15,6 +15,10 @@ public final class Costs {
     public static final double LADDER_DOWN = 20 / 3.0;
     public static final double SWIM = 9.0;
     public static final double DIVE = 14.0;
+    /** Sprint-swimming (vanilla's swimming pose): about 3.9 blocks a second, at the surface or under it. */
+    public static final double SWIM_SPRINT = 20 / 3.9;
+    /** Sprint-swimming a level step under the surface: a little dearer than at it, for the air. */
+    public static final double DIVE_SPRINT = SWIM_SPRINT * 1.4;
     /** Extra for a jump up one block. */
     public static final double JUMP = 2.5;
     /** Extra for opening a door or gate. */

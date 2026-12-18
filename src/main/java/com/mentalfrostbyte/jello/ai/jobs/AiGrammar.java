@@ -348,20 +348,28 @@ public final class AiGrammar {
         return this.world.isBlock(id) ? new Ore(word.replace('_', ' '), List.of(id), Integer.MIN_VALUE, false) : null;
     }
 
-    /** {@code tunnel [height width [length]]}, as Baritone takes it; the length is not used (it digs until stopped). */
+    /** Longest tunnel a command can ask for: the pattern's own straight-run limit. */
+    static final int TUNNEL_MAX = 1024;
+
+    /** {@code tunnel [height width [length]]}, as Baritone takes it; without a length it digs until stopped. */
     private Piece tunnel(List<String> args) {
         int height = 2;
         int width = 1;
+        int length = 0;
         if (!args.isEmpty()) {
             if (args.size() < 2 || args.size() > 3 || !args.stream().allMatch(a -> a.matches("\\d+"))) {
-                return new Error(JelloText.t("ai.cmd.tunnel.form", "Say it as: tunnel, or tunnel height width"));
+                return new Error(JelloText.t("ai.cmd.tunnel.form2", "Say it as: tunnel, tunnel height width, or tunnel height width length"));
             }
             height = Math.max(2, Math.min(8, Integer.parseInt(args.get(0))));
             width = Math.max(1, Math.min(8, Integer.parseInt(args.get(1))));
+            if (args.size() == 3) {
+                length = Math.max(1, Math.min(TUNNEL_MAX, Integer.parseInt(args.get(2))));
+            }
         }
-        String label = JelloText.t("ai.cmd.tunnel.label", "a {0}×{1} tunnel", width, height);
+        String label = length > 0 ? JelloText.t("ai.cmd.tunnel.label_long", "a {0}×{1} tunnel, {2} long", width, height, length)
+                : JelloText.t("ai.cmd.tunnel.label", "a {0}×{1} tunnel", width, height);
         return new Job(new JobSpec.Mine(List.of(), 0, JobSpec.Pattern.TUNNEL, Integer.MIN_VALUE, 3, 0, width, height, null, true,
-                this.world.settings().mineRules(), label));
+                this.world.settings().mineRules(), label, length));
     }
 
     // ---- area ----

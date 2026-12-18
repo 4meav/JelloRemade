@@ -15,9 +15,21 @@ import com.mentalfrostbyte.jello.ai.plan.Pos;
  * @param inWater     touching water
  * @param onClimbable in a ladder, vine or scaffolding
  * @param blocked     walked into a wall this tick
+ * @param underWater  the eyes are in water
+ * @param swimming    in vanilla's swimming pose (sprinting in water)
+ * @param canSprint   fed enough to sprint, nothing stopping it
+ * @param air         air left, ticks
+ * @param maxAir      a full air bar, ticks
  */
 public record Body(double x, double y, double z, float yaw, float pitch, double eyeHeight, boolean onGround,
-                   boolean inWater, boolean onClimbable, boolean blocked) {
+                   boolean inWater, boolean onClimbable, boolean blocked, boolean underWater, boolean swimming,
+                   boolean canSprint, int air, int maxAir) {
+
+    /** Out of the water, with a full air bar. */
+    public Body(double x, double y, double z, float yaw, float pitch, double eyeHeight, boolean onGround,
+                boolean inWater, boolean onClimbable, boolean blocked) {
+        this(x, y, z, yaw, pitch, eyeHeight, onGround, inWater, onClimbable, blocked, false, false, true, 300, 300);
+    }
 
     public int bx() {
         return (int) Math.floor(this.x);

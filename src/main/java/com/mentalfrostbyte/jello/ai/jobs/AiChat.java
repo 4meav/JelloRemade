@@ -146,7 +146,7 @@ final class AiChat {
         if (spec instanceof JobSpec.Mine m && m.rules().whenDone() != MineRules.WhenDone.NEXT_IN_QUEUE) {
             return new JobSpec.Mine(m.blocks(), m.quantity(), m.pattern(), m.y(), m.branchEvery(), m.branchLength(),
                     m.width(), m.height(), m.facing(), m.keepOtherOres(), m.rules().withWhenDone(MineRules.WhenDone.NEXT_IN_QUEUE),
-                    m.label());
+                    m.label(), m.length());
         }
         if (spec instanceof JobSpec.Area a && a.rules().whenDone() != MineRules.WhenDone.NEXT_IN_QUEUE) {
             return new JobSpec.Area(a.corner1(), a.corner2(), a.order(), a.keep(), a.staircase(), a.seal(),

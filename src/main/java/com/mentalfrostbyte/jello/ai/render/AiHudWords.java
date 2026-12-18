@@ -276,6 +276,13 @@ public final class AiHudWords {
             case INVENTORY_FULL -> t("ai.toast.full", "Jello AI paused the job: your inventory is full.");
             case NO_FOOD -> t("ai.toast.food", "Jello AI paused the job: you are out of food.");
         };
+        // Jello AI's own note for this stop follows the reason's line. A WATER stop is the air running out ("Out of
+        // air: swimming up"), not breaking into water, so there the note stands alone.
+        String note = stop.detail();
+        if (note != null && !note.isBlank()) {
+            note = Character.toUpperCase(note.charAt(0)) + note.substring(1) + (note.endsWith(".") ? "" : ".");
+            what = stop.reason() == AiStatus.SafetyStop.Reason.WATER ? note : what + " " + note;
+        }
         if (!s.choices().isEmpty() && s.choices().getFirst() == AiChoice.SEAL_AND_GO) {
             AiStatus.Supplies supplies = s.supplies();
             String with = supplies != null && supplies.throwaway() != null ? AiKit.itemName(supplies.throwaway()).toLowerCase(Locale.ROOT)
