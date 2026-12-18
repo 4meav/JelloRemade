@@ -396,7 +396,7 @@ public final class AiGoToSpotlight extends Ui6Screen {
                 return true;
             }
             case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
-                this.act(this.selectedRow(), event.hasShiftDown());
+                this.act(this.selectedRow(), event.hasShiftDown() && !JelloAi.get().legit());
                 return true;
             }
             case InputConstants.KEY_UP, InputConstants.KEY_DOWN -> {
@@ -713,9 +713,10 @@ public final class AiGoToSpotlight extends Ui6Screen {
 
         float ky = y + 336.0F;
         String[][] keys = flying ? new String[][]{{"Enter", AiWords.t("ai.goto.fly_there", "Fly there")}}
+                : legit ? new String[][]{{"Enter", main}, {"P", look}}
                 : new String[][]{{"Enter", AiWords.t("ai.goto.go", "Go")}, {"Shift Enter", AiWords.t("ai.spot.queue", "Queue")},
                 {"P", look}};
-        float[] kx = {ix, ix + 78.0F, ix + 208.0F};
+        float[] kx = legit && !flying ? new float[]{ix, ix + 208.0F} : new float[]{ix, ix + 78.0F, ix + 208.0F};
         for (int k = 0; k < keys.length; k++) {
             AiKit.keycap(ui, keys[k][0], kx[k], ky);
             AiKit.text(ui, AiLook.ui(), keys[k][1], kx[k], ky + 29.0F, 12.5F, AiLook.muted());

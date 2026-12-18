@@ -15,7 +15,7 @@ capture ai_settings_engine_j6
 ai open settings 2
 frames 30
 capture ai_settings_safety_j6
-ai open settings 5
+ai open settings 6
 frames 30
 capture ai_settings_keys_j6
 ai open area
@@ -28,7 +28,7 @@ capture ai_settings_engine_j5
 ai open settings 2
 frames 30
 capture ai_settings_safety_j5
-ai open settings 5
+ai open settings 6
 frames 30
 capture ai_settings_keys_j5
 quit
