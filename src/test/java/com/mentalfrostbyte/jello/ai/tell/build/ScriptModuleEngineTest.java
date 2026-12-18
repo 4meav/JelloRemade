@@ -29,6 +29,7 @@ class ScriptModuleEngineTest {
     /** The engine's answers for Auto Apple, as its hand-in gives them; anything else is what the test sets. */
     static class FakeScripts implements ScriptModules {
         @Nullable String notReady;
+        @Nullable Problem problem;
         List<Safety> safety = List.of(SANDBOX, SERVER, LEGIT);
         @Nullable String refusal;
         boolean canComeOn = true;
@@ -39,6 +40,10 @@ class ScriptModuleEngineTest {
         @Override
         public Check check(String source) {
             this.checks++;
+            if (this.problem != null) {
+                return new Check(List.of(this.problem), null, null, null, List.of(), List.of(), List.of(), List.of(),
+                        List.of());
+            }
             if (this.notReady != null) {
                 return new Check(List.of(new Problem(0, 0, this.notReady)), null, null, null, List.of(), List.of(),
                         List.of(), List.of(), List.of());
@@ -119,6 +124,13 @@ class ScriptModuleEngineTest {
             return call.get();
         }
     });
+
+    @Test
+    void aProblemsColumnFollowsItsMessage() {
+        this.scripts.problem = new ScriptModules.Problem(8, 24, "Expected a number");
+        ModuleEngine.Check check = this.engine.check("module \"Auto Apple\" in Player");
+        assertEquals(List.of(new ModuleEngine.Problem(8, "Expected a number (column 24)")), check.problems());
+    }
 
     @Test
     void anEngineThatIsntThereSaysSoOnceAndNothingIsBuilt() {

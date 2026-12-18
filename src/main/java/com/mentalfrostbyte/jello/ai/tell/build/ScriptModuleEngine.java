@@ -1,5 +1,6 @@
 package com.mentalfrostbyte.jello.ai.tell.build;
 
+import com.mentalfrostbyte.jello.i18n.JelloText;
 import com.mentalfrostbyte.jello.script.ScriptModules;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
@@ -83,7 +84,8 @@ public final class ScriptModuleEngine implements ModuleEngine {
         ScriptModules.Check c = this.client.call(() -> this.scripts.check(source));
         List<Problem> problems = new ArrayList<>();
         for (ScriptModules.Problem p : c.problems()) {
-            problems.add(new Problem(p.line(), p.column() > 0 ? p.message() + " (column " + p.column() + ")" : p.message()));
+            problems.add(new Problem(p.line(), p.column() > 0
+                    ? JelloText.t("ai.build.problem.column", "{0} (column {1})", p.message(), p.column()) : p.message()));
         }
         String notAllowed = null;
         List<String> safety = new ArrayList<>();
