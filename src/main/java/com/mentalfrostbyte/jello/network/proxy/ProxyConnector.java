@@ -43,6 +43,11 @@ public final class ProxyConnector {
      * @throws ProxyException when the route is broken (a deleted proxy, a missing password) or the proxy's name is unknown
      */
     public static ChannelFuture connect(ProxyRoute route, InetSocketAddress target, Function<InetSocketAddress, ChannelFuture> dial) {
+        return connect(route, target, dial, ProxyTunnelHandler.HANDSHAKE_TIMEOUT_MS);
+    }
+
+    /** As {@link #connect(ProxyRoute, InetSocketAddress, Function)} with another handshake timeout (tests). */
+    static ChannelFuture connect(ProxyRoute route, InetSocketAddress target, Function<InetSocketAddress, ChannelFuture> dial, long timeoutMs) {
         if (route.failure() != null) {
             throw route.failure();
         }
@@ -54,7 +59,7 @@ public final class ProxyConnector {
             throw new ProxyException(ProxyFailure.PROXY_UNKNOWN_HOST, entry.label(), entry.type(),
                     JelloText.t("proxy.detail.unknownProxyHost", "{0} isn't a known address", entry.host()), e);
         }
-        ProxyTunnelHandler handler = new ProxyTunnelHandler(entry, ProxyHandshake.of(entry, route.password(), ProxyHandshake.Target.of(target), false));
+        ProxyTunnelHandler handler = new ProxyTunnelHandler(entry, ProxyHandshake.of(entry, route.password(), ProxyHandshake.Target.of(target), false), timeoutMs);
         ChannelFuture tcp;
         PENDING_HANDLER.set(handler);
         try {

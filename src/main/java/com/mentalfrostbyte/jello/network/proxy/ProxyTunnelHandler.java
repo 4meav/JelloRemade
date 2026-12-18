@@ -154,7 +154,10 @@ public final class ProxyTunnelHandler extends ChannelDuplexHandler {
                     JelloText.t("proxy.detail.closed", "it closed the connection during the handshake")));
             return;
         }
-        super.channelInactive(ctx);
+        if (this.outcome == OPEN) {
+            super.channelInactive(ctx);
+        }
+        // After a failure the game's handlers never saw channelActive, so they don't see this either.
     }
 
     @Override
