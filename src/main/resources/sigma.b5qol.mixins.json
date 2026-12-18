@@ -3,7 +3,12 @@
 	"package": "com.mentalfrostbyte.mixin.b5qol",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"AbstractContainerScreenQuickMoveMixin"
+		"AbstractContainerScreenQuickMoveMixin",
+		"AbstractContainerScreenSizeAccessor",
+		"GuiGraphicsGuiScaleMixin",
+		"HudGuiScaleMixin",
+		"MouseHandlerGuiScaleMixin",
+		"ScreenGuiScaleMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
