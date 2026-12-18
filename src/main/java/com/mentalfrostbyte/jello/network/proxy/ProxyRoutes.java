@@ -9,7 +9,6 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.AddressCheck;
 import net.minecraft.client.multiplayer.resolver.ResolvedServerAddress;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
-import net.minecraft.client.multiplayer.resolver.ServerRedirectHandler;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -178,40 +177,40 @@ public final class ProxyRoutes {
      * </ul>
      */
     public static Optional<ResolvedServerAddress> resolve(@Nullable ProxyRoute route, ServerAddress address, AddressCheck check,
-                                                          ServerRedirectHandler redirects, Supplier<Optional<ResolvedServerAddress>> original) {
+                                                          Supplier<Optional<ResolvedServerAddress>> original) {
         if (route == null) {
             return original.get();
         }
         if (route.failure() != null) {
             return Optional.of(unresolved(address.getHost(), address.getPort()));
         }
-        return route.remoteDns() ? resolveRemotely(address, check, redirects) : original.get();
+        return route.remoteDns() ? resolveRemotely(address, check) : original.get();
     }
 
     /**
-     * Minecraft's {@code ServerNameResolver.resolveAddress} for a route with Proxy DNS: the same checks, but the
-     * server's name is not looked up on this PC. The result is an unresolved address the proxy resolves.
+     * Minecraft's {@code ServerNameResolver.resolveAddress} for a route with Proxy DNS: the server's name is not looked
+     * up on this PC at all, and the result is an unresolved address the proxy resolves.
      * <ul>
-     *   <li>Mojang's blocked-server check runs on the name (and on the address when the name is an IP).</li>
-     *   <li>The SRV record ({@code _minecraft._tcp}) is still read on this PC, because a proxy can't follow one.</li>
+     *   <li>Mojang's blocked-server check still runs on the name (and on the address when the name is an IP).</li>
+     *   <li>No SRV lookup ({@code _minecraft._tcp}) either: a proxy can't follow one, so a server that hides its port
+     *   behind an SRV record needs its port typed.</li>
      * </ul>
      */
-    public static Optional<ResolvedServerAddress> resolveRemotely(ServerAddress address, AddressCheck check, ServerRedirectHandler redirects) {
+    public static Optional<ResolvedServerAddress> resolveRemotely(ServerAddress address, AddressCheck check) {
         if (!check.isAllowed(address)) {
             return Optional.empty();
         }
-        ServerAddress target = redirects.lookupRedirect(address).orElse(address);
-        ResolvedServerAddress resolved = unresolved(target.getHost(), target.getPort());
-        InetAddress literal = ProxyHandshake.Target.literal(target.getHost());
+        ResolvedServerAddress resolved = unresolved(address.getHost(), address.getPort());
+        InetAddress literal = ProxyHandshake.Target.literal(address.getHost());
         if (literal != null) {
             // Named after the text typed, so nothing asks for its host name later: an address without one makes
             // getHostName() do a reverse DNS lookup on this PC (Minecraft's connection details call it).
             try {
-                literal = InetAddress.getByAddress(target.getHost(), literal.getAddress());
+                literal = InetAddress.getByAddress(address.getHost(), literal.getAddress());
             } catch (java.net.UnknownHostException impossible) {
                 // only for a wrong address length, which a parsed literal never has
             }
-            resolved = ResolvedServerAddress.from(new InetSocketAddress(literal, target.getPort()));
+            resolved = ResolvedServerAddress.from(new InetSocketAddress(literal, address.getPort()));
             if (!check.isAllowed(resolved)) {
                 return Optional.empty();
             }

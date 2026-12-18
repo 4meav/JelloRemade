@@ -33,7 +33,7 @@ public abstract class ServerStatusPingerProxyMixin {
                                                                Operation<Optional<ResolvedServerAddress>> original,
                                                                @Local(argsOnly = true) ServerData data) {
         ServerNameResolverAccessor parts = (ServerNameResolverAccessor) resolver;
-        return ProxyRoutes.resolve(ProxyRoutes.forPing(data), address, parts.jelloProxy$addressCheck(), parts.jelloProxy$redirectHandler(),
+        return ProxyRoutes.resolve(ProxyRoutes.forPing(data), address, parts.jelloProxy$addressCheck(),
                 () -> original.call(resolver, address));
     }
 

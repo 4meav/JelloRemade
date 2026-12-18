@@ -63,7 +63,7 @@ public abstract class ConnectScreenThreadProxyMixin {
     private Optional<ResolvedServerAddress> jelloProxy$resolve(ServerNameResolver resolver, ServerAddress address,
                                                                Operation<Optional<ResolvedServerAddress>> original) {
         ServerNameResolverAccessor parts = (ServerNameResolverAccessor) resolver;
-        return ProxyRoutes.resolve(this.jelloProxy$route(), address, parts.jelloProxy$addressCheck(), parts.jelloProxy$redirectHandler(),
+        return ProxyRoutes.resolve(this.jelloProxy$route(), address, parts.jelloProxy$addressCheck(),
                 () -> original.call(resolver, address));
     }
 

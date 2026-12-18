@@ -3,7 +3,6 @@ package com.mentalfrostbyte.jello.network.proxy;
 import net.minecraft.client.multiplayer.resolver.AddressCheck;
 import net.minecraft.client.multiplayer.resolver.ResolvedServerAddress;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
-import net.minecraft.client.multiplayer.resolver.ServerRedirectHandler;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetSocketAddress;
@@ -15,11 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Proxy DNS: the server's name is left for the proxy, and nothing about it is looked up on this PC, not even the host
- * name of a typed IP address (a reverse lookup). The redirect handler here is a stub, so nothing leaves the machine.
+ * name of a typed IP address (a reverse lookup), nor its SRV record.
  */
 class ProxyDnsTest {
     private static final AddressCheck ALLOW_ALL = check(true);
-    private static final ServerRedirectHandler NO_SRV = address -> Optional.empty();
 
     private static AddressCheck check(boolean allowed) {
         return new AddressCheck() {
@@ -37,7 +35,7 @@ class ProxyDnsTest {
 
     @Test
     void aNameStaysUnresolved() {
-        InetSocketAddress a = ProxyRoutes.resolveRemotely(ServerAddress.parseString("mc.example.net"), ALLOW_ALL, NO_SRV)
+        InetSocketAddress a = ProxyRoutes.resolveRemotely(ServerAddress.parseString("mc.example.net"), ALLOW_ALL)
                 .orElseThrow().asInetSocketAddress();
         assertTrue(a.isUnresolved());
         assertEquals("mc.example.net", a.getHostString());
@@ -47,7 +45,7 @@ class ProxyDnsTest {
 
     @Test
     void anIpKeepsTheTypedTextAsItsHostName() {
-        InetSocketAddress a = ProxyRoutes.resolveRemotely(ServerAddress.parseString("203.0.113.7:25570"), ALLOW_ALL, NO_SRV)
+        InetSocketAddress a = ProxyRoutes.resolveRemotely(ServerAddress.parseString("203.0.113.7:25570"), ALLOW_ALL)
                 .orElseThrow().asInetSocketAddress();
         assertFalse(a.isUnresolved());
         // getHostName() would do a reverse lookup if the address had no name; it has the typed text instead.
@@ -59,18 +57,8 @@ class ProxyDnsTest {
     }
 
     @Test
-    void anSrvRedirectIsFollowedAndStaysUnresolved() {
-        ServerRedirectHandler srv = address -> Optional.of(ServerAddress.parseString("play.example.net:25570"));
-        InetSocketAddress a = ProxyRoutes.resolveRemotely(ServerAddress.parseString("example.net"), ALLOW_ALL, srv)
-                .orElseThrow().asInetSocketAddress();
-        assertTrue(a.isUnresolved());
-        assertEquals("play.example.net", a.getHostString());
-        assertEquals(25570, a.getPort());
-    }
-
-    @Test
     void aBlockedServerIsStillBlocked() {
-        assertTrue(ProxyRoutes.resolveRemotely(ServerAddress.parseString("mc.example.net"), check(false), NO_SRV).isEmpty());
+        assertTrue(ProxyRoutes.resolveRemotely(ServerAddress.parseString("mc.example.net"), check(false)).isEmpty());
     }
 
     @Test
@@ -78,7 +66,7 @@ class ProxyDnsTest {
         ProxyEntry entry = new ProxyEntry("x", "X", ProxyType.SOCKS5, "127.0.0.1", 1080, "", false, null);
         ProxyRoute broken = new ProxyRoute(entry, "", ProxyRoute.Source.SERVER,
                 new ProxyException(ProxyFailure.MISSING, entry, ""));
-        Optional<ResolvedServerAddress> r = ProxyRoutes.resolve(broken, ServerAddress.parseString("mc.example.net"), ALLOW_ALL, NO_SRV,
+        Optional<ResolvedServerAddress> r = ProxyRoutes.resolve(broken, ServerAddress.parseString("mc.example.net"), ALLOW_ALL,
                 () -> {
                     throw new AssertionError("Minecraft's lookup must not run");
                 });
@@ -90,10 +78,10 @@ class ProxyDnsTest {
         ProxyEntry entry = new ProxyEntry("x", "X", ProxyType.SOCKS5, "127.0.0.1", 1080, "", false, null);
         ProxyRoute route = new ProxyRoute(entry, "", ProxyRoute.Source.SERVER, null);
         Optional<ResolvedServerAddress> mine = Optional.empty();
-        assertTrue(ProxyRoutes.resolve(route, ServerAddress.parseString("mc.example.net"), ALLOW_ALL, NO_SRV, () -> mine) == mine);
+        assertTrue(ProxyRoutes.resolve(route, ServerAddress.parseString("mc.example.net"), ALLOW_ALL, () -> mine) == mine);
         ProxyEntry http = new ProxyEntry("y", "Y", ProxyType.HTTP, "127.0.0.1", 8080, "", false, null);
         assertTrue(ProxyRoutes.resolve(new ProxyRoute(http, "", ProxyRoute.Source.SERVER, null), ServerAddress.parseString("mc.example.net"),
-                ALLOW_ALL, NO_SRV, () -> {
+                ALLOW_ALL, () -> {
                     throw new AssertionError("HTTP CONNECT always sends the name");
                 }).isPresent());
     }
