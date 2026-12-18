@@ -1,5 +1,5 @@
-# Ctrl held while Jello loads skips the remembered mode (lane b5-splash). ux.json has "rememberedMode": "LEGIT"; start a
-# copy of tests/visual/hold-shift.ps1 that holds Ctrl instead (VK 0x11/0xA2, log text "Ctrl is held") for this game window.
+# Ctrl held while Jello loads skips the remembered mode (lane b5-splash). Same CAPTURE_UX as splash-remembered.txt, and
+# at the same time: powershell -File tests/visual/hold-shift.ps1 -Key Ctrl -Seconds 600 -Log <out>/client.log
 # The mode-select screen shows, Legit focused and Remember my choice ticked.
 mouse 960 960
 run 1600

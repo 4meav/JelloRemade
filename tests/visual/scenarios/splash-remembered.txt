@@ -1,6 +1,8 @@
 # A start with a remembered mode (lane b5-splash): ux.json has "rememberedMode": "LEGIT" before the game starts, so the
 # mode-select screen is skipped and the Jello Legit main menu is the first screen. The runner starts after the loading
 # screen, so its "Starting Jello Legit" lines are shot in splash-modes.txt (08_starting_legit).
+# CAPTURE_UX='{"tourSeen": true, "pillTotems": false, "pillToggles": false, "rememberedMode": "LEGIT"}' \
+#   tests/visual/new-client-run.sh tests/visual/scenarios/splash-remembered.txt 1920 1080 2 <out>
 run 1500
 frames 3
 capture 01_remembered_start_menu
