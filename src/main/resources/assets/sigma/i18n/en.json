@@ -79,6 +79,7 @@
   "ai.fly.refused": "The autopilot couldn't take off",
   "ai.fly.short": "Came down {0} blocks short",
   "ai.fly.spotFailed": "Can't reach the high spot: taking off here",
+  "ai.fly.walkRest": "Walking the last {0} m",
   "ai.follow.lost": "Lost sight of {0}",
   "ai.goto.otherDimension": "That place is in another dimension",
   "ai.history.gone": "That job is no longer in the history",
