@@ -1,0 +1,80 @@
+# Tell Jello (beta 5, boards t01 to t03 and t06) on the dev harness's fake engine and Tell Jello's canned model
+# (TellDevModel: no network, no real key), Jello 6 then Jello 5 style.
+# Run at 1920x1080, GUI scale 2: tests/visual/new-client-run.sh tests/visual/scenarios/tell-jello.txt 1920 1080 2 <out>
+mode jello
+ui6 style 6
+mouse 0 0
+world capture normal seed=4242 creative
+cmd /weather clear
+cmd /time set 6000
+cmd /tp @s 120.5 100 -29.5
+sleep-real 9000
+ai places
+ai fake idle
+tell off
+ai open hub
+frames 40
+capture tell_t01_off_j6
+tell fake Kaito
+tell text mine 20 iron then go home
+frames 30
+capture tell_t01_box_j6
+tell send mine 20 iron then go home
+frames 40
+capture tell_t02_cards_j6
+tell send say hi in chat
+frames 20
+capture tell_t03_not_understood_j6
+tell send bad key
+frames 20
+capture tell_t03_bad_key_j6
+ai fake guide
+tell send follow Kaito then mine diamonds and go to base
+frames 30
+capture tell_t03_rules_j6
+ai fake idle
+open spotlight
+run 1500
+spotlight query mine 20 iron then go home
+run 800
+spotlight select ai:tell
+frames 3
+capture tell_t06_spot_j6
+ui6 key 40
+frames 40
+capture tell_t06_sent_j6
+ui6 style 5
+ai fake idle
+tell off
+ai open hub
+frames 40
+capture tell_t01_off_j5
+tell fake Kaito
+tell text mine 20 iron then go home
+frames 30
+capture tell_t01_box_j5
+tell send mine 20 iron then go home
+frames 40
+capture tell_t02_cards_j5
+tell send say hi in chat
+frames 20
+capture tell_t03_not_understood_j5
+tell send bad key
+frames 20
+capture tell_t03_bad_key_j5
+ai fake guide
+tell send follow Kaito then mine diamonds and go to base
+frames 30
+capture tell_t03_rules_j5
+ai fake idle
+open spotlight
+run 1500
+spotlight query mine 20 iron then go home
+run 800
+spotlight select ai:tell
+frames 3
+capture tell_t06_spot_j5
+ui6 key 40
+frames 40
+capture tell_t06_sent_j5
+quit

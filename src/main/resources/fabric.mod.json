@@ -13,7 +13,8 @@
 			"com.mentalfrostbyte.SigmaMod",
 			"com.mentalfrostbyte.jello.gui.impl.jello.ux.UxClient",
 			"com.mentalfrostbyte.jello.cosmetics.CosmeticsClient",
-			"com.mentalfrostbyte.jello.gui.impl.jello.settings.PerformanceMods"
+			"com.mentalfrostbyte.jello.gui.impl.jello.settings.PerformanceMods",
+			"com.mentalfrostbyte.jello.ai.tell.ui.TellClient"
 		]
 	},
 	"mixins": [

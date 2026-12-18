@@ -1,0 +1,197 @@
+package com.mentalfrostbyte.jello.ai.tell.ui;
+
+import com.mentalfrostbyte.jello.ai.tell.TellFailure;
+import com.mentalfrostbyte.jello.ai.tell.TellJello;
+import com.mentalfrostbyte.jello.ai.tell.TellLines;
+import com.mentalfrostbyte.jello.ai.tell.TellPlan;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiHooks;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiKit;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiLook;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreen;
+import com.mentalfrostbyte.jello.gui.impl.jello.ai.AiScreens;
+import com.mentalfrostbyte.jello.i18n.JelloText;
+import com.mentalfrostbyte.jello.ui6.gfx.Ui6Canvas;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6Context;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextField;
+import com.mentalfrostbyte.jello.ui6.widgets.Ui6TextModel;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.input.KeyEvent;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Tell Jello's box in the Jello AI Hub's title row (board t01): the player types plain words and presses Enter; the
+ * answer shows as cards over the Hub card ({@link TellSheet}, boards t02 and t03) or as one line under the box. With
+ * Tell Jello off, without a key or outside a world, the box says so instead of taking words.
+ */
+public final class TellBox implements AiHooks.HubBox {
+    private static final TellBox INSTANCE = new TellBox();
+    /** The Hub's card, from the box's place: the box ends where the card ends and sits 84 above it. */
+    static final float CARD_W = 1400.0F;
+    static final float CARD_H = 708.0F;
+    static final float CARD_GAP = 84.0F;
+
+    private final Object fieldId = new Object();
+    private final Ui6TextModel model = new Ui6TextModel().maxLength(400);
+    private final TellSheet sheet = new TellSheet(this);
+    private @Nullable Ui6Context lastUi;
+    private boolean focusNext;
+    private String lastSent = "";
+    float boxX;
+    float boxY;
+    float boxW;
+    float boxH;
+
+    private TellBox() {
+    }
+
+    public static TellBox get() {
+        return INSTANCE;
+    }
+
+    // ---- Drawing -----------------------------------------------------------------------------------------------
+
+    @Override
+    public void draw(Ui6Context ui, float x, float y, float w, float h) {
+        this.lastUi = ui;
+        this.boxX = x;
+        this.boxY = y;
+        this.boxW = w;
+        this.boxH = h;
+        TellJello tell = TellJello.get();
+        Ui6Canvas c = ui.canvas();
+        float r = AiLook.rCard();
+        c.shadow(x, y, w, h, r, AiLook.cardShadow());
+        c.roundRect(x, y, w, h, r, AiLook.card());
+
+        TellLines.Line state = TellLines.state(tell);
+        if (state != null) {
+            ui.input.widget(this.fieldId, x, y, w, h, false); // nothing to type into
+            TellIcons.draw(c, state.icon(), x + 22.0F, y + (h - 22.0F) * 0.5F, 22.0F, TellIcons.ink(state.tone(), true));
+            float titleW = AiKit.textFit(ui, AiLook.ui(), state.title(), x + 60.0F, y + h * 0.5F - 12.0F, 20.0F, AiLook.ink(), w - 260.0F);
+            if (!state.detail().isEmpty()) {
+                AiKit.textFit(ui, AiLook.ui(), "· " + state.detail(), x + 60.0F + titleW + 10.0F, y + h * 0.5F - 9.0F, 15.0F,
+                        AiLook.muted(), w - 120.0F - titleW - 70.0F);
+            }
+        } else {
+            this.field(ui, tell, x, y, w, h);
+        }
+
+        this.sheet.attach(ui);
+    }
+
+    private void field(Ui6Context ui, TellJello tell, float x, float y, float w, float h) {
+        Ui6Canvas c = ui.canvas();
+        boolean focused = this.fieldId.equals(ui.input.focus());
+        if (this.focusNext) {
+            ui.input.focus(this.fieldId);
+            this.focusNext = false;
+        }
+
+        if (focused) {
+            float r = AiLook.rCard();
+            c.roundRect(x - 1.0F, y - 1.0F, w + 2.0F, h + 2.0F, r + 1.0F, 0, 2.0F, AiLook.accent(0.5F));
+        }
+
+        TellIcons.spark(c, x + 30.0F, y + h * 0.5F, 11.0F, AiLook.accent());
+        String key = this.sheet.showing() ? "Esc" : "Enter";
+        float keyW = AiKit.keycapWidth(ui, key);
+        float right = x + w - 18.0F;
+        AiKit.keycap(ui, key, right - keyW, y + (h - 26.0F) * 0.5F);
+        String model = tell.sending() ? TellLines.asking(tell) : tell.modelName();
+        float modelW = ui.textMiddle(AiLook.ui(), model, right - keyW - 10.0F, y + h * 0.5F, 14.0F,
+                tell.sending() ? AiLook.accent() : AiLook.muted(), Ui6Canvas.Align.RIGHT);
+
+        float tx = x + 56.0F;
+        float tw = right - keyW - 10.0F - modelW - 20.0F - tx;
+        Ui6TextField.Bare look = new Ui6TextField.Bare(AiLook.ui(), 22.0F, AiLook.ink(), AiLook.faint(), AiLook.accent(),
+                AiLook.accent(0.25F));
+        Ui6TextField.bareInput(ui, this.fieldId, this.model, tx, y, tw, h, look);
+        Ui6TextField.bareDraw(ui, this.fieldId, this.model, tx, y, tw, h, TellLines.placeholder(), look);
+        if (this.model.submitted() && !tell.sending()) {
+            this.send(this.model.text());
+        }
+    }
+
+    // ---- Sending -----------------------------------------------------------------------------------------------
+
+    /** Sends {@code text} as if typed and Enter pressed; the answer shows when it comes. */
+    public void send(String text) {
+        String typed = text.strip();
+        if (typed.isEmpty()) {
+            return;
+        }
+
+        this.model.setText(typed);
+        this.lastSent = typed;
+        this.sheet.clear();
+        TellJello tell = TellJello.get();
+        TellFailure refused = tell.send(typed, answer -> {
+            if (answer.failure() != null) {
+                this.sheet.showLine(TellLines.failure(answer.failure()));
+            } else if (answer.plan() != null) {
+                TellPlan plan = answer.plan();
+                if (plan.cards().isEmpty()) {
+                    this.sheet.showLine(TellLines.notUnderstood(plan));
+                } else {
+                    this.sheet.showPlan(plan);
+                }
+            }
+        });
+        if (refused != null) {
+            this.sheet.showLine(TellLines.failure(refused));
+        }
+    }
+
+    /** The Spotlight's "Tell Jello: …" row: opens the Hub and sends the words there (board t06). */
+    public void sendFromSpotlight(String text) {
+        AiScreens.openHub();
+        this.send(text);
+    }
+
+    /** Try again: the last words once more. */
+    void again() {
+        if (!this.lastSent.isEmpty()) {
+            this.send(this.lastSent);
+        }
+    }
+
+    /** Try other words: the cards close and the words are selected in the box, ready to be typed over. */
+    void otherWords() {
+        this.sheet.clear();
+        this.model.setText(this.lastSent);
+        this.model.selectAll();
+        this.focusNext = true;
+    }
+
+    /** Puts {@code text} in the box with the caret after it, as if typed (the capture harness's typing state). */
+    public void type(String text) {
+        this.sheet.clear();
+        this.model.setText(text);
+        this.focusNext = true;
+    }
+
+    // ---- Keys --------------------------------------------------------------------------------------------------
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        Ui6Context ui = this.lastUi;
+        if (event.isCycleFocus() && ui != null && !this.fieldId.equals(ui.input.focus())
+                && TellLines.state(TellJello.get()) == null) {
+            this.focusNext = true;
+            return true;
+        }
+
+        return false;
+    }
+
+    @Override
+    public String @Nullable [] footerKey() {
+        // Only while the box takes words: off or without a key, Tab does nothing here.
+        return TellLines.state(TellJello.get()) == null ? new String[]{"Tab", JelloText.t("ai.tell.key", "Tell Jello")} : null;
+    }
+
+    /** The Jello AI screen showing now, or null. */
+    static @Nullable AiScreen host() {
+        return Minecraft.getInstance().gui.screen() instanceof AiScreen host ? host : null;
+    }
+}
