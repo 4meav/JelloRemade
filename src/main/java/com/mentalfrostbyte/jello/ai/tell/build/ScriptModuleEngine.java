@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -102,67 +103,57 @@ public final class ScriptModuleEngine implements ModuleEngine {
         return new Check(problems, notAllowed, -1, summary);
     }
 
-    /** The engine's rows as the stage's blocks: an IF of conditions joined with "and" becomes one block each. */
+    /**
+     * The engine's rows as the stage's blocks: an IF of conditions joined with "and" becomes one block each. The chips
+     * are the engine's own values; an "and" inside one ("rock and roll") doesn't split the row.
+     */
     static List<Block> blocks(ScriptModules.Check c) {
-        List<String> defaults = new ArrayList<>();
-        for (ScriptModules.Setting s : c.settings()) {
-            defaults.add(s.defaultValue());
-        }
         List<Block> out = new ArrayList<>();
         for (ScriptModules.Block b : c.blocks()) {
+            String text = b.text();
             switch (b.kind()) {
-                case WHEN -> out.add(block(Kind.WHEN, b.text(), defaults));
-                case DO -> out.add(block(Kind.DO, b.text(), defaults));
-                case ELSE -> out.add(block(Kind.IF, b.text(), defaults));
-                case SETTING -> out.add(new Block(Kind.SETTING, b.text(), b.text(), List.of()));
+                case WHEN -> out.add(part(Kind.WHEN, b, 0, text.length()));
+                case DO -> out.add(part(Kind.DO, b, 0, text.length()));
+                case ELSE -> out.add(part(Kind.IF, b, 0, text.length()));
+                case SETTING -> out.add(part(Kind.SETTING, b, 0, text.length()));
                 case IF -> {
-                    String[] parts = AND.split(b.text());
-                    for (String part : parts) {
-                        out.add(block(Kind.IF, capital(part.strip()), defaults));
+                    int from = 0;
+                    Matcher and = AND.matcher(text);
+                    while (and.find()) {
+                        if (!inValue(b, and.start())) {
+                            out.add(part(Kind.IF, b, from, and.start()));
+                            from = and.end();
+                        }
                     }
+                    out.add(part(Kind.IF, b, from, text.length()));
                 }
             }
         }
         return out;
     }
 
-    /** A block whose setting values ("6") show as pills, in the order the text has them. */
-    private static Block block(Kind kind, String text, List<String> defaults) {
+    /** {@code b}'s text from {@code start} to {@code end} as a block, with the values that lie inside it as chips. */
+    private static Block part(Kind kind, ScriptModules.Block b, int start, int end) {
+        String text = b.text().substring(start, end).strip();
+        if (start > 0) {
+            text = capital(text);
+        }
         List<String> values = new ArrayList<>();
-        int from = 0;
-        while (true) {
-            int best = -1;
-            String hit = null;
-            for (String d : defaults) {
-                int at = wordAt(text, d, from);
-                if (at >= 0 && (best < 0 || at < best)) {
-                    best = at;
-                    hit = d;
-                }
+        for (ScriptModules.Block.Value v : b.values()) {
+            if (v.start() >= start && v.end() <= end) {
+                values.add(v.text());
             }
-            if (hit == null) {
-                break;
-            }
-            values.add(hit);
-            from = best + hit.length();
         }
         return new Block(kind, text, text, values);
     }
 
-    private static int wordAt(String text, String word, int from) {
-        if (word.isEmpty()) {
-            return -1;
-        }
-        for (int at = text.indexOf(word, from); at >= 0; at = text.indexOf(word, at + 1)) {
-            int end = at + word.length();
-            boolean before = at == 0 || !Character.isLetterOrDigit(text.charAt(at - 1)) && text.charAt(at - 1) != '.';
-            boolean after = end >= text.length() || !Character.isLetterOrDigit(text.charAt(end))
-                    && !(text.charAt(end) == '.' && end + 1 < text.length() && Character.isDigit(text.charAt(end + 1)));
-            if (before && after) {
-                return at;
+    private static boolean inValue(ScriptModules.Block b, int at) {
+        for (ScriptModules.Block.Value v : b.values()) {
+            if (at >= v.start() && at < v.end()) {
+                return true;
             }
         }
-        return -1;
+        return false;
     }
 
     private static String capital(String text) {

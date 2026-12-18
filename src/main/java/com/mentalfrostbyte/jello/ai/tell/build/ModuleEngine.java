@@ -71,7 +71,7 @@ public interface ModuleEngine {
      *
      * @param text   the full row for the card ("Health is below 6 and no menu is open")
      * @param label  the short label beside the block ("Health below 6"); the text when there is none
-     * @param values setting values shown as pills in {@code text} ("6"), in order
+     * @param values the values in {@code text} shown as chips ("6", "golden apple"), in order: the engine's own
      */
     record Block(Kind kind, String text, String label, List<String> values) {
         public Block {

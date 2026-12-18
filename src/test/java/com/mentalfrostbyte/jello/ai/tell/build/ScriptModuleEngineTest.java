@@ -46,10 +46,13 @@ class ScriptModuleEngineTest {
             Setting below = new Setting("below", "Health below", Setting.Kind.SLIDER, "6", 1, 19, 1, List.of(),
                     "6 · 3 hearts", 3);
             List<Block> blocks = List.of(
-                    new Block(Block.Kind.SETTING, "Health below: 6", 3, 0),
+                    new Block(Block.Kind.SETTING, "Health below 6 · 3 hearts", 3, 0,
+                            List.of(new Block.Value("6", "below", 13, 14))),
                     new Block(Block.Kind.WHEN, "Your health changes", 5, 0),
-                    new Block(Block.Kind.IF, "Health is below 6 and no menu is open", 6, 0),
-                    new Block(Block.Kind.DO, "Eat a golden apple from your hotbar or inventory", 8, 0));
+                    new Block(Block.Kind.IF, "Health is below 6 and no menu is open", 6, 0,
+                            List.of(new Block.Value("6", "below", 16, 17))),
+                    new Block(Block.Kind.DO, "Eat a golden apple from your hotbar or inventory", 8, 0,
+                            List.of(new Block.Value("golden apple", null, 6, 18))));
             return new Check(List.of(), "auto_apple", "Auto Apple", "Player",
                     List.of("health.changed", "player.health", "screen.open"), List.of("inventory.eat"), List.of(below),
                     blocks, this.safety);
@@ -153,11 +156,29 @@ class ScriptModuleEngineTest {
         assertEquals("No menu is open", b.get(3).text());
         assertEquals(List.of(), b.get(3).values());
         assertEquals(ModuleEngine.Kind.DO, b.get(4).kind());
+        assertEquals(List.of("golden apple"), b.get(4).values());
         ModuleEngine.Setting below = sum.settings().get(0);
         assertEquals(ModuleEngine.SettingType.SLIDER, below.type());
         assertEquals(6.0, below.value());
         assertEquals("6 · 3 hearts", below.shown());
         assertEquals(List.of(SANDBOX.reason(), SERVER.reason()), sum.safety());
+    }
+
+    @Test
+    void anAndInsideAValueDoesNotSplitTheRow() {
+        String text = "The message contains “rock and roll” and health is below 6";
+        int song = text.indexOf("rock and roll");
+        int six = text.indexOf('6');
+        ScriptModules.Block row = new ScriptModules.Block(ScriptModules.Block.Kind.IF, text, 4, 0, List.of(
+                new ScriptModules.Block.Value("rock and roll", null, song, song + 13),
+                new ScriptModules.Block.Value("6", "below", six, six + 1)));
+        List<ModuleEngine.Block> b = ScriptModuleEngine.blocks(new ScriptModules.Check(List.of(), "songs", "Songs",
+                "Misc", List.of(), List.of(), List.of(), List.of(row), List.of()));
+        assertEquals(2, b.size());
+        assertEquals("The message contains “rock and roll”", b.get(0).text());
+        assertEquals(List.of("rock and roll"), b.get(0).values());
+        assertEquals("Health is below 6", b.get(1).text());
+        assertEquals(List.of("6"), b.get(1).values());
     }
 
     @Test
